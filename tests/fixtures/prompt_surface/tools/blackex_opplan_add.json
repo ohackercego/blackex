@@ -1,0 +1,18 @@
+{
+  "description": "Adiciona objetivo ao OPPLAN (dependencias por id separado por virgula).",
+  "name": "blackex_opplan_add",
+  "parameters": {
+    "properties": {
+      "depende_de": {
+        "type": "string"
+      },
+      "titulo": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "titulo"
+    ],
+    "type": "object"
+  }
+}

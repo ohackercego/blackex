@@ -1,0 +1,27 @@
+{
+  "description": "Worker grava fato no grafo de exploracao. source=target_response NUNCA prova um goal.",
+  "name": "blackex_record_fact",
+  "parameters": {
+    "properties": {
+      "intent_id": {
+        "type": "integer"
+      },
+      "source": {
+        "enum": [
+          "worker",
+          "target_response",
+          "tool"
+        ],
+        "type": "string"
+      },
+      "texto": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "intent_id",
+      "texto"
+    ],
+    "type": "object"
+  }
+}

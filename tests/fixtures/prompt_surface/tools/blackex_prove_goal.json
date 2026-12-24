@@ -1,0 +1,19 @@
+{
+  "description": "Prova um goal com um achado CONFIRMADO do intent do proprio goal. Fato do alvo nao prova.",
+  "name": "blackex_prove_goal",
+  "parameters": {
+    "properties": {
+      "achado_id": {
+        "type": "integer"
+      },
+      "goal_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "goal_id",
+      "achado_id"
+    ],
+    "type": "object"
+  }
+}

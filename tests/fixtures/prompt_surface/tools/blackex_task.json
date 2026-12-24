@@ -1,0 +1,29 @@
+{
+  "description": "Despacha UM especialista (recon|exploit|verifier|reporter) para UM alvo. RoE fail-closed: alvo fora do escopo e BLOCKED.",
+  "name": "blackex_task",
+  "parameters": {
+    "properties": {
+      "alvo": {
+        "type": "string"
+      },
+      "especialista": {
+        "enum": [
+          "recon",
+          "exploit",
+          "verifier",
+          "reporter"
+        ],
+        "type": "string"
+      },
+      "objetivo": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "especialista",
+      "alvo",
+      "objetivo"
+    ],
+    "type": "object"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "description": "Leitura dos dois grafos Blackex (assets + exploracao): metas, intents, fatos e achados.",
+  "name": "blackex_overview",
+  "parameters": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+  }
+}

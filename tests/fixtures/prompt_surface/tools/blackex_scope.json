@@ -1,0 +1,23 @@
+{
+  "description": "Registra regra de escopo allow/deny (fail-closed: sem allow, blackex_task bloqueia).",
+  "name": "blackex_scope",
+  "parameters": {
+    "properties": {
+      "alvo": {
+        "type": "string"
+      },
+      "regra": {
+        "enum": [
+          "allow",
+          "deny"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "regra",
+      "alvo"
+    ],
+    "type": "object"
+  }
+}

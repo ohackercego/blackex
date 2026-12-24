@@ -1,0 +1,37 @@
+{
+  "description": "Achado com PoC reproduzido nesta execucao. O portao adversarial deve ter sido argumentado antes. Sem poc, recusa.",
+  "name": "blackex_report_finding",
+  "parameters": {
+    "properties": {
+      "classe": {
+        "type": "string"
+      },
+      "intent_id": {
+        "type": "integer"
+      },
+      "poc": {
+        "type": "string"
+      },
+      "severidade": {
+        "enum": [
+          "info",
+          "low",
+          "medium",
+          "high",
+          "critical"
+        ],
+        "type": "string"
+      },
+      "titulo": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "intent_id",
+      "titulo",
+      "severidade",
+      "poc"
+    ],
+    "type": "object"
+  }
+}

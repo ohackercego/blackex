@@ -1,0 +1,9 @@
+{
+  "description": "Estado atual do OPPLAN (versao, objetivos, estados).",
+  "name": "blackex_opplan_list",
+  "parameters": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+  }
+}
