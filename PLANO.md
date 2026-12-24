@@ -40,3 +40,19 @@ Repo: https://github.com/ohackercego/blackex (branch main).
 1->2->3 (evidencia fim-a-fim: capturar, guardar, provar), depois 4 (brakes de
 ruido), 5 (loop humano), 8 (cadeias), 9->10->11 (governanca), 12/13 (infra),
 14 (passivas).
+
+
+## Portado (camadas 2 e 3) - 24/12
+- evidencias.py: loja com hash SHA-256 + blobs + exportar_verificacao (verifier re-le evidencia, nao analise) + retencao.
+- probes.py: verify_sqli (2 passadas, sem eco, filtered != injecto), verify_timing (delay real), batch_probe (eco e pagina instavel tratados).
+- egresso.py: token bucket por host, concorrencia, backoff 429/503 com jitter.
+- side_question.py: pergunta ao operador com suspensao; Report markdown/csv/json.
+- cadeias.py: unlocked_chains computadas por regras fixas de achados confirmados.
+- governanca.py: RoE materializada (plan/roe.json, authorization_reference obrigatoria), matriz de autorizacao especialista x acao, descoberta passiva CT (crt.sh) com filtro rigoroso.
+- sandbox.py: sandbox com daemon HTTP (o agente nunca tem shell direto), workspace isolado, PATH restrito, comandos destrutivos negados, timeout duro.
+- 25 ferramentas blackex_* no core de todas as plataformas.
+- 50 testes dos enxertos passando (artex 8, decepticon 7, gate 5, evidencias+probes 11, egress+perguntas 8, sandbox 6, governanca 5).
+
+## Restante (baixa prioridade)
+- Neo4j/Skillogy (grafo de ataque + catalogo) - o sqlite cobre o fluxo completo.
+- Worktrees/desktop do Decepticon (fora do escopo do fork CLI).
