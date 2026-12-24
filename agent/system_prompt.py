@@ -655,7 +655,14 @@ def _identity_parts(agent: Any, ctx_len: Optional[int]) -> tuple[list[str], bool
     Returns ``(parts, soul_loaded)``."""
     wants_soul = agent.load_soul_identity or not agent.skip_context_files
     _soul_content = _pb.load_soul_md(ctx_len, home_override=_agent_home(agent)) if wants_soul else None
-    return ([_soul_content], True) if _soul_content else ([DEFAULT_AGENT_IDENTITY], False)
+    if _soul_content:
+        # Blackex: o tail code-owned do modelo operacional (ARTEX+Decepticon)
+        # acompanha a identidade, sempre re-anexado pelo codigo.
+        _tail = _pb._blackex_model_tail()
+        parts = ([_soul_content + ("\n\n" + _tail if _tail else "")], True)
+    else:
+        parts = ([DEFAULT_AGENT_IDENTITY], False)
+    return parts
 
 
 def _guidance_parts(agent: Any) -> list[str]:

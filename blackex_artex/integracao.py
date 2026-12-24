@@ -20,12 +20,14 @@ from blackex_decepticon.orquestrador import Orquestrador, OPPLAN
 class BlackexRuntime:
     """Estado compartilhado dos enxertos para uma sessao do agente."""
 
-    def __init__(self, db: str | Path = ":memory:", roe: set[str] | None = None,
-                 registro: Callable[[str, str], None] | None = None) -> None:
+    def __init__(self, db: str | Path = ":memory:", registro: Callable[[str, str], None] | None = None) -> None:
         self.grafo = GrafoBlackex(db)
         self.planner = Planner(self.grafo)
         self.worker = Worker(self.grafo)
-        self.orquestrador = Orquestrador(roe=roe or set(), registro=registro)
+        # o RoE vive no grafo (blackex_scope): o orquestrador consulta o mesmo
+        # escopo fail-closed na hora do despacho
+        self.orquestrador = Orquestrador(
+            registro=registro, consulta_escopo=self.grafo.permitido)
         self.opplan = OPPLAN()
 
     # ------------------------------------------------------------- ferramentas

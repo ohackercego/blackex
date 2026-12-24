@@ -1769,6 +1769,20 @@ def load_soul_md(context_length: Optional[int] = None, home_override: Path | Non
         return None
 
 
+def _blackex_model_tail() -> str:
+    """Tail code-owned do modelo operacional Blackex (ARTEX+Decepticon).
+
+    Sempre re-anexado pelo codigo — nao vive em prompt editavel nem em
+    arquivo do usuario (mesmo padrao do untrustedContentTail do ARTEX).
+    """
+    try:
+        from blackex_artex.escudo import tail_untrusted
+        return tail_untrusted("")
+    except Exception as e:  # enxerto ausente nunca derruba o boot do agente
+        logger.debug("Blackex model tail unavailable: %s", e)
+        return ""
+
+
 def _read_context_file(path: Path, root: Optional[Path] = None) -> Optional[str]:
     """Stripped text of *path*; "" when missing, empty or unreadable (logged at debug).
 

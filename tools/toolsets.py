@@ -142,6 +142,13 @@ TOOLSETS = {
         ["read_file", "write_file", "patch", "search_files"],
     ),
     "tts": _ts("Text-to-speech: convert text to audio with Edge TTS (free), ElevenLabs, OpenAI, or xAI", ["text_to_speech"]),
+    "blackex": _ts(
+        "Blackex operational model: two graphs (assets + exploration), intents, "
+        "findings with PoC, RoE fail-closed, OPPLAN and specialist dispatch",
+        ["blackex_overview", "blackex_add_intent", "blackex_record_fact",
+         "blackex_report_finding", "blackex_prove_goal", "blackex_task",
+         "blackex_opplan_add", "blackex_opplan_list", "blackex_scope"],
+    ),
     "todo": _ts("Task planning and tracking for multi-step work", ["todo_list"]),
     "memory": _ts("Persistent memory across sessions (personal notes + user profile)", ["memory"]),
     "context_engine": _ts("Runtime tools exposed by the active context engine"),

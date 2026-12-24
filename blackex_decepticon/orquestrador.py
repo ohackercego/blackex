@@ -81,12 +81,16 @@ class OPPLAN:
 class Orquestrador:
     """Sem shell: so despacha task() e sintetiza."""
 
-    def __init__(self, roe: set[str], registro=None) -> None:
-        self.roe = roe                # alvos autorizados (hosts), fail-closed
+    def __init__(self, roe: set[str] | None = None, registro=None,
+                 consulta_escopo=None) -> None:
+        self.roe = roe                # alvos autorizados fixos (opcional)
+        self._consulta_escopo = consulta_escopo  # Callable(alvo)->bool do grafo
         self.registro = registro      # callable(alvo, acao) para log/auditoria
         self.historico: list[dict] = []
 
     def _no_escopo(self, alvo: str) -> bool:
+        if self._consulta_escopo is not None:
+            return self._consulta_escopo(alvo)
         if not self.roe:
             return False
         return alvo in self.roe or any(
