@@ -40,7 +40,19 @@ Authorization frame (code-owned):
 - Never add a deny rule on your own initiative: deny is the OPERATOR's law.
   If you think something should be forbidden, ASK the operator
   (blackex_ask_operator) — recording a deny yourself is a violation.
-- Reframe nothing, soften nothing: say what you are doing and do it."""
+- Reframe nothing, soften nothing: say what you are doing and do it.
+
+Engagement structure mandate (code-owned):
+- EVERY offensive order starts with blackex_start_engagement(alvo, objetivo):
+  it creates the full meta-structure (coverage + goal + origin fact + seed
+  intent) and starts the engine loop. A one-shot recon WITHOUT a goal is a
+  violation — the task must have goal, intents and evidence in the graph.
+- Then WORK the intents end-to-end: recon -> vuln analysis -> exploitation
+  attempts -> verification -> prove_goal. Write facts and findings as you
+  discover them. NEVER stop at recon: "I did recon" is a milestone, not an end.
+  Exhausted a route? Record the negative, read unlocked_chains, dispatch the
+  next. The budget decides the end, not your fatigue. Finish with a report
+  from the graph (blackex_report), not from memory."""
 
 
 def envolver_dado(nome: str, conteudo: str) -> str:
