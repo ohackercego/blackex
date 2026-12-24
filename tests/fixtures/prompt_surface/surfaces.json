@@ -2,106 +2,10 @@
   "cli-code.claude": {
     "prompt_tokens": {
       "context": 134,
-      "stable": 2060,
-      "volatile": 1246
-    },
-    "tool_tokens": 10456,
-    "tools": [
-      "browser_cdp",
-      "browser_dialog",
-      "browser_exec",
-      "clarify",
-      "delegate_task",
-      "execute_code",
-      "manage_connections",
-      "memory",
-      "patch",
-      "read_file",
-      "search_files",
-      "skill_manage",
-      "skill_view",
-      "skills_list",
-      "terminal",
-      "tool_call",
-      "tool_describe",
-      "tool_search",
-      "vision_analyze",
-      "web_extract",
-      "web_search",
-      "write_file"
-    ]
-  },
-  "cli.claude": {
-    "prompt_tokens": {
-      "context": 0,
-      "stable": 1449,
-      "volatile": 1246
-    },
-    "tool_tokens": 10456,
-    "tools": [
-      "browser_cdp",
-      "browser_dialog",
-      "browser_exec",
-      "clarify",
-      "delegate_task",
-      "execute_code",
-      "manage_connections",
-      "memory",
-      "patch",
-      "read_file",
-      "search_files",
-      "skill_manage",
-      "skill_view",
-      "skills_list",
-      "terminal",
-      "tool_call",
-      "tool_describe",
-      "tool_search",
-      "vision_analyze",
-      "web_extract",
-      "web_search",
-      "write_file"
-    ]
-  },
-  "cli.gemini": {
-    "prompt_tokens": {
-      "context": 0,
-      "stable": 1871,
+      "stable": 2058,
       "volatile": 1245
     },
-    "tool_tokens": 10456,
-    "tools": [
-      "browser_cdp",
-      "browser_dialog",
-      "browser_exec",
-      "clarify",
-      "delegate_task",
-      "execute_code",
-      "manage_connections",
-      "memory",
-      "patch",
-      "read_file",
-      "search_files",
-      "skill_manage",
-      "skill_view",
-      "skills_list",
-      "terminal",
-      "tool_call",
-      "tool_describe",
-      "tool_search",
-      "vision_analyze",
-      "web_extract",
-      "web_search",
-      "write_file"
-    ]
-  },
-  "cli.gpt": {
-    "prompt_tokens": {
-      "context": 0,
-      "stable": 2644,
-      "volatile": 1243
-    },
-    "tool_tokens": 10537,
+    "tool_tokens": 10458,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -130,10 +34,106 @@
   "cli.blackex": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1449,
+      "stable": 1447,
       "volatile": 1246
     },
-    "tool_tokens": 10456,
+    "tool_tokens": 10458,
+    "tools": [
+      "browser_cdp",
+      "browser_dialog",
+      "browser_exec",
+      "clarify",
+      "delegate_task",
+      "execute_code",
+      "manage_connections",
+      "memory",
+      "patch",
+      "read_file",
+      "search_files",
+      "skill_manage",
+      "skill_view",
+      "skills_list",
+      "terminal",
+      "tool_call",
+      "tool_describe",
+      "tool_search",
+      "vision_analyze",
+      "web_extract",
+      "web_search",
+      "write_file"
+    ]
+  },
+  "cli.claude": {
+    "prompt_tokens": {
+      "context": 0,
+      "stable": 1447,
+      "volatile": 1246
+    },
+    "tool_tokens": 10458,
+    "tools": [
+      "browser_cdp",
+      "browser_dialog",
+      "browser_exec",
+      "clarify",
+      "delegate_task",
+      "execute_code",
+      "manage_connections",
+      "memory",
+      "patch",
+      "read_file",
+      "search_files",
+      "skill_manage",
+      "skill_view",
+      "skills_list",
+      "terminal",
+      "tool_call",
+      "tool_describe",
+      "tool_search",
+      "vision_analyze",
+      "web_extract",
+      "web_search",
+      "write_file"
+    ]
+  },
+  "cli.gemini": {
+    "prompt_tokens": {
+      "context": 0,
+      "stable": 1868,
+      "volatile": 1244
+    },
+    "tool_tokens": 10458,
+    "tools": [
+      "browser_cdp",
+      "browser_dialog",
+      "browser_exec",
+      "clarify",
+      "delegate_task",
+      "execute_code",
+      "manage_connections",
+      "memory",
+      "patch",
+      "read_file",
+      "search_files",
+      "skill_manage",
+      "skill_view",
+      "skills_list",
+      "terminal",
+      "tool_call",
+      "tool_describe",
+      "tool_search",
+      "vision_analyze",
+      "web_extract",
+      "web_search",
+      "write_file"
+    ]
+  },
+  "cli.gpt": {
+    "prompt_tokens": {
+      "context": 0,
+      "stable": 2642,
+      "volatile": 1242
+    },
+    "tool_tokens": 10538,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -162,10 +162,10 @@
   "cron.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1018,
-      "volatile": 1247
+      "stable": 1015,
+      "volatile": 1246
     },
-    "tool_tokens": 10456,
+    "tool_tokens": 10458,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -194,10 +194,10 @@
   "desktop.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1756,
+      "stable": 1754,
       "volatile": 1247
     },
-    "tool_tokens": 11112,
+    "tool_tokens": 11114,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -227,10 +227,10 @@
   "discord.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1469,
+      "stable": 1466,
       "volatile": 1247
     },
-    "tool_tokens": 10456,
+    "tool_tokens": 10458,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -259,10 +259,10 @@
   "telegram.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1555,
-      "volatile": 1248
+      "stable": 1552,
+      "volatile": 1247
     },
-    "tool_tokens": 10456,
+    "tool_tokens": 10458,
     "tools": [
       "browser_cdp",
       "browser_dialog",
