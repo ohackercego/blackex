@@ -1,0 +1,25 @@
+{
+  "description": "Consulta a matriz de autorizacao especialista x acao (validacao canonica sem conceder execucao).",
+  "name": "blackex_authorized",
+  "parameters": {
+    "properties": {
+      "acao": {
+        "type": "string"
+      },
+      "especialista": {
+        "enum": [
+          "recon",
+          "exploit",
+          "verifier",
+          "reporter"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "especialista",
+      "acao"
+    ],
+    "type": "object"
+  }
+}

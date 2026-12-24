@@ -1,0 +1,15 @@
+{
+  "description": "Le a RoE materializada (validacao canonica: sem reference ou in_scope, rejeita).",
+  "name": "blackex_roe_read",
+  "parameters": {
+    "properties": {
+      "nome": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "nome"
+    ],
+    "type": "object"
+  }
+}

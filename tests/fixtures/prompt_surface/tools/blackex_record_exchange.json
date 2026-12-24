@@ -1,0 +1,38 @@
+{
+  "description": "Captura uma troca HTTP como evidencia (hash SHA-256 dos corpos em blobs). Toda analise aponta para trocas, nao para opiniao.",
+  "name": "blackex_record_exchange",
+  "parameters": {
+    "properties": {
+      "latencia_ms": {
+        "type": "number"
+      },
+      "metodo": {
+        "type": "string"
+      },
+      "req_body": {
+        "type": "string"
+      },
+      "req_headers": {
+        "type": "string"
+      },
+      "resp_body": {
+        "type": "string"
+      },
+      "resp_headers": {
+        "type": "string"
+      },
+      "status": {
+        "type": "integer"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "metodo",
+      "url",
+      "status"
+    ],
+    "type": "object"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "description": "Pacote do verifier: achado + trocas brutas + hashes, sem a analise do worker.",
+  "name": "blackex_export_verification",
+  "parameters": {
+    "properties": {
+      "achado_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "achado_id"
+    ],
+    "type": "object"
+  }
+}

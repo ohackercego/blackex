@@ -1,0 +1,19 @@
+{
+  "description": "Responde uma pergunta pendente do operador (usado pela UI/gateway).",
+  "name": "blackex_answer_operator",
+  "parameters": {
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "resposta": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "resposta"
+    ],
+    "type": "object"
+  }
+}

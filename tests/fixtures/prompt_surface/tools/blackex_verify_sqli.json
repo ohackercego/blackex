@@ -1,0 +1,24 @@
+{
+  "description": "Veredito de SQLi em codigo (sem ler pagina): aspa quebra, valor balanceado repara, DUAS passadas. max 16 requests. Bloqueio = filtered, nunca injecao.",
+  "name": "blackex_verify_sqli",
+  "parameters": {
+    "properties": {
+      "param": {
+        "type": "string"
+      },
+      "url_modelo": {
+        "description": "URL com query; o parametro e trocado",
+        "type": "string"
+      },
+      "valor_atual": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url_modelo",
+      "param",
+      "valor_atual"
+    ],
+    "type": "object"
+  }
+}

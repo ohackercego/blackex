@@ -1,0 +1,18 @@
+{
+  "description": "Executa comando NA SANDBOX (daemon HTTP, workspace isolado, PATH restrito, timeout duro, comandos destrutivos negados). O agente nunca tem shell direto.",
+  "name": "blackex_sbx_exec",
+  "parameters": {
+    "properties": {
+      "comando": {
+        "type": "string"
+      },
+      "timeout": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "comando"
+    ],
+    "type": "object"
+  }
+}

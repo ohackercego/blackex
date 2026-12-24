@@ -1,0 +1,22 @@
+{
+  "description": "Amarra um achado as trocas que o provam (o verifier re-lê as evidencias, nao a analise).",
+  "name": "blackex_attach_evidence",
+  "parameters": {
+    "properties": {
+      "achado_id": {
+        "type": "integer"
+      },
+      "nota": {
+        "type": "string"
+      },
+      "troca_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "achado_id",
+      "troca_id"
+    ],
+    "type": "object"
+  }
+}

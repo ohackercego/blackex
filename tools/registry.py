@@ -92,6 +92,7 @@ _TOOL_MODULES: tuple[str, ...] = (
     "tools.browser_vault_tool",
     "tools.blackex_toolset",
     "tools.blackex_evidence_tools",
+    "tools.blackex_sandbox_tools",
     "tools.clarify_tool",
     "tools.close_terminal_tool",
     "tools.code_execution_tool",

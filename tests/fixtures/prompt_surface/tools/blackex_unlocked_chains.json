@@ -1,0 +1,9 @@
+{
+  "description": "Cadeias de proximo passo computadas por regras fixas a partir de achados CONFIRMADOS (o planner le e despacha; nunca inventa).",
+  "name": "blackex_unlocked_chains",
+  "parameters": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+  }
+}

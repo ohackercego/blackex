@@ -1,0 +1,15 @@
+{
+  "description": "Subdominios publicos em Certificate Transparency (crt.sh) para o raiz autorizado; filtro rigoroso: so o raiz e .raiz; nunca toca o alvo.",
+  "name": "blackex_ct_expand",
+  "parameters": {
+    "properties": {
+      "alvo": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "alvo"
+    ],
+    "type": "object"
+  }
+}

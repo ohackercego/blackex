@@ -1,0 +1,18 @@
+{
+  "description": "Pergunta ao operador no meio do run (side question); o chamador fica suspenso ate responder ou o timeout.",
+  "name": "blackex_ask_operator",
+  "parameters": {
+    "properties": {
+      "pergunta": {
+        "type": "string"
+      },
+      "timeout_s": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "pergunta"
+    ],
+    "type": "object"
+  }
+}

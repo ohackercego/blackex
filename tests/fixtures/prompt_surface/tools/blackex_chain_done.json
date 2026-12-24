@@ -1,0 +1,15 @@
+{
+  "description": "Marca uma cadeia como feita (o intent que a executou).",
+  "name": "blackex_chain_done",
+  "parameters": {
+    "properties": {
+      "chain_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "chain_id"
+    ],
+    "type": "object"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "description": "Materializa a RoE (plan/roe.json) pela MESMA rotina de qualquer superficie; authorization_reference obrigatoria; enriquece com subdominios publicos (CT, passivo).",
+  "name": "blackex_roe_create",
+  "parameters": {
+    "properties": {
+      "alvos": {
+        "type": "string"
+      },
+      "authorization_reference": {
+        "type": "string"
+      },
+      "fora_do_escopo": {
+        "type": "string"
+      },
+      "nome": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "nome",
+      "alvos",
+      "authorization_reference"
+    ],
+    "type": "object"
+  }
+}

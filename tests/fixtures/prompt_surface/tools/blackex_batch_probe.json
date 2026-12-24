@@ -1,0 +1,28 @@
+{
+  "description": "N valores, 1 request cada, comparacao sem eco; pagina que muda sozinha e reportada como incomparavel.",
+  "name": "blackex_batch_probe",
+  "parameters": {
+    "properties": {
+      "param": {
+        "type": "string"
+      },
+      "url_modelo": {
+        "type": "string"
+      },
+      "valor_atual": {
+        "type": "string"
+      },
+      "valores": {
+        "description": "lista separada por virgula",
+        "type": "string"
+      }
+    },
+    "required": [
+      "url_modelo",
+      "param",
+      "valor_atual",
+      "valores"
+    ],
+    "type": "object"
+  }
+}

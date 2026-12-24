@@ -1,0 +1,18 @@
+{
+  "description": "Entregavel dos achados: markdown|json|csv. Zero achados e resultado valido.",
+  "name": "blackex_report",
+  "parameters": {
+    "properties": {
+      "formato": {
+        "enum": [
+          "markdown",
+          "json",
+          "csv"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [],
+    "type": "object"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "description": "Veredito de blind SQLi por tempo real (SLEEP/WAITFOR/pg_sleep) x baseline, medido em codigo.",
+  "name": "blackex_verify_timing",
+  "parameters": {
+    "properties": {
+      "delay_s": {
+        "type": "number"
+      },
+      "param": {
+        "type": "string"
+      },
+      "url_modelo": {
+        "type": "string"
+      },
+      "valor_atual": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url_modelo",
+      "param",
+      "valor_atual"
+    ],
+    "type": "object"
+  }
+}
