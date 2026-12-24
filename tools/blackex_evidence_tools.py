@@ -99,11 +99,13 @@ def _sender_http():
             with _ur.urlopen(url, timeout=15) as r:
                 corpo = r.read(200_000).decode("utf-8", "replace")
                 return type("R", (), {"status": r.status, "corpo": corpo,
-                                      "headers": dict(r.headers)})()
+                                      "headers": dict(r.headers),
+                                      "erro": ""})()
         except HTTPError as e:
             corpo = (e.read(200_000) or b"").decode("utf-8", "replace")
             return type("R", (), {"status": e.code, "corpo": corpo,
-                                  "headers": dict(e.headers)})()
+                                  "headers": dict(e.headers),
+                                  "erro": ""})()
         except Exception as e:
             return type("R", (), {"status": 0, "corpo": "", "headers": {},
                                   "erro": str(e)})()
