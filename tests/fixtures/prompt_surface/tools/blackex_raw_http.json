@@ -1,0 +1,23 @@
+{
+  "description": "HTTP cru com bytes exatos: 1..4 requests completas na MESMA conexao TCP/TLS (raw_wire do ARTEX). Controle total de cabecalhos, smuggling, desync. Gate de dano + deny aplicados.",
+  "name": "blackex_raw_http",
+  "parameters": {
+    "properties": {
+      "requests": {
+        "description": "lista (1..4) de requests HTTP completas, com \\r\\n",
+        "type": "string"
+      },
+      "timeout": {
+        "type": "number"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url",
+      "requests"
+    ],
+    "type": "object"
+  }
+}

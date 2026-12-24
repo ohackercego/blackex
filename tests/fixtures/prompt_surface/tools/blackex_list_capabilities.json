@@ -1,0 +1,9 @@
+{
+  "description": "Capabilities provadas ate agora (o capability ledger).",
+  "name": "blackex_list_capabilities",
+  "parameters": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+  }
+}

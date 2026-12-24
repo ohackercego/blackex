@@ -1,0 +1,9 @@
+{
+  "description": "Estado do engine (rodadas, orcamento).",
+  "name": "blackex_engine_status",
+  "parameters": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+  }
+}

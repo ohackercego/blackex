@@ -79,7 +79,7 @@ class GrafoBlackex:
     """Um sqlite com os dois grafos; fail-closed: abre em transacao."""
 
     def __init__(self, caminho: str | Path = ":memory:") -> None:
-        self.con = sqlite3.connect(str(caminho))
+        self.con = sqlite3.connect(str(caminho), check_same_thread=False)
         self.con.row_factory = sqlite3.Row
         self.con.executescript(_SCHEMA)
 

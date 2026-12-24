@@ -1,0 +1,25 @@
+{
+  "description": "Grava o que o worker PROVOU (capability): desbloqueia cadeias de proximo passo.",
+  "name": "blackex_record_capability",
+  "parameters": {
+    "properties": {
+      "achado_id": {
+        "type": "integer"
+      },
+      "evidencia": {
+        "type": "string"
+      },
+      "nivel": {
+        "type": "string"
+      },
+      "nome": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "achado_id",
+      "nome"
+    ],
+    "type": "object"
+  }
+}

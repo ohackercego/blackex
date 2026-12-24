@@ -1,0 +1,25 @@
+{
+  "description": "N requests simultaneos do MESMO pacote (condicao de corrida). Mede janela de tempo, respostas distintas e da corrida_provavel.",
+  "name": "blackex_race_http",
+  "parameters": {
+    "properties": {
+      "n": {
+        "type": "integer"
+      },
+      "request": {
+        "type": "string"
+      },
+      "timeout": {
+        "type": "number"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url",
+      "request"
+    ],
+    "type": "object"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "description": "Para o loop fechado.",
+  "name": "blackex_engine_stop",
+  "parameters": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+  }
+}

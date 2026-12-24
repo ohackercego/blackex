@@ -1,0 +1,24 @@
+{
+  "description": "Diferencial de desincronizacao CL.TE / TE.CL / TE.TE decidido em codigo (tempos + status em 3 variantes).",
+  "name": "blackex_desync_probe",
+  "parameters": {
+    "properties": {
+      "host": {
+        "type": "string"
+      },
+      "porta": {
+        "type": "integer"
+      },
+      "timeout": {
+        "type": "number"
+      },
+      "tls": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "host"
+    ],
+    "type": "object"
+  }
+}

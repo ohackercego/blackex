@@ -1,0 +1,151 @@
+"""Engine (ARTEX server/engine.go) no Blackex: o loop fechado.
+
+- Roda o planner loop + N worker loops para uma tarefa.
+- Os loops existem mesmo sem LLM (no-op ate haver); acordam quando o
+  grafo muda (debounce) e quando um worker termina.
+- Sandbox obrigatória: se o modo exigir sandbox e o runner nao responder,
+  a tarefa PAUSA sem fallback local (mesma semantica do ARTEX_SANDBOX=required).
+- Budget da tarefa governa as rodadas (orcamento.py).
+"""
+from __future__ import annotations
+
+import threading
+import time
+from dataclasses import dataclass, field
+
+from .grafo import GrafoBlackex
+from .planner_worker import Planner, Worker
+from .orcamento import BudgetLedger
+
+
+@dataclass
+class EngineConfig:
+    workers: int = 2
+    debounce_s: float = 0.5
+    intervalo_s: float = 2.0
+    sandbox_required: bool = False
+    sandbox_health: callable = None  # callable[()] -> bool
+
+
+@dataclass
+class EstadoTarefa:
+    id: int
+    pausada: bool = False
+    motivo_pausa: str = ""
+    rodadas: int = 0
+    parada: threading.Event = field(default_factory=threading.Event)
+
+
+class Engine:
+    """O loop fechado do ARTEX: planner acorda, emite intents, workers
+    executam, write-back acorda o planner de novo."""
+
+    def __init__(self, grafo: GrafoBlackex, cfg: EngineConfig | None = None,
+                 ledger: BudgetLedger | None = None,
+                 acoes_worker: dict | None = None) -> None:
+        self.g = grafo
+        self.cfg = cfg or EngineConfig()
+        self.planner = Planner(grafo)
+        self.worker = Worker(grafo)
+        self.ledger = ledger or BudgetLedger()
+        # acoes por nome de intent (a funcao que executa o trabalho real)
+        self.acoes = acoes_worker or {}
+        self._wake = threading.Event()
+        self._threads: list[threading.Thread] = []
+        self._estado: EstadoTarefa | None = None
+
+    def acordar(self) -> None:
+        """Wake-up: qualquer mudanca no grafo acorda o planner (debounced)."""
+        self._wake.set()
+
+    def _sandbox_ok(self) -> tuple[bool, str]:
+        if not self.cfg.sandbox_required:
+            return True, ""
+        if self.cfg.sandbox_health is None:
+            return False, "sandbox runner unavailable: task paused, no local fallback"
+        try:
+            if self.cfg.sandbox_health():
+                return True, ""
+            return False, "sandbox runner unavailable: task paused, no local fallback"
+        except Exception as e:
+            return False, f"sandbox health check failed: {e}"
+
+    def _procura_acao(self, titulo: str):
+        for chave, fn in self.acoes.items():
+            if chave.lower() in titulo.lower():
+                return fn
+        return None
+
+    def _rodada(self, estado: EstadoTarefa) -> None:
+        """Uma rodada: planner emite, workers executam, budget governa."""
+        if not self.ledger.permitido():
+            return
+        medidor = self.ledger.abrir_rodada_planner()
+        decisao = self.planner.rodada()
+        medidor.registrar(turnos=1)  # conta ANTES de fechar
+        self.ledger.fechar_rodada_planner()
+        estado.rodadas += 1
+        intents_criados = []
+        for titulo, motivo in zip(decisao.intents, decisao.motivos):
+            # 0..N intents por rodada; 0 com motivo e legitimo (padrao ARTEX)
+            ov = self.g.overview()
+            goal_aberto = next((g for g in ov["goals"] if g["estado"] == "aberto"), None)
+            iid = self.g.add_intent(goal_aberto["id"] if goal_aberto else None, titulo)
+            intents_criados.append(iid)
+        for gid, aid in decisao.prove:
+            pass  # prove_goal ja foi feito pelo planner (grafo)
+        # workers: executa os intents criados nesta rodada
+        for iid in intents_criados:
+            if not self.ledger.permitido():
+                break
+            intent = next((i for i in self.g.overview()["intents"]
+                           if i["id"] == iid), None)
+            if intent is None:
+                continue
+            fn = self._procura_acao(intent["titulo"])
+            if fn is None:
+                # sem acao registrada: o intent fica aberta para o subagente
+                continue
+            try:
+                resultado = fn(intent["titulo"])
+                self.worker.executar(iid, lambda: resultado)
+            except Exception as e:
+                self.worker.executar(iid, lambda: (_ for _ in ()).throw(e))
+        self.acordar()  # write-back acorda o planner
+
+    def rodar(self, goal_id: int, em_segundo_plano: bool = False) -> EstadoTarefa:
+        """Inicia o loop para uma tarefa (goal). Threads daemon; parar()
+        encerra."""
+        ok, motivo = self._sandbox_ok()
+        if not ok:
+            # mesmo comportamento do ARTEX: pausa a tarefa, sem fallback local
+            est = EstadoTarefa(id=goal_id, pausada=True, motivo_pausa=motivo)
+            return est
+        est = EstadoTarefa(id=goal_id)
+        self._estado = est
+        th = threading.Thread(target=self._loop, args=(est,), daemon=True)
+        self._threads.append(th)
+        th.start()
+        return est
+
+    def _loop(self, est: EstadoTarefa) -> None:
+        while not est.parada.is_set():
+            self._wake.wait(timeout=self.cfg.intervalo_s)
+            self._wake.clear()
+            if est.parada.is_set():
+                break
+            try:
+                self._rodada(est)
+            except Exception:
+                pass  # o loop nunca morre por uma rodada ruim
+            # fim natural: goals existem e todos provados (ou sem goals)
+            goals = self.g.overview()["goals"]
+            if goals and all(g["estado"] == "provado" for g in goals):
+                break
+            if not self.ledger.permitido():
+                break  # orcamento esgotado: para com o que foi provado
+
+    def parar(self) -> None:
+        if self._estado is not None:
+            self._estado.parada.set()
+        self.acordar()

@@ -94,6 +94,8 @@ _TOOL_MODULES: tuple[str, ...] = (
     "tools.blackex_evidence_tools",
     "tools.blackex_sandbox_tools",
     "tools.blackex_offensive_tools",
+    "tools.blackex_exploit_tools",
+    "tools.blackex_engine_tools",
     "tools.clarify_tool",
     "tools.close_terminal_tool",
     "tools.code_execution_tool",

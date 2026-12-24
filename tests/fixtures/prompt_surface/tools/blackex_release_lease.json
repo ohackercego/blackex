@@ -1,0 +1,18 @@
+{
+  "description": "Libera um mutation lease apos concluir a operacao.",
+  "name": "blackex_release_lease",
+  "parameters": {
+    "properties": {
+      "host": {
+        "type": "string"
+      },
+      "operacao": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "host"
+    ],
+    "type": "object"
+  }
+}

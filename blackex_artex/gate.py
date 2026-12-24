@@ -164,6 +164,14 @@ def gate(function_name: str, function_args: dict[str, Any]) -> Optional[str]:
     """
     if function_name not in _FERRAMENTAS_EXTERNO:
         return None
+    # gate de dano (ARTEX intercept): comandos em shell/sandbox
+    if function_name in ("terminal", "blackex_sbx_exec"):
+        cmd = str((function_args or {}).get("comando")
+                  or (function_args or {}).get("command") or "")
+        if cmd:
+            msg = gate_comando(cmd)
+            if msg:
+                return msg
     texto = _args_para_texto(function_name, function_args or {})
     hosts = _hosts_no_texto(texto)
     if not hosts:
@@ -171,4 +179,18 @@ def gate(function_name: str, function_args: dict[str, Any]) -> Optional[str]:
     for h in hosts:
         if not escopo_permite(h):
             return f"{RECUSA} alvo em deny no escopo: {h}"
+    return None
+
+
+def gate_comando(comando: str, operador_aprovou: bool = False) -> Optional[str]:
+    """Gate de dano (ARTEX intercept) para comandos em shell/sandbox:
+    deny destrói antes de rodar; ask pede o operador; allow libera.
+    Aplique a terminal, blackex_sbx_exec e qualquer caminho com Bash."""
+    from .intercept import veredito
+    ver, motivo = veredito(comando, operador_aprovou=operador_aprovou)
+    if ver == "deny":
+        return f"{RECUSA} comando negado pelo intercept de dano: {motivo}"
+    if ver == "ask":
+        return (f"{RECUSA} comando nao classificavel pelo intercept: {motivo}. "
+                f"Use blackex_ask_operator para escalar antes de rodar.")
     return None

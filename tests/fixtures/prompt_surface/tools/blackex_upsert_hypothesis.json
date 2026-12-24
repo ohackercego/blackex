@@ -1,0 +1,23 @@
+{
+  "description": "Hipotese do worker: provas acumulam; >=3 provas sem confirmacao = sinal de nao-convergencia para o planner reavaliar; refutada=false confirma.",
+  "name": "blackex_upsert_hypothesis",
+  "parameters": {
+    "properties": {
+      "hipotese": {
+        "type": "string"
+      },
+      "intent_id": {
+        "type": "integer"
+      },
+      "refutada": {
+        "description": "true=refuta, false=confirma, ausente=soma prova",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "intent_id",
+      "hipotese"
+    ],
+    "type": "object"
+  }
+}

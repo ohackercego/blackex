@@ -1,0 +1,21 @@
+{
+  "description": "Mutation lease por host/operacao (targets stateful): em conflito, a mensagem diz quando reconsultar — NUNCA use sleep.",
+  "name": "blackex_lease_status",
+  "parameters": {
+    "properties": {
+      "host": {
+        "type": "string"
+      },
+      "operacao": {
+        "type": "string"
+      },
+      "ttl_s": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "host"
+    ],
+    "type": "object"
+  }
+}

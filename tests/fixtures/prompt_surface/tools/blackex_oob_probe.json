@@ -1,0 +1,33 @@
+{
+  "description": "Deteccao out-of-band: token unico em vetores XXE/SSRF/cmd; consulte as evidencias depois para confirmar o callback.",
+  "name": "blackex_oob_probe",
+  "parameters": {
+    "properties": {
+      "callback_host": {
+        "type": "string"
+      },
+      "param": {
+        "enum": [
+          "xxe",
+          "ssrf",
+          "cmd"
+        ],
+        "type": "string"
+      },
+      "timeout": {
+        "type": "number"
+      },
+      "url": {
+        "type": "string"
+      },
+      "valor": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url",
+      "param"
+    ],
+    "type": "object"
+  }
+}

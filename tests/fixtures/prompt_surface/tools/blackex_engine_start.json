@@ -1,0 +1,27 @@
+{
+  "description": "Liga o loop fechado (planner acorda em mudanca do grafo; workers executam intents) para um goal. Orcamento da tarefa governa.",
+  "name": "blackex_engine_start",
+  "parameters": {
+    "properties": {
+      "goal_id": {
+        "type": "integer"
+      },
+      "segundos_max": {
+        "type": "number"
+      },
+      "steps_max": {
+        "type": "integer"
+      },
+      "tokens_max": {
+        "type": "integer"
+      },
+      "workers": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "goal_id"
+    ],
+    "type": "object"
+  }
+}
