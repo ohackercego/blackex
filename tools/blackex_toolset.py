@@ -93,11 +93,13 @@ def blackex_prove_goal(goal_id: int, achado_id: int) -> str:
         return _err(f"{type(e).__name__}: {e}")
 
 # -------------------------------------------------------------------- task
-def blackex_task(especialista: str, alvo: str, objetivo: str) -> str:
+def blackex_task(especialista: str, alvo: str, objetivo: str, parent_agent=None) -> str:
+    """parent_agent chega por kwarg do dispatcher (contrato do plugin):
+    com ele, o especialista roda como SUBAGENTE real; sem ele, executor local."""
     if not objetivo.strip():
         return _err("objetivo vazio")
     try:
-        return _runtime().tool_task(especialista, alvo, objetivo)
+        return _runtime().tool_task(especialista, alvo, objetivo, parent_agent=parent_agent)
     except Exception as e:
         return _err(f"{type(e).__name__}: {e}")
 

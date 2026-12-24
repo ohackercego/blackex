@@ -50,10 +50,14 @@ class BlackexRuntime:
         return json.dumps({"provado": ok})
 
     def tool_task(self, especialista: str, alvo: str, objetivo: str,
-                  executar: Callable[[str, str], dict] | None = None) -> str:
+                  executar: Callable[[str, str], dict] | None = None,
+                  parent_agent=None) -> str:
+        """Despacha UM especialista. Com parent_agent, o especialista e um
+        SUBAGENTE real do Blackex (delegate_task); sem agente pai, cai no
+        executor local (testes/stub)."""
         if executar is None:
-            executar = lambda a, o: {"estado": "OBSERVATIONS",
-                                     "notas": f"(stub) {especialista} em {a}"}
+            from .especialistas import construir_despachante
+            executar = construir_despachante(parent_agent)
         return json.dumps(self.orquestrador.task(especialista, alvo, objetivo, executar))
 
     def tool_opplan_add(self, titulo: str, depende_de: str = "") -> str:
