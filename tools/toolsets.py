@@ -31,6 +31,11 @@ logger = logging.getLogger(__name__)
 # (tui_gateway/server.py::_load_enabled_toolsets). HA, kanban and computer_use
 # entries are further gated by their tools' check_fns.
 _BLACKEX_CORE_TOOLS = [
+    # modelo operacional Blackex (ARTEX+Decepticon): grafos, intents,
+    # achados com PoC, RoE fail-closed, OPPLAN e despacho de especialistas
+    "blackex_overview", "blackex_add_intent", "blackex_record_fact",
+    "blackex_report_finding", "blackex_prove_goal", "blackex_task",
+    "blackex_opplan_add", "blackex_opplan_list", "blackex_scope",
     "web_search", "web_extract",
     "terminal", "process_manage",
     "read_file", "write_file", "patch", "search_files",

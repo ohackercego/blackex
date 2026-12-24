@@ -267,6 +267,14 @@ def _pre_dispatch_guards(function_name: str, function_args: dict[str, Any], skip
     # A resumed child never re-submits a call that may already have run (agent/subagents/effect_fence.py).
     if receipt := fenced_refusal(ids.session_id, function_name, function_args):
         return function_args, (receipt, "effect_fence", "fenced uncertain side effect")
+    # Blackex gate (ARTEX intercept): RoE fail-closed antes de qualquer hook
+    # e de qualquer execucao. Code-owned: nao vive em prompt nem config.
+    try:
+        from blackex_artex.gate import gate as blackex_gate
+        if block := blackex_gate(function_name, function_args):
+            return function_args, (json.dumps({"error": block}, ensure_ascii=False), "blackex_gate", block)
+    except Exception as _gate_err:  # gate indisponivel nunca abre o circuito
+        logger.debug("blackex gate error: %s", _gate_err)
     # pre_tool_call fires exactly once per execution: one invoke_hook pass yields
     # both the block message and modified args. skip=True: caller already fired it.
     if not skip_pre_tool_call_hook:
