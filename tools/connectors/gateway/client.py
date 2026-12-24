@@ -168,7 +168,7 @@ class _Attempts:
     def concluded(self, settled: bool) -> None:
         """The latest transmission's failure answer was read whole and ends the request. Unless it
         *settled* the call (:func:`~tools.connectors.gateway.wire.failure_settles_call`), it says only
-        that no upstream outcome reached Hermes (a 504, a ``PROVIDER_TIMEOUT``, a redirect): the call
+        that no upstream outcome reached Blackex (a 504, a ``PROVIDER_TIMEOUT``, a redirect): the call
         may have run, as if that answer had been lost."""
         if not settled:
             self.maybe_ran = True
@@ -798,7 +798,7 @@ class ConnectorClient:
         headers.update(connector_headers(self._call))
         headers["Content-Type"] = "application/json"
         if _is_execute(url):
-            headers["x-hermes-file-delivery"] = "1"
+            headers["x-blackex-file-delivery"] = "1"
         if idempotency_key:
             headers["x-idempotency-key"] = idempotency_key
         return headers
@@ -809,11 +809,11 @@ def return_to_args(*, op: Optional[str] = None) -> dict[str, Any]:
     can send the browser back to the app that asked for the connection.
 
     Only the desktop registers a URL scheme for that return, so every other surface sends neither
-    field and keeps the vendor's own done page. The dev build registers ``hermes-dev://`` instead, and
-    announces itself to its backend with ``HERMES_DESKTOP_DEV_SERVER``."""
+    field and keeps the vendor's own done page. The dev build registers ``blackex-dev://`` instead, and
+    announces itself to its backend with ``BLACKEX_DESKTOP_DEV_SERVER``."""
     if session_platform() != "desktop":
         return {}
-    target = "hermes-desktop-dev" if os.environ.get("HERMES_DESKTOP_DEV_SERVER") else "hermes-desktop"
+    target = "blackex-desktop-dev" if os.environ.get("BLACKEX_DESKTOP_DEV_SERVER") else "blackex-desktop"
     return {"return_to": target, "op": op} if op else {"return_to": target}
 
 

@@ -1,8 +1,8 @@
 """Text of the gateway's systemd unit, and the ``[Service]`` keys that text can hold.
 
-``generate_systemd_unit`` (``hermes_cli.gateway``) resolves every value; ``render_systemd_unit`` lays
+``generate_systemd_unit`` (``blackex_cli.gateway``) resolves every value; ``render_systemd_unit`` lays
 them out. ``generated_service_keys`` renders a reference system unit with every optional block present,
-so the set of keys Hermes writes is read from the renderer itself. ``unit_service_user`` and
+so the set of keys Blackex writes is read from the renderer itself. ``unit_service_user`` and
 ``installed_unit_account`` read the account an installed unit runs as, the way systemd reads its file.
 """
 
@@ -35,8 +35,8 @@ class UnitText:
     working_dir: str
     extra_env: str  # ``Environment=`` lines after HOME/USER/LOGNAME
     path: str
-    hermes_home: str
-    bundled_env: str  # ``Environment=`` lines after HERMES_SUPERVISED_CHILD
+    blackex_home: str
+    bundled_env: str  # ``Environment=`` lines after BLACKEX_SUPERVISED_CHILD
     restart_code: int
     fatal_code: int
     exec_stop: str
@@ -70,8 +70,8 @@ Type={systemd_type}
 WorkingDirectory={u.working_dir}
 {env_lines}{u.extra_env}Environment="PATH={u.path}"
 
-Environment="HERMES_HOME={u.hermes_home}"
-Environment="HERMES_SUPERVISED_CHILD=1"
+Environment="BLACKEX_HOME={u.blackex_home}"
+Environment="BLACKEX_SUPERVISED_CHILD=1"
 {u.bundled_env}Restart=always
 RestartSec=5
 RestartForceExitStatus={u.restart_code}
@@ -94,29 +94,29 @@ WantedBy={"multi-user.target" if u.identity else "default.target"}
 def repair_command_prefix(unit_path: Path) -> str | None:
     """Keep a non-default unit selected when sudo clears the environment. None unless *unit_path* is
     exactly the unit this process selects (checked first: a default name elsewhere is another unit)."""
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
 
     if unit_path != gw.get_systemd_unit_path(system=True):
         return None
-    if unit_path.name == "hermes-gateway.service":
+    if unit_path.name == "blackex-gateway.service":
         return "sudo"
-    return shlex.join(("sudo", "env", f"HERMES_HOME={gw.get_hermes_home().resolve()}"))
+    return shlex.join(("sudo", "env", f"BLACKEX_HOME={gw.get_blackex_home().resolve()}"))
 
 
 def repair_command(unit_path: Path, *args: str) -> str | None:
-    """``hermes gateway <args>`` as root for *unit_path* (``repair_command_prefix``); None when this
+    """``blackex gateway <args>`` as root for *unit_path* (``repair_command_prefix``); None when this
     process does not select that unit."""
     prefix = repair_command_prefix(unit_path)
-    return None if prefix is None else f"{prefix} {shlex.join(('hermes', 'gateway', *args))}"
+    return None if prefix is None else f"{prefix} {shlex.join(('blackex', 'gateway', *args))}"
 
 
 @functools.cache
 def generated_service_keys() -> frozenset[str]:
-    """Every ``[Service]`` key a Hermes system unit can carry: a reference unit with an account, a
-    watchdog and the optional environment blocks, plus the directives older Hermes releases wrote
+    """Every ``[Service]`` key a Blackex system unit can carry: a reference unit with an account, a
+    watchdog and the optional environment blocks, plus the directives older Blackex releases wrote
     (``_SYSTEMD_OPTIONAL_DIRECTIVES``)."""
-    from hermes_cli.gateway import _SYSTEMD_OPTIONAL_DIRECTIVES
-    from hermes_cli.gateway_bundled_env import systemd_env_line
+    from blackex_cli.gateway import _SYSTEMD_OPTIONAL_DIRECTIVES
+    from blackex_cli.gateway_bundled_env import systemd_env_line
 
     env = systemd_env_line("REFERENCE", "1")
     text = render_systemd_unit(UnitText("", SystemIdentity("u", "g", "/h", 1), 1, "/x", "/w", env, "/p", "/h", env,
@@ -161,7 +161,7 @@ def unit_service_user(unit_path: Path) -> tuple[bool, str | None]:
     escapes or ``%`` specifiers in the value), ``DynamicUser=`` other than a clean false (systemd then
     allocates the account, named by ``User=`` or the unit, or uses a static one of that name if it
     exists at start: no static account is known here), or no ``User=`` in a ``[Service]`` that is not
-    one Hermes writes: a line ending in a backslash (a continuation could hide one), or any key outside
+    one Blackex writes: a line ending in a backslash (a continuation could hide one), or any key outside
     ``generated_service_keys()`` other than a clean-false ``DynamicUser=``/``PrivateUsers=`` (hand-added
     keys such as ``PrivateUsers=managed`` can run it as another host uid). The account is then unknown
     rather than root. *hint* is an uninterpretable ``User=`` value without surrounding quotes, or None."""
@@ -211,7 +211,7 @@ def _passwd(account: str):
     there is none. One lookup per account per service operation, shared by every consumer below."""
     import pwd  # windows-footgun: ok — system units are Linux systemd only
 
-    from hermes_cli import gateway_service_owner as owner
+    from blackex_cli import gateway_service_owner as owner
     operation = owner._operation.get()
     memo = vars(operation).setdefault("account_identities", {}) if operation is not None else {}
     if account not in memo:
@@ -256,7 +256,7 @@ def resolved_unit_account(unit_path: Path) -> tuple[str, int] | None:
     ``account_identity``: a numeric ``User=`` stays numeric), for comparing or regenerating the unit. None
     when the account is unknown, has no entry here (a retired name, a bare uid) or its primary group has
     none (``Group=`` cannot be rendered): such a unit is kept as installed, never regenerated."""
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     if (account := installed_unit_account(unit_path)) is None:
         return None
     try:

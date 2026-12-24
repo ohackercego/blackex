@@ -1,4 +1,4 @@
-"""``hermes profile import`` recreates the symlinks ``hermes profile export`` keeps (#149830).
+"""``blackex profile import`` recreates the symlinks ``blackex profile export`` keeps (#149830).
 
 Export stages with ``copytree(symlinks=True)``, so a profile with a link (the LSP bundle links
 under ``lsp/bin``) used to export fine and then fail to import. Import now recreates links that
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.archive_safe import safe_extract_targz
+from blackex_cli.archive_safe import safe_extract_targz
 
 D, F, L, H = tarfile.DIRTYPE, tarfile.REGTYPE, tarfile.SYMTYPE, tarfile.LNKTYPE
 
@@ -35,11 +35,11 @@ def _write_archive(path: Path, entries: list[tuple[str, int, object]]) -> Path:
 
 @pytest.mark.require_symlinks
 def test_exported_profile_with_symlinks_imports_with_the_links_kept(tmp_path, monkeypatch):
-    from hermes_cli.profiles import export_profile, import_profile
+    from blackex_cli.profiles import export_profile, import_profile
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    home = tmp_path / ".blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     src = home / "profiles" / "rlink"
     (src / "lsp" / "bin").mkdir(parents=True)
     (src / "plugins" / "eng").mkdir(parents=True)
@@ -99,10 +99,10 @@ def test_a_link_that_could_reach_outside_the_root_is_refused(tmp_path, entries):
 @pytest.mark.require_symlinks
 @pytest.mark.platforms("posix")  # file modes
 def test_imported_env_link_becomes_an_owner_only_file(tmp_path, monkeypatch):
-    from hermes_cli.profiles import import_profile
+    from blackex_cli.profiles import import_profile
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     archive = tmp_path / "p.tar.gz"
     with tarfile.open(archive, "w:gz") as tf:
         info = tarfile.TarInfo("p/keys.txt")

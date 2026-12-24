@@ -1,4 +1,4 @@
-"""Public Python declarations for Hermes plugins."""
+"""Public Python declarations for Blackex plugins."""
 
 from . import terminal
 from .commands import CliArgument, CliContext, CliResult, CliUI
@@ -70,7 +70,7 @@ from .services import (
 )
 
 API_VERSION: str = "0.1.0-beta"
-"""Version of the Python plugin API, independent of the Hermes release and plugin manifest version."""
+"""Version of the Python plugin API, independent of the Blackex release and plugin manifest version."""
 
 __all__ = [
     "API_VERSION",

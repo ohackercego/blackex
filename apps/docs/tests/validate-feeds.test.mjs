@@ -8,7 +8,7 @@ import { publicationIndex, readSkillsIndex } from '../scripts/prepare-catalogs.m
 
 const fetchedAt = new Date().toISOString();
 // The published feed is a copy of this file, so the real list must satisfy the publishing gate.
-const shippedRevocations = path.resolve(import.meta.dirname, '../../../hermes_cli/data/revoked-skills.json');
+const shippedRevocations = path.resolve(import.meta.dirname, '../../../blackex_cli/data/revoked-skills.json');
 const plugins = [
   { name: 'alpha', repo: 'https://github.com/acme/alpha', sha: '0'.repeat(40), category: 'memory', tier: 'official' },
   { name: 'beta', repo: 'https://github.com/acme/beta', sha: '1'.repeat(40), category: 'tools', tier: 'community' },
@@ -29,7 +29,7 @@ test('reused indexes drop retired sources without refreshing timestamps or losin
 });
 
 test('readSkillsIndex accepts a UTF-8 BOM-prefixed snapshot matching validate_deploy_index.py', (t) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'hermes-index-bom-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'blackex-index-bom-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'skills-index.json');
   writeFileSync(file, `\uFEFF${JSON.stringify(index)}`, 'utf8');
@@ -97,7 +97,7 @@ const validFeeds = () => ({
   },
   'plugin-catalog.json': { entries: plugins.map(({ name, repo, sha }) => ({ name, repo, sha })), removed: [{ name: 'gone' }] },
   'plugin-stars.json': { fetched_at: fetchedAt, stars: { 'acme/alpha': 3 } },
-  'automation-blueprints-index.json': [{ key: 'digest', title: 'Digest', command: '/jobs add digest', appUrl: 'hermes://x' }],
+  'automation-blueprints-index.json': [{ key: 'digest', title: 'Digest', command: '/jobs add digest', appUrl: 'blackex://x' }],
   'model-catalog.json': { version: 1, providers: { openrouter: { models: [{ id: 'org/model' }] } } },
   'revoked-skills.json': JSON.parse(readFileSync(shippedRevocations, 'utf8')),
 });
@@ -164,7 +164,7 @@ const corruptions = {
 };
 
 function writeFeeds(t, mutate = () => {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'hermes-feeds-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'blackex-feeds-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const feeds = validFeeds();
   const raw = mutate(feeds) ?? {};

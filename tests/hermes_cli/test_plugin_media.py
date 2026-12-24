@@ -13,8 +13,8 @@ from agent.runtime_scope import bind_state, scope_for_profile
 from agent.secret_scope import get_secret
 from agent.transcription_provider import TranscriptionProvider
 from agent.tts_provider import TTSProvider
-from hermes_cli import plugins
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tests.tools.test_vision_native_fast_path import _TINY_PNG
 from tools.registry import registry
 

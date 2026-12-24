@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
-import { JsonRpcGatewayError } from '@hermes/shared'
+import { JsonRpcGatewayError } from '@blackex/shared'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type * as HermesModule from '@/hermes'
-import type { ProfileInfo, SessionInfo } from '@/types/hermes'
+import type * as BlackexModule from '@/blackex'
+import type { ProfileInfo, SessionInfo } from '@/types/blackex'
 
 const getSessionMock = vi.fn<(id: string, profile?: null | string) => Promise<SessionInfo>>()
 
-vi.mock('@/hermes', async importOriginal => {
-  const actual = await importOriginal<typeof HermesModule>()
+vi.mock('@/blackex', async importOriginal => {
+  const actual = await importOriginal<typeof BlackexModule>()
 
   return {
     ...actual,
@@ -42,7 +42,7 @@ const notFound = () => new Error('404: {"detail":"Session not found"}')
 
 beforeAll(() => {
   ;(globalThis as { window?: unknown }).window ??= {}
-  ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = {}
+  ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = {}
 })
 
 beforeEach(() => {

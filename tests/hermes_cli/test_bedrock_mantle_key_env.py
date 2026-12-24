@@ -11,10 +11,10 @@ runtime resolver then makes of it.
 
 import os
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-import hermes_cli.runtime_provider as rp
-from hermes_cli.model_setup_flows_bedrock import _model_flow_bedrock_api_key
+import blackex_cli.runtime_provider as rp
+from blackex_cli.model_setup_flows_bedrock import _model_flow_bedrock_api_key
 
 
 REGION = "us-east-1"
@@ -23,7 +23,7 @@ TOKEN = "test-bedrock-bearer-token"
 
 def _run_wizard(monkeypatch, selected="openai.gpt-5.6-terra"):
     """Drive the real setup flow non-interactively and return the saved config."""
-    import hermes_cli.auth as auth_mod
+    import blackex_cli.auth as auth_mod
 
     monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", TOKEN)
     monkeypatch.setattr(
@@ -34,15 +34,15 @@ def _run_wizard(monkeypatch, selected="openai.gpt-5.6-terra"):
 
     _model_flow_bedrock_api_key({}, REGION)
 
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    return get_hermes_home(), yaml.safe_load(
-        (get_hermes_home() / "config.yaml").read_text(encoding="utf-8")
+    return get_blackex_home(), yaml.safe_load(
+        (get_blackex_home() / "config.yaml").read_text(encoding="utf-8")
     )
 
 
 def test_wizard_reports_source_without_printing_key_prefix(monkeypatch, capsys):
-    monkeypatch.setattr("hermes_cli.env_loader.get_secret_source", lambda name: "bitwarden")
+    monkeypatch.setattr("blackex_cli.env_loader.get_secret_source", lambda name: "bitwarden")
     _run_wizard(monkeypatch)
 
     out = capsys.readouterr().out

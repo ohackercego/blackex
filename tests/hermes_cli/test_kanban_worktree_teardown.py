@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import kanban_db as kb
-from hermes_cli import kanban_db_workspace as kbw
-from hermes_cli import kanban_db_connect as kbc
+from blackex_cli import kanban_db as kb
+from blackex_cli import kanban_db_workspace as kbw
+from blackex_cli import kanban_db_connect as kbc
 
 
 def _git(*args: str, cwd: str | None = None) -> str:
@@ -44,9 +44,9 @@ def _git(*args: str, cwd: str | None = None) -> str:
 
 @pytest.fixture
 def kanban_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     kb.init_db()
     return home
@@ -195,7 +195,7 @@ def test_tree_dirtied_between_check_and_removal_preserved(
     (wt / "late-wip.txt").write_text("dirtied after the check\n", encoding="utf-8")
     # Pre-check lies (as if the file appeared just after it ran) — real git
     # must still refuse the removal.
-    from hermes_cli import worktree_ops
+    from blackex_cli import worktree_ops
 
     monkeypatch.setattr(worktree_ops, "_worktree_is_dirty", lambda _p, *_a, **_k: False)
     kbw._cleanup_worktree_workspace("t_gggg7777", str(wt))
@@ -250,7 +250,7 @@ def test_complete_task_keeps_nested_repository_work_until_it_is_gone(
     """``git status`` skips ignored paths, so a task tree holding a subagent's kept worktree
     (or any repository in an ignored directory) read as clean and completion deleted both."""
     from agent.subagents.worktree import create_subagent_worktree, finalize_subagent_worktree
-    from hermes_cli.worktree_ops import _prune_stale_worktrees
+    from blackex_cli.worktree_ops import _prune_stale_worktrees
 
     (kanban_home / "config.yaml").write_text("worktrees:\n  archive_dirty: false\n", encoding="utf-8")
     (repo / ".gitignore").write_text(".worktrees/\n", encoding="utf-8")

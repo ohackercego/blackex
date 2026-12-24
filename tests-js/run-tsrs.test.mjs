@@ -161,7 +161,7 @@ describe('run-tsrs.mjs typechecker selection', () => {
     const clean = typecheck(launcher, project)
     expect(clean.status, clean.output).toBe(0)
     // The clean run left incremental build info; the next run must still see the new error.
-    const buildInfo = path.join(path.dirname(path.dirname(path.dirname(launcher))), 'node_modules', '.cache', 'hermes-tsbuildinfo')
+    const buildInfo = path.join(path.dirname(path.dirname(path.dirname(launcher))), 'node_modules', '.cache', 'blackex-tsbuildinfo')
     expect(readdirSync(buildInfo)).toHaveLength(1)
 
     writeFileSync(path.join(project, 'sample.ts'), TYPE_ERROR)

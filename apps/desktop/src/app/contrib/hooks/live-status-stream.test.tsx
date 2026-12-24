@@ -1,4 +1,4 @@
-import { type GatewayEvent, JsonRpcGatewayError } from '@hermes/shared'
+import { type GatewayEvent, JsonRpcGatewayError } from '@blackex/shared'
 import { QueryClient } from '@tanstack/react-query'
 import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { useRef } from 'react'
@@ -101,7 +101,7 @@ function setup(profile = 'default') {
       ...cache,
       queryClient,
       hydrateFromStoredSession: noop,
-      refreshHermesConfig: noop,
+      refreshBlackexConfig: noop,
       refreshSessions: noop
     })
     return { cache, stream }
@@ -183,7 +183,7 @@ async function mountBackgroundSync(
       refreshActiveTranscript: noop,
       refreshCronJobs: noop,
       refreshCurrentModel: noop,
-      refreshHermesConfig: noop,
+      refreshBlackexConfig: noop,
       refreshMessagingSessions: noop,
       refreshSessions: noop,
       requestGateway,
@@ -420,7 +420,7 @@ it.each([
     params.profile === 'work' ? work : { sessions: [] }
   )
   const asked = () => request.mock.calls.filter(([, params]) => params.profile === 'work').length
-  vi.stubGlobal('hermesDesktop', { getConnectionFor: async () => ({ sharedRemote: true }) })
+  vi.stubGlobal('blackexDesktop', { getConnectionFor: async () => ({ sharedRemote: true }) })
   act(() => {
     setPrimaryGateway({ connectionState: 'open', request } as never, 'default')
     setPrimaryGatewayConnectionId('homelab', 'remote')
@@ -490,7 +490,7 @@ it.each([
     if (connectionId === 'local' && method === 'session.active_list') {
       return own()
     }
-    throw new Error('Hermes gateway unavailable')
+    throw new Error('Blackex gateway unavailable')
   })
 
   await mountBackgroundSync(cache, { activeConnectionId: 'local' })
@@ -588,7 +588,7 @@ it('ignores a late answer about a turn the next reconnect parked', async () => {
     if (connectionId === 'local' && method === 'session.active_list') {
       return new Promise(resolve => answers.push(resolve))
     }
-    throw new Error('Hermes gateway unavailable')
+    throw new Error('Blackex gateway unavailable')
   })
   await mountBackgroundSync(cache, { activeConnectionId: 'local' })
   expect(answers).toHaveLength(1)

@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $apiRequestScope } from '@/api/client'
-import type * as HermesApi from '@/hermes'
-import { getSkills, type SkillInfo } from '@/hermes'
+import type * as BlackexApi from '@/blackex'
+import { getSkills, type SkillInfo } from '@/blackex'
 
 import { bindDesktopMetrics, captureDesktopMetricsGate, resetDesktopMetricsForTests } from './desktop-metrics'
 import {
@@ -15,8 +15,8 @@ import {
 import { createdSkillCount, noteSkillManageComplete } from './ia-sticking'
 import { $shellChoice } from './shell-variant'
 
-vi.mock('@/hermes', async importOriginal => ({
-  ...(await importOriginal<typeof HermesApi>()),
+vi.mock('@/blackex', async importOriginal => ({
+  ...(await importOriginal<typeof BlackexApi>()),
   getSkills: vi.fn()
 }))
 
@@ -55,7 +55,7 @@ afterEach(() => {
   vi.mocked(getSkills).mockReset()
 })
 
-describe('the first skill Hermes saved', () => {
+describe('the first skill Blackex saved', () => {
   it('reads what a skill_manage call created: a single create or a batch’s created rows, never a staged one', () => {
     expect(createdSkillCount({ action: 'create', name: 'a' }, created)).toBe(1)
     expect(createdSkillCount({ action: 'patch', name: 'a' }, created)).toBe(0)

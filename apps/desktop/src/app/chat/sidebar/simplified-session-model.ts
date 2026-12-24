@@ -1,5 +1,5 @@
 import { ambientOwnerConnectionId } from '@/api/client'
-import type { SessionInfo } from '@/hermes'
+import type { SessionInfo } from '@/blackex'
 import { sessionPinId } from '@/store/session'
 
 import { sessionOwnerKey } from './simplified-session-identity'

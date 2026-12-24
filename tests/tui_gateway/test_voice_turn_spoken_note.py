@@ -10,7 +10,7 @@ import pytest
 
 from agent.voice_turn_route import VOICE_TURN_NOTE
 from run_agent import AIAgent
-from tests.fakes.fake_llm_provider import FakeLLMServer, Text, write_hermes_home
+from tests.fakes.fake_llm_provider import FakeLLMServer, Text, write_blackex_home
 from tests.tui_gateway import test_tui_gateway_server as _base
 from tests.waiting import wait_until
 from tui_gateway import server
@@ -28,8 +28,8 @@ def _wait_until_idle(session: dict) -> None:
 @pytest.mark.parametrize("voice_first", [True, False])
 def test_only_the_voice_turn_carries_the_spoken_reply_note(tmp_path, monkeypatch, voice_first):
     with FakeLLMServer([Text("one"), Text("two")]) as llm:
-        home = write_hermes_home(tmp_path / ".hermes", llm.base_url)
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        home = write_blackex_home(tmp_path / ".blackex", llm.base_url)
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         agent = AIAgent(
             model="fake-model", provider="custom", base_url=llm.base_url, api_key="sk-fake-e2e",
             quiet_mode=True, skip_context_files=True, skip_memory=True, enabled_toolsets=["memory"],
@@ -57,10 +57,10 @@ def test_live_voice_delegation_runs_reasoning_off_on_the_session_model(tmp_path,
     """``prompt.submit`` with ``surface: voice-live`` (a GPT-Live/Grok/Gemini delegation) sends the
     voice effort on the session's own model; the next typed submit sends the session's effort."""
     with FakeLLMServer([Text("one"), Text("two")]) as llm, FakeLLMServer([]) as voice:
-        home = write_hermes_home(tmp_path / ".hermes", llm.base_url, extra_config=(
+        home = write_blackex_home(tmp_path / ".blackex", llm.base_url, extra_config=(
             "auxiliary:\n  voice_chat:\n    provider: custom\n"
             f"    base_url: {voice.base_url}\n    model: voice-model\n    api_key: sk-fake-voice\n"))
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         agent = AIAgent(
             model="fake-model", provider="custom", base_url=llm.base_url, api_key="sk-fake-e2e",
             reasoning_config={"enabled": True, "effort": "high"},

@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from cli import HermesCLI
+from cli import BlackexCLI
 from agent.completion_notices.rendering import (
     PROCESS_COMPLETE_DISPLAY_KIND, format_process_notification, process_completion_display_text)
 from tui_gateway import server
@@ -26,7 +26,7 @@ def test_drain_honors_background_process_notifications_off(monkeypatch, mode, ex
     turn, #123114); every other documented mode keeps injecting, and the durable claim/ack chain
     runs in all modes so an ``off`` session never leaves pending rows to replay on restart."""
     events = [_event("proc_off", 0)]
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id = "display-session"
     cli._pending_input = queue.Queue()
     monkeypatch.setattr("terminal_backends.process_registry.process_registry", _registry(events))
@@ -47,7 +47,7 @@ def test_off_mutes_process_wakes_but_subagent_results_still_land(monkeypatch):
     delegation = {"type": "async_delegation", "delegation_id": "d1", "session_key": "display-session",
                   "results": [{"status": "completed", "summary": "done", "goal": "audit"}]}
     events = [_event("proc_a", 0), {**_event("proc_b", 0), "type": "heartbeat", "seq": 1, "output": "line"}, delegation]
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id = "display-session"
     cli._pending_input = queue.Queue()
     monkeypatch.setattr("terminal_backends.process_registry.process_registry", _registry(events))
@@ -66,7 +66,7 @@ def test_heartbeat_wake_paints_one_line_and_persists_hidden(monkeypatch):
     from agent.completion_notices.rendering import HEARTBEAT_DISPLAY_KIND, heartbeat_display_text
     beat = {**_event("proc_hb", None), "type": "heartbeat", "seq": 3, "elapsed": 422, "interval": 60,
             "output": "web tsc=0\nSECRET_OUTPUT_LINE"}
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id = "display-session"
     cli._pending_input = queue.Queue()
     monkeypatch.setattr("terminal_backends.process_registry.process_registry", _registry([beat]))
@@ -82,7 +82,7 @@ def test_heartbeat_wake_paints_one_line_and_persists_hidden(monkeypatch):
 def test_process_completion_display_keeps_payload_separate_across_surfaces(monkeypatch, capsys, tmp_path):
     events = [_event("proc_1", 0)]
     payload = format_process_notification(events[0])
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id = "display-session"
     cli._pending_input = queue.Queue()
     registry = _registry(events)
@@ -111,7 +111,7 @@ def test_process_completion_display_keeps_payload_separate_across_surfaces(monke
     assert staged["display_kind"] == PROCESS_COMPLETE_DISPLAY_KIND
     assert staged["display_metadata"]["display_text"] == expected
 
-    from hermes_cli.cli_agent_setup_mixin import _collect_resume_entries
+    from blackex_cli.cli_agent_setup_mixin import _collect_resume_entries
     entries, _, _ = _collect_resume_entries(cli.conversation_history, {}, lambda text: text)
     assert entries == [("event", expected)]
 
@@ -136,7 +136,7 @@ def test_hook_wake_lands_titled_even_when_process_notifications_are_off(monkeypa
     from agent.completion_notices.rendering import hook_wake_display_text
     wake = {"type": "hook_wake", "event_id": "e1", "session_id": "hook_e1", "session_key": "display-session",
             "command": "agent-bus ready", "hook_event": "post_llm_call", "output": "ping from lex", "elapsed": 60}
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id = "display-session"
     cli._pending_input = queue.Queue()
     monkeypatch.setattr("terminal_backends.process_registry.process_registry", _registry([_event("proc_a", 0), wake]))
@@ -167,7 +167,7 @@ def test_a_single_watch_match_is_declared_a_notice_on_the_tui_and_cli_paths(monk
     assert [(kw["display_kind"], kw["display_metadata"]) for kw in submitted] == [
         ("internal_notification", {"presentation": "notice"})]
 
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id = "display-session"
     cli._pending_input = queue.Queue()
     monkeypatch.setattr("terminal_backends.process_registry.process_registry", _registry([match]))

@@ -1,10 +1,10 @@
-import { agentUserDeviceMode, type UserDeviceState } from '@hermes/shared'
+import { agentUserDeviceMode, type UserDeviceState } from '@blackex/shared'
 import { useStore } from '@nanostores/react'
 import { useEffect } from 'react'
 
 import { reachesOtherMachine } from '@/api/client'
 import { Switch } from '@/components/ui/switch'
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { useI18n } from '@/i18n'
 import { AlertCircle } from '@/lib/icons'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
@@ -27,7 +27,7 @@ import { LightToolsSetting } from './light-tools-setting'
 
 /** A registry connection other than This device is another machine; so is a primary configured
  *  without a registry entry (an env-set remote URL), whose agents are spelled `local` too. */
-function agentOnAnotherMachine(owner: AgentRouteOwner, primary: HermesConnection | null): boolean {
+function agentOnAnotherMachine(owner: AgentRouteOwner, primary: BlackexConnection | null): boolean {
   if (agentMachine(owner.connectionId) !== 'local') {
     return true
   }
@@ -183,7 +183,7 @@ export function UserDeviceSwitch({
 
 /**
  * Agent settings ▸ Safety ▸ This computer: whether THIS agent, running on another machine (remote, SSH,
- * Hermes Cloud), may act on this computer. Desktop asks on first use; Light requires an explicit opt-in
+ * Blackex Cloud), may act on this computer. Desktop asks on first use; Light requires an explicit opt-in
  * here. Once On, the agent's own command approvals still apply. Electron only, and only for an
  * agent on another machine: one on this computer already acts here, and the Webapp has no bridge.
  */

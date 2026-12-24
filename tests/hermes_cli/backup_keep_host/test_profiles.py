@@ -10,11 +10,11 @@ from .helpers import _backup, _import, _run, _undo_point, _write
 @pytest.mark.parametrize("nested", [False, True])
 @pytest.mark.parametrize("failed", [False, True])
 def test_undo_owns_only_published_profile_identities(tmp_path, monkeypatch, nested, failed):
-    from hermes_cli import backup
-    from hermes_constants import named_profile_has_identity, named_profile_is_deleted
+    from blackex_cli import backup
+    from blackex_constants import named_profile_has_identity, named_profile_is_deleted
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     dst = root / "profiles/coder" if nested else root
     _write(root, "config.yaml", "display: {skin: mono}\n")
     _write(dst, "config.yaml", "display: {skin: mono}\n")
@@ -59,7 +59,7 @@ def test_old_undo_keeps_and_reports_profiles_without_ownership(homes, monkeypatc
 
 def test_undo_under_a_named_profile_preserves_the_install_profile_of_the_same_name(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    root, src = tmp_path / ".hermes", tmp_path / "src"
+    root, src = tmp_path / ".blackex", tmp_path / "src"
     coder, writer = root / "profiles/coder", root / "profiles/writer"
     for home in (root, coder, writer):
         _write(home, "config.yaml", "model:\n  provider: nous\n")
@@ -80,7 +80,7 @@ def test_undo_under_a_named_profile_preserves_the_install_profile_of_the_same_na
 
 @pytest.mark.parametrize("messaging_off", [True, False])
 def test_a_profile_transferred_again_after_its_undo_is_served(homes, monkeypatch, messaging_off):
-    from hermes_cli.profiles import profiles_to_serve
+    from blackex_cli.profiles import profiles_to_serve
     src, dst, tmp = homes
     _write(src, "profiles/writer/config.yaml", "platforms:\n  telegram:\n    enabled: true\n")
     _write(src, "profiles/writer/.env", "TELEGRAM_BOT_TOKEN=WRITER-TG\n")
@@ -111,7 +111,7 @@ def test_keep_host_refuses_a_linked_tombstone_directory(homes, monkeypatch):
 def test_a_transfer_refuses_a_profile_whose_delete_did_not_finish(homes, monkeypatch):
     """As ``profile create`` does: a profile still being deleted (or whose delete was interrupted) is
     not brought back, or the delete's rmtree removes what the transfer just restored."""
-    from hermes_constants import mark_named_profile_deleted, named_profile_delete_incomplete
+    from blackex_constants import mark_named_profile_deleted, named_profile_delete_incomplete
 
     src, dst, tmp = homes
     _write(src, "profiles/writer/config.yaml", "display:\n  skin: mono\n")
@@ -131,9 +131,9 @@ def test_a_transfer_refuses_a_profile_whose_delete_did_not_finish(homes, monkeyp
 def test_a_retry_after_a_restore_that_did_not_finish_brings_the_profile_back(homes, monkeypatch):
     """A transfer that fails after reviving a retired profile leaves no record that a retry would
     read as an interrupted delete: Retry finishes it, and the profile is served."""
-    from hermes_cli.backup_keep_host import policy as keep_host
-    from hermes_cli.profiles import profiles_to_serve
-    from hermes_constants import mark_named_profile_deleted
+    from blackex_cli.backup_keep_host import policy as keep_host
+    from blackex_cli.profiles import profiles_to_serve
+    from blackex_constants import mark_named_profile_deleted
 
     src, dst, tmp = homes
     _write(src, "profiles/writer/config.yaml", "display:\n  skin: mono\n")
@@ -164,8 +164,8 @@ def test_a_retry_after_a_restore_that_did_not_finish_brings_the_profile_back(hom
 def test_a_delete_that_starts_while_the_undo_point_is_taken_refuses_the_transfer(homes, monkeypatch):
     """The finished-delete record is checked again right before it is cleared: a delete that began
     after the first check is never cleared over, so its rmtree cannot remove the restored profile."""
-    from hermes_cli.backup_keep_host import policy as keep_host
-    from hermes_constants import mark_named_profile_deleted, named_profile_delete_incomplete
+    from blackex_cli.backup_keep_host import policy as keep_host
+    from blackex_constants import mark_named_profile_deleted, named_profile_delete_incomplete
 
     src, dst, tmp = homes
     _write(src, "profiles/writer/config.yaml", "display:\n  skin: mono\n")
@@ -190,8 +190,8 @@ def test_a_delete_that_starts_while_the_undo_point_is_taken_refuses_the_transfer
 def test_a_delete_that_starts_after_the_last_check_keeps_its_record(homes, monkeypatch):
     """A live profile has no record to clear, so the transfer never unlinks one: a delete that
     marks it right after the transfer's last check keeps its record, and the profile stays retired."""
-    from hermes_cli.backup_keep_host import policy as keep_host
-    from hermes_constants import mark_named_profile_deleted, named_profile_delete_incomplete
+    from blackex_cli.backup_keep_host import policy as keep_host
+    from blackex_constants import mark_named_profile_deleted, named_profile_delete_incomplete
 
     src, dst, tmp = homes
     _write(src, "profiles/writer/config.yaml", "display:\n  skin: mono\n")

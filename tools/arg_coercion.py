@@ -165,7 +165,7 @@ def _normalize_json_strings_for_schema(
     ``keep_strings`` (strict tools) also leaves a string alone when a union accepts both.
     Returns the same object when nothing changed (identity = cheap no-op check).
 
-    Ported from cline/cline#11803, adapted to hermes-agent's coercion layer.
+    Ported from cline/cline#11803, adapted to blackex's coercion layer.
     """
     if not isinstance(schema, dict):
         return value

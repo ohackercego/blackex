@@ -1,4 +1,4 @@
-"""Contracts for Hermes' shared YAML reader and writer."""
+"""Contracts for Blackex' shared YAML reader and writer."""
 
 import gc
 import io
@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from utils import fast_safe_load
 
 

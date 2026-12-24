@@ -7,14 +7,14 @@ description: "Expose a plugin catalog in Skills with provider-owned consent and 
 # Plugin-served skill catalogs
 
 :::info[Outside the current Python SDK]
-`hermes_sdk` does not cover `ctx.register_skill_catalog`. A plugin that needs it stays on this native API, which is not deprecated. For other new Python plugins, use the [Python SDK](./plugins/sdk-guide.md).
+`blackex_sdk` does not cover `ctx.register_skill_catalog`. A plugin that needs it stays on this native API, which is not deprecated. For other new Python plugins, use the [Python SDK](./plugins/sdk-guide.md).
 :::
 
 :::caution[Experimental]
 `ctx.register_skill_catalog` and `SkillCatalogProvider` are experimental, including their wire fields. Registration can return `None`. Both in-process plugins and `plugins.isolation: host` are supported.
 :::
 
-Declare `skills.catalog` in `plugin.yaml` and obtain its ordinary operator grant. Subclass `hermes_cli.skill_catalog.SkillCatalogProvider` with literal `name`, `label` and `implementation_revision` strings, then call `ctx.register_skill_catalog(provider)`. Registration publishes only after a successful plugin load and disappears on unload.
+Declare `skills.catalog` in `plugin.yaml` and obtain its ordinary operator grant. Subclass `blackex_cli.skill_catalog.SkillCatalogProvider` with literal `name`, `label` and `implementation_revision` strings, then call `ctx.register_skill_catalog(provider)`. Registration publishes only after a successful plugin load and disappears on unload.
 
 ## Synchronous methods
 
@@ -56,7 +56,7 @@ Provider identifiers never enter the public bundle installer. With no catalog co
 
 ## Skill-local provenance
 
-Publish `.hermes-catalog.json` inside each installed skill directory, beside its `SKILL.md`, in the same atomic rename as its files. Only that file is a marker: the same name below a skill root (a reference, a plugin tree kept under `templates/` with its own sidecar, even beside a nested `SKILL.md`) or at the skills root is an ordinary path. Install provider skills at a skill root, never inside another skill's folder.
+Publish `.blackex-catalog.json` inside each installed skill directory, beside its `SKILL.md`, in the same atomic rename as its files. Only that file is a marker: the same name below a skill root (a reference, a plugin tree kept under `templates/` with its own sidecar, even beside a nested `SKILL.md`) or at the skills root is an ordinary path. Install provider skills at a skill root, never inside another skill's folder.
 
 ```json
 {"schema_version":1,"plugin_id":"my-plugin","source":"plugin.<digest>.team","identifier":"plugin.<digest>.team:item"}

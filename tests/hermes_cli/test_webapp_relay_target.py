@@ -19,7 +19,7 @@ from starlette.routing import Route, WebSocketRoute
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocket
 
-from tests.hermes_cli.test_webapp_socket_tickets import _SESSION, serve_webapp
+from tests.blackex_cli.test_webapp_socket_tickets import _SESSION, serve_webapp
 from tests.waiting import async_wait_until, wait_until
 from tests.loopback_ports import listen_port as _free_port
 
@@ -30,9 +30,9 @@ _WORKERS = 4
 def unanswered(tmp_path, monkeypatch):
     """The loopback Webapp. Every SSH master it opens waits for ``answer``, then times out the way
     ``ssh`` does; ``dials`` lists the hosts dialed and ``asked`` counts the relay's resolutions."""
-    from hermes_cli import gateway_connections_ssh as ssh
-    from hermes_cli import webapp_relay_target as reach
-    from hermes_cli.gateway_connections_ssh_transport import SshReachError
+    from blackex_cli import gateway_connections_ssh as ssh
+    from blackex_cli import webapp_relay_target as reach
+    from blackex_cli.gateway_connections_ssh_transport import SshReachError
 
     served = serve_webapp(tmp_path, monkeypatch)
     served.dials, served.asked, served.answer = [], [], threading.Event()
@@ -60,7 +60,7 @@ def unanswered(tmp_path, monkeypatch):
 
 
 def _save_ssh(host: str) -> str:
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     saved, _registry = store.save_connection({"kind": "ssh", "label": f"Gone {host}", "host": host, "user": "operator"})
     return saved["id"]
@@ -94,7 +94,7 @@ def test_unanswered_saved_gateways_leave_the_default_executor_to_this_gateways_o
 
 
 def test_requests_waiting_on_one_dial_never_dial_a_removed_gateway_again(unanswered):
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     cid = _save_ssh("192.0.2.1")
 
@@ -117,7 +117,7 @@ def test_requests_waiting_on_one_dial_never_dial_a_removed_gateway_again(unanswe
 
 
 def test_a_caller_that_gives_up_leaves_the_shared_resolution_to_the_others(unanswered, monkeypatch):
-    from hermes_cli import webapp_relay_target as reach
+    from blackex_cli import webapp_relay_target as reach
 
     busy, cid = _save_ssh("192.0.2.1"), _save_ssh("192.0.2.2")
     monkeypatch.setattr(reach, "_POOL", ThreadPoolExecutor(1))
@@ -139,7 +139,7 @@ def test_a_caller_that_gives_up_leaves_the_shared_resolution_to_the_others(unans
 def test_a_saved_ssh_gateway_relays_profiles_and_websocket_with_its_tunnel_token(tmp_path, monkeypatch):
     import uvicorn
 
-    from hermes_cli import gateway_connections_ssh as ssh
+    from blackex_cli import gateway_connections_ssh as ssh
 
     served = serve_webapp(tmp_path, monkeypatch)
     cid = _save_ssh("box.example")
@@ -148,7 +148,7 @@ def test_a_saved_ssh_gateway_relays_profiles_and_websocket_with_its_tunnel_token
 
     async def profiles(request: Request):
         seen["profiles"].append({k: v for k, v in request.headers.items()})
-        if request.headers.get("x-hermes-session-token") != tunnel_token:
+        if request.headers.get("x-blackex-session-token") != tunnel_token:
             return JSONResponse({"error": "unauthenticated"}, status_code=401)
         return JSONResponse({"profiles": [{"name": "default"}, {"name": "research"}]})
 
@@ -173,7 +173,7 @@ def test_a_saved_ssh_gateway_relays_profiles_and_websocket_with_its_tunnel_token
     try:
         target = ssh.SshTarget(
             base_url=f"http://127.0.0.1:{port}", token=tunnel_token,
-            local_port=port, remote_port=port, pid=1234, reused=False, hermes_version="test",
+            local_port=port, remote_port=port, pid=1234, reused=False, blackex_version="test",
         )
         monkeypatch.setattr(ssh, "ensure_tunnel", lambda _entry: target)
         browser = TestClient(served.server.app, base_url="http://localhost", headers=_SESSION)
@@ -181,7 +181,7 @@ def test_a_saved_ssh_gateway_relays_profiles_and_websocket_with_its_tunnel_token
         listed = browser.get(f"/api/relay/{cid}/api/profiles")
         assert listed.status_code == 200, listed.text
         assert listed.json() == {"profiles": [{"name": "default"}, {"name": "research"}]}
-        assert seen["profiles"][-1]["x-hermes-session-token"] == tunnel_token
+        assert seen["profiles"][-1]["x-blackex-session-token"] == tunnel_token
 
         ticket = browser.post("/api/webapp/socket-ticket?socket=relay").json()["ticket"]
         ws_url = f"ws://localhost/api/relay/{cid}/api/ws?profile=research&relay_ticket={ticket}"
@@ -195,8 +195,8 @@ def test_a_saved_ssh_gateway_relays_profiles_and_websocket_with_its_tunnel_token
 
 
 def test_an_ssh_unsupported_platform_refusal_relays_its_reason_as_409(tmp_path, monkeypatch):
-    from hermes_cli import gateway_connections_ssh as ssh
-    from hermes_cli.gateway_connections_ssh_transport import SshReachError
+    from blackex_cli import gateway_connections_ssh as ssh
+    from blackex_cli.gateway_connections_ssh_transport import SshReachError
 
     served = serve_webapp(tmp_path, monkeypatch)
     cid = _save_ssh("box.example")

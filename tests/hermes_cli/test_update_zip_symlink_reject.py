@@ -14,7 +14,7 @@ import zipfile
 from unittest.mock import patch
 
 import pytest
-from hermes_cli import update_cmd
+from blackex_cli import update_cmd
 
 
 def _build_zip_with_symlink_member(zip_path: str, link_name: str, target: str) -> None:
@@ -30,7 +30,7 @@ def _build_zip_with_symlink_member(zip_path: str, link_name: str, target: str) -
 def _build_normal_zip(zip_path: str) -> None:
     """Write a regular ZIP with a normal file member (no symlink)."""
     with zipfile.ZipFile(zip_path, "w") as zf:
-        zf.writestr("hermes-agent-main/README.md", "ok\n")
+        zf.writestr("blackex-main/README.md", "ok\n")
         zf.comment = b"8192da90e0afb20010a1c2f5da83db305d05ac5a"  # git archive's commit identity
 
 
@@ -39,17 +39,17 @@ def test_update_via_zip_rejects_symlink_member(tmp_path, monkeypatch):
     zip_path = tmp_path / "evil.zip"
     _build_zip_with_symlink_member(
         str(zip_path),
-        link_name="hermes-agent-main/evil-link",
+        link_name="blackex-main/evil-link",
         target="/etc/passwd",
     )
 
     fake_root = tmp_path / "install_dir"
     fake_root.mkdir()
 
-    from hermes_cli import main as hermes_main
-    from hermes_cli.update_cmd import _update_via_zip
+    from blackex_cli import main as blackex_main
+    from blackex_cli.update_cmd import _update_via_zip
 
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", fake_root)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", fake_root)
     monkeypatch.setattr(update_cmd, "_complete_source_update", lambda request: None)
     monkeypatch.setattr("pm.sync_venv", lambda *a, **k: None)
 
@@ -85,7 +85,7 @@ def test_update_via_zip_rejects_symlink_member(tmp_path, monkeypatch):
     tmp_dir = captured.get("tmp_dir")
     assert tmp_dir is not None, "ZIP validation must run before refusal"
     if tmp_dir:
-        evil_path = os.path.join(tmp_dir, "hermes-agent-main", "evil-link")
+        evil_path = os.path.join(tmp_dir, "blackex-main", "evil-link")
         assert not os.path.lexists(evil_path), (
             "symlink member should never be materialized"
         )
@@ -109,9 +109,9 @@ def test_update_via_zip_accepts_normal_member(tmp_path, monkeypatch, capsys):
     fake_root = tmp_path / "install_dir"
     fake_root.mkdir()
 
-    from hermes_cli import main as hermes_main
+    from blackex_cli import main as blackex_main
 
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", fake_root)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", fake_root)
     monkeypatch.setattr(update_cmd, "_complete_source_update", lambda request: None)
     monkeypatch.setattr("pm.sync_venv", lambda *a, **k: None)
 

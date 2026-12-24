@@ -127,7 +127,7 @@ def nearest_root(
         # Excludes are checked before markers at each level.
         if present(cur, excludes_list):
             return None
-        # A directory holding __init__.py is a Python package, never a project root (hermes_cli/setup.py
+        # A directory holding __init__.py is a Python package, never a project root (blackex_cli/setup.py
         # matched the python marker list and gave every package dir its own pyright).
         if not present(cur, ["__init__.py"]) and present(cur, markers_list):
             return str(cur)
@@ -139,7 +139,7 @@ def nearest_root(
 @lru_cache(maxsize=8)
 def _profile_paths(profiles: Path, names: tuple[str, ...]) -> tuple[Path, ...]:
     """Reuse validated paths for an unchanged listing, never their symlink targets."""
-    from hermes_constants import named_profile_home
+    from blackex_constants import named_profile_home
 
     entries = (profiles / name for name in names)
     return tuple(entry for entry in entries if named_profile_home(entry) is not None)
@@ -161,14 +161,14 @@ def _root_identity(path: Path) -> tuple[int, int] | Path | None:
 
 def is_shared_root(root: str) -> bool:
     """Reject exactly the shared roots, including aliases belonging to inactive profiles."""
-    from hermes_constants import get_default_hermes_root, get_hermes_home, named_profile_home
+    from blackex_constants import get_default_blackex_root, get_blackex_home, named_profile_home
 
     candidate = Path(os.path.realpath(root))
     home = Path(os.path.realpath(Path.home()))
     if candidate == home or candidate in home.parents:
         return True
-    default = get_default_hermes_root()
-    bases = {get_hermes_home(), default}
+    default = get_default_blackex_root()
+    bases = {get_blackex_home(), default}
     profiles = default / "profiles"
     try:
         # A new profile can share the previous listing's mtime and ctime.
@@ -204,8 +204,8 @@ def resolve_workspace_for_file(file_path: str, *, cwd: Optional[str] = None) -> 
 
 
 def operator_workspace_roots() -> set[str]:
-    """Git worktrees the operator pointed Hermes at: the launch dir and the surface-set workspace
-    (``resolve_agent_cwd``: the Desktop/TUI session cwd, ``hermes -w``'s worktree, a gateway's
+    """Git worktrees the operator pointed Blackex at: the launch dir and the surface-set workspace
+    (``resolve_agent_cwd``: the Desktop/TUI session cwd, ``blackex -w``'s worktree, a gateway's
     ``terminal.cwd``).  The agent's ``cd`` moves neither (it only moves the terminal's cwd).  A repo at
     or above ``$HOME`` never counts: a dotfiles repo would trust every directory below it."""
     from agent.runtime_cwd import resolve_agent_cwd
@@ -215,10 +215,10 @@ def operator_workspace_roots() -> set[str]:
     # Work the model can schedule has no operator anchor: a kanban worker is launched in (with
     # TERMINAL_CWD =) the task's workspace and a cron run's session cwd is the job's workdir, and the
     # kanban_create / cronjob tools let the model pick both.
-    if os.environ.get("HERMES_KANBAN_TASK"):
+    if os.environ.get("BLACKEX_KANBAN_TASK"):
         return set()
     anchors = [os.getcwd]
-    if not is_truthy_value(get_session_env("HERMES_CRON_SESSION", "")):
+    if not is_truthy_value(get_session_env("BLACKEX_CRON_SESSION", "")):
         anchors.append(resolve_agent_cwd)
     home = normalize_path("~")
     roots: set[str] = set()

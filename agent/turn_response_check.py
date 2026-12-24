@@ -204,7 +204,7 @@ def check_api_response(
     from agent.turn_usage import note_response_reasoning_tokens
     note_response_reasoning_tokens(agent, response)
     finish_reason, _blank_stop = _derive_finish_reason(agent, response, messages)
-    from hermes_cli.observability.shared_metrics_harness import record_reply_finish
+    from blackex_cli.observability.shared_metrics_harness import record_reply_finish
     record_reply_finish(agent, response, finish_reason)
 
     # Refused and length-stopped responses leave through the branches below (which also persist
@@ -282,7 +282,7 @@ def check_api_response(
     if agent.provider == "nous":
         try:
             from agent.nous_rate_guard import clear_nous_rate_limit
-            from hermes_cli.anon_auth import is_anonymous_agent
+            from blackex_cli.anon_auth import is_anonymous_agent
             clear_nous_rate_limit(anonymous=is_anonymous_agent(agent))
         except Exception:
             pass

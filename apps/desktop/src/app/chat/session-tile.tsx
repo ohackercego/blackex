@@ -82,7 +82,7 @@ import {
 } from '@/store/session-states'
 import { $portalShell, usePortalShell } from '@/store/shell-variant'
 import { $provisionalTileMessages, clearProvisionalTileMessages } from '@/store/tile-provisional-transcript'
-import type { SessionInfo } from '@/types/hermes'
+import type { SessionInfo } from '@/types/blackex'
 
 import type { SessionDragPayload } from './composer/inline-refs'
 import { type ComposerScope, ComposerScopeProvider } from './composer/scope'
@@ -594,7 +594,7 @@ function useTileResumeStallRecovery(
   const attemptsRef = useRef(0)
   const handledManualRef = useRef(manualRetries)
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- attempt counter, not an atom mirror
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- attempt counter, not an atom mirror
   useEffect(() => {
     // A manual Retry starts the whole 15/30/60 s schedule over from the click.
     if (manualRetries !== handledManualRef.current) {
@@ -663,7 +663,7 @@ export function SessionTilePane({ storedSessionId }: { storedSessionId: string }
 
   // Reset the held binding when this pane is reused for another session (a
   // respawned backend can recycle runtime ids).
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- pane identity, not an atom mirror
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- pane identity, not an atom mirror
   useEffect(() => {
     if (heldSessionRef.current !== storedSessionId) {
       heldSessionRef.current = storedSessionId
@@ -775,7 +775,7 @@ export function SessionTilePane({ storedSessionId }: { storedSessionId: string }
   }, [hasMessages, ownerRoute, runtimeId, storedSessionId, storedSessionStillExists])
 
   // Gating lives in shouldResumeSessionTile (unit-tested there).
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     // Retry (manual or the stall timer below) supersedes the attempt in flight.
     const fresh = retryRequest !== handledRetryRef.current

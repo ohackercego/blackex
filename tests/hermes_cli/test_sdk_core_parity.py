@@ -8,19 +8,19 @@ from types import SimpleNamespace
 import pytest
 
 from agent import terminal_env_registry
-from hermes_cli import curses_ui, plugin_events, plugins, process_identity
-from hermes_cli.main import _attach_plugin_cli_command
-from hermes_cli.plugin_validate import validate_plugin_dir
+from blackex_cli import curses_ui, plugin_events, plugins, process_identity
+from blackex_cli.main import _attach_plugin_cli_command
+from blackex_cli.plugin_validate import validate_plugin_dir
 from tools.calls import handle_function_call
 from tools.context import set_interrupt
 from tools.registry import registry
 
 _SOURCE = """
 import json, os
-from hermes_sdk import CliArgument, CliUI, Plugin, ToolCall
-from hermes_sdk.providers import ImageGenProvider, interrupted
-from hermes_sdk.services import Choice
-from hermes_sdk.terminal import TerminalEnvironmentProvider
+from blackex_sdk import CliArgument, CliUI, Plugin, ToolCall
+from blackex_sdk.providers import ImageGenProvider, interrupted
+from blackex_sdk.services import Choice
+from blackex_sdk.terminal import TerminalEnvironmentProvider
 
 plugin = Plugin()
 
@@ -135,8 +135,8 @@ def loaded(tmp_path, monkeypatch, request):
     folder = tmp_path / "plugins" / "soundcheck"
     folder.mkdir(parents=True)
     (tmp_path / "empty").mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(tmp_path / "empty"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(tmp_path / "empty"))
     (tmp_path / "config.yaml").write_text(
         f"plugins:\n  enabled: [soundcheck]\n  isolation: {request.param}\n")
     (folder / "plugin.yaml").write_text(
@@ -169,7 +169,7 @@ def test_tool_call_metadata_and_default_platforms(loaded):
 
 def test_legacy_directory_is_the_one_ctx_state_used(loaded):
     legacy, current = loaded.probe("dirs")
-    from hermes_cli.plugins_state import PluginState
+    from blackex_cli.plugins_state import PluginState
 
     assert legacy == str(PluginState("soundcheck").data_dir) and "agent-plugin-soundcheck-" in legacy
     assert current == str(loaded.home / "plugin-data" / "soundcheck")
@@ -249,13 +249,13 @@ def test_proxy_errors_tell_a_proxy_from_a_target(loaded, monkeypatch):
 
 def test_protected_paths_cover_every_store_the_write_guard_denies(loaded):
     from agent.file_safety import get_write_denied_error
-    from hermes_cli.home_data_layout import HERMES_PROTECTED_SUBPATHS
+    from blackex_cli.home_data_layout import BLACKEX_PROTECTED_SUBPATHS
 
     root, profile = loaded.home, loaded.home / "profiles" / "work"
     profile.mkdir(parents=True)
     for paths in (loaded.probe("paths"), loaded.probe("paths", os.path.expanduser("~"))):
         for home in (root, profile):
-            for sub in HERMES_PROTECTED_SUBPATHS:
+            for sub in BLACKEX_PROTECTED_SUBPATHS:
                 store = os.path.realpath(home.joinpath(*sub.split("/")))
                 assert get_write_denied_error(store) and (store if sub == "state.db" else store + os.sep) in paths
             for free in ("auth.json", "config.yaml"):
@@ -299,24 +299,24 @@ def test_connected_platforms_of_a_served_profile(loaded, monkeypatch):
 
 
 def test_process_role_of_a_backend(loaded, monkeypatch):
-    for name in ("HERMES_KANBAN_TASK", "_HERMES_GATEWAY", "HERMES_GATEWAY_SESSION"):
+    for name in ("BLACKEX_KANBAN_TASK", "_BLACKEX_GATEWAY", "BLACKEX_GATEWAY_SESSION"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(process_identity, "_serve_backend", False)
     assert loaded.probe("role") == "cli"
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
     assert loaded.probe("role") == "tui"
     process_identity.mark_serve_backend()
     assert loaded.probe("role") == "serve"
-    monkeypatch.setenv("_HERMES_GATEWAY", "1")
+    monkeypatch.setenv("_BLACKEX_GATEWAY", "1")
     assert loaded.probe("role") == "gateway"
-    monkeypatch.setenv("HERMES_KANBAN_TASK", "t1")
+    monkeypatch.setenv("BLACKEX_KANBAN_TASK", "t1")
     assert loaded.probe("role") == "worker"
 
 
 def test_backend_startup_takes_the_serve_role_before_plugins_load(monkeypatch):
-    from hermes_cli.main_dashboard import _resolve_dashboard_web_dist
+    from blackex_cli.main_dashboard import _resolve_dashboard_web_dist
 
-    monkeypatch.setenv("HERMES_SERVE_HEADLESS", "")
+    monkeypatch.setenv("BLACKEX_SERVE_HEADLESS", "")
     monkeypatch.setattr(process_identity, "_serve_backend", False)
     _resolve_dashboard_web_dist(SimpleNamespace(), True)
     assert process_identity.is_serve_backend()
@@ -356,9 +356,9 @@ def test_prompt_sections_receive_services_only_when_they_ask(loaded):
 
 
 def test_terminal_setup_gets_this_terminals_pickers(loaded, monkeypatch):
-    from hermes_cli import cli_output
-    from hermes_cli.config import read_user_config_raw
-    from hermes_cli.setup_terminal import _setup_backend_plugin
+    from blackex_cli import cli_output
+    from blackex_cli.config import read_user_config_raw
+    from blackex_cli.setup_terminal import _setup_backend_plugin
 
     seen = []
 
@@ -369,7 +369,7 @@ def test_terminal_setup_gets_this_terminals_pickers(loaded, monkeypatch):
     warnings = []
     monkeypatch.setattr(curses_ui, "curses_radiolist", radiolist)
     monkeypatch.setattr(cli_output, "line_input", lambda prompt: "typed")
-    monkeypatch.setattr("hermes_cli.setup.print_warning", warnings.append)
+    monkeypatch.setattr("blackex_cli.setup.print_warning", warnings.append)
     assert terminal_env_registry.get_provider("soundbox") is not None
     _setup_backend_plugin({}, "soundbox")
     _setup_backend_plugin({}, "oldbox")
@@ -379,7 +379,7 @@ def test_terminal_setup_gets_this_terminals_pickers(loaded, monkeypatch):
 
 
 def test_cli_short_options_and_model_provider(loaded, monkeypatch, capsys):
-    from hermes_cli import auth_model_picker, models_pricing
+    from blackex_cli import auth_model_picker, models_pricing
 
     picked = {}
 
@@ -403,11 +403,11 @@ def test_cli_short_options_and_model_provider(loaded, monkeypatch, capsys):
 @pytest.mark.parametrize("argv, value", [
     (["zap", "-z", "hello"], "hello"), (["zapflag", "-z"], True), (["-m", "foo", "zap", "-z", "hello"], "hello")])
 def test_plugin_command_keeps_its_z_option_on_termux(loaded, monkeypatch, capsys, argv, value):
-    from hermes_cli import main
+    from blackex_cli import main
 
     monkeypatch.setenv("TERMUX_VERSION", "0.118")
-    monkeypatch.delenv("HERMES_TERMUX_DISABLE_FAST_CLI", raising=False)
-    monkeypatch.setattr("sys.argv", ["hermes", *argv])
+    monkeypatch.delenv("BLACKEX_TERMUX_DISABLE_FAST_CLI", raising=False)
+    monkeypatch.setattr("sys.argv", ["blackex", *argv])
     try:
         main.main()
     except SystemExit as stop:
@@ -419,7 +419,7 @@ def test_turn_end_event_names_the_compression_root(monkeypatch):
     from agent.turn_observer_lifecycle import mark_turn_started, observe_turn_completion
 
     events = []
-    monkeypatch.setattr("hermes_cli.lifecycle.invoke_hook", lambda name, **payload: events.append(payload))
+    monkeypatch.setattr("blackex_cli.lifecycle.invoke_hook", lambda name, **payload: events.append(payload))
     agent = SimpleNamespace(session_id="s2", _inherited_conversation_id="s1")
     with observe_turn_completion(agent):
         mark_turn_started(agent, session_id="s2", task_id="t", turn_id="u", model="m", platform="cli")

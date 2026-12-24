@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
-import type { CronJob } from '@/hermes'
-import type { SkillInfo, ToolsetInfo } from '@/types/hermes'
+import type { CronJob } from '@/blackex'
+import type { SkillInfo, ToolsetInfo } from '@/types/blackex'
 
 import { agentCapabilityCounts } from './settings-counts'
 

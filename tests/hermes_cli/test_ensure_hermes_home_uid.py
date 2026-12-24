@@ -1,14 +1,14 @@
-"""Regression tests for #34107 — Docker UID/GID handling in ensure_hermes_home.
+"""Regression tests for #34107 — Docker UID/GID handling in ensure_blackex_home.
 
-When Hermes runs in Docker with ``HERMES_UID=1000`` / ``HERMES_GID=911``,
-the entrypoint chowns the top-level ``HERMES_HOME`` once at startup. But
-subdirectories created at runtime by ``ensure_hermes_home()`` — especially
+When Blackex runs in Docker with ``BLACKEX_UID=1000`` / ``BLACKEX_GID=911``,
+the entrypoint chowns the top-level ``BLACKEX_HOME`` once at startup. But
+subdirectories created at runtime by ``ensure_blackex_home()`` — especially
 for profile namespaces under ``profiles/<name>/`` spawned by kanban
 workers — were landing as ``root:root`` and blocking subsequent
 uid-mapped worker invocations with ``PermissionError [Errno 13]``.
 
-The fix is a ``_chown_to_hermes_uid`` helper (``hermes_constants``, the single home of the
-managed/container/HERMES_UID policy) that reads the env vars and applies chown after
+The fix is a ``_chown_to_blackex_uid`` helper (``blackex_constants``, the single home of the
+managed/container/BLACKEX_UID policy) that reads the env vars and applies chown after
 ``mkdir``, invoked from ``_secure_dir`` via ``apply_secure_dir_policy`` (which already
 runs after every directory creation in the home-init path).
 """
@@ -21,32 +21,32 @@ import pytest
 
 
 # ---------------------------------------------------------------------------
-# _resolve_hermes_uid_gid
+# _resolve_blackex_uid_gid
 # ---------------------------------------------------------------------------
 
 
-class TestResolveHermesUidGid:
+class TestResolveBlackexUidGid:
     # ``platforms("windows")`` rather than ``skipif(sys.platform != "win32")``: the
     # Windows CI job selects ``-m platforms("windows")``, so a bare skipif would leave
     # this test skipped on Linux AND unselected on the Windows lane — dead on
     # every host.
     @pytest.mark.platforms("windows")
     def test_windows_returns_none_none(self, monkeypatch):
-        monkeypatch.setenv("HERMES_UID", "1000")
-        monkeypatch.setenv("HERMES_GID", "911")
-        from hermes_constants import _resolve_hermes_uid_gid
-        uid, gid = _resolve_hermes_uid_gid()
+        monkeypatch.setenv("BLACKEX_UID", "1000")
+        monkeypatch.setenv("BLACKEX_GID", "911")
+        from blackex_constants import _resolve_blackex_uid_gid
+        uid, gid = _resolve_blackex_uid_gid()
         assert uid is None
         assert gid is None
 
 
 # ---------------------------------------------------------------------------
-# _chown_to_hermes_uid
+# _chown_to_blackex_uid
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.platforms("linux")
-class TestChownToHermesUid:
+class TestChownToBlackexUid:
 
 
     def test_eperm_is_silently_swallowed(self, tmp_path, monkeypatch):
@@ -54,9 +54,9 @@ class TestChownToHermesUid:
         the entrypoint's startup chown -R will pick it up on restart, and
         in most cases the dir was already correctly-owned by the calling
         user anyway."""
-        monkeypatch.setenv("HERMES_UID", "1000")
-        monkeypatch.setenv("HERMES_GID", "911")
-        import hermes_constants as cfg
+        monkeypatch.setenv("BLACKEX_UID", "1000")
+        monkeypatch.setenv("BLACKEX_GID", "911")
+        import blackex_constants as cfg
 
         d = tmp_path / "subdir"
         d.mkdir()
@@ -66,7 +66,7 @@ class TestChownToHermesUid:
 
         with patch.object(cfg.os, "chown", side_effect=_raises_eperm):
             # Must not raise — the catch is non-fatal.
-            cfg._chown_to_hermes_uid(d)
+            cfg._chown_to_blackex_uid(d)
 
 
 
@@ -78,9 +78,9 @@ class TestChownToHermesUid:
 class TestSecureDirChown:
     @pytest.mark.platforms("posix")  # chown is no-op on Windows
     def test_secure_dir_invokes_chown_when_env_set(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("HERMES_UID", "1000")
-        monkeypatch.setenv("HERMES_GID", "911")
-        from hermes_cli import config as cfg
+        monkeypatch.setenv("BLACKEX_UID", "1000")
+        monkeypatch.setenv("BLACKEX_GID", "911")
+        from blackex_cli import config as cfg
 
         d = tmp_path / "subdir"
         d.mkdir()
@@ -91,9 +91,9 @@ class TestSecureDirChown:
 
     @pytest.mark.platforms("posix")  # chown is no-op on Windows
     def test_secure_dir_no_chown_when_env_unset(self, tmp_path, monkeypatch):
-        monkeypatch.delenv("HERMES_UID", raising=False)
-        monkeypatch.delenv("HERMES_GID", raising=False)
-        from hermes_cli import config as cfg
+        monkeypatch.delenv("BLACKEX_UID", raising=False)
+        monkeypatch.delenv("BLACKEX_GID", raising=False)
+        from blackex_cli import config as cfg
 
         d = tmp_path / "subdir"
         d.mkdir()

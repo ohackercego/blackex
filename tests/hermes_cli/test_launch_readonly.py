@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 import pytest
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 
 
 @pytest.mark.parametrize("populated", [False, True])
@@ -14,16 +14,16 @@ def test_resume_and_exit_read_without_writing(tmp_path, populated):
     repo = Path(__file__).resolve().parents[2]
     home = tmp_path / "profile"
     home.mkdir()
-    env = hermes_child_env(("PATH", "SYSTEMROOT", "LANG", "TZ"))
-    env.update(HOME=str(tmp_path), USERPROFILE=str(tmp_path), HERMES_HOME=str(home), PYTHONPATH=str(repo))
+    env = blackex_child_env(("PATH", "SYSTEMROOT", "LANG", "TZ"))
+    env.update(HOME=str(tmp_path), USERPROFILE=str(tmp_path), BLACKEX_HOME=str(home), PYTHONPATH=str(repo))
     code = '''
 from pathlib import Path
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_seed import seed_messages, seed_session
-from hermes_cli.main import _resolve_last_session, _resolve_session_by_name_or_id
-from hermes_cli.main_tui_launch import _print_tui_exit_summary
+from blackex_cli.main import _resolve_last_session, _resolve_session_by_name_or_id
+from blackex_cli.main_tui_launch import _print_tui_exit_summary
 import os
-path = Path(os.environ['HERMES_HOME']) / 'state.db'
+path = Path(os.environ['BLACKEX_HOME']) / 'state.db'
 populated = POPULATED
 if populated:
     with open_persistence(profile_scope(home=path.parent)) as store:
@@ -31,17 +31,17 @@ if populated:
         seed_messages(store, 'reader-fixture', {'role': 'user', 'content': 'hello'})
         store.sessions.set_title('reader-fixture', 'Reader fixture')
 before = path.read_bytes() if path.exists() else None
-from hermes_cli.terminal_breadcrumbs import write_breadcrumb, resolve_breadcrumb_session
+from blackex_cli.terminal_breadcrumbs import write_breadcrumb, resolve_breadcrumb_session
 os.environ['TMUX_PANE'] = 'reader-fixture'
 write_breadcrumb('reader-fixture')
 assert resolve_breadcrumb_session() == ('reader-fixture' if populated else None)
 assert _resolve_last_session(source='tui') == ('reader-fixture' if populated else None)
 assert _resolve_session_by_name_or_id('reader-fixture') == ('reader-fixture' if populated else None)
 _print_tui_exit_summary('reader-fixture')
-from hermes_cli.main_agent_cmds import cmd_insights
+from blackex_cli.main_agent_cmds import cmd_insights
 from types import SimpleNamespace
 cmd_insights(SimpleNamespace(days=30, source='tui'))
-from hermes_cli.cli_info_mixin import CLIInfoMixin
+from blackex_cli.cli_info_mixin import CLIInfoMixin
 CLIInfoMixin._show_insights(object(), '/insights --days 30 --source tui')
 after = path.read_bytes() if path.exists() else None
 assert after == before, 'launch reader created or mutated state.db'
@@ -51,7 +51,7 @@ assert after == before, 'launch reader created or mutated state.db'
     assert result.returncode == 0, result.stdout + result.stderr
     assert 'Error generating insights:' not in result.stdout
     if populated:
-        assert 'Hermes Insights' in result.stdout
+        assert 'Blackex Insights' in result.stdout
         assert 'Resume this session with:' in result.stdout
         assert 'Reader fixture' in result.stdout
     else:

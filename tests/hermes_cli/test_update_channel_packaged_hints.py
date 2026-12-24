@@ -1,6 +1,6 @@
 """Behavior-contract tests for packaged Desktop channel refusal hints.
 
-Verifies `set_install_channel` and `hermes update --set-channel` output,
+Verifies `set_install_channel` and `blackex update --set-channel` output,
 exit code 2, refusal prefix preservation, and zero `config.yaml` mutation
 across bundled Desktop Stable, Microsoft Store Stable, Canary, custom
 channel-build (preview, stable-branded, missing-identity, malformed),
@@ -18,13 +18,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.update_channel import default_channel, set_install_channel
+from blackex_cli.update_channel import default_channel, set_install_channel
 
 
-def _hermes_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    home = tmp_path / ".hermes"
+def _blackex_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    home = tmp_path / ".blackex"
     home.mkdir(exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 
@@ -68,7 +68,7 @@ class TestPackagedChannelRefusalHints:
     def test_standalone_stable_desktop_bundle_refuses_with_canary_hint(
         self, tmp_path, monkeypatch, stamp
     ):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nmodel:\n  provider: fixture\n"
         cfg.write_bytes(before)
@@ -79,11 +79,11 @@ class TestPackagedChannelRefusalHints:
 
         message = str(exc.value)
         assert message.startswith("channels don't apply here; updates are owned by desktop-app\n")
-        assert "Hermes Agent Canary" in message
-        assert "hermes-canary" in message
+        assert "Blackex Agent Canary" in message
+        assert "blackex-canary" in message
         assert "nightly preview builds" in message
-        assert "https://hermes-assets.nousresearch.com/releases/canary/index.html" in message
-        assert "hermesagent.com/docs/getting-started/updating#canary-nightly-builds" not in message
+        assert "https://blackex-assets.nousresearch.com/releases/canary/index.html" in message
+        assert "blackexagent.com/docs/getting-started/updating#canary-nightly-builds" not in message
         assert cfg.read_bytes() == before
 
     @pytest.mark.parametrize(
@@ -110,7 +110,7 @@ class TestPackagedChannelRefusalHints:
     def test_microsoft_store_stable_refuses_with_docs_hint_not_r2_installer(
         self, tmp_path, monkeypatch, stamp, expected_owner
     ):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nupdate: {}\n"
         cfg.write_bytes(before)
@@ -123,15 +123,15 @@ class TestPackagedChannelRefusalHints:
         assert message.startswith(f"channels don't apply here; updates are owned by {expected_owner}\n")
         assert "Microsoft Store" in message
         assert "side by side" in message
-        assert "https://hermesagent.com/docs/getting-started/updating#canary-nightly-builds" in message
-        assert "hermes-assets.nousresearch.com" not in message
+        assert "https://blackexagent.com/docs/getting-started/updating#canary-nightly-builds" in message
+        assert "blackex-assets.nousresearch.com" not in message
         assert cfg.read_bytes() == before
 
     @pytest.mark.parametrize("mechanism", ["electron-updater", "app-installer", "external"])
     def test_packaged_canary_desktop_bundle_refuses_with_stable_hint(
         self, tmp_path, monkeypatch, mechanism
     ):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nupdate: {}\n"
         cfg.write_bytes(before)
@@ -154,16 +154,16 @@ class TestPackagedChannelRefusalHints:
         assert message.startswith("channels don't apply here; updates are owned by desktop-app\n")
         assert "Canary" in message
         assert "nightly preview builds" in message
-        assert "Hermes Agent Canary" in message
-        assert "hermes-canary" in message
+        assert "Blackex Agent Canary" in message
+        assert "blackex-canary" in message
         assert "macOS/Windows" in message
         assert "Linux" in message
-        assert "https://hermesagent.com/" in message
-        assert "hermes-assets.nousresearch.com" not in message
+        assert "https://blackexagent.com/" in message
+        assert "blackex-assets.nousresearch.com" not in message
         assert cfg.read_bytes() == before
 
     def test_packaged_custom_channel_bundle_refuses_with_stable_hint(self, tmp_path, monkeypatch):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nupdate: {}\n"
         cfg.write_bytes(before)
@@ -180,13 +180,13 @@ class TestPackagedChannelRefusalHints:
                     "channel": "r2-preview",
                     "identity": {
                         "token": "0123456789abcdef",
-                        "displayName": "Hermes r2-preview",
-                        "appId": "ai.hermes.channel.h0123456789abcdef",
-                        "appNamePascal": "HermesChannel0123456789abcdef",
-                        "artifactNamePascal": "HermesChannel0123456789abcdef",
-                        "cliName": "hermes-r2-preview",
-                        "windowsExecutableName": "HermesChannel0123456789abcdef",
-                        "msixAppIdWithOrg": "NousResearch.HermesChannel0123456789abcdef",
+                        "displayName": "Blackex r2-preview",
+                        "appId": "ai.blackex.channel.h0123456789abcdef",
+                        "appNamePascal": "BlackexChannel0123456789abcdef",
+                        "artifactNamePascal": "BlackexChannel0123456789abcdef",
+                        "cliName": "blackex-r2-preview",
+                        "windowsExecutableName": "BlackexChannel0123456789abcdef",
+                        "msixAppIdWithOrg": "NousResearch.BlackexChannel0123456789abcdef",
                     },
                 },
             },
@@ -199,14 +199,14 @@ class TestPackagedChannelRefusalHints:
         assert message.startswith("channels don't apply here; updates are owned by desktop-app\n")
         assert "r2-preview" in message
         assert "side by side" in message
-        assert "https://hermesagent.com/" in message
-        assert "hermes-assets.nousresearch.com" not in message
+        assert "https://blackexagent.com/" in message
+        assert "blackex-assets.nousresearch.com" not in message
         assert cfg.read_bytes() == before
 
     def test_packaged_stable_branded_custom_channel_does_not_promise_side_by_side_stable(
         self, tmp_path, monkeypatch
     ):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nupdate: {}\n"
         cfg.write_bytes(before)
@@ -223,13 +223,13 @@ class TestPackagedChannelRefusalHints:
                     "channel": "r2-stable-rehearsal",
                     "identity": {
                         "token": "fedcba9876543210",
-                        "displayName": "Hermes Agent",
-                        "appId": "com.nousresearch.hermes-bundled",
-                        "appNamePascal": "HermesBundled",
-                        "artifactNamePascal": "HermesBundled",
-                        "cliName": "hermes",
-                        "windowsExecutableName": "Hermes Agent",
-                        "msixAppIdWithOrg": "NousResearch.HermesBundled",
+                        "displayName": "Blackex Agent",
+                        "appId": "com.nousresearch.blackex-bundled",
+                        "appNamePascal": "BlackexBundled",
+                        "artifactNamePascal": "BlackexBundled",
+                        "cliName": "blackex",
+                        "windowsExecutableName": "Blackex Agent",
+                        "msixAppIdWithOrg": "NousResearch.BlackexBundled",
                     },
                 },
             },
@@ -244,14 +244,14 @@ class TestPackagedChannelRefusalHints:
         assert "shares the Stable" in message
         assert "side-by-side" not in message
         assert "side by side" not in message
-        assert "https://hermesagent.com/" in message
-        assert "hermes-assets.nousresearch.com" not in message
+        assert "https://blackexagent.com/" in message
+        assert "blackex-assets.nousresearch.com" not in message
         assert cfg.read_bytes() == before
 
     def test_packaged_custom_channel_without_identity_avoids_side_by_side_claim(
         self, tmp_path, monkeypatch
     ):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nupdate: {}\n"
         cfg.write_bytes(before)
@@ -276,11 +276,11 @@ class TestPackagedChannelRefusalHints:
         assert "r2-minimal" in message
         assert "side-by-side" not in message
         assert "side by side" not in message
-        assert "https://hermesagent.com/" in message
+        assert "https://blackexagent.com/" in message
         assert cfg.read_bytes() == before
 
     def test_malformed_channel_build_bundle_falls_back_to_plain_refusal(self, tmp_path, monkeypatch):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nupdate: {}\n"
         cfg.write_bytes(before)
@@ -308,7 +308,7 @@ class TestPackagedChannelRefusalHints:
             assert cfg.read_bytes() == before
 
     def test_bundled_desktop_commit_build_preserves_commit_build_refusal(self, tmp_path, monkeypatch):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nupdate: {}\n"
         cfg.write_bytes(before)
@@ -378,7 +378,7 @@ class TestPackagedChannelRefusalHints:
     def test_unrelated_external_stewards_preserve_plain_refusal_without_desktop_links(
         self, tmp_path, monkeypatch, stamp, expected_owner
     ):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nupdate: {}\n"
         cfg.write_bytes(before)
@@ -398,7 +398,7 @@ class TestPackagedChannelRefusalHints:
     def test_light_desktop_payload_keeps_plain_refusal_without_bundled_app_names(
         self, tmp_path, monkeypatch, tag
     ):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nupdate: {}\n"
         cfg.write_bytes(before)
@@ -522,7 +522,7 @@ class TestPackagedChannelRefusalHints:
     def test_malformed_unhashable_stamp_fields_never_raise_type_error(
         self, tmp_path, monkeypatch, stamp, expected_default, expected_refusal
     ):
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# preserve\nupdate: {}\n"
         cfg.write_bytes(before)
@@ -543,9 +543,9 @@ class TestPackagedChannelRefusalHints:
         assert default_channel(root) == "main"
 
     def test_bootstrap_desktop_install_keeps_source_channel_switching(self, tmp_path, monkeypatch):
-        import hermes_yaml as yaml
+        import blackex_yaml as yaml
 
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         root = _write_stamp(
             tmp_path / "bootstrap-desktop",
             {
@@ -564,11 +564,11 @@ class TestPackagedChannelRefusalHints:
 
 
 class TestPackagedChannelRefusalCLI:
-    """CLI preflight refusal path for `hermes update --set-channel` on packaged installs."""
+    """CLI preflight refusal path for `blackex update --set-channel` on packaged installs."""
 
     @pytest.fixture(autouse=True)
     def _isolate_cli_preflight(self, monkeypatch, tmp_path):
-        from hermes_cli import main, update_cmd
+        from blackex_cli import main, update_cmd
 
         def _denied(what: str):
             def _deny(*_args, **_kwargs):
@@ -582,7 +582,7 @@ class TestPackagedChannelRefusalCLI:
             monkeypatch.setattr(subprocess, name, _denied(f"subprocess.{name}"))
         monkeypatch.setattr(socket, "create_connection", _denied("socket.create_connection"))
         monkeypatch.setattr(socket.socket, "connect", _denied("socket.connect"))
-        monkeypatch.setenv("HERMES_INSTALL_ROOT", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_INSTALL_ROOT", str(tmp_path))
 
     @staticmethod
     def _args(**kw) -> SimpleNamespace:
@@ -610,8 +610,8 @@ class TestPackagedChannelRefusalCLI:
                     "tag": "v1.0.0",
                 },
                 "canary",
-                "https://hermes-assets.nousresearch.com/releases/canary/index.html",
-                "hermesagent.com/docs/getting-started/updating#canary-nightly-builds",
+                "https://blackex-assets.nousresearch.com/releases/canary/index.html",
+                "blackexagent.com/docs/getting-started/updating#canary-nightly-builds",
             ),
             (
                 {
@@ -622,8 +622,8 @@ class TestPackagedChannelRefusalCLI:
                     "tag": "v1.0.0",
                 },
                 "canary",
-                "https://hermesagent.com/docs/getting-started/updating#canary-nightly-builds",
-                "hermes-assets.nousresearch.com",
+                "https://blackexagent.com/docs/getting-started/updating#canary-nightly-builds",
+                "blackex-assets.nousresearch.com",
             ),
             (
                 {
@@ -634,8 +634,8 @@ class TestPackagedChannelRefusalCLI:
                     "tag": "canary.20261208T064730Z-v1.0.0",
                 },
                 "stable",
-                "https://hermesagent.com/",
-                "hermes-assets.nousresearch.com",
+                "https://blackexagent.com/",
+                "blackex-assets.nousresearch.com",
             ),
             (
                 {
@@ -655,9 +655,9 @@ class TestPackagedChannelRefusalCLI:
     def test_packaged_set_channel_cli_exits_2_with_hint_and_preserves_config(
         self, tmp_path, monkeypatch, capsys, stamp, requested, expected_url, forbidden_url
     ):
-        from hermes_cli.main import cmd_update
+        from blackex_cli.main import cmd_update
 
-        home = _hermes_home(tmp_path, monkeypatch)
+        home = _blackex_home(tmp_path, monkeypatch)
         cfg = home / "config.yaml"
         before = b"# retain user comment\nmodel:\n  provider: fixture\n"
         cfg.write_bytes(before)

@@ -7,13 +7,13 @@ description: "Ask a compatible Hervi mobile client for reminders, calendar event
 maintainer: dillonbrowne
 tier: community
 category: tools
-requires_hermes: ">=1.0.4,<1.1"
+requires_blackex: ">=1.0.4,<1.1"
 platforms:
   - linux
   - macos
 docs_url: https://github.com/dillonbrowne/hervi-plugin/blob/825849e24b226d4be99e79dc310e45bc37a6cd5e/README.md
 known_issues:
-  - "Requires a client that handles Hermes 1.x plugin.request and push RPCs. The current App Store app requires plugin v0.4.2 and Hermes 0.22.5 or 0.23.x."
+  - "Requires a client that handles Blackex 1.x plugin.request and push RPCs. The current App Store app requires plugin v0.4.2 and Blackex 0.22.5 or 0.23.x."
   - "Use in-process plugins and a dedicated profile with one trusted mobile viewer. Requests are session-scoped, live only and never replayed after disconnect."
 capabilities:
   provides_tools:

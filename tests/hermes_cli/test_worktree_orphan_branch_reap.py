@@ -1,4 +1,4 @@
-"""The startup worktree pass and the worktree-less ``hermes/hermes-*`` branches it finds.
+"""The startup worktree pass and the worktree-less ``blackex/blackex-*`` branches it finds.
 
 A branch is worktree-less before its work is done (the ref exists before its tree, and a tree
 can be reaped on an earlier pass), so being an orphan must never be enough to delete it. The
@@ -11,7 +11,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from hermes_cli import worktree_ops
+from blackex_cli import worktree_ops
 from persistence.conversation.sessions import NewSession
 from persistence_assembly import open_persistence, profile_scope
 
@@ -48,9 +48,9 @@ def _backdate(repo, branch):
 def _session_lane(repo, monkeypatch, session_id, *, work=False):
     """A ``-w`` lane created by *session_id*, left worktree-less as the exit notice's
     ``git worktree remove --force`` leaves it."""
-    monkeypatch.setenv("HERMES_SESSION_ID", session_id)
+    monkeypatch.setenv("BLACKEX_SESSION_ID", session_id)
     info = worktree_ops._setup_worktree(str(repo), sync_base=False)
-    monkeypatch.delenv("HERMES_SESSION_ID")
+    monkeypatch.delenv("BLACKEX_SESSION_ID")
     assert info is not None
     if work:
         (Path(info["path"]) / "work.txt").write_text("session work\n")
@@ -66,46 +66,46 @@ def _branches(repo):
 
 def test_an_orphan_branch_lives_as_long_as_its_owning_session(tmp_path, monkeypatch):
     repo = _repo(tmp_path, "main")
-    runner_home = Path(os.environ["HERMES_HOME"])
+    runner_home = Path(os.environ["BLACKEX_HOME"])
     owner_home = tmp_path / "other-profile"
     owner_home.mkdir()
 
     # Created by a session another profile has since archived: that profile's store decides,
     # not the one running the pass, so it is reaped however fresh.
-    monkeypatch.setenv("HERMES_HOME", str(owner_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(owner_home))
     _session(owner_home, "done", archived=True)
     done = _session_lane(repo, monkeypatch, "done")
-    monkeypatch.setenv("HERMES_HOME", str(runner_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(runner_home))
     _session(runner_home, "live")
     live = _session_lane(repo, monkeypatch, "live")  # live owner: kept however idle
     _backdate(repo, live)
     unknown = _session_lane(repo, monkeypatch, "no-row-yet")  # unresolvable owner: kept at any age
     _backdate(repo, unknown)
-    _git(repo, "branch", "hermes/hermes-unowned-fresh")
-    _git(repo, "branch", "hermes/hermes-unowned-old")
-    _backdate(repo, "hermes/hermes-unowned-old")
+    _git(repo, "branch", "blackex/blackex-unowned-fresh")
+    _git(repo, "branch", "blackex/blackex-unowned-old")
+    _backdate(repo, "blackex/blackex-unowned-old")
 
     worktree_ops._prune_stale_worktree_trees(str(repo), 24)
 
     left = _branches(repo)
-    assert {live, unknown, "hermes/hermes-unowned-fresh"} <= left
-    assert done not in left and "hermes/hermes-unowned-old" not in left
+    assert {live, unknown, "blackex/blackex-unowned-fresh"} <= left
+    assert done not in left and "blackex/blackex-unowned-old" not in left
 
 
 def test_an_orphan_branch_holding_unpushed_commits_is_never_reaped(tmp_path, monkeypatch):
     """No remote, trunk ``master``: the local trunk is what counts as already-kept."""
     repo = _repo(tmp_path, "master")
-    _session(Path(os.environ["HERMES_HOME"]), "done", archived=True)
+    _session(Path(os.environ["BLACKEX_HOME"]), "done", archived=True)
     finished = _session_lane(repo, monkeypatch, "done", work=True)
-    _git(repo, "branch", "hermes/hermes-redundant")
-    _backdate(repo, "hermes/hermes-redundant")
-    _git(repo, "checkout", "-q", "-b", "hermes/hermes-unowned-work")
+    _git(repo, "branch", "blackex/blackex-redundant")
+    _backdate(repo, "blackex/blackex-redundant")
+    _git(repo, "checkout", "-q", "-b", "blackex/blackex-unowned-work")
     _git(repo, "commit", "-q", "--allow-empty", "-m", "unowned work", env=OLD)
     _git(repo, "checkout", "-q", "master")
-    _backdate(repo, "hermes/hermes-unowned-work")
+    _backdate(repo, "blackex/blackex-unowned-work")
 
     worktree_ops._prune_stale_worktree_trees(str(repo), 24)
 
     left = _branches(repo)
-    assert {finished, "hermes/hermes-unowned-work"} <= left
-    assert "hermes/hermes-redundant" not in left
+    assert {finished, "blackex/blackex-unowned-work"} <= left
+    assert "blackex/blackex-redundant" not in left

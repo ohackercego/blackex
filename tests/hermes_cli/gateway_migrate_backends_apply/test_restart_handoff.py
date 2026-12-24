@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost, _GATEWAY_PID, _args
+from blackex_cli import gateway_migrate_backends_apply as engine
+from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost, _GATEWAY_PID, _args
 
 _NEW_GATEWAY_PID = _GATEWAY_PID + 1000
 

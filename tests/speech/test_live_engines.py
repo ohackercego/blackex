@@ -21,7 +21,7 @@ from speech.voice.live_policy import DEFAULT_GREETING, LIVE_PERSONA, MissingLive
 _KEYS = {"gpt-live": "sk-openai-test", "grok-live": "xai-test-key", "gemini-live": "AIza" + "x" * 30,
          "elevenlabs-live": "sk_eleven_test"}
 _ENGINES = ["gpt-live", "grok-live", "gemini-live", "elevenlabs-live"]
-_HANDOFF_TOOLS = ["ask_hermes", "steer_hermes", "cancel_hermes"]
+_HANDOFF_TOOLS = ["ask_blackex", "steer_blackex", "cancel_blackex"]
 
 
 class _Resp:
@@ -145,7 +145,7 @@ def test_mode_spellings(raw, expected):
 
 @pytest.mark.parametrize("engine", _ENGINES)
 def test_every_engine_sends_the_shared_delegation_policy(keys, vendor, monkeypatch, engine):
-    """The "Hermes answers every question, the voice keeps the conversation" policy is in the instructions each
+    """The "Blackex answers every question, the voice keeps the conversation" policy is in the instructions each
     vendor receives, and the function-calling engines declare the same hand-off tools."""
     keys.available = {engine}
     _use_config(monkeypatch, {"voice_chat_mode": engine})
@@ -170,7 +170,7 @@ def test_every_engine_sends_the_shared_delegation_policy(keys, vendor, monkeypat
 
 @pytest.mark.parametrize("engine", _ENGINES)
 def test_stock_config_dials_each_engine_with_its_default_voice(keys, vendor, monkeypatch, engine):
-    from hermes_cli.config_defaults_voice import VOICE_DEFAULTS
+    from blackex_cli.config_defaults_voice import VOICE_DEFAULTS
 
     keys.available = {engine}
     _use_config(monkeypatch, {**VOICE_DEFAULTS, "voice_chat_mode": engine})
@@ -220,7 +220,7 @@ def test_grok_mint_is_short_lived_and_the_socket_url_carries_the_model(keys, ven
 
 
 def test_grok_waits_out_a_comma_pause_before_answering(keys, vendor, monkeypatch):
-    # Rig: "Go to the Hermes Agent repo on GitHub, find ..." has a 0.53-0.68 s comma pause, and
+    # Rig: "Go to the Blackex Agent repo on GitHub, find ..." has a 0.53-0.68 s comma pause, and
     # xAI's 200 ms server-VAD default answered into it ("I'll head to the."). A turn may not end in
     # under 650 ms of silence, nor wait past 1 s (every reply's latency pays it).
     keys.available = {"grok-live"}
@@ -392,8 +392,8 @@ _CODEX_BASE = "https://chatgpt.com/backend-api/codex"
 @pytest.fixture
 def openai_creds(monkeypatch):
     """Which GPT-Live credentials the profile holds: an OpenAI API key and/or the ChatGPT sign-in."""
-    from hermes_cli import auth_codex
-    from hermes_cli.auth_constants import AuthError
+    from blackex_cli import auth_codex
+    from blackex_cli.auth_constants import AuthError
     from tools import tool_backend_helpers
 
     state = type("Creds", (), {"api_key": "", "signed_in": False})()
@@ -521,7 +521,7 @@ def test_a_spent_chatgpt_plan_pinned_to_the_subscription_points_at_the_api_key(o
 
 def test_a_chatgpt_refresh_the_login_server_cannot_answer_leaves_the_api_key_working(openai_creds, monkeypatch):
     import httpx
-    from hermes_cli import auth_codex
+    from blackex_cli import auth_codex
 
     openai_creds.api_key = "sk-env"
 
@@ -562,7 +562,7 @@ def test_a_status_probe_does_not_warn_per_poll_about_a_missing_sign_in(openai_cr
     caplog.clear()
 
     # An unreadable auth store is a fault, not an absent sign-in: the status probe still warns.
-    from hermes_cli import auth_codex
+    from blackex_cli import auth_codex
 
     def unreadable(**_kw):
         raise OSError("auth.json unreadable")

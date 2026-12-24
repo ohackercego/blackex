@@ -1,4 +1,4 @@
-"""In-app sign-in for external-process (agent CLI) providers: Hermes runs the CLI's own login for the user.
+"""In-app sign-in for external-process (agent CLI) providers: Blackex runs the CLI's own login for the user.
 
 A provider profile declaring ``login_args`` (its CLI's sign-in argv tail) gets a Sign in button on its
 Accounts card instead of only a command to paste into a terminal. ``start`` spawns ``<cli> <login_args>`` on
@@ -9,13 +9,13 @@ session relays what the user needs to finish it:
   recorder, so the CLI opens no browser on the gateway host and the app opens one page where the user is
   (the loopback-callback URL when the app runs on that host, else the printed one);
 - a code the user pastes back (``submit`` writes it to the CLI's stdin) when the CLI asks for one;
-- completion is the CLI's exit status. Hermes never reads or stores the CLI's tokens; the CLI keeps them.
+- completion is the CLI's exit status. Blackex never reads or stores the CLI's tokens; the CLI keeps them.
 
 The CLI runs with the profile's scrubbed env plus the profile's ``login_env()`` assignments (the env its own
 sign-in needs, the same the sign-in hints print).
 
 ``login_dir_env_var`` adds accounts: the same login against a fresh directory under the profile's home,
-then the profile's ``auth_handler("add")`` with that directory, the row ``hermes auth add`` makes. Every
+then the profile's ``auth_handler("add")`` with that directory, the row ``blackex auth add`` makes. Every
 step runs in the owning profile's scope: the directory, the plugin's login env and the pool row are its.
 """
 
@@ -38,14 +38,14 @@ from typing import Any, Optional
 from fastapi import HTTPException
 
 from agent.memory_provider import spawn_context_thread
-from hermes_cli.process_identity import release_process_group_once_empty, spawn_owned
-from hermes_cli.web_deps import late
-from hermes_cli.web_server_oauth import _new_oauth_session, _oauth_sessions_lock, _start_poller
+from blackex_cli.process_identity import release_process_group_once_empty, spawn_owned
+from blackex_cli.web_deps import late
+from blackex_cli.web_server_oauth import _new_oauth_session, _oauth_sessions_lock, _start_poller
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 
-_profile_scope = late("_profile_scope", "hermes_cli.web_server_profiles")
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
+_profile_scope = late("_profile_scope", "blackex_cli.web_server_profiles")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
 
 FLOW = "cli_login"
 PRIMARY = "primary"   # the profile's own login, not a pool row
@@ -73,8 +73,8 @@ def cli_login_profile(provider_id: str):
 def card_extras(provider_id: str) -> dict[str, Any]:
     """An external-process card's extras: ``cli_missing`` (the install sentence) when its CLI resolves nowhere, so
     the app stops at the pick and saves nothing; ``cli_login`` (``{"accounts": bool}``) when the app can sign in."""
-    from hermes_cli.auth import get_external_process_provider_status
-    from hermes_cli.auth_external_process import missing_command_message
+    from blackex_cli.auth import get_external_process_provider_status
+    from blackex_cli.auth_external_process import missing_command_message
     from providers import get_provider_profile
     extras: dict[str, Any] = {}
     prof = get_provider_profile(provider_id)
@@ -89,8 +89,8 @@ def card_extras(provider_id: str) -> dict[str, Any]:
 
 
 def _login_root(provider_id: str) -> Path:
-    from hermes_constants import get_hermes_home
-    return get_hermes_home() / LOGIN_DIRS / provider_id
+    from blackex_constants import get_blackex_home
+    return get_blackex_home() / LOGIN_DIRS / provider_id
 
 
 def _login_env(prof, login_dir: Optional[str]) -> dict[str, str]:
@@ -130,14 +130,14 @@ def _target(prof, provider_id: str, account: str) -> tuple[Optional[str], bool]:
     login = ExternalLogins(provider_id).find(account)
     login_dir = login.login_dir if login is not None else ""
     if not login_dir or not os.path.isdir(login_dir):
-        raise HTTPException(404, "That account has no sign-in folder Hermes can use")
+        raise HTTPException(404, "That account has no sign-in folder Blackex can use")
     return login_dir, False
 
 
 def _spawn(prof, provider_id: str, account: str) -> dict[str, Any]:
     """Resolve the CLI and spawn its login in the caller's profile scope; the session's private fields."""
-    from hermes_cli._subprocess_compat import IS_WINDOWS, windows_hide_flags
-    from hermes_cli.auth_external_process import external_process_command_and_path, missing_command_message
+    from blackex_cli._subprocess_compat import IS_WINDOWS, windows_hide_flags
+    from blackex_cli.auth_external_process import external_process_command_and_path, missing_command_message
 
     # Core's launch resolution: a pinned override that points nowhere falls back to the profile's command.
     command, binary = external_process_command_and_path(prof)
@@ -150,7 +150,7 @@ def _spawn(prof, provider_id: str, account: str) -> dict[str, Any]:
         if created and login_dir:
             shutil.rmtree(login_dir, ignore_errors=True)
         raise HTTPException(400, str(exc) or "This profile cannot sign in here") from exc
-    workdir = Path(tempfile.mkdtemp(prefix="hermes-cli-login-"))
+    workdir = Path(tempfile.mkdtemp(prefix="blackex-cli-login-"))
     record = None
     if not IS_WINDOWS:
         env["BROWSER"], record = _browser_recorder(workdir)
@@ -180,7 +180,7 @@ async def start(provider_id: str, profile: Optional[str], account: Optional[str]
         with _profile_scope(profile):
             prof = cli_login_profile(provider_id)
             if prof is None:
-                raise HTTPException(400, f"{provider_id} has no sign-in Hermes can run")
+                raise HTTPException(400, f"{provider_id} has no sign-in Blackex can run")
             return _spawn(prof, provider_id, account)
 
     fields = await asyncio.to_thread(_begin)
@@ -249,7 +249,7 @@ def submit(sess: dict[str, Any], code: str) -> dict[str, Any]:
 
 def close(sess: dict[str, Any]) -> None:
     """Stop a cancelled sign-in's CLI (best effort); the waiter cleans up after it."""
-    from hermes_cli._subprocess_compat import kill_process_tree
+    from blackex_cli._subprocess_compat import kill_process_tree
     proc = sess.get("_proc")
     if proc is not None and proc.poll() is None:
         kill_process_tree(proc)
@@ -272,7 +272,7 @@ def _failure(sess: dict[str, Any], returncode: Optional[int]) -> str:
 
 def _wait_for_exit(session_id: str) -> None:
     with _oauth_sessions_lock:
-        from hermes_cli.web_server_oauth import _oauth_sessions
+        from blackex_cli.web_server_oauth import _oauth_sessions
         sess = _oauth_sessions.get(session_id)
     if not sess:
         return
@@ -322,14 +322,14 @@ def _finish(sess: dict[str, Any]) -> dict[str, Any]:
 
 
 def _add_account(provider: str, login_dir: str) -> dict[str, Any]:
-    """Hand the signed-in directory to the profile's ``hermes auth add`` and remember where it lives."""
+    """Hand the signed-in directory to the profile's ``blackex auth add`` and remember where it lives."""
     with _ADD_LOCK:
         return _add_account_locked(provider, login_dir)
 
 
 def _add_account_locked(provider: str, login_dir: str) -> dict[str, Any]:
     from agent.credential_pool.logins import ExternalLogins
-    from hermes_cli.auth_plugin_providers import dispatch_plugin_auth
+    from blackex_cli.auth_plugin_providers import dispatch_plugin_auth
 
     logins = ExternalLogins(provider)
     before = {login.id for login in logins.logins()}
@@ -364,7 +364,7 @@ def account_rows(provider_id: str) -> list[dict[str, Any]]:
 
 
 def remove_account(provider_id: str, entry_id: str) -> bool:
-    """Take one row out of the pool; a sign-in folder Hermes made for it goes with it. Caller's scope."""
+    """Take one row out of the pool; a sign-in folder Blackex made for it goes with it. Caller's scope."""
     from agent.credential_pool import load_pool
 
     pool = load_pool(provider_id)
@@ -372,7 +372,7 @@ def remove_account(provider_id: str, entry_id: str) -> bool:
     removed = pool.remove_index(index) if index is not None else None
     if removed is None:
         return False
-    from hermes_cli.auth_commands import release_removed_source
+    from blackex_cli.auth_commands import release_removed_source
     # A seeded or env-backed row comes back on the next load unless its source is cleaned up and suppressed.
     for line in release_removed_source(provider_id, removed):
         _log.info("oauth/cli: %s", line)

@@ -6,11 +6,11 @@ import pytest
 
 @pytest.mark.parametrize("mode", ["strip", "render"])
 def test_refused_notice_prints_the_users_text_and_discard_line_as_written(monkeypatch, mode):
-    """The notice is Hermes's copy, not a model answer: the markdown display modes must neither
+    """The notice is Blackex's copy, not a model answer: the markdown display modes must neither
     rewrite the quoted prompt nor merge the ``/discard`` line into the paragraph around it."""
     import cli as cli_mod
     from rich.console import Console
-    from hermes_cli.gateway_chat_view import pending_lines
+    from blackex_cli.gateway_chat_view import pending_lines
 
     text = "fix the *bug* in __init__.py and `run` it"
     notice = "Your message was not sent.\n" + "\n".join(pending_lines([
@@ -24,7 +24,7 @@ def test_refused_notice_prints_the_users_text_and_discard_line_as_written(monkey
     turn = SimpleNamespace(use_streaming_tts=False, box_opened=False, result={
         "failed": True, "failure_reason": "gateway_connection", "error": notice, "final_response": ""})
 
-    cli_mod.HermesCLI._chat_print_response_panel(stub, turn, notice)
+    cli_mod.BlackexCLI._chat_print_response_panel(stub, turn, notice)
 
     lines = [line.strip() for line in console.export_text().splitlines()]
     assert f'"{text}"' in lines and "/discard a1" in lines, lines
@@ -46,10 +46,10 @@ def test_discard_says_when_another_lost_turn_still_blocks_the_chat(monkeypatch):
     monkeypatch.setattr(cli_mod, "_cprint", lambda line: printed.append(line))
     stub = SimpleNamespace(session_id="s")
     connection = Connection()
-    monkeypatch.setattr("hermes_cli.gateway_side.connection_for", lambda _cli: connection)
+    monkeypatch.setattr("blackex_cli.gateway_side.connection_for", lambda _cli: connection)
 
-    cli_mod.HermesCLI._handle_discard_command(stub, "/discard a1")
-    cli_mod.HermesCLI._handle_discard_command(stub, "/discard a2")
+    cli_mod.BlackexCLI._handle_discard_command(stub, "/discard a1")
+    cli_mod.BlackexCLI._handle_discard_command(stub, "/discard a2")
 
     assert "send messages again" not in printed[0] and "/discard" in printed[0], printed
     assert "send messages again" in printed[1], printed

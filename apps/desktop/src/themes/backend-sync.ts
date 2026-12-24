@@ -1,7 +1,7 @@
 /**
- * Live skin sync from the Hermes backend.
+ * Live skin sync from the Blackex backend.
  *
- * The backend resolves the active skin (built-in or `$HERMES_HOME/skins/*.yaml`)
+ * The backend resolves the active skin (built-in or `$BLACKEX_HOME/skins/*.yaml`)
  * and announces it on `gateway.ready` / `skin.changed`, and answers `config.get
  * skin` with the same payload. `ingestBackendSkin` folds that into the desktop:
  *
@@ -12,12 +12,12 @@
  *      `$pendingSkinApply`, which the ThemeProvider drains through `setTheme`.
  *
  * `gateway.ready` seeds the baseline WITHOUT applying, so a fresh connect never
- * stomps the user's persisted desktop theme; only a genuine name change (Hermes
+ * stomps the user's persisted desktop theme; only a genuine name change (Blackex
  * authoring/activating a skin from a prompt, or `/skin` elsewhere) repaints.
  */
 
-import { LOCAL_CONNECTION_ID } from '@hermes/shared'
-import type { HermesSkin } from '@hermes/shared/skin'
+import { LOCAL_CONNECTION_ID } from '@blackex/shared'
+import type { BlackexSkin } from '@blackex/shared/skin'
 import { atom } from 'nanostores'
 
 import { readJson, writeJson } from '@/lib/storage'
@@ -31,12 +31,12 @@ import { type DesktopTheme, isValidTheme } from './types'
 // resolve a persisted skin pick synchronously, like a built-in or a user
 // install. Without it the stored name failed `resolveTheme` on every launch
 // and the app silently painted the default until the next `skin.changed`.
-const BACKEND_THEMES_KEY = 'hermes-desktop-backend-themes-v1'
+const BACKEND_THEMES_KEY = 'blackex-desktop-backend-themes-v1'
 
 // Electron reads the active local `display.skin` before it creates the
 // renderer. Seed it alongside the existing cache so an unreachable primary
 // gateway cannot leave a first-time custom skin unknown to the theme registry.
-const localSkinPayload = typeof window === 'undefined' ? null : (window.hermesDesktop?.localSkin ?? null)
+const localSkinPayload = typeof window === 'undefined' ? null : (window.blackexDesktop?.localSkin ?? null)
 const localSkin = localSkinPayload?.skin ?? null
 const localDisplaySkinName = (localSkin?.name ?? '').trim() || null
 export const localDisplaySkinProfile = localDisplaySkinName
@@ -48,7 +48,7 @@ export const localDisplaySkinProfile = localDisplaySkinName
 const cacheable = (name: string) => !BUILTIN_THEMES[name] && !RETIRED_SKINS.has(name)
 
 // Dropped entries are written back out, so a stale shadow (the reverted #130015
-// build cached the CLI `default` skin as a second "Classic Hermes") is gone from
+// build cached the CLI `default` skin as a second "Classic Blackex") is gone from
 // disk on the first launch, not only hidden until the next registry change.
 const readCached = (): Record<string, DesktopTheme> => {
   const stored = Object.entries(readJson<Record<string, unknown>>(BACKEND_THEMES_KEY) ?? {})
@@ -96,7 +96,7 @@ const lastSyncedByOwner = new Map<string, { applied: boolean; name: string }>()
 // same profile on two gateways, can each own a `neon.yaml` (or a `mono` with its own CSS): a copy
 // that is not on screen waits here and replaces the shared entries only when its owner becomes
 // the active one. A gateway switch reuses the open socket, so no fresh `gateway.ready` repaints it.
-const skinsByOwner = new Map<string, Map<string, HermesSkin>>()
+const skinsByOwner = new Map<string, Map<string, BlackexSkin>>()
 // Each owner's current skin name, so a gateway switch rebuilds `$backendProfileSkins` from its own.
 const currentSkinByOwner = new Map<string, string>()
 // The connection on screen (`''` until one is named: a single-gateway session never names it).
@@ -113,7 +113,7 @@ const ownerConnection = (connectionId?: null | string) => connectionId?.trim() |
 // Electron's boot-time local skin (`localSkin`): this computer's `display.skin`, i.e. the local
 // gateway's, read before that gateway reports. It is the boot profile's fallback until the local
 // gateway reports that profile, and it applies only while the local gateway is on screen.
-let bootSkin: null | { name: string; profile: string; skin: HermesSkin } = null
+let bootSkin: null | { name: string; profile: string; skin: BlackexSkin } = null
 
 /** The boot skin when the connection on screen is this computer's (`local`, or not yet named). */
 const bootSkinOnScreen = () =>
@@ -243,8 +243,8 @@ function paletteOnly(name: string, theme: DesktopTheme | null): DesktopTheme | n
   return palette
 }
 
-function rememberOwnerSkin(owner: string, name: string, skin: HermesSkin): void {
-  const skins = skinsByOwner.get(owner) ?? new Map<string, HermesSkin>()
+function rememberOwnerSkin(owner: string, name: string, skin: BlackexSkin): void {
+  const skins = skinsByOwner.get(owner) ?? new Map<string, BlackexSkin>()
   // Report order: `default` and `nous` share a stylesheet key, and the later report wins it.
   skins.delete(name)
   skins.set(name, skin)
@@ -317,7 +317,7 @@ export function activateConnectionSkins(connectionId: null | string): void {
 /** Keep the report for its owner, whose key it returns (`null`: another gateway that named no
  *  connection); only the connection on screen fills `$backendProfileSkins`. */
 function rememberReport(
-  skin: HermesSkin,
+  skin: BlackexSkin,
   name: string,
   profileKey: string,
   options: IngestBackendSkinOptions
@@ -374,7 +374,7 @@ function recordApplyBaseline(owner: string, name: string, apply: boolean): void 
  * records the baseline; `apply: true` (runtime change / poll) repaints on a name
  * change. Built-in names keep the desktop's own palette but can still be applied.
  */
-export function ingestBackendSkin(skin: HermesSkin | undefined | null, options: IngestBackendSkinOptions): void {
+export function ingestBackendSkin(skin: BlackexSkin | undefined | null, options: IngestBackendSkinOptions): void {
   const { apply, activeConnection = true, background = false } = options
   const name = (skin && typeof skin === 'object' ? (skin.name ?? '') : '').trim()
 
@@ -382,14 +382,14 @@ export function ingestBackendSkin(skin: HermesSkin | undefined | null, options: 
     return
   }
 
-  const theme = cacheable(name) ? skinToDesktopTheme(skin as HermesSkin) : null
+  const theme = cacheable(name) ? skinToDesktopTheme(skin as BlackexSkin) : null
 
   if (cacheable(name) && !theme) {
     return
   }
 
   const profileKey = normalizeProfileKey(options.profile ?? skin?.profile ?? null)
-  const owner = rememberReport(skin as HermesSkin, name, profileKey, options)
+  const owner = rememberReport(skin as BlackexSkin, name, profileKey, options)
 
   if (!background) {
     publishSkin(name, activeConnection ? theme : paletteOnly(name, theme), skin?.customCSS, activeConnection)

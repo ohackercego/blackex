@@ -9,21 +9,21 @@ import pytest
 
 
 @pytest.fixture
-def hermes_home(tmp_path, monkeypatch):
+def blackex_home(tmp_path, monkeypatch):
     from pathlib import Path
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli.goals import manager as goals
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli.goals import manager as goals
     goals._DB_CACHE.clear()
     yield home
     goals._DB_CACHE.clear()
 
 
-def test_loop_takes_heartbeat_interval_spellings_and_off(hermes_home):
-    from hermes_cli.loops import LoopManager, dispatch_loop_command, parse_loop_args
+def test_loop_takes_heartbeat_interval_spellings_and_off(blackex_home):
+    from blackex_cli.loops import LoopManager, dispatch_loop_command, parse_loop_args
 
     for token, seconds in (("1.5h", 5400), ("10min", 600), ("2hours", 7200), ("1d", 86400), ("90sec", 90)):
         assert parse_loop_args(f"{token} check CI")["interval_seconds"] == seconds
@@ -33,8 +33,8 @@ def test_loop_takes_heartbeat_interval_spellings_and_off(hermes_home):
     assert not LoopManager("s1").has_loop()
 
 
-def test_forever_lifts_the_run_cap_and_status_says_no_limit(hermes_home):
-    from hermes_cli.loops import DEFAULT_MAX_TICKS, LoopManager, dispatch_loop_command
+def test_forever_lifts_the_run_cap_and_status_says_no_limit(blackex_home):
+    from blackex_cli.loops import DEFAULT_MAX_TICKS, LoopManager, dispatch_loop_command
 
     dispatch_loop_command(LoopManager("s3"), "1m check CI --forever")
     mgr = LoopManager("s3")
@@ -48,8 +48,8 @@ def test_forever_lifts_the_run_cap_and_status_says_no_limit(hermes_home):
     assert LoopManager("s4").state.max_ticks == DEFAULT_MAX_TICKS
 
 
-def test_later_holds_the_first_run_one_interval(hermes_home):
-    from hermes_cli.loops import LoopManager, dispatch_loop_command
+def test_later_holds_the_first_run_one_interval(blackex_home):
+    from blackex_cli.loops import LoopManager, dispatch_loop_command
 
     out = dispatch_loop_command(LoopManager("s5"), "10m check CI --later --forever")["output"]
     mgr = LoopManager("s5")
@@ -59,9 +59,9 @@ def test_later_holds_the_first_run_one_interval(hermes_home):
     assert LoopManager("s6").is_due()
 
 
-def test_loop_controls_reach_the_sessions_heartbeat_beside_a_loop(hermes_home):
-    from hermes_cli.heartbeat import HeartbeatManager, HeartbeatState, load_heartbeat, save_heartbeat
-    from hermes_cli.loops import LoopManager, dispatch_loop_command
+def test_loop_controls_reach_the_sessions_heartbeat_beside_a_loop(blackex_home):
+    from blackex_cli.heartbeat import HeartbeatManager, HeartbeatState, load_heartbeat, save_heartbeat
+    from blackex_cli.loops import LoopManager, dispatch_loop_command
 
     # The row exactly as main's /heartbeat wrote it.
     save_heartbeat("s2", HeartbeatState(prompt="ping the queue", interval_seconds=120, created_at=time.time() - 300))

@@ -40,7 +40,7 @@ const { hostMock } = vi.hoisted(() => ({
   }
 }))
 
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { atom: nanoAtom } = await import('nanostores')
 
   return {
@@ -52,7 +52,7 @@ vi.mock('@hermes/plugin-sdk', async () => {
   }
 })
 
-vi.mock('./shared', () => ({ getPluginCtx: () => null, ID: 'hermes-bots' }))
+vi.mock('./shared', () => ({ getPluginCtx: () => null, ID: 'blackex-bots' }))
 
 /** Gateway rows carry a session id on `last_session` that the plugin's
  *  `SessionPreview` type deliberately does not model; the fixtures keep it so
@@ -72,8 +72,8 @@ beforeEach(() => {
 })
 
 describe('the @handle a bot answers to', () => {
-  it('presents the primary profile as @hermes — "default" never surfaces in the UI', () => {
-    expect(botHandle('default')).toBe('hermes')
+  it('presents the primary profile as @blackex — "default" never surfaces in the UI', () => {
+    expect(botHandle('default')).toBe('blackex')
     expect(botHandle('ops')).toBe('ops')
   })
 
@@ -84,7 +84,7 @@ describe('the @handle a bot answers to', () => {
 
 describe('renamed bots stay taggable', () => {
   it('drops reserved tokens so a rename cannot hijack a built-in tag', () => {
-    expect(mentionNameForms('Hermes')).toEqual([])
+    expect(mentionNameForms('Blackex')).toEqual([])
     expect(mentionNameForms('@everyone')).toEqual([])
     expect(mentionNameForms('')).toEqual([])
   })
@@ -94,20 +94,20 @@ describe('renamed bots stay taggable', () => {
 
     expect(botMentionTag(row({ name: 'writer' }))).toBe('research-buddy')
     expect(botMentionTag(row({ name: 'ops' }))).toBe('ops')
-    expect(botMentionTag(row({ name: 'default' }))).toBe('hermes')
-    // display_name (`hermes profile rename`) drives the tag too.
+    expect(botMentionTag(row({ name: 'default' }))).toBe('blackex')
+    // display_name (`blackex profile rename`) drives the tag too.
     expect(botMentionTag(row({ display_name: 'Deal Finder', name: 'scout' }))).toBe('deal-finder')
   })
 
-  it('tags an untitled default by its real machine name and still resolves hermes/default', () => {
-    const spark = row({ connectionId: 'cloud', connectionLabel: 'Spark', handle: 'hermes', name: 'default', remoteSource: true })
+  it('tags an untitled default by its real machine name and still resolves blackex/default', () => {
+    const spark = row({ connectionId: 'cloud', connectionLabel: 'Spark', handle: 'blackex', name: 'default', remoteSource: true })
 
     expect(botMentionTag(spark)).toBe('spark')
     expect(resolveRosterMentions('@spark', [spark])).toEqual([spark])
-    expect(resolveRosterMentions('@hermes', [spark])).toEqual([spark])
+    expect(resolveRosterMentions('@blackex', [spark])).toEqual([spark])
     expect(resolveRosterMentions('@default', [spark])).toEqual([spark])
     // A generic label never becomes the tag.
-    expect(botMentionTag(row({ connectionLabel: 'This device', name: 'default' }))).toBe('hermes')
+    expect(botMentionTag(row({ connectionLabel: 'This device', name: 'default' }))).toBe('blackex')
   })
 
   it('resolves a renamed bot by its friendly tag AND its old handle', () => {
@@ -142,11 +142,11 @@ describe('resolving @mentions against the roster', () => {
     expect(resolveRosterMentions('ping @bob-mac-mini', roster, live).map(bot => bot.name)).toEqual(['bob'])
   })
 
-  it('never treats @hermes in your own chat as a handoff to yourself', () => {
-    expect(resolveRosterMentions('@hermes do it', roster, { connectionId: 'local', name: 'default' })).toEqual([])
+  it('never treats @blackex in your own chat as a handoff to yourself', () => {
+    expect(resolveRosterMentions('@blackex do it', roster, { connectionId: 'local', name: 'default' })).toEqual([])
     // From ANOTHER bot's chat the same tag is a real handoff.
     expect(
-      resolveRosterMentions('@hermes do it', roster, { connectionId: 'mac-mini', name: 'dixie' }).map(bot => bot.name)
+      resolveRosterMentions('@blackex do it', roster, { connectionId: 'mac-mini', name: 'dixie' }).map(bot => bot.name)
     ).toEqual(['default'])
   })
 
@@ -264,7 +264,7 @@ describe('roster search narrows without re-ranking', () => {
       'agency-audio-designer',
       'agency-ai-engineer'
     ])
-    expect(filterBots(roster, meta, '@hermes').map(bot => bot.name)).toEqual(['default'])
+    expect(filterBots(roster, meta, '@blackex').map(bot => bot.name)).toEqual(['default'])
     expect(filterBots(roster, meta, 'default').map(bot => bot.name)).toEqual(['default'])
   })
 
@@ -348,7 +348,7 @@ describe('needs-attention badge (#93091 item 3)', () => {
         'Error code: 401 - {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}'
       )
     ).toBe('provider_auth_or_access')
-    expect(reasonFor('No LLM provider configured. Run hermes model to pick one.')).toBe('missing_config')
+    expect(reasonFor('No LLM provider configured. Run blackex model to pick one.')).toBe('missing_config')
     expect(reasonFor('No access token found for profile')).toBe('missing_config')
     expect(reasonFor('Your account is out of funds')).toBe('provider_quota_limit')
     expect(reasonFor('quota exceeded for this billing period')).toBe('provider_quota_limit')

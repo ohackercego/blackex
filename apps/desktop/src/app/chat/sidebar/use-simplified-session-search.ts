@@ -1,9 +1,9 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
-import { capabilityScoped, getApiRequestConnection, hermesApi } from '@/api/client'
-import type { SessionInfo, SessionSearchResponse } from '@/hermes'
-import { CANONICAL_CHAT_TITLE } from '@/plugins/hermes-bots/canonical-chat'
+import { capabilityScoped, getApiRequestConnection, blackexApi } from '@/api/client'
+import type { SessionInfo, SessionSearchResponse } from '@/blackex'
+import { CANONICAL_CHAT_TITLE } from '@/plugins/blackex-bots/canonical-chat'
 import { $fleetRoster } from '@/store/fleet-roster'
 import { $profiles } from '@/store/profile'
 
@@ -102,7 +102,7 @@ export function useSimplifiedSessionSearch(query: string) {
     const timer = window.setTimeout(async () => {
       const results = await Promise.allSettled(
         targets.map(async scope => {
-          const response = await hermesApi<SessionSearchResponse>({
+          const response = await blackexApi<SessionSearchResponse>({
             ...capabilityScoped(scope),
             path: `/api/sessions/search?q=${encodeURIComponent(query)}&profile=${encodeURIComponent(scope.profile)}`
           })

@@ -1,13 +1,13 @@
 """The backend migration and a profile a plugin runs elsewhere.
 
-``hermes gateway migrate --backends --apply`` moves a home from the old ``hermes dashboard`` /
-``hermes serve`` backend to the gateway: it writes ``.env`` and ``config.yaml``, installs and starts the
+``blackex gateway migrate --backends --apply`` moves a home from the old ``blackex dashboard`` /
+``blackex serve`` backend to the gateway: it writes ``.env`` and ``config.yaml``, installs and starts the
 gateway service and stops the old backend. For a profile a plugin runs elsewhere
-(``hermes_cli.profiles_run_elsewhere``) the gateway it would start exits 78, and the home's files are
+(``blackex_cli.profiles_run_elsewhere``) the gateway it would start exits 78, and the home's files are
 written by the backend the plugin runs. So the move is blocked before anything changes, and the plan a
 person reads first says why.
 
-On Windows the backend the plugin runs is a process of this host (``hermes serve --isolated`` under the
+On Windows the backend the plugin runs is a process of this host (``blackex serve --isolated`` under the
 profile's home), so the plan finds it as an old backend of that home, and the steps of a move by hand
 end it. For a marked home the plan prints no step.
 
@@ -23,10 +23,10 @@ import json
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli import profiles_run_elsewhere as pre
-from hermes_cli.gateway_migrate_backends import BackendItem
-from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost, Killed, _args, _files
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli import profiles_run_elsewhere as pre
+from blackex_cli.gateway_migrate_backends import BackendItem
+from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost, Killed, _args, _files
 
 
 def test_a_home_a_plugin_runs_elsewhere_is_not_moved(home, capsys):
@@ -76,8 +76,8 @@ class ByHandHost(FakeHost):
         return None
 
     def backends(self):
-        return [BackendItem(supervisor="manual", running=True, pid=4747, hermes_home=str(self.home), this_home=True,
-                            argv=[r"C:\hermes\python.exe", "-m", "hermes_cli.main", "serve", "--isolated", "--host",
+        return [BackendItem(supervisor="manual", running=True, pid=4747, blackex_home=str(self.home), this_home=True,
+                            argv=[r"C:\blackex\python.exe", "-m", "blackex_cli.main", "serve", "--isolated", "--host",
                                   "127.0.0.1", "--port", "47999"])]
 
 
@@ -145,11 +145,11 @@ def _record(home, kind: str) -> None:
 
 
 def _command(monkeypatch, home, **flags):
-    """``hermes gateway migrate --backends`` with *flags*, through ``cmd_backends`` on a fresh fake host of
+    """``blackex gateway migrate --backends`` with *flags*, through ``cmd_backends`` on a fresh fake host of
     *home*. Returns the exit code and that host."""
-    from hermes_cli import gateway_migrate_backends_lock as run_lock
+    from blackex_cli import gateway_migrate_backends_lock as run_lock
     host = FakeHost(home)
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_host.SystemHost", lambda _home: host)
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_host.SystemHost", lambda _home: host)
     try:
         with pytest.raises(SystemExit) as exited:
             engine.cmd_backends(_args(**flags))

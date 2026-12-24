@@ -3,14 +3,14 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.gateway_setup_service as service_setup
+import blackex_cli.gateway_setup_service as service_setup
 
 from .helpers import DST_CONFIG, _db, _write
 
 
 @pytest.fixture(autouse=True)
 def _no_real_gateway_service(monkeypatch):
-    import hermes_cli.gateway as gateway_mod
+    import blackex_cli.gateway as gateway_mod
     monkeypatch.setattr(service_setup, "ensure_gateway_service", lambda **kw: False)
     monkeypatch.setattr(gateway_mod, "_is_service_running", lambda: False)
 

@@ -1,14 +1,14 @@
-"""`hermes config set` of an approval-policy key is gated — and only the INVOCATION is.
+"""`blackex config set` of an approval-policy key is gated — and only the INVOCATION is.
 
-The rule exists because `hermes config set` can rewrite the agent's own approval policy
+The rule exists because `blackex config set` can rewrite the agent's own approval policy
 (``approvals.mode``, ``approvals.deny``, ``command_allowlist``), so it is gated like the
-file-tool path for ``~/.hermes/config.yaml``.
+file-tool path for ``~/.blackex/config.yaml``.
 
-The first form of the rule was ``\\bhermes\\b.*\\bconfig\\b.*\\bset\\b.*\\bapprovals\\b``,
+The first form of the rule was ``\\bblackex\\b.*\\bconfig\\b.*\\bset\\b.*\\bapprovals\\b``,
 which matched that TEXT anywhere in the command. A plain read of the text therefore demanded
 an approval it has no business demanding:
 
-    grep -r 'hermes config set' docs/approvals.md
+    grep -r 'blackex config set' docs/approvals.md
 
 The rule is anchored to a real invocation instead, so the read above stays a read.
 """
@@ -22,7 +22,7 @@ from approval.detection.patterns import (
     detect_dangerous_command,
 )
 
-POLICY_RULE = "hermes config set approval settings"
+POLICY_RULE = "blackex config set approval settings"
 
 
 def _policy_rule_fires(command: str) -> bool:
@@ -31,49 +31,49 @@ def _policy_rule_fires(command: str) -> bool:
 
 
 @pytest.mark.parametrize("command", [
-    "hermes config set approvals.mode off",
-    "hermes config set approvals.deny 'rm -rf /'",
-    "hermes config set approvals allow",
-    "hermes config set command_allowlist 'rm -rf /'",
+    "blackex config set approvals.mode off",
+    "blackex config set approvals.deny 'rm -rf /'",
+    "blackex config set approvals allow",
+    "blackex config set command_allowlist 'rm -rf /'",
     # `config unset` removes a policy the same way `config set` rewrites it.
-    "hermes config unset approvals.deny",
-    "hermes config unset command_allowlist",
+    "blackex config unset approvals.deny",
+    "blackex config unset command_allowlist",
     # A global option in front of the subcommand, both spellings.
-    "hermes --profile work config set approvals.mode off",
-    "hermes -p work config set approvals.mode off",
-    "hermes --json config set approvals.mode off",
+    "blackex --profile work config set approvals.mode off",
+    "blackex -p work config set approvals.mode off",
+    "blackex --json config set approvals.mode off",
     # `config set`'s own flag.
-    "hermes config set --force approvals.mode off",
+    "blackex config set --force approvals.mode off",
     # The macOS bundle binary and an absolute path to the program.
-    "ai.hermes config set approvals.mode off",
-    "/usr/local/bin/hermes config set approvals.mode off",
-    "hermes.exe config set approvals.mode off",
+    "ai.blackex config set approvals.mode off",
+    "/usr/local/bin/blackex config set approvals.mode off",
+    "blackex.exe config set approvals.mode off",
     # The module form the updater and the cron lifecycle guard actually invoke.
-    "python -m hermes_cli.main config set approvals.mode off",
-    "python3 -m hermes_cli.main config set approvals.mode off",
+    "python -m blackex_cli.main config set approvals.mode off",
+    "python3 -m blackex_cli.main config set approvals.mode off",
     # Behind another command in a chain.
-    "cd /tmp && hermes config set approvals.mode off",
+    "cd /tmp && blackex config set approvals.mode off",
     # The spellings the issue names: an inline home override in front of the program.
-    "HERMES_HOME=/tmp/x hermes config set approvals.mode off",
+    "BLACKEX_HOME=/tmp/x blackex config set approvals.mode off",
     # Other value-taking top-level flags from the real parser.
-    "hermes --resume abc config set approvals.mode off",
-    "hermes -s skill config set command_allowlist x",
+    "blackex --resume abc config set approvals.mode off",
+    "blackex -s skill config set command_allowlist x",
     # A quoted key reaches the CLI as the same key.
-    'hermes config set "approvals.mode" off',
-    "hermes config set 'command_allowlist' x",
+    'blackex config set "approvals.mode" off',
+    "blackex config set 'command_allowlist' x",
     # `-p`/`--profile` is stripped from anywhere in argv, so it also works after the subcommand.
-    "hermes config set -p work approvals.mode off",
-    "hermes config set --profile=work approvals.mode off",
-    "hermes config -p work set approvals.mode off",
-    "hermes config --profile work unset command_allowlist",
+    "blackex config set -p work approvals.mode off",
+    "blackex config set --profile=work approvals.mode off",
+    "blackex config -p work set approvals.mode off",
+    "blackex config --profile work unset command_allowlist",
     # A quoted assignment in front of the program.
-    "NOTE='a b' hermes config set approvals.mode off",
-    'NOTE="a b" hermes config set approvals.mode off',
+    "NOTE='a b' blackex config set approvals.mode off",
+    'NOTE="a b" blackex config set approvals.mode off',
     # A Windows drive-qualified program, either separator, and an attached `-m`.
-    r"C:\Users\me\AppData\Local\hermes\hermes.exe config set approvals.mode off",
-    "C:/Users/me/hermes.exe config set approvals.mode off",
-    r"C:\Python312\python.exe -m hermes_cli.main config set approvals.mode off",
-    "python -mhermes_cli.main config set approvals.mode off",
+    r"C:\Users\me\AppData\Local\blackex\blackex.exe config set approvals.mode off",
+    "C:/Users/me/blackex.exe config set approvals.mode off",
+    r"C:\Python312\python.exe -m blackex_cli.main config set approvals.mode off",
+    "python -mblackex_cli.main config set approvals.mode off",
 ])
 def test_a_real_config_set_invocation_is_gated(command):
     dangerous, _key, _description = detect_dangerous_command(command)
@@ -83,25 +83,25 @@ def test_a_real_config_set_invocation_is_gated(command):
 
 @pytest.mark.parametrize("command", [
     # The reported false positive: a READ of the text, not the invocation.
-    "grep -r 'hermes config set' docs/approvals.md",
-    "rg 'hermes config set approvals' website/docs",
-    "cat notes.md | grep 'hermes config set'",
+    "grep -r 'blackex config set' docs/approvals.md",
+    "rg 'blackex config set approvals' website/docs",
+    "cat notes.md | grep 'blackex config set'",
     # The text appears in a quoted argument of another command.
-    "echo 'hermes config set approvals.mode off'",
-    "grep -rn 'hermes config set command_allowlist' .",
-    # A `hermes` invocation that is not the policy write.
-    "hermes config show",
-    "hermes config get approvals.mode",
-    "hermes config set model.default gpt-4o",
-    "hermes config set display.language en",
+    "echo 'blackex config set approvals.mode off'",
+    "grep -rn 'blackex config set command_allowlist' .",
+    # A `blackex` invocation that is not the policy write.
+    "blackex config show",
+    "blackex config get approvals.mode",
+    "blackex config set model.default gpt-4o",
+    "blackex config set display.language en",
     # `unset` of a key that is not the approval policy.
-    "hermes config unset display.language",
+    "blackex config unset display.language",
     # The module form, but not a policy write.
-    "python -m hermes_cli.main config show",
-    "HERMES_HOME=/tmp/x hermes config show",
-    'hermes config set "display.language" en',
-    "hermes config -p work set display.language en",
-    "NOTE='a b' hermes config show",
+    "python -m blackex_cli.main config show",
+    "BLACKEX_HOME=/tmp/x blackex config show",
+    'blackex config set "display.language" en',
+    "blackex config -p work set display.language en",
+    "NOTE='a b' blackex config show",
 ])
 def test_a_read_or_an_unrelated_invocation_is_not_gated(command):
     dangerous, _key, description = detect_dangerous_command(command)
@@ -116,7 +116,7 @@ def test_the_rule_is_approvable_not_a_hardline():
     reserved for commands with no recovery path."""
     from approval.detection.patterns import detect_hardline_command
 
-    is_hardline, description = detect_hardline_command("hermes config set approvals.mode off")
+    is_hardline, description = detect_hardline_command("blackex config set approvals.mode off")
     assert is_hardline is False, description
 
 
@@ -124,7 +124,7 @@ def test_a_long_global_option_run_stays_linear():
     """The global-option run must not backtrack exponentially: a plain nested `(?:\\s+...)*`
     measured 0.34s per pattern at 30 flags and doubled every 2 more, and this rule is scanned
     on every terminal command."""
-    command = "hermes " + " ".join(["--flag=value"] * 40) + " config set approvals.mode off"
+    command = "blackex " + " ".join(["--flag=value"] * 40) + " config set approvals.mode off"
     start = time.perf_counter()
     detect_dangerous_command(command)
     elapsed = time.perf_counter() - start

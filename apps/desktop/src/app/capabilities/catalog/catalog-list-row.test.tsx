@@ -18,7 +18,7 @@ const entry = {
   sha: '',
   subdir: '',
   version: '',
-  requiresHermes: '',
+  requiresBlackex: '',
   tags: [],
   platforms: [],
   requirements: [],

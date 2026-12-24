@@ -5,9 +5,9 @@ from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 
-from hermes_cli._startup_fast import project_root_str
-from hermes_cli.plugin_validate_core_override import _python_files
-from hermes_cli.plugin_validate_private_imports import _hermes_packages, _public_api, private_attributes
+from blackex_cli._startup_fast import project_root_str
+from blackex_cli.plugin_validate_core_override import _python_files
+from blackex_cli.plugin_validate_private_imports import _blackex_packages, _public_api, private_attributes
 
 
 def sdk_applicable(plugin_dir: Path) -> bool:
@@ -41,11 +41,11 @@ def _exports_plugin(tree: ast.Module, name: str, path: Path, root: Path, seen: s
     declarations = set()
     for node in tree.body:
         if isinstance(node, ast.Import):
-            constructors.update(f"{a.asname or a.name}.Plugin" for a in node.names if a.name == "hermes_sdk")
+            constructors.update(f"{a.asname or a.name}.Plugin" for a in node.names if a.name == "blackex_sdk")
         elif isinstance(node, ast.ImportFrom):
             for alias in node.names:
                 local = alias.asname or alias.name
-                if not node.level and node.module == "hermes_sdk" and alias.name == "Plugin":
+                if not node.level and node.module == "blackex_sdk" and alias.name == "Plugin":
                     constructors.add(local)
                 elif node.level and local == name:
                     source = _relative_module(node, path, root)
@@ -117,13 +117,13 @@ def sdk_exports(source: str, path: str) -> set[str]:
 @lru_cache(maxsize=1)
 def _sdk_surface() -> dict[str, set[str]]:
     root = Path(project_root_str())
-    modules = {m for m in _public_api() if m == "hermes_sdk" or m.startswith("hermes_sdk.")}
+    modules = {m for m in _public_api() if m == "blackex_sdk" or m.startswith("blackex_sdk.")}
     surface = {}
     for module in modules:
         path = root.joinpath(*module.split("."))
         source = path / "__init__.py" if path.is_dir() else path.with_suffix(".py")
         surface[module] = sdk_exports(source.read_text(encoding="utf-8-sig"), str(source))
-    for module in modules - {"hermes_sdk"}:
+    for module in modules - {"blackex_sdk"}:
         parent, _, name = module.rpartition(".")
         surface[parent].add(name)
     return surface
@@ -178,7 +178,7 @@ def _imports(tree: ast.Module, rel: Path) -> Iterator[tuple[int, str, str]]:
 
 def _sdk_dependencies(root: Path) -> Iterator[str]:
     surface = _sdk_surface()
-    core = _hermes_packages() | {"hermes_plugins", "hermes_sdk"}
+    core = _blackex_packages() | {"blackex_plugins", "blackex_sdk"}
     dashboard = Path("dashboard/plugin_api.py")
     files: dict[Path, ast.Module] = {}
     violations: set[tuple[Path, int, str]] = set()
@@ -201,9 +201,9 @@ def _sdk_dependencies(root: Path) -> Iterator[str]:
         files.pop(dashboard, None)
     for rel, line, target in sorted(violations):
         if rel in files:
-            yield f"{rel.as_posix()}:{line} {target}: only public hermes_sdk imports are allowed"
+            yield f"{rel.as_posix()}:{line} {target}: only public blackex_sdk imports are allowed"
     for site in private_attributes(list(files.items())):
-        yield f"private Hermes attribute: {site}"
+        yield f"private Blackex attribute: {site}"
 
 
 def declares_sdk(plugin_dir: Path) -> bool:
@@ -224,9 +224,9 @@ def sdk_issues(plugin_dir: Path) -> list[str]:
     try:
         tree = ast.parse(path.read_text(encoding="utf-8-sig"))
         if not _exports_plugin(tree, "plugin", path, root, {path}):
-            issues.append("__init__.py:1 export plugin = hermes_sdk.Plugin() instead of legacy register(ctx)")
+            issues.append("__init__.py:1 export plugin = blackex_sdk.Plugin() instead of legacy register(ctx)")
         elif line := _legacy_register(tree):
-            issues.append(f"__init__.py:{line} legacy register(ctx) overrides the hermes_sdk declaration")
+            issues.append(f"__init__.py:{line} legacy register(ctx) overrides the blackex_sdk declaration")
         issues.extend(_sdk_dependencies(root))
     except (OSError, SyntaxError, ValueError, RecursionError) as exc:
         issues.append(f"cannot inspect Python SDK declaration: {exc}")

@@ -20,17 +20,17 @@ const mocks = vi.hoisted(() => ({
   }
 }))
 
-vi.mock('@/hermes', async importOriginal => ({
+vi.mock('@/blackex', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getApiRequestConnection: () => null,
   getApiRequestProfile: () => null,
-  hermesApi: mocks.config,
+  blackexApi: mocks.config,
   speakText: vi.fn()
 }))
 vi.mock('@/api/client', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   // The conversation probes voice-config for its owner (live-STT capability).
-  hermesApiAs: (_owner: unknown, request: unknown) => mocks.config(request),
+  blackexApiAs: (_owner: unknown, request: unknown) => mocks.config(request),
   ownerScoped: (value: unknown) => value ?? {},
   profileScoped: (value: unknown) => value
 }))

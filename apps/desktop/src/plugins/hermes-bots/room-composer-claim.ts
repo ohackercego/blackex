@@ -1,4 +1,4 @@
-import { type ComposerFeature, type ComposerInsertMode, OVERLAY_SURFACE_SELECTOR, useActiveComposerClaim, useSurfaceDictation } from '@hermes/plugin-sdk'
+import { type ComposerFeature, type ComposerInsertMode, OVERLAY_SURFACE_SELECTOR, useActiveComposerClaim, useSurfaceDictation } from '@blackex/plugin-sdk'
 import { type Dispatch, type RefObject, type SetStateAction, useEffect, useRef } from 'react'
 
 import { focusComposerEnd } from './group-chat-parts'
@@ -71,7 +71,7 @@ export function useRoomComposerClaim(surface: RefObject<HTMLElement | null>, roo
   const send = useRef(room.send)
   send.current = room.send
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- send-after-commit token, not an atom mirror
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- send-after-commit token, not an atom mirror
   useEffect(() => {
     if (sendNext.current) {
       sendNext.current = false
@@ -88,7 +88,7 @@ export function useRoomComposerClaim(surface: RefObject<HTMLElement | null>, roo
   // them, so they wait for the draft too.
   const heldTyped = useRef('')
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- input held across a send, not an atom mirror
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- input held across a send, not an atom mirror
   useEffect(() => {
     if (locked || !(heldWords.current || heldTyped.current)) {
       return

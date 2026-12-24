@@ -30,15 +30,15 @@ afterEach(() => {
 
 describe('notification tray QR code', () => {
   it('accepts only https URLs without credentials', () => {
-    expect(safeQrUrl('https://hermesagent.com/mobile/download')).toBe('https://hermesagent.com/mobile/download')
-    expect(safeQrUrl('http://hermesagent.com/mobile/download')).toBeNull()
+    expect(safeQrUrl('https://blackexagent.com/mobile/download')).toBe('https://blackexagent.com/mobile/download')
+    expect(safeQrUrl('http://blackexagent.com/mobile/download')).toBeNull()
     expect(safeQrUrl('javascript:alert(1)')).toBeNull()
-    expect(safeQrUrl('https://user:pass@hermesagent.com/mobile/download')).toBeNull()
+    expect(safeQrUrl('https://user:pass@blackexagent.com/mobile/download')).toBeNull()
   })
 
-  it('attaches the mobile download QR code to the Hermes Mobile tray card without duplicating it', async () => {
+  it('attaches the mobile download QR code to the Blackex Mobile tray card without duplicating it', async () => {
     const openExternal = vi.fn()
-    vi.stubGlobal('hermesDesktop', { openExternal })
+    vi.stubGlobal('blackexDesktop', { openExternal })
     $gatewayState.set('open')
 
     render(
@@ -51,7 +51,7 @@ describe('notification tray QR code', () => {
     fireEvent.click(bell)
     const tray = screen.getByRole('dialog', { name: copy.tray.title })
 
-    // Only one Hermes Mobile surface exists in the tray (no duplicate footer promo).
+    // Only one Blackex Mobile surface exists in the tray (no duplicate footer promo).
     expect(within(tray).getAllByText(copy.mobileApp.title)).toHaveLength(1)
 
     const img = await within(tray).findByRole('img', { name: copy.mobileApp.qrLabel })
@@ -91,7 +91,7 @@ describe('notification tray QR code', () => {
             label: 'Mobile QR code',
             url: MOBILE_APP_DOWNLOAD_URL
           },
-          summary: 'Use Hermes anywhere'
+          summary: 'Use Blackex anywhere'
         }}
         unseen={false}
       />

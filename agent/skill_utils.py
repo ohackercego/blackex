@@ -1,6 +1,6 @@
 """Lightweight skill metadata utilities shared by prompt_builder and skills_tool.
 Import-light by design: no tool registry or provider resolution at import time; the config
-readers import hermes_cli's config modules on first use."""
+readers import blackex_cli's config modules on first use."""
 
 import ast
 import hashlib
@@ -11,14 +11,14 @@ import sys
 from pathlib import Path, PurePath
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-from hermes_constants import (
+from blackex_constants import (
     get_config_path,
     get_skills_dir,
     get_subprocess_home,
 )
 # Stale-module bridge: a pre-handoff updater re-imports this file with the old root ``utils``
-# still cached, and ``utils.files`` cannot load from it. See hermes_cli.stale_modules.
-from hermes_cli.stale_modules import drop_stale_root_modules
+# still cached, and ``utils.files`` cannot load from it. See blackex_cli.stale_modules.
+from blackex_cli.stale_modules import drop_stale_root_modules
 
 drop_stale_root_modules()
 
@@ -30,7 +30,7 @@ PLATFORM_MAP = {"macos": "darwin", "linux": "linux", "windows": "win32"}
 
 # Where profile-distribution installs stage and set aside a dir they swap in (same parent, so the
 # rename stays atomic); a backup a lock keeps there must never be discovered as a second copy.
-DIST_SWAP_DIR = ".hermes-dist"
+DIST_SWAP_DIR = ".blackex-dist"
 
 EXCLUDED_SKILL_DIRS = frozenset((
     ".git", ".github", ".hub", ".archive", ".curator_backups", ".locks", DIST_SWAP_DIR,
@@ -78,7 +78,7 @@ def yaml_load(content: str):
     """Parse YAML with the shared safe loader, imported lazily."""
     global _yaml_load_fn
     if _yaml_load_fn is None:
-        from hermes_yaml import safe_load
+        from blackex_yaml import safe_load
         _yaml_load_fn = safe_load
     return _yaml_load_fn(content)
 
@@ -154,7 +154,7 @@ def _detect_kanban() -> bool:
     # Mirror tools/kanban_tools.py: a dispatcher-spawned worker (env vars, but
     # only when this execution OWNS the task — delegate children / in-process
     # cron see the worker's vars) or a profile opted into the kanban toolset.
-    if os.getenv("HERMES_KANBAN_TASK") or os.getenv("HERMES_KANBAN_BOARD"):
+    if os.getenv("BLACKEX_KANBAN_TASK") or os.getenv("BLACKEX_KANBAN_BOARD"):
         try:
             from agent.delegation_context import is_dispatcher_owned_worker_context
             owned = is_dispatcher_owned_worker_context()
@@ -171,7 +171,7 @@ def _detect_kanban() -> bool:
 
 def _detect_docker() -> bool:
     try:
-        from hermes_constants import is_container
+        from blackex_constants import is_container
         return is_container()
     except Exception:
         return False
@@ -217,15 +217,15 @@ def skill_matches_environment(frontmatter: dict[str, Any], answers: Optional[dic
 def skill_matches_apps(frontmatter: dict[str, Any]) -> bool:
     """True when every app named in ``requires_apps:`` has a registered declaration this host satisfies.
 
-    Names resolve through ``hermes_platform.declaration`` (registered by whoever owns the server,
+    Names resolve through ``blackex_platform.declaration`` (registered by whoever owns the server,
     e.g. the plugin loader); the check is the same ``availability()`` the MCP check_fn uses. An
     unknown name hides the skill (fail closed). Offer-time filter, like ``environments:``.
     """
     names = frontmatter.get("requires_apps")
     if not names:
         return True
-    from hermes_platform import declaration
-    from hermes_platform.resolver.availability import availability
+    from blackex_platform import declaration
+    from blackex_platform.resolver.availability import availability
 
     for name in names if isinstance(names, list) else [names]:
         decl = declaration.lookup(str(name).strip())
@@ -238,7 +238,7 @@ def skill_matches_apps(frontmatter: dict[str, Any]) -> bool:
 
 def _config_cache_key(config_path: Path) -> Optional[tuple[Any, ...]]:
     """``(path, *backend cache version)`` identity of config.yaml, or None when unreadable/absent."""
-    from hermes_cli.config_backend import config_cache_version_or_none
+    from blackex_cli.config_backend import config_cache_version_or_none
     version = config_cache_version_or_none(config_path)
     return None if version is None else (str(config_path), *version)
 
@@ -248,7 +248,7 @@ def _load_skill_config() -> dict[str, Any]:
     is unparsable it is the last good parse, so ``skills.disabled`` and the trust lists stay in
     force (#148812). Raw on purpose: skill paths expand ``~``/``${HOME}`` against the tool HOME
     (#12260), which the expanding loaders would already have resolved. Never mutate the result."""
-    from hermes_cli.config_effective import load_user_config_raw_last_good
+    from blackex_cli.config_effective import load_user_config_raw_last_good
     return load_user_config_raw_last_good()
 
 
@@ -270,28 +270,28 @@ def _expand_path(entry: str) -> Path:
 
 
 def _home_relative(p: Path) -> Path:
-    """Anchor a relative config path at HERMES_HOME; absolute paths pass through."""
-    from hermes_constants import get_hermes_home
-    return p if p.is_absolute() else get_hermes_home() / p
+    """Anchor a relative config path at BLACKEX_HOME; absolute paths pass through."""
+    from blackex_constants import get_blackex_home
+    return p if p.is_absolute() else get_blackex_home() / p
 
 
-# Never disableable: `hermes-agent` is the agent's own operating manual and the
+# Never disableable: `blackex` is the agent's own operating manual and the
 # system prompt points at it unconditionally.
-ESSENTIAL_SKILLS: frozenset = frozenset({"hermes-agent"})
+ESSENTIAL_SKILLS: frozenset = frozenset({"blackex"})
 
 
 def get_disabled_skill_names(platform: str | None = None) -> set[str]:
     """Disabled skill names from config.yaml with managed-scope pins on top: global list ∪ platform
-    list (*platform* defaults to ``HERMES_PLATFORM`` / ``HERMES_SESSION_PLATFORM``)."""
-    from hermes_cli import managed_scope
-    from hermes_cli.config import cfg_get
+    list (*platform* defaults to ``BLACKEX_PLATFORM`` / ``BLACKEX_SESSION_PLATFORM``)."""
+    from blackex_cli import managed_scope
+    from blackex_cli.config import cfg_get
     # The raw read leaves the managed layer out for the external-dirs cache; disabled names take
     # managed pins per key, as load_config() and the skill_view gate (_is_skill_disabled) do.
     skills_cfg = managed_scope.apply_managed_overlay({"skills": _skills_cfg() or {}}).get("skills")
     if not isinstance(skills_cfg, dict):
         return set()
     from gateway.session_context import get_session_env
-    resolved_platform = platform or os.getenv("HERMES_PLATFORM") or get_session_env("HERMES_SESSION_PLATFORM")
+    resolved_platform = platform or os.getenv("BLACKEX_PLATFORM") or get_session_env("BLACKEX_SESSION_PLATFORM")
     disabled = _normalize_string_set(skills_cfg.get("disabled"))
     platform_disabled = cfg_get(skills_cfg, "platform_disabled", resolved_platform) if resolved_platform else None
     if platform_disabled is not None:
@@ -301,7 +301,7 @@ def get_disabled_skill_names(platform: str | None = None) -> set[str]:
 
 def parse_config_string_list(value) -> list[str]:
     """Normalize a config value that may hold a JSON-array string into a list.
-    ``hermes config set`` stores lists as quoted JSON/Python-literal strings;
+    ``blackex config set`` stores lists as quoted JSON/Python-literal strings;
     treating one as a single name would silently filter nothing. A scalar
     string still means one name.
 
@@ -344,8 +344,8 @@ def _config_str_list(raw) -> list[str]:
 
 def get_external_skills_dirs() -> list[Path]:
     """Validated, deduplicated ``skills.external_dirs`` (existing dirs only). Entries
-    are ``~``/``${VAR}`` expanded, relative to HERMES_HOME; the local skills dir is skipped."""
-    from hermes_cli.config_backend import config_exists
+    are ``~``/``${VAR}`` expanded, relative to BLACKEX_HOME; the local skills dir is skipped."""
+    from blackex_cli.config_backend import config_exists
     config_path = get_config_path()
     if not config_exists(config_path):
         return []
@@ -374,7 +374,7 @@ def get_external_skills_dirs() -> list[Path]:
 
 def get_skill_create_dir() -> Optional[Path]:
     """Configured ``skills.create_dir`` (need not exist yet), or None when unset;
-    relative to HERMES_HOME; a value equal to the local skills dir counts as unset."""
+    relative to BLACKEX_HOME; a value equal to the local skills dir counts as unset."""
     raw = _skills_cfg_get("create_dir")
     entry = str(raw).strip() if raw and isinstance(raw, (str, os.PathLike)) else ""
     if not entry:
@@ -395,10 +395,10 @@ def get_skill_create_dir() -> Optional[Path]:
 def display_skill_create_dir() -> str:
     """User-facing path where new skills are created (``~/`` shorthand when
     possible); tool schema descriptions and prompts follow ``skills.create_dir``."""
-    from hermes_constants import display_hermes_home
+    from blackex_constants import display_blackex_home
     create_dir = get_skill_create_dir()
     if create_dir is None:
-        return f"{display_hermes_home()}/skills/"
+        return f"{display_blackex_home()}/skills/"
     if create_dir.is_relative_to(Path.home()):
         return "~/" + create_dir.relative_to(Path.home()).as_posix() + "/"
     return create_dir.as_posix() + "/"
@@ -430,7 +430,7 @@ def get_skill_search_roots(local: Optional[Path] = None, *, include_project: boo
 
 
 def get_all_skills_dirs() -> list[Path]:
-    """Skill dirs: local ``~/.hermes/skills/`` first, then create_dir, then external.
+    """Skill dirs: local ``~/.blackex/skills/`` first, then create_dir, then external.
     Trusted project dirs are NOT included (higher precedence; see get_project_skills_dirs)."""
     return [d for _tier, d in get_skill_search_roots(include_project=False)]
 
@@ -513,13 +513,13 @@ def resolve_skill_catalog(entries: list[dict[str, Any]]) -> list[dict[str, Any]]
     return out
 
 
-# Project-local skills (<root>/.hermes/skills, <root>/.agents/skills; root = nearest
+# Project-local skills (<root>/.blackex/skills, <root>/.agents/skills; root = nearest
 # .git ancestor) are a prompt-injection vector if auto-sourced from any clone, so
 # they load only when the root is in ``skills.trusted_project_dirs``; then they
 # override same-named profile/bundled skills. cwd + trust list are session-fixed
 # so the skills index stays byte-stable.
 
-PROJECT_SKILLS_SUBDIRS = (os.path.join(".hermes", "skills"), os.path.join(".agents", "skills"))
+PROJECT_SKILLS_SUBDIRS = (os.path.join(".blackex", "skills"), os.path.join(".agents", "skills"))
 
 _PROJECT_ROOT_MAX_DEPTH = 64  # walk-up bound for pathological cwds
 
@@ -579,7 +579,7 @@ def is_project_root_trusted(root: Path) -> bool:
 
 def _candidate_project_skills_dirs(root: Path) -> list[Path]:
     """Existing skill dirs under *root*, excluding the profile's own skills dir
-    (HERMES_HOME itself may live inside a git checkout)."""
+    (BLACKEX_HOME itself may live inside a git checkout)."""
     local_skills = get_skills_dir().resolve()
     dirs: list[Path] = []
     for cand in (root / sub for sub in PROJECT_SKILLS_SUBDIRS):
@@ -620,10 +620,10 @@ def get_untrusted_project_skills_root() -> Optional[tuple[Path, int]]:
 # Scan-time injection defense: trust is a repo-level decision made once, but a
 # `git pull` could inject a malicious skill into an already-trusted repo. Every
 # project SKILL.md is scanned with the hub's skills_guard scanner (content-hash
-# cached under HERMES_HOME, never inside the repo); "dangerous" excludes the
+# cached under BLACKEX_HOME, never inside the repo); "dangerous" excludes the
 # skill from index, list, view and slash commands ("caution" loads, as on the hub).
 
-# ── Project skill quarantine (scan-time injection defense) ──────────────── Trust (`hermes skills trust`)
+# ── Project skill quarantine (scan-time injection defense) ──────────────── Trust (`blackex skills trust`)
 # is a REPO-level decision made once; the repo's skill content keeps changing underneath it with every pull.
 # The hub install path runs skills_guard on install, but project skills are read straight from a checkout —
 # without this gate a `git pull` could inject a malicious skill into an already-trusted repo with no scan
@@ -631,7 +631,7 @@ def get_untrusted_project_skills_root() -> Optional[tuple[Path, int]]:
 # hub uses (content-hash cached, so the cost is one scan per skill per content change). A "dangerous"
 # verdict quarantines the skill: it is excluded from the index, skills_list, skill_view, and slash commands.
 # "caution" loads (matches hub behavior for prose-level keyword hits) — the quarantine is for
-# high-confidence findings only. The scan cache lives under HERMES_HOME, never inside the repo (we don't
+# high-confidence findings only. The scan cache lives under BLACKEX_HOME, never inside the repo (we don't
 # write artifacts into the user's checkout).
 _PROJECT_SCAN_SOURCE = "project-local"
 _PROJECT_QUARANTINE_CACHE: dict[str, bool] = {}  # skill_dir -> quarantined
@@ -694,8 +694,8 @@ def is_quarantined_project_skill(skill_md) -> bool:
         return _PROJECT_QUARANTINE_CACHE[key]
     try:
         from tools.skills_guard import scan_skill_cached
-        from hermes_constants import get_hermes_home
-        cache_dir = get_hermes_home() / "cache" / "project_skill_scans"
+        from blackex_constants import get_blackex_home
+        cache_dir = get_blackex_home() / "cache" / "project_skill_scans"
         result, _prov = scan_skill_cached(skill_dir, source=_PROJECT_SCAN_SOURCE, cache_dir=cache_dir)
         quarantined = result.verdict == "dangerous"
         if quarantined:
@@ -725,7 +725,7 @@ def normalize_skill_lookup_name(identifier: str) -> str:
         return raw_identifier.lstrip("/")
     # Resolve the primary root via tools.skills_tool at CALL time: tests patch
     # ``tools.skills_tool.SKILLS_DIR`` and skill_view() enforces ``_skills_dir()``
-    # (which follows the live profile-scoped HERMES_HOME), so normalization
+    # (which follows the live profile-scoped BLACKEX_HOME), so normalization
     # must agree with that exact root. Import deferred (cycle).
     try:
         # See #67277.
@@ -740,7 +740,7 @@ def normalize_skill_lookup_name(identifier: str) -> str:
         except Exception:
             pass
     # Prefer the lexical path under a trusted root before resolving symlinks:
-    # ~/.hermes/skills/<name> may be a symlink to a checkout elsewhere, and
+    # ~/.blackex/skills/<name> may be a symlink to a checkout elsewhere, and
     # resolving first would turn that trusted path into one skill_view rejects.
     for root in trusted_roots:
         if identifier_path.is_relative_to(root):
@@ -774,11 +774,11 @@ def is_external_skill_path(path) -> bool:
     return any(candidate.is_relative_to(_resolve_for_skill_ownership(root)) for root in roots)
 
 
-def _hermes_metadata(frontmatter: dict[str, Any]) -> dict[str, Any]:
-    """``metadata.hermes`` mapping from frontmatter, or ``{}`` when malformed."""
+def _blackex_metadata(frontmatter: dict[str, Any]) -> dict[str, Any]:
+    """``metadata.blackex`` mapping from frontmatter, or ``{}`` when malformed."""
     metadata = frontmatter.get("metadata")
-    hermes = metadata.get("hermes") if isinstance(metadata, dict) else None
-    return hermes if isinstance(hermes, dict) else {}
+    blackex = metadata.get("blackex") if isinstance(metadata, dict) else None
+    return blackex if isinstance(blackex, dict) else {}
 
 
 # ``session_platforms`` is the gateway-channel gate: session platforms the skill
@@ -788,14 +788,14 @@ _CONDITION_KEYS = ("fallback_for_toolsets", "requires_toolsets", "fallback_for_t
 
 def extract_skill_conditions(frontmatter: dict[str, Any]) -> dict[str, list]:
     """Extract conditional activation fields from parsed frontmatter (absent = ``[]``)."""
-    hermes = _hermes_metadata(frontmatter)
-    return {key: hermes.get(key, []) for key in _CONDITION_KEYS}
+    blackex = _blackex_metadata(frontmatter)
+    return {key: blackex.get(key, []) for key in _CONDITION_KEYS}
 
 
 def extract_skill_config_vars(frontmatter: dict[str, Any]) -> list[dict[str, Any]]:
-    """Extract ``metadata.hermes.config`` declarations (key/description/default/prompt).
+    """Extract ``metadata.blackex.config`` declarations (key/description/default/prompt).
     Entries missing ``key`` or ``description`` are skipped; ``prompt`` defaults to the description."""
-    raw = _hermes_metadata(frontmatter).get("config")
+    raw = _blackex_metadata(frontmatter).get("config")
     if isinstance(raw, dict):
         raw = [raw]
     if not raw or not isinstance(raw, list):
@@ -858,10 +858,10 @@ _HOME_VAR_RE = re.compile(r"\$(?:\{HOME\}|HOME)(?=$|[/\\])")
 
 
 def _expand_skill_config_path(value: str) -> str:
-    """Expand ``~`` / ``$HOME`` against the HOME Hermes injects into tool subprocesses.
+    """Expand ``~`` / ``$HOME`` against the HOME Blackex injects into tool subprocesses.
 
     Skill config defaults describe paths the agent hands to tools, so in a container where the
-    control process HOME (``/opt/data``) differs from the tool HOME (``{HERMES_HOME}/home``) a
+    control process HOME (``/opt/data``) differs from the tool HOME (``{BLACKEX_HOME}/home``) a
     plain ``expanduser`` pointed the prompt at a path no tool would ever read (#12260).
     """
     subprocess_home = get_subprocess_home()

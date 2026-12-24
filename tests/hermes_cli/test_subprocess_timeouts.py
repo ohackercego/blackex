@@ -7,10 +7,10 @@ import pytest
 
 # Parameterise over every CLI module that calls subprocess.run
 _CLI_MODULES = [
-    "hermes_cli/doctor.py",
-    "hermes_cli/status.py",
-    "hermes_cli/clipboard.py",
-    "hermes_cli/banner.py",
+    "blackex_cli/doctor.py",
+    "blackex_cli/status.py",
+    "blackex_cli/clipboard.py",
+    "blackex_cli/banner.py",
 ]
 
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""First-token overhead harness: Hermes (classic CLI, --tui, Desktop) vs a direct call with the same bytes.
+"""First-token overhead harness: Blackex (classic CLI, --tui, Desktop) vs a direct call with the same bytes.
 
-overhead = (Enter -> first reply characters drawn) - (direct POST of the byte-identical request body Hermes
-sent, on a warm keep-alive connection -> first output byte). Every Hermes turn is followed by direct
+overhead = (Enter -> first reply characters drawn) - (direct POST of the byte-identical request body Blackex
+sent, on a warm keep-alive connection -> first output byte). Every Blackex turn is followed by direct
 replays of the body it actually put on the wire (captured by witness/sitecustomize.py inside the gateway),
-so provider drift cancels. Each Hermes turn is also split into stages on one wall clock:
+so provider drift cancels. Each Blackex turn is also split into stages on one wall clock:
 
   enter -> client_submit -> received -> <every Turn timing hop> -> http_send -> resp_headers
   -> first_output (provider) -> first_delta (gateway) -> client_recv -> client_cb -> screen
@@ -12,7 +12,7 @@ so provider drift cancels. Each Hermes turn is also split into stages on one wal
 Subcommands (see README.md):
   home      make a probe home under --run (real config.yaml, model block -> Nous, key read read-only)
   gateway   start|stop|status the run's OWN gateway (pid file; nothing else is ever signalled)
-  load      start|stop N background sessions looping `hermes -z` against that gateway
+  load      start|stop N background sessions looping `blackex -z` against that gateway
   run       drive --surface cli|tui|desktop for --n turns, replaying each captured body --replays times
   report    per-stage median/p90 table + ranking + overhead + TLS reuse, from runs/*.jsonl
   forget    delete the probe home's key copy (.env) and scan the run dir for the key bytes
@@ -56,11 +56,11 @@ def tree_on_path():
 
 
 def source_home():
-    """The Hermes home being measured FROM (auth store, config): ``get_hermes_home()``, so HERMES_HOME /
+    """The Blackex home being measured FROM (auth store, config): ``get_blackex_home()``, so BLACKEX_HOME /
     a profile is honoured. Probe homes are separate dirs under the run."""
     tree_on_path()
-    from hermes_constants import get_hermes_home
-    return Path(get_hermes_home())
+    from blackex_constants import get_blackex_home
+    return Path(get_blackex_home())
 
 
 def auth_key():
@@ -72,7 +72,7 @@ def auth_key():
 def run_paths(run):
     run = Path(run).resolve()
     home = run / "home"
-    return {"run": run, "home": home, "hh": home / ".hermes", "work": run / "work", "locks": run / "locks",
+    return {"run": run, "home": home, "hh": home / ".blackex", "work": run / "work", "locks": run / "locks",
             "tmp": run / "tmp", "witness": run / "witness.jsonl", "bodies": run / "bodies", "runs": run / "runs",
             "pid": run / "gateway.pid", "loadpid": run / "load.pids", "tools": run / "tools"}
 
@@ -84,22 +84,22 @@ CONFIG_ALLOW = ("toolsets", "agent", "display", "streaming", "skills", "memory",
 KEY_MIN_LIFETIME_S = 30 * 60
 
 
-def _hermes_yaml():
-    """The checkout's own YAML facade (ruamel, safe loader); the Hermes env has no PyYAML."""
+def _blackex_yaml():
+    """The checkout's own YAML facade (ruamel, safe loader); the Blackex env has no PyYAML."""
     tree_on_path()
-    import hermes_yaml
-    return hermes_yaml
+    import blackex_yaml
+    return blackex_yaml
 
 
 def allowlisted_config(text, allow=CONFIG_ALLOW, reasoning=None):
     """Parse config.yaml (safe loader: aliases resolved, flow mappings and comments handled by the parser)
     and re-dump only the ``allow`` top-level keys. ``reasoning`` overrides ``agent.reasoning_effort``."""
-    hy = _hermes_yaml()
+    hy = _blackex_yaml()
     data = hy.safe_load(text) or {}
     if not isinstance(data, dict):
         sys.exit("the source config.yaml is not a mapping")
     kept = {k: data[k] for k in allow if k in data}
-    if reasoning is not None:  # one knob, both legs: the replay sends whatever Hermes sent
+    if reasoning is not None:  # one knob, both legs: the replay sends whatever Blackex sent
         agent = kept.get("agent")
         kept["agent"] = {**(agent if isinstance(agent, dict) else {}), "reasoning_effort": reasoning}
     return hy.safe_dump(kept, sort_keys=False) if kept else ""
@@ -167,11 +167,11 @@ def write_key(p):
     os.chmod(p["run"] / "key_fingerprints", 0o600)
 
 
-def hermes_env(p, tree, extra=None):
+def blackex_env(p, tree, extra=None):
     env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "TERM": "xterm-256color", "LANG": "C.UTF-8",
-           "HOME": str(p["home"]), "HERMES_HOME": str(p["hh"]), "XDG_CONFIG_HOME": str(p["home"] / ".config"),
-           "HERMES_GATEWAY_LOCK_DIR": str(p["locks"]), "TMPDIR": str(p["tmp"]),
-           "HERMES_RUNTIME_DIR": str(p["tools"]),  # the run's own tool store, never the source home's
+           "HOME": str(p["home"]), "BLACKEX_HOME": str(p["hh"]), "XDG_CONFIG_HOME": str(p["home"] / ".config"),
+           "BLACKEX_GATEWAY_LOCK_DIR": str(p["locks"]), "TMPDIR": str(p["tmp"]),
+           "BLACKEX_RUNTIME_DIR": str(p["tools"]),  # the run's own tool store, never the source home's
            "PYTHONPATH": f"{tree}:{WITNESS}", "FTO_WITNESS": str(p["witness"]), "FTO_BODIES": str(p["bodies"])}
     env.update(extra or {})
     return env
@@ -198,8 +198,8 @@ def cmd_gateway(a):
     stop_pidfile(p["pid"])
     write_key(p)
     log = open(p["run"] / "gateway.out", "ab")
-    proc = subprocess.Popen([a.python, "-m", "hermes_cli.main", "gateway", "run", "--force"], cwd=p["work"],
-                            env=hermes_env(p, a.tree), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+    proc = subprocess.Popen([a.python, "-m", "blackex_cli.main", "gateway", "run", "--force"], cwd=p["work"],
+                            env=blackex_env(p, a.tree), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                             start_new_session=True)
     write_pids(p["pid"], [proc.pid])
     deadline = time.time() + 120
@@ -287,9 +287,9 @@ def cmd_load(a):
     if running:  # never orphan a live batch by overwriting its record
         sys.exit(f"load already running ({len(running)} loops: {running}); run `load stop` first")
     pids = []
-    loop = (f"while true; do {a.python} -m hermes_cli.main -z {json.dumps(LOAD_PROMPT)} -m {a.load_model} --reasoning low "
+    loop = (f"while true; do {a.python} -m blackex_cli.main -z {json.dumps(LOAD_PROMPT)} -m {a.load_model} --reasoning low "
             f">/dev/null 2>&1; done")
-    env = hermes_env(p, a.tree, {"FTO_WITNESS": "", "FTO_BODIES": ""})
+    env = blackex_env(p, a.tree, {"FTO_WITNESS": "", "FTO_BODIES": ""})
     for _ in range(a.sessions):
         proc = subprocess.Popen(["bash", "-c", loop], cwd=p["work"], env=env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -371,7 +371,7 @@ class Replayer:
         t0 = time.time()
         resp = self.client.send(req, stream=True)
         t_resp = time.time()
-        detector = witness_module().OutputDetector()  # same SSE decoder as the Hermes side
+        detector = witness_module().OutputDetector()  # same SSE decoder as the Blackex side
         first = out = None
         n = 0
         for chunk in resp.iter_raw():
@@ -438,13 +438,13 @@ screen_body = {}  # tag -> first frame showing the reply body itself (tmux surfa
 
 
 def drive_tmux(a, p, surface):
-    env = hermes_env(p, a.tree)
+    env = blackex_env(p, a.tree)
     args = "chat"
     if surface == "tui":
-        env["HERMES_TUI_DIR"] = str(Path(a.tree) / "ui-tui")
+        env["BLACKEX_TUI_DIR"] = str(Path(a.tree) / "ui-tui")
         env["NODE_OPTIONS"] = f"--require {WITNESS / 'ws_witness.cjs'}"
         args = "chat --tui"
-    cmd = f"cd {p['work']} && {a.python} -m hermes_cli.main {args}"
+    cmd = f"cd {p['work']} && {a.python} -m blackex_cli.main {args}"
     t = Tmux(f"fto-{surface}-{os.getpid()}", cmd, env)
     try:
         time.sleep(a.boot)
@@ -538,7 +538,7 @@ def match_turn(ev, submit, t_enter, attempts):
 
 
 def assemble(p, surface, tag, t_enter, screen, extra=None, settle=1.0):
-    """One Hermes turn's stage timeline (epoch seconds) from the witness lines after ``t_enter``."""
+    """One Blackex turn's stage timeline (epoch seconds) from the witness lines after ``t_enter``."""
     time.sleep(settle)
     ev = witness_since(p, t_enter - 0.05)
     rec = {"enter": t_enter, "screen": screen}
@@ -548,7 +548,7 @@ def assemble(p, surface, tag, t_enter, screen, extra=None, settle=1.0):
     calls = [e for e in attempts if e["ev"] == "http.call"]
     if not calls:
         return None
-    # the attempt that delivered (a provider 5xx / empty stream / connect failure makes Hermes retry the body)
+    # the attempt that delivered (a provider 5xx / empty stream / connect failure makes Blackex retry the body)
     ok = [c for c in calls if c.get("status") == 200 and c.get("first_output")]
     call = ok[0] if ok else calls[-1]
     rec["provider_attempts"] = len(attempts)
@@ -603,7 +603,7 @@ def cmd_run(a):
             continue
         direct = [rep.replay(rec["rid"], p["bodies"]) for _ in range(a.replays)]
         row = {"label": a.label, "surface": a.surface, "load_sessions": load, "turn": i, "warmup": i < a.warmup,
-               "loadavg": os.getloadavg()[0], "tag": tag, "hermes": rec, "direct": direct}
+               "loadavg": os.getloadavg()[0], "tag": tag, "blackex": rec, "direct": direct}
         with open(out, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row) + "\n")
         d = [x["first_output_ms"] for x in direct if x.get("first_output_ms")]
@@ -613,17 +613,17 @@ def cmd_run(a):
 
 
 def cmd_reassemble(a):
-    """Rebuild each row's Hermes timeline from the run's witness (after a matcher fix); direct replays kept."""
+    """Rebuild each row's Blackex timeline from the run's witness (after a matcher fix); direct replays kept."""
     p = run_paths(a.run)
     for f in a.files:
         rows = [json.loads(ln) for ln in open(f, encoding="utf-8")]
         for r in rows:
-            h = r["hermes"]
+            h = r["blackex"]
             # fields only the live sampler saw (not in the witness) survive the rebuild
             extra = {k: h[k] for k in ("screen_body",) if k in h}
             rec = assemble(p, r["surface"], r["tag"], h["enter"], h.get("screen"), extra, settle=0)
             if rec:
-                r["hermes"] = rec
+                r["blackex"] = rec
         Path(f).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
         print(f, len(rows))
 
@@ -647,7 +647,7 @@ def cmd_report(a):
                 rows.append(r)
     groups, retried = {}, []
     for r in rows:
-        if r["hermes"].get("provider_attempts", 1) > 1:  # a provider 5xx + Hermes retry: not overhead, listed apart
+        if r["blackex"].get("provider_attempts", 1) > 1:  # a provider 5xx + Blackex retry: not overhead, listed apart
             retried.append(r)
             continue
         groups.setdefault((r["surface"], "loaded" if r["load_sessions"] else "quiet"), []).append(r)
@@ -656,7 +656,7 @@ def cmd_report(a):
         stages = {}
         e2e, direct, overhead, conns, own = [], [], [], {}, []
         for r in rs:
-            h = r["hermes"]
+            h = r["blackex"]
             present = [s for s in CLI_STAGES if h.get(s)]
             for x, y in itertools.pairwise(present):
                 stages.setdefault(f"{x}->{y}", []).append((h[y] - h[x]) * 1000)
@@ -669,20 +669,20 @@ def cmd_report(a):
             if h.get("screen") and h.get("first_output") and h.get("send_headers"):
                 own.append((h["screen"] - h["enter"] - (h["first_output"] - h["send_headers"])) * 1000)
             if h.get("first_output") and h.get("send_headers"):
-                stages.setdefault("[hermes provider ttft] send_headers->first_output", []).append(
+                stages.setdefault("[blackex provider ttft] send_headers->first_output", []).append(
                     (h["first_output"] - h["send_headers"]) * 1000)
             conns[h.get("conn")] = conns.get(h.get("conn"), 0) + 1
             if h.get("conn") == "fresh":
                 stages.setdefault("[fresh conn only] TCP+TLS handshake inside http_send->send_headers", []).append(
                     h.get("connect_ms") or 0)
         md.append(f"\n### {surface} / {cond} (n={len(rs)}, loadavg median "
-                  f"{statistics.median([r['loadavg'] for r in rs]):.1f}, Hermes provider conn {conns}, "
+                  f"{statistics.median([r['loadavg'] for r in rs]):.1f}, Blackex provider conn {conns}, "
                   f"direct conn {sorted({x['conn'] for r in rs for x in r['direct']})})\n")
         md.append("| quantity | median ms | p90 ms |\n|---|---:|---:|")
-        for name, vals in (("Enter -> first reply char on screen (Hermes)", e2e),
+        for name, vals in (("Enter -> first reply char on screen (Blackex)", e2e),
                            ("direct replay: send -> first output byte", direct),
-                           ("**overhead** (Hermes - direct)", overhead),
-                           ("**Hermes-side ms** (Enter->screen minus its own provider send->first output)", own)):
+                           ("**overhead** (Blackex - direct)", overhead),
+                           ("**Blackex-side ms** (Enter->screen minus its own provider send->first output)", own)):
             if vals:
                 md.append(f"| {name} | {pct(vals, .5):.0f} | {pct(vals, .9):.0f} |")
         md.append("\n| stage | median ms | p90 ms | n |\n|---|---:|---:|---:|")
@@ -690,13 +690,13 @@ def cmd_report(a):
         for s in order + [s for s in stages if s.startswith("[")]:
             v = stages[s]
             md.append(f"| {s} | {pct(v, .5):.1f} | {pct(v, .9):.1f} | {len(v)} |")
-        md.append("\nHermes stages before the first reply char, ranked by median ms (provider legs and the "
+        md.append("\nBlackex stages before the first reply char, ranked by median ms (provider legs and the "
                   "after-first-char screen->screen_body excluded):")
         ranked = sorted(((pct(stages[s], .5), s) for s in order if s.split("->")[0] not in
                          ("send_headers", "resp_headers", "screen")), reverse=True)
         md.append(", ".join(f"{s} {m:.0f}" for m, s in ranked[:10]))
     for r in retried:
-        h = r["hermes"]
+        h = r["blackex"]
         md.append(f"\nExcluded (provider retry): {r['surface']} turn {r['turn']} statuses "
                   f"{h.get('provider_failed_statuses')} -> 200, Enter->screen "
                   f"{(h['screen'] - h['enter']) * 1000 if h.get('screen') else float('nan'):.0f} ms")

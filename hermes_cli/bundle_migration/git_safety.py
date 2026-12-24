@@ -15,10 +15,10 @@ import tomllib
 from urllib.parse import urlsplit
 from zipfile import BadZipFile, ZipFile
 
-from hermes_cli.bundle_migration._paths import _norm_path_key, _profile_homes
-from hermes_cli.bundle_migration.models import DowngradeRisk, SourceGitState
+from blackex_cli.bundle_migration._paths import _norm_path_key, _profile_homes
+from blackex_cli.bundle_migration.models import DowngradeRisk, SourceGitState
 
-_OFFICIAL_ORIGIN_SLUGS = frozenset({"nousresearch/hermes-agent"})
+_OFFICIAL_ORIGIN_SLUGS = frozenset({"nousresearch/blackex"})
 _SEMVER_RE = re.compile(
     r"^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
     r"(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$"
@@ -38,7 +38,7 @@ _DISPOSABLE_IGNORED_NAMES = frozenset(
         "node_modules",
         "dist",
         "build",
-        ".hermes-bootstrap-complete",
+        ".blackex-bootstrap-complete",
         ".ds_store",
         "thumbs.db",
         ".cache",
@@ -87,7 +87,7 @@ def _parse_porcelain_status(status_out: str) -> tuple[bool, bool]:
 
 
 def is_official_origin_url(url: str | None) -> bool:
-    """True only when *url* points at ``NousResearch/hermes-agent`` on github.com."""
+    """True only when *url* points at ``NousResearch/blackex`` on github.com."""
     if not url or not isinstance(url, str):
         return False
     raw = url.strip()
@@ -165,7 +165,7 @@ def _resolve_git(git_cmd: str | None = None) -> str | None:
     """
     if git_cmd is not None:
         return git_cmd
-    from hermes_cli.boot_bootstrap import _git_binary
+    from blackex_cli.boot_bootstrap import _git_binary
 
     return _git_binary()
 
@@ -243,7 +243,7 @@ def _release_tag_version_at_head(source_root: Path, *, git_cmd: str | None = Non
     git_cmd = _resolve_git(git_cmd)
     if not git_cmd:
         return None
-    from hermes_cli.update_channel import STABLE_TAG_RE
+    from blackex_cli.update_channel import STABLE_TAG_RE
 
     # _run_git already changes into source_root with -C, even when the path is relative.
     rc, out = _run_git(
@@ -263,7 +263,7 @@ def _release_tag_version_at_head(source_root: Path, *, git_cmd: str | None = Non
 def read_checkout_version(source_root: Path, *, git_cmd: str | None = None) -> str | None:
     """The version of the inspected checkout at *source_root*, or None when it cannot be proven.
 
-    A concrete version declared in ``pyproject.toml`` or ``hermes_cli/__init__.py`` (older trees)
+    A concrete version declared in ``pyproject.toml`` or ``blackex_cli/__init__.py`` (older trees)
     wins. Current trees declare the ``0.0.0`` placeholder, which is never reported; their version
     is the stable release tag at HEAD of the checkout's own repository.
     """
@@ -275,7 +275,7 @@ def read_checkout_version(source_root: Path, *, git_cmd: str | None = None) -> s
             version = _concrete_version(project.get("version") if isinstance(project, dict) else None)
             if version:
                 return version
-    init_file = source_root / "hermes_cli" / "__init__.py"
+    init_file = source_root / "blackex_cli" / "__init__.py"
     if init_file.is_file():
         with suppress(OSError, UnicodeError):
             match = re.search(r"""__version__\s*=\s*['"]([^'"]+)['"]""", init_file.read_text(encoding="utf-8-sig"))
@@ -330,25 +330,25 @@ def _is_link_or_junction(path: Path) -> bool:
     return False
 
 
-def _default_path_redirects_outside_home(default_candidate: Path, hermes_home: Path) -> bool:
-    """True when ``HERMES_HOME/hermes-agent`` is a symlink, Windows junction, or reparse point."""
+def _default_path_redirects_outside_home(default_candidate: Path, blackex_home: Path) -> bool:
+    """True when ``BLACKEX_HOME/blackex`` is a symlink, Windows junction, or reparse point."""
     if _is_link_or_junction(default_candidate):
         return True
     if not default_candidate.exists():
         return False
-    expected = hermes_home.resolve() / "hermes-agent"
+    expected = blackex_home.resolve() / "blackex"
     return _norm_path_key(default_candidate) != os.path.normcase(str(expected))
 
 
 # Comparison only: v0.23.6 predates the snapshot fix in 283116f8d1e. Never publish this loop.
 _V0236_MODULE_EVICTION = """\
-    for name in [n for n in sys.modules if n.split('.')[0] in ('hermes_cli', 'hermes_bootstrap', 'hermes_constants', 'pm')]:
+    for name in [n for n in sys.modules if n.split('.')[0] in ('blackex_cli', 'blackex_bootstrap', 'blackex_constants', 'pm')]:
         del sys.modules[name]
 """
 
 
 def _generated_launcher(path: Path, root: Path, python: Path) -> bool:
-    from hermes_cli import _launchers
+    from blackex_cli import _launchers
 
     if _is_link_or_junction(path) or not path.is_file() or path.stem not in _launchers.WINDOWS_BIN_LAUNCHERS:
         return False
@@ -374,7 +374,7 @@ def _generated_launcher(path: Path, root: Path, python: Path) -> bool:
 
 def are_generated_launchers(root: Path, files: tuple[Path, ...]) -> bool:
     """Verify the publisher's template and interpreter for either copy of the commands."""
-    from hermes_cli import _launchers
+    from blackex_cli import _launchers
     from pm.environments import store_root
 
     try:
@@ -395,7 +395,7 @@ def _regular_output(root: Path, path: Path) -> bool:
 
 
 def _matches_bootstrap_stamp(root: Path, directory: Path, commit: str) -> bool:
-    from hermes_cli.steward import read_install_stamp
+    from blackex_cli.steward import read_install_stamp
 
     if not _regular_output(root, directory / "install-stamp.json"):
         return False
@@ -415,14 +415,14 @@ def _installer_desktop_output(root: Path, release: Path, commit: str) -> bool:
         return False
     app, = release.iterdir()
     if app.name in {"mac", "mac-arm64"}:
-        contents = app / "Hermes.app" / "Contents"
-        binaries = (contents / "MacOS" / "Hermes",)
+        contents = app / "Blackex.app" / "Contents"
+        binaries = (contents / "MacOS" / "Blackex",)
         resources = contents / "Resources"
     elif app.name in {"win-unpacked", "win-ia32-unpacked", "win-arm64-unpacked"}:
-        binaries = (app / "Hermes.exe",)
+        binaries = (app / "Blackex.exe",)
         resources = app / "resources"
     elif app.name in {"linux-unpacked", "linux-arm64-unpacked"}:
-        binaries = (app / "hermes", app / "Hermes")
+        binaries = (app / "blackex", app / "Blackex")
         resources = app / "resources"
     else:
         return False
@@ -431,11 +431,11 @@ def _installer_desktop_output(root: Path, release: Path, commit: str) -> bool:
 
 def _intact_frontend(root: Path, output: Path, product: str) -> bool:
     """Check the compiler receipt without executing scripts from the source checkout."""
-    marker = output / ".hermes-product"
-    receipt = output / "hermes-build.json"
+    marker = output / ".blackex-product"
+    receipt = output / "blackex-build.json"
     if not all(_regular_output(root, path) for path in (marker, receipt, output / "index.html")):
         return False
-    if marker.read_bytes() != b"hermes-frontend-product-v1\n":
+    if marker.read_bytes() != b"blackex-frontend-product-v1\n":
         return False
     saved = json.loads(receipt.read_text(encoding="utf-8-sig"))
     if not isinstance(saved, dict) or saved.get("schema") != 1 or saved.get("product") != product:
@@ -488,25 +488,25 @@ def _idle_web_build_lock(root: Path) -> bool:
 
 def _only_installer_outputs(root: Path, status: str, commit: str | None, branch: str | None) -> bool:
     """Allow verified installer artifacts for handoff only, never for deletion."""
-    from hermes_cli.source_stamp import BOOTSTRAP_RECEIPT
+    from blackex_cli.source_stamp import BOOTSTRAP_RECEIPT
 
     ignored = {
         _unquote_git_path(line[3:]).rstrip("/") for line in status.splitlines()
         if line.startswith("!! ") and not _is_disposable_ignored_path(line[3:])
     }
     release = "apps/desktop/release"
-    frontends = {"hermes_cli/web_dist": "web", "apps/desktop/dist-webapp": "webapp"}
-    known = {".hermes", release, "install-stamp.json", ".bytecode-fingerprint", ".web_ui_build.lock", *frontends}
-    if ".hermes" not in ignored or ignored - known:
+    frontends = {"blackex_cli/web_dist": "web", "apps/desktop/dist-webapp": "webapp"}
+    known = {".blackex", release, "install-stamp.json", ".bytecode-fingerprint", ".web_ui_build.lock", *frontends}
+    if ".blackex" not in ignored or ignored - known:
         return False
-    local = root / ".hermes"
+    local = root / ".blackex"
     commands = local / "bin"
     try:
         if _is_link_or_junction(local) or _is_link_or_junction(commands) or set(local.iterdir()) != {commands}:
             return False
         if not are_generated_launchers(root, tuple(commands.iterdir())):
             return False
-        if ignored == {".hermes"}:
+        if ignored == {".blackex"}:
             return True
         receipt = root / BOOTSTRAP_RECEIPT
         if not commit or not _regular_output(root, receipt):
@@ -535,16 +535,16 @@ def _only_installer_outputs(root: Path, status: str, commit: str | None, branch:
 def inspect_git_state(
     source_root: Path,
     *,
-    hermes_home: Path,
+    blackex_home: Path,
     git_cmd: str | None = None,
 ) -> SourceGitState:
     """Inspect git cleanliness, unpushed commits, and origin URL for *source_root* (fail-closed)."""
     git_entry = source_root / ".git"
     is_git_repo = git_entry.exists()
     is_worktree = git_entry.is_file()
-    default_candidate = hermes_home / "hermes-agent"
+    default_candidate = blackex_home / "blackex"
     matches_default_target = _norm_path_key(source_root) == _norm_path_key(default_candidate)
-    default_redirected = _default_path_redirects_outside_home(default_candidate, hermes_home)
+    default_redirected = _default_path_redirects_outside_home(default_candidate, blackex_home)
     is_symlinked = _is_link_or_junction(source_root) or (default_redirected and matches_default_target)
     default_managed = not is_symlinked and matches_default_target
     if is_git_repo:
@@ -689,7 +689,7 @@ def _bundle_schema_version() -> int | None:
 
 def assess_downgrade_risk(
     source_root: Path | None,
-    hermes_home: Path,
+    blackex_home: Path,
     *,
     source_git: SourceGitState | None,
     bundle_version: str | None = None,
@@ -735,7 +735,7 @@ def assess_downgrade_risk(
 
     bundle_schema = _bundle_schema_version()
     max_db_schema: int | None = None
-    for _, home in _profile_homes(hermes_home):
+    for _, home in _profile_homes(blackex_home):
         try:
             ver = _read_state_db_schema_version(home / "state.db")
         except (sqlite3.Error, OSError, ValueError):
@@ -753,7 +753,7 @@ def assess_downgrade_risk(
     warning: str | None = None
     if schema_newer:
         warning = (
-            f"Your existing Hermes data uses database schema v{max_db_schema}, which is newer than "
+            f"Your existing Blackex data uses database schema v{max_db_schema}, which is newer than "
             f"this bundled release (schema v{bundle_schema}). Switching may cause data or session incompatibility."
         )
     elif newer_than_bundle:

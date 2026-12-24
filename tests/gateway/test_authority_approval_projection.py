@@ -81,10 +81,10 @@ async def test_a_batched_schedule_card_answered_canonically_saves_only_the_kept_
     from tools.registry import registry
     import model_tools  # registers cronjob_manage
 
-    for name in ("HERMES_INTERACTIVE", "HERMES_EXEC_ASK", "HERMES_CRON_SESSION", "HERMES_YOLO_MODE"):
+    for name in ("BLACKEX_INTERACTIVE", "BLACKEX_EXEC_ASK", "BLACKEX_CRON_SESSION", "BLACKEX_YOLO_MODE"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "desktop")
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "desktop")
     first = {"action": "create", "name": "Check-in", "schedule": "in 3h", "prompt": "Remind the user to check in."}
     second = {"action": "create", "name": "Pack", "schedule": "in 5h", "prompt": "Remind the user to pack."}
     with storage_handle(tmp_path) as db, cron_jobs.use_cron_store(tmp_path / "cron"):

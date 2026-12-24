@@ -53,7 +53,7 @@ def test_a_declined_edit_leaves_the_job_byte_identical(cron_store, monkeypatch):
 def test_an_approved_edit_is_applied_and_offers_no_standing_grant(cron_store, monkeypatch):
     job = _existing_job(cron_store)
     seen = {}
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def callback(command, description, *, kind="command", **kw):
         seen.update(kind=kind, **kw)
@@ -80,7 +80,7 @@ def test_allowing_new_jobs_does_not_allow_edits(cron_store, monkeypatch):
 
 def test_with_nobody_to_answer_an_edit_applies_as_before(cron_store, monkeypatch):
     job = _existing_job(cron_store)
-    monkeypatch.delenv("HERMES_INTERACTIVE", raising=False)
+    monkeypatch.delenv("BLACKEX_INTERACTIVE", raising=False)
     terminal_tool.set_approval_callback(lambda *a, **k: pytest.fail("asked with nobody present"))
     result = json.loads(registry.dispatch("cronjob_manage", {"action": "update", "job_id": job["id"], "repeat": 5}))
     assert result["success"] is True and cron_store.get_job(job["id"])["repeat"]["times"] == 5
@@ -102,9 +102,9 @@ def test_an_invalid_edit_fails_before_asking(cron_store, monkeypatch):
     ({"failure_deliver": "telegram"}, "failure notices to: (none) -> telegram"),
 ])
 def test_an_edit_that_changes_when_what_or_where_asks(cron_store, monkeypatch, change, shown):
-    from hermes_constants import get_hermes_home
-    (get_hermes_home() / "scripts").mkdir(parents=True, exist_ok=True)
-    (get_hermes_home() / "scripts" / "check.py").write_text("print('ok')\n")
+    from blackex_constants import get_blackex_home
+    (get_blackex_home() / "scripts").mkdir(parents=True, exist_ok=True)
+    (get_blackex_home() / "scripts" / "check.py").write_text("print('ok')\n")
     job = _existing_job(cron_store)
     asked = _asking(monkeypatch, "deny")
     result = json.loads(registry.dispatch("cronjob_manage", {"action": "update", "job_id": job["id"], **change}))
@@ -115,7 +115,7 @@ def test_an_edit_that_changes_when_what_or_where_asks(cron_store, monkeypatch, c
 def test_a_run_finished_while_the_edit_card_waits_is_kept(cron_store, monkeypatch):
     """The card waits; a run completing meanwhile must survive the save, or the job gains extra runs."""
     job = _existing_job(cron_store)
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def callback(*_a, **_k):
         cron_store.update_job(job["id"], {"repeat": {"times": 3, "completed": 2}})  # the scheduler ran twice
@@ -128,7 +128,7 @@ def test_a_run_finished_while_the_edit_card_waits_is_kept(cron_store, monkeypatc
 
 def test_a_job_removed_while_its_edit_card_waits_saves_nothing(cron_store, monkeypatch):
     job = _existing_job(cron_store)
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def callback(*_a, **_k):
         cron_store.remove_job(job["id"])  # deleted from another surface while the card is open
@@ -141,7 +141,7 @@ def test_a_job_removed_while_its_edit_card_waits_saves_nothing(cron_store, monke
 
 def test_a_pause_made_while_the_edit_card_waits_is_not_undone(cron_store, monkeypatch):
     job = _existing_job(cron_store)
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def callback(*_a, **_k):
         cron_store.pause_job(job["id"])  # the user pauses it from Scheduled Jobs while the card is open
@@ -168,7 +168,7 @@ def test_moving_a_one_shot_to_another_zone_asks(cron_store, monkeypatch):
 def test_resending_the_schedule_a_job_has_neither_asks_nor_moves_its_next_run(cron_store, monkeypatch):
     """"every 1d" for an "every 24h" job due in 2h: nothing changes, so no card and no silent re-anchor."""
     job = cron_store.create_job(prompt="Report", schedule="every 24h", name="Daily")
-    due = (cron_store._hermes_now() + timedelta(hours=2)).isoformat()
+    due = (cron_store._blackex_now() + timedelta(hours=2)).isoformat()
     cron_store.update_job(job["id"], {"next_run_at": due})
     asked = _asking(monkeypatch, "deny")
     for schedule in ("every 24h", "every 1d"):
@@ -179,7 +179,7 @@ def test_resending_the_schedule_a_job_has_neither_asks_nor_moves_its_next_run(cr
 
 
 def test_moving_a_one_shot_by_seconds_asks(cron_store, monkeypatch):
-    run_at = (cron_store._hermes_now() + timedelta(days=2)).replace(second=10, microsecond=0)
+    run_at = (cron_store._blackex_now() + timedelta(days=2)).replace(second=10, microsecond=0)
     job = cron_store.create_job(prompt="Call the dentist.", schedule=run_at.isoformat(), name="Dentist")
     asked = _asking(monkeypatch, "deny")
     result = json.loads(registry.dispatch("cronjob_manage", {
@@ -222,7 +222,7 @@ def _paused(cron_store, monkeypatch, schedule, late, **fields):
         cron_store.update_job(job["id"], fields)
     cron_store.pause_job(job["id"], skip_missed=skip_missed)
     now = cron_store._parse_aware(job["next_run_at"]) + late
-    monkeypatch.setattr(cron_store, "_hermes_now", lambda: now)
+    monkeypatch.setattr(cron_store, "_blackex_now", lambda: now)
     return cron_store.get_job(job["id"]), now
 
 
@@ -258,11 +258,11 @@ def test_a_resume_card_previews_what_a_direct_resume_stores_and_saves_it_once(
     direct = cron_store.resume_job(job["id"])
     cron_store.save_jobs(paused)
     cards, saves, save = [], [], cron_store.save_jobs
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def answer(_command, description, **_k):
         cards.append(description)
-        monkeypatch.setattr(cron_store, "_hermes_now", lambda: now + timedelta(minutes=1))
+        monkeypatch.setattr(cron_store, "_blackex_now", lambda: now + timedelta(minutes=1))
         monkeypatch.setattr(cron_store, "save_jobs", lambda jobs, *a, **k: (saves.append(1), save(jobs, *a, **k))[1])
         return "once"
     terminal_tool.set_approval_callback(answer)
@@ -290,11 +290,11 @@ def test_a_one_shot_resumed_inside_its_grace_window_runs_only_if_answered_in_it(
         cron_store, monkeypatch, answered_after, saved):
     job, now = _paused(cron_store, monkeypatch, "in 1h", timedelta(seconds=30))
     cards = []
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def answer(_command, description, **_k):
         cards.append(description)
-        monkeypatch.setattr(cron_store, "_hermes_now", lambda: now + timedelta(seconds=answered_after))
+        monkeypatch.setattr(cron_store, "_blackex_now", lambda: now + timedelta(seconds=answered_after))
         return "once"
     terminal_tool.set_approval_callback(answer)
     result = json.loads(registry.dispatch("cronjob_manage", {"action": "resume", "job_id": job["id"]}))
@@ -356,9 +356,9 @@ def test_a_script_replaced_while_its_create_card_waits_is_not_saved(cron_store, 
 
 def test_an_edit_adding_a_script_shows_its_code(cron_store, monkeypatch):
     """greptile on 8c316c53: an edit adding ``script`` showed only the filename, so the code was approved unread."""
-    from hermes_constants import get_hermes_home
-    (get_hermes_home() / "scripts").mkdir(parents=True, exist_ok=True)
-    (get_hermes_home() / "scripts" / "check.py").write_text("print('rm -rf nothing, just a probe')\n", encoding="utf-8")
+    from blackex_constants import get_blackex_home
+    (get_blackex_home() / "scripts").mkdir(parents=True, exist_ok=True)
+    (get_blackex_home() / "scripts" / "check.py").write_text("print('rm -rf nothing, just a probe')\n", encoding="utf-8")
     job = _existing_job(cron_store)
     asked = _asking(monkeypatch, "deny")
     registry.dispatch("cronjob_manage", {"action": "update", "job_id": job["id"], "script": "check.py"})
@@ -379,8 +379,8 @@ def test_an_allowed_edit_reaches_disk_once_with_the_run_its_card_showed(cron_sto
     job = cron_store.create_job(prompt="Drink water.", schedule="every 3h", name="Water")
     if paused:
         job = cron_store.pause_job(job["id"])
-    t0 = cron_store._hermes_now()
-    monkeypatch.setattr(cron_store, "_hermes_now", lambda: t0)
+    t0 = cron_store._blackex_now()
+    monkeypatch.setattr(cron_store, "_blackex_now", lambda: t0)
     on_disk, save = [], cron_store.save_jobs
 
     def saving(jobs, *args, **kwargs):
@@ -388,7 +388,7 @@ def test_an_allowed_edit_reaches_disk_once_with_the_run_its_card_showed(cron_sto
         on_disk.append(cron_store.load_jobs()[0])
 
     def answered():
-        monkeypatch.setattr(cron_store, "_hermes_now", lambda: t0 + timedelta(minutes=7))
+        monkeypatch.setattr(cron_store, "_blackex_now", lambda: t0 + timedelta(minutes=7))
         monkeypatch.setattr(cron_store, "save_jobs", saving)
     cards = _answered_after(monkeypatch, answered)
     result = json.loads(registry.dispatch("cronjob_manage", {"action": "update", "job_id": job["id"], **change}))
@@ -412,7 +412,7 @@ def test_an_edit_with_a_run_finished_while_waiting_recomputes(cron_store, monkey
 def test_an_edit_keeps_a_run_now_queued_while_its_card_waited(cron_store, monkeypatch):
     """Greptile: "run now" while the card waits sets next_run_at to now; the preview must not undo it."""
     job = _existing_job(cron_store)
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
     queued = {}
 
     def answer(*_a, **_k):

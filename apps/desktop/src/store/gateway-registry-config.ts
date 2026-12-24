@@ -1,6 +1,6 @@
-import type { GatewayEvent } from '@hermes/shared'
+import type { GatewayEvent } from '@blackex/shared'
 
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import type { ScopedServerRequest } from '@/store/gateway'
 
 /** Hooks the gateway registry (store/gateway.ts) calls into its host. */
@@ -15,11 +15,11 @@ export interface RegistryConfig {
    *  `connectionId` tag the source the same way events are tagged. */
   onServerRequest?: (request: ScopedServerRequest) => void
   onActiveConnectionInvalidated?: (fallbackProfile: string, activationEpoch: number) => void
-  onActiveConnectionChanged?: (connection: HermesConnection) => void
+  onActiveConnectionChanged?: (connection: BlackexConnection) => void
   /** The descriptor the window primary socket was last published with (the
    *  boot hook's record). The registry hands it back to onActiveConnectionChanged
    *  when the primary is shown again after another descriptor replaced it. */
-  primaryConnection?: () => HermesConnection | null
+  primaryConnection?: () => BlackexConnection | null
   /**
    * Fires whenever applyActive() moves the active route to a (possibly
    * different) profile — including registry-internal eviction fallbacks

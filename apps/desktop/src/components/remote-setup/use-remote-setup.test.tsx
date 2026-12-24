@@ -25,14 +25,14 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
-  Reflect.deleteProperty(window, 'hermesDesktop')
+  Reflect.deleteProperty(window, 'blackexDesktop')
 })
 
 describe('remote setup owner', () => {
   it.each([true, false])('distinguishes a new login from leftover cookies: replaced=%s', async replaced => {
     const onNotice = vi.fn()
     const oauthLogoutConnectionConfig = vi.fn().mockResolvedValue({ ok: true, connected: true, remoteConfirmed: true, replaced })
-    Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: { oauthLogoutConnectionConfig } })
+    Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: { oauthLogoutConnectionConfig } })
     const { result } = renderHook(() => useRemoteSetup({ host: 'settings', onNotice }))
     act(() => result.current.reset({ url: 'https://a.example', authMode: 'oauth', oauthConnected: true }))
     await act(() => result.current.signOut())
@@ -43,7 +43,7 @@ describe('remote setup owner', () => {
   it('reports unconfirmed sign-out in the selected language', async () => {
     const onNotice = vi.fn()
     const oauthLogoutConnectionConfig = vi.fn().mockResolvedValue({ ok: true, connected: false, remoteConfirmed: false })
-    Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: { oauthLogoutConnectionConfig } })
+    Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: { oauthLogoutConnectionConfig } })
     const { result } = renderHook(() => useRemoteSetup({ host: 'settings', onNotice }), {
       wrapper: ({ children }) => <I18nProvider initialLocale="de">{children}</I18nProvider>
     })
@@ -60,7 +60,7 @@ describe('remote setup owner', () => {
       const newProbe = deferred<DesktopConnectionProbeResult>()
       const probeConnectionConfig = vi.fn().mockReturnValueOnce(oldProbe.promise).mockReturnValueOnce(newProbe.promise)
 
-      Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: { probeConnectionConfig } })
+      Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: { probeConnectionConfig } })
       const { result, rerender } = renderHook(() => useRemoteSetup({ host, onNotice: () => {} }))
       act(() => {
         result.current.setAuthMode('oauth')
@@ -94,7 +94,7 @@ describe('remote setup owner', () => {
     const pendingLogin = deferred<{ connected: boolean }>()
     const oauthLoginConnectionConfig = vi.fn().mockReturnValue(pendingLogin.promise)
 
-    Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: { oauthLoginConnectionConfig } })
+    Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: { oauthLoginConnectionConfig } })
     const { result, unmount } = renderHook(() => useRemoteSetup({ host: 'registry', onNotice }))
     act(() => {
       result.current.setAuthMode('oauth')
@@ -119,15 +119,15 @@ it.each<RemoteSetupHost>(['first-run', 'settings', 'registry'])(
   async (host: RemoteSetupHost): Promise<void> => {
     const probe: ReturnType<typeof deferred<DesktopConnectionProbeResult>> = deferred<DesktopConnectionProbeResult>()
 
-    const tested: ReturnType<typeof deferred<Awaited<ReturnType<Window['hermesDesktop']['testConnectionConfig']>>>> =
+    const tested: ReturnType<typeof deferred<Awaited<ReturnType<Window['blackexDesktop']['testConnectionConfig']>>>> =
       deferred()
 
     const bridge = {
-      probeConnectionConfig: vi.fn<Window['hermesDesktop']['probeConnectionConfig']>().mockReturnValue(probe.promise),
-      testConnectionConfig: vi.fn<Window['hermesDesktop']['testConnectionConfig']>().mockReturnValue(tested.promise)
-    } satisfies Pick<Window['hermesDesktop'], 'probeConnectionConfig' | 'testConnectionConfig'>
+      probeConnectionConfig: vi.fn<Window['blackexDesktop']['probeConnectionConfig']>().mockReturnValue(probe.promise),
+      testConnectionConfig: vi.fn<Window['blackexDesktop']['testConnectionConfig']>().mockReturnValue(tested.promise)
+    } satisfies Pick<Window['blackexDesktop'], 'probeConnectionConfig' | 'testConnectionConfig'>
 
-    Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: bridge })
+    Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: bridge })
 
     const {
       result

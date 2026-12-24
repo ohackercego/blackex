@@ -14,9 +14,9 @@ from tools import web_tools_truncate
 
 
 def test_store_full_text_is_bounded(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     # Force the cache dir under the temp home.
-    from hermes_constants import get_hermes_dir
+    from blackex_constants import get_blackex_dir
     huge = "x\n" * (web_tools_truncate.MAX_STORED_TEXT_CHARS)  # > MAX_STORED_TEXT_CHARS chars
     assert len(huge) > web_tools_truncate.MAX_STORED_TEXT_CHARS
     path = web_tools_truncate._store_full_text("https://example.com/big", huge)
@@ -39,7 +39,7 @@ def test_policy_blocked_url_is_refused_not_fetched(tmp_path, monkeypatch):
 
     from tools.web_tools_extract import _extract_safe_urls
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text(
         "security:\n"
         "  website_blocklist:\n"
@@ -75,7 +75,7 @@ def test_policy_blocked_url_alone_never_dispatches_or_reads_cache(tmp_path, monk
 
     from tools.web_tools_extract import _extract_safe_urls
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text(
         "security:\n"
         "  website_blocklist:\n"

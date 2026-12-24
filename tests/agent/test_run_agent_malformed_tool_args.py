@@ -58,7 +58,7 @@ class TestMalformedToolArguments:
         dispatch.assert_not_called()
 
     def test_exhausted_turn_persists_the_failure_and_exits_nonzero(self, agent):
-        from hermes_cli.turn_exit import turn_exit_code
+        from blackex_cli.turn_exit import turn_exit_code
 
         result, _ = self._run_with_responses(agent, [self._tool_response("[1]")] * 50)
         persisted = self.persist.call_args.args[0]

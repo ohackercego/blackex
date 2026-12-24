@@ -27,16 +27,16 @@ def _git(cwd: Path, *args: str) -> str:
 def _init_source_repo(
     repo: Path,
     *,
-    origin_url: str = "https://github.com/NousResearch/hermes-agent.git",
+    origin_url: str = "https://github.com/NousResearch/blackex.git",
     version: str = "0.24.0",
     with_remote_ref: bool = True,
 ) -> str:
-    """Create a real git checkout of a minimal Hermes source tree with origin/main."""
+    """Create a real git checkout of a minimal Blackex source tree with origin/main."""
     repo.mkdir(parents=True, exist_ok=True)
-    (repo / "hermes_cli").mkdir(parents=True, exist_ok=True)
-    (repo / "hermes_cli" / "__init__.py").write_text(f'__version__ = "{version}"\n', encoding="utf-8")
-    (repo / "hermes_cli" / "main.py").write_text("def main(): return 0\n", encoding="utf-8")
-    (repo / "pyproject.toml").write_text(f'[project]\nname = "hermes-agent"\nversion = "{version}"\n', encoding="utf-8")
+    (repo / "blackex_cli").mkdir(parents=True, exist_ok=True)
+    (repo / "blackex_cli" / "__init__.py").write_text(f'__version__ = "{version}"\n', encoding="utf-8")
+    (repo / "blackex_cli" / "main.py").write_text("def main(): return 0\n", encoding="utf-8")
+    (repo / "pyproject.toml").write_text(f'[project]\nname = "blackex"\nversion = "{version}"\n', encoding="utf-8")
 
     _git(repo, "init", "-b", "main")
     _git(repo, "config", "user.email", "test@example.com")
@@ -52,20 +52,20 @@ def _init_source_repo(
 
 
 
-def _seed_hermes_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
-    import hermes_cli.bundle_migration.inspect as inspect_mod
-    import hermes_cli.bundle_migration.launchers as launchers_mod
+def _seed_blackex_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    import blackex_cli.bundle_migration.inspect as inspect_mod
+    import blackex_cli.bundle_migration.launchers as launchers_mod
 
     fake_home = tmp_path / "userhome"
     fake_home.mkdir()
-    hermes_home = fake_home / ".hermes"
-    hermes_home.mkdir()
+    blackex_home = fake_home / ".blackex"
+    blackex_home.mkdir()
     fake_sys_apps = tmp_path / "sys-applications"
     fake_sys_apps.mkdir(exist_ok=True)
     monkeypatch.setattr(Path, "home", lambda: fake_home)
     monkeypatch.setenv("HOME", str(fake_home))
-    monkeypatch.setenv("HERMES_REAL_HOME", str(fake_home))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_REAL_HOME", str(fake_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     if sys.platform != "win32":
         import os
         import pwd
@@ -84,12 +84,12 @@ def _seed_hermes_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[
             sr, hh, mac_applications_dirs=(fake_sys_apps, fake_home / "Applications"), **kw
         ),
     )
-    return fake_home, hermes_home
+    return fake_home, blackex_home
 
 
 
 def _record_source_python(home: Path) -> Path:
-    from hermes_cli import _launchers
+    from blackex_cli import _launchers
 
     store = home / "tools"
     python = store / "managed" / ("python.exe" if _launchers._is_windows() else "bin/python3")
@@ -100,7 +100,7 @@ def _record_source_python(home: Path) -> Path:
 
 
 def _fake_bundle_root(tmp_path: Path) -> Path:
-    bundle = tmp_path / "Applications" / "Hermes Agent.app" / "Contents" / "Resources" / "agent-payload" / "hermes-agent"
+    bundle = tmp_path / "Applications" / "Blackex Agent.app" / "Contents" / "Resources" / "agent-payload" / "blackex"
     bundle.mkdir(parents=True)
     (bundle / "install-stamp.json").write_text(
         json.dumps({"payload": "bundled", "distribution": "desktop-app", "updateMechanism": "electron-updater"}),

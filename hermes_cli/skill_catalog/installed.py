@@ -2,11 +2,11 @@
 import logging
 from pathlib import Path
 
-from hermes_constants import get_hermes_home
-from hermes_cli.skill_catalog.provenance import managed
-from hermes_cli.skill_catalog.registry import snapshot
-from hermes_cli.skill_catalog.service import pages
-from hermes_cli.skill_catalog.validation import CatalogError
+from blackex_constants import get_blackex_home
+from blackex_cli.skill_catalog.provenance import managed
+from blackex_cli.skill_catalog.registry import snapshot
+from blackex_cli.skill_catalog.service import pages
+from blackex_cli.skill_catalog.validation import CatalogError
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ def extend_installed_rows(rows, discover=None):
     provider-managed, before provider data is read: a fresh process lists a consented provider's
     skills as installed instead of unavailable until a hub route happens to load it."""
     from tools.skills_tool import _skill_catalog
-    home = get_hermes_home()
+    home = get_blackex_home()
     paths = {s['load_name']: s['path'].parent for s in _skill_catalog(skip_disabled=True)}
     marked = []
     for row in rows:

@@ -6,18 +6,18 @@ from dataclasses import replace
 
 import pytest
 
-import hermes_constants
+import blackex_constants
 from agent.runtime_scope import bind_profile_scope, bind_state, scope_for_profile
-from hermes_cli import auth, config, guest_handoff
-from hermes_cli.anon_auth import ANON_AUTH_METHOD
-from hermes_secret_port import (
+from blackex_cli import auth, config, guest_handoff
+from blackex_cli.anon_auth import ANON_AUTH_METHOD
+from blackex_secret_port import (
     SecretAdminRefused,
     SecretLevelRefused,
     SecretPinRefused,
     SecretWriteFailed,
     resolve_secret_store,
 )
-from hermes_secret_port.local import LocalSecretStoreProvider
+from blackex_secret_port.local import LocalSecretStoreProvider
 from plugins import secret_store
 
 KEY = "PORT_TEST_KEY"
@@ -52,7 +52,7 @@ def test_delete_reports_whether_the_resolved_value_disappeared(store, monkeypatc
 
 
 def test_auth_and_guest_handoff_use_only_the_profiles_own_record(store, tmp_path, monkeypatch):
-    monkeypatch.setattr(hermes_constants, "get_default_hermes_root", lambda: tmp_path)
+    monkeypatch.setattr(blackex_constants, "get_default_blackex_root", lambda: tmp_path)
     monkeypatch.setattr(guest_handoff, "_records_path", lambda: tmp_path / "handoff.json")
     guest = {"auth_method": ANON_AUTH_METHOD, "anon_token": "root-guest"}
     root = tmp_path / "auth.json"
@@ -178,10 +178,10 @@ def test_interrupts_are_not_writer_failures(store, monkeypatch, interrupt):
 
 
 def test_unbound_store_is_pinned_to_the_ambient_home_at_open(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     store = resolve_secret_store("local").open()
     assert store.get_auth("other") is None
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "another"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "another"))
     with pytest.raises(SecretPinRefused):
         store.get_auth("other")
 

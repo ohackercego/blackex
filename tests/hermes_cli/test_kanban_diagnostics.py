@@ -1,4 +1,4 @@
-"""Tests for hermes_cli.kanban_diagnostics — rule-engine that produces
+"""Tests for blackex_cli.kanban_diagnostics — rule-engine that produces
 structured distress signals (diagnostics) for kanban tasks.
 
 These tests exercise each rule in isolation using minimal in-memory
@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import kanban_db as kb
-from hermes_cli import kanban_db_connect as kbc
-from hermes_cli import kanban_diagnostics as kd
+from blackex_cli import kanban_db as kb
+from blackex_cli import kanban_db_connect as kbc
+from blackex_cli import kanban_diagnostics as kd
 
 
 # ---------------------------------------------------------------------------
@@ -26,9 +26,9 @@ from hermes_cli import kanban_diagnostics as kd
 
 @pytest.fixture
 def kanban_home(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     kb.init_db()
     return home
@@ -89,7 +89,7 @@ def test_running_with_open_parents_fires_only_while_running():
     diags = kd.compute_task_diagnostics(_task(status="running", started_at=100), [], [], graph=graph)
     assert [d.kind for d in diags] == ["running_with_open_parents"]
     assert diags[0].data["open_parents"] == [{"id": "t_parent", "status": "todo"}]
-    assert "hermes kanban unlink t_parent t_demo00" in diags[0].actions[0].payload["command"]
+    assert "blackex kanban unlink t_parent t_demo00" in diags[0].actions[0].payload["command"]
     assert kd.compute_task_diagnostics(_task(status="todo"), [], [], graph=graph) == []
     done_graph = {"parents": [{"id": "t_parent", "title": "p", "status": "done"}], "children": []}
     assert kd.compute_task_diagnostics(_task(status="running"), [], [], graph=done_graph) == []

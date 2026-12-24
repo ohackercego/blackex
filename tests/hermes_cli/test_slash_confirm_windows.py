@@ -35,10 +35,10 @@ import pytest
 
 
 def _make_cli():
-    """Minimal HermesCLI shell exposing the prompt/modal helpers."""
+    """Minimal BlackexCLI shell exposing the prompt/modal helpers."""
     import cli as cli_mod
 
-    obj = object.__new__(cli_mod.HermesCLI)
+    obj = object.__new__(cli_mod.BlackexCLI)
     obj._app = MagicMock()
     obj._app.loop = MagicMock()
     obj._status_bar_visible = True
@@ -184,7 +184,7 @@ class TestConfirmDestructiveSlash:
         """The bare /new confirm drives the modal (not stdin) and returns the
         chosen outcome — bug #33961 froze this path on native Windows."""
         cli = self._make_interactive_cli()
-        with patch("hermes_cli.config.load_config", return_value={"approvals": {"destructive_slash_confirm": True}}):
+        with patch("blackex_cli.config.load_config", return_value={"approvals": {"destructive_slash_confirm": True}}):
             outcome = _run_on_daemon(
                 lambda: cli._confirm_destructive_slash(
                     "new",

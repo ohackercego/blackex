@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.left_core_migration as lcm
-from hermes_cli.left_core_migration import migrate as lcm_migrate
+import blackex_cli.left_core_migration as lcm
+from blackex_cli.left_core_migration import migrate as lcm_migrate
 
 _CREDS = "DINGTALK_CLIENT_ID=cid\nDINGTALK_CLIENT_SECRET=sec\n"
 _CORE_ERA = "_config_version: 54\n"  # a config.yaml from before v55: the proof a home ran core's DingTalk
@@ -23,7 +23,7 @@ def _fresh(monkeypatch):
     monkeypatch.setattr(lcm_migrate, "_attempted", set())
     for name in ("DINGTALK_CLIENT_ID", "DINGTALK_CLIENT_SECRET"):
         monkeypatch.delenv(name, raising=False)
-    import hermes_cli.memory_provider_migration as mpm
+    import blackex_cli.memory_provider_migration as mpm
     monkeypatch.setattr(mpm, "catalog_source", lambda name: name)
 
 
@@ -49,16 +49,16 @@ def _dingtalk():
     ("", "platforms:\n  dingtalk:\n    extra: {client_id: c, client_secret: s}\n", True),
     ("DINGTALK_CLIENT_SECRET=s\n", "platforms:\n  dingtalk:\n    extra: {client_id: c}\n", True),
     ("", "gateway:\n  platforms:\n    dingtalk:\n      enabled: true\n", True),
-    ("", "platform_toolsets:\n  telegram: [hermes-dingtalk]\n", True),  # resolves only once the platform registers
+    ("", "platform_toolsets:\n  telegram: [blackex-dingtalk]\n", True),  # resolves only once the platform registers
     ("", "", False),
     ("DINGTALK_CLIENT_ID=cid\n", "", False),  # half a credential pair never enabled the adapter
     ("", "platforms:\n  dingtalk:\n    extra: {client_id: c}\n", False),
     (_CREDS, "platforms:\n  dingtalk:\n    enabled: false\n", False),
     (_CREDS, "dingtalk:\n  enabled: false\n", False),
-    ("", "platform_toolsets:\n  dingtalk: [hermes-dingtalk]\n", False),  # its own row scoped its own sessions
-    # Older ``hermes config set`` builds saved a bare list argument as a string; the runtime still parses it.
-    ("", "platform_toolsets:\n  telegram: '[\"hermes-dingtalk\"]'\n", True),
-    ("", "toolsets: '[\"hermes-dingtalk\"]'\n", False),  # the runtime never parsed a string top-level list
+    ("", "platform_toolsets:\n  dingtalk: [blackex-dingtalk]\n", False),  # its own row scoped its own sessions
+    # Older ``blackex config set`` builds saved a bare list argument as a string; the runtime still parses it.
+    ("", "platform_toolsets:\n  telegram: '[\"blackex-dingtalk\"]'\n", True),
+    ("", "toolsets: '[\"blackex-dingtalk\"]'\n", False),  # the runtime never parsed a string top-level list
 ])
 def test_dingtalk_in_use_matches_what_core_ran(tmp_path, env, config, in_use):
     assert lcm.dingtalk_in_use(_home(tmp_path, env=env, config=config)) is in_use
@@ -104,7 +104,7 @@ def test_a_dingtalk_home_gets_the_plugin_once_with_the_labs_notice(tmp_path):
     assert lcm.migrate_home(home, install=install, say=said.append) == ["dingtalk"]
     assert lcm.migrate_home(home, install=install, say=said.append) == []
     assert calls == ["dingtalk"]
-    assert "DingTalk is now a Hermes Labs plugin: built by Nous Research, not supported" in said[0]
+    assert "DingTalk is now a Blackex Labs plugin: built by Nous Research, not supported" in said[0]
 
 
 def test_a_bare_dingtalk_in_plugins_disabled_is_kept_with_one_enable_notice(tmp_path):
@@ -119,7 +119,7 @@ def test_a_bare_dingtalk_in_plugins_disabled_is_kept_with_one_enable_notice(tmp_
 
     assert lcm.migrate_home(home, install=install, say=said.append) == ["dingtalk"]
     assert len(said) == 1 and said[0].count("plugins.disabled lists 'dingtalk'") == 1, said
-    assert "hermes plugins enable dingtalk" in said[0]
+    assert "blackex plugins enable dingtalk" in said[0]
 
 
 def test_a_saved_home_channel_does_not_stop_the_migration(tmp_path):
@@ -146,7 +146,7 @@ def test_child_processes_keep_the_dingtalk_strip_set_core_had():
     """While core shipped DingTalk its manifest kept these out of every child; the row keeps them out with the
     plugin absent (same set as main: CLIENT_SECRET a secret, the rest provider env)."""
     from terminal_backends import local_env_policy as policy
-    assert {n for n in policy._HERMES_PROVIDER_ENV_BLOCKLIST if n.startswith("DINGTALK_")} == {
+    assert {n for n in policy._BLACKEX_PROVIDER_ENV_BLOCKLIST if n.startswith("DINGTALK_")} == {
         "DINGTALK_ALLOWED_USERS", "DINGTALK_CLIENT_ID", "DINGTALK_CLIENT_SECRET", "DINGTALK_HOME_CHANNEL",
         "DINGTALK_HOME_CHANNEL_NAME", "DINGTALK_WEBHOOK_URL"}
     assert "DINGTALK_CLIENT_SECRET" in _dingtalk().secret_env
@@ -158,10 +158,10 @@ def test_child_processes_keep_the_dingtalk_strip_set_core_had():
 
 def test_a_restart_keeps_non_platform_left_core_secrets():
     """Only platform rows' secrets are adapter secrets (a supervised restart strips those); a service unit's
-    CAMOFOX_API_KEY / HERMES_LANGFUSE_SECRET_KEY still reaches the restarted gateway."""
+    CAMOFOX_API_KEY / BLACKEX_LANGFUSE_SECRET_KEY still reaches the restarted gateway."""
     from terminal_backends import local_env_policy as policy
     assert "DINGTALK_CLIENT_SECRET" in policy._ADAPTER_SECRET_ENV
-    assert not {"CAMOFOX_API_KEY", "HERMES_LANGFUSE_SECRET_KEY"} & policy._ADAPTER_SECRET_ENV
+    assert not {"CAMOFOX_API_KEY", "BLACKEX_LANGFUSE_SECRET_KEY"} & policy._ADAPTER_SECRET_ENV
 
 
 def test_the_plugin_platform_keeps_its_cron_home_target_slot(monkeypatch):
@@ -173,29 +173,29 @@ def test_the_plugin_platform_keeps_its_cron_home_target_slot(monkeypatch):
     from gateway.platform_registry import platform_registry
     entries = [SimpleNamespace(name=n, cron_deliver_env_var=f"{n.upper()}_HOME_CHANNEL") for n in ("feishu", "dingtalk")]
     monkeypatch.setattr(platform_registry, "plugin_entries", lambda: entries)
-    monkeypatch.setattr("hermes_cli.plugins.discover_plugins", lambda *a, **k: None)
+    monkeypatch.setattr("blackex_cli.plugins.discover_plugins", lambda *a, **k: None)
     assert list(delivery._iter_home_target_platforms()) == ["dingtalk", "feishu"]
 
 
 def _migrate_config(home: Path) -> None:
-    from hermes_cli.config import migrate_config
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-    token = set_hermes_home_override(home)
+    from blackex_cli.config import migrate_config
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
+    token = set_blackex_home_override(home)
     try:
         migrate_config(interactive=False, quiet=True)
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 @pytest.mark.parametrize("env", [_CREDS, "DINGTALK_WEBHOOK_URL=https://oapi.dingtalk.com/robot/send?access_token=f\n"],
                          ids=["stream", "webhook-only"])
 def test_an_upgrade_crossing_v55_still_installs_the_plugin(tmp_path, monkeypatch, env):
-    """`hermes update` migrates config.yaml past v55 before the left-core pass: the v55 step records that the home
+    """`blackex update` migrates config.yaml past v55 before the left-core pass: the v55 step records that the home
     ran DingTalk in core, so the pass still installs the plugin once."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "launch"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "launch"))
     home = _home(tmp_path, env=env, config="_config_version: 54\n")
     _migrate_config(home)
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     config = yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
     assert config["_config_version"] >= 55 and "dingtalk" in config["_left_core_used"]
     installed = lcm.migrate_home(home, install=lambda name: (home / "plugins" / name).mkdir(parents=True)
@@ -207,13 +207,13 @@ def test_an_upgrade_crossing_v55_still_installs_the_plugin(tmp_path, monkeypatch
                          ids=["credentials", "enabled-only"])
 def test_a_home_from_v55_on_that_adds_dingtalk_is_told_the_install_command(tmp_path, env, config):
     """Labs code is installed only when asked: a home that never ran core's DingTalk gets one line naming
-    `hermes plugins install dingtalk`, and nothing is installed or written."""
+    `blackex plugins install dingtalk`, and nothing is installed or written."""
     home = _home(tmp_path, env=env, config="_config_version: 55\n" + config)
     before = (home / "config.yaml").read_bytes()
     said = []
     assert lcm.migrate_home(home, install=lambda name: pytest.fail("Labs code is installed only when asked"),
                             say=said.append) == []
-    assert len(said) == 1 and "hermes plugins install dingtalk" in said[0]
+    assert len(said) == 1 and "blackex plugins install dingtalk" in said[0]
     assert (home / "config.yaml").read_bytes() == before
 
 
@@ -222,8 +222,8 @@ def test_a_home_that_cannot_prove_it_ran_core_dingtalk_is_told_the_install_comma
     """A missing or unstamped config.yaml is not proof of core-era use (a new home whose setup wrote only
     .env looks the same): Labs code is downloaded only for a home stamped below v55, so this one gets the
     install command, also after its first stamped save."""
-    from hermes_cli.config import save_config
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli.config import save_config
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     home = _home(tmp_path, env=_CREDS, config=config)
     for _ in range(2):
         said = []
@@ -231,32 +231,32 @@ def test_a_home_that_cannot_prove_it_ran_core_dingtalk_is_told_the_install_comma
         (home / "cache" / "left-core.failed-dingtalk").unlink(missing_ok=True)
         assert lcm.migrate_home(home, install=lambda name: pytest.fail("Labs code is installed only when asked"),
                                 say=said.append) == []
-        assert len(said) == 1 and "hermes plugins install dingtalk" in said[0], said
-        token = set_hermes_home_override(home)
+        assert len(said) == 1 and "blackex plugins install dingtalk" in said[0], said
+        token = set_blackex_home_override(home)
         try:
             save_config({"display": {"compact": True}}, merge_existing=True)  # the home's first stamp
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
     assert not (home / "plugins" / "dingtalk").exists()
 
 
 def test_no_channels_install_takes_the_labs_plugin_for_a_set_up_dingtalk_home(monkeypatch):
     """Neither Channels page lists a Labs platform, so the Channels install route refuses one even for a
-    home that has DingTalk set up: the explicit choice there is `hermes plugins install dingtalk`."""
-    import hermes_cli.plugins_cmd_install as pci
-    from hermes_cli import plugin_catalog
-    from hermes_cli.catalog_platform_listing import available_catalog_platforms, install_catalog_platform
-    from hermes_cli.plugin_catalog import PluginCatalogEntry
-    from hermes_constants import get_hermes_home
+    home that has DingTalk set up: the explicit choice there is `blackex plugins install dingtalk`."""
+    import blackex_cli.plugins_cmd_install as pci
+    from blackex_cli import plugin_catalog
+    from blackex_cli.catalog_platform_listing import available_catalog_platforms, install_catalog_platform
+    from blackex_cli.plugin_catalog import PluginCatalogEntry
+    from blackex_constants import get_blackex_home
 
-    entry = PluginCatalogEntry(name="dingtalk", repo="https://github.com/NousResearch/hermes-labs-plugins",
+    entry = PluginCatalogEntry(name="dingtalk", repo="https://github.com/NousResearch/blackex-labs-plugins",
                                sha="1" * 40, description="DingTalk.", maintainer="Nous Research", tier="community",
                                category="platform")
     monkeypatch.setattr(plugin_catalog, "load_catalog_live", lambda: [entry])
     monkeypatch.setattr(plugin_catalog, "load_catalog", lambda *a, **k: [entry])
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setattr(pci, "dashboard_install_plugin", lambda *a, **k: pytest.fail("Labs code installed from a list"))
-    home = get_hermes_home()
+    home = get_blackex_home()
     (home / "config.yaml").write_text("_config_version: 55\n", encoding="utf-8")
     (home / ".env").write_text(_CREDS, encoding="utf-8")
     assert "dingtalk" not in {row.name for row in available_catalog_platforms(provided=())}
@@ -297,22 +297,22 @@ def test_cron_reports_the_dingtalk_target_it_missed_with_the_install_command(mon
     sent = _telegram_sends(monkeypatch)
     error = _deliver_result({"id": "j1", "name": "report", **job}, "hello")
     assert [chat for _, chat in sent] == ["123"]
-    assert error is not None and "dingtalk" in error and "hermes plugins install dingtalk" in error
+    assert error is not None and "dingtalk" in error and "blackex plugins install dingtalk" in error
 
 
 @pytest.mark.parametrize("plugins, says", [
-    ("", "hermes plugins enable dingtalk"),
-    ("plugins:\n  disabled: [dingtalk]\n", "hermes plugins enable dingtalk"),
-    ("plugins:\n  enabled: [dingtalk]\n", "hermes logs"),
+    ("", "blackex plugins enable dingtalk"),
+    ("plugins:\n  disabled: [dingtalk]\n", "blackex plugins enable dingtalk"),
+    ("plugins:\n  enabled: [dingtalk]\n", "blackex logs"),
 ], ids=["never-enabled", "disabled", "enabled-not-loaded"])
 def test_cron_names_the_enable_command_for_an_installed_dingtalk_that_is_off(monkeypatch, plugins, says):
     """The plugin is in the home but off (its install's enable prompt was declined, or plugins.disabled names
-    it): a missed DingTalk target names `hermes plugins enable dingtalk`, never an install the installer
+    it): a missed DingTalk target names `blackex plugins enable dingtalk`, never an install the installer
     refuses because the plugin is already there. Enabled but not loaded points at the logs."""
     from cron.scheduler_delivery import _deliver_result
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    home = get_hermes_home()
+    home = get_blackex_home()
     (home / "plugins" / "dingtalk").mkdir(parents=True)
     (home / "config.yaml").write_text(f"_config_version: 55\n{plugins}", encoding="utf-8")
     monkeypatch.setenv("DINGTALK_HOME_CHANNEL", "cidHome==")

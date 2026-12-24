@@ -1,9 +1,9 @@
-"""Transfer to Hermes Cloud, agents side by side: a computer's profiles packed
-(``hermes_cli.profile_transfer``), carried over the real ``/api/ops/transfer/*`` routes and added
-beside the receiving machine's own agents (``hermes_cli.profile_transfer_receive``), then undone.
+"""Transfer to Blackex Cloud, agents side by side: a computer's profiles packed
+(``blackex_cli.profile_transfer``), carried over the real ``/api/ops/transfer/*`` routes and added
+beside the receiving machine's own agents (``blackex_cli.profile_transfer_receive``), then undone.
 
-Two real Hermes homes in one process: the routes, the pack, the import and the delete all run for
-real; only the spawned ``hermes import`` of a replace is recorded, not run.
+Two real Blackex homes in one process: the routes, the pack, the import and the delete all run for
+real; only the spawned ``blackex import`` of a replace is recorded, not run.
 """
 
 import base64
@@ -17,7 +17,7 @@ from tests.waiting import wait_until
 
 
 def _chats(db: Path, tag: str, count: int) -> None:
-    from hermes_state import SessionDB
+    from blackex_state import SessionDB
     store = SessionDB(db_path=db)
     for index in range(count):
         store.create_session(f"{tag}-{index}", "cli")
@@ -41,10 +41,10 @@ def homes(tmp_path, monkeypatch):
     """A source home (default + ``alpha`` + ``beta``, each with chats) and a target home with a
     ``default`` and its own ``alpha``. ``use(home)`` points the process at one of them."""
     from cron import jobs as cron_jobs
-    from hermes_cli import profiles
+    from blackex_cli import profiles
 
     def use(home: Path) -> None:
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     user_home = tmp_path / "user-home"  # listing profiles reads ~/.local/bin: never the real home's
     user_home.mkdir()
@@ -78,8 +78,8 @@ def http(homes, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from hermes_cli.web_routers import import_ops, transfer
-    monkeypatch.setattr(import_ops, "_spawn_hermes_action", lambda argv, name, **kw: SimpleNamespace(pid=1))
+    from blackex_cli.web_routers import import_ops, transfer
+    monkeypatch.setattr(import_ops, "_spawn_blackex_action", lambda argv, name, **kw: SimpleNamespace(pid=1))
     app = FastAPI()
     app.include_router(transfer.router)
     return TestClient(app)
@@ -95,7 +95,7 @@ def _upload(http, archive: Path) -> tuple[int, str]:
 
 def _send(http, homes, wanted: list[tuple[str, str]], key: str = "k1") -> dict:
     """Pack *wanted*'s roots in the source home, then upload and add them in the target home."""
-    from hermes_cli.profile_transfer import pack_profiles
+    from blackex_cli.profile_transfer import pack_profiles
     homes.use(homes.source)
     archive = homes.source / "backups" / "pack.tar"
     pack_profiles([root for root, _ in wanted], archive)
@@ -151,7 +151,7 @@ def test_agents_arrive_beside_the_machines_own_with_their_chats_and_undo_removes
 def test_a_name_taken_before_the_publish_fails_that_agent_alone_and_writes_nothing(http, homes, monkeypatch):
     """The check that counts is the publish rename: a name taken after the request was checked loses
     there, leaves nothing behind, and the other agents in the batch still arrive."""
-    from hermes_cli import profiles_initialization
+    from blackex_cli import profiles_initialization
     real = profiles_initialization.prepare_imported_tree
     racer = homes.target / "profiles" / "racer"
 
@@ -173,7 +173,7 @@ def test_a_name_taken_before_the_publish_fails_that_agent_alone_and_writes_nothi
 
 
 def test_a_retried_request_answers_with_the_run_it_started_and_a_replace_waits_for_it(http, homes):
-    from hermes_cli import import_record
+    from blackex_cli import import_record
     done = _send(http, homes, [("beta", "beta")], key="same")
     replay = http.post("/api/ops/transfer/profiles", json={
         "size": 1, "upload_id": "0" * 24, "request_key": "same", "profiles": [{"archive_root": "beta", "name": "x"}]})
@@ -188,14 +188,14 @@ def test_a_retried_request_answers_with_the_run_it_started_and_a_replace_waits_f
 
 
 def test_an_older_cloud_agent_is_refused_never_replaced(homes):
-    from hermes_cli.cloud_agents import transfer, transfer_profiles
-    with pytest.raises(transfer.TransferError, match="needs a Hermes update to receive agents side by side"):
+    from blackex_cli.cloud_agents import transfer, transfer_profiles
+    with pytest.raises(transfer.TransferError, match="needs a Blackex update to receive agents side by side"):
         transfer_profiles.check_receivable({"import_keep_host": 1, "import_operations": 1}, "Old")
 
 
 def test_a_collision_is_renamed_with_a_suggestion_and_yes_refuses_it_unnamed(homes):
-    from hermes_cli.cloud_agents import cli_profiles, transfer, transfer_profiles
-    from hermes_cli.profile_transfer import LocalProfile
+    from blackex_cli.cloud_agents import cli_profiles, transfer, transfer_profiles
+    from blackex_cli.profile_transfer import LocalProfile
     local = [LocalProfile("default", "Work Laptop"), LocalProfile("alpha", ""), LocalProfile("beta", "")]
     taken = ["default", "alpha"]
     choices = transfer_profiles.plan(local, taken, host="box")
@@ -211,11 +211,11 @@ def test_a_collision_is_renamed_with_a_suggestion_and_yes_refuses_it_unnamed(hom
 
 
 def test_only_picks_agents_and_is_not_taken_by_the_global_profile_flag():
-    """``-p/--profile`` is Hermes' own profile switch, scanned before argparse: the selector is ``--only``."""
+    """``-p/--profile`` is Blackex' own profile switch, scanned before argparse: the selector is ``--only``."""
     import argparse
 
-    from hermes_cli._parser import scan_profile_flag
-    from hermes_cli.subcommands.cloud import build_cloud_parser
+    from blackex_cli._parser import scan_profile_flag
+    from blackex_cli.subcommands.cloud import build_cloud_parser
     argv = ["cloud", "transfer", "--agent", "x", "--only", "work=w", "--only", "beta", "--replace"]
     parser = argparse.ArgumentParser()
     build_cloud_parser(parser.add_subparsers())
@@ -227,7 +227,7 @@ def test_only_picks_agents_and_is_not_taken_by_the_global_profile_flag():
 def test_undo_never_removes_a_copy_made_under_the_transferred_name(http, homes):
     """Rename the transferred agent away and clone it back under its old name: the clone is not the
     agent the transfer added (the marker does not travel, and it is another directory), so Undo keeps it."""
-    from hermes_cli import profiles
+    from blackex_cli import profiles
     done = _send(http, homes, [("alpha", "first")])
     profiles.rename_profile("first", "original")
     profiles.create_profile("first", clone_from="original", clone_all=True, no_alias=True)
@@ -239,7 +239,7 @@ def test_undo_never_removes_a_copy_made_under_the_transferred_name(http, homes):
 
 
 def test_a_malformed_config_fails_that_agent_alone(http, homes):
-    from hermes_cli import profiles
+    from blackex_cli import profiles
     homes.use(homes.source)
     (profiles.get_profile_dir("beta") / "config.yaml").write_text("model: [oops\n", encoding="utf-8")
 
@@ -252,7 +252,7 @@ def test_a_malformed_config_fails_that_agent_alone(http, homes):
 
 
 def test_an_archive_past_the_runs_budget_is_refused_before_anything_is_written(http, homes, monkeypatch):
-    from hermes_cli import profile_transfer_receive
+    from blackex_cli import profile_transfer_receive
     monkeypatch.setattr(profile_transfer_receive, "MAX_MEMBERS", 3)
 
     done = _send(http, homes, [("beta", "beta")])
@@ -262,7 +262,7 @@ def test_an_archive_past_the_runs_budget_is_refused_before_anything_is_written(h
 
 
 def test_publishing_never_replaces_an_empty_directory_made_after_the_name_check(tmp_path):
-    from hermes_cli.profile_transfer_receive import publish_new
+    from blackex_cli.profile_transfer_receive import publish_new
     staging, target = tmp_path / ".x.staging-1", tmp_path / "x"
     staging.mkdir()
     (staging / "SOUL.md").write_text("mine\n")
@@ -275,7 +275,7 @@ def test_publishing_never_replaces_an_empty_directory_made_after_the_name_check(
 
 def test_the_sign_ins_to_redo_never_list_nous(homes):
     """The cloud agent keeps its own Nous Portal sign-in: only other providers are listed to redo there."""
-    from hermes_cli.profile_transfer import local_profiles
+    from blackex_cli.profile_transfer import local_profiles
     homes.use(homes.source)
     assert {p.name: p.sign_ins for p in local_profiles()}["default"] == ("openai-codex",)
 
@@ -284,9 +284,9 @@ def test_copied_chats_belong_to_the_agents_new_name(http, homes):
     """A chat resumes only under the profile its ``profile_name`` names: the copy is restamped."""
     import sqlite3
 
-    from hermes_state import SessionDB
+    from blackex_state import SessionDB
     homes.use(homes.source)
-    from hermes_cli import profiles
+    from blackex_cli import profiles
     db = SessionDB(db_path=profiles.get_profile_dir("alpha") / "state.db")
     db.create_session("owned", "cli", profile_name="alpha")
     db.close()
@@ -325,12 +325,12 @@ _BOT_SETUPS = {
 def test_bots_off_switches_off_exactly_what_the_gateway_loader_would_start(tmp_path, monkeypatch, setup):
     """Property over the gateway's own loader: whatever ``load_gateway_config`` (in the staged
     agent's scope) reports enabled is reported switched off, and a second load reports none."""
-    from hermes_cli.profile_transfer_receive import _bots_off, enabled_bots
+    from blackex_cli.profile_transfer_receive import _bots_off, enabled_bots
     root = tmp_path / "root"
     staged = root / "profiles" / "staged"
     (staged / "plugins" / "testbridge").mkdir(parents=True)
     (root / "config.yaml").write_text("model:\n  default: m\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     (staged / "plugins" / "testbridge" / "plugin.yaml").write_text(
         "name: testbridge\nkind: platform\noptional_env:\n  - TESTBRIDGE_TOKEN\n", encoding="utf-8")
     (staged / "plugins" / "testbridge" / "__init__.py").write_text(_BRIDGE_PLUGIN, encoding="utf-8")
@@ -353,8 +353,8 @@ def test_bots_off_switches_off_exactly_what_the_gateway_loader_would_start(tmp_p
 def test_undo_finds_an_agent_published_by_a_run_that_died_before_noting_it(homes, monkeypatch):
     """The run's record names each agent before it is published: a dashboard that dies right after
     the publish rename still leaves Undo the agent to remove."""
-    from hermes_cli import profile_transfer_receive as receive
-    from hermes_cli.profile_transfer import pack_profiles
+    from blackex_cli import profile_transfer_receive as receive
+    from blackex_cli.profile_transfer import pack_profiles
     homes.use(homes.source)
     archive = homes.source / "backups" / "pack.tar"
     pack_profiles(["beta"], archive)
@@ -382,16 +382,16 @@ def test_undo_finds_an_agent_published_by_a_run_that_died_before_noting_it(homes
 
 
 def test_a_direct_cli_import_waits_for_a_copy_running_here(homes, monkeypatch):
-    """``hermes import --keep-host`` run by hand takes the same reservation: refused while the
+    """``blackex import --keep-host`` run by hand takes the same reservation: refused while the
     dashboard is still adding agents, so it never mixes files with the copy."""
     from argparse import Namespace
 
-    from hermes_cli import backup, import_record
+    from blackex_cli import backup, import_record
     with import_record.record_lock(homes.target):
         import_record.register_in_process(homes.target, "copy-running", "profiles")
     restored: list = []
     monkeypatch.setattr(backup, "run_import", lambda args: restored.append(args) or 0)
-    monkeypatch.delenv("HERMES_ACTION_ID", raising=False)
+    monkeypatch.delenv("BLACKEX_ACTION_ID", raising=False)
 
     assert import_record.run_recorded_import(Namespace(keep_host=True, force=True)) == 1
     assert restored == []
@@ -402,7 +402,7 @@ def test_the_pack_holding_api_keys_is_owner_only(homes):
     import os
     import stat
 
-    from hermes_cli.profile_transfer import pack_profiles
+    from blackex_cli.profile_transfer import pack_profiles
     homes.use(homes.source)
     archive = homes.source / "backups" / "pack.tar"
     old = os.umask(0o022)
@@ -418,9 +418,9 @@ def test_a_lost_start_reply_keeps_the_run_id_so_undo_is_offered(homes, monkeypat
     even when no reply to the start ever arrives; the report still prints its Undo."""
     import contextvars
 
-    from hermes_cli.cloud_agents import transfer, transfer_profiles
-    from hermes_cli.profile_transfer import LocalProfile
-    from hermes_cli.web_routers.import_ops import _action_id
+    from blackex_cli.cloud_agents import transfer, transfer_profiles
+    from blackex_cli.profile_transfer import LocalProfile
+    from blackex_cli.web_routers.import_ops import _action_id
     sent: list[dict] = []
 
     class Dashboard:
@@ -448,7 +448,7 @@ def test_a_lost_start_reply_keeps_the_run_id_so_undo_is_offered(homes, monkeypat
 def test_a_copys_undo_record_outlives_later_imports(homes):
     """The record of a copy whose agents are not undone is its Undo's only record: twenty later
     imports never prune it, while an undone copy ages out like any import."""
-    from hermes_cli import import_record
+    from blackex_cli import import_record
     home = homes.target
     with import_record.record_lock(home):
         import_record.register_in_process(home, "copy", "profiles")
@@ -466,8 +466,8 @@ def test_a_copys_undo_record_outlives_later_imports(homes):
 
 
 def test_the_sign_ins_follow_the_name_the_machine_published(homes):
-    from hermes_cli.cloud_agents import transfer_profiles
-    from hermes_cli.profile_transfer import LocalProfile
+    from blackex_cli.cloud_agents import transfer_profiles
+    from blackex_cli.profile_transfer import LocalProfile
     choice = transfer_profiles.Choice(LocalProfile("default", "", ("openai-codex",)), "Work")
 
     result = transfer_profiles._result("run", {"result": {"created": [{"name": "work"}]}}, [choice])
@@ -476,8 +476,8 @@ def test_the_sign_ins_follow_the_name_the_machine_published(homes):
 
 
 def test_two_packs_made_in_the_same_second_never_share_a_file(homes, monkeypatch):
-    from hermes_cli.cloud_agents import transfer_profiles
-    from hermes_cli import profile_transfer
+    from blackex_cli.cloud_agents import transfer_profiles
+    from blackex_cli import profile_transfer
     homes.use(homes.source)
     from datetime import datetime as real_datetime
 
@@ -496,8 +496,8 @@ def test_two_packs_made_in_the_same_second_never_share_a_file(homes, monkeypatch
 
 def test_a_refused_name_never_becomes_the_prompts_default(homes, capsys):
     """After a taken name is refused, the prompt still offers the free suggestion, not the refused name."""
-    from hermes_cli.cloud_agents import cli_profiles, transfer_profiles
-    from hermes_cli.profile_transfer import LocalProfile
+    from blackex_cli.cloud_agents import cli_profiles, transfer_profiles
+    from blackex_cli.profile_transfer import LocalProfile
     taken = ["default", "alpha"]
     choices = transfer_profiles.plan([LocalProfile("alpha", "")], taken, host="box")
     asked: list[str] = []
@@ -518,10 +518,10 @@ def test_a_busy_import_record_refuses_a_direct_cli_import(homes, monkeypatch):
     restoring without a record."""
     from argparse import Namespace
 
-    from hermes_cli import backup, import_record
+    from blackex_cli import backup, import_record
     restored: list = []
     monkeypatch.setattr(backup, "run_import", lambda args: restored.append(args) or 0)
-    monkeypatch.delenv("HERMES_ACTION_ID", raising=False)
+    monkeypatch.delenv("BLACKEX_ACTION_ID", raising=False)
 
     def busy(home):
         raise TimeoutError("Import record busy")
@@ -535,7 +535,7 @@ def test_a_busy_import_record_refuses_a_direct_cli_import(homes, monkeypatch):
 def test_a_replayed_start_deletes_its_redundant_upload(http, homes):
     done = _send(http, homes, [("beta", "beta")], key="again")
     homes.use(homes.source)
-    from hermes_cli.profile_transfer import pack_profiles
+    from blackex_cli.profile_transfer import pack_profiles
     archive = homes.source / "backups" / "pack2.tar"
     pack_profiles(["alpha"], archive)
     homes.use(homes.target)
@@ -552,11 +552,11 @@ def test_a_replayed_start_deletes_its_redundant_upload(http, homes):
 
 
 def test_the_pack_leaves_out_the_names_the_cloud_provisions_itself(homes):
-    """The sender drops the host-owned ``.env`` names (the Nous sign-in key, Hermes' own switches) by
+    """The sender drops the host-owned ``.env`` names (the Nous sign-in key, Blackex' own switches) by
     the receiver's own rule, so they never leave this computer."""
     import tarfile
 
-    from hermes_cli.profile_transfer import pack_profiles
+    from blackex_cli.profile_transfer import pack_profiles
     homes.use(homes.source)
     archive = homes.source / "backups" / "pack.tar"
     pack_profiles(["default"], archive)
@@ -571,12 +571,12 @@ def test_the_pack_leaves_out_the_names_the_cloud_provisions_itself(homes):
 def test_judging_the_bots_leaves_no_plugin_loaded_in_the_dashboard(tmp_path, monkeypatch):
     """The loader runs in a short-lived child: the staged agent's plugin is never imported (nor its
     platform registered, nor a plugin host started) in the receiving dashboard's own process."""
-    from hermes_cli.profile_transfer_receive import enabled_bots
+    from blackex_cli.profile_transfer_receive import enabled_bots
     root = tmp_path / "root"
     staged = root / "profiles" / "staged"
     (staged / "plugins" / "leakcheck").mkdir(parents=True)
     (root / "config.yaml").write_text("model:\n  default: m\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     (staged / "plugins" / "leakcheck" / "plugin.yaml").write_text("name: leakcheck\nkind: platform\n", encoding="utf-8")
     (staged / "plugins" / "leakcheck" / "__init__.py").write_text(
         _BRIDGE_PLUGIN.replace("testbridge", "leakcheck").replace("TESTBRIDGE", "LEAKCHECK"), encoding="utf-8")
@@ -586,7 +586,7 @@ def test_judging_the_bots_leaves_no_plugin_loaded_in_the_dashboard(tmp_path, mon
     import sys
 
     from gateway.config import Platform
-    from hermes_cli import plugins
+    from blackex_cli import plugins
 
     assert "leakcheck" in enabled_bots(staged)
     assert not [name for name in sys.modules if "leakcheck" in name]  # its code never ran here
@@ -599,8 +599,8 @@ def test_a_replay_resending_the_runs_own_upload_never_deletes_it(http, homes, mo
     the run's input is kept (only a different, redundant upload is deleted)."""
     import threading
 
-    from hermes_cli.profile_transfer import pack_profiles
-    from hermes_cli.web_routers import transfer
+    from blackex_cli.profile_transfer import pack_profiles
+    from blackex_cli.web_routers import transfer
     release, seen = threading.Event(), []
 
     def slow_run(home, action_id, path, wanted):
@@ -627,11 +627,11 @@ def test_a_replay_resending_the_runs_own_upload_never_deletes_it(http, homes, mo
 
 
 def test_a_utf16_env_is_packed_by_the_loader_s_own_decoding(homes):
-    """A UTF-16 ``.env`` (Notepad "Unicode"), which Hermes loads fine, packs instead of aborting the
+    """A UTF-16 ``.env`` (Notepad "Unicode"), which Blackex loads fine, packs instead of aborting the
     transfer, with its keys kept and the host-owned names left out."""
     import tarfile
 
-    from hermes_cli.profile_transfer import pack_profiles
+    from blackex_cli.profile_transfer import pack_profiles
     homes.use(homes.source)
     (homes.source / ".env").write_bytes("OPENROUTER_API_KEY=sk-or-utf16\nNOUS_API_KEY=host\n".encode("utf-16"))
     archive = homes.source / "backups" / "pack.tar"
@@ -651,7 +651,7 @@ def test_an_image_a_copied_chat_points_at_opens_at_its_new_path(http, homes):
     import re
     import sqlite3
 
-    from hermes_state import SessionDB
+    from blackex_state import SessionDB
     homes.use(homes.source)
     picture = homes.source / "images" / "cat.png"
     picture.parent.mkdir()
@@ -688,7 +688,7 @@ def test_a_copied_default_agents_chats_resume_there_under_its_new_name(http, hom
     import sqlite3
 
     from gateway.session_policy_credentials import PREFIX
-    from hermes_state import SessionDB
+    from blackex_state import SessionDB
     from persistence.sqlite.conversation._store.local import POLICY_PREFIX
     from persistence_assembly import open_persistence, profile_scope
     homes.use(homes.source)
@@ -736,11 +736,11 @@ def test_every_store_and_file_arrives_as_the_user_has_it(http, homes):
     kept; a bot token in config.yaml and attachments (a ``*.db`` file too) arrive unchanged."""
     import sqlite3
 
-    from hermes_cli import profiles
+    from blackex_cli import profiles
     homes.use(homes.source)
     alpha = profiles.get_profile_dir("alpha")
     live = {}
-    from hermes_cli import projects_db
+    from blackex_cli import projects_db
     with projects_db.connect_closing() as conn:  # the host's shared store: every agent's projects
         mine = {owner: projects_db.create_project(conn, name=f"{owner}-only", folders=[str(homes.source / owner)],
                                                   profile=owner) for owner in ("default", "alpha")}
@@ -790,8 +790,8 @@ def test_every_store_and_file_arrives_as_the_user_has_it(http, homes):
 
 
 def test_the_cli_offers_distinct_names_undoes_nothing_unknown_and_refuses_without_a_terminal():
-    from hermes_cli.cloud_agents import cli_profiles, transfer, transfer_profiles
-    from hermes_cli.profile_transfer import LocalProfile
+    from blackex_cli.cloud_agents import cli_profiles, transfer, transfer_profiles
+    from blackex_cli.profile_transfer import LocalProfile
     work_default, work = LocalProfile("default", "Work"), LocalProfile("work", "")
     names = [c.name for c in transfer_profiles.plan([work_default, work], ["default"], host="box")]
     assert len(set(names)) == 2 and "work" in names
@@ -809,19 +809,19 @@ def test_the_cli_offers_distinct_names_undoes_nothing_unknown_and_refuses_withou
 def test_a_windows_computers_media_paths_land_whole_on_the_cloud(tmp_path):
     """Paths from a Windows home are moved file by file, so where each ends in free text (a space in a
     folder name, the next path) never has to be guessed, and other paths are left alone."""
-    from hermes_cli.profile_transfer_receive import _rehome_media
-    from hermes_state import SessionDB
+    from blackex_cli.profile_transfer_receive import _rehome_media
+    from blackex_state import SessionDB
     staged, published = tmp_path / "staged", tmp_path / "profiles" / "work"
     for rel in ("images/My Family Pics/cat.png", "images/a.png"):
         (staged / rel).parent.mkdir(parents=True, exist_ok=True)
         (staged / rel).write_bytes(b"x")
-    old = "C:\\Users\\bob\\.hermes\\images\\"
+    old = "C:\\Users\\bob\\.blackex\\images\\"
     db = SessionDB(db_path=staged / "state.db")
     db.create_session("s", "cli")
     db.append_message("s", "user", f"{old}My Family Pics\\cat.png {old}a.png D:\\work\\x.txt")
     db.close()
 
-    _rehome_media(staged, ["C:\\Users\\bob\\.hermes"], published)
+    _rehome_media(staged, ["C:\\Users\\bob\\.blackex"], published)
 
     db = SessionDB(db_path=staged / "state.db")
     text = db.get_messages("s")[0]["content"]
@@ -834,8 +834,8 @@ def test_a_project_store_that_stays_locked_fails_the_pack(homes, tmp_path):
     """An agent's projects are never silently left out: a store the pack cannot copy in time fails it."""
     import sqlite3
 
-    from hermes_cli import profiles, projects_db
-    from hermes_cli.profile_transfer import pack_profiles
+    from blackex_cli import profiles, projects_db
+    from blackex_cli.profile_transfer import pack_profiles
     homes.use(homes.source)
     legacy = profiles.get_profile_dir("alpha") / "projects.db"
     with projects_db.connect_closing(legacy) as conn:

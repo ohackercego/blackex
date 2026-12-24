@@ -62,9 +62,9 @@ def _gateway_store(loop, authority, tmp_path):
     """A ``GatewaySessionStore`` whose verbs run on the real authority (no socket) and whose reads use
     the real read-only state.db reader, as the classic CLI's does."""
     from gateway.session_controls import AuthorityConnection
-    from hermes_cli.gateway_client import GatewayClientError
-    from hermes_cli.gateway_connection import GatewayConnection, SessionState
-    from hermes_cli.gateway_session_store import GatewaySessionStore
+    from blackex_cli.gateway_client import GatewayClientError
+    from blackex_cli.gateway_connection import GatewayConnection, SessionState
+    from blackex_cli.gateway_session_store import GatewaySessionStore
     states = {}
     connection = types.SimpleNamespace(final=False, launch_api_key=None, launch_api_key_typed=False,
                                        state=lambda sid: states.setdefault(sid, SessionState(sid)))
@@ -87,8 +87,8 @@ def _gateway_store(loop, authority, tmp_path):
 
 
 def _cli(store, session_id):
-    from cli import HermesCLI
-    cli = HermesCLI.__new__(HermesCLI)
+    from cli import BlackexCLI
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli._resumed, cli._session_db, cli.session_id = True, store, session_id
     cli.session_start = None
     cli.conversation_history = []
@@ -102,7 +102,7 @@ def _cli(store, session_id):
 def rig(tmp_path, monkeypatch):
     from gateway import run
     monkeypatch.setattr(run, '_load_gateway_config', lambda: {'platform_toolsets': {'cli': []}})
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     loop = asyncio.new_event_loop()
     try:
         authority, owner = loop.run_until_complete(_compressed(tmp_path))

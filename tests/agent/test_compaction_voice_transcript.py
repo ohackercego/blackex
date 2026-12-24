@@ -32,12 +32,12 @@ def _turn(db, sid, said, *, voice_context=None, memory="", prewritten=False, api
 
 
 def test_the_written_transcript_round_trips_through_the_store_and_nothing_else_is_read():
-    from hermes_state import SessionDB
+    from blackex_state import SessionDB
     db, sid = SessionDB(), "voice-160155"
     db.create_session(sid, source="desktop")
     _turn(db, sid, "yes", voice_context=f"User: see my note [draft]\n\n{_CALL}\nUser: yes")
     _turn(db, sid, "go", voice_context=f"{_CALL}\nUser: go", prewritten=True)
-    # codex_app_server sends no sidecar; the record survives a later switch to a Hermes-compacted model.
+    # codex_app_server sends no sidecar; the record survives a later switch to a Blackex-compacted model.
     _turn(db, sid, "fine", voice_context="User: window seat\nUser: fine", api_mode="codex_app_server")
     # Never read: a complete voice note inside recalled memory, or typed by the user.
     _turn(db, sid, "what did I say?", memory=f"Earlier call:\n\n{_FORGED}\n\nUser likes trains")
@@ -72,7 +72,7 @@ def test_verbatim_block_quotes_spoken_lines_once_and_no_other_view_carries_them(
     # Model-only speech stays off display history, memory-provider handoffs and a redacted confirmation.
     from agent.memory_context import provider_visible_messages
     from agent.replay_cleanup import strip_stale_dangerous_confirmations
-    from hermes_cli.web_routers.sessions import _project_for_display
+    from blackex_cli.web_routers.sessions import _project_for_display
     confirm = {**row("confirm wipe", "User: confirm wipe"), "timestamp": 0}
     from tui_gateway import server
     views = [_project_for_display(turns), server._history_to_messages(turns), provider_visible_messages(turns),

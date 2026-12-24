@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { getStatus } from '@/hermes'
+import { getStatus } from '@/blackex'
 import { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
 import { isSignedOutStatus } from '@/lib/signed-out-status'
 import { refreshFreeTierStatus, resetFreeTierStatus, setFreeTierRoute } from '@/store/free-tier'
@@ -8,7 +8,7 @@ import { $setupReadyTick } from '@/store/live-sync'
 import { $desktopOnboarding, isLocalRuntimeUnavailable, settleLocalRuntimeNotice } from '@/store/onboarding'
 import { $currentModel } from '@/store/session'
 import { hasMessagingGatewayPlatform, setMessagingGatewayPlatformsEnabled } from '@/store/sidebar-messaging'
-import type { StatusResponse } from '@/types/hermes'
+import type { StatusResponse } from '@/types/blackex'
 
 // Statusbar health is ambient chrome, not live data — nothing the user acts on
 // within seconds. 60s + an actively-viewed check keeps traffic low; focus and

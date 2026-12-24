@@ -19,35 +19,35 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from hermes_cli.web_deps import late
-from hermes_cli.isolated_scope import scope_to_launch_profile
-from hermes_cli.web_server_cron import (
+from blackex_cli.web_deps import late
+from blackex_cli.isolated_scope import scope_to_launch_profile
+from blackex_cli.web_server_cron import (
     _create_cron_job_sync, _cron_optional_text, _cron_string_list, _keep_zero_tool_allowlist, _mutate_cron_for_profile, _normalize_dashboard_cron_script, _raise_if_cron_registration_error, _run_cron_dashboard_io, _validate_dashboard_cron_context_from, _validate_dashboard_cron_effective_job, _validate_dashboard_cron_security,
 )
-from hermes_cli.web_models import AutomationBlueprintInstantiate, CronJobCreate, CronJobUpdate
-from hermes_cli.web_routers._common import log as _log
-from hermes_time import get_timezone as _get_timezone
+from blackex_cli.web_models import AutomationBlueprintInstantiate, CronJobCreate, CronJobUpdate
+from blackex_cli.web_routers._common import log as _log
+from blackex_time import get_timezone as _get_timezone
 from persistence.authority.bindings import legacy_cron_run_job
 from persistence.conversation.sessions import SessionWindow
-from hermes_constants import (
-    get_hermes_home as _get_hermes_home,
-    reset_hermes_home_override as _reset_hermes_home_override,
-    set_hermes_home_override as _set_hermes_home_override,
+from blackex_constants import (
+    get_blackex_home as _get_blackex_home,
+    reset_blackex_home_override as _reset_blackex_home_override,
+    set_blackex_home_override as _set_blackex_home_override,
 )
 
 router = APIRouter()
 
-_find_cron_job_profile = late("_find_cron_job_profile", "hermes_cli.web_server_cron")
-_fire_cron_job_for_profile = late("_fire_cron_job_for_profile", "hermes_cli.web_server_cron")
-_run_cron_job_on_gateway = late("_run_cron_job_on_gateway", "hermes_cli.web_server_cron")
-_forward_cron_fire_to_gateway = late("_forward_cron_fire_to_gateway", "hermes_cli.web_server_cron")
-_gateway_intentionally_stopped = late("_gateway_intentionally_stopped", "hermes_cli.web_server_cron")
-_notify_cron_provider_for_profile = late("_notify_cron_provider_for_profile", "hermes_cli.web_server_cron")
-_call_cron_for_profile = late("_call_cron_for_profile", "hermes_cli.web_server_cron")
-_cron_profile_dicts = late("_cron_profile_dicts", "hermes_cli.web_server_cron")
-_cron_profile_home = late("_cron_profile_home", "hermes_cli.web_server_cron")
-_open_session_db_for_profile = late("_open_session_db_for_profile", "hermes_cli.web_server_sessions")
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
+_find_cron_job_profile = late("_find_cron_job_profile", "blackex_cli.web_server_cron")
+_fire_cron_job_for_profile = late("_fire_cron_job_for_profile", "blackex_cli.web_server_cron")
+_run_cron_job_on_gateway = late("_run_cron_job_on_gateway", "blackex_cli.web_server_cron")
+_forward_cron_fire_to_gateway = late("_forward_cron_fire_to_gateway", "blackex_cli.web_server_cron")
+_gateway_intentionally_stopped = late("_gateway_intentionally_stopped", "blackex_cli.web_server_cron")
+_notify_cron_provider_for_profile = late("_notify_cron_provider_for_profile", "blackex_cli.web_server_cron")
+_call_cron_for_profile = late("_call_cron_for_profile", "blackex_cli.web_server_cron")
+_cron_profile_dicts = late("_cron_profile_dicts", "blackex_cli.web_server_cron")
+_cron_profile_home = late("_cron_profile_home", "blackex_cli.web_server_cron")
+_open_session_db_for_profile = late("_open_session_db_for_profile", "blackex_cli.web_server_sessions")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
 
 def _job_not_found() -> HTTPException:
     return HTTPException(status_code=404, detail="Job not found")
@@ -210,9 +210,9 @@ def _cron_output_runs_dir(profile: Optional[str], job_id: str) -> Path:
         try:
             _, profile_home = _cron_profile_home(profile)
         except Exception:
-            profile_home = _get_hermes_home()
+            profile_home = _get_blackex_home()
     else:
-        profile_home = _get_hermes_home()
+        profile_home = _get_blackex_home()
     return Path(profile_home) / "cron" / "output" / job_id
 
 
@@ -220,8 +220,8 @@ def _cron_output_runs_dir(profile: Optional[str], job_id: str) -> Path:
 def _owner_home_scope(profile: Optional[str]):
     """Keep reads in the owner's profile context for the whole run-history build.
 
-    Filename stems, the execution ledger and ``hermes_time``'s configured zone all
-    resolve through the *current* ``get_hermes_home()``; without this scope a
+    Filename stems, the execution ledger and ``blackex_time``'s configured zone all
+    resolve through the *current* ``get_blackex_home()``; without this scope a
     cross-profile listing decodes another profile's docs with the dashboard's
     zone (an hours-off timestamp) and reads the dashboard's executions.db. The
     dashboard's own profile needs no override (its home is already current).
@@ -234,21 +234,21 @@ def _owner_home_scope(profile: Optional[str]):
     except Exception:
         yield None
         return
-    if Path(profile_home).resolve() == _get_hermes_home().resolve():
+    if Path(profile_home).resolve() == _get_blackex_home().resolve():
         yield None
         return
-    token = _set_hermes_home_override(str(profile_home))
+    token = _set_blackex_home_override(str(profile_home))
     try:
         yield profile_home
     finally:
-        _reset_hermes_home_override(token)
+        _reset_blackex_home_override(token)
 
 
 def _cron_output_run_timestamp(path: Path) -> Optional[float]:
     """Epoch seconds for an output filename's wall time.
 
-    save_job_output writes the stem with hermes_time.now() — the configured
-    IANA timezone (HERMES_TIMEZONE / config), falling back to server-local.
+    save_job_output writes the stem with blackex_time.now() — the configured
+    IANA timezone (BLACKEX_TIMEZONE / config), falling back to server-local.
     Read it back with that same ZONE, not a fixed offset snapshot of today's
     local offset: a snapshot is wrong when the configured zone differs from
     the server's, and off by an hour for a historical file across a DST
@@ -367,7 +367,7 @@ def _execution_contains(
 
     ``save_job_output`` runs after the script finishes but before
     ``finish_execution`` closes the attempt, and both clocks are
-    ``hermes_time.now()`` in the owner's zone, so a doc written by an attempt
+    ``blackex_time.now()`` in the owner's zone, so a doc written by an attempt
     lands within ``[claimed_at, finished_at + grace]`` of THAT attempt (a still-
     open attempt has no ``finished_at``). Older attempts closed before this doc
     was written, which is what keeps a fast-firing job's status from bleeding
@@ -790,7 +790,7 @@ def _delete_cron_job_sync(job_id: str, profile: Optional[str] = None, undo_sessi
         raise _job_not_found()
     if undo_session and existing:  # Desktop's Undo: the chat that saved the job hears it at its next turn
         from cron.session_notes import add_session_note
-        from hermes_cli.web_server_cron import _cron_store_scope
+        from blackex_cli.web_server_cron import _cron_store_scope
         with _cron_store_scope(_cron_profile_home(selected)[1]):
             add_session_note(undo_session, f'[Schedule] The user removed "{existing.get("name") or job_id}" '
                                            "with Undo; it is no longer scheduled.")
@@ -824,7 +824,7 @@ async def create_cron_job(body: CronJobCreate, profile: Optional[str] = None):
 
 
 def _paused_route(profile: str) -> dict[str, str]:
-    from hermes_cli.install_identity import get_install_id
+    from blackex_cli.install_identity import get_install_id
 
     if not profile.strip():
         raise HTTPException(status_code=400, detail="Paused creation requires a profile.")

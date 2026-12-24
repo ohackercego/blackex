@@ -7,12 +7,12 @@ import re
 from datetime import datetime, UTC
 from typing import Any
 
-from hermes_constants import translate_cwd_for_wsl_backend, windows_path_to_wsl
+from blackex_constants import translate_cwd_for_wsl_backend, windows_path_to_wsl
 
 
 def _translate_acp_cwd(cwd: str) -> str:
     """Translate Windows ACP cwd values (``E:\\Projects``, ``\\\\wsl.localhost\\``) to POSIX form
-    when Hermes runs in WSL so agents, tools, and persisted sessions agree; no-op elsewhere."""
+    when Blackex runs in WSL so agents, tools, and persisted sessions agree; no-op elsewhere."""
     return translate_cwd_for_wsl_backend(str(cwd))
 
 

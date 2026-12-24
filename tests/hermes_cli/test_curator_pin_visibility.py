@@ -49,13 +49,13 @@ class _Args:
 
 @pytest.fixture
 def pin_env(tmp_path, monkeypatch):
-    """Isolated HERMES_HOME with freshly reloaded modules (same pattern as
+    """Isolated BLACKEX_HOME with freshly reloaded modules (same pattern as
     tests/agent/test_curator.py::curator_env but scoped for the CLI layer)."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     skills = home / "skills"
     skills.mkdir(parents=True)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     from tools import skill_usage
     importlib.reload(skill_usage)
@@ -64,7 +64,7 @@ def pin_env(tmp_path, monkeypatch):
     importlib.reload(curator)
     monkeypatch.setattr(curator, "_load_config", dict)
     monkeypatch.setattr(skill_usage, "_prune_builtins_enabled", lambda: False)
-    from hermes_cli import curator as curator_cli
+    from blackex_cli import curator as curator_cli
     importlib.reload(curator_cli)
 
     yield {

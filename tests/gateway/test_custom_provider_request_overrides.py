@@ -82,7 +82,7 @@ def _make_source() -> SessionSource:
 
 def test_resolve_runtime_agent_kwargs_preserves_request_overrides(monkeypatch):
     monkeypatch.setattr(
-        "hermes_cli.runtime_provider.resolve_runtime_provider",
+        "blackex_cli.runtime_provider.resolve_runtime_provider",
         lambda **_kw: {
             "api_key": "***",
             "base_url": "https://example.test/v1",
@@ -215,7 +215,7 @@ async def test_reused_agent_turn_merges_request_overrides_not_overwrite(monkeypa
     tier_box = {"tier": "priority"}
     runner._resolve_session_service_tier = lambda *a, **k: tier_box["tier"]
     with patch(
-        "hermes_cli.models.resolve_fast_mode_overrides",
+        "blackex_cli.models.resolve_fast_mode_overrides",
         return_value={"service_tier": "priority"},
     ):
         result = await run_turn()

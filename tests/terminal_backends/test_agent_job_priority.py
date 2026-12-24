@@ -1,4 +1,4 @@
-"""Commands an agent runs get less CPU than the Hermes process that must answer chats."""
+"""Commands an agent runs get less CPU than the Blackex process that must answer chats."""
 
 import os
 import re
@@ -42,7 +42,7 @@ def _cron_script(command, tmp_path, monkeypatch):
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     (scripts / "job.sh").write_text(command + "\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     ok, output = scheduler_script._run_job_script("job.sh")
     assert ok, output
     return output
@@ -54,7 +54,7 @@ def _code_kernel(command, tmp_path, monkeypatch):
     from tools import code_kernel
     from tools.code_execution_tool import execute_code
 
-    monkeypatch.setenv("HERMES_YOLO_MODE", "1")
+    monkeypatch.setenv("BLACKEX_YOLO_MODE", "1")
     try:
         result = json.loads(execute_code(f"import subprocess; print(subprocess.getoutput({command!r}))",
                                          task_id="agent-job-priority"))
@@ -64,7 +64,7 @@ def _code_kernel(command, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("run", [_foreground, _background, _background_pty, _cron_script, _code_kernel])
-def test_agent_command_runs_below_hermes(run, tmp_path, monkeypatch):
+def test_agent_command_runs_below_blackex(run, tmp_path, monkeypatch):
     own = os.nice(0)
     if own >= 19:
         pytest.skip("this test process already has the lowest priority")
@@ -73,38 +73,38 @@ def test_agent_command_runs_below_hermes(run, tmp_path, monkeypatch):
     assert os.nice(0) == own
 
 
-@pytest.mark.spawns_gateway_lookalike  # a stub named hermes that prints its priority and exits
-def test_a_hermes_server_started_by_a_command_keeps_hermes_priority(tmp_path, monkeypatch):
+@pytest.mark.spawns_gateway_lookalike  # a stub named blackex that prints its priority and exits
+def test_a_blackex_server_started_by_a_command_keeps_blackex_priority(tmp_path, monkeypatch):
     """It serves every chat after the command is gone, and could never raise its priority again."""
-    hermes = tmp_path / "hermes"
-    hermes.write_text(f"#!/bin/sh\n{SHOW}\n", encoding="utf-8")
-    hermes.chmod(0o755)
+    blackex = tmp_path / "blackex"
+    blackex.write_text(f"#!/bin/sh\n{SHOW}\n", encoding="utf-8")
+    blackex.chmod(0o755)
     own = os.nice(0)
     for spawn in (_foreground, _background):
-        for spelled in (f"{hermes}", f'"{hermes}"', f"'{hermes}'"):
+        for spelled in (f"{blackex}", f'"{blackex}"', f"'{blackex}'"):
             assert f"NICE={own}" in spawn(f"{spelled} gateway run --force", tmp_path, monkeypatch), spelled
 
 
 SERVER_COMMANDS = [
-    "hermes -p work gateway restart", "cd x && ~/.local/bin/hermes --profile=work update --yes",
-    "nohup hermes serve &", "python -m hermes_cli.main dashboard", "python -m gateway.run",
-    "python cli.py --gateway", "hermes proxy start", 'hermes "gateway" run', "hermes \\\n  gateway restart",
-    "worker gateway restart", "worker dashboard", "bash -c 'hermes gateway run'",
-    "tmux new -d -s hermes 'hermes gateway run'",
+    "blackex -p work gateway restart", "cd x && ~/.local/bin/blackex --profile=work update --yes",
+    "nohup blackex serve &", "python -m blackex_cli.main dashboard", "python -m gateway.run",
+    "python cli.py --gateway", "blackex proxy start", 'blackex "gateway" run', "blackex \\\n  gateway restart",
+    "worker gateway restart", "worker dashboard", "bash -c 'blackex gateway run'",
+    "tmux new -d -s blackex 'blackex gateway run'",
 ]
 ORDINARY_COMMANDS = [
-    "make -j64", "hermes chat -q hi", "worker chat -q hi", "rg 'hermes gateway' .", 'pytest -k "hermes gateway"',
-    "rg update ~/.hermes/hermes-agent/gateway", "cd ~/hermes-agent && pytest tests/gateway",
-    "git commit -m 'hermes gateway run'", "python cli.py", "echo 'unbalanced",
-    "cat > start.sh <<'EOF'\nhermes gateway run\nEOF",
+    "make -j64", "blackex chat -q hi", "worker chat -q hi", "rg 'blackex gateway' .", 'pytest -k "blackex gateway"',
+    "rg update ~/.blackex/blackex/gateway", "cd ~/blackex && pytest tests/gateway",
+    "git commit -m 'blackex gateway run'", "python cli.py", "echo 'unbalanced",
+    "cat > start.sh <<'EOF'\nblackex gateway run\nEOF",
 ]
 
 
 @pytest.mark.parametrize("command,lowered", [
     *((c, False) for c in SERVER_COMMANDS), *((c, True) for c in ORDINARY_COMMANDS)])
-def test_only_a_command_that_runs_a_hermes_server_is_exempt(command, lowered, tmp_path, monkeypatch):
-    from hermes_cli import profiles
-    from hermes_cli._subprocess_compat import agent_job_prefix
+def test_only_a_command_that_runs_a_blackex_server_is_exempt(command, lowered, tmp_path, monkeypatch):
+    from blackex_cli import profiles
+    from blackex_cli._subprocess_compat import agent_job_prefix
 
     monkeypatch.setattr(profiles, "_get_wrapper_dir", lambda: tmp_path / "bin")
     assert profiles.create_wrapper_script("worker")
@@ -118,7 +118,7 @@ def test_a_missing_interpreter_is_named(tmp_path, monkeypatch):
     from tools import code_execution_tool, code_kernel
 
     missing = str(tmp_path / "gone" / "python")
-    monkeypatch.setenv("HERMES_YOLO_MODE", "1")
+    monkeypatch.setenv("BLACKEX_YOLO_MODE", "1")
     monkeypatch.setattr(code_execution_tool, "_resolve_child_python", lambda *a, **k: missing)
     try:
         result = json.loads(code_execution_tool.execute_code("print(1)", task_id="missing-interpreter"))

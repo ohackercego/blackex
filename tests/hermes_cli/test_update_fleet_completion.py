@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from hermes_cli import update_cmd, update_cmd_fleet, update_cmd_fleet_verify as fleet_verify, update_cmd_maint, update_receipt
-from hermes_constants import get_hermes_home
+from blackex_cli import update_cmd, update_cmd_fleet, update_cmd_fleet_verify as fleet_verify, update_cmd_maint, update_receipt
+from blackex_constants import get_blackex_home
 
 
 @pytest.mark.parametrize(
@@ -26,7 +26,7 @@ def test_fleet_completion_preserves_runtime_verdict_and_restart_obligation(
     snapshot = [{"profile": "default", "pid": 1234, "state": state}] if state else []
     restart = update_cmd_fleet._GatewayRestartOutcome(
         incomplete=False, phase_errors=[], pre_restart_gateway_pids=[1234],
-        restarted_services=["hermes-gateway"], failed_or_stale_units=[],
+        restarted_services=["blackex-gateway"], failed_or_stale_units=[],
         relaunched_profiles=[], externally_supervised_profiles=[], killed_pids=set(),
     )
     monkeypatch.setattr(fleet_verify, "_print_legacy_units_warning", lambda: None)
@@ -41,7 +41,7 @@ def test_fleet_completion_preserves_runtime_verdict_and_restart_obligation(
         migrated.append(True)
         return migration_warning
 
-    monkeypatch.setattr("hermes_cli.gateway_migrate.maybe_auto_migrate_after_update", migrate)
+    monkeypatch.setattr("blackex_cli.gateway_migrate.maybe_auto_migrate_after_update", migrate)
 
     def collect(outcome, rows_expected):
         assert outcome is restart
@@ -61,7 +61,7 @@ def test_fleet_completion_preserves_runtime_verdict_and_restart_obligation(
         )
 
     for pointer in ("latest-update.json", "latest.json"):
-        receipt = json.loads((get_hermes_home() / "logs/update_receipts" / pointer).read_text())
+        receipt = json.loads((get_blackex_home() / "logs/update_receipts" / pointer).read_text())
         # Was "partial" when not healthy: the run is a success; an owed fleet restart is a follow-up.
         assert receipt["outcome"] == "success"
         followups = {item["step"]: item["reason"] for item in receipt.get("followups", [])}
@@ -74,4 +74,4 @@ def test_fleet_completion_preserves_runtime_verdict_and_restart_obligation(
     assert restart.incomplete is (state != "current")
     assert update_cmd_fleet._fleet_restart_obligation_armed() is (state != "current")
     assert migrated == ([True] if healthy else [])
-    assert refreshed == [{"already_restarted_units": {"hermes-gateway"}}]
+    assert refreshed == [{"already_restarted_units": {"blackex-gateway"}}]

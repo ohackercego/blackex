@@ -6,7 +6,7 @@ runners). Providers register via :meth:`PluginContext.register_terminal_environm
 / ``terminal.backend`` value that is not a built-in (built-ins stay in ``terminal_backends/``;
 third-party sandbox vendors do NOT have to live in core). :meth:`create_environment` returns
 a ``TerminalEnvironment``; the factory stamps
-``_hermes_backend_name`` on the result so file-path resolution can identify plugin backends.
+``_blackex_backend_name`` on the result so file-path resolution can identify plugin backends.
 """
 
 import abc
@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import IO, Literal, Protocol
 
 from agent.provider_base import ProviderBase
-from hermes_sdk.commands import CliUI  # at runtime: the plugin host rebuilds the argument from this annotation
+from blackex_sdk.commands import CliUI  # at runtime: the plugin host rebuilds the argument from this annotation
 
 
 class ProcessHandle(Protocol):
@@ -97,7 +97,7 @@ class ShellPolicy:
 class HostSandbox(ShellPolicy, abc.ABC):
     """Wrap host processes without taking ownership of the shell or its secret channel.
 
-    When a vanished working directory leaves only one :meth:`accept_cwd` refuses, Hermes starts the shell in
+    When a vanished working directory leaves only one :meth:`accept_cwd` refuses, Blackex starts the shell in
     the initial directory instead, or in ``scratch`` when that is gone too.
     """
 
@@ -114,7 +114,7 @@ class HostSandbox(ShellPolicy, abc.ABC):
 
     def open(self, *, cwd: str, timeout: int, scratch: str, persistent: bool = True) -> TerminalEnvironment:
         """Use an existing scratch directory visible at the same path inside and outside the sandbox.
-        Under ``plugins.isolation: host`` Hermes runs the shell and calls this sandbox in the plugin host."""
+        Under ``plugins.isolation: host`` Blackex runs the shell and calls this sandbox in the plugin host."""
         from terminal_backends.plugin import open_sandbox
 
         return open_sandbox(self, cwd, timeout, scratch, persistent)
@@ -149,12 +149,12 @@ class ScriptBackend(ShellPolicy, abc.ABC):
 class ShellBackend(ShellPolicy, abc.ABC):
     """Run Bash in a sandbox reached through a local command, such as a container's ``exec``.
 
-    Hermes starts ``[*exec_prefix(), "bash", "-c", script]`` itself, with its terminal environment (credentials
+    Blackex starts ``[*exec_prefix(), "bash", "-c", script]`` itself, with its terminal environment (credentials
     removed). The client must pass those words through unchanged and the sandbox needs ``bash``.
     """
 
     passwordless_sudo_probe: bool = False
-    """Whether Hermes may run ``sudo -n true`` in the sandbox to learn if sudo needs a password."""
+    """Whether Blackex may run ``sudo -n true`` in the sandbox to learn if sudo needs a password."""
 
     @abc.abstractmethod
     def exec_prefix(self, *, user: str | None = None, interactive: bool = True) -> tuple[str, ...] | None:
@@ -163,7 +163,7 @@ class ShellBackend(ShellPolicy, abc.ABC):
         ...
 
     def open(self, *, cwd: str, timeout: int, scratch: str, persistent: bool = True) -> TerminalEnvironment:
-        """`scratch` is a writable directory inside the sandbox. Works in both plugin isolation modes: Hermes
+        """`scratch` is a writable directory inside the sandbox. Works in both plugin isolation modes: Blackex
         runs the shell and asks this backend for the argv."""
         from terminal_backends.plugin import open_shell
 
@@ -185,8 +185,8 @@ class TerminalEnvironmentProvider(ProviderBase):
       passed through, host-looking cwds sanitized, file tools use container path resolution.
     * ``skip_container_guards`` — sandbox disposable enough to skip dangerous-command approval
       prompts. Defaults to ``is_container``; backends that can mount host paths override to False.
-    * ``cache_path_base`` — where auto-synced ``~/.hermes/cache`` files land inside the backend
-      (``"~/.hermes"``, ``"/root/.hermes"``), or ``None`` when host paths remain correct.
+    * ``cache_path_base`` — where auto-synced ``~/.blackex/cache`` files land inside the backend
+      (``"~/.blackex"``, ``"/root/.blackex"``), or ``None`` when host paths remain correct.
     * ``strip_env_keys`` — vendor credential env vars, stripped from every subprocess the agent
       spawns so a model-authored command can never read them.
     * ``session_isolated_when_nonpersistent`` — non-persistent mode gives each session its own
@@ -207,11 +207,11 @@ class TerminalEnvironmentProvider(ProviderBase):
       hosted scope refuses any backend without it (built-ins included). See below.
 
     Under ``plugins.isolation: host`` only an environment from :meth:`HostSandbox.open` or
-    :meth:`ShellBackend.open` reaches Hermes, which runs its shell here; any other is cleaned up in the
+    :meth:`ShellBackend.open` reaches Blackex, which runs its shell here; any other is cleaned up in the
     host and refused. Bot Desktop placement still refuses a ``supports_streams`` backend there.
 
     **Hosted scopes** (``terminal_backends/hosted_scope.py``). With a hosted
-    :class:`hermes_scope.Scope` bound, the sandbox is the agent's: its identity is
+    :class:`blackex_scope.Scope` bound, the sandbox is the agent's: its identity is
     ``SandboxIdentity(scope.tenant, scope.agent)`` and nothing else, so one agent has one sandbox
     whatever task or session a tool call carries. :meth:`create_environment` then also receives
     ``scope=`` (the bound scope) and ``sandbox=`` (the identity), and ``task_id`` is the identity's
@@ -284,17 +284,17 @@ class TerminalEnvironmentProvider(ProviderBase):
         return ("ready", "") if self.is_available() else ("needs_setup", f"{self.display_name} is not configured.")
 
     def setup_instructions(self) -> list[str]:
-        """Lines printed by ``hermes setup`` after selection (the wizard persists ``terminal.backend`` itself)."""
+        """Lines printed by ``blackex setup`` after selection (the wizard persists ``terminal.backend`` itself)."""
         return []
 
     def post_setup(self) -> None:
-        """Optional interactive hook run by ``hermes setup`` after selection (prompt for tokens, install SDKs).
+        """Optional interactive hook run by ``blackex setup`` after selection (prompt for tokens, install SDKs).
 
-        An override that declares a ``ui`` parameter receives this terminal's pickers, a ``hermes_sdk.CliUI``."""
+        An override that declares a ``ui`` parameter receives this terminal's pickers, a ``blackex_sdk.CliUI``."""
 
     def post_setup_with_ui(self, ui: CliUI) -> None:
-        """What ``hermes setup`` calls. Runs :meth:`post_setup`, with *ui* when the override declares it."""
-        from hermes_sdk.tools import declaration
+        """What ``blackex setup`` calls. Runs :meth:`post_setup`, with *ui* when the override declares it."""
+        from blackex_sdk.tools import declaration
 
         hook: Callable[..., None] = self.post_setup
         if "ui" in declaration(hook).parameters:
@@ -303,7 +303,7 @@ class TerminalEnvironmentProvider(ProviderBase):
             hook()
 
     def doctor_checks(self) -> list[tuple[bool, str, str]]:
-        """``hermes doctor`` rows ``(ok, label, detail)``; default reflects :meth:`is_available`."""
+        """``blackex doctor`` rows ``(ok, label, detail)``; default reflects :meth:`is_available`."""
         try:
             ok = bool(self.is_available())
         except Exception:

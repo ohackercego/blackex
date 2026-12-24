@@ -20,7 +20,7 @@ from approval.context import (
     get_current_session_key,
 )
 from approval.prompt import request_elicitation_consent
-from hermes_cli.config import (
+from blackex_cli.config import (
     load_config,
     read_raw_config_readonly,
     require_env_writable,
@@ -28,10 +28,10 @@ from hermes_cli.config import (
     save_env_value,
     validate_env_var_name_for_write,
 )
-from hermes_cli.mcp_config import _get_mcp_servers, _probe_single_server, _remove_mcp_server, _save_mcp_server
-from hermes_cli.plugins import discover_plugins, get_plugin_manager
-from hermes_cli.web_routers._common import config_write_scope
-from hermes_constants import get_hermes_home
+from blackex_cli.mcp_config import _get_mcp_servers, _probe_single_server, _remove_mcp_server, _save_mcp_server
+from blackex_cli.plugins import discover_plugins, get_plugin_manager
+from blackex_cli.web_routers._common import config_write_scope
+from blackex_constants import get_blackex_home
 from tools.connectors.mcp_launch import launch_target
 from tools.connectors.mcp_oauth import fence_server_mutation, server_mutation_guard
 from tools.connectors.targets import McpTarget, StatusFilter, env_var_refs, status_query_matches
@@ -94,7 +94,7 @@ def build_install_plan(target: McpTarget) -> McpInstallPlan:
     launch = launch_target(cfg.get("url"), cfg.get("command"), cfg.get("args"), cfg.get("env"), cfg.get("cwd"))
     if launch is not None and previous_target and previous_target != launch.get("target"):
         launch = {**launch, "previous_target": previous_target}
-    secrets = build_profile_secret_scope(Path(get_hermes_home())) if is_update and target.env_keys else {}
+    secrets = build_profile_secret_scope(Path(get_blackex_home())) if is_update and target.env_keys else {}
     env_fields = _env_fields(target.env_keys, secrets)
     return McpInstallPlan(target.name, cfg, launch, env_fields, is_update, previous_target, target.auth == "oauth")
 
@@ -133,7 +133,7 @@ def build_secret_rotation_plan(name: str) -> Optional[McpInstallPlan]:
     keys = _rotatable_env_refs(cfg)
     if not keys:
         return None
-    saved = build_profile_secret_scope(Path(get_hermes_home()))
+    saved = build_profile_secret_scope(Path(get_blackex_home()))
     launch = launch_target(cfg.get("url"), cfg.get("command"), cfg.get("args"), cfg.get("env"), cfg.get("cwd"))
     # One key: approving with it blank would reconnect with the value that just failed.
     fields = _env_fields(keys, saved, always_required=len(keys) == 1)
@@ -162,7 +162,7 @@ def commit_env_secrets(env_values: Mapping[str, str]) -> None:
     cleaned = validate_env_writable(env_values)
     if not cleaned:
         return
-    env_path = Path(get_hermes_home()) / ".env"
+    env_path = Path(get_blackex_home()) / ".env"
     for key, value in cleaned.items():
         save_env_value(key, value, env_path=env_path)
     try:
@@ -229,7 +229,7 @@ def _probe_with_submitted_env(server_name: str, cfg: dict[str, Any], cleaned_env
     """Connect to *cfg* once with the submitted values over the profile's saved secrets; nothing is written."""
     from tools.mcp.auth import login_connect_timeout, suppress_interactive_oauth  # health: allow PLC0415 -- avoid connectors<->mcp startup import
 
-    home = Path(get_hermes_home()).expanduser().resolve(strict=False)
+    home = Path(get_blackex_home()).expanduser().resolve(strict=False)
     ephemeral = {**build_profile_secret_scope(home), **cleaned_env}
     with bind_state(scope_for_profile(home), secrets=ephemeral, terminal=False), suppress_interactive_oauth():
         return tuple(t for t, _ in _probe_single_server(server_name, cfg, connect_timeout=login_connect_timeout(cfg)))
@@ -289,17 +289,17 @@ def set_plain_server_enabled(server_name: str, *, enabled: bool) -> None:
 
     with server_mutation_guard(server_name):
         if not enabled:
-            fence_server_mutation(server_name, str(Path(get_hermes_home()).expanduser().resolve(strict=False)), mutate)
+            fence_server_mutation(server_name, str(Path(get_blackex_home()).expanduser().resolve(strict=False)), mutate)
         else:
             mutate()
         sync_live_mcp_runtime()
 
 
 def remove_plain_server(server_name: str) -> None:
-    from tools.mcp.auth import HermesTokenStorage  # health: allow PLC0415 -- avoid connectors<->mcp startup import
+    from tools.mcp.auth import BlackexTokenStorage  # health: allow PLC0415 -- avoid connectors<->mcp startup import
     from tools.mcp.auth.coordinator import get_manager  # health: allow PLC0415 -- avoid connectors<->mcp startup import
 
-    home_str = str(Path(get_hermes_home()).expanduser().resolve(strict=False))
+    home_str = str(Path(get_blackex_home()).expanduser().resolve(strict=False))
 
     def mutate() -> None:
         with config_write_scope(None):
@@ -309,8 +309,8 @@ def remove_plain_server(server_name: str) -> None:
     with server_mutation_guard(server_name):
         fence_server_mutation(server_name, home_str, mutate)
         for label, fn in (
-            ("token storage", lambda: HermesTokenStorage(server_name).clear()),
-            ("OAuth coordinator", lambda: get_manager().remove(server_name, hermes_home=home_str)),
+            ("token storage", lambda: BlackexTokenStorage(server_name).clear()),
+            ("OAuth coordinator", lambda: get_manager().remove(server_name, blackex_home=home_str)),
         ):
             try:
                 fn()

@@ -10,24 +10,24 @@ from typing import Any, Optional
 
 from gateway.config import Platform, platform_value
 from gateway.config_env import _enable_credential_names
-from hermes_cli.config import (
+from blackex_cli.config import (
     _ENV_REF_RE,
     DEFAULT_CONFIG,
     _env_ref_var_name,
     _known_top_level_keys,
 )
-from hermes_cli.dotenv_parser import parse_dotenv_text, resolve_dotenv_assignments
-from hermes_cli.env_loader import dotenv_text_for_load
-from hermes_cli.profile_channels import (
+from blackex_cli.dotenv_parser import parse_dotenv_text, resolve_dotenv_assignments
+from blackex_cli.env_loader import dotenv_text_for_load
+from blackex_cli.profile_channels import (
     _left_core_platforms,
     _registry_entries,
     platform_ids,
 )
 from utils import is_truthy_value
 
-# .env names the host provisions: the Nous sign-in and portal endpoints, the Tool Gateway, Hermes'
+# .env names the host provisions: the Nous sign-in and portal endpoints, the Tool Gateway, Blackex'
 # own deployment switches, and the container's generated API server key (docker/stage2-hook.sh).
-_HOST_ENV_PREFIXES = ("NOUS_", "HERMES_", "TOOL_GATEWAY_")
+_HOST_ENV_PREFIXES = ("NOUS_", "BLACKEX_", "TOOL_GATEWAY_")
 _HOST_ENV_NAMES = frozenset({"API_SERVER_KEY"})
 
 # Inbound HTTP endpoints, not bots: two agents can serve them at once, and the API server is the host's.
@@ -109,7 +109,7 @@ def _platform_blocks(cfg: dict[str, Any], pid: str) -> list[dict[str, Any]]:
 def _declared_platforms(cfg: dict[str, Any], legacy: Optional[dict[str, Any]]) -> set[str]:
     # Profile-only plugins aren't registered in the importing home. Trust explicit platform
     # namespaces, not arbitrary top-level sections like cron, without running imported code. An id
-    # that names a Hermes config section is never one: its shorthand block is that section.
+    # that names a Blackex config section is never one: its shorthand block is that section.
     ids = set(legacy or {})
     for section in (cfg, cfg.get("gateway")):
         if isinstance(section, dict) and isinstance(section.get("platforms"), dict):

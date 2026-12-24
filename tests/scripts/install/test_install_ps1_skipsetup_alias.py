@@ -2,7 +2,7 @@
 
 The staged-installer rework (92686159d1) dropped the ``-SkipSetup`` switch from
 install.ps1's ``param()`` block, so wrappers written against the old spelling
-(hermes-desktop passes ``-SkipSetup -NonInteractive -HermesHome ...``) die at
+(blackex-desktop passes ``-SkipSetup -NonInteractive -BlackexHome ...``) die at
 parameter binding with ``NamedParameterNotFound`` before any stage runs. The
 switch is back as a deprecated alias that folds into ``-NonInteractive``.
 """
@@ -33,7 +33,7 @@ def test_skipsetup_alone_skips_needs_input_stage(tmp_path):
     result = subprocess.run(
         [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
          "-File", str(INSTALLER), "-SkipSetup", "-Stage", "setup", "-Json",
-         "-HermesHome", str(tmp_path / "home"), "-InstallDir", str(tmp_path / "install")],
+         "-BlackexHome", str(tmp_path / "home"), "-InstallDir", str(tmp_path / "install")],
         capture_output=True, text=True, timeout=120,
         check=False,
     )

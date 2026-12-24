@@ -41,7 +41,7 @@ describe('browser ambient cue deduplication (IndexedDB primary ledger & mixed-ba
     const now = () => 1_000
 
     const tabs = Array.from({ length: 5 }, (_, index) =>
-      createArbiter({ basePath: '/hermes', now, tabId: `tab-${index}` })
+      createArbiter({ basePath: '/blackex', now, tabId: `tab-${index}` })
     )
 
     const results = await Promise.all(tabs.map(tab => tab.claim('sound:session-1')))
@@ -109,9 +109,9 @@ describe('browser ambient cue deduplication (IndexedDB primary ledger & mixed-ba
   it('prunes expired keys from IndexedDB without evicting older live claims within their TTL', async () => {
     const idb = installMockIndexedDb()
     let clock = 1_000
-    const storageKey = ambientCueStorageKey('/hermes')
-    const tabA = createArbiter({ basePath: '/hermes', contentionWindowMs: 0, now: () => clock })
-    const tabB = createArbiter({ basePath: '/hermes', contentionWindowMs: 0, now: () => clock })
+    const storageKey = ambientCueStorageKey('/blackex')
+    const tabA = createArbiter({ basePath: '/blackex', contentionWindowMs: 0, now: () => clock })
+    const tabB = createArbiter({ basePath: '/blackex', contentionWindowMs: 0, now: () => clock })
 
     expect(await tabA.claim('sound:old')).toBe(true)
     expect(idb.readLedger(storageKey)).toEqual({ 'sound:old': 1_000 })

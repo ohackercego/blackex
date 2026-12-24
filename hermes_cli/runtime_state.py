@@ -71,7 +71,7 @@ def install_lock_paths(state: Path) -> tuple[Path, Path]:
 
 
 def _recover_plugin_publication(project: Path, row: dict, journal: Path) -> None:
-    from hermes_cli.fs_utils import rmtree_force
+    from blackex_cli.fs_utils import rmtree_force
 
     target, backup, metadata = (Path(row[key]) for key in ("target", "backup", "metadata"))
     home = dependency_home_root().resolve()
@@ -109,7 +109,7 @@ def config_write_locks(configs: Iterable[Path]):
 
     Several profiles may share one file. Acquire each lock once, in the same order across installs.
     """
-    from hermes_cli.auth_store_paths import open_lock_file, store_lock_path
+    from blackex_cli.auth_store_paths import open_lock_file, store_lock_path
 
     def identity(config: Path) -> tuple[Path, Path, Path]:
         entry = config.parent.resolve() / config.name
@@ -177,7 +177,7 @@ def recover_publication(project: Path) -> None:
         for entry in entries:
             config = Path(entry["config"])
             if config.name != "config.yaml" or not config.resolve().is_relative_to(dependency_home_root().resolve()):
-                raise ValueError("config path is outside Hermes state")
+                raise ValueError("config path is outside Blackex state")
             previous = base64.b64decode(entry["previous"], validate=True) if entry["previous"] is not None else None
             configs.append((config, previous, entry.get("config_after")))
         if not row.get("committed") and _digest(runtime_facts_path(project)) == row["facts_before"]:
@@ -235,7 +235,7 @@ def _make_lease_dirs(leases: Path) -> tuple[int, int] | None:
     with ExitStack() as stack:
         flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
         # The install directory itself may be an operator's symlink (a bind-mounted
-        # HERMES_HOME layout); only the entries below it are walked without links.
+        # BLACKEX_HOME layout); only the entries below it are walked without links.
         parent = os.open(state, flags & ~os.O_NOFOLLOW)
         stack.callback(os.close, parent)
         owner = os.fstat(parent)

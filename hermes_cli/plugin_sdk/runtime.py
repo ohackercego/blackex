@@ -11,10 +11,10 @@ from .activation import Activation
 from .services import bind_services
 
 if TYPE_CHECKING:
-    from hermes_cli.plugins import PluginManager
-    from hermes_cli.plugins_context import PluginContext
-    from hermes_sdk import Plugin
-    from hermes_sdk.providers import ComputerUseProvider, ContextEngine, MemoryProvider, Provider
+    from blackex_cli.plugins import PluginManager
+    from blackex_cli.plugins_context import PluginContext
+    from blackex_sdk import Plugin
+    from blackex_sdk.providers import ComputerUseProvider, ContextEngine, MemoryProvider, Provider
     from .activation import Registrar
 
 
@@ -26,7 +26,7 @@ def _declaration(module: object) -> "Plugin | None":
     declaration = vars(module).get("plugin") if isinstance(module, ModuleType) else None
     if declaration is None:
         return None
-    from hermes_sdk import Plugin
+    from blackex_sdk import Plugin
 
     if not isinstance(declaration, Plugin):
         return None
@@ -57,8 +57,8 @@ class LegacyNotices:
             if name in self._seen:
                 return
             self._seen.add(name)
-        logging.getLogger("hermes_cli.plugins").info(
-            "Plugin %s uses register(ctx). New Python catalog entries use hermes_sdk.Plugin. "
+        logging.getLogger("blackex_cli.plugins").info(
+            "Plugin %s uses register(ctx). New Python catalog entries use blackex_sdk.Plugin. "
             "No removal is scheduled; support continues for at least one full calendar month "
             "and through two subsequent minor releases after notice.",
             name,
@@ -75,8 +75,8 @@ def declared_capabilities(module: object) -> dict[str, list[str]] | None:
 
 def category_context(directory: Path, manager: "PluginManager") -> "PluginContext | None":
     """Bind category factories to the selected package without running its general setup."""
-    from hermes_cli.plugins_context import PluginContext
-    from hermes_cli.plugins_manifest import parse_manifest_file
+    from blackex_cli.plugins_context import PluginContext
+    from blackex_cli.plugins_manifest import parse_manifest_file
     from .manifest import _manifest
 
     try:
@@ -91,7 +91,7 @@ def _category_providers(module: object, declaration: "Plugin", ctx: "Registrar |
     if not declaration.provider_factories:
         return declaration.providers
     if ctx is None and isinstance(module, ModuleType) and module.__file__:
-        from hermes_cli.plugins import get_plugin_manager
+        from blackex_cli.plugins import get_plugin_manager
 
         ctx = category_context(Path(module.__file__).parent, get_plugin_manager())
     if ctx is None:
@@ -105,7 +105,7 @@ def declared_engine(module: object, ctx: "Registrar | None" = None) -> "ContextE
     declaration = _declaration(module)
     if declaration is None:
         return None
-    from hermes_sdk.providers import ContextEngine
+    from blackex_sdk.providers import ContextEngine
 
     engines = [p for p in _category_providers(module, declaration, ctx) if isinstance(p, ContextEngine)]
     if len(engines) != 1:
@@ -118,7 +118,7 @@ def declared_computer_use(module: object, ctx: "Registrar | None" = None) -> "Co
     declaration = _declaration(module)
     if declaration is None:
         return None
-    from hermes_sdk.providers import ComputerUseProvider
+    from blackex_sdk.providers import ComputerUseProvider
 
     providers = _category_providers(module, declaration, ctx)
     return next((p for p in providers if isinstance(p, ComputerUseProvider)), None)
@@ -135,7 +135,7 @@ def memory_registration(module: object) -> Callable[[_MemoryRegistry], None] | N
         raise ValueError("A memory package must declare plugin.memory(factory)")
 
     def collect(ctx: _MemoryRegistry) -> None:
-        from hermes_sdk.providers import MemoryProvider
+        from blackex_sdk.providers import MemoryProvider
 
         provider = factory()
         if not isinstance(provider, MemoryProvider):

@@ -1,6 +1,6 @@
 import './gateway-connecting-overlay.css'
 
-import type { ConnectionState } from '@hermes/shared'
+import type { ConnectionState } from '@blackex/shared'
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -121,7 +121,7 @@ function SlowRemoteActions() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setSlow(true)
-      void window.hermesDesktop?.getConnectionConfig()
+      void window.blackexDesktop?.getConnectionConfig()
         .then(config => setEditable(!config.envOverride))
         .catch(() => setError(t.boot.errors.ipcBridgeUnavailable))
     }, 5000)
@@ -139,7 +139,7 @@ function SlowRemoteActions() {
 
     try {
       // A new renderer dial alone would join the same pending primary.
-      const { ok } = await window.hermesDesktop.resetBootstrap()
+      const { ok } = await window.blackexDesktop.resetBootstrap()
 
       if (!ok) {
         throw new Error(t.boot.errors.ipcBridgeUnavailable)
@@ -379,7 +379,7 @@ export function GatewayConnectingOverlay() {
       }}
       phase={phase}
       subtitle={t.boot.loadingSubtitle}
-      waitingForRemote={!preview && connecting && boot.phase === 'backend.remote' && window.hermesDesktop?.remoteOnlyBackend === true}
+      waitingForRemote={!preview && connecting && boot.phase === 'backend.remote' && window.blackexDesktop?.remoteOnlyBackend === true}
     />
   )
 }

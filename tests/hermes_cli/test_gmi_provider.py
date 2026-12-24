@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from hermes_cli.models import (
+from blackex_cli.models import (
     provider_model_ids,
 )
 from agent.auxiliary_client import resolve_provider_client
@@ -33,7 +33,7 @@ class TestGmiModelCatalog:
 
     def test_provider_model_ids_prefers_live_api(self, monkeypatch):
         monkeypatch.setattr(
-            "hermes_cli.auth.resolve_api_key_provider_credentials",
+            "blackex_cli.auth.resolve_api_key_provider_credentials",
             lambda provider_id: {
                 "provider": provider_id,
                 "api_key": "gmi-live-key",
@@ -42,7 +42,7 @@ class TestGmiModelCatalog:
             },
         )
         monkeypatch.setattr(
-            "hermes_cli.models.fetch_api_models",
+            "blackex_cli.models.fetch_api_models",
             lambda api_key, base_url: [
                 "openai/gpt-5.4-mini",
                 "zai-org/GLM-5.1-FP8",
@@ -94,8 +94,8 @@ class TestGmiAuxiliary:
         assert model
         assert mock_openai.call_args.kwargs["api_key"] == "gmi-test-key"
         assert mock_openai.call_args.kwargs["base_url"] == "https://api.gmi-serving.com/v1"
-        # GMI profile declares default_headers with a HermesAgent User-Agent
+        # GMI profile declares default_headers with a BlackexAgent User-Agent
         # for traffic attribution. The generic profile-fallback branch in
         # resolve_provider_client should carry it through to the OpenAI client.
         headers = mock_openai.call_args.kwargs.get("default_headers", {})
-        assert headers.get("User-Agent", "").startswith("HermesAgent/")
+        assert headers.get("User-Agent", "").startswith("BlackexAgent/")

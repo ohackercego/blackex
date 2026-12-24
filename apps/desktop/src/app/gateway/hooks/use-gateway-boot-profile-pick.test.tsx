@@ -87,7 +87,7 @@ function Harness({ refreshSessions }: { refreshSessions: () => Promise<void> }) 
     handleServerRequest: () => false,
     onConnectionReady: () => undefined,
     onGatewayReady: () => undefined,
-    refreshHermesConfig: async () => undefined,
+    refreshBlackexConfig: async () => undefined,
     refreshSessions
   })
 
@@ -134,7 +134,7 @@ afterEach(() => {
   $connection.set(null)
   vi.useRealTimers()
   ;(globalThis as { WebSocket: unknown }).WebSocket = originalWebSocket
-  delete (window as { hermesDesktop?: unknown }).hermesDesktop
+  delete (window as { blackexDesktop?: unknown }).blackexDesktop
 })
 
 // T19 (#134889): the first secondary-profile click right after boot lands
@@ -146,7 +146,7 @@ it('a profile picked while boot is still connecting survives the primary adoptio
   desktop.getConnection.mockImplementation(async (profile?: null | string) =>
     (profile ?? '').trim() === 'coder' ? coderConn : primaryLookup.promise
   )
-  ;(window as { hermesDesktop?: unknown }).hermesDesktop = desktop
+  ;(window as { blackexDesktop?: unknown }).blackexDesktop = desktop
   const scopes: string[] = []
   render(<Harness refreshSessions={async () => void scopes.push($activeGatewayProfile.get())} />)
   await act(async () => {
@@ -192,7 +192,7 @@ it('dials the gateway a window restarted on, not the saved startup route', async
       getDefault: vi.fn(async () => ({ connectionId: 'saved-default', profile: 'default' }))
     }
   }
-  ;(window as { hermesDesktop?: unknown }).hermesDesktop = desktop
+  ;(window as { blackexDesktop?: unknown }).blackexDesktop = desktop
   render(<Harness refreshSessions={async () => undefined} />)
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0)

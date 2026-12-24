@@ -97,7 +97,7 @@ def _bootstrap(authority, ref, row, policy, scope, text=None):
     # the admission's one-shot flags, the route's YOLO as of now (never the frozen launch flag) and
     # the committed surface (HUD / live voice / voice turn) when admission recorded one.
     # A Kanban card's turn is the dispatcher's: finite (a card admitted before cards were finite keeps
-    # its committed payload) and never a person's; a `chat -q` a Hermes turn ran says so itself.
+    # its committed payload) and never a person's; a `chat -q` a Blackex turn ran says so itself.
     card = policy.kanban_json is not None
     automation_kind = _automation_kind(row)
     request: dict[str, object] = dict(json.loads(policy.request_json), turn_v1={
@@ -106,13 +106,13 @@ def _bootstrap(authority, ref, row, policy, scope, text=None):
         'yolo': _session_yolo(authority, live.route, policy),
         # The chat's /approvals preapproved lives in this process: the child refuses as the owner would.
         **({'preapproved': True} if preapproved.is_active(live.route) else {}),
-        **({'hermes_launched': True} if row['payload'].get('hermes_launched') is True or card else {}),
+        **({'blackex_launched': True} if row['payload'].get('blackex_launched') is True or card else {}),
         **({'surface_v1': row['payload']['surface_v1']} if row['payload'].get('surface_v1') else {}),
         **({'display_v1': row['payload']['display_v1']} if row['payload'].get('display_v1') else {})})
     from gateway.session_worker_construct import construct_inputs
     # This owner consumes the worker's ACTIVITY_FRAME, often enough for its wedge timeout.
     from gateway.run import _float_env
-    request['activity_frames_v1'] = {'interval': activity_interval(_float_env("HERMES_AGENT_TIMEOUT", 1800))}
+    request['activity_frames_v1'] = {'interval': activity_interval(_float_env("BLACKEX_AGENT_TIMEOUT", 1800))}
     # This owner stores the worker's tool.dispatch receipts; the worker records one before each handler.
     request['tool_dispatch_v1'] = {'before_handler': True}
     # This owner shows the chat what a turn-end job card saved (``_schedule_outcome_frame``).
@@ -181,9 +181,9 @@ def worker_turn_scope(frame):
             and (not isinstance(turn['automation_kind'], str) or turn['automation_kind'] not in MACHINERY_DISPLAY_KINDS)):
         raise ValueError('invalid_managed_worker_bootstrap')
     if (flags is None
-            or not {'finite', 'unattended', 'yolo'} <= set(flags) <= {'finite', 'unattended', 'yolo', 'hermes_launched', 'preapproved'}
+            or not {'finite', 'unattended', 'yolo'} <= set(flags) <= {'finite', 'unattended', 'yolo', 'blackex_launched', 'preapproved'}
             or any(type(v) is not bool for v in flags.values()) or (turn['unattended'] and not turn['finite'])
-            or flags.get('hermes_launched') is False or flags.get('preapproved') is False):
+            or flags.get('blackex_launched') is False or flags.get('preapproved') is False):
         raise ValueError('invalid_managed_worker_bootstrap')
     try:
         surface = restore_surface(turn['surface_v1']) if 'surface_v1' in turn else None
@@ -195,7 +195,7 @@ def worker_turn_scope(frame):
         enable_session_yolo(frame['route'])
     if turn.get('preapproved'):
         preapproved.enable(frame['route'])
-    with finite_turn_scope(turn['finite'], turn['unattended'], turn.get('hermes_launched') is True), \
+    with finite_turn_scope(turn['finite'], turn['unattended'], turn.get('blackex_launched') is True), \
             surface_turn_scope(surface), \
             display_turn_scope(frame['scope']['execution_id'], display):
         from agent.reply_delivery import reply_admission
@@ -382,7 +382,7 @@ class ManagedWorker:
             return
         try:
             proc = psutil.Process(self.worker[0])
-            from hermes_cli.process_identity import worker_birth
+            from blackex_cli.process_identity import worker_birth
             if worker_birth(proc) == self.worker[1]:
                 (proc.kill if kill else proc.terminate)()
         except psutil.Error:
@@ -561,7 +561,7 @@ def _schedule_outcome_frame(authority, ref, row, frame):
 
 
 def _worker_env(authority):
-    """Child env for the OWNING profile under multiplex: its HERMES_HOME plus its ``.env``
+    """Child env for the OWNING profile under multiplex: its BLACKEX_HOME plus its ``.env``
     secrets over a scrubbed base, never the launch profile's process environment (the same
     rule MCP stdio children and shell hooks follow) — except for the launch profile's own
     worker, whose scope legitimately includes its frozen launch env. Single-profile gateways
@@ -582,7 +582,7 @@ def _worker_env(authority):
     # The scrub removes credentials, not settings: the launch profile's TERMINAL_* policy and
     # its ``.env`` settings would otherwise reach the secondary's worker (cron/kanban rule).
     # Strip the RAW environ before the constructor injects this turn's own session/bridge context:
-    # a launch ``.env`` name (HERMES_SESSION_ID...) must not erase a value derived for this turn.
+    # a launch ``.env`` name (BLACKEX_SESSION_ID...) must not erase a value derived for this turn.
     env = build_subprocess_env(base=strip_launch_profile_env(os.environ.copy(), home), scrub_secrets=True)
     secrets = build_profile_secret_scope(home)
     if routed:
@@ -592,8 +592,8 @@ def _worker_env(authority):
     else:
         secrets = {**_launch_env_only_credentials(home, env), **secrets}
     env.update({k: v for k, v in secrets.items() if v is not None})
-    env['HERMES_HOME'] = str(home)
-    from hermes_constants import apply_subprocess_home_env
+    env['BLACKEX_HOME'] = str(home)
+    from blackex_constants import apply_subprocess_home_env
     apply_subprocess_home_env(env)
     return env
 
@@ -603,14 +603,14 @@ def _launch_env_only_credentials(home, env):
     (``launch_secret_scope``: systemd ``Environment=`` / ``op run`` keys with no ``.env`` line) that
     the scrub removed from *env* — the same mapping the owner's own ``get_secret`` reads for this
     profile. Credential names only: non-credential names the constructor removed on purpose
-    (unbound session context, venv markers) stay removed, and Hermes-internal secrets
+    (unbound session context, venv markers) stay removed, and Blackex-internal secrets
     (``AUXILIARY_*_API_KEY``, relay auth) never reach a child. Only the launch home's worker calls
     this; a routed home's worker sees its own files only."""
     from terminal_backends.local import _scrub_credentials
-    from terminal_backends.local_env_policy import _is_hermes_internal_secret
+    from terminal_backends.local_env_policy import _is_blackex_internal_secret
     from tui_gateway.launch_profile_policy import launch_secret_scope
     missing = {k: v for k, v in launch_secret_scope(home).items()
-               if k not in env and not _is_hermes_internal_secret(k)}
+               if k not in env and not _is_blackex_internal_secret(k)}
     plain = _scrub_credentials(dict(missing), inherit_credentials=False)
     return {k: v for k, v in missing.items() if k not in plain}
 
@@ -921,7 +921,7 @@ def _unsupported_command_result(row):
     if not isinstance(text, str):
         return None
     from gateway.platforms.event import MessageEvent
-    from hermes_cli.commands import resolve_command
+    from blackex_cli.commands import resolve_command
     name = MessageEvent(text=text).get_command()
     command = resolve_command(name) if name else None
     if command is None or command.name != 'moa':

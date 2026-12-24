@@ -1,9 +1,9 @@
 """Public Codex commentary is a display projection, never a replay mutation."""
 
-from hermes_cli.web_routers.sessions import _project_for_display
+from blackex_cli.web_routers.sessions import _project_for_display
 from tui_gateway.server import _history_to_messages
 from agent.history_commentary import visible_commentary
-from hermes_constants import get_hermes_home_override
+from blackex_constants import get_blackex_home_override
 
 import asyncio
 import pytest
@@ -89,13 +89,13 @@ def test_history_applies_live_stripping_and_redaction_without_changing_raw_items
     ],
 )
 def test_owner_profile_settings_apply_to_rest_and_rpc(monkeypatch, tmp_path, disabled):
-    from hermes_cli import config as config_mod
+    from blackex_cli import config as config_mod
 
     enabled_home, disabled_home = tmp_path / "enabled", tmp_path / "disabled"
     observed = []
 
     def config():
-        home = get_hermes_home_override()
+        home = get_blackex_home_override()
         observed.append(str(home))
         return {"display": {} if str(home) == str(enabled_home) else disabled}
 
@@ -149,8 +149,8 @@ class _FakeStore:
 def test_rest_pages_bind_the_history_owner_for_messages_and_around(
     monkeypatch, tmp_path
 ):
-    from hermes_cli import config as config_mod
-    from hermes_cli.web_routers import sessions
+    from blackex_cli import config as config_mod
+    from blackex_cli.web_routers import sessions
 
     row = _row()
     homes = {name: tmp_path / name for name in ("visible", "hidden")}
@@ -162,7 +162,7 @@ def test_rest_pages_bind_the_history_owner_for_messages_and_around(
         "load_config",
         lambda: {
             "display": {
-                "show_commentary": str(get_hermes_home_override())
+                "show_commentary": str(get_blackex_home_override())
                 == str(homes["visible"])
             }
         },
@@ -197,9 +197,9 @@ def test_rest_pages_bind_the_history_owner_for_messages_and_around(
 
 
 def test_unscoped_rest_history_uses_custom_home_of_its_database(monkeypatch, tmp_path):
-    from hermes_cli import config as config_mod
-    from hermes_cli.web_routers import sessions
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import config as config_mod
+    from blackex_cli.web_routers import sessions
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     custom, default = tmp_path / "custom", tmp_path / "default"
     monkeypatch.setattr(
@@ -210,7 +210,7 @@ def test_unscoped_rest_history_uses_custom_home_of_its_database(monkeypatch, tmp
         "load_config",
         lambda: {
             "display": {
-                "show_commentary": str(get_hermes_home_override()) != str(custom)
+                "show_commentary": str(get_blackex_home_override()) != str(custom)
             }
         },
     )
@@ -239,15 +239,15 @@ def test_unscoped_rest_history_uses_custom_home_of_its_database(monkeypatch, tmp
         assert page["messages"][0]["display_commentary"] == []
         assert around["messages"][0]["display_commentary"] == []
 
-    token = set_hermes_home_override(str(custom))
+    token = set_blackex_home_override(str(custom))
     try:
         asyncio.run(exercise())
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def test_cold_resume_uses_the_resumed_session_home(monkeypatch, tmp_path):
-    from hermes_cli import config as config_mod
+    from blackex_cli import config as config_mod
     from tui_gateway.server import _Resume
 
     home = tmp_path / "disabled"
@@ -255,7 +255,7 @@ def test_cold_resume_uses_the_resumed_session_home(monkeypatch, tmp_path):
         config_mod,
         "load_config",
         lambda: {
-            "display": {"show_commentary": str(get_hermes_home_override()) != str(home)}
+            "display": {"show_commentary": str(get_blackex_home_override()) != str(home)}
         },
     )
     resume = _Resume.__new__(_Resume)
@@ -277,7 +277,7 @@ def test_joined_canonical_commentary_uses_sanitized_display_copy(monkeypatch):
     assert visible["display_reasoning"] == "Private summary."
 
     from agent.history_commentary import project_history_commentary
-    from hermes_cli import config as config_mod
+    from blackex_cli import config as config_mod
 
     monkeypatch.setattr(
         config_mod, "load_config", lambda: {"display": {"show_commentary": False}}
@@ -318,7 +318,7 @@ def test_mixed_canonical_content_is_sanitized_without_truncating_possible_final(
         assert projected["display_content"] == visible_commentary(row["content"])
         assert raw not in projected["display_reasoning"]
 
-    from hermes_cli import config as config_mod
+    from blackex_cli import config as config_mod
 
     monkeypatch.setattr(
         config_mod, "load_config", lambda: {"display": {"show_commentary": False}}
@@ -335,7 +335,7 @@ def test_stream_recovered_final_without_final_sidecar_is_authoritative(
 ):
     from types import SimpleNamespace
     from agent.turn_finalizer import _close_transcript_tail
-    from hermes_cli import config as config_mod
+    from blackex_cli import config as config_mod
 
     row = _row("Checking.")
     agent = SimpleNamespace(_db_flush_scan_prefix=None)
@@ -364,7 +364,7 @@ def test_stream_recovered_final_without_final_sidecar_is_authoritative(
 def test_canonical_content_matching_final_item_is_never_stripped(
     monkeypatch, final, phase
 ):
-    from hermes_cli import config as config_mod
+    from blackex_cli import config as config_mod
 
     row = _row("Checking.")
     row["content"] = final
@@ -396,7 +396,7 @@ def test_canonical_content_matching_final_item_is_never_stripped(
 
 
 def test_mixed_canonical_preserves_final_repetition_of_a_commentary_phrase(monkeypatch):
-    from hermes_cli import config as config_mod
+    from blackex_cli import config as config_mod
 
     row = _row("Checking")
     row["content"] = "Checking\n\nFinal: Checking completed."
@@ -449,7 +449,7 @@ def test_legacy_newline_and_ambiguous_repeats_do_not_leak_public_text_into_think
 def test_overlapping_public_items_do_not_leave_partial_text_in_final_or_thinking(
     monkeypatch,
 ):
-    from hermes_cli import config as config_mod
+    from blackex_cli import config as config_mod
 
     row = _row("Start")
     row["codex_message_items"].insert(

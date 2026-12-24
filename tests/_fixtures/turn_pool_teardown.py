@@ -5,8 +5,8 @@ import warnings
 
 import pytest
 
-# ``GatewayRunner._get_executor`` builds ``_UnboundedThreadExecutor(thread_name_prefix="hermes-gateway")``.
-_RUNNER_POOL_STARTER = "hermes-gateway_starter"
+# ``GatewayRunner._get_executor`` builds ``_UnboundedThreadExecutor(thread_name_prefix="blackex-gateway")``.
+_RUNNER_POOL_STARTER = "blackex-gateway_starter"
 
 
 def _shut_down_quietly(executor) -> None:
@@ -79,9 +79,9 @@ def _shut_down_leaked_turn_executors():
     worker process. Found by thread scan, not by runner: no import, and it covers every way a test
     builds one.
 
-    Only RUNNER-owned pools (``GatewayRunner._get_executor``'s ``hermes-gateway`` prefix) are shut:
+    Only RUNNER-owned pools (``GatewayRunner._get_executor``'s ``blackex-gateway`` prefix) are shut:
     a runner pool dies with its runner. Process-wide lazy singletons (``api_server_runs``'
-    ``hermes-api-turn`` pool) outlive any one test and a later test reuses them, so shutting one
+    ``blackex-api-turn`` pool) outlive any one test and a later test reuses them, so shutting one
     here poisons it ("cannot schedule new futures after shutdown"); their own fixtures retire them.
     Thread OBJECTS are snapshotted (not idents, which the OS recycles) so pools started before the
     test (wider-scoped fixtures) are left alone. See ``_shut_down_pools_started_since`` for the

@@ -47,7 +47,7 @@ MOVES: dict[str, str] = {
     "tools.mcp_tool_agent": "agent.tool_snapshot",
     "tools.mcp_tool_discovery": "tools.mcp.manager",
     "tools.path_security": "utils.path_safety",
-    "tools.plugin_guard": "hermes_cli.plugins_install_scan",
+    "tools.plugin_guard": "blackex_cli.plugins_install_scan",
     "tools.process_registry": "terminal_backends.process_registry",
     "tools.process_registry_awaiting": "agent.completion_notices.awaiting",
     "tools.pty_query_responder": "terminal_backends.pty_query_responder",
@@ -106,11 +106,11 @@ MOVES: dict[str, str] = {
     "tools.voice_live": "speech.voice.live",
     "tools.voice_mode": "speech.voice.mode",
     "tools.voice_mode_transcript": "speech.voice_mode_transcript",
-    # Folded into session_rules.turns by the storage interface (#149567); the OpenViking and hermes-council pins import it.
+    # Folded into session_rules.turns by the storage interface (#149567); the OpenViking and blackex-council pins import it.
     "agent.message_content": "session_rules.turns",
     # Folded into sqlite_support by the storage interface (#151855); the holographic 0.29.x pin imports it.
-    "hermes_state_wal": "sqlite_support",
-    # Moved into tools/builtin/files/; pinned catalog plugins (clotho, glide, hermes-reliability, stage) import these five.
+    "blackex_state_wal": "sqlite_support",
+    # Moved into tools/builtin/files/; pinned catalog plugins (clotho, glide, blackex-reliability, stage) import these five.
     "tools.file_operations": "tools.builtin.files.operations",
     "tools.file_operations_common": "tools.builtin.files.models",
     "tools.file_operations_lint": "tools.builtin.files.lint",

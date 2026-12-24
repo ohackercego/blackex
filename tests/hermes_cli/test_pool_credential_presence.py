@@ -1,7 +1,7 @@
 """A credential that lives only in the auth.json pool reads as set on every diagnostic surface.
 
-``hermes auth add`` and OAuth logins store keys in the credential pool, which runtime resolution
-reads; ``hermes status``, ``hermes debug`` and ``hermes auth status openrouter`` used to answer from
+``blackex auth add`` and OAuth logins store keys in the credential pool, which runtime resolution
+reads; ``blackex status``, ``blackex debug`` and ``blackex auth status openrouter`` used to answer from
 the env var alone and call a working provider "not set" / "logged out" (#20675, #60106, #95878).
 """
 
@@ -25,7 +25,7 @@ _POOL = {
 
 @pytest.fixture
 def pool_only_home(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     for var in ("OPENROUTER_API_KEY", "DEEPSEEK_API_KEY", "GLM_API_KEY", "ZAI_API_KEY", "Z_AI_API_KEY",
                 "ANTHROPIC_API_KEY", "ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"):
         monkeypatch.delenv(var, raising=False)
@@ -34,7 +34,7 @@ def pool_only_home(tmp_path, monkeypatch):
 
 
 def test_auth_status_openrouter_reports_pool_key_as_logged_in(pool_only_home, capsys):
-    from hermes_cli.auth_commands import auth_status_command
+    from blackex_cli.auth_commands import auth_status_command
 
     auth_status_command(SimpleNamespace(provider="openrouter"))
 
@@ -42,7 +42,7 @@ def test_auth_status_openrouter_reports_pool_key_as_logged_in(pool_only_home, ca
 
 
 def test_status_and_debug_rows_count_pool_credentials(pool_only_home, capsys):
-    from hermes_cli import dump, status_auth
+    from blackex_cli import dump, status_auth
 
     status_auth._render_api_keys(None)
     rows = {line.split()[0]: line for line in capsys.readouterr().out.splitlines() if line.startswith("  ")}
@@ -56,9 +56,9 @@ def test_status_and_debug_rows_count_pool_credentials(pool_only_home, capsys):
 
 def test_doctor_reads_a_pool_only_openrouter_key_like_the_runtime(pool_only_home, monkeypatch):
     """Doctor's config check and its OpenRouter connectivity probe read the env var only, so a
-    `hermes auth add openrouter` key failed "no API key is configured" and probed as not configured."""
+    `blackex auth add openrouter` key failed "no API key is configured" and probed as not configured."""
     import httpx
-    from hermes_cli import doctor_config, doctor_connectivity
+    from blackex_cli import doctor_config, doctor_connectivity
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     config_path = pool_only_home / "config.yaml"

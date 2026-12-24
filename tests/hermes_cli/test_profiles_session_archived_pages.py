@@ -3,8 +3,8 @@
 from starlette.testclient import TestClient
 
 
-def test_hidden_sessions_only_count_in_archived_recovery(_isolate_hermes_home):
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+def test_hidden_sessions_only_count_in_archived_recovery(_isolate_blackex_home):
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_session
 
@@ -24,8 +24,8 @@ def test_hidden_sessions_only_count_in_archived_recovery(_isolate_hermes_home):
             assert page["total"] == 1
 
 
-def test_archived_profiles_pages_do_not_lose_rows_to_non_archived_pins(_isolate_hermes_home):
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+def test_archived_profiles_pages_do_not_lose_rows_to_non_archived_pins(_isolate_blackex_home):
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 

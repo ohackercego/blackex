@@ -25,7 +25,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../..')
 const tempDirs: string[] = []
 const trackedPidFiles: string[] = []
 
-function makeTempDir(prefix = 'hermes-state-compat-'): string {
+function makeTempDir(prefix = 'blackex-state-compat-'): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
   tempDirs.push(dir)
 
@@ -99,8 +99,8 @@ function validReport(overrides: Record<string, unknown> = {}): string {
     profiles: [
       {
         profile: 'default',
-        home: '/home/u/.hermes',
-        db_path: '/home/u/.hermes/state.db',
+        home: '/home/u/.blackex',
+        db_path: '/home/u/.blackex/state.db',
         status: 'compatible',
         compatible: true,
         blocking_features: [],
@@ -144,7 +144,7 @@ conn.close()
 }
 
 function realPayload(python: string): TreeProbePayload {
-  const root = makeTempDir('hermes-payload-')
+  const root = makeTempDir('blackex-payload-')
   const sitePackages = execFileSync(python, ['-c', 'import sysconfig; print(sysconfig.get_path("purelib"))'], {
     encoding: 'utf8'
   }).trim()
@@ -159,9 +159,9 @@ function realPayload(python: string): TreeProbePayload {
 }
 
 describe('checkStateCompat & parseStateCompatOutput', () => {
-  it('passes valid schema: 1 JSON, passes HERMES_HOME and default args without mutating env', async () => {
-    const baseEnv: NodeJS.ProcessEnv = { EXISTING: '1', HERMES_HOME: '/original' }
-    const origProcessHome = process.env.HERMES_HOME
+  it('passes valid schema: 1 JSON, passes BLACKEX_HOME and default args without mutating env', async () => {
+    const baseEnv: NodeJS.ProcessEnv = { EXISTING: '1', BLACKEX_HOME: '/original' }
+    const origProcessHome = process.env.BLACKEX_HOME
     const run = vi.fn<StateCompatRunner>(async () => ({
       exitCode: 0,
       signal: null,
@@ -170,9 +170,9 @@ describe('checkStateCompat & parseStateCompatOutput', () => {
     }))
 
     const result = await checkStateCompat({
-      command: '/opt/hermes/bin/hermes',
+      command: '/opt/blackex/bin/blackex',
       prefixArgs: ['--quiet'],
-      hermesHome: '/tmp/target-home',
+      blackexHome: '/tmp/target-home',
       baseEnv,
       run
     })
@@ -185,15 +185,15 @@ describe('checkStateCompat & parseStateCompatOutput', () => {
       reason: 'all 1 profile(s) compatible with 0.30.0'
     })
     expect(run).toHaveBeenCalledWith(
-      '/opt/hermes/bin/hermes',
+      '/opt/blackex/bin/blackex',
       ['--quiet', 'update', '--check-state-compat'],
       expect.objectContaining({
         timeoutMs: DEFAULT_STATE_COMPAT_TIMEOUT_MS,
-        env: expect.objectContaining({ EXISTING: '1', HERMES_HOME: '/tmp/target-home' })
+        env: expect.objectContaining({ EXISTING: '1', BLACKEX_HOME: '/tmp/target-home' })
       })
     )
-    expect(baseEnv.HERMES_HOME).toBe('/original')
-    expect(process.env.HERMES_HOME).toBe(origProcessHome)
+    expect(baseEnv.BLACKEX_HOME).toBe('/original')
+    expect(process.env.BLACKEX_HOME).toBe(origProcessHome)
   })
 
   it.each(['incompatible_downgrade', 'incompatible_upgrade'] as const)(
@@ -220,7 +220,7 @@ describe('checkStateCompat & parseStateCompatOutput', () => {
         stderr: ''
       })
 
-      const result = await checkStateCompat({ command: '/bin/hermes', hermesHome: '/home/u/.hermes', run })
+      const result = await checkStateCompat({ command: '/bin/blackex', blackexHome: '/home/u/.blackex', run })
 
       expect(result.ok).toBe(false)
 
@@ -250,7 +250,7 @@ describe('checkStateCompat & parseStateCompatOutput', () => {
       stderr: ''
     })
 
-    const result = await checkStateCompat({ command: '/bin/hermes', hermesHome: '/home/u/.hermes', run })
+    const result = await checkStateCompat({ command: '/bin/blackex', blackexHome: '/home/u/.blackex', run })
     expect(result.ok).toBe(false)
 
     if (!result.ok) {
@@ -406,15 +406,15 @@ describe('checkStateCompat & parseStateCompatOutput', () => {
   })
 
   it('fails closed on invalid inputs, throwing runner, and missing bundled payload runtime', async () => {
-    const missingCmd = await checkStateCompat({ command: '', hermesHome: '/home/u/.hermes' })
+    const missingCmd = await checkStateCompat({ command: '', blackexHome: '/home/u/.blackex' })
     expect(missingCmd.ok).toBe(false)
 
-    const nulHome = await checkStateCompat({ command: '/bin/hermes', hermesHome: '/home/u/\0bad' })
+    const nulHome = await checkStateCompat({ command: '/bin/blackex', blackexHome: '/home/u/\0bad' })
     expect(nulHome.ok).toBe(false)
 
     const throwing = await checkStateCompat({
-      command: '/bin/hermes',
-      hermesHome: '/home/u/.hermes',
+      command: '/bin/blackex',
+      blackexHome: '/home/u/.blackex',
       run: async () => {
         throw new Error('runner boom')
       }
@@ -422,9 +422,9 @@ describe('checkStateCompat & parseStateCompatOutput', () => {
     expect(throwing.ok).toBe(false)
 
     const noRuntime = await checkBundledPayloadStateCompat({
-      resourcesPath: '/Applications/Hermes.app/Contents/Resources',
+      resourcesPath: '/Applications/Blackex.app/Contents/Resources',
       installStamp: { payload: 'bundled' },
-      hermesHome: '/home/u/.hermes'
+      blackexHome: '/home/u/.blackex'
     })
     expect(noRuntime.ok).toBe(false)
   })
@@ -435,20 +435,20 @@ describe('defaultRunStateCompatCommand real subprocesses', () => {
     const ok = await checkStateCompat({
       command: process.execPath,
       args: ['-e', `process.stdout.write(${JSON.stringify(validReport())})`],
-      hermesHome: '/tmp/h'
+      blackexHome: '/tmp/h'
     })
     expect(ok.ok).toBe(true)
 
     const enoent = await checkStateCompat({
-      command: path.join(makeTempDir(), 'definitely-missing-hermes'),
-      hermesHome: '/tmp/h'
+      command: path.join(makeTempDir(), 'definitely-missing-blackex'),
+      blackexHome: '/tmp/h'
     })
     expect(enoent.ok).toBe(false)
 
     const timedOut = await checkStateCompat({
       command: process.execPath,
       args: ['-e', 'setTimeout(() => {}, 5000)'],
-      hermesHome: '/tmp/h',
+      blackexHome: '/tmp/h',
       timeoutMs: 120
     })
     expect(timedOut.ok).toBe(false)
@@ -469,7 +469,7 @@ describe('defaultRunStateCompatCommand real subprocesses', () => {
   it.skipIf(process.platform === 'win32')(
     'settles on timeout and kills a grandchild holding stdout/stderr open',
     async () => {
-      const dir = makeTempDir('hermes-compat-gc-')
+      const dir = makeTempDir('blackex-compat-gc-')
       const pidFile = trackPidFile(path.join(dir, 'gc.pid'))
       const launcher = [
         '(exec sleep 30) &',
@@ -482,7 +482,7 @@ describe('defaultRunStateCompatCommand real subprocesses', () => {
       const result = await checkStateCompat({
         command: '/bin/sh',
         args: ['-c', launcher],
-        hermesHome: dir,
+        blackexHome: dir,
         timeoutMs: 300
       })
       const elapsed = Date.now() - started
@@ -504,7 +504,7 @@ describe('defaultRunStateCompatCommand real subprocesses', () => {
   it.skipIf(process.platform === 'win32')(
     'escalates to SIGKILL when launcher and grandchild ignore SIGTERM while holding stdio open',
     async () => {
-      const dir = makeTempDir('hermes-compat-gc-ign-')
+      const dir = makeTempDir('blackex-compat-gc-ign-')
       const pidFile = trackPidFile(path.join(dir, 'gc.pid'))
       const launcher = [
         "trap '' TERM",
@@ -518,7 +518,7 @@ describe('defaultRunStateCompatCommand real subprocesses', () => {
       const result = await checkStateCompat({
         command: '/bin/sh',
         args: ['-c', launcher],
-        hermesHome: dir,
+        blackexHome: dir,
         timeoutMs: 300
       })
       const elapsed = Date.now() - started
@@ -540,7 +540,7 @@ describe('defaultRunStateCompatCommand real subprocesses', () => {
   it.skipIf(process.platform === 'win32')(
     'settles on timeout even when a detached grandchild escapes the process group and keeps stdio open',
     async () => {
-      const dir = makeTempDir('hermes-compat-gc-detached-')
+      const dir = makeTempDir('blackex-compat-gc-detached-')
       const pidFile = trackPidFile(path.join(dir, 'gc.pid'))
       const script = [
         'const fs = require("node:fs");',
@@ -556,7 +556,7 @@ describe('defaultRunStateCompatCommand real subprocesses', () => {
       const result = await checkStateCompat({
         command: process.execPath,
         args: ['-e', script],
-        hermesHome: dir,
+        blackexHome: dir,
         timeoutMs: 500
       })
       const elapsed = Date.now() - started
@@ -577,7 +577,7 @@ describe('defaultRunStateCompatCommand real subprocesses', () => {
   it.skipIf(process.platform === 'win32')(
     'settles on stdout overflow without hanging when a grandchild holds stdout open',
     async () => {
-      const dir = makeTempDir('hermes-compat-gc-overflow-')
+      const dir = makeTempDir('blackex-compat-gc-overflow-')
       const pidFile = trackPidFile(path.join(dir, 'gc.pid'))
       const script = [
         'const fs = require("node:fs");',
@@ -605,29 +605,29 @@ describe('defaultRunStateCompatCommand real subprocesses', () => {
     10_000
   )
 
-  it('runs real hermes update --check-state-compat via HERMES_PYTHON against compatible and incompatible state.db', async () => {
-    const python = process.env.HERMES_PYTHON
+  it('runs real blackex update --check-state-compat via BLACKEX_PYTHON against compatible and incompatible state.db', async () => {
+    const python = process.env.BLACKEX_PYTHON
 
     if (!python || !fs.existsSync(python)) {
       return
     }
 
-    const hermesHome = makeTempDir('hermes-home-')
-    seedStateDb(python, path.join(hermesHome, 'state.db'), 0, ['worker_execution'])
+    const blackexHome = makeTempDir('blackex-home-')
+    seedStateDb(python, path.join(blackexHome, 'state.db'), 0, ['worker_execution'])
 
     const compat = await checkStateCompat({
       command: python,
-      prefixArgs: ['-P', '-m', 'hermes_cli.main'],
-      hermesHome,
+      prefixArgs: ['-P', '-m', 'blackex_cli.main'],
+      blackexHome,
       extraEnv: { PYTHONPATH: REPO_ROOT }
     })
     expect(compat.ok).toBe(true)
 
-    seedStateDb(python, path.join(hermesHome, 'state.db'), 4, ['real_future_feature'])
+    seedStateDb(python, path.join(blackexHome, 'state.db'), 4, ['real_future_feature'])
     const blocked = await checkStateCompat({
       command: python,
-      prefixArgs: ['-P', '-m', 'hermes_cli.main'],
-      hermesHome,
+      prefixArgs: ['-P', '-m', 'blackex_cli.main'],
+      blackexHome,
       extraEnv: { PYTHONPATH: REPO_ROOT }
     })
     expect(blocked.ok).toBe(false)
@@ -641,24 +641,24 @@ describe('defaultRunStateCompatCommand real subprocesses', () => {
   it.skipIf(process.platform === 'win32')(
     'inspects a staged AppImage archive statically and fails closed on symlinks, traversal, or incompatible state',
     async () => {
-      const python = process.env.HERMES_PYTHON
+      const python = process.env.BLACKEX_PYTHON
 
       if (!python || !fs.existsSync(python)) {
         return
       }
 
       const payload = realPayload(python)
-      const hermesHome = makeTempDir('hermes-home-')
-      const work = makeTempDir('hermes-appimage-')
-      const fakeImage = path.join(work, 'Hermes-0.30.0.AppImage')
+      const blackexHome = makeTempDir('blackex-home-')
+      const work = makeTempDir('blackex-appimage-')
+      const fakeImage = path.join(work, 'Blackex-0.30.0.AppImage')
       const sourceTree = path.join(work, 'src')
       const stampPath = path.join(sourceTree, 'resources', 'install-stamp.json')
       fs.mkdirSync(path.dirname(stampPath), { recursive: true })
-      fs.writeFileSync(stampPath, JSON.stringify({ payload: 'bundled', runtime: { repoDir: 'hermes-agent' } }))
+      fs.writeFileSync(stampPath, JSON.stringify({ payload: 'bundled', runtime: { repoDir: 'blackex' } }))
 
       const writeTargetFiles = (schemaVersion: number, features: string[]) => {
-        const compatFile = path.join(sourceTree, 'resources/agent-payload/hermes-agent/session_rules/state_compat.py')
-        const ddlFile = path.join(sourceTree, 'resources/agent-payload/hermes-agent/persistence/sqlite/_schema_ddl.py')
+        const compatFile = path.join(sourceTree, 'resources/agent-payload/blackex/session_rules/state_compat.py')
+        const ddlFile = path.join(sourceTree, 'resources/agent-payload/blackex/persistence/sqlite/_schema_ddl.py')
         fs.mkdirSync(path.dirname(compatFile), { recursive: true })
         fs.mkdirSync(path.dirname(ddlFile), { recursive: true })
         fs.writeFileSync(
@@ -686,13 +686,13 @@ exit 2
         { mode: 0o755 }
       )
 
-      seedStateDb(python, path.join(hermesHome, 'state.db'), 0, ['worker_execution'])
+      seedStateDb(python, path.join(blackexHome, 'state.db'), 0, ['worker_execution'])
       writeTargetFiles(40, ['worker_execution'])
-      expect((await checkAppImageArchiveStateCompat({ archivePath: fakeImage, payload, hermesHome })).ok).toBe(true)
+      expect((await checkAppImageArchiveStateCompat({ archivePath: fakeImage, payload, blackexHome })).ok).toBe(true)
 
       // Incompatible downgrade: target lacks worker_execution and has lower schema.
       writeTargetFiles(1, [])
-      const downgrade = await checkAppImageArchiveStateCompat({ archivePath: fakeImage, payload, hermesHome })
+      const downgrade = await checkAppImageArchiveStateCompat({ archivePath: fakeImage, payload, blackexHome })
       expect(downgrade.ok).toBe(false)
 
       if (!downgrade.ok) {
@@ -702,12 +702,12 @@ exit 2
 
       // Pre-D7b AppImage (no state_compat.py): blocks when state.db has a declared feature marker.
       fs.rmSync(path.join(sourceTree, 'resources/agent-payload'), { recursive: true, force: true })
-      const preCompatBlocked = await checkAppImageArchiveStateCompat({ archivePath: fakeImage, payload, hermesHome })
+      const preCompatBlocked = await checkAppImageArchiveStateCompat({ archivePath: fakeImage, payload, blackexHome })
       expect(preCompatBlocked.ok).toBe(false)
 
       // Traversal repoDir in install-stamp.json fails closed.
       fs.writeFileSync(stampPath, JSON.stringify({ payload: 'bundled', runtime: { repoDir: '../escape' } }))
-      const traversal = await checkAppImageArchiveStateCompat({ archivePath: fakeImage, payload, hermesHome })
+      const traversal = await checkAppImageArchiveStateCompat({ archivePath: fakeImage, payload, blackexHome })
       expect(traversal.ok).toBe(false)
 
       if (!traversal.ok) {
@@ -716,25 +716,25 @@ exit 2
 
       // Symlink install-stamp.json fails closed.
       const outside = path.join(work, 'outside.json')
-      fs.writeFileSync(outside, JSON.stringify({ payload: 'bundled', runtime: { repoDir: 'hermes-agent' } }))
+      fs.writeFileSync(outside, JSON.stringify({ payload: 'bundled', runtime: { repoDir: 'blackex' } }))
       fs.unlinkSync(stampPath)
       fs.symlinkSync(outside, stampPath)
-      const sym = await checkAppImageArchiveStateCompat({ archivePath: fakeImage, payload, hermesHome })
+      const sym = await checkAppImageArchiveStateCompat({ archivePath: fakeImage, payload, blackexHome })
       expect(sym.ok).toBe(false)
     }
   )
 
   it('inspects a macOS Squirrel ZIP archive statically and fails closed on duplicates, symlinks, or incompatible state', async () => {
-    const python = process.env.HERMES_PYTHON
+    const python = process.env.BLACKEX_PYTHON
 
     if (!python || !fs.existsSync(python)) {
       return
     }
 
     const payload = realPayload(python)
-    const hermesHome = makeTempDir('hermes-home-')
-    const work = makeTempDir('hermes-zip-')
-    seedStateDb(python, path.join(hermesHome, 'state.db'), 0, ['worker_execution'])
+    const blackexHome = makeTempDir('blackex-home-')
+    const work = makeTempDir('blackex-zip-')
+    seedStateDb(python, path.join(blackexHome, 'state.db'), 0, ['worker_execution'])
 
     const buildZip = (zipPath: string, entries: Array<{ name: string; content: string; mode?: number }>) => {
       const script = `
@@ -751,34 +751,34 @@ with zipfile.ZipFile(zip_path, "w") as zf:
       execFileSync(python, ['-P', '-c', script, zipPath, JSON.stringify(entries)])
     }
 
-    const stamp = JSON.stringify({ payload: 'bundled', runtime: { repoDir: 'hermes-agent' } })
+    const stamp = JSON.stringify({ payload: 'bundled', runtime: { repoDir: 'blackex' } })
     const okZip = path.join(work, 'ok.zip')
     buildZip(okZip, [
-      { name: 'Hermes Agent.app/Contents/Resources/install-stamp.json', content: stamp },
+      { name: 'Blackex Agent.app/Contents/Resources/install-stamp.json', content: stamp },
       {
-        name: 'Hermes Agent.app/Contents/Resources/agent-payload/hermes-agent/session_rules/state_compat.py',
+        name: 'Blackex Agent.app/Contents/Resources/agent-payload/blackex/session_rules/state_compat.py',
         content: 'STATE_FEATURES = frozenset({"worker_execution"})\n'
       },
       {
-        name: 'Hermes Agent.app/Contents/Resources/agent-payload/hermes-agent/persistence/sqlite/_schema_ddl.py',
+        name: 'Blackex Agent.app/Contents/Resources/agent-payload/blackex/persistence/sqlite/_schema_ddl.py',
         content: 'SCHEMA_VERSION = 40\n'
       }
     ])
-    expect((await checkMacZipArchiveStateCompat({ archivePath: okZip, payload, hermesHome })).ok).toBe(true)
+    expect((await checkMacZipArchiveStateCompat({ archivePath: okZip, payload, blackexHome })).ok).toBe(true)
 
     const badZip = path.join(work, 'bad.zip')
     buildZip(badZip, [
-      { name: 'Hermes Agent.app/Contents/Resources/install-stamp.json', content: stamp },
+      { name: 'Blackex Agent.app/Contents/Resources/install-stamp.json', content: stamp },
       {
-        name: 'Hermes Agent.app/Contents/Resources/agent-payload/hermes-agent/session_rules/state_compat.py',
+        name: 'Blackex Agent.app/Contents/Resources/agent-payload/blackex/session_rules/state_compat.py',
         content: 'STATE_FEATURES = frozenset()\n'
       },
       {
-        name: 'Hermes Agent.app/Contents/Resources/agent-payload/hermes-agent/persistence/sqlite/_schema_ddl.py',
+        name: 'Blackex Agent.app/Contents/Resources/agent-payload/blackex/persistence/sqlite/_schema_ddl.py',
         content: 'SCHEMA_VERSION = 1\n'
       }
     ])
-    const badRes = await checkMacZipArchiveStateCompat({ archivePath: badZip, payload, hermesHome })
+    const badRes = await checkMacZipArchiveStateCompat({ archivePath: badZip, payload, blackexHome })
     expect(badRes.ok).toBe(false)
 
     if (!badRes.ok) {
@@ -788,10 +788,10 @@ with zipfile.ZipFile(zip_path, "w") as zf:
 
     const dupZip = path.join(work, 'dup.zip')
     buildZip(dupZip, [
-      { name: 'Hermes Agent.app/Contents/Resources/install-stamp.json', content: stamp },
-      { name: 'Hermes Agent.app/Contents/Resources/install-stamp.json', content: stamp }
+      { name: 'Blackex Agent.app/Contents/Resources/install-stamp.json', content: stamp },
+      { name: 'Blackex Agent.app/Contents/Resources/install-stamp.json', content: stamp }
     ])
-    const dupRes = await checkMacZipArchiveStateCompat({ archivePath: dupZip, payload, hermesHome })
+    const dupRes = await checkMacZipArchiveStateCompat({ archivePath: dupZip, payload, blackexHome })
     expect(dupRes.ok).toBe(false)
 
     if (!dupRes.ok) {
@@ -800,14 +800,14 @@ with zipfile.ZipFile(zip_path, "w") as zf:
 
     const symZip = path.join(work, 'sym.zip')
     buildZip(symZip, [
-      { name: 'Hermes Agent.app/Contents/Resources/install-stamp.json', content: stamp },
+      { name: 'Blackex Agent.app/Contents/Resources/install-stamp.json', content: stamp },
       {
-        name: 'Hermes Agent.app/Contents/Resources/agent-payload/hermes-agent/session_rules/state_compat.py',
+        name: 'Blackex Agent.app/Contents/Resources/agent-payload/blackex/session_rules/state_compat.py',
         content: '/etc/passwd',
         mode: 0o120777
       }
     ])
-    const symRes = await checkMacZipArchiveStateCompat({ archivePath: symZip, payload, hermesHome })
+    const symRes = await checkMacZipArchiveStateCompat({ archivePath: symZip, payload, blackexHome })
     expect(symRes.ok).toBe(false)
 
     if (!symRes.ok) {

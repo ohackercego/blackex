@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { clearComposerTerminalSelections, mainComposerScope, setComposerTerminalSelection } from '@/store/composer'
 import {
   $parkedQueueSessions,
@@ -19,7 +19,7 @@ import { $notifications, clearNotifications } from '@/store/notifications'
 import { endReplyPause, markReplyPaused } from '@/store/paused-replies'
 import { reconcilePendingSubmissions } from '@/store/pending-submissions'
 import { $connection, $sessions, setSessionsLoading } from '@/store/session'
-import type { SessionInfo } from '@/types/hermes'
+import type { SessionInfo } from '@/types/blackex'
 
 import type { QueueEditState } from '../composer-utils'
 import type { ChatBarProps } from '../types'
@@ -121,7 +121,7 @@ describe('useComposerQueue park integration', () => {
   })
 
   it('admits native Queue through submit and retains an uncertain draft without a local replay', async () => {
-    $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as HermesConnection)
+    $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as BlackexConnection)
     const draftRef = { current: 'durable queue' }
     const clearDraft = vi.fn(() => { draftRef.current = '' })
     const onSubmit = vi.fn<ChatBarProps['onSubmit']>().mockResolvedValue(false)
@@ -147,7 +147,7 @@ describe('useComposerQueue park integration', () => {
   })
 
   it('removes only the queued file occurrence when an edit beats the ACK', async () => {
-    $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as HermesConnection)
+    $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as BlackexConnection)
     const sent = { id: 'clip', occurrenceId: 'sent', label: 'clip.mp4', kind: 'file' as const }
     const added = { ...sent, occurrenceId: 'added' }
     const ack = Promise.withResolvers<boolean>()
@@ -174,7 +174,7 @@ describe('useComposerQueue park integration', () => {
   })
 
   it('does not clear the next session draft when a queue ACK arrives after navigation', async () => {
-    $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as HermesConnection)
+    $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as BlackexConnection)
     let accept!: (value: boolean) => void
     const clearDraft = vi.fn()
     const draftRef = { current: 'same text' }
@@ -351,7 +351,7 @@ describe('useComposerQueue park integration', () => {
   // draw it in the thread as the next turn's prompt: a visible row between the
   // paused reply and its continuation, so the reply read "Response stopped".
   it('keeps a send made while the reply is paused in the local queue, then sends it after the pause', async () => {
-    $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as HermesConnection)
+    $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as BlackexConnection)
     markReplyPaused(SESSION_KEY)
 
     try {
@@ -869,7 +869,7 @@ describe('useComposerQueue scope', () => {
     act(() => {
       hook.result.current.exitQueuedEdit('save')
     })
-    await act(async () => replies[0]!.reject(new Error('Hermes gateway is not connected')))
+    await act(async () => replies[0]!.reject(new Error('Blackex gateway is not connected')))
 
     expect(hook.result.current.queueEdit?.entryId).toBe('adm-1')
     expect(draftRef.current).toBe('new words')

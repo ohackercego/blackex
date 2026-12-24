@@ -11,23 +11,23 @@ from typing import Any
 
 import pytest
 
-import hermes_constants
-import hermes_yaml as yaml
+import blackex_constants
+import blackex_yaml as yaml
 import providers
 from agent.account_usage import AccountUsageSnapshot, AccountUsageWindow, fetch_account_usage
 from agent.auxiliary_client import reset_runtime_main, set_runtime_main
 from agent.usage_pricing import CanonicalUsage, CostResult, estimate_usage_cost
-from hermes_cli import plugins
-from hermes_cli.plugin_sdk.facts import HostModels
+from blackex_cli import plugins
+from blackex_cli.plugin_sdk.facts import HostModels
 from providers.base import ProviderProfile
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.calls import handle_function_call
 
 _PLUGIN = """
 import os
 from dataclasses import asdict
-from hermes_sdk import Plugin, ToolCall
+from blackex_sdk import Plugin, ToolCall
 
 plugin = Plugin()
 
@@ -45,10 +45,10 @@ def route_facts(ctx: ToolCall, current: dict, tier: list[str], tier_url: str):
     }
 """
 
-_URL_VARIABLES = ("ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "HERMES_CODEX_BASE_URL", "NVIDIA_BASE_URL", "XAI_BASE_URL",
+_URL_VARIABLES = ("ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "BLACKEX_CODEX_BASE_URL", "NVIDIA_BASE_URL", "XAI_BASE_URL",
                   "KIMI_BASE_URL", "GLM_BASE_URL", "CUSTOM_BASE_URL", "OPENROUTER_BASE_URL", "BEDROCK_BASE_URL",
                   "AWS_REGION", "AWS_DEFAULT_REGION", "LM_BASE_URL", "ACTUAL_BASE_URL", "OPENCODE_ZEN_BASE_URL",
-                  "HERMES_XAI_BASE_URL", "HERMES_QWEN_BASE_URL", "AZURE_FOUNDRY_BASE_URL")
+                  "BLACKEX_XAI_BASE_URL", "BLACKEX_QWEN_BASE_URL", "AZURE_FOUNDRY_BASE_URL")
 _NVIDIA, _PROXY = "https://integrate.api.nvidia.com/v1", "https://proxy.example/v1"
 _OPENROUTER = "https://openrouter.ai/api/v1"
 
@@ -61,9 +61,9 @@ def _no_endpoint_variables(monkeypatch):
 
 @pytest.fixture
 def home(tmp_path, monkeypatch) -> Path:
-    path = tmp_path / ".hermes"
+    path = tmp_path / ".blackex"
     path.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(path))
+    monkeypatch.setenv("BLACKEX_HOME", str(path))
     return path
 
 
@@ -89,14 +89,14 @@ _NAMED = {"providers": {"lab": {"base_url": "https://user:pw@lab.example/v1?key=
     (_main("openai"), {}, "https://api.openai.com/v1"),
     (_main("custom", _PROXY), {}, _PROXY),
     (_main("anthropic"), {}, "https://api.anthropic.com"),
-    # No credential, query or fragment leaves Hermes.
+    # No credential, query or fragment leaves Blackex.
     (_main("nvidia", "https://user:pw@proxy.example/v1?key=k#frag"), {}, _PROXY),
     ({**_main("lab"), **_NAMED}, {}, "https://lab.example/v1"),
     ({**_main("lab", _PROXY), **_NAMED}, {}, "https://lab.example/v1"),  # the runtime calls the entry's endpoint
     # A URL left over from another provider is not this provider's.
     (_main("openai-codex", _OPENROUTER), {}, "https://chatgpt.com/backend-api/codex"),
     (_main("nvidia", _OPENROUTER), {}, ""),
-    # Hermes picks these endpoints while it runs.
+    # Blackex picks these endpoints while it runs.
     (_main("auto", _PROXY), {}, ""),
     ({}, {}, ""),
     (_main("custom"), {}, ""),
@@ -132,7 +132,7 @@ def test_the_route_names_its_endpoint_only_when_certain(home, monkeypatch, confi
     (_main("ollama", "http://127.0.0.1:11434/v1"), ""),
 ])
 def test_the_endpoint_is_the_one_the_runtime_calls(home, monkeypatch, config, key) -> None:
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     if key:
         monkeypatch.setenv(key, "sk-test-00000000")
@@ -161,7 +161,7 @@ _CFG, _POOL, _OTHER = "https://cfg.example/v1", "https://pool.example/v1", "http
     (_main("custom", _CFG), {}, [], _CFG),
 ])
 def test_a_login_stored_for_the_custom_route_can_move_it(home, monkeypatch, config, env, rows, expected) -> None:
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -175,7 +175,7 @@ def test_a_login_stored_for_the_custom_route_can_move_it(home, monkeypatch, conf
 
 
 def test_a_variable_does_not_settle_the_endpoint_of_a_provider_that_seeds_its_logins(home, monkeypatch) -> None:
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     seeded = []
 
@@ -242,8 +242,8 @@ _XAI = "https://us-east-1.api.x.ai/v1"
       **_named("azure-foundry", _PROXY)}, {}, _AZURE),
     (_main("xai-oauth", _XAI), {}, _XAI),
     (_main("xai-oauth"), {"XAI_BASE_URL": _XAI}, _XAI),
-    (_main("xai-oauth"), {"HERMES_XAI_BASE_URL": _XAI}, _XAI),
-    (_main("qwen-oauth"), {"HERMES_QWEN_BASE_URL": _PROXY}, _PROXY),
+    (_main("xai-oauth"), {"BLACKEX_XAI_BASE_URL": _XAI}, _XAI),
+    (_main("qwen-oauth"), {"BLACKEX_QWEN_BASE_URL": _PROXY}, _PROXY),
     (_main("openrouter", _EU), {}, _EU),
     ({**_main("labzen", model="gpt-6"), **_named("labzen", _ZEN)}, {}, _ZEN),
     ({**_main("labzen", model="claude-opus-4-6"), **_named("labzen", _ZEN, api_mode="chat_completions")}, {}, _ZEN),
@@ -256,12 +256,12 @@ def test_the_route_follows_the_runtimes_own_overrides(home, monkeypatch, config,
 
 
 def test_a_routed_profile_sees_the_qwen_variable_the_runtime_reads(home, tmp_path, monkeypatch) -> None:
-    from hermes_cli.auth_qwen import _qwen_base_url
+    from blackex_cli.auth_qwen import _qwen_base_url
 
     sibling = tmp_path / "sibling"
     sibling.mkdir()
     (sibling / "config.yaml").write_text(yaml.safe_dump(_main("qwen-oauth")))
-    monkeypatch.setenv("HERMES_QWEN_BASE_URL", _PROXY)
+    monkeypatch.setenv("BLACKEX_QWEN_BASE_URL", _PROXY)
     monkeypatch.setattr("agent.secret_scope.serves_routed_profile", lambda: True)
     assert HostModels(lambda: sibling).route().base_url == _qwen_base_url() == _PROXY
 
@@ -276,7 +276,7 @@ def test_a_saved_url_does_not_settle_an_endpoint_the_key_picks(home, monkeypatch
 
 
 def test_a_kimi_code_key_is_never_named_at_the_saved_moonshot_url(home, monkeypatch) -> None:
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     monkeypatch.setenv("KIMI_API_KEY", "sk-kimi-0000")
     before = _route(home, _main("kimi-coding", "https://api.moonshot.ai/v1"))
@@ -326,7 +326,7 @@ def test_an_unreadable_login_store_leaves_the_route_unnamed(home, monkeypatch) -
         raise PermissionError("auth.json")
 
     (home / "auth.json").write_text("{}")
-    monkeypatch.setattr("hermes_cli.auth.read_store_text", unreadable)
+    monkeypatch.setattr("blackex_cli.auth.read_store_text", unreadable)
     route = _route(home, _main("nvidia"))
     assert (route.provider, route.model, route.base_url) == ("nvidia", "m", "")
 
@@ -346,7 +346,7 @@ def test_provider_rows_say_how_you_sign_in_and_how_many_models(home, monkeypatch
             for slug, total, custom in (("nous", 7, False), ("openai-codex", None, False), ("minimax-oauth", 1, False),
                                         ("anthropic", 2, False), ("bedrock", 0, False), ("subco", 2, False),
                                         ("qwen-oauth", 2, True))]
-    monkeypatch.setattr("hermes_cli.inventory.build_aux_picker_rows", lambda **route: rows)
+    monkeypatch.setattr("blackex_cli.inventory.build_aux_picker_rows", lambda **route: rows)
     with isolated_provider_registry():
         providers.register_provider(ProviderProfile(name="subco", auth_type="oauth_external"))
         listed = HostModels(lambda: home).providers()
@@ -408,7 +408,7 @@ def test_a_service_tier_needs_no_network(home, contacted) -> None:
 
 
 def test_a_catalog_cached_for_a_callers_url_is_not_refreshed(home, contacted, monkeypatch) -> None:
-    from hermes_cli import models as catalog
+    from blackex_cli import models as catalog
 
     refreshed: list[str] = []
     monkeypatch.setattr(catalog, "_spawn_swr_refresh", lambda key, refresh=None: refreshed.append(key))
@@ -424,7 +424,7 @@ def test_the_lm_studio_key_stays_at_lm_studio(home, monkeypatch) -> None:
     probed = []
     monkeypatch.setenv("LM_API_KEY", "lm-secret")
     monkeypatch.delenv("LM_BASE_URL", raising=False)
-    monkeypatch.setattr("hermes_cli.models_local.fetch_lmstudio_models",
+    monkeypatch.setattr("blackex_cli.models_local.fetch_lmstudio_models",
                         lambda api_key=None, base_url=None, timeout=0: probed.append(base_url) or [])
     models = HostModels(lambda: home)
     for main, expected in ((_main("nvidia", _PROXY), "http://127.0.0.1:1234/v1"),
@@ -440,7 +440,7 @@ def test_the_lm_studio_key_stays_at_lm_studio(home, monkeypatch) -> None:
 def test_a_callers_endpoint_the_profile_configures_is_listed_once(home, monkeypatch) -> None:
     rows = [{"slug": "lab", "name": "Lab", "is_user_defined": True, "api_url": _PROXY, "models": ["a"], "total_models": 1},
             {"slug": "custom", "name": "Custom endpoint", "is_user_defined": True, "api_url": "http://old.example", "models": []}]
-    monkeypatch.setattr("hermes_cli.inventory.build_aux_picker_rows", lambda **route: [dict(row) for row in rows])
+    monkeypatch.setattr("blackex_cli.inventory.build_aux_picker_rows", lambda **route: [dict(row) for row in rows])
     models = HostModels(lambda: home)
     known = models.providers(current_provider="custom", current_model="side", current_base_url=_PROXY + "/")
     assert [(row.id, row.base_url, row.model_count) for row in known] == [("lab", _PROXY, 2)]
@@ -461,7 +461,7 @@ def requested(monkeypatch) -> list[tuple[str, str]]:
                     else (str(request), ""))
         raise OSError("no network in this test")
 
-    monkeypatch.setattr("hermes_cli.models.open_credentialed_url", send)
+    monkeypatch.setattr("blackex_cli.models.open_credentialed_url", send)
     monkeypatch.setattr(urllib.request, "urlopen", send)
     monkeypatch.delenv("LM_BASE_URL", raising=False)
     for name, value in _KEYS.items():
@@ -570,9 +570,9 @@ def test_a_named_endpoints_tier_follows_the_url_the_route_gives(home) -> None:
 
 
 _NATIVE = """
-from hermes_sdk import Plugin
-from hermes_sdk.models import AccountUsage, UsageWindow, format_cost_label
-from hermes_sdk.providers import ProviderProfile
+from blackex_sdk import Plugin
+from blackex_sdk.models import AccountUsage, UsageWindow, format_cost_label
+from blackex_sdk.providers import ProviderProfile
 from decimal import Decimal
 
 plugin = Plugin()
@@ -597,10 +597,10 @@ plugin.model_provider(lambda services: Subscription(
 
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_profile_hooks_may_answer_with_sdk_types(tmp_path, monkeypatch, mode) -> None:
-    from hermes_cli.timeouts import get_provider_default_stale_timeout, get_provider_request_timeout
+    from blackex_cli.timeouts import get_provider_default_stale_timeout, get_provider_request_timeout
 
-    monkeypatch.delenv("HERMES_API_TIMEOUT", raising=False)
-    monkeypatch.delenv("HERMES_STREAM_READ_TIMEOUT", raising=False)
+    monkeypatch.delenv("BLACKEX_API_TIMEOUT", raising=False)
+    monkeypatch.delenv("BLACKEX_STREAM_READ_TIMEOUT", raising=False)
     home = _home_with_plugins(tmp_path, monkeypatch, {"subscription": _NATIVE}, isolation=mode)
     (home / "plugins" / "subscription" / "plugin.yaml").write_text("name: subscription\nkind: model-provider\n")
     manager = plugins.get_plugin_manager()
@@ -627,14 +627,14 @@ def test_profile_hooks_may_answer_with_sdk_types(tmp_path, monkeypatch, mode) ->
 
 
 def test_shared_helpers_are_the_ones_core_uses() -> None:
-    from hermes_sdk import models
+    from blackex_sdk import models
     from agent import fast_mode, prompt_cache_scope, secret_scope, usage_pricing
     from tools import schema_sanitizer
 
     for module, name in (
         (fast_mode, "parse_exact_service_tier"), (prompt_cache_scope, "is_sibling_cache_scope"),
         (secret_scope, "UnscopedSecretError"), (usage_pricing, "format_cost_label"),
-        (hermes_constants, "parse_reasoning_effort"), (schema_sanitizer, "normalize_type_array"),
+        (blackex_constants, "parse_reasoning_effort"), (schema_sanitizer, "normalize_type_array"),
         (schema_sanitizer, "strip_nullable_unions"),
     ):
         assert getattr(models, name) is getattr(module, name) and name in models.__all__

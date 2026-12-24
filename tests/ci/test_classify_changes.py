@@ -94,12 +94,12 @@ def _lanes(python=False, frontend=False, site=False, scan=False, deps=False, uv_
 
 
 CASES = {
-    "SDK declarations drive the public reference": (["hermes_sdk/plugin.py"], _lanes(python=True, site=True, scan=True)),
+    "SDK declarations drive the public reference": (["blackex_sdk/plugin.py"], _lanes(python=True, site=True, scan=True)),
     # The reference also renders classes the SDK re-exports, and reads its module list from this file.
-    "SDK event sources → site": (["hermes_cli/plugin_events.py"], _lanes(python=True, site=True, scan=True)),
+    "SDK event sources → site": (["blackex_cli/plugin_events.py"], _lanes(python=True, site=True, scan=True)),
     "revoked skills list → python + the site lane's feed validation": (
-        ["hermes_cli/data/revoked-skills.json"], _lanes(python=True, site=True)),
-    "SDK module list → site": (["hermes_cli/data/plugin_api.json"], _lanes(python=True, site=True)),
+        ["blackex_cli/data/revoked-skills.json"], _lanes(python=True, site=True)),
+    "SDK module list → site": (["blackex_cli/data/plugin_api.json"], _lanes(python=True, site=True)),
     # source_build runs it on every source update, and the Desktop build steps
     # through the same compilers (tests/ci/test_update_ci_routing.py).
     "shared JS builder → frontend + both update suites": (
@@ -241,8 +241,8 @@ CASES = {
     # The Windows desktop-update hand-off is a PowerShell integration surface:
     # its tests spawn the real script and poll its loopback server. They run
     # when the script, the Electron side that launches it, or their own test
-    # files change — not on every hermes_state.py PR. The script runs a real
-    # `hermes update`, and the Windows crash cells that kill it mid-run live in
+    # files change — not on every blackex_state.py PR. The script runs a real
+    # `blackex update`, and the Windows crash cells that kill it mid-run live in
     # the install + update journey, so it starts e2e_upgrade as well.
     "windows.ps1 → desktop_updater": (
         ["scripts/desktop-update/windows.ps1"],
@@ -352,8 +352,8 @@ CASES = {
         ["scripts/install.sh"],
         _lanes(python=True, bootstrap=True, python_prod=True, e2e_upgrade=True, e2e_desktop_update=True),
     ),
-    "setup-hermes.sh → bootstrap lane": (
-        ["setup-hermes.sh"],
+    "setup-blackex.sh → bootstrap lane": (
+        ["setup-blackex.sh"],
         _lanes(python=True, bootstrap=True, python_prod=True, e2e_upgrade=True),
     ),
     # Slow lanes on a pull request: an ordinary product change starts none of
@@ -388,25 +388,25 @@ CASES = {
         _lanes(python=True, python_prod=False, scan=True, e2e_upgrade=True),
     ),
     "updater → e2e_upgrade + desktop update": (
-        ["hermes_cli/update_cmd_git.py"],
+        ["blackex_cli/update_cmd_git.py"],
         _lanes(python=True, scan=True, e2e_upgrade=True, e2e_desktop_update=True),
     ),
     "PM → e2e_upgrade + docker": (["pm/environments.py"], _lanes(python=True, scan=True, windows_arm64=True, e2e_upgrade=True, docker=True)),
-    "hermes_platform → windows_arm64": (["hermes_platform/host/facts.py"], _lanes(python=True, scan=True, windows_arm64=True, e2e_upgrade=True, e2e_desktop_update=True)),
-    "setup-hermes.ps1 → windows_arm64": (["setup-hermes.ps1"], _lanes(python=True, windows_arm64=True)),
-    "main_desktop.py → windows_arm64": (["hermes_cli/main_desktop.py"], _lanes(python=True, scan=True, desktop_updater=True, windows_arm64=True, e2e_upgrade=True, e2e_desktop_update=True)),
-    "windows_ssh_runtime.py → windows_arm64": (["hermes_cli/windows_ssh_runtime.py"], _lanes(python=True, scan=True, windows_arm64=True)),
+    "blackex_platform → windows_arm64": (["blackex_platform/host/facts.py"], _lanes(python=True, scan=True, windows_arm64=True, e2e_upgrade=True, e2e_desktop_update=True)),
+    "setup-blackex.ps1 → windows_arm64": (["setup-blackex.ps1"], _lanes(python=True, windows_arm64=True)),
+    "main_desktop.py → windows_arm64": (["blackex_cli/main_desktop.py"], _lanes(python=True, scan=True, desktop_updater=True, windows_arm64=True, e2e_upgrade=True, e2e_desktop_update=True)),
+    "windows_ssh_runtime.py → windows_arm64": (["blackex_cli/windows_ssh_runtime.py"], _lanes(python=True, scan=True, windows_arm64=True)),
     "windows build deps → windows_arm64": (["scripts/windows-build-deps.ps1"], _lanes(python=True, windows_arm64=True)),
     "windows deps entrypoint → windows_arm64": (["scripts/build/windows-deps.ps1"], _lanes(python=True, windows_arm64=True, e2e_upgrade=True, e2e_desktop_update=True, docker=True)),
     # The update pipeline lives beyond the update_* family too: the entry
     # point, launch-time recovery, the gateway restart/pause surface.
-    # main.py is also `hermes desktop --build-only`, the update's Desktop rebuild.
+    # main.py is also `blackex desktop --build-only`, the update's Desktop rebuild.
     "cmd_update entry → both update suites": (
-        ["hermes_cli/main.py"], _lanes(python=True, scan=True, e2e_upgrade=True, e2e_desktop_update=True),
+        ["blackex_cli/main.py"], _lanes(python=True, scan=True, e2e_upgrade=True, e2e_desktop_update=True),
     ),
     "gateway status stamp → e2e_upgrade": (["gateway/status.py"], _lanes(python=True, scan=True, e2e_upgrade=True)),
     "desktop verify → desktop_updater + both update suites": (
-        ["hermes_cli/desktop_update_verify.py"],
+        ["blackex_cli/desktop_update_verify.py"],
         _lanes(python=True, scan=True, desktop_updater=True, e2e_upgrade=True, e2e_desktop_update=True),
     ),
     "electron main → desktop update": (
@@ -482,7 +482,7 @@ CASES = {
     "action change → all": ([".github/actions/detect-changes/action.yml"], DEFAULT),
     # Workflows call just recipes, so the recipes are CI config too.
     "justfile change → all": (["justfile"], DEFAULT),
-    "recipe python wrapper → all": (["scripts/hermes-python"], DEFAULT),
+    "recipe python wrapper → all": (["scripts/blackex-python"], DEFAULT),
     "empty diff → all": ([], DEFAULT),
     "blank lines → all": (["", "  "], DEFAULT),
 }
@@ -527,36 +527,36 @@ def test_every_slow_lane_path_matches_a_tracked_file():
     assert dead == set()
 
 
-# Every file the `hermes update` pipeline runs on the update path (the step
+# Every file the `blackex update` pipeline runs on the update path (the step
 # tables of the updater audit's cli-update and desktop-update code maps). A
 # PR that edits only one of these must start the real-update suite that would
 # catch the regression; before, main.py / _early_recovery.py / relaunch.py /
-# gateway/ / hermes_bootstrap.py skipped both the Linux and Windows journeys.
+# gateway/ / blackex_bootstrap.py skipped both the Linux and Windows journeys.
 _UPDATE_PATH_FILES = (
-    "hermes_cli/main.py",
-    "hermes_cli/main_dashboard.py",
-    "hermes_cli/main_desktop.py",
-    "hermes_cli/_early_recovery.py",
-    "hermes_cli/venv_sync.py",
-    "hermes_cli/update_lock.py",
-    "hermes_cli/update_cmd.py",
-    "hermes_cli/update_completion.py",
-    "hermes_cli/update_cmd_windows.py",
-    "hermes_cli/update_cmd_zip.py",
-    "hermes_cli/_update_takeover.py",
-    "hermes_cli/source_completion.py",
-    "hermes_cli/source_build.py",
-    "hermes_cli/source_releases.py",
-    "hermes_cli/_launchers.py",
-    "hermes_cli/gitlock.py",
-    "hermes_cli/process_identity.py",
-    "hermes_cli/relaunch.py",
-    "hermes_cli/gateway.py",
-    "hermes_cli/gateway_windows.py",
-    "hermes_cli/gateway_migrate.py",
-    "hermes_cli/desktop_update_verify.py",
-    "hermes_bootstrap.py",
-    "hermes_constants.py",
+    "blackex_cli/main.py",
+    "blackex_cli/main_dashboard.py",
+    "blackex_cli/main_desktop.py",
+    "blackex_cli/_early_recovery.py",
+    "blackex_cli/venv_sync.py",
+    "blackex_cli/update_lock.py",
+    "blackex_cli/update_cmd.py",
+    "blackex_cli/update_completion.py",
+    "blackex_cli/update_cmd_windows.py",
+    "blackex_cli/update_cmd_zip.py",
+    "blackex_cli/_update_takeover.py",
+    "blackex_cli/source_completion.py",
+    "blackex_cli/source_build.py",
+    "blackex_cli/source_releases.py",
+    "blackex_cli/_launchers.py",
+    "blackex_cli/gitlock.py",
+    "blackex_cli/process_identity.py",
+    "blackex_cli/relaunch.py",
+    "blackex_cli/gateway.py",
+    "blackex_cli/gateway_windows.py",
+    "blackex_cli/gateway_migrate.py",
+    "blackex_cli/desktop_update_verify.py",
+    "blackex_bootstrap.py",
+    "blackex_constants.py",
     "gateway/status.py",
     "gateway/control_socket.py",
     "gateway/code_skew.py",
@@ -575,8 +575,8 @@ _DESKTOP_UPDATE_PATH_FILES = (
     "apps/desktop/electron/local-gateway.ts",
     "scripts/desktop-update/windows.ps1",
     "scripts/desktop-update/posix.sh",
-    "hermes_cli/desktop_update_verify.py",
-    "hermes_cli/main_desktop.py",
+    "blackex_cli/desktop_update_verify.py",
+    "blackex_cli/main_desktop.py",
 )
 
 
@@ -596,7 +596,7 @@ _REPO = Path(__file__).resolve().parents[2]
 
 
 def _yaml(rel: str) -> dict:
-    yaml = pytest.importorskip("hermes_yaml")
+    yaml = pytest.importorskip("blackex_yaml")
     return yaml.safe_load((_REPO / rel).read_text(encoding="utf-8-sig"))
 
 
@@ -747,20 +747,20 @@ def _write_event(tmp_path, number: int | None = 88442) -> Path:
 
 def test_pull_request_changed_files_skips_non_pr_events(monkeypatch):
     monkeypatch.setenv("EVENT_NAME", "push")
-    monkeypatch.setenv("REPO", "NousResearch/hermes-agent")
+    monkeypatch.setenv("REPO", "NousResearch/blackex")
     assert pull_request_changed_files() == []
 
 
 def test_pull_request_changed_files_skips_without_pr_number(tmp_path, monkeypatch):
     monkeypatch.setenv("EVENT_NAME", "pull_request")
-    monkeypatch.setenv("REPO", "NousResearch/hermes-agent")
+    monkeypatch.setenv("REPO", "NousResearch/blackex")
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(_write_event(tmp_path, number=None)))
     assert pull_request_changed_files() is None
 
 
 def test_pull_request_changed_files_parses_gh_output(tmp_path, monkeypatch):
     monkeypatch.setenv("EVENT_NAME", "pull_request")
-    monkeypatch.setenv("REPO", "NousResearch/hermes-agent")
+    monkeypatch.setenv("REPO", "NousResearch/blackex")
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(_write_event(tmp_path)))
 
     def fake_run(*args, **kwargs):
@@ -784,7 +784,7 @@ def test_pull_request_changed_files_parses_gh_output(tmp_path, monkeypatch):
 
 def test_pull_request_changed_files_reports_failure_when_gh_fails(tmp_path, monkeypatch):
     monkeypatch.setenv("EVENT_NAME", "pull_request")
-    monkeypatch.setenv("REPO", "NousResearch/hermes-agent")
+    monkeypatch.setenv("REPO", "NousResearch/blackex")
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(_write_event(tmp_path)))
 
     def fake_run(*args, **kwargs):
@@ -836,7 +836,7 @@ def test_pull_request_labels_prefers_the_live_labels_over_the_replayed_event(tmp
     event = tmp_path / "event.json"
     event.write_text(json.dumps({"pull_request": {"number": 7, "labels": []}}), encoding="utf-8")
     monkeypatch.setenv("EVENT_NAME", "pull_request")
-    monkeypatch.setenv("REPO", "NousResearch/hermes-agent")
+    monkeypatch.setenv("REPO", "NousResearch/blackex")
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
 
     live = subprocess.CompletedProcess([], 0, stdout="run-e2e\n", stderr="")
@@ -857,7 +857,7 @@ def test_catalog_lane_runs_every_test_that_reads_the_shipped_catalog():
     spec.loader.exec_module(mod)
     files = set(mod.catalog_test_files())
     for must in (
-        "tests/hermes_cli/test_plugin_catalog.py",
+        "tests/blackex_cli/test_plugin_catalog.py",
         "tests/scripts/test_validate_plugin_catalog.py",
         "tests/scripts/test_contributor_map.py",
         "tests/docs_site/test_extract_plugins.py",
@@ -942,8 +942,8 @@ def test_main_emits_deflake_outputs_and_preserves_lane_routing_for_status_tsv(
 def test_every_core_file_defining_an_sdk_export_runs_the_docs_lane():
     """generate-sdk-docs.py renders these files; griffe, which it needs, is only in the docs lane."""
     root = _PATH.parents[2]
-    api = json.loads((root / "hermes_cli/data/plugin_api.json").read_text(encoding="utf-8"))
-    modules = {e for g in api["groups"] for e in g["entries"] if e.split(".")[0] == "hermes_sdk"}
+    api = json.loads((root / "blackex_cli/data/plugin_api.json").read_text(encoding="utf-8"))
+    modules = {e for g in api["groups"] for e in g["entries"] if e.split(".")[0] == "blackex_sdk"}
     sources = set()
     for module in map(importlib.import_module, modules):
         for export in (getattr(module, name) for name in module.__all__):
@@ -951,6 +951,6 @@ def test_every_core_file_defining_an_sdk_export_runs_the_docs_lane():
                 path = getattr(sys.modules.get(getattr(owner, "__module__", None) or ""), "__file__", None)
                 if path and Path(path).is_relative_to(root):
                     sources.add(Path(path).relative_to(root).as_posix())
-    assert "hermes_cli/plugin_events.py" in sources
+    assert "blackex_cli/plugin_events.py" in sources
     assert not {path for path in sources if not classify([path])["site"]}
     assert all((root / _mod.current_path(path)).is_file() for path in _mod._SDK_DOC_SOURCES)

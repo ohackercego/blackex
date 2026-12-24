@@ -17,11 +17,11 @@ def _jobs(home: Path) -> dict[str, dict]:
 def test_a_transfer_brings_the_routines_paused_and_a_plain_keep_host_import_does_not(
         homes, monkeypatch, capsys, transfer):
     """``--routines-paused``: every job the backup brings, in the root and in a profile, arrives
-    paused the way ``hermes cron pause`` pauses it, so it runs on one machine only; a profile only
+    paused the way ``blackex cron pause`` pauses it, so it runs on one machine only; a profile only
     the cloud agent has keeps its jobs running, and the sender keeps its own as they were."""
     from cron import jobs as cron_jobs
-    from hermes_cli.web_routers.actions import _import_report
-    from hermes_cli.web_server_gateway import _ACTION_LOG_STARTS
+    from blackex_cli.web_routers.actions import _import_report
+    from blackex_cli.web_server_gateway import _ACTION_LOG_STARTS
     src, dst, tmp = homes
     (src / "cron/jobs.json").unlink()
     _write(src, "profiles/writer/config.yaml", "display:\n  skin: ares\n")
@@ -100,7 +100,7 @@ def _due_watch(monkeypatch, home: Path, witness: Path) -> None:
 
     from cron import jobs as cron_jobs
     _write(home, "scripts/probe.sh", f"printf 'fired\\n' >> '{witness}'\n")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     with cron_jobs.use_cron_store(home):
         cron_jobs.create_job("Watch.", "every 1h", name="Watch", no_agent=True, script="probe.sh")
         rows = cron_jobs.load_jobs()
@@ -110,9 +110,9 @@ def _due_watch(monkeypatch, home: Path, witness: Path) -> None:
 
 
 def _tick(monkeypatch, home: Path) -> None:
-    """The tick a system crontab runs (``hermes cron tick``): no gateway."""
+    """The tick a system crontab runs (``blackex cron tick``): no gateway."""
     from cron.scheduler import tick
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     tick(verbose=False, headless=True)
 
 
@@ -124,7 +124,7 @@ def _fired(witness: Path) -> int:
 def test_a_tick_at_any_point_of_a_transfer_never_runs_a_copied_routine(homes, monkeypatch, transfer):
     """A tick from outside the gateway between any two restored files, and at the end, finds no
     runnable copy (control: without the transfer's options the same ticks run it)."""
-    from hermes_cli.backup_keep_host.policy import KeepHostImport
+    from blackex_cli.backup_keep_host.policy import KeepHostImport
     src, dst, tmp = homes
     (src / "cron/jobs.json").unlink()
     witness = tmp / "fired.txt"

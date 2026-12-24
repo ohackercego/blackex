@@ -1,7 +1,7 @@
 """Prepared native controls retain their identity across ambiguous RPC replies."""
 import json
 import uuid
-from hermes_cli.gateway_client import COMPRESS_RPC_TIMEOUT, GatewayClientError
+from blackex_cli.gateway_client import COMPRESS_RPC_TIMEOUT, GatewayClientError
 
 
 class PreparedMutations:
@@ -124,7 +124,7 @@ def compress_payload(arg):
 def slash_mutation(command, arg):
     name = command.lstrip('/')
     if name == 'model':
-        from hermes_cli.model_switch import parse_model_flags_detailed
+        from blackex_cli.model_switch import parse_model_flags_detailed
         parsed = parse_model_flags_detailed(arg)
         if parsed.is_global or parsed.is_once or parsed.force_refresh or not parsed.model_input:
             raise GatewayClientError('unsupported_model_options')

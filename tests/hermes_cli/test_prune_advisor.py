@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import prune_advisor
+from blackex_cli import prune_advisor
 
 _Usage = namedtuple("_Usage", "total used free")
 
@@ -18,7 +18,7 @@ def home(tmp_path, monkeypatch):
     from tests.fixtures.storage_seed import seed_messages, seed_session
     h = tmp_path / "home"
     h.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(h))
+    monkeypatch.setenv("BLACKEX_HOME", str(h))
     with open_persistence(profile_scope(home=h)) as store:
         seed_session(store, "recent", "cli")
         seed_messages(store, "recent", {"role": "user", "content": "hi"})
@@ -71,11 +71,11 @@ def test_prompt_says_pruning_will_not_help_when_nothing_is_old_enough(home, monk
 def test_admin_managed_setting_is_never_asked_nor_overwritten(home, monkeypatch, tmp_path):
     """An administrator-pinned auto_prune is already decided: no prompt, and /autoprune off must
     not claim to have turned pruning off while the managed true still applies."""
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / "config.yaml").write_text("sessions:\n  auto_prune: true\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     managed_scope.invalidate_managed_cache()
     _disk(monkeypatch, free_gb=1)
     try:
@@ -175,7 +175,7 @@ def test_estimate_weights_by_stored_bytes_not_message_count(tmp_path, monkeypatc
     # message share says ~89% of the file; the bytes really freed are a small fraction of it
     assert advice.reclaim_bytes < before * 0.25
     assert abs(advice.reclaim_bytes - shrink) < max(shrink, 64 * 1024) * 1.0
-    assert "hermes sessions optimize" in "\n".join(prune_advisor.advice_lines(advice))
+    assert "blackex sessions optimize" in "\n".join(prune_advisor.advice_lines(advice))
 
 
 def test_cli_startup_never_reads_the_store_and_asks_from_the_stored_estimate(home, monkeypatch):

@@ -34,7 +34,7 @@ test('getBinaries collects .exe, .dll, .pyd, and .node recursively, case-insensi
   fs.mkdirSync(path.join(root, 'resources', 'agent-payload', 'tools', 'python', 'DLLs'), { recursive: true })
   fs.mkdirSync(path.join(root, 'resources', 'agent-payload', 'tools', 'chromium-1', 'meep'), { recursive: true })
   fs.mkdirSync(path.join(root, 'resources', 'app.asar.unpacked', 'node_modules', 'node-pty'), { recursive: true })
-  fs.writeFileSync(path.join(root, 'Hermes.exe'), 'x')
+  fs.writeFileSync(path.join(root, 'Blackex.exe'), 'x')
   fs.writeFileSync(path.join(root, 'FFMPEG.DLL'), 'x')
   fs.writeFileSync(path.join(root, 'resources', 'agent-payload', 'tools', 'python', 'DLLs', '_ctypes.PYD'), 'x')
   fs.writeFileSync(path.join(root, 'resources', 'agent-payload', 'tools', 'chromium-1', 'meep', 'chrome.dll'), 'x')
@@ -46,7 +46,7 @@ test('getBinaries collects .exe, .dll, .pyd, and .node recursively, case-insensi
 
   assert.deepEqual(files, [
     path.join('FFMPEG.DLL'),
-    path.join('Hermes.exe'),
+    path.join('Blackex.exe'),
     path.join('resources', 'agent-payload', 'tools', 'chromium-1', 'meep', 'chrome.dll'),
     path.join('resources', 'agent-payload', 'tools', 'python', 'DLLs', '_ctypes.PYD'),
     path.join('resources', 'app.asar.unpacked', 'node_modules', 'node-pty', 'conpty.node')
@@ -84,7 +84,7 @@ test('getBinaries skips symlinks and honors the skip predicate (product exe)', (
   fs.mkdirSync(path.join(root, 'tools'), { recursive: true })
   const target = path.join(root, 'tools', 'real.exe')
   fs.writeFileSync(target, 'x')
-  fs.writeFileSync(path.join(root, 'Hermes.exe'), 'x')
+  fs.writeFileSync(path.join(root, 'Blackex.exe'), 'x')
   const link = path.join(root, 'tools', 'link.exe')
   try {
     fs.symlinkSync(target, link)
@@ -93,7 +93,7 @@ test('getBinaries skips symlinks and honors the skip predicate (product exe)', (
     // is the skip predicate; symlink skipping is covered on the other OS.
   }
 
-  const exe = path.join(root, 'Hermes.exe')
+  const exe = path.join(root, 'Blackex.exe')
   const files = getBinaries(root, { skip: file => path.resolve(file) === exe })
 
   assert.equal(files.includes(exe), false)
@@ -109,8 +109,8 @@ test('getBinaries tolerates a missing directory', () => {
 
 test('customSign skips Store- submission packages (Partner Center signs)', async () => {
   const result = await customSign(
-    { path: 'C:/out/Store-HermesBundled-0.28.0-win-x64.msix' },
-    { appInfo: { productFilename: 'Hermes' } },
+    { path: 'C:/out/Store-BlackexBundled-0.28.0-win-x64.msix' },
+    { appInfo: { productFilename: 'Blackex' } },
     { signMsix: async () => { throw new Error('must not be called') } }
   )
   assert.equal(result, true)
@@ -134,12 +134,12 @@ test('customSign delegates only the msix package and root product exe to the Azu
       files: structuredClone(builderConfig.files),
       extraResources: structuredClone(builderConfig.extraResources),
       directories: { output },
-      win: { ...builderConfig.win, executableName: 'hermes-collision' }
+      win: { ...builderConfig.win, executableName: 'blackex-collision' }
     }
   })
   await info.validateConfig()
   const packager = new WinPackager(info)
-  const msix = path.join(tmpTree(), 'HermesBundled-0.28.0-win-x64.msix')
+  const msix = path.join(tmpTree(), 'BlackexBundled-0.28.0-win-x64.msix')
   assert.equal(await customSign({ path: msix }, packager, deps), true)
   assert.deepEqual(delegated, [['msix', msix]])
 
@@ -149,7 +149,7 @@ test('customSign delegates only the msix package and root product exe to the Azu
     const exe = path.join(root, exeName)
     delegated.length = 0
     // Same basename is not enough: payload copies wait for the afterPack batch.
-    for (const file of [path.join(root, 'resources', 'agent-payload', 'bin', exeName), path.join(`${root}-other`, exeName), path.join(root, 'resources', 'Hermes-helper.exe')]) {
+    for (const file of [path.join(root, 'resources', 'agent-payload', 'bin', exeName), path.join(`${root}-other`, exeName), path.join(root, 'resources', 'Blackex-helper.exe')]) {
       assert.equal(await customSign({ path: file }, packager, deps), true)
     }
     assert.deepEqual(delegated, [])
@@ -163,7 +163,7 @@ test('customSign delegates only the msix package and root product exe to the Azu
 test('batchSignAppTree is a no-op (skipped=true) without the Azure env, and signs via chunked argv-array invocations when set', async () => {
   const root = tmpTree()
   fs.mkdirSync(path.join(root, 'tools'), { recursive: true })
-  const exe = path.join(root, 'Hermes.exe')
+  const exe = path.join(root, 'Blackex.exe')
   fs.writeFileSync(exe, 'x')
   fs.writeFileSync(path.join(root, 'tools', 'node.exe'), 'x')
   fs.writeFileSync(path.join(root, 'tools', 'FFMPEG.DLL'), 'x')
@@ -189,7 +189,7 @@ test('batchSignAppTree is a no-op (skipped=true) without the Azure env, and sign
     env: {
       AZURE_SIGN_ENDPOINT: 'https://cus.codesigning.azure.net',
       AZURE_SIGN_ACCOUNT: 'codesign2',
-      AZURE_SIGN_PROFILE: 'hermesagent'
+      AZURE_SIGN_PROFILE: 'blackexagent'
     },
     exec: fakeExec,
     mkdtemp: () => root,
@@ -233,11 +233,11 @@ test('batchSignAppTree chunks large trees into ~100-file signtool invocations, s
   }
 
   const invocations = []
-  const result = await batchSignAppTree(root, path.join(root, 'Hermes.exe'), {
+  const result = await batchSignAppTree(root, path.join(root, 'Blackex.exe'), {
     env: {
       AZURE_SIGN_ENDPOINT: 'https://cus.codesigning.azure.net',
       AZURE_SIGN_ACCOUNT: 'codesign2',
-      AZURE_SIGN_PROFILE: 'hermesagent'
+      AZURE_SIGN_PROFILE: 'blackexagent'
     },
     exec: (tool, args) => {
       invocations.push(args)
@@ -285,11 +285,11 @@ test('sign chunks run concurrently, capped at the configured concurrency', async
     inFlight -= 1
   }
 
-  await batchSignAppTree(root, path.join(root, 'Hermes.exe'), {
+  await batchSignAppTree(root, path.join(root, 'Blackex.exe'), {
     env: {
       AZURE_SIGN_ENDPOINT: 'https://cus.codesigning.azure.net',
       AZURE_SIGN_ACCOUNT: 'codesign2',
-      AZURE_SIGN_PROFILE: 'hermesagent'
+      AZURE_SIGN_PROFILE: 'blackexagent'
     },
     exec: fakeExec,
     mkdtemp: () => root,
@@ -314,11 +314,11 @@ test.each([false, true])('timestamp retry is bounded; permanent failure=%s', asy
     if (permanent || calls < 3) throw new Error('Invalid Time Stamp Request Length:-1')
   }
 
-  const signing = batchSignAppTree(root, path.join(root, 'Hermes.exe'), {
+  const signing = batchSignAppTree(root, path.join(root, 'Blackex.exe'), {
     env: {
       AZURE_SIGN_ENDPOINT: 'https://cus.codesigning.azure.net',
       AZURE_SIGN_ACCOUNT: 'codesign2',
-      AZURE_SIGN_PROFILE: 'hermesagent'
+      AZURE_SIGN_PROFILE: 'blackexagent'
     },
     exec: fakeExec,
     mkdtemp: () => root,
@@ -336,7 +336,7 @@ test('batchSignAppTree signs .pyd, .node, and top-level updater .ps1 scripts whi
   fs.mkdirSync(path.join(root, 'resources', 'agent-payload', 'tools', 'python', 'DLLs'), { recursive: true })
   fs.mkdirSync(path.join(root, 'resources', 'agent-payload', 'tools', 'python', 'Lib', 'venv', 'scripts', 'common'), { recursive: true })
   fs.mkdirSync(path.join(root, 'resources', 'app.asar.unpacked', 'node-pty'), { recursive: true })
-  const exe = path.join(root, 'Hermes.exe')
+  const exe = path.join(root, 'Blackex.exe')
   const pyd = path.join(root, 'resources', 'agent-payload', 'tools', 'python', 'DLLs', '_ctypes.pyd')
   const nodeAddon = path.join(root, 'resources', 'app.asar.unpacked', 'node-pty', 'conpty.node')
   const stageScript = path.join(root, 'resources', 'stage-msix-update.ps1')
@@ -351,7 +351,7 @@ test('batchSignAppTree signs .pyd, .node, and top-level updater .ps1 scripts whi
     env: {
       AZURE_SIGN_ENDPOINT: 'https://cus.codesigning.azure.net',
       AZURE_SIGN_ACCOUNT: 'codesign2',
-      AZURE_SIGN_PROFILE: 'hermesagent'
+      AZURE_SIGN_PROFILE: 'blackexagent'
     },
     exec: (tool, args) => { invocations.push({ tool, args }) },
     mkdtemp: () => root,
@@ -381,7 +381,7 @@ test('batch signing passes its paired toolchain and runtime to both child phases
     dotnetRoot: path.join(root, 'dotnet'),
   }
   const invocations = []
-  const result = await batchSignAppTree(root, path.join(root, 'Hermes.exe'), {
+  const result = await batchSignAppTree(root, path.join(root, 'Blackex.exe'), {
     ...tools,
     env: {
       AZURE_SIGN_ENDPOINT: 'https://test.invalid',

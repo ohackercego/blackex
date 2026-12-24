@@ -28,9 +28,9 @@ const mocks = vi.hoisted(() => ({
   sync: vi.fn()
 }))
 
-vi.mock('@/hermes', () => ({
+vi.mock('@/blackex', () => ({
   getBrowserRealProfile: (profile?: unknown) => mocks.candidates(profile),
-  saveHermesConfigRecord: (config: Record<string, unknown>, profile?: unknown) => mocks.save(config, profile)
+  saveBlackexConfigRecord: (config: Record<string, unknown>, profile?: unknown) => mocks.save(config, profile)
 }))
 
 const pickerCopy = {
@@ -63,7 +63,7 @@ vi.mock('@/i18n', () => ({
             disabledTitle: 'Real-profile browsing off',
             disabledMessage: 'Snapshot will be deleted.',
             failedSave: 'Could not save the real-profile setting',
-            unavailable: 'Not available: no default Chromium where Hermes runs.',
+            unavailable: 'Not available: no default Chromium where Blackex runs.',
             unavailableNoProfile: 'Not available yet: open that browser once to create its profile.',
             importingSignins: 'Importing sign-ins…',
             picker: pickerCopy
@@ -99,8 +99,8 @@ vi.mock('../hooks/use-host-support', () => ({
 }))
 
 vi.mock('../hooks/use-config-record', () => ({
-  hermesConfigCacheWriter: () => (config: Record<string, unknown>) => mocks.cache(config),
-  useHermesConfigRecord: () => ({ data: mocks.loadedConfig })
+  blackexConfigCacheWriter: () => (config: Record<string, unknown>) => mocks.cache(config),
+  useBlackexConfigRecord: () => ({ data: mocks.loadedConfig })
 }))
 
 /** Two browsers, one uninstalled — the shape the picker has to survive. */
@@ -165,13 +165,13 @@ describe('BrowserRealProfilePanel', () => {
     mocks.blocker = undefined
   })
 
-  it('is off, with the reason, where Hermes runs with no default Chromium (a cloud agent)', () => {
+  it('is off, with the reason, where Blackex runs with no default Chromium (a cloud agent)', () => {
     mocks.available = false
     mocks.candidates.mockRejectedValue(new Error('older backend'))
     renderPanel(<BrowserRealProfilePanel />)
 
     expect(screen.getByRole('switch', { name: 'Use My Real Browser Profile' })).toHaveProperty('disabled', true)
-    expect(screen.getByText('Not available: no default Chromium where Hermes runs.')).toBeTruthy()
+    expect(screen.getByText('Not available: no default Chromium where Blackex runs.')).toBeTruthy()
   })
 
   it('says to open the browser once when it is installed but has no profile yet', () => {
@@ -392,7 +392,7 @@ describe('BrowserRealProfilePanel', () => {
     renderPanel(<BrowserRealProfilePanel />)
 
     await waitFor(() => expect(mocks.candidates).toHaveBeenCalled())
-    expect(screen.getByText('Not available: no default Chromium where Hermes runs.')).toBeTruthy()
+    expect(screen.getByText('Not available: no default Chromium where Blackex runs.')).toBeTruthy()
     expect(screen.queryByText(pickerCopy.browserLabel)).toBeNull()
   })
 

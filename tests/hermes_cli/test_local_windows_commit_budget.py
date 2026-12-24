@@ -15,9 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.local_runtime import hardware as hw
-from hermes_cli.local_runtime import presets
-from hermes_cli.local_runtime.estimator import HardwareBudget, ModelProfile
+from blackex_cli.local_runtime import hardware as hw
+from blackex_cli.local_runtime import presets
+from blackex_cli.local_runtime.estimator import HardwareBudget, ModelProfile
 
 G = 1 << 30
 
@@ -101,7 +101,7 @@ def test_models_the_router_holds_together_share_the_cache_room():
 
 def test_router_holds_only_the_models_free_commit_fits(tmp_path, monkeypatch):
     """Capacity alone would admit two 12 GiB models; 20 GiB of commit holds one."""
-    from hermes_cli.local_runtime import bootstrap
+    from blackex_cli.local_runtime import bootstrap
 
     monkeypatch.setattr(bootstrap, "staged_in", lambda mdir: [tmp_path / "a.gguf", tmp_path / "b.gguf"])
     monkeypatch.setattr(presets, "_launch_footprint", lambda gguf, budget, engine_tag=None: 12 * G)
@@ -120,7 +120,7 @@ def test_growth_counts_the_outgoing_model_at_its_commit_charge(spark):
 
 
 def _staged(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     gguf = tmp_path / "model.gguf"
     gguf.touch()
     monkeypatch.setattr(presets, "read_gguf_header", lambda p: SimpleNamespace(path=p, sampling_defaults={}))
@@ -152,10 +152,10 @@ def test_a_window_bound_by_free_commit_leaves_room_for_the_prompt_cache(tmp_path
     whole budget and leave the prompt cache nothing. Measured on a 64 GB RTX Spark: at 324K with no
     cache a return to a parked 55K-token chat read all of it again (35 s); at 216K with a 4.2 GiB
     cache it read 28 tokens."""
-    from hermes_cli.local_runtime.context_policy import FLOOR
-    from hermes_cli.local_runtime.estimator import LayerKind
+    from blackex_cli.local_runtime.context_policy import FLOOR
+    from blackex_cli.local_runtime.estimator import LayerKind
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     gguf = tmp_path / "model.gguf"
     gguf.touch()
     native = 1024 * 1024

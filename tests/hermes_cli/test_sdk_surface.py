@@ -6,16 +6,16 @@ import pytest
 
 from agent import redact
 from approval import prompt
-from hermes_cli import plugins
-from hermes_cli.plugins_session_env import resolve_session_env
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import plugins
+from blackex_cli.plugins_session_env import resolve_session_env
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 
 _PACKAGE = """
 import os
 from dataclasses import replace
-from hermes_sdk import Plugin
-from hermes_sdk.surface import ApprovalRequest, PromptSession
+from blackex_sdk import Plugin
+from blackex_sdk.surface import ApprovalRequest, PromptSession
 
 plugin = Plugin()
 group = Plugin()
@@ -57,7 +57,7 @@ _TOKEN = "panel-abcdefghijklmnopqrst"
 @pytest.fixture(params=["in_process", "host"])
 def installed(request, tmp_path, monkeypatch):
     home = _home_with_plugins(tmp_path, monkeypatch, {"panel": _PACKAGE}, request.param)
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(tmp_path / "bundled"))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(tmp_path / "bundled"))
     with (home / "config.yaml").open("a") as config:
         config.write("security:\n  approval:\n    transport: panel\n")
     assert redact.redact_sensitive_text(_TOKEN, force=True) == _TOKEN
@@ -127,7 +127,7 @@ def test_session_outputs_and_additive_redaction(installed):
 def test_host_still_refuses_raw_transport(tmp_path, monkeypatch):
     raw = "def register(ctx): ctx.register_approval_transport('raw', lambda r: r.respond('once'))"
     _home_with_plugins(tmp_path, monkeypatch, {"raw": raw}, "host")
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(tmp_path / "bundled"))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(tmp_path / "bundled"))
     manager = plugins.get_plugin_manager()
     try:
         plugins.discover_plugins(force=True)

@@ -3,7 +3,7 @@
  *
  * The machine's ONE saved-gateways list, shared by native Desktop (this module)
  * and every browser on this machine's Webapp (the Python twin
- * `hermes_cli/gateway_connections.py`, over `/api/gateway-connections`).
+ * `blackex_cli/gateway_connections.py`, over `/api/gateway-connections`).
  *
  * File: `<root>/gateway-connections.json` beside `ui-preferences.json` (same
  * root rule), mode 0600. Document = the v2 registry of connection-registry.ts
@@ -94,7 +94,7 @@ export interface RegistrySnapshots {
 export type RegistryChangeHandler = (changes: ConnectionsChange[], lists: RegistrySnapshots) => void
 
 export interface GatewayConnectionsStoreDeps {
-  /** The store directory (main's ROOT Hermes home, through symlinks). */
+  /** The store directory (main's ROOT Blackex home, through symlinks). */
   root: string
   /** Electron userData: where the pre-store connections.json / native-oauth-tokens.json live. */
   userData: string

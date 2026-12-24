@@ -4,13 +4,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import runtime_provider as rp
+from blackex_cli import runtime_provider as rp
 
 
 # ── model.openai_runtime: codex_app_server on every ladder rung (#115169) ─────────────────
 
 _CODEX_STORE_CREDS = {"base_url": "https://chatgpt.com/backend-api/codex", "api_key": "tok",
-                      "source": "hermes-auth-store", "last_refresh": 1}
+                      "source": "blackex-auth-store", "last_refresh": 1}
 
 
 def _codex_rung(monkeypatch, rung: str) -> dict:
@@ -72,7 +72,7 @@ def test_openai_runtime_codex_app_server_survives_the_openai_to_custom_alias_exp
 def test_openai_alias_runtime_gets_fast_only_on_openais_host(monkeypatch, openai_base_url, priority):
     """``provider: openai`` stays the anonymous ``custom`` runtime (its credentials and identity are
     the alias path's), yet the tier the turn builds from that runtime reaches OpenAI's own host."""
-    from hermes_cli.models import resolve_fast_mode_overrides
+    from blackex_cli.models import resolve_fast_mode_overrides
     monkeypatch.setattr(rp, "_get_model_config", lambda: {"provider": "openai", "default": "gpt-5.4"})
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     if openai_base_url:
@@ -120,7 +120,7 @@ def test_openai_alias_without_base_url_pairs_openai_key_with_openai_base_url(mon
 def test_bare_custom_explicit_launch_key_wins_over_custom_pool(monkeypatch):
     """R2-M1: on the bare-custom terminal rung a launch ``--api-key`` must not be replaced by a
     pooled credential for the same URL (named-custom and direct-alias already honour it)."""
-    from hermes_cli.runtime_provider_backends import _resolve_openrouter_runtime
+    from blackex_cli.runtime_provider_backends import _resolve_openrouter_runtime
 
     monkeypatch.setattr(rp, "_get_model_config", lambda: {"provider": "custom"})
     monkeypatch.setattr(rp, "_try_resolve_from_custom_pool", lambda *a, **k: {

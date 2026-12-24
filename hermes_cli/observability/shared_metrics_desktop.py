@@ -59,9 +59,9 @@ def _utc_day() -> str:
 
 
 def _home() -> str:
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    return str(get_hermes_home())
+    return str(get_blackex_home())
 
 
 def _word(value: Any) -> str:
@@ -101,7 +101,7 @@ def friction_pair(kind: Any, detail: Any) -> tuple[str, str] | None:
 def _store_and_resource() -> tuple[Any, dict[str, str]]:
     """The active profile's store and client resource (the subscriber's), for rows that latch
     durably or belong to a past period and so cannot ride the relay's current-day marks."""
-    from hermes_cli.version_info import get_version_info
+    from blackex_cli.version_info import get_version_info
 
     from .shared_metrics import SharedMetricsStore
     from .shared_metrics_install import client_os_name, detect_client_install_method
@@ -121,17 +121,17 @@ def _friction_fields(*, kind: Any, detail: Any) -> dict[str, str] | None:
 
 def _legacy_onboarding_latched(step: str, event: str) -> bool:
     """An older build's O_EXCL latch file for this (step, event): read only, its row already counted."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    return (get_hermes_home() / "telemetry" / "shared_metrics" / ONBOARDING_LATCH_DIRNAME / f"{step}.{event}").exists()
+    return (get_blackex_home() / "telemetry" / "shared_metrics" / ONBOARDING_LATCH_DIRNAME / f"{step}.{event}").exists()
 
 
 def purge_onboarding_latches() -> None:
     """Collection turned off: drop the per-profile onboarding latches (the store's claims and an older
     build's latch files) like the renderer drops its copy. Never creates a store that is not there."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    root = get_hermes_home() / "telemetry" / "shared_metrics"
+    root = get_blackex_home() / "telemetry" / "shared_metrics"
     shutil.rmtree(root / ONBOARDING_LATCH_DIRNAME, ignore_errors=True)
     if (root / "metrics.sqlite3").exists():
         from .shared_metrics import SharedMetricsStore
@@ -190,7 +190,7 @@ def _setting_direction(key: str) -> tuple[str, str]:
     """``(setting, direction)`` for a config key the Desktop settings page just saved: the key only if
     it is a DEFAULT_CONFIG leaf (the settings schema), the direction from comparing the saved value to
     the default here in the backend, so the value never leaves this process."""
-    from hermes_cli.config import DEFAULT_CONFIG, load_config
+    from blackex_cli.config import DEFAULT_CONFIG, load_config
 
     defaults = _setting_leaves(DEFAULT_CONFIG)
     if key not in defaults or len(key) > contract.DESKTOP_SETTING_KEY_MAX_LENGTH:

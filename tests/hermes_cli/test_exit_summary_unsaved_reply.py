@@ -7,7 +7,7 @@ import cli as cli_mod
 
 def test_exit_summary_offers_no_resume_once_a_reply_of_this_session_was_not_saved(capsys, monkeypatch):
     monkeypatch.setattr(cli_mod, "_session_end_messages", [])
-    obj = cli_mod.HermesCLI()
+    obj = cli_mod.BlackexCLI()
     obj.session_id = "sess-full-disk"
     obj.conversation_history = [{"role": "user", "content": "ping"}, {"role": "assistant", "content": "pong"}]
     unsaved = SimpleNamespace(result={"unsaved": "disk", "warning": "This reply was not saved."})
@@ -22,4 +22,4 @@ def test_exit_summary_offers_no_resume_once_a_reply_of_this_session_was_not_save
 
     obj.session_id = "sess-other"  # /new: a different session resumes normally
     obj._print_exit_summary(clear_screen=False)
-    assert "hermes --resume sess-other" in capsys.readouterr().out
+    assert "blackex --resume sess-other" in capsys.readouterr().out

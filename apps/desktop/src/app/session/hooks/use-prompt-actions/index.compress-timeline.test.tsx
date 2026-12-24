@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ChatMessage, toChatMessages } from '@/lib/chat-messages'
 import { clearNotifications } from '@/store/notifications'
 import { setMessages, setSessions } from '@/store/session'
-import type { SessionMessage } from '@/types/hermes'
+import type { SessionMessage } from '@/types/blackex'
 
 import { actRender, Harness, type HarnessHandle, sessionInfo } from './index-test-utils'
 import { clearSingleFlightSessionResumeState } from './single-flight-resume'
 
-vi.mock('@/hermes', () => ({
+vi.mock('@/blackex', () => ({
   getLatestSessionMessages: vi.fn(async () => ({ messages: [], session_id: 'session' })),
   getProfiles: vi.fn(async () => ({ profiles: [] })),
   getSession: vi.fn(),

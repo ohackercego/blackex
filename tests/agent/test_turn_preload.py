@@ -87,14 +87,14 @@ _REQUIRED_PRELOADED = frozenset({
 
 
 def _probe_late_imports(tmp_path: Path, *, bypass: bool) -> set[str]:
-    home = tmp_path / ("bypass" if bypass else "normal") / ".hermes"
+    home = tmp_path / ("bypass" if bypass else "normal") / ".blackex"
     home.mkdir(parents=True)
-    env = {k: v for k, v in os.environ.items() if k not in {"PYTEST_CURRENT_TEST", "HERMES_RUNTIME_DIR"}}
+    env = {k: v for k, v in os.environ.items() if k not in {"PYTEST_CURRENT_TEST", "BLACKEX_RUNTIME_DIR"}}
     env.update(
         HOME=str(home.parent),
-        HERMES_HOME=str(home),
-        HERMES_DISABLE_LAZY_INSTALLS="1",
-        HERMES_STATE_DB_GUARD_BYPASS="1",
+        BLACKEX_HOME=str(home),
+        BLACKEX_DISABLE_LAZY_INSTALLS="1",
+        BLACKEX_STATE_DB_GUARD_BYPASS="1",
     )
     script = tmp_path / f"probe_{int(bypass)}.py"
     script.write_text(_CHILD, encoding="utf-8")
@@ -146,7 +146,7 @@ def test_worker_handoff_n1_gate_matches_only_first_run_tool_executor_import_cras
     )
     matching_trace = (
         "2026-12-19 07:01:18,094 ERROR [local-1] agent.conversation_loop: Outer loop error\n"
-        '  File "/tmp/hermes/agent/tool_executor.py", line 50, in <module>\n'
+        '  File "/tmp/blackex/agent/tool_executor.py", line 50, in <module>\n'
         "    from agent.tool_dispatch_evidence import refuse_unrecorded_dispatch\n"
         "ImportError: cannot import name '_worker_abandoned' from 'agent.tool_dispatch_helpers'\n"
         + ("2026-12-19 07:01:19,000 INFO [local-2] trailing noise\n" * 200)

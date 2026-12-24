@@ -6,7 +6,7 @@ Modules:
 - ``git_safety``: git cleanliness, official-origin, SemVer, and downgrade/schema risk checks.
 - ``launchers``: CLI shim, active-gateway, GUI-leftover, and stale-config discovery.
 - ``services``: systemd, launchd, and Windows Task Scheduler / Startup readers.
-- ``pending_state``: per-HERMES_HOME cross-process lock and durable pending-service retry state.
+- ``pending_state``: per-BLACKEX_HOME cross-process lock and durable pending-service retry state.
 - ``inspect``: read-only assembly of source-install inspection snapshots.
 - ``service_handoff``: OS service stop/remove, gateway PID stop, and bundled service re-registration.
 - ``cleanup``: scoped shim/PATH/leftover/checkout cleanup and migration orchestration.
@@ -16,9 +16,9 @@ Modules:
 
 from __future__ import annotations
 
-from hermes_cli.bundle_migration.cleanup import migrate_from_source
-from hermes_cli.bundle_migration.cli import cleanup_source_install_cli
-from hermes_cli.bundle_migration.git_safety import (
+from blackex_cli.bundle_migration.cleanup import migrate_from_source
+from blackex_cli.bundle_migration.cli import cleanup_source_install_cli
+from blackex_cli.bundle_migration.git_safety import (
     assess_downgrade_risk,
     compare_versions,
     inspect_git_state,
@@ -26,14 +26,14 @@ from hermes_cli.bundle_migration.git_safety import (
     parse_semver,
     read_checkout_version,
 )
-from hermes_cli.bundle_migration.inspect import detect_source_root, inspect_source_install
-from hermes_cli.bundle_migration.launchers import (
+from blackex_cli.bundle_migration.inspect import detect_source_root, inspect_source_install
+from blackex_cli.bundle_migration.launchers import (
     find_source_cli_shims,
     find_source_gui_leftovers,
     find_stale_install_keys,
     is_valid_source_checkout,
 )
-from hermes_cli.bundle_migration.models import (
+from blackex_cli.bundle_migration.models import (
     DowngradeRisk,
     MigrationResult,
     MigrationStatus,
@@ -42,7 +42,7 @@ from hermes_cli.bundle_migration.models import (
     SourceInstallInspection,
     SourceServiceRef,
 )
-from hermes_cli.bundle_migration.services import discover_source_services
+from blackex_cli.bundle_migration.services import discover_source_services
 
 __all__ = [
     "DowngradeRisk",

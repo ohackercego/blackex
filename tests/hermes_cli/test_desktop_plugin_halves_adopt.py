@@ -10,14 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.desktop_plugin_halves import (
+from blackex_cli.desktop_plugin_halves import (
     PACKAGE_MARKER,
     adopt_desktop_half,
     reconcile_desktop_halves,
     reconcile_desktop_halves_report,
 )
-from hermes_cli.plugins_cmd import _read_manifest_info
-from hermes_cli.plugins_manifest import parse_manifest_file
+from blackex_cli.plugins_cmd import _read_manifest_info
+from blackex_cli.plugins_manifest import parse_manifest_file
 
 
 def _package(home: Path, version: str, body: str) -> None:
@@ -28,7 +28,7 @@ def _package(home: Path, version: str, body: str) -> None:
 
 
 def test_a_picked_copy_from_another_agent_survives_later_passes(tmp_path):
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     app_root = root / "desktop-plugins"
     _package(root, "1.0.0", "v1")
     _package(root / "profiles" / "work", "2.0.0", "v2")
@@ -49,7 +49,7 @@ def test_a_picked_copy_from_another_agent_survives_later_passes(tmp_path):
 
 def test_the_marker_and_the_agent_row_read_an_unquoted_version_the_same_way(tmp_path):
     # YAML reads a bare 1.10 as the float 1.1; a version is the text the manifest declares, on both sides.
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     _package(root, "1.10", "v1")
     reconcile_desktop_halves(root, root / "desktop-plugins")
 
@@ -71,7 +71,7 @@ def test_a_manifest_that_is_not_utf8_declares_no_version_and_breaks_no_listing(t
 
 @pytest.mark.platforms("posix")
 def test_a_refused_update_of_a_picked_copy_keeps_it_and_says_so(tmp_path):
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     app_root = root / "desktop-plugins"
     _package(root, "1.0.0", "v1")
     work = root / "profiles" / "work"
@@ -98,7 +98,7 @@ def test_a_refused_update_of_a_picked_copy_keeps_it_and_says_so(tmp_path):
 def test_an_update_that_keeps_plugin_js_mtime_runs_the_new_js_not_a_relabelled_copy(tmp_path):
     # An update whose plugin.js lands with its old mtime (an archive extracted with its own
     # timestamps, ``cp -p``, a same-tick rewrite) must not leave the old JS under the new version.
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     app_root = root / "desktop-plugins"
     _package(root, "1.0.0", "v1")
     entry = root / "plugins" / "xpanel" / "desktop" / "plugin.js"

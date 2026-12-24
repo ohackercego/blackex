@@ -1,9 +1,9 @@
 """Regression guard for #98790 — profile isolation in cron status.
 
-Issue #98790: `hermes cron status` in profile B reports profile A's gateway
+Issue #98790: `blackex cron status` in profile B reports profile A's gateway
 PID as proof that B's jobs will fire. Root causes:
 
-1. systemd branch of ``_get_service_pids()`` returns every hermes-gateway*
+1. systemd branch of ``_get_service_pids()`` returns every blackex-gateway*
    unit's MainPID even when ``all_profiles=False``, contradicting its
    docstring («Default-scope callers keep seeing only the current profile's
    service») and ``find_gateway_pids()``'s contract.
@@ -29,35 +29,35 @@ class TestGetServicePidsProfileScope:
     """systemd branch must honor ``all_profiles`` and filter by profile."""
 
     def test_default_scope_filters_current_profile_systemd_unit(self, monkeypatch):
-        from hermes_cli import gateway as gateway_mod
+        from blackex_cli import gateway as gateway_mod
 
         def _run_side_effect(args, **kwargs):
             cmd_str = " ".join(str(a) for a in args)
             if "list-units" in cmd_str:
                 # systemctl now filters: return only the unit that matches the pattern
-                if "hermes-gateway-jarvis" in cmd_str:
-                    stdout = "hermes-gateway-jarvis.service loaded active running\n"
-                elif "hermes-gateway-coder" in cmd_str:
-                    stdout = "hermes-gateway-coder.service loaded active running\n"
-                elif "hermes-gateway*" in cmd_str:
+                if "blackex-gateway-jarvis" in cmd_str:
+                    stdout = "blackex-gateway-jarvis.service loaded active running\n"
+                elif "blackex-gateway-coder" in cmd_str:
+                    stdout = "blackex-gateway-coder.service loaded active running\n"
+                elif "blackex-gateway*" in cmd_str:
                     stdout = (
-                        "hermes-gateway-jarvis.service loaded active running\n"
-                        "hermes-gateway-coder.service loaded active running\n"
+                        "blackex-gateway-jarvis.service loaded active running\n"
+                        "blackex-gateway-coder.service loaded active running\n"
                     )
                 else:
                     stdout = ""
                 return MagicMock(returncode=0, stdout=stdout, stderr="")
             if "show" in cmd_str and "MainPID" in cmd_str:
-                if "hermes-gateway-jarvis" in cmd_str:
+                if "blackex-gateway-jarvis" in cmd_str:
                     return MagicMock(returncode=0, stdout="123\n", stderr="")
-                elif "hermes-gateway-coder" in cmd_str:
+                elif "blackex-gateway-coder" in cmd_str:
                     return MagicMock(returncode=0, stdout="456\n", stderr="")
             return MagicMock(returncode=0, stdout="", stderr="")
 
         with (
-            patch("hermes_cli.gateway.is_macos", return_value=False),
-            patch("hermes_cli.gateway.supports_systemd_services", return_value=True),
-            patch("hermes_cli.gateway.get_service_name", return_value="hermes-gateway-jarvis"),
+            patch("blackex_cli.gateway.is_macos", return_value=False),
+            patch("blackex_cli.gateway.supports_systemd_services", return_value=True),
+            patch("blackex_cli.gateway.get_service_name", return_value="blackex-gateway-jarvis"),
             patch("subprocess.run", side_effect=_run_side_effect),
         ):
             pids = gateway_mod._get_service_pids()
@@ -65,7 +65,7 @@ class TestGetServicePidsProfileScope:
         assert pids == {123}, "default scope must filter to current profile's unit"
 
     def test_all_profiles_true_enumerates_fleet(self, monkeypatch):
-        from hermes_cli import gateway as gateway_mod
+        from blackex_cli import gateway as gateway_mod
 
         def _run_side_effect(args, **kwargs):
             cmd_str = " ".join(str(a) for a in (args[:4] if args else []))
@@ -73,22 +73,22 @@ class TestGetServicePidsProfileScope:
                 return MagicMock(
                     returncode=0,
                     stdout=(
-                        "hermes-gateway.service loaded active running\n"
-                        "hermes-gateway-profile-b.service loaded active running\n"
+                        "blackex-gateway.service loaded active running\n"
+                        "blackex-gateway-profile-b.service loaded active running\n"
                     ),
                     stderr="",
                 )
             if "show" in cmd_str and "MainPID" in cmd_str:
-                if "hermes-gateway.service" in " ".join(args):
+                if "blackex-gateway.service" in " ".join(args):
                     return MagicMock(returncode=0, stdout="111\n", stderr="")
-                elif "hermes-gateway-profile-b.service" in " ".join(args):
+                elif "blackex-gateway-profile-b.service" in " ".join(args):
                     return MagicMock(returncode=0, stdout="222\n", stderr="")
             return MagicMock(returncode=0, stdout="", stderr="")
 
         with (
-            patch("hermes_cli.gateway.is_macos", return_value=False),
-            patch("hermes_cli.gateway.supports_systemd_services", return_value=True),
-            patch("hermes_cli.gateway.get_service_name", return_value="hermes-gateway"),
+            patch("blackex_cli.gateway.is_macos", return_value=False),
+            patch("blackex_cli.gateway.supports_systemd_services", return_value=True),
+            patch("blackex_cli.gateway.get_service_name", return_value="blackex-gateway"),
             patch("subprocess.run", side_effect=_run_side_effect),
         ):
             pids = gateway_mod._get_service_pids(all_profiles=True)

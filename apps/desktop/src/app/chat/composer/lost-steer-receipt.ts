@@ -1,4 +1,4 @@
-import { jsonRpcErrorReason, type PromptReceiptResult } from '@hermes/shared'
+import { jsonRpcErrorReason, type PromptReceiptResult } from '@blackex/shared'
 
 import type { GatewayRequest } from '@/app/session/hooks/use-prompt-actions/utils'
 import { $queuedPromptsBySession } from '@/store/composer-queue'

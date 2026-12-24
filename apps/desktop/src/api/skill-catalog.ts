@@ -11,7 +11,7 @@ export interface ProviderSearchPage {
 
 /** Capture both routing pins before any asynchronous work. */
 export function catalogRequest<T>(profile: ProfileScope, path: string, body?: unknown): Promise<T> {
-  return window.hermesDesktop.api<T>({
+  return window.blackexDesktop.api<T>({
     ...capabilityScoped(profile),
     path: `/api/skills/hub/${path}`,
     timeoutMs: 65_000,

@@ -6,8 +6,8 @@ import shutil
 import subprocess
 
 import pytest
-from hermes_cli import main_tui_launch
-from tests.hermes_cli.test_source_build import source_checkout, source_products, _events
+from blackex_cli import main_tui_launch
+from tests.blackex_cli.test_source_build import source_checkout, source_products, _events
 
 
 def _touch_tui_entry(root: Path) -> None:
@@ -30,11 +30,11 @@ def test_unreceipted_bundle_is_stale_even_when_newer(tmp_path: Path) -> None:
 
 @pytest.fixture
 def tui_source(source_products, monkeypatch):
-    monkeypatch.delenv("HERMES_TUI_DIR", raising=False)
-    monkeypatch.delenv("HERMES_TUI_FORCE_BUILD", raising=False)
+    monkeypatch.delenv("BLACKEX_TUI_DIR", raising=False)
+    monkeypatch.delenv("BLACKEX_TUI_FORCE_BUILD", raising=False)
     monkeypatch.delenv("TERMUX_VERSION", raising=False)
     monkeypatch.setenv("PREFIX", "/usr")
-    monkeypatch.setenv("HERMES_NODE", shutil.which("node"))
+    monkeypatch.setenv("BLACKEX_NODE", shutil.which("node"))
     monkeypatch.setattr(main_tui_launch, "_find_bundled_tui", lambda: None)
     return source_products
 
@@ -80,7 +80,7 @@ def test_source_launch_ignores_an_npm_retry_count_pnpm_ignores(tui_source, monke
     import os
 
     root, _ = tui_source
-    npmrc = Path(os.environ["HERMES_HOME"]) / "npmrc"
+    npmrc = Path(os.environ["BLACKEX_HOME"]) / "npmrc"
     npmrc.write_text(npmrc.read_text(encoding="utf-8") + "fetch-retries=5\n", encoding="utf-8")
     monkeypatch.setenv("npm_config_fetch_retries", "5")
     main_tui_launch._make_tui_argv(root / "ui-tui", tui_dev=False)
@@ -103,7 +103,7 @@ def test_failed_dependency_preparation_launches_the_previous_build(tui_source, m
     installs are disabled; offline, the registry is unreachable) still starts the previous bundle,
     and hands the caller the warning to show again after the TUI's screen clear."""
     root, _ = tui_source
-    monkeypatch.setenv("HERMES_DISABLE_LAZY_INSTALLS", "1")
+    monkeypatch.setenv("BLACKEX_DISABLE_LAZY_INSTALLS", "1")
     with pytest.raises(subprocess.CalledProcessError):
         main_tui_launch._make_tui_argv(root / "ui-tui", tui_dev=False)
     _touch_tui_entry(root / "ui-tui")
@@ -112,12 +112,12 @@ def test_failed_dependency_preparation_launches_the_previous_build(tui_source, m
     assert argv[-1] == str(root / "ui-tui/dist/entry.js")
     assert subprocess.run(argv, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip() == "tui"
     assert "previous TUI build was started" in capsys.readouterr().err
-    assert len(notices) == 1 and "hermes update" in notices[0]
+    assert len(notices) == 1 and "blackex update" in notices[0]
     assert _events(root) == []
     # --dev runs the sources, and a forced build asks for them: both need the dependencies.
     with pytest.raises(subprocess.CalledProcessError):
         main_tui_launch._make_tui_argv(root / "ui-tui", tui_dev=True)
-    monkeypatch.setenv("HERMES_TUI_FORCE_BUILD", "1")
+    monkeypatch.setenv("BLACKEX_TUI_FORCE_BUILD", "1")
     with pytest.raises(subprocess.CalledProcessError):
         main_tui_launch._make_tui_argv(root / "ui-tui", tui_dev=False)
 
@@ -125,7 +125,7 @@ def test_failed_dependency_preparation_launches_the_previous_build(tui_source, m
 @pytest.mark.platforms("posix")
 def test_fallback_names_a_refusal_that_printed_nothing(tui_source, monkeypatch, capsys, caplog):
     """PM refusing to fetch pnpm raises before any command prints: the fallback names that cause."""
-    from hermes_cli import source_build
+    from blackex_cli import source_build
 
     root, _ = tui_source
     _touch_tui_entry(root / "ui-tui")
@@ -144,7 +144,7 @@ _TUI_CLEAR = "\\x1b[2J\\x1b[H\\x1b[3J"
 _FALLBACK_LAUNCH = f"""
 import fcntl, sys, termios
 fcntl.ioctl(0, termios.TIOCSCTTY, 0)  # this new session's controlling terminal, as a shell has
-from hermes_cli import main_tui_launch
+from blackex_cli import main_tui_launch
 def argv(tui_dir, tui_dev, notices=None):
     print("fallback notice", file=sys.stderr)
     if notices is not None:
@@ -209,7 +209,7 @@ def test_fallback_notice_survives_the_tui_screen_clear(monkeypatch):
     again once the TUI exits, below whatever it drew."""
     import sys
 
-    monkeypatch.setenv("HERMES_PYTHON", sys.executable)
+    monkeypatch.setenv("BLACKEX_PYTHON", sys.executable)
     terminal = _Terminal(60)
     try:
         terminal.read_until(b"Press Enter")
@@ -232,7 +232,7 @@ def test_fallback_notice_never_holds_an_unwatched_launch(monkeypatch, tmp_path, 
     prompt goes) is redirected starts it at once. The warning still follows the TUI's output."""
     import sys
 
-    monkeypatch.setenv("HERMES_PYTHON", sys.executable)
+    monkeypatch.setenv("BLACKEX_PYTHON", sys.executable)
     log = tmp_path / "stderr.log"
     with log.open("wb") as stderr:
         terminal = _Terminal(2 if case == "nobody answers" else 60, background=case == "background job",
@@ -263,7 +263,7 @@ def test_fallback_notice_never_holds_an_unwatched_launch(monkeypatch, tmp_path, 
 def test_fresh_bundle_does_not_prepare_or_compile(tui_source, monkeypatch, termux):
     root, acquired = tui_source
     _touch_tui_entry(root / "ui-tui")
-    from tests.hermes_cli.test_source_build import stamp_product
+    from tests.blackex_cli.test_source_build import stamp_product
     stamp_product(root, "tui", root / "ui-tui/dist")
     if termux:
         monkeypatch.setenv("TERMUX_VERSION", "test")
@@ -278,8 +278,8 @@ def test_prebuilt_bundle_launch_does_not_touch_missing_source(tmp_path, monkeypa
     bundled = tmp_path / "bundle/entry.js"
     bundled.parent.mkdir()
     bundled.write_text("console.log('prebuilt')")
-    monkeypatch.delenv("HERMES_TUI_DIR", raising=False)
-    monkeypatch.setenv("HERMES_NODE", shutil.which("node"))
+    monkeypatch.delenv("BLACKEX_TUI_DIR", raising=False)
+    monkeypatch.setenv("BLACKEX_NODE", shutil.which("node"))
     monkeypatch.setattr(main_tui_launch, "_find_bundled_tui", lambda: bundled)
     argv, cwd = main_tui_launch._make_tui_argv(tmp_path / "missing-source", tui_dev=False)
     result = subprocess.run(argv, cwd=cwd, check=True, capture_output=True, text=True)
@@ -291,14 +291,14 @@ def test_prebuilt_bundle_launch_does_not_touch_missing_source(tmp_path, monkeypa
 @pytest.mark.parametrize("local_tsx", [False, True])
 def test_dev_launch_builds_ink_before_running_source(tui_source, local_tsx):
     root, acquired = tui_source
-    ink = root / "ui-tui/packages/hermes-ink"
+    ink = root / "ui-tui/packages/blackex-ink"
     ink.mkdir(parents=True)
     (ink / "package.json").write_text(json.dumps({
         "name": "fixture-ink", "version": "1.0.0", "scripts": {"build": "node build.mjs"},
     }))
     (ink / "build.mjs").write_text("import { writeFileSync } from 'node:fs'; writeFileSync('built', 'ink');")
     workspace = root / "pnpm-workspace.yaml"
-    workspace.write_text(workspace.read_text() + "  - ui-tui/packages/hermes-ink\n")
+    workspace.write_text(workspace.read_text() + "  - ui-tui/packages/blackex-ink\n")
     subprocess.run([shutil.which("pnpm"), "install", "--lockfile-only", "--ignore-scripts", "--offline"], cwd=root, check=True,
                    env={**os.environ, **{f"pnpm_config_{name}_dir": str(root.parent / "pnpm" / name)
                                          for name in ("store", "cache", "state")}})
@@ -325,7 +325,7 @@ def test_runtime_node_comes_from_pm_without_legacy_repair(tmp_path, monkeypatch)
     managed = tmp_path / "bin/node"
     managed.parent.mkdir()
     managed.symlink_to(node)
-    monkeypatch.delenv("HERMES_NODE", raising=False)
+    monkeypatch.delenv("BLACKEX_NODE", raising=False)
     acquired = []
 
     def acquire(name):
@@ -339,7 +339,7 @@ def test_runtime_node_comes_from_pm_without_legacy_repair(tmp_path, monkeypatch)
 
 @pytest.mark.platforms("linux")
 def test_tui_rebuild_preserves_the_prepared_desktop_and_web_union(tui_source):
-    from hermes_cli.source_build import build_update_products
+    from blackex_cli.source_build import build_update_products
 
     root, acquired = tui_source
     build_update_products(root, desktop=True)

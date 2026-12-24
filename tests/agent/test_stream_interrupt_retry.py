@@ -123,8 +123,8 @@ class TestStreamInterruptBeforeRetry:
             _make_tool_call_delta,
         )
 
-        monkeypatch.setenv("HERMES_STREAM_STALE_TIMEOUT", "0.05")
-        monkeypatch.setenv("HERMES_STREAM_RETRIES", "1")
+        monkeypatch.setenv("BLACKEX_STREAM_STALE_TIMEOUT", "0.05")
+        monkeypatch.setenv("BLACKEX_STREAM_RETRIES", "1")
 
         class LateChunkAfterStaleStream:
             response = SimpleNamespace(headers={})

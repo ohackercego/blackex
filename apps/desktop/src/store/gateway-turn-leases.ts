@@ -1,4 +1,4 @@
-import { registryBackendScopeKey } from '@hermes/shared'
+import { registryBackendScopeKey } from '@blackex/shared'
 
 import { gatewayState } from './gateway-registry-state'
 import { isPrimaryRegistryRoute } from './gateway-shared-route'

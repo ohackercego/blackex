@@ -4,14 +4,14 @@
 malformed plists are skipped, but ``plistlib.load`` propagates
 ``xml.parsers.expat.ExpatError`` (which is NOT a ``ValueError`` subclass) for
 XML that is not well-formed, so one hand-edited LaunchAgent plist aborted the
-whole ``hermes update`` post-pull cleanup instead of being skipped.
+whole ``blackex update`` post-pull cleanup instead of being skipped.
 """
 import os
 from unittest import mock
 
 import pytest
 
-from hermes_cli import main_dashboard
+from blackex_cli import main_dashboard
 
 # ``_loaded_launchd_backend_jobs`` reads ``sys.platform`` directly (no host seam), so
 # the scan runs only on a real macOS host — never by faking the platform.
@@ -25,15 +25,15 @@ MALFORMED_PLIST = (
     '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n'
     "  <key>Label</key>\n  <string>com.example.bad</string>\n"
     "  <key>ProgramArguments</key>\n  <array>\n"
-    "    <string>/usr/local/bin/hermes</string>\n    <string>&&</string>\n"
+    "    <string>/usr/local/bin/blackex</string>\n    <string>&&</string>\n"
     "  </array>\n</dict>\n</plist>\n"
 )
 
 GOOD_PLIST = (
     '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n'
-    "  <key>Label</key>\n  <string>ai.hermes.dashboard.test</string>\n"
+    "  <key>Label</key>\n  <string>ai.blackex.dashboard.test</string>\n"
     "  <key>ProgramArguments</key>\n  <array>\n"
-    "    <string>/usr/local/bin/hermes</string>\n    <string>dashboard</string>\n"
+    "    <string>/usr/local/bin/blackex</string>\n    <string>dashboard</string>\n"
     "    <string>--port</string>\n    <string>9119</string>\n"
     "  </array>\n</dict>\n</plist>\n"
 )
@@ -41,18 +41,18 @@ GOOD_PLIST = (
 
 def test_malformed_sibling_does_not_hide_the_good_job(tmp_path):
     (tmp_path / "com.example.bad.plist").write_text(MALFORMED_PLIST, encoding="utf-8")
-    (tmp_path / "ai.hermes.dashboard.test.plist").write_text(GOOD_PLIST, encoding="utf-8")
+    (tmp_path / "ai.blackex.dashboard.test.plist").write_text(GOOD_PLIST, encoding="utf-8")
     with mock.patch(
-        "hermes_cli.gateway._launchd_print_service_pid", return_value=(True, 4321)
+        "blackex_cli.gateway._launchd_print_service_pid", return_value=(True, 4321)
     ) as probe:
         jobs = main_dashboard._loaded_launchd_backend_jobs([("agent", tmp_path)])
     assert jobs == [
         (
             f"gui/{os.getuid()}",  # windows-footgun: ok — platforms("macos") file
-            "ai.hermes.dashboard.test",
-            ["/usr/local/bin/hermes", "dashboard", "--port", "9119"],
+            "ai.blackex.dashboard.test",
+            ["/usr/local/bin/blackex", "dashboard", "--port", "9119"],
             4321,
         )
     ]
     # Only the well-formed label was probed against launchd.
-    assert [c.args[1] for c in probe.call_args_list] == ["ai.hermes.dashboard.test"]
+    assert [c.args[1] for c in probe.call_args_list] == ["ai.blackex.dashboard.test"]

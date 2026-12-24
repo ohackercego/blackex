@@ -20,10 +20,10 @@ from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 
-from hermes_cli import gateway_connections as store
-from hermes_cli import gateway_connections_oauth as oauth
-from hermes_cli import gateway_connections_ssh as ssh
-from hermes_cli.oauth_callback_page import CALLBACK_SECURITY_HEADERS, render_oauth_callback_page
+from blackex_cli import gateway_connections as store
+from blackex_cli import gateway_connections_oauth as oauth
+from blackex_cli import gateway_connections_ssh as ssh
+from blackex_cli.oauth_callback_page import CALLBACK_SECURITY_HEADERS, render_oauth_callback_page
 
 router = APIRouter()
 
@@ -112,14 +112,14 @@ async def oauth_callback(code: str = "", state: str = "", error: str = "", error
             store.ConnectionStoreBusy):
         page = render_oauth_callback_page(
             heading="Sign-in failed.",
-            subtitle="Return to Hermes Agent and try signing in again.",
+            subtitle="Return to Blackex Agent and try signing in again.",
             status="error",
             pill="Gateway connection",
         )
         return HTMLResponse(page, status_code=400, headers=CALLBACK_SECURITY_HEADERS)
     page = render_oauth_callback_page(
         heading="Signed in.",
-        subtitle="You can close this tab and return to Hermes Agent.",
+        subtitle="You can close this tab and return to Blackex Agent.",
         status="success",
         pill="Gateway connection",
     )

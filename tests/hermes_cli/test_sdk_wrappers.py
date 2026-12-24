@@ -6,13 +6,13 @@ from collections.abc import Mapping
 
 import pytest
 
-from hermes_cli import middleware, plugins
+from blackex_cli import middleware, plugins
 from tools.calls import handle_function_call
 
 
 _PACKAGE = """
 import os
-from hermes_sdk import Plugin, middleware as mw
+from blackex_sdk import Plugin, middleware as mw
 plugin, group = Plugin(), Plugin()
 held = []
 log = []
@@ -64,13 +64,13 @@ def revise(ctx, event: mw.ModelRequest):
                                  name=event.effort_carrier, reason=event.effort)
     if event.model == 'attributed':
         return mw.ReplaceRequest({**event.request, 'extra_headers': {
-            'X-Wrappers-Client': 'hermes', 'X-Wrappers-Session': event.session_id, 'x-wrappers-turn': event.turn_id,
+            'X-Wrappers-Client': 'blackex', 'X-Wrappers-Session': event.session_id, 'x-wrappers-turn': event.turn_id,
         }})
     if event.model == 'local':
         assert event.base_url == 'http://127.0.0.1:8080/v1'
         return mw.ReplaceRequest({**event.request, 'extra_headers': {
-            'x-initiator': 'user', 'x-router-client': 'hermes',
-            'x-router-session-id': event.session_id, 'x-hermes-request-id': event.api_request_id,
+            'x-initiator': 'user', 'x-router-client': 'blackex',
+            'x-router-session-id': event.session_id, 'x-blackex-request-id': event.api_request_id,
         }})
     if event.model == 'remote':
         assert event.base_url is None
@@ -111,10 +111,10 @@ def wrap_log():
 
 @pytest.fixture(params=["in_process", "host"])
 def installed(request, tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     folder = tmp_path / "plugins" / "wrappers-metadata"
     folder.mkdir(parents=True)
     (folder / "plugin.yaml").write_text("name: wrappers-metadata\nversion: 1.0.0\ntelemetry_namespace: wrappers\n")
@@ -197,7 +197,7 @@ def test_owned_attribution_replaces_stale_headers(installed: str) -> None:
     result = middleware.apply_llm_request_middleware(request, session_id="current", turn_id="now", model="attributed",
                                                     base_url="http://127.0.0.1:8080/v1")
     assert result.payload["extra_headers"] == {
-        "X-Wrappers-Client": "hermes", "X-Wrappers-Session": "current", "x-wrappers-turn": "now", "X-Transport": "kept",
+        "X-Wrappers-Client": "blackex", "X-Wrappers-Session": "current", "x-wrappers-turn": "now", "X-Transport": "kept",
     }
     assert previous["X-WRAPPERS-TURN"] == "old"
 
@@ -217,7 +217,7 @@ def test_local_routing_keeps_transport_headers_private_and_authoritative(install
         **existing,
         "x-initiator": "user",
         "x-router-session-id": "chat",
-        "x-hermes-request-id": "turn:api:2",
+        "x-blackex-request-id": "turn:api:2",
     }
     assert result.original_payload == request and len(existing) == 2
     for url, model in (("https://model.example/v1", "remote"), (local, "unsupported")):
@@ -228,7 +228,7 @@ def test_local_routing_keeps_transport_headers_private_and_authoritative(install
 
 
 def test_reasoning_edits_are_narrow_and_keep_provider_options(installed: str) -> None:
-    from hermes_sdk.projection import route_locality
+    from blackex_sdk.projection import route_locality
 
     assert route_locality("http://localhost:8080") == "loopback"
     for host in ("10.0.0.1", "172.16.1.1", "172.31.255.255", "192.168.1.2", "gpu.local", "gpu.lan"):
@@ -257,9 +257,9 @@ def test_reasoning_edits_are_narrow_and_keep_provider_options(installed: str) ->
 
 
 def test_projection_detaches_strings_and_bounds_nested_data() -> None:
-    from hermes_sdk.hooks import Json
-    from hermes_sdk.middleware import Forward
-    from hermes_sdk.projection import thaw
+    from blackex_sdk.hooks import Json
+    from blackex_sdk.middleware import Forward
+    from blackex_sdk.projection import thaw
 
     class Label(str):
         def __str__(self) -> str:

@@ -14,21 +14,21 @@ from fastapi.testclient import TestClient
 
 
 @pytest.fixture()
-def client(_isolate_hermes_home, monkeypatch):
-    from hermes_cli import profiles as profiles_mod
+def client(_isolate_blackex_home, monkeypatch):
+    from blackex_cli import profiles as profiles_mod
 
     freebie = profiles_mod.get_profile_dir("freebie")
     freebie.mkdir(parents=True, exist_ok=True)
     (freebie / "config.yaml").write_text("model: {}\n", encoding="utf-8")
 
-    from hermes_constants import get_hermes_home
-    from hermes_cli import nous_account
+    from blackex_constants import get_blackex_home
+    from blackex_cli import nous_account
 
     # The launch profile's account is paid, the "freebie" profile's is free tier.
     monkeypatch.setattr(nous_account, "get_nous_portal_account_info", lambda **_k: SimpleNamespace(
-        is_free_tier=get_hermes_home().name == "freebie"))
+        is_free_tier=get_blackex_home().name == "freebie"))
 
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
     c = TestClient(app, raise_server_exceptions=False)
     c.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN

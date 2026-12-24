@@ -110,7 +110,7 @@ interface LoginCache { load(url: string): NativeTokenSet | null }
 export function windowLogins(cache: LoginCache) {
   const windows = new WeakMap<Sender, RemoteLogins>()
   return (sender: Sender) => {
-    const logins = windows.get(sender) ?? new RemoteLogins(id => sender.send('hermes:remote-logout', id), cache)
+    const logins = windows.get(sender) ?? new RemoteLogins(id => sender.send('blackex:remote-logout', id), cache)
     windows.set(sender, logins)
     return logins
   }

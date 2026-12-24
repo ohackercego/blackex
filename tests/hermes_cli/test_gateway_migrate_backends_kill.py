@@ -1,6 +1,6 @@
 """A real migration process SIGKILLed right after it renamed config.yaml or .env into place, then recovered.
 
-The real ``hermes`` entry point runs in its own process (``backend_migration_race_host``: the engine tests'
+The real ``blackex`` entry point runs in its own process (``backend_migration_race_host``: the engine tests'
 fake service manager, process table and network; the home's files, the manifest and the staged copies are
 real and written by the real writers). The test pause sits in that test module, right after the rename.
 The next run's recovery must either put the file back to its backup's bytes or end incomplete (exit 5) with
@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from tests.hermes_cli.backend_migration_race_host import MODULE
+from blackex_cli import gateway_migrate_backends_apply as engine
+from tests.blackex_cli.backend_migration_race_host import MODULE
 from tests.waiting import wait_until
 
 pytestmark = pytest.mark.platforms("linux", "macos")  # SIGKILL
@@ -29,14 +29,14 @@ _APPLY = ["gateway", "migrate", "--backends", "--apply", "--yes"]
 
 @pytest.fixture
 def scratch(tmp_path, monkeypatch):
-    home, race_dir = tmp_path / "hermes-home", tmp_path / "race"
+    home, race_dir = tmp_path / "blackex-home", tmp_path / "race"
     (home / "logs").mkdir(parents=True)
     race_dir.mkdir()
     (home / "config.yaml").write_text("model:\n  default: fake-model\n", encoding="utf-8")
     (home / ".env").write_text("OPENAI_API_KEY=***\n", encoding="utf-8")
     os.chmod(home / ".env", 0o600)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    env = {**os.environ, "HERMES_HOME": str(home), "RACE_DIR": str(race_dir), "PYTHONPATH": str(_REPO)}
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    env = {**os.environ, "BLACKEX_HOME": str(home), "RACE_DIR": str(race_dir), "PYTHONPATH": str(_REPO)}
     yield home, race_dir, env
     (race_dir / "release").write_text("", encoding="utf-8")  # never leave a paused run behind
 
@@ -80,8 +80,8 @@ def test_a_run_killed_right_after_a_rename_never_recovers_as_rolled_back_with_th
     assert step in out
 
 
-_LAUNCHD = {"supervisor": "launchd", "scope": "gui/501", "unit": "local.hermes-dashboard",
-            "unit_path": "/Users/u/Library/LaunchAgents/local.hermes-dashboard.plist"}
+_LAUNCHD = {"supervisor": "launchd", "scope": "gui/501", "unit": "local.blackex-dashboard",
+            "unit_path": "/Users/u/Library/LaunchAgents/local.blackex-dashboard.plist"}
 
 
 @pytest.mark.parametrize("supervisor", ["systemd", "launchd"])
@@ -115,7 +115,7 @@ def test_a_run_killed_while_a_copy_is_staged_leaves_it_only_in_the_guarded_folde
     """Killed between the staged write and its rename: the copy holding the migration's writes (for .env, the
     new password) is in ``backend_migration/``, which the Files routes refuse, never directly in the home. The
     next run's recovery removes it and the run after that migrates."""
-    from tests.hermes_cli.test_web_server_files import _client_with_app_state, _close_client, _restore_app_state
+    from tests.blackex_cli.test_web_server_files import _client_with_app_state, _close_client, _restore_app_state
     home, race_dir, env = scratch
     before = {n: (home / n).read_bytes() for n in ("config.yaml", ".env")}
 
@@ -124,9 +124,9 @@ def test_a_run_killed_while_a_copy_is_staged_leaves_it_only_in_the_guarded_folde
         assert {n: (home / n).read_bytes() for n in before} == before, first
     assert list(home.glob("*.migrate")) == [] and list(home.glob(".*.migrate")) == [], sorted(os.listdir(home))
     (leftover,) = (home / "backend_migration").glob("*.migrate")
-    assert name != ".env" or b"HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in leftover.read_bytes()
+    assert name != ".env" or b"BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in leftover.read_bytes()
 
-    monkeypatch.setenv("HERMES_DASHBOARD_FILES_ROOT", str(home.parent))
+    monkeypatch.setenv("BLACKEX_DASHBOARD_FILES_ROOT", str(home.parent))
     (home / "notes.txt").write_text("ordinary\n", encoding="utf-8")
     client, prev_auth_required, prev_bound_host = _client_with_app_state()
     try:

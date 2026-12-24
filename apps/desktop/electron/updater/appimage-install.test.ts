@@ -68,7 +68,7 @@ afterEach((): void => {
 function app(): AppAdapter {
   return {
     version: '0.99.0',
-    name: 'Hermes',
+    name: 'Blackex',
     isPackaged: true,
     appUpdateConfigPath: path.join(dir, 'app-update.yml'),
     userDataPath: dir,
@@ -128,25 +128,25 @@ function crossDevice(): void {
   })
 }
 
-it('replaces an unversioned AppImage in place and relaunches it through Hermes, not a direct spawn', () => {
-  const { old, installed, relaunch, errors } = install('Hermes.AppImage', 'Hermes-0.99.1-linux-arm64.AppImage')
+it('replaces an unversioned AppImage in place and relaunches it through Blackex, not a direct spawn', () => {
+  const { old, installed, relaunch, errors } = install('Blackex.AppImage', 'Blackex-0.99.1-linux-arm64.AppImage')
   expect(errors).toEqual([])
   expect(installed).toBe(true)
   expect(fs.readFileSync(old, 'utf8')).toBe('new build')
   expect(relaunch).toHaveBeenCalledWith(
     old,
     expect.objectContaining({ APPIMAGE_SILENT_INSTALL: 'true' }),
-    expect.objectContaining({ current: old, backup: expect.stringContaining('.hermes-rollback-') })
+    expect.objectContaining({ current: old, backup: expect.stringContaining('.blackex-rollback-') })
   )
 })
 
 it('relaunches the new file when a versioned AppImage takes the new name', () => {
   const { old, installed, relaunch } = install(
-    'Hermes-0.99.0-linux-arm64.AppImage',
-    'Hermes-0.99.1-linux-arm64.AppImage'
+    'Blackex-0.99.0-linux-arm64.AppImage',
+    'Blackex-0.99.1-linux-arm64.AppImage'
   )
 
-  const renamed: string = path.join(path.dirname(old), 'Hermes-0.99.1-linux-arm64.AppImage')
+  const renamed: string = path.join(path.dirname(old), 'Blackex-0.99.1-linux-arm64.AppImage')
   expect(installed).toBe(true)
   expect(fs.existsSync(old)).toBe(false)
   expect(fs.readFileSync(renamed, 'utf8')).toBe('new build')
@@ -158,7 +158,7 @@ it('relaunches the new file when a versioned AppImage takes the new name', () =>
 })
 
 it('installs over an APPIMAGE path spelled with ./ that already has the download name', () => {
-  const name = 'Hermes-0.99.1-linux-arm64.AppImage'
+  const name = 'Blackex-0.99.1-linux-arm64.AppImage'
   const { old, installed, relaunch, errors } = install(name, name, 'dotted-path')
 
   expect(errors).toEqual([])
@@ -174,8 +174,8 @@ it('installs over an APPIMAGE path spelled with ./ that already has the download
 
 it('keeps the previous AppImage when the cached download disappears before install', () => {
   const { old, installed, relaunch, errors } = install(
-    'Hermes.AppImage',
-    'Hermes-0.99.1-linux-arm64.AppImage',
+    'Blackex.AppImage',
+    'Blackex-0.99.1-linux-arm64.AppImage',
     'missing-download'
   )
 
@@ -187,8 +187,8 @@ it('keeps the previous AppImage when the cached download disappears before insta
 })
 
 it('keeps the previous AppImage when replacing the destination fails with the download present', () => {
-  const oldName = 'Hermes-0.99.0-linux-arm64.AppImage'
-  const newName = 'Hermes-0.99.1-linux-arm64.AppImage'
+  const oldName = 'Blackex-0.99.0-linux-arm64.AppImage'
+  const newName = 'Blackex-0.99.1-linux-arm64.AppImage'
   const { old, downloaded, installed, relaunch, errors } = install(oldName, newName, 'blocked-destination')
 
   expect(installed).toBe(false)
@@ -204,8 +204,8 @@ it('copies a download from another filesystem beside the AppImage, then swaps it
   crossDevice()
 
   const { old, downloaded, installed, relaunch, errors } = install(
-    'Hermes.AppImage',
-    'Hermes-0.99.1-linux-arm64.AppImage'
+    'Blackex.AppImage',
+    'Blackex-0.99.1-linux-arm64.AppImage'
   )
 
   expect(errors).toEqual([])
@@ -213,11 +213,11 @@ it('copies a download from another filesystem beside the AppImage, then swaps it
   expect(fs.readFileSync(old, 'utf8')).toBe('new build')
   expect(fs.statSync(old).mode & 0o111).toBe(0o111)
   expect(fs.existsSync(downloaded)).toBe(false)
-  expect(fs.readdirSync(path.dirname(old))).toEqual(['Hermes.AppImage'])
+  expect(fs.readdirSync(path.dirname(old))).toEqual(['Blackex.AppImage'])
   expect(relaunch).toHaveBeenCalledWith(
     old,
     expect.any(Object),
-    expect.objectContaining({ current: old, backup: expect.stringContaining('.hermes-rollback-') })
+    expect.objectContaining({ current: old, backup: expect.stringContaining('.blackex-rollback-') })
   )
 })
 
@@ -229,8 +229,8 @@ it('keeps the AppImage whole when the disk fills while copying from another file
   })
 
   const { old, downloaded, installed, relaunch, errors } = install(
-    'Hermes.AppImage',
-    'Hermes-0.99.1-linux-arm64.AppImage'
+    'Blackex.AppImage',
+    'Blackex-0.99.1-linux-arm64.AppImage'
   )
 
   expect(installed).toBe(false)
@@ -238,13 +238,13 @@ it('keeps the AppImage whole when the disk fills while copying from another file
   expect(relaunch).not.toHaveBeenCalled()
   expect(fs.readFileSync(old, 'utf8')).toBe('old build')
   expect(fs.readFileSync(downloaded, 'utf8')).toBe('new build')
-  expect(fs.readdirSync(path.dirname(old))).toEqual(['Hermes.AppImage'])
+  expect(fs.readdirSync(path.dirname(old))).toEqual(['Blackex.AppImage'])
 })
 
 it('keeps the AppImage and the download, and no staging copy, when a cross-filesystem swap fails', () => {
   crossDevice()
-  const oldName = 'Hermes-0.99.0-linux-arm64.AppImage'
-  const newName = 'Hermes-0.99.1-linux-arm64.AppImage'
+  const oldName = 'Blackex-0.99.0-linux-arm64.AppImage'
+  const newName = 'Blackex-0.99.1-linux-arm64.AppImage'
   const { old, downloaded, installed, relaunch, errors } = install(oldName, newName, 'blocked-destination')
 
   expect(installed).toBe(false)
@@ -256,8 +256,8 @@ it('keeps the AppImage and the download, and no staging copy, when a cross-files
 })
 
 it('rolls back an unversioned AppImage when relaunch fails after swapping it into place', () => {
-  const old = path.join(dir, 'Applications', 'Hermes.AppImage')
-  const downloaded = path.join(dir, 'pending', 'Hermes-0.99.1-linux-arm64.AppImage')
+  const old = path.join(dir, 'Applications', 'Blackex.AppImage')
+  const downloaded = path.join(dir, 'pending', 'Blackex-0.99.1-linux-arm64.AppImage')
   fs.mkdirSync(path.dirname(old), { recursive: true })
   fs.mkdirSync(path.dirname(downloaded), { recursive: true })
   fs.writeFileSync(old, 'old build', { mode: 0o755 })
@@ -275,12 +275,12 @@ it('rolls back an unversioned AppImage when relaunch fails after swapping it int
   expect(errors).toHaveLength(1)
   expect(fs.readFileSync(old, 'utf8')).toBe('old build')
   expect(fs.statSync(old).mode & 0o111).toBe(0o111)
-  expect(fs.readdirSync(path.dirname(old))).toEqual(['Hermes.AppImage'])
+  expect(fs.readdirSync(path.dirname(old))).toEqual(['Blackex.AppImage'])
 })
 
 it('rolls back a versioned AppImage and suppresses filename-updated when relaunch fails', () => {
-  const oldName = 'Hermes-0.99.0-linux-arm64.AppImage'
-  const newName = 'Hermes-0.99.1-linux-arm64.AppImage'
+  const oldName = 'Blackex-0.99.0-linux-arm64.AppImage'
+  const newName = 'Blackex-0.99.1-linux-arm64.AppImage'
   const old = path.join(dir, 'Applications', oldName)
   const downloaded = path.join(dir, 'pending', newName)
   fs.mkdirSync(path.dirname(old), { recursive: true })
@@ -316,7 +316,7 @@ it.each(['staging', 'download'] as const)(
       const targetStr = String(target)
 
       if (
-        (failTarget === 'staging' && targetStr.includes('.hermes-update-')) ||
+        (failTarget === 'staging' && targetStr.includes('.blackex-update-')) ||
         (failTarget === 'download' && targetStr.startsWith(path.join(dir, 'pending')))
       ) {
         throw new Error(`simulated ${failTarget} cleanup failure`)
@@ -326,8 +326,8 @@ it.each(['staging', 'download'] as const)(
     })
 
     const { old, downloaded, installed, relaunch, errors } = install(
-      'Hermes.AppImage',
-      'Hermes-0.99.1-linux-arm64.AppImage'
+      'Blackex.AppImage',
+      'Blackex-0.99.1-linux-arm64.AppImage'
     )
 
     expect(installed).toBe(false)
@@ -335,15 +335,15 @@ it.each(['staging', 'download'] as const)(
     expect(relaunch).not.toHaveBeenCalled()
     expect(fs.readFileSync(old, 'utf8')).toBe('old build')
     expect(fs.readFileSync(downloaded, 'utf8')).toBe('new build')
-    expect(fs.readdirSync(path.dirname(old)).filter(entry => !entry.startsWith('.hermes-update-'))).toEqual([
-      'Hermes.AppImage'
+    expect(fs.readdirSync(path.dirname(old)).filter(entry => !entry.startsWith('.blackex-update-'))).toEqual([
+      'Blackex.AppImage'
     ])
   }
 )
 
 it('rolls back through relaunchUpdatedAppImage when the relaunch helper fails to start', async () => {
-  const oldName = 'Hermes-0.99.0-linux-arm64.AppImage'
-  const newName = 'Hermes-0.99.1-linux-arm64.AppImage'
+  const oldName = 'Blackex-0.99.0-linux-arm64.AppImage'
+  const newName = 'Blackex-0.99.1-linux-arm64.AppImage'
   const old = path.join(dir, 'Applications', oldName)
   const downloaded = path.join(dir, 'pending', newName)
   fs.mkdirSync(path.dirname(old), { recursive: true })
@@ -359,7 +359,7 @@ it('rolls back through relaunchUpdatedAppImage when the relaunch helper fails to
         target,
         env,
         {
-          argv: ['hermes-desktop'],
+          argv: ['blackex-desktop'],
           execPath: old,
           spawn: () => spawn(missingBin, [], { detached: true, stdio: 'ignore' })
         },
@@ -385,8 +385,8 @@ it('rolls back through relaunchUpdatedAppImage when the relaunch helper fails to
 it.each(['error', 'spawn-exit', 'spawn-sigkill'] as const)(
   'retains rollback backup across spawn and rolls back on %s before handoff',
   outcome => {
-    const oldName = 'Hermes-0.99.0-linux-arm64.AppImage'
-    const newName = 'Hermes-0.99.1-linux-arm64.AppImage'
+    const oldName = 'Blackex-0.99.0-linux-arm64.AppImage'
+    const newName = 'Blackex-0.99.1-linux-arm64.AppImage'
     const old = path.join(dir, 'Applications', oldName)
     const downloaded = path.join(dir, 'pending', newName)
     const dest = path.join(dir, 'Applications', newName)
@@ -406,7 +406,7 @@ it.each(['error', 'spawn-exit', 'spawn-sigkill'] as const)(
 
     expect(updater.install(false, true)).toBe(true)
     expect(renamed).toEqual([])
-    expect(fs.readdirSync(path.dirname(old)).some(entry => entry.includes('.hermes-rollback-'))).toBe(true)
+    expect(fs.readdirSync(path.dirname(old)).some(entry => entry.includes('.blackex-rollback-'))).toBe(true)
 
     if (outcome === 'error') {
       fakeChild.emit('error', new Error('async spawn failure'))
@@ -414,7 +414,7 @@ it.each(['error', 'spawn-exit', 'spawn-sigkill'] as const)(
       fakeChild.emit('spawn')
       expect(errors).toEqual([])
       expect(renamed).toEqual([])
-      expect(fs.readdirSync(path.dirname(old)).some(entry => entry.includes('.hermes-rollback-'))).toBe(true)
+      expect(fs.readdirSync(path.dirname(old)).some(entry => entry.includes('.blackex-rollback-'))).toBe(true)
       expect(fs.readFileSync(dest, 'utf8')).toBe('new build')
 
       if (outcome === 'spawn-exit') {
@@ -438,8 +438,8 @@ it('does not roll back when an async relaunch child exits cleanly or after stdin
     [{ writableEnded: true }, 1]
   ] as const) {
     const sub = path.join(dir, `code-${code}`)
-    const old = path.join(sub, 'Applications', 'Hermes.AppImage')
-    const downloaded = path.join(sub, 'pending', 'Hermes-0.99.1-linux-arm64.AppImage')
+    const old = path.join(sub, 'Applications', 'Blackex.AppImage')
+    const downloaded = path.join(sub, 'pending', 'Blackex-0.99.1-linux-arm64.AppImage')
     fs.mkdirSync(path.dirname(old), { recursive: true })
     fs.mkdirSync(path.dirname(downloaded), { recursive: true })
     fs.writeFileSync(old, 'old build', { mode: 0o755 })
@@ -456,7 +456,7 @@ it('does not roll back when an async relaunch child exits cleanly or after stdin
     fakeChild.emit('exit', code, null)
     expect(errors).toEqual([])
     expect(fs.readFileSync(old, 'utf8')).toBe('new build')
-    expect(fs.readdirSync(path.dirname(old)).some(entry => entry.includes('.hermes-rollback-'))).toBe(true)
+    expect(fs.readdirSync(path.dirname(old)).some(entry => entry.includes('.blackex-rollback-'))).toBe(true)
   }
 })
 
@@ -471,36 +471,36 @@ it.skipIf(process.platform !== 'linux').each([
     const failureCases = [
       {
         sub: "unversioned 'with' $pace",
-        oldName: 'Hermes.AppImage',
-        newName: 'Hermes-0.99.1-linux-arm64.AppImage',
+        oldName: 'Blackex.AppImage',
+        newName: 'Blackex-0.99.1-linux-arm64.AppImage',
         payload: corruptElf,
         chmodAfterSpawn: false
       },
       {
         sub: 'noexec-after-spawn',
-        oldName: 'Hermes.AppImage',
-        newName: 'Hermes-0.99.1-linux-arm64.AppImage',
+        oldName: 'Blackex.AppImage',
+        newName: 'Blackex-0.99.1-linux-arm64.AppImage',
         payload: Buffer.from('#!/bin/sh\necho new\n'),
         chmodAfterSpawn: true
       },
       {
         sub: 'versioned',
-        oldName: 'Hermes-0.99.0-linux-arm64.AppImage',
-        newName: 'Hermes-0.99.1-linux-arm64.AppImage',
+        oldName: 'Blackex-0.99.0-linux-arm64.AppImage',
+        newName: 'Blackex-0.99.1-linux-arm64.AppImage',
         payload: corruptElf,
         chmodAfterSpawn: false
       },
       {
         sub: 'state-compat-refusal',
-        oldName: 'Hermes.AppImage',
-        newName: 'Hermes-0.99.1-linux-arm64.AppImage',
+        oldName: 'Blackex.AppImage',
+        newName: 'Blackex-0.99.1-linux-arm64.AppImage',
         payload: Buffer.from('#!/bin/sh\nexit 4\n'),
         chmodAfterSpawn: false
       },
       {
         sub: 'exit-nonzero-after-exec',
-        oldName: 'Hermes-0.99.0-linux-arm64.AppImage',
-        newName: 'Hermes-0.99.1-linux-arm64.AppImage',
+        oldName: 'Blackex-0.99.0-linux-arm64.AppImage',
+        newName: 'Blackex-0.99.1-linux-arm64.AppImage',
         payload: Buffer.from(
           `#!/bin/sh\necho started > "${path.join(dir, 'exit-nonzero-after-exec', 'started')}"\nexit 1\n`
         ),
@@ -509,8 +509,8 @@ it.skipIf(process.platform !== 'linux').each([
       },
       {
         sub: 'sigsegv-after-exec',
-        oldName: 'Hermes.AppImage',
-        newName: 'Hermes-0.99.1-linux-arm64.AppImage',
+        oldName: 'Blackex.AppImage',
+        newName: 'Blackex-0.99.1-linux-arm64.AppImage',
         payload: Buffer.from(
           `#!/bin/sh\necho started > "${path.join(dir, 'sigsegv-after-exec', 'started')}"\nkill -SEGV $$\n`
         ),
@@ -542,7 +542,7 @@ it.skipIf(process.platform !== 'linux').each([
         helper = relaunchUpdatedAppImage(
           target,
           { ...env, ...extraEnv },
-          { argv: ['hermes-desktop'], execPath: old, spawn: spawnRelaunch },
+          { argv: ['blackex-desktop'], execPath: old, spawn: spawnRelaunch },
           rollback
         )
 
@@ -552,7 +552,7 @@ it.skipIf(process.platform !== 'linux').each([
       expect(updater.install(false, true)).toBe(true)
       expect(chosenShell).toBe(expectedShell)
 
-      const installedPath = item.oldName === 'Hermes.AppImage' ? old : path.join(appsDir, item.newName)
+      const installedPath = item.oldName === 'Blackex.AppImage' ? old : path.join(appsDir, item.newName)
       if (item.chmodAfterSpawn) {
         fs.chmodSync(installedPath, 0o644)
       }
@@ -575,8 +575,8 @@ it.skipIf(process.platform !== 'linux').each([
     // Valid executable launches, retains its backup until startup cleanup runs, and is not rolled back.
     const okApps = path.join(dir, 'ok', 'Applications')
     const okPending = path.join(dir, 'ok', 'pending')
-    const oldOk = path.join(okApps, 'Hermes-0.99.0-linux-arm64.AppImage')
-    const newNameOk = 'Hermes-0.99.1-linux-arm64.AppImage'
+    const oldOk = path.join(okApps, 'Blackex-0.99.0-linux-arm64.AppImage')
+    const newNameOk = 'Blackex-0.99.1-linux-arm64.AppImage'
     const newOk = path.join(okApps, newNameOk)
     const downloadedOk = path.join(okPending, newNameOk)
     const report = path.join(dir, 'ok', 'ran')
@@ -598,7 +598,7 @@ it.skipIf(process.platform !== 'linux').each([
       helperOk = relaunchUpdatedAppImage(
         target,
         { ...env, ...extraEnv },
-        { argv: ['hermes-desktop'], execPath: oldOk, spawn: spawnRelaunch },
+        { argv: ['blackex-desktop'], execPath: oldOk, spawn: spawnRelaunch },
         rollback
       )
 
@@ -607,27 +607,27 @@ it.skipIf(process.platform !== 'linux').each([
     Object.assign(updaterOk, { downloadedUpdateHelper: { file: downloadedOk, downloadedFileInfo: {} } })
     expect(updaterOk.install(false, true)).toBe(true)
 
-    const backupName = fs.readdirSync(okApps).find(entry => entry.includes('.hermes-rollback-'))
+    const backupName = fs.readdirSync(okApps).find(entry => entry.includes('.blackex-rollback-'))
     expect(backupName).toBeDefined()
     helperOk!.stdin!.end()
     await vi.waitFor(() => expect(fs.existsSync(report)).toBe(true), { timeout: 5000 })
     expect(fs.readFileSync(report, 'utf8')).toBe(backupName)
     expect(fs.existsSync(path.join(okApps, backupName!))).toBe(true)
 
-    const mount = path.join(dir, '.mount_HermesNew')
+    const mount = path.join(dir, '.mount_BlackexNew')
     const nextEnv: NodeJS.ProcessEnv = {
       APPDIR: mount,
       APPIMAGE: newOk,
       [APPIMAGE_ROLLBACK_BACKUP_ENV]: backupName
     }
-    expect(cleanupPendingAppImageRollback(path.join(mount, 'hermes'), nextEnv)).toBe(true)
+    expect(cleanupPendingAppImageRollback(path.join(mount, 'blackex'), nextEnv)).toBe(true)
     expect(nextEnv).not.toHaveProperty(APPIMAGE_ROLLBACK_BACKUP_ENV)
     expect(fs.readdirSync(okApps)).toEqual([newNameOk])
 
     // Once the replacement removes its backup (acknowledgement), a later nonzero exit does not roll back.
     const ackApps = path.join(dir, 'ack-then-exit', 'Applications')
     const ackPending = path.join(dir, 'ack-then-exit', 'pending')
-    const oldAck = path.join(ackApps, 'Hermes-0.99.0-linux-arm64.AppImage')
+    const oldAck = path.join(ackApps, 'Blackex-0.99.0-linux-arm64.AppImage')
     const newAck = path.join(ackApps, newNameOk)
     const dlAck = path.join(ackPending, newNameOk)
     const ackDone = path.join(dir, 'ack-then-exit', 'done')
@@ -655,7 +655,7 @@ it.skipIf(process.platform !== 'linux').each([
       helperAck = relaunchUpdatedAppImage(
         target,
         { ...env, ...extraEnv },
-        { argv: ['hermes-desktop'], execPath: oldAck, spawn: spawnRelaunch },
+        { argv: ['blackex-desktop'], execPath: oldAck, spawn: spawnRelaunch },
         rollback
       )
 
@@ -674,7 +674,7 @@ it.skipIf(process.platform !== 'linux').each([
     // Long-running replacement: supervisor exits promptly once backup is cleaned up, leaving child alive.
     const longApps = path.join(dir, 'longrun', 'Applications')
     const longPending = path.join(dir, 'longrun', 'pending')
-    const oldLong = path.join(longApps, 'Hermes.AppImage')
+    const oldLong = path.join(longApps, 'Blackex.AppImage')
     const dlLong = path.join(longPending, newNameOk)
     const pidFile = path.join(dir, 'longrun', 'pids')
     fs.mkdirSync(longApps, { recursive: true })
@@ -694,7 +694,7 @@ it.skipIf(process.platform !== 'linux').each([
       helperLong = relaunchUpdatedAppImage(
         target,
         { ...env, ...extraEnv },
-        { argv: ['hermes-desktop'], execPath: oldLong, spawn: spawnRelaunch },
+        { argv: ['blackex-desktop'], execPath: oldLong, spawn: spawnRelaunch },
         rollback
       )
 
@@ -702,7 +702,7 @@ it.skipIf(process.platform !== 'linux').each([
     }, app())
     Object.assign(updaterLong, { downloadedUpdateHelper: { file: dlLong, downloadedFileInfo: {} } })
     expect(updaterLong.install(false, true)).toBe(true)
-    const longBackup = fs.readdirSync(longApps).find(entry => entry.includes('.hermes-rollback-'))!
+    const longBackup = fs.readdirSync(longApps).find(entry => entry.includes('.blackex-rollback-'))!
     helperLong!.stdin!.end()
     let childPid: number | undefined
 
@@ -715,7 +715,7 @@ it.skipIf(process.platform !== 'linux').each([
         APPIMAGE: oldLong,
         [APPIMAGE_ROLLBACK_BACKUP_ENV]: longBackup
       }
-      expect(cleanupPendingAppImageRollback(path.join(mount, 'hermes'), longEnv)).toBe(true)
+      expect(cleanupPendingAppImageRollback(path.join(mount, 'blackex'), longEnv)).toBe(true)
       await vi.waitFor(
         () => {
           expect(() => process.kill(supPid, 0)).toThrow()
@@ -736,8 +736,8 @@ it
   mode => {
     const appsDir = path.join(dir, `marker-${mode}`, 'Applications')
     const pendingDir = path.join(dir, `marker-${mode}`, 'pending')
-    const oldName = 'Hermes-0.99.0-linux-arm64.AppImage'
-    const newName = 'Hermes-0.99.1-linux-arm64.AppImage'
+    const oldName = 'Blackex-0.99.0-linux-arm64.AppImage'
+    const newName = 'Blackex-0.99.1-linux-arm64.AppImage'
     const old = path.join(appsDir, oldName)
     const downloaded = path.join(pendingDir, newName)
     const victim = path.join(dir, `marker-${mode}`, 'victim')
@@ -812,8 +812,8 @@ it.skipIf(process.platform !== 'linux').each([
   'pauses supervision timeout while .rollback-requested exists and expires without it via real $label trampoline',
   async ({ expectedShell, extraEnv }) => {
     const actualSpawn = (await vi.importActual<typeof childProcess>('node:child_process')).spawn
-    const oldName = 'Hermes-0.99.0-linux-arm64.AppImage'
-    const newName = 'Hermes-0.99.1-linux-arm64.AppImage'
+    const oldName = 'Blackex-0.99.0-linux-arm64.AppImage'
+    const newName = 'Blackex-0.99.1-linux-arm64.AppImage'
     const childScript = [
       '#!/bin/sh',
       'if [ "${CREATE_MARKER:-}" = 1 ]; then',
@@ -877,7 +877,7 @@ it.skipIf(process.platform !== 'linux').each([
             READY_FILE: readyFile,
             DISMISS_FILE: dismissFile
           },
-          { argv: ['hermes-desktop'], execPath: old, spawn: spawnRelaunch },
+          { argv: ['blackex-desktop'], execPath: old, spawn: spawnRelaunch },
           rollback ? { ...rollback, maxPolls: 6, pollIntervalSeconds: 0.05 } : undefined
         )
 
@@ -887,7 +887,7 @@ it.skipIf(process.platform !== 'linux').each([
       expect(updater.install(false, true)).toBe(true)
       expect(chosenShell).toBe(expectedShell)
 
-      const backupName = fs.readdirSync(appsDir).find(entry => entry.includes('.hermes-rollback-'))!
+      const backupName = fs.readdirSync(appsDir).find(entry => entry.includes('.blackex-rollback-'))!
       const backupPath = path.join(appsDir, backupName)
       const markerPath = `${backupPath}.rollback-requested`
 

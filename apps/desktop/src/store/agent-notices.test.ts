@@ -31,7 +31,7 @@ beforeEach(() => {
 
 test('a pending plugin update keeps the reason and command behind Details, without granting consent', () => {
   const text =
-    'Plugin update for notes needs your review; nothing was changed. Run `hermes plugins update notes` in a terminal. ' +
+    'Plugin update for notes needs your review; nothing was changed. Run `blackex plugins update notes` in a terminal. ' +
     "(Updating 'notes' to 104633df adds hooks: on_tool_start. Confirm to continue.)"
   const notice = { key: 'startup-warning.12345678', level: 'warn', text }
   expect(noticeToToast(notice)?.action).toBeUndefined()
@@ -39,7 +39,7 @@ test('a pending plugin update keeps the reason and command behind Details, witho
 
   expect(toast?.message).toBe('Plugin update for notes needs your review; nothing was changed.')
   expect(toast?.detail).toContain('104633df adds hooks: on_tool_start')
-  expect(toast?.detail).toContain('hermes plugins update notes')
+  expect(toast?.detail).toContain('blackex plugins update notes')
   expect(noticeToToast({ key: 'other', text })?.message).toBe(text)
   toast?.action?.onClick()
   expect($routeRequest.get()?.path).toBe(
@@ -50,7 +50,7 @@ test('a pending plugin update keeps the reason and command behind Details, witho
 test('identical plugin warnings keep one navigation action per backend until cleared', () => {
   const notice = {
     key: 'startup-warning.01234567',
-    text: 'Plugin update for a needs your review; nothing was changed. Run `hermes plugins update a` in a terminal. (New hook)'
+    text: 'Plugin update for a needs your review; nothing was changed. Run `blackex plugins update a` in a terminal. (New hook)'
   }
   const owner = (connectionId: string) => ({
     agent: { connectionId, profile: 'default' }, backend: connectionId, sessionId: 'one'
@@ -238,7 +238,7 @@ test("a window plan's limit line is no toast, but still an OS notification", () 
   expect(noticeToToast(limit)).toBeNull()
   showAgentNotice(limit)
   expect($notifications.get()).toHaveLength(0)
-  expect(nativeNoticeInput(limit, 'Hermes credits')?.body).toBe(limit.text)
+  expect(nativeNoticeInput(limit, 'Blackex credits')?.body).toBe(limit.text)
 })
 
 // ── a window plan's 90% heads-up (credits.window.<id>) ───────────────────────
@@ -258,5 +258,5 @@ test('the 90% heads-up is an orange ttl toast, replaced in place per allowance',
   expect(toast?.message).toBe('91% of your weekly limit used')
   expect(toast?.id).toBe('credits.window.week')
   // A heads-up, not an alarm: no OS notification.
-  expect(nativeNoticeInput(headsUp, 'Hermes credits')).toBeNull()
+  expect(nativeNoticeInput(headsUp, 'Blackex credits')).toBeNull()
 })

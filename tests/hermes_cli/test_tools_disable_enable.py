@@ -1,11 +1,11 @@
-"""Tests for hermes tools disable/enable/list command (backend)."""
+"""Tests for blackex tools disable/enable/list command (backend)."""
 from argparse import Namespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from gateway.platform_registry import platform_registry
-from hermes_cli.tools_config import tools_disable_enable_command
+from blackex_cli.tools_config import tools_disable_enable_command
 
 
 # ── Built-in toolset disable ────────────────────────────────────────────────
@@ -22,8 +22,8 @@ class TestToolsDisableMcp:
 
     def test_disable_unknown_server_prints_error(self, capsys):
         config = {"mcp_servers": {}}
-        with patch("hermes_cli.tools_config.load_config", return_value=config), \
-             patch("hermes_cli.tools_config.save_config"):
+        with patch("blackex_cli.tools_config.load_config", return_value=config), \
+             patch("blackex_cli.tools_config.save_config"):
             tools_disable_enable_command(
                 Namespace(tools_action="disable", names=["unknown:tool"], platform="cli")
             )
@@ -47,7 +47,7 @@ class TestToolsList:
         config = {
             "mcp_servers": {"github": {"tools": {"exclude": ["create_issue"]}}},
         }
-        with patch("hermes_cli.tools_config.load_config", return_value=config):
+        with patch("blackex_cli.tools_config.load_config", return_value=config):
             tools_disable_enable_command(Namespace(tools_action="list", platform="cli"))
         out = capsys.readouterr().out
         assert "github" in out
@@ -62,8 +62,8 @@ class TestToolsValidation:
 
     def test_mixed_valid_and_invalid_applies_valid_only(self):
         config = {"platform_toolsets": {"cli": ["web", "memory"]}}
-        with patch("hermes_cli.tools_config.load_config", return_value=config), \
-             patch("hermes_cli.tools_config.save_config") as mock_save:
+        with patch("blackex_cli.tools_config.load_config", return_value=config), \
+             patch("blackex_cli.tools_config.save_config") as mock_save:
             tools_disable_enable_command(
                 Namespace(tools_action="disable", names=["web", "bad_toolset"], platform="cli")
             )
@@ -87,11 +87,11 @@ def test_tools_action_accepts_deferred_plugin_without_materializing(action, caps
 
     try:
         with patch(
-            "hermes_cli.plugins.discover_plugins",
+            "blackex_cli.plugins.discover_plugins",
             side_effect=discover_deferred_platform,
         ) as discover, \
-             patch("hermes_cli.tools_config.load_config", return_value=config), \
-             patch("hermes_cli.tools_config.save_config") as save:
+             patch("blackex_cli.tools_config.load_config", return_value=config), \
+             patch("blackex_cli.tools_config.save_config") as save:
             tools_disable_enable_command(args)
 
         out = capsys.readouterr().out

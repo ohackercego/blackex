@@ -1,4 +1,4 @@
-"""``hermes computer-use screen status`` shows the lease the way every RPC surface does: the holder's viewer
+"""``blackex computer-use screen status`` shows the lease the way every RPC surface does: the holder's viewer
 id is a capability (whoever presents it co-drives or releases the lease), so only its short hash leaves the
 gateway. Regression for #110006."""
 
@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from hermes_cli.subcommands import computer_use_screen
+from blackex_cli.subcommands import computer_use_screen
 from bots.desktop import lease, runtime
 from tests.bot_desktop_lease import reset_lease
 

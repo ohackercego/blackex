@@ -3,11 +3,11 @@ import { useCallback, useMemo } from 'react'
 
 import { $apiRequestScope } from '@/api/client'
 import type { DesktopConnectionKind } from '@/global'
-import type { SessionInfo } from '@/hermes'
+import type { SessionInfo } from '@/blackex'
 import { useI18n } from '@/i18n'
 import { connectionMachineName, qualifiedAgentLabel } from '@/lib/machine-label'
 import { isBrowserHostedDesktop } from '@/lib/platform'
-import { $botMeta, type BotMetaSnapshot } from '@/plugins/hermes-bots/data'
+import { $botMeta, type BotMetaSnapshot } from '@/plugins/blackex-bots/data'
 import { agentSidebarKey, type AgentSidebarOwner } from '@/store/agent-sidebar-preferences'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
 import { $activeConnectionId } from '@/store/connections'
@@ -182,7 +182,7 @@ export function useSimplifiedAgents(sessions: SessionInfo[]) {
   return useMemo(() => {
     const agents = new Map<string, SimplifiedAgent>()
     // The machine's own name only, without the localized generic title the label fallback shows:
-    // an untitled default agent must read as Hermes on a machine with no real name yet.
+    // an untitled default agent must read as Blackex on a machine with no real name yet.
     const machineName = (connectionId: null | string, rosterLabel?: string) =>
       connectionMachineName({
         browserHost: isBrowserHostedDesktop() ? window.location.host : '',

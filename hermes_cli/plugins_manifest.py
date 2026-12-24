@@ -1,6 +1,6 @@
 """Plugin manifest model and parsing (``plugin.yaml`` v1/v2, portable ``plugin.json``).
 
-Split out of :mod:`hermes_cli.plugins`; validation warns and never fails a load.
+Split out of :mod:`blackex_cli.plugins`; validation warns and never fails a load.
 """
 
 from __future__ import annotations
@@ -15,46 +15,46 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple, Union
 
 from utils import fast_safe_load
-from hermes_cli.plugin_capabilities import parse_declared_capabilities as _parse_declared_capabilities
-from hermes_cli.plugin_identity import tree_key
+from blackex_cli.plugin_capabilities import parse_declared_capabilities as _parse_declared_capabilities
+from blackex_cli.plugin_identity import tree_key
 
 try:
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
 except ImportError:  # pragma: no cover – yaml is optional at import time
     yaml = None  # type: ignore[assignment]
 
-logger = logging.getLogger("hermes_cli.plugins")
+logger = logging.getLogger("blackex_cli.plugins")
 
 _VALID_PLUGIN_KINDS: set[str] = {"standalone", "backend", "exclusive", "platform", "model-provider"}
 
 # Unknown plugin.yaml fields are forward-compat surface: warn (debug for v1 files, warning for v2+)
-# and continue loading. ``capabilities``/``emits``/``listens``/``hermes``/``depends`` are reserved.
+# and continue loading. ``capabilities``/``emits``/``listens``/``blackex``/``depends`` are reserved.
 # ── Manifest v2 (#64165) parsing helpers ──────────────────────────────────
 _KNOWN_MANIFEST_FIELDS: set[str] = {
     "name", "version", "description", "author", "requires_env", "provides_tools", "provides_hooks", "provides_middleware",
     "kind", "hooks", "label", "optional_env", "platforms", "external_dependencies",
     "pip_dependencies", "provides_browser_providers", "provides_web_providers",
     "manifest_version", "api_version", "requires_plugins", "python_dependencies", "config_schema",
-    "license", "homepage", "tags", "capabilities", "emits", "listens", "hermes", "depends",
-    "requires_hermes", "python_runtime", "telemetry_namespace", "provides_locales", "requires_auth", "oauth", "config_keys",
+    "license", "homepage", "tags", "capabilities", "emits", "listens", "blackex", "depends",
+    "requires_blackex", "python_runtime", "telemetry_namespace", "provides_locales", "requires_auth", "oauth", "config_keys",
     "provides_model_providers", "legacy_config_key",
 }
 
-# Highest manifest schema version this Hermes understands.
+# Highest manifest schema version this Blackex understands.
 SUPPORTED_MANIFEST_VERSION = 2
 
 _CONFIG_SCHEMA_TYPES: dict[str, tuple] = {
     "str": (str,), "string": (str,), "int": (int,), "integer": (int,), "float": (int, float),
     "number": (int, float), "bool": (bool,), "boolean": (bool,), "list": (list,), "array": (list,),
     "dict": (dict,), "object": (dict,),
-    # ``secret`` values live in ``.env`` (see hermes_cli.plugins_settings), so a config.yaml copy is
+    # ``secret`` values live in ``.env`` (see blackex_cli.plugins_settings), so a config.yaml copy is
     # only ever a stray string.
     "secret": (str,),
 }
 
 
 def _plugins_debug() -> bool:
-    from hermes_cli import plugins as _origin
+    from blackex_cli import plugins as _origin
     return _origin._PLUGINS_DEBUG
 
 
@@ -122,8 +122,8 @@ def manifest_config_keys(data: Mapping, key: str) -> list[str]:
                           "Plugin %s: config_keys entry %r must be a dotted path at least two levels deep; skipping")
 
 
-# Top-level sections Hermes reads that ``_known_top_level_keys`` lacks. Kept out of that set because it also
-# decides which ``hermes config set`` keys count as typos.
+# Top-level sections Blackex reads that ``_known_top_level_keys`` lacks. Kept out of that set because it also
+# decides which ``blackex config set`` keys count as typos.
 _UNLISTED_CONFIG_SECTIONS = frozenset({
     "a2a", "a2a_agents", "a2a_served_agents", "bot_peers", "file_tools", "provider_routing", "worktree_sync",
 })
@@ -132,7 +132,7 @@ _UNLISTED_CONFIG_SECTIONS = frozenset({
 def _bundled_section_names() -> set[str]:
     """Names a bundled plugin's own config section may have: each platform (``irc:``) and each top-level
     bundled plugin or category."""
-    from hermes_cli.plugin_identity import bundled_plugins_dir
+    from blackex_cli.plugin_identity import bundled_plugins_dir
 
     root = bundled_plugins_dir()
     return {child.name for folder in (root, root / "platforms") if folder.is_dir()
@@ -141,16 +141,16 @@ def _bundled_section_names() -> set[str]:
 
 def legacy_config_key(raw: object, plugin_id: str) -> str:
     """A manifest's ``legacy_config_key``: the top-level config.yaml section this plugin's settings lived in
-    before ``plugins.entries``. Only the plugin's own name qualifies, never a section Hermes or a bundled
+    before ``plugins.entries``. Only the plugin's own name qualifies, never a section Blackex or a bundled
     plugin reads, so a declaration cannot open another owner's settings (``ValueError``)."""
     if raw is None:
         return ""
     if not isinstance(raw, str) or not raw or raw != plugin_id.rpartition("/")[2]:
         raise ValueError(f"legacy_config_key must be the plugin's own name, not {raw!r}")
-    from hermes_cli.config import _known_top_level_keys
+    from blackex_cli.config import _known_top_level_keys
 
     if raw in _known_top_level_keys() | _UNLISTED_CONFIG_SECTIONS | _bundled_section_names():
-        raise ValueError(f"legacy_config_key {raw!r} is a config section Hermes owns")
+        raise ValueError(f"legacy_config_key {raw!r} is a config section Blackex owns")
     return raw
 
 
@@ -203,7 +203,7 @@ def _parse_manifest_v2_fields(data: Mapping, key: str) -> dict[str, Any]:
                        "Plugin %s: manifest_version %r is not an integer; treating as 1", 1) or 1
     if mv > SUPPORTED_MANIFEST_VERSION:
         logger.warning(
-            "Plugin %s: manifest_version %d is newer than this Hermes "
+            "Plugin %s: manifest_version %d is newer than this Blackex "
             "supports (%d); loading anyway and ignoring unknown fields", key, mv, SUPPORTED_MANIFEST_VERSION,
         )
     raw_api = data.get("api_version")
@@ -293,7 +293,7 @@ def resolve_plugin_load_order(manifests: Mapping[str, PluginManifest]) -> list[s
                 logger.warning(
                     "Plugin %s requires plugin '%s' which is not enabled/"
                     "installed; loading anyway (probe availability at runtime "
-                    "via ctx.has_plugin). Run `hermes plugins enable %s` if it is installed.",
+                    "via ctx.has_plugin). Run `blackex plugins enable %s` if it is installed.",
                     k, dep_id, dep_id,
                 )
             elif resolved == k:
@@ -417,12 +417,12 @@ class PluginManifest:
     # <category>.provider; own discovery, general scanner skips) | ``platform`` (gateway adapter; bundled
     # auto-load, user-installed gated as untrusted code).
     kind: str = "standalone"
-    # Path-derived registry key used by plugins.enabled/disabled and `hermes plugins list`: ``disk-cleanup``
+    # Path-derived registry key used by plugins.enabled/disabled and `blackex plugins list`: ``disk-cleanup``
     # for a flat plugin, ``image_gen/openai`` for a category plugin. Empty -> name.
     key: str = ""
-    # Hermes version requirement (``">=0.19"``, comma-separated clauses allowed). Unsatisfied plugins are
-    # recorded with an error and skipped before import — see ``requires_hermes_error``.
-    requires_hermes: str = ""
+    # Blackex version requirement (``">=0.19"``, comma-separated clauses allowed). Unsatisfied plugins are
+    # recorded with an error and skipped before import — see ``requires_blackex_error``.
+    requires_blackex: str = ""
     portable: bool = False
     # ``plugin-data/<data_namespace>`` for a portable plugin; its skills are named after the plugin
     # itself (``<name>:<skill>``), like every native plugin's.
@@ -439,7 +439,7 @@ class PluginManifest:
     # Advisory deps [{"id", "version_range"}]: missing ones warn but load; they order the load.
     requires_plugins: list[dict[str, Any]] = field(default_factory=list)
     # Declared pip deps — VALIDATED AND SURFACED ONLY, never auto-installed.
-    # VALIDATED AND SURFACED ONLY — Hermes never auto-installs these (isolation design for the install seam
+    # VALIDATED AND SURFACED ONLY — Blackex never auto-installs these (isolation design for the install seam
     # is a deferred follow-up; see #64165 round-2 review and #15220).
     python_dependencies: list[str] = field(default_factory=list)
     # Schema for plugins.entries.<id>.settings; mismatches warn, never fail.
@@ -456,8 +456,8 @@ class PluginManifest:
     # ``{endonym, rtl}`` from the mapping form of a ``provides_locales`` entry.
     provides_locales: list[str] = field(default_factory=list)
     locale_metadata: dict[str, dict[str, Any]] = field(default_factory=dict)
-    # Dotted paths in Hermes' own config sections the plugin reads (``memory.mem0``), so
-    # ``hermes config get/set`` recognizes them while the plugin is active (hermes_cli/config_runtime_keys.py).
+    # Dotted paths in Blackex' own config sections the plugin reads (``memory.mem0``), so
+    # ``blackex config get/set`` recognizes them while the plugin is active (blackex_cli/config_runtime_keys.py).
     config_keys: list[str] = field(default_factory=list)
     # Top-level config.yaml section ``get_config`` falls back to, read-only (see :func:`legacy_config_key`).
     legacy_config_key: Optional[str] = None
@@ -526,13 +526,13 @@ def parse_provides_locales(raw: Any, key: str = "") -> tuple[list[str], dict[str
     return ids, metadata
 
 
-# ── requires_hermes version gate ─────────────────────────────────────────────
+# ── requires_blackex version gate ─────────────────────────────────────────────
 _VERSION_COMPARATOR_RE = re.compile(r"^\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*$")
 
 
-def running_hermes_version() -> str:
-    """Base release version of the Hermes code that is running."""
-    from hermes_cli.version_info import get_version_info
+def running_blackex_version() -> str:
+    """Base release version of the Blackex code that is running."""
+    from blackex_cli.version_info import get_version_info
 
     return get_version_info().base_version
 
@@ -571,20 +571,20 @@ def version_satisfies(spec: str, current: str) -> bool:
     return True
 
 
-def requires_hermes_error(manifest: PluginManifest | Mapping[str, Any]) -> Optional[str]:
-    """Load-blocking reason when the manifest's ``requires_hermes`` rejects the running version."""
-    spec = manifest.get("requires_hermes", "") if isinstance(manifest, Mapping) else manifest.requires_hermes
+def requires_blackex_error(manifest: PluginManifest | Mapping[str, Any]) -> Optional[str]:
+    """Load-blocking reason when the manifest's ``requires_blackex`` rejects the running version."""
+    spec = manifest.get("requires_blackex", "") if isinstance(manifest, Mapping) else manifest.requires_blackex
     if not spec:
         return None
-    current = running_hermes_version()
+    current = running_blackex_version()
     if version_satisfies(spec, current):
         return None
-    return f"requires hermes {spec}, running {current}"
+    return f"requires blackex {spec}, running {current}"
 
 
 def portable_plugin_manifest(child: Path, source: str, prefix: str) -> PluginManifest:
     """Build the manifest for a portable Agent Plugin directory (``plugin.json``); diagnostics warn."""
-    from hermes_cli.agent_plugins import manifest_config_schema, manifest_hermes_extension, read_agent_plugin_manifest
+    from blackex_cli.agent_plugins import manifest_config_schema, manifest_blackex_extension, read_agent_plugin_manifest
     data, diagnostics = read_agent_plugin_manifest(child)
     for diagnostic in diagnostics:
         logger.warning("Agent Plugin '%s': %s", child, diagnostic.message)
@@ -594,7 +594,7 @@ def portable_plugin_manifest(child: Path, source: str, prefix: str) -> PluginMan
         author=_display_author(data.get("author", "")), source=source, path=str(child), key=key,
         portable=True, data_namespace=_portable_data_namespace(key),
         config_schema=_config_schema_entries(key, manifest_config_schema(data)),
-        config_keys=manifest_config_keys(manifest_hermes_extension(data), key),
+        config_keys=manifest_config_keys(manifest_blackex_extension(data), key),
     )
 
 
@@ -691,7 +691,7 @@ def parse_manifest_file(
             # ``hooks:`` is the spelling the bundled manifests carried for months; external copies of it
             # must keep declaring the same thing (#108371).
             provides_hooks=data.get("provides_hooks", data.get("hooks", [])), source=source, path=str(plugin_dir),
-            kind=kind, key=key, requires_hermes=str(data.get("requires_hermes") or "").strip(),
+            kind=kind, key=key, requires_blackex=str(data.get("requires_blackex") or "").strip(),
             capabilities=_parse_declared_capabilities(data.get("capabilities"), name),
             **_parse_manifest_v2_fields(data, key), emits=data.get("emits") or [],
             listens=data.get("listens") or [],

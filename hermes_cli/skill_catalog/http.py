@@ -11,10 +11,10 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from agent.runtime_scope import bind_profile_scope
-from hermes_cli.skill_catalog.registry import snapshot
-from hermes_cli.skill_catalog.service import Service, call, pages
-from hermes_cli.skill_catalog.validation import CatalogError
-from hermes_cli.web_routers._common import destructive_profile
+from blackex_cli.skill_catalog.registry import snapshot
+from blackex_cli.skill_catalog.service import Service, call, pages
+from blackex_cli.skill_catalog.validation import CatalogError
+from blackex_cli.web_routers._common import destructive_profile
 
 
 _load_lock = threading.Lock()
@@ -32,15 +32,15 @@ class CatalogRoute(APIRoute):
 
 
 def _lookup(profile):
-    from hermes_cli.web_server_profiles import _config_profile_scope
-    from hermes_cli.plugins import get_plugin_manager
-    from hermes_cli.config import load_config_readonly
-    from hermes_cli.plugin_capabilities import plugin_capability_granted
-    from hermes_cli.plugins_discovery import gate_manifest
-    from hermes_cli.skill_catalog.provenance import installed_plugins
+    from blackex_cli.web_server_profiles import _config_profile_scope
+    from blackex_cli.plugins import get_plugin_manager
+    from blackex_cli.config import load_config_readonly
+    from blackex_cli.plugin_capabilities import plugin_capability_granted
+    from blackex_cli.plugins_discovery import gate_manifest
+    from blackex_cli.skill_catalog.provenance import installed_plugins
     with _config_profile_scope(profile):
-        from hermes_constants import get_hermes_home
-        home = get_hermes_home()
+        from blackex_constants import get_blackex_home
+        home = get_blackex_home()
         config = load_config_readonly()
         manifests = installed_plugins()
         section = config.get('plugins') or {}

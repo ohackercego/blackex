@@ -10,7 +10,7 @@ import sys
 from dataclasses import dataclass
 from datetime import date
 
-from hermes_cli.providers import normalize_provider
+from blackex_cli.providers import normalize_provider
 
 CODEX_MODELS_DOC_URL = "https://learn.chatgpt.com/docs/models#gpt-55-retirement"
 _CODEX_SCOPE = "Codex with ChatGPT sign-in; OpenAI API keys are not affected"
@@ -53,8 +53,8 @@ def model_retirement(provider: str, model: str) -> ModelRetirement | None:
     """The retirement for ``model`` on ``provider`` (aliases accepted), else None.
 
     The model goes through the same normalizer the request path uses (``openai/x``, ``openai:x``
-    reach the wire as ``x``), then loses the Hermes-only ``-900k`` picker suffix."""
-    from hermes_cli.model_normalize import normalize_model_for_provider
+    reach the wire as ``x``), then loses the Blackex-only ``-900k`` picker suffix."""
+    from blackex_cli.model_normalize import normalize_model_for_provider
 
     canonical = normalize_provider(str(provider or ""))
     wire = normalize_model_for_provider(str(model or ""), canonical)
@@ -78,14 +78,14 @@ def format_retirement_notice(issue: RetiredModelIssue) -> str:
     suggestion = f" (suggested: {r.replacement})" if r.replacement else ""
     return (
         f"Your configured model {r.provider}/{issue.configured_model} was retired on {when} "
-        f"({r.scope}), so every request fails with HTTP 400. Run `hermes model` to pick "
+        f"({r.scope}), so every request fails with HTTP 400. Run `blackex model` to pick "
         f"another model{suggestion}. Details: {r.source_url}"
     )
 
 
 def warn_retired_models_at_startup(config: dict) -> None:
     """One-shot stderr notices for retired models in ``config``; never blocks startup."""
-    from hermes_cli.xai_retirement import (
+    from blackex_cli.xai_retirement import (
         MIGRATION_GUIDE_URL,
         RETIREMENT_DATE,
         find_retired_xai_refs,
@@ -98,7 +98,7 @@ def warn_retired_models_at_startup(config: dict) -> None:
         for ref in retired_xai_refs:
             sys.stderr.write(f"  \033[33m⚠\033[0m {format_issue(ref)}\n")
         sys.stderr.write(f"  \033[2mMigration guide: {MIGRATION_GUIDE_URL}\033[0m\n")
-        sys.stderr.write("  \033[2mRun 'hermes doctor' for details.\033[0m\n\n")
+        sys.stderr.write("  \033[2mRun 'blackex doctor' for details.\033[0m\n\n")
     issue = find_retired_primary_model(config)
     if issue is not None:
         sys.stderr.write(f"\033[33m⚠ {format_retirement_notice(issue)}\033[0m\n\n")

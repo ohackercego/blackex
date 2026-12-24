@@ -1,4 +1,4 @@
-"""``hermes worktree`` — audit (``list [--json] [--older-than DAYS]``), reclaim
+"""``blackex worktree`` — audit (``list [--json] [--older-than DAYS]``), reclaim
 (``prune [--dry-run] [--json] [--older-than DAYS] [--trees-only | --branches-only | --emergency]``)
 and ``restore <name> [--path DIR]`` accumulated git worktrees/branches. ``--json`` output is the
 only thing written to stdout in that mode so scripts can consume it."""
@@ -22,7 +22,7 @@ def _list(worktree_gc, repo_root: str, args) -> int:
     records = worktree_gc.audit_worktrees(repo_root, older_than_days=older_than)
     external = worktree_gc.audit_external_trees(repo_root)
     branch_records = worktree_gc.audit_branches(repo_root)
-    from hermes_cli.worktree_archive import list_archives
+    from blackex_cli.worktree_archive import list_archives
     archives = list_archives(repo_root)
     if getattr(args, "json", False):
         print(json.dumps({
@@ -45,14 +45,14 @@ def _list(worktree_gc, repo_root: str, args) -> int:
             print(f"{r.name[:32]:32} {r.age_days:>5.1f}d {_fmt_size(r.size_mb):>6} {r.verdict:13} {r.reason}")
         print(
             f"\n{len(records)} tree(s), {_fmt_size(total_mb)} total — "
-            f"{_fmt_size(reapable_mb)} reclaimable now via `hermes worktree prune`.")
+            f"{_fmt_size(reapable_mb)} reclaimable now via `blackex worktree prune`.")
     if external:
         print(f"\n{len(external)} externally-registered worktree(s) (never touched by prune):")
         for e in external:
             state = "MISSING" if e.missing else ("locked" if e.locked else "ok")
             print(f"  {e.path}  [{e.branch or '?'}]  {state}")
         if any(e.missing and not e.locked for e in external):
-            print("  Stale registrations (MISSING) are cleaned by `hermes worktree prune` (metadata only).")
+            print("  Stale registrations (MISSING) are cleaned by `blackex worktree prune` (metadata only).")
     deletable = [b for b in branch_records if b.verdict == "delete"]
     if deletable:
         print(f"{len(deletable)} local branch(es) fully merged/patch-equivalent upstream would also be deleted.")
@@ -63,7 +63,7 @@ def _print_archives(archives) -> None:
     if not archives:
         return
     import time
-    print(f"{len(archives)} archived worktree(s) (restore with `hermes worktree restore <name>`):")
+    print(f"{len(archives)} archived worktree(s) (restore with `blackex worktree restore <name>`):")
     for a in archives:
         age = (time.time() - a.created) / 86400 if a.created else 0
         skipped = len(a.meta.get("skipped_untracked") or [])
@@ -87,13 +87,13 @@ def _sweep_lines(plan) -> list[str]:
 def _sweep(repo_root: str, dry_run: bool, older_than: Optional[float] = None) -> tuple[list, list[str]]:
     """The automatic sweep's plan for this repo (applied unless *dry_run*) -> (plan, actions).
     *older_than* (days) bounds what the plan may archive or remove before anything runs."""
-    from hermes_cli import worktree_sweep
+    from blackex_cli import worktree_sweep
     settings = worktree_sweep.sweep_settings()
     plan = worktree_sweep.plan_sweep(repo_root, settings=settings, older_than_days=older_than)
     if dry_run or worktree_sweep.classic_mode(settings):
         return plan, []
     _, _, archived = worktree_sweep.execute_plan(repo_root, plan, settings)
-    from hermes_cli.worktree_archive import prune_expired_archives
+    from blackex_cli.worktree_archive import prune_expired_archives
     expired = prune_expired_archives(repo_root, settings["archive_retention_days"])
     from agent.i18n import t
     saved = [t("cli.worktree.sweep_archived_removed", ref=ref) if removed
@@ -105,7 +105,7 @@ def _sweep(repo_root: str, dry_run: bool, older_than: Optional[float] = None) ->
 def _attended_records(records, plan) -> list:
     """The attended reclaim's records minus trees the sweep already decided (archived, removed,
     kanban) and minus any tree a live process works in: those are never touched here either."""
-    from hermes_cli.worktree_sweep import classic_mode, live_process_pids, sweep_settings
+    from blackex_cli.worktree_sweep import classic_mode, live_process_pids, sweep_settings
     if classic_mode(sweep_settings()):
         return records
     owned = {d.path for d in plan if d.action != "skip-young"}
@@ -148,7 +148,7 @@ def _prune(worktree_gc, repo_root: str, args) -> int:
         }, indent=2))
         return 0
     if actions:
-        print("Attended reclaim (`hermes worktree prune` only; the automatic sweep is the table above):")
+        print("Attended reclaim (`blackex worktree prune` only; the automatic sweep is the table above):")
         for line in actions:
             print(f"  {line}")
         print(f"{len(actions)} action(s) {'planned' if dry_run else 'done'}.")
@@ -158,10 +158,10 @@ def _prune(worktree_gc, repo_root: str, args) -> int:
 
 
 def _restore(_worktree_gc, repo_root: str, args) -> int:
-    from hermes_cli.worktree_archive import ArchiveError, restore_archive
+    from blackex_cli.worktree_archive import ArchiveError, restore_archive
     name = getattr(args, "name", None)
     if not name:
-        print("Usage: hermes worktree restore <name> [--path DIR]")
+        print("Usage: blackex worktree restore <name> [--path DIR]")
         return 1
     try:
         result = restore_archive(repo_root, name, getattr(args, "path", None))
@@ -180,17 +180,17 @@ def _restore(_worktree_gc, repo_root: str, args) -> int:
 
 
 def _emergency(worktree_gc, repo_root: Optional[str], args) -> int:
-    """``prune --emergency``: in every repo Hermes made worktrees in, first delete what needs no free
+    """``prune --emergency``: in every repo Blackex made worktrees in, first delete what needs no free
     space to delete (reinstallable dependency directories of idle trees), then run the regular tree
     reclaim, whose archives now have room to be written."""
-    from hermes_cli.worktree_registry import registered_repos
+    from blackex_cli.worktree_registry import registered_repos
     if getattr(args, "branches_only", False):
         print("--branches-only leaves worktrees alone and --emergency removes them; nothing was done. "
-              "Run `hermes worktree prune --emergency` or `hermes worktree prune --branches-only`.")
+              "Run `blackex worktree prune --emergency` or `blackex worktree prune --branches-only`.")
         return 1
     repos = list(dict.fromkeys(os.path.realpath(r) for r in [repo_root, *registered_repos()] if r))
     if not repos:
-        print("No git repository here and none with Hermes worktrees on record (or pass --repo <path>).")
+        print("No git repository here and none with Blackex worktrees on record (or pass --repo <path>).")
         return 1
     # Trees only: the merged-branch sweep frees nothing worth the risk. Plain text: a person's last resort.
     args.trees_only, args.branches_only, args.json = True, False, False
@@ -208,7 +208,7 @@ _ACTIONS = {"list": _list, "prune": _prune, "restore": _restore}
 
 
 def cmd_worktree(args) -> int:
-    from hermes_cli import worktree_gc
+    from blackex_cli import worktree_gc
     repo_root = getattr(args, "repo", None)
     if not repo_root:
         import cli as _cli

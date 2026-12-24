@@ -4,7 +4,7 @@ served profile's platform configuration changes, instead of waiting for a gatewa
 Every served profile is covered, the launch (primary) profile of a single-profile gateway included:
 its ``.env`` / ``config.yaml`` signature is watched by ``_profile_reconcile_watcher``; a plugin that
 registers a platform mid-run fires the ``on_plugin_loaded`` subscription (``run_plugin_rewire``); the
-``reconcile-platforms`` control verb (dashboard/Desktop save, ``hermes config set``) runs it at once and
+``reconcile-platforms`` control verb (dashboard/Desktop save, ``blackex config set``) runs it at once and
 answers each platform's live state, so a caller can say "applied" or "restart needed" truthfully.
 
 A platform whose plugin is not installed yet arrives the same way: when the profile's credential layer
@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from gateway.run_shutdown import _log_suppressed
-from hermes_cli.profile_env import invalidate_env_file_cache, load_env_file
+from blackex_cli.profile_env import invalidate_env_file_cache, load_env_file
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +106,7 @@ def _claimed_platform_env(mine: set) -> tuple[set, tuple]:
     """``(names, prefixes)`` the registry entries of every platform but *mine* (platform names) claim outright.
     Never imports an adapter: one not loaded yet claims what its manifest requires."""
     from gateway.platform_registry import platform_registry
-    from hermes_cli.profile_channels import config_env_table_keys
+    from blackex_cli.profile_channels import config_env_table_keys
     others = [entry for entry in platform_registry.loaded_entries() if entry.name not in mine]
     names = {name for name, platform in config_env_table_keys(others).items() if platform not in mine}
     for entry in others:
@@ -131,9 +131,9 @@ def declared_platform_env(entry: Any, owner: str) -> set:
     or it is a gate the runner reads for a sibling platform (no adapter reads that one).
     Call inside ``settled_plugin_registrations()``."""
     from gateway.platform_registry import platform_registry
-    from hermes_cli.plugins import get_plugin_manager
-    from hermes_cli.plugins_context import _BLOCKED_SECRET_ENV_VARS
-    from hermes_cli.plugins_settings.fields import declared_env_names
+    from blackex_cli.plugins import get_plugin_manager
+    from blackex_cli.plugins_context import _BLOCKED_SECRET_ENV_VARS
+    from blackex_cli.plugins_settings.fields import declared_env_names
     loaded = get_plugin_manager()._plugins.get(owner) if owner else None
     names = {n for n in getattr(entry, "required_env", None) or () if isinstance(n, str) and n}
     names = {n for n in names if n.upper() not in _BLOCKED_SECRET_ENV_VARS}
@@ -149,13 +149,13 @@ def declared_platform_env(entry: Any, owner: str) -> set:
 
 
 def foreign_env_prefixes(mine: set) -> tuple:
-    """The env prefixes of Hermes itself and of every platform but *mine* (platform names): a declared name
+    """The env prefixes of Blackex itself and of every platform but *mine* (platform names): a declared name
     under one of them belongs to its prefix's owner."""
     from gateway.config import Platform
     from gateway.platform_registry import platform_registry
-    from hermes_cli.profile_channels import platform_env_prefixes
+    from blackex_cli.profile_channels import platform_env_prefixes
     names = {p.value for p in Platform} | platform_registry.registered_names()
-    return ("GATEWAY_", "HERMES_", *(prefix for name in names - mine for prefix in platform_env_prefixes(name)))
+    return ("GATEWAY_", "BLACKEX_", *(prefix for name in names - mine for prefix in platform_env_prefixes(name)))
 
 
 def _platform_owner(name: str) -> str:
@@ -166,7 +166,7 @@ def _platform_owner(name: str) -> str:
     registered entry's ``plugin_name``, "" without one. Never loads or resolves the entry. Call inside
     ``settled_plugin_registrations()``."""
     from gateway.platform_registry import platform_registry
-    from hermes_cli.plugins import get_plugin_manager
+    from blackex_cli.plugins import get_plugin_manager
     held = next((r for r in reversed(get_plugin_manager()._registration_order)
                  if r.active and r.kind == "platform" and r.key == name), None)
     if held is not None and held.plugin_key:
@@ -185,8 +185,8 @@ def _owner_revision(owner: str) -> str:
     one whose code changed may read as changed. Call inside ``settled_plugin_registrations()``."""
     if not owner:
         return ""
-    from hermes_cli.plugins import get_plugin_manager
-    from hermes_cli.plugins_revision import plugin_revision
+    from blackex_cli.plugins import get_plugin_manager
+    from blackex_cli.plugins_revision import plugin_revision
     return plugin_revision(get_plugin_manager()._plugins.get(owner))
 
 
@@ -207,7 +207,7 @@ def platform_build_print(platform: Any, platform_config: Any, home: Optional[Pat
     read. Blocking (reads ``.env``, may resolve a deferred plugin entry, runs the entry's requirements
     probe): run off-loop."""
     from gateway.platform_registry import platform_registry
-    from hermes_cli.plugins import settled_plugin_registrations
+    from blackex_cli.plugins import settled_plugin_registrations
     # Read between sweeps: mid force-reload (another plugin installed or enabled) every plugin platform is
     # briefly unregistered, which read as "changed" and restarted live adapters nothing touched.
     with settled_plugin_registrations():
@@ -224,7 +224,7 @@ def platform_build_print(platform: Any, platform_config: Any, home: Optional[Pat
     plugin = _digest([owner, revision]) if revision else ""
     if home is None:
         return BuildPrint(config, plugin=plugin)
-    from hermes_cli.profile_channels import platform_env_prefixes
+    from blackex_cli.profile_channels import platform_env_prefixes
     skip = _runner_read_env(entry)
     prefixes = platform_env_prefixes(platform.value)
     if dotenv is None:
@@ -336,7 +336,7 @@ def _read_dotenv(home: Path) -> dict:
 
 
 def _credential_print(home: Path) -> str:
-    """Digest of ``home``'s ``.env``: the layer a platform's credentials arrive in (``hermes config set``,
+    """Digest of ``home``'s ``.env``: the layer a platform's credentials arrive in (``blackex config set``,
     the dashboard / Desktop save, an edit). Only its change re-runs the plugin recovery, so other config
     writes never re-attempt an install that keeps failing."""
     try:
@@ -476,11 +476,11 @@ class GatewayPlatformReconcileMixin:
         """Startup, before any adapter is built: the files the boot config was read from are the baseline,
         so an edit landing during a slow startup reads as a change at the watcher's start. The gateway
         start took them just before its read; a runner started some other way reads them now."""
-        from hermes_constants import hermes_home_key
+        from blackex_constants import blackex_home_key
         home = self._primary_platform_home()
         with _log_suppressed(logging.DEBUG, "primary platform baseline failed", exc_info=True):
             baseline = self._boot_platform_baseline
-            if baseline is None or hermes_home_key(baseline.home) != hermes_home_key(home):
+            if baseline is None or blackex_home_key(baseline.home) != blackex_home_key(home):
                 baseline = await asyncio.to_thread(boot_platform_baseline, home)
             self._primary_credential_print = baseline.credential_print
             self._primary_dotenv = baseline.dotenv
@@ -664,22 +664,22 @@ class GatewayPlatformReconcileMixin:
         return {*(self._profile_adapters.get(profile_name) or {}), *queued}
 
     def _primary_platform_home(self) -> Path:
-        from hermes_constants import get_default_hermes_root, get_process_hermes_home
-        return Path(get_default_hermes_root() if self._multiplex_on() else get_process_hermes_home())
+        from blackex_constants import get_default_blackex_root, get_process_blackex_home
+        return Path(get_default_blackex_root() if self._multiplex_on() else get_process_blackex_home())
 
     def _primary_platform_wanted(self, platform, platform_config) -> bool:
         """Boot's and the reconcile's one filter: enabled, and under multiplex only with a credential in
         the default profile's own secrets (a secondary may own the token instead)."""
         from gateway.config import Platform
         from gateway.run import _platform_has_bot_credential
-        from hermes_cli.pool_claim import is_pool_unclaimed
+        from blackex_cli.pool_claim import is_pool_unclaimed
         if not platform_config.enabled or (platform is Platform.RELAY and is_pool_unclaimed()):
             return False  # an unclaimed warm-pool slot has no login to provision the relay with
         return not self._multiplex_on() or _platform_has_bot_credential(platform, platform_config)
 
     def _primary_build_print(self, platform, platform_config) -> BuildPrint:
         """Blocking. Under multiplex, runs inside the primary profile's runtime scope so ``check_fn``
-        sees that profile's ``get_hermes_home()`` and secrets at boot and on reconcile alike."""
+        sees that profile's ``get_blackex_home()`` and secrets at boot and on reconcile alike."""
         home = self._primary_platform_home()
         if self._multiplex_on():  # ty: ignore[missing-attribute]
             from gateway.run import _profile_runtime_scope
@@ -753,14 +753,14 @@ class GatewayPlatformReconcileMixin:
         plugin recovery for it (a platform whose credentials just arrived gets its catalog plugin, loaded
         in this process), so the reconcile below starts it. Returns the installed plugin names."""
         from gateway.run_startup import recover_left_core_in
-        from hermes_constants import get_process_hermes_home, hermes_home_key
+        from blackex_constants import get_process_blackex_home, blackex_home_key
         credentials = _credential_print(home)
         if credentials == self._primary_credential_print:
             return []
         self._primary_installing = True
         try:
             # The launch home's secret sources were hydrated at boot (as recover_left_core_at_gateway_start).
-            launch = hermes_home_key(home) == hermes_home_key(get_process_hermes_home())
+            launch = blackex_home_key(home) == blackex_home_key(get_process_blackex_home())
             installed = recover_left_core_in(home, hydrate_secrets=not launch)
         finally:
             self._primary_installing = False
@@ -824,7 +824,7 @@ class GatewayPlatformReconcileMixin:
         *owns*: apply only the names it accepts; the last read keeps the others as they were, so the next
         full read still finds their changes."""
         import os
-        from hermes_constants import is_launch_only_env_key
+        from blackex_constants import is_launch_only_env_key
         current = _read_dotenv(home)
         previous = self._primary_dotenv
         if owns is not None:
@@ -1194,7 +1194,7 @@ class GatewayPlatformReconcileMixin:
         """Wait until no in-flight turn is answered by ``adapter`` (the bot that received it, whatever
         profile it routed to), bounded by ``agent.restart_drain_timeout``: a retired adapter delivers the
         reply it owes. A turn with no known source counts when it runs on the same platform."""
-        from hermes_cli.gateway import _get_restart_drain_timeout
+        from blackex_cli.gateway import _get_restart_drain_timeout
         deadline = time.monotonic() + await asyncio.to_thread(_get_restart_drain_timeout)
 
         def _answers(key: str) -> bool:
@@ -1251,13 +1251,13 @@ class GatewayPlatformReconcileMixin:
 
 def requested_profile(runner: Any, params: dict) -> tuple[Optional[str], Optional[dict]]:
     """``(profile name, refusal)`` for a verb's ``home``: name None = the launch profile."""
-    from hermes_constants import get_process_hermes_home, hermes_home_key
-    requested = Path(str(params.get("home") or get_process_hermes_home())).expanduser()
-    key = hermes_home_key(requested)
-    if key in (hermes_home_key(runner._primary_platform_home()), hermes_home_key(get_process_hermes_home())):
+    from blackex_constants import get_process_blackex_home, blackex_home_key
+    requested = Path(str(params.get("home") or get_process_blackex_home())).expanduser()
+    key = blackex_home_key(requested)
+    if key in (blackex_home_key(runner._primary_platform_home()), blackex_home_key(get_process_blackex_home())):
         return None, None
     served = (getattr(runner, "_served_profile_homes", None) or {}).items()
-    name = next((str(n) for n, h in served if hermes_home_key(h) == key), None)
+    name = next((str(n) for n, h in served if blackex_home_key(h) == key), None)
     if name is None:
         return None, {"applied": False, "error": "home is not served by this gateway", "home": str(requested)}
     return name, None

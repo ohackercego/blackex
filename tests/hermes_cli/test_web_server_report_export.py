@@ -10,8 +10,8 @@ import sys
 
 import pytest
 
-from hermes_cli import web_server
-from hermes_cli.web_routers import report_export
+from blackex_cli import web_server
+from blackex_cli.web_routers import report_export
 
 pytest.importorskip("starlette.testclient")
 from starlette.testclient import TestClient
@@ -67,7 +67,7 @@ def test_without_a_documents_environment_markdown_is_kept_and_the_rest_explained
     assert (out / "review.md").read_text(encoding="utf-8") == APPROVED
     assert body["formats"]["docx"]["reason"] == "documents_env_missing"
     assert not (out / "review.docx").exists()
-    assert not [p for p in report.parent.iterdir() if p.name.startswith(".hermes-export-")]
+    assert not [p for p in report.parent.iterdir() if p.name.startswith(".blackex-export-")]
     # The same helper ran: its reopen check and manifest exist here too, naming files, not host paths.
     assert body["outputs"]["md"]["verified"] is True
     record = json.loads((out / "review.export.json").read_text(encoding="utf-8"))

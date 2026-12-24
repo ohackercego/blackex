@@ -1,4 +1,4 @@
-import { normalizeBasePath, randomUuid } from '@hermes/shared'
+import { normalizeBasePath, randomUuid } from '@blackex/shared'
 
 /**
  * Storage backends for browser ambient cue deduplication.
@@ -8,11 +8,11 @@ import { normalizeBasePath, randomUuid } from '@hermes/shared'
  * interface so `browser-ambient-cue.ts` owns only cross-tab coordination.
  */
 
-const IDB_NAME = 'hermes-browser-ambient-cues'
+const IDB_NAME = 'blackex-browser-ambient-cues'
 const IDB_STORE_NAME = 'ledgers'
 const IDB_VERSION = 1
-const STORAGE_ENTRY_PREFIX = 'hermes:browser:ambient-cue:'
-const STORAGE_KEY_PREFIX = 'hermes:browser:ambient-cues:'
+const STORAGE_ENTRY_PREFIX = 'blackex:browser:ambient-cue:'
+const STORAGE_KEY_PREFIX = 'blackex:browser:ambient-cues:'
 
 export type IdBClaimResult = { at: number; outcome: 'claimed' } | { outcome: 'duplicate' } | null
 

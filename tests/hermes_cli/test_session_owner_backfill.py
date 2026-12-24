@@ -15,13 +15,13 @@ import pytest
 
 
 @pytest.fixture
-def client(monkeypatch, _isolate_hermes_home):
+def client(monkeypatch, _isolate_blackex_home):
     try:
         from starlette.testclient import TestClient
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
 
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
     client = TestClient(app)
     client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -57,9 +57,9 @@ def _profiles(db_path):
 
 
 def test_backfill_stamps_only_null_rows_and_is_idempotent(client):
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    db_path = get_hermes_home() / "state.db"
+    db_path = get_blackex_home() / "state.db"
     _seed(
         db_path,
         [
@@ -95,9 +95,9 @@ def test_backfill_stamps_only_null_rows_and_is_idempotent(client):
 
 def test_backfill_treats_empty_string_profile_as_legacy(client):
     """TRIM('') rows are the same stranded class as NULL — stamp them too."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    db_path = get_hermes_home() / "state.db"
+    db_path = get_blackex_home() / "state.db"
     _seed(db_path, [("legacy-empty", None)])
 
     conn = sqlite3.connect(str(db_path))
@@ -108,4 +108,4 @@ def test_backfill_treats_empty_string_profile_as_legacy(client):
     resp = client.post("/api/sessions/owner-backfill", json={})
     assert resp.status_code == 200
     assert resp.json()["stamped"] == 1
-    assert _profiles(get_hermes_home() / "state.db")["legacy-empty"] == "default"
+    assert _profiles(get_blackex_home() / "state.db")["legacy-empty"] == "default"

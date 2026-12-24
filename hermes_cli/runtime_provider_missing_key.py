@@ -25,7 +25,7 @@ def switch_probe_key(result: Any, current_key: Optional[str], current_base_url: 
     the switch's own, else the session's current key only while the endpoint stays the same (#161848)."""
     if getattr(result, "api_key", None):
         return result.api_key
-    from hermes_cli.runtime_provider_custom import _route_key
+    from blackex_cli.runtime_provider_custom import _route_key
     new_url = getattr(result, "base_url", None)
     return (current_key or "") if not new_url or _route_key(new_url) == _route_key(current_base_url) else ""
 
@@ -61,10 +61,10 @@ def where_to_set_key(env_var: str) -> str:
     it there. Says so when the variable exists only in this process's environment while a routed
     (named) profile is served: that is the copy users hit after exporting keys in an SSH shell."""
     from agent.secret_scope import serves_routed_profile
-    from hermes_constants import display_hermes_home, get_hermes_home, profile_cli_selector, profile_name_for_home
-    profile = profile_name_for_home(get_hermes_home()) or "default"
-    env_path = f"{display_hermes_home()}/.env"
-    hint = (f"Add it to profile '{profile}': run `hermes {profile_cli_selector()}config set {env_var} <your key>` "
+    from blackex_constants import display_blackex_home, get_blackex_home, profile_cli_selector, profile_name_for_home
+    profile = profile_name_for_home(get_blackex_home()) or "default"
+    env_path = f"{display_blackex_home()}/.env"
+    hint = (f"Add it to profile '{profile}': run `blackex {profile_cli_selector()}config set {env_var} <your key>` "
             f"(stored in {env_path}).")
     if serves_routed_profile() and os.environ.get(env_var):
         hint = (f"{env_var} is set in this server's environment, but profile '{profile}' reads keys only "
@@ -76,9 +76,9 @@ def named_profile_key_hint(env_vars) -> str:
     """``" <where_to_set_key>"`` for a registry provider's missing key while a NAMED profile is
     active, else ``""``: the default profile also reads the process environment, so the plain
     "Set X." already tells it everything."""
-    from hermes_constants import get_hermes_home, profile_name_for_home
+    from blackex_constants import get_blackex_home, profile_name_for_home
     names = [str(v) for v in (env_vars or ()) if str(v or "").strip()]
-    if not names or profile_name_for_home(get_hermes_home()) in (None, "default"):
+    if not names or profile_name_for_home(get_blackex_home()) in (None, "default"):
         return ""
     return f" {where_to_set_key(names[0])}"
 
@@ -112,7 +112,7 @@ def raise_if_declared_key_missing(requested_provider: Optional[str], runtime: di
     label, key_env = _declared_custom_key(str(requested_provider or "").strip().lower(), runtime, model_cfg, config)
     if not key_env or get_secret_str(key_env, "").strip():
         return
-    from hermes_cli.auth import AuthError
+    from blackex_cli.auth import AuthError
     raise AuthError(f"No API key for {label}: it reads {key_env}, which is not set for this profile, so the "
                     f"request was not sent. {where_to_set_key(key_env)}",
                     provider=str(requested_provider or "custom"), code="missing_api_key")

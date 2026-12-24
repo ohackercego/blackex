@@ -46,9 +46,9 @@ def wake_on(value: Any) -> bool:
 
 
 def _default_phrase(name: str) -> str:
-    """An agent's phrase when it sets none: "hey hermes" for the default agent (Desktop shows it as
-    Hermes), "hey <name>" for a named agent."""
-    return "hey hermes" if name == "default" else f"hey {name}"
+    """An agent's phrase when it sets none: "hey blackex" for the default agent (Desktop shows it as
+    Blackex), "hey <name>" for a named agent."""
+    return "hey blackex" if name == "default" else f"hey {name}"
 
 
 @dataclass(frozen=True)
@@ -60,7 +60,7 @@ class WakeAgent:
     enabled: bool
     #: Its own layer sets ``enabled`` to a value read as off: an explicit opt-out (unset is not).
     opted_out: bool
-    #: Its own layer sets the phrase (else it is the default "hey <name>" / "hey hermes").
+    #: Its own layer sets the phrase (else it is the default "hey <name>" / "hey blackex").
     phrase_set: bool = False
 
 
@@ -98,7 +98,7 @@ class WakeRoutes:
 
 def active_profile_name() -> str:
     with suppress(Exception):
-        from hermes_cli.profiles import get_active_profile_name
+        from blackex_cli.profiles import get_active_profile_name
         return get_active_profile_name() or "default"
     return "default"
 
@@ -107,10 +107,10 @@ def _own_wake_layer(home: Path) -> dict[str, Any]:
     """``wake_word`` as *home*'s own layer sets it: its config file plus the managed overlay,
     ``${VAR}`` expanded, no defaults merged (a key the agent never set is absent). Read in its
     profile scope, so a ``${VAR}`` expands from that agent's ``.env``."""
-    from hermes_cli.config_effective import load_user_config_effective
-    from hermes_constants import get_hermes_home
+    from blackex_cli.config_effective import load_user_config_effective
+    from blackex_constants import get_blackex_home
     path = home / "config.yaml"
-    if home.resolve() == get_hermes_home().resolve():
+    if home.resolve() == get_blackex_home().resolve():
         section = load_user_config_effective(path, backup=False).get("wake_word")
     else:
         from agent.runtime_scope import bind_profile_scope
@@ -135,7 +135,7 @@ def read_wake_agent(name: str, home: Path) -> WakeAgent | None:
 def _profile_homes() -> list[tuple[str, Path]]:
     homes: list[tuple[str, Path]] = []
     with suppress(Exception):
-        from hermes_cli.profiles import get_profile_dir, list_profiles
+        from blackex_cli.profiles import get_profile_dir, list_profiles
         for info in list_profiles():
             name = getattr(info, "name", None) or str(info)
             homes.append((name, Path(get_profile_dir(name))))
@@ -176,9 +176,9 @@ def _unique_routes(claims: Iterable[WakeAgent], profile_order: list[str]) -> Wak
 
 def _own_agent() -> WakeAgent:
     """The agent this process (the listener) runs as, read from its real home."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     name = active_profile_name()
-    return read_wake_agent(name, get_hermes_home()) or WakeAgent(name, _default_phrase(name), False, False)
+    return read_wake_agent(name, get_blackex_home()) or WakeAgent(name, _default_phrase(name), False, False)
 
 
 def own_wake_phrase() -> str:
@@ -190,13 +190,13 @@ def wake_phrase_routes(cfg: dict[str, Any]) -> WakeRoutes:
     """What the listener spots and which agent each phrase wakes. The listener answers to its own
     agent's phrase. With profile routing on, every other wake-enabled agent answers to its own
     phrase too, wherever the listener was armed (Desktop arms one listener under whichever agent is
-    on screen), and the default agent (Hermes) answers to its phrase unless its own layer sets
+    on screen), and the default agent (Blackex) answers to its phrase unless its own layer sets
     ``enabled`` off: unset (the wake word was only ever turned on with another agent on screen)
-    still reaches Hermes. A keyword two agents claim is settled by :func:`_unique_routes`, never
+    still reaches Blackex. A keyword two agents claim is settled by :func:`_unique_routes`, never
     by which agent armed the listener."""
-    from hermes_constants import get_hermes_home
-    from hermes_cli.profiles import get_profile_dir
-    own_home = get_hermes_home()
+    from blackex_constants import get_blackex_home
+    from blackex_cli.profiles import get_profile_dir
+    own_home = get_blackex_home()
     own = _own_agent()
     homes = _profile_homes()
     order = [name for name, _ in homes]
@@ -209,8 +209,8 @@ def wake_phrase_routes(cfg: dict[str, Any]) -> WakeRoutes:
         agent = read_wake_agent(name, home)
         if agent and agent.enabled:
             claims.setdefault(agent.name, agent)
-    hermes_home = Path(get_profile_dir("default"))
-    hermes = own if hermes_home.resolve() == own_home.resolve() else read_wake_agent("default", hermes_home)
-    if hermes and not hermes.opted_out:
-        claims.setdefault("default", hermes)
+    blackex_home = Path(get_profile_dir("default"))
+    blackex = own if blackex_home.resolve() == own_home.resolve() else read_wake_agent("default", blackex_home)
+    if blackex and not blackex.opted_out:
+        claims.setdefault("default", blackex)
     return _unique_routes(claims.values(), order)

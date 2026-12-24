@@ -13,18 +13,18 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gateway import host_rendezvous
-from hermes_cli import plugins, plugins_activation, web_server
-from hermes_cli.dashboard_auth import clear_providers, register_provider
-from hermes_cli.dashboard_auth.cookies import SESSION_AT_COOKIE
-from hermes_cli.dashboard_auth.token_auth import clear_token_routes, register_token_route
-from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+from blackex_cli import plugins, plugins_activation, web_server
+from blackex_cli.dashboard_auth import clear_providers, register_provider
+from blackex_cli.dashboard_auth.cookies import SESSION_AT_COOKIE
+from blackex_cli.dashboard_auth.token_auth import clear_token_routes, register_token_route
+from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
 ACTIVATE = "/api/dashboard/agent-plugins/activate"
 
 
 @pytest.fixture
 def backend(tmp_path, monkeypatch):
-    root = tmp_path / "hermes-home"
+    root = tmp_path / "blackex-home"
     secondary = root / "profiles" / "secondary"
     for home in (root, secondary):
         plugin = home / "plugins" / "activation-probe"
@@ -34,13 +34,13 @@ def backend(tmp_path, monkeypatch):
         (plugin / "plugin.yaml").write_text(
             "name: activation-probe\nversion: '1.0'\n", encoding="utf-8")
         (plugin / "__init__.py").write_text(
-            "from hermes_constants import get_hermes_home\n\n"
+            "from blackex_constants import get_blackex_home\n\n"
             "def register(ctx):\n"
-            "    (get_hermes_home() / 'activation-marker').write_text('loaded', encoding='utf-8')\n",
+            "    (get_blackex_home() / 'activation-marker').write_text('loaded', encoding='utf-8')\n",
             encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(root))
-    monkeypatch.setenv("HERMES_GATEWAY_LOCK_DIR", str(tmp_path / "locks"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_GATEWAY_LOCK_DIR", str(tmp_path / "locks"))
     token = secrets.token_urlsafe(32)
     monkeypatch.setattr(web_server, "_SESSION_TOKEN", token)
     monkeypatch.setattr(web_server.app.state, "bound_host", "127.0.0.1", raising=False)
@@ -91,11 +91,11 @@ def test_notifier_activates_only_the_requested_profile(backend, monkeypatch, gat
 def test_process_credential_is_activation_only_and_dashboard_login_still_works(backend, tmp_path):
     client, root, secondary, token = backend
     body = {"name": "activation-probe", "home": str(root)}
-    valid = {"X-Hermes-Session-Token": token}
+    valid = {"X-Blackex-Session-Token": token}
     rejected_headers = [
-        {}, {"X-Hermes-Session-Token": "stale-token"},
+        {}, {"X-Blackex-Session-Token": "stale-token"},
         {"Authorization": f"Bearer {token}"},
-        [("X-Hermes-Session-Token", token), ("X-Hermes-Session-Token", token)],
+        [("X-Blackex-Session-Token", token), ("X-Blackex-Session-Token", token)],
         {**valid, "Origin": "https://example.test"}, {**valid, "Origin": ""},
     ]
     for headers in rejected_headers:
@@ -132,9 +132,9 @@ def test_plugin_load_failure_is_visible_after_successful_gateway_reload(backend,
     _client, root, _secondary, token = backend
     private_error = f"Fixture registration failed at {root} with token {token}"
     (root / "plugins" / "activation-probe" / "__init__.py").write_text(
-        "from hermes_constants import get_hermes_home\n\n"
+        "from blackex_constants import get_blackex_home\n\n"
         "def register(ctx):\n"
-        "    (get_hermes_home() / 'activation-marker').write_text('attempted', encoding='utf-8')\n"
+        "    (get_blackex_home() / 'activation-marker').write_text('attempted', encoding='utf-8')\n"
         f"    raise RuntimeError({private_error!r})\n",
         encoding="utf-8")
     assert host_rendezvous.publish_record(
@@ -158,7 +158,7 @@ def test_plugin_load_failure_is_visible_after_successful_gateway_reload(backend,
     assert str(root) not in str(response) + str(result) + hint
     # A bundled platform stays deferred (no activation summary) on purpose: not a failed load.
     assert plugins_activation.notify_serve_backend("telegram", root) == {"ok": True, "activation": None}
-    # Nor is a deliberately disabled plugin (``hermes plugins update`` reports activation either way):
+    # Nor is a deliberately disabled plugin (``blackex plugins update`` reports activation either way):
     # its placeholder carries the reason in ``.error``, but nothing was loaded, so nothing failed.
     (root / "config.yaml").write_text(
         "plugins:\n  enabled: [activation-probe]\n  disabled: [activation-probe]\n", encoding="utf-8")
@@ -196,5 +196,5 @@ def test_backend_failure_is_visible_independently_of_gateway_reload(
     assert "backend" in hint and expected in hint
     assert "nothing of this plugin needs" not in hint
     if not gateway_reloaded:
-        assert "hermes gateway restart" in hint
+        assert "blackex gateway restart" in hint
     assert token not in str(result) + hint + caplog.text

@@ -8,18 +8,18 @@ from fastapi import HTTPException
 
 def _missing_package(monkeypatch, tmp_path):
     import pm
-    import hermes_constants
+    import blackex_constants
 
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(tmp_path / "pm-store"))
-    monkeypatch.setattr(hermes_constants, "find_node_executable", lambda executable: None)
-    monkeypatch.setattr(hermes_constants, "with_hermes_node_path", dict)
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(tmp_path / "pm-store"))
+    monkeypatch.setattr(blackex_constants, "find_node_executable", lambda executable: None)
+    monkeypatch.setattr(blackex_constants, "with_blackex_node_path", dict)
     monkeypatch.setattr(pm, "ensure", lambda package, explicit: SimpleNamespace(env={}))
     monkeypatch.setattr(pm, "installed_package", lambda package: None)
 
 
 @pytest.mark.parametrize("executable", ["npm", "node"])
 def test_dashboard_reports_prepared_bridge_binary_missing(tmp_path, monkeypatch, executable):
-    from hermes_cli.web_routers import messaging
+    from blackex_cli.web_routers import messaging
     from gateway.platforms import whatsapp_common
 
     _missing_package(monkeypatch, tmp_path)
@@ -40,7 +40,7 @@ def test_dashboard_reports_prepared_bridge_binary_missing(tmp_path, monkeypatch,
 
 @pytest.mark.parametrize("executable", ["npm", "node"])
 def test_cli_reports_prepared_bridge_binary_missing(tmp_path, monkeypatch, capsys, executable):
-    from hermes_cli import main, main_platform_setup as setup
+    from blackex_cli import main, main_platform_setup as setup
     from gateway.platforms import whatsapp_common
 
     _missing_package(monkeypatch, tmp_path)
@@ -56,7 +56,7 @@ def test_cli_reports_prepared_bridge_binary_missing(tmp_path, monkeypatch, capsy
         monkeypatch.setattr(setup, "_whatsapp_allowed_users", lambda *args: None)
         monkeypatch.setattr(setup, "_whatsapp_install_bridge", lambda path: True)
         monkeypatch.setattr(whatsapp_common, "resolve_whatsapp_bridge_dir", lambda: bridge_dir)
-        monkeypatch.setattr(main, "get_hermes_home", lambda: tmp_path)
+        monkeypatch.setattr(main, "get_blackex_home", lambda: tmp_path)
         setup.cmd_whatsapp(SimpleNamespace())
     output = capsys.readouterr().out
     if executable not in output or "binary" not in output:

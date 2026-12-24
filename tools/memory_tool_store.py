@@ -187,7 +187,7 @@ def _provider_hint() -> str:
     from tools.memory_tool import get_builtin_memory_config  # config read failures already return {}
     provider = get_builtin_memory_config().get("provider")
     if not isinstance(provider, str) or is_core_memory_provider(provider):
-        return "`hermes memory setup` can add a memory provider that stores long notes outside the prompt."
+        return "`blackex memory setup` can add a memory provider that stores long notes outside the prompt."
     # Configured is all the config proves: the provider may have failed to start.
     return (f"Memory provider '{provider.strip()}' is configured; if its tools are available in this session, "
             f"they may hold the full text.")
@@ -334,9 +334,9 @@ class MemoryStore:
 
         for target in ("memory", "user"):
             path = self._path_for(target)
-            from hermes_constants import mkdir_under_hermes_home
+            from blackex_constants import mkdir_under_blackex_home
 
-            mkdir_under_hermes_home(path.parent)
+            mkdir_under_blackex_home(path.parent)
             # Deduplicate (order-preserving, first occurrence wins).
             entries = list(dict.fromkeys(self._read_file(path)))
             self._set_entries(target, entries)
@@ -357,9 +357,9 @@ class MemoryStore:
         from tools import memory_tool as _mt  # fcntl/msvcrt live (and are patched) there
         fcntl, msvcrt = _mt.fcntl, _mt.msvcrt
         lock_path = path.with_suffix(path.suffix + ".lock")
-        from hermes_constants import mkdir_under_hermes_home
+        from blackex_constants import mkdir_under_blackex_home
 
-        mkdir_under_hermes_home(lock_path.parent)
+        mkdir_under_blackex_home(lock_path.parent)
         if fcntl is None and msvcrt is None:
             yield
             return
@@ -369,7 +369,7 @@ class MemoryStore:
         raw_fd = os.open(lock_path, flags, 0o600)
         try:
             # The creation mode is filtered through the process umask and does
-            # not repair a lock left loose by an older Hermes process. Tighten
+            # not repair a lock left loose by an older Blackex process. Tighten
             # the opened inode before acquiring the lock so both cases are
             # owner-only. Operating on the fd avoids a path-swap window.
             if hasattr(os, "fchmod"):
@@ -502,9 +502,9 @@ class MemoryStore:
                     if bak.endswith(_BACKUP_FAILED):  # no copy, no delete of possibly glued text
                         return _drift_error(path, bak)
                     extra_fields["drift_backup"] = bak
-            from hermes_constants import mkdir_under_hermes_home
+            from blackex_constants import mkdir_under_blackex_home
 
-            mkdir_under_hermes_home(path.parent)
+            mkdir_under_blackex_home(path.parent)
 
             def unchanged():  # outside programs take no lock: look once more before dropping text
                 if self._read_raw_checked(path) != (raw, True):

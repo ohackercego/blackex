@@ -1,4 +1,4 @@
-"""Tests for `hermes fallback` — chain reading, add/remove/clear, legacy migration."""
+"""Tests for `blackex fallback` — chain reading, add/remove/clear, legacy migration."""
 from __future__ import annotations
 
 import types
@@ -6,25 +6,25 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
 # ---------------------------------------------------------------------------
-# Shared fixture — isolate HERMES_HOME so save_config writes to tmp_path
+# Shared fixture — isolate BLACKEX_HOME so save_config writes to tmp_path
 # ---------------------------------------------------------------------------
 
 @pytest.fixture()
 def isolated_home(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir(exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return tmp_path
 
 def _write_config(home: Path, data: dict) -> None:
-    config_path = home / ".hermes" / "config.yaml"
+    config_path = home / ".blackex" / "config.yaml"
     config_path.write_text(yaml.safe_dump(data), encoding="utf-8")
 
 def _read_config(home: Path) -> dict:
-    config_path = home / ".hermes" / "config.yaml"
+    config_path = home / ".blackex" / "config.yaml"
     return yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
 
 # ---------------------------------------------------------------------------
@@ -34,7 +34,7 @@ def _read_config(home: Path) -> dict:
 class TestReadChain:
 
     def test_returns_copies_not_aliases(self):
-        from hermes_cli.fallback_cmd import _read_chain
+        from blackex_cli.fallback_cmd import _read_chain
         cfg = {"fallback_providers": [{"provider": "nous", "model": "foo"}]}
         result = _read_chain(cfg)
         result[0]["provider"] = "mutated"
@@ -46,7 +46,7 @@ class TestReadChain:
 
 class TestExtractFallback:
     def test_extracts_from_default_field(self):
-        from hermes_cli.fallback_cmd import _extract_fallback_from_model_cfg
+        from blackex_cli.fallback_cmd import _extract_fallback_from_model_cfg
         model_cfg = {"provider": "openrouter", "default": "anthropic/claude-sonnet-4.6"}
         assert _extract_fallback_from_model_cfg(model_cfg) == {
             "provider": "openrouter",
@@ -54,7 +54,7 @@ class TestExtractFallback:
         }
 
     def test_returns_none_without_model(self):
-        from hermes_cli.fallback_cmd import _extract_fallback_from_model_cfg
+        from blackex_cli.fallback_cmd import _extract_fallback_from_model_cfg
         assert _extract_fallback_from_model_cfg({"provider": "openrouter"}) is None
 
 # ---------------------------------------------------------------------------
@@ -68,14 +68,14 @@ class TestListCommand:
             "model": {"provider": "anthropic", "default": "claude-sonnet-4-6"},
             "fallback_providers": [
                 {"provider": "openrouter", "model": "anthropic/claude-sonnet-4.6"},
-                {"provider": "nous", "model": "Hermes-4"},
+                {"provider": "nous", "model": "Blackex-4"},
             ],
         })
-        from hermes_cli.fallback_cmd import cmd_fallback_list
+        from blackex_cli.fallback_cmd import cmd_fallback_list
         cmd_fallback_list(types.SimpleNamespace())
         out = capsys.readouterr().out
         assert "anthropic/claude-sonnet-4.6" in out
-        assert "Hermes-4" in out
+        assert "Blackex-4" in out
         # Primary should be shown too
         assert "claude-sonnet-4-6" in out
 
@@ -91,7 +91,7 @@ class TestAddCommand:
 
         def fake_picker(args=None):
             # Simulate what the real picker does: writes the selection to config["model"]
-            from hermes_cli.config import load_config, save_config
+            from blackex_cli.config import load_config, save_config
             cfg = load_config()
             cfg["model"] = {
                 "provider": "openrouter",
@@ -101,9 +101,9 @@ class TestAddCommand:
             }
             save_config(cfg)
 
-        with patch("hermes_cli.main.select_provider_and_model", side_effect=fake_picker), \
-                patch("hermes_cli.main._require_tty"):
-            from hermes_cli.fallback_cmd import cmd_fallback_add
+        with patch("blackex_cli.main.select_provider_and_model", side_effect=fake_picker), \
+                patch("blackex_cli.main._require_tty"):
+            from blackex_cli.fallback_cmd import cmd_fallback_add
             cmd_fallback_add(types.SimpleNamespace())
 
         cfg = _read_config(isolated_home)
@@ -127,14 +127,14 @@ class TestAddCommand:
 
         def fake_picker(args=None):
             # User picks the same thing that's already the primary
-            from hermes_cli.config import load_config, save_config
+            from blackex_cli.config import load_config, save_config
             cfg = load_config()
             cfg["model"] = {"provider": "openrouter", "default": "gpt-5.4"}
             save_config(cfg)
 
-        with patch("hermes_cli.main.select_provider_and_model", side_effect=fake_picker), \
-                patch("hermes_cli.main._require_tty"):
-            from hermes_cli.fallback_cmd import cmd_fallback_add
+        with patch("blackex_cli.main.select_provider_and_model", side_effect=fake_picker), \
+                patch("blackex_cli.main._require_tty"):
+            from blackex_cli.fallback_cmd import cmd_fallback_add
             cmd_fallback_add(types.SimpleNamespace())
 
         cfg = _read_config(isolated_home)
@@ -152,7 +152,7 @@ class TestAddCommand:
         })
 
         def fake_picker(args=None):
-            from hermes_cli.config import load_config, save_config
+            from blackex_cli.config import load_config, save_config
             cfg = load_config()
             cfg["model"] = {
                 "provider": "openrouter",
@@ -169,9 +169,9 @@ class TestAddCommand:
             ]
             save_config(cfg)
 
-        with patch("hermes_cli.main.select_provider_and_model", side_effect=fake_picker), \
-                patch("hermes_cli.main._require_tty"):
-            from hermes_cli.fallback_cmd import cmd_fallback_add
+        with patch("blackex_cli.main.select_provider_and_model", side_effect=fake_picker), \
+                patch("blackex_cli.main._require_tty"):
+            from blackex_cli.fallback_cmd import cmd_fallback_add
             cmd_fallback_add(types.SimpleNamespace())
 
         cfg = _read_config(isolated_home)
@@ -194,7 +194,7 @@ class TestAddCommand:
     def test_restore_preserves_absent_active_provider(self):
         from contextlib import nullcontext
 
-        from hermes_cli import auth, fallback_cmd
+        from blackex_cli import auth, fallback_cmd
 
         store = {"version": 1, "providers": {}}
 
@@ -217,7 +217,7 @@ class TestAddCommand:
     ):
         """An ordinary picker exception or a Ctrl+C mid-picker must leave config.yaml's
         ``model`` exactly as it was before ``fallback add`` started (base only handled SystemExit)."""
-        from hermes_cli import fallback_cmd
+        from blackex_cli import fallback_cmd
 
         primary_model = {
             "provider": "anthropic",
@@ -228,7 +228,7 @@ class TestAddCommand:
         _write_config(isolated_home, {"model": primary_model, "theme": "midnight"})
 
         def failing_picker(args=None):
-            from hermes_cli.config import load_config, save_config
+            from blackex_cli.config import load_config, save_config
 
             cfg = load_config()
             cfg["model"] = {
@@ -241,9 +241,9 @@ class TestAddCommand:
             raise picker_error
 
         with patch(
-            "hermes_cli.main.select_provider_and_model",
+            "blackex_cli.main.select_provider_and_model",
             side_effect=failing_picker,
-        ), patch("hermes_cli.main._require_tty"):
+        ), patch("blackex_cli.main._require_tty"):
             with pytest.raises(type(picker_error)) as exc_info:
                 fallback_cmd.cmd_fallback_add(types.SimpleNamespace())
 
@@ -262,14 +262,14 @@ class TestRemoveCommand:
         _write_config(isolated_home, {
             "fallback_providers": [
                 {"provider": "openrouter", "model": "gpt-5.4"},
-                {"provider": "nous", "model": "Hermes-4"},
+                {"provider": "nous", "model": "Blackex-4"},
                 {"provider": "anthropic", "model": "claude-sonnet-4-6"},
             ],
         })
 
-        # Picker returns index 1 (the middle entry, "nous / Hermes-4")
-        with patch("hermes_cli.setup._curses_prompt_choice", return_value=1):
-            from hermes_cli.fallback_cmd import cmd_fallback_remove
+        # Picker returns index 1 (the middle entry, "nous / Blackex-4")
+        with patch("blackex_cli.setup._curses_prompt_choice", return_value=1):
+            from blackex_cli.fallback_cmd import cmd_fallback_remove
             cmd_fallback_remove(types.SimpleNamespace())
 
         cfg = _read_config(isolated_home)
@@ -288,11 +288,11 @@ class TestClearCommand:
         _write_config(isolated_home, {
             "fallback_providers": [
                 {"provider": "openrouter", "model": "gpt-5.4"},
-                {"provider": "nous", "model": "Hermes-4"},
+                {"provider": "nous", "model": "Blackex-4"},
             ],
         })
         monkeypatch.setattr("builtins.input", lambda *a, **kw: "y")
-        from hermes_cli.fallback_cmd import cmd_fallback_clear
+        from blackex_cli.fallback_cmd import cmd_fallback_clear
         cmd_fallback_clear(types.SimpleNamespace())
 
         cfg = _read_config(isolated_home)

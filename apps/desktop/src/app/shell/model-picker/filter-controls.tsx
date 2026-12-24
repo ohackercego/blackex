@@ -1,6 +1,6 @@
 import './model-picker-filters.css'
 
-import type { ModelOptionProvider } from '@hermes/shared'
+import type { ModelOptionProvider } from '@blackex/shared'
 import { Check, ChevronDown, ListFilter, Search } from 'lucide-react'
 import {
   type KeyboardEvent,

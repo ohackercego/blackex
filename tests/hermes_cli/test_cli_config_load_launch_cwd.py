@@ -8,13 +8,13 @@ import types
 
 import pytest
 
-from hermes_cli import cli_modal_mixin, commands_completion
-from hermes_cli.cli_config_load import _mirror_config_to_env
+from blackex_cli import cli_modal_mixin, commands_completion
+from blackex_cli.cli_config_load import _mirror_config_to_env
 
 
 def _mirror(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("_HERMES_GATEWAY", "1")  # inherited from the gateway that spawned the shell
+    monkeypatch.setenv("_BLACKEX_GATEWAY", "1")  # inherited from the gateway that spawned the shell
     monkeypatch.setenv("TERMINAL_CWD", "/gateway/terminal/cwd")
     terminal = {"backend": "local", "cwd": "/configured/cwd"}
     _mirror_config_to_env({"terminal": dict(terminal)}, {"terminal": terminal}, True)
@@ -36,7 +36,7 @@ def test_gateway_process_keeps_its_bridged_cwd(monkeypatch, tmp_path):
     pytest.param(commands_completion._personalities_from_cli_config, id="personality-completion"),
 ])
 def test_reading_config_mid_chat_keeps_the_session_folder(monkeypatch, tmp_path, read_config_mid_chat):
-    """``hermes chat -w`` works in a worktree without a chdir. Confirming ``/new`` re-ran the launch-time
+    """``blackex chat -w`` works in a worktree without a chdir. Confirming ``/new`` re-ran the launch-time
     config load, which moved the agent into the main checkout."""
     launch_dir, worktree = tmp_path / "repo", tmp_path / "repo" / ".worktrees" / "w"
     worktree.mkdir(parents=True)

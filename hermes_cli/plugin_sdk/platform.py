@@ -7,9 +7,9 @@ from inspect import Parameter, Signature, isawaitable, iscoroutinefunction
 from types import NoneType, UnionType
 from typing import TYPE_CHECKING, Any, ForwardRef, Union, get_args, get_origin
 
-from hermes_cli.plugin_host_wire import restore
-from hermes_sdk.commands import CliContext, CliUI
-from hermes_sdk.platform import (
+from blackex_cli.plugin_host_wire import restore
+from blackex_sdk.commands import CliContext, CliUI
+from blackex_sdk.platform import (
     Button,
     ButtonPress,
     HttpRoute,
@@ -21,13 +21,13 @@ from hermes_sdk.platform import (
     RouteRequest,
     RouteResponse,
 )
-from hermes_sdk.tools import availability_check, declaration
+from blackex_sdk.tools import availability_check, declaration
 
 from .adapters import _rebuilt
 
 if TYPE_CHECKING:
-    from hermes_cli.plugin_sdk.activation import Registrar
-    from hermes_sdk import Plugin, Services
+    from blackex_cli.plugin_sdk.activation import Registrar
+    from blackex_sdk import Plugin, Services
 
 
 def bind_platforms(
@@ -59,7 +59,7 @@ def _is_settings(annotation: object) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class _CallPlan:
-    """How Hermes calls one plugin callback, read from its signature once."""
+    """How Blackex calls one plugin callback, read from its signature once."""
 
     signature: Signature | None  # None when Python cannot read it
     settings: Parameter | None  # what receives the platform's settings, if anything does
@@ -67,7 +67,7 @@ class _CallPlan:
 
 def _call_plan(callback: Callable[..., Any], leading: int) -> _CallPlan:
     """The settings go to the parameter annotated `PlatformSettings`, else to the one required parameter after
-    the *leading* arguments. A callback Hermes could not call that way is refused here, when the plugin loads."""
+    the *leading* arguments. A callback Blackex could not call that way is refused here, when the plugin loads."""
     try:
         signature = declaration(callback)
     except (TypeError, ValueError):
@@ -84,7 +84,7 @@ def _call_plan(callback: Callable[..., Any], leading: int) -> _CallPlan:
     if wanted not in beyond or len(annotated) > 1:
         raise TypeError(f"{label}: declare one PlatformSettings parameter, after the {leading} other argument(s)")
     if unknown := [p.name for p in required if p is not wanted]:
-        raise TypeError(f"{label}: Hermes has no value for {', '.join(unknown)}")
+        raise TypeError(f"{label}: Blackex has no value for {', '.join(unknown)}")
     if len(positional) < leading and not any(p.kind is Parameter.VAR_POSITIONAL for p in params):
         raise TypeError(f"{label}: {wanted.name} must come after the {leading} other argument(s)")
     if wanted.kind is Parameter.POSITIONAL_ONLY and wanted is not beyond[0]:
@@ -207,7 +207,7 @@ def bind_platform(ctx: "Registrar", platform: Platform, services: "Services") ->
 def bind_endpoints(
     ctx: "Registrar", declaration: "Plugin", services: "Services"
 ) -> None:
-    """Hermes checks each tap or request before the callback runs beside the plugin."""
+    """Blackex checks each tap or request before the callback runs beside the plugin."""
     for endpoint in declaration.endpoints:
         if isinstance(endpoint, Button):
             bind_button(ctx, endpoint, services)

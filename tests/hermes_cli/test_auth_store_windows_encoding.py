@@ -20,19 +20,19 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import auth
+from blackex_cli import auth
 
 
 # --- helpers ---------------------------------------------------------------
 
 @pytest.fixture
-def hermes_home(tmp_path, monkeypatch):
-    """Point HERMES_HOME at a tmp dir so we never touch the real auth store.
+def blackex_home(tmp_path, monkeypatch):
+    """Point BLACKEX_HOME at a tmp dir so we never touch the real auth store.
 
     Required because ``_auth_file_path()`` has a seat belt that refuses to
-    resolve to the real user's ~/.hermes/auth.json under pytest.
+    resolve to the real user's ~/.blackex/auth.json under pytest.
     """
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     return tmp_path
 
 
@@ -75,7 +75,7 @@ def windows_default_encoding(monkeypatch):
 # --- the bug: a non-ASCII label must survive save → load -------------------
 
 class TestAuthStoreEncodingRoundTrip:
-    def test_load_reads_utf8_with_non_ascii_label(self, hermes_home, windows_default_encoding):
+    def test_load_reads_utf8_with_non_ascii_label(self, blackex_home, windows_default_encoding):
         """A UTF-8 store with a CJK/emoji label loads intact (not wiped).
 
         Under the Windows-default-encoding fixture, a no-encoding read_text()
@@ -92,7 +92,7 @@ class TestAuthStoreEncodingRoundTrip:
                 }
             },
         }
-        auth_path = hermes_home / "auth.json"
+        auth_path = blackex_home / "auth.json"
         _write_utf8(auth_path, store)
 
         loaded = auth._load_auth_store(auth_path)
@@ -101,10 +101,10 @@ class TestAuthStoreEncodingRoundTrip:
         assert "openai-codex" in loaded["providers"]
         assert loaded["providers"]["openai-codex"]["label"] == "工作账号 🔥"
 
-    def test_load_handles_utf8_with_bom(self, hermes_home):
+    def test_load_handles_utf8_with_bom(self, blackex_home):
         """A BOM (e.g. from Notepad editing) must not break the read."""
         store = {"version": auth.AUTH_STORE_VERSION, "providers": {"x": {"label": "café"}}}
-        auth_path = hermes_home / "auth.json"
+        auth_path = blackex_home / "auth.json"
         payload = json.dumps(store)
         # write with utf-8-sig to prepend the BOM
         auth_path.write_text(payload, encoding="utf-8-sig")
@@ -117,15 +117,15 @@ class TestAuthStoreEncodingRoundTrip:
 
 
 
-# --- sibling readers of the same ~/.hermes/auth.json in other modules -------
+# --- sibling readers of the same ~/.blackex/auth.json in other modules -------
 #
-# _load_auth_store lives in hermes_cli/auth.py, but several other modules read
-# the same ~/.hermes/auth.json directly. They had the same UTF-8-vs-cp1252
+# _load_auth_store lives in blackex_cli/auth.py, but several other modules read
+# the same ~/.blackex/auth.json directly. They had the same UTF-8-vs-cp1252
 # asymmetry on Windows — these tests pin the sibling reads too.
 
 class TestAuthJsonSiblingReaders:
-    def test_has_xai_credentials_reads_non_ascii_store(self, hermes_home, windows_default_encoding, monkeypatch):
-        """hermes_cli/auth_xai.has_xai_credentials must read a non-ASCII auth.json.
+    def test_has_xai_credentials_reads_non_ascii_store(self, blackex_home, windows_default_encoding, monkeypatch):
+        """blackex_cli/auth_xai.has_xai_credentials must read a non-ASCII auth.json.
 
         Pre-fix, a UTF-8 store with a non-ASCII label raised UnicodeDecodeError
         here (cp1252 default on Windows), the broad except swallowed it, and
@@ -144,13 +144,13 @@ class TestAuthJsonSiblingReaders:
                 }
             },
         }
-        _write_utf8(hermes_home / "auth.json", store)
+        _write_utf8(blackex_home / "auth.json", store)
 
-        from hermes_cli.auth_xai import has_xai_credentials
+        from blackex_cli.auth_xai import has_xai_credentials
 
         assert has_xai_credentials() is True
 
-    def test_auxiliary_nous_provider_reads_non_ascii_store(self, hermes_home, windows_default_encoding, monkeypatch):
+    def test_auxiliary_nous_provider_reads_non_ascii_store(self, blackex_home, windows_default_encoding, monkeypatch):
         """agent/auxiliary_client's Nous-provider lookup reads the same store.
 
         The lookup returns None on any read failure, silently disabling Nous as
@@ -162,14 +162,14 @@ class TestAuthJsonSiblingReaders:
             "active_provider": "nous",
             "providers": {"nous": {"agent_key": "k", "label": "工作账号"}},
         }
-        _write_utf8(hermes_home / "auth.json", store)
+        _write_utf8(blackex_home / "auth.json", store)
 
         import agent.auxiliary_client as aux
 
         # _AUTH_JSON_PATH is resolved at module import time, so the
-        # HERMES_HOME env from the fixture doesn't reach it — point it at
+        # BLACKEX_HOME env from the fixture doesn't reach it — point it at
         # the tmp store explicitly.
-        monkeypatch.setattr(aux, "_AUTH_JSON_PATH", hermes_home / "auth.json")
+        monkeypatch.setattr(aux, "_AUTH_JSON_PATH", blackex_home / "auth.json")
 
         # _read_nous_auth consults the credential pool FIRST and returns early
         # when a pool entry exists, never reaching the auth.json read. Force the
@@ -183,7 +183,7 @@ class TestAuthJsonSiblingReaders:
     def test_read_shared_nous_state_reads_non_ascii_store(
         self, tmp_path, monkeypatch, windows_default_encoding
     ):
-        """hermes_cli.auth._read_shared_nous_state must read a non-ASCII store.
+        """blackex_cli.auth._read_shared_nous_state must read a non-ASCII store.
 
         The shared Nous store (``nous_auth.json``) is written as UTF-8. A
         non-ASCII field (e.g. an accented display name) must not cause the
@@ -194,7 +194,7 @@ class TestAuthJsonSiblingReaders:
         # The shared-store path has a seat belt that refuses to resolve to the
         # real user's store under pytest; pin it to a tmp dir explicitly.
         shared_dir = tmp_path / "shared"
-        monkeypatch.setenv("HERMES_SHARED_AUTH_DIR", str(shared_dir))
+        monkeypatch.setenv("BLACKEX_SHARED_AUTH_DIR", str(shared_dir))
 
         payload = {
             "refresh_token": "rt",
@@ -212,9 +212,9 @@ class TestAuthJsonSiblingReaders:
         assert provider["display_name"] == "Réne — Noël"
 
     def test_has_any_provider_configured_reads_non_ascii_auth_store(
-        self, hermes_home, monkeypatch, windows_default_encoding
+        self, blackex_home, monkeypatch, windows_default_encoding
     ):
-        """hermes_cli.main._has_any_provider_configured reads auth.json.
+        """blackex_cli.main._has_any_provider_configured reads auth.json.
 
         When the active provider's auth.json store contains a non-ASCII
         label, the read must not raise under the Windows-default-encoding
@@ -232,10 +232,10 @@ class TestAuthJsonSiblingReaders:
                 }
             },
         }
-        _write_utf8(hermes_home / "auth.json", store)
+        _write_utf8(blackex_home / "auth.json", store)
 
-        import hermes_cli.auth as auth_mod
-        import hermes_cli.main as main_mod
+        import blackex_cli.auth as auth_mod
+        import blackex_cli.main as main_mod
 
         # No provider env vars, no .env, and PROVIDER_REGISTRY lookups report
         # not-logged-in — so the function reaches the auth.json branch and the
@@ -249,7 +249,7 @@ class TestAuthJsonSiblingReaders:
 
         monkeypatch.setattr(auth_mod, "get_auth_status", fake_status)
         # _has_any_provider_configured imports get_auth_status lazily from
-        # hermes_cli.auth; patch it on the source module so the local import
+        # blackex_cli.auth; patch it on the source module so the local import
         # sees the fake.
         monkeypatch.delenv("OPENAI_API_KEY", raising=False)
         monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
@@ -259,7 +259,7 @@ class TestAuthJsonSiblingReaders:
         assert main_mod._has_any_provider_configured() is True
 
     def test_managed_tool_gateway_reads_non_ascii_nous_state(
-        self, hermes_home, windows_default_encoding
+        self, blackex_home, windows_default_encoding
     ):
         """tools.managed_tool_gateway._read_nous_provider_state reads auth.json.
 
@@ -278,7 +278,7 @@ class TestAuthJsonSiblingReaders:
                 }
             },
         }
-        _write_utf8(hermes_home / "auth.json", store)
+        _write_utf8(blackex_home / "auth.json", store)
 
         from tools.managed_tool_gateway import _read_nous_provider_state
 

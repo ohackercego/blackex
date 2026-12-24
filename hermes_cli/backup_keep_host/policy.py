@@ -1,13 +1,13 @@
-"""``hermes import --keep-host``: restore a backup over an agent whose host set part of it up.
+"""``blackex import --keep-host``: restore a backup over an agent whose host set part of it up.
 
-A Hermes Cloud agent is provisioned by its platform: it is signed in to Nous Portal, its model and
+A Blackex Cloud agent is provisioned by its platform: it is signed in to Nous Portal, its model and
 tools route through Nous, its dashboard is gated by the portal's OAuth client, and its scheduler is
 tuned for the container. Replacing that agent with someone's local backup must bring over
 everything that makes the agent theirs (memory, persona, skills, conversations, jobs, settings, and
 their other API keys and logins) while the host-owned pieces stay as the host set them.
 
 This is not a second restore. :class:`KeepHostImport` is a per-member policy that
-``hermes import`` applies inside its own checked restore (the traversal and resolved-root checks
+``blackex import`` applies inside its own checked restore (the traversal and resolved-root checks
 included), under the same ``exclusive_maintenance`` reservation, so nothing here writes outside it.
 
 * The root home's ``config.yaml``: the top-level sections in :data:`HOST_CONFIG_KEYS` keep the
@@ -25,29 +25,29 @@ included), under the same ``exclusive_maintenance`` reservation, so nothing here
   computer keeps answering until the user switches the bot over. Written into the same merged
   ``config.yaml`` the restore publishes.
 * ``--routines-paused`` (the Desktop transfer passes it; an undo does not): every scheduled job the
-  archive brings, in the root and in each profile, arrives paused (``hermes cron pause``'s own
+  archive brings, in the root and in each profile, arrives paused (``blackex cron pause``'s own
   write, applied to a staged copy of the job store before it is published, so no tick ever sees a
   runnable copy), and its first resume starts at its next future run: occurrences that fell due
   while it was paused belong to the source computer.
 * Never taken from the archive: ``shared/nous_auth.json``, ``webapp/`` (the Webapp's sign-in
   state), ``install_id`` and lock files.
 * Replace, not merge: in the root home and in every profile the archive carries, a file the archive
-  lacks is removed (except the root's ``workspace/``, ``home/`` and non-Hermes dot-entries: HOME's,
-  on Hermes Cloud), and the root's ``config.yaml``/``.env``/``auth.json`` keep only their host-owned
+  lacks is removed (except the root's ``workspace/``, ``home/`` and non-Blackex dot-entries: HOME's,
+  on Blackex Cloud), and the root's ``config.yaml``/``.env``/``auth.json`` keep only their host-owned
   part. Kept: databases (restored page by page, never unlinked under a live reader), logs and the
   host's runtime records. A profile only the destination has is left exactly as it is, except on
   an undo: the undo point lists the profiles the agent had, and one the transfer brought is removed.
 
-The undo point is a full ``hermes backup`` of the destination (memory-provider files outside the
+The undo point is a full ``blackex backup`` of the destination (memory-provider files outside the
 home included), taken under the reservation after the gateway drained, in
 ``backups/pre-transfer-*.zip`` (the last three are kept). An import that wrote files and did not
 finish leaves a marker naming its undo point, and the next keep-host import (a retry) reuses it
-instead of backing up a half-restored agent. ``hermes import <undo point> --force --keep-host`` puts
+instead of backing up a half-restored agent. ``blackex import <undo point> --force --keep-host`` puts
 the agent back.
 
-In an s6 container (the image Hermes Cloud runs) the gateway owns the profile, and ``hermes import``
+In an s6 container (the image Blackex Cloud runs) the gateway owns the profile, and ``blackex import``
 refuses ``state.db`` while it does. :func:`gateway_paused` asks the gateway to drain and exit through
-its control socket (the ``pause-for-update`` verb ``hermes update`` uses) with its s6 slot marked
+its control socket (the ``pause-for-update`` verb ``blackex update`` uses) with its s6 slot marked
 run-once so the supervisor does not bring it back mid-restore, then starts the slot again.
 """
 
@@ -65,7 +65,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from hermes_cli.backup_keep_host.messaging import (
+from blackex_cli.backup_keep_host.messaging import (
     _env_name,
     _EnvWrite,
     _legacy_flags,
@@ -73,7 +73,7 @@ from hermes_cli.backup_keep_host.messaging import (
     host_env_key,
     messaging_off,
 )
-from hermes_cli.backup_keep_host.undo import (
+from blackex_cli.backup_keep_host.undo import (
     _PROFILES_MANIFEST,
     _UNDO_KEEP,
     _UNDO_PREFIX,
@@ -87,39 +87,39 @@ from hermes_cli.backup_keep_host.undo import (
     create_undo_point,
 )
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from cron import jobs as cron_jobs
 from gateway import control_socket
 from gateway.runtime_ownership import OwnershipConflict
-from hermes_cli import profiles, profiles_remove, service_manager
-from hermes_cli.archive_safe import normalize_archive_parts
-from hermes_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
-from hermes_cli.backup import (
+from blackex_cli import profiles, profiles_remove, service_manager
+from blackex_cli.archive_safe import normalize_archive_parts
+from blackex_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
+from blackex_cli.backup import (
     _import_skipped,
     _is_link_path,
     _iter_backup_files,
     _prune_prefixed_zips,
     _write_zip_file,
 )
-from hermes_cli.backup_restore import (
+from blackex_cli.backup_restore import (
     _apply_restored_file_metadata,
     _auth_restore_target,
     _before_member_publish,
     _extract_member_atomically,
     _restored_file_metadata,
 )
-from hermes_cli.config import _env_write_lock, atomic_config_replace
-from hermes_cli.home_data_layout import HOME_ENV_FILES
-from hermes_cli.import_record import UNFINISHED_MARKER, record_undo_point
-from hermes_cli.profiles import ProfileIdentitySettlementPending, get_profile_dir
-from hermes_cli.profiles_remove import _rmtree_make_writable, _rmtree_with_retry
-from hermes_cli.service_manager import (
+from blackex_cli.config import _env_write_lock, atomic_config_replace
+from blackex_cli.home_data_layout import HOME_ENV_FILES
+from blackex_cli.import_record import UNFINISHED_MARKER, record_undo_point
+from blackex_cli.profiles import ProfileIdentitySettlementPending, get_profile_dir
+from blackex_cli.profiles_remove import _rmtree_make_writable, _rmtree_with_retry
+from blackex_cli.service_manager import (
     S6_SERVICE_PREFIX,
     S6Error,
     detect_service_manager,
     get_service_manager,
 )
-from hermes_constants import (
+from blackex_constants import (
     _PROFILE_IDENTITY_MARKERS,
     clear_named_profile_deleted,
     mark_named_profile_deleted,
@@ -127,7 +127,7 @@ from hermes_constants import (
     named_profile_is_deleted,
     profile_name_for_home,
 )
-from hermes_yaml import YAMLError
+from blackex_yaml import YAMLError
 from utils import (
     atomic_replace,
     atomic_write_bytes,
@@ -135,7 +135,7 @@ from utils import (
     restore_file_mode,
 )
 
-# Top-level config.yaml sections the hosting platform provisions. Hermes Cloud seeds the model and
+# Top-level config.yaml sections the hosting platform provisions. Blackex Cloud seeds the model and
 # provider (Nous), the Nous tool gateway routing (web/image_gen/video_gen/tts/stt), the dashboard's
 # portal OAuth client (``dashboard.oauth``) and Web Access listener, and the container's scheduler and
 # session caps. Keep this ONE list: the import, its docs and the Desktop confirmation name this set.
@@ -161,12 +161,12 @@ _RUNTIME_FILES = frozenset({("cron", "ticker_last_success"), ("cron", "ticker_he
 # other processes hold, never restored or removed.
 _CONTENT_TREES = frozenset({"skills", "plugins"})
 _ROOT_HOST_FILES = frozenset({("config.yaml",), (".env",), ("auth.json",)})
-# Hermes Cloud runs with HOME set to the Hermes home, so the agent's workspace and the container's
+# Blackex Cloud runs with HOME set to the Blackex home, so the agent's workspace and the container's
 # dotfiles (.ssh, .gitconfig, .config) sit in the root home, and no backup from another machine
 # carries them. A replace never removes these root entries; the archive's own copies still land.
-# Hermes' own root dot-files (credentials, CLI history) are agent files and are replaced as usual.
+# Blackex' own root dot-files (credentials, CLI history) are agent files and are replaced as usual.
 _HOME_ENTRIES = frozenset({"workspace", "home"})
-_AGENT_DOTFILES = frozenset({*HOME_ENV_FILES, ".anthropic_oauth.json", ".hermes_history"})
+_AGENT_DOTFILES = frozenset({*HOME_ENV_FILES, ".anthropic_oauth.json", ".blackex_history"})
 _DB_SUFFIXES = (".db", ".db-wal", ".db-shm", ".db-journal")
 
 # The line the dashboard's action status reads the undo point from.
@@ -336,7 +336,7 @@ class KeepHostImport:
         # Absence from the snapshot alone says nothing about who added a profile later.
         self.created = (_profile_names(root) & introduced) - before - self.profiles if introduced else set()
         self.created.update(_partial_profiles(root, pending) - before - self.profiles)
-        # Where HOME is the Hermes home (the Cloud image), external files land inside it.
+        # Where HOME is the Blackex home (the Cloud image), external files land inside it.
         base = root.resolve()
         for target in self.external.values():
             if target.is_relative_to(base):
@@ -419,7 +419,7 @@ class KeepHostImport:
             raise KeepHostRefused("could not back up this agent first (the undo point); nothing was restored")
         if reused:
             print("  An earlier transfer into this agent did not finish; its undo point still applies.")
-        print(f"{UNDO_POINT_LINE}{self.undo}\n  To put this agent back: hermes import {self.undo} --force --keep-host")
+        print(f"{UNDO_POINT_LINE}{self.undo}\n  To put this agent back: blackex import {self.undo} --force --keep-host")
         record_undo_point(self.undo, self.source)
 
         # Import explicitly recreates these profiles, even after Undo retired them, but only from a
@@ -609,7 +609,7 @@ class KeepHostImport:
         if left:
             print(f"  Left as they are (not in this backup): profile(s) {', '.join(left)}")
         if errors or problems:
-            print(f"\n  The restore did not finish. To put this agent back: hermes import {self.undo} --force --keep-host")
+            print(f"\n  The restore did not finish. To put this agent back: blackex import {self.undo} --force --keep-host")
             return problems
         self._marker().unlink(missing_ok=True)
         _prune_prefixed_zips(self.root / "backups", _UNDO_PREFIX, _UNDO_KEEP, "pre-transfer backup")
@@ -647,7 +647,7 @@ class KeepHostImport:
         self.tombstoned = sorted(self.created)
 
     def remove_created_profiles(self) -> None:
-        """Remove tombstoned install profiles through ``hermes profile delete``'s own flow (services,
+        """Remove tombstoned install profiles through ``blackex profile delete``'s own flow (services,
         multiplexer, identity, the owner wait), after the import released their ``gateway.lock``:
         removing a home whose lock this process holds fails on Windows and frees the lock on POSIX."""
         for name in self.tombstoned:
@@ -664,7 +664,7 @@ class KeepHostImport:
             except (OSError, RuntimeError, ValueError) as exc:
                 self.errors.append(f"  profiles/{name}: {exc}")
         if self.tombstoned and self.errors:
-            print(f"\n  The restore did not finish. To put this agent back: hermes import {self.undo} --force --keep-host")
+            print(f"\n  The restore did not finish. To put this agent back: blackex import {self.undo} --force --keep-host")
 
     def _clear_absent_host_files(self) -> list[str]:
         """A host file the archive does not carry keeps only its host-owned part."""
@@ -751,7 +751,7 @@ def _pausable(cron_jobs: Any, job: dict[str, Any]) -> bool:
 
 def _pause_store(stage: Path) -> list[str]:
     """Pause every job that could fire in the cron store under *stage* (a home with
-    ``cron/jobs.json``) the way ``hermes cron pause`` writes it; the names it paused."""
+    ``cron/jobs.json``) the way ``blackex cron pause`` writes it; the names it paused."""
     names = []
     with cron_jobs.use_cron_store(stage):
         # The repairs the receiver's due scan would make (an ``id`` older writers left out):
@@ -770,7 +770,7 @@ def _pause_store(stage: Path) -> list[str]:
 @contextmanager
 def paused_jobs_copy(jobs_file: Path, stage_parent: Path):
     """``(path, names)``: a copy of *jobs_file* with every job that could fire paused, for an
-    archive that must never carry a runnable copy (``hermes backup --routines-paused``: a receiver
+    archive that must never carry a runnable copy (``blackex backup --routines-paused``: a receiver
     older than ``--routines-paused`` restores the jobs as they are). The live store is untouched;
     the copy is removed on exit."""
     stage = stage_parent / f".routines-paused-{secrets.token_hex(4)}"
@@ -788,14 +788,14 @@ def routine_stores(files: list[tuple[Path, Path]]) -> list[tuple[Path, Path]]:
     return [entry for entry in files if _home_parts(entry[1].parts) == ("cron", "jobs.json")]
 
 
-def write_paused_routines(zf: zipfile.ZipFile, jobs_files: list[tuple[Path, Path]], hermes_root: Path,
+def write_paused_routines(zf: zipfile.ZipFile, jobs_files: list[tuple[Path, Path]], blackex_root: Path,
                           errors: list[str]) -> int:
-    """``hermes backup --routines-paused``: archive each job store with every job that could fire
+    """``blackex backup --routines-paused``: archive each job store with every job that could fire
     paused; how many it paused. The live stores keep running: only the archive's copies are paused."""
     paused = 0
     for abs_path, rel_path in jobs_files:
         try:
-            with paused_jobs_copy(abs_path, hermes_root / "backups") as (staged, names):
+            with paused_jobs_copy(abs_path, blackex_root / "backups") as (staged, names):
                 _write_zip_file(zf, staged, str(rel_path))
                 paused += len(names)
         except (OSError, ValueError) as exc:
@@ -806,7 +806,7 @@ def write_paused_routines(zf: zipfile.ZipFile, jobs_files: list[tuple[Path, Path
 def _publish_jobs(zf: zipfile.ZipFile, member: str, target: Path, mode: Optional[int], *,
                   policy: KeepHostImport, label: str) -> None:
     """A home's ``cron/jobs.json`` with every job that could fire paused (``--routines-paused``),
-    the way ``hermes cron pause`` writes it, in a staged store renamed into place afterwards: the
+    the way ``blackex cron pause`` writes it, in a staged store renamed into place afterwards: the
     home never holds a runnable copy, even for a tick from outside the gateway."""
     stage = target.parent.parent / f".keep-host-jobs-{secrets.token_hex(4)}"
     staged = stage / "cron" / "jobs.json"
@@ -848,7 +848,7 @@ def gateway_paused(home: Path):
 
     The gateway drains its in-flight turns and exits (control-socket ``pause-for-update``); its
     slot is marked run-once first (``s6-svc -O``) so s6 does not relaunch it into the restore.
-    Outside an s6 container this does nothing: ``hermes import`` keeps refusing a live gateway.
+    Outside an s6 container this does nothing: ``blackex import`` keeps refusing a live gateway.
     """
 
     slot = _s6_slot(home)
@@ -870,7 +870,7 @@ def gateway_paused(home: Path):
             manager.start(slot)
             print(f"Started the gateway ({slot}) again.")
         except (S6Error, OSError) as exc:
-            print(f"{GATEWAY_DOWN_LINE}{slot}: {exc}\n  Start it with: hermes gateway start")
+            print(f"{GATEWAY_DOWN_LINE}{slot}: {exc}\n  Start it with: blackex gateway start")
 
 
 @contextmanager

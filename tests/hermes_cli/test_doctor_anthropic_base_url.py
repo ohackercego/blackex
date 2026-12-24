@@ -1,4 +1,4 @@
-"""``hermes doctor``'s Anthropic row must probe the endpoint the runtime talks to (#143023).
+"""``blackex doctor``'s Anthropic row must probe the endpoint the runtime talks to (#143023).
 
 A gateway-issued token behind ``ANTHROPIC_BASE_URL`` (or a trusted ``model.base_url``) never validates
 against api.anthropic.com, so the old hardcoded ``GET api.anthropic.com/v1/models`` reported a healthy
@@ -11,8 +11,8 @@ import json
 
 import httpx
 
-from hermes_cli import doctor, doctor_connectivity as dc
-from hermes_constants import get_hermes_home
+from blackex_cli import doctor, doctor_connectivity as dc
+from blackex_constants import get_blackex_home
 
 _GW = "https://gw.corp.example"
 
@@ -68,7 +68,7 @@ def test_trusted_config_base_url_wins_and_default_host_keeps_native_probe(monkey
     monkeypatch.delenv("ANTHROPIC_TOKEN", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://other.example")
-    cfg = get_hermes_home() / "config.yaml"
+    cfg = get_blackex_home() / "config.yaml"
     route = _GW + "/anthropic"
     cfg.write_text(json.dumps({"model": {"provider": "anthropic", "base_url": route},
                                "custom_providers": [{"name": "corp", "base_url": route, "api_key": "owned-key",

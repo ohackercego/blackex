@@ -2,7 +2,7 @@
 policy, and the refusal itself. Imports no gateway runner: the dispatcher reads config only."""
 import logging
 
-from hermes_cli.auth_constants import OAUTH_BASE_URL_ENV_VARS as _RUNTIME_BASE_URL_ENV
+from blackex_cli.auth_constants import OAUTH_BASE_URL_ENV_VARS as _RUNTIME_BASE_URL_ENV
 
 logger = logging.getLogger(__name__)
 
@@ -14,10 +14,10 @@ def task_model(task, config) -> tuple[str, bool]:
     server stay ``''`` for the turn to resolve, as the gateway does, before any catalog default, and a
     fallback chain answers an empty primary: nothing here probes a credential or a server."""
     from gateway.session_route_identity import profile_route_identity
-    from hermes_cli.anon_auth import trial_model
-    from hermes_cli.fallback_config import get_fallback_chain
-    from hermes_cli.models import get_default_model_for_provider
-    from hermes_cli.runtime_provider_custom import _get_named_custom_provider
+    from blackex_cli.anon_auth import trial_model
+    from blackex_cli.fallback_config import get_fallback_chain
+    from blackex_cli.models import get_default_model_for_provider
+    from blackex_cli.runtime_provider_custom import _get_named_custom_provider
 
     if task.model_override:
         return task.model_override, False
@@ -48,7 +48,7 @@ def task_model(task, config) -> tuple[str, bool]:
 def _turn_provider(held, identity) -> str:
     """The built-in provider the turn's own resolver (``auth.resolve_provider``) runs the held name as, where the
     catalog's aliases may differ: ``qwen`` is Alibaba there but Qwen OAuth for the turn, whose catalog is empty."""
-    from hermes_cli.auth import AuthError, resolve_provider
+    from blackex_cli.auth import AuthError, resolve_provider
     try:
         return resolve_provider(str(held.get('provider') or ''))
     except AuthError:
@@ -57,7 +57,7 @@ def _turn_provider(held, identity) -> str:
 
 def _route_base_url(identity, held, entry) -> str:
     from agent.secret_scope import get_secret_str
-    from hermes_cli.local_runtime.endpoint import LLAMACPP_ALIASES
+    from blackex_cli.local_runtime.endpoint import LLAMACPP_ALIASES
 
     # A named entry owns its own URL; the bare custom and OpenRouter runtime also honor scoped .env.
     base_url = str(entry.get('base_url') or held.get('base_url') or '').strip()
@@ -75,8 +75,8 @@ def _builtin_base_url(identity, base_url, get_secret_str) -> str:
     """Where a built-in provider's turn may go. Its scoped ``*_BASE_URL``, ``model.base_url`` and registry default win
     in a different order on each runtime branch (pool row, alias, Anthropic, Foundry), so a self-hosted one of them
     decides; otherwise the first one set, which is public like the rest."""
-    from hermes_cli.auth import PROVIDER_REGISTRY
-    from hermes_cli.runtime_provider_custom import _DIRECT_API_BASE_URLS
+    from blackex_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.runtime_provider_custom import _DIRECT_API_BASE_URLS
     pconfig = PROVIDER_REGISTRY.get(identity)
     env_var = (getattr(pconfig, 'base_url_env_var', '') or _RUNTIME_BASE_URL_ENV.get(identity)
                or ('OPENAI_BASE_URL' if identity in _DIRECT_API_BASE_URLS else ''))
@@ -92,7 +92,7 @@ def _self_hosted(base_url) -> bool:
     import ipaddress
 
     from agent.model_metadata import is_local_endpoint  # loads the provider registry: only a model-less URL pays
-    from hermes_cli.models_validate import _non_public_host
+    from blackex_cli.models_validate import _non_public_host
     from utils import base_url_hostname
     host = base_url_hostname(base_url)
     try:
@@ -112,11 +112,11 @@ def refuse_unresolved_model(task, workspace: str, board: str | None) -> None:
     launch policy, credential or provider probe). A config backend outage (``ConfigBackendUnavailable``,
     a ``SystemExit`` the dispatcher would not catch) raises ``ProfileConfigUnavailable`` instead."""
     from pathlib import Path
-    from hermes_cli import kanban_db_dispatch as dispatch
-    from hermes_cli.config_backend import ConfigBackendUnavailable
-    from hermes_cli.config_effective import load_user_config_effective
-    from hermes_cli.kanban_worker_log import open_task_worker_log
-    from hermes_cli.profiles import normalize_profile_name, resolve_profile_env
+    from blackex_cli import kanban_db_dispatch as dispatch
+    from blackex_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli.config_effective import load_user_config_effective
+    from blackex_cli.kanban_worker_log import open_task_worker_log
+    from blackex_cli.profiles import normalize_profile_name, resolve_profile_env
 
     profile = normalize_profile_name(task.assignee)
     try:
@@ -136,7 +136,7 @@ def refuse_unresolved_model(task, workspace: str, board: str | None) -> None:
     if not unresolved:
         return
     # A refusal spends the retry budget; once it blocks the card, set-model alone does not re-run it.
-    unblock = f"hermes kanban{f' --board {board}' if board else ''} unblock {task.id}"  # from any current board
+    unblock = f"blackex kanban{f' --board {board}' if board else ''} unblock {task.id}"  # from any current board
     message = f"{missing_model_detail(profile, home)}; then `{unblock}` if it was blocked"
     with open_task_worker_log(task, board) as log:
         log.write(f"Kanban worker refused: {message}\n".encode())
@@ -146,8 +146,8 @@ def refuse_unresolved_model(task, workspace: str, board: str | None) -> None:
 def missing_model_detail(profile, home):
     """The refusal text: the card's own remedy first (the owner clips ``detail`` at 160 characters),
     then the profile's, with the assignee's root spelled out rather than in one shell's syntax."""
-    from hermes_cli.profiles import profile_root_for_env_home
+    from blackex_cli.profiles import profile_root_for_env_home
     from pathlib import Path
     root = profile_root_for_env_home(str(home), Path(home))
-    return (f"No model configured for profile {profile}; pin one on this card with `hermes kanban set-model`, "
-            f"or run `hermes -p {profile} model` with HERMES_HOME={root}")
+    return (f"No model configured for profile {profile}; pin one on this card with `blackex kanban set-model`, "
+            f"or run `blackex -p {profile} model` with BLACKEX_HOME={root}")

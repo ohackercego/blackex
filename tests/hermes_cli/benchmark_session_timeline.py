@@ -16,11 +16,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="hermes-timeline-bench-") as directory:
-        os.environ["HERMES_HOME"] = directory
+    with tempfile.TemporaryDirectory(prefix="blackex-timeline-bench-") as directory:
+        os.environ["BLACKEX_HOME"] = directory
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
-        from hermes_cli.web_routers.sessions import manage_router
+        from blackex_cli.web_routers.sessions import manage_router
         from persistence.conversation.messages import NewMessage
         from persistence_assembly import open_persistence, profile_scope
         from tests.fixtures.storage_seed import seed_session

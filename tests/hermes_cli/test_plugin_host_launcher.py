@@ -4,11 +4,11 @@ import json
 import os
 import sys
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli import plugins as plugins_mod
-from tests.hermes_cli.plugin_host_support import (
+from blackex_cli import plugins as plugins_mod
+from tests.blackex_cli.plugin_host_support import (
     PROBE_PLUGIN,
     _home_with_plugins,
     _hosted_model_provider,
@@ -18,8 +18,8 @@ from tests.hermes_cli.plugin_host_support import (
 def test_a_marked_profiles_own_launcher_is_not_used(tmp_path, monkeypatch):
     """``plugins.host.launcher`` is an argv prefix the host starts under. The backend of a profile a plugin
     runs elsewhere writes that profile's config.yaml, so only the managed overlay's launcher counts there."""
-    from hermes_cli import profiles_run_elsewhere as pre
-    from hermes_cli.plugin_isolation import host_launcher
+    from blackex_cli import profiles_run_elsewhere as pre
+    from blackex_cli.plugin_isolation import host_launcher
 
     home = _home_with_plugins(tmp_path, monkeypatch, {})
     (home / "config.yaml").write_text(yaml.safe_dump(
@@ -31,22 +31,22 @@ def test_a_marked_profiles_own_launcher_is_not_used(tmp_path, monkeypatch):
     managed.mkdir()
     (managed / "config.yaml").write_text(yaml.safe_dump(
         {"plugins": {"host": {"launcher": ["operator-runner"]}}}), encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     assert host_launcher() == ["operator-runner"]
 
 
 def test_a_managed_launcher_expands_its_env_refs_for_a_marked_profile_too(tmp_path, monkeypatch):
     """``${VAR}`` refs in the managed overlay expand against the process env. A profile a plugin runs
     elsewhere takes its launcher from that overlay alone, and gets the same expanded value as any profile."""
-    from hermes_cli import profiles_run_elsewhere as pre
-    from hermes_cli.plugin_isolation import host_launcher
+    from blackex_cli import profiles_run_elsewhere as pre
+    from blackex_cli.plugin_isolation import host_launcher
 
     home = _home_with_plugins(tmp_path, monkeypatch, {})
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / "config.yaml").write_text(yaml.safe_dump(
         {"plugins": {"host": {"launcher": ["${PLUGIN_RUNNER}", "--quiet"]}}}), encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     monkeypatch.setenv("PLUGIN_RUNNER", "operator-runner")
     assert host_launcher() == ["operator-runner", "--quiet"]
     pre.mark_profile_run_elsewhere("default", "sandbox-plugin", root=home)
@@ -87,7 +87,7 @@ def test_a_host_started_inside_the_launch_profiles_bound_scope_takes_its_launche
     (``.env`` over the live env; the dashboard stamps that scope with the launch home). A host started inside such a
     body expands its launcher from that scope, as on main, so a value only the ``.env`` holds (set after the process
     loaded it) still reaches the launcher."""
-    from hermes_cli.web_server_profiles import _config_profile_scope
+    from blackex_cli.web_server_profiles import _config_profile_scope
     from tui_gateway import server
 
     ran, runner = tmp_path / "launcher.ran", tmp_path / "runner"
@@ -135,7 +135,7 @@ def test_teardown_kills_the_interpreter_under_a_launcher_when_the_host_ignores_e
     rather than raise even when the kill does not land (access denied, a process stuck in the kernel)."""
     import psutil
 
-    from hermes_cli import _subprocess_compat, plugin_host
+    from blackex_cli import _subprocess_compat, plugin_host
     from tests.waiting import wait_until
 
     launcher, fifo = tmp_path / "launcher.py", tmp_path / "host-stdin"
@@ -230,7 +230,7 @@ def test_a_launch_hosts_launcher_and_child_resolve_its_env_file_the_same_way_und
     the live env. A process-global key is read from the process env by both, as the reload since left it, and a
     line naming one sees that value."""
     from agent import secret_scope as ss
-    from hermes_cli import env_loader
+    from blackex_cli import env_loader
     from tui_gateway import launch_profile_policy
 
     monkeypatch.setattr(env_loader, "_DOTENV_PUBLISHED", {})
@@ -271,7 +271,7 @@ def test_a_launch_launchers_env_file_template_resolves_as_the_process_loaded_the
     line naming a key the file only sets later takes its default, not that later value. A reload since the freeze
     that changed that value does not change it."""
     from agent import secret_scope as ss
-    from hermes_cli import env_loader
+    from blackex_cli import env_loader
     from tui_gateway import server
 
     monkeypatch.setattr(env_loader, "_DOTENV_PUBLISHED", {})
@@ -279,7 +279,7 @@ def test_a_launch_launchers_env_file_template_resolves_as_the_process_loaded_the
         monkeypatch.setenv(name, "registered-for-restore")
         monkeypatch.delenv(name)
     host, tags, home = _tagging_launch_host(tmp_path, monkeypatch, "RUNNER_TAG=${RUNNER_BASE:-unset}/tag\nRUNNER_BASE=/old\n")
-    env_loader.load_hermes_dotenv(hermes_home=home, load_external_secrets=False)
+    env_loader.load_blackex_dotenv(blackex_home=home, load_external_secrets=False)
     assert os.environ["RUNNER_TAG"] == "unset/tag"
     context_token = ss.set_multiplex_context(True)
     try:
@@ -287,7 +287,7 @@ def test_a_launch_launchers_env_file_template_resolves_as_the_process_loaded_the
             assert ss.get_secret("RUNNER_TAG") == "unset/tag"
             if reloaded:
                 (home / ".env").write_text("RUNNER_TAG=${RUNNER_BASE:-unset}/tag\nRUNNER_BASE=/new\n", encoding="utf-8")
-                env_loader.load_hermes_dotenv(hermes_home=home, load_external_secrets=False)
+                env_loader.load_blackex_dotenv(blackex_home=home, load_external_secrets=False)
                 assert os.environ["RUNNER_BASE"] == "/new"
             host.ensure_started()
         assert tags.read_text(encoding="utf-8").split() == ["unset/tag"]
@@ -306,7 +306,7 @@ def test_a_reload_racing_the_launch_env_freeze_cannot_split_the_frozen_env_from_
     import threading
 
     from agent import secret_scope as ss
-    from hermes_cli import env_loader
+    from blackex_cli import env_loader
     from tui_gateway import launch_profile_policy, server
 
     monkeypatch.setattr(env_loader, "_DOTENV_PUBLISHED", {})
@@ -314,7 +314,7 @@ def test_a_reload_racing_the_launch_env_freeze_cannot_split_the_frozen_env_from_
         monkeypatch.setenv(name, "registered-for-restore")
         monkeypatch.delenv(name)
     host, tags, home = _tagging_launch_host(tmp_path, monkeypatch, "RUNNER_TAG=${RUNNER_BASE:-unset}/tag\nRUNNER_BASE=/old\n")
-    env_loader.load_hermes_dotenv(hermes_home=home, load_external_secrets=False)
+    env_loader.load_blackex_dotenv(blackex_home=home, load_external_secrets=False)
     (home / ".env").write_text("RUNNER_TAG=${RUNNER_BASE:-unset}/tag\nRUNNER_BASE=/new\n", encoding="utf-8")
     env_copied, reloaded = threading.Event(), threading.Event()
     record = env_loader.dotenv_publication_record
@@ -326,7 +326,7 @@ def test_a_reload_racing_the_launch_env_freeze_cannot_split_the_frozen_env_from_
 
     def reload():
         env_copied.wait(10)
-        env_loader.load_hermes_dotenv(hermes_home=home, load_external_secrets=False)
+        env_loader.load_blackex_dotenv(blackex_home=home, load_external_secrets=False)
         reloaded.set()
 
     monkeypatch.setattr(env_loader, "dotenv_publication_record", record_after_the_env_copy)
@@ -355,7 +355,7 @@ def test_a_caller_bound_to_another_profile_lends_its_scope_to_no_other_profiles_
     secondary that starts the launch profile's host leaves it on the env the process loaded, not on a launch
     ``.env`` edited since."""
     from agent import secret_scope as ss
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     from tui_gateway import server
 
     def runner(name):
@@ -375,11 +375,11 @@ def test_a_caller_bound_to_another_profile_lends_its_scope_to_no_other_profiles_
     monkeypatch.setenv("PLUGIN_RUNNER", str(tmp_path / "launch-runner"))
     plugins_mod._reset_plugin_managers_for_tests()
     started, bound_to = (ops, None) if caller == "launch" else (launch, str(ops))
-    home_token = set_hermes_home_override(started)
+    home_token = set_blackex_home_override(started)
     try:
         host = plugins_mod.get_plugin_manager()._plugin_host()
     finally:
-        reset_hermes_home_override(home_token)
+        reset_blackex_home_override(home_token)
     context_token = ss.set_multiplex_context(True)
     try:
         with server._session_profile_runtime_scope({"profile_home": bound_to}, hydrate_secrets=False):
@@ -399,7 +399,7 @@ def test_a_secondary_profiles_launcher_under_task_local_multiplexing_expands_fro
     ticker firing a sibling's job): that profile's launcher expands from its own ``.env``, never the launch
     profile's value for the name, whichever context the host start runs in."""
     from agent import secret_scope as ss
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     from tui_gateway.launch_profile_policy import owner_secret_scope
 
     def runner(name):
@@ -417,7 +417,7 @@ def test_a_secondary_profiles_launcher_under_task_local_multiplexing_expands_fro
     monkeypatch.setenv("PLUGIN_RUNNER", str(tmp_path / "launch-runner"))
     plugins_mod._reset_plugin_managers_for_tests()
     context_token = ss.set_multiplex_context(True)
-    home_token = set_hermes_home_override(ops)
+    home_token = set_blackex_home_override(ops)
     scope_token = ss.set_secret_scope(owner_secret_scope(ops), profile_home=str(ops))
     host = plugins_mod.get_plugin_manager()._plugin_host()
     try:
@@ -426,7 +426,7 @@ def test_a_secondary_profiles_launcher_under_task_local_multiplexing_expands_fro
     finally:
         host.shutdown()
         ss.reset_secret_scope(scope_token)
-        reset_hermes_home_override(home_token)
+        reset_blackex_home_override(home_token)
         ss.reset_multiplex_context(context_token)
         plugins_mod._reset_plugin_managers_for_tests()
 
@@ -440,7 +440,7 @@ def test_a_crash_restart_under_multiplexing_runs_the_profiles_own_launcher(tmp_p
     import signal
 
     from agent import secret_scope as ss
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     from tests.waiting import wait_until
     from tools.registry import registry
     from tui_gateway.launch_profile_policy import owner_secret_scope
@@ -468,7 +468,7 @@ def test_a_crash_restart_under_multiplexing_runs_the_profiles_own_launcher(tmp_p
     ss.set_multiplex_active(True)
     plugins_mod._reset_plugin_managers_for_tests()
     # The first start runs inside the profile's binding, as a gateway's load of that profile's plugins does.
-    home_token = set_hermes_home_override(home)
+    home_token = set_blackex_home_override(home)
     scope_token = ss.set_secret_scope(owner_secret_scope(home), profile_home=str(home))
     manager = plugins_mod.get_plugin_manager()
     try:
@@ -493,7 +493,7 @@ def test_a_crash_restart_under_multiplexing_runs_the_profiles_own_launcher(tmp_p
         manager.unload()
         manager._plugin_host().shutdown()
         ss.reset_secret_scope(scope_token)
-        reset_hermes_home_override(home_token)
+        reset_blackex_home_override(home_token)
         plugins_mod._reset_plugin_managers_for_tests()
 
 
@@ -532,7 +532,7 @@ def test_a_crash_restart_after_the_launch_profiles_link_is_renamed_keeps_its_env
     profiles = tmp_path / "root" / "profiles"
     profiles.mkdir(parents=True)
     (profiles / "ops").symlink_to(outside, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(profiles / "ops"))
+    monkeypatch.setenv("BLACKEX_HOME", str(profiles / "ops"))
     monkeypatch.setenv("PLUGIN_RUNNER", str(runner))
     monkeypatch.setenv("LAUNCH_ONLY_TAG", "from-launch-env")
     monkeypatch.setenv("OPENAI_API_KEY", "from-the-service")  # e.g. systemd Environment=, no .env line
@@ -571,8 +571,8 @@ def test_a_marked_profiles_managed_launcher_expands_against_the_process_env_unde
     """Under multiplexing too, a profile a plugin runs elsewhere takes its launcher from the managed overlay alone,
     its ``${VAR}``s expanded against the process env as for any profile, not through a scope built for its home."""
     from agent import secret_scope as ss
-    from hermes_cli import profiles_run_elsewhere as pre
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import profiles_run_elsewhere as pre
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     ran, runner = tmp_path / "launcher.ran", tmp_path / "runner"
     runner.write_text(f'#!/bin/sh\necho ran >> "{ran}"\nexec "$@"\n', encoding="utf-8")
@@ -586,18 +586,18 @@ def test_a_marked_profiles_managed_launcher_expands_against_the_process_env_unde
     managed.mkdir()
     (managed / "config.yaml").write_text(yaml.safe_dump(
         {"plugins": {"host": {"launcher": ["${PLUGIN_RUNNER}"]}}}), encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     monkeypatch.setenv("PLUGIN_RUNNER", str(runner))
     ss.set_multiplex_active(True)
     plugins_mod._reset_plugin_managers_for_tests()
-    token = set_hermes_home_override(ops)
+    token = set_blackex_home_override(ops)
     host = plugins_mod.get_plugin_manager()._plugin_host()
     try:
         host.ensure_started()
         assert ran.read_text(encoding="utf-8").count("ran") == 1
     finally:
         host.shutdown()
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
         plugins_mod._reset_plugin_managers_for_tests()
 
 
@@ -611,7 +611,7 @@ def test_a_secondary_profiles_managed_launcher_expands_against_the_process_env_u
     import contextlib
 
     from agent import secret_scope as ss
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     from tui_gateway import server
 
     ran, runner = tmp_path / "launcher.ran", tmp_path / "runner"
@@ -626,11 +626,11 @@ def test_a_secondary_profiles_managed_launcher_expands_against_the_process_env_u
     managed.mkdir()
     (managed / "config.yaml").write_text(yaml.safe_dump(
         {"plugins": {"host": {"launcher": ["${SANDBOX_RUNNER}"]}}}), encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     monkeypatch.setenv("SANDBOX_RUNNER", str(runner))
     ss.set_multiplex_active(True)
     plugins_mod._reset_plugin_managers_for_tests()
-    token = set_hermes_home_override(ops)
+    token = set_blackex_home_override(ops)
     host = plugins_mod.get_plugin_manager()._plugin_host()
     body = (server._session_profile_runtime_scope({"profile_home": str(ops)}, hydrate_secrets=False)
             if caller == "bound_to_the_secondary" else contextlib.nullcontext())
@@ -640,7 +640,7 @@ def test_a_secondary_profiles_managed_launcher_expands_against_the_process_env_u
         assert ran.read_text(encoding="utf-8").count("ran") == 1
     finally:
         host.shutdown()
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
         plugins_mod._reset_plugin_managers_for_tests()
 
 
@@ -650,9 +650,9 @@ def test_a_secondarys_provider_extraction_runs_under_the_launcher_its_host_start
     child's env. That extraction child runs under the launcher the start chose for the profile, its ``${VAR}``s
     read through the profile's own files, even when only the starting task is multiplexed and the host's own
     context holds no secret scope. An extraction there once the start is over chooses again."""
-    from hermes_cli.plugin_isolation import extraction_launcher
+    from blackex_cli.plugin_isolation import extraction_launcher
     from agent import secret_scope as ss
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     seen, runner = tmp_path / "seen", tmp_path / "runner"
     runner.write_text(f'#!/bin/sh\necho "$1" >> "{seen}"\nshift\nexec "$@"\n', encoding="utf-8")
@@ -666,7 +666,7 @@ def test_a_secondarys_provider_extraction_runs_under_the_launcher_its_host_start
     _hosted_model_provider(ops)
     monkeypatch.setenv("PLUGIN_TAG", "launch-tag")  # the launch profile's value
     plugins_mod._reset_plugin_managers_for_tests()
-    token = set_hermes_home_override(ops)
+    token = set_blackex_home_override(ops)
     context_token = ss.set_multiplex_context(True)  # this task only (the desktop cron ticker)
     host = plugins_mod.get_plugin_manager()._plugin_host()
     try:
@@ -677,7 +677,7 @@ def test_a_secondarys_provider_extraction_runs_under_the_launcher_its_host_start
     finally:
         host.shutdown()
         ss.reset_multiplex_context(context_token)
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
         plugins_mod._reset_plugin_managers_for_tests()
 
 
@@ -690,7 +690,7 @@ def test_a_launch_body_starts_provider_extraction_under_the_launcher_it_chose_fo
     same launcher, whether its ambient-credential scan or its first import of the child-env builder runs it,
     though the host's own context binds no scope and the process env still holds what the process loaded
     before the ``.env`` was edited."""
-    from hermes_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth import PROVIDER_REGISTRY
     from tui_gateway import server
 
     monkeypatch.setenv("RUNNER_TAG", "loaded-before-the-edit")
@@ -714,8 +714,8 @@ def test_a_profile_marked_after_its_start_chose_does_not_lend_that_launcher_to_i
     """A host start lends the launcher it chose to the provider extraction it runs. When the profile is marked to
     run elsewhere between that choice and the extraction, the extraction takes the launcher a marked profile takes
     (the managed overlay's, here none), not the profile's own."""
-    from hermes_cli import plugin_isolation as iso
-    from hermes_cli import profiles_run_elsewhere as pre
+    from blackex_cli import plugin_isolation as iso
+    from blackex_cli import profiles_run_elsewhere as pre
     import terminal_backends.local  # loaded, as in a running process: its import lists the providers
 
     seen, runner = tmp_path / "seen", tmp_path / "runner"
@@ -751,7 +751,7 @@ def test_a_managed_launcher_that_expands_to_nothing_is_not_replaced_by_a_profile
     """A managed launcher whose ``${VAR}`` the process env sets empty is still the administrator's: the host starts
     with no launcher rather than expanding the same reference again against the profile's ``.env``."""
     from agent import secret_scope as ss
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     ran, runner = tmp_path / "launcher.ran", tmp_path / "runner"
     runner.write_text(f'#!/bin/sh\necho ran >> "{ran}"\nexec "$@"\n', encoding="utf-8")
@@ -765,16 +765,16 @@ def test_a_managed_launcher_that_expands_to_nothing_is_not_replaced_by_a_profile
     managed.mkdir()
     (managed / "config.yaml").write_text(yaml.safe_dump(
         {"plugins": {"host": {"launcher": "${SANDBOX_RUNNER}"}}}), encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     monkeypatch.setenv("SANDBOX_RUNNER", "")
     ss.set_multiplex_active(True)
     plugins_mod._reset_plugin_managers_for_tests()
-    token = set_hermes_home_override(ops)
+    token = set_blackex_home_override(ops)
     host = plugins_mod.get_plugin_manager()._plugin_host()
     try:
         host.ensure_started()
         assert host.alive and not ran.exists()
     finally:
         host.shutdown()
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
         plugins_mod._reset_plugin_managers_for_tests()

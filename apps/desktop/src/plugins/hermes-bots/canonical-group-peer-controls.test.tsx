@@ -1,5 +1,5 @@
-import type * as HermesSdk from '@hermes/plugin-sdk'
-import { jsonRpcErrorFromFrame } from '@hermes/shared'
+import type * as BlackexSdk from '@blackex/plugin-sdk'
+import { jsonRpcErrorFromFrame } from '@blackex/shared'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -13,8 +13,8 @@ import { $groupChats, updateGroupChat } from './group-chat'
 import { translateBotsIn } from './i18n-test-helper'
 
 const { request, locale } = vi.hoisted(() => ({ request: vi.fn(), locale: { value: 'en' } }))
-vi.mock('@hermes/plugin-sdk', async importOriginal =>
-  localGatewaySdkMock(await importOriginal<typeof HermesSdk>(), request, () => translateBotsIn(locale.value)))
+vi.mock('@blackex/plugin-sdk', async importOriginal =>
+  localGatewaySdkMock(await importOriginal<typeof BlackexSdk>(), request, () => translateBotsIn(locale.value)))
 
 // Captured through AuthorityConnection.dispatch at gateway 62f2b28d15. The fixture generator
 // verifies the durable receipt is absent/present; neither state exposes that receipt to Desktop.
@@ -25,7 +25,7 @@ const binding = { connectionId: 'local', profile: 'default', roomId: 'linked' }
 const everyLocale = Object.keys(CANONICAL_GROUP_LOCALES) as (keyof typeof CANONICAL_GROUP_LOCALES)[]
 // The path is the same in every language: one translation proves the words come from the active bundle.
 const locales = ['en', 'de'] as const
-const originalDesktop = window.hermesDesktop
+const originalDesktop = window.blackexDesktop
 
 const recoveryAdvice = {
   en: ['when its computer is answering', 'haven’t all confirmed they’ve stopped'],
@@ -33,7 +33,7 @@ const recoveryAdvice = {
 }
 
 beforeEach(() => {
-  Object.defineProperty(window, 'hermesDesktop', { configurable: true, writable: true, value: undefined })
+  Object.defineProperty(window, 'blackexDesktop', { configurable: true, writable: true, value: undefined })
   $canonicalGroupBindings.set({})
   $groupChats.set({})
 })
@@ -41,7 +41,7 @@ afterEach(() => {
   cleanup()
   request.mockReset()
   localStorage.clear()
-  window.hermesDesktop = originalDesktop
+  window.blackexDesktop = originalDesktop
 })
 
 function gateway(state: () => unknown, control: (method: string) => unknown, log = () => ({ events: [] })) {

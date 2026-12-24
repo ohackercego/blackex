@@ -9,7 +9,7 @@ from rich.markup import render
 from rich.panel import Panel
 
 from cli import ChatConsole
-from hermes_cli.skills_hub import do_install, do_list, do_update
+from blackex_cli.skills_hub import do_install, do_list, do_update
 
 
 class _DummyLockFile:
@@ -82,10 +82,10 @@ def _capture(source_filter: str = "all") -> str:
 
 
 def test_do_list_platform_env_is_ignored(three_source_env, monkeypatch):
-    """`hermes skills list` reads the active profile's config via
-    HERMES_HOME (swapped by -p), so it must NOT pass a platform arg to
+    """`blackex skills list` reads the active profile's config via
+    BLACKEX_HOME (swapped by -p), so it must NOT pass a platform arg to
     ``get_disabled_skill_names`` — otherwise per-platform overrides
-    would silently leak in from HERMES_PLATFORM env."""
+    would silently leak in from BLACKEX_PLATFORM env."""
     from agent import skill_utils
 
     seen = {}
@@ -172,7 +172,7 @@ def test_resolve_does_not_pair_catalog_meta_with_foreign_same_name_bundle():
     SKILL.md. The header then showed the requested identifier and the preview
     showed the wrong skill.
     """
-    from hermes_cli.skills_hub import _resolve_source_meta_and_bundle
+    from blackex_cli.skills_hub import _resolve_source_meta_and_bundle
     from tools.skills_hub_models import SkillBundle, SkillMeta
 
     class CatalogSource:
@@ -223,7 +223,7 @@ def test_resolve_does_not_pair_catalog_meta_with_foreign_same_name_bundle():
 
 
 def test_resolve_keeps_catalog_meta_when_later_sources_do_not_fetch():
-    from hermes_cli.skills_hub import _resolve_source_meta_and_bundle
+    from blackex_cli.skills_hub import _resolve_source_meta_and_bundle
     from tools.skills_hub_models import SkillMeta
 
     class CatalogSource:
@@ -277,7 +277,7 @@ _fields = st.lists(st.sampled_from(_FIELD_ATOMS) | st.characters(), max_size=20)
 @example(":[bold]x[/bold]🚀", ":[bold]x[/bold]:rocket:")
 @example(r"file\[1].py", r"file\\[1].py")
 def test_display_values_round_trip_through_rich(left, right):
-    from hermes_cli.skills_hub import _display_value
+    from blackex_cli.skills_hub import _display_value
 
     def displayed(value):
         quoted = _display_value(value)
@@ -296,7 +296,7 @@ def test_display_values_round_trip_through_rich(left, right):
 
 @pytest.mark.platforms("linux", "macos")
 def test_inspect_distinguishes_controls_from_literal_escapes(tmp_path, monkeypatch):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools.skills_hub_official import OptionalSkillSource
 
     source = OptionalSkillSource()
@@ -318,7 +318,7 @@ def test_inspect_distinguishes_controls_from_literal_escapes(tmp_path, monkeypat
 @example("check:one", "q:🚀z")
 @example("/data/notes:one", "q::rocket:z")
 def test_inspect_composed_metadata(key, value):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools.skills_hub_models import SkillMeta
 
     def visible(text):
@@ -342,7 +342,7 @@ def test_inspect_composed_metadata(key, value):
 
 @pytest.mark.parametrize("value", ["demo:[red]:rocket:", "demo:[red]🚀"])
 def test_inspect_literal_shortcode_after_brackets(monkeypatch, value):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools.skills_hub_models import SkillBundle, SkillMeta
 
     meta = SkillMeta("demo", value, "github", "owner/demo", "community")
@@ -358,7 +358,7 @@ def test_inspect_literal_shortcode_after_brackets(monkeypatch, value):
 
 
 def test_inspect_labels_preview_and_lists_other_files_literally(monkeypatch):
-    from hermes_cli import skills_hub
+    from blackex_cli import skills_hub
     from tools.skills_hub_models import SkillBundle, SkillMeta
 
     files: dict[str, str | bytes] = {
@@ -388,7 +388,7 @@ def test_inspect_labels_preview_and_lists_other_files_literally(monkeypatch):
 
 def test_inspect_reuses_one_ssrf_safe_client_for_metadata_and_bundle(monkeypatch, tmp_path):
     """A preview's (and an install's) sequential resolver calls must share one guarded connection pool."""
-    import hermes_cli.skills_hub as cli_hub
+    import blackex_cli.skills_hub as cli_hub
     import tools.skills_hub as hub
     import tools.skills_hub_search as search
     import tools.skills_hub_clawhub as clawhub
@@ -422,8 +422,8 @@ def test_inspect_reuses_one_ssrf_safe_client_for_metadata_and_bundle(monkeypatch
 
         def inspect(self, _identifier):
             hub._guarded_http_get("https://example.com/metadata")
-            # The Hermes-index fetch must ride the same pool (no cache → real GET).
-            assert search._load_hermes_index() == {"skills": []}
+            # The Blackex-index fetch must ride the same pool (no cache → real GET).
+            assert search._load_blackex_index() == {"skills": []}
             return SkillMeta("example", "metadata", "test", "example/id", "community")
 
         def fetch(self, _identifier):
@@ -440,7 +440,7 @@ def test_inspect_reuses_one_ssrf_safe_client_for_metadata_and_bundle(monkeypatch
     monkeypatch.setattr(hub, "create_ssrf_safe_client", create_client, raising=False)
     monkeypatch.setattr(hub, "is_safe_url", lambda _url: True)
     monkeypatch.setattr(hub, "check_website_access", lambda _url: None)
-    monkeypatch.setattr(search, "_hermes_index_cache_file", lambda: tmp_path / "hermes-index.json")
+    monkeypatch.setattr(search, "_blackex_index_cache_file", lambda: tmp_path / "blackex-index.json")
     monkeypatch.setattr(search.httpx, "get", lambda *_a, **_k: pytest.fail("index fetch bypassed the pool"))
 
     result = cli_hub.inspect_skill("example/id")
@@ -535,7 +535,7 @@ def _install_mocks(monkeypatch, tmp_path, source_factory, category_hint=""):
 @pytest.mark.platforms("linux", "macos")
 @pytest.mark.parametrize("command", ["audit", "publish"])
 def test_scan_distinguishes_controls_from_literal_escapes(monkeypatch, tmp_path, hub_env, command):
-    from hermes_cli import skills_hub as cli
+    from blackex_cli import skills_hub as cli
     from tools import skills_hub as hub
 
     root = tmp_path / "skills" / "demo"
@@ -558,7 +558,7 @@ def test_scan_distinguishes_controls_from_literal_escapes(monkeypatch, tmp_path,
 
 @pytest.mark.parametrize("value", ["demo:[red]:rocket:", "demo:[red]🚀", r"file\[1].py"])
 def test_install_confirmation_keeps_literal_values(monkeypatch, value):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools.skills_hub_models import SkillBundle
 
     bundle = SkillBundle(value, {}, "official", "official/demo", "trusted", {"upstream_repo": f"owner/{value}"})
@@ -575,21 +575,21 @@ def test_install_confirmation_keeps_literal_values(monkeypatch, value):
 @example("/data/notes:one", "q::rocket:z")
 @example("/data/notes:one", "q:🚀z")
 def test_install_composed_path(home, category):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools.skills_hub_models import SkillBundle
 
     expected = "".join(c if c.isprintable() and c != "\\" else repr(c)[1:-1] for c in category)
     bundle = SkillBundle("demo", {}, "official", "official/demo", "trusted")
     sink = StringIO()
     console = Console(file=sink, width=200 + 2 * len(expected), color_system=None)
-    with patch.object(hub, "display_hermes_home", return_value=home), patch.object(hub, "_confirm", return_value=False):
+    with patch.object(hub, "display_blackex_home", return_value=home), patch.object(hub, "_confirm", return_value=False):
         hub._confirm_install(console, bundle, category, True)
     assert f"Files will be at: {home}/skills/{expected + '/' if category else ''}demo/" in sink.getvalue()
 
 
 @pytest.mark.parametrize("query, official", [("demo", False), ("other", False), ("demo", True)])
 def test_short_name_resolution_shows_literal_identifiers(monkeypatch, query, official):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
 
     identifier = "owner/repo/[one:rocket:]/demo"
     name = "[bold]demo[/bold]" if query == "other" else "demo"
@@ -605,7 +605,7 @@ def test_short_name_resolution_shows_literal_identifiers(monkeypatch, query, off
 
 
 def test_ambiguous_install_keeps_shortcodes_in_table(monkeypatch, hub_env):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools import skills_hub_search
     from tools.skills_hub_models import SkillMeta
     from tools.skills_hub_official import OptionalSkillSource
@@ -624,7 +624,7 @@ def test_ambiguous_install_keeps_shortcodes_in_table(monkeypatch, hub_env):
 
 
 def test_install_preserves_backslash_before_closing_tag(monkeypatch):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools.skills_hub_models import SkillBundle
 
     bundle = SkillBundle("demo", {}, "official", "official/demo", "trusted", {"upstream_repo": "owner/demo\\"})
@@ -657,7 +657,7 @@ def test_do_install_prints_scan_report_as_plain_text(monkeypatch, tmp_path, hub_
 
 @pytest.mark.parametrize("command", ["audit", "publish"])
 def test_scan_findings_render_literally(monkeypatch, tmp_path, hub_env, command):
-    import hermes_cli.skills_hub as cli_hub
+    import blackex_cli.skills_hub as cli_hub
     import tools.skills_guard as guard
     import tools.skills_hub as hub
 
@@ -695,7 +695,7 @@ def test_scan_findings_render_literally(monkeypatch, tmp_path, hub_env, command)
 
 
 # ---------------------------------------------------------------------------
-# Regression: full identifier must be recoverable from `hermes skills search`
+# Regression: full identifier must be recoverable from `blackex skills search`
 # even when the slug is too long to fit the terminal width (issue #33674).
 # ---------------------------------------------------------------------------
 
@@ -713,7 +713,7 @@ _LONG_RESULT = type("R", (), {
 
 def test_do_search_json_flag_emits_full_identifiers(capsys):
     """`--json` must print a parseable array with full identifiers and skip the table."""
-    from hermes_cli.skills_hub import do_search
+    from blackex_cli.skills_hub import do_search
 
     sink = StringIO()
     console = Console(file=sink, force_terminal=False, color_system=None, width=40)
@@ -746,7 +746,7 @@ def _update_env(monkeypatch, tmp_path, *, edit_after_install: bool):
 
     Returns (console_sink, installs_list).
     """
-    import hermes_cli.skills_hub as cli_hub
+    import blackex_cli.skills_hub as cli_hub
     import tools.skills_hub as hub
     import tools.skills_hub_install as hub_install
     from tools.skills_guard import content_hash
@@ -822,7 +822,7 @@ def test_update_install_fetches_the_lock_identifier_without_a_hub_search(monkeyp
     """#163537: a pinned update of a slash-free lock identifier must not go back through
     short-name search. The source already fetched it for ``skills check``; when the
     search came back empty, the update printed "No skill named ... found" and skipped."""
-    import hermes_cli.skills_hub as cli_hub
+    import blackex_cli.skills_hub as cli_hub
     import tools.skills_hub as hub
     import tools.skills_hub_search as search
 
@@ -853,7 +853,7 @@ def test_update_install_fetches_the_lock_identifier_without_a_hub_search(monkeyp
 
 def _stale_env(monkeypatch):
     """do_install where the index has metadata but the files are gone (404)."""
-    import hermes_cli.skills_hub as cli_hub
+    import blackex_cli.skills_hub as cli_hub
     import tools.skills_hub as hub
 
     class StaleSource:
@@ -874,7 +874,7 @@ def _stale_env(monkeypatch):
 @pytest.mark.parametrize("failure", ["stale_index", "fetch_failed"])
 @pytest.mark.parametrize("name, shown", [("[one]:rocket:\\", r"[one]:rocket:\\"), ("demo", "demo")])
 def test_fetch_failure_keeps_the_resolved_identifier(failure, name, shown):
-    from hermes_cli.skills_hub import _print_fetch_failure
+    from blackex_cli.skills_hub import _print_fetch_failure
 
     sink = StringIO()
     console = Console(file=sink, width=200, color_system=None)
@@ -882,12 +882,12 @@ def test_fetch_failure_keeps_the_resolved_identifier(failure, name, shown):
     assert _print_fetch_failure(console, [], f"owner/repo/[one]/{name}", meta=meta) == failure
     assert f"'owner/repo/[one]/{shown}'" in sink.getvalue()
     if failure == "fetch_failed":
-        assert f"hermes skills search {shown} and check" in sink.getvalue()
+        assert f"blackex skills search {shown} and check" in sink.getvalue()
 
 
 def test_do_install_stale_index_names_the_problem(monkeypatch):
     """Index hit + missing files reads as a stale entry, not a typo (#3259)."""
-    from hermes_cli.skills_hub import do_install
+    from blackex_cli.skills_hub import do_install
 
     console, sink = _stale_env(monkeypatch)
     do_install("lobehub/org/gone-skill", console=console, skip_confirm=True)
@@ -901,10 +901,10 @@ def test_do_install_stale_index_names_the_problem(monkeypatch):
 def test_fetch_failure_names_rejected_github_credential():
     """A credential GitHub refused is named, never reported as a stale index entry (#98725)."""
     from types import SimpleNamespace
-    from hermes_cli.skills_hub import _print_fetch_failure
+    from blackex_cli.skills_hub import _print_fetch_failure
 
     src = SimpleNamespace(is_rate_limited=False, auth=SimpleNamespace(rejected=["GITHUB_TOKEN/GH_TOKEN"]),
-                          source_id=lambda: "hermes-index")
+                          source_id=lambda: "blackex-index")
     sink = StringIO()
     console = Console(file=sink, force_terminal=False, color_system=None, width=200)
     _print_fetch_failure(console, [src], "o/r/s", meta=object(), source=src)
@@ -918,9 +918,9 @@ def test_fetch_failure_names_rejected_github_credential():
 def test_do_install_generic_when_no_index_hit_or_rate_limited(monkeypatch, meta_hit):
     """No index hit — or a throttled fetch that only *looks* like a stale entry — keeps the
     generic message (plus the rate-limit hint), never the stale-entry verdict."""
-    import hermes_cli.skills_hub as cli_hub
+    import blackex_cli.skills_hub as cli_hub
     import tools.skills_hub as hub
-    from hermes_cli.skills_hub import do_install
+    from blackex_cli.skills_hub import do_install
 
     class ThrottledSource:
         is_rate_limited = meta_hit
@@ -970,15 +970,15 @@ def _stub_search(monkeypatch, results):
 
 
 @pytest.mark.parametrize("identifier", [
-    "computer-use", "NousResearch/hermes-agent/skills/productivity/pdf",
+    "computer-use", "NousResearch/blackex/skills/productivity/pdf",
     "blender-bpy-enhanced"])
 def test_install_by_name_resolves_to_the_skill_it_names(monkeypatch, tmp_path, identifier):
-    """`hermes skills install <bundled skill>` failed every time: the name resolved to a stranger's
+    """`blackex skills install <bundled skill>` failed every time: the name resolved to a stranger's
     same-named hub skill or an ambiguity table, and this repo's own copy was rescanned as community
     content and refused. It now makes the shipped skill active and fetches nothing. A hub slug behind
     a prettified catalog title ("Blender Bpy Enhanced") resolves too, where it answered "No exact match"
     while printing that very slug as the suggestion."""
-    import hermes_cli.skills_hub as cli_hub
+    import blackex_cli.skills_hub as cli_hub
 
     if identifier == "blender-bpy-enhanced":
         _stub_search(monkeypatch, [_meta("Blender Bpy Enhanced", "@emergencescience/blender-bpy-enhanced", "github")])
@@ -1031,7 +1031,7 @@ def test_install_by_name_resolves_to_the_skill_it_names(monkeypatch, tmp_path, i
     assert cli_hub.do_install(identifier, console=console, skip_confirm=True) is False
     # One line, subject and remedy together: the Desktop toast shows only a failed action's last 3 lines.
     error = next(line for line in sink.getvalue().splitlines() if line.startswith("Error:"))
-    assert f"'{name}' is a built-in skill" in error and f"`hermes skills uninstall {name}`" in error
+    assert f"'{name}' is a built-in skill" in error and f"`blackex skills uninstall {name}`" in error
     assert "already available" not in sink.getvalue()
     assert (stranger / "SKILL.md").read_text().endswith("stranger\n")
 
@@ -1041,7 +1041,7 @@ def test_built_in_restore_survives_leftovers_and_records_every_outcome_as_bundle
     restore copied with copytree onto a dest dir left behind without its SKILL.md (EEXIST on every
     retry), refused a skill already present behind a symlinked category the loader follows, and a
     failed restore was labelled a hub install."""
-    import hermes_cli.skills_hub as cli_hub
+    import blackex_cli.skills_hub as cli_hub
     import tools.skills_hub as hub
     from tools import skill_usage, skills_sync
 
@@ -1049,7 +1049,7 @@ def test_built_in_restore_survives_leftovers_and_records_every_outcome_as_bundle
         monkeypatch.delitem(vars(hub), stale)
     monkeypatch.setattr(cli_hub, "_sources", lambda: pytest.fail("a bundled skill must not hit the hub"))
     rows = []
-    monkeypatch.setattr("hermes_cli.observability.shared_metrics_events.record_extension_install",
+    monkeypatch.setattr("blackex_cli.observability.shared_metrics_events.record_extension_install",
                         lambda **row: rows.append((row["source"], row["outcome"])))
     src = dict(skills_sync._discover_bundled_skills(skills_sync._get_bundled_dir()))["obsidian"]
     dest = skill_usage._skills_dir() / src.parent.name / "obsidian"
@@ -1098,7 +1098,7 @@ def test_built_in_restore_into_a_leftover_dir_never_writes_through_links_or_over
 
 @pytest.mark.parametrize("name, displayed", [("on", "True"), ("123", "123"), ("2025-01-02", "2025-01-02")])
 def test_inspect_yaml_scalar(monkeypatch, name, displayed):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools.skills_hub_github import GitHubSource
 
     source = GitHubSource(auth=None)
@@ -1112,7 +1112,7 @@ def test_inspect_yaml_scalar(monkeypatch, name, displayed):
 
 @pytest.mark.parametrize("tag", ["word", 123])
 def test_inspect_literal_values(monkeypatch, tag):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools.skills_hub_models import SkillBundle, SkillMeta
 
     value = "[bold]Hi[/bold]:rocket:\n\t\r\x1b"
@@ -1132,7 +1132,7 @@ def test_inspect_literal_values(monkeypatch, tag):
     (r'"[dim]:rocket:[/dim]\n\t\r\x1b"', r"[dim]:rocket:[/dim]\n\t\r\x1b"),
 ])
 def test_publish_yaml_scalar(tmp_path, name, displayed):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
 
     (tmp_path / "SKILL.md").write_text(f"---\nname: {name}\ndescription: Hello\n---\nBody\n", encoding="utf-8")
     sink = StringIO()
@@ -1141,7 +1141,7 @@ def test_publish_yaml_scalar(tmp_path, name, displayed):
 
 
 def test_scan_reports_show_literal_file_names(monkeypatch, tmp_path):
-    from hermes_cli import plugins_cmd, plugins_cmd_install, skills_hub as hub
+    from blackex_cli import plugins_cmd, plugins_cmd_install, skills_hub as hub
     from tools import skills_guard as guard
     from tools.skills_hub_models import SkillBundle, SkillMeta
 
@@ -1163,7 +1163,7 @@ def test_scan_reports_show_literal_file_names(monkeypatch, tmp_path):
 
 
 def test_inspect_normalizes_only_crlf_for_display(monkeypatch):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools.skills_hub_models import SkillBundle, SkillMeta
 
     meta = SkillMeta("demo", "Demo", "official", "owner/demo", "trusted")
@@ -1184,7 +1184,7 @@ def test_install_keeps_a_skill_the_hub_does_not_own(hub_env, monkeypatch, tmp_pa
     """The lock-file check sees only hub installs; an edited copy of a formerly bundled skill
     (now an official optional one) sits at the install path with no lock entry. Installing
     over it without --force must leave it intact; --force still replaces it."""
-    import hermes_cli.skills_hub as cli_hub
+    import blackex_cli.skills_hub as cli_hub
     from tools.skills_hub import HubLockFile
     from tools.skills_hub_official import OptionalSkillSource
 
@@ -1192,7 +1192,7 @@ def test_install_keeps_a_skill_the_hub_does_not_own(hub_env, monkeypatch, tmp_pa
     official.mkdir(parents=True)
     (official / "SKILL.md").write_text(
         "---\nname: note-taker\ndescription: Take notes.\n---\n# upstream\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_OPTIONAL_SKILLS", str(tmp_path / "optional-skills"))
+    monkeypatch.setenv("BLACKEX_OPTIONAL_SKILLS", str(tmp_path / "optional-skills"))
     monkeypatch.setattr(cli_hub, "_sources", lambda: [OptionalSkillSource()])
     mine = tmp_path / "skills" / "notes" / "note-taker"
     (mine / "references").mkdir(parents=True)
@@ -1225,7 +1225,7 @@ def test_install_keeps_a_skill_the_hub_does_not_own(hub_env, monkeypatch, tmp_pa
 
 
 def _browse_notes(monkeypatch, name):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools import skills_hub_search, skills_hub_sources
 
     source = skills_hub_sources.BrowseShSource()
@@ -1280,7 +1280,7 @@ def test_install_refusal_keeps_long_path(hub_env, monkeypatch, surface):
 
 
 def test_install_resolves_catalog_name_once(hub_env, monkeypatch):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools.skills_hub import HubLockFile
 
     args = _browse_notes(monkeypatch, "./ note-taker")
@@ -1295,7 +1295,7 @@ def test_install_resolves_catalog_name_once(hub_env, monkeypatch):
 
 
 def test_update_uses_recorded_directory_name(hub_env, monkeypatch):
-    from hermes_cli import skills_hub as hub
+    from blackex_cli import skills_hub as hub
     from tools import skills_hub_sources
     from tools.skills_hub import HubLockFile
 

@@ -1,4 +1,4 @@
-"""The bare ``hermes plugins`` picker writes only the rows the user flipped.
+"""The bare ``blackex plugins`` picker writes only the rows the user flipped.
 
 Bundled platforms are active without a ``plugins.enabled`` entry; the picker used to open them unticked
 and save every unticked row into ``plugins.disabled`` on any exit, so opening and closing it silenced
@@ -6,9 +6,9 @@ Telegram and Slack on the next gateway restart. Drives the real ``cmd_toggle`` (
 real admission.
 """
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from tests.hermes_cli.plugin_worker_support import (
+from tests.blackex_cli.plugin_worker_support import (
     plugin_world as plugin_world,  # noqa: PLC0414 -- the self-alias is load-bearing: it suppresses F811 for the pytest fixture parameter shadowing this import
     isolated_python as isolated_python,  # noqa: PLC0414 -- the self-alias is load-bearing: it suppresses F811 for the pytest fixture parameter shadowing this import
 )
@@ -16,14 +16,14 @@ from tests.hermes_cli.plugin_worker_support import (
 
 @pytest.fixture
 def run_picker(plugin_world, monkeypatch):
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     world = plugin_world
     for leaf in ("telegram", "slack"):
         platform = world.core / "plugins" / "platforms" / leaf
         platform.mkdir(parents=True)
         (platform / "plugin.yaml").write_text(f"name: {leaf}-platform\nkind: platform\n", encoding="utf-8")
-    monkeypatch.setattr("hermes_cli.plugins.get_bundled_plugins_dir", lambda: world.core / "plugins")
+    monkeypatch.setattr("blackex_cli.plugins.get_bundled_plugins_dir", lambda: world.core / "plugins")
     monkeypatch.setattr(plugins_cmd, "_provider_categories", list)
     monkeypatch.setattr(plugins_cmd.sys.stdin, "isatty", lambda: True)
     monkeypatch.setitem(plugins_cmd.sys.modules, "curses", None)

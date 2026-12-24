@@ -4,7 +4,7 @@
  * gateway socket's home. Tab focus moves without swapping the socket, so
  * keying off `host.state.profile` highlighted the wrong bot whenever a focused
  * tab showed another profile's chat (community report: Newsanalyst chat open,
- * Hermes highlighted).
+ * Blackex highlighted).
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +24,7 @@ const { state } = vi.hoisted(() => ({
 
 const store = <T>(read: () => T): Store<T> => ({ get: read, listen: () => () => undefined })
 
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { atom } = await import('nanostores')
 
   return {
@@ -42,7 +42,7 @@ vi.mock('@hermes/plugin-sdk', async () => {
   }
 })
 
-vi.mock('./shared', () => ({ getPluginCtx: () => null, ID: 'hermes-bots' }))
+vi.mock('./shared', () => ({ getPluginCtx: () => null, ID: 'blackex-bots' }))
 
 /** $focusedBotOwner binds to host.state at module load, so each topology needs
  *  a fresh graph. */

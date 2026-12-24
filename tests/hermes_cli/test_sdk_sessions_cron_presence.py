@@ -20,10 +20,10 @@ from cron.execution_identity import enter_cron_execution, exit_cron_execution
 from cron.jobs import create_job, load_jobs
 from gateway.platform_registry import PlatformEntry, platform_registry
 from gateway.session_context import clear_session_vars, set_session_vars
-from hermes_cli import plugins
-from hermes_cli.plugin_sdk.services import bind_services
-from hermes_cli.plugins_context import PluginContext
-from hermes_sdk.services import (
+from blackex_cli import plugins
+from blackex_cli.plugin_sdk.services import bind_services
+from blackex_cli.plugins_context import PluginContext
+from blackex_sdk.services import (
     CURATED_MEMORY_DELIMITER,
     ClientInfo,
     ClientPresence,
@@ -31,7 +31,7 @@ from hermes_sdk.services import (
     SessionService,
     configure_sqlite,
 )
-from hermes_sdk.testing import FakeServices, FakeSession
+from blackex_sdk.testing import FakeServices, FakeSession
 from persistence.conversation.lineage import CompressionChild
 from persistence.conversation.messages import NewMessage, TranscriptPage, TranscriptRead
 from persistence.conversation.sessions import NewSession
@@ -41,14 +41,14 @@ from persistence.sqlite.conversation.messages import SQLiteMessageRepository
 from persistence.sqlite.conversation.sessions import SQLiteSessionRepository
 from persistence_assembly import open_persistence, profile_scope
 from session_rules.turns import _SUMMARY_END_MARKER, STEER_MARKER_CLOSE, STEER_MARKER_OPEN, SUMMARY_PREFIX
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.registry import registry
 
 _PLUGIN = """
 from dataclasses import asdict
 import os
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.services import CronAmbiguousError, CronJob, SessionStoreError
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.services import CronAmbiguousError, CronJob, SessionStoreError
 
 plugin = Plugin()
 
@@ -541,8 +541,8 @@ def test_an_existing_named_job_is_registered_again(loaded: tuple[Path, bool], mo
 def test_call_facts_come_from_the_calling_context(loaded: tuple[Path, bool], monkeypatch: pytest.MonkeyPatch) -> None:
     _home, hosted = loaded
     quiet = {"source": "", "platform": "", "fork": "", "origin": None, "client": None, "viewers": [], "webhook": None,
-             "child": [False, False], "kanban": None, "prefix": "hermes"}
-    monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
+             "child": [False, False], "kanban": None, "prefix": "blackex"}
+    monkeypatch.delenv("BLACKEX_KANBAN_TASK", raising=False)
     platforms = _call("call_facts", hosted)
     assert platforms.pop("platforms") == {}
     assert platforms == quiet
@@ -555,18 +555,18 @@ def test_call_facts_come_from_the_calling_context(loaded: tuple[Path, bool], mon
                                              check_fn=lambda: True, plugin_name="away"), scope="/another/profile")
     imported: list[str] = []
     platform_registry.register_deferred("probe-later", lambda: imported.append("loaded"), scope=scope)
-    monkeypatch.setenv("HERMES_KANBAN_TASK", "task-7")
+    monkeypatch.setenv("BLACKEX_KANBAN_TASK", "task-7")
     viewer = {"name": "desk", "kind": "desktop", "idle_seconds": 2.5, "basis": "page", "can_alert": True, "connection_id": "c1"}
     for name, value in (("session_viewers", [viewer]), ("turn_client", {"name": "phone", "kind": "mobile"}),
                         ("turn_origin", "kanban_wake"), ("webhook_delivery_platforms", ("push",)),
                         ("fork_origin", "side_question"), ("session_source", "tui")):
-        monkeypatch.setattr(f"hermes_cli.plugin_session.{name}", lambda value=value: value)
+        monkeypatch.setattr(f"blackex_cli.plugin_session.{name}", lambda value=value: value)
     tokens = set_session_vars(platform="local", chat_id="desk-1", session_key="k")
     try:
         assert _call("call_facts", hosted) == {
             "source": "tui", "platform": "local", "fork": "side_question", "origin": "kanban_wake",
             "client": {"name": "phone", "version": None, "kind": "mobile"}, "viewers": [viewer], "webhook": ["push"],
-            "child": [False, False], "kanban": "task-7", "prefix": "hermes",
+            "child": [False, False], "kanban": "task-7", "prefix": "blackex",
             "platforms": {"probe-chat": "probe-plugin", "probe-later": ""},
         }
         with delegated_child_context("child"):
@@ -591,7 +591,7 @@ def test_a_named_profile_keeps_its_prefix_and_creates_a_named_job_once(
     def services() -> Services:  # a tool and a dashboard backend each hold a context of their own
         return bind_services(PluginContext(manifest, plugins.PluginManager(scope_key=str(home), owner_home=home)))
 
-    assert services().cli_prefix == "hermes -p work"
+    assert services().cli_prefix == "blackex -p work"
     together = threading.Barrier(4)
 
     def ensure(bound: Services) -> str:
@@ -616,7 +616,7 @@ def test_configure_sqlite_follows_the_profiles_journal_mode(tmp_path: Path, monk
         connection.close()
 
 
-def test_the_memory_delimiter_is_the_one_hermes_writes() -> None:
+def test_the_memory_delimiter_is_the_one_blackex_writes() -> None:
     from tools.memory_tool_store import ENTRY_DELIMITER
 
     assert CURATED_MEMORY_DELIMITER == ENTRY_DELIMITER
@@ -624,10 +624,10 @@ def test_the_memory_delimiter_is_the_one_hermes_writes() -> None:
 
 def test_dashboard_types_load_from_the_sdk_only_when_read() -> None:
     script = (
-        "import sys, hermes_sdk.services as s\n"
-        "assert not [m for m in sys.modules if m.split('.')[0] in {'hermes_cli', 'gateway', 'cron', 'sqlite_support'}]\n"
+        "import sys, blackex_sdk.services as s\n"
+        "assert not [m for m in sys.modules if m.split('.')[0] in {'blackex_cli', 'gateway', 'cron', 'sqlite_support'}]\n"
         "assert not {'fastapi', 'sqlite3'} & set(sys.modules)\n"
-        "from hermes_cli import plugin_events as e\n"
+        "from blackex_cli import plugin_events as e\n"
         "assert (s.DashboardServices, s.DashboardBackend, s.RegisteredPlatform) == "
         "(e.DashboardServices, e.DashboardBackend, e.RegisteredPlatform)\n"
     )
@@ -641,7 +641,7 @@ def test_fakes_answer_the_new_members_until_disposed() -> None:
                           delegated_child=True, kanban_task_id="task-7")
     fake = FakeServices(session=session, profile="work")
     services, bound = fake.to_services(), session.to_session_service()
-    assert services.cli_prefix == "hermes -p work"
+    assert services.cli_prefix == "blackex -p work"
     assert (bound.source, bound.platform, bound.fork_origin, bound.turn_origin) == ("tui", "local", "side_question", "kanban_wake")
     assert (bound.turn_client, bound.viewers, bound.webhook_delivery_platforms) == (ClientInfo("phone"), (viewer,), ("push",))
     assert bound.in_delegated_child() and bound.kanban_task_id == "task-7"

@@ -81,7 +81,7 @@ def build_status_fields(
     ``home`` is an explicit owning-profile path for multiplexed surfaces; omitted callers keep
     the process/current-profile lookup.
     """
-    from hermes_constants import display_hermes_home
+    from blackex_constants import display_blackex_home
 
     meta = meta or {}
     if created is None or last_activity is None:
@@ -93,7 +93,7 @@ def build_status_fields(
     row_title = meta.get("title") if title is None else title
     return {
         "session_id": str(session_id or ""),
-        "path": display_hermes_home(Path(home) if home else None),
+        "path": display_blackex_home(Path(home) if home else None),
         "title": (row_title or "").strip(),
         "model": getattr(agent, "model", None) or model or "",
         "provider": getattr(agent, "provider", None) or provider or "",
@@ -124,7 +124,7 @@ def status_sections(provider: str) -> list[str]:
 def egress_status_lines() -> list[str]:
     """The Docker egress proxy status, as a trailing ``/status`` section (blank line first); empty unless the
     egress proxy is enabled in config or has been set up, so users without it see no extra noise."""
-    from hermes_cli.proxy_cli import egress_status_section
+    from blackex_cli.proxy_cli import egress_status_section
     text = egress_status_section()
     return ["", *text.splitlines()] if text else []
 

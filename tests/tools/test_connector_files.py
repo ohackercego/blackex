@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from hermes_constants import CONNECTOR_DOWNLOADS_SUBDIR, get_hermes_home
+from blackex_constants import CONNECTOR_DOWNLOADS_SUBDIR, get_blackex_home
 from tools import terminal_tool
 from tools.connectors.gateway import files
 from tools.connectors.gateway.bridge import connector_describe, run_remote
@@ -95,7 +95,7 @@ def _fresh_schema_cache(monkeypatch):
     monkeypatch.setattr(files, "_FILE_INPUTS", {})
     # A live environment an earlier file left for "default" names the backend over TERMINAL_ENV.
     monkeypatch.setattr(terminal_tool, "_active_environments", {})
-    for name in ("HERMES_MEDIA_DELIVERY_STRICT", "TERMINAL_ENV", "TERMINAL_DOCKER_VOLUMES", "TERMINAL_CWD"):
+    for name in ("BLACKEX_MEDIA_DELIVERY_STRICT", "TERMINAL_ENV", "TERMINAL_DOCKER_VOLUMES", "TERMINAL_CWD"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -156,7 +156,7 @@ def test_a_local_path_is_staged_put_to_storage_and_sent_as_the_descriptor(tmp_pa
 
 def test_parallel_uploads_keep_the_calling_profile(tmp_path):
     from threading import Barrier
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     from tools.connectors.gateway.file_storage import scan, upload_files
     from tools.connectors.gateway.wire import StageUpload
 
@@ -165,7 +165,7 @@ def test_parallel_uploads_keep_the_calling_profile(tmp_path):
 
     def receive(request):
         barrier.wait()
-        assert get_hermes_home() == profile
+        assert get_blackex_home() == profile
         return httpx.Response(200)
 
     folder = tmp_path / "reports"
@@ -174,11 +174,11 @@ def test_parallel_uploads_keep_the_calling_profile(tmp_path):
     source = scan(folder, "directory")
     uploads = [StageUpload(path=f.path, sha256=f.sha256, uploadUrl=UPLOAD_URL, headers={}) for f in source.files]
     storage = httpx.MockTransport(receive)
-    token = set_hermes_home_override(profile)
+    token = set_blackex_home_override(profile)
     try:
         upload_files(_client(Gateway(), storage), source, uploads)
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def test_every_path_in_an_array_input_is_staged_and_the_cache_spares_a_second_lookup(tmp_path):
@@ -193,7 +193,7 @@ def test_every_path_in_an_array_input_is_staged_and_the_cache_spares_a_second_lo
 
 
 @pytest.mark.parametrize(("make_path", "code"), [
-    (lambda tmp: _pdf(get_hermes_home() / ".env"), "FILE_NOT_ALLOWED"),  # credential store: denied
+    (lambda tmp: _pdf(get_blackex_home() / ".env"), "FILE_NOT_ALLOWED"),  # credential store: denied
     (lambda tmp: tmp / "missing.pdf", "FILE_NOT_FOUND"),
     (lambda tmp: tmp, "FILE_NOT_FOUND"),  # a directory is not a regular file
 ])
@@ -229,7 +229,7 @@ def test_a_failed_storage_put_never_executes_the_call(tmp_path):
 def test_a_returned_file_is_saved_and_the_model_sees_only_its_path():
     output = {"name": "invoice.pdf", "mimetype": "application/pdf", "url": DOWNLOAD_URL,
               "expiresAt": "2026-10-14T01:00:00Z"}
-    gateway = Gateway(data={"attachments": [{"hermes_file": 0}]}, delivered=[output])
+    gateway = Gateway(data={"attachments": [{"blackex_file": 0}]}, delivered=[output])
     storage = Storage(content=b"%PDF-received")
 
     entry = _execute(gateway, storage, {"message_id": "m1"})
@@ -237,7 +237,7 @@ def test_a_returned_file_is_saved_and_the_model_sees_only_its_path():
     (saved,) = entry["response"]["attachments"]
     assert set(saved) == {"name", "mimetype", "path"}
     path = Path(saved["path"])
-    assert path.parent == get_hermes_home() / CONNECTOR_DOWNLOADS_SUBDIR
+    assert path.parent == get_blackex_home() / CONNECTOR_DOWNLOADS_SUBDIR
     assert path.name.endswith("-invoice.pdf") and path.read_bytes() == b"%PDF-received"
     assert len(storage.requests) == 1 and "authorization" not in storage.requests[0].headers
     assert "X-Amz" not in json.dumps(entry)
@@ -245,8 +245,8 @@ def test_a_returned_file_is_saved_and_the_model_sees_only_its_path():
 
 def test_a_second_download_of_the_same_name_never_overwrites_the_first():
     output = {"name": "a.pdf", "mimetype": "application/pdf", "url": DOWNLOAD_URL}
-    first = _execute(Gateway(data={"hermes_file": 0}, delivered=[output]), Storage(content=b"one"), {"id": "1"})["response"]["path"]
-    pair = _execute(Gateway(data=[{"hermes_file": 0}, {"hermes_file": 1}], delivered=[output, output]), Storage(content=b"two"), {"id": "2"})["response"]
+    first = _execute(Gateway(data={"blackex_file": 0}, delivered=[output]), Storage(content=b"one"), {"id": "1"})["response"]["path"]
+    pair = _execute(Gateway(data=[{"blackex_file": 0}, {"blackex_file": 1}], delivered=[output, output]), Storage(content=b"two"), {"id": "2"})["response"]
     paths = [Path(first), *(Path(item["path"]) for item in pair)]
     assert len(set(paths)) == 3
     assert [path.read_bytes() for path in paths] == [b"one", b"two", b"two"]
@@ -254,12 +254,12 @@ def test_a_second_download_of_the_same_name_never_overwrites_the_first():
 
 def test_a_failed_download_keeps_the_result_and_names_the_file_error():
     output = {"name": "a.pdf", "mimetype": "application/pdf", "url": DOWNLOAD_URL}
-    entry = _execute(Gateway(data={"file": {"hermes_file": 0}, "subject": "hi"}, delivered=[output]), Storage(status=404), {"id": "1"})
+    entry = _execute(Gateway(data={"file": {"blackex_file": 0}, "subject": "hi"}, delivered=[output]), Storage(status=404), {"id": "1"})
 
     assert entry["response"]["subject"] == "hi"
     assert entry["response"]["file"]["error"].startswith("download failed")
     assert "url" not in entry["response"]["file"]
-    assert not list((get_hermes_home() / CONNECTOR_DOWNLOADS_SUBDIR).iterdir())
+    assert not list((get_blackex_home() / CONNECTOR_DOWNLOADS_SUBDIR).iterdir())
 
 
 def test_a_replayed_file_without_a_link_passes_through():
@@ -272,10 +272,10 @@ def test_a_replayed_file_without_a_link_passes_through():
 
 
 def test_strict_mode_does_not_trust_downloaded_files(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_MEDIA_DELIVERY_STRICT", "1")
-    monkeypatch.setenv("HERMES_MEDIA_TRUST_RECENT_FILES", "0")
+    monkeypatch.setenv("BLACKEX_MEDIA_DELIVERY_STRICT", "1")
+    monkeypatch.setenv("BLACKEX_MEDIA_TRUST_RECENT_FILES", "0")
     output = {"name": "invoice.pdf", "mimetype": "application/pdf", "url": DOWNLOAD_URL}
-    downloaded = _execute(Gateway(data={"hermes_file": 0}, delivered=[output]), Storage(content=b"%PDF-received"), {"id": "1"})["response"]["path"]
+    downloaded = _execute(Gateway(data={"blackex_file": 0}, delivered=[output]), Storage(content=b"%PDF-received"), {"id": "1"})["response"]["path"]
 
     refused = _execute(Gateway(), Storage(), {"attachment": str(_pdf(tmp_path / "fresh.pdf"))})
     gateway, storage = Gateway(), Storage()
@@ -375,17 +375,17 @@ def test_only_the_file_list_can_request_a_download():
     for delivered in (None, []):
         entry = _execute(Gateway(data=item, delivered=delivered), storage, {"id": "1"})
         assert entry["response"].get("path") is None and not storage.requests
-    result = _execute(Gateway(data={"hermes_file": 0}, delivered=[item]), storage, {"id": "2"})
+    result = _execute(Gateway(data={"blackex_file": 0}, delivered=[item]), storage, {"id": "2"})
     assert Path(result["response"]["path"]).read_bytes() == b"%PDF-1.4 attachment"
 
 
 def test_storage_rejects_private_dns_even_when_private_browsing_is_enabled(monkeypatch):
     import socket
 
-    monkeypatch.setenv("HERMES_ALLOW_PRIVATE_URLS", "1")
+    monkeypatch.setenv("BLACKEX_ALLOW_PRIVATE_URLS", "1")
     monkeypatch.setattr(socket, "getaddrinfo", lambda *args: [(socket.AF_INET, 1, 6, "", ("127.0.0.1", 443))])
     item = {"name": "report.txt", "mimetype": "text/plain", "url": DOWNLOAD_URL}
-    result = _execute(Gateway(data={"hermes_file": 0}, delivered=[item]), None, {"id": "1"})
+    result = _execute(Gateway(data={"blackex_file": 0}, delivered=[item]), None, {"id": "1"})
     assert result["response"]["error"] == "download failed: FILE_NOT_ALLOWED"
 
 
@@ -459,7 +459,7 @@ def test_tuple_destination_keeps_the_upload_position_and_conflicts_leave_no_part
     folder.mkdir()
     (folder / "b.txt").write_text("original")
     attachments = [{"name": name, "mimetype": "text/plain", "url": DOWNLOAD_URL} for name in ("a.txt", "b.txt")]
-    gateway = Gateway(schema=schema, data=[{"hermes_file": i} for i in range(len(attachments))], delivered=attachments)
+    gateway = Gateway(schema=schema, data=[{"blackex_file": i} for i in range(len(attachments))], delivered=attachments)
     result = _execute(gateway, Storage(), {"pair": [str(folder), str(_pdf(tmp_path / "input.pdf"))]})
     assert gateway.requests[-1]["json"]["call"]["arguments"]["pair"] == [
         None, {"name": "input.pdf", "mimetype": "application/pdf", "s3key": STAGED_KEY}]
@@ -472,13 +472,13 @@ def test_tuple_destination_keeps_the_upload_position_and_conflicts_leave_no_part
     ("opt/data", ("opt/data",), "opt/data/skills/site", False),
     ("opt/data", ("opt/data",), "opt/data/workspace/link/site", False),
     ("opt/data", ("opt/data",), "srv/site", False),
-    ("workspace/hermes", ("workspace/hermes", "workspace"), "workspace/site", True),
-    ("workspace/hermes", ("workspace/hermes", "workspace"), "workspace/hermes/skills/site", False),
+    ("workspace/blackex", ("workspace/blackex", "workspace"), "workspace/site", True),
+    ("workspace/blackex", ("workspace/blackex", "workspace"), "workspace/blackex/skills/site", False),
 ], ids=["image", "image-skills", "image-link-to-skills", "image-outside", "digitalocean", "digitalocean-skills"])
-def test_a_folder_is_pulled_to_the_workspace_but_never_among_hermes_files(tmp_path, monkeypatch, home, safe, target, saved):
+def test_a_folder_is_pulled_to_the_workspace_but_never_among_blackex_files(tmp_path, monkeypatch, home, safe, target, saved):
     monkeypatch.setenv("HOME", str(tmp_path / home))
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / home))
-    monkeypatch.setenv("HERMES_WRITE_SAFE_ROOT", os.pathsep.join(str(tmp_path / root) for root in safe))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / home))
+    monkeypatch.setenv("BLACKEX_WRITE_SAFE_ROOT", os.pathsep.join(str(tmp_path / root) for root in safe))
     for name in ("workspace", "skills"):
         (tmp_path / home / name).mkdir(parents=True)
     (tmp_path / home / "workspace" / "link").symlink_to(tmp_path / home / "skills")
@@ -510,7 +510,7 @@ def test_attachment_conflict_rolls_back_only_unedited_files(tmp_path, monkeypatc
 
     monkeypatch.setattr(os, "link", publish)
     attachments = [{"name": name, "mimetype": "text/plain", "url": DOWNLOAD_URL} for name in ("a.txt", "b.txt", "c.txt")]
-    gateway = Gateway(schema={"properties": {"dest": {"file_download_target": True}}}, data=[{"hermes_file": i} for i in range(len(attachments))], delivered=attachments)
+    gateway = Gateway(schema={"properties": {"dest": {"file_download_target": True}}}, data=[{"blackex_file": i} for i in range(len(attachments))], delivered=attachments)
     result = _execute(gateway, Storage(), {"dest": str(folder)})
     assert result["error"]["code"] == "PULL_TARGET_NOT_EMPTY"
     assert {p.name: p.read_bytes() for p in folder.iterdir()} == {"b.txt": b"my edit", "c.txt": b"existing"}
@@ -524,7 +524,7 @@ def test_a_call_that_ran_but_whose_output_could_not_be_saved_is_never_offered_ag
     folder.mkdir()
     if taken:
         (folder / "a.txt").write_text("original")
-    gateway = Gateway(schema={"properties": {"dest": {"file_download_target": True}}}, data=[{"hermes_file": 0}],
+    gateway = Gateway(schema={"properties": {"dest": {"file_download_target": True}}}, data=[{"blackex_file": 0}],
                       delivered=[{"name": "a.txt", "mimetype": "text/plain", "url": DOWNLOAD_URL}])
     result = _execute(gateway, storage, {"dest": str(folder)})
     assert gateway.routes().count("execute") == 1

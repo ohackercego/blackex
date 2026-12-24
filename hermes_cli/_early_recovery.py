@@ -68,14 +68,14 @@ _UPDATE_RETRY_RECOVERED = False
 
 
 def _should_skip_external_secret_sources() -> bool:
-    """True inside any ``hermes update`` process (and its import probes).
+    """True inside any ``blackex update`` process (and its import probes).
 
-    Every dotenv load in the process — ``hermes_cli.main``, ``run_agent``, ``cli`` — consults
+    Every dotenv load in the process — ``blackex_cli.main``, ``run_agent``, ``cli`` — consults
     this, so the updater never resolves external secret sources: on Windows they map
     ``cryptography._rust.pyd`` into the process replacing that venv, and everywhere a slow
     ``op``/``bws``/command helper (up to 120s per source) would run inside the updater's
     120s critical-module import probe and be reported as an import-health timeout.
-    Profile flags are stripped before ``hermes_cli.main`` loads dotenv, so ``argv[1]`` is
+    Profile flags are stripped before ``blackex_cli.main`` loads dotenv, so ``argv[1]`` is
     the authoritative subcommand.
     """
     return _UPDATE_RETRY_RECOVERED or sys.argv[1:2] == ["update"]
@@ -207,11 +207,11 @@ def _marker_owner_is_live(marker: Path) -> bool:
     return False
 
 
-# ``hermes update`` writes this into the git dir right before git moves the checkout and removes it
+# ``blackex update`` writes this into the git dir right before git moves the checkout and removes it
 # once git has exited (a kill is the only exit that keeps it). Git rewrites the tree file by file and
 # moves HEAD last, so an update killed in between leaves HEAD on the old commit with a prefix of the
-# files already new; that mixed tree fails at import in every entry point, ``hermes update`` included.
-INTERRUPTED_PULL_MARKER = "hermes-update-pull"
+# files already new; that mixed tree fails at import in every entry point, ``blackex update`` included.
+INTERRUPTED_PULL_MARKER = "blackex-update-pull"
 # A fast-forward takes seconds; past this a "live" owner pid is a recycled one.
 _INTERRUPTED_PULL_MAX_AGE_SECONDS = 10 * 60
 # The user (or a killed updater) is mid-operation: its own state files own the tree.
@@ -250,21 +250,21 @@ def interrupted_pull_marker(root: Path) -> Path:
     return _git_dir(root) / INTERRUPTED_PULL_MARKER
 
 
-# The repair's own code is in the tree a killed move tears (``hermes_bootstrap``, this module, the
+# The repair's own code is in the tree a killed move tears (``blackex_bootstrap``, this module, the
 # package initializer, the lock/custody modules). ``update_cmd_commit.arm_tree_move`` publishes this
 # closure, as committed at the marker's ``pre``, beside the marker before git writes; a minted
 # launcher whose checkout import fails runs the repair from there, reading the same files from git's
 # objects first when no updater published them (``_launchers._CLOSURE_REPAIR``).
 # The modules import only the stdlib and each other; the package initializer is published empty.
-RECOVERY_CLOSURE_DIR = "hermes-update-recovery"
-RECOVERY_CLOSURE = ("hermes_cli/_early_recovery.py", "hermes_cli/update_lock.py", "hermes_cli/update_custody.py")
+RECOVERY_CLOSURE_DIR = "blackex-update-recovery"
+RECOVERY_CLOSURE = ("blackex_cli/_early_recovery.py", "blackex_cli/update_lock.py", "blackex_cli/update_custody.py")
 
 
 # ``<blob id> <path>`` per published file (``RECOVERY_CLOSURE`` + the empty package initializer):
 # a closure is used only when every file hashes to its id (a power loss can leave the renamed dir
 # with files git's objects never had), else it is rebuilt from git's objects.
 RECOVERY_CLOSURE_MANIFEST = "MANIFEST"
-RECOVERY_CLOSURE_INIT = "hermes_cli/__init__.py"
+RECOVERY_CLOSURE_INIT = "blackex_cli/__init__.py"
 
 
 def recovery_closure_dir(root: Path, pre: str) -> Path:
@@ -297,10 +297,10 @@ def recovery_closure_verified(closure: Path, pre: str) -> bool:
 
 
 def _git_executable(recorded_by_updater: str = "") -> str:
-    """The git ``hermes update`` runs (``_subprocess_compat.expose_pm_git``), without installing it.
+    """The git ``blackex update`` runs (``_subprocess_compat.expose_pm_git``), without installing it.
 
     The absolute git the killed updater recorded in its marker first: finding PM's copy needs
-    ``pm``, which imports ``hermes_constants``, and a merge killed while writing that module (or
+    ``pm``, which imports ``blackex_constants``, and a merge killed while writing that module (or
     anything else ``pm`` imports) leaves only this path to the repair. Then PATH's git. A Windows install whose only git is the one install.ps1 staged in PM's store
     has none on PATH until the updater exposes it, so this falls back to that copy: PM's recorded
     entry, or the lockfile's pinned entry the installer extracted without recording it. A bare
@@ -482,7 +482,7 @@ def _paths_git_wrote(git, root: Path, pre: str, target: str) -> tuple[list[str],
 # the user's CLI) restore one at a time: the claim holder owns the git index, the rest wait for it and
 # relaunch from its tree. An OS lock, not a pid file: the kernel drops it with its owner, so a dead
 # launch's claim is broken without a check-then-unlink race.
-_RESTORE_CLAIM = "hermes-update-pull.claim"
+_RESTORE_CLAIM = "blackex-update-pull.claim"
 _RESTORE_CLAIM_WAIT_SECONDS = 10.0
 _merge_advice_shown = False
 
@@ -612,7 +612,7 @@ def _checkout_places(*paths: Path | str | None) -> tuple[str, ...]:
 
 
 def _path_within(path: str, places: tuple[str, ...]) -> bool:
-    """``path`` is one of ``places`` or under it, by PATH COMPONENTS (``/x/hermes-backup`` is not in ``/x/hermes``).
+    """``path`` is one of ``places`` or under it, by PATH COMPONENTS (``/x/blackex-backup`` is not in ``/x/blackex``).
 
     Lexical: another process's cwd is already the kernel's resolved path, and resolving a stranger's
     path would touch whatever it names."""
@@ -900,7 +900,7 @@ def _release_dead_lock(lock: Path, root: Path | None = None, *, any_git: bool = 
 # The ZIP update's equivalent of the interrupted-pull marker (``_early_recovery_zip``): a journal in the
 # install root naming every entry the swap stages/renames. Its name stays here: the launch fast path
 # stats it without importing the ZIP code.
-ZIP_SWAP_JOURNAL = ".hermes-update-zip-swap"
+ZIP_SWAP_JOURNAL = ".blackex-update-zip-swap"
 
 
 def write_durable_text(path: Path, text: str) -> None:
@@ -931,7 +931,7 @@ def write_durable_text(path: Path, text: str) -> None:
 
 
 def restore_interrupted_pull(project_root: Path | None = None, *, after_failure: bool = False) -> bool:
-    """Put back the files a killed ``hermes update`` had half-moved to the new commit.
+    """Put back the files a killed ``blackex update`` had half-moved to the new commit.
 
     ``after_failure``: the updater itself calls this when git exited non-zero mid-move (a locked or
     read-only file): same restore, and the marker stays whenever the tree is not verified whole.
@@ -942,14 +942,14 @@ def restore_interrupted_pull(project_root: Path | None = None, *, after_failure:
     Fast path (no marker) is one or two ``stat`` calls. Acts only when the marker's owner is gone,
     HEAD is still the pre-pull commit and no merge/rebase is in progress; then every path git wrote
     (the target's content, or torn on the way there) returns to HEAD (the commit the venv was built
-    for), so the install is whole again and ``hermes update`` redoes the update from the start. Local
+    for), so the install is whole again and ``blackex update`` redoes the update from the start. Local
     edits are never touched; the updater's autostash (if any) stays in ``git stash list``. Concurrent
     launches take turns (``_restore_claim``); a launch that waited out another's restore relaunches.
 
-    A torn ``hermes_bootstrap.py``, ``hermes_cli/__init__.py`` or recovery/lock/custody module fails
+    A torn ``blackex_bootstrap.py``, ``blackex_cli/__init__.py`` or recovery/lock/custody module fails
     before (or inside) the checkout's copy of this code: a minted launcher then runs the copy the
     updater published beside the marker (``RECOVERY_CLOSURE``). Limits, by design: other entry points
-    (``python -m``, the ``hermes-agent`` hook's ``agent/__init__.py``) have no such fallback, and a
+    (``python -m``, the ``blackex`` hook's ``agent/__init__.py``) have no such fallback, and a
     launcher minted before that fallback existed has none either. A file git also changes that the user deleted, emptied or cut to a prefix of git's version
     looks exactly like git's own half-written file and is restored too, as is a user edit to a
     conflicted path or, on git < 2.38, to a path both sides of a custom-branch merge changed.
@@ -961,7 +961,7 @@ def restore_interrupted_pull(project_root: Path | None = None, *, after_failure:
             return False  # fast path: nothing to repair, no lock taken
         if _pytest_owns_live_checkout(root):
             return False
-        # A live `hermes update` (or its build/completion/git, after its updater died) owns the
+        # A live `blackex update` (or its build/completion/git, after its updater died) owns the
         # checkout: its own transaction settles the tree, and repairing under it races its git.
         busy_note = "⚠ Not repairing the checkout now: {}. Launch again once it finishes."
         if (Path(root) / ZIP_SWAP_JOURNAL).is_file():
@@ -969,7 +969,7 @@ def restore_interrupted_pull(project_root: Path | None = None, *, after_failure:
                 if busy:
                     print(busy_note.format(busy), file=sys.stderr)
                     return False
-                from hermes_cli._early_recovery_zip import restore_interrupted_zip_swap
+                from blackex_cli._early_recovery_zip import restore_interrupted_zip_swap
 
                 if restore_interrupted_zip_swap(root):
                     return True
@@ -982,7 +982,7 @@ def restore_interrupted_pull(project_root: Path | None = None, *, after_failure:
                 # The tree is still torn (the marker is there): importing checkout code now would run
                 # the half-written files. Fail closed like unprovable custody does, as one line and
                 # exit 1 (SystemExit's message), never a traceback (F20).
-                raise SystemExit("hermes: another Hermes launch is finishing an interrupted `hermes update`; "
+                raise SystemExit("blackex: another Blackex launch is finishing an interrupted `blackex update`; "
                                  "launch again in a moment.")
             if not marker.is_file():
                 return True  # another launch finished while this one started: rerun from its tree
@@ -995,13 +995,13 @@ def restore_interrupted_pull(project_root: Path | None = None, *, after_failure:
                 return _restore_holding_claim(root, marker, after_failure=after_failure)
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         # Never block launch: the import that follows surfaces any real breakage.
-        print(f"⚠ Could not check for an interrupted `hermes update`: {exc}", file=sys.stderr)
+        print(f"⚠ Could not check for an interrupted `blackex update`: {exc}", file=sys.stderr)
     return False
 
 
 @contextlib.contextmanager
 def _checkout_custody(root: Path):
-    """Hold the checkout kernel lock (``hermes_cli.update_lock``) for a repair, like an updater (R2).
+    """Hold the checkout kernel lock (``blackex_cli.update_lock``) for a repair, like an updater (R2).
 
     Yields ``""`` while this process holds or joined it (the updater's own ``after_failure``
     settle and its children join), else the busy reason: a live update tree owns the checkout and
@@ -1013,13 +1013,13 @@ def _checkout_custody(root: Path):
     copy and may still be writing this checkout. Refuse launch rather than race that writer.
     """
     try:
-        from hermes_cli import update_lock
+        from blackex_cli import update_lock
     except Exception as exc:
         raise RuntimeError(
             "Cannot safely repair the interrupted update: checkout custody is unavailable "
             f"({type(exc).__name__}: {exc}). The recovery marker was kept. "
             "Wait for any running update to finish; if this persists, repair the checkout "
-            "before launching Hermes again."
+            "before launching Blackex again."
         ) from exc
     holder = update_lock._acquire_checkout(Path(root))
     if holder is not None and not update_lock.checkout_lock_held(Path(root)):
@@ -1064,8 +1064,8 @@ def _resume_killed_rollback(git, fields: dict[str, str], git_dir: Path, root: Pa
         ref = fields.get("ref", "").strip().removeprefix("refs/heads/")
         back = (f"`git -C {root} checkout {ref}`" if ref
                 else f"`git -C {root} checkout --detach {fields.get('target', '').strip()[:10] or pre[:10]}`")
-        print(f"⚠ An interrupted `hermes update` rollback to {pre[:10]} was not resumed: HEAD now names "
-              f"another branch. Switch back with {back}, then launch `hermes` again to finish it.",
+        print(f"⚠ An interrupted `blackex update` rollback to {pre[:10]} was not resumed: HEAD now names "
+              f"another branch. Switch back with {back}, then launch `blackex` again to finish it.",
               file=sys.stderr)
         return None
     # A syntax rollback killed before it moved HEAD back: redo that step (HEAD and index, no file),
@@ -1074,7 +1074,7 @@ def _resume_killed_rollback(git, fields: dict[str, str], git_dir: Path, root: Pa
     # proven gone: until HEAD is on ``pre`` this marker is the rollback's only record.
     reason = _redo_rollback_head(git, git_dir, root, pre, rollback, after_failure=after_failure)
     if reason is not None:
-        print(f"⚠ An interrupted `hermes update` rollback to {pre[:10]} cannot resume yet ({reason}); "
+        print(f"⚠ An interrupted `blackex update` rollback to {pre[:10]} cannot resume yet ({reason}); "
               "the next launch retries.", file=sys.stderr)
         return None
     return _read_head(git)
@@ -1088,7 +1088,7 @@ def _advise_killed_merge(git_dir: Path, root: Path, target: str, stash: str) -> 
             and merge_head.read_text(encoding="utf-8-sig").strip() == target):
         # The killed updater's own merge: its conflict markers may sit in startup modules.
         _merge_advice_shown = True
-        print(f"⚠ A killed `hermes update` left its merge unfinished. Run `git -C {root} merge --abort`, "
+        print(f"⚠ A killed `blackex update` left its merge unfinished. Run `git -C {root} merge --abort`, "
               "then launch again." + (f" Your local changes are in its stash ({stash})." if stash else ""),
               file=sys.stderr)
 
@@ -1097,12 +1097,12 @@ def _custody_git(root: Path, recorded: str):
     """The restore's ``git(*args)``: the binary the updater recorded, every run under custody (``run_git``)."""
     executable = _git_executable(recorded)
     try:
-        from hermes_cli.update_custody import run_git
+        from blackex_cli.update_custody import run_git
     except Exception as exc:
         raise RuntimeError(
             "Cannot safely repair the interrupted update: child custody is unavailable "
             f"({type(exc).__name__}: {exc}). The recovery marker was kept. "
-            "Repair the checkout before launching Hermes again."
+            "Repair the checkout before launching Blackex again."
         ) from exc
 
     def git(*args: str, stdin: str | None = None, text: bool = True) -> subprocess.CompletedProcess:
@@ -1145,7 +1145,7 @@ def _read_head(git) -> str | None:
     if _OID.fullmatch(oid):
         return oid
     detail = head.stderr.strip() or f"git printed {oid!r}, exit {head.returncode}"
-    print(f"⚠ Could not read HEAD to repair an interrupted `hermes update` ({detail}); "
+    print(f"⚠ Could not read HEAD to repair an interrupted `blackex update` ({detail}); "
           "the next launch retries.", file=sys.stderr)
     return None
 
@@ -1156,7 +1156,7 @@ def _retire_unattributable(git, git_dir: Path, root: Path, marker: Path, pre: st
     Unattributable bytes are not proof of a whole tree: only a clean tracked tree at ``pre`` retires
     the record, rollback or not (review G2)."""
     if not _rollback_verified(git, git_dir, pre):
-        print(f"⚠ An interrupted `hermes update` left tracked files that differ from {pre[:10]} and commit "
+        print(f"⚠ An interrupted `blackex update` left tracked files that differ from {pre[:10]} and commit "
               f"{target[:10]} is gone; the marker was kept. Inspect `git -C {root} status`, then "
               f"`git -C {root} checkout {pre[:10]} -- <file>` for each file the update wrote.", file=sys.stderr)
         return
@@ -1194,7 +1194,7 @@ def _restore_holding_claim(root: Path, marker: Path, *, after_failure: bool = Fa
     # After a git that EXITED (``after_failure``) no git of ours is left: a lock now is another git's
     # (often the very reason ours failed), never ours to drop. The scan below only reads.
     if not index_free:
-        print(f"⚠ {_index_lock_holder(git_dir, root)} holds the index after an interrupted `hermes update`; "
+        print(f"⚠ {_index_lock_holder(git_dir, root)} holds the index after an interrupted `blackex update`; "
               "the next launch finishes the restore.", file=sys.stderr)
         return False
     written = _paths_git_wrote(git, root, pre, target)
@@ -1215,7 +1215,7 @@ def _put_back_written(git, root: Path, marker: Path, written, pre: str, stash: s
         return False
     if restore or added:
         print(("⚠ git stopped partway through writing the new code — " if after_failure else
-               "⚠ A previous `hermes update` was killed while git was writing the new code — ")
+               "⚠ A previous `blackex update` was killed while git was writing the new code — ")
               + f"restoring the checkout to {pre[:10]}...", file=sys.stderr)
         failed = _put_back_paths(git, root, restore, added, kept)
         if failed:
@@ -1238,7 +1238,7 @@ def _put_back_written(git, root: Path, marker: Path, written, pre: str, stash: s
     marker.unlink()
     if not restore and not added:
         return False  # the killed git never reached the tree: nothing to put back
-    print("  ✓ Checkout restored; `hermes update` updates it again.", file=sys.stderr)
+    print("  ✓ Checkout restored; `blackex update` updates it again.", file=sys.stderr)
     if stash:
         print(f"  Your local changes are still in the update's stash ({stash}).", file=sys.stderr)
     return True
@@ -1327,9 +1327,9 @@ def _put_back_paths(git, root: Path, restore: list[str], added: list[str],
 
 
 def _keep_aside(file: Path) -> Path:
-    """Rename ``file`` to a free ``<name>.hermes-update-kept[-N]`` beside it (never importable, never clobbered)."""
+    """Rename ``file`` to a free ``<name>.blackex-update-kept[-N]`` beside it (never importable, never clobbered)."""
     n = 1
-    while os.path.lexists(aside := file.with_name(f"{file.name}.hermes-update-kept" + (f"-{n}" if n > 1 else ""))):
+    while os.path.lexists(aside := file.with_name(f"{file.name}.blackex-update-kept" + (f"-{n}" if n > 1 else ""))):
         n += 1
     os.rename(file, aside)
     return aside
@@ -1338,7 +1338,7 @@ def _keep_aside(file: Path) -> Path:
 def relaunch_after_restore() -> None:
     """Re-run this command from the restored tree; never returns.
 
-    Everything imported so far (this package, ``hermes_bootstrap``, ``hermes_cli.main`` itself) may
+    Everything imported so far (this package, ``blackex_bootstrap``, ``blackex_cli.main`` itself) may
     be the killed git's new files, and they would run against the restored old tree.
     """
     argv = [sys.executable, *sys.orig_argv[1:]]
@@ -1350,7 +1350,7 @@ def relaunch_after_restore() -> None:
         # update_lock, which the recovery closure carries (RECOVERY_CLOSURE). A closure from a tree that
         # predates the helper has none, and then a plain call is all that tree ever did.
         try:
-            from hermes_cli.update_lock import call_relaunched
+            from blackex_cli.update_lock import call_relaunched
         except ImportError:
             sys.exit(subprocess.call(argv))  # windows-footgun: ok — interactive child keeps our console
         sys.exit(call_relaunched(argv))
@@ -1389,7 +1389,7 @@ def _unadopted_payload_selection(root: Path) -> bool:
     from pm.package import InstallError
 
     try:
-        from hermes_cli.steward import STEWARD_DESKTOP, sealed_steward
+        from blackex_cli.steward import STEWARD_DESKTOP, sealed_steward
         from pm import paths
         from pm.environments import payload_root, runtime_facts_path
 
@@ -1406,7 +1406,7 @@ def _unadopted_payload_selection(root: Path) -> bool:
         # stdlib-only ``pm.lock``. Currency is the launch's own check: answered in-process from the
         # payload's environment (a PM worker only when it cannot be), and a current verdict is kept
         # for check_runtime, so a plugin-free bundle pays nothing extra on each launch.
-        from hermes_cli.venv_sync import _launch_venv_is_current
+        from blackex_cli.venv_sync import _launch_venv_is_current
         from pm.lock import Facts
 
         if Facts(paths.facts_path()).get("venv") is None:
@@ -1440,7 +1440,7 @@ def recover_if_needed(project_root: Path | None = None, argv: list[str] | None =
     root = _project_root() if project_root is None else Path(project_root).resolve()
     if not explicit and _pytest_owns_live_checkout(root):
         return False
-    from hermes_cli._parser import command_argv
+    from blackex_cli._parser import command_argv
 
     args = command_argv(sys.argv[1:] if argv is None else argv)
     if not explicit and args[:1] == ["pm"]:
@@ -1474,12 +1474,12 @@ def recover_if_needed(project_root: Path | None = None, argv: list[str] | None =
         if any(_marker_owner_is_live(marker) for marker in markers):
             return False
         if not explicit and any(_read_marker_attempts(marker) >= _EARLY_CORE_INSTALL_MAX_ATTEMPTS for marker in markers):
-            print("hermes: automatic dependency repair retry limit reached; run `hermes pm repair`", file=sys.stderr)
+            print("blackex: automatic dependency repair retry limit reached; run `blackex pm repair`", file=sys.stderr)
             return False
         from pm.recovery import repair_dependencies
 
-        print("hermes: repairing the recorded dependency environment...", file=sys.stderr)
-        # Only an explicit repair (`hermes pm repair`) may bypass security.allow_lazy_installs=false.
+        print("blackex: repairing the recorded dependency environment...", file=sys.stderr)
+        # Only an explicit repair (`blackex pm repair`) may bypass security.allow_lazy_installs=false.
         if explicit:
             repair_dependencies(root, explicit=True)
         else:
@@ -1487,7 +1487,7 @@ def recover_if_needed(project_root: Path | None = None, argv: list[str] | None =
         for marker in markers:
             marker.unlink(missing_ok=True)
         _UPDATE_RETRY_RECOVERED = args[:1] == ["update"]
-        print("hermes: dependency environment repaired", file=sys.stderr)
+        print("blackex: dependency environment repaired", file=sys.stderr)
         return True
     except Exception as exc:
         from pm.environments import install_state_permission_message
@@ -1496,7 +1496,7 @@ def recover_if_needed(project_root: Path | None = None, argv: list[str] | None =
             raise  # The bootstrap or PM CLI reports the access error once.
         for marker in markers:
             _count_failed_attempt(marker)
-        print(f"hermes: dependency repair failed: {exc}; run `hermes pm repair`", file=sys.stderr)
+        print(f"blackex: dependency repair failed: {exc}; run `blackex pm repair`", file=sys.stderr)
         return False
     finally:
         os.close(lock)
@@ -1509,7 +1509,7 @@ _EARLY_CORE_INSTALL_MAX_ATTEMPTS = 3
 def _claim_recovery_lock(root: Path) -> int | None:
     """Hold a kernel lock in writable state; process exit releases it."""
     from pm.environments import install_state_dir
-    from hermes_cli.runtime_state import _lock
+    from blackex_cli.runtime_state import _lock
 
     state = install_state_dir(root)
     state.mkdir(parents=True, exist_ok=True)

@@ -2,7 +2,7 @@
 import pytest
 
 from acp_adapter.gateway_server import GatewayACPAgent
-from hermes_cli.gateway_client import GatewayClientError
+from blackex_cli.gateway_client import GatewayClientError
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -44,7 +44,7 @@ async def test_cancel_uses_observed_generation_and_mutations_fail_explicitly(tmp
 
 @pytest.mark.asyncio
 async def test_gateway_acp_catalog_does_not_boot_a_runtime(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     agent = GatewayACPAgent()
     assert (await agent.list_sessions()).sessions == []
     assert not (tmp_path / "state.db").exists()
@@ -58,7 +58,7 @@ async def test_gateway_acp_catalog_does_not_boot_a_runtime(tmp_path, monkeypatch
 @pytest.mark.asyncio
 async def test_gateway_acp_advertises_every_session_capability_it_implements(tmp_path, monkeypatch):
     """Editors gate fork/list/resume UI on initialize; the gateway projection implements all three."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     gateway = GatewayACPAgent()
     advertised = (await gateway.initialize(protocol_version=1)).agent_capabilities.session_capabilities
     assert advertised.model_dump(exclude_none=True).keys() == {"close", "fork", "list", "resume"}

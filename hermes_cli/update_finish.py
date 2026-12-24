@@ -18,14 +18,14 @@ def finish_update(*, root, assume_yes, gateway_mode, pre_update_snapshot_id,
     the gateway topology is left alone. An unsafe SQLite runtime is reported by maintenance and
     vetoes migration only.
     """
-    from hermes_cli.update_cmd import (
+    from blackex_cli.update_cmd import (
         _run_post_update_maintenance,
         _restart_gateway_fleet_after_update, _verify_fleet_after_update,
         _write_gateway_update_exit_code, _resume_windows_gateways_and_merge_outcome,
     )
-    from hermes_cli import update_receipt
-    from hermes_cli.update_receipt import TAIL_FOLLOWUPS, record_build_stage, record_followup
-    from hermes_cli.update_launch_files import refresh_launch_files
+    from blackex_cli import update_receipt
+    from blackex_cli.update_receipt import TAIL_FOLLOWUPS, record_build_stage, record_followup
+    from blackex_cli.update_launch_files import refresh_launch_files
 
     owed = followups if followups is not None else []
     runtime_safe = False
@@ -43,8 +43,8 @@ def finish_update(*, root, assume_yes, gateway_mode, pre_update_snapshot_id,
     tail_owed = any(step in TAIL_FOLLOWUPS for step, _ in owed)
     record_build_stage(owed)
     if not tail_owed:
-        from hermes_cli.source_stamp import write_source_stamp
-        from hermes_cli.venv_sync import clear_completion
+        from blackex_cli.source_stamp import write_source_stamp
+        from blackex_cli.venv_sync import clear_completion
 
         try:
             write_source_stamp(Path(root))
@@ -72,7 +72,7 @@ def _restore_plan(data):
     if not data:
         return None
     from dataclasses import fields
-    from hermes_cli.update_inventory import RuntimeRecord, UpdatePlan
+    from blackex_cli.update_inventory import RuntimeRecord, UpdatePlan
 
     values = {field.name: data[field.name] for field in fields(UpdatePlan) if field.name in data}
     names = {field.name for field in fields(RuntimeRecord)}
@@ -85,7 +85,7 @@ def main(context: Path, result: Path) -> int:
     request = json.loads(context.read_text(encoding="utf-8-sig"))
     root = Path(request["root"])
     sys.path.insert(0, str(root))
-    from hermes_cli import update_receipt
+    from blackex_cli import update_receipt
 
     token = request.get("windows_resume")
     resume = None
@@ -105,15 +105,15 @@ def main(context: Path, result: Path) -> int:
         # Preparation has already committed the dependency generation and
         # selected store Python. Bootstrap must run before any app imports;
         # its ordinary currency check is now a no-op, not another update.
-        sys.argv = list(request["argv"]) if restarting else [str(root / "hermes"), "update"]
-        import hermes_bootstrap
+        sys.argv = list(request["argv"]) if restarting else [str(root / "blackex"), "update"]
+        import blackex_bootstrap
         # Import failures are update failures too: keep the original receipt
         # open before importing the application graph from the new checkout.
-        from hermes_cli import main as cli
-        from hermes_cli.source_build import build_update_products
-        from hermes_cli.update_lock import UpdateLock, describe_holder
-        from hermes_cli.update_cmd_windows import _resume_windows_gateways_after_update
-        from hermes_cli.venv_sync import arm_completion
+        from blackex_cli import main as cli
+        from blackex_cli.source_build import build_update_products
+        from blackex_cli.update_lock import UpdateLock, describe_holder
+        from blackex_cli.update_cmd_windows import _resume_windows_gateways_after_update
+        from blackex_cli.venv_sync import arm_completion
 
         cli.PROJECT_ROOT = root
         if restarting:
@@ -134,7 +134,7 @@ def main(context: Path, result: Path) -> int:
                 if desktop is None:
                     # Historical hooks can precede Desktop detection. Resolve
                     # only that unknown state, in the freshly bootstrapped app.
-                    from hermes_cli.main_desktop import _desktop_dist_exists, _desktop_packaged_executable
+                    from blackex_cli.main_desktop import _desktop_dist_exists, _desktop_packaged_executable
 
                     desktop_dir = root / "apps" / "desktop"
                     desktop = (_desktop_packaged_executable(desktop_dir) is not None
@@ -170,10 +170,10 @@ def main(context: Path, result: Path) -> int:
         if code and request.get("gateway_mode"):
             # Even an application import failure must wake the gateway watcher. A run that already
             # closed as a success (an interrupt after verification) stays 0 (review regression 3).
-            from hermes_constants import get_hermes_home
-            from hermes_cli.runtime_state import _atomic_bytes
+            from blackex_constants import get_blackex_home
+            from blackex_cli.runtime_state import _atomic_bytes
 
-            _atomic_bytes(get_hermes_home() / ".update_exit_code",
+            _atomic_bytes(get_blackex_home() / ".update_exit_code",
                           b"0" if terminal.get("outcome") == "success" else b"1")
         if restarting and not cli_started:
             # Startup failed before the replacement command could own a

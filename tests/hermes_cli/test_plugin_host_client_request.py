@@ -7,13 +7,13 @@ import time
 
 import pytest
 
-from hermes_cli.plugins import PluginManager
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli.plugins import PluginManager
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tests.waiting import wait_until
 
 ASKING_PLUGIN = '''
 import json
-from hermes_cli.plugin_rpc import PluginClientRequestError
+from blackex_cli.plugin_rpc import PluginClientRequestError
 
 def register(ctx):
     def ask(args, **kw):

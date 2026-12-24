@@ -22,7 +22,7 @@ from prompt_toolkit.input.vt100_parser import Vt100Parser
 from prompt_toolkit.keys import Keys
 from prompt_toolkit.output import DummyOutput
 
-from hermes_cli.pt_input_extras import install_modify_other_keys_aliases
+from blackex_cli.pt_input_extras import install_modify_other_keys_aliases
 
 
 @pytest.fixture(autouse=True)
@@ -228,7 +228,7 @@ def test_ctrl_enter_still_works_under_modify_other_keys():
     """Ctrl+Enter must produce the Alt+Enter newline tuple, not plain Ctrl+M.
     This is the install_ctrl_enter_alias behavior — our new function must
     not clobber it."""
-    from hermes_cli.pt_input_extras import install_ctrl_enter_alias
+    from blackex_cli.pt_input_extras import install_ctrl_enter_alias
     install_ctrl_enter_alias()
     install_modify_other_keys_aliases()
 
@@ -306,7 +306,7 @@ def test_buffer_level_shift_space_no_raw_csi():
     from prompt_toolkit.input import create_pipe_input
     from prompt_toolkit.layout import HSplit, Layout, Window, BufferControl
 
-    from hermes_cli.pt_input_extras import install_keypress_data_normalization
+    from blackex_cli.pt_input_extras import install_keypress_data_normalization
 
     install_keypress_data_normalization()
 
@@ -358,7 +358,7 @@ def test_buffer_level_shift_letter_no_raw_csi():
     from prompt_toolkit.input import create_pipe_input
     from prompt_toolkit.layout import HSplit, Layout, Window, BufferControl
 
-    from hermes_cli.pt_input_extras import install_keypress_data_normalization
+    from blackex_cli.pt_input_extras import install_keypress_data_normalization
 
     install_keypress_data_normalization()
 
@@ -458,7 +458,7 @@ def test_lock_media_modifier_events_are_consumed(code):
 
 def test_cmd_backspace_alias_not_clobbered():
     """install_cmd_backspace_alias's super-modifier mappings must survive."""
-    from hermes_cli.pt_input_extras import install_cmd_backspace_alias
+    from blackex_cli.pt_input_extras import install_cmd_backspace_alias
     install_cmd_backspace_alias()
     install_modify_other_keys_aliases()
     assert _parse("\x1b[127;9u") == [Keys.ControlU]
@@ -571,7 +571,7 @@ def test_lock_bits_on_pua_functional_keys():
 
 
 def test_lock_bits_on_shift_enter_and_ctrl_enter_aliases():
-    from hermes_cli.pt_input_extras import (
+    from blackex_cli.pt_input_extras import (
         install_ctrl_enter_alias,
         install_shift_enter_alias,
     )
@@ -584,7 +584,7 @@ def test_lock_bits_on_shift_enter_and_ctrl_enter_aliases():
 
 
 def test_lock_bits_on_cmd_backspace_alias():
-    from hermes_cli.pt_input_extras import install_cmd_backspace_alias
+    from blackex_cli.pt_input_extras import install_cmd_backspace_alias
     install_cmd_backspace_alias()
     assert _parse("\x1b[127;137u") == [Keys.ControlU]  # Cmd+Backspace + NumLock
     assert _parse("\x1b[127;73u") == [Keys.ControlU]   # Cmd+Backspace + Caps

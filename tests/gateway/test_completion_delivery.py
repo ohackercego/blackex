@@ -37,7 +37,7 @@ class AdmittingHandler(AsyncMock):
 @pytest.fixture(autouse=True)
 def isolated_registry(tmp_path, monkeypatch):
     """Any current/future durable compatibility path must stay in tmp state."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     import terminal_backends.process_registry as pr_module
 
     monkeypatch.setattr(pr_module, "_checkpoint_path", lambda: tmp_path / "processes.json")
@@ -78,7 +78,7 @@ def _async_event(delegation_id="deleg_duplicate"):
         # PR #62479 stamps these on gateway-owned events. They must not
         # change the producer identity used for queue replay.
         "origin_profile": "default",
-        "origin_hermes_home": "/tmp/hermes-default",
+        "origin_blackex_home": "/tmp/blackex-default",
     }
 
 
@@ -189,7 +189,7 @@ async def test_watcher_keeps_draining_while_orphan_sweep_holds_ledger_lock(
     for event in events:
         _persist_pending_completion(event)
         pending.put(dict(event))
-    monkeypatch.setenv("HERMES_BACKGROUND_NOTIFICATIONS", "all")
+    monkeypatch.setenv("BLACKEX_BACKGROUND_NOTIFICATIONS", "all")
     monkeypatch.setattr(async_delegation, "ORPHAN_SWEEP_INTERVAL_S", 0)
 
     entered, release = Event(), Event()
@@ -278,7 +278,7 @@ async def test_watcher_keeps_draining_when_the_ledger_lock_is_taken_between_swee
     """#160366: a stalled file read held the SQLite registry lock after a sweep had finished, so the
     durable claim blocked and every later notice waited for the lock."""
     from agent.subagents import background as async_delegation
-    from hermes_cli import sqlite_safe_read
+    from blackex_cli import sqlite_safe_read
     from tests.waiting import async_wait_until
 
     adapter = SimpleNamespace(handle_message=AdmittingHandler())
@@ -286,7 +286,7 @@ async def test_watcher_keeps_draining_when_the_ledger_lock_is_taken_between_swee
     pending = isolated_registry.completion_queue
     event = _distinct_async_event("deleg_between_sweeps")
     _persist_pending_completion(event)
-    monkeypatch.setenv("HERMES_BACKGROUND_NOTIFICATIONS", "all")
+    monkeypatch.setenv("BLACKEX_BACKGROUND_NOTIFICATIONS", "all")
     monkeypatch.setattr(async_delegation, "ORPHAN_SWEEP_INTERVAL_S", 60)
 
     def texts():

@@ -6,8 +6,8 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 
-from hermes_cli import linear_issue_preview as _linear_issue_preview
-from hermes_cli.web_routers._common import config_scoped_to_thread
+from blackex_cli import linear_issue_preview as _linear_issue_preview
+from blackex_cli.web_routers._common import config_scoped_to_thread
 
 router = APIRouter()
 
@@ -35,7 +35,7 @@ async def linear_issue_preview_route(workspace: str = "", identifier: str = "", 
     """Live state + hover-card metadata for a Linear issue link in chat.
 
     Resolved inside the requesting profile's home + secret scope with its ``LINEAR_API_KEY`` or the
-    hosted Linear connector; cached and coalesced per profile in ``hermes_cli.linear_issue_preview``.
+    hosted Linear connector; cached and coalesced per profile in ``blackex_cli.linear_issue_preview``.
     400 on a malformed reference, 404 when the issue does not exist, belongs to another workspace,
     or Linear is not connected, 429 when Linear rate-limits or the preview budget is spent (with no
     earlier preview to answer from), 502 when Linear cannot answer.

@@ -1,8 +1,8 @@
-"""The interactive sign-in setup ``hermes serve --host 0.0.0.0`` offers on a real terminal when no sign-in
+"""The interactive sign-in setup ``blackex serve --host 0.0.0.0`` offers on a real terminal when no sign-in
 provider is configured: what it prints and what it stores in ``dashboard.basic_auth``.
 
-These pin the prompt as it is before ``hermes dashboard password`` shares its storage: the same transcript,
-a signing secret written whenever ``config.yaml`` has none (also when ``HERMES_DASHBOARD_BASIC_AUTH_SECRET``
+These pin the prompt as it is before ``blackex dashboard password`` shares its storage: the same transcript,
+a signing secret written whenever ``config.yaml`` has none (also when ``BLACKEX_DASHBOARD_BASIC_AUTH_SECRET``
 is set in the environment), the plugin re-enable line before the closing lines, and a backend that then
 signs in with the typed password. The child runs in its own session with a pseudo-terminal as stdin/stdout/stderr and no controlling
 terminal, so ``getpass`` reads the pseudo-terminal too.
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
 from tests.gateway.fixtures.local_recovery_probe import child_env
 from tests.loopback_ports import listen_port as _free_port
@@ -37,18 +37,18 @@ def _home(tmp_path, extra: dict | None = None):
               "auxiliary": {"title_generation": {"enabled": False}}, **(extra or {})}
     (home / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
     env = child_env()
-    env.update(HOME=str(user), HERMES_HOME=str(home), PYTHONPATH=str(REPO_ROOT), PYTHONUNBUFFERED="1",
-               HERMES_DISABLE_LAZY_INSTALLS="1", TERM="dumb", PROMPT_TOOLKIT_NO_CPR="1")
+    env.update(HOME=str(user), BLACKEX_HOME=str(home), PYTHONPATH=str(REPO_ROOT), PYTHONUNBUFFERED="1",
+               BLACKEX_DISABLE_LAZY_INSTALLS="1", TERM="dumb", PROMPT_TOOLKIT_NO_CPR="1")
     return home, env
 
 
 class _Terminal:
-    """``hermes serve`` on a pseudo-terminal: read what it prints, type answers."""
+    """``blackex serve`` on a pseudo-terminal: read what it prints, type answers."""
 
     def __init__(self, env: dict, port: int):
         self.master, slave = os.openpty()
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "hermes_cli.main", "serve", "--host", "0.0.0.0", "--port", str(port)],
+            [sys.executable, "-m", "blackex_cli.main", "serve", "--host", "0.0.0.0", "--port", str(port)],
             cwd=REPO_ROOT, env=env, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
         os.close(slave)
         self.output = ""
@@ -117,7 +117,7 @@ def test_the_prompt_stores_a_hash_and_a_signing_secret_and_the_backend_signs_in_
         assert section["username"] == USER
         assert section["password_hash"].startswith("scrypt$") and section["secret"]
         assert PASSWORD not in (home / "config.yaml").read_text() and PASSWORD not in terminal.output
-        terminal.wait_for("HERMES_BACKEND_READY")
+        terminal.wait_for("BLACKEX_BACKEND_READY")
         with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=20) as client:
             login = client.post("/auth/password-login",
                                 json={"provider": "basic", "username": USER, "password": PASSWORD, "next": "/"})
@@ -129,7 +129,7 @@ def test_the_prompt_stores_a_hash_and_a_signing_secret_and_the_backend_signs_in_
 
 def test_with_the_secret_in_the_environment_and_basic_disabled_the_prompt_still_writes_a_secret(tmp_path):
     home, env = _home(tmp_path, {"plugins": {"disabled": ["basic"]}})
-    env["HERMES_DASHBOARD_BASIC_AUTH_SECRET"] = "an-invented-environment-signing-secret-0123456789"
+    env["BLACKEX_DASHBOARD_BASIC_AUTH_SECRET"] = "an-invented-environment-signing-secret-0123456789"
     terminal = _set_up_through_the_prompt(env, _free_port())
     try:
         assert _closing_lines(terminal.output) == [

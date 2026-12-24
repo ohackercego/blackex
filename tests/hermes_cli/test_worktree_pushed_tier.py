@@ -96,21 +96,21 @@ class TestStartupPrunerPushedTier:
     def test_pushed_lane_tree_reaped_branch_kept(self, repo_with_bare_origin):
         import cli
         repo = repo_with_bare_origin
-        wt = _mk_worktree(repo, "hermes-pushed", "hermes/hermes-pushed", push=True)
+        wt = _mk_worktree(repo, "blackex-pushed", "blackex/blackex-pushed", push=True)
 
         cli._prune_stale_worktrees(str(repo))
 
         assert not wt.exists(), (
             "pushed-as-is open-PR lane must be reaped (checkout is redundant)"
         )
-        assert _branch_exists(repo, "hermes/hermes-pushed"), (
+        assert _branch_exists(repo, "blackex/blackex-pushed"), (
             "branch ref must survive the reap AND the orphaned-branch pass"
         )
 
     def test_unpushed_lane_still_preserved(self, repo_with_bare_origin):
         import cli
         repo = repo_with_bare_origin
-        wt = _mk_worktree(repo, "hermes-unpushed", "hermes/hermes-unp", push=False)
+        wt = _mk_worktree(repo, "blackex-unpushed", "blackex/blackex-unp", push=False)
 
         cli._prune_stale_worktrees(str(repo))
 
@@ -120,7 +120,7 @@ class TestStartupPrunerPushedTier:
         import cli
         repo = repo_with_bare_origin
         wt = _mk_worktree(
-            repo, "hermes-ahead", "hermes/hermes-ahead",
+            repo, "blackex-ahead", "blackex/blackex-ahead",
             push=True, extra_commit_after_push=True,
         )
 
@@ -133,7 +133,7 @@ class TestStartupPrunerPushedTier:
     def test_pushed_but_dirty_preserved(self, repo_with_bare_origin):
         import cli
         repo = repo_with_bare_origin
-        wt = _mk_worktree(repo, "hermes-pdirty", "hermes/hermes-pdirty", push=True)
+        wt = _mk_worktree(repo, "blackex-pdirty", "blackex/blackex-pdirty", push=True)
         (wt / "uncommitted.txt").write_text("in-flight\n")
         _age(wt)
 
@@ -144,7 +144,7 @@ class TestStartupPrunerPushedTier:
     def test_offline_remote_preserves(self, repo_with_bare_origin, tmp_path):
         import cli
         repo = repo_with_bare_origin
-        wt = _mk_worktree(repo, "hermes-off", "hermes/hermes-off", push=True)
+        wt = _mk_worktree(repo, "blackex-off", "blackex/blackex-off", push=True)
         # Sever the remote AFTER pushing: ls-remote now fails -> None ->
         # pushed tier must degrade to preserve.
         _run(["git", "remote", "set-url", "origin", str(tmp_path / "gone.git")], repo)
@@ -159,7 +159,7 @@ class TestAttendedGcPushedTier:
 
     def test_audit_verdict_and_reclaim_keeps_branch(self, repo_with_bare_origin):
         import cli
-        from hermes_cli import worktree_gc
+        from blackex_cli import worktree_gc
 
         repo = repo_with_bare_origin
         wt = _mk_worktree(repo, "salv-lane", "salv/pushed-lane", push=True)
@@ -176,7 +176,7 @@ class TestAttendedGcPushedTier:
 
     def test_audit_never_pushed_keeps(self, repo_with_bare_origin):
         import cli
-        from hermes_cli import worktree_gc
+        from blackex_cli import worktree_gc
 
         repo = repo_with_bare_origin
         wt = _mk_worktree(repo, "salv-keep", "salv/never-pushed", push=False)
@@ -227,7 +227,7 @@ class TestCronWorktreeMaintenance:
         import cron.scheduler as sched
 
         repo = repo_with_bare_origin
-        wt = _mk_worktree(repo, "hermes-cronreap", "hermes/hermes-cronreap", push=True)
+        wt = _mk_worktree(repo, "blackex-cronreap", "blackex/blackex-cronreap", push=True)
 
         monkeypatch.setattr(sched, "_last_worktree_maintenance_at", None)
         monkeypatch.setattr(
@@ -241,4 +241,4 @@ class TestCronWorktreeMaintenance:
             time.sleep(0.2)
 
         assert not wt.exists(), "cron-tick maintenance must run the real pruner"
-        assert _branch_exists(repo, "hermes/hermes-cronreap")
+        assert _branch_exists(repo, "blackex/blackex-cronreap")

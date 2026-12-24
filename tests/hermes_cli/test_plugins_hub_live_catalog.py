@@ -1,7 +1,7 @@
 """Live plugin-catalog lookups must not multiply per installed plugin.
 
 A slow or unreachable catalog host used to cost one request timeout per plugin row, on the
-dashboard plugins-hub rebuild (inline on the event loop) and on ``hermes plugins list``.
+dashboard plugins-hub rebuild (inline on the event loop) and on ``blackex plugins list``.
 """
 
 from __future__ import annotations
@@ -14,12 +14,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import plugin_catalog as pc
-from hermes_cli import plugins_cmd
-from hermes_cli import web_server
-import hermes_cli.config as _cfg_mod
-import hermes_cli.web_server_dashboard as _web_server_dashboard
-import hermes_cli.web_server_memory as _web_server_memory
+from blackex_cli import plugin_catalog as pc
+from blackex_cli import plugins_cmd
+from blackex_cli import web_server
+import blackex_cli.config as _cfg_mod
+import blackex_cli.web_server_dashboard as _web_server_dashboard
+import blackex_cli.web_server_memory as _web_server_memory
 from tools import registry as tools_registry
 
 
@@ -86,7 +86,7 @@ def test_hub_rebuild_and_plugins_list_resolve_the_kill_list_once(monkeypatch, tm
 
     monkeypatch.setattr(web_server, "_get_dashboard_plugins", lambda force_rescan=False: [])
     monkeypatch.setattr(_web_server_memory, "_discover_memory_provider_statuses", list)
-    monkeypatch.setattr(_cfg_mod, "get_hermes_home", lambda: Path("/tmp/hermes-home"))
+    monkeypatch.setattr(_cfg_mod, "get_blackex_home", lambda: Path("/tmp/blackex-home"))
     monkeypatch.setattr(_cfg_mod, "load_config", lambda: {"dashboard": {"hidden_plugins": []}})
     monkeypatch.setattr(plugins_cmd, "_discover_all_plugins", lambda: plugins_cmd._PluginInventory(_PLUGIN_ROWS))
     monkeypatch.setattr(plugins_cmd, "_get_current_context_engine", lambda: "compressor")
@@ -131,9 +131,9 @@ def test_update_invalidates_the_live_catalog_cache_for_every_profile(tmp_path, m
     """Post-update maintenance drops the cached live catalog under the active home AND every
     sibling profile's — the checkout is shared, so one profile's update changes every
     profile's catalog truth at once (#119340)."""
-    from hermes_cli import update_cmd
-    from hermes_cli import update_cmd_maint
-    from hermes_cli import backup as _backup
+    from blackex_cli import update_cmd
+    from blackex_cli import update_cmd_maint
+    from blackex_cli import backup as _backup
 
     root = tmp_path / "home"
     alpha = root / "profiles" / "alpha"
@@ -145,7 +145,7 @@ def test_update_invalidates_the_live_catalog_cache_for_every_profile(tmp_path, m
         cache.write_text(json.dumps({"entries": [], "removed": []}))
         caches.append(cache)
 
-    monkeypatch.setattr(update_cmd, "get_hermes_home", lambda: root)
+    monkeypatch.setattr(update_cmd, "get_blackex_home", lambda: root)
     monkeypatch.setattr(_backup, "_sibling_profile_homes", lambda _home, *, strict=False: [("alpha", alpha), ("beta", beta)])
 
     update_cmd_maint._invalidate_live_plugin_catalog_caches()

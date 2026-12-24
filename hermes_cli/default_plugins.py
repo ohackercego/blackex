@@ -8,10 +8,10 @@ recorded without reinstalling; one left on disk but never enabled (a refused ena
 is enabled on the next attempt.
 
 When it runs:
-- At the end of every source install and ``hermes update`` (``update_cmd_maint``'s maintenance tail,
+- At the end of every source install and ``blackex update`` (``update_cmd_maint``'s maintenance tail,
   in the foreground, for every profile home).
-- As a bounded foreground preflight (:func:`ensure_defaults` / ``python -m hermes_cli.default_plugins
-  ensure``) before the first backend/gateway start in Docker, Desktop, and ``hermes profile create``
+- As a bounded foreground preflight (:func:`ensure_defaults` / ``python -m blackex_cli.default_plugins
+  ensure``) before the first backend/gateway start in Docker, Desktop, and ``blackex profile create``
   (the install runs in a detached child that survives a timeout so a deadline never cuts an install
   short). The preflight holds only for the defaults a start needs (:func:`start_waits_for`); gateway
   platform defaults install after them in the same child while the start goes on.
@@ -39,7 +39,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, Optional
 
-from hermes_cli.default_plugins_ensure import (
+from blackex_cli.default_plugins_ensure import (
     DEFAULT_ENSURE_TIMEOUT, ENSURE_EXIT_OK, ENSURE_EXIT_OWED, ENSURE_EXIT_SKIPPED, ENSURE_EXIT_TIMEOUT,
     PROFILE_CREATE_ENSURE_TIMEOUT, _CHILD_LOCK_WAIT, _RESULT_MAX_AGE, _check_ensure_fast_path,
     _cleanup_stale_results, _ensure_child_work, _ensure_payload, _install_subset_and_record,
@@ -55,19 +55,19 @@ _BACKOFF = "default-plugins"  # memory_provider_migration failure-stamp name, in
 
 def _is_remote_config_backend(home: Optional[Path] = None) -> bool:
     """Whether the configured config backend is remote, checked without network I/O."""
-    from hermes_cli.env_loader import selected_config_backend_name
+    from blackex_cli.env_loader import selected_config_backend_name
     return selected_config_backend_name(home) == "remote"
 
 
 def _live_catalog_unreachable() -> bool:
     """True when the live catalog fetch failed (empty/None OR fell back to an expired stale cache)."""
-    from hermes_cli.plugin_catalog import fetch_live_catalog, live_fetch_recently_failed
+    from blackex_cli.plugin_catalog import fetch_live_catalog, live_fetch_recently_failed
     return not (fetch_live_catalog() or {}).get("entries") or live_fetch_recently_failed()
 
 
 def _runs_here(entry) -> bool:
-    from hermes_cli.plugins_cmd import PluginOperationError
-    from hermes_cli.plugins_cmd_catalog import refuse_incompatible_catalog_entry
+    from blackex_cli.plugins_cmd import PluginOperationError
+    from blackex_cli.plugins_cmd_catalog import refuse_incompatible_catalog_entry
     try:
         refuse_incompatible_catalog_entry(entry)  # the install gate's own platform/version verdict
     except PluginOperationError:
@@ -80,7 +80,7 @@ def _core_still_ships(entry) -> bool:
     ``register()`` returns early while ``plugins/platforms/<name>`` is a package here (the check below
     is that same test), so installing it by default only costs a clone and a dependency generation.
     It becomes a default on the core that drops the platform."""
-    from hermes_cli.plugins import get_bundled_plugins_dir
+    from blackex_cli.plugins import get_bundled_plugins_dir
     return entry.category == "platform" and (
         get_bundled_plugins_dir() / "platforms" / entry.name / "__init__.py").is_file()
 
@@ -95,15 +95,15 @@ def start_waits_for(entry) -> bool:
 
 
 def _filter_defaults(entries: list) -> list:
-    from hermes_cli.plugin_catalog import DEFAULT_TIERS
+    from blackex_cli.plugin_catalog import DEFAULT_TIERS
     return [entry for entry in entries
             if entry.default and entry.tier in DEFAULT_TIERS and _runs_here(entry) and not _core_still_ships(entry)]
 
 
 def default_entries() -> list:
-    """Catalog entries marked default that this OS and this Hermes can run (live catalog, else in-tree).
+    """Catalog entries marked default that this OS and this Blackex can run (live catalog, else in-tree).
     The tier is checked here too: the live/in-tree merge can carry ``default`` onto a community entry."""
-    from hermes_cli.plugin_catalog import load_catalog_live
+    from blackex_cli.plugin_catalog import load_catalog_live
     return _filter_defaults(load_catalog_live())
 
 
@@ -115,11 +115,11 @@ def _cached_default_entries(max_age: Optional[float] = None) -> Optional[list]:
     than *max_age* (default: the catalog TTL).
 
     Honours a monkeypatched :func:`default_entries` in tests; otherwise reads ``cache/plugin-catalog.json``
-    via :func:`hermes_cli.plugin_catalog.load_catalog_cached` so startup never blocks on HTTP.
+    via :func:`blackex_cli.plugin_catalog.load_catalog_cached` so startup never blocks on HTTP.
     """
     if default_entries is not _UNPATCHED_DEFAULT_ENTRIES:
         return default_entries()
-    from hermes_cli.plugin_catalog import load_catalog_cached
+    from blackex_cli.plugin_catalog import load_catalog_cached
     merged = load_catalog_cached() if max_age is None else load_catalog_cached(max_age)
     return None if merged is None else _filter_defaults(merged)
 
@@ -127,8 +127,8 @@ def _cached_default_entries(max_age: Optional[float] = None) -> Optional[list]:
 def _recorded(home: Path, *, own_only: bool = False) -> set[str]:
     """Plugins *home* already got automatically: this installer's marker, plus (unless *own_only*)
     the left-core migrator's, so a plugin either one installed and the user removed stays removed."""
-    from hermes_cli.left_core_migration.migrate import _INSTALLED_KEY as _LEFT_CORE_KEY
-    from hermes_cli.left_core_migration.homes import _read_config
+    from blackex_cli.left_core_migration.migrate import _INSTALLED_KEY as _LEFT_CORE_KEY
+    from blackex_cli.left_core_migration.homes import _read_config
     config = _read_config(home)
     keys = (_INSTALLED_KEY,) if own_only else (_INSTALLED_KEY, _LEFT_CORE_KEY)
     return {str(n) for key in keys if isinstance(config.get(key), list) for n in config[key]}
@@ -148,9 +148,9 @@ def _all_recorded(homes: list[Path], entries: list) -> bool:
 def _record(home: Path, names: set[str]) -> None:
     """Set only the marker key: a one-key write re-reads the file as it writes, so another process's
     edit to the rest of *home*'s config (a running gateway, the user) is never overwritten."""
-    from hermes_cli.config import atomic_config_write, read_user_config_raw
-    from hermes_cli.config_backend import config_exists, write_config_key
-    from hermes_cli.left_core_migration.migrate import _stamp_created
+    from blackex_cli.config import atomic_config_write, read_user_config_raw
+    from blackex_cli.config_backend import config_exists, write_config_key
+    from blackex_cli.left_core_migration.migrate import _stamp_created
     path = home / "config.yaml"
     done = _recorded(home, own_only=True)
     marker = sorted(done | names)
@@ -168,7 +168,7 @@ def _recorded_dir(home: Path, entry) -> Optional[Path]:
     (``catalog.name``, or the older top-level ``catalog_name``), else None. Read by path, not by binding
     *home* (the installer's lookup reads the bound home only, and a bind at boot would freeze the launch
     environment)."""
-    from hermes_cli.plugins_provenance import read_sidecar_rows
+    from blackex_cli.plugins_provenance import read_sidecar_rows
     plugins = home / "plugins"
     for name, row in read_sidecar_rows(plugins).items():
         block = row.get("catalog") if isinstance(row, dict) else None
@@ -189,7 +189,7 @@ def _resumable(home: Path, entry, leftover: Optional[Path]) -> bool:
     marker), and its install record names *entry*: the retry resumes that install in place (the installer
     enables a recorded, not enabled catalog tree as it is) instead of discarding it, so the copy and anything
     local in it survive a failed refetch. A tree without that record is discarded and fetched again."""
-    from hermes_cli.left_core_migration.homes import _placed as _left_core_placed
+    from blackex_cli.left_core_migration.homes import _placed as _left_core_placed
     return (leftover is not None and _left_core_placed(home, entry.name).exists()
             and _recorded_dir(home, entry) == leftover)
 
@@ -200,11 +200,11 @@ def _settled(home: Path, entry) -> bool:
     attempt, or the left-core migrator's refused enable) that someone has since enabled or disabled.
     Explicit ``plugins.disabled`` is checked before any stale ``installing`` marker so a crashed
     automatic attempt never deletes or re-enables a plugin the user disabled."""
-    from hermes_cli.left_core_migration.homes import _placed as _left_core_placed
-    from hermes_cli.left_core_migration import left_core_unfinished
-    from hermes_cli.left_core_migration.homes import _plugins_listed
-    from hermes_cli.memory_provider_migration import _failure_stamp
-    from hermes_cli.plugin_identity import plugin_identity, tree_identity
+    from blackex_cli.left_core_migration.homes import _placed as _left_core_placed
+    from blackex_cli.left_core_migration import left_core_unfinished
+    from blackex_cli.left_core_migration.homes import _plugins_listed
+    from blackex_cli.memory_provider_migration import _failure_stamp
+    from blackex_cli.plugin_identity import plugin_identity, tree_identity
     target = _installed_dir(home, entry)
     # Judged by the names the loader gives the tree (its core-era keys too), else the catalog name's.
     identity = plugin_identity(entry.name) if target is None else tree_identity(home / "plugins", target,
@@ -296,7 +296,7 @@ def fetch_policy(home: Path) -> str:
     ``"unreadable"`` for *home* (managed overlay applied). Nothing is fetched unless allowed, but an
     unreadable config keeps the home owed, so a repaired file is picked up. Read without binding the
     profile: a whole-profile bind at boot would freeze the launch environment before boot sets it up."""
-    if os.environ.get("HERMES_DISABLE_LAZY_INSTALLS", "").strip().lower() in ("1", "true", "yes"):
+    if os.environ.get("BLACKEX_DISABLE_LAZY_INSTALLS", "").strip().lower() in ("1", "true", "yes"):
         return "denied"
     from gateway.config_loader import read_yaml_layers
     try:
@@ -317,10 +317,10 @@ def install_defaults(home: Path, *, say: Callable[[str], None] = logger.info,
     """Install and enable every default plugin *home* never had. ``installed`` lists what this call
     installed, ``owed`` what is still to fetch (a failed install), ``raced`` the owed ones whose enable only
     lost to other writers of the plugin selection (only when there are any). One plugin's failure never raises."""
-    from hermes_cli.left_core_migration.migrate import _first_cause, _install_into
-    from hermes_cli.observability.shared_metrics.install_origin import install_origin
-    from hermes_cli.left_core_migration.homes import _placed as _left_core_placed
-    from hermes_cli.memory_provider_migration import _home_label, _note_failure, _note_success, kept_off_sentence
+    from blackex_cli.left_core_migration.migrate import _first_cause, _install_into
+    from blackex_cli.observability.shared_metrics.install_origin import install_origin
+    from blackex_cli.left_core_migration.homes import _placed as _left_core_placed
+    from blackex_cli.memory_provider_migration import _home_label, _note_failure, _note_success, kept_off_sentence
     result: dict = {"installed": [], "owed": []}
     policy = fetch_policy(home)
     if policy == "unreadable":
@@ -380,8 +380,8 @@ def install_defaults(home: Path, *, say: Callable[[str], None] = logger.info,
             _placed(home, entry).touch()
         _installing(home, entry).unlink(missing_ok=True)  # a handled failure: the stamp above now governs
         say(f"  ⚠ Default plugin '{entry.name}' could not be installed for {_home_label(home)}: "
-            f"{_first_cause(str(outcome.get('error') or ''))}. Hermes retries at a later start; "
-            f"`hermes plugins install {entry.name}` installs it now.")
+            f"{_first_cause(str(outcome.get('error') or ''))}. Blackex retries at a later start; "
+            f"`blackex plugins install {entry.name}` installs it now.")
     if have:
         _record(home, have)
     return result
@@ -418,7 +418,7 @@ def _install_defaults_for_homes(
     if not resolved_entries:
         return summary
     from contextlib import nullcontext
-    from hermes_cli.plugins_cmd_install import shared_clones
+    from blackex_cli.plugins_cmd_install import shared_clones
     from pm.client import one_worker
     acquire_lock = lock if lock is not None else (lambda: installer_lock(wait))
     asked = time.monotonic()
@@ -475,7 +475,7 @@ def installer_lock(wait: float):
     and the gateway-start catalog platform install (the kernel frees it when its holder dies). Raises
     ``TimeoutError`` when another holder keeps it past *wait* seconds. Not reentrant: hold it around one
     pass, never around a call that takes it again."""
-    from hermes_cli.auth import _file_lock
+    from blackex_cli.auth import _file_lock
     from pm.environments import dependency_home_root
     lock_path = _state(Path(dependency_home_root()), "lock").resolve()
     with _file_lock(lock_path, threading.local(), wait, "another default plugin install is running"):
@@ -514,11 +514,11 @@ def _pass_record(homes: list[Path], entries: list):
     """While a pass holds :func:`installer_lock`: which defaults it owes in which home, so a start that timed
     out on the lock can tell this pass (whose platforms the running gateway serves as they land) from an
     installer that will not install them (:func:`installing_in_background`)."""
-    from hermes_constants import hermes_home_key
+    from blackex_constants import blackex_home_key
     from pm.environments import dependency_home_root
     from utils import atomic_write_text
     path = _state(Path(dependency_home_root()), "pass")
-    owed = {hermes_home_key(home): _pending_names([home], entries) for home in homes}
+    owed = {blackex_home_key(home): _pending_names([home], entries) for home in homes}
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(path, json.dumps({"pid": os.getpid(), "started": time.time(), "owed": owed}),
                       tmp_prefix=f"{path.name}.tmp-")
@@ -531,13 +531,13 @@ def _pass_record(homes: list[Path], entries: list):
 def installing_in_background(home: Path, name: str) -> bool:
     """A default-plugins pass running now (its process alive) owes *name* in *home* and has not failed it yet:
     the plugin lands without this caller, and a running gateway starts its platform then (no restart)."""
-    from hermes_cli._subprocess_compat import pid_exists_stdlib
-    from hermes_cli.memory_provider_migration import _failure_stamp
-    from hermes_constants import hermes_home_key
+    from blackex_cli._subprocess_compat import pid_exists_stdlib
+    from blackex_cli.memory_provider_migration import _failure_stamp
+    from blackex_constants import blackex_home_key
     from pm.environments import dependency_home_root
     try:
         record = json.loads(_state(Path(dependency_home_root()), "pass").read_text(encoding="utf-8-sig"))
-        pid, started, owed = int(record["pid"]), float(record["started"]), record["owed"][hermes_home_key(home)]
+        pid, started, owed = int(record["pid"]), float(record["started"]), record["owed"][blackex_home_key(home)]
     except (OSError, ValueError, TypeError, KeyError):
         return False
     if name not in owed or pid <= 0 or not pid_exists_stdlib(pid):
@@ -553,7 +553,7 @@ def installing_in_background(home: Path, name: str) -> bool:
 def _pass_in_flight(root: Path) -> bool:
     """Another live process holds :func:`installer_lock` (a holder stamps its pid into the lock file
     while it holds it). Read, never acquired: a boot must not wait on it."""
-    from hermes_cli._subprocess_compat import pid_exists_stdlib
+    from blackex_cli._subprocess_compat import pid_exists_stdlib
     lock_path = _state(root, "lock")
     with _LOCAL_LOCK_GUARD:
         if _LOCAL_LOCK_DEPTH.get(lock_path.resolve(), 0) > 0:
@@ -574,7 +574,7 @@ def _state(root: Path, name: str) -> Path:
 
 
 def _identity() -> str:
-    from hermes_cli.boot_bootstrap import current_install_identity
+    from blackex_cli.boot_bootstrap import current_install_identity
     from pm.paths import install_root
     return current_install_identity(install_root()) or ""
 
@@ -588,7 +588,7 @@ def _defaults_hash(entries: list) -> str:
 def _live_cache_signature(max_age: Optional[float] = None) -> Optional[str]:
     """Fast freshness + file-stat signature of ``cache/plugin-catalog.json`` when present and younger than
     *max_age* (default: the catalog TTL)."""
-    from hermes_cli.plugin_catalog import live_cache_signature
+    from blackex_cli.plugin_catalog import live_cache_signature
     return live_cache_signature() if max_age is None else live_cache_signature(max_age)
 
 
@@ -629,7 +629,7 @@ def _read_settled(path: Path) -> tuple[str, Optional[str]]:
 def _write_settled(path: Path, identity: str, defaults_hash: str, *,
                    default_names: Optional[list[str]] = None, live_cache_sig: Optional[str] = None,
                    other_sigs: Optional[dict] = None) -> None:
-    from hermes_cli.plugin_catalog import _live_cache_path
+    from blackex_cli.plugin_catalog import _live_cache_path
     from utils import atomic_write_text
     path.parent.mkdir(parents=True, exist_ok=True)
     payload: dict = {"identity": identity, "defaults_hash": defaults_hash}
@@ -654,7 +654,7 @@ def _fast_settled_hit(root: Path, allowed_homes: list[Path], *, max_age: Optiona
     rec = _read_settled_record(_state(root, "settled"))
     if rec["defaults_hash"] is None or rec["defaults"] is None:
         return False
-    from hermes_cli.plugin_catalog import _live_cache_path
+    from blackex_cli.plugin_catalog import _live_cache_path
     live_sig = _live_cache_signature(max_age)
     if live_sig is None or live_sig != rec["live_cache_sig"].get(str(_live_cache_path())) or rec["identity"] != _identity():
         return False
@@ -682,9 +682,9 @@ def _settled_on_stale_cache(root: Path, allowed_homes: list[Path]) -> bool:
     """True when the live catalog cache is past its TTL but within ``LIVE_CATALOG_MAX_STALE_SECONDS``
     and the settled marker still covers the default set it names, in every allowed home. A start serves
     that copy (every catalog reader already falls back to it when a refresh fails,
-    :func:`hermes_cli.plugin_catalog.fetch_live_catalog`) and refreshes it in the background
+    :func:`blackex_cli.plugin_catalog.fetch_live_catalog`) and refreshes it in the background
     (:func:`refresh_in_background`) instead of downloading and parsing it on the start's critical path."""
-    from hermes_cli.plugin_catalog import LIVE_CATALOG_MAX_STALE_SECONDS
+    from blackex_cli.plugin_catalog import LIVE_CATALOG_MAX_STALE_SECONDS
     if _fast_settled_hit(root, allowed_homes, max_age=LIVE_CATALOG_MAX_STALE_SECONDS):
         return True
     entries = _cached_default_entries(LIVE_CATALOG_MAX_STALE_SECONDS)
@@ -696,12 +696,12 @@ def refresh_in_background() -> bool:
     re-marks the revision settled) without unsettling it first, so a start meanwhile still answers from the
     stale copy rather than waiting on this pass's lock. Skipped while a pass runs or after a recent failure
     (the backoff). Never waits."""
-    from hermes_cli.memory_provider_migration import _failed_recently
+    from blackex_cli.memory_provider_migration import _failed_recently
     from pm.environments import dependency_home_root
     root = Path(dependency_home_root())
     if _failed_recently(root, _BACKOFF) or _pass_in_flight(root):
         return False
-    reap = getattr(importlib.import_module("hermes_cli._subprocess_compat"), "reap_in_background", None)
+    reap = getattr(importlib.import_module("blackex_cli._subprocess_compat"), "reap_in_background", None)
     proc = _popen_detached(_child_argv())
     if reap is not None:
         reap(proc)
@@ -712,16 +712,16 @@ def refresh_in_background() -> bool:
 
 def _child_argv(args: tuple[str, ...] = ()) -> list[str]:
     """The installer child's command: this installation's runtime running this module."""
-    from hermes_cli._launchers import runtime_command
+    from blackex_cli._launchers import runtime_command
     from pm.paths import install_root
-    return runtime_command(install_root(), args, module="hermes_cli.default_plugins")
+    return runtime_command(install_root(), args, module="blackex_cli.default_plugins")
 
 
 def _popen_detached(argv: list[str]) -> subprocess.Popen:
     """Start *argv* in its own session (Windows: own process group, out of the parent's job), with no
     stdio shared with this process, so neither killing this process nor its parent (Desktop kills only
     its direct child) stops it, and no pipe of the caller is held open past this process."""
-    from hermes_cli._subprocess_compat import popen_detached
+    from blackex_cli._subprocess_compat import popen_detached
     # detached-spawn: ok — git and dependency installs must neither delay a boot or a create nor die with it; one installer at a time (OS lock)
     return popen_detached(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                           close_fds=True)
@@ -732,10 +732,10 @@ def spawn_install(home: Optional[Path] = None) -> bool:
     recently or an install pass is running now (it reports for this revision; a boot only asks that one
     runs). *home* (a profile just created; it must allow fetching) is a rescan request: a running pass
     scans again when it finishes cleanly. Never waits."""
-    from hermes_cli.memory_provider_migration import _failed_recently
+    from blackex_cli.memory_provider_migration import _failed_recently
     from pm.environments import dependency_home_root
-    # v0.23.6 processes cache hermes_cli._subprocess_compat at boot before reap_in_background existed.
-    reap = getattr(importlib.import_module("hermes_cli._subprocess_compat"), "reap_in_background", None)
+    # v0.23.6 processes cache blackex_cli._subprocess_compat at boot before reap_in_background existed.
+    reap = getattr(importlib.import_module("blackex_cli._subprocess_compat"), "reap_in_background", None)
     root = Path(dependency_home_root())
     if home is not None and fetch_policy(home) == "denied":
         return False
@@ -768,7 +768,7 @@ def install_and_record(*, say: Callable[[str], None] = print, wait: float = 900.
     attempt; a failed pass is never repeated here (the backoff decides when the next one runs).
     *on_start_ready*: see :func:`_install_defaults_for_homes` (first pass only)."""
     from contextlib import nullcontext
-    from hermes_cli.memory_provider_migration import _note_failure, _note_success
+    from blackex_cli.memory_provider_migration import _note_failure, _note_success
     from pm.environments import dependency_home_root
     from pm.plugins_state import dependency_homes
     root = Path(dependency_home_root())

@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 from persistence_assembly import open_persistence, profile_scope
 
 
@@ -46,14 +46,14 @@ def seen(monkeypatch, connects):
 
 
 def _store():
-    path = get_hermes_home() / "state.db"
+    path = get_blackex_home() / "state.db"
     with open_persistence(profile_scope()) as store:
         store.ready()
     return path
 
 
 def test_workspace_picker_hands_the_repo_helper_a_reader(monkeypatch, connects, seen):
-    from hermes_cli.web_routers import chat_workspaces
+    from blackex_cli.web_routers import chat_workspaces
 
     path = _store()
     before = len(connects)
@@ -72,7 +72,7 @@ def test_workspace_picker_hands_the_repo_helper_a_reader(monkeypatch, connects, 
 
 
 def test_profile_project_tree_hands_the_builder_a_reader(monkeypatch, connects, seen):
-    from hermes_cli.web_routers import profiles as profiles_routes
+    from blackex_cli.web_routers import profiles as profiles_routes
 
     monkeypatch.setattr(profiles_routes, "_SIDEBAR_CACHE_TTL_SECONDS", 0.0)
     path = _store()

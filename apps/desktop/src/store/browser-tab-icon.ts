@@ -3,7 +3,7 @@
  * screen, so tabs held open on different agents can be told apart.
  *
  * Like the chat's agent chip it needs a second agent to be worth saying, and like every avatar it
- * belongs to the redesign; otherwise the tab keeps the Hermes icon.
+ * belongs to the redesign; otherwise the tab keeps the Blackex icon.
  */
 
 import { computed } from 'nanostores'
@@ -98,9 +98,9 @@ export function installBrowserTabIcon(): () => void {
     return () => {}
   }
 
-  const hermesIcon = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.href
+  const blackexIcon = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.href
 
-  if (!hermesIcon) {
+  if (!blackexIcon) {
     return () => {}
   }
 
@@ -120,7 +120,7 @@ export function installBrowserTabIcon(): () => void {
     wanted = avatar
 
     if (!avatar) {
-      setTabIcon(hermesIcon)
+      setTabIcon(blackexIcon)
 
       return
     }
@@ -133,9 +133,9 @@ export function installBrowserTabIcon(): () => void {
         return
       }
 
-      setTabIcon(drawAvatar(image, avatar) ?? hermesIcon)
+      setTabIcon(drawAvatar(image, avatar) ?? blackexIcon)
     }
-    image.onerror = () => wanted === avatar && setTabIcon(hermesIcon)
+    image.onerror = () => wanted === avatar && setTabIcon(blackexIcon)
     image.src = avatar.image ?? avatarSheet
   })
 

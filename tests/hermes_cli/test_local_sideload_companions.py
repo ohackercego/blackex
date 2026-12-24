@@ -3,7 +3,7 @@
 A model from "Find more models" or "Add model file" has no catalog entry, so nothing attached
 its mmproj: it ran text-only, and a hand-added ``mmproj =`` line in presets.ini was wiped the
 next time the router regenerated the file. Its companions now come from a declaration file
-Hermes never regenerates, or from a co-located file whose name names the model.
+Blackex never regenerates, or from a co-located file whose name names the model.
 """
 
 from __future__ import annotations
@@ -16,9 +16,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.local_runtime import bootstrap, capabilities, catalog, presets, sideload
-from hermes_cli.local_runtime.catalog import AssetFile, CatalogEntry, QuantVariant
-from hermes_cli.local_runtime.estimator import HardwareBudget
+from blackex_cli.local_runtime import bootstrap, capabilities, catalog, presets, sideload
+from blackex_cli.local_runtime.catalog import AssetFile, CatalogEntry, QuantVariant
+from blackex_cli.local_runtime.estimator import HardwareBudget
 
 GIB = 1 << 30
 UNIFIED_128 = HardwareBudget(usable_vram_bytes=int(128 * GIB * 0.8), total_device_bytes=128 * GIB,
@@ -165,7 +165,7 @@ def test_browsing_picks_one_projector_and_head_for_the_chosen_model():
 ])
 def test_deleting_a_sideloaded_model_never_takes_a_companion_file(sideloaded, monkeypatch, deleted, path, kept):
     """A sideloaded model's delete drops its file and declaration only; a catalog delete is main's."""
-    from hermes_cli.web_routers import local_models
+    from blackex_cli.web_routers import local_models
 
     monkeypatch.setattr(local_models, "_refresh_runtime", lambda *a, **k: None)
     assets = bootstrap.assets_dir()
@@ -188,8 +188,8 @@ def test_deleting_a_sideloaded_model_never_takes_a_companion_file(sideloaded, mo
 
 
 def test_a_companion_landing_after_its_model_was_deleted_is_not_declared(sideloaded, monkeypatch):
-    from hermes_cli.local_runtime import hf_browse
-    from hermes_cli.web_routers import local_models
+    from blackex_cli.local_runtime import hf_browse
+    from blackex_cli.web_routers import local_models
 
     monkeypatch.setattr(hf_browse, "list_repo_tree", lambda repo: [{"path": "Gone.gguf"}, {"path": "mmproj-F16.gguf"}])
     monkeypatch.setattr(local_models, "_download_optional", lambda job, plan: [_touch(d) for _, d, _ in plan])

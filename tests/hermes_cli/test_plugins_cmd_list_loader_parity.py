@@ -8,9 +8,9 @@ import types
 
 import pytest
 
-from hermes_cli import plugins as plugin_loader
-from hermes_cli import plugins_cmd, plugins_cmd_catalog, plugins_discovery
-from hermes_constants import get_hermes_home
+from blackex_cli import plugins as plugin_loader
+from blackex_cli import plugins_cmd, plugins_cmd_catalog, plugins_discovery
+from blackex_constants import get_blackex_home
 
 
 def _args(**kwargs):
@@ -31,7 +31,7 @@ def _write_plugin(root, name, manifest):
 def plugin_home(monkeypatch, tmp_path):
     """A home whose config enables *names*; an empty bundled dir (``tmp_path/bundled``), no entry-point
     plugins; cwd is a project dir."""
-    home = get_hermes_home()
+    home = get_blackex_home()
     project = tmp_path / "project"
     project.mkdir()
     (tmp_path / "bundled").mkdir()
@@ -60,7 +60,7 @@ def _listed(capsys):
 
 
 def _listed_source(name, capsys):
-    """Source of *name* in ``hermes plugins list --json`` and in the resolver enable/disable/show use."""
+    """Source of *name* in ``blackex plugins list --json`` and in the resolver enable/disable/show use."""
     entry = plugins_cmd._find_plugin_entry(name)
     return _listed(capsys)[name]["source"], entry[3] if entry else None
 
@@ -80,8 +80,8 @@ def test_bundled_fallback_is_not_labelled_with_the_unparsable_user_copy_pin(
 
 def test_project_plugins_stay_unlisted_without_the_opt_in(plugin_home, monkeypatch, capsys):
     home, project, enable = plugin_home
-    monkeypatch.delenv("HERMES_ENABLE_PROJECT_PLUGINS", raising=False)
-    _write_plugin(project / ".hermes" / "plugins", "repo-tools", "name: repo-tools\n")
+    monkeypatch.delenv("BLACKEX_ENABLE_PROJECT_PLUGINS", raising=False)
+    _write_plugin(project / ".blackex" / "plugins", "repo-tools", "name: repo-tools\n")
     _write_plugin(home / "plugins", "healthy", "name: healthy\n")
     enable("repo-tools", "healthy")
 
@@ -198,10 +198,10 @@ def test_nested_alias_only_yields_to_valid_flat_key(plugin_home, capsys, valid):
 
 def test_project_override_keeps_install_by_name(plugin_home, monkeypatch, capsys):
     home, project, _ = plugin_home
-    monkeypatch.setenv("HERMES_ENABLE_PROJECT_PLUGINS", "1")
+    monkeypatch.setenv("BLACKEX_ENABLE_PROJECT_PLUGINS", "1")
     installed = _write_plugin(home / "plugins", "repo-dir", "name: download\n")
     for name in ("download", "extra"):
-        _write_plugin(project / ".hermes" / "plugins", name, f"name: {name}\n")
+        _write_plugin(project / ".blackex" / "plugins", name, f"name: {name}\n")
     assert plugins_cmd._require_installed_plugin("download", home / "plugins", plugins_cmd._console()) == installed
     assert plugins_cmd._user_installed_plugin_dir("download") == installed
     plugins_cmd.cmd_list(_args(json=True, user=True))
@@ -308,12 +308,12 @@ def test_numeric_name_does_not_hide_other_rows(plugin_home, capsys):
 
 
 def test_remove_shadowed_install_forgets_its_name(plugin_home, monkeypatch):
-    from hermes_cli import plugins_cmd_update
+    from blackex_cli import plugins_cmd_update
 
     home, project, enable = plugin_home
-    monkeypatch.setenv("HERMES_ENABLE_PROJECT_PLUGINS", "1")
+    monkeypatch.setenv("BLACKEX_ENABLE_PROJECT_PLUGINS", "1")
     target = _write_plugin(home / "plugins", "repo-dir", "name: download\n")
-    other = _write_plugin(project / ".hermes" / "plugins", "download", "name: download\n")
+    other = _write_plugin(project / ".blackex" / "plugins", "download", "name: download\n")
     enable("download")
     seen = []
     monkeypatch.setattr(plugins_cmd_update, "update_one", lambda name, path, *a, **kw: seen.append(path))
@@ -329,10 +329,10 @@ def test_remove_shadowed_install_forgets_its_name(plugin_home, monkeypatch):
 
 def test_install_ambiguity_ignores_project_names(plugin_home, monkeypatch):
     home, project, _ = plugin_home
-    monkeypatch.setenv("HERMES_ENABLE_PROJECT_PLUGINS", "1")
+    monkeypatch.setenv("BLACKEX_ENABLE_PROJECT_PLUGINS", "1")
     for key in ("one/a", "two/b"):
         _write_plugin(home / "plugins", key, "name: shared\n")
-    _write_plugin(project / ".hermes" / "plugins", "extra/c", "name: shared\n")
+    _write_plugin(project / ".blackex" / "plugins", "extra/c", "name: shared\n")
     message = plugins_cmd._unknown_plugin_message("shared", downloaded_only=True)
     assert "one/a" in message and "two/b" in message and "extra/c" not in message
 
@@ -375,9 +375,9 @@ def test_provider_status_across_views(plugin_home, monkeypatch, capsys, mixed):
                                 kind="model-provider")
     monkeypatch.setattr(plugin_loader, "discover_entrypoint_manifests", lambda: [pip])
     if mixed:
-        monkeypatch.setenv("HERMES_ENABLE_PROJECT_PLUGINS", "1")
-        _write_plugin(project / ".hermes" / "plugins", "store", "name: model\n")
-        _write_plugin(project / ".hermes" / "plugins", "memory-one", "name: memory-one\n")
+        monkeypatch.setenv("BLACKEX_ENABLE_PROJECT_PLUGINS", "1")
+        _write_plugin(project / ".blackex" / "plugins", "store", "name: model\n")
+        _write_plugin(project / ".blackex" / "plugins", "memory-one", "name: memory-one\n")
     expected = {"memory-one": "enabled", "model": "enabled", "parked": "disabled", "pip-model": "enabled"}
     assert {name: row["status"] for name, row in _listed(capsys).items()} == expected
     plugins_cmd.cmd_list(_args(json=True, enabled=True))
@@ -444,7 +444,7 @@ def test_manifest_alias_is_literal_in_command_feedback(plugin_home, monkeypatch,
         selection = {"enabled": sorted(enabled), "disabled": sorted(disabled)}
         (home / "config.yaml").write_text(json.dumps({"plugins": selection}))
 
-    monkeypatch.setattr("hermes_cli.plugins_admission.admit_plugin_set_change", admit)
+    monkeypatch.setattr("blackex_cli.plugins_admission.admit_plugin_set_change", admit)
     if verb == "show":
         for key in ("one/a", "two/b"):
             _write_plugin(home / "plugins", key, f'name: "{alias}"\n')
@@ -516,7 +516,7 @@ def test_maintenance_requires_unique_installed_leaf(plugin_home, monkeypatch, ca
     root = home / "plugins"
     working = _write_plugin(root, "tools/same", "name: baz\n")
     broken = [_write_plugin(root, key, "name: [\n") for key in ("extras/same", "other/same")]
-    monkeypatch.setattr("hermes_cli.plugins_cmd_update.update_one", lambda *a, **kw: pytest.fail("updated"))
+    monkeypatch.setattr("blackex_cli.plugins_cmd_update.update_one", lambda *a, **kw: pytest.fail("updated"))
     with pytest.raises(SystemExit) as exc:
         command("same")
     assert exc.value.code == 1
@@ -532,7 +532,7 @@ def test_maintenance_requires_unique_installed_leaf(plugin_home, monkeypatch, ca
 @pytest.mark.parametrize("verb", ["update", "remove", "dashboard"])
 @pytest.mark.parametrize("key, alias", [("tools/same", "same"), ("tools/different", "same"), ("tools/same", "baz")])
 def test_maintenance_counts_masked_install(plugin_home, monkeypatch, capsys, verb, key, alias):
-    from hermes_cli.plugins_cmd_remove import dashboard_remove_user_plugin
+    from blackex_cli.plugins_cmd_remove import dashboard_remove_user_plugin
 
     home, _, _ = plugin_home
     root = home / "plugins"
@@ -540,7 +540,7 @@ def test_maintenance_counts_masked_install(plugin_home, monkeypatch, capsys, ver
     broken = _write_plugin(root, "extras/same", "name: [\n")
     if alias == "baz":
         _write_plugin(root, "other/alias", "name: extras/same\n")
-    monkeypatch.setattr("hermes_cli.plugins_cmd_update.update_one", lambda *a, **kw: pytest.fail("updated"))
+    monkeypatch.setattr("blackex_cli.plugins_cmd_update.update_one", lambda *a, **kw: pytest.fail("updated"))
     if verb == "dashboard":
         assert not dashboard_remove_user_plugin("same")["ok"]
     else:
@@ -615,7 +615,7 @@ def test_malformed_install_precedes_malformed_bundle(plugin_home, tmp_path, caps
 
 @pytest.mark.parametrize("conflict", [True, False])
 def test_enable_refusal_keeps_literal_alias(plugin_home, monkeypatch, capsys, conflict):
-    from hermes_cli.plugins_admission import AdmissionRefused, DependencyConflict
+    from blackex_cli.plugins_admission import AdmissionRefused, DependencyConflict
 
     home, _, _ = plugin_home
     alias = "[/help]x:rocket:"
@@ -625,7 +625,7 @@ def test_enable_refusal_keeps_literal_alias(plugin_home, monkeypatch, capsys, co
     def refuse(*args, **kwargs):
         raise refusal
 
-    monkeypatch.setattr("hermes_cli.plugins_admission.admit_plugin_set_change", refuse)
+    monkeypatch.setattr("blackex_cli.plugins_admission.admit_plugin_set_change", refuse)
     with pytest.raises(type(refusal)) as exc:
         plugins_cmd.cmd_enable(alias)
     assert exc.value is refusal
@@ -658,7 +658,7 @@ def test_catalog_install_survives_nested_key_collision(plugin_home):
 
 @pytest.mark.parametrize("fallback", ["bundle", "alias"])
 def test_remove_masked_install_clears_full_key(plugin_home, tmp_path, fallback):
-    from hermes_cli.config import load_config, save_config
+    from blackex_cli.config import load_config, save_config
 
     home, _, _ = plugin_home
     root = home / "plugins"
@@ -702,7 +702,7 @@ def dashboard_home(plugin_home, tmp_path, monkeypatch, request):
             path.symlink_to(storage, target_is_directory=True)
         else:
             path.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 

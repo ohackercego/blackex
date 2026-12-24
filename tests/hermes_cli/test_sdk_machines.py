@@ -3,20 +3,20 @@
 import json
 import os
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli import plugins
-from hermes_cli.plugin_validate import validate_plugin_dir
+from blackex_cli import plugins
+from blackex_cli.plugin_validate import validate_plugin_dir
 from tests.computer_use_fakes import reset_backend
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 pytestmark = pytest.mark.platforms("posix")
 
 _DESK = """
 import os
-from hermes_sdk import Plugin
-from hermes_sdk.providers import ActionResult, CaptureResult, ComputerUseBackend, ComputerUseProvider, UIElement
+from blackex_sdk import Plugin
+from blackex_sdk.providers import ActionResult, CaptureResult, ComputerUseBackend, ComputerUseProvider, UIElement
 
 plugin = Plugin()
 
@@ -94,7 +94,7 @@ def desk(tmp_path, monkeypatch, request):
                                       encoding="utf-8")
     from tools.computer_use import tool
 
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
     tool.set_approval_callback(lambda command, description, **kw: "once")
     reset_backend()
     manager = plugins.get_plugin_manager()
@@ -108,7 +108,7 @@ def desk(tmp_path, monkeypatch, request):
 
 
 def test_sdk_driver_answers_the_computer_use_tool_with_typed_results(desk):
-    from hermes_cli.plugin_host import is_hosted_object
+    from blackex_cli.plugin_host import is_hosted_object
     from plugins.computer_use import get_active_provider, load_computer_use_provider
     from tools.computer_use.backend import ActionResult, CaptureResult
     from tools.computer_use.tool import check_computer_use_requirements, handle_computer_use

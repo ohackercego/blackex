@@ -6,7 +6,7 @@
  * listens.
  */
 
-import type { GatewayEvent } from '@hermes/shared'
+import type { GatewayEvent } from '@blackex/shared'
 
 export type GatewayEventListener = (event: GatewayEvent) => void
 

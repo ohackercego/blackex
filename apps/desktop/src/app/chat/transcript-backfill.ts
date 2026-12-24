@@ -24,7 +24,7 @@ import {
 } from '@/app/chat/transcript-receipt-turns'
 import { optimisticSend } from '@/app/session/hooks/use-session-actions/optimistic-user-dedup'
 import { transcriptRowIds } from '@/app/session/hooks/use-session-actions/pending-turn-identity'
-import { getOlderSessionMessages, getSessionMessages, type ProfileScope } from '@/hermes'
+import { getOlderSessionMessages, getSessionMessages, type ProfileScope } from '@/blackex'
 import { type ChatMessage, chatMessageText, heldSubmissionIds, toChatMessages } from '@/lib/chat-messages'
 import {
   recordTranscriptBackfillPage,
@@ -33,7 +33,7 @@ import {
   type TranscriptTailState,
   transcriptTailState
 } from '@/store/transcript-tail'
-import type { SessionMessage, SessionMessagesResponse } from '@/types/hermes'
+import type { SessionMessage, SessionMessagesResponse } from '@/types/blackex'
 
 import { durableRowIds, joinBoundaryToolResults } from './transcript-backfill-overlap'
 

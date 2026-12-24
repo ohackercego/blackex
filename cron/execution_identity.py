@@ -35,15 +35,15 @@ class _BoundCronExecution:
 
 
 _CURRENT: ContextVar[Optional[_BoundCronExecution]] = ContextVar(
-    "hermes_cron_execution", default=None,
+    "blackex_cron_execution", default=None,
 )
 
 
 def enter_cron_execution(job: Mapping[str, Any], execution_id: str, record: Mapping[str, Any]) -> Token:
     """Bind this fire's identity from *record*, the ledger row of the running transition."""
     from cron.scheduler_delivery import _snapshot_delivery_job
-    from hermes_cli.profiles import current_profile_name
-    from hermes_constants import hermes_home_key
+    from blackex_cli.profiles import current_profile_name
+    from blackex_constants import blackex_home_key
 
     execution = CronExecution(
         job_id=str(job["id"]),
@@ -54,7 +54,7 @@ def enter_cron_execution(job: Mapping[str, Any], execution_id: str, record: Mapp
         started_at=record.get("started_at"),
         profile=current_profile_name("default") or "default",
     )
-    return _CURRENT.set(_BoundCronExecution(execution, _snapshot_delivery_job(job), hermes_home_key()))
+    return _CURRENT.set(_BoundCronExecution(execution, _snapshot_delivery_job(job), blackex_home_key()))
 
 
 def exit_cron_execution(token: Optional[Token]) -> None:
@@ -65,10 +65,10 @@ def exit_cron_execution(token: Optional[Token]) -> None:
 def _current_bound() -> Optional[_BoundCronExecution]:
     from agent.delegation_context import is_delegated_child_context
 
-    from hermes_constants import hermes_home_key
+    from blackex_constants import blackex_home_key
 
     bound = _CURRENT.get()
-    if bound is None or is_delegated_child_context() or bound.home_key != hermes_home_key():
+    if bound is None or is_delegated_child_context() or bound.home_key != blackex_home_key():
         return None
     return bound
 

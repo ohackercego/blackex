@@ -1,36 +1,36 @@
 """``onboarding.run``: whether the desktop first-run onboarding opens on the next launch.
 
-The flag lives in the ROOT profile's ``config.yaml`` (``get_default_hermes_root()``), never in the
+The flag lives in the ROOT profile's ``config.yaml`` (``get_default_blackex_root()``), never in the
 launch profile's: a pooled backend launched under ``-p work`` must read and write the same file as
 one launched under ``default``, because onboarding always targets the default profile.
-Unset means "only on a machine that never used Hermes"; ``true`` re-runs it once; ``false`` means done.
+Unset means "only on a machine that never used Blackex"; ``true`` re-runs it once; ``false`` means done.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from hermes_constants import get_default_hermes_root
+from blackex_constants import get_default_blackex_root
 
 
 def _root_config() -> Path:
-    return get_default_hermes_root() / "config.yaml"
+    return get_default_blackex_root() / "config.yaml"
 
 
 def should_run(*, assume_fresh: bool = False) -> bool:
     """The root config's explicit ``onboarding.run`` (managed overlay included) when it is a bool,
-    else whether this machine has never used Hermes (``install_state``; *assume_fresh* is the
+    else whether this machine has never used Blackex (``install_state``; *assume_fresh* is the
     unpackaged desktop's ``--fresh-install`` switch)."""
     value = _explicit_run()
     if value is not None:
         return value
-    from hermes_cli.install_state import probe
+    from blackex_cli.install_state import probe
 
     return assume_fresh or probe().fresh
 
 
 def _explicit_run() -> bool | None:
-    from hermes_cli.config_effective import load_user_config_effective
+    from blackex_cli.config_effective import load_user_config_effective
 
     # Not load_config(): it resolves the launch profile and fills the default None for an unset flag.
     section = load_user_config_effective(_root_config()).get("onboarding")
@@ -42,7 +42,7 @@ def latch_first_install() -> bool:
     """The desktop backend's first boot on a fresh install records the decision: ``onboarding.run:
     true`` and the trial reserved. A launch that misses the run (a late answer, the app closed, the
     user chatting first) then stays due until a run ends. True when it wrote them."""
-    from hermes_cli.install_state import probe, reserve_trial
+    from blackex_cli.install_state import probe, reserve_trial
 
     if _explicit_run() is not None or not probe().fresh:
         return False
@@ -56,7 +56,7 @@ def _apply_onboarding_fields(
     step: str | None, restart: bool, sessionless: bool,
 ) -> bool:
     from agent.onboarding import PROFILE_BUILD_FLAG
-    from hermes_cli import config as config_mod
+    from blackex_cli import config as config_mod
 
     section = config_mod._ensure_dict(config, "onboarding")
     # Late first-start and Next/Back requests must not reopen a completed guide.
@@ -78,9 +78,9 @@ def set_run(value: bool, *, mark_profile_offered: bool = False, step: str | None
     """Persist setup state; sessionless first-start latches preserve another window's progress."""
     if step is not None and step not in ("preferences", "model"):
         raise ValueError("Unknown setup step")
-    from hermes_cli import config as config_mod
-    from hermes_cli.config_backend import read_config_doc
-    from hermes_cli.config_version_stamp import stamp_new_config
+    from blackex_cli import config as config_mod
+    from blackex_cli.config_backend import read_config_doc
+    from blackex_cli.config_version_stamp import stamp_new_config
 
     path = _root_config()
     pinned_notices: list[str] = []
@@ -113,15 +113,15 @@ def set_run(value: bool, *, mark_profile_offered: bool = False, step: str | None
         else:
             config_mod.atomic_config_write(path, config)
     if pinned_notices:
-        from hermes_cli.left_core_migration import defer_startup_notice
+        from blackex_cli.left_core_migration import defer_startup_notice
         for note in pinned_notices:
             defer_startup_notice(note, home=path.parent)
-    from hermes_cli import onboarding_due
+    from blackex_cli import onboarding_due
     onboarding_due.invalidate()
 
 
 def guide_progress() -> dict:
-    from hermes_cli.config_effective import load_user_config_effective
+    from blackex_cli.config_effective import load_user_config_effective
 
     section = load_user_config_effective(_root_config()).get("onboarding")
     step = section.get("step") if isinstance(section, dict) else None

@@ -1,5 +1,5 @@
-"""Dashboard routes for ``hermes gateway migrate --backends``: move this home from the old backend
-(``hermes dashboard`` / ``hermes serve``) to the gateway's Webapp on the same address.
+"""Dashboard routes for ``blackex gateway migrate --backends``: move this home from the old backend
+(``blackex dashboard`` / ``blackex serve``) to the gateway's Webapp on the same address.
 
 * ``GET  /api/gateway/migrate/backends/plan``    the ``--apply --dry-run --json`` plan, the read-only
   ``--backends`` report and the last run's status. Changes nothing.
@@ -13,7 +13,7 @@
 * ``GET  /api/gateway/migrate/backends/status``  the ``--status --json`` shape, plus the run log's tail and
   ``alive`` (whether a ``running`` record's process still lives).
 
-Every route takes ``?profile=``: it acts on that profile's Hermes home, resolved per request as the rest of
+Every route takes ``?profile=``: it acts on that profile's Blackex home, resolved per request as the rest of
 the dashboard resolves it (``_config_profile_scope``), and the detached run is started with ``-p <profile>``.
 A profile this server does not have is a 404 ``unknown_profile``; there is no fallback to another home.
 Without ``?profile=`` the routes act on this process's own home.
@@ -25,7 +25,7 @@ Authorization is the app-wide gate every ``/api/*`` route gets (session token on
 and the own-origin write rule on a gated bind, a native grant on the gateway's listener) plus the
 ``_require_token`` check of the other sensitive routes; none of these paths is public. Responses carry key NAMES
 only: argv, cwd and environment of the old backend are never returned, and every outgoing string is
-scrubbed of this home's ``HERMES_DASHBOARD_*`` values.
+scrubbed of this home's ``BLACKEX_DASHBOARD_*`` values.
 """
 
 from __future__ import annotations
@@ -47,9 +47,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
-from hermes_cli.web_deps import LateState, late
+from blackex_cli.web_deps import LateState, late
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 _require_token = late("_require_token")
 
 
@@ -68,14 +68,14 @@ _LOG_TAIL_LINES = 40
 #: a cached list never starts a move; at worst the card shows a change on this machine minutes late.
 _SCAN_TTL_SECONDS = 300.0
 
-get_hermes_home = late("get_hermes_home", "hermes_cli.config")
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
+get_blackex_home = late("get_blackex_home", "blackex_cli.config")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
 
 # Fields of the engine's old-backend record a UI may see. ``argv`` / ``cwd`` are left out: an ExecStart
 # may carry ``env NAME=value`` or a token argument.
 _BACKEND_FIELDS = ("supervisor", "unit", "scope", "pid", "unit_file_state", "was_active")
 _REPORT_FIELDS = ("supervisor", "running", "pid", "unit", "scope", "state", "this_home", "not_applied", "notes")
-_SECRET_PREFIX = "HERMES_DASHBOARD_"
+_SECRET_PREFIX = "BLACKEX_DASHBOARD_"
 
 
 class ApplyBody(BaseModel):
@@ -95,7 +95,7 @@ class ApplyBody(BaseModel):
 
 def _host(home: Path):
     """The engine's host for *home* (tests substitute the engine's fake host)."""
-    from hermes_cli.gateway_migrate_backends_host import SystemHost
+    from blackex_cli.gateway_migrate_backends_host import SystemHost
     return SystemHost(home)
 
 
@@ -108,8 +108,8 @@ class UnknownProfile(Exception):
 
 @dataclass(frozen=True)
 class Target:
-    """The Hermes home a request acts on. ``profile`` is the name a ``hermes -p`` command takes (None when
-    this home is no profile home, e.g. a custom ``HERMES_HOME``); ``requested`` is the query's own value."""
+    """The Blackex home a request acts on. ``profile`` is the name a ``blackex -p`` command takes (None when
+    this home is no profile home, e.g. a custom ``BLACKEX_HOME``); ``requested`` is the query's own value."""
 
     home: Path
     profile: Optional[str]
@@ -120,32 +120,32 @@ class Target:
         with _config_profile_scope(self.requested):
             return fn()
 
-    def _hermes(self) -> str:
-        """The engine's own spelling of ``hermes`` for this home (``hermes -p NAME``, with ``HERMES_HOME=ROOT``
+    def _blackex(self) -> str:
+        """The engine's own spelling of ``blackex`` for this home (``blackex -p NAME``, with ``BLACKEX_HOME=ROOT``
         pinned for a profile outside the standard root; PowerShell quoting on Windows, as the engine prints it)."""
-        from hermes_cli.gateway_migrate_backends_plan import hermes_command
-        return hermes_command(str(self.home), powershell=os.name == 'nt')
+        from blackex_cli.gateway_migrate_backends_plan import blackex_command
+        return blackex_command(str(self.home), powershell=os.name == 'nt')
 
     def command(self, flags: str) -> str:
-        """``hermes … gateway migrate --backends FLAGS``, spelled for this home."""
-        return f"{self._hermes()} gateway migrate --backends {flags}"
+        """``blackex … gateway migrate --backends FLAGS``, spelled for this home."""
+        return f"{self._blackex()} gateway migrate --backends {flags}"
 
     def commands(self) -> dict:
         """The commands the card shows (it never spells them itself: only the engine knows the root pin)."""
         return {"status": self.command("--status"), "restore": self.command("--restore"),
-                "webapp": f"{self._hermes()} webapp"}
+                "webapp": f"{self._blackex()} webapp"}
 
 
 def _resolve(profile: Optional[str]) -> Target:
     """The home ``?profile=`` names, resolved as every profile-scoped dashboard route resolves it."""
-    from hermes_constants import profile_name_for_home
+    from blackex_constants import profile_name_for_home
     requested = (profile or "").strip() or None
     if requested is None or requested.lower() == "current":
-        home = Path(get_hermes_home())
+        home = Path(get_blackex_home())
         return Target(home, profile_name_for_home(home), None)
     try:
         with _config_profile_scope(requested):
-            home = Path(get_hermes_home())
+            home = Path(get_blackex_home())
     except HTTPException as exc:  # 400 (not a profile name) or 404 (no such profile): never another home
         raise UnknownProfile(requested) from exc
     return Target(home, profile_name_for_home(home) or requested, requested)
@@ -168,11 +168,11 @@ async def _off_loop(target: Target, fn: Callable[[], Any]) -> Any:
 
 
 def _secret_values(home: Path) -> list[str]:
-    """Values of ``HERMES_DASHBOARD_*`` in this process, this home's ``.env`` and the managed ``.env``
+    """Values of ``BLACKEX_DASHBOARD_*`` in this process, this home's ``.env`` and the managed ``.env``
     (longest first). Both layers count, so a home password the managed ``.env`` overrides is scrubbed too.
     """
     values = {v for k, v in os.environ.items() if k.startswith(_SECRET_PREFIX)}
-    from hermes_cli.env_loader import resolve_home_dotenv_layers  # health: allow PLC0415 -- env_loader is heavy (60+ modules) and this module imports without it
+    from blackex_cli.env_loader import resolve_home_dotenv_layers  # health: allow PLC0415 -- env_loader is heavy (60+ modules) and this module imports without it
     try:
         for layer in resolve_home_dotenv_layers(home):
             values |= {v for k, v in layer.items() if k.startswith(_SECRET_PREFIX) and v}
@@ -182,7 +182,7 @@ def _secret_values(home: Path) -> list[str]:
 
 
 # A URL's userinfo anywhere in a string (a configured ``dashboard.public_url`` may carry one, and it is
-# not in the ``HERMES_DASHBOARD_*`` values above): everything from ``scheme://`` to the authority's last
+# not in the ``BLACKEX_DASHBOARD_*`` values above): everything from ``scheme://`` to the authority's last
 # ``@`` (the authority ends at the next ``/``, ``?``, ``#`` or whitespace) becomes ``***@``. Userinfo may
 # hold ``'``, ``"``, ``;``, ``:`` or ``%40``, so no other character ends it; an ``@`` in a path, query or
 # fragment is left alone.
@@ -218,24 +218,24 @@ def _strip_userinfo(url: Optional[str]) -> Optional[str]:
 # --------------------------------------------------------------------------- views
 
 
-# ``hermes <verb>`` at the start of a command (not ``-p``/``--profile`` already, not a path or unit name).
-_BARE_HERMES = re.compile(r"(?<![\w./-])hermes (?!-p |--profile)")
+# ``blackex <verb>`` at the start of a command (not ``-p``/``--profile`` already, not a path or unit name).
+_BARE_BLACKEX = re.compile(r"(?<![\w./-])blackex (?!-p |--profile)")
 
 
 def qualify(text: Any, profile: Optional[str]) -> Any:
-    """*text* (a string or a list of them) with every ``hermes`` command naming ``-p <profile>``: a step
-    the engine prints for this home must not act on another one (a sticky ``hermes profile use`` choice,
+    """*text* (a string or a list of them) with every ``blackex`` command naming ``-p <profile>``: a step
+    the engine prints for this home must not act on another one (a sticky ``blackex profile use`` choice,
     or the default home for a named profile)."""
     if not profile:
         return text
     if isinstance(text, list):
         return [qualify(t, profile) for t in text]
-    return _BARE_HERMES.sub(f"hermes -p {profile} ", text) if isinstance(text, str) else text
+    return _BARE_BLACKEX.sub(f"blackex -p {profile} ", text) if isinstance(text, str) else text
 
 
 def _plan_view(plan, profile: Optional[str]) -> dict:
-    from hermes_cli.gateway_migrate_backends_apply import plan_token
-    from hermes_cli.gateway_migrate_backends_plan import format_plan
+    from blackex_cli.gateway_migrate_backends_apply import plan_token
+    from blackex_cli.gateway_migrate_backends_plan import format_plan
     shown = copy.copy(plan)  # the text is formatted from the sanitized URL, never the configured one
     shown.public_url = _strip_userinfo(plan.public_url)
     raw = shown.to_dict()
@@ -263,7 +263,7 @@ def _log_path(home: Path) -> Path:
 
 
 def _log_tail(home: Path) -> list[str]:
-    from hermes_cli.web_routers.actions import _tail_lines
+    from blackex_cli.web_routers.actions import _tail_lines
     return _tail_lines(_log_path(home), _LOG_TAIL_LINES)
 
 
@@ -300,9 +300,9 @@ def _run_view(host, profile: Optional[str]) -> dict:
     pid + start-time check) and ``reason`` (a failed or rolled-back run: why, without the rollback suffix),
     all from one read of the manifest and the refusal record and one liveness check. Manual steps name
     the profile."""
-    from hermes_cli.gateway_migrate_backends_apply import (
+    from blackex_cli.gateway_migrate_backends_apply import (
         _in_progress, read_manifest, status_payload, status_payload_from, unreadable_manifest)
-    from hermes_cli.gateway_migrate_backends_detach import read_refusal, refusal_status
+    from blackex_cli.gateway_migrate_backends_detach import read_refusal, refusal_status
     if unreadable_manifest(host.home) is not None:
         return {**status_payload(host), "reason": None}  # the engine's own "cannot be trusted" status
     m, refusal = read_manifest(host.home), read_refusal(host.home)
@@ -323,7 +323,7 @@ def _run_view(host, profile: Optional[str]) -> dict:
 
 
 def _status_view(host, target: Target, request: Request) -> dict:
-    from hermes_cli.web_server_surface import surface
+    from blackex_cli.web_server_surface import surface
     return {**_run_view(host, target.profile), "log_tail": _log_tail(host.home), "launcher": _launcher(host.home),
             "served_by": surface(request.app.state), "now": time.time(), "profile": target.profile,
             "commands": target.commands()}
@@ -348,8 +348,8 @@ def _unfinished(host, target: Target) -> Optional[JSONResponse]:
     the CLI runs it in the foreground, and it may restart the process answering this request). First of
     all, 409 for a profile a plugin runs elsewhere: no move or undo is started for it, and no command
     that would roll one back is named."""
-    from hermes_cli.gateway_migrate_backends_apply import _in_progress, read_manifest, unreadable_manifest
-    from hermes_cli.profiles_run_elsewhere import run_elsewhere_refusal
+    from blackex_cli.gateway_migrate_backends_apply import _in_progress, read_manifest, unreadable_manifest
+    from blackex_cli.profiles_run_elsewhere import run_elsewhere_refusal
     if (elsewhere := run_elsewhere_refusal(host.home)) is not None:
         return _refuse(host, 409, "blocked", "Nothing was started.", blockers=[f"{elsewhere} Nothing changed."])
     if (problem := unreadable_manifest(host.home)) is not None:
@@ -373,7 +373,7 @@ def _asserted_address(body: ApplyBody):
                             "The Webapp always takes the old backend's address.")
     if body.address is None:
         return None
-    from hermes_cli.gateway_migrate_backends_plan import parse_address
+    from blackex_cli.gateway_migrate_backends_plan import parse_address
     parsed = parse_address(body.address)
     if parsed is None:
         raise HTTPException(status_code=400, detail="address must be HOST:PORT")
@@ -402,7 +402,7 @@ class _Detached:
 def _manual_gateway_blockers(host, plan) -> None:
     """The engine's gateway service refusals for a manual-only plan: its steps are withheld while one
     stands, as the automatic path refuses."""
-    from hermes_cli.gateway_migrate_backends_apply import _gateway_service_blockers
+    from blackex_cli.gateway_migrate_backends_apply import _gateway_service_blockers
     _gateway_service_blockers(host, plan)
     if plan.blockers:
         plan.unsupported = [(item, why, []) for item, why, _steps in plan.unsupported]
@@ -411,8 +411,8 @@ def _manual_gateway_blockers(host, plan) -> None:
 def _build_plan(host, body: ApplyBody):
     """The plan the button's run would follow, as ``--apply --dry-run`` reports it (with the apply path's
     own refusals), for a run started with ``--detach``."""
-    from hermes_cli.gateway_migrate_backends_apply import _owner_blockers, read_manifest
-    from hermes_cli.gateway_migrate_backends_plan import BackendPlan, _own_cgroup_inside, build_plan
+    from blackex_cli.gateway_migrate_backends_apply import _owner_blockers, read_manifest
+    from blackex_cli.gateway_migrate_backends_plan import BackendPlan, _own_cgroup_inside, build_plan
     m = read_manifest(host.home)
     if m is not None and m.get("state") == "done":
         return BackendPlan(home=str(host.home))  # already migrated: a retired unit is never offered again
@@ -484,12 +484,12 @@ def _launcher_busy(home: Path) -> bool:
 
 
 def _spawn(argv: list[str], target: Target, output):
-    """``hermes [-p <profile>] <argv>`` for the target's home: ``-p`` pins the child's home even where a sticky
-    ``hermes profile use`` choice would re-home a bare ``HERMES_HOME`` (the default home), and gives a named
+    """``blackex [-p <profile>] <argv>`` for the target's home: ``-p`` pins the child's home even where a sticky
+    ``blackex profile use`` choice would re-home a bare ``BLACKEX_HOME`` (the default home), and gives a named
     profile the scrubbed environment every other profile action gets."""
-    from hermes_cli.web_server_gateway import _spawn_hermes_action
+    from blackex_cli.web_server_gateway import _spawn_blackex_action
     selector = ["-p", target.profile] if target.profile else []
-    proc = _spawn_hermes_action(selector + argv, ACTION_NAME, env_overrides={"HERMES_HOME": str(target.home)},
+    proc = _spawn_blackex_action(selector + argv, ACTION_NAME, env_overrides={"BLACKEX_HOME": str(target.home)},
                                 output=output)
     with _LAUNCHERS_LOCK:
         _LAUNCHERS[str(target.home)] = proc
@@ -543,7 +543,7 @@ def _launch(argv: list[str], target: Target) -> Launch:
     The race between two clicks is decided by that kernel lock in the background runs, not here, so two
     requests (to this process or to another server of this home) can never both start a migration."""
     import subprocess
-    from hermes_cli.gateway_migrate_backends_lock import ACK_WAIT_SECONDS
+    from blackex_cli.gateway_migrate_backends_lock import ACK_WAIT_SECONDS
     import tempfile
     # The launcher's output goes to an anonymous file only this request holds (no name in any home, where
     # the Files browser could read it; on Windows a delete-on-close file in the system temp directory).
@@ -568,7 +568,7 @@ def _launch(argv: list[str], target: Target) -> Launch:
 def _launched(host, target: Target, launch: Launch, what: str, **started: Any) -> JSONResponse:
     """The answer for a launch: 200 started, 202 unconfirmed (look at the status: never "did not start"),
     409 another run holds the lock."""
-    from hermes_cli.gateway_migrate_backends_lock import busy_message
+    from blackex_cli.gateway_migrate_backends_lock import busy_message
     if launch.outcome == "busy":
         return _already_running(host, target, f"A {what} is already running for this home.",
                                 detail=busy_message(Path(host.home)))
@@ -607,7 +607,7 @@ async def backend_migration_plan(address: Optional[str] = None, keep_webapp_addr
 
 @router.post("/api/gateway/migrate/backends/apply")
 async def backend_migration_apply(body: Optional[ApplyBody] = None, profile: Optional[str] = None):
-    """Start ``hermes [-p <profile>] gateway migrate --backends --apply --yes --detach --json``; refused
+    """Start ``blackex [-p <profile>] gateway migrate --backends --apply --yes --detach --json``; refused
     (nothing started) when the plan is blocked, unsupported or empty, differs from the confirmed one
     (``expect``), or a run is live or unfinished."""
     body = body or ApplyBody()
@@ -626,7 +626,7 @@ async def backend_migration_apply(body: Optional[ApplyBody] = None, profile: Opt
     if asserted and asserted != (plan.old_host, plan.old_port):
         return _plan_changed(host, view)
     if plan.nothing_to_do:
-        return _refuse(host, 409, "nothing_to_do", "No older Hermes server serves this home: nothing to move.")
+        return _refuse(host, 409, "nothing_to_do", "No older Blackex server serves this home: nothing to move.")
     if body.expect is not None and view[TOKEN_KEY] != body.expect:
         return _plan_changed(host, view)
     if asserted and not body.expect:  # carry a cached UI's address assertion through the worker's lock
@@ -657,12 +657,12 @@ RESTORE_ARGV = ["gateway", "migrate", "--backends", "--restore", "--yes", "--det
 
 @router.post("/api/gateway/migrate/backends/restore")
 async def backend_migration_restore(profile: Optional[str] = None):
-    """Start ``hermes [-p <profile>] gateway migrate --backends --restore --yes --detach --json`` (undo a
+    """Start ``blackex [-p <profile>] gateway migrate --backends --restore --yes --detach --json`` (undo a
     finished move).
 
     The restore stops the gateway, which on the Webapp's listener is the process answering this request:
     ``--detach`` runs it as its own transient unit / session, so it outlives that process."""
-    from hermes_cli.gateway_migrate_backends_apply import read_manifest
+    from blackex_cli.gateway_migrate_backends_apply import read_manifest
     try:
         target = await _target(profile)
     except UnknownProfile as exc:

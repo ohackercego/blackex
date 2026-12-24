@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
 
-from hermes_cli.config_migrations_browser import migrate_to_52
+from blackex_cli.config_migrations_browser import migrate_to_52
 
 logger = logging.getLogger(__name__)
 
@@ -111,21 +111,21 @@ def _apply_clear_env(effect: ClearEnv) -> None:
 
 
 def _apply_make_dir(effect: MakeDir, results: dict[str, Any]) -> None:
-    from hermes_constants import mkdir_under_hermes_home
+    from blackex_constants import mkdir_under_blackex_home
 
-    target = _cfg().get_hermes_home().joinpath(*effect.parts)
+    target = _cfg().get_blackex_home().joinpath(*effect.parts)
     try:
-        mkdir_under_hermes_home(target)
+        mkdir_under_blackex_home(target)
     except OSError as exc:
         results.setdefault("warnings", []).append(effect.warning_template.format(path=target, error=exc))
 
 
 def _apply_strip_soul_protocol(effect: StripSoulProtocol, results: dict[str, Any]) -> None:
-    from bots.roster_probe import _PROTOCOL_HEADING, _hermes_root, _roster, strip_legacy_protocol
-    from hermes_constants import get_hermes_home
+    from bots.roster_probe import _PROTOCOL_HEADING, _blackex_root, _roster, strip_legacy_protocol
+    from blackex_constants import get_blackex_home
 
     cleaned: list[str] = []
-    for name, profile_dir in _roster(_hermes_root(get_hermes_home())):
+    for name, profile_dir in _roster(_blackex_root(get_blackex_home())):
         soul = profile_dir / "SOUL.md"
         try:
             text = soul.read_text(encoding="utf-8-sig") if soul.is_file() else ""
@@ -191,19 +191,19 @@ def _local_files_allowed() -> bool:
 
 def support_floor_message() -> str:
     """Human-facing explanation shown when a config is below the floor."""
-    from hermes_constants import display_hermes_home
+    from blackex_constants import display_blackex_home
 
     return (
         f"This config predates version {SUPPORT_FLOOR_VERSION} (~2 years old) "
         "and can no longer be auto-migrated. Back up "
-        f"{display_hermes_home()}/config.yaml and run `hermes setup` to "
+        f"{display_blackex_home()}/config.yaml and run `blackex setup` to "
         f"regenerate, or manually set _config_version: {SUPPORT_FLOOR_VERSION} "
         "after reviewing the changelog.")
 
 
 def _cfg():
-    """Return the live ``hermes_cli.config`` module (lazy, cycle-free, monkeypatch-friendly)."""
-    from hermes_cli import config
+    """Return the live ``blackex_cli.config`` module (lazy, cycle-free, monkeypatch-friendly)."""
+    from blackex_cli import config
 
     return config
 
@@ -236,7 +236,7 @@ def _print(*args: Any, sep: str = " ") -> None:
 
 
 def _effects_need_writable_home(effects: Iterable[QueuedEffect]) -> bool:
-    """Whether any queued effect touches files under HERMES_HOME (``PrintNotice`` is stdout-only)."""
+    """Whether any queued effect touches files under BLACKEX_HOME (``PrintNotice`` is stdout-only)."""
     return any(not isinstance(unwrap_migration_effect(eff), PrintNotice) for eff in effects)
 
 
@@ -510,11 +510,11 @@ def _migrate_to_17(config: dict[str, Any], results: dict[str, Any], quiet: bool)
 
 
 def _installed_user_plugins(disabled: set) -> list[str]:
-    """Names of plugins under ``$HERMES_HOME/plugins/`` with a manifest, minus *disabled*."""
+    """Names of plugins under ``$BLACKEX_HOME/plugins/`` with a manifest, minus *disabled*."""
     _c = _cfg()
     found: list[str] = []
     try:
-        user_plugins_dir = _c.get_hermes_home() / "plugins"
+        user_plugins_dir = _c.get_blackex_home() / "plugins"
         if user_plugins_dir.is_dir():
             for child in sorted(user_plugins_dir.iterdir()):
                 if not child.is_dir():
@@ -552,14 +552,14 @@ def _migrate_to_21(config: dict[str, Any], results: dict[str, Any], quiet: bool)
         f"{len(grandfathered)} existing plugin(s) into plugins.enabled"
         if grandfathered else
         "  ✓ Plugins now opt-in: no existing plugins to grandfather. "
-        "Use `hermes plugins enable <name>` to activate.")
+        "Use `blackex plugins enable <name>` to activate.")
     _record(results, quiet,
         f"plugins.enabled (opt-in allow-list, {len(grandfathered)} grandfathered)", message)
 
 
 def _migrate_to_23(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
     # 22 → 23: seed curator defaults + create logs/curator/. Older configs never wrote the curator
-    # section; deep-merge made it work but users could not see/edit it and `hermes curator status`
+    # section; deep-merge made it work but users could not see/edit it and `blackex curator status`
     # had no stable logs dir. Only keys the user hasn't set are written.
     _c = _cfg()
     DEFAULT_CONFIG = _c.DEFAULT_CONFIG
@@ -595,7 +595,7 @@ def _migrate_to_23(config: dict[str, Any], results: dict[str, Any], quiet: bool)
             if not quiet:
                 _print(
                     f"  ✓ {'Curator' if label == 'curator' else label} settings now available "
-                    f"({', '.join(added)}) — edit via `hermes config set`")
+                    f"({', '.join(added)}) — edit via `blackex config set`")
 
 
 def _migrate_to_29(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
@@ -657,7 +657,7 @@ def _migrate_to_34(config: dict[str, Any], results: dict[str, Any], quiet: bool)
     # once display.personality became authoritative, stale names resurrected personalities users
     # had turned off. Reset display.personality → "" and scrub agent.system_prompt ONLY when it
     # verbatim-equals a known personality's rendered text; any other text is user-owned.
-    from hermes_cli.personality import (
+    from blackex_cli.personality import (
         available_personalities, normalize_personality_name, prompt_text, render_personality_prompt)
 
     touched = False
@@ -706,7 +706,7 @@ def _migrate_to_34(config: dict[str, Any], results: dict[str, Any], quiet: bool)
 def _migrate_to_38(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
     # 37 → 38: the bundled observability/nemo_relay plugin was removed (Relay lifecycle moved
     # into the agent core); drop it from plugins.enabled.
-    from hermes_cli.relay_plugin_cutover import legacy_relay_plugin_keys
+    from blackex_cli.relay_plugin_cutover import legacy_relay_plugin_keys
 
     plugins = config.get("plugins")
     if not isinstance(plugins, dict):
@@ -722,7 +722,7 @@ def _migrate_to_38(config: dict[str, Any], results: dict[str, Any], quiet: bool)
     message = (
         "Removed legacy Relay plugin from plugins.enabled: "
         f"{', '.join(removed)}. Configure a standard user or system Relay plugins.toml, or use "
-        "HERMES_NEMO_RELAY_PLUGINS_TOML for an explicit user-file override.")
+        "BLACKEX_NEMO_RELAY_PLUGINS_TOML for an explicit user-file override.")
     results["warnings"].append(message)
     if not quiet:
         _print(f"  ⚠ {message}")
@@ -746,7 +746,7 @@ def _migrate_to_39(config: dict[str, Any], results: dict[str, Any], quiet: bool)
         _record(results, quiet,
             "removed retired 'bfl' toolset from saved toolset lists",
             "  ✓ Removed the retired BFL FLUX 3 toolset from saved toolset "
-            "lists — video generation now lives under `hermes tools` → "
+            "lists — video generation now lives under `blackex tools` → "
             "Video Generation (Nous Subscription or FAL).")
 
 
@@ -766,7 +766,7 @@ def _migrate_to_45(config: dict[str, Any], results: dict[str, Any], quiet: bool)
     # resolver subtracts that list last, so the append would have no effect).
     from agent.skill_utils import parse_config_string_list
     from tools.toolsets import _configurable_keys, _get_plugin_toolset_keys
-    from hermes_cli.toolset_scope import toolset_allowed_for_platform
+    from blackex_cli.toolset_scope import toolset_allowed_for_platform
 
     saved = config.get("platform_toolsets")
     if not isinstance(saved, dict):
@@ -782,7 +782,7 @@ def _migrate_to_45(config: dict[str, Any], results: dict[str, Any], quiet: bool)
             continue
         if not toolset_allowed_for_platform("connections", platform):
             continue
-        # A composite like [hermes-cli] already inherits every core tool at read time.
+        # A composite like [blackex-cli] already inherits every core tool at read time.
         if not any(str(ts) in explicit_keys for ts in toolsets):
             continue
         offered = known.get(platform)
@@ -801,14 +801,14 @@ def _migrate_to_45(config: dict[str, Any], results: dict[str, Any], quiet: bool)
     _record(results, quiet,
         f"enabled the connections toolset for {platforms}",
         f"  ✓ Enabled the Connections toolset (Gmail, Linear, Notion, local MCP servers) for {platforms}. "
-        "Uncheck Connections in `hermes tools` to turn it off.")
+        "Uncheck Connections in `blackex tools` to turn it off.")
 
 
 def _migrate_to_46(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
     # 45 → 46: the profile editor used to switch an MCP server off with `disabled: true`, a key no
     # runtime reader consults, so the server kept running. Carry that choice over to `enabled:
     # false` (the key every reader uses) and drop `disabled`, so the editor and runtime agree.
-    # `disabled: true` wins over an explicit `enabled: true`: `hermes mcp add` writes that, and the
+    # `disabled: true` wins over an explicit `enabled: true`: `blackex mcp add` writes that, and the
     # old editor only added `disabled`, so letting `enabled` win would skip nearly every server.
     from tools.mcp.models import _parse_boolish
 
@@ -829,13 +829,13 @@ def _migrate_to_46(config: dict[str, Any], results: dict[str, Any], quiet: bool)
 
 
 def _migrate_to_48(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
-    # 47 → 48: the container sandbox default gains a display stack (nousresearch/hermes-sandbox:
+    # 47 → 48: the container sandbox default gains a display stack (nousresearch/blackex-sandbox:
     # desktop) so Bot Screen / computer_use / the browser run inside the sandbox. A saved value
     # still equal to the OLD default is the template copied, not a choice: the key is DROPPED so
     # the file follows the default. It is not rewritten to the new image, because a written image
     # is a pin and a pin recreates a persisted Docker container without asking; unpinned, the
     # runtime keeps an existing sandbox and the CLI / Screen pane ask first. A pinned image stays.
-    from hermes_cli.config_defaults import DEFAULT_SANDBOX_IMAGE, LEGACY_SANDBOX_IMAGES
+    from blackex_cli.config_defaults import DEFAULT_SANDBOX_IMAGE, LEGACY_SANDBOX_IMAGES
     _rewrite_stale_defaults(config, results, quiet, section="terminal", rows=[
         (key, old, None, f"terminal.{key} unset (follows the default, {DEFAULT_SANDBOX_IMAGE})",
          f"  ✓ terminal.{key}: was the old default; now follows the default sandbox image ({DEFAULT_SANDBOX_IMAGE})")
@@ -860,7 +860,7 @@ def _migrate_to_49(config: dict[str, Any], results: dict[str, Any], quiet: bool)
     # not a choice, so both are dropped and fresh sandboxes follow terminal.vercel_image. A runtime
     # the user chose (node22, python3.13) stays and keeps overriding the image, as before. Persisted
     # sandboxes are unaffected either way: a snapshot restore never sends a runtime or an image.
-    from hermes_cli.config_defaults import DEFAULT_VERCEL_IMAGE, LEGACY_VERCEL_RUNTIME
+    from blackex_cli.config_defaults import DEFAULT_VERCEL_IMAGE, LEGACY_VERCEL_RUNTIME
     _rewrite_stale_default(
         section="terminal", key="vercel_runtime", old=LEGACY_VERCEL_RUNTIME, new=None,
         added=f"terminal.vercel_runtime unset (fresh sandboxes use terminal.vercel_image, {DEFAULT_VERCEL_IMAGE})",
@@ -886,7 +886,7 @@ _migrate_to_44 = functools.partial(_rewrite_stale_defaults, section="curator", r
      "  ✓ curator.stale_after_days 30→14 — unused skills are flagged stale after two weeks."),
     ("archive_after_days", 90, 30, "curator.archive_after_days=30 (was: 90)", (
         "  ✓ curator.archive_after_days 90→30 — skills unused for a month are archived to skills/.archive/ "
-        "(recoverable with `hermes curator restore`). Set it back to 90 to keep the old window.")),
+        "(recoverable with `blackex curator restore`). Set it back to 90 to keep the old window.")),
 ))
 
 
@@ -894,7 +894,7 @@ _RETIRED_TIRITH_KEYS = ("tirith_enabled", "tirith_path", "tirith_timeout", "tiri
 
 
 def _migrate_to_50(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
-    # 49 → 50: the bundled tirith scanner left Hermes. Nothing reads its keys now, so they are
+    # 49 → 50: the bundled tirith scanner left Blackex. Nothing reads its keys now, so they are
     # dropped; nothing replaces them.
     security = config.get("security")
     if not isinstance(security, dict):
@@ -905,11 +905,11 @@ def _migrate_to_50(config: dict[str, Any], results: dict[str, Any], quiet: bool)
     for key in present:
         del security[key]
     _record(results, quiet, "removed security.tirith_* (scanner no longer bundled)",
-            "  ✓ Removed security.tirith_* — the tirith scanner is no longer bundled with Hermes.")
+            "  ✓ Removed security.tirith_* — the tirith scanner is no longer bundled with Blackex.")
 
 
 #: The line cli-config.yaml.example seeded (9e6f34a76e24) into every installer/Docker config. Its
-#: trailing comment intact with the value is the only byte-level proof Hermes wrote a "5m": the
+#: trailing comment intact with the value is the only byte-level proof Blackex wrote a "5m": the
 #: pre-c717be8ded71 migrations and pre-98488c4be49e save_config wrote the same bare value a user
 #: types to pin the tier, so a bare "5m" is kept.
 _TEMPLATE_CACHE_TTL_LINE = re.compile(
@@ -943,7 +943,7 @@ def _prompt_caching_child_lines(text: str) -> list[str]:
 
 def _migrate_to_54(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
     # 53 → 54: prompt_caching.cache_ttl defaults to "auto" (1h for human-paced sessions, 5m for
-    # machine-paced ones). A "5m" still on the template's seeded line is Hermes' copy, not a choice,
+    # machine-paced ones). A "5m" still on the template's seeded line is Blackex' copy, not a choice,
     # and is dropped; any other "5m" may be the user's pin and stays (with a notice).
     section = config.get("prompt_caching")
     if not isinstance(section, dict) or section.get("cache_ttl") != "5m":
@@ -955,7 +955,7 @@ def _migrate_to_54(config: dict[str, Any], results: dict[str, Any], quiet: bool)
             _TEMPLATE_CACHE_TTL_LINE.fullmatch(line) for line in _prompt_caching_child_lines(raw_text)
         )
     else:
-        from hermes_cli.config_backend import supports_file_tooling
+        from blackex_cli.config_backend import supports_file_tooling
 
         path = _cfg().get_config_path()
         # The proof is the template's comment bytes, which only an installer-seeded LOCAL file carries; a
@@ -975,16 +975,16 @@ def _migrate_to_54(config: dict[str, Any], results: dict[str, Any], quiet: bool)
 
 
 def _migrate_to_55(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
-    # 54 → 55: the Hermes Labs platforms leaving core in this release (every LEFT_CORE row with left_at=55).
+    # 54 → 55: the Blackex Labs platforms leaving core in this release (every LEFT_CORE row with left_at=55).
     # A home that ran one is recorded from its pre-v55 files, so its left-core row installs the plugin once; a
     # home from v55 on that sets one up is told the install command instead (Labs code is installed only when
     # asked). One step for all of them: each further Labs platform move adds its row here, not a new step.
     from pathlib import Path
 
-    from hermes_cli.left_core_migration import record_core_use
-    from hermes_constants import get_hermes_home
+    from blackex_cli.left_core_migration import record_core_use
+    from blackex_constants import get_blackex_home
 
-    if record_core_use(Path(get_hermes_home()), config, 55):
+    if record_core_use(Path(get_blackex_home()), config, 55):
         _keep()
 
 
@@ -996,10 +996,10 @@ _MOA_CODEX_REPLACEMENT = "gpt-6.1-sol"
 def _migrate_to_56(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
     # 55 → 56: the default MoA preset's Codex advisor was gpt-5.5, which Codex with ChatGPT sign-in
     # retired on 2026-10-14 (HTTP 400 on every fan-out). The MoA editors save the whole preset map,
-    # so Hermes' copy sits in config.yaml files where it reads as a choice. A Codex slot naming it is
+    # so Blackex' copy sits in config.yaml files where it reads as a choice. A Codex slot naming it is
     # dead whoever wrote it, so it moves to OpenAI's named replacement; every other slot is kept.
-    from hermes_cli.model_retirement import model_retirement
-    from hermes_cli.moa_config import _reference_slots
+    from blackex_cli.model_retirement import model_retirement
+    from blackex_cli.moa_config import _reference_slots
 
     moa = _dict_at(config, "moa")
     moved: list[str] = []
@@ -1022,7 +1022,7 @@ def _migrate_to_56(config: dict[str, Any], results: dict[str, Any], quiet: bool)
                 f"moa.presets reference openai-codex:{_MOA_CODEX_REPLACEMENT} ({', '.join(dict.fromkeys(moved))})",
                 f"  ✓ MoA preset(s) {', '.join(dict.fromkeys(moved))}: the openai-codex {_RETIRED_MOA_CODEX_DEFAULT} "
                 f"advisor (retired from Codex with ChatGPT sign-in) now uses {_MOA_CODEX_REPLACEMENT}. "
-                "On Free/Go plans pick gpt-6-luna with `hermes moa configure`.")
+                "On Free/Go plans pick gpt-6-luna with `blackex moa configure`.")
 
 
 def disable_suspicious_mcp_servers(config: dict[str, Any], results: dict[str, Any], quiet: bool,
@@ -1043,7 +1043,7 @@ def _disable_suspicious_mcp_servers(config: dict[str, Any], results: dict[str, A
     if not isinstance(raw_mcp_servers, dict):
         return
     try:
-        from hermes_cli.mcp_security import validate_mcp_server_entry
+        from blackex_cli.mcp_security import validate_mcp_server_entry
     except Exception:
         logger.debug("MCP server check skipped: mcp_security did not import", exc_info=True)
         return
@@ -1106,9 +1106,9 @@ def _migrate_to_61(config: dict[str, Any], results: dict[str, Any], quiet: bool)
 
 _LSP_DEFAULTS = (
     ("enabled", True, False, "disabled automatic language servers",
-     "  ✓ Background language servers are off. To opt back in: hermes config set lsp.enabled true"),
+     "  ✓ Background language servers are off. To opt back in: blackex config set lsp.enabled true"),
     ("install_strategy", "auto", "manual", "changed lsp.install_strategy to manual",
-     "  ✓ Language server downloads are manual. To restore: hermes config set lsp.install_strategy auto"),
+     "  ✓ Language server downloads are manual. To restore: blackex config set lsp.install_strategy auto"),
 )
 
 
@@ -1240,7 +1240,7 @@ MIGRATIONS: tuple[tuple[int, Callable[[dict[str, Any], dict[str, Any], bool], No
     (49, _migrate_to_49),
     # 49 → 50: security.tirith_* dropped; the bundled scanner is gone (see _migrate_to_50).
     (50, _migrate_to_50),
-    # 50 → 51: cron.bot_chat_delivery_timeout_seconds is gone with the local `hermes chat`
+    # 50 → 51: cron.bot_chat_delivery_timeout_seconds is gone with the local `blackex chat`
     # fallback lane it bounded. Bot Chat deliveries are admitted to the running gateway and
     # settle on its durable receipt; there is no cron-side turn left to time out.
     (51, functools.partial(
@@ -1293,7 +1293,7 @@ MIGRATIONS: tuple[tuple[int, Callable[[dict[str, Any], dict[str, Any], bool], No
 #: ``_config_version`` is current-schema content that was never stamped (installers seed it from
 #: cli-config.yaml.example; targeted writers never stamp), so it gets only these: every other step
 #: decides by a value or an absence that, in such a file, is the user's own choice. v13 is left
-#: out: it clears OPENAI_MODEL from .env, a generic name Hermes never reads but the user's tools may.
+#: out: it clears OPENAI_MODEL from .env, a generic name Blackex never reads but the user's tools may.
 #: v41 is left out too: it rewrites profile SOUL.md on a heading match, an artifact whose
 #: provenance the config stamp says nothing about. v56 is in: a retired model id is dead whoever
 #: wrote it. v58 is in: an unset voice_chat_mode in an existing file was chained voice, and keeping
@@ -1364,7 +1364,7 @@ def _execute_migration_pass(
     check_mcp: bool = True, inputs: Optional[MigrationInputs] = None,
 ) -> tuple[dict[str, Any], Optional[int], Optional[str]]:
     """Shared pass engine for :func:`plan_migrations` and ``migrate_config``."""
-    from hermes_cli.config_version_stamp import newer_stamp_message
+    from blackex_cli.config_version_stamp import newer_stamp_message
 
     unreadable = read_error is not None
     floor_refused = has_explicit_version and current_ver < SUPPORT_FLOOR_VERSION and current_ver < latest_ver
@@ -1474,7 +1474,7 @@ def run_migrations(
                 results.clear()
                 results.update(before_results)
                 warning = (f"config migration to v{target_ver} failed: {exc}. It and the steps after "
-                           "it run again on the next start (`hermes doctor` shows it)")
+                           "it run again on the next start (`blackex doctor` shows it)")
                 results.setdefault("warnings", []).append(warning)
                 logger.warning("%s", warning, exc_info=True)
                 if not quiet:

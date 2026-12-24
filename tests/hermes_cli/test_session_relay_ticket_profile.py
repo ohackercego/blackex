@@ -1,7 +1,7 @@
-"""Profile-scoped Webapp gateway tickets relayed through ``SessionRelay`` on standalone ``hermes serve``.
+"""Profile-scoped Webapp gateway tickets relayed through ``SessionRelay`` on standalone ``blackex serve``.
 
 ``POST /api/webapp/socket-ticket?socket=gateway&profile=<name>`` stamps ``profile_home`` onto the
-ticket on standalone ``hermes serve`` as well as on a composed gateway. On ``/api/ws``, ``chat_ws``
+ticket on standalone ``blackex serve`` as well as on a composed gateway. On ``/api/ws``, ``chat_ws``
 must hand that socket to ``SessionRelay`` so it dials the ticket's profile home (and refuses a
 conflicting ``?profile=`` query param with 4403), rather than closing unconditionally with 1013.
 """
@@ -18,10 +18,10 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from websockets.sync.server import serve
 
-from hermes_cli import web_server_session_relay as relay_mod
+from blackex_cli import web_server_session_relay as relay_mod
 
 _TOKEN = "c" * 43
-_HEADERS = {"X-Hermes-Session-Token": _TOKEN}
+_HEADERS = {"X-Blackex-Session-Token": _TOKEN}
 
 
 def _ws_headers() -> dict[str, str]:
@@ -53,11 +53,11 @@ class _EchoGateway:
 
 @pytest.fixture
 def relayed_webapp(monkeypatch, tmp_path):
-    from hermes_cli import mcp_startup
-    from hermes_cli import web_server as server
+    from blackex_cli import mcp_startup
+    from blackex_cli import web_server as server
     from websockets.asyncio.client import connect
 
-    launch = tmp_path / ".hermes"
+    launch = tmp_path / ".blackex"
     beta = launch / "profiles" / "beta"
     beta.mkdir(parents=True)
     for home in (launch, beta):
@@ -65,7 +65,7 @@ def relayed_webapp(monkeypatch, tmp_path):
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_HOME", str(launch))
+    monkeypatch.setenv("BLACKEX_HOME", str(launch))
     monkeypatch.setattr(server.app.state, "session_authority", None, raising=False)
     monkeypatch.setattr(server.app.state, "ui_surface", "webapp", raising=False)
     monkeypatch.setattr(server.app.state, "auth_required", False, raising=False)
@@ -131,14 +131,14 @@ def test_beta_profile_ticket_connects_through_relay_and_dials_beta_home(relayed_
 
 def test_beta_profile_subprotocol_ticket_dials_beta_home(relayed_webapp):
     ticket = _mint_gateway_ticket(relayed_webapp.client, "beta")
-    subprotocols = ["hermes-gateway-v1", f"hermes-gateway-ticket.{ticket}"]
+    subprotocols = ["blackex-gateway-v1", f"blackex-gateway-ticket.{ticket}"]
 
     with relayed_webapp.client.websocket_connect(
         "/api/ws?native_dial=browser",
         headers=_ws_headers(),
         subprotocols=subprotocols,
     ) as ws:
-        assert ws.accepted_subprotocol == "hermes-gateway-v1"
+        assert ws.accepted_subprotocol == "blackex-gateway-v1"
         ready = ws.receive_json()
         assert ready["params"]["type"] == "gateway.ready"
 
@@ -197,8 +197,8 @@ class TestAttachOnlyTicketFallback:
 
     @pytest.fixture
     def attach_only(self, relayed_webapp, monkeypatch):
-        from hermes_cli import gateway_runtime
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli import gateway_runtime
+        from blackex_cli.gateway_runtime import GatewayDiscovery
 
         monkeypatch.setattr(relay_mod, "_SETTLE_S", 0.0)
         monkeypatch.setattr(relay_mod, "attach_only_reason", lambda home=None: "windows_service_session")
@@ -257,7 +257,7 @@ class TestAttachOnlyTicketFallback:
 
 @pytest.fixture
 def symlinked_beta(relayed_webapp, tmp_path):
-    """``profiles/beta`` is a symlink to a directory outside the Hermes root."""
+    """``profiles/beta`` is a symlink to a directory outside the Blackex root."""
     import shutil
 
     beta = relayed_webapp.homes["beta"]
@@ -274,7 +274,7 @@ def symlinked_beta(relayed_webapp, tmp_path):
 @pytest.mark.parametrize("ws_query", ["?profile=beta", ""])
 def test_symlinked_profile_ticket_dials_original_profile_path_not_link_target(symlinked_beta, ws_query):
     """The gateway is dialed with the ticket's own path so run-elsewhere markers are checked
-    against the Hermes root it lives under; ``.resolve()`` is for comparisons only."""
+    against the Blackex root it lives under; ``.resolve()`` is for comparisons only."""
     ticket = _mint_gateway_ticket(symlinked_beta.client, "beta")
     sep = "&" if ws_query else "?"
 

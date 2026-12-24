@@ -5,7 +5,7 @@ ERROR_PACKAGES_IN_USE (0x80073D02) while a process from the old package's folder
 desktop app starts its gateway with ``gateway ensure`` from the payload inside the package, and that
 gateway outlives the app by design, so an in-app update could never finish while it ran.
 
-This sends each such gateway the same ``pause-for-update`` request ``hermes update`` sends on
+This sends each such gateway the same ``pause-for-update`` request ``blackex update`` sends on
 Windows: restart when idle, so in-flight turns, cron runs and messaging drain instead of being
 killed, and the gateway then exits by its own graceful path. Nothing supervises a desktop-started
 gateway, so it stays down; the new version's first launch starts it again (``gateway ensure``).
@@ -15,8 +15,8 @@ gives the paused gateways their drain window, and only stops what is still runni
 
 Run with the BUNDLED payload python, by the desktop app, before it quits for the update:
 
-    python.exe -P -m hermes_cli.windows_package_update_gateways pause --owner-pid <pid> --record <file> [--wait-seconds <s>]
-    python.exe -P -m hermes_cli.windows_package_update_gateways cancel --record <file>
+    python.exe -P -m blackex_cli.windows_package_update_gateways pause --owner-pid <pid> --record <file> [--wait-seconds <s>]
+    python.exe -P -m blackex_cli.windows_package_update_gateways cancel --record <file>
 
 ``cancel`` undoes a pause when the update fails before the app quits, and starts again a gateway
 whose stop had already begun. Both print one JSON line and exit 0; a gateway that does not answer is
@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Mapping, Sequence
 
-from hermes_platform.resolver.windows_package import package_full_name, package_member
+from blackex_platform.resolver.windows_package import package_full_name, package_member
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,7 @@ class PackageGateway:
 def package_gateways(processes: Iterable, own_package: str, exe_of: Callable[[int], str | None],
                      environ: Mapping[str, str]) -> list[PackageGateway]:
     """The profile gateways whose executable lies in ``own_package``'s folder. A gateway of another
-    install (a CLI checkout sharing this Hermes home) does not hold this package and keeps running."""
+    install (a CLI checkout sharing this Blackex home) does not hold this package and keeps running."""
     selected = []
     for proc in processes:
         exe = exe_of(int(proc.pid))
@@ -187,8 +187,8 @@ def pause(owner_pid: int, record: Path, *, wait_seconds: float = 0.0) -> dict:
     the pause, and ``gateway ensure`` does not start one. The claim ends when the app quits after
     the install, or at ``cancel``.
     """
-    from hermes_cli.gateway import find_profile_gateway_processes
-    from hermes_cli.update_lock import claim_marker_for, withdraw_marker_claim
+    from blackex_cli.gateway import find_profile_gateway_processes
+    from blackex_cli.update_lock import claim_marker_for, withdraw_marker_claim
     from utils import atomic_json_write
 
     started = time.monotonic()  # the wait counts from here: Desktop's timeout covers the pauses too
@@ -232,7 +232,7 @@ def _restart_exited(pid: int, started: float | None, home: Path, *, idle_exit: b
     is another process, so the gateway has already gone.
     """
     import psutil
-    from hermes_cli.gateway_runtime import ensure_gateway_runtime
+    from blackex_cli.gateway_runtime import ensure_gateway_runtime
 
     try:
         proc = psutil.Process(pid)
@@ -261,7 +261,7 @@ def _cancel_gateway(entry: dict) -> dict | None:
 def cancel(record: Path) -> dict:
     """Let the gateways a failed update paused keep serving, and start again the ones whose stop had
     already begun. The record stays until every one is settled: it is all that names them."""
-    from hermes_cli.update_lock import marker_holds, withdraw_marker_claim
+    from blackex_cli.update_lock import marker_holds, withdraw_marker_claim
     from utils import atomic_json_write
 
     try:

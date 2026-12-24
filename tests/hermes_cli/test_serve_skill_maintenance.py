@@ -15,9 +15,9 @@ async def test_removed_sessions_keep_profile_idle_watermark(tmp_path, monkeypatc
 
     import tui_gateway.server as gateway
     from agent.curator import load_state, save_state
-    from hermes_cli.web_server_sessions import _auto_archive_ticker_loop, _skill_maintenance_idle_for
+    from blackex_cli.web_server_sessions import _auto_archive_ticker_loop, _skill_maintenance_idle_for
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     (tmp_path / "skills").mkdir()
     min_idle_s = 0.002 * 3600
@@ -61,13 +61,13 @@ async def test_removed_sessions_keep_profile_idle_watermark(tmp_path, monkeypatc
 
 @pytest.mark.asyncio
 async def test_serve_timer_runs_due_curator_once_and_honors_pause(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "skills").mkdir()
     (tmp_path / "config.yaml").write_text(
         "curator:\n  enabled: true\n  consolidate: false\n  interval_hours: 168\n"
         "  min_idle_hours: 0\n  prune_builtins: false\n", encoding="utf-8")
     from agent.curator import load_state, save_state, set_paused
-    from hermes_cli import web_server_sessions
+    from blackex_cli import web_server_sessions
 
     ticks = Queue()
     original_maintenance = web_server_sessions._maybe_run_skill_maintenance

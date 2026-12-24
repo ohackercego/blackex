@@ -2,8 +2,8 @@
 and the checks around publishing a service account's launcher.
 
 Its own module because a CLI process can hold the previous release's ``gateway_service_owner`` (the gateway
-parser imports it before ``hermes_cli.gateway``) when the checkout moves, and then import the new
-``hermes_cli.gateway``: what that module needs beyond the previous release's names comes from here, a module
+parser imports it before ``blackex_cli.gateway``) when the checkout moves, and then import the new
+``blackex_cli.gateway``: what that module needs beyond the previous release's names comes from here, a module
 no previous process has loaded. From ``gateway_service_owner`` this uses only names 0eede3c076 defines
 (``_operation``, ``foreign_service_home_account``), through whichever module the process holds.
 """
@@ -17,7 +17,7 @@ import stat
 import sys
 from pathlib import Path
 
-from hermes_cli.gateway_systemd_unit_text import (account_ids, installed_unit_account, repair_command_prefix,
+from blackex_cli.gateway_systemd_unit_text import (account_ids, installed_unit_account, repair_command_prefix,
                                                   resolved_unit_account, unit_service_user)
 
 UNKNOWN_ACCOUNT = "the unit's account"  # systemd gave no usable account: never a name to run as
@@ -28,8 +28,8 @@ _PREVIOUS_UNKNOWN = frozenset({"the service's account"})
 def write_account_here() -> str | None:
     """``gateway_service_owner.foreign_service_home_account`` for the process home, with the previous
     release's placeholder for an unknown account read as ``UNKNOWN_ACCOUNT``."""
-    from hermes_cli import gateway_service_owner as owner
-    account = owner.foreign_service_home_account(os.environ.get("HERMES_HOME", ""))
+    from blackex_cli import gateway_service_owner as owner
+    account = owner.foreign_service_home_account(os.environ.get("BLACKEX_HOME", ""))
     return UNKNOWN_ACCOUNT if account in _PREVIOUS_UNKNOWN else account
 
 
@@ -39,7 +39,7 @@ def settings_read_only() -> bool:
     holds the previous release's ``gateway_service_owner`` and its operation adopted a unit's home. That
     module judged the home by ``User=`` alone (a ``DynamicUser=`` unit read as the uid it names), so its
     answer does not confirm the account."""
-    from hermes_cli import gateway_service_owner as owner
+    from blackex_cli import gateway_service_owner as owner
     operation = owner._operation.get()
     if operation is not None and not hasattr(operation, "unit_homes") and getattr(operation, "adopted", False):
         return True
@@ -54,13 +54,13 @@ def timeout_config(read_raw_config) -> dict:
     into the home."""
     if not settings_read_only():
         return read_raw_config()
-    import hermes_yaml
-    from hermes_cli.config import get_config_path
-    from hermes_cli.config_backend import local_file_layer
+    import blackex_yaml
+    from blackex_cli.config import get_config_path
+    from blackex_cli.config_backend import local_file_layer
     backend, home = local_file_layer(get_config_path())
     try:
         data = backend.read_user_doc(home)
-    except (OSError, ValueError, hermes_yaml.YAMLError):  # absent, unreadable or unparseable: defaults apply
+    except (OSError, ValueError, blackex_yaml.YAMLError):  # absent, unreadable or unparseable: defaults apply
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -80,7 +80,7 @@ def api_server_config(load_gateway_config):
 def skips_write(what: str, instead: str, command: tuple[str, ...] = ()) -> bool:
     """True, after one note, when this process must not write *what* here. The note says *instead*
     (``{account}`` filled in) and, for a known account, the *command* to run as it."""
-    from hermes_cli import gateway_service_owner as owner
+    from blackex_cli import gateway_service_owner as owner
     operation = owner._operation.get()
     if operation is None or (account := write_account_here()) is None:
         return False
@@ -90,7 +90,7 @@ def skips_write(what: str, instead: str, command: tuple[str, ...] = ()) -> bool:
         who = f"#{account}" if account.isdigit() else account  # sudo -u reads a bare number as a name
         run = (f" To do it now, run `{shlex.join(('sudo', '-u', who, '--', *command))}`."
                if command and account != UNKNOWN_ACCOUNT else "")
-        print(f"  ⚠ Not writing {what} in {os.environ['HERMES_HOME']}, the service home of {account}. "
+        print(f"  ⚠ Not writing {what} in {os.environ['BLACKEX_HOME']}, the service home of {account}. "
               + instead.format(account=account) + run)
     return True
 
@@ -98,13 +98,13 @@ def skips_write(what: str, instead: str, command: tuple[str, ...] = ()) -> bool:
 def running_gateway_pid() -> int | None:
     """``gateway.status.get_running_pid()``, leaving a stale ``gateway.pid`` where ``skips_write``."""
     from gateway import status
-    from hermes_constants import get_process_hermes_home
+    from blackex_constants import get_process_blackex_home
     if write_account_here() is None:
         return status.get_running_pid()
     pid = status.get_running_pid(cleanup_stale=False)
-    if pid is None and (get_process_hermes_home() / "gateway.pid").exists():
+    if pid is None and (get_process_blackex_home() / "gateway.pid").exists():
         skips_write("the stale gateway.pid removal", "No step needed: {account}'s gateway replaces it when "
-                    "it starts.", ("rm", "--", str(get_process_hermes_home() / "gateway.pid")))
+                    "it starts.", ("rm", "--", str(get_process_blackex_home() / "gateway.pid")))
     return pid
 
 
@@ -125,26 +125,26 @@ def account_groups(account: str) -> set[int]:
 
 
 def launcher_root(root: Path, owner: tuple[int, str] | None) -> tuple[Path, Path] | None:
-    """The real checkout and real ``.hermes/bin`` to publish *root*'s launchers into, or None when
+    """The real checkout and real ``.blackex/bin`` to publish *root*'s launchers into, or None when
     *owner* ``(uid, name)``, another account, can change the route to either (``_checked_route``)."""
     if owner is None or owner[0] == os.geteuid():  # windows-footgun: ok — owner is set for systemd units only
-        return root.resolve(), (root / ".hermes" / "bin").resolve()
+        return root.resolve(), (root / ".blackex" / "bin").resolve()
     groups = account_groups(owner[1])
     if (real := _checked_route(root, groups, create=False)) is None:
         return None
-    out = _checked_route(real / ".hermes" / "bin", groups, create=True)
+    out = _checked_route(real / ".blackex" / "bin", groups, create=True)
     return (real, out) if out is not None else None
 
 
 def open_launcher_dirs(real: Path, out: Path, owner: tuple[int, str]) -> None:
-    """Make ``<real>/.hermes`` and *out* for *owner* ``(uid, name)``'s service to reach its launcher while
+    """Make ``<real>/.blackex`` and *out* for *owner* ``(uid, name)``'s service to reach its launcher while
     they stay this process's. A missing one is created 0700 (a umask can only narrow that, so it is never
     group- or other-writable), opened without following links, checked to be the directory just made and
     this process's, and set to 0755 on that descriptor. An existing one is never changed: when the
     account cannot search it, RuntimeError names the chmod for the class (owner, group, other) that
     applies to the account."""
     groups = account_groups(owner[1])
-    for path in dict.fromkeys((real / ".hermes", out)):
+    for path in dict.fromkeys((real / ".blackex", out)):
         try:
             os.mkdir(path, 0o700)
         except FileExistsError:
@@ -205,15 +205,15 @@ def _checked_route(path: Path, groups: set[int], *, create: bool) -> Path | None
 
 def keep_account_launcher(root: Path, account: str) -> None:
     """Name the command publishing *root*'s launcher as *account*; RuntimeError if it has none yet."""
-    from hermes_cli._launchers import _store_python, store_root
-    local = root / ".hermes" / "bin"
-    # The store the tree records, under the service's HERMES_HOME (the caller binds it), never this
-    # process's HERMES_RUNTIME_DIR.
+    from blackex_cli._launchers import _store_python, store_root
+    local = root / ".blackex" / "bin"
+    # The store the tree records, under the service's BLACKEX_HOME (the caller binds it), never this
+    # process's BLACKEX_RUNTIME_DIR.
     python = _store_python(store_root(root, honor_runtime_override=False)) or "python3"
     who = f"#{account}" if account.isdigit() else account  # sudo -u reads a bare number as a name
     command = shlex.join(("sudo", "-u", who, "--", str(python), "-I",
-                          str(root / "hermes_cli" / "_launchers.py"), str(local)))
-    if not (local / "hermes").exists():
+                          str(root / "blackex_cli" / "_launchers.py"), str(local)))
+    if not (local / "blackex").exists():
         raise RuntimeError(f"Not publishing the gateway launcher into {local}, which {account} can change. "
                            f"Run `{command}`, then retry.")
     print(f"  ⚠ Not refreshing the gateway launcher in {local}, which {account} can change. "
@@ -234,7 +234,7 @@ def refuse_unknown_unit_account(unit_path: Path) -> bool:
         return True
     print(f"✗ Not rewriting {unit_path}: its [Service] User= or DynamicUser= could not be read, so the "
           "account it runs as is "
-          f"unknown. Fix that line, or reinstall the unit for its account:\n  {prefix} hermes gateway install "
+          f"unknown. Fix that line, or reinstall the unit for its account:\n  {prefix} blackex gateway install "
           f"--system --force --run-as-user {shlex.quote(named) if named else '<account>'}")
     return True
 

@@ -1,11 +1,11 @@
-name: yantrikdb-hermes-dashboard
-repo: https://github.com/wysie/yantrikdb-hermes-dashboard
+name: yantrikdb-blackex-dashboard
+repo: https://github.com/wysie/yantrikdb-blackex-dashboard
 sha: 30e8fa249a28bef9cb38e62beaa98e38303a8961
-description: Local-only YantrikDB dashboard for Hermes Agent memory operations
+description: Local-only YantrikDB dashboard for Blackex Agent memory operations
 maintainer: wysie
 tier: community
 category: desktop
-docs_url: https://github.com/wysie/yantrikdb-hermes-dashboard#readme
+docs_url: https://github.com/wysie/yantrikdb-blackex-dashboard#readme
 capabilities:
   provides_tools: []
   provides_hooks: []

@@ -4,11 +4,11 @@ A Store install runs from a versioned folder under ``WindowsApps``. Windows runs
 for processes that carry the package's identity, and Task Scheduler and Explorer start the sign-in
 launcher without it, so a launcher that runs the bundled ``python.exe`` never starts the gateway
 (#154335). On a Store install the launcher runs the package's app execution alias instead, which
-Windows starts inside the package. Every other start (``hermes gateway start``/``restart``, an
+Windows starts inside the package. Every other start (``blackex gateway start``/``restart``, an
 ensure from the desktop app) comes from a process that already carries the identity and keeps
 running Python directly.
 
-Every package update replaces the versioned folder, and a Store install has no ``hermes update`` to
+Every package update replaces the versioned folder, and a Store install has no ``blackex update`` to
 re-render the launcher afterwards, so the launcher repair that runs on the next ensure lives here.
 """
 
@@ -21,13 +21,13 @@ import ntpath
 import os
 from pathlib import Path
 
-from hermes_cli.gateway_runtime_service_identity import (
+from blackex_cli.gateway_runtime_service_identity import (
     _vbs_identity,
     launcher_alias_guard,
     launcher_text,
     read_definition,
 )
-from hermes_platform.resolver.windows_package import (
+from blackex_platform.resolver.windows_package import (
     alias_present,
     app_execution_alias,
     package_full_name,
@@ -41,13 +41,13 @@ class AliasUnavailable(RuntimeError):
 
 
 def _w():
-    from hermes_cli import gateway_windows  # facade binding is the seam for tests
+    from blackex_cli import gateway_windows  # facade binding is the seam for tests
 
     return gateway_windows
 
 
 def _python() -> str:
-    from hermes_cli.gateway import get_python_path
+    from blackex_cli.gateway import get_python_path
 
     return get_python_path()
 
@@ -59,16 +59,16 @@ def is_packaged_program(path: str) -> bool:
 
 def _alias_name() -> str:
     """This install's CLI launcher name: the package declares one alias per payload launcher, and a
-    desktop channel build names its CLI ``hermes-<channel>`` so it never shadows a stable ``hermes``."""
+    desktop channel build names its CLI ``blackex-<channel>`` so it never shadows a stable ``blackex``."""
     pm_env = importlib.import_module("pm.environments")
     if (own_name := getattr(pm_env, "own_cli_command_name", None)) is not None:
         return own_name()
     # v0.23.6 processes cache pm.environments at boot before own_cli_command_name existed.
-    from hermes_cli._startup_fast import project_root_str
+    from blackex_cli._startup_fast import project_root_str
     try:
         return pm_env.cli_command_name(Path(project_root_str()))
     except (AttributeError, RuntimeError, ValueError, OSError):
-        return "hermes"
+        return "blackex"
 
 
 def own_alias(python_exe: str) -> str | None:
@@ -81,8 +81,8 @@ def own_alias(python_exe: str) -> str | None:
 def alias_unavailable_message() -> str:
     return (f"Windows starts this Microsoft Store install at sign-in only through its app execution alias, "
             f"and the alias is turned off. Turn on Settings > Apps > Advanced app settings > "
-            f"App execution aliases > Hermes ({_alias_name()}.exe). Until then, the gateway starts when "
-            f"you open the Hermes desktop app.")
+            f"App execution aliases > Blackex ({_alias_name()}.exe). Until then, the gateway starts when "
+            f"you open the Blackex desktop app.")
 
 
 @dataclass(frozen=True)
@@ -105,10 +105,10 @@ class LogonProgram:
 
 
 def logon_program(python_exe: str) -> LogonProgram:
-    """``python -m hermes_cli.main`` off a Store install; on one, the package's alias. Raises
+    """``python -m blackex_cli.main`` off a Store install; on one, the package's alias. Raises
     :class:`AliasUnavailable` when no alias is there: a launcher that cannot run is never written."""
     if not is_packaged_program(python_exe):
-        return LogonProgram((python_exe, "-m", "hermes_cli.main"))
+        return LogonProgram((python_exe, "-m", "blackex_cli.main"))
     alias = own_alias(python_exe)
     if alias is None or not alias_present(alias):
         raise AliasUnavailable(alias_unavailable_message())
@@ -147,7 +147,7 @@ def launcher_blocked(home: Path, task_name: str) -> bool:
 
 def autostart_problem() -> str | None:
     """Why this Store install's sign-in auto-start cannot start the gateway, or ``None`` (also off a
-    Store install). ``hermes gateway status`` prints it instead of a healthy auto-start.
+    Store install). ``blackex gateway status`` prints it instead of a healthy auto-start.
 
     Judged by the program the installed launcher runs: a script install's working launcher in the
     shared home is fine whatever this install's alias does. Without a launcher of this installer's,
@@ -157,7 +157,7 @@ def autostart_problem() -> str | None:
     if not is_packaged_program(python):
         return None
     w = _w()
-    found = _launcher_identity(w._hermes_home(), w.get_task_name())
+    found = _launcher_identity(w._blackex_home(), w.get_task_name())
     program = found[2] if found else None
     if program is not None and not _cannot_start(program):
         return None
@@ -169,7 +169,7 @@ def autostart_problem() -> str | None:
         return None
     # The alias is there, so a launcher that cannot start runs Python inside the package.
     return ("the launcher runs Python inside the app package, which Windows does not allow at sign-in. "
-            "Repair: hermes gateway install (opening the desktop app repairs it too)")
+            "Repair: blackex gateway install (opening the desktop app repairs it too)")
 
 
 def _needs_repair(program: str) -> bool:
@@ -178,7 +178,7 @@ def _needs_repair(program: str) -> bool:
     A Store install repairs only launchers that cannot start: a program inside a package never starts
     at sign-in (#154335) and a package update deletes the versioned folder it names (#150448), and
     this install's alias may be turned off. A script install sharing the home keeps its own launcher
-    for its own ``hermes update``, working or not. Elsewhere the rule is unchanged: an interpreter
+    for its own ``blackex update``, working or not. Elsewhere the rule is unchanged: an interpreter
     that no longer exists.
     """
     if is_packaged_program(_python()):
@@ -193,7 +193,7 @@ def _needs_repair(program: str) -> bool:
 def refresh_dead_launcher(home: Path, task_name: str) -> bool:
     """Re-render ``home``'s launcher when its program can never start the gateway; True if rewritten.
 
-    A Store install has no ``hermes update`` to re-render it, so ensure does. Only a launcher this
+    A Store install has no ``blackex update`` to re-render it, so ensure does. Only a launcher this
     installer wrote for ``home`` is touched, and only its files: the task and the Startup entry
     already point at them. With the alias off the launcher is left as it is: nothing could replace
     it with one that runs.
@@ -234,11 +234,11 @@ def task_launcher_script() -> Path:
 
     Normally re-rendered for this install. On a Store install, a working launcher that runs another
     install's program (a script install sharing the home) is kept as it is: automatic paths never
-    take auto-start over from it, only an explicit ``hermes gateway install`` does.
+    take auto-start over from it, only an explicit ``blackex gateway install`` does.
     """
     w = _w()
     if is_packaged_program(_python()):
-        found = _launcher_identity(w._hermes_home(), w.get_task_name())
+        found = _launcher_identity(w._blackex_home(), w.get_task_name())
         if found:
             program = found[2]
             if program and not _cannot_start(program) and not is_own_alias(program) and _exists(program):

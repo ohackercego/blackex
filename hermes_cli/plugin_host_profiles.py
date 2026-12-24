@@ -1,6 +1,6 @@
 """Model-provider plugins under ``plugins.isolation: host``.
 
-Model-provider discovery runs while ``hermes_cli.config`` / ``hermes_cli.auth`` are still importing,
+Model-provider discovery runs while ``blackex_cli.config`` / ``blackex_cli.auth`` are still importing,
 so it must not start the plugin host (building the host's environment imports those same modules).
 Profile DATA therefore comes from a one-shot, credential-free extraction
 (``plugin_host_child --extract-profiles``), cached under the profile home by the plugin's file
@@ -23,11 +23,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List
 
-from hermes_cli.plugin_host_wire import Opaque, PluginHostUnavailable, decode, signature_from
-from hermes_cli._startup_fast import project_root_str
+from blackex_cli.plugin_host_wire import Opaque, PluginHostUnavailable, decode, signature_from
+from blackex_cli._startup_fast import project_root_str
 
 if TYPE_CHECKING:
-    from hermes_cli.plugins_manifest import PluginManifest
+    from blackex_cli.plugins_manifest import PluginManifest
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +56,7 @@ def load_hosted_profiles(plugin_dir: Path, module_name: str) -> tuple[list[Any],
 
 def _loaded_manifest(plugin_dir: Path) -> PluginManifest | None:
     """The package's manifest, or None: a plugin that only calls ``register_provider`` loads without a valid one."""
-    from hermes_cli.plugin_sdk.services import model_manifest
+    from blackex_cli.plugin_sdk.services import model_manifest
     try:
         return model_manifest(plugin_dir)
     except ValueError:
@@ -67,8 +67,8 @@ def _host_address(plugin_dir: Path) -> str:
     """Where the host loads *plugin_dir* from: the profile home's own spelling resolved, so the address
     outlives a rename of the link the profile was opened by, and the plugin's path below it as installed, so
     a plugin installed as a link and then removed stays removed."""
-    from hermes_constants import get_hermes_home
-    home = get_hermes_home()
+    from blackex_constants import get_blackex_home
+    home = get_blackex_home()
     try:
         return str(Path(os.path.realpath(home)) / plugin_dir.relative_to(home))
     except ValueError:  # not under the home (a project plugin): as given
@@ -83,7 +83,7 @@ def is_hosted_profile(profile: Any) -> bool:
 def _fingerprint(plugin_dir: Path) -> str:
     digest = hashlib.sha256(f"{_CACHE_VERSION}|{sys.executable}".encode())
     try:
-        from hermes_cli import __version__
+        from blackex_cli import __version__
         digest.update(str(__version__).encode())
     except Exception:
         pass
@@ -96,10 +96,10 @@ def _fingerprint(plugin_dir: Path) -> str:
 
 
 def _cache_file(plugin_dir: Path) -> Path:
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     # Keyed by the full path too: a user and a project plugin may share a directory name.
     path_key = hashlib.sha256(str(plugin_dir.resolve()).encode("utf-8")).hexdigest()[:12]
-    return get_hermes_home() / "cache" / "plugin_host" / "model-providers" / f"{plugin_dir.name}-{path_key}.json"
+    return get_blackex_home() / "cache" / "plugin_host" / "model-providers" / f"{plugin_dir.name}-{path_key}.json"
 
 
 def forget_hosted_profiles(plugin_dir: Path) -> None:
@@ -108,7 +108,7 @@ def forget_hosted_profiles(plugin_dir: Path) -> None:
 
 
 def _cached_extraction(plugin_dir: Path, module_name: str) -> dict[str, Any]:
-    from hermes_constants import mkdir_under_hermes_home
+    from blackex_constants import mkdir_under_blackex_home
     cache = _cache_file(plugin_dir)
     fingerprint = _fingerprint(plugin_dir)
     try:
@@ -120,7 +120,7 @@ def _cached_extraction(plugin_dir: Path, module_name: str) -> dict[str, Any]:
     payload = _extract(plugin_dir, module_name)
     if not payload.get("error"):
         try:  # a cache: a deleted or renamed profile home skips it instead of coming back
-            mkdir_under_hermes_home(cache.parent)
+            mkdir_under_blackex_home(cache.parent)
         except FileNotFoundError:
             return payload
         tmp = cache.with_suffix(f".{os.getpid()}.tmp")
@@ -132,22 +132,22 @@ def _cached_extraction(plugin_dir: Path, module_name: str) -> dict[str, Any]:
 
 def _extract(plugin_dir: Path, module_name: str) -> dict[str, Any]:
     """Import the plugin in a throwaway host process with no credentials and read its profiles."""
-    from hermes_cli.plugin_isolation import HOST_PROCESS_ENV, extraction_launcher, home_moved_refusal
-    from hermes_constants import get_hermes_home
+    from blackex_cli.plugin_isolation import HOST_PROCESS_ENV, extraction_launcher, home_moved_refusal
+    from blackex_constants import get_blackex_home
     repo_root = project_root_str()
-    # Absolute: the child starts in the home, so a relative HERMES_HOME or plugin dir would resolve twice.
-    # Links kept: a marked profile whose directory is a link out of the Hermes root is found by its name only.
-    home = str(get_hermes_home().absolute())
+    # Absolute: the child starts in the home, so a relative BLACKEX_HOME or plugin dir would resolve twice.
+    # Links kept: a marked profile whose directory is a link out of the Blackex root is found by its name only.
+    home = str(get_blackex_home().absolute())
     if (moved := home_moved_refusal(Path(home))) is not None:
         return {"error": moved}
     env = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL", "TZ", "SYSTEMROOT") if key in os.environ}
     # Windows resolves Path.home() from USERPROFILE, never HOME: without it the child cannot start.
-    env.update(HOME=str(Path.home()), USERPROFILE=str(Path.home()), HERMES_HOME=home,
+    env.update(HOME=str(Path.home()), USERPROFILE=str(Path.home()), BLACKEX_HOME=home,
                PYTHONPATH=repo_root,
                **{HOST_PROCESS_ENV: "1"})
     # -P and a trusted cwd: ``-m`` otherwise puts the launch directory ahead of PYTHONPATH, so a
-    # ``hermes_cli/`` package in the directory Hermes was started from would run instead of ours.
-    argv = [*extraction_launcher(Path(home)), sys.executable, "-P", "-m", "hermes_cli.plugin_host_child",
+    # ``blackex_cli/`` package in the directory Blackex was started from would run instead of ours.
+    argv = [*extraction_launcher(Path(home)), sys.executable, "-P", "-m", "blackex_cli.plugin_host_child",
             "--extract-profiles", str(plugin_dir.resolve()), module_name]
     if (moved := home_moved_refusal(Path(home))) is not None:  # the launcher was read through the name too
         return {"error": moved}
@@ -168,7 +168,7 @@ def wire_result(attr: str, value: Any) -> Any:
     rebuilds: a price's Decimal amount and a usage snapshot's datetimes do not cross the wire."""
     from agent.account_usage import AccountUsageSnapshot
     from agent.usage_pricing import CostResult
-    from hermes_sdk.models import AccountUsage
+    from blackex_sdk.models import AccountUsage
     from providers.model import cost_result, usage_snapshot
     if attr == "get_usage_cost" and isinstance(value, Mapping):
         value = cost_result(value)
@@ -191,7 +191,7 @@ def wire_result(attr: str, value: Any) -> Any:
 
 def native_result(attr: str, value: Any, profile: str = "") -> Any:
     """The price, usage snapshot or request-field pair *attr* of *profile* returned in the host, as the type
-    Hermes' callers read."""
+    Blackex' callers read."""
     from decimal import Decimal
     from agent.account_usage import AccountUsageSnapshot, AccountUsageWindow
     from agent.usage_pricing import CostResult
@@ -229,10 +229,10 @@ def _moment(stamp: Any) -> Any:
 def _host_call(plugin_dir: str, module_name: str, profile: str, attr: str,
                manifest: PluginManifest | None) -> Callable[..., Any]:
     def call(*args: Any, **kwargs: Any) -> Any:
-        from hermes_cli.plugin_isolation import user_plugin_host
+        from blackex_cli.plugin_isolation import user_plugin_host
         host = user_plugin_host()
         if host is None:
-            raise PluginHostUnavailable("plugins.isolation is no longer 'host'; restart Hermes")
+            raise PluginHostUnavailable("plugins.isolation is no longer 'host'; restart Blackex")
         value = host.profile_call(plugin_dir, module_name, profile, attr, args, kwargs, manifest)
         return native_result(attr, value, profile)
     return call
@@ -250,7 +250,7 @@ def _profile_proxy(base: type, plugin_dir: str, module_name: str, entry: dict[st
 
         fields["fixed_temperature"] = OMIT_TEMPERATURE  # a bare ``object()``: callers compare it by identity
     if fields.get("acp_options") is not None:
-        from hermes_cli.plugin_sdk.services import ProfileModelHost, model_manifest
+        from blackex_cli.plugin_sdk.services import ProfileModelHost, model_manifest
         from providers.model import AcpOptions
 
         fields["acp_options"] = AcpOptions(**fields["acp_options"])

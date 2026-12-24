@@ -1,11 +1,11 @@
 # Local inference comparison (opt-in)
 
-Compare two or more local OpenAI-compatible servers, for example Hermes'
+Compare two or more local OpenAI-compatible servers, for example Blackex'
 managed llama-server and an MLX server you started yourself, on the **same
 machine with the same model, quantization and sampling settings**. The harness
 answers one question: on this hardware and this case set, does the other
 server give a useful improvement without losing quality? It never installs
-anything and never changes Hermes defaults.
+anything and never changes Blackex defaults.
 
 ## What it measures
 
@@ -68,7 +68,7 @@ trailer after the answer has finished: a `{"choices": [], "usage": {...}}` (or
   each backend has exactly the (phase, case, repetition) samples its run
   manifest promises. It refuses to combine files from different hosts (a
   `host_id` built from the hostname, OS, architecture, CPU and RAM via
-  `hermes_platform`), models, settings, run manifests, case sets (including each
+  `blackex_platform`), models, settings, run manifests, case sets (including each
   vision image's bytes), baselines or backend definitions. A backend definition
   is a hash of its URL, model id, restart command and PID settings; the raw
   command is never written to the results.

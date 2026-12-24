@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.config_store import ConfigStore
-from hermes_cli.home_layout import HomeLayout
-from hermes_constants import (
-    hermes_home_key,
+from blackex_cli.config_store import ConfigStore
+from blackex_cli.home_layout import HomeLayout
+from blackex_constants import (
+    blackex_home_key,
     mark_named_profile_deleted,
-    reset_hermes_home_override,
-    set_hermes_home_override,
+    reset_blackex_home_override,
+    set_blackex_home_override,
 )
 
 
@@ -63,32 +63,32 @@ def test_construction_is_pure_zero_io_and_frozen(tmp_path):
 
 
 def test_active_tracks_context_override_dynamically(tmp_path, monkeypatch):
-    """HomeLayout.active() never freezes HERMES_HOME at import time (Claude Code #81278 invariant)."""
+    """HomeLayout.active() never freezes BLACKEX_HOME at import time (Claude Code #81278 invariant)."""
     home_a = tmp_path / "home-a"
     home_b = tmp_path / "home-b"
     home_a.mkdir()
     home_b.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home_a))
+    monkeypatch.setenv("BLACKEX_HOME", str(home_a))
 
     assert HomeLayout.active().config_file == home_a / "config.yaml"
 
-    token = set_hermes_home_override(home_b)
+    token = set_blackex_home_override(home_b)
     try:
         active = HomeLayout.active()
         assert active.home == home_b
         assert active.config_file == home_b / "config.yaml"
         assert active.env_file == home_b / ".env"
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
     assert HomeLayout.active().home == home_a
 
 
 def test_symlinked_home_preserves_logical_spelling_with_canonical_key(tmp_path):
     """Logical home keeps symlink spelling while home_key canonicalizes (Codex #39504/#39732)."""
-    real_home = tmp_path / "real-hermes"
+    real_home = tmp_path / "real-blackex"
     real_home.mkdir()
-    link_home = tmp_path / "link-hermes"
+    link_home = tmp_path / "link-blackex"
     try:
         link_home.symlink_to(real_home)
     except OSError:
@@ -99,14 +99,14 @@ def test_symlinked_home_preserves_logical_spelling_with_canonical_key(tmp_path):
 
     assert via_link.home == link_home
     assert via_link.config_file == link_home / "config.yaml"
-    assert via_link.home_key == via_real.home_key == hermes_home_key(real_home)
+    assert via_link.home_key == via_real.home_key == blackex_home_key(real_home)
 
 
 def test_for_profile_and_root_shared_profiles_dir(tmp_path, monkeypatch):
     """Named profiles resolve under <root>/profiles/<name> and share root's profiles_dir."""
-    root = tmp_path / "hermes-root"
+    root = tmp_path / "blackex-root"
     root.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
 
     default_layout = HomeLayout.for_profile("default", root=root)
     assert default_layout.home == root
@@ -120,7 +120,7 @@ def test_for_profile_and_root_shared_profiles_dir(tmp_path, monkeypatch):
     assert work.root_home == root
     assert work.profiles_dir == root / "profiles"
 
-    # Explicit root different from process HERMES_HOME still identifies "default".
+    # Explicit root different from process BLACKEX_HOME still identifies "default".
     other_root = tmp_path / "other-install"
     other_root.mkdir()
     other_default = HomeLayout.for_profile("default", root=other_root)
@@ -138,23 +138,23 @@ def test_for_profile_and_root_shared_profiles_dir(tmp_path, monkeypatch):
 
 def test_evictable_cache_pairs_never_include_credential_or_protected_stores():
     """CACHE_DIR_PAIRS must stay strictly disjoint from credential/protected subpaths."""
-    from hermes_cli.home_data_layout import CREDENTIAL_STORE_DIRS, HERMES_PROTECTED_SUBPATHS
+    from blackex_cli.home_data_layout import CREDENTIAL_STORE_DIRS, BLACKEX_PROTECTED_SUBPATHS
 
-    protected = set(CREDENTIAL_STORE_DIRS) | set(HERMES_PROTECTED_SUBPATHS)
+    protected = set(CREDENTIAL_STORE_DIRS) | set(BLACKEX_PROTECTED_SUBPATHS)
     for key, (new_subpath, old_name) in HomeLayout.CACHE_DIR_PAIRS.items():
         assert new_subpath not in protected, f"CACHE_DIR_PAIRS[{key!r}] new_subpath is protected"
         assert old_name not in protected, f"CACHE_DIR_PAIRS[{key!r}] old_name is protected"
 
 
-def test_migrated_facades_match_home_layout_and_honor_hermes_constants_monkeypatch(tmp_path, monkeypatch):
+def test_migrated_facades_match_home_layout_and_honor_blackex_constants_monkeypatch(tmp_path, monkeypatch):
     """Migrated facades stay in lockstep with HomeLayout and honor call-time monkeypatches."""
-    import hermes_constants
-    from hermes_cli import config as cfg, config_backups, web_server_messaging
-    from hermes_cli.web_routers.files import _chat_image_dir
+    import blackex_constants
+    from blackex_cli import config as cfg, config_backups, web_server_messaging
+    from blackex_cli.web_routers.files import _chat_image_dir
 
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     layout = HomeLayout.for_home(home)
 
     assert cfg.get_config_path() == layout.config_file
@@ -163,9 +163,9 @@ def test_migrated_facades_match_home_layout_and_honor_hermes_constants_monkeypat
     assert _chat_image_dir(home) == layout.image_cache_dir
     assert web_server_messaging._whatsapp_session_path() == layout.whatsapp_session_dir
 
-    # Call-time lookup ensures patching hermes_constants.get_default_hermes_root takes effect.
+    # Call-time lookup ensures patching blackex_constants.get_default_blackex_root takes effect.
     alt_root = tmp_path / "alt-root"
-    monkeypatch.setattr(hermes_constants, "get_default_hermes_root", lambda *, home=None: alt_root)
+    monkeypatch.setattr(blackex_constants, "get_default_blackex_root", lambda *, home=None: alt_root)
     assert ConfigStore.root().config_path == alt_root / "config.yaml"
 
 
@@ -203,7 +203,7 @@ def test_initialize_creates_skeleton_and_refuses_tombstoned_profile(tmp_path, mo
     """Explicit initialize() creates REQUIRED_SUBDIRS and refuses deleted named profiles."""
     root = tmp_path / "root"
     root.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
 
     root_layout = HomeLayout.for_home(root)
     ensured: set[str] = set()

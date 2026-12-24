@@ -1,4 +1,4 @@
-"""``hermes config set`` reports what the running gateway did, from the gateway's own verdict.
+"""``blackex config set`` reports what the running gateway did, from the gateway's own verdict.
 
 A platform the gateway tried to start and could not bring up (Feishu with its SDK not importable) was
 listed as "applied it now: started feishu" and, on the next line, as "could not start": both cannot be true.
@@ -11,11 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import gateway_platform_live
+from blackex_cli import gateway_platform_live
 
 
 def _note(monkeypatch, tmp_path, answer):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(gateway_platform_live, "reconcile_running_gateway_platforms", lambda name, home: answer)
     return gateway_platform_live.config_set_live_note("FEISHU_APP_SECRET")
 
@@ -44,7 +44,7 @@ def live_socket(tmp_path, monkeypatch):
     """A real control socket at the profile home's path: records each connection; answers with
     ``reply`` when set, else holds the connection open without answering (a gateway that blocks)."""
     from gateway.control_socket import resolve_server_socket_path
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     bind, pointer = resolve_server_socket_path(tmp_path)
     bind.parent.mkdir(parents=True, exist_ok=True)
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -134,7 +134,7 @@ def test_a_relative_home_is_sent_absolute(live_socket, tmp_path, monkeypatch):
 def test_a_multiplexer_hosted_by_a_named_profile_is_dialed_at_its_home(tmp_path, monkeypatch, profile):
     """``ops`` hosts the multiplexing gateway serving ops, default and work: every one of them is
     reconciled through ops's socket, never the default root's (where nothing listens) — even when
-    the caller's ambient ``HERMES_HOME`` belongs to a different tenant root."""
+    the caller's ambient ``BLACKEX_HOME`` belongs to a different tenant root."""
     from gateway import host_attach
     from gateway.host_attach import HostGateway
 
@@ -145,7 +145,7 @@ def test_a_multiplexer_hosted_by_a_named_profile_is_dialed_at_its_home(tmp_path,
     homes = {"default": target_root, "ops": ops_home, "work": target_root / "profiles" / "work"}
     for home in homes.values():
         home.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(caller_root))
+    monkeypatch.setenv("BLACKEX_HOME", str(caller_root))
     host = HostGateway(pid=12345, home=ops_home, profiles=("ops", "default", "work"))
     monkeypatch.setattr(host_attach, "host_gateway_serving", lambda profile_name, **kw: host)
     dialed = []

@@ -1,7 +1,7 @@
 """Tests for TUI/desktop checkpoint config fallback (#79625).
 
-Desktop sessions (via ``hermes serve`` → TUI gateway) never set
-``HERMES_TUI_CHECKPOINTS``, so agent creation gated filesystem checkpoints
+Desktop sessions (via ``blackex serve`` → TUI gateway) never set
+``BLACKEX_TUI_CHECKPOINTS``, so agent creation gated filesystem checkpoints
 on that env var alone — ``checkpoints.enabled: true`` in config.yaml was
 silently ignored on the desktop surface while the CLI and messaging gateway
 honored it. The fix makes ``_make_agent`` fall back to the ``checkpoints``
@@ -57,20 +57,20 @@ class TestMakeAgentCheckpointsFallback:
             return types.SimpleNamespace(model=kwargs.get("model"))
 
         if env_val == "__unset__":
-            monkeypatch.delenv("HERMES_TUI_CHECKPOINTS", raising=False)
+            monkeypatch.delenv("BLACKEX_TUI_CHECKPOINTS", raising=False)
         else:
-            monkeypatch.setenv("HERMES_TUI_CHECKPOINTS", env_val)
-        monkeypatch.delenv("HERMES_MODEL", raising=False)
-        monkeypatch.delenv("HERMES_INFERENCE_MODEL", raising=False)
-        monkeypatch.delenv("HERMES_TUI_PROVIDER", raising=False)
-        monkeypatch.delenv("HERMES_DESKTOP", raising=False)
-        monkeypatch.delenv("HERMES_DESKTOP_TERMINAL", raising=False)
+            monkeypatch.setenv("BLACKEX_TUI_CHECKPOINTS", env_val)
+        monkeypatch.delenv("BLACKEX_MODEL", raising=False)
+        monkeypatch.delenv("BLACKEX_INFERENCE_MODEL", raising=False)
+        monkeypatch.delenv("BLACKEX_TUI_PROVIDER", raising=False)
+        monkeypatch.delenv("BLACKEX_DESKTOP", raising=False)
+        monkeypatch.delenv("BLACKEX_DESKTOP_TERMINAL", raising=False)
         monkeypatch.setattr(
             server, "_load_cfg",
             lambda: {**cfg, "model": {"default": "gpt-5.5", "provider": "openai-codex"}},
         )
         monkeypatch.setattr(
-            "hermes_cli.runtime_provider.resolve_runtime_provider",
+            "blackex_cli.runtime_provider.resolve_runtime_provider",
             lambda requested=None, target_model=None: {
                 "provider": "openai-codex",
                 "base_url": "https://chatgpt.com/backend-api/codex",

@@ -1,4 +1,4 @@
-"""Receive agents (profiles) packed by :mod:`hermes_cli.profile_transfer` beside this machine's own.
+"""Receive agents (profiles) packed by :mod:`blackex_cli.profile_transfer` beside this machine's own.
 
 Each one becomes a NEW profile under the name the sender chose; nothing that exists here is
 replaced or merged into. It is built in a hidden staging directory beside ``profiles/`` and
@@ -9,11 +9,11 @@ published with one no-replace rename (:func:`publish_new`), so a name taken mean
   and a second load proves none still would; a bot token answers on one machine at a time, and the
   computer it came from still runs it;
 - its scheduled jobs are paused (the transfer's ``_pause_store``), so a routine never runs twice;
-- its ``.env`` loses the host-owned names (Nous sign-in, Tool Gateway, Hermes' own switches,
+- its ``.env`` loses the host-owned names (Nous sign-in, Tool Gateway, Blackex' own switches,
   ``messaging.host_env_key``): this machine provisions those itself;
 - a ``multiplex_profiles`` switch from a sender's default profile is dropped.
 
-Once published, the running gateway is asked to serve it now (as ``hermes profile create`` does);
+Once published, the running gateway is asked to serve it now (as ``blackex profile create`` does);
 the gateway is never restarted. :func:`remove_profiles` is the undo: the safe profile delete, for
 exactly the names a transfer created.
 """
@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from hermes_cli.profile_transfer import MANIFEST
+from blackex_cli.profile_transfer import MANIFEST
 
 Log = Callable[[str], None]
 #: Written into each profile a transfer creates: ``<run id>:<random token>``. The token and the
@@ -71,7 +71,7 @@ class Received:
 def machine_profile_names() -> list[str]:
     """Every name a new profile here cannot take: ``default`` and every directory under ``profiles/``
     (a hidden staging dir aside), listed or not: an unlisted leftover still blocks the rename."""
-    from hermes_cli.profiles import _get_profiles_root
+    from blackex_cli.profiles import _get_profiles_root
     root = _get_profiles_root()
     try:
         names = sorted(entry.name for entry in root.iterdir() if not entry.name.startswith("."))
@@ -92,9 +92,9 @@ def enabled_bots(home: Path) -> dict[str, str]:
     import subprocess
     import sys
 
-    from hermes_cli._startup_fast import project_root_str
+    from blackex_cli._startup_fast import project_root_str
     root = project_root_str()
-    done = subprocess.run([sys.executable, "-m", "hermes_cli.profile_transfer_receive", "--enabled-bots", str(home)],
+    done = subprocess.run([sys.executable, "-m", "blackex_cli.profile_transfer_receive", "--enabled-bots", str(home)],
                           cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace",
                           timeout=180, check=False)
     lines = done.stdout.strip().splitlines()
@@ -113,7 +113,7 @@ def _enabled_bots_here(home: Path) -> dict[str, str]:
     ``gateway.json``) count exactly as the gateway counts them. Inbound endpoints are not bots."""
     from agent.runtime_scope import bind_state, scope_for_profile
     from gateway.config import load_gateway_config
-    from hermes_cli.backup_keep_host.messaging import _NOT_BOTS
+    from blackex_cli.backup_keep_host.messaging import _NOT_BOTS
     with bind_state(scope_for_profile(home), hydrate_secrets=False, terminal=False):
         config = load_gateway_config()
         from gateway.platform_registry import platform_registry
@@ -132,7 +132,7 @@ def _switch_off(cfg: dict[str, Any], pids: list[str]) -> dict[str, Any]:
     writes, and no ``enabled`` left in any other block the gateway merges (a later one would win)."""
     import copy
 
-    from hermes_cli.backup_keep_host.messaging import _platform_blocks
+    from blackex_cli.backup_keep_host.messaging import _platform_blocks
     out = copy.deepcopy(cfg)
     for pid in pids:
         for block in _platform_blocks(out, pid):
@@ -150,8 +150,8 @@ def _bots_off(home: Path) -> list[str]:
     (:func:`enabled_bots`, built-in or plugin), then load it again to prove none still would; the
     labels of the ones switched off. One the config switch cannot stop (an env rule that outvotes
     it) fails this agent: it never arrives with a bot running."""
-    from hermes_cli.config import atomic_config_replace
-    from hermes_cli.config_backend import config_exists, read_config_doc
+    from blackex_cli.config import atomic_config_replace
+    from blackex_cli.config_backend import config_exists, read_config_doc
     config = home / "config.yaml"
     cfg = (read_config_doc(config) if config_exists(config) else None) or {}
     if not isinstance(cfg, dict):
@@ -167,12 +167,12 @@ def _bots_off(home: Path) -> list[str]:
 
 
 def _pause_routines(home: Path) -> int:
-    from hermes_cli.backup_keep_host.policy import _pause_store
+    from blackex_cli.backup_keep_host.policy import _pause_store
     return len(_pause_store(home)) if (home / "cron" / "jobs.json").is_file() else 0
 
 
 def _drop_host_env(home: Path) -> None:
-    from hermes_cli.profile_transfer import read_env_text, without_host_env
+    from blackex_cli.profile_transfer import read_env_text, without_host_env
     env = home / ".env"
     if not env.is_file():
         return
@@ -203,7 +203,7 @@ def _check_budget(inner: tarfile.TarFile, root: str, result: Received, target_di
 
 def _extract_one(outer: tarfile.TarFile, root: str, staging_root: Path, result: Received) -> Path:
     """The tree of *root*'s inner archive, extracted under *staging_root* within the run's budget."""
-    from hermes_cli.archive_safe import safe_extract_targz
+    from blackex_cli.archive_safe import safe_extract_targz
     member = outer.getmember(f"{root}.tar.gz")
     if member.size + _FREE_MARGIN > shutil.disk_usage(staging_root).free:
         raise ValueError(f"Not enough free space to receive {root}.")
@@ -251,7 +251,7 @@ def publish_new(staging: Path, profile_dir: Path, exists_error: Callable[[], Exc
     """Publish *staging* as *profile_dir* only if nothing is there, not even an empty directory made
     after the name check (a plain rename would replace that): a no-replace rename where the OS has one,
     else a refusal when the destination exists at all, then ``publish_staging``'s rename and race rules."""
-    from hermes_cli.profiles_initialization import publish_staging
+    from blackex_cli.profiles_initialization import publish_staging
     try:
         if _rename_noreplace(staging, profile_dir):
             return
@@ -265,7 +265,7 @@ def publish_new(staging: Path, profile_dir: Path, exists_error: Callable[[], Exc
 def _own_chats(staged: Path, source: str, canon: str) -> None:
     """Stamp the copied chats with the agent's new name: a chat stays resumable only by the profile
     its ``profile_name`` names (or none), and the copy still names its source profile. The same rekey
-    ``hermes profile rename`` runs, on the staged copy's own store, which nothing serves yet.
+    ``blackex profile rename`` runs, on the staged copy's own store, which nothing serves yet.
 
     Routing already under the new name's namespace is another source agent's (a multiplexed gateway
     records every agent it serves in one store: copying ``default`` as ``main`` finds the source's
@@ -284,8 +284,8 @@ def _own_chats(staged: Path, source: str, canon: str) -> None:
 
 def _hold_cache_media(staged: Path, hold: Path) -> list[tuple[Path, str]]:
     """Set aside the chat media under the staged ``cache/`` (the kept subdirs of
-    :func:`~hermes_cli.profile_transfer.media_dirs`) before the import's cleanup drops ``cache/``."""
-    from hermes_cli.profile_transfer import media_dirs
+    :func:`~blackex_cli.profile_transfer.media_dirs`) before the import's cleanup drops ``cache/``."""
+    from blackex_cli.profile_transfer import media_dirs
     held: list[tuple[Path, str]] = []
     for rel in media_dirs():
         source = staged / rel
@@ -319,12 +319,12 @@ def _windows_file_pairs(staged_dir: Path, old_dir: str, new_dir: Path) -> dict[s
 def _rehome_media(staged: Path, homes: list[str], published: Path) -> None:
     """Point what the copied store says about the sender's home at the profile's new home,
     *published*: its chats' media paths (``@image:<old home>/images/...`` and the other
-    :func:`~hermes_cli.profile_transfer.media_dirs`; only paths under a media directory of a home
+    :func:`~blackex_cli.profile_transfer.media_dirs`; only paths under a media directory of a home
     the sender listed change, the media came with it) in every stored copy of a message, and the
     home its frozen config credentials were stamped by, so a resumed chat runs there."""
     from persistence_assembly import open_persistence, profile_scope, store_exists
 
-    from hermes_cli.profile_transfer import media_dirs
+    from blackex_cli.profile_transfer import media_dirs
     scope = profile_scope(home=staged)
     if not homes or not store_exists(scope):
         return
@@ -359,11 +359,11 @@ def receive_one(outer: tarfile.TarFile, root: str, name: str, result: Received, 
     (name and marker token, ``pending``) is in *result* and *persist*ed BEFORE it is published, so
     an Undo after this process dies mid-publish still finds it; it loses ``pending`` once published,
     and is dropped again when publishing fails (nothing was written)."""
-    from hermes_cli import profiles
-    from hermes_cli.gateway_multiplex_served import notify_multiplexer_profiles_changed
-    from hermes_cli.profile_provision import _create_lock
-    from hermes_cli.profiles_initialization import prepare_imported_tree
-    from hermes_constants import clear_named_profile_deleted
+    from blackex_cli import profiles
+    from blackex_cli.gateway_multiplex_served import notify_multiplexer_profiles_changed
+    from blackex_cli.profile_provision import _create_lock
+    from blackex_cli.profiles_initialization import prepare_imported_tree
+    from blackex_constants import clear_named_profile_deleted
     canon = profiles._canon_valid(name)
     if canon == "default":
         raise NameTaken("default is this machine's own agent; choose another name.")
@@ -465,7 +465,7 @@ def remove_profiles(created: list[dict[str, Any]], log: Log, run_id: str = "") -
     """Delete exactly the profiles run *run_id* created (*created*, its record entries), through the
     safe profile delete; ``(removed, failed)``. A name already gone counts as removed; one that now
     holds any other profile (renamed away, cloned or made again since) is left alone, listed as failed."""
-    from hermes_cli import profiles
+    from blackex_cli import profiles
     removed: list[str] = []
     failed: list[dict[str, str]] = []
     for entry in created:
@@ -499,4 +499,4 @@ if __name__ == "__main__":  # the child :func:`enabled_bots` runs: ``--enabled-b
     if len(_sys.argv) == 3 and _sys.argv[1] == "--enabled-bots":
         print(json.dumps(_enabled_bots_here(Path(_sys.argv[2]))))
     else:
-        raise SystemExit("usage: python -m hermes_cli.profile_transfer_receive --enabled-bots <home>")
+        raise SystemExit("usage: python -m blackex_cli.profile_transfer_receive --enabled-bots <home>")

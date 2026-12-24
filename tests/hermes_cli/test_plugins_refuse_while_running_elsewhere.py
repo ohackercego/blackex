@@ -8,13 +8,13 @@ from __future__ import annotations
 import argparse
 import json
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli import plugins_cmd as pc
-from hermes_cli import profiles_run_elsewhere as pre
-from hermes_cli.agent_plugins import MCP_SCHEMA_V1, PLUGIN_SCHEMA_V1
-from hermes_cli.subcommands.plugins import build_plugins_parser
+from blackex_cli import plugins_cmd as pc
+from blackex_cli import profiles_run_elsewhere as pre
+from blackex_cli.agent_plugins import MCP_SCHEMA_V1, PLUGIN_SCHEMA_V1
+from blackex_cli.subcommands.plugins import build_plugins_parser
 
 
 def _install(home, name="openshell", *, directory=None):
@@ -49,15 +49,15 @@ def _seed(home):
 
 @pytest.fixture
 def root(tmp_path, monkeypatch):
-    """A Hermes root with ``default``, ``work`` and ``dev``, each with its own copies of the plugins."""
-    home = tmp_path / ".hermes"
+    """A Blackex root with ``default``, ``work`` and ``dev``, each with its own copies of the plugins."""
+    home = tmp_path / ".blackex"
     for each in (home, home / "profiles" / "work", home / "profiles" / "dev"):
         each.mkdir(parents=True)
         _seed(each)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     def publish_without_environment(*_args, plugins, **_kwargs):
-        from hermes_cli.runtime_state import finish_publication
+        from blackex_cli.runtime_state import finish_publication
         from pm import paths
         from pm.publication import PluginSelection
         PluginSelection(dict(plugins.data)).publish(paths.repo_root())
@@ -131,7 +131,7 @@ def test_remove_in_a_named_profile_asks_about_the_whole_root(root, monkeypatch, 
     """The marker does not say which profile's copy wrote it, so no copy is deleted under it."""
     pre.mark_profile_run_elsewhere(marked, "openshell", root=root)
     work = root / "profiles" / "work"
-    monkeypatch.setenv("HERMES_HOME", str(work))
+    monkeypatch.setenv("BLACKEX_HOME", str(work))
     assert f"'{marked}'" in pc.dashboard_remove_user_plugin("openshell")["error"]
     assert (work / "plugins" / "openshell").is_dir()
 
@@ -195,7 +195,7 @@ def test_remove_by_directory_in_a_linked_home(root, tmp_path, monkeypatch):
     (root / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
     link = tmp_path / "home-link"
     link.symlink_to(root, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(link))
+    monkeypatch.setenv("BLACKEX_HOME", str(link))
     pre.mark_profile_run_elsewhere("work", "sandbox-plugin", root=root)
     assert "'work'" in pc.dashboard_remove_user_plugin("sandbox-checkout")["error"]
     assert tree.is_dir()
@@ -224,7 +224,7 @@ def test_remove_of_a_category_refuses_for_a_linked_plugin_in_it(root, tmp_path, 
     child.symlink_to(checkout, target_is_directory=True)
     if linked_home:
         (tmp_path / "home-link").symlink_to(root, target_is_directory=True)
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home-link"))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home-link"))
     pre.mark_profile_run_elsewhere("work", written, root=root)
 
     error = pc.dashboard_remove_user_plugin("team").get("error", "")
@@ -263,10 +263,10 @@ def test_remove_beside_a_linked_category_forgets_the_plugins_own_key(root, tmp_p
     _enable(root, "team/sandbox", "team/portable")
     _edit_config(root, lambda config: (
         config["plugins"].update(mcp_tools={"zzteam-server": {}, "kept-server": {}}),
-        config.update(platform_toolsets={"cli": ["hermes-cli", "zzteam_ts"]})))
+        config.update(platform_toolsets={"cli": ["blackex-cli", "zzteam_ts"]})))
     if linked_home:
         (tmp_path / "home-link").symlink_to(root, target_is_directory=True)
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home-link"))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home-link"))
 
     try:
         assert pc.dashboard_remove_user_plugin("team/sandbox")["ok"] is True
@@ -278,7 +278,7 @@ def test_remove_beside_a_linked_category_forgets_the_plugins_own_key(root, tmp_p
     assert _lists(root)[0] == {"openshell", "other"}
     config = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
     assert set(config["plugins"]["mcp_tools"]) == {"kept-server"}
-    assert config["platform_toolsets"] == {"cli": ["hermes-cli"]}
+    assert config["platform_toolsets"] == {"cli": ["blackex-cli"]}
 
 
 @pytest.mark.parametrize("list_key", ["enabled", "disabled"])
@@ -314,20 +314,20 @@ def test_remove_keeps_the_mcp_server_of_a_plugin_whose_key_is_the_shared_manifes
 def test_remove_keeps_the_config_of_a_project_plugin_with_the_shared_name(root, tmp_path, monkeypatch, removed):
     """The inventory of installed plugins does not list the project plugin, whose key is that name."""
     from tools.registry import registry
-    project = tmp_path / "project" / ".hermes" / "plugins"
+    project = tmp_path / "project" / ".blackex" / "plugins"
     _portable(project / "flat-folder", "zzshared", "flat-srv")
-    _with_tool(_install(tmp_path / "project" / ".hermes", "zztools", directory="tools-folder"), "zzflat_tool", "zzshared_ts")
+    _with_tool(_install(tmp_path / "project" / ".blackex", "zztools", directory="tools-folder"), "zzflat_tool", "zzshared_ts")
     nested = root / "plugins" / "cat" / "zznested"
     _portable(nested, "zzshared", "cat-srv")
     _with_tool(_install(root, "zztools", directory="cat/zztools"), "zznested_tool", "zzshared_ts")
     if removed == "zzshared":
         (root / "plugins" / "zzshared").symlink_to(root / "plugins" / "cat" / "zztools", target_is_directory=True)
     monkeypatch.chdir(tmp_path / "project")
-    monkeypatch.setenv("HERMES_ENABLE_PROJECT_PLUGINS", "1")
+    monkeypatch.setenv("BLACKEX_ENABLE_PROJECT_PLUGINS", "1")
     _enable(root, "zzshared", "cat/zznested", "zztools", "cat/zztools")
     _edit_config(root, lambda config: (
         config["plugins"].update(entries={"zzshared": {}}, mcp_tools={"flat-srv": {}, "cat-srv": {}}),
-        config.update(memory={"provider": "zzshared"}, platform_toolsets={"cli": ["hermes-cli", "zzshared_ts"]})))
+        config.update(memory={"provider": "zzshared"}, platform_toolsets={"cli": ["blackex-cli", "zzshared_ts"]})))
 
     try:
         assert pc.dashboard_remove_user_plugin(removed) == {"ok": True, "name": removed}
@@ -341,12 +341,12 @@ def test_remove_keeps_the_config_of_a_project_plugin_with_the_shared_name(root, 
     assert config["plugins"]["entries"] == {"zzshared": {}} and config["memory"]["provider"] == "zzshared"
     assert "flat-srv" in config["plugins"]["mcp_tools"]
     assert ("cat-srv" in config["plugins"]["mcp_tools"]) is nested.is_dir()
-    assert config["platform_toolsets"] == {"cli": ["hermes-cli", "zzshared_ts"]}
+    assert config["platform_toolsets"] == {"cli": ["blackex-cli", "zzshared_ts"]}
 
 
 @pytest.mark.parametrize("linked", [False, True])
 def test_remove_where_the_project_plugins_are_the_users_own_forgets_the_plugin(root, tmp_path, monkeypatch, linked):
-    """Started in the folder that holds the Hermes home, the same tree is read as a project plugin too."""
+    """Started in the folder that holds the Blackex home, the same tree is read as a project plugin too."""
     if linked:
         tree = root / "plugins" / "openshell"
         source = root / "plugins" / "sources" / "vendor" / "plugin"  # too deep to be listed itself
@@ -354,9 +354,9 @@ def test_remove_where_the_project_plugins_are_the_users_own_forgets_the_plugin(r
         tree.rename(source)
         tree.symlink_to(source, target_is_directory=True)
     (tmp_path / "home-link").symlink_to(root, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home-link"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home-link"))
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("HERMES_ENABLE_PROJECT_PLUGINS", "1")
+    monkeypatch.setenv("BLACKEX_ENABLE_PROJECT_PLUGINS", "1")
     assert pc.dashboard_remove_user_plugin("openshell")["ok"] is True
     assert _lists(root)[0] == {"other"}
 
@@ -366,13 +366,13 @@ def test_remove_keeps_a_toolset_another_plugin_still_provides(root):
     for directory in ("zzshared", "cat/zzshared"):
         _with_tool(_install(root, "zzshared", directory=directory), "zzshared_tool", "zzshared_ts")
     _enable(root, "zzshared", "cat/zzshared")
-    _edit_config(root, lambda config: config.update(platform_toolsets={"cli": ["hermes-cli", "zzshared_ts"]}))
+    _edit_config(root, lambda config: config.update(platform_toolsets={"cli": ["blackex-cli", "zzshared_ts"]}))
     try:
         assert pc.dashboard_remove_user_plugin("cat/zzshared")["ok"] is True
     finally:
         registry.deregister("zzshared_tool")
     config = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
-    assert config["platform_toolsets"] == {"cli": ["hermes-cli", "zzshared_ts"]}
+    assert config["platform_toolsets"] == {"cli": ["blackex-cli", "zzshared_ts"]}
 
 
 # ── disable ────────────────────────────────────────────────────────────────────────────────────
@@ -417,7 +417,7 @@ def test_picker_untick_refuses_the_whole_selection_until_forced(root, capsys):
 
     with pytest.raises(pc.PluginOperationError, match="Cannot disable plugin 'openshell'.*'work'"):
         _picker(["openshell", "other"])
-    from hermes_cli.plugins_cmd_toggle import _save_plugin_selection_fallback
+    from blackex_cli.plugins_cmd_toggle import _save_plugin_selection_fallback
     _save_plugin_selection_fallback(["openshell"], set(), set(), {0})
     assert "Plugin selection refused, not saved: Cannot disable plugin 'openshell'" in _text(capsys)
     assert (root / "config.yaml").read_bytes() == before
@@ -429,9 +429,9 @@ def test_picker_untick_refuses_the_whole_selection_until_forced(root, capsys):
 def test_disable_in_a_named_profile_asks_about_that_profile_only(root, monkeypatch):
     """The enable list is the profile's own: ``dev`` turning its copy off leaves ``work``'s loaded."""
     pre.mark_profile_run_elsewhere("work", "openshell", root=root)
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "work"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "work"))
     assert "'work'" in pc.dashboard_set_agent_plugin_enabled("openshell", enabled=False)["error"]
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "dev"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "dev"))
     assert pc.dashboard_set_agent_plugin_enabled("openshell", enabled=False)["ok"] is True
 
 
@@ -439,7 +439,7 @@ def test_a_linked_home_is_asked_about_the_profile_it_leads_to(root, tmp_path, mo
     pre.mark_profile_run_elsewhere("work", "openshell", root=root)
     link = tmp_path / "work-link"
     link.symlink_to(root / "profiles" / "work", target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(link))
+    monkeypatch.setenv("BLACKEX_HOME", str(link))
     assert "'work'" in pc.dashboard_set_agent_plugin_enabled("openshell", enabled=False)["error"]
     assert "'work'" in pc.dashboard_remove_user_plugin("openshell")["error"]
 
@@ -473,7 +473,7 @@ def test_disable_in_a_linked_profile_asks_every_marker_over_its_home(root, monke
     if first == "unreadable":
         (pre.run_elsewhere_dir(root) / "work.json").write_text("{not json", encoding="utf-8")
     for opened_as in ("work", "alias"):
-        monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / opened_as))
+        monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / opened_as))
         result = pc.dashboard_set_agent_plugin_enabled("openshell", enabled=False)
         assert "while it is running profile 'alias' elsewhere." in result.get("error", "")
 
@@ -490,20 +490,20 @@ def _refused_everywhere(root, key, tree):
 def test_the_manifest_name_of_a_project_copy_matches_the_marker(root, tmp_path, monkeypatch):
     """The loader runs the project copy, which the inventory of installed plugins does not list."""
     tree = _install(root, "beta-user", directory="cat/beta")
-    _install(tmp_path / "project" / ".hermes", "beta-project", directory="cat/beta")
+    _install(tmp_path / "project" / ".blackex", "beta-project", directory="cat/beta")
     _enable(root, "cat/beta")
     monkeypatch.chdir(tmp_path / "project")
     pre.mark_profile_run_elsewhere("work", "beta-project", root=root)
-    monkeypatch.setenv("HERMES_ENABLE_PROJECT_PLUGINS", "1")
+    monkeypatch.setenv("BLACKEX_ENABLE_PROJECT_PLUGINS", "1")
     _refused_everywhere(root, "cat/beta", tree)
 
-    monkeypatch.delenv("HERMES_ENABLE_PROJECT_PLUGINS")  # not loaded, so not this plugin
+    monkeypatch.delenv("BLACKEX_ENABLE_PROJECT_PLUGINS")  # not loaded, so not this plugin
     assert pc.dashboard_set_agent_plugin_enabled("cat/beta", enabled=False)["ok"] is True
 
 
 def test_the_manifest_name_of_an_overridden_bundled_copy_matches_the_marker(root, tmp_path, monkeypatch):
     _install(tmp_path / "bundled", "alpha-bundled", directory="cat/alpha")
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(tmp_path / "bundled" / "plugins"))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(tmp_path / "bundled" / "plugins"))
     tree = _install(root, "alpha-user", directory="cat/alpha")
     _enable(root, "cat/alpha")
     pre.mark_profile_run_elsewhere("work", "alpha-bundled", root=root)
@@ -534,7 +534,7 @@ def test_a_refused_disable_does_not_load_the_plugin(root):
     (root / "plugins" / "openshell" / "__init__.py").write_text(
         "def register(ctx):\n    ctx.set_config('initialized', True)\n", encoding="utf-8")
     config = root / "config.yaml"
-    config.write_text(config.read_text(encoding="utf-8") + "platform_toolsets:\n  cli: [hermes-cli]\n", encoding="utf-8")
+    config.write_text(config.read_text(encoding="utf-8") + "platform_toolsets:\n  cli: [blackex-cli]\n", encoding="utf-8")
     pre.mark_profile_run_elsewhere("work", "openshell", root=root)
     before = config.read_bytes()
 
@@ -573,7 +573,7 @@ def test_the_plugin_goes_once_it_was_turned_off(root):
 
 def test_dashboard_routes_answer_400_until_forced(root):
     testclient = pytest.importorskip("starlette.testclient")
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
     client = testclient.TestClient(app, raise_server_exceptions=False, headers={_SESSION_HEADER_NAME: _SESSION_TOKEN})
     pre.mark_profile_run_elsewhere("work", "openshell", root=root)
     url = "/api/dashboard/agent-plugins/openshell"

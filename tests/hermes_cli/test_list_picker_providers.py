@@ -1,23 +1,23 @@
 """Interactive picker rows, including custom endpoints, provider aliases and model caps."""
 
 import pytest
-from hermes_cli import model_switch
-import hermes_cli.models as models_mod
-from hermes_cli import model_switch_providers
+from blackex_cli import model_switch
+import blackex_cli.models as models_mod
+from blackex_cli import model_switch_providers
 
 
 @pytest.fixture(autouse=True)
 def _disable_live_custom_provider_model_probe(monkeypatch):
     """Keep custom-provider picker fixtures independent of local model servers."""
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", lambda *_a, **_kw: None)
+    monkeypatch.setattr("blackex_cli.models.fetch_api_models", lambda *_a, **_kw: None)
 
 
 def test_current_custom_endpoint_passthrough_marks_current_row(monkeypatch):
     """Interactive picker should preserve current custom endpoint semantics."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
     monkeypatch.setattr("agent.models_dev.PROVIDER_TO_MODELS_DEV", {})
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
-    monkeypatch.setattr("hermes_cli.models.fetch_openrouter_models",
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.models.fetch_openrouter_models",
                         lambda *a, **kw: [])
 
     result = model_switch_providers.list_picker_providers(
@@ -76,9 +76,9 @@ def _stub_kimi_discovery(monkeypatch, *, canonical):
     the 2b cross-check pass should iterate.
     """
     import agent.models_dev as md
-    import hermes_cli.models as hm
-    import hermes_cli.models_catalog_static as hermes_cli_models_catalog_static
-    from hermes_cli import models_catalog_static
+    import blackex_cli.models as hm
+    import blackex_cli.models_catalog_static as blackex_cli_models_catalog_static
+    from blackex_cli import models_catalog_static
 
     kimi_map = {
         "kimi": "kimi-for-coding",
@@ -98,9 +98,9 @@ def _stub_kimi_discovery(monkeypatch, *, canonical):
         name = "Kimi For Coding"
 
     monkeypatch.setattr(md, "get_provider_info", lambda _pid: _PInfo())
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
     monkeypatch.setattr(hm, "CANONICAL_PROVIDERS", canonical)
-    monkeypatch.setattr(hermes_cli_models_catalog_static, "CANONICAL_PROVIDERS", canonical)
+    monkeypatch.setattr(blackex_cli_models_catalog_static, "CANONICAL_PROVIDERS", canonical)
     monkeypatch.setattr(hm, "cached_provider_model_ids",
                         lambda *a, **k: ["kimi-k2.6", "kimi-k2.5"])
     monkeypatch.setattr(hm, "clear_provider_models_cache", lambda *a, **k: None)
@@ -108,8 +108,8 @@ def _stub_kimi_discovery(monkeypatch, *, canonical):
 
 def test_single_kimi_credential_yields_one_canonical_row(monkeypatch):
     """One Kimi key yields a single row under the canonical 'kimi-coding' slug."""
-    import hermes_cli.models as hm
-    from hermes_cli import models_catalog_static
+    import blackex_cli.models as hm
+    from blackex_cli import models_catalog_static
 
     _stub_kimi_discovery(
         monkeypatch,
@@ -136,8 +136,8 @@ def test_distinct_kimi_china_credential_still_listed(monkeypatch):
     Negative-control guard: the de-dup must collapse only the alias/canonical
     pair that share a credential, not legitimately distinct providers.
     """
-    import hermes_cli.models as hm
-    from hermes_cli import models_catalog_static
+    import blackex_cli.models as hm
+    from blackex_cli import models_catalog_static
 
     _stub_kimi_discovery(
         monkeypatch,
@@ -162,7 +162,7 @@ def test_non_blocking_listing_opens_no_socket(monkeypatch, tmp_path):
     """#74003: ``non_blocking_catalogs=True`` must not run a single live catalog probe in the calling
     thread — not the per-provider ``/models`` prefetch and not OpenRouter's curated-catalog GET —
     even with several credentialed providers and an empty on-disk cache."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY", "GROQ_API_KEY",
                 "MISTRAL_API_KEY", "XAI_API_KEY", "OPENROUTER_API_KEY"):
         monkeypatch.setenv(key, "dummy")

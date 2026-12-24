@@ -1,7 +1,7 @@
-"""Pack this computer's agents (profiles) for a Hermes Cloud machine, which adds them beside its own.
+"""Pack this computer's agents (profiles) for a Blackex Cloud machine, which adds them beside its own.
 
 The transfer archive is an uncompressed tar holding ``manifest.json`` and one ``<root>.tar.gz`` per
-profile, where ``<root>`` is the profile's id here. Each inner archive holds what ``hermes profile
+profile, where ``<root>`` is the profile's id here. Each inner archive holds what ``blackex profile
 export`` stages (the same exclusions: universal ones, credential stores, package-manager runtime
 dirs; the default profile keeps only its root allow-list), as the user has it: no secret scrub,
 because the archive goes to the user's own cloud machine over an authenticated channel, like a
@@ -12,7 +12,7 @@ Added to that:
   SQLite ``*.db`` the copy would carry), each taken with SQLite's online backup API: a raw copy of a
   live WAL database can be torn;
 - its projects, ids kept, out of this host's shared project store
-  (:func:`~hermes_cli.projects_db.clone_profile_projects`): the other agents' projects stay here;
+  (:func:`~blackex_cli.projects_db.clone_profile_projects`): the other agents' projects stay here;
 - its chat media (:func:`media_dirs`), which saved messages point at by path; the receiver
   rewrites those paths to the profile's new home;
 - ``.env``, the profile's API keys, without the names that machine provisions itself
@@ -22,7 +22,7 @@ Never: ``auth.json`` and other sign-in stores (a refresh token is single use, so
 the sign-in here; the manifest names those providers so the user can sign in again there), logs,
 caches, gateway runtime files. Nothing in the profile itself is changed.
 
-The receiving side is :mod:`hermes_cli.profile_transfer_receive`.
+The receiving side is :mod:`blackex_cli.profile_transfer_receive`.
 """
 
 from __future__ import annotations
@@ -66,17 +66,17 @@ class LocalProfile:
 
 
 def read_env_text(path: Path) -> str:
-    """A ``.env``'s text, decoded the way Hermes loads it (``dotenv_text_for_load``: a BOM, UTF-16,
+    """A ``.env``'s text, decoded the way Blackex loads it (``dotenv_text_for_load``: a BOM, UTF-16,
     a legacy code page), so a file the agent reads fine never aborts its transfer."""
-    from hermes_cli.env_loader import dotenv_text_for_load
+    from blackex_cli.env_loader import dotenv_text_for_load
     return dotenv_text_for_load(path.read_bytes())
 
 
 def without_host_env(text: str) -> str:
     """*text* (a ``.env``) without the names the receiving machine provisions itself (the Nous
-    sign-in, Tool Gateway, Hermes' own switches: ``backup_keep_host.messaging.host_env_key``). The
+    sign-in, Tool Gateway, Blackex' own switches: ``backup_keep_host.messaging.host_env_key``). The
     pack leaves them out and the receiver drops them again, by this one rule."""
-    from hermes_cli.backup_keep_host.messaging import merge_env
+    from blackex_cli.backup_keep_host.messaging import merge_env
     return merge_env(text, "")  # an empty host side: every host-owned line is dropped
 
 
@@ -105,7 +105,7 @@ def _sign_ins(profile_dir: Path) -> tuple[str, ...]:
 
 def local_profiles() -> list[LocalProfile]:
     """Every profile on this computer, default first."""
-    from hermes_cli import profiles
+    from blackex_cli import profiles
     return [LocalProfile(info.name, info.display_name, _sign_ins(info.path))
             for info in profiles.list_profiles(lazy_skill_count=True)]
 
@@ -120,7 +120,7 @@ def host_slug() -> str:
 
 def valid_name(name: str) -> Optional[str]:
     """The canonical id for *name* when it can name a new profile, else None."""
-    from hermes_cli.profiles import _canon_valid
+    from blackex_cli.profiles import _canon_valid
     try:
         canon = _canon_valid(name)
     except ValueError:
@@ -148,8 +148,8 @@ def suggest_name(profile: LocalProfile, taken: Iterable[str], host: Optional[str
 
 def _named_ignore(profile_dir: Path):
     """``export_profile``'s rules for a named profile, plus the root's runtime state."""
-    from hermes_cli.home_data_layout import PM_RUNTIME_ROOT_DIRS
-    from hermes_cli.profiles import (
+    from blackex_cli.home_data_layout import PM_RUNTIME_ROOT_DIRS
+    from blackex_cli.profiles import (
         DEFAULT_EXPORT_EXCLUDE_ROOT, _export_credential_entries, _non_exportable_entries, profile_path_is_private)
 
     def ignore(directory: str, contents: list) -> set:
@@ -165,9 +165,9 @@ def _named_ignore(profile_dir: Path):
 
 
 def backup_database(source: Path, target: Path) -> None:
-    """Snapshot a SQLite store through the shared backup path (``hermes backup``'s: the store admin's
+    """Snapshot a SQLite store through the shared backup path (``blackex backup``'s: the store admin's
     ``backup_to``, with its deadline and cleanup); a pack never ships a torn or missing copy."""
-    from hermes_cli.backup import _snapshot_db
+    from blackex_cli.backup import _snapshot_db
     if not _snapshot_db(source, target):
         raise OSError(f"Could not take a consistent copy of {source}")
 
@@ -179,9 +179,9 @@ MEDIA_ROOT_DIRS = ("images", "attachments", "media")
 
 def media_dirs() -> tuple[str, ...]:
     """Every durable chat-media directory of a profile, relative to its home: :data:`MEDIA_ROOT_DIRS`
-    and the media the gateway delivered or received under ``cache/`` (the subdirs ``hermes backup``
+    and the media the gateway delivered or received under ``cache/`` (the subdirs ``blackex backup``
     keeps, ``backup._KEPT_CACHE_SUBDIRS``; the rest of ``cache/`` is regenerable)."""
-    from hermes_cli.backup import _KEPT_CACHE_SUBDIRS
+    from blackex_cli.backup import _KEPT_CACHE_SUBDIRS
     return (*MEDIA_ROOT_DIRS, *(f"cache/{sub}" for sub in sorted(_KEPT_CACHE_SUBDIRS)))
 
 
@@ -215,7 +215,7 @@ def _without_databases(ignore, found: list[Path]):
 def _copy_media(profile_dir: Path, staged: Path) -> None:
     """Chat media the export rules leave out (the default profile's root allow-list, ``cache/`` in
     every profile): a user's files are carried as they are."""
-    from hermes_cli.profiles import _non_exportable_entries
+    from blackex_cli.profiles import _non_exportable_entries
     for rel in media_dirs():
         source, target = profile_dir / rel, staged / rel
         if source.is_dir() and not source.is_symlink() and not target.exists():
@@ -225,7 +225,7 @@ def _copy_media(profile_dir: Path, staged: Path) -> None:
 
 def stage_profile(name: str, staged: Path) -> Path:
     """A copy of profile *name* at *staged*, ready to archive (see the module docstring)."""
-    from hermes_cli.profiles import _default_export_ignore, _existing_profile_dir
+    from blackex_cli.profiles import _default_export_ignore, _existing_profile_dir
     canon, profile_dir = _existing_profile_dir(name)
     ignore = _default_export_ignore(profile_dir) if canon == "default" else _named_ignore(profile_dir)
     found: list[Path] = []
@@ -236,7 +236,7 @@ def stage_profile(name: str, staged: Path) -> Path:
         fd = os.open(staged / ".env", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as out:
             out.write(without_host_env(read_env_text(env)))
-    from hermes_cli.projects_db import clone_profile_projects
+    from blackex_cli.projects_db import clone_profile_projects
     stores = set(found) | {profile_dir / rel for rel in AGENT_ROOT_DBS if (profile_dir / rel).is_file()}
     stores.discard(profile_dir / "projects.db")  # a named agent's pre-shared-store file: superseded
     for source in sorted(stores):
@@ -249,8 +249,8 @@ def stage_profile(name: str, staged: Path) -> Path:
 
 def pack_profiles(names: list[str], output: Path) -> list[LocalProfile]:
     """Write the transfer archive of profiles *names* to *output*; what it holds, in order."""
-    from hermes_cli.archive_safe import make_targz
-    from hermes_cli.backup_atomic import _atomic_output_path
+    from blackex_cli.archive_safe import make_targz
+    from blackex_cli.backup_atomic import _atomic_output_path
     known = {profile.name: profile for profile in local_profiles()}
     chosen = [known[name] for name in dict.fromkeys(names) if name in known]
     missing = [name for name in names if name not in known]

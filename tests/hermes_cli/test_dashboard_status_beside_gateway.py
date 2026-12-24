@@ -1,14 +1,14 @@
-"""``hermes dashboard --status`` on a host whose gateway serves the Webapp.
+"""``blackex dashboard --status`` on a host whose gateway serves the Webapp.
 
-The status scan matched its own ``hermes dashboard --status`` process (it parses as a dashboard on the
+The status scan matched its own ``blackex dashboard --status`` process (it parses as a dashboard on the
 port it names) and the reachability probe answered for the gateway's listener on that port, so the command
 listed itself as a running backend and never mentioned the gateway. It now leaves itself out and adds one
 line naming the gateway that serves the Webapp. A host running a real old backend and no gateway gets the
 same listing as before (control), except that the launcher is no longer listed beside the backend when
 ``--status`` names the backend's port.
 
-A launcher that runs the CLI as its child (the Windows one) has the same argv ``hermes dashboard --status``;
-most tests launch through such a launcher (a script named ``hermes`` that runs the CLI as its child, not
+A launcher that runs the CLI as its child (the Windows one) has the same argv ``blackex dashboard --status``;
+most tests launch through such a launcher (a script named ``blackex`` that runs the CLI as its child, not
 ``exec``), which is the process the old scan listed. The installed POSIX launcher ``exec``s the CLI
 instead; the exec-launcher test covers that shape. The scan is machine-wide (not scoped to a
 home), so assertions name PIDs rather than counting lines.
@@ -24,8 +24,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.gateway_runtime_discovery import resolve_private_socket_path
-from tests.hermes_cli.live_gateway import (
+from blackex_cli.gateway_runtime_discovery import resolve_private_socket_path
+from tests.blackex_cli.live_gateway import (
     REPO_ROOT, audited_launcher, free_port, home_env, live_gateway, unix_connects, write_config,
 )
 
@@ -33,15 +33,15 @@ pytestmark = pytest.mark.platforms("linux")
 
 
 def _launcher(directory) -> str:
-    """A ``hermes`` launcher that keeps running while the CLI runs as its child."""
-    path = directory / "hermes"
-    path.write_text(f'#!/bin/sh\n"{sys.executable}" -m hermes_cli.main "$@"\n', encoding="utf-8")
+    """A ``blackex`` launcher that keeps running while the CLI runs as its child."""
+    path = directory / "blackex"
+    path.write_text(f'#!/bin/sh\n"{sys.executable}" -m blackex_cli.main "$@"\n', encoding="utf-8")
     path.chmod(0o755)
     return str(path)
 
 
 def _status(env: dict, *argv: str) -> tuple[int, int, str]:
-    """``hermes dashboard --status`` in *env* through the launcher: (launcher pid, exit code, output)."""
+    """``blackex dashboard --status`` in *env* through the launcher: (launcher pid, exit code, output)."""
     proc = subprocess.Popen([_launcher(Path(env["HOME"])), "dashboard", "--status", *argv],
                             cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     out, _ = proc.communicate(timeout=120)
@@ -54,7 +54,7 @@ def test_status_beside_the_gateway_leaves_itself_out_and_names_the_gateway(tmp_p
     assert code == 0, out
     assert f"PID {pid} " not in out, out
     assert "--status" not in out, out
-    assert "The Hermes gateway" in out and "serves the Webapp for this profile at" in out, out
+    assert "The Blackex gateway" in out and "serves the Webapp for this profile at" in out, out
     assert f":{gateway.port}" in out, out
 
 
@@ -64,7 +64,7 @@ def _wait_ready(proc: subprocess.Popen, lines: list[str]) -> bool:
     def pump():
         for line in proc.stdout:
             lines.append(line)
-            if "HERMES_BACKEND_READY" in line:
+            if "BLACKEX_BACKEND_READY" in line:
                 hit.set()
 
     threading.Thread(target=pump, daemon=True).start()
@@ -73,9 +73,9 @@ def _wait_ready(proc: subprocess.Popen, lines: list[str]) -> bool:
 
 @contextlib.contextmanager
 def _start_backend(env: dict, port: int, *host: str):
-    """A real ``hermes serve`` on *port* (``--host`` *host* when given), yielded once it is ready."""
+    """A real ``blackex serve`` on *port* (``--host`` *host* when given), yielded once it is ready."""
     argv = [*(("--host", *host) if host else ()), "--port", str(port)]
-    backend = subprocess.Popen([sys.executable, "-m", "hermes_cli.main", "serve", *argv],
+    backend = subprocess.Popen([sys.executable, "-m", "blackex_cli.main", "serve", *argv],
                                cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     lines: list[str] = []
     try:
@@ -92,7 +92,7 @@ def _start_backend(env: dict, port: int, *host: str):
 
 @pytest.fixture(scope="module")
 def old_backend(tmp_path_factory):
-    """A real ``hermes serve`` in a home that never ran a gateway: (env, backend pid, its port)."""
+    """A real ``blackex serve`` in a home that never ran a gateway: (env, backend pid, its port)."""
     root = tmp_path_factory.mktemp("old-backend")
     home, user = root / "state", root / "user"
     home.mkdir(mode=0o700)
@@ -113,10 +113,10 @@ def test_a_real_old_backend_is_listed_as_before_and_no_gateway_is_mentioned(old_
     env, backend_pid, port = old_backend
     pid, code, out = _status(env, "--port", str(free_port()))
     assert code == 0, out
-    assert "hermes dashboard/serve process(es) running:" in out, out
+    assert "blackex dashboard/serve process(es) running:" in out, out
     assert _lists(out, backend_pid, port), out
     assert f"PID {pid} " not in out, out
-    assert not any(line.startswith("The Hermes gateway") for line in out.splitlines()), out
+    assert not any(line.startswith("The Blackex gateway") for line in out.splitlines()), out
 
 
 def test_status_naming_the_old_backends_port_lists_the_backend_and_not_itself(old_backend):
@@ -127,7 +127,7 @@ def test_status_naming_the_old_backends_port_lists_the_backend_and_not_itself(ol
     assert code == 0, out
     assert _lists(out, backend_pid, port), out
     assert f"PID {pid} " not in out, out
-    assert not any(line.startswith("The Hermes gateway") for line in out.splitlines()), out
+    assert not any(line.startswith("The Blackex gateway") for line in out.splitlines()), out
 
 
 def test_status_naming_a_listed_backends_port_never_asks_this_homes_gateway(tmp_path):
@@ -144,7 +144,7 @@ def test_status_naming_a_listed_backends_port_never_asks_this_homes_gateway(tmp_
     out = proc.stdout
     assert proc.returncode == 0, out
     assert _lists(out, backend_pid, port), out
-    assert not any(line.startswith("The Hermes gateway") for line in out.splitlines()), out
+    assert not any(line.startswith("The Blackex gateway") for line in out.splitlines()), out
     assert control not in unix_connects(log)
 
 
@@ -158,13 +158,13 @@ def test_a_backend_on_another_address_of_the_port_does_not_hide_the_gateway_the_
     listed and the gateway is named."""
     with live_gateway(tmp_path) as gateway:
         # 127.0.0.2 is not 127.0.0.1, so the bind needs a sign-in: a throwaway deployment token.
-        backend_env = {**gateway.env, "HERMES_DASHBOARD_SESSION_TOKEN": secrets.token_urlsafe(24)}
+        backend_env = {**gateway.env, "BLACKEX_DASHBOARD_SESSION_TOKEN": secrets.token_urlsafe(24)}
         with _start_backend(backend_env, gateway.port, "127.0.0.2") as backend_pid:
             pid, code, out = _status(gateway.env, "--host", "0.0.0.0", "--port", str(gateway.port))
     assert code == 0, out
     assert _lists_at(out, backend_pid, gateway.port), out
     assert f"PID {pid} " not in out, out
-    assert any(line.startswith("The Hermes gateway") and f":{gateway.port}" in line for line in out.splitlines()), out
+    assert any(line.startswith("The Blackex gateway") and f":{gateway.port}" in line for line in out.splitlines()), out
 
 
 def test_status_names_the_gateway_at_the_address_its_probe_connected_to(tmp_path):
@@ -180,15 +180,15 @@ def test_status_names_the_gateway_at_the_address_its_probe_connected_to(tmp_path
         pid, code, out = _status(gateway.env, "--host", "ip6-localhost", "--port", str(gateway.port))
     assert code == 0, out
     assert f"PID {pid} " not in out, out
-    assert any(line.startswith("The Hermes gateway") for line in out.splitlines()), out
+    assert any(line.startswith("The Blackex gateway") for line in out.splitlines()), out
 
 
 def test_a_process_with_no_listener_is_still_listed_but_does_not_hide_the_gateway(tmp_path):
-    """A live process whose command line reads ``hermes serve --port P`` but holds no listener (stuck, or
+    """A live process whose command line reads ``blackex serve --port P`` but holds no listener (stuck, or
     still starting) is listed as before; the gateway that really answered on P is named too."""
     stand_in = tmp_path / "bin"
     stand_in.mkdir()
-    script = stand_in / "hermes"
+    script = stand_in / "blackex"
     script.write_text("#!/bin/sh\nsleep 120 &\nwait\n", encoding="utf-8")
     script.chmod(0o755)
     with live_gateway(tmp_path) as gateway:
@@ -202,7 +202,7 @@ def test_a_process_with_no_listener_is_still_listed_but_does_not_hide_the_gatewa
     assert code == 0, out
     assert f"PID {pid} " not in out, out
     assert any(line.startswith(f"    PID {stuck.pid} [serve]: ") for line in out.splitlines()), out
-    assert any(line.startswith("The Hermes gateway") for line in out.splitlines()), out
+    assert any(line.startswith("The Blackex gateway") for line in out.splitlines()), out
 
 
 def test_a_backend_listening_on_another_address_of_the_same_port_does_not_hide_the_gateway(tmp_path):
@@ -211,7 +211,7 @@ def test_a_backend_listening_on_another_address_of_the_same_port_does_not_hide_t
     still named."""
     stand_in = tmp_path / "bin"
     stand_in.mkdir()
-    script = stand_in / "hermes"
+    script = stand_in / "blackex"
     script.write_text(
         "import signal, socket, sys\n"
         "port = int(sys.argv[sys.argv.index('--port') + 1])\n"
@@ -237,16 +237,16 @@ def test_a_backend_listening_on_another_address_of_the_same_port_does_not_hide_t
     assert code == 0, out
     assert f"PID {pid} " not in out, out
     assert _lists(out, other.pid, gateway.port), out
-    assert any(line.startswith("The Hermes gateway") and f":{gateway.port}" in line for line in out.splitlines()), out
+    assert any(line.startswith("The Blackex gateway") and f":{gateway.port}" in line for line in out.splitlines()), out
 
 
 def _exec_status(tmp_path, env: dict, *argv: str) -> tuple[int, int, str]:
-    """``hermes dashboard --status`` through the launcher ``mint_launcher`` writes (``#!/bin/sh`` + ``exec``):
+    """``blackex dashboard --status`` through the launcher ``mint_launcher`` writes (``#!/bin/sh`` + ``exec``):
     (CLI pid, exit code, output)."""
-    from hermes_cli._launchers import mint_launcher
+    from blackex_cli._launchers import mint_launcher
     out_dir = tmp_path / "bin"
     out_dir.mkdir(exist_ok=True)
-    launcher = mint_launcher("hermes", REPO_ROOT, out_dir, Path(sys.executable), None)
+    launcher = mint_launcher("blackex", REPO_ROOT, out_dir, Path(sys.executable), None)
     assert launcher is not None and launcher.read_text(encoding="utf-8").startswith("#!/bin/sh\nexec ")
     proc = subprocess.Popen([str(launcher), "dashboard", "--status", *argv], cwd=REPO_ROOT, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -255,7 +255,7 @@ def _exec_status(tmp_path, env: dict, *argv: str) -> tuple[int, int, str]:
 
 
 def _names_gateway(out: str, port: int) -> bool:
-    return any(line.startswith("The Hermes gateway") and f":{port}" in line for line in out.splitlines())
+    return any(line.startswith("The Blackex gateway") and f":{port}" in line for line in out.splitlines())
 
 
 def test_status_through_an_exec_launcher_names_the_gateway(tmp_path):
@@ -274,7 +274,7 @@ def test_status_through_an_exec_launcher_names_the_gateway(tmp_path):
 
 
 def test_status_through_an_exec_launcher_names_a_gateway_on_this_machines_lan_address(tmp_path):
-    from hermes_cli.webapp_access import lan_address
+    from blackex_cli.webapp_access import lan_address
     lan = lan_address()
     if lan is None:
         pytest.skip("no LAN IPv4 address")

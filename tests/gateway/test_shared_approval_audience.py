@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
 from gateway.config import GatewayConfig, Platform, PlatformConfig
 from gateway.platforms.event import MessageEvent
@@ -43,9 +43,9 @@ def _event(text, user_id):
 
 
 def _config():
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    return yaml.safe_load((get_hermes_home() / "config.yaml").read_text(encoding="utf-8")) or {}
+    return yaml.safe_load((get_blackex_home() / "config.yaml").read_text(encoding="utf-8")) or {}
 
 
 def _raise_approval(session_key, results):
@@ -69,8 +69,8 @@ def _gateway_env(monkeypatch):
     from approval import gate
 
     monkeypatch.setattr(gate, "_YOLO_MODE_FROZEN", False)
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
-    monkeypatch.setenv("HERMES_EXEC_ASK", "1")
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_EXEC_ASK", "1")
     gate._gateway_queues.clear()
     gate._session_approved.clear()
     yield
@@ -89,10 +89,10 @@ def _gateway_env(monkeypatch):
 ])
 async def test_shared_chat_card_names_who_answers_and_always_is_opt_out(policy, answerer, audience):
     from approval.gate import register_gateway_notify, unregister_gateway_notify
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     keeps_always = policy.get("shared_chat_always", True)
-    (get_hermes_home() / "config.yaml").write_text(yaml.safe_dump(
+    (get_blackex_home() / "config.yaml").write_text(yaml.safe_dump(
         {"approvals": {"mode": "manual", "timeout": 30, **policy}}), encoding="utf-8")
     runner = _runner()
     session_key = runner._session_key_for_source(_event("x", "alice").source)
@@ -149,9 +149,9 @@ def _pending(session_key, user_id="alice", **data):
 
 
 def _write_approvals(**policy):
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    (get_hermes_home() / "config.yaml").write_text(yaml.safe_dump(
+    (get_blackex_home() / "config.yaml").write_text(yaml.safe_dump(
         {"approvals": {"mode": "manual", "timeout": 30, **policy}}), encoding="utf-8")
 
 

@@ -85,7 +85,7 @@ def plugin_activation_summary(manager: Any, plugin_key: str) -> dict[str, Any]:
         summary["load_error"] = load_error
     # Read in the process that loaded the plugin (for a gateway answer, the gateway): a dependency
     # installed after it booted is not importable there until it restarts.
-    from hermes_cli.plugins_loader import missing_python_dependencies
+    from blackex_cli.plugins_loader import missing_python_dependencies
     if missing := missing_python_dependencies(manifest):
         summary["missing_dependencies"] = missing
     return summary
@@ -107,7 +107,7 @@ def dependency_blocked_summaries(manager: Any) -> list[dict[str, Any]]:
     plugin importing a just-installed dependency at load time fails in a process booted before the
     install; without this entry the caller would read "loaded nothing, needs nothing" instead of
     "restart". Never part of the ``on_plugin_loaded`` payload: nothing of these plugins loaded."""
-    from hermes_cli.plugins_loader import missing_python_dependencies
+    from blackex_cli.plugins_loader import missing_python_dependencies
     out = []
     for key, loaded in list(manager._plugins.items()):
         manifest = getattr(loaded, "manifest", None)
@@ -143,7 +143,7 @@ def activate_plugin_now(name: str, *, in_process: bool = True) -> dict[str, Any]
     subscribers here — the TUI/Desktop server — see it), connect its MCP servers and hand them plus
     its skills to the open chats of this profile (:func:`load_and_go_live`), and nudge the running
     gateway to load it too over its control socket so live adapters re-wire their handlers. A caller
-    in another process (``hermes plugins install``) passes ``in_process=False``; the running Desktop /
+    in another process (``blackex plugins install``) passes ``in_process=False``; the running Desktop /
     dashboard backend is then asked to do the in-process half (:func:`notify_serve_backend`). Never raises.
 
     Returns ``{"gateway_reloaded": bool, "activation": summary | None, "restart_required": bool}``,
@@ -159,11 +159,11 @@ def activate_plugin_now(name: str, *, in_process: bool = True) -> dict[str, Any]
     generation an enable just installed, so only restarting that process loads them. ``backend_error``,
     when present, reports a separate dashboard / Desktop activation failure even if the gateway
     reloaded successfully."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     activation: Optional[dict[str, Any]] = load_and_go_live(name) if in_process else None
     backend = None
     if not in_process:
-        backend = notify_serve_backend(name, Path(get_hermes_home()))
+        backend = notify_serve_backend(name, Path(get_blackex_home()))
         activation = (backend or {}).get("activation")
     answer = reload_running_gateway()
     reloaded = bool(answer and answer.get("reloaded"))
@@ -196,11 +196,11 @@ def reload_running_gateway() -> Optional[dict[str, Any]]:
     gateway now. The ``reload-plugins`` answer, or None when no gateway answered."""
     try:
         from gateway.control_socket import reload_gateway_plugins
-        from hermes_constants import get_default_hermes_root, get_hermes_home
-        home = Path(get_hermes_home())
+        from blackex_constants import get_default_blackex_root, get_blackex_home
+        home = Path(get_blackex_home())
         answer = reload_gateway_plugins(home)
         if answer is None:
-            root = Path(get_default_hermes_root())
+            root = Path(get_default_blackex_root())
             if root.resolve() != home.resolve():  # a served secondary: the multiplexer's socket
                 answer = reload_gateway_plugins(root, profile_home=home)
         return answer
@@ -215,13 +215,13 @@ def gateway_reload_hint(answer: Optional[dict[str, Any]], name: str) -> str:
     wired into platform adapters outlive a reload (the plugin guide), so a restart still ends those."""
     if answer and answer.get("reloaded"):
         return (f"The running gateway reloaded its plugins and unloaded {name}; platform hooks it already "
-                "wired up stay until a gateway restart (hermes gateway restart).")
+                "wired up stay until a gateway restart (blackex gateway restart).")
     if answer is not None:  # a gateway answered and refused: say so, with its reason
         return (f"The running gateway refused to reload its plugins: {answer.get('error') or 'no reason given'}.\n"
                 "Only the saved config changed; restart the gateway serving this profile to apply it:\n"
-                "  hermes gateway restart")
+                "  blackex gateway restart")
     return ("No running gateway answered. If one is running, restart it for this to take effect:\n"
-            "  hermes gateway restart")
+            "  blackex gateway restart")
 
 
 def load_and_go_live(name: str) -> Optional[dict[str, Any]]:
@@ -248,9 +248,9 @@ def go_live_outcome(name: str) -> tuple[Optional[dict[str, Any]], bool]:
 
 
 def _go_live(name: str) -> tuple[Optional[dict[str, Any]], bool]:
-    from hermes_cli.plugins_activation_live import connect_plugin_mcp, live_notice, plugin_skills
+    from blackex_cli.plugins_activation_live import connect_plugin_mcp, live_notice, plugin_skills
     try:
-        from hermes_cli.plugins import _join_background_discovery, get_plugin_manager
+        from blackex_cli.plugins import _join_background_discovery, get_plugin_manager
         _join_background_discovery()
         manager = get_plugin_manager()
         # Other forced passes (a reload-plugins verb, the dashboard) do not take the go-live lock, so the
@@ -280,9 +280,9 @@ def _go_live(name: str) -> tuple[Optional[dict[str, Any]], bool]:
     server = sys.modules.get("tui_gateway.server")  # loaded == this process hosts chats
     note = live_notice(activation)
     if server is not None and (servers or note):
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
         try:
-            server.refresh_plugin_sessions(Path(get_hermes_home()), activation["key"], note)
+            server.refresh_plugin_sessions(Path(get_blackex_home()), activation["key"], note)
         except Exception:
             logger.warning("open chats were not refreshed after activating %r", name, exc_info=True)
     return activation, False
@@ -293,9 +293,9 @@ def _remount_dashboard_apis() -> dict[str, list[str]]:
     plugin whose dashboard code changed (the plugin just updated), so they serve the new version now.
     ``{"remounted": [names], "failed": [names]}``; empty lists anywhere else. Never raises."""
     import sys
-    if "hermes_cli.web_server" not in sys.modules:
+    if "blackex_cli.web_server" not in sys.modules:
         return {"remounted": [], "failed": []}
-    from hermes_cli.web_server_plugin_remount import remount_updated_plugin_apis
+    from blackex_cli.web_server_plugin_remount import remount_updated_plugin_apis
     return remount_updated_plugin_apis()
 
 
@@ -310,14 +310,14 @@ def _serve_backend_record():
 
 
 def notify_serve_backend(name: str, home: Path) -> Optional[dict[str, Any]]:
-    """Ask the running dashboard / Desktop backend (``hermes serve``, found through its host record) to
+    """Ask the running dashboard / Desktop backend (``blackex serve``, found through its host record) to
     run :func:`load_and_go_live` for ``name`` in ``home``. None when no backend is discovered;
     ``{"ok": False, "error": ...}`` when the attempt fails. Never raises."""
     try:
         import json
         import urllib.request
         from gateway import host_rendezvous as hr
-        from hermes_cli.url_utils import format_url_host
+        from blackex_cli.url_utils import format_url_host
         record = _serve_backend_record()
         if record is None:
             return None
@@ -326,7 +326,7 @@ def notify_serve_backend(name: str, home: Path) -> Optional[dict[str, Any]]:
             f"http://{format_url_host(hr.dial_host(record))}:{record.port}"
             "/api/dashboard/agent-plugins/activate",
             data=json.dumps({"name": name, "home": str(home)}).encode("utf-8"), method="POST",
-            headers={"Content-Type": "application/json", "X-Hermes-Session-Token": token})
+            headers={"Content-Type": "application/json", "X-Blackex-Session-Token": token})
         with urllib.request.urlopen(request, timeout=60) as response:
             result = json.loads(response.read().decode("utf-8"))
             if not isinstance(result, dict):
@@ -346,28 +346,28 @@ def _gateway_present() -> bool:
     """A gateway runs for this profile (its own, or the multiplexer serving it from the root), or a
     gateway service is installed for it."""
     from gateway.status import get_running_pid
-    from hermes_cli.gateway import _installed_service_kind
-    from hermes_constants import get_default_hermes_root, get_hermes_home
-    homes = {Path(get_hermes_home()).resolve(), Path(get_default_hermes_root()).resolve()}
+    from blackex_cli.gateway import _installed_service_kind
+    from blackex_constants import get_default_blackex_root, get_blackex_home
+    homes = {Path(get_blackex_home()).resolve(), Path(get_default_blackex_root()).resolve()}
     return (any(get_running_pid(home / "gateway.pid", cleanup_stale=False) for home in homes)
             or _installed_service_kind() is not None)
 
 
-_RESTART_LINES = {"gateway": "  hermes gateway restart",
-                  "backend": "  quit and reopen the Hermes desktop app (or restart hermes dashboard)"}
+_RESTART_LINES = {"gateway": "  blackex gateway restart",
+                  "backend": "  quit and reopen the Blackex desktop app (or restart blackex dashboard)"}
 
 
 def dependency_restart_hint(missing: list[str], processes: list[str]) -> str:
     """What to do when running processes cannot import a plugin's dependencies: one restart line per
     process that reported the gap (``gateway`` / ``backend``), never one that can already import them."""
-    from hermes_cli.plugins_loader import installed_in_selected_environment
+    from blackex_cli.plugins_loader import installed_in_selected_environment
     deps = ", ".join(missing)
     restart = "\n".join(_RESTART_LINES[p] for p in processes)
     if installed_in_selected_environment(missing):
         return (f"Its Python dependencies ({deps}) were installed after the running gateway or dashboard "
                 "started, and a running process never switches dependency environments. Restart them to "
                 f"load the plugin:\n{restart}")
-    return f"Its Python dependencies ({deps}) are not installed. Run hermes pm repair, then restart:\n{restart}"
+    return f"Its Python dependencies ({deps}) are not installed. Run blackex pm repair, then restart:\n{restart}"
 
 
 def report_activation(console, name: str) -> None:
@@ -406,7 +406,7 @@ def activation_hint(result: dict[str, Any]) -> str:
         # a messaging gateway that starts later loads it at boot, so a restart applies to nothing.
         if has_activation_details or not _gateway_present():
             return "\n".join(lines)
-        return "\n".join([*lines, "Restart the gateway for the plugin to take effect:\n  hermes gateway restart"])
+        return "\n".join([*lines, "Restart the gateway for the plugin to take effect:\n  blackex gateway restart"])
     now, deferred = act.get("activated_now") or {}, act.get("deferred") or {}
     parts = []
     if now:

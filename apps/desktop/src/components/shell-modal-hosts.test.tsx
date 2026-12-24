@@ -18,7 +18,7 @@ const agent = { id: 'atlas', name: 'Atlas', dashboardUrl: url, status: 'running'
 function openSetup(path: string) {
   window.history.replaceState(null, '', path)
   const applyConnectionConfig = vi.fn().mockResolvedValue({ mode: 'remote' })
-  Object.defineProperty(window, 'hermesDesktop', {
+  Object.defineProperty(window, 'blackexDesktop', {
     configurable: true,
     value: {
       remoteOnlyBackend: true,
@@ -39,7 +39,7 @@ function openSetup(path: string) {
 }
 
 async function connectWithToken() {
-  fireEvent.change(screen.getByPlaceholderText('https://gateway.example.com/hermes'), { target: { value: url } })
+  fireEvent.change(screen.getByPlaceholderText('https://gateway.example.com/blackex'), { target: { value: url } })
   await act(() => vi.advanceTimersByTimeAsync(1_000))
   fireEvent.change(screen.getByPlaceholderText('Paste session token'), { target: { value: 'session-secret' } })
   fireEvent.click(screen.getByText('Test connection'))
@@ -64,7 +64,7 @@ afterEach(() => {
   vi.useRealTimers()
   $firstRunRemoteSetupOpen.set(false)
   window.history.replaceState(null, '', '/')
-  Reflect.deleteProperty(window, 'hermesDesktop')
+  Reflect.deleteProperty(window, 'blackexDesktop')
 })
 
 describe('connecting to another gateway from the shell', () => {

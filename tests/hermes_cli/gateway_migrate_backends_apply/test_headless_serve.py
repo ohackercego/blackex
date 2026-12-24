@@ -1,19 +1,19 @@
-"""Headless ``hermes serve`` migrations skip the Webapp bundle build and HTML verification.
+"""Headless ``blackex serve`` migrations skip the Webapp bundle build and HTML verification.
 
-On a headless VPS running ``hermes serve``, Node/pnpm and ``dist-webapp`` may not exist. Migrating
+On a headless VPS running ``blackex serve``, Node/pnpm and ``dist-webapp`` may not exist. Migrating
 a ``serve`` backend must neither call ``host.build_bundle()`` nor fail verification on
 ``host.webapp_page_problem()``, while still verifying API readiness (``/api/status``, gateway PID
-ownership, and auth-provider parity). ``hermes dashboard`` migrations keep building and verifying
+ownership, and auth-provider parity). ``blackex dashboard`` migrations keep building and verifying
 the Webapp bundle unchanged.
 """
 from __future__ import annotations
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli import gateway_migrate_backends_plan as plan_mod
-from hermes_cli.gateway_migrate_backends import BackendItem
-from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost, _BACKEND_PID
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli import gateway_migrate_backends_plan as plan_mod
+from blackex_cli.gateway_migrate_backends import BackendItem
+from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost, _BACKEND_PID
 
 
 class _HeadlessHost(FakeHost):
@@ -23,7 +23,7 @@ class _HeadlessHost(FakeHost):
                  argv: list[str] | None = None, supervisor: str = "systemd", scope: str = "user"):
         super().__init__(home, host=host, supervisor=supervisor, scope=scope)
         self.argv = list(argv) if argv is not None else [
-            "/venv/bin/python", "-m", "hermes_cli.main", mode, "--host", host, "--port", str(port),
+            "/venv/bin/python", "-m", "blackex_cli.main", mode, "--host", host, "--port", str(port),
         ]
         self.bundle_present = False
         self.build_calls = 0
@@ -82,7 +82,7 @@ def test_serve_inline_bootstrap_argv_preserves_serve_mode_despite_redaction(home
         "/usr/bin/python3", "-I", "-c",
         "import sys, runpy; sys.path.insert(0, '/root'); "
         "sys.argv = ['main.py', 'serve', '--host', '127.0.0.1', '--port', '9119']; "
-        "sys._hermes_relaunched = True; runpy.run_module('hermes_cli.main', run_name='__main__', alter_sys=True)",
+        "sys._blackex_relaunched = True; runpy.run_module('blackex_cli.main', run_name='__main__', alter_sys=True)",
     ]
     host = _HeadlessHost(home, mode="serve", host="127.0.0.1", port=9119, argv=inline_argv)
 
@@ -138,17 +138,17 @@ def test_mixed_live_backends_cannot_choose_a_mode(home):
             return [
                 BackendItem(
                     supervisor="systemd", running=True, pid=_BACKEND_PID,
-                    argv=["/venv/bin/python", "-m", "hermes_cli.main", "serve", "--host", "127.0.0.1", "--port", "9119"],
-                    unit="hermes-serve.service", scope="user",
-                    unit_path="/home/u/.config/systemd/user/hermes-serve.service",
-                    state="enabled", hermes_home=str(self.home), this_home=True,
+                    argv=["/venv/bin/python", "-m", "blackex_cli.main", "serve", "--host", "127.0.0.1", "--port", "9119"],
+                    unit="blackex-serve.service", scope="user",
+                    unit_path="/home/u/.config/systemd/user/blackex-serve.service",
+                    state="enabled", blackex_home=str(self.home), this_home=True,
                 ),
                 BackendItem(
                     supervisor="systemd", running=True, pid=_BACKEND_PID + 1,
-                    argv=["/venv/bin/python", "-m", "hermes_cli.main", "dashboard", "--host", "127.0.0.1", "--port", "9120"],
-                    unit="hermes-dashboard.service", scope="user",
-                    unit_path="/home/u/.config/systemd/user/hermes-dashboard.service",
-                    state="enabled", hermes_home=str(self.home), this_home=True,
+                    argv=["/venv/bin/python", "-m", "blackex_cli.main", "dashboard", "--host", "127.0.0.1", "--port", "9120"],
+                    unit="blackex-dashboard.service", scope="user",
+                    unit_path="/home/u/.config/systemd/user/blackex-dashboard.service",
+                    state="enabled", blackex_home=str(self.home), this_home=True,
                 ),
             ]
 

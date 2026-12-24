@@ -5,15 +5,15 @@ a user message; the kickoff re-sent it and the agent spent 11 API calls / 6 min 
 """
 import queue
 
-from hermes_cli.cli_commands_mixin import CLICommandsMixin
-from hermes_cli.goals import GOAL_ALREADY_SEEN_KICK
+from blackex_cli.cli_commands_mixin import CLICommandsMixin
+from blackex_cli.goals import GOAL_ALREADY_SEEN_KICK
 
 
 def _cli(history):
     cli = CLICommandsMixin.__new__(CLICommandsMixin)
     cli.conversation_history = history
     cli._pending_input = queue.Queue()
-    from hermes_cli.goals import GoalManager
+    from blackex_cli.goals import GoalManager
     cli._get_goal_manager = lambda: GoalManager("kick-test")
     return cli
 

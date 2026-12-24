@@ -1,10 +1,10 @@
-"""Copy this computer's agents (profiles) into a Hermes Cloud machine, beside the agents it has.
+"""Copy this computer's agents (profiles) into a Blackex Cloud machine, beside the agents it has.
 
-``hermes cloud transfer``'s default, and what Settings ▸ Backup & Transfer runs in Desktop: the
-chosen profiles packed here (:mod:`hermes_cli.profile_transfer`: each one's files, chats and API
+``blackex cloud transfer``'s default, and what Settings ▸ Backup & Transfer runs in Desktop: the
+chosen profiles packed here (:mod:`blackex_cli.profile_transfer`: each one's files, chats and API
 keys; never its sign-ins), posted to the cloud machine's ``/api/ops/transfer/chunk`` like a
 replace's backup, then ``/api/ops/transfer/profiles`` adds each as a new profile under the name
-chosen here (:mod:`hermes_cli.profile_transfer_receive`). A name the cloud machine already uses
+chosen here (:mod:`blackex_cli.profile_transfer_receive`). A name the cloud machine already uses
 must be renamed first; the machine re-checks when it publishes each one, so a name taken meanwhile
 fails that agent alone. Nothing on this computer changes.
 
@@ -22,10 +22,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
-from hermes_cli.cloud_agents.transfer import (
+from blackex_cli.cloud_agents.transfer import (
     _POLL_FAILURES, _POLL_S, AgentDashboard, Progress, TransferError, _final, _HttpError, _retry, copy_archive,
     wait_reachable)
-from hermes_cli.profile_transfer import LocalProfile, run_id_for, suggest_name, valid_name
+from blackex_cli.profile_transfer import LocalProfile, run_id_for, suggest_name, valid_name
 
 _DEFAULT = {"profile": "default"}
 
@@ -54,7 +54,7 @@ class ProfilesResult:
 
 def check_receivable(status: dict[str, Any], name: str) -> None:
     if not status.get("profile_import"):
-        raise TransferError(f"{name} needs a Hermes update to receive agents side by side.")
+        raise TransferError(f"{name} needs a Blackex update to receive agents side by side.")
     if status.get("config_file_tooling") is False:
         raise TransferError(f"{name} keeps its settings in remote configuration, so it cannot receive agents.")
 
@@ -97,12 +97,12 @@ def name_problem(choice: Choice, choices: list[Choice], taken: Iterable[str]) ->
 
 
 def pack(names: list[str], progress: Progress) -> Path:
-    """The transfer archive of *names*, in this Hermes home's ``backups/`` folder."""
-    from hermes_cli.profile_transfer import pack_profiles
-    from hermes_constants import get_default_hermes_root
+    """The transfer archive of *names*, in this Blackex home's ``backups/`` folder."""
+    from blackex_cli.profile_transfer import pack_profiles
+    from blackex_constants import get_default_blackex_root
     # A random suffix: two commands packing in the same second never share (or delete) one pack.
     stamp = f"{datetime.now():%Y-%m-%d-%H%M%S}-{secrets.token_hex(4)}"
-    out = get_default_hermes_root() / "backups" / f"transfer-profiles-{stamp}.tar"
+    out = get_default_blackex_root() / "backups" / f"transfer-profiles-{stamp}.tar"
     progress(f"Packing {len(names)} agent(s) ...")
     try:
         pack_profiles(names, out)
@@ -157,7 +157,7 @@ def _result(action_id: str, status: dict[str, Any], choices: list[Choice]) -> Pr
 def transfer(dashboard: AgentDashboard, name: str, choices: list[Choice], progress: Progress,
              on_fraction: Callable[[float], None], *, source: contextvars.Context,
              sleep: Callable[[float], None] = time.sleep) -> ProfilesResult:
-    """Pack *choices* here (in *source*, the context of the Hermes home the command runs for), copy
+    """Pack *choices* here (in *source*, the context of the Blackex home the command runs for), copy
     them to the cloud machine and add them there."""
     status = wait_reachable(dashboard, progress, sleep=sleep)
     check_receivable(status, name)

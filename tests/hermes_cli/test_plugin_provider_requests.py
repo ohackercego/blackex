@@ -1,7 +1,7 @@
 """Core makes signed-in requests for plugins without handing them the token.
 
 Real loopback HTTP servers stand in for the provider; a real plugin directory under the test
-HERMES_HOME makes the call, and a fake Codex sign-in is seeded in that home's auth store.
+BLACKEX_HOME makes the call, and a fake Codex sign-in is seeded in that home's auth store.
 """
 
 import base64
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import plugin_provider_requests as ppr
+from blackex_cli import plugin_provider_requests as ppr
 
 
 def _seg(d: dict) -> str:
@@ -84,7 +84,7 @@ def stubs(monkeypatch):
 
 
 def _home() -> Path:
-    return Path(os.environ["HERMES_HOME"])
+    return Path(os.environ["BLACKEX_HOME"])
 
 
 def _sign_in():
@@ -98,10 +98,10 @@ def _plugin(declares: bool, provider: str = "openai-codex"):
     (root / "dashboard").mkdir(parents=True)
     (root / "plugin.yaml").write_text("name: voice\n" + (f"requires_auth: [{provider}]\n" if declares else ""))
     (root / "dashboard" / "plugin_api.py").write_text(
-        "from hermes_cli.plugin_provider_requests import credentialed_provider_request\n"
+        "from blackex_cli.plugin_provider_requests import credentialed_provider_request\n"
         "def mint(url):\n"
         f"    return credentialed_provider_request({provider!r}, 'POST', url, json={{'session': {{}}}})\n")
-    spec = importlib.util.spec_from_file_location(f"hermes_dashboard_plugin_{root.name}", root / "dashboard" / "plugin_api.py")
+    spec = importlib.util.spec_from_file_location(f"blackex_dashboard_plugin_{root.name}", root / "dashboard" / "plugin_api.py")
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -150,7 +150,7 @@ def test_undeclared_plugin_and_non_plugin_callers_are_refused(stubs):
 
 def test_not_signed_in_names_the_sign_in_command(stubs):
     allowed, _ = stubs
-    with pytest.raises(ppr.ProviderNotSignedIn, match="hermes auth add openai-codex"):
+    with pytest.raises(ppr.ProviderNotSignedIn, match="blackex auth add openai-codex"):
         _plugin(declares=True).mint(allowed.url)
     assert allowed.seen == []
 
@@ -159,7 +159,7 @@ def test_not_signed_in_names_the_sign_in_command(stubs):
 
 def _nous_sign_in(portal_url: str = "", *, token: str = TOKEN):
     expires = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() + 3600))
-    state = {"access_token": token, "refresh_token": "fake-rt", "client_id": "hermes-cli", "expires_at": expires}
+    state = {"access_token": token, "refresh_token": "fake-rt", "client_id": "blackex-cli", "expires_at": expires}
     if portal_url:
         state["portal_base_url"] = portal_url
     (_home() / "auth.json").write_text(json.dumps({"version": 1, "providers": {"nous": state}}))
@@ -168,11 +168,11 @@ def _nous_sign_in(portal_url: str = "", *, token: str = TOKEN):
 @pytest.fixture
 def portal(monkeypatch):
     """A loopback Portal the operator override points this profile at, and a second host outside it."""
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
     issuer, other = _Stub(), _Stub()
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", issuer.url)
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", issuer.url)
     yield issuer, other
     issuer.close()
     other.close()
@@ -222,25 +222,25 @@ def recorded_sends(monkeypatch):
 
 def test_nous_sign_in_from_an_untrusted_portal_is_not_relabelled_as_production(monkeypatch, recorded_sends):
     """A staging sign-in whose override was later removed must not reach production by fallback."""
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
-    monkeypatch.delenv("HERMES_PORTAL_BASE_URL", raising=False)
+    monkeypatch.delenv("BLACKEX_PORTAL_BASE_URL", raising=False)
     monkeypatch.delenv("NOUS_PORTAL_BASE_URL", raising=False)
     _nous_sign_in("https://portal.staging-nousresearch.com")
     plugin = _plugin(declares=True, provider="nous")
     for url in ("https://portal.nousresearch.com/api/home-servers",
                 "https://portal.staging-nousresearch.com/api/home-servers"):
-        with pytest.raises(ppr.ProviderNotSignedIn, match="hermes portal"):
+        with pytest.raises(ppr.ProviderNotSignedIn, match="blackex portal"):
             plugin.mint(url)
     assert recorded_sends == []
 
 
 def test_nous_stored_trusted_portal_works_without_an_override(monkeypatch):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
-    monkeypatch.delenv("HERMES_PORTAL_BASE_URL", raising=False)
+    monkeypatch.delenv("BLACKEX_PORTAL_BASE_URL", raising=False)
     monkeypatch.delenv("NOUS_PORTAL_BASE_URL", raising=False)
     issuer = _Stub()
     try:
@@ -253,11 +253,11 @@ def test_nous_stored_trusted_portal_works_without_an_override(monkeypatch):
 
 
 def test_nous_token_echoed_by_the_portal_is_redacted_from_the_result(monkeypatch):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
     echo = _Stub(echo=True)
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", echo.url)
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", echo.url)
     try:
         _nous_sign_in()
         result = _plugin(declares=True, provider="nous").mint(echo.url + "/api/echo")
@@ -270,7 +270,7 @@ def test_nous_token_echoed_by_the_portal_is_redacted_from_the_result(monkeypatch
 
 
 def _resolving_fails(monkeypatch):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     def resolve(**_):
         raise AssertionError("credentials resolved before the transport was checked")
@@ -279,7 +279,7 @@ def _resolving_fails(monkeypatch):
 
 
 def test_nous_plaintext_override_off_loopback_is_refused_before_resolving(monkeypatch, recorded_sends):
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", "http://portal.example.test")
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", "http://portal.example.test")
     _nous_sign_in()
     _resolving_fails(monkeypatch)
     with pytest.raises(PermissionError, match="https://"):
@@ -298,10 +298,10 @@ def test_nous_userinfo_url_is_refused_before_resolving(portal, monkeypatch):
 
 
 def test_nous_https_staging_override_still_carries_the_token(monkeypatch, recorded_sends):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", "https://portal.staging-nousresearch.com")
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", "https://portal.staging-nousresearch.com")
     _nous_sign_in("https://portal.staging-nousresearch.com")
     result = _plugin(declares=True, provider="nous").mint("https://portal.staging-nousresearch.com/api/home-servers")
     assert result.status == 200
@@ -311,7 +311,7 @@ def test_nous_https_staging_override_still_carries_the_token(monkeypatch, record
 
 def test_nous_requires_declaration_and_sign_in(portal):
     issuer, _ = portal
-    with pytest.raises(ppr.ProviderNotSignedIn, match="hermes portal"):
+    with pytest.raises(ppr.ProviderNotSignedIn, match="blackex portal"):
         _plugin(declares=True, provider="nous").mint(issuer.url + "/api/home-servers")
     _nous_sign_in()
     with pytest.raises(PermissionError, match=r"requires_auth: \[nous\]"):
@@ -355,7 +355,7 @@ REFRESHED = _jwt() + "-refreshed"
 
 @pytest.mark.parametrize("change", ["logout", "replace", "switch", "override"])
 def test_nous_request_rechecks_sign_in_after_memoized_lookup(portal, monkeypatch, change):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     issuer, other = portal
     _nous_sign_in(issuer.url)
@@ -365,22 +365,22 @@ def test_nous_request_rechecks_sign_in_after_memoized_lookup(portal, monkeypatch
     if change == "logout":
         (_home() / "auth.json").write_text(json.dumps({"version": 1, "providers": {}}))
     elif change == "override":
-        monkeypatch.setenv("HERMES_PORTAL_BASE_URL", other.url)
+        monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", other.url)
     else:
-        monkeypatch.delenv("HERMES_PORTAL_BASE_URL")
+        monkeypatch.delenv("BLACKEX_PORTAL_BASE_URL")
         monkeypatch.delenv("NOUS_PORTAL_BASE_URL", raising=False)
         _nous_sign_in(current.url, token=REFRESHED)
         assert plugin.mint(current.url).status == 200
         assert current.seen[0]["headers"]["Authorization"] == f"Bearer {REFRESHED}"
         return
 
-    with pytest.raises(ppr.ProviderNotSignedIn, match="hermes portal"):
+    with pytest.raises(ppr.ProviderNotSignedIn, match="blackex portal"):
         plugin.mint(current.url)
     assert issuer.seen == other.seen == []
 
 
 def test_nous_origin_is_rechecked_before_refresh_under_lock(portal, monkeypatch):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     issuer, other = portal
     _expired_nous_sign_in(issuer.url)
@@ -388,26 +388,26 @@ def test_nous_origin_is_rechecked_before_refresh_under_lock(portal, monkeypatch)
 
     def switch_before_resolution(**kwargs):
         # A new sign-in lands after the plugin URL check, before the locked state read.
-        monkeypatch.setenv("HERMES_PORTAL_BASE_URL", other.url)
+        monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", other.url)
         _expired_nous_sign_in(other.url)
         return resolve(**kwargs)
 
     monkeypatch.setattr(auth, "resolve_nous_access_token", switch_before_resolution)
-    with pytest.raises(ppr.ProviderNotSignedIn, match="hermes portal"):
+    with pytest.raises(ppr.ProviderNotSignedIn, match="blackex portal"):
         _plugin(declares=True, provider="nous").mint(issuer.url)
     assert issuer.seen == other.seen == []
 
 
 @pytest.mark.parametrize("guest", [False, True], ids=["refresh", "guest"])
 def test_nous_token_endpoint_errors_omit_upstream_messages(monkeypatch, guest):
-    from hermes_cli.auth_constants import AuthError
+    from blackex_cli.auth_constants import AuthError
 
     path = "/api/anonymous/token" if guest else "/api/oauth/token"
     credential = "anon_synthetic" if guest else "fake-rt"
     error = ({"error": "signin_required", "message": f"Sign in for {credential}"} if guest else
              {"error": "invalid_request", "error_description": f"Cannot refresh {credential}"})
     issuer = _Stub(status=403 if guest else 400, routes={path: json.dumps(error).encode()})
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", issuer.url)
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", issuer.url)
     try:
         if guest:
             state = {"auth_method": "anonymous", "client_id": "nas-anonymous", "anon_token": credential}
@@ -448,7 +448,7 @@ def test_http_status_error_reaches_plugin_without_request_or_response(portal, mo
 def test_nous_refresh_inside_the_call_also_bypasses_environment_proxies(monkeypatch, host):
     """An expired sign-in is refreshed by the resolver: that POST carries the refresh token, so on a
     plaintext loopback Portal it must reach the Portal directly too, not the proxy."""
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
     token_reply = json.dumps({"access_token": REFRESHED, "refresh_token": "rotated-rt", "expires_in": 3600})
@@ -461,7 +461,7 @@ def test_nous_refresh_inside_the_call_also_bypasses_environment_proxies(monkeypa
         return resolve("127.0.0.1" if address == host.strip("[]") else address, *args, **kwargs)
 
     monkeypatch.setattr(socket, "getaddrinfo", local)
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", portal_url)
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", portal_url)
     _proxy_env(monkeypatch, proxy.url)
     try:
         _expired_nous_sign_in()
@@ -486,13 +486,13 @@ def _connectors_jwt() -> str:
 def test_nous_guest_mint_inside_the_call_also_bypasses_environment_proxies(monkeypatch, held):
     """A guest with no live connectors token is minted one by the resolver: that POST carries the
     guest's ``anon_`` credential, so on a plaintext loopback Portal it must reach the Portal directly."""
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
     minted = _connectors_jwt()
     token_reply = json.dumps({"access_token": minted, "expires_in": 3600})
     issuer, proxy = _Stub(routes={"/api/anonymous/token": token_reply.encode()}), _Stub()
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", issuer.url)
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", issuer.url)
     _proxy_env(monkeypatch, proxy.url)
     guest = {"auth_method": "anonymous", "client_id": "nas-anonymous", "anon_token": "anon_synthetic"}
     if held == "expired":
@@ -515,11 +515,11 @@ def test_nous_guest_mint_inside_the_call_also_bypasses_environment_proxies(monke
 def test_nous_refresh_over_https_still_honours_environment_proxies(monkeypatch):
     """Positive control: an HTTPS Portal's refresh still goes through the configured proxy (as a tunnel)."""
     import httpx
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
     proxy = _Stub()
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", "https://portal.staging-nousresearch.com")
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", "https://portal.staging-nousresearch.com")
     _proxy_env(monkeypatch, proxy.url)
     try:
         _expired_nous_sign_in("https://portal.staging-nousresearch.com")
@@ -557,11 +557,11 @@ class _MalformedPortal:
 
 def test_nous_bearer_in_a_malformed_portal_reply_is_redacted_from_the_error(monkeypatch):
     import httpx
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     monkeypatch.setattr(auth, "_RESOLVE_TOKEN_CACHE", {})
     bad = _MalformedPortal()
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", bad.url)
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", bad.url)
     _nous_sign_in()
     try:
         with pytest.raises(httpx.RemoteProtocolError) as caught:
@@ -589,9 +589,9 @@ def test_nous_bearer_in_a_transport_error_is_redacted(portal, monkeypatch):
 
 
 def test_a_failed_refresh_reaches_the_plugin_without_its_upstream_text(portal, monkeypatch):
-    """The resolver's own refresh request fails before Hermes knows the credential to redact."""
+    """The resolver's own refresh request fails before Blackex knows the credential to redact."""
     import httpx
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     issuer, _ = portal
 

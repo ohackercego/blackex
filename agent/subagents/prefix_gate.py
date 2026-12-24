@@ -50,7 +50,7 @@ def _cohort_key(child: Any) -> tuple:
 
 
 def _joins_a_cohort(child: Any) -> bool:
-    """Only routes Hermes marks for prompt caching benefit; for the rest the wait would be pure latency. A child
+    """Only routes Blackex marks for prompt caching benefit; for the rest the wait would be pure latency. A child
     that leases from a pool with several entries binds its credential only once it runs, after the gate, so it
     neither leads nor follows."""
     if getattr(child, "_use_prompt_caching", False) is not True:

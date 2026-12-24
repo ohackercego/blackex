@@ -5,9 +5,9 @@ import importlib
 
 import pytest
 
-from hermes_cli.plugins import PluginContext, PluginManager, PluginManifest
-from hermes_cli.plugins_registrars import _SCOPED_PROVIDER_REGISTRARS
-from hermes_constants import get_hermes_home
+from blackex_cli.plugins import PluginContext, PluginManager, PluginManifest
+from blackex_cli.plugins_registrars import _SCOPED_PROVIDER_REGISTRARS
+from blackex_constants import get_blackex_home
 
 
 def _provider_for(base_ref: str, name: str):
@@ -22,8 +22,8 @@ def _provider_for(base_ref: str, name: str):
 def _configure_catalog_row(ctx, method, name):
     if method != "register_skill_catalog":
         return name
-    from hermes_cli.config import atomic_config_write
-    from hermes_cli.skill_catalog.identity import source_id
+    from blackex_cli.config import atomic_config_write
+    from blackex_cli.skill_catalog.identity import source_id
     ctx.manifest.capabilities = ["skills.catalog"]
     atomic_config_write(ctx._manager.home_path / "config.yaml", {"plugins": {
         "enabled": ["probe"], "entries": {"probe": {"granted_capabilities": ["skills.catalog"]}}}})
@@ -58,7 +58,7 @@ def test_admission_is_judged_under_the_managers_home(row, tmp_path, monkeypatch)
     module, attr = options["admit"].split(":")
     homes = []
     monkeypatch.setattr(
-        importlib.import_module(module), attr, lambda manifest: homes.append(get_hermes_home()) or "refused"
+        importlib.import_module(module), attr, lambda manifest: homes.append(get_blackex_home()) or "refused"
     )
     owner_home = tmp_path / "owner-home"
     owner_home.mkdir()
@@ -66,4 +66,4 @@ def test_admission_is_judged_under_the_managers_home(row, tmp_path, monkeypatch)
     ctx = PluginContext(PluginManifest(name="probe", source="user"), manager)
 
     assert getattr(ctx, method)(_provider_for(base_ref, "probeadmit" + kind.replace("_", ""))) is None
-    assert homes == [manager.home_path] and manager.home_path != get_hermes_home()
+    assert homes == [manager.home_path] and manager.home_path != get_blackex_home()

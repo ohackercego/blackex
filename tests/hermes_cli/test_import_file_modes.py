@@ -1,4 +1,4 @@
-"""``hermes import`` file modes for members with no live file at the target."""
+"""``blackex import`` file modes for members with no live file at the target."""
 
 import os
 import stat
@@ -19,9 +19,9 @@ pytestmark = pytest.mark.platforms("posix")  # POSIX permission bits
 ])
 def test_new_file_keeps_archive_exec_bits_but_never_setuid(tmp_path, monkeypatch, umask, expected):
     """A fresh home gets +x from the archive (scripts run), never setuid/setgid/sticky."""
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / ".blackex"
+    blackex_home.mkdir()
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     zip_path = tmp_path / "backup.zip"
@@ -34,7 +34,7 @@ def test_new_file_keeps_archive_exec_bits_but_never_setuid(tmp_path, monkeypatch
             info.external_attr = mode << 16
             zf.writestr(info, "#!/bin/sh\n")
 
-    from hermes_cli.backup import run_import
+    from blackex_cli.backup import run_import
     old_umask = os.umask(umask)
     try:
         run_import(Namespace(zipfile=str(zip_path), force=True))
@@ -42,5 +42,5 @@ def test_new_file_keeps_archive_exec_bits_but_never_setuid(tmp_path, monkeypatch
         os.umask(old_umask)
 
     for name, want in expected.items():
-        mode = stat.S_IMODE((hermes_home / "scripts" / name).stat().st_mode)
+        mode = stat.S_IMODE((blackex_home / "scripts" / name).stat().st_mode)
         assert mode == want, f"{name}: 0o{mode:o} != 0o{want:o}"

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from ruamel.yaml import YAML
 
-from hermes_platform.resolver import locate_command
+from blackex_platform.resolver import locate_command
 from scripts.ci import playwright_shards
 from scripts.ci.desktop_core_deflake import MAX_CORE_E2E_DEFLAKE_SPECS
 from tests.ci import _gha_expr as gha
@@ -159,7 +159,7 @@ def test_every_core_spec_runs_in_exactly_one_parallel_shard(tmp_path):
     assert run_step.get("working-directory") == "apps/desktop"
     env = run_step.get("env") or {}
     assert str(env.get("CI")) == "true"
-    assert str(env.get("HERMES_E2E_REQUIRE_PACKAGED")) == "1"
+    assert str(env.get("BLACKEX_E2E_REQUIRE_PACKAGED")) == "1"
 
     ran: list[str] = []
     for shard in shards:
@@ -258,7 +258,7 @@ def test_deflake_job_matches_core_setup_runs_repeat_each_with_zero_retries_and_u
     assert run_step.get("working-directory") == "apps/desktop"
     env = run_step.get("env") or {}
     assert str(env.get("CI")) == "true"
-    assert str(env.get("HERMES_E2E_REQUIRE_PACKAGED")) == "1"
+    assert str(env.get("BLACKEX_E2E_REQUIRE_PACKAGED")) == "1"
 
     specs_json = json.dumps([
         "apps/desktop/e2e/core/boot-lifecycle.spec.ts",

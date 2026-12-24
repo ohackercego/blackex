@@ -19,11 +19,11 @@ from cron import scheduler
 
 
 @pytest.fixture
-def tmp_hermes_home(tmp_path, monkeypatch):
-    """Redirect _get_hermes_home() so the audit logger writes under tmp_path."""
-    fake_home = tmp_path / "home" / ".hermes"
+def tmp_blackex_home(tmp_path, monkeypatch):
+    """Redirect _get_blackex_home() so the audit logger writes under tmp_path."""
+    fake_home = tmp_path / "home" / ".blackex"
     fake_home.mkdir(parents=True)
-    monkeypatch.setattr(scheduler, "_get_hermes_home", lambda: fake_home)
+    monkeypatch.setattr(scheduler, "_get_blackex_home", lambda: fake_home)
     return fake_home
 
 
@@ -40,7 +40,7 @@ class TestUtcnowIsoMs:
 
 class TestWriteUsageAudit:
 
-    def test_writer_exception_swallowed(self, tmp_hermes_home):
+    def test_writer_exception_swallowed(self, tmp_blackex_home):
         # Force json.dumps to raise — writer must NOT propagate.
         with patch("cron.scheduler.json.dumps", side_effect=RuntimeError("kaboom")):
             scheduler._write_usage_audit({"job_id": "x"})
@@ -48,7 +48,7 @@ class TestWriteUsageAudit:
         # File never created.
         assert not scheduler._usage_audit_path().exists()
 
-    def test_appends_multiple_records(self, tmp_hermes_home):
+    def test_appends_multiple_records(self, tmp_blackex_home):
         scheduler._write_usage_audit({"i": 1})
         scheduler._write_usage_audit({"i": 2})
         scheduler._write_usage_audit({"i": 3})

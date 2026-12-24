@@ -11,16 +11,16 @@ import pytest
 from cron.blueprint_catalog import AutomationBlueprint, BlueprintSlot, fill_blueprint, get_blueprint
 from cron.execution_identity import enter_cron_execution, exit_cron_execution
 from cron.jobs import create_job, load_jobs
-from hermes_cli import plugins
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-from hermes_sdk import Plugin
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import plugins
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
+from blackex_sdk import Plugin
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.registry import registry
 
 _PLUGIN = """
 import os
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.services import BlueprintSlot, CronJob
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.services import BlueprintSlot, CronJob
 
 plugin = Plugin()
 KEPT = []
@@ -81,7 +81,7 @@ def cron_try(ctx: ToolCall, prompt: str):
 """
 
 _BROKEN = """
-from hermes_sdk import Plugin
+from blackex_sdk import Plugin
 
 plugin = Plugin()
 plugin.blueprint("digest", title="Digest", description="d", schedule_template="0 9 * * *",
@@ -111,7 +111,7 @@ def test_blueprint_declarations_refuse_malformed_input() -> None:
                              slots=slots, skills=skills)
     assert [blueprint.key for blueprint in plugin.blueprints] == ["digest"]
     from types import ModuleType
-    from hermes_cli.plugin_sdk import publish_profiles
+    from blackex_cli.plugin_sdk import publish_profiles
 
     package = ModuleType("mixed")
     vars(package)["plugin"] = plugin
@@ -162,13 +162,13 @@ def test_blueprints_and_owned_cron_jobs(tmp_path: Path, monkeypatch: pytest.Monk
             kept = module.KEPT[-1]
             elsewhere = tmp_path / "elsewhere"
             elsewhere.mkdir()
-            bound = set_hermes_home_override(elsewhere)
+            bound = set_blackex_home_override(elsewhere)
             try:
                 assert [job.state for job in kept.cron.list()] == ["scheduled"]
                 assert kept.cron.pause(job_id).state == "paused"
                 assert load_jobs() == []
             finally:
-                reset_hermes_home_override(bound)
+                reset_blackex_home_override(bound)
             assert [job["state"] for job in load_jobs() if job["id"] == job_id] == ["paused"]
 
         token = enter_cron_execution({"id": "nightly"}, "run-1", {"source": "builtin"})

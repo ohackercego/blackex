@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from gateway.config import PlatformConfig
 from gateway.drain_control import RESTART_WAIT_REASON, restart_wait_read
 from gateway.platforms.api_server import APIServerAdapter
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 from persistence.conversation.messages import NewMessage
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_holder import raw_holder
@@ -34,10 +34,10 @@ def _write_sql(store, sql, params=()):
 @pytest.fixture
 def preview_client(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli.web_routers.sessions import manage_router
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli.web_routers.sessions import manage_router
 
     app = FastAPI()
     app.include_router(manage_router)
@@ -160,7 +160,7 @@ def test_all_14_structured_card_tool_kinds_stay_whole(preview_client):
         ("c-beat", "setup_beat", {"beat": "name"}, json.dumps({"answered": True, "note": pad})),
         ("c-bridge", "tool_call", {"calls": [{"name": "set_theme", "arguments": {}}]}, json.dumps({"results": [{"applied": {"layout": "focus"}, "pad": pad}]})),
         ("c-msg-agent", "message_agent", {"target": "scribe"}, json.dumps({"ok": True, "reply": pad})),
-        ("c-delivery", "terminal", {"command": 'hermes -p scribe chat -q "Message from robot: hi"'}, json.dumps({"output": f"Reply body {pad}\nsession_id: s-2", "exit_code": 0})),
+        ("c-delivery", "terminal", {"command": 'blackex -p scribe chat -q "Message from robot: hi"'}, json.dumps({"output": f"Reply body {pad}\nsession_id: s-2", "exit_code": 0})),
         ("c-media", "sfx_make", {"prompt": "boom"}, json.dumps({"path": "/tmp/boom.wav", "note": f"MEDIA:/tmp/boom.wav {pad}"})),
     ]
 
@@ -272,14 +272,14 @@ def test_messages_around_supports_opt_in_tool_preview_chars(preview_client):
 def test_multi_profile_scoping_for_preview_and_single_message_fetch(tmp_path, monkeypatch):
     """Profile scoping isolates preview reads and single-message expansion across profile DBs."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    default_home = tmp_path / ".hermes"
+    default_home = tmp_path / ".blackex"
     work_home = default_home / "profiles" / "work"
     default_home.mkdir()
     work_home.mkdir(parents=True)
     (work_home / "config.yaml").write_text("model: test\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(default_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(default_home))
 
-    from hermes_cli.web_routers.sessions import manage_router
+    from blackex_cli.web_routers.sessions import manage_router
 
     app = FastAPI()
     app.include_router(manage_router)
@@ -321,7 +321,7 @@ def test_multi_profile_scoping_for_preview_and_single_message_fetch(tmp_path, mo
 @pytest.mark.asyncio
 async def test_api_server_and_peer_relay_and_drain_parity(tmp_path, monkeypatch):
     """api_server honors tool_preview_chars and serves GET /messages/{id}; peer + drain allow it."""
-    from hermes_cli.web_routers.peer import CONTROL, _route
+    from blackex_cli.web_routers.peer import CONTROL, _route
 
     assert _route("GET", ["api", "sessions", "s1", "messages", "42"]) == ("api/sessions/*/messages/*", CONTROL)
 
@@ -344,7 +344,7 @@ async def test_api_server_and_peer_relay_and_drain_parity(tmp_path, monkeypatch)
         row_id = transcript_rows(db, "api-sess")[1]["id"]
 
         adapter = APIServerAdapter(PlatformConfig(enabled=True))
-        adapter._home_stores[str(get_hermes_home())] = db
+        adapter._home_stores[str(get_blackex_home())] = db
         app = web.Application()
         app.router.add_get("/api/sessions/{session_id}/messages", adapter._handle_session_messages)
         app.router.add_get("/api/sessions/{session_id}/messages/{message_id}", adapter._handle_session_message)
@@ -442,7 +442,7 @@ def test_full_only_tool_results_are_found_by_their_turn_not_row_id_distance(prev
     _append_batch(db, "preview-sess", [
         {"role": "user", "content": "ask scribe, then render"},
         {"role": "assistant", "content": "", "tool_calls": [
-            call("c-deliver", "terminal", {"command": 'hermes -p scribe chat -q "Message from robot: hi"'}),
+            call("c-deliver", "terminal", {"command": 'blackex -p scribe chat -q "Message from robot: hi"'}),
             call("c-plug", "mcp__meshy__generate", {"prompt": "cube"}),
         ]},
     ])
@@ -528,7 +528,7 @@ def test_agent_delivery_keeps_only_its_own_result_whole(preview_client, delivery
     _append_batch(db, "preview-sess", [
         {"role": "user", "content": "ask scribe and list files"},
         {"role": "assistant", "content": "", "tool_calls": [
-            call(delivery_ids, 'hermes -p scribe chat -q "Message from robot: hi"'), call({"id": ls_id}, "ls -R")]},
+            call(delivery_ids, 'blackex -p scribe chat -q "Message from robot: hi"'), call({"id": ls_id}, "ls -R")]},
         {"role": "tool", "content": delivery, "tool_call_id": deliver_id, "tool_name": "terminal"},
         {"role": "tool", "content": listing, "tool_call_id": ls_id, "tool_name": "terminal"},
     ])

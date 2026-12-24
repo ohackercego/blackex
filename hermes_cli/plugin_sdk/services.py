@@ -15,8 +15,8 @@ from .policy import HostPolicy, _Events, _HostSettings, _Policy, _Redaction, _Se
 from .sessions import _Sessions
 
 if TYPE_CHECKING:
-    from hermes_sdk import Services
-    from hermes_sdk.services import CuratedMemory, SkillInfo
+    from blackex_sdk import Services
+    from blackex_sdk.services import CuratedMemory, SkillInfo
     from .activation import Registrar
 
 __all__ = [
@@ -33,8 +33,8 @@ __all__ = [
 def bind_services(
     ctx: "Registrar", *, is_disposed: Callable[[], bool] | None = None
 ) -> "Services":
-    from hermes_sdk import Services
-    from hermes_sdk.services import Profiles
+    from blackex_sdk import Services
+    from blackex_sdk.services import Profiles
 
     check = _ensure_active(is_disposed)
 

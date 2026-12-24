@@ -1,5 +1,5 @@
-import type { ModelOptionProvider, ModelOptionsResult, ProviderUsage } from '@hermes/shared'
-import { fuzzyRank, modelSearchText } from '@hermes/shared'
+import type { ModelOptionProvider, ModelOptionsResult, ProviderUsage } from '@blackex/shared'
+import { fuzzyRank, modelSearchText } from '@blackex/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
@@ -10,7 +10,7 @@ import { $localModelsEnabled } from '@/store/local-models-flag'
 import { localModelsKey, localModelsOwner } from '@/store/local-runtime-jobs'
 import { setShowModelPricing } from '@/store/model-pricing'
 import { stubMenuDomApis, stubResizeObserver } from '@/test/jsdom'
-import type { LocalRuntimeJob } from '@/types/hermes'
+import type { LocalRuntimeJob } from '@/types/blackex'
 
 import { ModelPickerDialog } from './model-picker'
 
@@ -21,7 +21,7 @@ const seededJobs: { current: readonly LocalRuntimeJob[] } = vi.hoisted(() => ({ 
 const startManualProviderOAuth = vi.hoisted(() => vi.fn())
 vi.mock('@/store/onboarding', () => ({ startManualProviderOAuth }))
 
-vi.mock('@/hermes', () => ({
+vi.mock('@/blackex', () => ({
   getLocalModelsJobs: vi.fn(async () => ({ jobs: [...seededJobs.current] })),
   getLocalModelsStatus: vi.fn().mockResolvedValue({ loading: {} })
 }))
@@ -49,7 +49,7 @@ const OPTIONS: ModelOptionsResult = {
     {
       slug: 'nous',
       name: 'Nous',
-      models: ['Hermes-4.5'],
+      models: ['Blackex-4.5'],
       authenticated: true
     }
   ]
@@ -299,7 +299,7 @@ describe('ModelPickerDialog download rows', () => {
     })
     renderPicker()
 
-    expect(await screen.findByText('Hermes-4.5')).toBeTruthy()
+    expect(await screen.findByText('Blackex-4.5')).toBeTruthy()
     expect(screen.getByText('Qwen3.8 Flash Next (UD-Q4_K_XL)')).toBeTruthy()
     expect(screen.getByText('41%')).toBeTruthy()
   })
@@ -342,7 +342,7 @@ const WINDOW_USAGE = {
   ]
 }
 
-// The gateway's multipliers and basis, passed through by the backend (Hermes never computes them).
+// The gateway's multipliers and basis, passed through by the backend (Blackex never computes them).
 const WINDOW_CHIPS = {
   usage_basis: 'example/model-d',
   usage_basis_name: 'Model D',
@@ -813,7 +813,7 @@ describe('Enter with no query', () => {
   // current model instead of committing whichever row the new order put on top.
   it.each([
     ['without Nous', []],
-    ['with Nous connected', [{ slug: 'nous', name: 'Nous Portal', models: ['hermes-test'], authenticated: true }]]
+    ['with Nous connected', [{ slug: 'nous', name: 'Nous Portal', models: ['blackex-test'], authenticated: true }]]
   ])('keeps the current model %s', async (_label, extra) => {
     vi.mocked(requestModelOptions).mockResolvedValue({
       model: 'gemini-test',

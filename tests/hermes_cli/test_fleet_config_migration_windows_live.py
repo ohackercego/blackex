@@ -1,13 +1,13 @@
 """LIVE Windows E2E for the fleet-wide config migration (wine2e lane).
 
 Real profile homes on the Windows filesystem, real migration pipeline,
-fresh-process semantics via HERMES_HOME env — mirrors the Linux live E2E.
+fresh-process semantics via BLACKEX_HOME env — mirrors the Linux live E2E.
 """
 import sys
 from pathlib import Path
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
 WORKTREE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(WORKTREE))
@@ -16,7 +16,7 @@ pytestmark = pytest.mark.platforms("windows")
 
 
 def test_fleet_config_migration_live_windows(tmp_path, monkeypatch):
-    active = tmp_path / "hermes-home"
+    active = tmp_path / "blackex-home"
     profiles = active / "profiles"
     for name, ver in [("research", 12), ("work", 25)]:
         home = profiles / name
@@ -29,10 +29,10 @@ def test_fleet_config_migration_live_windows(tmp_path, monkeypatch):
     (active / "config.yaml").write_text(
         yaml.safe_dump({"_config_version": 12}), encoding="utf-8"
     )
-    monkeypatch.setenv("HERMES_HOME", str(active))
+    monkeypatch.setenv("BLACKEX_HOME", str(active))
 
-    from hermes_cli import update_cmd
-    from hermes_cli.config import DEFAULT_CONFIG
+    from blackex_cli import update_cmd
+    from blackex_cli.config import DEFAULT_CONFIG
 
     latest = int(DEFAULT_CONFIG["_config_version"])
     migrated = update_cmd._migrate_sibling_profile_configs()

@@ -1,6 +1,6 @@
 """Regression coverage for #88654.
 
-``hermes update`` relaunches manually-run profile gateways through
+``blackex update`` relaunches manually-run profile gateways through
 ``_prepare_profile_gateway_update_restart``.  When the profile-derived
 relaunch could not be armed the helper returned ``None``, and the update
 path's response to ``None`` was a bare ``continue`` -- so the gateway was
@@ -16,10 +16,10 @@ Windows post-update path already uses for exactly this case.
 
 import pytest
 
-from hermes_cli import gateway
+from blackex_cli import gateway
 
 
-_ARGV = ["python", "-m", "hermes_cli.main", "gateway", "run"]
+_ARGV = ["python", "-m", "blackex_cli.main", "gateway", "run"]
 
 
 def _stub_argv(monkeypatch, argv):
@@ -120,7 +120,7 @@ def test_external_supervisor_still_short_circuits_before_any_replay(monkeypatch)
     )
 
 
-_ON_DEMAND = ["python", "-m", "hermes_cli.main", "--profile", "default", "gateway", "run", "--quiet", "--idle-exit"]
+_ON_DEMAND = ["python", "-m", "blackex_cli.main", "--profile", "default", "gateway", "run", "--quiet", "--idle-exit"]
 
 
 def _watcher_argv(monkeypatch, old_argv, profile="default"):
@@ -138,7 +138,7 @@ def test_an_on_demand_gateway_is_restarted_on_demand(monkeypatch):
     it: the profile restart dropped the flag, which made a temporary process permanent."""
     run = _watcher_argv(monkeypatch, list(_ON_DEMAND))
     assert run[-5:] == ["gateway", "run", "--replace", "--quiet", "--idle-exit"]
-    named = _watcher_argv(monkeypatch, ["python", "-m", "hermes_cli.main", "--profile", "work", "gateway", "run",
+    named = _watcher_argv(monkeypatch, ["python", "-m", "blackex_cli.main", "--profile", "work", "gateway", "run",
                                         "--quiet", "--idle-exit"], profile="work")
     assert named[-7:] == ["--profile", "work", "gateway", "run", "--replace", "--quiet", "--idle-exit"]
 

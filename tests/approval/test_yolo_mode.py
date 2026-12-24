@@ -1,4 +1,4 @@
-"""Tests for --yolo (HERMES_YOLO_MODE) approval bypass."""
+"""Tests for --yolo (BLACKEX_YOLO_MODE) approval bypass."""
 
 import pytest
 
@@ -25,15 +25,15 @@ def _clear_approval_state():
 
 
 class TestYoloMode:
-    """When HERMES_YOLO_MODE is set, all dangerous commands are auto-approved."""
+    """When BLACKEX_YOLO_MODE is set, all dangerous commands are auto-approved."""
 
     def test_dangerous_command_blocked_normally(self, monkeypatch):
         """Without yolo mode, dangerous commands in interactive mode require approval."""
-        monkeypatch.setenv("HERMES_INTERACTIVE", "1")
-        monkeypatch.setenv("HERMES_SESSION_KEY", "test-session")
-        monkeypatch.delenv("HERMES_YOLO_MODE", raising=False)
-        monkeypatch.delenv("HERMES_GATEWAY_SESSION", raising=False)
-        monkeypatch.delenv("HERMES_EXEC_ASK", raising=False)
+        monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
+        monkeypatch.setenv("BLACKEX_SESSION_KEY", "test-session")
+        monkeypatch.delenv("BLACKEX_YOLO_MODE", raising=False)
+        monkeypatch.delenv("BLACKEX_GATEWAY_SESSION", raising=False)
+        monkeypatch.delenv("BLACKEX_EXEC_ASK", raising=False)
 
         # Verify the command IS detected as dangerous
         is_dangerous, _, _ = detect_dangerous_command("rm -rf /tmp/stuff")
@@ -48,7 +48,7 @@ class TestYoloMode:
     def test_yolo_mode_works_for_all_patterns(self, monkeypatch):
         """Yolo mode bypasses all dangerous patterns, not just some."""
         monkeypatch.setattr(approval_module, "_YOLO_MODE_FROZEN", True)
-        monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+        monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
         # Dangerous but recoverable — yolo should bypass.
         # Hardline commands (rm -rf /, mkfs, dd to /dev/sdX) are tested
@@ -69,7 +69,7 @@ class TestYoloMode:
     def test_combined_guard_bypasses_yolo_mode(self, monkeypatch):
         """The new combined guard should preserve yolo bypass semantics."""
         monkeypatch.setattr(approval_module, "_YOLO_MODE_FROZEN", True)
-        monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+        monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
         # Non-hardline dangerous command — yolo bypasses the dangerous-pattern prompt.
         result = check_all_command_guards("rm -rf /tmp/stuff", "local")
@@ -79,8 +79,8 @@ class TestYoloMode:
 
     def test_session_scoped_yolo_only_bypasses_current_session(self, monkeypatch):
         """Gateway /yolo should only bypass approvals for the active session."""
-        monkeypatch.delenv("HERMES_YOLO_MODE", raising=False)
-        monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+        monkeypatch.delenv("BLACKEX_YOLO_MODE", raising=False)
+        monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
         enable_session_yolo("session-a")
         assert is_session_yolo_enabled("session-a") is True
@@ -120,8 +120,8 @@ class TestYoloMode:
 
     def test_session_scoped_yolo_bypasses_combined_guard_only_for_current_session(self, monkeypatch):
         """Combined guard should honor session-scoped YOLO without affecting others."""
-        monkeypatch.delenv("HERMES_YOLO_MODE", raising=False)
-        monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+        monkeypatch.delenv("BLACKEX_YOLO_MODE", raising=False)
+        monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
         enable_session_yolo("session-a")
 

@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.local_runtime.hardware as hw
-from hermes_platform.host import gpu_adapters
+import blackex_cli.local_runtime.hardware as hw
+from blackex_platform.host import gpu_adapters
 
 GIB = 1 << 30
 
@@ -181,14 +181,14 @@ def test_vulkan_device_type_decides_discrete_vs_unified(monkeypatch, tmp_path, d
     """A discrete AMD/Intel card behind a Vulkan engine budgets its own memory with RAM as spill;
     an integrated one (ggml IGPU) keeps the RAM-as-unified budget, never both pools. The engine is
     the one config.yaml names, read through the real config loader."""
-    from hermes_cli.local_runtime import binaries
-    from hermes_cli.local_runtime import devices
+    from blackex_cli.local_runtime import binaries
+    from blackex_cli.local_runtime import devices
 
     total = 16304 << 20
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text("local_runtime:\n  backend: vulkan\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     requested = []
     engine = binaries.Engine("vulkan", "b10964", tmp_path / "engine" / "llama-server")
     monkeypatch.setattr(binaries, "installed_engine",

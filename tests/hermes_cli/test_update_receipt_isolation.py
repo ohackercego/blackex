@@ -1,7 +1,7 @@
 """Behavior contracts for PMF-01 (plan C1.8): update receipts vs PM sync receipts.
 
 PM operations (lazy installs, plugin enables, plugin checks, ``pm update``) write
-``latest.json`` only; ``hermes update`` writes ``latest-update.json`` (and updates
+``latest.json`` only; ``blackex update`` writes ``latest-update.json`` (and updates
 ``latest.json``) through ``pm/receipt.py`` under the shared ``.pm-write.lock``.
 """
 
@@ -16,8 +16,8 @@ import threading
 
 import pytest
 
-from hermes_cli import process_identity, update_cmd_fleet, update_receipt as ur
-from hermes_cli import web_server_gateway
+from blackex_cli import process_identity, update_cmd_fleet, update_receipt as ur
+from blackex_cli import web_server_gateway
 from pm import receipt as pm_receipt
 from tests.waiting import wait_until
 
@@ -26,10 +26,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture()
 def isolated_home(tmp_path, monkeypatch):
-    home = tmp_path / "hermes_home"
+    home = tmp_path / "blackex_home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setattr("hermes_constants._default_hermes_root_memo", None)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setattr("blackex_constants._default_blackex_root_memo", None)
     monkeypatch.setattr(
         ur,
         "_code_identity",
@@ -144,16 +144,16 @@ def test_dashboard_still_shows_real_last_update_after_pm_sync(isolated_home, mon
         from starlette.testclient import TestClient
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
     client = TestClient(app)
     client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
     _run_pm_sync("sync", extras=["tts"])
-    assert client.get("/api/hermes/update/receipt").status_code == 404
+    assert client.get("/api/blackex/update/receipt").status_code == 404
 
     action_id = "e" * 32
-    monkeypatch.setenv("HERMES_ACTION_ID", action_id)
+    monkeypatch.setenv("BLACKEX_ACTION_ID", action_id)
     ur.begin_update_receipt()
     update_id = ur.current_correlation_id()
     ur.finalize_update_receipt(
@@ -164,7 +164,7 @@ def test_dashboard_still_shows_real_last_update_after_pm_sync(isolated_home, mon
     _run_pm_sync("sync", extras=["tts"])
     _run_pm_sync("plugin-check", outcome="updates-available")
 
-    resp = client.get("/api/hermes/update/receipt")
+    resp = client.get("/api/blackex/update/receipt")
     assert resp.status_code == 200
     body = resp.json()
     assert body["receipt"]["update_id"] == update_id
@@ -176,8 +176,8 @@ def test_dashboard_still_shows_real_last_update_after_pm_sync(isolated_home, mon
 
     action_dir = isolated_home / "actions"
     action_dir.mkdir(exist_ok=True)
-    (action_dir / "hermes-update.log").write_text(
-        f"=== hermes-update started 2026-12-06 10:00:00 {action_id} ===\n",
+    (action_dir / "blackex-update.log").write_text(
+        f"=== blackex-update started 2026-12-06 10:00:00 {action_id} ===\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(web_server_gateway, "_ACTION_LOG_DIR", action_dir)
@@ -186,7 +186,7 @@ def test_dashboard_still_shows_real_last_update_after_pm_sync(isolated_home, mon
     monkeypatch.setattr(web_server_gateway, "_ACTION_COMMANDS", {})
     monkeypatch.setattr(web_server_gateway, "_ACTION_IDS", {})
 
-    status_resp = client.get("/api/actions/hermes-update/status")
+    status_resp = client.get("/api/actions/blackex-update/status")
     assert status_resp.status_code == 200
     status_body = status_resp.json()
     assert status_body["exit_code"] == 0

@@ -1,6 +1,6 @@
 """Keys typed after launching the classic CLI and before its prompt is up reach the prompt.
 
-A child runs the real ``HermesCLI.run`` on a real PTY (only the gateway-facing startup and the turn are
+A child runs the real ``BlackexCLI.run`` on a real PTY (only the gateway-facing startup and the turn are
 stubbed); this side is the terminal: it types before the child has even started, then answers the
 background-colour probe the way a terminal does.
 """
@@ -16,15 +16,15 @@ import pytest
 from hypothesis import event, example, given, settings
 from hypothesis import strategies as st
 
-from hermes_cli import cli_typeahead
+from blackex_cli import cli_typeahead
 
 _CHILD = r"""
 import os, threading
 import cli
 from agent.shell_hooks.consent import _prompt_and_record
-from hermes_cli.cli_single_query import _run_single_query_mode
+from blackex_cli.cli_single_query import _run_single_query_mode
 
-shell = cli.HermesCLI(compact=True, max_turns=1)
+shell = cli.BlackexCLI(compact=True, max_turns=1)
 drawn, first, second = threading.Event(), threading.Event(), threading.Event()
 submitted = []
 
@@ -41,7 +41,7 @@ def startup():
         _prompt_and_record("e", "c", accept_hooks=False)
     elif os.environ["START"] == "menu":  # curses fails, so the menu falls back to numbered input
         import curses
-        from hermes_cli.curses_ui import curses_radiolist
+        from blackex_cli.curses_ui import curses_radiolist
         def no_curses(*a):
             raise curses.error("no terminal")
         curses.wrapper = no_curses
@@ -65,7 +65,7 @@ def watch():
 
 shell._tui_shutdown = lambda: os._exit(0)
 threading.Thread(target=watch, daemon=True).start()
-if os.environ["START"] == "seeded":  # hermes chat -q hello
+if os.environ["START"] == "seeded":  # blackex chat -q hello
     _run_single_query_mode(shell, "hello", None, False, False)
 else:
     shell.run()
@@ -75,7 +75,7 @@ else:
 def _launch_and_type(typed: bytes, start: str) -> str:
     import pty
 
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("SSH_", "HERMES_TUI", "HERMES_LIGHT", "COLORFGBG"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SSH_", "BLACKEX_TUI", "BLACKEX_LIGHT", "COLORFGBG"))}
     env.update(TERM="xterm-256color", PYTHONPATH=os.pathsep.join(p for p in sys.path if p), START=start)
     pid, master = pty.fork()
     if pid == 0:
@@ -268,7 +268,7 @@ def test_ctrl_c_while_a_probe_drains_restores_the_terminal(monkeypatch, probe, r
     import termios
 
     from agent import terminal_image
-    from hermes_cli.cli_render import _query_osc11_background
+    from blackex_cli.cli_render import _query_osc11_background
 
     for name in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"):
         monkeypatch.delenv(name, raising=False)

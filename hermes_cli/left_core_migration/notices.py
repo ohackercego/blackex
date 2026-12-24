@@ -23,8 +23,8 @@ def keep_startup_notice(message: str, *, home: Path | None = None) -> bool:
     """:func:`defer_startup_notice` without the log line, answering whether *message* was kept (False:
     unwritable home or lock timeout), for a caller that records what the user has been told."""
     if home is None:
-        from hermes_constants import get_hermes_home
-        home = Path(get_hermes_home())
+        from blackex_constants import get_blackex_home
+        home = Path(get_blackex_home())
     return _queue_notice(Path(home), message)
 
 
@@ -37,7 +37,7 @@ def _notices_locked(home: Path):
     """The cross-process lock every append and claim of *home*'s kept notices holds: an append never lands
     in a file a claimant already read, and a claimant never reads a half-written line."""
     import threading
-    from hermes_cli.auth import _file_lock
+    from blackex_cli.auth import _file_lock
     path = _notice_file(home)
     # A fresh holder: the helper's per-thread reentrancy must never skip one home's lock inside another's.
     with _file_lock(path.with_name(f"{path.name}.lock"), threading.local(), 5.0,
@@ -80,12 +80,12 @@ def _claim_notices(home: Path) -> list[str]:
     for line in dict.fromkeys(lines):
         try:
             messages.append(str(json.loads(line)))
-        except ValueError:  # a line from outside Hermes: skip it only
+        except ValueError:  # a line from outside Blackex: skip it only
             continue
     return messages
 
 
 def claim_kept_notices() -> list[str]:
     """Every notice kept for the active home in any process, for a turn someone sees (exactly once)."""
-    from hermes_constants import get_hermes_home
-    return _claim_notices(Path(get_hermes_home()))
+    from blackex_constants import get_blackex_home
+    return _claim_notices(Path(get_blackex_home()))

@@ -17,11 +17,11 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.left_core_migration import migrate as lcm_migrate
-import hermes_cli.plugin_catalog as pc
+from blackex_cli.left_core_migration import migrate as lcm_migrate
+import blackex_cli.plugin_catalog as pc
 import pm.plugins_state
-from hermes_cli import default_plugins
-from hermes_cli.plugin_catalog import entry_from_mapping
+from blackex_cli import default_plugins
+from blackex_cli.plugin_catalog import entry_from_mapping
 from tests.waiting import wait_until
 
 REPO = Path(__file__).resolve().parents[2]
@@ -29,7 +29,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 def _entry_dict(name: str) -> dict:
     return {
-        "name": name, "repo": "https://github.com/NousResearch/hermes-official-plugins", "sha": "a" * 40,
+        "name": name, "repo": "https://github.com/NousResearch/blackex-official-plugins", "sha": "a" * 40,
         "description": f"{name} desc", "maintainer": "NousResearch", "tier": "official", "default": True,
     }
 
@@ -38,8 +38,8 @@ def _entry_dict(name: str) -> dict:
 def home(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(default_plugins, "_identity", lambda: "rev-timeout-1")
     monkeypatch.setattr(default_plugins, "default_entries", lambda: [entry_from_mapping(_entry_dict("langfuse"), "langfuse")])
     monkeypatch.setattr(pc, "fetch_live_catalog", lambda **kwargs: {"entries": [_entry_dict("langfuse")]})
@@ -74,7 +74,7 @@ def _child_script(tmp_path: Path, args: tuple[str, ...], *, sleep: float = 0.0, 
         elif {sleep!r} > 0:
             time.sleep({sleep!r})
         if {write!r}:
-            from hermes_cli import default_plugins as d
+            from blackex_cli import default_plugins as d
             from pm.environments import dependency_home_root
             d._write_child_result(Path(dependency_home_root()), ns.run_id,
                                   {{"installed": {list(installed)!r}, "owed": {list(owed)!r}}})
@@ -166,8 +166,8 @@ def test_slow_catalog_discovery_is_bounded_by_timeout_and_returns_3(tmp_path, mo
     home = tmp_path / "uncached-home"
     home.mkdir()
     release_file = tmp_path / "release-discovery"
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(default_plugins, "_identity", lambda: "rev-uncached-1")
     monkeypatch.setattr(pm.plugins_state, "dependency_homes", lambda: [home])
     monkeypatch.setattr(pc, "fetch_live_catalog", lambda **_k: pytest.fail("parent must not fetch catalog synchronously"))
@@ -263,15 +263,15 @@ def test_the_profile_child_installs_only_its_home(home, tmp_path, monkeypatch):
 
 
 def test_profile_create_timeout_hands_off_to_one_child_for_that_home(tmp_path, monkeypatch):
-    from hermes_cli import profiles
-    from hermes_cli.profile_provision import ProfileCreateRequest, provision_profile
+    from blackex_cli import profiles
+    from blackex_cli.profile_provision import ProfileCreateRequest, provision_profile
 
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     root.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     monkeypatch.setattr(default_plugins, "PROFILE_CREATE_ENSURE_TIMEOUT", 0.3)
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     (root / "config.yaml").write_text("model:\n  default: m\n  provider: openrouter\n", encoding="utf-8")
     monkeypatch.setattr(profiles, "seed_profile_skills", lambda path, quiet=True, problems=None: {"copied": []})
     monkeypatch.setattr(default_plugins, "default_entries", lambda: [entry_from_mapping(_entry_dict("langfuse"), "langfuse")])

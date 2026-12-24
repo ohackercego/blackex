@@ -1,7 +1,7 @@
-"""Whether a shell command starts, relaunches or updates a Hermes server.
+"""Whether a shell command starts, relaunches or updates a Blackex server.
 
 Nothing is parsed here. ``cron.lifecycle_guard`` splits the shell text and finds the program each
-segment runs; ``_hermes_holder_subcommand`` and ``looks_like_gateway_command_line`` identify Hermes.
+segment runs; ``_blackex_holder_subcommand`` and ``looks_like_gateway_command_line`` identify Blackex.
 """
 
 import logging
@@ -14,19 +14,19 @@ from cron.lifecycle_guard import (
     _string_runner_payload, lifecycle_scan_root_within_budget,
 )
 from gateway.status import cli_launcher_names, looks_like_gateway_command_line
-from hermes_cli.profiles import _find_our_wrapper
-from hermes_cli.update_cmd_windows import _hermes_holder_subcommand
+from blackex_cli.profiles import _find_our_wrapper
+from blackex_cli.update_cmd_windows import _blackex_holder_subcommand
 
 logger = logging.getLogger(__name__)
 
 _SERVER_SUBCOMMANDS = frozenset({"gateway", "update", "serve", "dashboard", "webapp", "proxy"})
-# They run a quoted operand as a command (`tmux new -s hermes 'hermes gateway run'`, our own hint).
+# They run a quoted operand as a command (`tmux new -s blackex 'blackex gateway run'`, our own hint).
 _MULTIPLEXERS = frozenset({"tmux", "screen"})
 
 
-def starts_hermes_server(command: str) -> bool:
-    """True when *command* itself runs a Hermes server command, by any name Hermes gives it. Text
-    that only mentions one (``rg 'hermes gateway'``) does not count, and scripts are not opened.
+def starts_blackex_server(command: str) -> bool:
+    """True when *command* itself runs a Blackex server command, by any name Blackex gives it. Text
+    that only mentions one (``rg 'blackex gateway'``) does not count, and scripts are not opened.
     Never raises: a command this cannot read is an ordinary command."""
     try:
         return lifecycle_scan_root_within_budget(command) and _runs_server(command, 0)
@@ -58,10 +58,10 @@ def _runs_server(command: str, depth: int) -> bool:
 
 def _argv_is_server(name: str, argv: list[str]) -> bool:
     if name in cli_launcher_names() or _find_our_wrapper(name) is not None:
-        argv = ["hermes", *argv[1:]]  # a profile alias is `exec hermes -p <profile> "$@"`
+        argv = ["blackex", *argv[1:]]  # a profile alias is `exec blackex -p <profile> "$@"`
     elif name == "cli.py" or (_INTERPRETER_IMAGE_RE.match(name) and [_executable_name(a) for a in argv[1:2]] == ["cli.py"]):
         return "--gateway" in argv
     elif not _INTERPRETER_IMAGE_RE.match(name):
-        return looks_like_gateway_command_line(shlex.quote(argv[0]))  # `hermes-gateway`, `gateway/run.py`
+        return looks_like_gateway_command_line(shlex.quote(argv[0]))  # `blackex-gateway`, `gateway/run.py`
     line = shlex.join(argv)
-    return _hermes_holder_subcommand(line) in _SERVER_SUBCOMMANDS or looks_like_gateway_command_line(line)
+    return _blackex_holder_subcommand(line) in _SERVER_SUBCOMMANDS or looks_like_gateway_command_line(line)

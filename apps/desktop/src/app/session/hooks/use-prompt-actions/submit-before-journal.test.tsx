@@ -19,7 +19,7 @@ vi.mock('@/store/gateway', async original => ({
 
 type ClientSessionState = ReturnType<typeof createClientSessionState>
 
-const bridge = window as unknown as { hermesDesktop?: unknown }
+const bridge = window as unknown as { blackexDesktop?: unknown }
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-  delete bridge.hermesDesktop
+  delete bridge.blackexDesktop
 })
 
 // Enter in an existing chat: the prompt goes on the wire synchronously, in the Enter task, before
@@ -43,7 +43,7 @@ it('sends prompt.submit in the Enter task, before the journal write lands, and r
   const writes: Array<[string, null | string]> = []
   let landJournalWrite: () => void = () => undefined
 
-  bridge.hermesDesktop = {
+  bridge.blackexDesktop = {
     preparedSubmissions: {
       read: vi.fn(async () => '{}'),
       update: vi.fn((key: string, value: null | string) => {
@@ -111,7 +111,7 @@ it('sends prompt.submit in the Enter task, before the journal write lands, and r
 
 // An existing chat whose journal native update is `update`.
 function existingChat(update: (key: string, value: null | string) => Promise<void>, resuming = false) {
-  bridge.hermesDesktop = { preparedSubmissions: { read: vi.fn(async () => '{}'), update: vi.fn(update) } }
+  bridge.blackexDesktop = { preparedSubmissions: { read: vi.fn(async () => '{}'), update: vi.fn(update) } }
 
   const requestGateway = vi.fn(async (_method: string, params?: Record<string, unknown>) => ({
     session_id: 'runtime-a',
@@ -249,7 +249,7 @@ it('keeps an accepted plain send accepted when the journal write fails after it'
 
 it('sends even when browser storage is full and retains the exact payload for an explicit retry', async () => {
   const chat = existingChat(vi.fn())
-  delete bridge.hermesDesktop
+  delete bridge.blackexDesktop
   vi.spyOn(pageStorage(), 'setItem').mockImplementation(() => {
     throw new DOMException('Storage full', 'QuotaExceededError')
   })
@@ -270,7 +270,7 @@ it('sends even when browser storage is full and retains the exact payload for an
 
 it('submits a keyed message even when all browser journal reads are denied', async () => {
   const chat = existingChat(vi.fn())
-  delete bridge.hermesDesktop
+  delete bridge.blackexDesktop
   vi.spyOn(pageStorage(), 'getItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError') })
   await act(async () => { await chat.send('message', { submission_id: 'unique', composerScope: 'stored-a' }) })
   expect(chat.submits()).toHaveLength(1)

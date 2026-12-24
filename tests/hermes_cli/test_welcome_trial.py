@@ -1,12 +1,12 @@
-"""The desktop's welcome trial (``hermes_cli.welcome_trial``): who may claim it, what a claim leaves
+"""The desktop's welcome trial (``blackex_cli.welcome_trial``): who may claim it, what a claim leaves
 behind, which guests keep the free model, and that a connector guest never asks for inference."""
 
 import contextlib
 
 import pytest
 
-from hermes_cli import anon_auth, install_state, welcome_trial
-from tests.hermes_cli.anon_portal import as_local_desktop_backend, claimed_trial, install_portal, off_local_desktop
+from blackex_cli import anon_auth, install_state, welcome_trial
+from tests.blackex_cli.anon_portal import as_local_desktop_backend, claimed_trial, install_portal, off_local_desktop
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def test_the_claim_is_stamped_by_the_mint_write_itself(portal, monkeypatch):
 
 BLOCKED = {
     "the CLI": lambda mp, home: None,
-    "an SSH backend": lambda mp, home: (mp.setenv("HERMES_DESKTOP", "1"), mp.delenv("HERMES_DASHBOARD_SESSION_TOKEN", raising=False)),
+    "an SSH backend": lambda mp, home: (mp.setenv("BLACKEX_DESKTOP", "1"), mp.delenv("BLACKEX_DASHBOARD_SESSION_TOKEN", raising=False)),
     "guests switched off": lambda mp, home: (as_local_desktop_backend(mp),
                                               (home / "config.yaml").write_text("nous:\n  guest: false\n", encoding="utf-8")),
     "a provider key": lambda mp, home: (as_local_desktop_backend(mp), mp.setenv("OPENROUTER_API_KEY", "sk-or-test")),
@@ -48,9 +48,9 @@ BLOCKED = {
 
 @pytest.mark.parametrize("case", list(BLOCKED))
 def test_the_trial_is_never_claimed_outside_a_first_desktop_install(portal, monkeypatch, case):
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    BLOCKED[case](monkeypatch, get_hermes_home())
+    BLOCKED[case](monkeypatch, get_blackex_home())
 
     assert welcome_trial.claim_desktop_free_tier() is None
     assert portal.creates() == 0
@@ -58,29 +58,29 @@ def test_the_trial_is_never_claimed_outside_a_first_desktop_install(portal, monk
 
 
 def _person_at_terminal(mp):
-    """A person answering ``hermes setup``: a TTY stdin, no container, no CI, not spawned."""
+    """A person answering ``blackex setup``: a TTY stdin, no container, no CI, not spawned."""
     import io
     import sys
 
     tty = io.StringIO()
     tty.isatty = lambda: True
     mp.setattr(sys, "stdin", tty)
-    mp.setattr("hermes_constants.is_container", lambda: False)
+    mp.setattr("blackex_constants.is_container", lambda: False)
     mp.delenv("CI", raising=False)
-    mp.delenv("HERMES_NONINTERACTIVE", raising=False)
+    mp.delenv("BLACKEX_NONINTERACTIVE", raising=False)
 
 
 CLI_BLOCKED = {
-    "a container": lambda mp: mp.setattr("hermes_constants.is_container", lambda: True),
+    "a container": lambda mp: mp.setattr("blackex_constants.is_container", lambda: True),
     "CI": lambda mp: mp.setenv("CI", "true"),
-    "piped stdin": lambda mp: mp.setattr("hermes_cli.setup.is_interactive_stdin", lambda: False),
-    "a dashboard-spawned run": lambda mp: mp.setenv("HERMES_NONINTERACTIVE", "1"),
+    "piped stdin": lambda mp: mp.setattr("blackex_cli.setup.is_interactive_stdin", lambda: False),
+    "a dashboard-spawned run": lambda mp: mp.setenv("BLACKEX_NONINTERACTIVE", "1"),
 }
 
 
 @pytest.mark.parametrize("case", [None, *CLI_BLOCKED])
 def test_cli_setup_claims_only_for_a_person_at_a_terminal_once(portal, monkeypatch, case):
-    """First-run ``hermes setup`` may claim the trial when a person answers it in a real terminal;
+    """First-run ``blackex setup`` may claim the trial when a person answers it in a real terminal;
     scripted, CI and container runs cannot, and the once-per-user rule still holds."""
     _person_at_terminal(monkeypatch)
     if case:
@@ -100,7 +100,7 @@ def test_a_connector_guest_neither_claims_nor_carries_inference(portal, monkeypa
 
     assert welcome_trial.claim_desktop_free_tier() is None
     assert not anon_auth.free_inference_active()
-    from hermes_cli.auth import resolve_nous_access_token
+    from blackex_cli.auth import resolve_nous_access_token
     resolve_nous_access_token()
     assert [r["body"]["purpose"] for r in portal.token_requests] == ["connectors"]
 
@@ -131,7 +131,7 @@ def test_a_lost_claim_is_not_replaced(portal, monkeypatch):
 
 
 def test_a_connector_guest_adopted_from_the_shared_store_carries_no_trial(portal, monkeypatch):
-    from hermes_cli.auth import _load_auth_store, _save_auth_store
+    from blackex_cli.auth import _load_auth_store, _save_auth_store
 
     as_local_desktop_backend(monkeypatch)
     anon_auth.ensure_portal_identity(explicit=True)  # connector mint: welcome_claim False, mirrored
@@ -155,14 +155,14 @@ LOSSES = {
 
 @pytest.mark.parametrize("loss", list(LOSSES))
 def test_a_lost_trial_is_never_claimed_again_after_a_relaunch(portal, monkeypatch, loss):
-    from hermes_cli import free_tier_bootstrap
-    from hermes_cli.auth import resolve_provider
-    from hermes_cli.auth_constants import AuthError
-    from hermes_constants import get_hermes_home
+    from blackex_cli import free_tier_bootstrap
+    from blackex_cli.auth import resolve_provider
+    from blackex_cli.auth_constants import AuthError
+    from blackex_constants import get_blackex_home
 
     lose, creates = LOSSES[loss]
     claimed_trial(monkeypatch)
-    _chat(get_hermes_home() / "state.db", anon_auth.GUEST_MODEL)
+    _chat(get_blackex_home() / "state.db", anon_auth.GUEST_MODEL)
     lose()
     install_state.probe.cache_clear()  # the relaunch
     free_tier_bootstrap.reset_for_tests()
@@ -179,8 +179,8 @@ def test_a_lost_trial_is_never_claimed_again_after_a_relaunch(portal, monkeypatc
 
 
 def test_a_leftover_guest_pool_row_is_not_reported_as_a_nous_login(portal, monkeypatch):
-    from hermes_cli.auth import _load_auth_store, _save_auth_store, resolve_nous_runtime_credentials
-    from hermes_cli.auth_nous import get_nous_auth_status_local
+    from blackex_cli.auth import _load_auth_store, _save_auth_store, resolve_nous_runtime_credentials
+    from blackex_cli.auth_nous import get_nous_auth_status_local
 
     claimed_trial(monkeypatch)
     resolve_nous_runtime_credentials()  # the trial ran, so the pool holds the guest's exchanged token
@@ -194,14 +194,14 @@ def test_a_leftover_guest_pool_row_is_not_reported_as_a_nous_login(portal, monke
 
 @pytest.mark.parametrize("desktop", [True, False], ids=["local_desktop_backend", "elsewhere"])
 def test_a_connector_guest_pinned_to_nous_gets_no_inference_token(portal, monkeypatch, desktop):
-    from hermes_cli.auth_constants import AuthError
-    from hermes_cli.runtime_provider import resolve_runtime_provider
-    from hermes_constants import get_hermes_home
+    from blackex_cli.auth_constants import AuthError
+    from blackex_cli.runtime_provider import resolve_runtime_provider
+    from blackex_constants import get_blackex_home
 
     if desktop:
         as_local_desktop_backend(monkeypatch)
     anon_auth.ensure_portal_identity(explicit=True)  # a connector action's guest, never claimed
-    (get_hermes_home() / "config.yaml").write_text("model:\n  provider: nous\n  default: nous/welcome\n",
+    (get_blackex_home() / "config.yaml").write_text("model:\n  provider: nous\n  default: nous/welcome\n",
                                                    encoding="utf-8")
     with contextlib.suppress(AuthError):
         resolve_runtime_provider(requested="nous")
@@ -212,7 +212,7 @@ def test_a_connector_guest_pinned_to_nous_gets_no_inference_token(portal, monkey
 def test_the_token_seam_refuses_an_inference_token_to_a_guest_without_the_trial(portal, monkeypatch):
     import httpx
 
-    from hermes_cli.auth_constants import AuthError
+    from blackex_cli.auth_constants import AuthError
 
     as_local_desktop_backend(monkeypatch)
     state = dict(anon_auth.ensure_portal_identity(explicit=True))  # a connector guest
@@ -223,15 +223,15 @@ def test_the_token_seam_refuses_an_inference_token_to_a_guest_without_the_trial(
 
 
 def _root_run():
-    from hermes_cli.config_effective import load_user_config_effective
-    from hermes_constants import get_default_hermes_root
+    from blackex_cli.config_effective import load_user_config_effective
+    from blackex_constants import get_default_blackex_root
 
-    section = load_user_config_effective(get_default_hermes_root() / "config.yaml").get("onboarding") or {}
+    section = load_user_config_effective(get_default_blackex_root() / "config.yaml").get("onboarding") or {}
     return section.get("run")
 
 
 def _relaunch():
-    from hermes_cli import free_tier_bootstrap
+    from blackex_cli import free_tier_bootstrap
 
     install_state.probe.cache_clear()
     free_tier_bootstrap.reset_for_tests()
@@ -240,7 +240,7 @@ def _relaunch():
 
 @pytest.mark.parametrize("used", [False, True], ids=["fresh", "used"])
 def test_the_first_desktop_boot_records_that_onboarding_is_due(portal, monkeypatch, used):
-    from hermes_cli.onboarding_run import set_run
+    from blackex_cli.onboarding_run import set_run
 
     as_local_desktop_backend(monkeypatch)
     if used:
@@ -255,12 +255,12 @@ def test_the_first_desktop_boot_records_that_onboarding_is_due(portal, monkeypat
 
 
 def test_a_missed_first_launch_stays_due_and_keeps_the_trial(portal, monkeypatch):
-    from hermes_cli.onboarding_run import should_run
-    from hermes_constants import get_hermes_home
+    from blackex_cli.onboarding_run import should_run
+    from blackex_constants import get_blackex_home
 
     as_local_desktop_backend(monkeypatch)
     _relaunch()                                         # first boot; the app never opened onboarding
-    _chat(get_hermes_home() / "state.db", "anthropic/claude")   # then the user chatted
+    _chat(get_blackex_home() / "state.db", "anthropic/claude")   # then the user chatted
     install_state.probe.cache_clear()
 
     assert install_state.probe().existing
@@ -293,23 +293,23 @@ def test_two_installs_claiming_at_once_mint_one_trial(portal, monkeypatch, tmp_p
     their auth locks never meet), one OS user, one marker. The canary claims while stable mints."""
     import threading
 
-    from hermes_cli import auth_nous
-    from hermes_constants import get_hermes_home, reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import auth_nous
+    from blackex_constants import get_blackex_home, reset_blackex_home_override, set_blackex_home_override
 
     as_local_desktop_backend(monkeypatch)
     _relaunch()                                          # the trial is reserved for this OS user
-    monkeypatch.setattr(auth_nous, "_nous_shared_auth_dir", lambda: get_hermes_home() / "shared-nous")
-    canary_root = tmp_path / "hermes-canary"
+    monkeypatch.setattr(auth_nous, "_nous_shared_auth_dir", lambda: get_blackex_home() / "shared-nous")
+    canary_root = tmp_path / "blackex-canary"
     canary_root.mkdir()
     canary: dict = {}
     canary_done = threading.Event()
 
     def canary_claims():
-        token = set_hermes_home_override(canary_root)
+        token = set_blackex_home_override(canary_root)
         try:
             canary["state"] = welcome_trial.claim_desktop_free_tier()
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
             canary_done.set()
 
     stable, canary_thread = threading.current_thread(), threading.Thread(target=canary_claims)
@@ -329,7 +329,7 @@ def test_two_installs_claiming_at_once_mint_one_trial(portal, monkeypatch, tmp_p
 
 
 def test_one_due_answer_walks_the_provider_ladder_once(portal, monkeypatch):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     as_local_desktop_backend(monkeypatch)
     real, calls = auth.resolve_provider, []
@@ -349,18 +349,18 @@ def _kanban_worker_model(monkeypatch, tmp_path) -> str:
     from dataclasses import asdict
     from types import SimpleNamespace
     from contextlib import closing
-    from hermes_cli import kanban_db as kb
-    from hermes_cli.config import load_config
-    from hermes_cli.kanban_db_connect import connect
-    from hermes_constants import get_hermes_home
+    from blackex_cli import kanban_db as kb
+    from blackex_cli.config import load_config
+    from blackex_cli.kanban_db_connect import connect
+    from blackex_constants import get_blackex_home
     from gateway.session_contract import SessionActor
     from gateway.session_kanban import build_kanban_policy
     from gateway.session_policy import restore_policy
 
-    home = str(get_hermes_home())
-    monkeypatch.setenv("HERMES_KANBAN_HOME", str(tmp_path / "kanban"))
-    monkeypatch.delenv("HERMES_KANBAN_DB", raising=False)
-    monkeypatch.setattr("hermes_cli.profiles.resolve_profile_env", lambda name: home)
+    home = str(get_blackex_home())
+    monkeypatch.setenv("BLACKEX_KANBAN_HOME", str(tmp_path / "kanban"))
+    monkeypatch.delenv("BLACKEX_KANBAN_DB", raising=False)
+    monkeypatch.setattr("blackex_cli.profiles.resolve_profile_env", lambda name: home)
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     kb.create_board("trial")
@@ -379,11 +379,11 @@ def _kanban_worker_model(monkeypatch, tmp_path) -> str:
 def unconfigured_trial(portal, monkeypatch):
     """A fresh install whose Desktop claimed the trial, read by the scheduler or the Kanban
     dispatcher (not Desktop work), with no model configured anywhere."""
-    monkeypatch.delenv("HERMES_MODEL", raising=False)
+    monkeypatch.delenv("BLACKEX_MODEL", raising=False)
     claimed_trial(monkeypatch)
     off_local_desktop(monkeypatch)
     yield
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
     assert not (load_config().get("model") or {}).get("default")  # never persisted: a later provider wins
 
 
@@ -396,12 +396,12 @@ def test_a_claimed_trial_runs_a_kanban_worker_when_no_model_is_configured(unconf
 
 
 def test_a_configured_model_beats_the_trial_for_cron_jobs_and_kanban_workers(portal, monkeypatch, tmp_path):
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    monkeypatch.delenv("HERMES_MODEL", raising=False)
+    monkeypatch.delenv("BLACKEX_MODEL", raising=False)
     claimed_trial(monkeypatch)
     off_local_desktop(monkeypatch)
-    (get_hermes_home() / "config.yaml").write_text(
+    (get_blackex_home() / "config.yaml").write_text(
         "model:\n  provider: openrouter\n  default: anthropic/claude-sonnet-4\n", encoding="utf-8")
 
     assert _cron_model() == "anthropic/claude-sonnet-4"
@@ -409,9 +409,9 @@ def test_a_configured_model_beats_the_trial_for_cron_jobs_and_kanban_workers(por
 
 
 def test_a_claimed_cli_trial_counts_as_a_configured_provider(portal, monkeypatch):
-    """After "Free, start now", ``hermes`` chats instead of sending the user back to setup, even on a
+    """After "Free, start now", ``blackex`` chats instead of sending the user back to setup, even on a
     home with no copied model template."""
-    from hermes_cli.main import _has_any_provider_configured
+    from blackex_cli.main import _has_any_provider_configured
 
     _person_at_terminal(monkeypatch)
     assert not _has_any_provider_configured()
@@ -423,15 +423,15 @@ def test_a_named_profile_never_looks_ready_on_the_default_profiles_trial(portal,
     """The Desktop asks per named profile (``strict_profile_scope``): the default profile's trial is
     shared at runtime by the root ``auth.json`` fallback, but it is not that profile's setup."""
     import os
-    from hermes_cli.main import _has_any_provider_configured
+    from blackex_cli.main import _has_any_provider_configured
 
     _person_at_terminal(monkeypatch)
     assert welcome_trial.claim_desktop_free_tier(surface="cli_setup") is not None
-    root = os.environ["HERMES_HOME"]
+    root = os.environ["BLACKEX_HOME"]
     named = tmp_path / "named"
     (named / "profiles").mkdir(parents=True)
-    monkeypatch.setattr("hermes_constants.get_default_hermes_root", lambda **_kw: __import__("pathlib").Path(root))
-    monkeypatch.setenv("HERMES_HOME", str(named))
+    monkeypatch.setattr("blackex_constants.get_default_blackex_root", lambda **_kw: __import__("pathlib").Path(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(named))
 
     assert anon_auth.free_inference_active()  # runtime still shares the root trial
     assert not _has_any_provider_configured(strict_profile_scope=True)
@@ -440,7 +440,7 @@ def test_a_named_profile_never_looks_ready_on_the_default_profiles_trial(portal,
 def test_first_run_on_the_free_tier_says_which_model_actually_answers(portal, monkeypatch, capsys):
     """The free tier serves only ``nous/welcome``; the setup summary names it even when the seeded
     config.yaml still carries the template's ``model.default``."""
-    from hermes_cli import setup_quick
+    from blackex_cli import setup_quick
 
     _person_at_terminal(monkeypatch)
     assert welcome_trial.claim_desktop_free_tier(surface="cli_setup") is not None

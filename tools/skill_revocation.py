@@ -1,6 +1,6 @@
-"""Skill revocation: the reviewed list of skills Hermes refuses to install, update or load.
+"""Skill revocation: the reviewed list of skills Blackex refuses to install, update or load.
 
-``hermes_cli/data/revoked-skills.json`` ships with Hermes and the docs build publishes the same file, so
+``blackex_cli/data/revoked-skills.json`` ships with Blackex and the docs build publishes the same file, so
 a new entry reaches installed clients without an update. An entry names a GitHub repository (``repo``) or
 the ``hash`` ``tools.skills_guard.content_hash`` gives a skill, never a skill name: names are reused.
 
@@ -26,17 +26,17 @@ from typing import Any, Optional
 from urllib.parse import unquote, urlsplit
 
 from agent.memory_provider import spawn_context_thread
-from hermes_cli import plugin_catalog
-from hermes_constants import (get_hermes_home, mkdir_under_hermes_home, profile_name_for_home,
-                              reset_hermes_home_override, set_hermes_home_override)
+from blackex_cli import plugin_catalog
+from blackex_constants import (get_blackex_home, mkdir_under_blackex_home, profile_name_for_home,
+                              reset_blackex_home_override, set_blackex_home_override)
 from utils import atomic_write_text, file_cache_version
 
 logger = logging.getLogger(__name__)
 
 SHIPPED_LIST = Path(plugin_catalog.__file__).parent / "data" / "revoked-skills.json"
 LIVE_URLS = (
-    "https://hermes-assets.nousresearch.com/api/revoked-skills.json",
-    "https://hermes-agent.nousresearch.com/docs/api/revoked-skills.json",
+    "https://blackex-assets.nousresearch.com/api/revoked-skills.json",
+    "https://blackex.nousresearch.com/docs/api/revoked-skills.json",
 )
 REFRESH_SECONDS = 60 * 60
 # An install or update check asks for a copy at most this old.
@@ -93,7 +93,7 @@ class SkillRevoked(Exception):
 
 
 def _home(home: Optional[Path]) -> Path:
-    return Path(home) if home is not None else get_hermes_home()
+    return Path(home) if home is not None else get_blackex_home()
 
 
 # ── The list ─────────────────────────────────────────────────────────────────
@@ -177,7 +177,7 @@ def refresh(home: Optional[Path] = None, *, max_age: float = INSTALL_REFRESH_SEC
             entries = [entry for entry in map(_parse_row, rows) if entry]
             if not all(map(_is_intact, rows)):  # a damaged row may be one we already know: keep what we have
                 entries = list(dict.fromkeys(entries + _read(saved)))
-            mkdir_under_hermes_home(saved.parent)
+            mkdir_under_blackex_home(saved.parent)
             atomic_write_text(saved, json.dumps({"revoked": [vars(entry) for entry in entries]}))
             _fetch_failed_until = 0.0
         except Exception as exc:
@@ -213,7 +213,7 @@ def _download(httpx: Any, timeout: float = _DOWNLOAD_SECONDS) -> bytes:
 
 def refresh_in_background(home: Optional[Path] = None, skill_md: Optional[Path] = None) -> None:
     """Start a refresh when the saved copy is stale, and return at once. With no hub lock file in this
-    home or in a skill tree it shares (``hermes skills`` creates one) nothing can match by source, so it
+    home or in a skill tree it shares (``blackex skills`` creates one) nothing can match by source, so it
     makes no request. *skill_md*, the skill being loaded, spares looking through every skill for one."""
     root = _home(home)
     if (_refresh_lock.locked() or time.monotonic() < _fetch_failed_until
@@ -465,7 +465,7 @@ class _Installed:
             return installed_notice(install.name, install.entry)
         owner = Path(tree)
         profile = profile_name_for_home(owner.parent) if owner.name == "skills" else None
-        remove = (f"Remove it with `hermes -p {profile} skills uninstall {install.name}`." if profile
+        remove = (f"Remove it with `blackex -p {profile} skills uninstall {install.name}`." if profile
                   else f"Remove it by deleting {install.folder}.")
         return _notice(install.name, install.entry, remove)
 
@@ -502,7 +502,7 @@ def _skill_roots(home: Path) -> list[Path]:
     from agent.skill_utils import get_skill_search_roots  # health: allow PLC0415 -- import cycle
 
     # health: allow HX016 -- a read-only folder lookup binds only the home, not secrets or terminal policy
-    token = set_hermes_home_override(str(home)) if home != get_hermes_home() else None
+    token = set_blackex_home_override(str(home)) if home != get_blackex_home() else None
     try:
         return [root for _tier, root in get_skill_search_roots(home / "skills")]
     except (OSError, ValueError, RuntimeError):
@@ -510,7 +510,7 @@ def _skill_roots(home: Path) -> list[Path]:
         return [home / "skills"]
     finally:
         if token is not None:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
 
 def _skill_files(roots: Iterable[Path]) -> Iterable[Path]:
@@ -539,7 +539,7 @@ def _notice(name: str, entry: Revocation, remove: str) -> str:
 
 def installed_notice(name: str, entry: Revocation) -> str:
     """What to tell the user about hub-installed skill *name*: why, what to do, then how to remove it."""
-    return _notice(name, entry, f"Remove it with `hermes skills uninstall {name}`.")
+    return _notice(name, entry, f"Remove it with `blackex skills uninstall {name}`.")
 
 
 def installed_notices(home: Optional[Path] = None) -> dict[Path, str]:

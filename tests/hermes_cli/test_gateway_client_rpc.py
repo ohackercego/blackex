@@ -7,7 +7,7 @@ import pytest
 from websockets.exceptions import ConnectionClosedError
 from websockets.protocol import State
 
-from hermes_cli.gateway_client import NOT_SENT, GatewayClient, GatewayClientError, GatewayRPCError
+from blackex_cli.gateway_client import NOT_SENT, GatewayClient, GatewayClientError, GatewayRPCError
 
 
 class _Socket:
@@ -54,7 +54,7 @@ async def test_rpc_error_keeps_numeric_code_and_bounded_data():
 
 @pytest.mark.asyncio
 async def test_reauth_refusal_retires_the_failed_pick():
-    from hermes_cli.gateway_mutations import PreparedMutations
+    from blackex_cli.gateway_mutations import PreparedMutations
     picks = PreparedMutations()
 
     def reply(req):
@@ -73,7 +73,7 @@ async def test_compress_waits_past_the_default_rpc_budget(monkeypatch):
     """A canonical ``/compress`` answers only after its summary + commit (minutes on a long
     session). The viewer must not report failure at the 30 s default while the owner, which
     shields the mutation, still commits it. Time is scaled 1000x: 30 s -> 30 ms."""
-    from hermes_cli.gateway_mutations import PreparedMutations
+    from blackex_cli.gateway_mutations import PreparedMutations
     real_wait_for = asyncio.wait_for
     monkeypatch.setattr(asyncio, 'wait_for', lambda fut, timeout: real_wait_for(fut, timeout / 1000))
     sent = []

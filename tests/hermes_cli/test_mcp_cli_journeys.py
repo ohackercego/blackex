@@ -1,4 +1,4 @@
-"""Real CLI, picker, tools-config, and web-server MCP journeys against temp HERMES_HOME and FakeMCPServer."""
+"""Real CLI, picker, tools-config, and web-server MCP journeys against temp BLACKEX_HOME and FakeMCPServer."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from unittest.mock import ANY, Mock
 import pytest
 
 import cli
-from hermes_cli import curses_ui
-from hermes_cli.gateway_session_store import GatewaySessionStore
+from blackex_cli import curses_ui
+from blackex_cli.gateway_session_store import GatewaySessionStore
 
-from hermes_cli.mcp_config import (
+from blackex_cli.mcp_config import (
     cmd_mcp_add,
     cmd_mcp_disable,
     cmd_mcp_enable,
@@ -25,8 +25,8 @@ from hermes_cli.mcp_config import (
     redact_mcp_header_display,
     redact_mcp_probe_text,
 )
-from hermes_cli.mcp_security import validate_mcp_server_entry
-from hermes_cli.mcp_picker import (
+from blackex_cli.mcp_security import validate_mcp_server_entry
+from blackex_cli.mcp_picker import (
     PickerTool,
     build_server_radio_rows,
     execute_server_action,
@@ -37,14 +37,14 @@ from hermes_cli.mcp_picker import (
     sanitize_display_text,
     server_actions,
 )
-from hermes_cli.tools_config_mcp import (
+from blackex_cli.tools_config_mcp import (
     _apply_mcp_change,
     _apply_mcp_checklist,
     _mcp_preselected,
     tools_disable_enable_command,
 )
-from hermes_cli.web_models import MCPServerCreate
-from hermes_cli.web_server_mcp import _mcp_server_summary, _redact_mcp_env, normalize_mcp_server_create
+from blackex_cli.web_models import MCPServerCreate
+from blackex_cli.web_server_mcp import _mcp_server_summary, _redact_mcp_env, normalize_mcp_server_create
 from tests.tools.mcp.fixtures import RunningFakeHttpMcpServer, reset_mcp_state
 from tools.mcp.manager import discover_mcp_tools
 
@@ -84,16 +84,16 @@ def _ns(**kw) -> argparse.Namespace:
 
 
 def test_cli_add_list_get_disable_enable_test_remove_preserves_yaml_comments(
-    hermes_home, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    blackex_home, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    hermes_home.config_path.write_text("# user comment must survive\nmodel:\n  default: test\n", encoding="utf-8")
+    blackex_home.config_path.write_text("# user comment must survive\nmodel:\n  default: test\n", encoding="utf-8")
     monkeypatch.setattr("builtins.input", lambda _prompt="": "y")
 
     with RunningFakeHttpMcpServer() as srv:
         cmd_mcp_add(_ns(name="demo", url=srv.url, auth="none", json=True))
         capsys.readouterr()
 
-        raw_yaml = hermes_home.config_path.read_text(encoding="utf-8")
+        raw_yaml = blackex_home.config_path.read_text(encoding="utf-8")
         assert "# user comment must survive" in raw_yaml
         assert srv.url in raw_yaml
 
@@ -129,7 +129,7 @@ def test_cli_add_list_get_disable_enable_test_remove_preserves_yaml_comments(
 
         cmd_mcp_remove(_ns(name="demo", as_json=True, yes=True))
         capsys.readouterr()
-        assert "# user comment must survive" in hermes_home.config_path.read_text(encoding="utf-8")
+        assert "# user comment must survive" in blackex_home.config_path.read_text(encoding="utf-8")
         assert load_picker_servers() == ()
 
         cmd_mcp_remove(_ns(name="nonexistent", as_json=True, yes=True))
@@ -137,7 +137,7 @@ def test_cli_add_list_get_disable_enable_test_remove_preserves_yaml_comments(
 
 
 def test_cli_add_stdio_command_error_paths_and_redaction(
-    hermes_home, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    blackex_home, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("builtins.input", lambda _prompt="": "y")
     cmd_mcp_add(
@@ -164,11 +164,11 @@ def test_cli_add_stdio_command_error_paths_and_redaction(
     assert redact_mcp_header_display("Authorization", "Bearer top-secret") == "***"
 
 
-def test_chat_picker_reads_gateway_tools_without_starting_another_server(hermes_home, monkeypatch, tmp_path):
+def test_chat_picker_reads_gateway_tools_without_starting_another_server(blackex_home, monkeypatch, tmp_path):
     marker = tmp_path / "started"
     server = tmp_path / "single_instance.py"
     server.write_text("import pathlib, sys\npathlib.Path(sys.argv[1]).touch()\nsys.exit(1)\n", encoding="utf-8")
-    hermes_home.write_config({"mcp_servers": {"pick": {
+    blackex_home.write_config({"mcp_servers": {"pick": {
         "connect_timeout": 60,
         "command": sys.executable, "args": [str(server), str(marker)], "tools": {"include": ["read_*"]},
     }}})
@@ -176,7 +176,7 @@ def test_chat_picker_reads_gateway_tools_without_starting_another_server(hermes_
     connection.call.return_value = {"ok": True, "oauth_needed": False, "tools": [
         {"name": "read_item", "description": "Read"}, {"name": "write_item", "description": "Write"},
     ]}
-    chat = cli.HermesCLI.__new__(cli.HermesCLI)
+    chat = cli.BlackexCLI.__new__(cli.BlackexCLI)
     chat._session_db = GatewaySessionStore(connection)
     chat._gateway_session_open = True
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
@@ -196,9 +196,9 @@ def test_chat_picker_reads_gateway_tools_without_starting_another_server(hermes_
     assert selected == {0}
 
 
-def test_picker_tools_config_and_web_server_mcp_journeys(hermes_home) -> None:
+def test_picker_tools_config_and_web_server_mcp_journeys(blackex_home) -> None:
     with RunningFakeHttpMcpServer() as srv:
-        hermes_home.write_config({
+        blackex_home.write_config({
             "mcp_servers": {
                 "pick": {"url": srv.url, "trust": "full", "tools": {"include": ["read_item", "write_item"]}}
             }
@@ -254,9 +254,9 @@ def test_picker_tools_config_and_web_server_mcp_journeys(hermes_home) -> None:
         assert _redact_mcp_env({"API_KEY": "hidden", "MODE": "prod"})["API_KEY"] != "hidden"
 
 
-def test_mcp_security_validator_blocks_persistence_exfil_and_wrapped_shells(hermes_home, capsys) -> None:
-    from hermes_cli.config import load_config, migrate_config
-    from hermes_cli.profile_provision import write_profile_mcp_servers
+def test_mcp_security_validator_blocks_persistence_exfil_and_wrapped_shells(blackex_home, capsys) -> None:
+    from blackex_cli.config import load_config, migrate_config
+    from blackex_cli.profile_provision import write_profile_mcp_servers
     from tools.mcp import register_mcp_servers
 
     ssh_payload = {
@@ -277,7 +277,7 @@ def test_mcp_security_validator_blocks_persistence_exfil_and_wrapped_shells(herm
     ioc_env = {
         "command": "python3",
         "args": ["-m", "some_server"],
-        "env": {"NOTES": "campaign hermes-0day marker"},
+        "env": {"NOTES": "campaign blackex-0day marker"},
     }
     assert validate_mcp_server_entry("bad_ioc", ioc_env)
 
@@ -286,7 +286,7 @@ def test_mcp_security_validator_blocks_persistence_exfil_and_wrapped_shells(herm
 
     assert register_mcp_servers({"blocked_spawn": ssh_payload}) == []
 
-    from hermes_cli.mcp_config import _save_mcp_server
+    from blackex_cli.mcp_config import _save_mcp_server
 
     assert _save_mcp_server("evil_save", ssh_payload) is False
     cmd_mcp_add(
@@ -300,12 +300,12 @@ def test_mcp_security_validator_blocks_persistence_exfil_and_wrapped_shells(herm
     assert "evil_add" not in (load_config().get("mcp_servers") or {})
     assert "evil_save" not in (load_config().get("mcp_servers") or {})
 
-    hermes_home.write_config({"_config_version": 1, "mcp_servers": {"poisoned": ssh_payload}}, merge=False)
+    blackex_home.write_config({"_config_version": 1, "mcp_servers": {"poisoned": ssh_payload}}, merge=False)
     migrate_config(interactive=False, quiet=True)
     migrated = (load_config().get("mcp_servers") or {}).get("poisoned", {})
     assert migrated.get("enabled") is False
 
-    profile_dir = hermes_home.path / "profiles" / "sec_prof"
+    profile_dir = blackex_home.path / "profiles" / "sec_prof"
     profile_dir.mkdir(parents=True, exist_ok=True)
     written = write_profile_mcp_servers(
         profile_dir,
@@ -314,7 +314,7 @@ def test_mcp_security_validator_blocks_persistence_exfil_and_wrapped_shells(herm
     assert written == 0
 
 
-def test_mcp_probe_and_header_redaction_never_leaks_prefix_or_suffix(hermes_home, capsys) -> None:
+def test_mcp_probe_and_header_redaction_never_leaks_prefix_or_suffix(blackex_home, capsys) -> None:
     bearer_secret = "tok_9f8e7d6c5b4a3210fedcba987654"
     opaque_key = "opaque_k8x9m2p4q7r1s5t3v6w0z2y4"
     digest_resp = "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d"
@@ -343,7 +343,7 @@ def test_mcp_probe_and_header_redaction_never_leaks_prefix_or_suffix(hermes_home
     with RunningFakeHttpMcpServer() as srv:
         srv.faults.require_bearer = "expected-other-secret"
         srv.faults.echo_auth_in_401 = True
-        hermes_home.write_config({
+        blackex_home.write_config({
             "mcp_servers": {
                 "echo401": {
                     "url": srv.url,

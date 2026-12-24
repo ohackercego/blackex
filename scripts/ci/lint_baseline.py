@@ -265,7 +265,7 @@ def _ty_analysis_python(ty_python: Path | None) -> Generator[Path]:
             raise RuntimeError(f"--ty-python path does not exist: {resolved}")
         yield resolved
         return
-    with tempfile.TemporaryDirectory(prefix="hermes-ty-env-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="blackex-ty-env-") as tmp:
         env_dir = Path(tmp) / "empty-venv"
         for sp in ("lib/python3.13/site-packages", "lib/python3.14/site-packages", "Lib/site-packages"):
             (env_dir / sp).mkdir(parents=True, exist_ok=True)
@@ -373,7 +373,7 @@ def _base_worktree(repo: Path, base_sha: str) -> Generator[Path]:
     # Strip snapshot GIT_WORK_TREE/GIT_INDEX_FILE (set by scripts/check --staged/--commit) so
     # `git worktree add` operates on the temporary worktree instead of refusing GIT_WORK_TREE.
     wt_env = {k: v for k, v in os.environ.items() if k not in ("GIT_WORK_TREE", "GIT_INDEX_FILE")}
-    with tempfile.TemporaryDirectory(prefix="hermes-lint-base-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="blackex-lint-base-") as tmp:
         wt = Path(tmp) / "base"
         _git(repo, "worktree", "add", "--detach", str(wt), base_sha, env=wt_env)
         try:
@@ -742,8 +742,8 @@ def _local_base_ty(
     key = json.dumps(["local-full", KEY_SCHEMA_VERSION, base_sha, cache_pin, sys.platform,
                       sys.version_info[:3], str(Path(sys.executable).resolve()), ignores])
     # One report per base commit, so worktrees on different merge-bases stop evicting each other.
-    # (Not the single-report `hermes-ty-base` file older checkouts of this script still use.)
-    slots = Path(common) / "hermes-ty-bases"
+    # (Not the single-report `blackex-ty-base` file older checkouts of this script still use.)
+    slots = Path(common) / "blackex-ty-bases"
     cache = slots / hashlib.sha256(key.encode()).hexdigest()[:32]
     try:
         digest, _, report = cache.read_text(encoding="utf-8-sig").partition("\n")
@@ -827,7 +827,7 @@ def cmd_ty_gate(args: argparse.Namespace) -> int:
         return 2
     if targets is not None:  # the base side of the same files, so nothing else reads as fixed
         base_ty = _only_paths(base_ty, set(targets) | {old for old, new in renames.items() if new in targets})
-    with tempfile.TemporaryDirectory(prefix="hermes-ty-gate-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="blackex-ty-gate-") as tmp:
         rc, _, _ = _write_and_run_diff(
             repo,
             Path(tmp),

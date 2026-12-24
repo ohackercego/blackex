@@ -50,13 +50,13 @@ from collections import OrderedDict
 from concurrent.futures import CancelledError, Future, TimeoutError as FuturesTimeoutError
 from typing import Any, Callable, Optional
 
-from hermes_cli._subprocess_compat import bounded_probe_run
-from hermes_platform.resolver import locate_command
+from blackex_cli._subprocess_compat import bounded_probe_run
+from blackex_platform.resolver import locate_command
 
 logger = logging.getLogger(__name__)
 
 API_ROOT = "https://api.github.com"
-USER_AGENT = "hermes-agent-pr-preview"
+USER_AGENT = "blackex-pr-preview"
 REQUEST_TIMEOUT_S = 8.0
 GH_TIMEOUT_S = 10.0
 
@@ -145,11 +145,11 @@ _token_inflight: dict[tuple[str, str], Future] = {}
 
 
 def _scope_id() -> tuple[str, str]:
-    """The requesting profile: its bound secret scope's home and the effective Hermes home."""
+    """The requesting profile: its bound secret scope's home and the effective Blackex home."""
     from agent.secret_scope import current_secret_scope_home
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    return (current_secret_scope_home() or "", str(get_hermes_home()))
+    return (current_secret_scope_home() or "", str(get_blackex_home()))
 
 
 def _profile_secret(name: str) -> Optional[str]:
@@ -563,7 +563,7 @@ def _error_for(exc: _UpstreamError) -> PrPreviewError:
 # ── cache + coalescing ────────────────────────────────────────────────────────────────────────────
 
 _cache_lock = threading.Lock()
-# Keys: (scope home, Hermes home, owner, repo, number) — see ``_scope_id``.
+# Keys: (scope home, Blackex home, owner, repo, number) — see ``_scope_id``.
 _CacheKey = tuple[str, str, str, str, int]
 _cache: OrderedDict[_CacheKey, tuple[float, Any]] = OrderedDict()
 _inflight: dict[_CacheKey, Future] = {}

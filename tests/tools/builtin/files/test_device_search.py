@@ -38,7 +38,7 @@ def test_device_search_passes_native_root_only_to_rg(monkeypatch, device_os, roo
 
 @pytest.mark.parametrize("target", ["content", "files"])
 def test_device_search_falls_back_when_injected_rg_function_disappears(monkeypatch, target):
-    """Per-command shell wrappers (e.g. Hermes Light's optional ripgrep) make
+    """Per-command shell wrappers (e.g. Blackex Light's optional ripgrep) make
     ``command -v rg`` return bare ``rg`` rather than a path. Removing the wrapper
     mid-session must fall back to grep/find instead of failing on a cached ``rg``."""
     route = Mock(descriptor={"os": "linux", "cwd": "/work"})

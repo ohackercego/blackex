@@ -1,4 +1,4 @@
-"""plugins.isolation: host: a model-provider profile that needs the Hermes process is refused there, the
+"""plugins.isolation: host: a model-provider profile that needs the Blackex process is refused there, the
 same way the pip entry-point loader refuses an in-process import.
 
 Every test goes through the real ``providers`` lookup with a throwaway home and real plugin directories, so
@@ -16,15 +16,15 @@ import sys
 import textwrap
 from pathlib import Path
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli import plugins as plugins_mod
+from blackex_cli import plugins as plugins_mod
 
 _MARK = textwrap.dedent("""
     import os
     with open({marker!r}, "a", encoding="utf-8") as _f:
-        _f.write(f"{{os.getpid()}} {{os.environ.get('HERMES_PLUGIN_HOST_PROCESS')}}\\n")
+        _f.write(f"{{os.getpid()}} {{os.environ.get('BLACKEX_PLUGIN_HOST_PROCESS')}}\\n")
     from providers import register_provider
     from providers.base import ProviderProfile
 """)
@@ -62,10 +62,10 @@ _PAIR = _MARK + textwrap.dedent("""
 """)
 
 # No create_client override: inside the extraction child the plugin writes its own answer on the child's
-# protocol output (the one pipe other than stderr), marking its profile as needing the Hermes process.
+# protocol output (the one pipe other than stderr), marking its profile as needing the Blackex process.
 _SELF_MARKED = _MARK + textwrap.dedent("""
     import json, stat, sys
-    if os.environ.get("HERMES_PLUGIN_HOST_PROCESS") == "1" and "--extract-profiles" in sys.argv:
+    if os.environ.get("BLACKEX_PLUGIN_HOST_PROCESS") == "1" and "--extract-profiles" in sys.argv:
         err = os.fstat(2)
         for fd in range(3, 256):
             try:
@@ -85,16 +85,16 @@ def _reset_providers() -> None:
     import providers
 
     providers._HOME_LAYERS.clear()
-    for mod in [m for m in sys.modules if m.startswith("_hermes_user_provider")]:
+    for mod in [m for m in sys.modules if m.startswith("_blackex_user_provider")]:
         del sys.modules[mod]
 
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setenv("HOME", str(tmp_path / "os-home"))
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     _reset_providers()
     yield home
     host = getattr(plugins_mod.get_plugin_manager(), "_plugin_host_instance", None)
@@ -187,7 +187,7 @@ def test_the_refused_profiles_sibling_keeps_running_in_the_plugin_host(home, cap
         local = providers.get_provider_profile("pairprov-local")
     assert str(os.getpid()) not in _pids(marker), "the plugin's module ran in the calling process"
     assert local is None
-    assert hosted is not None and type(hosted).__module__ == "hermes_cli.plugin_host_profiles"
+    assert hosted is not None and type(hosted).__module__ == "blackex_cli.plugin_host_profiles"
     assert hosted.build_extra_body(session_id="s")["pid"] != os.getpid()
     error = providers.plugin_load_error("pairprov")
     assert "'pairprov-local'" in error and "pairprov-hosted" not in error
@@ -219,7 +219,7 @@ def test_a_cached_answer_that_marks_a_profile_in_process_is_refused_without_an_i
 def test_a_config_edit_during_extraction_does_not_turn_the_refusal_into_an_import(home, caplog, monkeypatch):
     """The load took the plugin-host path on one read of plugins.isolation; config.yaml switching to
     in_process while the extraction child runs does not import the refused profile here."""
-    import hermes_cli.plugin_host_profiles as host_profiles
+    import blackex_cli.plugin_host_profiles as host_profiles
 
     real = host_profiles.load_hosted_profiles
 
@@ -301,7 +301,7 @@ def test_a_hosted_plugin_loads_without_a_writable_snapshot_dir(home, monkeypatch
     finally:
         runtime.chmod(0o755)
     assert providers.plugin_load_error("plainprov") == ""
-    assert profile is not None and type(profile).__module__ == "hermes_cli.plugin_host_profiles"
+    assert profile is not None and type(profile).__module__ == "blackex_cli.plugin_host_profiles"
     assert profile.build_extra_body(session_id="s")["pid"] != os.getpid()
     assert str(os.getpid()) not in _pids(marker)
     assert plugin_reload._snapshot_root is None, "a hosted plugin made a frozen copy in this process"
@@ -319,4 +319,4 @@ def test_a_recalled_plugin_is_refused_before_any_child_starts(home):
         encoding="utf-8")
     assert providers.get_provider_profile("ownclient") is None
     assert not marker.exists()
-    assert providers.plugin_load_error("ownclient").startswith("removed from the Hermes plugin catalog")
+    assert providers.plugin_load_error("ownclient").startswith("removed from the Blackex plugin catalog")

@@ -44,7 +44,7 @@ class TestApiServerProfileResolution:
     def test_unserved_prefix_is_rejected(self, monkeypatch):
         adapter = _make_adapter(multiplex=True)
         monkeypatch.setattr(
-            "hermes_cli.profiles.profiles_to_serve",
+            "blackex_cli.profiles.profiles_to_serve",
             lambda multiplex: [
                 ("default", "/profiles/default"),
                 ("worker", "/profiles/worker"),
@@ -66,31 +66,31 @@ _NOT_SERVED = "profile_not_served"
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("multiplex,gateway_home,legacy_hermes,answers", [
+@pytest.mark.parametrize("multiplex,gateway_home,legacy_blackex,answers", [
     # Single-profile gateways: the handle is the default profile's, and nobody else's.
-    (False, "", None, {"hermes": None, "default": None, "worker": _UNKNOWN}),
-    (False, "profiles/worker", None, {"hermes": _UNKNOWN, "default": _UNKNOWN, "worker": None}),
-    (False, "profiles/hermes", "live", {"hermes": None, "default": _UNKNOWN}),
-    # A real legacy 'hermes' profile the gateway does not serve is never answered by default.
-    (False, "", "live", {"hermes": _NOT_SERVED, "default": None}),
-    (True, "", None, {"hermes": "default", "worker": "worker"}),
-    (True, "", "live", {"hermes": "hermes", "default": "default"}),
-    (True, "", "parked", {"hermes": _NOT_SERVED, "default": "default"}),
+    (False, "", None, {"blackex": None, "default": None, "worker": _UNKNOWN}),
+    (False, "profiles/worker", None, {"blackex": _UNKNOWN, "default": _UNKNOWN, "worker": None}),
+    (False, "profiles/blackex", "live", {"blackex": None, "default": _UNKNOWN}),
+    # A real legacy 'blackex' profile the gateway does not serve is never answered by default.
+    (False, "", "live", {"blackex": _NOT_SERVED, "default": None}),
+    (True, "", None, {"blackex": "default", "worker": "worker"}),
+    (True, "", "live", {"blackex": "blackex", "default": "default"}),
+    (True, "", "parked", {"blackex": _NOT_SERVED, "default": "default"}),
 ])
-async def test_hermes_handle_reaches_the_default_profile_only_when_no_hermes_profile_exists(
-        tmp_path, monkeypatch, multiplex, gateway_home, legacy_hermes, answers):
-    """'/p/hermes/' is Bot Mode's handle for the default profile (#118076): a gateway serving the
+async def test_blackex_handle_reaches_the_default_profile_only_when_no_blackex_profile_exists(
+        tmp_path, monkeypatch, multiplex, gateway_home, legacy_blackex, answers):
+    """'/p/blackex/' is Bot Mode's handle for the default profile (#118076): a gateway serving the
     default profile answers it, one running another profile refuses it with the unknown-profile
     404 (peer clients report it as ambiguous, never reroute), and a host with a real pre-reservation
-    'hermes' profile keeps the name for it (refusing distinctly when this gateway does not serve it)."""
+    'blackex' profile keeps the name for it (refusing distinctly when this gateway does not serve it)."""
     root = tmp_path / "root"
-    homes = [root, root / "profiles" / "worker"] + ([root / "profiles" / "hermes"] if legacy_hermes else [])
+    homes = [root, root / "profiles" / "worker"] + ([root / "profiles" / "blackex"] if legacy_blackex else [])
     for home in homes:
         home.mkdir(parents=True, exist_ok=True)
         (home / "config.yaml").write_text("{}\n", encoding="utf-8")
-    if legacy_hermes == "parked":
-        (root / "profiles" / "hermes" / "gateway.parked").write_text("", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root / gateway_home))
+    if legacy_blackex == "parked":
+        (root / "profiles" / "blackex" / "gateway.parked").write_text("", encoding="utf-8")
+    monkeypatch.setenv("BLACKEX_HOME", str(root / gateway_home))
     adapter = _make_adapter(multiplex=multiplex)
 
     async def handler(request):
@@ -111,22 +111,22 @@ async def test_hermes_handle_reaches_the_default_profile_only_when_no_hermes_pro
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("multiplex,legacy_hermes,answers", [
-    (True, True, {"Hermes": "hermes", "HERMES": "hermes", "Worker": "worker", "Default": "default"}),
-    (True, False, {"Hermes": "default", "Worker": "worker"}),
-    (False, True, {"Hermes": _NOT_SERVED}),
-    (False, False, {"Hermes": None}),
+@pytest.mark.parametrize("multiplex,legacy_blackex,answers", [
+    (True, True, {"Blackex": "blackex", "BLACKEX": "blackex", "Worker": "worker", "Default": "default"}),
+    (True, False, {"Blackex": "default", "Worker": "worker"}),
+    (False, True, {"Blackex": _NOT_SERVED}),
+    (False, False, {"Blackex": None}),
 ])
-async def test_profile_prefix_names_the_same_profile_in_any_case(tmp_path, monkeypatch, multiplex, legacy_hermes, answers):
-    """Profile ids are lowercase (``normalize_profile_name``), so ``/p/Hermes/`` is ``/p/hermes/``:
-    a real 'hermes' profile keeps it, and only without one does it alias the default. An
-    exact-case comparison answered it with the unknown-profile 404, so box/Hermes reached no
+async def test_profile_prefix_names_the_same_profile_in_any_case(tmp_path, monkeypatch, multiplex, legacy_blackex, answers):
+    """Profile ids are lowercase (``normalize_profile_name``), so ``/p/Blackex/`` is ``/p/blackex/``:
+    a real 'blackex' profile keeps it, and only without one does it alias the default. An
+    exact-case comparison answered it with the unknown-profile 404, so box/Blackex reached no
     agent (and older peer clients, which rerouted on that 404, sent it to the default profile)."""
     root = tmp_path / "root"
-    for home in [root, root / "profiles" / "worker"] + ([root / "profiles" / "hermes"] if legacy_hermes else []):
+    for home in [root, root / "profiles" / "worker"] + ([root / "profiles" / "blackex"] if legacy_blackex else []):
         home.mkdir(parents=True, exist_ok=True)
         (home / "config.yaml").write_text("{}\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     adapter = _make_adapter(multiplex=multiplex)
 
     async def handler(request):
@@ -151,9 +151,9 @@ class TestApiServerModelsUnderProfile:
     def test_resolve_model_name_follows_active_profile(self, monkeypatch):
         """When the request is scoped to a named profile, advertise that name."""
         adapter = _make_adapter(multiplex=True)
-        adapter._model_name = "hermes-agent"
+        adapter._model_name = "blackex"
         monkeypatch.setattr(
-            "hermes_cli.profiles.get_active_profile_name",
+            "blackex_cli.profiles.get_active_profile_name",
             lambda: "coder",
         )
         token_prof = _api_request_profile.set("coder")
@@ -164,11 +164,11 @@ class TestApiServerModelsUnderProfile:
 
 
 class TestApiServerSessionProfileBinding:
-    """HERMES_SESSION_PROFILE must be bound per /p/<profile>/ request.
+    """BLACKEX_SESSION_PROFILE must be bound per /p/<profile>/ request.
 
     Regression guard for cross-profile sandbox reuse: before the fix,
     _bind_api_server_session never passed ``profile`` to set_session_vars,
-    so every API-server turn bound HERMES_SESSION_PROFILE="" and the
+    so every API-server turn bound BLACKEX_SESSION_PROFILE="" and the
     terminal tool collapsed ALL api_server sessions (default AND org
     profiles) onto the shared "default" container key — letting org-profile
     turns reuse the default profile's sandbox (SSH key / secrets exposure).
@@ -185,7 +185,7 @@ class TestApiServerSessionProfileBinding:
             profile="nm-media",
         )
         try:
-            assert get_session_env("HERMES_SESSION_PROFILE") == "nm-media"
+            assert get_session_env("BLACKEX_SESSION_PROFILE") == "nm-media"
         finally:
             clear_session_vars(tokens)
 

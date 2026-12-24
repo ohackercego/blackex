@@ -7,8 +7,8 @@ import json
 import threading
 from unittest.mock import MagicMock
 
-import hermes_cli.web_server as ws
-import hermes_cli.web_server_gateway as _web_server_gateway
+import blackex_cli.web_server as ws
+import blackex_cli.web_server_gateway as _web_server_gateway
 
 
 class TestProbeGatewayHealth:

@@ -231,13 +231,13 @@ def test_preview_parser_charge_now():
 
 
 def test_no_fixture_when_env_unset(monkeypatch):
-    monkeypatch.delenv("HERMES_DEV_SUBSCRIPTION_FIXTURE", raising=False)
+    monkeypatch.delenv("BLACKEX_DEV_SUBSCRIPTION_FIXTURE", raising=False)
     assert dev_fixture_subscription_state() is None
 
 
 def test_build_subscription_state_uses_fixture(monkeypatch):
     # build_subscription_state must short-circuit to the fixture (no portal call).
-    monkeypatch.setenv("HERMES_DEV_SUBSCRIPTION_FIXTURE", "mid")
+    monkeypatch.setenv("BLACKEX_DEV_SUBSCRIPTION_FIXTURE", "mid")
     s = build_subscription_state()
     assert s.logged_in is True
     assert s.current is not None and s.current.tier_id == "plus"

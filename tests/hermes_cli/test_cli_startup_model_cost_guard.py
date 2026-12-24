@@ -44,7 +44,7 @@ def _chat_args(**overrides):
 
 @pytest.fixture
 def main_mod(monkeypatch):
-    import hermes_cli.main as mod
+    import blackex_cli.main as mod
 
     monkeypatch.setattr(mod, "_has_any_provider_configured", lambda: True)
     monkeypatch.setattr(mod, "_sync_bundled_skills_for_startup", lambda: None)
@@ -70,7 +70,7 @@ def codex_config():
 
 
 def _set_startup_config(*, provider="custom", default="safe-model", base_url="", ack=None):
-    from hermes_cli.config import save_config
+    from blackex_cli.config import save_config
 
     model = {"provider": provider, "default": default}
     if base_url:
@@ -269,7 +269,7 @@ def test_top_level_oneshot_rejects_noninteractive_gpt55_pro_startup_override(
     main_mod, codex_config, monkeypatch, capsys
 ):
     monkeypatch.setattr(sys, "stdin", _NonInteractiveStdin())
-    monkeypatch.setattr(sys, "argv", ["hermes", "-z", "hello", "-m", "openai/gpt-5.5-pro"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "-z", "hello", "-m", "openai/gpt-5.5-pro"])
     monkeypatch.setattr(main_mod, "_prepare_agent_startup", lambda _args: None)
 
     called = False
@@ -278,7 +278,7 @@ def test_top_level_oneshot_rejects_noninteractive_gpt55_pro_startup_override(
         nonlocal called
         called = True
 
-    monkeypatch.setattr("hermes_cli.gateway_chat.launch_from_args", fake_run_oneshot_from_args)
+    monkeypatch.setattr("blackex_cli.gateway_chat.launch_from_args", fake_run_oneshot_from_args)
 
     with pytest.raises(SystemExit) as excinfo:
         main_mod.main()

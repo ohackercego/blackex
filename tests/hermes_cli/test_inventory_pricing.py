@@ -2,7 +2,7 @@
 
 feeds the desktop GUI model picker (and onboarding) so it can show $/Mtok
 columns + Free/Pro badges and gate paid models on free Nous accounts, the
-same way the `hermes model` CLI picker does.
+same way the `blackex model` CLI picker does.
 """
 
 from tests.usage_window_fixtures import usage_window
@@ -11,9 +11,9 @@ from time import monotonic
 
 import pytest
 
-import hermes_cli.inventory as inv
-import hermes_cli.models as models_mod
-from hermes_cli import models_pricing
+import blackex_cli.inventory as inv
+import blackex_cli.models as models_mod
+from blackex_cli import models_pricing
 
 
 def _patch_pricing(monkeypatch, *, free_tier, pricing, unavailable=None):
@@ -118,14 +118,14 @@ def test_apply_pricing_window_plan_keeps_prices_and_stamps_plan_usage(monkeypatc
         }},
     )
     monkeypatch.setattr(
-        "hermes_cli.model_picker_usage.nous_picker_usage",
-        lambda **_kw: __import__("hermes_cli.model_picker_usage", fromlist=["picker_usage_from_account"]).picker_usage_from_account(
+        "blackex_cli.model_picker_usage.nous_picker_usage",
+        lambda **_kw: __import__("blackex_cli.model_picker_usage", fromlist=["picker_usage_from_account"]).picker_usage_from_account(
             {"logged_in": True, "subscription": {"plan": "Window Plan"},
              "usage_window": usage_window(day_used_bp=1000, week_used_bp=500, top_tier_used_bp=0,
                                           day_resets_at_ms=1, week_resets_at_ms=2)}
         ),
     )
-    monkeypatch.setattr("hermes_cli.model_picker_usage.usage_basis",
+    monkeypatch.setattr("blackex_cli.model_picker_usage.usage_basis",
                         lambda: {"model_id": "base/m", "name": "Base Model"})
     rows = [{"slug": "nous", "models": ["a/m", "base/m", "gift/m:free"]}]
     inv._apply_pricing(rows)
@@ -135,7 +135,7 @@ def test_apply_pricing_window_plan_keeps_prices_and_stamps_plan_usage(monkeypatc
     assert rows[0]["pricing"]["base/m"]["input"] == "$0.30"
     assert rows[0]["plan_usage"]["kind"] == "usage_window"
     assert rows[0]["plan_usage"]["plan"] == "Window Plan"
-    # The gateway's multipliers and basis, passed through; no Hermes-side tiers.
+    # The gateway's multipliers and basis, passed through; no Blackex-side tiers.
     assert rows[0]["usage_multipliers"] == {"a/m": 3, "base/m": 1}
     assert rows[0]["usage_basis"] == "base/m"
     assert rows[0]["usage_basis_name"] == "Base Model"
@@ -149,8 +149,8 @@ def test_apply_pricing_credit_grant_keeps_prices_and_stamps_plan_usage(monkeypat
         pricing={"nous": {"a/m": {"prompt": "0.000001", "completion": "0.000005"}}},
     )
     monkeypatch.setattr(
-        "hermes_cli.model_picker_usage.nous_picker_usage",
-        lambda **_kw: __import__("hermes_cli.model_picker_usage", fromlist=["picker_usage_from_account"]).picker_usage_from_account(
+        "blackex_cli.model_picker_usage.nous_picker_usage",
+        lambda **_kw: __import__("blackex_cli.model_picker_usage", fromlist=["picker_usage_from_account"]).picker_usage_from_account(
             {"logged_in": True,
              "subscription": {"plan": "Credit Plan", "monthly_credits": 20, "credits_remaining": 8},
              "paid_service_access_info": {"subscription_credits_remaining": 8}}
@@ -186,7 +186,7 @@ def test_model_options_cold_pricing_fetch_runs_off_the_request_path(monkeypatch)
     }
     monkeypatch.setattr(models_pricing, "get_pricing_for_provider", fake_pricing)
     monkeypatch.setattr(
-        "hermes_cli.model_switch.list_authenticated_providers",
+        "blackex_cli.model_switch.list_authenticated_providers",
         lambda **_kwargs: [row],
     )
     monkeypatch.setattr(inv, "_moa_provider_row", lambda *_args, **_kwargs: None)
@@ -249,10 +249,10 @@ def test_prewarm_preserves_context_and_runs_once_per_profile(tmp_path, monkeypat
         reset_secret_scope,
         set_secret_scope,
     )
-    from hermes_constants import (
-        hermes_home_key,
-        reset_hermes_home_override,
-        set_hermes_home_override,
+    from blackex_constants import (
+        blackex_home_key,
+        reset_blackex_home_override,
+        set_blackex_home_override,
     )
 
     monkeypatch.setattr(inv, "_pricing_prewarm_threads", {})
@@ -263,7 +263,7 @@ def test_prewarm_preserves_context_and_runs_once_per_profile(tmp_path, monkeypat
     def capture_context(_rows):
         scope = current_secret_scope()
         label = scope["PROFILE_MARKER"]
-        observed[label] = (hermes_home_key(), dict(scope))
+        observed[label] = (blackex_home_key(), dict(scope))
         started[label].set()
         release.wait(timeout=30)
 
@@ -273,23 +273,23 @@ def test_prewarm_preserves_context_and_runs_once_per_profile(tmp_path, monkeypat
     try:
         for label in ("a", "b"):
             home = tmp_path / label
-            home_token = set_hermes_home_override(str(home))
+            home_token = set_blackex_home_override(str(home))
             secret_token = set_secret_scope({"PROFILE_MARKER": label})
             try:
                 threads.append(inv._prewarm_pricing_async([{"models": []}]))
             finally:
                 reset_secret_scope(secret_token)
-                reset_hermes_home_override(home_token)
+                reset_blackex_home_override(home_token)
 
         assert threads[0] is not threads[1]
         assert started["a"].wait(timeout=10)
         assert started["b"].wait(timeout=10)
         assert observed["a"] == (
-            hermes_home_key(tmp_path / "a"),
+            blackex_home_key(tmp_path / "a"),
             {"PROFILE_MARKER": "a"},
         )
         assert observed["b"] == (
-            hermes_home_key(tmp_path / "b"),
+            blackex_home_key(tmp_path / "b"),
             {"PROFILE_MARKER": "b"},
         )
     finally:
@@ -336,9 +336,9 @@ def test_prewarm_deduplicates_inflight_scope_and_cleans_up(monkeypatch):
 
 def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
     """A live endpoint-A worker must not suppress endpoint B for its profile."""
-    from hermes_constants import (
-        reset_hermes_home_override,
-        set_hermes_home_override,
+    from blackex_constants import (
+        reset_blackex_home_override,
+        set_blackex_home_override,
     )
 
     endpoint_a = "https://endpoint-a.example"
@@ -371,7 +371,7 @@ def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
         lambda _rows: models_pricing.get_pricing_for_provider("nous"),
     )
 
-    token = set_hermes_home_override(str(tmp_path / "profile"))
+    token = set_blackex_home_override(str(tmp_path / "profile"))
     threads = []
     try:
         threads.append(
@@ -404,14 +404,14 @@ def test_prewarm_endpoint_rotation_starts_a_new_worker(tmp_path, monkeypatch):
         for thread in threads:
             if thread is not None:
                 thread.join(timeout=10)
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkeypatch):
     """Nous endpoint identity must not depend on Nous being selected."""
-    from hermes_constants import (
-        reset_hermes_home_override,
-        set_hermes_home_override,
+    from blackex_constants import (
+        reset_blackex_home_override,
+        set_blackex_home_override,
     )
 
     endpoint_a = "https://endpoint-a.example"
@@ -447,7 +447,7 @@ def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkey
         lambda _rows: models_pricing.get_pricing_for_provider("nous"),
     )
 
-    token = set_hermes_home_override(str(tmp_path / "profile"))
+    token = set_blackex_home_override(str(tmp_path / "profile"))
     threads = []
     try:
         threads.append(
@@ -480,7 +480,7 @@ def test_prewarm_nous_rotation_when_another_provider_is_current(tmp_path, monkey
         for thread in threads:
             if thread is not None:
                 thread.join(timeout=10)
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def test_cached_only_pricing_returns_a_warm_value_without_fetching(monkeypatch):
@@ -631,9 +631,9 @@ def test_prewarm_cache_scope_uses_custom_row_endpoint_identity(monkeypatch):
 
 def test_cached_only_dynamic_pricing_is_profile_scoped(tmp_path, monkeypatch):
     """Alternating profiles read the endpoint each profile warmed."""
-    from hermes_constants import (
-        reset_hermes_home_override,
-        set_hermes_home_override,
+    from blackex_constants import (
+        reset_blackex_home_override,
+        set_blackex_home_override,
     )
 
     endpoint_a = "https://profile-a.example"
@@ -654,14 +654,14 @@ def test_cached_only_dynamic_pricing_is_profile_scoped(tmp_path, monkeypatch):
     )
 
     def in_profile(home, endpoint, *, cached_only):
-        token = set_hermes_home_override(str(home))
+        token = set_blackex_home_override(str(home))
         active_endpoint["value"] = endpoint
         try:
             return models_pricing.get_pricing_for_provider(
                 "nous", cached_only=cached_only
             )
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
     assert in_profile(tmp_path / "a", endpoint_a, cached_only=False) == expected_a
     assert in_profile(tmp_path / "b", endpoint_b, cached_only=False) == expected_b
@@ -669,7 +669,7 @@ def test_cached_only_dynamic_pricing_is_profile_scoped(tmp_path, monkeypatch):
     assert in_profile(tmp_path / "b", endpoint_a, cached_only=True) == expected_b
 
 def test_cache_only_window_plan_keeps_shape_not_expired_account_numbers(monkeypatch):
-    from hermes_cli import inventory, nous_account
+    from blackex_cli import inventory, nous_account
 
     info = {"logged_in": True, "subscription": {"plan": "Window Plan"},
             "usage_window": usage_window(day_used_bp=2300, week_used_bp=4500)}

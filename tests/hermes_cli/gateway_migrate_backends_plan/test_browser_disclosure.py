@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_browser as browser
-from hermes_cli import gateway_migrate_backends_plan as plan_mod
-from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost
+from blackex_cli import gateway_migrate_backends_browser as browser
+from blackex_cli import gateway_migrate_backends_plan as plan_mod
+from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost
 
-_LAUNCH = "run `hermes -p default webapp` on this computer"
-_RESTORE = "`hermes -p default gateway migrate --backends --restore` puts the old backend back on its address."
+_LAUNCH = "run `blackex -p default webapp` on this computer"
+_RESTORE = "`blackex -p default gateway migrate --backends --restore` puts the old backend back on its address."
 
 
 def _text(host) -> str:
@@ -23,7 +23,7 @@ def test_a_loopback_backend_without_sign_in_names_the_webapp_command(home, monke
     text = _text(host)
 
     assert "  sign-in:       not required" in text
-    assert ("127.0.0.1:9119 serves the Webapp (the browser version of Hermes Desktop); the Web Dashboard's "
+    assert ("127.0.0.1:9119 serves the Webapp (the browser version of Blackex Desktop); the Web Dashboard's "
             "pages (") in text
     assert "are not served at that address." in text and "no longer" not in text
     assert f"No sign-in is set up on this loopback address, so typing or reloading it does not open the Webapp: {_LAUNCH}" in text
@@ -32,7 +32,7 @@ def test_a_loopback_backend_without_sign_in_names_the_webapp_command(home, monke
 
 
 _STOPPED_UNIT = {"UnitFileState": "enabled", "ActiveState": "inactive",
-                 "ExecStart": "{ path=/venv/bin/hermes ; argv[]=/venv/bin/hermes dashboard --host 127.0.0.1 "
+                 "ExecStart": "{ path=/venv/bin/blackex ; argv[]=/venv/bin/blackex dashboard --host 127.0.0.1 "
                               "--port 9119 ; }"}
 _WEBAPP_AT = "model:\n  default: fake-model\nwebapp:\n  enabled: true\n  host: 127.0.0.1\n  port: {port}\n"
 _UNSET = object()
@@ -69,7 +69,7 @@ _OPEN = {"ok": True, "auth_required": False, "auth_providers": []}
 def test_the_way_in_follows_the_address_the_webapp_will_serve(home, monkeypatch, case, kw, expected):
     """The way in is decided by the gateway's own listener predicates for the address the Webapp takes,
     never by the old backend's sign-in state."""
-    from hermes_cli.web_server_boundary import public_hosts_engage_gate, public_url_hosts, should_require_auth
+    from blackex_cli.web_server_boundary import public_hosts_engage_gate, public_url_hosts, should_require_auth
     plan = _plan_for(home, monkeypatch, **kw)
     text = "\n".join(plan_mod.format_plan(plan, dry_run=True))
     gate_off = not (should_require_auth(plan.new_host)
@@ -101,12 +101,12 @@ def test_steps_to_follow_by_hand_never_promise_the_restore_command(home, monkeyp
     assert "--restore" not in text
 
 
-_CLIENT = "HERMES_DASHBOARD_OAUTH_CLIENT_ID"
+_CLIENT = "BLACKEX_DASHBOARD_OAUTH_CLIENT_ID"
 
 
 def test_verify_sign_in_checks_the_expanded_dashboard_client(home, monkeypatch):
     host = FakeHost(home)
-    (home / ".env").write_text("INSTANCE=dashboard\nHERMES_DASHBOARD_OAUTH_CLIENT_ID=agent:${INSTANCE}\n",
+    (home / ".env").write_text("INSTANCE=dashboard\nBLACKEX_DASHBOARD_OAUTH_CLIENT_ID=agent:${INSTANCE}\n",
                                encoding="utf-8")
     monkeypatch.setattr(host, "gateway_environment", lambda: ({}, None))
     monkeypatch.setattr(host, "nous_redirect", lambda h, p, callback: (callback, "agent:dashboard"))
@@ -123,8 +123,8 @@ def test_verify_sign_in_checks_the_expanded_dashboard_client(home, monkeypatch):
                  "agent:service", id="chain"),
     pytest.param("", "${INSTANCE}", {}, {}, "agent:config", id="missing"),
     pytest.param("", "agent:$${INSTANCE}", {"INSTANCE": "service"}, {}, "agent:$service", id="dollar"),
-    pytest.param("", "agent:${HERMES_DASHBOARD_INSTANCE}", {"HERMES_DASHBOARD_INSTANCE": "service"},
-                 {"HERMES_DASHBOARD_INSTANCE": "launcher"}, "agent:launcher", id="carry"),
+    pytest.param("", "agent:${BLACKEX_DASHBOARD_INSTANCE}", {"BLACKEX_DASHBOARD_INSTANCE": "service"},
+                 {"BLACKEX_DASHBOARD_INSTANCE": "launcher"}, "agent:launcher", id="carry"),
     pytest.param("", "", {}, {}, "agent:config", id="empty"),
     pytest.param("", "agent:literal", {}, {}, "agent:literal", id="literal"),
 ])
@@ -146,6 +146,6 @@ def test_dashboard_client_expands_carried_then_managed_settings(home, monkeypatc
 
     managed = home / "managed"
     managed.mkdir()
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     (managed / ".env").write_text(f"{_CLIENT}=agent:managed-${{INSTANCE}}\n", encoding="utf-8")
     assert browser._dashboard_client(host, carry) == "agent:managed-dashboard"

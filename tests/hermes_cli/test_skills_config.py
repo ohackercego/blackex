@@ -1,4 +1,4 @@
-"""Tests for hermes_cli/skills_config.py and skills_tool disabled filtering."""
+"""Tests for blackex_cli/skills_config.py and skills_tool disabled filtering."""
 from unittest.mock import patch
 
 
@@ -9,7 +9,7 @@ from unittest.mock import patch
 class TestGetDisabledSkills:
     def test_null_skills_section(self):
         """``skills:`` with no value (YAML null) must not crash (#13026)."""
-        from hermes_cli.skills_config import get_disabled_skills
+        from blackex_cli.skills_config import get_disabled_skills
         assert get_disabled_skills({"skills": None}) == set()
         assert get_disabled_skills({"skills": None}, platform="telegram") == set()
 
@@ -21,9 +21,9 @@ class TestGetDisabledSkills:
 # ---------------------------------------------------------------------------
 
 class TestSaveDisabledSkills:
-    @patch("hermes_cli.skills_config.save_config")
+    @patch("blackex_cli.skills_config.save_config")
     def test_saves_global_sorted(self, mock_save):
-        from hermes_cli.skills_config import save_disabled_skills
+        from blackex_cli.skills_config import save_disabled_skills
         config = {}
         save_disabled_skills(config, {"skill-z", "skill-a"})
         assert config["skills"]["disabled"] == ["skill-a", "skill-z"]
@@ -37,7 +37,7 @@ class TestSaveDisabledSkills:
 class TestIsSkillDisabled:
 
 
-    @patch("hermes_cli.config.load_config")
+    @patch("blackex_cli.config.load_config")
     def test_platform_disabled(self, mock_load):
         mock_load.return_value = {"skills": {
             "disabled": ["a/one"],
@@ -52,8 +52,8 @@ class TestIsSkillDisabled:
 
 
 
-    @patch("hermes_cli.config.load_config")
-    @patch.dict("os.environ", {"HERMES_PLATFORM": "discord"})
+    @patch("blackex_cli.config.load_config")
+    @patch.dict("os.environ", {"BLACKEX_PLATFORM": "discord"})
     def test_env_var_platform(self, mock_load):
         mock_load.return_value = {"skills": {
             "platform_disabled": {"discord": ["discord-skill"]}
@@ -80,16 +80,16 @@ class TestGetDisabledSkillNames:
             "    telegram:\n"
             "      - tg-only-skill\n"
         )
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-        monkeypatch.delenv("HERMES_PLATFORM", raising=False)
-        monkeypatch.delenv("HERMES_SESSION_PLATFORM", raising=False)
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+        monkeypatch.delenv("BLACKEX_PLATFORM", raising=False)
+        monkeypatch.delenv("BLACKEX_SESSION_PLATFORM", raising=False)
 
         from agent.skill_utils import get_disabled_skill_names
         result = get_disabled_skill_names(platform="telegram")
         assert result == {"tg-only-skill", "global-skill"}
 
     def test_session_platform_env_var(self, tmp_path, monkeypatch):
-        """HERMES_SESSION_PLATFORM should be used when HERMES_PLATFORM is unset."""
+        """BLACKEX_SESSION_PLATFORM should be used when BLACKEX_PLATFORM is unset."""
         config = tmp_path / "config.yaml"
         config.write_text(
             "skills:\n"
@@ -99,16 +99,16 @@ class TestGetDisabledSkillNames:
             "    discord:\n"
             "      - discord-skill\n"
         )
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-        monkeypatch.delenv("HERMES_PLATFORM", raising=False)
-        monkeypatch.setenv("HERMES_SESSION_PLATFORM", "discord")
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+        monkeypatch.delenv("BLACKEX_PLATFORM", raising=False)
+        monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "discord")
 
         from agent.skill_utils import get_disabled_skill_names
         result = get_disabled_skill_names()
         assert result == {"discord-skill", "global-skill"}
 
-    def test_hermes_platform_takes_precedence(self, tmp_path, monkeypatch):
-        """HERMES_PLATFORM should win over HERMES_SESSION_PLATFORM."""
+    def test_blackex_platform_takes_precedence(self, tmp_path, monkeypatch):
+        """BLACKEX_PLATFORM should win over BLACKEX_SESSION_PLATFORM."""
         config = tmp_path / "config.yaml"
         config.write_text(
             "skills:\n"
@@ -118,9 +118,9 @@ class TestGetDisabledSkillNames:
             "    discord:\n"
             "      - discord-skill\n"
         )
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-        monkeypatch.setenv("HERMES_PLATFORM", "telegram")
-        monkeypatch.setenv("HERMES_SESSION_PLATFORM", "discord")
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_PLATFORM", "telegram")
+        monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "discord")
 
         from agent.skill_utils import get_disabled_skill_names
         result = get_disabled_skill_names()
@@ -156,14 +156,14 @@ class TestFindAllSkillsFiltering:
 
 class TestGetCategories:
     def test_none_becomes_uncategorized(self):
-        from hermes_cli.skills_config import _get_categories
+        from blackex_cli.skills_config import _get_categories
         skills = [{"name": "a", "category": None, "description": ""}]
         assert "uncategorized" in _get_categories(skills)
 
 
 class TestRevokedSkillsInPicker:
     def test_revoked_skills_shown_only_as_notices_outside_pickers(self, monkeypatch, capsys):
-        from hermes_cli import skills_config as sc
+        from blackex_cli import skills_config as sc
 
         notice_twin = "Revoked skill 'twin' will not load: Sample retired."
         notice_other = "Revoked skill 'otheros' will not load: Sample retired."
@@ -190,7 +190,7 @@ class TestRevokedSkillsInPicker:
 
             with (
                 patch("builtins.input", side_effect=["", mode]),
-                patch("hermes_cli.curses_ui.curses_checklist", checklist),
+                patch("blackex_cli.curses_ui.curses_checklist", checklist),
             ):
                 sc.skills_command()
 
@@ -205,14 +205,14 @@ class TestRevokedSkillsInPicker:
         monkeypatch.setattr(sc, "_list_all_skills", lambda: rows[:2])
         with (
             patch("builtins.input", side_effect=AssertionError("should not prompt")),
-            patch("hermes_cli.curses_ui.curses_checklist", side_effect=AssertionError("should not open")),
+            patch("blackex_cli.curses_ui.curses_checklist", side_effect=AssertionError("should not open")),
         ):
             sc.skills_command()
         only_out = capsys.readouterr().out
         assert notice_twin in only_out and notice_other in only_out
 
     def test_individual_picker_preserves_hidden_disabled_names_and_cancel_saves_nothing(self, monkeypatch, capsys):
-        from hermes_cli import skills_config as sc
+        from blackex_cli import skills_config as sc
 
         rows = [
             {"name": "revoked-hidden", "category": "archive", "description": "Bad", "revoked": "Revoked notice"},
@@ -226,9 +226,9 @@ class TestRevokedSkillsInPicker:
         monkeypatch.setattr(sc, "load_config", lambda: {"skills": {"disabled": ["revoked-hidden", "ghost", "beta"]}})
         monkeypatch.setattr(sc, "save_config", lambda cfg: saved.append(cfg))
         with (
-            patch("hermes_cli.skills_config._select_platform", return_value=None),
+            patch("blackex_cli.skills_config._select_platform", return_value=None),
             patch("builtins.input", return_value="1"),
-            patch("hermes_cli.curses_ui.curses_checklist", lambda _t, _l, pre, **kw: set(kw["cancel_returns"])),
+            patch("blackex_cli.curses_ui.curses_checklist", lambda _t, _l, pre, **kw: set(kw["cancel_returns"])),
         ):
             sc.skills_command()
         assert saved == []
@@ -236,9 +236,9 @@ class TestRevokedSkillsInPicker:
 
         # Global: disabling alpha keeps hidden disabled names and counts only visible rows.
         with (
-            patch("hermes_cli.skills_config._select_platform", return_value=None),
+            patch("blackex_cli.skills_config._select_platform", return_value=None),
             patch("builtins.input", return_value="1"),
-            patch("hermes_cli.curses_ui.curses_checklist", lambda _t, _l, _pre, **_kw: set()),
+            patch("blackex_cli.curses_ui.curses_checklist", lambda _t, _l, _pre, **_kw: set()),
         ):
             sc.skills_command()
         assert len(saved) == 1
@@ -258,18 +258,18 @@ class TestRevokedSkillsInPicker:
             },
         )
         with (
-            patch("hermes_cli.skills_config._select_platform", return_value="telegram"),
+            patch("blackex_cli.skills_config._select_platform", return_value="telegram"),
             patch("builtins.input", return_value="1"),
-            patch("hermes_cli.curses_ui.curses_checklist", lambda _t, _l, pre, **kw: set(kw["cancel_returns"])),
+            patch("blackex_cli.curses_ui.curses_checklist", lambda _t, _l, pre, **kw: set(kw["cancel_returns"])),
         ):
             sc.skills_command()
         assert saved == []
         assert "No changes." in capsys.readouterr().out
 
         with (
-            patch("hermes_cli.skills_config._select_platform", return_value="telegram"),
+            patch("blackex_cli.skills_config._select_platform", return_value="telegram"),
             patch("builtins.input", return_value="1"),
-            patch("hermes_cli.curses_ui.curses_checklist", lambda _t, _l, _pre, **_kw: {1}),
+            patch("blackex_cli.curses_ui.curses_checklist", lambda _t, _l, _pre, **_kw: {1}),
         ):
             sc.skills_command()
         assert len(saved) == 1

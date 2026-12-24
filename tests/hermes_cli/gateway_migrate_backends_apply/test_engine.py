@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli.gateway_migrate_backends import BackendItem
-from hermes_cli.gateway_migrate_backends_host import SystemHost
-from tests.hermes_cli.test_gateway_migrate_backends_apply import (
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli.gateway_migrate_backends import BackendItem
+from blackex_cli.gateway_migrate_backends_host import SystemHost
+from tests.blackex_cli.test_gateway_migrate_backends_apply import (
     _BACKEND_PID,
     _GATEWAY_PID,
     _PASSWORD,
@@ -33,13 +33,13 @@ from tests.hermes_cli.test_gateway_migrate_backends_apply import (
 
 
 def test_a_run_from_inside_the_old_unit_is_blocked_and_pointed_at_detach(home, capsys, monkeypatch):
-    monkeypatch.setattr("hermes_cli.update_cmd_posix_pause._pid_cgroup",
-                        lambda pid="self": "/fake/hermes-dashboard.service/shell")
+    monkeypatch.setattr("blackex_cli.update_cmd_posix_pause._pid_cgroup",
+                        lambda pid="self": "/fake/blackex-dashboard.service/shell")
 
     code, out = _plan(FakeHost(home), capsys)
 
     (blocker,) = out["plan"]["blockers"]
-    assert code == engine.EXIT_BLOCKED and "runs inside hermes-dashboard.service" in blocker
+    assert code == engine.EXIT_BLOCKED and "runs inside blackex-dashboard.service" in blocker
     assert "--detach" in blocker
 
 
@@ -87,7 +87,7 @@ def test_never_prints_a_secret_and_carries_credentials_into_a_private_env(home, 
     env = (home / ".env").read_text(encoding="utf-8")
     assert _PASSWORD in env and _SECRET in env
     assert stat.S_IMODE((home / ".env").stat().st_mode) == 0o600
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in out.out  # the NAME is reported
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in out.out  # the NAME is reported
 
 
 def test_manifest_exists_before_the_first_change(home):
@@ -100,7 +100,7 @@ def test_manifest_exists_before_the_first_change(home):
     for key in ("config", "env"):
         backup = manifest["backups"][key]
         assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
-    assert manifest["old_backend"]["unit"] == "hermes-dashboard.service"
+    assert manifest["old_backend"]["unit"] == "blackex-dashboard.service"
     assert manifest["gateway"]["installed"] is False and manifest["state"] == "done"
 
 
@@ -155,8 +155,8 @@ def test_the_plan_lists_the_steps_the_manifest_and_status_report(home, capsys):
 # --- round 4: what cannot be read blocks (exit 3), nothing is guessed
 
 
-def test_the_engines_own_steps_pin_a_hermes_root_that_is_not_the_standard_one(home, capsys, monkeypatch):
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_plan._is_standard_root", lambda root: False)
+def test_the_engines_own_steps_pin_a_blackex_root_that_is_not_the_standard_one(home, capsys, monkeypatch):
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_plan._is_standard_root", lambda root: False)
     host = FakeHost(home)
     host.gateway_lies = True
     host.fail_at["old_start"] = RuntimeError("could not start")
@@ -164,19 +164,19 @@ def test_the_engines_own_steps_pin_a_hermes_root_that_is_not_the_standard_one(ho
     assert engine.cmd_apply(host, _args()) == engine.EXIT_ROLLBACK_INCOMPLETE
 
     steps = engine.status_payload(host)["manual_steps"]
-    assert steps[0].startswith("HERMES_HOME=") and steps[0].endswith(" gateway stop")
-    from hermes_cli.gateway_migrate_backends_lock import status_command
-    assert status_command(home).startswith("HERMES_HOME=")
+    assert steps[0].startswith("BLACKEX_HOME=") and steps[0].endswith(" gateway stop")
+    from blackex_cli.gateway_migrate_backends_lock import status_command
+    assert status_command(home).startswith("BLACKEX_HOME=")
 
 
 def test_the_gateway_install_output_is_shown_only_when_it_fails(capfd):
     import subprocess
     import sys
 
-    from hermes_cli.gateway_migrate_backends_host import run_quietly
+    from blackex_cli.gateway_migrate_backends_host import run_quietly
 
     def noisy(fail):
-        print("Next steps: hermes gateway start")
+        print("Next steps: blackex gateway start")
         subprocess.run([sys.executable, "-c", "print('Created symlink from a child')"], check=True)
         if fail:
             raise RuntimeError("install failed")
@@ -225,7 +225,7 @@ def test_detach_hands_restore_and_an_interrupted_rollback_to_the_background_run(
     assert engine.cmd_apply(host, _args(detach=True, json=True)) == engine.EXIT_OK
     assert engine.cmd_restore(host, _args(apply=False, restore=True, detach=True)) == engine.EXIT_OK
 
-    # Each background run names this home's profile: a sticky `hermes profile use` cannot redirect it.
+    # Each background run names this home's profile: a sticky `blackex profile use` cannot redirect it.
     assert host.spawned == [["-p", "default", "gateway", "migrate", "--backends", "--apply", "--yes", "--detached-run"],
                             ["-p", "default", "gateway", "migrate", "--backends", "--restore", "--yes",
                              "--detached-run"]]
@@ -248,7 +248,7 @@ def test_dry_run_json_stays_json_when_an_unfinished_run_exists(home, capsys):
 
 
 def test_a_refused_detached_run_is_readable_in_status_and_leaves_the_manifest_alone(home):
-    from hermes_cli.backend_migration_marker import backend_retired_by_migration
+    from blackex_cli.backend_migration_marker import backend_retired_by_migration
     host = FakeHost(home)
     host.turns = 1  # a turn is running on the old backend: the background run refuses
 
@@ -273,10 +273,10 @@ def test_a_rollback_that_cannot_bring_the_old_backend_back_exits_5_with_numbered
     out = capsys.readouterr().out
     status = engine.status_payload(host)
     assert status["state"] == "failed" and "rollback incomplete" in status["message"]
-    assert status["manual_steps"][0] == " ".join(["hermes", "-p", "default", "gateway", "stop"])
+    assert status["manual_steps"][0] == " ".join(["blackex", "-p", "default", "gateway", "stop"])
     # From the recorded state: it was enabled and running, so exactly that comes back.
-    assert status["manual_steps"][-3:-1] == ["systemctl --user enable hermes-dashboard.service",
-                                             "systemctl --user start hermes-dashboard.service"]
+    assert status["manual_steps"][-3:-1] == ["systemctl --user enable blackex-dashboard.service",
+                                             "systemctl --user start blackex-dashboard.service"]
     # The steps start the old backend again, so the record is closed by hand: a --restore would refuse.
     assert status["manual_steps"][-1].endswith("aside to close the failed migration record")
     assert "--restore" not in status["manual_steps"][-1]
@@ -337,7 +337,7 @@ def test_the_webapp_page_check_needs_this_bundle_served(home, tmp_path, answer, 
             if self.path == "/" and answer == "index":
                 body, code, extra = index.encode(), 200, {}
             elif self.path == "/" and answer == "unavailable":
-                body, code, extra = b"<h1>Hermes is unavailable</h1>", 404, {}
+                body, code, extra = b"<h1>Blackex is unavailable</h1>", 404, {}
             elif self.path == "/":
                 body, code, extra = b"", 302, {"Location": "/login?next=%2F"}
             elif self.path == "/assets/index-abc.js":
@@ -371,7 +371,7 @@ def test_the_webapp_page_check_needs_this_bundle_served(home, tmp_path, answer, 
 def test_the_old_unit_gets_a_restart_guard_and_the_update_marker_follows_every_state(home, ending):
     from pathlib import Path
 
-    from hermes_cli.backend_migration_marker import backend_retired_by_migration
+    from blackex_cli.backend_migration_marker import backend_retired_by_migration
     host = FakeHost(home)
     if ending == "rollback":
         host.gateway_lies = True
@@ -385,8 +385,8 @@ def test_the_old_unit_gets_a_restart_guard_and_the_update_marker_follows_every_s
         assert engine.cmd_apply(host, _args()) == expected
     manifest = json.loads(engine.manifest_path(home).read_text(encoding="utf-8"))
     dropin = Path(manifest["old_unit_dropin"])
-    assert dropin.parent == host.user_unit_dir() / "hermes-dashboard.service.d"
-    if ending == "restore":  # migrated: the guard is in place and `hermes update` keeps the unit down
+    assert dropin.parent == host.user_unit_dir() / "blackex-dashboard.service.d"
+    if ending == "restore":  # migrated: the guard is in place and `blackex update` keeps the unit down
         assert "[Service]\nRestartPreventExitStatus=78\n" in dropin.read_text(encoding="utf-8")
         assert "daemon_reload_user" in host.calls
         assert manifest["state"] == "done" and backend_retired_by_migration(home) is True
@@ -449,19 +449,19 @@ def test_without_a_signing_key_one_is_generated_and_the_public_url_is_carried(ho
     class NoSecretHost(FakeHost):
         def process_env(self, pid):
             env = super().process_env(pid)
-            env.pop("HERMES_DASHBOARD_BASIC_AUTH_SECRET")
+            env.pop("BLACKEX_DASHBOARD_BASIC_AUTH_SECRET")
             return env
 
-    (home / "config.yaml").write_text("dashboard:\n  public_url: https://hermes.example.test\n", encoding="utf-8")
+    (home / "config.yaml").write_text("dashboard:\n  public_url: https://blackex.example.test\n", encoding="utf-8")
     host = NoSecretHost(home)
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
 
     env = dict(line.split("=", 1) for line in (home / ".env").read_text(encoding="utf-8").splitlines() if "=" in line)
-    secret = env["HERMES_DASHBOARD_BASIC_AUTH_SECRET"]
+    secret = env["BLACKEX_DASHBOARD_BASIC_AUTH_SECRET"]
     assert len(secret) >= 32 and secret not in capsys.readouterr().out
-    from hermes_cli.config import load_config
-    assert load_config()["webapp"]["public_url"] == "https://hermes.example.test"
+    from blackex_cli.config import load_config
+    assert load_config()["webapp"]["public_url"] == "https://blackex.example.test"
 
 
 @pytest.mark.parametrize("gateway_before", ["installed_disabled_stopped", "installed_enabled_stopped"])
@@ -512,7 +512,7 @@ class _TwoBackendsHost(FakeHost):
         first = super().backends()
         if not first:
             return []
-        second = dataclasses.replace(first[0], pid=_BACKEND_PID + 1, unit="hermes-serve.service",
+        second = dataclasses.replace(first[0], pid=_BACKEND_PID + 1, unit="blackex-serve.service",
                                      argv=[a if a != "9119" else "9129" for a in self.argv])
         return [first[0], second] if self.old["active"] else first
 
@@ -602,13 +602,13 @@ def test_a_unit_whose_enablement_cannot_be_put_back_exactly_is_refused_before_an
     assert engine.cmd_apply(host, _args()) == engine.EXIT_BLOCKED
 
     assert host.calls == [] and _config_files(home) == before and not engine.manifest_path(home).exists()
-    assert f"hermes-dashboard.service is {state}" in capsys.readouterr().out
+    assert f"blackex-dashboard.service is {state}" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(("state", "tail"), [
-    ("enabled-runtime", ["systemctl --user enable --runtime hermes-dashboard.service",
-                         "systemctl --user start hermes-dashboard.service"]),
-    ("static", ["systemctl --user daemon-reload", "systemctl --user start hermes-dashboard.service"])])
+    ("enabled-runtime", ["systemctl --user enable --runtime blackex-dashboard.service",
+                         "systemctl --user start blackex-dashboard.service"]),
+    ("static", ["systemctl --user daemon-reload", "systemctl --user start blackex-dashboard.service"])])
 def test_the_manual_steps_put_back_the_recorded_unit_state(home, state, tail):
     host = FakeHost(home)
     host.unit_file_state = state
@@ -687,7 +687,7 @@ def test_a_rollback_puts_env_back_with_its_own_mode(home):
 
 @pytest.mark.platforms("linux")  # reads this process's real cgroup from /proc/self/cgroup
 def test_a_background_run_that_landed_inside_the_old_unit_refuses(home):
-    from hermes_cli.update_cmd_posix_pause import _pid_cgroup
+    from blackex_cli.update_cmd_posix_pause import _pid_cgroup
     host = FakeHost(home)
     host.unit_cgroup = _pid_cgroup()  # this very process is in the old backend's unit
 
@@ -699,21 +699,21 @@ def test_a_background_run_that_landed_inside_the_old_unit_refuses(home):
 
 def test_a_run_inside_the_gateway_unit_is_refused_before_any_change(home, capsys):
     host = FakeHost(home, gateway_installed=True, gateway_active=True)
-    host.caller_unit = "hermes-gateway.service"
+    host.caller_unit = "blackex-gateway.service"
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_BLOCKED
-    assert host.calls == [] and "runs inside hermes-gateway.service" in capsys.readouterr().out
+    assert host.calls == [] and "runs inside blackex-gateway.service" in capsys.readouterr().out
 
     host.caller_unit = None
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
     host.calls.clear()
-    host.caller_unit = "hermes-gateway.service"
+    host.caller_unit = "blackex-gateway.service"
     assert engine.cmd_restore(host, _args(apply=False, restore=True)) == engine.EXIT_BLOCKED
     assert host.calls == [] and engine.status_payload(host)["state"] == "done"
 
 
 def test_a_background_run_that_never_answers_is_unconfirmed_not_started(home, monkeypatch, capsys):
-    from hermes_cli import gateway_migrate_backends_lock as run_lock
+    from blackex_cli import gateway_migrate_backends_lock as run_lock
 
     class Silent(FakeHost):
         def spawn_detached(self, flags, log):
@@ -732,7 +732,7 @@ def test_a_background_run_that_never_answers_is_unconfirmed_not_started(home, mo
 def test_a_background_run_that_cannot_leave_the_callers_unit_is_refused(home, capsys):
     class Refusing(FakeHost):
         def spawn_detached(self, flags, log):
-            raise RuntimeError("cannot start the run outside hermes-dashboard.service")
+            raise RuntimeError("cannot start the run outside blackex-dashboard.service")
 
     assert engine.cmd_apply(Refusing(home), _args(detach=True, json=True)) == engine.EXIT_BLOCKED
     assert json.loads(capsys.readouterr().out)["outcome"] == "refused"
@@ -756,14 +756,14 @@ class _SpawnHost(SystemHost):
 def test_the_background_run_keeps_this_profile_over_a_sticky_one(tmp_path, monkeypatch, kind):
     import subprocess
 
-    from hermes_cli import gateway_migrate_backends_host as host_module
-    from hermes_cli import gateway_migrate_backends_lock as run_lock
-    from hermes_cli._parser import scan_profile_flag
+    from blackex_cli import gateway_migrate_backends_host as host_module
+    from blackex_cli import gateway_migrate_backends_lock as run_lock
+    from blackex_cli._parser import scan_profile_flag
     root = tmp_path / "root"
     (root / "profiles" / "coder").mkdir(parents=True)
     (root / "config.yaml").write_text("model:\n  default: fake-model\n", encoding="utf-8")
-    (root / "active_profile").write_text("coder\n", encoding="utf-8")  # `hermes profile use coder`
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    (root / "active_profile").write_text("coder\n", encoding="utf-8")  # `blackex profile use coder`
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     launched: list[list[str]] = []
 
     def ack(argv):
@@ -782,7 +782,7 @@ def test_the_background_run_keeps_this_profile_over_a_sticky_one(tmp_path, monke
 
     from types import SimpleNamespace
 
-    from hermes_platform import resolver
+    from blackex_platform import resolver
     monkeypatch.setattr(resolver, "locate_command", lambda name, *a, **kw: SimpleNamespace(command=("/usr/bin/" + name,)))
     monkeypatch.setattr(host_module.subprocess, "run", run)
     monkeypatch.setattr(host_module.subprocess, "Popen", Child)
@@ -859,9 +859,9 @@ class _StaticHost(FakeHost):
     def backends(self):
         item = BackendItem(supervisor="systemd", running=self.old["active"],
                            pid=_BACKEND_PID if self.old["active"] else None, argv=list(self.argv),
-                           unit="hermes-dashboard.service", scope="user",
-                           unit_path="/home/u/.config/systemd/user/hermes-dashboard.service", state="static",
-                           hermes_home=str(self.home), this_home=True)
+                           unit="blackex-dashboard.service", scope="user",
+                           unit_path="/home/u/.config/systemd/user/blackex-dashboard.service", state="static",
+                           blackex_home=str(self.home), this_home=True)
         return [item]
 
 
@@ -896,7 +896,7 @@ def test_recovering_an_unfinished_run_inside_the_gateway_unit_is_refused(home, c
     host = FakeHost(home)
     _interrupt(host)
     host.calls.clear()
-    host.caller_unit = "hermes-gateway.service"
+    host.caller_unit = "blackex-gateway.service"
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_BLOCKED
 
@@ -970,12 +970,12 @@ def test_the_replacement_of_a_hand_started_backend_is_recorded(home):
 
 
 def test_a_restarted_hand_started_backend_names_this_profile(tmp_path, monkeypatch):
-    from hermes_cli import gateway_migrate_backends_host as host_module
+    from blackex_cli import gateway_migrate_backends_host as host_module
     root = tmp_path / "root"
     (root / "profiles" / "coder").mkdir(parents=True)
     (root / "config.yaml").write_text("x: 1\n", encoding="utf-8")
     (root / "active_profile").write_text("coder\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     started: list[list[str]] = []
 
     class Child:
@@ -984,7 +984,7 @@ def test_a_restarted_hand_started_backend_names_this_profile(tmp_path, monkeypat
             self.pid = 4321
 
     monkeypatch.setattr(host_module.subprocess, "Popen", Child)
-    raw = ["/venv/bin/hermes", "dashboard", "--no-open", "--port", "9119", "--auth-token", "tok-raw"]
+    raw = ["/venv/bin/blackex", "dashboard", "--no-open", "--port", "9119", "--auth-token", "tok-raw"]
     rec = {"supervisor": "manual", "argv": [*raw[:-1], "<redacted>"]}  # the report's argv is redacted
 
     SystemHost(root)._respawn_manual(rec, {"PATH": "/usr/bin"}, raw)
@@ -1144,7 +1144,7 @@ def test_an_unfinished_run_is_not_recovered_while_a_file_is_a_symlink(home, tmp_
 
 def test_a_hand_started_backend_is_restarted_in_its_recorded_working_directory(home):
     host = FakeHost(home, supervisor="manual")
-    checkout = home.parent / "hermes-agent"  # a directory that exists: one that does not is refused
+    checkout = home.parent / "blackex"  # a directory that exists: one that does not is refused
     checkout.mkdir()
     host.process_cwd = lambda pid: str(checkout)
     started = []
@@ -1197,7 +1197,7 @@ def test_detach_checks_a_stale_token_before_it_prints_the_manual_steps(home, cap
 
 
 def test_an_acknowledgement_no_caller_waits_for_is_removed_by_the_next_run(home, capsys):
-    from hermes_cli import gateway_migrate_backends_lock as run_lock
+    from blackex_cli import gateway_migrate_backends_lock as run_lock
     folder = home / "backend_migration"
     folder.mkdir()
     abandoned, fresh = folder / "detach-ack-0123456789abcdef.json", folder / "detach-ack-fedcba9876543210.json"
@@ -1340,19 +1340,19 @@ def test_unknown_running_turns_block_like_a_running_turn(home, monkeypatch, forc
 
 @pytest.mark.parametrize("dry_run", [False, True])
 def test_a_gateway_unit_of_another_home_is_refused_before_any_change(home, capsys, dry_run):
-    """``~/.hermes/profiles/work`` and ``/srv/team/profiles/work`` both map to ``hermes-gateway-work``."""
+    """``~/.blackex/profiles/work`` and ``/srv/team/profiles/work`` both map to ``blackex-gateway-work``."""
     host = FakeHost(home)
     host.foreign_home = "/srv/team/profiles/work"
     before = _config_files(home)
 
     assert engine.cmd_apply(host, _args(dry_run=dry_run)) == engine.EXIT_BLOCKED
 
-    assert "belongs to another Hermes home (it runs HERMES_HOME=/srv/team/profiles/work)" in capsys.readouterr().out
+    assert "belongs to another Blackex home (it runs BLACKEX_HOME=/srv/team/profiles/work)" in capsys.readouterr().out
     _nothing_applied(host, home, before)
 
 
 @pytest.mark.parametrize("dry_run", [False, True])
-def test_a_legacy_hermes_service_is_refused_before_the_gateway_install_could_delete_it(home, capsys, dry_run):
+def test_a_legacy_blackex_service_is_refused_before_the_gateway_install_could_delete_it(home, capsys, dry_run):
     host = FakeHost(home)
     host.legacy_units = True
     before = _config_files(home)
@@ -1360,7 +1360,7 @@ def test_a_legacy_hermes_service_is_refused_before_the_gateway_install_could_del
     assert engine.cmd_apply(host, _args(dry_run=dry_run)) == engine.EXIT_BLOCKED
 
     out = capsys.readouterr().out
-    assert "legacy Hermes gateway unit (hermes.service)" in out and "gateway migrate-legacy` first" in out
+    assert "legacy Blackex gateway unit (blackex.service)" in out and "gateway migrate-legacy` first" in out
     _nothing_applied(host, home, before)
 
 
@@ -1495,7 +1495,7 @@ def test_a_rollback_killed_as_it_records_the_end_keeps_the_launch_snapshot_for_t
     assert not list((home / "backend_migration").glob("launcher-*.json"))
 
 
-_DETACHED_UNIT = "hermes-backend-migration-1700000000.service"
+_DETACHED_UNIT = "blackex-backend-migration-1700000000.service"
 
 
 def test_a_background_rollback_never_starts_a_hand_started_backend_inside_its_own_unit(home, capsys):
@@ -1625,7 +1625,7 @@ def test_the_fingerprint_is_the_written_bytes_not_a_later_read(home, capsys, mon
 def test_a_run_killed_after_publishing_config_yaml_is_never_reported_rolled_back(home, monkeypatch):
     """Killed between config.yaml's rename and the journal's next save: recovery cannot tell the migration's
     bytes from an edit, so it keeps the file and ends incomplete (exit 5) instead of reporting rolled_back."""
-    from hermes_cli import gateway_migrate_backends_host as hostmod
+    from blackex_cli import gateway_migrate_backends_host as hostmod
     host = FakeHost(home)
     real_publish = hostmod._publish
 
@@ -1733,8 +1733,8 @@ def _through_link(home, tmp_path, name):
 
 
 def _run_cli(monkeypatch, host, **kw):
-    from hermes_cli import gateway_migrate_backends_lock as run_lock
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_host.SystemHost", lambda _home: host)
+    from blackex_cli import gateway_migrate_backends_lock as run_lock
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_host.SystemHost", lambda _home: host)
     try:
         with pytest.raises(SystemExit) as exit_info:
             engine.cmd_backends(_args(**kw))

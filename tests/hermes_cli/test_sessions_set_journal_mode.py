@@ -1,4 +1,4 @@
-"""`hermes sessions set-journal-mode` converts an existing WAL store offline and refuses under a foreign holder.
+"""`blackex sessions set-journal-mode` converts an existing WAL store offline and refuses under a foreign holder.
 
 #100896 (@ruangraung): `database.journal_mode: delete` never self-applies to a store that is already WAL because
 open never live-downgrades; this command is the sanctioned offline path and must fail closed while any other
@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from hermes_cli.sessions_cmd import cmd_sessions
+from blackex_cli.sessions_cmd import cmd_sessions
 from persistence.sqlite.admin._doctor import _refusal
 
 
@@ -31,7 +31,7 @@ def _args(mode, db=None, force=True):
 def test_set_journal_mode_converts_wal_store_offline(tmp_path, monkeypatch, capsys):
     db = tmp_path / "state.db"
     _wal_store(db)
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
     assert cmd_sessions(_args("delete")) == 0
 
@@ -50,7 +50,7 @@ def test_set_journal_mode_refuses_while_another_process_holds_the_store(
 ):
     db = tmp_path / "state.db"
     _wal_store(db)
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     holder = subprocess.Popen(
         [
             sys.executable, "-c",
@@ -91,8 +91,8 @@ def test_set_journal_mode_refuses_while_another_process_holds_the_store(
     ("wal", "delete", True, "cross-VM filesystems"),
     ("delete", "wal", True, None),
     # A garbage or unrecognised header is reported, never handed to sqlite3 for a raw traceback.
-    ("delete", "not-a-database", False, "not a Hermes SQLite store"),
-    ("delete", "unknown(3/3)", False, "not a Hermes SQLite store"),
+    ("delete", "not-a-database", False, "not a Blackex SQLite store"),
+    ("delete", "unknown(3/3)", False, "not a Blackex SQLite store"),
 ])
 def test_refusal_admission_invariants(target, current, cross_vm, expected):
     reason = _refusal(target, current, on_cross_vm_fs=cross_vm)

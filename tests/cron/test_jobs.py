@@ -26,7 +26,7 @@ from cron.jobs import (
     heartbeat_run_claim,
     get_due_jobs,
     save_job_output,
-    _hermes_now,
+    _blackex_now,
 )
 
 
@@ -237,20 +237,20 @@ class TestParseSchedule:
         assert "2030-01-15" in result["run_at"]
 
 
-    def test_naive_iso_anchors_to_configured_tz_not_server_local(self, hermes_home, fake_clock):
-        """A naive ISO timestamp must be interpreted in the CONFIGURED Hermes
+    def test_naive_iso_anchors_to_configured_tz_not_server_local(self, blackex_home, fake_clock):
+        """A naive ISO timestamp must be interpreted in the CONFIGURED Blackex
         timezone, NOT the server's local timezone (#51021).
 
         Regression: when the configured zone differs from the server's local
         zone (common on cloud hosts running UTC), parse_schedule used
         ``dt.astimezone()`` (server-local), baking in the wrong offset. The
-        due-check compares against ``_hermes_now()`` (configured zone), so the
+        due-check compares against ``_blackex_now()`` (configured zone), so the
         stored instant landed hours off the user's wall-clock intent — far
         enough that one-shots never became due. This asserts the parsed offset
         matches the configured-now offset, the invariant that keeps the stored
         instant on the same clock the scheduler checks against.
         """
-        hermes_home.set_timezone("Asia/Kolkata")
+        blackex_home.set_timezone("Asia/Kolkata")
         configured_now = fake_clock.freeze(
             datetime(2026, 6, 22, 20, 0, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
         )
@@ -270,13 +270,13 @@ class TestParseSchedule:
 
 class TestNaiveScheduleTimezoneDivergence:
     """End-to-end: a one-shot created with a naive recent-past timestamp must
-    become due even when the configured Hermes timezone differs from the
+    become due even when the configured Blackex timezone differs from the
     server's local timezone. Before #51021 the naive value was anchored to
     server-local, so the job never fired."""
 
-    def test_recent_past_oneshot_is_due_under_diverging_tz(self, hermes_home, fake_clock):
+    def test_recent_past_oneshot_is_due_under_diverging_tz(self, blackex_home, fake_clock):
         # Configured zone: +05:30; server-local zone is irrelevant.
-        hermes_home.set_timezone("Asia/Kolkata")
+        blackex_home.set_timezone("Asia/Kolkata")
         now = fake_clock.freeze(
             datetime(2026, 6, 22, 20, 7, 30, tzinfo=ZoneInfo("Asia/Kolkata"))
         )
@@ -301,8 +301,8 @@ class TestComputeNextRun:
         schedule = {"kind": "once", "run_at": future}
         assert compute_next_run(schedule) == future
 
-    def test_once_recent_past_within_grace_returns_time(self, hermes_home, fake_clock):
-        hermes_home.set_timezone("UTC")
+    def test_once_recent_past_within_grace_returns_time(self, blackex_home, fake_clock):
+        blackex_home.set_timezone("UTC")
         fake_clock.freeze(datetime(2026, 3, 18, 4, 22, 3, tzinfo=UTC))
         run_at = "2026-03-18T04:22:00+00:00"
 
@@ -311,8 +311,8 @@ class TestComputeNextRun:
         assert compute_next_run(schedule) == run_at
 
 
-    def test_once_with_last_run_returns_none_even_within_grace(self, hermes_home, fake_clock):
-        hermes_home.set_timezone("UTC")
+    def test_once_with_last_run_returns_none_even_within_grace(self, blackex_home, fake_clock):
+        blackex_home.set_timezone("UTC")
         now = fake_clock.freeze(datetime(2026, 3, 18, 4, 22, 3, tzinfo=UTC))
         run_at = "2026-03-18T04:22:00+00:00"
 
@@ -321,12 +321,12 @@ class TestComputeNextRun:
         assert compute_next_run(schedule, last_run_at=now.isoformat()) is None
 
 # =========================================================================
-# Job CRUD (with isolated HERMES_HOME storage)
+# Job CRUD (with isolated BLACKEX_HOME storage)
 # =========================================================================
 
 
 class TestJobCRUD:
-    def test_cjk_and_emoji_round_trip_readable_in_jobs_json(self, hermes_home):
+    def test_cjk_and_emoji_round_trip_readable_in_jobs_json(self, blackex_home):
         """CJK/emoji job text must round-trip AND stay human-readable on disk.
 
         With json.dump's default ensure_ascii=True, every non-ASCII char in
@@ -344,18 +344,18 @@ class TestJobCRUD:
         assert name in fetched["prompt"]
 
         # On-disk representation is literal UTF-8, not \uXXXX escapes.
-        raw = (hermes_home / "cron" / "jobs.json").read_text(encoding="utf-8")
+        raw = (blackex_home / "cron" / "jobs.json").read_text(encoding="utf-8")
         assert "日次レポート" in raw
         assert "🎉" in raw
         assert "\\u65e5" not in raw
 
-    def test_remove_job(self, hermes_home):
+    def test_remove_job(self, blackex_home):
         job = create_job(prompt="Temp job", schedule="30m")
         assert remove_job(job["id"]) is True
         assert get_job(job["id"]) is None
 
 
-    def test_repeat_string_forms_coerced(self, hermes_home):
+    def test_repeat_string_forms_coerced(self, blackex_home):
         """Agents pass 'forever'/'once' as repeat — must coerce, not TypeError.
 
         Regression for #66824/#64520/#7142: repeat='forever' died with
@@ -372,7 +372,7 @@ class TestJobCRUD:
         with pytest.raises(ValueError, match="Invalid repeat"):
             create_job(prompt="Bad", schedule="every 1h", repeat="banana")
 
-    def test_update_repeat_string_forms_coerced(self, hermes_home):
+    def test_update_repeat_string_forms_coerced(self, blackex_home):
         """The UPDATE path must coerce repeat the same way create does.
 
         Before this fix, update_job({"repeat": "forever"}) stored the raw
@@ -398,13 +398,13 @@ class TestJobCRUD:
         with pytest.raises(ValueError, match="Invalid repeat"):
             update_job(job["id"], {"repeat": "banana"})
 
-    def test_invalid_repeat_completed_is_normalized(self, hermes_home):
+    def test_invalid_repeat_completed_is_normalized(self, blackex_home):
         """A hand-edited "completed" (null, string, float, negative, Infinity) must not kill
         mark_job_run or the whole store, and must not be carried forward by update_job."""
         import json
         from cron.jobs import get_job, mark_job_run, update_job
 
-        jobs_file = hermes_home / "cron" / "jobs.json"
+        jobs_file = blackex_home / "cron" / "jobs.json"
         job = create_job(prompt="t", schedule="every 1h", repeat=3)
 
         def set_completed(value):
@@ -426,7 +426,7 @@ class TestJobCRUD:
             completed = get_job(job["id"])["repeat"]["completed"]
             assert completed == expected and type(completed) is int
 
-    def test_oneshot_turned_recurring_becomes_forever(self, hermes_home):
+    def test_oneshot_turned_recurring_becomes_forever(self, blackex_home):
         """A one-shot budget must not survive a schedule change to a recurring kind.
 
         create_job derives repeat from the schedule kind; update_job must honour
@@ -446,7 +446,7 @@ class TestJobCRUD:
         explicit = create_job(prompt="poll", schedule="in 15m")
         assert update_job(explicit["id"], {"schedule": "every 15m", "repeat": 3})["repeat"]["times"] == 3
 
-    def test_recurring_turned_oneshot_becomes_once(self, hermes_home):
+    def test_recurring_turned_oneshot_becomes_once(self, blackex_home):
         """The reverse flip must gain the one-shot default instead of staying forever."""
         from cron.jobs import update_job
 
@@ -457,8 +457,8 @@ class TestJobCRUD:
         assert updated["schedule"]["kind"] == "once"
         assert updated["repeat"]["times"] == 1
 
-    def test_rejects_stale_past_one_shot_at_creation(self, hermes_home, fake_clock):
-        hermes_home.set_timezone("UTC")
+    def test_rejects_stale_past_one_shot_at_creation(self, blackex_home, fake_clock):
+        blackex_home.set_timezone("UTC")
         now = fake_clock.freeze(datetime(2026, 3, 18, 4, 30, 0, tzinfo=UTC))
         stale = (now - timedelta(minutes=5)).isoformat()
 
@@ -468,7 +468,7 @@ class TestJobCRUD:
         assert load_jobs() == []
 
 
-    def test_default_delivery_origin(self, hermes_home):
+    def test_default_delivery_origin(self, blackex_home):
         job = create_job(
             prompt="Test", schedule="30m",
             origin={"platform": "telegram", "chat_id": "123"},
@@ -477,7 +477,7 @@ class TestJobCRUD:
 
 
 class TestUpdateJob:
-    def test_update_name(self, hermes_home):
+    def test_update_name(self, blackex_home):
         job = create_job(prompt="Check server status", schedule="every 1h", name="Old Name")
         assert job["name"] == "Old Name"
         updated = update_job(job["id"], {"name": "New Name"})
@@ -494,7 +494,7 @@ class TestUpdateJob:
 
 
 class TestPauseResumeJob:
-    def test_pause_sets_state(self, hermes_home):
+    def test_pause_sets_state(self, blackex_home):
         job = create_job(prompt="Pause me", schedule="every 1h")
         paused = pause_job(job["id"], reason="user paused")
         assert paused is not None
@@ -503,7 +503,7 @@ class TestPauseResumeJob:
         assert paused["paused_reason"] == "user paused"
         assert paused.get("paused_at")
 
-    def test_pause_is_authoritative_due_jobs_do_not_fire(self, hermes_home):
+    def test_pause_is_authoritative_due_jobs_do_not_fire(self, blackex_home):
         """Behavioural invariant: after pause, a past-due job must not be due.
 
         Checks that last_run_at cannot advance via the scheduler path — not
@@ -511,7 +511,7 @@ class TestPauseResumeJob:
         where state=paused coexisted with enabled=true and jobs kept firing.
         """
         job = create_job(prompt="Must not fire while paused", schedule="every 1h")
-        past = (_hermes_now() - timedelta(hours=2)).isoformat()
+        past = (_blackex_now() - timedelta(hours=2)).isoformat()
         # Force the job overdue, then pause.
         updated = update_job(job["id"], {"next_run_at": past})
         assert updated["enabled"] is True
@@ -535,9 +535,9 @@ class TestPauseResumeJob:
         assert after["last_run_at"] == before.get("last_run_at")
         assert after["enabled"] is False
 
-    def test_contradictory_half_pause_self_disables_and_does_not_fire(self, hermes_home):
+    def test_contradictory_half_pause_self_disables_and_does_not_fire(self, blackex_home):
         """enabled=true + paused_at must not fire; scan heals enabled=false."""
-        now = _hermes_now()
+        now = _blackex_now()
         job = {
             "id": "half-paused-1",
             "name": "half-paused",
@@ -581,10 +581,10 @@ class TestPauseResumeJob:
         # Still not due after heal
         assert "half-paused-1" not in {j["id"] for j in get_due_jobs()}
 
-    def test_resume_rejects_past_oneshot(self, hermes_home, fake_clock):
+    def test_resume_rejects_past_oneshot(self, blackex_home, fake_clock):
         """Resuming a paused one-shot whose time is now in the past must raise
         ValueError — the revived job would silently never fire."""
-        hermes_home.set_timezone("UTC")
+        blackex_home.set_timezone("UTC")
         now = fake_clock.freeze(datetime(2026, 7, 6, 12, 0, 0, tzinfo=UTC))
         # Create directly — bypass create_job's past-oneshot guard so we can
         # test the resume path independently.
@@ -610,11 +610,11 @@ class TestPauseResumeJob:
         with pytest.raises(ValueError, match="in the past"):
             resume_job("test-resume-past")
 
-    def test_resume_keeps_slot_that_elapsed_while_paused_due(self, hermes_home, fake_clock):
+    def test_resume_keeps_slot_that_elapsed_while_paused_due(self, blackex_home, fake_clock):
         """A recurring job paused before its slot and resumed after it comes back with that slot
         still due — the due scan then fires it (late/catch-up) or logs the skip. Re-anchoring
         from now consumed the occurrence with no run, no ledger row and no log line (#113603)."""
-        hermes_home.set_timezone("UTC")
+        blackex_home.set_timezone("UTC")
         fake_clock.freeze(datetime(2026, 9, 16, 17, 0, 0, tzinfo=UTC))
         job = create_job(prompt="daily pipeline", schedule="30 1 * * *", deliver="local")
         stored = load_jobs()
@@ -630,10 +630,10 @@ class TestPauseResumeJob:
         assert resume_job(job["id"])["next_run_at"] == slot
         assert job["id"] in {j["id"] for j in get_due_jobs()}
 
-    def test_resume_recomputes_future_or_missing_slot_from_now(self, hermes_home, fake_clock):
+    def test_resume_recomputes_future_or_missing_slot_from_now(self, blackex_home, fake_clock):
         """Control: a paused job whose stored slot is still ahead, or created ``--paused`` with no
         slot, resumes onto the next future occurrence as before."""
-        hermes_home.set_timezone("UTC")
+        blackex_home.set_timezone("UTC")
         now = fake_clock.freeze(datetime(2026, 9, 16, 17, 0, 0, tzinfo=UTC))
         ahead = create_job(prompt="daily", schedule="30 1 * * *", deliver="local")
         pause_job(ahead["id"])
@@ -649,7 +649,7 @@ class TestPauseResumeJob:
 class TestResolveJobRef:
     """Name-based job lookup for CLI/tool callers (PR #2627, @buntingszn)."""
 
-    def test_mutations_refuse_ambiguous_name(self, hermes_home):
+    def test_mutations_refuse_ambiguous_name(self, blackex_home):
         """pause/resume/trigger/remove must refuse to act on an ambiguous name."""
         from cron.jobs import AmbiguousJobReference, trigger_job
 
@@ -663,7 +663,7 @@ class TestResolveJobRef:
 
 
 class TestMarkJobRun:
-    def test_repeat_limit_retains_completed_record(self, hermes_home):
+    def test_repeat_limit_retains_completed_record(self, blackex_home):
         """A finished one-shot must stay inspectable, not vanish from the store."""
         job = create_job(prompt="Once", schedule="in 30m", repeat=1)
         mark_job_run(job["id"], success=True)
@@ -674,7 +674,7 @@ class TestMarkJobRun:
         assert updated["next_run_at"] is None
         assert updated["last_status"] == "ok"
 
-    def test_repeat_limit_retains_delivery_error(self, hermes_home):
+    def test_repeat_limit_retains_delivery_error(self, blackex_home):
         """A one-shot whose delivery failed must keep the error on its record."""
         job = create_job(prompt="Once", schedule="in 30m", repeat=1)
         mark_job_run(
@@ -688,7 +688,7 @@ class TestMarkJobRun:
         # A terminal completion that never reached the user is not a success.
         assert updated["last_status"] == "delivery_failed"
 
-    def test_completed_oneshot_visible_in_list(self, hermes_home):
+    def test_completed_oneshot_visible_in_list(self, blackex_home):
         """list_jobs(include_disabled=True) surfaces the completed record."""
         job = create_job(prompt="Once", schedule="in 30m", repeat=1)
         mark_job_run(job["id"], success=True, delivery_error="send failed: 502")
@@ -700,7 +700,7 @@ class TestMarkJobRun:
         # Default (enabled-only) listing hides it, matching paused/disabled jobs.
         assert job["id"] not in {j["id"] for j in list_jobs()}
 
-    def test_delivery_error_tracked_separately(self, hermes_home):
+    def test_delivery_error_tracked_separately(self, blackex_home):
         """Agent succeeds but delivery fails — surfaced, not hidden behind ok.
 
         Regression guard for #83993: recording ``last_status="ok"`` made a run
@@ -716,7 +716,7 @@ class TestMarkJobRun:
         assert updated["last_delivery_error"] == "send failed: 502"
         assert updated["failure_streak"] == 0
 
-    def test_success_without_delivery_error_stays_ok(self, hermes_home):
+    def test_success_without_delivery_error_stays_ok(self, blackex_home):
         """A fully successful run is still plain "ok"."""
         job = create_job(prompt="Report", schedule="every 1h")
         mark_job_run(job["id"], success=True)
@@ -725,7 +725,7 @@ class TestMarkJobRun:
         mark_job_run(job["id"], success=True, delivery_error="")
         assert get_job(job["id"])["last_status"] == "ok"
 
-    def test_agent_failure_still_error_with_delivery_error(self, hermes_home):
+    def test_agent_failure_still_error_with_delivery_error(self, blackex_home):
         """An agent failure outranks delivery: still "error", still a streak."""
         job = create_job(prompt="Report", schedule="every 1h")
         mark_job_run(
@@ -737,7 +737,7 @@ class TestMarkJobRun:
         assert updated["last_error"] == "timeout"
         assert updated["failure_streak"] == 1
 
-    def test_explicit_status_override_wins_over_delivery_failed(self, hermes_home):
+    def test_explicit_status_override_wins_over_delivery_failed(self, blackex_home):
         """An explicit terminal status (T1-26 blocked_config) still wins."""
         job = create_job(prompt="Report", schedule="every 1h")
         mark_job_run(
@@ -749,7 +749,7 @@ class TestMarkJobRun:
         assert updated["last_status"] == "blocked_config"
         assert updated["last_delivery_error"] == "send failed: 502"
 
-    def test_failure_streak_increments_and_resets(self, hermes_home):
+    def test_failure_streak_increments_and_resets(self, blackex_home):
         """failure_streak counts consecutive agent failures; success resets."""
         job = create_job(prompt="Flaky", schedule="every 1h")
         assert get_job(job["id"])["failure_streak"] == 0
@@ -759,14 +759,14 @@ class TestMarkJobRun:
         mark_job_run(job["id"], success=True)
         assert get_job(job["id"])["failure_streak"] == 0
 
-    def test_failure_streak_ignores_delivery_errors(self, hermes_home):
+    def test_failure_streak_ignores_delivery_errors(self, blackex_home):
         """A successful run with a delivery error must not count as a failure."""
         job = create_job(prompt="Report", schedule="every 1h")
         mark_job_run(job["id"], success=False, error="timeout")
         mark_job_run(job["id"], success=True, delivery_error="send failed: 502")
         assert get_job(job["id"])["failure_streak"] == 0
 
-    def test_failure_streak_backcompat_missing_field(self, hermes_home):
+    def test_failure_streak_backcompat_missing_field(self, blackex_home):
         """Jobs persisted before the field existed increment from 0."""
         job = create_job(prompt="Old", schedule="every 1h")
         # Simulate a pre-field record on disk.
@@ -778,7 +778,7 @@ class TestMarkJobRun:
         assert get_job(job["id"])["failure_streak"] == 1
 
 
-    def test_recurring_cron_not_disabled_when_croniter_missing(self, hermes_home, monkeypatch):
+    def test_recurring_cron_not_disabled_when_croniter_missing(self, blackex_home, monkeypatch):
         """Regression test for issue #16265.
 
         If the gateway runs in an env where `croniter` went missing after a
@@ -809,7 +809,7 @@ class TestMarkJobRun:
         assert updated["last_error"]
         assert "croniter" in updated["last_error"].lower()
 
-    def test_transient_croniter_import_error_not_latched(self, hermes_home, monkeypatch):
+    def test_transient_croniter_import_error_not_latched(self, blackex_home, monkeypatch):
         """Regression test for issue #127182.
 
         A single transient croniter ImportError must not latch HAS_CRONITER=False for
@@ -866,7 +866,7 @@ class TestMarkJobRun:
 class TestAdvanceNextRun:
     """Tests for advance_next_run() — crash-safety for recurring jobs."""
 
-    def test_crash_safety_scenario(self, hermes_home):
+    def test_crash_safety_scenario(self, blackex_home):
         """Simulate the crash-loop scenario: after advance, the job should NOT be due."""
         job = create_job(prompt="Crash test", schedule="every 1h")
         # Force next_run_at to 5 minutes ago (job is due)
@@ -890,7 +890,7 @@ class TestAdvanceNextRun:
 
 
 class TestGetDueJobs:
-    def test_past_due_within_window_returned(self, hermes_home):
+    def test_past_due_within_window_returned(self, blackex_home):
         """Jobs within the dynamic grace window are still considered due (not stale).
 
         For an hourly job, grace = 30 min (half the period, clamped to [120s, 2h]).
@@ -905,7 +905,7 @@ class TestGetDueJobs:
         assert len(due) == 1
         assert due[0]["id"] == job["id"]
 
-    def test_idless_job_does_not_crash_or_block_sibling_jobs(self, hermes_home):
+    def test_idless_job_does_not_crash_or_block_sibling_jobs(self, blackex_home):
         """A job missing its 'id' key must not crash the tick or freeze siblings.
 
         Regression: jobs authored by a direct jobs.json edit (bypassing
@@ -940,7 +940,7 @@ class TestGetDueJobs:
         assert any(d.get("id") == healthy["id"] for d in due)
 
 
-    def test_long_execution_does_not_perpetually_defer(self, hermes_home):
+    def test_long_execution_does_not_perpetually_defer(self, blackex_home):
         """#33315: a recurring job whose runtime exceeds interval+grace must still
         run once when the tick comes back, not skip forever.
 
@@ -949,24 +949,24 @@ class TestGetDueJobs:
         the 150s grace for a 5m interval. The job must be returned as due (run
         once) AND have next_run_at fast-forwarded (so accumulated missed slots
         don't all fire)."""
-        from cron.jobs import _ensure_aware, _hermes_now
+        from cron.jobs import _ensure_aware, _blackex_now
         job = create_job(prompt="Long job", schedule="every 5m")
         jobs = load_jobs()
         # 11 minutes ago: > grace (150s for a 5m interval) — the "still running" miss.
-        stale = (_hermes_now() - timedelta(minutes=11)).isoformat()
+        stale = (_blackex_now() - timedelta(minutes=11)).isoformat()
         jobs[0]["next_run_at"] = stale
-        jobs[0]["last_run_at"] = (_hermes_now() - timedelta(minutes=1)).isoformat()
+        jobs[0]["last_run_at"] = (_blackex_now() - timedelta(minutes=1)).isoformat()
         save_jobs(jobs)
 
         due = get_due_jobs()
         assert [j["id"] for j in due] == [job["id"]], "long-execution job was skipped (perpetual-defer bug)"
         # next_run_at fast-forwarded into the future (no burst of missed slots).
         nxt = _ensure_aware(datetime.fromisoformat(get_job(job["id"])["next_run_at"]))
-        assert nxt > _hermes_now()
+        assert nxt > _blackex_now()
 
 
-    def test_broken_recent_one_shot_without_next_run_is_recovered(self, hermes_home, fake_clock):
-        hermes_home.set_timezone("UTC")
+    def test_broken_recent_one_shot_without_next_run_is_recovered(self, blackex_home, fake_clock):
+        blackex_home.set_timezone("UTC")
         now = fake_clock.freeze(datetime(2026, 3, 18, 4, 22, 30, tzinfo=UTC))
 
         run_at = "2026-03-18T04:22:00+00:00"
@@ -1004,7 +1004,7 @@ class TestGetDueJobs:
         assert recovered["run_claim"]["at"] == now.isoformat()
 
 
-    def test_one_shot_not_redispatched_while_running(self, hermes_home, fake_clock):
+    def test_one_shot_not_redispatched_while_running(self, blackex_home, fake_clock):
         """#59229: two concurrent schedulers must not double-execute a one-shot.
 
         Reproduces the reported failure with a job whose run OUTLIVES the tick
@@ -1013,7 +1013,7 @@ class TestGetDueJobs:
         (process B, or A's own next tick) must see the fresh claim and skip —
         not just for one tick window but for the whole run.
         """
-        hermes_home.set_timezone("UTC")
+        blackex_home.set_timezone("UTC")
         t0 = fake_clock.freeze(datetime(2026, 6, 22, 12, 0, 0, tzinfo=UTC))
         run_at = (t0 - timedelta(seconds=5)).isoformat()
         save_jobs([{
@@ -1036,14 +1036,14 @@ class TestGetDueJobs:
 
 
     def test_run_claim_heartbeat_keeps_long_run_claimed_past_ttl(
-        self, hermes_home, fake_clock, monkeypatch
+        self, blackex_home, fake_clock, monkeypatch
     ):
         """#62002 cross-process leg: a heartbeat-refreshed claim never expires
         while the run is alive, so no other tick re-dispatches or stale-removes
         the job even when the run outlives the original TTL horizon."""
-        monkeypatch.delenv("HERMES_CRON_TIMEOUT", raising=False)
+        monkeypatch.delenv("BLACKEX_CRON_TIMEOUT", raising=False)
         from cron.jobs import _oneshot_run_claim_ttl_seconds
-        hermes_home.set_timezone("UTC")
+        blackex_home.set_timezone("UTC")
         ttl = _oneshot_run_claim_ttl_seconds()
         t0 = fake_clock.freeze(datetime(2026, 6, 22, 12, 0, 0, tzinfo=UTC))
         run_at = (t0 - timedelta(seconds=5)).isoformat()
@@ -1081,7 +1081,7 @@ class TestGetDueJobs:
         assert retired["last_status"] == "ok"
 
 
-    def test_heartbeat_run_claim_rejects_replaced_owner(self, hermes_home):
+    def test_heartbeat_run_claim_rejects_replaced_owner(self, blackex_home):
         """A resumed stale runner must not keep a newer owner's claim alive."""
         future = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
         original_at = datetime.now(UTC).isoformat()
@@ -1110,7 +1110,7 @@ class TestMarkJobRunConcurrency:
     (last-writer-wins), leaving some jobs with stale last_status / last_run_at.
     """
 
-    def test_three_concurrent_mark_job_run_no_overwrites(self, hermes_home):
+    def test_three_concurrent_mark_job_run_no_overwrites(self, blackex_home):
         """Run mark_job_run() for 3 jobs in parallel threads; all must land correctly."""
         # Create 3 distinct recurring jobs
         job_a = create_job(prompt="Job A", schedule="every 1h")
@@ -1168,7 +1168,7 @@ class TestBadNextRunAtRecovery:
     record in jobs.json must not abort _get_due_jobs_locked before save.
     """
 
-    def test_bad_next_run_at_does_not_crash_or_block_sibling_jobs(self, hermes_home):
+    def test_bad_next_run_at_does_not_crash_or_block_sibling_jobs(self, blackex_home):
         """One job with unparseable next_run_at + one healthy due sibling.
 
         get_due_jobs must succeed and return the healthy job; the bad record
@@ -1222,7 +1222,7 @@ class TestPerJobScanContainment:
     healthy siblings (the freeze class behind bad id / schedule / next_run_at).
     """
 
-    def test_unforeseen_per_job_exception_does_not_starve_siblings(self, hermes_home):
+    def test_unforeseen_per_job_exception_does_not_starve_siblings(self, blackex_home):
         """Simulate a FUTURE malformed-field variant none of the shape
         normalizers repair, by making grace computation raise for one job
         only. The per-job guard must skip it and still return the sibling."""
@@ -1270,7 +1270,7 @@ class TestPerJobScanContainment:
 
 
 class TestSaveJobOutput:
-    def test_creates_output_file(self, hermes_home):
+    def test_creates_output_file(self, blackex_home):
         output_file = save_job_output("test123", "# Results\nEverything ok.")
         assert output_file.exists()
         assert output_file.read_text() == "# Results\nEverything ok."
@@ -1314,13 +1314,13 @@ class TestClaimDispatch:
             "repeat": {"times": times, "completed": completed},
         }
 
-    def test_claim_increments_and_persists(self, hermes_home):
+    def test_claim_increments_and_persists(self, blackex_home):
         save_jobs([self._oneshot(times=1, completed=0)])
         assert claim_dispatch("os1") is True
         # Persisted BEFORE any side effect — survives a crash.
         assert load_jobs()[0]["repeat"]["completed"] == 1
 
-    def test_already_dispatched_oneshot_is_removed(self, hermes_home):
+    def test_already_dispatched_oneshot_is_removed(self, blackex_home):
         # A prior tick claimed (completed==times) then died before mark_job_run
         # could remove the job.  The next claim must refuse AND clean up.
         save_jobs([self._oneshot(times=1, completed=1)])
@@ -1328,7 +1328,7 @@ class TestClaimDispatch:
         assert load_jobs() == []  # removed, will not re-fire
 
 
-    def test_mark_job_run_does_not_double_count_preclaimed_oneshot(self, hermes_home):
+    def test_mark_job_run_does_not_double_count_preclaimed_oneshot(self, blackex_home):
         # Full lifecycle: claim bumps completed to times, then mark_job_run must
         # NOT increment again — it recognizes the pre-claim and retires the job
         # as a terminal completed record (retained for inspection, not re-fired).
@@ -1343,7 +1343,7 @@ class TestClaimDispatch:
         assert retired[0]["enabled"] is False
 
 
-    def test_get_due_jobs_removes_stale_maxed_oneshot(self, hermes_home):
+    def test_get_due_jobs_removes_stale_maxed_oneshot(self, blackex_home):
         # A claimed one-shot whose tick died leaves completed>=times with
         # last_run_at still unset, so the recovery helper re-arms it as due.
         # get_due_jobs must drop it instead of returning it for another fire.
@@ -1362,14 +1362,14 @@ class TestClaimDispatch:
 
 
 class TestLateEnvRepointScopesStore:
-    """A HERMES_HOME set AFTER cron.jobs import must scope the store even
+    """A BLACKEX_HOME set AFTER cron.jobs import must scope the store even
     without use_cron_store(): fixtures that patch the environment too late
     previously read/wrote the import-time jobs.json — the user's real file."""
 
     def test_use_cron_store_override_still_wins(self, tmp_path, monkeypatch):
         from cron import jobs
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / "env-home"))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "env-home"))
         with jobs.use_cron_store(tmp_path / "override-home"):
             store = jobs._current_cron_store()
             assert store.jobs_file == (tmp_path / "override-home").resolve() / "cron" / "jobs.json"
@@ -1402,7 +1402,7 @@ class TestLateEnvRepointScopesStore:
         self, tmp_path, monkeypatch
     ):
         """The public API, not the store internals: save_jobs()/load_jobs()
-        called after a post-import HERMES_HOME repoint must operate on the NEW
+        called after a post-import BLACKEX_HOME repoint must operate on the NEW
         home's jobs.json and leave the import-time file byte-identical.
 
         The "import-time home" is SIMULATED at a tmp location by patching the
@@ -1416,7 +1416,7 @@ class TestLateEnvRepointScopesStore:
 
         sim_old_home = tmp_path / "import-time-home"
         sim_cron = sim_old_home / "cron"
-        monkeypatch.setattr(jobs, "HERMES_DIR", sim_old_home)
+        monkeypatch.setattr(jobs, "BLACKEX_DIR", sim_old_home)
         monkeypatch.setattr(jobs, "CRON_DIR", sim_cron)
         monkeypatch.setattr(jobs, "JOBS_FILE", sim_cron / "jobs.json")
         monkeypatch.setattr(jobs, "OUTPUT_DIR", sim_cron / "output")
@@ -1433,7 +1433,7 @@ class TestLateEnvRepointScopesStore:
         old_file.write_text(sentinel, encoding="utf-8")
 
         new_home = tmp_path / "late-home"
-        monkeypatch.setenv("HERMES_HOME", str(new_home))
+        monkeypatch.setenv("BLACKEX_HOME", str(new_home))
 
         job = {
             "id": "lateenvjob01",
@@ -1467,11 +1467,11 @@ class TestJobsJsonUtf8Bom:
     must not raise JSONDecodeError / RuntimeError on load_jobs().
     """
 
-    def test_load_jobs_accepts_utf8_bom(self, hermes_home):
+    def test_load_jobs_accepts_utf8_bom(self, blackex_home):
         """BOM'd jobs.json loads — the pre-fix crash repro."""
         import json
 
-        jobs_file = hermes_home / "cron" / "jobs.json"
+        jobs_file = blackex_home / "cron" / "jobs.json"
         payload = {
             "jobs": [
                 {
@@ -1504,11 +1504,11 @@ class TestJobsJsonIdKeyedMap:
     """load_jobs() must flatten an ID-keyed ``jobs`` map to the list contract.
 
     A store written as ``{"jobs": {"<job_id>": {...}, ...}}`` (external tool
-    or hand edit — Hermes' own save_jobs() only ever writes a list) made
+    or hand edit — Blackex' own save_jobs() only ever writes a list) made
     load_jobs() return a dict. Every consumer iterates it as a list, so
     ``list_jobs()`` → ``_normalize_job_record`` → ``dict(<id-string>)`` raised
     ``ValueError: dictionary update sequence element #0 has length 1; 2 is
-    required`` and took down ``hermes cron list``, the ``cronjob(action=
+    required`` and took down ``blackex cron list``, the ``cronjob(action=
     "list")`` tool, and the Dashboard cron view. The values already carry
     their own ``id`` matching the map key, so flattening is lossless.
     """
@@ -1533,11 +1533,11 @@ class TestJobsJsonIdKeyedMap:
         "updated_at": "2026-08-23T10:10:12+08:00",
     }
 
-    def test_list_jobs_survives_id_keyed_map(self, hermes_home):
-        """The reported traceback path (hermes cron list / cronjob list tool)."""
+    def test_list_jobs_survives_id_keyed_map(self, blackex_home):
+        """The reported traceback path (blackex cron list / cronjob list tool)."""
         import json
 
-        jobs_file = hermes_home / "cron" / "jobs.json"
+        jobs_file = blackex_home / "cron" / "jobs.json"
         jobs_file.parent.mkdir(parents=True, exist_ok=True)
         jobs_file.write_text(json.dumps(self._ID_KEYED), encoding="utf-8")
 
@@ -1545,11 +1545,11 @@ class TestJobsJsonIdKeyedMap:
         jobs = list_jobs(include_disabled=True)
         assert {j["id"] for j in jobs} == {"cron1234abcd", "cron5678efgh"}
 
-    def test_id_keyed_map_repaired_to_list_on_disk(self, hermes_home):
+    def test_id_keyed_map_repaired_to_list_on_disk(self, blackex_home):
         """Loading rewrites the store into the canonical {"jobs": [...]} form."""
         import json
 
-        jobs_file = hermes_home / "cron" / "jobs.json"
+        jobs_file = blackex_home / "cron" / "jobs.json"
         jobs_file.parent.mkdir(parents=True, exist_ok=True)
         jobs_file.write_text(json.dumps(self._ID_KEYED), encoding="utf-8")
 
@@ -1563,21 +1563,21 @@ class TestJobsJsonIdKeyedMap:
         reloaded = load_jobs()
         assert {j["id"] for j in reloaded} == {"cron1234abcd", "cron5678efgh"}
 
-    def test_empty_id_keyed_map_returns_empty_list(self, hermes_home):
+    def test_empty_id_keyed_map_returns_empty_list(self, blackex_home):
         """An empty ``jobs`` map must not crash and yields no jobs."""
         import json
 
-        jobs_file = hermes_home / "cron" / "jobs.json"
+        jobs_file = blackex_home / "cron" / "jobs.json"
         jobs_file.parent.mkdir(parents=True, exist_ok=True)
         jobs_file.write_text(json.dumps({"jobs": {}}), encoding="utf-8")
 
         assert load_jobs() == []
 
-    def test_map_value_without_inline_id_adopts_key(self, hermes_home):
+    def test_map_value_without_inline_id_adopts_key(self, blackex_home):
         """A value lacking an inline "id" gets the map key as its id."""
         import json
 
-        jobs_file = hermes_home / "cron" / "jobs.json"
+        jobs_file = blackex_home / "cron" / "jobs.json"
         payload = {
             "jobs": {
                 "cronkeyonly1": {
@@ -1611,12 +1611,12 @@ class TestJobsJsonIdKeyedMap:
         assert isinstance(on_disk["jobs"], list)
         assert {j["id"] for j in on_disk["jobs"]} == {"cronkeyonly1", "croninline99"}
 
-    def test_non_dict_map_values_skipped_with_warning(self, hermes_home, caplog):
+    def test_non_dict_map_values_skipped_with_warning(self, blackex_home, caplog):
         """Junk (non-dict) values in the map are skipped, never crash."""
         import json
         import logging
 
-        jobs_file = hermes_home / "cron" / "jobs.json"
+        jobs_file = blackex_home / "cron" / "jobs.json"
         payload = {
             "jobs": {
                 "goodjob1": {
@@ -1648,7 +1648,7 @@ class TestJobsJsonIdKeyedMap:
         assert [j["id"] for j in on_disk["jobs"]] == ["goodjob1"]
 
     def test_non_dict_list_entries_do_not_stop_healthy_jobs_firing(
-        self, hermes_home, caplog, monkeypatch
+        self, blackex_home, caplog, monkeypatch
     ):
         """A junk entry in the canonical list shape must not abort the due scan for its
         healthy siblings (it used to raise on every tick, so no job fired); a lock-free
@@ -1658,12 +1658,12 @@ class TestJobsJsonIdKeyedMap:
         import json
         import cron.jobs as jobs_mod
 
-        jobs_file = hermes_home / "cron" / "jobs.json"
+        jobs_file = blackex_home / "cron" / "jobs.json"
         job = create_job(prompt="keep me", schedule="every 1h", name="survivor")
 
         def add_junk():
             payload = json.loads(jobs_file.read_text(encoding="utf-8"))
-            payload["jobs"][0]["next_run_at"] = (_hermes_now() - timedelta(seconds=5)).isoformat()
+            payload["jobs"][0]["next_run_at"] = (_blackex_now() - timedelta(seconds=5)).isoformat()
             payload["jobs"] += [None, "i am not a job", 42]
             jobs_file.write_text(json.dumps(payload), encoding="utf-8")
 
@@ -1715,7 +1715,7 @@ class TestAdvanceNextRuns:
     fails with a real test failure (ImportError), not a collection error.
     """
 
-    def _make_due(self, hermes_home, n_recurring=3, n_oneshot=1):
+    def _make_due(self, blackex_home, n_recurring=3, n_oneshot=1):
         rec = [create_job(prompt=f"rec {i}", schedule="every 1h")
                for i in range(n_recurring)]
         one = [create_job(prompt=f"one {i}", schedule="in 30m")
@@ -1727,15 +1727,15 @@ class TestAdvanceNextRuns:
         save_jobs(jobs)
         return [j["id"] for j in rec], [j["id"] for j in one]
 
-    def test_batch_advances_recurring_skips_oneshots(self, hermes_home):
+    def test_batch_advances_recurring_skips_oneshots(self, blackex_home):
         from cron.jobs import advance_next_runs
-        rec_ids, one_ids = self._make_due(hermes_home)
+        rec_ids, one_ids = self._make_due(blackex_home)
         advanced = advance_next_runs(rec_ids + one_ids)
         assert advanced == len(rec_ids)
-        from cron.jobs import _ensure_aware, _hermes_now
+        from cron.jobs import _ensure_aware, _blackex_now
         for jid in rec_ids:
             nxt = _ensure_aware(datetime.fromisoformat(get_job(jid)["next_run_at"]))
-            assert nxt > _hermes_now()
+            assert nxt > _blackex_now()
         for jid in one_ids:
             # one-shots keep their (past) next_run_at for restart retry
             assert datetime.fromisoformat(get_job(jid)["next_run_at"]) < datetime.now()
@@ -1765,12 +1765,12 @@ class TestCompletedOneshotRetentionSweep:
         save_jobs(jobs)
         return job["id"]
 
-    def test_sweep_prunes_old_completed_oneshot(self, hermes_home):
+    def test_sweep_prunes_old_completed_oneshot(self, blackex_home):
         old_id = self._completed_oneshot(age_days=30)
         get_due_jobs()  # sweep runs as part of the due scan
         assert get_job(old_id) is None
 
-    def test_sweep_keeps_recent_completed_oneshot(self, hermes_home):
+    def test_sweep_keeps_recent_completed_oneshot(self, blackex_home):
         recent_id = self._completed_oneshot(age_days=1)
         get_due_jobs()
         kept = get_job(recent_id)
@@ -1778,7 +1778,7 @@ class TestCompletedOneshotRetentionSweep:
         assert kept["state"] == "completed"
         assert kept["last_delivery_error"] == "boom"
 
-    def test_sweep_ignores_recurring_jobs(self, hermes_home):
+    def test_sweep_ignores_recurring_jobs(self, blackex_home):
         """Old recurring jobs are never candidates, whatever their history."""
         job = create_job(prompt="Recurring", schedule="every 1h")
         stamp = (
@@ -1792,8 +1792,8 @@ class TestCompletedOneshotRetentionSweep:
         get_due_jobs()
         assert get_job(job["id"]) is not None
 
-    def test_sweep_disabled_by_nonpositive_retention(self, hermes_home):
-        hermes_home.write_config({"cron": {"completed_retention_days": 0.0}})
+    def test_sweep_disabled_by_nonpositive_retention(self, blackex_home):
+        blackex_home.write_config({"cron": {"completed_retention_days": 0.0}})
         old_id = self._completed_oneshot(age_days=30)
         get_due_jobs()
         assert get_job(old_id) is not None

@@ -1,6 +1,6 @@
 name: invezgo
 title: Invezgo
-repo: https://github.com/Invezgo/invezgo-hermes
+repo: https://github.com/Invezgo/invezgo-blackex
 sha: b440e77918368ed8a80652185f356b521d9cff25
 description: >-
   Indonesia Stock Exchange (IDX/BEI) market data from the Invezgo API: company profiles, price and
@@ -17,7 +17,7 @@ description: >-
 maintainer: Invezgo
 tier: community
 category: tools
-requires_hermes: ">=0.23.1"
+requires_blackex: ">=0.23.1"
 docs_url: https://invezgo.com
 version: "1.1.1"
 platforms: []

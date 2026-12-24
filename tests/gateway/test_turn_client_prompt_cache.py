@@ -18,12 +18,12 @@ import threading
 
 import pytest
 
-from hermes_cli.gateway_chat_view import GatewayChatView
-from hermes_cli.gateway_client import GatewayClient
+from blackex_cli.gateway_chat_view import GatewayChatView
+from blackex_cli.gateway_client import GatewayClient
 from tests.gateway.fixtures.local_recovery_probe import Model, child_env, daemon, rpc, websocket
 from tests.waiting import wait_until
 
-DESKTOP = {'name': 'hermes-desktop', 'version': '2.1.0', 'kind': 'desktop'}
+DESKTOP = {'name': 'blackex-desktop', 'version': '2.1.0', 'kind': 'desktop'}
 TURNS = ('FIRST_TURN', 'SECOND_TURN')
 
 
@@ -77,7 +77,7 @@ def recording_gateway(tmp_path, request):
         'auxiliary': {'title_generation': {'enabled': False}},
         'platform_toolsets': {'gui': []}, 'terminal': {'cwd': str(home)},
     }))
-    env = child_env() | dict(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home),
+    env = child_env() | dict(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home),
         PYTHONPATH=str(root), OPENAI_API_KEY='loopback-only', OPENAI_BASE_URL=base, PYTHONUNBUFFERED='1')
     try:
         with daemon(root, home, env, barrier=False) as (_proc, desc):

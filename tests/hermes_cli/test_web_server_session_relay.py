@@ -1,4 +1,4 @@
-"""Standalone serve/dashboard ``/api/ws`` relayed to the gateway (``hermes_cli.web_server_session_relay``).
+"""Standalone serve/dashboard ``/api/ws`` relayed to the gateway (``blackex_cli.web_server_session_relay``).
 
 The pipe runs against a real WebSocket server standing in for the gateway's ticketed ``/api/ws``:
 frames both ways, close codes in both directions, and the named refusal when no gateway answers.
@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from websockets.sync.server import serve
 
-from hermes_cli import web_server_session_relay as relay_mod
+from blackex_cli import web_server_session_relay as relay_mod
 
 
 class _FakeGateway:
@@ -131,7 +131,7 @@ class TestGatewayLifecycle:
         keeper; a client's own socket still ensures one (``relay`` dials with the default start)."""
         import asyncio
 
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         starts = []
 
         def resolve(home, settle_s=None, *, start=True):
@@ -153,8 +153,8 @@ class TestGatewayLifecycle:
         assert starts[:2] == [True, False]
 
     def test_a_discovery_only_resolve_never_ensures(self, monkeypatch, tmp_path):
-        from hermes_cli import gateway_runtime
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli import gateway_runtime
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         monkeypatch.setattr(relay_mod, "attach_only_reason", lambda home=None: None)
         monkeypatch.setattr(gateway_runtime, "run_elsewhere_verdict", lambda home: None)
         monkeypatch.setattr(gateway_runtime, "ensure_gateway_runtime",
@@ -194,8 +194,8 @@ class TestGatewayLifecycle:
 
     @pytest.mark.parametrize("why", ["windows_service_session", "managed_install"])
     def test_attach_only_hosts_never_start_a_gateway(self, monkeypatch, tmp_path, why):
-        from hermes_cli import gateway_runtime
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli import gateway_runtime
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         monkeypatch.setattr(relay_mod, "attach_only_reason", lambda home=None: why)
         monkeypatch.setattr(gateway_runtime, "run_elsewhere_verdict", lambda home: None)
         monkeypatch.setattr(gateway_runtime, "ensure_gateway_runtime",
@@ -205,8 +205,8 @@ class TestGatewayLifecycle:
         assert found.state == "absent" and found.reason_code == f"attach_only_{why}"
 
     def test_a_gateway_restarting_under_a_client_is_waited_out(self, monkeypatch, tmp_path):
-        from hermes_cli import gateway_runtime
-        from hermes_cli.gateway_runtime import GatewayDiscovery, GatewayEndpoint
+        from blackex_cli import gateway_runtime
+        from blackex_cli.gateway_runtime import GatewayDiscovery, GatewayEndpoint
         endpoint = GatewayEndpoint("p", "i", 1, 1, "http://127.0.0.1:1", "none", frozenset())
         verdicts = [GatewayDiscovery("draining", reason_code="shutdown"), GatewayDiscovery("starting"),
                     GatewayDiscovery("ready", endpoint)]
@@ -221,8 +221,8 @@ class TestGatewayLifecycle:
         assert relay_mod._resolve_gateway(tmp_path).reason_code == "service_masked"
 
     def test_other_hosts_ensure_with_idle_exit(self, monkeypatch, tmp_path):
-        from hermes_cli import gateway_runtime
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli import gateway_runtime
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         calls = []
         monkeypatch.setattr(relay_mod, "attach_only_reason", lambda home=None: None)
         monkeypatch.setattr(gateway_runtime, "run_elsewhere_verdict", lambda home: None)
@@ -232,8 +232,8 @@ class TestGatewayLifecycle:
         assert [k["idle_exit"] for k in calls] == [True] and 0 < calls[0]["timeout"] <= relay_mod._SETTLE_S
 
     def test_a_profile_run_elsewhere_is_refused_before_any_start(self, monkeypatch, tmp_path):
-        from hermes_cli import gateway_runtime
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli import gateway_runtime
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         elsewhere = GatewayDiscovery("inaccessible", reason_code="profile_runs_elsewhere")
         monkeypatch.setattr(gateway_runtime, "run_elsewhere_verdict", lambda home: elsewhere)
         monkeypatch.setattr(gateway_runtime, "ensure_gateway_runtime",
@@ -242,13 +242,13 @@ class TestGatewayLifecycle:
 
     def test_managed_install_is_read_from_the_dialed_home_and_its_root(self, monkeypatch, tmp_path):
         """Review finding: a profile-launched serve dialing a NixOS-managed root must only attach."""
-        from hermes_cli import gateway_runtime, gateway_runtime_attach
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli import gateway_runtime, gateway_runtime_attach
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         root = tmp_path / "root"
         work = root / "profiles" / "work"
         work.mkdir(parents=True)
-        monkeypatch.setenv("HERMES_HOME", str(work))  # the launch home is not managed
-        monkeypatch.delenv("HERMES_MANAGED", raising=False)
+        monkeypatch.setenv("BLACKEX_HOME", str(work))  # the launch home is not managed
+        monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
         monkeypatch.setattr(gateway_runtime_attach, "windows_service_session", lambda: False)
         (root / ".managed").write_text("nixos")
         assert relay_mod.attach_only_reason(root) == "managed_install"
@@ -268,8 +268,8 @@ class TestGatewayLifecycle:
     def test_the_whole_wait_is_bounded_by_one_deadline(self, monkeypatch, tmp_path):
         """Review finding: each ensure gets the time left, so a gateway that stays starting is answered
         within ``_SETTLE_S`` in total, not that plus ensure's own timeout."""
-        from hermes_cli import gateway_runtime
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli import gateway_runtime
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         clock = [0.0]
         timeouts = []
 
@@ -287,14 +287,14 @@ class TestGatewayLifecycle:
         assert clock[0] <= relay_mod._SETTLE_S + 0.5 and all(t is not None for t in timeouts)
 
     def test_attach_only_reason_reads_the_host(self, monkeypatch):
-        import hermes_constants
-        from hermes_cli import gateway_runtime_attach
+        import blackex_constants
+        from blackex_cli import gateway_runtime_attach
         monkeypatch.setattr(gateway_runtime_attach, "windows_service_session", lambda: False)
-        monkeypatch.setattr(hermes_constants, "get_managed_system", lambda home=None: None)
+        monkeypatch.setattr(blackex_constants, "get_managed_system", lambda home=None: None)
         assert relay_mod.attach_only_reason() is None
-        monkeypatch.setattr(hermes_constants, "get_managed_system", lambda home=None: "nixos")
+        monkeypatch.setattr(blackex_constants, "get_managed_system", lambda home=None: "nixos")
         assert relay_mod.attach_only_reason() == "managed_install"
-        monkeypatch.setattr(hermes_constants, "get_managed_system", lambda home=None: "docker")
+        monkeypatch.setattr(blackex_constants, "get_managed_system", lambda home=None: "docker")
         assert relay_mod.attach_only_reason() is None
         monkeypatch.setattr(gateway_runtime_attach, "windows_service_session", lambda: True)
         assert relay_mod.attach_only_reason() == "windows_service_session"
@@ -353,7 +353,7 @@ def test_no_gateway_refuses_the_socket_with_a_named_reason_and_runs_nothing(monk
 def test_profile_query_selects_that_profiles_home_and_an_unknown_one_is_refused(piped, monkeypatch, tmp_path):
     from fastapi import HTTPException
 
-    from hermes_cli import web_server_profiles
+    from blackex_cli import web_server_profiles
     other = tmp_path / "profiles" / "work"
 
     def resolve(name):
@@ -390,7 +390,7 @@ def test_ticket_subject_follows_the_session_mutation_forward_rule(monkeypatch):
 class TestSwitch:
     @pytest.mark.real_sessions_mode
     def test_the_mode_ignores_case_and_surrounding_space(self, monkeypatch):
-        from hermes_cli import config
+        from blackex_cli import config
         monkeypatch.setattr(config, "load_config", lambda: {"dashboard": {"sessions": " GATEWAY "}})
         assert relay_mod.sessions_mode() == "gateway"
 
@@ -404,13 +404,13 @@ class TestSwitch:
         ("dashboard:\n  sessions: sideways\n", "legacy"), ("dashboard:\n  sessions: ''\n", "legacy"),
     ])
     def test_the_real_config_loader(self, text, mode):
-        from hermes_constants import get_hermes_home
-        (get_hermes_home() / "config.yaml").write_text(text, encoding="utf-8")
+        from blackex_constants import get_blackex_home
+        (get_blackex_home() / "config.yaml").write_text(text, encoding="utf-8")
         assert relay_mod.sessions_mode() == mode
 
     @pytest.mark.real_sessions_mode
     @pytest.mark.parametrize("stamp, text, mode", [
-        # An agent Hermes Cloud runs: its Portal talks to the dashboard, so the DEFAULT stays what it was.
+        # An agent Blackex Cloud runs: its Portal talks to the dashboard, so the DEFAULT stays what it was.
         ("nous_cloud", "", "legacy"), (" NOUS_CLOUD ", "dashboard: {}\n", "legacy"),
         ("nous_cloud", "dashboard:\n  sessions:\n", "legacy"),
         # An explicit setting in the agent's own config still wins, both ways.
@@ -419,13 +419,13 @@ class TestSwitch:
         # Any other install keeps the new default.
         ("self_hosted", "", "gateway"), ("", "", "gateway"), (None, "", "gateway"), ("nous_cloud_staging", "", "gateway"),
     ])
-    def test_a_hermes_cloud_agent_keeps_its_own_sessions_by_default(self, monkeypatch, stamp, text, mode):
-        from hermes_constants import get_hermes_home
+    def test_a_blackex_cloud_agent_keeps_its_own_sessions_by_default(self, monkeypatch, stamp, text, mode):
+        from blackex_constants import get_blackex_home
         if stamp is None:
-            monkeypatch.delenv("HERMES_HOSTING", raising=False)
+            monkeypatch.delenv("BLACKEX_HOSTING", raising=False)
         else:
-            monkeypatch.setenv("HERMES_HOSTING", stamp)
-        (get_hermes_home() / "config.yaml").write_text(text, encoding="utf-8")
+            monkeypatch.setenv("BLACKEX_HOSTING", stamp)
+        (get_blackex_home() / "config.yaml").write_text(text, encoding="utf-8")
         assert relay_mod.sessions_mode() == mode
         monkeypatch.setattr(relay_mod.SessionRelay, "start", lambda self: None, raising=False)
         monkeypatch.setattr(relay_mod, "attach_only_reason", lambda: None)
@@ -437,8 +437,8 @@ class TestSwitch:
     @pytest.mark.real_sessions_mode
     @pytest.mark.parametrize("error", [ValueError("bad yaml"), "backend"])
     def test_an_unreadable_config_is_legacy(self, monkeypatch, error):
-        from hermes_cli import config
-        from hermes_cli.config_backend import ConfigBackendUnavailable
+        from blackex_cli import config
+        from blackex_cli.config_backend import ConfigBackendUnavailable
 
         def broken():
             raise ConfigBackendUnavailable("plane unreachable") if error == "backend" else error
@@ -450,21 +450,21 @@ class TestSwitch:
         ({}, {}, [], "gateway", True),
         ({}, {}, [], "legacy", False),
         # An old Desktop shell's own pool backend keeps today's path.
-        ({}, {"HERMES_DESKTOP": "1", "HERMES_DASHBOARD_SESSION_TOKEN": "t"}, [], "gateway", False),
+        ({}, {"BLACKEX_DESKTOP": "1", "BLACKEX_DASHBOARD_SESSION_TOKEN": "t"}, [], "gateway", False),
         # Desktop SSH mode's backend is the case the relay exists for.
-        ({}, {"HERMES_DESKTOP": "1"}, ["serve", "--isolated", "--ssh-session-token-file", "/x"], "gateway", True),
+        ({}, {"BLACKEX_DESKTOP": "1"}, ["serve", "--isolated", "--ssh-session-token-file", "/x"], "gateway", True),
         # A plain serve with a provisioned token (nix, scripts) is relayed too.
-        ({}, {"HERMES_DASHBOARD_SESSION_TOKEN": "t"}, [], "gateway", True),
+        ({}, {"BLACKEX_DASHBOARD_SESSION_TOKEN": "t"}, [], "gateway", True),
         ({"session_authority": object()}, {}, [], "gateway", False),
         ({"gateway_runner": object()}, {}, [], "gateway", False),
     ])
     def test_only_a_standalone_non_pool_process_with_the_switch_on_relays(self, monkeypatch, state, env, argv,
                                                                           mode, built):
-        for key in ("HERMES_DESKTOP", "HERMES_DASHBOARD_SESSION_TOKEN"):
+        for key in ("BLACKEX_DESKTOP", "BLACKEX_DASHBOARD_SESSION_TOKEN"):
             monkeypatch.delenv(key, raising=False)
         for key, value in env.items():
             monkeypatch.setenv(key, value)
-        monkeypatch.setattr("sys.argv", ["hermes", *argv])
+        monkeypatch.setattr("sys.argv", ["blackex", *argv])
         monkeypatch.setattr(relay_mod, "sessions_mode", lambda: mode)
         monkeypatch.setattr(relay_mod.SessionRelay, "start", lambda self: None, raising=False)
         app = SimpleNamespace(state=SimpleNamespace(**state))
@@ -478,7 +478,7 @@ class TestRouteHook:
 
     @pytest.fixture
     def app(self, monkeypatch):
-        from hermes_cli import web_server as server
+        from blackex_cli import web_server as server
         monkeypatch.setattr(server, "_SESSION_TOKEN", "t" * 43)
         monkeypatch.setattr(server, "_DASHBOARD_EMBEDDED_CHAT_ENABLED", True)
         monkeypatch.setattr(server.app.state, "auth_required", False, raising=False)
@@ -574,7 +574,7 @@ class TestOldShapes:
 
 
 def test_dashboard_sessions_is_a_known_config_key():
-    from hermes_cli.config import _validate_config_key
+    from blackex_cli.config import _validate_config_key
     assert _validate_config_key("dashboard.sessions") == (True, None)
 
 
@@ -601,7 +601,7 @@ class TestAttachOnlyHostsKeepChatting:
 
     @pytest.fixture
     def host(self, monkeypatch):
-        from hermes_cli import gateway_runtime
+        from blackex_cli import gateway_runtime
         verdict = {}
         monkeypatch.setattr(relay_mod, "_SETTLE_S", 0.0)
         monkeypatch.setattr(relay_mod, "attach_only_reason", lambda home=None: "windows_service_session")
@@ -612,7 +612,7 @@ class TestAttachOnlyHostsKeepChatting:
         return verdict
 
     def test_no_gateway_running_takes_the_in_process_path_and_says_so(self, host, tmp_path):
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         host["found"] = GatewayDiscovery("absent")
         relay, calls = relay_mod.SessionRelay(tmp_path), []
         with self._client(relay, calls).websocket_connect("/api/ws") as ws:
@@ -623,8 +623,8 @@ class TestAttachOnlyHostsKeepChatting:
         assert snap["local_sockets"] == 0  # and released once it closed
 
     def test_a_named_profiles_fallback_leaves_the_launch_homes_status_alone(self, host, tmp_path, monkeypatch):
-        from hermes_cli import web_server_profiles
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli import web_server_profiles
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         host["found"] = GatewayDiscovery("absent")
         monkeypatch.setattr(web_server_profiles, "_resolve_profile_dir", lambda name: tmp_path / "profiles" / name)
         relay, calls = relay_mod.SessionRelay(tmp_path), []
@@ -640,7 +640,7 @@ class TestAttachOnlyHostsKeepChatting:
         dict(state="starting"),
     ])
     def test_a_gateway_present_but_unusable_is_refused(self, host, tmp_path, found):
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         host["found"] = GatewayDiscovery(**found)
         relay, calls = relay_mod.SessionRelay(tmp_path), []
         with self._client(relay, calls).websocket_connect("/api/ws") as ws:
@@ -651,8 +651,8 @@ class TestAttachOnlyHostsKeepChatting:
     def test_an_unknown_profile_is_still_refused(self, host, tmp_path, monkeypatch):
         from fastapi import HTTPException
 
-        from hermes_cli import web_server_profiles
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli import web_server_profiles
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         host["found"] = GatewayDiscovery("absent")
 
         def resolve(name):
@@ -686,7 +686,7 @@ class TestHostedRoomsStayWithTheGateway:
 
     @staticmethod
     def _boot(monkeypatch, *, mode: str, attach_only: str | None) -> list[str]:
-        import hermes_cli.web_server as web_server_mod
+        import blackex_cli.web_server as web_server_mod
         from tui_gateway import methods_groups
         started: list[str] = []
         monkeypatch.setattr(web_server_mod, "_warm_gateway_module", lambda: None)
@@ -696,7 +696,7 @@ class TestHostedRoomsStayWithTheGateway:
         monkeypatch.setattr(relay_mod, "sessions_mode", lambda: mode)
         monkeypatch.setattr(relay_mod, "attach_only_reason", lambda home=None: attach_only)
         monkeypatch.setattr(relay_mod.SessionRelay, "start", lambda self: None)
-        for key in ("HERMES_DESKTOP", "HERMES_DASHBOARD_SESSION_TOKEN"):
+        for key in ("BLACKEX_DESKTOP", "BLACKEX_DASHBOARD_SESSION_TOKEN"):
             monkeypatch.delenv(key, raising=False)
         with TestClient(web_server_mod.app, raise_server_exceptions=False):
             pass
@@ -734,7 +734,7 @@ class TestOlderClientsPrompts:
 
     @staticmethod
     def _old_wire():
-        from hermes_cli.web_server_session_relay_prompts import OldPromptWire
+        from blackex_cli.web_server_session_relay_prompts import OldPromptWire
         wire = OldPromptWire()
         wire.mark_old()
         return wire
@@ -780,7 +780,7 @@ class TestOlderClientsPrompts:
                                            "result": {"answers": {"c1": "red"}}})) == (None, None)
 
     def test_an_answer_naming_only_request_id_gets_the_canonical_fields(self):
-        from hermes_cli.web_server_session_relay_prompts import OldPromptWire
+        from blackex_cli.web_server_session_relay_prompts import OldPromptWire
         wire = OldPromptWire()  # any socket: the fields come from the prompt event it saw
         assert wire.to_client(self._approval()) == self._approval()
         sent, _ = wire.to_gateway(json.dumps({"jsonrpc": "2.0", "id": 4, "method": "approval.respond", "params": {
@@ -792,7 +792,7 @@ class TestOlderClientsPrompts:
     def test_an_old_clients_allow_of_a_batched_card_keeps_every_job_it_listed(self, old_shape):
         """An older Desktop/dashboard shows no ticks: its allow keeps every job, said explicitly, or the
         gateway refuses it and the card times out as a deny."""
-        from hermes_cli.web_server_session_relay_prompts import OldPromptWire
+        from blackex_cli.web_server_session_relay_prompts import OldPromptWire
         wire = self._old_wire() if old_shape == "server_request" else OldPromptWire()
         wire.to_client(self._event("approval.request", {
             "kind": "approval", "prompt_id": "p1", "execution_generation": 7, "description": "Schedule 2 jobs",
@@ -805,7 +805,7 @@ class TestOlderClientsPrompts:
                                               "choice": "once", "include": [1, 2]}
 
     def test_a_current_client_gets_every_frame_unchanged(self):
-        from hermes_cli.web_server_session_relay_prompts import OldPromptWire
+        from blackex_cli.web_server_session_relay_prompts import OldPromptWire
         wire = OldPromptWire()
         for frame in (self._approval(), self._clarify(), self._event("clarify.settled", {"prompt_id": "c1"})):
             assert wire.to_client(frame) == frame
@@ -911,8 +911,8 @@ class TestClientDialAnswersBeforeTheClientGivesUp:
     def test_a_gateway_stuck_starting_is_refused_with_its_state_inside_the_budget(self, monkeypatch, tmp_path):
         import asyncio
 
-        from hermes_cli import gateway_runtime
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli import gateway_runtime
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         released = threading.Event()
         timeouts: list[float | None] = []
 
@@ -969,7 +969,7 @@ class TestClientDialAnswersBeforeTheClientGivesUp:
     def test_the_keeper_keeps_the_whole_settle_wait(self, monkeypatch, tmp_path):
         import asyncio
 
-        from hermes_cli.gateway_runtime import GatewayDiscovery
+        from blackex_cli.gateway_runtime import GatewayDiscovery
         settles: list[float | None] = []
 
         def resolve(home, settle_s=None, *, start=True):
@@ -1049,7 +1049,7 @@ class TestDialDisconnectAndPipeLocking:
         events: list[str] = []
 
         class _FakeGw:
-            hermes_api_origin = None
+            blackex_api_origin = None
             close_code = None
             close_reason = None
 
@@ -1110,7 +1110,7 @@ class TestDialDisconnectAndPipeLocking:
         ]
 
         class _FakeGw:
-            hermes_api_origin = None
+            blackex_api_origin = None
             close_code = None
             close_reason = None
 
@@ -1411,7 +1411,7 @@ class TestDialDisconnectAndPipeLocking:
             await asyncio.wait_for(relay._pipe(ws, gw), 2.0)
             return ws, gw
 
-        with caplog.at_level(logging.DEBUG, logger="hermes_cli.web_server"):
+        with caplog.at_level(logging.DEBUG, logger="blackex_cli.web_server"):
             ws, gw = asyncio.run(scenario())
 
         assert ws.closed == []
@@ -1444,7 +1444,7 @@ class TestDialDisconnectAndPipeLocking:
             return msg
 
         class _FakeGw:
-            hermes_api_origin = None
+            blackex_api_origin = None
             close_code = None
             close_reason = None
 
@@ -1594,7 +1594,7 @@ class TestDialDisconnectAndPipeLocking:
             await asyncio.wait_for(pipe, 2.0)
             return ws, gw
 
-        with caplog.at_level(logging.DEBUG, logger="hermes_cli.web_server"):
+        with caplog.at_level(logging.DEBUG, logger="blackex_cli.web_server"):
             ws, gw = asyncio.run(scenario())
 
         assert reply_failed.is_set()

@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from gateway.webapp_listener import _public_url as accepted_public_url
-from hermes_cli import gateway_migrate_backends_plan as plan_mod
-from hermes_cli.web_server_boundary import public_hosts_engage_gate, public_url_hosts
-from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost
+from blackex_cli import gateway_migrate_backends_plan as plan_mod
+from blackex_cli.web_server_boundary import public_hosts_engage_gate, public_url_hosts
+from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost
 
 
 def _write_config(home: Path, body: str) -> None:
@@ -20,7 +20,7 @@ def _host_on(home: Path, *, bind: str = "0.0.0.0", port: int = 9119, supervisor:
     # FakeHost._reaches() does not alias "localhost" to probe_host("localhost") == "127.0.0.1".
     host = FakeHost(home, host="127.0.0.1" if bind == "localhost" else bind, supervisor=supervisor)
     host.argv = [
-        "/venv/bin/python", "-m", "hermes_cli.main", "dashboard", "--no-open",
+        "/venv/bin/python", "-m", "blackex_cli.main", "dashboard", "--no-open",
         "--host", bind, "--port", str(port),
     ]
     return host
@@ -59,7 +59,7 @@ def test_suggested_loopback_url_matches_backend_and_unblocks_migration(
 
 
 def test_secret_source_blocker_does_not_suggest_config_set_on_nix(home):
-    """Nix-managed installs refuse `hermes config set`, so the blocker points at Nix configuration."""
+    """Nix-managed installs refuse `blackex config set`, so the blocker points at Nix configuration."""
     _write_config(home, "secrets:\n  vault:\n    enabled: true\n")
     plan = plan_mod.build_plan(_host_on(home, bind="0.0.0.0", port=9119, supervisor="nix-systemd"))
 
@@ -74,8 +74,8 @@ def test_secret_source_blocker_does_not_suggest_config_set_on_nix(home):
 
 @pytest.mark.parametrize("marker", ["nixos", "home-manager", ""])
 def test_secret_source_blocker_uses_nix_guidance_for_managed_home(home, monkeypatch, marker):
-    """A .managed home (even with a manual backend) refuses `hermes config set`, so point at Nix configuration."""
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
+    """A .managed home (even with a manual backend) refuses `blackex config set`, so point at Nix configuration."""
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
     (home / ".managed").write_text(marker, encoding="utf-8")
     _write_config(home, "secrets:\n  vault:\n    enabled: true\n")
 
@@ -95,7 +95,7 @@ def test_secret_source_blocker_uses_nix_guidance_for_managed_home(home, monkeypa
 
 def test_secret_source_blocker_respects_other_managed_and_opt_out_markers(home, monkeypatch):
     """Non-Nix managed markers also suppress `config set`; explicit opt-out (`false`) keeps `config set`."""
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
     _write_config(home, "secrets:\n  vault:\n    enabled: true\n")
 
     (home / ".managed").write_text("apt", encoding="utf-8")
@@ -141,7 +141,7 @@ def test_secret_source_blocker_keeps_fail_closed_and_url_validation_invariants(h
     assert bare_ip.exit_code() == plan_mod.EXIT_BLOCKED
     assert any("webapp.public_url must be an http:// or https://" in b for b in bare_ip.blockers)
 
-    for valid_url in ("http://mybox.local:9119", "https://hermes.example.com"):
+    for valid_url in ("http://mybox.local:9119", "https://blackex.example.com"):
         _write_config(home, f"secrets:\n  vault:\n    enabled: true\nwebapp:\n  public_url: {valid_url}\n")
         ok = plan_mod.build_plan(_host_on(home, bind="0.0.0.0", port=9119))
         assert ok.exit_code() == plan_mod.EXIT_OK, valid_url

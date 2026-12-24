@@ -8,7 +8,7 @@ from typing import Literal, TypeGuard
 
 import httpx
 
-from hermes_cli.auth_constants import DEFAULT_NOUS_CLIENT_ID, DEFAULT_NOUS_PORTAL_URL
+from blackex_cli.auth_constants import DEFAULT_NOUS_CLIENT_ID, DEFAULT_NOUS_PORTAL_URL
 
 _log = logging.getLogger(__name__)
 
@@ -19,9 +19,9 @@ def valid_experiments(keys: object) -> TypeGuard[list[str]]:
 
 
 def _device_token() -> str | None:
-    from hermes_cli.anon_auth import is_guest_state
-    from hermes_cli.auth import AuthError, get_provider_auth_state, resolve_nous_access_token
-    from hermes_cli.auth_nous import _nous_portal_base_url
+    from blackex_cli.anon_auth import is_guest_state
+    from blackex_cli.auth import AuthError, get_provider_auth_state, resolve_nous_access_token
+    from blackex_cli.auth_nous import _nous_portal_base_url
 
     def current_token() -> str | None:
         state = get_provider_auth_state("nous")

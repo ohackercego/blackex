@@ -1,4 +1,4 @@
-import type { ModelOptionProvider } from '@hermes/shared'
+import type { ModelOptionProvider } from '@blackex/shared'
 import { describe, expect, it } from 'vitest'
 
 import { accountResetMs, modelResetMs, usageWindows } from './provider-limit'

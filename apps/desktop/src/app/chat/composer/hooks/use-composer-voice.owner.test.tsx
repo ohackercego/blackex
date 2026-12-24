@@ -116,7 +116,7 @@ describe('one voice conversation at a time (#140954)', () => {
   })
 
   it('moves voice between windows', async () => {
-    const otherWindow = new BroadcastChannel('hermes:voice-owner')
+    const otherWindow = new BroadcastChannel('blackex:voice-owner')
     const heard: unknown[] = []
     otherWindow.onmessage = ({ data }) => heard.push(data)
     const a = composer('a')
@@ -125,7 +125,7 @@ describe('one voice conversation at a time (#140954)', () => {
     await vi.waitFor(() => expect(heard).toContainEqual({ claim: expect.objectContaining({ conversation: true }) }))
 
     // An earlier click in the other window can arrive after our own claim.
-    const witness = new BroadcastChannel('hermes:voice-owner')
+    const witness = new BroadcastChannel('blackex:voice-owner')
     const delivered = Promise.withResolvers<void>()
     witness.onmessage = () => delivered.resolve()
     otherWindow.postMessage({ claim: { conversation: false, token: 'other-window:1', startedAt: 1 } })

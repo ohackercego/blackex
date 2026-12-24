@@ -10,12 +10,12 @@ import threading
 
 from tests.gateway.fixtures.local_recovery_probe import Model, daemon, rpc, websocket
 from tests.waiting import async_wait_until
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 
 
 def test_restore_refuses_live_authority_without_changing_data(tmp_path):
-    from hermes_cli.backup import create_quick_snapshot
-    from hermes_cli.update_cmd_maint import _restore_state_db_from_snapshot
+    from blackex_cli.backup import create_quick_snapshot
+    from blackex_cli.update_cmd_maint import _restore_state_db_from_snapshot
 
     root = Path(__file__).resolve().parents[2]
     home, user = tmp_path / 'state', tmp_path / 'user'
@@ -33,8 +33,8 @@ def test_restore_refuses_live_authority_without_changing_data(tmp_path):
         'auxiliary': {'title_generation': {'enabled': False}},
         'platform_toolsets': {'cli': []},
     }))
-    env = hermes_child_env(('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED'))
-    env.update(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home), PYTHONPATH=str(root),
+    env = blackex_child_env(('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED'))
+    env.update(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home), PYTHONPATH=str(root),
                OPENAI_API_KEY='loopback-only', OPENAI_BASE_URL=url)
 
     def rows():
@@ -48,7 +48,7 @@ def test_restore_refuses_live_authority_without_changing_data(tmp_path):
             await rpc(ws, 'prompt.submit', session_id=session, input_id='warm', text='WARM')
             await async_wait_until(lambda: dict(rows()).get('warm') == 'terminal', timeout=30, interval=.05,
                                    what='the warm turn to settle')
-            snapshot = create_quick_snapshot(hermes_home=home)
+            snapshot = create_quick_snapshot(blackex_home=home)
             assert snapshot, snapshot
             await rpc(ws, 'prompt.submit', session_id=session, input_id='started', text='BLOCK_STARTED')
             assert await asyncio.to_thread(peer.blocked.wait, 25)
@@ -91,8 +91,8 @@ def test_restore_refuses_live_authority_without_changing_data(tmp_path):
 
 
 def test_corrupt_epoch_refuses_profile_sweep_with_separate_recovery(tmp_path, monkeypatch, capsys):
-    from hermes_cli import backup, update_cmd
-    from hermes_cli.session_recovery import recover_session_database
+    from blackex_cli import backup, update_cmd
+    from blackex_cli.session_recovery import recover_session_database
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -104,19 +104,19 @@ def test_corrupt_epoch_refuses_profile_sweep_with_separate_recovery(tmp_path, mo
         with open_persistence(profile_scope(home=home)) as store:
             seed_session(store, 'retained', 'cli')
             seed_messages(store, 'retained', {'role': 'user', 'content': 'snapshot transcript'})
-        snapshot = backup.create_quick_snapshot(hermes_home=home)
+        snapshot = backup.create_quick_snapshot(blackex_home=home)
         snapshots[home] = home / 'state-snapshots' / snapshot / 'state.db'
         (home / 'state.db').write_bytes(b'unreadable canonical runtime epoch')
         originals[home] = (home / 'state.db').read_bytes(), snapshots[home].read_bytes()
-    monkeypatch.setattr(update_cmd, 'get_hermes_home', lambda: homes[0])
+    monkeypatch.setattr(update_cmd, 'get_blackex_home', lambda: homes[0])
     monkeypatch.setattr(backup, '_sibling_profile_homes', lambda home, *, strict=False: [('work', homes[1])])
-    monkeypatch.setattr('hermes_cli.update_cmd_config._LAST_SIBLING_SNAPSHOTS', {'work': snapshots[homes[1]].parent.name})
+    monkeypatch.setattr('blackex_cli.update_cmd_config._LAST_SIBLING_SNAPSHOTS', {'work': snapshots[homes[1]].parent.name})
     update_cmd._verify_and_restore_state_dbs_post_update(snapshots[homes[0]].parent.name)
     output = capsys.readouterr().out
     for home in homes:
         assert ((home / 'state.db').read_bytes(), snapshots[home].read_bytes()) == originals[home]
     assert 'Auto-restored' not in output
-    assert 'separate' in output and 'hermes sessions recover' in output
+    assert 'separate' in output and 'blackex sessions recover' in output
     assert 'restored copy also failed integrity' not in output
     for home in homes:
         report = recover_session_database(snapshots[home], home / 'recovered.db')
@@ -130,8 +130,8 @@ def test_update_restore_excludes_startup_until_publication(tmp_path, monkeypatch
     import subprocess
     import sys
     from gateway.runtime_ownership import ProfileOwnership
-    from hermes_cli import backup
-    from hermes_cli.update_cmd_maint import _restore_state_db_from_snapshot
+    from blackex_cli import backup
+    from blackex_cli.update_cmd_maint import _restore_state_db_from_snapshot
 
     home = tmp_path / 'state'
     home.mkdir()
@@ -166,8 +166,8 @@ def test_update_restore_excludes_startup_until_publication(tmp_path, monkeypatch
     try:
         assert arrived.wait(20)
         root = Path(__file__).resolve().parents[2]
-        env = hermes_child_env(('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED'))
-        env.update(HOME=str(tmp_path / 'user'), HERMES_HOME=str(home), PYTHONPATH=str(root))
+        env = blackex_child_env(('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED'))
+        env.update(HOME=str(tmp_path / 'user'), BLACKEX_HOME=str(home), PYTHONPATH=str(root))
         contender = subprocess.run([sys.executable, '-c',
             "import logging, runpy; logging.basicConfig(level=logging.INFO); runpy.run_module('gateway.run', run_name='__main__')"],
             cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True,

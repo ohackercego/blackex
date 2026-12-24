@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from starlette.datastructures import Headers, QueryParams
 
-from hermes_cli.dashboard_auth import native_http
+from blackex_cli.dashboard_auth import native_http
 
 
 def _request(method, path, query=''):
@@ -28,8 +28,8 @@ def root(tmp_path, monkeypatch):
     root = tmp_path / 'root'
     for name in ('active', 'import', 'sessions', 'beta'):
         (root / 'profiles' / name).mkdir(parents=True)
-    monkeypatch.setenv('HERMES_HOME', str(root))
-    from hermes_cli import web_server_profiles
+    monkeypatch.setenv('BLACKEX_HOME', str(root))
+    from blackex_cli import web_server_profiles
     # The profile registry's own name -> dir mapping (validation + existence), rooted here.
     monkeypatch.setattr(web_server_profiles, '_resolve_profile_dir',
                         lambda name: root / 'profiles' / name if name != 'default' else root)
@@ -71,7 +71,7 @@ def test_registry_scope_fails_closed_when_the_launch_home_is_unknown(root):
 
 
 def test_launch_home_guard_compares_home_keys_not_raw_paths(root, tmp_path):
-    # A launch home reached through a symlink is still the launch home (hermes_home_key, as
+    # A launch home reached through a symlink is still the launch home (blackex_home_key, as
     # SessionAuthorities keys it), so deleting it stays refused.
     link = tmp_path / 'link'
     link.symlink_to(root / 'profiles' / 'beta')

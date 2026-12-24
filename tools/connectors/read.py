@@ -27,7 +27,7 @@ MCP_PREFIX = "mcp:"
 READ_TIMEOUT_SECONDS = 90.0
 # Connect plus call; the rest of the read's budget is for loading config and closing the server.
 _MCP_TIMEOUT_SECONDS = 60.0
-_SIGN_IN = "Run `hermes auth upgrade` to sign in."
+_SIGN_IN = "Run `blackex auth upgrade` to sign in."
 
 
 class ConnectorReadError(Exception):
@@ -98,8 +98,8 @@ def _read_hosted(connector: str, tool: str, arguments: dict[str, Any], expired: 
         raise ConnectorReadError("CONNECTOR_OFF_FOR_AGENT", f"{connector} is turned off for this agent.")
     try:
         if guest_identity_pending():
-            raise ConnectorReadError("SETUP_REQUIRED", "Run `hermes connectors list` to set up guest access "
-                                                       "or `hermes auth upgrade` to sign in.", sign_in=True)
+            raise ConnectorReadError("SETUP_REQUIRED", "Run `blackex connectors list` to set up guest access "
+                                                       "or `blackex auth upgrade` to sign in.", sign_in=True)
         portal = PortalConnectorClient()
         portal.require_authentication()
         if not connectors_available():
@@ -118,7 +118,7 @@ def _read_hosted(connector: str, tool: str, arguments: dict[str, Any], expired: 
     if error := result.get("error"):
         if error["code"] in ("CONNECTION_REQUIRED", "CONNECTION_EXPIRED"):
             again = " --reconnect" if error["code"] == "CONNECTION_EXPIRED" else ""
-            raise ConnectorReadError(error["code"], f"Run `hermes connectors connect {connector}{again}` to sign in "
+            raise ConnectorReadError(error["code"], f"Run `blackex connectors connect {connector}{again}` to sign in "
                                                     f"to {connector}.", sign_in=True)
         raise ConnectorReadError(error["code"], error["message"], details=error.get("details"))
     # Kept beside the data: whoever hands it to a model must honour data_use and untrusted.
@@ -133,8 +133,8 @@ def _read_hosted(connector: str, tool: str, arguments: dict[str, Any], expired: 
 
 def _read_mcp(name: str, tool: str, arguments: dict[str, Any], expired: threading.Event) -> dict[str, Any]:
     """Connects to the configured server for this one call. Sampling (a model call) and elicitation (a
-    prompt) are off, and so is browser sign-in; a call Hermes would have to ask about is refused."""
-    from hermes_cli.profiles_run_elsewhere import run_elsewhere_refusal  # health: allow PLC0415 -- MCP reads only
+    prompt) are off, and so is browser sign-in; a call Blackex would have to ask about is refused."""
+    from blackex_cli.profiles_run_elsewhere import run_elsewhere_refusal  # health: allow PLC0415 -- MCP reads only
     from tools.mcp import errors, handlers, manager, models, policy, runtime, transport  # health: allow PLC0415 -- MCP reads only
     from tools.mcp.auth import suppress_interactive_oauth  # health: allow PLC0415 -- MCP reads only
 
@@ -196,7 +196,7 @@ def _read_mcp(name: str, tool: str, arguments: dict[str, Any], expired: threadin
             errors._is_auth_error(node) or isinstance(node, errors.McpCredentialsRejectedError)
             for node in errors._iter_exception_nodes(exc)
         ):
-            raise ConnectorReadError("SIGN_IN_REQUIRED", f"MCP server {name} refused the sign-in. Run `hermes mcp "
+            raise ConnectorReadError("SIGN_IN_REQUIRED", f"MCP server {name} refused the sign-in. Run `blackex mcp "
                                                          f"login {name}` or update its credentials.", sign_in=True) from exc
         if isinstance(exc, TimeoutError):
             raise ConnectorReadError("TIMEOUT", f"MCP server {name} did not answer in time.") from exc

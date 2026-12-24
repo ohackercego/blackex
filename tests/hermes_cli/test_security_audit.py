@@ -1,4 +1,4 @@
-"""Unit tests for hermes_cli.security_audit — parsers + OSV plumbing.
+"""Unit tests for blackex_cli.security_audit — parsers + OSV plumbing.
 
 These never hit the live OSV API; HTTP is monkeypatched. The live-call path
 is exercised in the E2E test embedded in PR validation, not here.
@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 
-from hermes_cli import security_audit as sa
+from blackex_cli import security_audit as sa
 
 
 # ─── Parsers ──────────────────────────────────────────────────────────────────
@@ -100,12 +100,12 @@ class TestSeverityExtraction:
 
 
 class TestVenvDiscovery:
-    """Regression: source/PM installs carry hermes-agent 0.0.0, which matches every advisory."""
+    """Regression: source/PM installs carry blackex 0.0.0, which matches every advisory."""
 
     def _versions(self, monkeypatch, base_version):
-        from hermes_cli import version_info
+        from blackex_cli import version_info
 
-        dists = [SimpleNamespace(metadata={"Name": n}, version="0.0.0") for n in ("hermes_agent", "requests")]
+        dists = [SimpleNamespace(metadata={"Name": n}, version="0.0.0") for n in ("blackex_agent", "requests")]
         monkeypatch.setattr("importlib.metadata.distributions", lambda: dists)
         info = version_info.VersionInfo(
             base_version=base_version, derived_version=base_version, distance=None, commit="abc", branch=None, source="build"
@@ -115,7 +115,7 @@ class TestVenvDiscovery:
 
     def test_placeholder_agent_version_resolves_to_running_release(self, monkeypatch):
         versions = self._versions(monkeypatch, "0.21.5")
-        assert versions["hermes_agent"] == "0.21.5"
+        assert versions["blackex_agent"] == "0.21.5"
         assert versions["requests"] == "0.0.0"  # only the agent's own placeholder is rewritten
 
     def test_unknown_release_skips_placeholder(self, monkeypatch):
@@ -144,7 +144,7 @@ class TestRunAudit:
         with patch.object(sa, "_osv_query_batch", side_effect=fake_batch), \
              patch.object(sa, "_osv_fetch_details", side_effect=fake_details):
             findings = sa.run_audit(
-                skip_venv=True, skip_plugins=False, skip_mcp=True, hermes_home=tmp_path
+                skip_venv=True, skip_plugins=False, skip_mcp=True, blackex_home=tmp_path
             )
         assert len(findings) == 2
         # CRITICAL must come first
@@ -174,14 +174,14 @@ class TestExitCodes:
 
 
     def test_unknown_fail_on_value_exits_two(self, tmp_path: Path, monkeypatch, capsys):
-        monkeypatch.setattr(sa, "get_hermes_home", lambda: str(tmp_path))
+        monkeypatch.setattr(sa, "get_blackex_home", lambda: str(tmp_path))
         code = sa.cmd_security_audit(self._build_args(fail_on="garbage"))
         assert code == 2
         err = capsys.readouterr().err
         assert "fail-on" in err.lower()
 
     def test_json_output_shape(self, tmp_path: Path, monkeypatch, capsys):
-        monkeypatch.setattr(sa, "get_hermes_home", lambda: str(tmp_path))
+        monkeypatch.setattr(sa, "get_blackex_home", lambda: str(tmp_path))
         fake_comp = sa.Component(
             name="pkg", version="1.0", ecosystem="PyPI", source="venv"
         )

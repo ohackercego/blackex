@@ -25,7 +25,7 @@ The fix flushes ``_session_messages`` to the session DB in
 finish gracefully re-flush nothing.
 
 The test drives a real ``AIAgent`` flush against a real store in a temp
-``HERMES_HOME`` and reads the turn back from the store.
+``BLACKEX_HOME`` and reads the turn back from the store.
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ class TestShutdownTranscriptSurvivesResumeE2E:
         in-flight turn is readable back through SessionStore.load_transcript —
         the exact path the resume logic reads on the next message."""
         # Isolated state.db.
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
 
         from run_agent import AIAgent
 

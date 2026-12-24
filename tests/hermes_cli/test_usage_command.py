@@ -1,6 +1,6 @@
-"""``hermes usage`` — the non-interactive /usage surface (issue #33094).
+"""``blackex usage`` — the non-interactive /usage surface (issue #33094).
 
-Drives the real ``hermes`` argparse entrypoint; only the network fetch is replaced with a snapshot
+Drives the real ``blackex`` argparse entrypoint; only the network fetch is replaced with a snapshot
 (``agent.account_usage.fetch_account_usage`` is what ``cmd_usage`` reads at call time).
 """
 
@@ -10,7 +10,7 @@ from datetime import datetime, timezone, UTC
 from unittest.mock import patch
 
 from agent.account_usage import AccountUsageSnapshot, AccountUsageWindow
-from hermes_cli import main as hermes_main
+from blackex_cli import main as blackex_main
 
 _SNAPSHOT = AccountUsageSnapshot(
     provider="openai-codex", source="usage_api", fetched_at=datetime(2026, 9, 19, 12, 0, tzinfo=UTC),
@@ -24,17 +24,17 @@ _SNAPSHOT = AccountUsageSnapshot(
 
 
 def _run(argv, fetch):
-    with patch.object(hermes_main, "_plugin_cli_discovery_needed", return_value=False), \
+    with patch.object(blackex_main, "_plugin_cli_discovery_needed", return_value=False), \
          patch("agent.account_usage.fetch_account_usage", fetch), \
-         patch.object(sys, "argv", ["hermes", *argv]):
+         patch.object(sys, "argv", ["blackex", *argv]):
         try:
-            hermes_main.main()
+            blackex_main.main()
         except SystemExit as exc:
             return int(exc.code or 0)
     return 0
 
 
-def test_hermes_usage_json_is_one_stable_document(capsys):
+def test_blackex_usage_json_is_one_stable_document(capsys):
     calls = []
 
     def fetch(provider, **kwargs):
@@ -55,7 +55,7 @@ def test_hermes_usage_json_is_one_stable_document(capsys):
     assert set(doc) == {"provider", "source", "title", "plan", "fetched_at", "windows", "details", "unavailable_reason"}
 
 
-def test_hermes_usage_without_credential_exits_nonzero_with_one_stderr_line(capsys):
+def test_blackex_usage_without_credential_exits_nonzero_with_one_stderr_line(capsys):
     # fetch_account_usage returns None when no credential resolves (or the fetch fails) — script-friendly failure.
     assert _run(["usage", "--json", "--provider", "openai-codex"], lambda provider, **kw: None) == 1
     out, err = capsys.readouterr()
@@ -63,7 +63,7 @@ def test_hermes_usage_without_credential_exits_nonzero_with_one_stderr_line(caps
     assert err.count("\n") == 1 and "openai-codex" in err
 
 
-def test_hermes_usage_names_and_logs_the_http_status_of_a_rejected_fetch(capsys, caplog, monkeypatch):
+def test_blackex_usage_names_and_logs_the_http_status_of_a_rejected_fetch(capsys, caplog, monkeypatch):
     # #154150: a 401 is no longer indistinguishable from a missing credential, and it is logged.
     import httpx
 
@@ -75,11 +75,11 @@ def test_hermes_usage_names_and_logs_the_http_status_of_a_rejected_fetch(capsys,
         raise httpx.HTTPStatusError("401", request=request, response=httpx.Response(401, request=request))
 
     monkeypatch.setitem(account_usage._USAGE_FETCHERS, "anthropic", rejected)
-    with patch.object(hermes_main, "_plugin_cli_discovery_needed", return_value=False), \
-         patch.object(sys, "argv", ["hermes", "usage", "--json", "--provider", "anthropic"]), \
+    with patch.object(blackex_main, "_plugin_cli_discovery_needed", return_value=False), \
+         patch.object(sys, "argv", ["blackex", "usage", "--json", "--provider", "anthropic"]), \
          caplog.at_level("WARNING", logger="agent.account_usage"):
         try:
-            hermes_main.main()
+            blackex_main.main()
             code = 0
         except SystemExit as exc:
             code = int(exc.code or 0)
@@ -89,7 +89,7 @@ def test_hermes_usage_names_and_logs_the_http_status_of_a_rejected_fetch(capsys,
     assert any("HTTP 401" in record.getMessage() for record in caplog.records)
 
 
-def test_hermes_usage_names_an_exhausted_codex_pool_not_a_missing_credential(tmp_path, capsys, caplog, monkeypatch):
+def test_blackex_usage_names_an_exhausted_codex_pool_not_a_missing_credential(tmp_path, capsys, caplog, monkeypatch):
     # A configured row in a usage-limit cooldown is "unavailable", never "no credential", and an
     # expected cooldown is not logged as a WARNING on every background refresh.
     import base64
@@ -98,19 +98,19 @@ def test_hermes_usage_names_an_exhausted_codex_pool_not_a_missing_credential(tmp
     def _b64(payload):
         return base64.urlsafe_b64encode(json.dumps(payload).encode()).rstrip(b"=").decode()
 
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
     (home / "auth.json").write_text(json.dumps({"version": 1, "credential_pool": {"openai-codex": [{
         "id": "e0", "label": "device_code", "auth_type": "oauth", "source": "device_code", "priority": 0,
         "access_token": f"{_b64({'alg': 'none'})}.{_b64({'exp': int(time.time()) + 86400})}.sig",
         "refresh_token": "r", "last_status": "exhausted", "last_error_code": 429,
         "last_error_reason": "usage_limit_reached", "last_error_reset_at": time.time() + 3 * 86400}]}}))
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "no-codex-cli"))
-    with patch.object(hermes_main, "_plugin_cli_discovery_needed", return_value=False), \
-         patch.object(sys, "argv", ["hermes", "usage", "--provider", "openai-codex"]):
+    with patch.object(blackex_main, "_plugin_cli_discovery_needed", return_value=False), \
+         patch.object(sys, "argv", ["blackex", "usage", "--provider", "openai-codex"]):
         try:
-            hermes_main.main()
+            blackex_main.main()
             code = 0
         except SystemExit as exc:
             code = int(exc.code or 0)

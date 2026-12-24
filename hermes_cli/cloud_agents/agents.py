@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from hermes_cli.cloud_agents import accounts, machines, passes, portal
-from hermes_cli.cloud_agents.portal import CloudAgentsError
-from hermes_cli.cloud_agents.self_id import SelfIdentity, own_identity
+from blackex_cli.cloud_agents import accounts, machines, passes, portal
+from blackex_cli.cloud_agents.portal import CloudAgentsError
+from blackex_cli.cloud_agents.self_id import SelfIdentity, own_identity
 
 
 def discover(org: Optional[str] = None, account: Optional[str] = None) -> dict[str, Any]:
@@ -43,6 +43,6 @@ def mint_agent_token(agent_id: str, account: Optional[str] = None, rejected: str
                      actor_token: str = "") -> dict[str, Any]:
     """The machine pass through the relay's cache (:func:`passes.machine_pass`): repeat calls reuse
     one pass until ~60 s before it expires; *rejected* (a pass the machine refused) is re-minted.
-    *actor_token*: the viewer it is minted for, on a Hermes Cloud machine (:func:`passes.actor_of`)."""
+    *actor_token*: the viewer it is minted for, on a Blackex Cloud machine (:func:`passes.actor_of`)."""
     owner, session = accounts.session_for(account)
     return passes.machine_pass(owner, session, agent_id, rejected, actor_token)

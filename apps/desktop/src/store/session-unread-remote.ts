@@ -22,7 +22,7 @@
 import { atom } from 'nanostores'
 
 import { getApiRequestConnection } from '@/api/client'
-import { type SessionInfo, setSessionUnreadRemote } from '@/hermes'
+import { type SessionInfo, setSessionUnreadRemote } from '@/blackex'
 
 import { nextDeltaFenceTick } from './delta-refresh-watermarks'
 import { ownerLookupSessionRows, setCronSessions, setMessagingSessions, setSessions } from './session'

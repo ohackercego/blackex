@@ -1,7 +1,7 @@
 /**
  * Which gateways a Desktop-driven group chat's mirror may live on.
  *
- * The `hermes-bots-groups` ui_meta mirror is a display copy for gateway
+ * The `blackex-bots-groups` ui_meta mirror is a display copy for gateway
  * clients (mobile, other Desktops). A room belongs on a gateway only when
  * that gateway runs one of the room's members: copying it anywhere else
  * hands a private room to whoever else connects there (a team's shared

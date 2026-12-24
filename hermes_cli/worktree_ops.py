@@ -1,4 +1,4 @@
-"""Git worktree isolation for ``hermes -w`` sessions: create, classify, prune.
+"""Git worktree isolation for ``blackex -w`` sessions: create, classify, prune.
 
 Every git call goes through ``_git``/``_git_out``/``_git_quiet`` (UTF-8 text, captured,
 bounded timeout). Classification helpers fail SAFE toward "preserve". ``cli`` re-exports
@@ -18,21 +18,21 @@ import uuid
 from pathlib import Path
 from typing import Dict, Optional
 
-from hermes_cli._subprocess_compat import (
+from blackex_cli._subprocess_compat import (
     UPLOAD_PACK_ARGS,
     supports_no_lazy_fetch,
     _git_argv0_unusable,
     noninteractive_git_env,
     workspace_git,
 )
-from hermes_cli.git_commit_graph import (
+from blackex_cli.git_commit_graph import (
     claim_commit_graph_refresh,
     claim_maintenance_slot,
     common_git_dir,
     refresh_commit_graph,
     run_bounded_git,
 )
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 from utils import atomic_json_write
 
 logger = logging.getLogger("cli")
@@ -132,11 +132,11 @@ def _cleanup_failed_worktree_add(repo_root: str, wt_path: Path, branch_name: str
 
 _PACK_SPRAWL_THRESHOLD = 15
 _REPACK_TIMEOUT = 1800
-# One repack attempt per clone per interval, box-wide. Every ``hermes -w`` launch on a shared clone
+# One repack attempt per clone per interval, box-wide. Every ``blackex -w`` launch on a shared clone
 # used to start its own ``git repack -a`` of the whole store; on a multi-agent box that stacked 50+
 # concurrent multi-GB repacks (each too slow under the others to ever finish inside the timeout).
 _REPACK_MIN_INTERVAL = 6 * 3600
-_REPACK_LOCK = "hermes-repack.lock"
+_REPACK_LOCK = "blackex-repack.lock"
 
 
 def _claim_repack_slot(git_dir: Path) -> bool:
@@ -163,7 +163,7 @@ def _maintain_pack_health(repo_root: str) -> None:
             return
         packs = len(list(pack_dir.glob("*.pack")))
         if packs >= _PACK_SPRAWL_THRESHOLD and _claim_repack_slot(git_dir):
-            from hermes_cli.gitlock import clear_stale_tmp_packs
+            from blackex_cli.gitlock import clear_stale_tmp_packs
             clear_stale_tmp_packs(git_dir)
             logger.info("git pack sprawl (%d packs) — repacking in background", packs)
             _run_bounded_repack(repo_root)
@@ -186,7 +186,7 @@ def _resolve_worktree_base(repo_root: str, fetch_timeout: float = 5,
     *freshness_window* s, capped at *fetch_timeout*, and never retried: on failure the cached
     remote-tracking ref is used (the pre-push stale-base gate backstops genuine staleness).
     """
-    from hermes_cli.update_cmd_check import tracking_refspec
+    from blackex_cli.update_cmd_check import tracking_refspec
 
     # A fetch updates refs, which runs the repository's configured hooks: discover them first.
     git, env = workspace_git(repo_root) or (None, None)
@@ -353,7 +353,7 @@ def _worktree_add(repo_root: str, wt_path: Path, branch_name: str, base_ref: str
 
     Every failed attempt is swept with ``_cleanup_failed_worktree_add`` so the retry is not poisoned.
     """
-    from hermes_cli._subprocess_compat import workspace_git_requirement
+    from blackex_cli._subprocess_compat import workspace_git_requirement
 
     # The checkout runs repo-named smudge filters too; refuse when they cannot be neutralized.
     git, env = workspace_git(repo_root, worktree_add=True) or (None, None)
@@ -400,10 +400,10 @@ def _record_branch_owner(repo_root: str, branch_name: str) -> None:
     """
     from gateway.session_context import get_session_env
 
-    session_id = get_session_env("HERMES_SESSION_ID").strip()
+    session_id = get_session_env("BLACKEX_SESSION_ID").strip()
     if not session_id:
         return
-    for key, value in (("hermes-session", session_id), ("hermes-home", str(get_hermes_home()))):
+    for key, value in (("blackex-session", session_id), ("blackex-home", str(get_blackex_home()))):
         _git_quiet(["config", f"branch.{branch_name}.{key}", value], repo_root,
                    log="Failed to record the owning session on the branch")
 
@@ -413,7 +413,7 @@ def _setup_worktree(repo_root: str | None = None, sync_base: bool = True,
     """Create an isolated git worktree -> ``{path, branch, repo_root, base}``, or None on failure.
 
     *sync_base* branches from the fetched remote tip (``_resolve_worktree_base``), else local
-    HEAD. *name* replaces the random ``hermes-<id>``; named trees lack the ``hermes-`` prefix so
+    HEAD. *name* replaces the random ``blackex-<id>``; named trees lack the ``blackex-`` prefix so
     the pruner ages them on its slower schedule. *retain_db* (``-w``, ``--tui -w``) records the tree
     for resume and names the profile store in the lock. A ``--tui -w`` tree outlives its launcher
     while a session there can resume in it; a classic ``-w`` row's cwd is the repo root, so its
@@ -424,12 +424,12 @@ def _setup_worktree(repo_root: str | None = None, sync_base: bool = True,
     repo_root = repo_root or _git_repo_root()
     if not repo_root:
         _cprint("\033[31m✗ --worktree requires being inside a git repository.\033[0m")
-        print("  cd into your project repo first, then run hermes -w")
+        print("  cd into your project repo first, then run blackex -w")
         return None
 
     wt_name = ((name and re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-._")[:40])
-               or f"hermes-{uuid.uuid4().hex[:8]}")
-    branch_name = f"hermes/{wt_name}"
+               or f"blackex-{uuid.uuid4().hex[:8]}")
+    branch_name = f"blackex/{wt_name}"
 
     worktrees_dir = Path(repo_root) / ".worktrees"
     worktrees_dir.mkdir(parents=True, exist_ok=True)
@@ -458,16 +458,16 @@ def _setup_worktree(repo_root: str | None = None, sync_base: bool = True,
 
     # Lock so other processes (and `git worktree remove`) see it is in use; fail-soft.
     try:
-        reason = f"hermes pid={os.getpid()}" + (f" db={retain_db}" if retain_db is not None else "")
+        reason = f"blackex pid={os.getpid()}" + (f" db={retain_db}" if retain_db is not None else "")
         _git(["worktree", "lock", "--reason", reason, str(wt_path)], repo_root)
         logger.debug("Worktree locked: %s (pid=%s)", wt_path, os.getpid())
     except Exception as e:
         logger.debug("git worktree lock failed (non-fatal): %s", e)
 
-    from hermes_cli.worktree_registry import record_worktree_repo
+    from blackex_cli.worktree_registry import record_worktree_repo
     record_worktree_repo(repo_root)
     if retain_db is not None:  # a -w tree: a resume may recreate it once quit removed it (N8)
-        from hermes_cli.tui_worktree_resume import record_tui_worktree
+        from blackex_cli.tui_worktree_resume import record_tui_worktree
         record_tui_worktree({"path": str(wt_path), "branch": branch_name, "repo_root": repo_root})
     _cprint(f"\033[32m✓ Worktree created:\033[0m {wt_path}")
     print(f"  Branch: {branch_name}")
@@ -574,7 +574,7 @@ def _worktree_is_dirty(worktree_path: str, repo_root, timeout: int = 10) -> bool
             return True
         entries = [e for e in result.stdout.split("\0") if e]
         if not entries:
-            from hermes_cli.worktree_retention import hidden_index_edits
+            from blackex_cli.worktree_retention import hidden_index_edits
             return bool(hidden_index_edits(worktree_path))
         if any(not e.startswith("?? ") for e in entries):
             return True
@@ -629,7 +629,7 @@ def _deepen_shallow_repo(repo_root: str, timeout: int = 600) -> bool:
             # The filtered attempt makes the clone partial (git writes the config before fetching,
             # so even when it fails); its old packs need the marker or git 2.53+ crashes every
             # later fetch (#124272). Markers are inert in a clone without a promisor remote.
-            from hermes_cli.gitlock import mark_unmarked_packs_promisor
+            from blackex_cli.gitlock import mark_unmarked_packs_promisor
             mark_unmarked_packs_promisor(Path(repo_root))
     except Exception as e:
         logger.debug("Deepening shallow repo failed (non-fatal): %s", e)
@@ -647,7 +647,7 @@ _WORKTREE_MERGE_CACHE_MAX = 1000
 
 def _worktree_merge_cache_path() -> Path:
     """Path of the patch-equivalence verdict cache (profile-aware)."""
-    return get_hermes_home() / "cache" / "worktree_merge_verdicts.json"
+    return get_blackex_home() / "cache" / "worktree_merge_verdicts.json"
 
 
 def _load_worktree_merge_cache() -> dict[str, bool]:
@@ -808,11 +808,11 @@ def _worktree_branch_pushed_exact(
         return False
 
 
-# ``hermes pid=<pid>`` (``/worktree new``), ``hermes pid=<pid> db=<state.db>`` (``-w`` / ``--tui -w`` launch)
-# and ``hermes session=<id> db=<state.db>`` (re-lock when the TUI exits). Read raw from the admin
+# ``blackex pid=<pid>`` (``/worktree new``), ``blackex pid=<pid> db=<state.db>`` (``-w`` / ``--tui -w`` launch)
+# and ``blackex session=<id> db=<state.db>`` (re-lock when the TUI exits). Read raw from the admin
 # dir: plain ``list --porcelain`` C-quotes a reason holding a backslash, a quote, a control or a
 # non-ASCII byte (every Windows path), and the ``db=`` path would never parse.
-_HERMES_LOCK_RE = re.compile(r"hermes (?:pid=(\d+)|session=\S+)(?: db=(.+))?", re.DOTALL)
+_BLACKEX_LOCK_RE = re.compile(r"blackex (?:pid=(\d+)|session=\S+)(?: db=(.+))?", re.DOTALL)
 
 
 def _retain_worktree_for_session(repo_root: str, worktree_path: str, session_id: str, db_path) -> bool:
@@ -824,7 +824,7 @@ def _retain_worktree_for_session(repo_root: str, worktree_path: str, session_id:
     """
     _git_quiet(["worktree", "unlock", worktree_path], repo_root, log="worktree unlock before retain failed")
     try:
-        result = _git(["worktree", "lock", "--reason", f"hermes session={session_id} db={db_path}",
+        result = _git(["worktree", "lock", "--reason", f"blackex session={session_id} db={db_path}",
                        worktree_path], repo_root)
     except (OSError, subprocess.SubprocessError) as exc:
         logger.debug("worktree retain lock failed for %s: %s", worktree_path, exc)
@@ -849,7 +849,7 @@ def _retention_store() -> Path:
     """What a ``-w`` tree's lock names as its sessions' store: the store's file, or the profile home of a store
     without one (both open as a reader)."""
     from persistence_assembly import profile_scope, store_location
-    scope = profile_scope(home=get_hermes_home())
+    scope = profile_scope(home=get_blackex_home())
     return store_location(scope) or scope.profile_dir
 
 
@@ -956,15 +956,15 @@ def _worktree_lock_reason(repo_root: str, worktree_path: str, timeout: int):
 
 def _worktree_lock_is_live(repo_root: str, worktree_path: str, timeout: int = 10):
     """Lock state: ``"live"`` (owning pid runs / a resumable session works in the tree),
-    ``"dead"`` (pid and sessions gone / non-hermes reason), None (unlocked).
+    ``"dead"`` (pid and sessions gone / non-blackex reason), None (unlocked).
 
-    A Hermes tree locks with reason ``hermes pid=<pid>``; ``worktree remove --force`` refuses
+    A Blackex tree locks with reason ``blackex pid=<pid>``; ``worktree remove --force`` refuses
     locked trees, so a crashed session's lock would keep its tree forever. A ``-w`` tree
     also names its profile's ``state.db`` from creation, so a ``--tui -w`` launcher killed with
     its terminal (SIGHUP skips the exit re-lock) still keeps the tree while a resumable session's
     row cwd is inside it. A classic ``-w`` row's cwd is the repo root: its tree is only recorded,
     and a reaped clean one is recreated on resume. Fails SAFE toward "live", including a
-    ``hermes`` reason this version cannot parse.
+    ``blackex`` reason this version cannot parse.
     """
     try:
         found, reason = _worktree_lock_reason(repo_root, worktree_path, timeout)
@@ -972,10 +972,10 @@ def _worktree_lock_is_live(repo_root: str, worktree_path: str, timeout: int = 10
         return "live"
     if not found or reason is None:
         return None
-    if not reason.startswith("hermes "):
+    if not reason.startswith("blackex "):
         # A foreign lock here is a leftover; the age/dirty/unpushed gates already passed.
         return "dead"
-    lock = _HERMES_LOCK_RE.fullmatch(reason)
+    lock = _BLACKEX_LOCK_RE.fullmatch(reason)
     if lock is None:
         return "live"
     pid, db_path = lock.groups()
@@ -993,13 +993,13 @@ def _worktree_lock_is_live(repo_root: str, worktree_path: str, timeout: int = 10
     return "dead" if pid is not None else "live"  # a session lock without its store: unverifiable
 
 
-# Trees Hermes names itself (``hermes -w`` sessions, subagent isolation) age on the base tier.
-_AUTO_TREE_PREFIXES = ("hermes-", "subagent-")
+# Trees Blackex names itself (``blackex -w`` sessions, subagent isolation) age on the base tier.
+_AUTO_TREE_PREFIXES = ("blackex-", "subagent-")
 
 
 def prune_tier_hours(name: str, max_age_hours: float) -> float:
-    """Idle hours before a tree may be reclaimed: *max_age_hours* for Hermes-made trees
-    (``hermes-*``, ``subagent-*``), 3x for deliberately named ones."""
+    """Idle hours before a tree may be reclaimed: *max_age_hours* for Blackex-made trees
+    (``blackex-*``, ``subagent-*``), 3x for deliberately named ones."""
     return max_age_hours if name.startswith(_AUTO_TREE_PREFIXES) else max_age_hours * 3
 
 
@@ -1017,7 +1017,7 @@ def resumable_pins() -> dict:
 def _prune_candidates(worktrees_dir: Path, max_age_hours: int, now: float, pins: Optional[dict] = None) -> list:
     """Phase 1, stat-only age filter -> ``[(entry, mtime, force)]`` for trees past their soft cutoff.
 
-    Kanban trees (``t_<hex>``) belong to the kanban gc. Hermes-made trees age on *max_age_hours*,
+    Kanban trees (``t_<hex>``) belong to the kanban gc. Blackex-made trees age on *max_age_hours*,
     deliberately named trees at 3x (``prune_tier_hours``); *force* marks the hard (3x) tier. A tree a
     resumable subagent pins (*pins*, default ``resumable_pins()``) is never a candidate while the pin lasts.
     """
@@ -1085,7 +1085,7 @@ def _classify_prune_candidates(repo_root: str, candidates: list) -> list:
                 return (entry, mtime, force, "unpushed", None)
             keep_branch = not merged
 
-        # Live lock = running hermes; a dead lock is unlocked in phase 3.
+        # Live lock = running blackex; a dead lock is unlocked in phase 3.
         lock_state = _worktree_lock_is_live(repo_root, str(entry), timeout=5)
         if lock_state == "live":
             return (entry, mtime, force, "locked-live", None)
@@ -1096,7 +1096,7 @@ def _classify_prune_candidates(repo_root: str, candidates: list) -> list:
     try:
         if workers > 1:
             with concurrent.futures.ThreadPoolExecutor(
-                max_workers=workers, thread_name_prefix="hermes-wt-prune"
+                max_workers=workers, thread_name_prefix="blackex-wt-prune"
             ) as pool:
                 verdicts = list(pool.map(_classify, candidates))
         else:
@@ -1118,7 +1118,7 @@ def removal_blocked(path: str) -> Optional[tuple[str, str]]:
     """``(keep-action, reason)`` when deleting the clean tree at *path* would lose something no
     branch holds (``worktree_retention.removal_blocker``: a checked-out submodule, an embedded
     repository, a per-worktree ref); unverifiable counts as blocked."""
-    from hermes_cli.worktree_retention import removal_blocker
+    from blackex_cli.worktree_retention import removal_blocker
     return removal_blocker(path)
 
 
@@ -1143,7 +1143,7 @@ def _reap_prune_verdicts(repo_root: str, verdicts: list, stale_work_cutoff: floa
         if blocked:
             preserved_stale.append(f"{entry.name} ({blocked[1]})")
             continue
-        from hermes_cli.worktree_sweep import pinned_now
+        from blackex_cli.worktree_sweep import pinned_now
         if pinned := pinned_now(str(entry)):  # a continue pinned it after the plan was made
             logger.info("Keeping worktree %s: %s", entry.name, pinned)
             continue
@@ -1174,7 +1174,7 @@ def _prune_stale_worktrees(repo_root: str, max_age_hours: int = 24) -> None:
     """Remove stale worktrees and orphaned branches on startup.
 
     Default (``worktrees.archive_dirty: true``): ``worktree_sweep.run_sweep`` — an idle dirty or
-    unpushed tree past its tier is archived to ``refs/hermes/archive/<tree>`` and then removed;
+    unpushed tree past its tier is archived to ``refs/blackex/archive/<tree>`` and then removed;
     live trees (lock owner or any process inside) and Kanban trees are never touched.
     ``archive_dirty: false`` (no size budget) runs the classic pass below: dirty trees are never
     removed; unpushed commits are never removed UNLESS patch-equivalent to upstream, the PR is
@@ -1216,7 +1216,7 @@ def _prune_stale_worktree_trees(repo_root: str, max_age_hours: int) -> None:
     if _repo_is_shallow(repo_root):
         _deepen_shallow_repo(repo_root)
 
-    from hermes_cli import worktree_sweep
+    from blackex_cli import worktree_sweep
     settings = worktree_sweep.sweep_settings()
     if not worktree_sweep.classic_mode(settings):
         worktree_sweep.run_sweep(repo_root, max_age_hours, settings)
@@ -1234,7 +1234,7 @@ def _prune_stale_worktree_trees(repo_root: str, max_age_hours: int) -> None:
 
     if preserved_stale:
         logger.warning("Preserving %d worktree(s) older than 7 days with unmerged work "
-                       "(run `hermes worktree prune` to review and reclaim): %s",
+                       "(run `blackex worktree prune` to review and reclaim): %s",
                        len(preserved_stale), ", ".join(sorted(preserved_stale)))
 
     _prune_orphaned_branches(repo_root, protect=kept_branches, max_age_hours=max_age_hours)
@@ -1244,13 +1244,13 @@ def _prune_stale_worktree_trees(repo_root: str, max_age_hours: int) -> None:
 def _warn_worktree_footprint(repo_root: str) -> None:
     """The startup pass can leave trees it may not reclaim; say so once per launch."""
     try:
-        from hermes_cli.worktree_gc import worktrees_summary
+        from blackex_cli.worktree_gc import worktrees_summary
 
         count, size_mb = worktrees_summary(repo_root, size_below_count=10)
         if count >= 10 or (size_mb or 0) >= 5120:
             size_txt = f" ({size_mb / 1024:.1f}GB)" if size_mb else ""
-            logger.warning(".worktrees/ holds %d tree(s)%s — run `hermes worktree list` "
-                           "to audit and `hermes worktree prune` to reclaim safely.", count, size_txt)
+            logger.warning(".worktrees/ holds %d tree(s)%s — run `blackex worktree list` "
+                           "to audit and `blackex worktree prune` to reclaim safely.", count, size_txt)
     except Exception:
         logger.debug("worktree summary failed", exc_info=True)
 
@@ -1259,7 +1259,7 @@ def _branch_owners(repo_root: str) -> dict:
     """Branch -> ``(session id, profile home)`` as :func:`_record_branch_owner` wrote them; home is
     ``""`` when not recorded. {} on failure."""
     try:
-        listing = _git_out(["config", "--get-regexp", r"^branch\..*\.hermes-(session|home)$"], repo_root)
+        listing = _git_out(["config", "--get-regexp", r"^branch\..*\.blackex-(session|home)$"], repo_root)
     except (OSError, subprocess.SubprocessError):
         return {}
     fields: dict = {}
@@ -1268,8 +1268,8 @@ def _branch_owners(repo_root: str) -> dict:
         # ``git config`` lower-cases the variable, never the subsection (the branch name).
         name, _, var = key[len("branch."):].rpartition(".")
         fields.setdefault(name, {})[var.lower()] = value.strip()
-    return {name: (f["hermes-session"], f.get("hermes-home", ""))
-            for name, f in fields.items() if name and f.get("hermes-session")}
+    return {name: (f["blackex-session"], f.get("blackex-home", ""))
+            for name, f in fields.items() if name and f.get("blackex-session")}
 
 
 def _owner_archived(owners: dict) -> dict:
@@ -1284,7 +1284,7 @@ def _owner_archived(owners: dict) -> dict:
 
     by_home: dict = {}
     for branch, (session_id, home) in owners.items():
-        by_home.setdefault(home or str(get_hermes_home()), []).append((branch, session_id))
+        by_home.setdefault(home or str(get_blackex_home()), []).append((branch, session_id))
     archived: dict = {}
     for home, rows in by_home.items():
         try:
@@ -1362,7 +1362,7 @@ def _holding_unique_commits(repo_root: str, branches: list) -> set:
 
 def _prune_orphaned_branches(repo_root: str, protect: Optional[set] = None,
                              max_age_hours: int = 24) -> None:
-    """Delete local ``hermes/hermes-*`` and ``pr-*`` branches with no worktree, except *protect*,
+    """Delete local ``blackex/blackex-*`` and ``pr-*`` branches with no worktree, except *protect*,
     once :func:`_stale_orphans` says their time is up and :func:`_holding_unique_commits` says
     deleting them loses no commit.
 
@@ -1396,7 +1396,7 @@ def _prune_orphaned_branches(repo_root: str, protect: Optional[set] = None,
     active_branches.add("main")
 
     orphaned = [b for b in all_branches if b not in active_branches and b not in (protect or ())
-                and (b.startswith("hermes/hermes-") or b.startswith("pr-"))]
+                and (b.startswith("blackex/blackex-") or b.startswith("pr-"))]
 
     if not orphaned:
         return

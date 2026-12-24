@@ -5,7 +5,7 @@ from types import MappingProxyType
 
 import pytest
 
-from hermes_cli.plugins import (
+from blackex_cli.plugins import (
     PluginContext,
     PluginManager,
     PluginManifest,
@@ -81,7 +81,7 @@ def test_render_fails_open_for_callback_failure_wrong_type(caplog):
     ctx.register_system_prompt_section("example.wrong", lambda _info: {"not": "text"})
     ctx.register_system_prompt_section("example.good", "kept")
 
-    with caplog.at_level(logging.WARNING, logger="hermes_cli.plugins"):
+    with caplog.at_level(logging.WARNING, logger="blackex_cli.plugins"):
         rendered = manager.render_system_prompt_sections({})
 
     assert [item.id for item in rendered] == ["example.good"]
@@ -108,7 +108,7 @@ def test_a_large_section_gives_way_to_small_ones_and_leaves_its_file():
 
 
 def test_config_pins_the_shared_limit(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text("plugins:\n  system_prompt_sections_max_chars: 3000\n")
     manager = PluginManager()
     _context(manager).register_system_prompt_section("a.rules", "r" * 5_000)

@@ -1,4 +1,4 @@
-"""`hermes -z` against a real gateway with streaming on: the one-shot prints the reply (#139666).
+"""`blackex -z` against a real gateway with streaming on: the one-shot prints the reply (#139666).
 
 With ``streaming.enabled`` the local route's stream consumer "delivers" the reply through
 ``LocalSessionAdapter`` (every send acknowledges), the turn is marked ``already_sent`` and the
@@ -18,7 +18,7 @@ import pytest
 
 from tests.gateway.fixtures.local_recovery_probe import Model
 from tests.gateway.test_normal_runtime_boot import control
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 
 
 @pytest.mark.platforms("linux")
@@ -38,12 +38,12 @@ def test_streamed_oneshot_prints_the_reply(tmp_path):
         "streaming": {"enabled": True},
         "model": {"provider": "custom", "default": "oneshot-model", "base_url": url},
         "auxiliary": {"title_generation": {"enabled": False}}}))
-    env = hermes_child_env(("PATH", "LANG", "TZ"))
-    env.update(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home), PYTHONPATH=str(root),
+    env = blackex_child_env(("PATH", "LANG", "TZ"))
+    env.update(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home), PYTHONPATH=str(root),
                PYTHONUNBUFFERED="1", OPENAI_API_KEY="loopback-only", OPENAI_BASE_URL=url)
 
-    def hermes(*args):
-        return subprocess.run([sys.executable, "-m", "hermes_cli.main", *args], cwd=work, env=env,
+    def blackex(*args):
+        return subprocess.run([sys.executable, "-m", "blackex_cli.main", *args], cwd=work, env=env,
                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120, check=False)
 
     with (home / "gw.log").open("w") as log:
@@ -58,10 +58,10 @@ def test_streamed_oneshot_prints_the_reply(tmp_path):
                     time.sleep(.1)
             assert desc.get("state") == "ready", (home / "gw.log").read_text()
 
-            oneshot = hermes("-z", "streamed one shot")
+            oneshot = blackex("-z", "streamed one shot")
             assert peer.requests and peer.requests[-1].get("stream"), "the turn must stream"
             assert (oneshot.returncode, oneshot.stdout) == (0, "RECOVERY_ACK_streamed one shot\n"), oneshot
-            quiet = hermes("chat", "-q", "streamed quiet query", "-Q")
+            quiet = blackex("chat", "-q", "streamed quiet query", "-Q")
             assert quiet.returncode == 0 and quiet.stdout.strip() == "RECOVERY_ACK_streamed quiet query", quiet
         finally:
             if daemon.poll() is None:

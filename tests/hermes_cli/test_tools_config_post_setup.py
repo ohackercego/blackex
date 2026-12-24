@@ -8,8 +8,8 @@ from unittest.mock import patch
 import pm
 import pytest
 
-from hermes_cli import tools_config_post_setup
-from hermes_cli.tools_config_post_setup import _run_post_setup
+from blackex_cli import tools_config_post_setup
+from blackex_cli.tools_config_post_setup import _run_post_setup
 
 
 @pytest.mark.platforms('linux')
@@ -21,14 +21,14 @@ def test_browser_setup_respects_provider_and_native_owner(monkeypatch, capsys, t
                                                           playwright):
     baked = tmp_path / 'chromium-executable-path'
     if docker_image:
-        baked.write_text('/opt/hermes/chromium/chrome', encoding='utf-8')
+        baked.write_text('/opt/blackex/chromium/chrome', encoding='utf-8')
     found = iter([None, None if docker_image else '/pm/chromium/chrome'])
     with (
         patch('tools.browser_use_cli._find_cli', return_value=['harness']) as install,
-        patch('hermes_cli.browser_runtime.BAKED_EXECUTABLE_FILE', baked),
-        patch('hermes_cli.browser_runtime.chromium_executable', side_effect=lambda **_kw: next(found)) as chromium,
-        patch('hermes_constants.is_termux', return_value=False),
-        patch('hermes_platform.host.runtime.is_termux', return_value=False),
+        patch('blackex_cli.browser_runtime.BAKED_EXECUTABLE_FILE', baked),
+        patch('blackex_cli.browser_runtime.chromium_executable', side_effect=lambda **_kw: next(found)) as chromium,
+        patch('blackex_constants.is_termux', return_value=False),
+        patch('blackex_platform.host.runtime.is_termux', return_value=False),
         patch('importlib.util.find_spec', return_value=object() if playwright else None),
         patch('shutil.which', return_value='/usr/bin/apt-get'),
         patch('pm.ensure') as ensure, patch('subprocess.run') as run,
@@ -60,11 +60,11 @@ def test_browser_setup_respects_provider_and_native_owner(monkeypatch, capsys, t
     (True, '/pm/chromium/chrome', True), (True, None, False), (False, '/pm/chromium/chrome', False),
 ])
 def test_local_browser_row_ready_only_when_setup_would_be_a_noop(harness, chromium, ready):
-    from hermes_cli.tools_config_post_setup import _POST_SETUP_READY
+    from blackex_cli.tools_config_post_setup import _POST_SETUP_READY
 
     with (
         patch('tools.browser_use_cli._find_cli', return_value=['harness'] if harness else None),
-        patch('hermes_cli.browser_runtime.chromium_executable', return_value=chromium),
+        patch('blackex_cli.browser_runtime.chromium_executable', return_value=chromium),
     ):
         assert _POST_SETUP_READY['chromium']() is ready
         # Cloud rows need only browser_exec's engine: the vendor hosts Chromium.
@@ -73,14 +73,14 @@ def test_local_browser_row_ready_only_when_setup_would_be_a_noop(harness, chromi
 
 @pytest.mark.platforms('windows')
 def test_windows_offers_chromium_despite_a_baked_path_file(capsys, tmp_path):
-    """No image bakes one on Windows, and any account may create ``<drive>:\\etc\\hermes``."""
+    """No image bakes one on Windows, and any account may create ``<drive>:\\etc\\blackex``."""
     baked = tmp_path / 'chromium-executable-path'
     baked.write_text('C:\\chrome.exe', encoding='utf-8')
     found = iter([None, 'C:\\pm\\chromium\\chrome.exe'])
     with (
         patch('tools.browser_use_cli._find_cli', return_value=['harness']),
-        patch('hermes_cli.browser_runtime.BAKED_EXECUTABLE_FILE', baked),
-        patch('hermes_cli.browser_runtime.chromium_executable', side_effect=lambda **_kw: next(found)),
+        patch('blackex_cli.browser_runtime.BAKED_EXECUTABLE_FILE', baked),
+        patch('blackex_cli.browser_runtime.chromium_executable', side_effect=lambda **_kw: next(found)),
         patch('pm.ensure') as ensure,
     ):
         _run_post_setup('chromium')
@@ -105,10 +105,10 @@ def test_importable_sdk_does_not_bypass_pm_constraints(monkeypatch, capsys, key,
     output = capsys.readouterr().out
     if refused:
         assert "outside frozen feature set" in output
-        assert "Retry with: hermes tools" in output
-        assert "Restart Hermes" not in output
+        assert "Retry with: blackex tools" in output
+        assert "Restart Blackex" not in output
     else:
-        assert "Restart Hermes" in output
+        assert "Restart Blackex" in output
 
 
 def test_failed_post_setup_hook_exits_nonzero(capsys):
@@ -134,7 +134,7 @@ def test_cua_driver_install_failure_propagates():
 
 
 def test_valid_post_setup_keys_includes_plugin_tts_providers(monkeypatch):
-    from hermes_cli import tools_config
+    from blackex_cli import tools_config
 
     monkeypatch.setattr(tools_config, "_plugin_tts_providers", lambda: [{"post_setup": "plugin_tts_hook"}])
 

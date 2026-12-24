@@ -20,7 +20,7 @@ from agent import relay_llm, relay_runtime
 from agent.agent_runtime_helpers import create_openai_client
 from agent.anthropic_adapter import _new_sdk_client
 from agent.served_model import install_llm_response_hook
-from hermes_cli import plugins
+from blackex_cli import plugins
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def response_plugin(tmp_path, monkeypatch):
     (home / "config.yaml").write_text("plugins:\n  enabled: [response-observer]\n", encoding="utf-8")
     empty = tmp_path / "bundled"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(plugins, "get_bundled_plugins_dir", lambda: empty)
     manager = plugins.get_plugin_manager()
     yield manager

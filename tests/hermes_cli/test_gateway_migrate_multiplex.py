@@ -1,7 +1,7 @@
-"""``hermes gateway migrate``: preflight verdicts, apply/rollback bookkeeping, and the update hook.
+"""``blackex gateway migrate``: preflight verdicts, apply/rollback bookkeeping, and the update hook.
 
 Service layer is faked through the module's ``_installed_services`` / ``_service_op`` seams (the same
-shape ``hermes gateway install`` tests use); the default gateway boot is faked by writing the
+shape ``blackex gateway install`` tests use); the default gateway boot is faked by writing the
 ``served_profiles`` record the real multiplexer writes. Blockers reuse the gateway's own credential
 fingerprint and port-binding predicates, so the tests assert verdict → effect, not internal lists.
 """
@@ -15,10 +15,10 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_constants
+import blackex_constants
 from gateway.status import get_process_start_time
-from hermes_cli import gateway_migrate as gm
-from hermes_cli import update_cmd_fleet, update_cmd_fleet_verify as fleet_verify, update_cmd_posix_pause, update_receipt
+from blackex_cli import gateway_migrate as gm
+from blackex_cli import update_cmd_fleet, update_cmd_fleet_verify as fleet_verify, update_cmd_posix_pause, update_receipt
 
 # Captured before any fixture fakes the seam: the one test that drives the real service leg.
 _REAL_SERVICE_OP = gm._service_op
@@ -27,18 +27,18 @@ _REAL_SERVICE_OP = gm._service_op
 @pytest.fixture
 def fleet(tmp_path, monkeypatch):
     """default + coder + ops; both secondaries run a 'live' standalone gateway with a systemd unit."""
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     for sub in ("profiles/coder", "profiles/ops"):
         (root / sub).mkdir(parents=True)
     (root / "config.yaml").write_text("model:\n  default: x\n", encoding="utf-8")
     (root / ".env").write_text("TELEGRAM_BOT_TOKEN=111111:default-token\n", encoding="utf-8")
     (root / "profiles/coder/.env").write_text("TELEGRAM_BOT_TOKEN=222222:coder-token\n", encoding="utf-8")
     (root / "profiles/ops/.env").write_text("DISCORD_BOT_TOKEN=ops-discord-333333\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     monkeypatch.delenv("GATEWAY_MULTIPLEX_PROFILES", raising=False)
     for name in ("TELEGRAM_BOT_TOKEN", "DISCORD_BOT_TOKEN", "API_SERVER_KEY", "WEBHOOK_ENABLED"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(hermes_constants, "_default_hermes_root_memo", None)
+    monkeypatch.setattr(blackex_constants, "_default_blackex_root_memo", None)
 
     state = SimpleNamespace(
         # profile -> installed unit(s); a tuple is one unit, a list is every installed unit.
@@ -55,9 +55,9 @@ def fleet(tmp_path, monkeypatch):
         name = _name(home)
         state.ops.append((name, verb))
         if verb == "start" and name != "default":
-            # What the real `hermes -p <name> gateway run` checks first: is a live multiplexer
+            # What the real `blackex -p <name> gateway run` checks first: is a live multiplexer
             # still recorded as serving me? (exit 78 if so — the unit is then parked for good).
-            from hermes_cli.gateway import named_profile_served_by_running_multiplexer
+            from blackex_cli.gateway import named_profile_served_by_running_multiplexer
             state.refused_at_start[name] = named_profile_served_by_running_multiplexer(name)
         if verb == "uninstall":
             remaining = [u for u in _units(state.services.get(name)) if u != (kind, system)]
@@ -72,10 +72,10 @@ def fleet(tmp_path, monkeypatch):
         elif verb == "enable":
             state.enabled.add((name, kind, system))
         elif verb in ("start", "restart") and name == "default":
-            (root / "gateway.pid").write_text(json.dumps({"pid": os.getpid(), "hermes_home": str(root)}))
+            (root / "gateway.pid").write_text(json.dumps({"pid": os.getpid(), "blackex_home": str(root)}))
             runtime_path = root / "gateway_state.json"
             runtime = json.loads(runtime_path.read_text()) if runtime_path.exists() else {}
-            runtime.update({"pid": os.getpid(), "hermes_home": str(root), "gateway_state": "running"})
+            runtime.update({"pid": os.getpid(), "blackex_home": str(root), "gateway_state": "running"})
             # Multiplex startup records ownership; standalone startup historically preserved the
             # old key, which is the stale-state half of #109473's rollback failure.
             if _config_flag(root):
@@ -84,7 +84,7 @@ def fleet(tmp_path, monkeypatch):
 
     from gateway import status
     # The default gateway the fixture "starts" is this process; the served probe verifies identity.
-    monkeypatch.setattr(status, "_read_process_cmdline", lambda pid: "hermes gateway run")
+    monkeypatch.setattr(status, "_read_process_cmdline", lambda pid: "blackex gateway run")
     monkeypatch.setattr(gm, "_installed_services", lambda home: _units(state.services.get(_name(home))))
     monkeypatch.setattr(gm, "_live_gateway_pid", lambda home: state.pids.get(_name(home)))
     monkeypatch.setattr(gm, "_service_op", _service_op)
@@ -101,8 +101,8 @@ def fleet(tmp_path, monkeypatch):
     # name a real root-owned process in /proc on a CI runner (a spurious "UNIX privilege boundary"
     # blocker), and the user-scope unit path lives under the real $HOME. The whole fleet runs as this
     # user with no unit files on disk unless a test writes some (it repoints _SYSTEM_UNIT_DIR itself).
-    from hermes_cli import gateway as gw
-    from hermes_cli import gateway_migrate_guards as guards
+    from blackex_cli import gateway as gw
+    from blackex_cli import gateway_migrate_guards as guards
     monkeypatch.setattr(guards, "_pid_uid", lambda pid: root.stat().st_uid if pid in state.pids.values() else None)
     _unit_path = gw.get_systemd_unit_path
     monkeypatch.setattr(gw, "get_systemd_unit_path", lambda system=False: _unit_path(system=True) if system
@@ -113,7 +113,7 @@ def fleet(tmp_path, monkeypatch):
 
 def _fake_spawn(state, home: Path) -> bool:
     root = state.root
-    (root / "gateway.pid").write_text(json.dumps({"pid": os.getpid(), "hermes_home": str(root)}))
+    (root / "gateway.pid").write_text(json.dumps({"pid": os.getpid(), "blackex_home": str(root)}))
     return True
 
 
@@ -128,7 +128,7 @@ def _pid_of_started_gateway(home: Path):
 
 
 def _name(home: Path) -> str:
-    return hermes_constants.profile_name_for_home(home) or "default"
+    return blackex_constants.profile_name_for_home(home) or "default"
 
 
 def _units(recorded) -> list:
@@ -141,7 +141,7 @@ _real_preflight = gm._preflight_apply
 
 
 def _config_flag(root: Path):
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     raw = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8")) or {}
     return (raw.get("gateway") or {}).get("multiplex_profiles")
 
@@ -186,7 +186,7 @@ def test_parked_profile_remains_in_migration_inventory(fleet):
 def test_preflight_never_imports_a_parked_profiles_plugins(fleet):
     """A parked profile stays in the inventory and the duplicate-credential guard (above), but
     loading its gateway config must not run its plugins' ``register()`` in the host process (#123386)."""
-    from hermes_cli.plugins import _reset_plugin_managers_for_tests
+    from blackex_cli.plugins import _reset_plugin_managers_for_tests
 
     home = fleet.root / "profiles/coder"
     (home / "gateway.parked").touch()
@@ -218,7 +218,7 @@ def test_migration_removes_parked_footprint_without_waiting_for_it_to_serve(flee
     def boot_unparked_profiles(kind, system, verb, home, **kwargs):
         service_op(kind, system, verb, home, **kwargs)
         if _name(home) == "default" and verb in ("start", "restart"):
-            from hermes_cli.profiles import profiles_to_serve
+            from blackex_cli.profiles import profiles_to_serve
             path = fleet.root / "gateway_state.json"
             runtime = json.loads(path.read_text())
             runtime["served_profiles"] = [name for name, _ in profiles_to_serve(True)]
@@ -295,7 +295,7 @@ def test_apply_clears_the_manifest_on_success_and_the_compensator_restores(fleet
     runtime = json.loads(runtime_path.read_text(encoding="utf-8"))
     assert runtime["served_profiles"] == []
     assert runtime["platforms"] == {"telegram": {"state": "connected"}}
-    from hermes_cli.gateway import named_profile_served_by_running_multiplexer
+    from blackex_cli.gateway import named_profile_served_by_running_multiplexer
     assert named_profile_served_by_running_multiplexer("coder") is False
     assert not (fleet.root / gm.MANIFEST_NAME).exists()
 
@@ -417,7 +417,7 @@ def test_a_plugin_only_the_secondary_installed_moves_onto_the_listener(fleet):
         "def register(ctx):\n"
         "    ctx.register_platform(name='seamcb', label='Seam', adapter_factory=SeamAdapter,\n"
         "                          check_fn=lambda: True, listen_port=('port', 8645))\n", encoding="utf-8")
-    from hermes_cli.plugins import _reset_plugin_managers_for_tests
+    from blackex_cli.plugins import _reset_plugin_managers_for_tests
     _reset_plugin_managers_for_tests()
     try:
         plan = gm.build_migration_plan()
@@ -473,8 +473,8 @@ def test_update_defers_multiplex_migration_until_secondary_restart_finishes(flee
     snapshot = [{"profile": "coder", "pid": busy, "state": "restart_pending"}]
     monkeypatch.setattr(fleet_verify, "_collect_fleet_snapshot", lambda *_: snapshot)
     monkeypatch.setattr(fleet_verify, "_print_legacy_units_warning", lambda: None)
-    monkeypatch.setattr("hermes_cli.update_cmd_maint._refresh_dashboard_after_update", lambda **kw: None)
-    monkeypatch.setattr("hermes_cli.update_cmd._surviving_pre_update_serve_runtimes", lambda plan: [])
+    monkeypatch.setattr("blackex_cli.update_cmd_maint._refresh_dashboard_after_update", lambda **kw: None)
+    monkeypatch.setattr("blackex_cli.update_cmd._surviving_pre_update_serve_runtimes", lambda plan: [])
 
     def verify():
         with update_receipt.update_receipt_scope():
@@ -543,8 +543,8 @@ def test_a_pending_restart_keeps_the_service_domain_warning_on_screen_and_receip
 
 
 def test_a_pending_restart_keeps_the_masked_unit_guidance(fleet, capsys, monkeypatch, tmp_path):
-    from hermes_cli import gateway as gw
-    unit = tmp_path / "systemd/user/hermes-gateway.service"
+    from blackex_cli import gateway as gw
+    unit = tmp_path / "systemd/user/blackex-gateway.service"
     unit.parent.mkdir(parents=True)
     unit.symlink_to(os.devnull)
     monkeypatch.setattr(gw, "get_systemd_unit_path", lambda system=False: unit if not system else tmp_path / "none")
@@ -585,9 +585,9 @@ def test_update_hook_never_touches_single_profile_or_already_multiplexed(fleet, 
 
 
 def test_update_hook_reads_a_masked_default_unit_as_an_opt_out(fleet, capsys, monkeypatch, tmp_path):
-    """`systemctl mask hermes-gateway` is the operator's "never start this": no refusal, no change (#139324)."""
-    from hermes_cli import gateway as gw
-    unit = tmp_path / "systemd/user/hermes-gateway.service"
+    """`systemctl mask blackex-gateway` is the operator's "never start this": no refusal, no change (#139324)."""
+    from blackex_cli import gateway as gw
+    unit = tmp_path / "systemd/user/blackex-gateway.service"
     unit.parent.mkdir(parents=True)
     unit.symlink_to(os.devnull)  # exactly what `systemctl --user mask` leaves on disk
     monkeypatch.setattr(gw, "get_systemd_unit_path", lambda system=False: unit if not system else tmp_path / "none")
@@ -611,7 +611,7 @@ def test_update_hook_refuses_to_cross_service_user_or_home_boundary(
     fleet, capsys, monkeypatch, secondary_service, secondary_uid, secondary_home, expected,
 ):
     """#109954: the unattended hook must not fold a secondary that sits behind a kernel-enforced
-    boundary (other service domain, other UNIX user, HERMES_HOME outside profiles/). It prints the
+    boundary (other service domain, other UNIX user, BLACKEX_HOME outside profiles/). It prints the
     boundary + the explicit command and touches nothing; the dry-run plan shows the same finding as a
     notice and the explicit command stays available."""
     fleet.services["default"] = ("systemd", False)
@@ -643,7 +643,7 @@ def test_update_hook_folds_a_unit_less_default_when_every_secondary_shares_one_m
     elects as the target (``target_service_kind``) is the reference the guard must agree with — not the
     default's empty unit list, which turned every such fleet into "blockers" instead of a fold.
     Controls: a default unit under another manager, and two managers among the secondaries, still refuse."""
-    from hermes_cli.gateway_migrate_guards import auto_migration_blockers
+    from blackex_cli.gateway_migrate_guards import auto_migration_blockers
     monkeypatch.setattr(gm, "_gateway_identity", lambda home, pid, service: (1000, home), raising=False)
     fleet.services.update({"coder": ("launchd", False), "ops": ("launchd", False)})
     assert "default" not in fleet.services
@@ -671,7 +671,7 @@ def test_update_hook_folds_a_unit_less_default_when_every_secondary_shares_one_m
 
 def test_auto_multiplex_migration_false_opts_out_of_the_update_hook_but_not_the_explicit_command(fleet, capsys):
     """``gateway.auto_multiplex_migration: false`` is a durable opt-out: an otherwise-eligible fleet is
-    left alone by ``hermes update`` (no output, no ops, no flag flip), while the operator typing
+    left alone by ``blackex update`` (no output, no ops, no flag flip), while the operator typing
     ``migrate --multiplex`` still migrates. Only the nested key counts."""
     assert gm.build_migration_plan().eligible_for_migration()  # would migrate but for the flag
     (fleet.root / "config.yaml").write_text(
@@ -686,7 +686,7 @@ def test_auto_multiplex_migration_false_opts_out_of_the_update_hook_but_not_the_
     assert not (fleet.root / gm.MANIFEST_NAME).exists()
 
     # A top-level alias is NOT honoured; absent and an explicit true keep the automatic behaviour.
-    from hermes_cli.gateway_migrate_guards import auto_migration_opted_out
+    from blackex_cli.gateway_migrate_guards import auto_migration_opted_out
     (fleet.root / "config.yaml").write_text(
         "model:\n  default: x\nauto_multiplex_migration: false\n", encoding="utf-8")
     assert auto_migration_opted_out(fleet.root) is False
@@ -712,9 +712,9 @@ def test_explicit_migrate_with_no_standalone_secondaries_still_flips_flag_and_re
 
     def _detached(home):  # no service manager anywhere -> detached start writes the served record
         fleet.services["default-detached"] = True
-        (fleet.root / "gateway.pid").write_text(json.dumps({"pid": os.getpid(), "hermes_home": str(fleet.root)}))
+        (fleet.root / "gateway.pid").write_text(json.dumps({"pid": os.getpid(), "blackex_home": str(fleet.root)}))
         (fleet.root / "gateway_state.json").write_text(json.dumps({
-            "pid": os.getpid(), "hermes_home": str(fleet.root), "gateway_state": "running",
+            "pid": os.getpid(), "blackex_home": str(fleet.root), "gateway_state": "running",
             "served_profiles": ["default", "coder", "ops"]}))
         return True
     monkeypatch.setattr(gm, "_spawn_detached_gateway", _detached)
@@ -770,20 +770,20 @@ def test_failed_default_bringup_compensates_to_one_detached_gateway(fleet, monke
 @pytest.mark.platforms("linux")
 def test_failed_legacy_disable_during_default_install_runs_migration_recovery(fleet, tmp_path, monkeypatch, capsys):
     """When the default profile has no service and ``systemd_install()`` aborts with ``SystemExit(1)``
-    because disabling a legacy ``hermes.service`` failed after stopping it, ``_service_op`` must convert
+    because disabling a legacy ``blackex.service`` failed after stopping it, ``_service_op`` must convert
     that exit into a caught failure on both the apply and recovery install paths so ``apply_migration``
     compensates to a detached host gateway instead of leaving zero gateways running."""
     from subprocess import CompletedProcess
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
 
     legacy_dir = tmp_path / "legacy-user"
     legacy_dir.mkdir()
-    legacy_unit = legacy_dir / "hermes.service"
+    legacy_unit = legacy_dir / "blackex.service"
     legacy_unit.write_bytes(
-        b"[Unit]\nDescription=Hermes Gateway\n[Service]\n"
-        b"ExecStart=/usr/bin/python -m hermes_cli.main gateway run --replace\n"
+        b"[Unit]\nDescription=Blackex Gateway\n[Service]\n"
+        b"ExecStart=/usr/bin/python -m blackex_cli.main gateway run --replace\n"
     )
-    new_unit = tmp_path / "user-units" / "hermes-gateway.service"
+    new_unit = tmp_path / "user-units" / "blackex-gateway.service"
     monkeypatch.setattr(gw, "_legacy_unit_search_paths", lambda: [(False, legacy_dir)])
     monkeypatch.setattr(gw, "get_systemd_unit_path", lambda system=False: new_unit)
     monkeypatch.setattr(gw, "generate_systemd_unit", lambda **kw: "[Service]\n")
@@ -879,8 +879,8 @@ def test_every_installed_unit_of_a_secondary_is_removed_and_recorded(fleet, caps
 def test_unresolvable_system_unit_user_is_unknown_principal_not_directory_owner(fleet, tmp_path, monkeypatch, capsys):
     """A system unit pinned to a User= this host cannot resolve: the principal is unknown, never the
     profile directory's owner, and unknown blocks the unattended path."""
-    from hermes_cli import gateway as gw
-    from hermes_cli.gateway_migrate_guards import gateway_identity
+    from blackex_cli import gateway as gw
+    from blackex_cli.gateway_migrate_guards import gateway_identity
     unit_dir = tmp_path / "system"; unit_dir.mkdir()
     monkeypatch.setattr(gw, "_SYSTEM_UNIT_DIR", unit_dir)
     coder_home = fleet.root / "profiles/coder"
@@ -904,9 +904,9 @@ def test_opt_out_reads_effective_config_managed_false_wins_and_string_false_is_f
     """The opt-out authorizes an unattended destructive action, so it reads the same effective config
     the CLI does: a managed ``false`` overrides the user's ``true``; a hand-written ``"false"`` string is
     an opt-out, not a truthy value; the declared default keeps absent == opted in."""
-    from hermes_cli import config as cfg
-    from hermes_cli.gateway_migrate_guards import auto_migration_opted_out
-    from hermes_cli import managed_scope
+    from blackex_cli import config as cfg
+    from blackex_cli.gateway_migrate_guards import auto_migration_opted_out
+    from blackex_cli import managed_scope
     assert auto_migration_opted_out(fleet.root) is False  # absent -> DEFAULT_CONFIG value
 
     (fleet.root / "config.yaml").write_text(
@@ -918,7 +918,7 @@ def test_opt_out_reads_effective_config_managed_false_wins_and_string_false_is_f
     assert auto_migration_opted_out(fleet.root) is False
     managed = tmp_path / "managed"; managed.mkdir()
     (managed / "config.yaml").write_text("gateway:\n  auto_multiplex_migration: false\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     managed_scope.invalidate_managed_cache()
     with gm._home_env(fleet.root):
         assert cfg.load_config()["gateway"]["auto_multiplex_migration"] is False
@@ -995,7 +995,7 @@ def test_failure_anywhere_in_the_destructive_phase_restores_the_removed_secondar
 def test_known_bringup_refusal_is_rejected_before_any_secondary_is_touched(fleet, monkeypatch, capsys):
     """A system-unit fleet with no recorded User= run by root is the #110850 refusal: known from the plan,
     so it is refused before a working gateway is stopped rather than discovered and rolled back."""
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     fleet.services.update({"coder": ("systemd", True), "ops": ("systemd", True)})
     monkeypatch.setattr(gm, "_systemd_service_user", lambda home, services: None)
     monkeypatch.setattr(gm, "_preflight_apply", _real_preflight)
@@ -1012,8 +1012,8 @@ def test_unknown_default_system_principal_blocks_the_update_hook(fleet, tmp_path
     """Mirror of the unknown-secondary case: the default's system unit names a User= this host cannot
     resolve while both secondaries are known root system units. Folding INTO an unidentifiable
     principal is the same boundary; known-same uid still folds, known-different still refuses."""
-    from hermes_cli import gateway as gw
-    from hermes_cli.gateway_migrate_guards import auto_migration_blockers, gateway_identity
+    from blackex_cli import gateway as gw
+    from blackex_cli.gateway_migrate_guards import auto_migration_blockers, gateway_identity
     unit_dir = tmp_path / "system"; unit_dir.mkdir()
     monkeypatch.setattr(gw, "_SYSTEM_UNIT_DIR", unit_dir)
     with gm._home_env(fleet.root):
@@ -1116,7 +1116,7 @@ def test_migrate_enables_the_survivor_before_it_removes_anything(fleet, capsys):
 def test_migrate_refuses_when_the_survivor_cannot_be_enabled(fleet, monkeypatch, capsys):
     """A failed `systemctl enable` is a preflight refusal, not a ⚠ line: continuing removed every
     boot-startable secondary and reported ✓ Migrated over a host that comes back with no gateway."""
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     fleet.services["default"] = ("systemd", False)
     fake_op = gm._service_op
     monkeypatch.setattr(gw, "_run_systemctl", lambda args, **kw: SimpleNamespace(returncode=1))
@@ -1151,10 +1151,10 @@ def test_plan_names_every_process_it_will_sigterm_before_it_signals_anything(fle
 
 
 def test_windows_task_detection_reads_both_the_task_and_the_startup_fallback(monkeypatch):
-    """`hermes gateway install` falls back to a Startup-folder entry when it cannot register a
+    """`blackex gateway install` falls back to a Startup-folder entry when it cannot register a
     task; a migration that removed only the task would leave that entry launching a second
     gateway at the next logon."""
-    from hermes_cli import gateway_windows as gww
+    from blackex_cli import gateway_windows as gww
     for task, startup, expected in ((True, False, True), (False, True, True), (False, False, False)):
         monkeypatch.setattr(gww, "is_task_registered", lambda t=task: t)
         monkeypatch.setattr(gww, "is_startup_entry_installed", lambda s=startup: s)
@@ -1167,7 +1167,7 @@ def test_windows_task_detection_reads_both_the_task_and_the_startup_fallback(mon
 def test_windows_is_migratable_and_only_s6_is_refused(monkeypatch):
     """The host predicate: Windows used to be a flat refusal with hand-migration instructions.
     s6 stays refused -- its per-profile gateways are slots the container's own boot registers."""
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     monkeypatch.setattr(gw, "_running_under_s6", lambda: False)
     assert gm._host_supports_migration() is None
 
@@ -1198,7 +1198,7 @@ def test_a_unit_account_without_a_group_entry_still_gets_a_dry_run_plan(fleet, t
     import grp
     import pwd
 
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     unit_dir = tmp_path / "system"; unit_dir.mkdir()
     monkeypatch.setattr(gw, "_SYSTEM_UNIT_DIR", unit_dir)
     by_name = pwd.getpwnam
@@ -1226,7 +1226,7 @@ def test_a_default_unit_whose_account_has_no_group_entry_is_refused_before_any_s
     import grp
     import pwd
 
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     fleet.services.update({"coder": ("systemd", True), "ops": ("systemd", True)})
     monkeypatch.setattr(gm, "_systemd_service_user", lambda home, services: None)
     monkeypatch.setattr(gm, "_preflight_apply", _real_preflight)
@@ -1255,7 +1255,7 @@ def test_a_secondary_unit_whose_user_cannot_be_read_is_refused_before_any_remova
     ``User=`` still means the installing account, as before."""
     import getpass
 
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     unit_dir = tmp_path / "system"; unit_dir.mkdir()
     monkeypatch.setattr(gw, "_SYSTEM_UNIT_DIR", unit_dir)
     service = {"continued": "[Service]\nUser=svc\\\n    account\nExecStart=/bin/true\n",
@@ -1291,7 +1291,7 @@ def test_an_unreadable_secondary_user_blocks_only_a_new_system_unit_for_it(fleet
     detached gateway, as for any install they cannot drive."""
     import pwd
 
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     units = tmp_path / "units"; units.mkdir()
     monkeypatch.setattr(gw, "_SYSTEM_UNIT_DIR", units)
     monkeypatch.setattr(gw, "_require_root_for_system_service", lambda action: None)

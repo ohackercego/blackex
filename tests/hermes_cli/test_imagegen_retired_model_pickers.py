@@ -4,9 +4,9 @@ import asyncio
 
 import pytest
 
-from hermes_cli import tools_config
-import hermes_cli.web_routers.tools as tools_router
-from hermes_cli.tools_config_providers import _pick_model_from_catalog
+from blackex_cli import tools_config
+import blackex_cli.web_routers.tools as tools_router
+from blackex_cli.tools_config_providers import _pick_model_from_catalog
 from tools.image_generation_catalog import DEFAULT_MODEL, FAL_MODELS
 
 

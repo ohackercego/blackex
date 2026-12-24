@@ -94,7 +94,7 @@ def test_cancel_is_the_senders_own_and_reaches_the_owner(tmp_path, monkeypatch):
     with live._locked(target) as root:  # the owner's receipt records who sent it
         path = root / f"{ack['delivery_id']}.json"
         record = json.loads(path.read_text(encoding="utf-8-sig"))
-        live._write(path, {**record, "author": {"id": "bot:default", "name": "hermes", "is_bot": True}})
+        live._write(path, {**record, "author": {"id": "bot:default", "name": "blackex", "is_bot": True}})
     rpcs = []
     monkeypatch.setattr(live, "_authority_rpc", lambda h, method, params: rpcs.append((method, params)) or
                         {"delivery_id": params["id"], "status": "cancelled", "receipt_status": "cancelled"})
@@ -197,7 +197,7 @@ def test_a_large_fan_out_reply_stays_within_one_turns_tool_budget(tmp_path, monk
     sizes = []
     monkeypatch.setattr("bots.dm_delivery._spawn_delivery",
                         lambda *a, **kw: sizes.append(kw["completion_chars"]) or "{}")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     entry = {"command": "true", "label": "@x", "delivery_id": "d"}
     for count in (1, 5):
         coordination._start_combined([entry] * count, SimpleNamespace(task_id=None, agent=None))

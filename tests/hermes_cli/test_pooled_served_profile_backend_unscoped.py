@@ -1,11 +1,11 @@
-"""A pooled Desktop backend (``hermes --profile X serve``, HERMES_HOME=<root>/profiles/X) answers its
+"""A pooled Desktop backend (``blackex --profile X serve``, BLACKEX_HOME=<root>/profiles/X) answers its
 REST without ``?profile=``. Those UNSCOPED reads/verbs are about X — a profile the live default
-multiplexer serves — and must agree with the scoped ``?profile=X`` answer and with ``hermes -p X status``:
+multiplexer serves — and must agree with the scoped ``?profile=X`` answer and with ``blackex -p X status``:
 running-via-multiplexer, start/stop refused, restart addressed to the multiplexer's home.
 
 Live repro (Desktop over a multiplexed HOME): Command Center said "Messaging gateway stopped" for X,
 the Messaging page pinned every platform "gateway stopped", and Restart spawned a bare ``gateway
-restart`` under X's HERMES_HOME that exited 78 while the UI reported success.
+restart`` under X's BLACKEX_HOME that exited 78 while the UI reported success.
 """
 
 from __future__ import annotations
@@ -18,26 +18,26 @@ import pytest
 
 @pytest.fixture
 def pooled_served_process(tmp_path, monkeypatch):
-    """Process whose HERMES_HOME is a served named profile; the default home records a live multiplexer."""
-    root = tmp_path / "hermes"
+    """Process whose BLACKEX_HOME is a served named profile; the default home records a live multiplexer."""
+    root = tmp_path / "blackex"
     for name in ("alpha", "solo"):
         (root / "profiles" / name).mkdir(parents=True)
         (root / "profiles" / name / "config.yaml").write_text("{}\n")  # identity marker
     (root / "config.yaml").write_text("gateway: {multiplex_profiles: true}\n")
-    (root / "gateway.pid").write_text(json.dumps({"pid": os.getpid(), "hermes_home": str(root)}))
+    (root / "gateway.pid").write_text(json.dumps({"pid": os.getpid(), "blackex_home": str(root)}))
     (root / "gateway_state.json").write_text(json.dumps({
-        "pid": os.getpid(), "hermes_home": str(root), "gateway_state": "running",
+        "pid": os.getpid(), "blackex_home": str(root), "gateway_state": "running",
         "served_profiles": ["default", "alpha"],
         "platforms": {"api_server": {"state": "connected"}, "alpha:telegram": {"state": "connected"}}}))
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "alpha"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "alpha"))
     monkeypatch.delenv("GATEWAY_MULTIPLEX_PROFILES", raising=False)
-    import hermes_constants
+    import blackex_constants
     from gateway import status
     # Liveness is a verified identity; this pytest process passes as the default gateway only by
     # wearing a gateway command line.
-    monkeypatch.setattr(status, "_read_process_cmdline", lambda pid: "hermes gateway run")
-    monkeypatch.setattr(hermes_constants, "_default_hermes_root_memo", None)
-    from hermes_cli import profiles as profiles_mod
+    monkeypatch.setattr(status, "_read_process_cmdline", lambda pid: "blackex gateway run")
+    monkeypatch.setattr(blackex_constants, "_default_blackex_root_memo", None)
+    from blackex_cli import profiles as profiles_mod
     monkeypatch.setattr(profiles_mod, "_check_gateway_running", lambda home: False)
     return root
 
@@ -53,13 +53,13 @@ def test_unscoped_liveness_in_a_served_profile_process_matches_the_scoped_answer
 
 
 def test_unscoped_lifecycle_verbs_in_a_served_profile_process_address_the_multiplexer(pooled_served_process):
-    from hermes_cli.web_server_gateway import _gateway_subcommand, _profile_action_environment, multiplexed_profile_refusal
+    from blackex_cli.web_server_gateway import _gateway_subcommand, _profile_action_environment, multiplexed_profile_refusal
     # `stop` on a served profile PARKS it under the host (no refusal); `start` while unparked refuses.
     assert multiplexed_profile_refusal(None, "stop") is None and multiplexed_profile_refusal(None, "start")
     restart = _gateway_subcommand(None, "restart")
     assert restart[-2:] == ["gateway", "restart"]
-    # The child must run under the DEFAULT home (the multiplexer's), not inherit alpha's HERMES_HOME.
-    assert _profile_action_environment(restart)["HERMES_HOME"] == str(pooled_served_process)
+    # The child must run under the DEFAULT home (the multiplexer's), not inherit alpha's BLACKEX_HOME.
+    assert _profile_action_environment(restart)["BLACKEX_HOME"] == str(pooled_served_process)
     # A profile with no multiplexer relationship is still managed as its own gateway.
     assert _gateway_subcommand("solo", "restart") == ["-p", "solo", "gateway", "restart"]
     assert multiplexed_profile_refusal("solo", "stop") is None

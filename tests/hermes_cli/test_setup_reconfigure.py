@@ -1,10 +1,10 @@
 """Tests for the setup wizard's returning-user behavior.
 
 On an existing install:
-- Bare `hermes setup` drops straight into the full reconfigure wizard
+- Bare `blackex setup` drops straight into the full reconfigure wizard
   (every prompt shows the current value as its default).
-- `hermes setup --quick` runs the narrower "fill in missing items" flow.
-- `hermes setup --reconfigure` is a backwards-compat alias for the
+- `blackex setup --quick` runs the narrower "fill in missing items" flow.
+- `blackex setup --reconfigure` is a backwards-compat alias for the
   bare-setup default.
 
 On a fresh install, all three are no-ops — fall through to first-time setup.
@@ -30,20 +30,20 @@ def _make_setup_args(**overrides):
 @pytest.fixture
 def existing_install(tmp_path, monkeypatch):
     """Simulate a returning user with an existing configured install."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 
 @pytest.fixture
 def fresh_install(tmp_path, monkeypatch):
     """Simulate a first-time user with no existing configuration."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 
@@ -55,15 +55,15 @@ def _enter_existing_install_patches(stack, **extra):
     """
     # Unconditional mocks (no return values to assert against).
     for target, kwargs in [
-        ("hermes_cli.setup.ensure_hermes_home", {}),
-        ("hermes_cli.setup.is_interactive_stdin", {"return_value": True}),
-        ("hermes_cli.config.is_managed", {"return_value": False}),
-        ("hermes_cli.setup.load_config", {"return_value": {}}),
-        ("hermes_cli.setup.save_config", {}),
-        ("hermes_cli.setup.get_env_value", {"return_value": None}),
-        ("hermes_cli.auth.get_active_provider", {"return_value": "openrouter"}),
-        ("hermes_cli.setup._print_setup_summary", {}),
-        ("hermes_cli.setup.offer_agent_import", {"return_value": ""}),
+        ("blackex_cli.setup.ensure_blackex_home", {}),
+        ("blackex_cli.setup.is_interactive_stdin", {"return_value": True}),
+        ("blackex_cli.config.is_managed", {"return_value": False}),
+        ("blackex_cli.setup.load_config", {"return_value": {}}),
+        ("blackex_cli.setup.save_config", {}),
+        ("blackex_cli.setup.get_env_value", {"return_value": None}),
+        ("blackex_cli.auth.get_active_provider", {"return_value": "openrouter"}),
+        ("blackex_cli.setup._print_setup_summary", {}),
+        ("blackex_cli.setup.offer_agent_import", {"return_value": ""}),
     ]:
         stack.enter_context(patch(target, **kwargs))
 
@@ -76,14 +76,14 @@ def _enter_existing_install_patches(stack, **extra):
 
 def _enter_fresh_install_patches(stack, **extra):
     for target, kwargs in [
-        ("hermes_cli.setup.ensure_hermes_home", {}),
-        ("hermes_cli.setup.is_interactive_stdin", {"return_value": True}),
-        ("hermes_cli.config.is_managed", {"return_value": False}),
-        ("hermes_cli.setup.load_config", {"return_value": {}}),
-        ("hermes_cli.setup.save_config", {}),
-        ("hermes_cli.auth.get_active_provider", {"return_value": None}),
-        ("hermes_cli.setup.get_env_value", {"return_value": None}),
-        ("hermes_cli.setup.offer_agent_import", {"return_value": ""}),
+        ("blackex_cli.setup.ensure_blackex_home", {}),
+        ("blackex_cli.setup.is_interactive_stdin", {"return_value": True}),
+        ("blackex_cli.config.is_managed", {"return_value": False}),
+        ("blackex_cli.setup.load_config", {"return_value": {}}),
+        ("blackex_cli.setup.save_config", {}),
+        ("blackex_cli.auth.get_active_provider", {"return_value": None}),
+        ("blackex_cli.setup.get_env_value", {"return_value": None}),
+        ("blackex_cli.setup.offer_agent_import", {"return_value": ""}),
     ]:
         stack.enter_context(patch(target, **kwargs))
 
@@ -98,7 +98,7 @@ def _enter_fresh_install_patches(stack, **extra):
 
 
 class TestExistingInstallDefault:
-    """Bare `hermes setup` on an existing install = full reconfigure wizard."""
+    """Bare `blackex setup` on an existing install = full reconfigure wizard."""
 
     def test_bare_setup_runs_full_reconfigure_without_menu(self, existing_install):
         """No menu, no prompt_choice — just run every section in sequence."""
@@ -107,15 +107,15 @@ class TestExistingInstallDefault:
         with ExitStack() as stack:
             m = _enter_existing_install_patches(
                 stack,
-                prompt_choice="hermes_cli.setup.prompt_choice",
-                quick="hermes_cli.setup._run_quick_setup",
-                model="hermes_cli.setup.setup_model_provider",
-                terminal="hermes_cli.setup.setup_terminal_backend",
-                agent="hermes_cli.setup.setup_agent_settings",
-                gateway="hermes_cli.setup.setup_gateway",
-                tools="hermes_cli.setup.setup_tools",
+                prompt_choice="blackex_cli.setup.prompt_choice",
+                quick="blackex_cli.setup._run_quick_setup",
+                model="blackex_cli.setup.setup_model_provider",
+                terminal="blackex_cli.setup.setup_terminal_backend",
+                agent="blackex_cli.setup.setup_agent_settings",
+                gateway="blackex_cli.setup.setup_gateway",
+                tools="blackex_cli.setup.setup_tools",
             )
-            from hermes_cli.setup import run_setup_wizard
+            from blackex_cli.setup import run_setup_wizard
             run_setup_wizard(args)
 
         # No menu shown.
@@ -140,15 +140,15 @@ class TestQuickFlag:
         with ExitStack() as stack:
             m = _enter_existing_install_patches(
                 stack,
-                quick="hermes_cli.setup._run_quick_setup",
-                model="hermes_cli.setup.setup_model_provider",
-                terminal="hermes_cli.setup.setup_terminal_backend",
-                agent="hermes_cli.setup.setup_agent_settings",
-                gateway="hermes_cli.setup.setup_gateway",
-                tools="hermes_cli.setup.setup_tools",
+                quick="blackex_cli.setup._run_quick_setup",
+                model="blackex_cli.setup.setup_model_provider",
+                terminal="blackex_cli.setup.setup_terminal_backend",
+                agent="blackex_cli.setup.setup_agent_settings",
+                gateway="blackex_cli.setup.setup_gateway",
+                tools="blackex_cli.setup.setup_tools",
             )
-            from hermes_cli.setup import run_setup_wizard
-            from hermes_cli import setup as setup_mod
+            from blackex_cli.setup import run_setup_wizard
+            from blackex_cli import setup as setup_mod
 
             section_indexes = []
             m["quick"].side_effect = lambda *_args: section_indexes.append(
@@ -176,13 +176,13 @@ class TestFreshInstall:
         with ExitStack() as stack:
             m = _enter_fresh_install_patches(
                 stack,
-                rows=("hermes_cli.setup_quick.first_run_power_rows",
+                rows=("blackex_cli.setup_quick.first_run_power_rows",
                       {"return_value": [("portal", "Sign in"), ("own", "Own key")]}),
-                prompt=("hermes_cli.setup.prompt_choice", {"return_value": 0}),
-                first="hermes_cli.setup_quick._run_first_time_quick_setup",
+                prompt=("blackex_cli.setup.prompt_choice", {"return_value": 0}),
+                first="blackex_cli.setup_quick._run_first_time_quick_setup",
             )
-            from hermes_cli.setup import run_setup_wizard
-            from hermes_cli import setup as setup_mod
+            from blackex_cli.setup import run_setup_wizard
+            from blackex_cli import setup as setup_mod
 
             section_indexes = []
             m["first"].side_effect = lambda *_args: section_indexes.append(
@@ -200,12 +200,12 @@ class TestFreshInstall:
         with ExitStack() as stack:
             m = _enter_fresh_install_patches(
                 stack,
-                rows=("hermes_cli.setup_quick.first_run_power_rows",
+                rows=("blackex_cli.setup_quick.first_run_power_rows",
                       {"return_value": [("portal", "Sign in"), ("own", "Own key")]}),
-                prompt=("hermes_cli.setup.prompt_choice", {"return_value": 3}),  # Blank Slate, after Full
-                blank="hermes_cli.setup_quick._run_blank_slate_setup",
+                prompt=("blackex_cli.setup.prompt_choice", {"return_value": 3}),  # Blank Slate, after Full
+                blank="blackex_cli.setup_quick._run_blank_slate_setup",
             )
-            from hermes_cli import setup as setup_mod
+            from blackex_cli import setup as setup_mod
 
             section_indexes = []
             m["blank"].side_effect = lambda *_args: section_indexes.append(
@@ -222,14 +222,14 @@ class TestArgparse:
 
     def test_reconfigure_flag_reaches_cmd_setup(self, monkeypatch):
         import sys
-        from hermes_cli.main import main
+        from blackex_cli.main import main
 
         captured = {}
         monkeypatch.setattr(
-            "hermes_cli.setup.run_setup_wizard",
+            "blackex_cli.setup.run_setup_wizard",
             lambda args: captured.setdefault("args", args),
         )
-        monkeypatch.setattr(sys, "argv", ["hermes", "setup", "--reconfigure"])
+        monkeypatch.setattr(sys, "argv", ["blackex", "setup", "--reconfigure"])
         try:
             main()
         except SystemExit:

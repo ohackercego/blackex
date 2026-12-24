@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 
-import { saveHermesConfigRecord } from '@/hermes'
-import type { HermesConfigRecord } from '@/types/hermes'
+import { saveBlackexConfigRecord } from '@/blackex'
+import type { BlackexConfigRecord } from '@/types/blackex'
 
-import { hermesConfigKey, useHermesConfigRecord } from '../hooks/use-config-record'
+import { blackexConfigKey, useBlackexConfigRecord } from '../hooks/use-config-record'
 import { getNested, setNested } from '../settings/helpers'
 
 import type { AgentRouteOwner } from './data'
@@ -19,30 +19,30 @@ export interface ConfigFieldWrite {
  *  failure puts the previous record back, and the caller decides what to say. Choice sheets and
  *  collection switches both write through this, so a revert is the same operation everywhere. */
 export function useConfigFieldSave(owner: AgentRouteOwner) {
-  const config = useHermesConfigRecord(owner)
+  const config = useBlackexConfigRecord(owner)
   const client = useQueryClient()
-  const key = hermesConfigKey(owner)
+  const key = blackexConfigKey(owner)
 
   const saveFields = useCallback(
     async (writes: readonly ConfigFieldWrite[]) => {
-      const previous = client.getQueryData<HermesConfigRecord>(key)
+      const previous = client.getQueryData<BlackexConfigRecord>(key)
 
       if (!previous) {
         throw new Error('The agent config is still loading.')
       }
 
-      const next = writes.reduce<HermesConfigRecord>(
+      const next = writes.reduce<BlackexConfigRecord>(
         (current, write) => setNested(current, write.key, write.value),
         previous
       )
 
       await client.cancelQueries({ queryKey: key, exact: true })
-      client.setQueryData<HermesConfigRecord>(key, next)
+      client.setQueryData<BlackexConfigRecord>(key, next)
 
       try {
-        await saveHermesConfigRecord(next, owner)
+        await saveBlackexConfigRecord(next, owner)
       } catch (error) {
-        client.setQueryData<HermesConfigRecord>(key, previous)
+        client.setQueryData<BlackexConfigRecord>(key, previous)
         throw error
       }
 

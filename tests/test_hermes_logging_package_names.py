@@ -1,8 +1,8 @@
-"""A module's log records keep their component when the module runs inside the ``hermes_agent`` package.
+"""A module's log records keep their component when the module runs inside the ``blackex_agent`` package.
 
-``gateway.log``, ``hermes logs --component`` and the gateway diagnostics export decide by logger
+``gateway.log``, ``blackex logs --component`` and the gateway diagnostics export decide by logger
 name. ``getLogger(__name__)`` in ``gateway/run.py`` names ``gateway.run`` today and
-``hermes_agent.gateway.run`` once the module lives in the package; both must route the same way.
+``blackex_agent.gateway.run`` once the module lives in the package; both must route the same way.
 """
 from __future__ import annotations
 
@@ -10,21 +10,21 @@ import logging
 
 import pytest
 
-from hermes_cli.logs import _line_matches_component
-from hermes_logging import COMPONENT_PREFIXES, _ComponentFilter
+from blackex_cli.logs import _line_matches_component
+from blackex_logging import COMPONENT_PREFIXES, _ComponentFilter
 
 SAMPLES = {
     "gateway": ("gateway.run", "plugins.platforms.telegram.adapter", "agent.memory_caller_scope"),
     "agent": ("agent.conversation_loop", "run_agent"),
     "tools": ("tools.builtin.files.tool",),
-    "cli": ("hermes_cli.update_cmd", "cli"),
+    "cli": ("blackex_cli.update_cmd", "cli"),
     "cron": ("cron.scheduler",),
-    "gui": ("hermes_cli.web_server", "tui_gateway.server"),
+    "gui": ("blackex_cli.web_server", "tui_gateway.server"),
 }
 
 
 @pytest.mark.parametrize("component", sorted(COMPONENT_PREFIXES))
-@pytest.mark.parametrize("package", ["", "hermes_agent."])
+@pytest.mark.parametrize("package", ["", "blackex_agent."])
 def test_component_routing_matches_top_level_and_package_logger_names(component, package):
     prefixes = COMPONENT_PREFIXES[component]
     for name in SAMPLES[component]:
@@ -36,7 +36,7 @@ def test_component_routing_matches_top_level_and_package_logger_names(component,
     assert not _ComponentFilter(prefixes).filter(record)
 
 
-@pytest.mark.parametrize("package", ["", "hermes_agent."])
+@pytest.mark.parametrize("package", ["", "blackex_agent."])
 def test_gateway_diagnostics_keep_their_subsystem_under_the_package_name(package, monkeypatch):
     from agent.monitoring import emitter
     from agent.monitoring.gateway_health import GatewayDiagnosticLogHandler
@@ -53,14 +53,14 @@ def test_gateway_diagnostics_keep_their_subsystem_under_the_package_name(package
     ]
 
 
-@pytest.mark.parametrize("package", ["", "hermes_agent."])
+@pytest.mark.parametrize("package", ["", "blackex_agent."])
 def test_formatted_lines_print_the_canonical_logger_name(package):
     from agent.redact import RedactingFormatter
-    from hermes_logging import _LOG_FORMAT, DisplayNameFormatter
+    from blackex_logging import _LOG_FORMAT, DisplayNameFormatter
 
     record = logging.makeLogRecord({"name": f"{package}gateway.run", "levelname": "INFO", "msg": "started"})
     assert RedactingFormatter(_LOG_FORMAT).format(record).endswith(" INFO gateway.run: started")
     assert DisplayNameFormatter("%(name)s: %(message)s").format(record) == "gateway.run: started"
     assert record.name == f"{package}gateway.run"
-    root = logging.makeLogRecord({"name": "hermes_agent", "msg": "x"})
-    assert DisplayNameFormatter("%(name)s").format(root) == "hermes_agent"
+    root = logging.makeLogRecord({"name": "blackex_agent", "msg": "x"})
+    assert DisplayNameFormatter("%(name)s").format(root) == "blackex_agent"

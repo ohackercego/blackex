@@ -19,9 +19,9 @@ def test_turn_start_session_checks_do_not_wait_for_queued_usage(tmp_path, monkey
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_session
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     with open_persistence(profile_scope(home=home)) as db:
         seed_session(db, "s1", "cli", model="m")
         holder = db.holder() if callable(getattr(db, "holder", None)) else db.sessions._store.holder()

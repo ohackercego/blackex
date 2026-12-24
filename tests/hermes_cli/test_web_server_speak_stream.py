@@ -13,12 +13,12 @@ import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from hermes_cli import web_server
-import hermes_cli.web_server_gateway as _web_server_gateway
+from blackex_cli import web_server
+import blackex_cli.web_server_gateway as _web_server_gateway
 
 
 @pytest.fixture
-def stream_client(monkeypatch, _isolate_hermes_home):
+def stream_client(monkeypatch, _isolate_blackex_home):
     previous_auth_required = getattr(web_server.app.state, "auth_required", None)
     web_server.app.state.auth_required = False
 
@@ -45,7 +45,7 @@ def _managed_openai_stream(monkeypatch, config: str = ""):
     from speech.synthesis import openai_compatible
 
     monkeypatch.delenv("VOICE_TOOLS_OPENAI_KEY", raising=False)
-    Path(os.environ["HERMES_HOME"], "config.yaml").write_text(
+    Path(os.environ["BLACKEX_HOME"], "config.yaml").write_text(
         "tts:\n  provider: nous\n" + config, encoding="utf-8"
     )
     route = ("managed", "https://audio.example/v1", True)

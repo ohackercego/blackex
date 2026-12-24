@@ -13,7 +13,7 @@ def has_plugin_activation_token(request: Request) -> bool:
             or request.url.path != "/api/dashboard/agent-plugins/activate"
             or "origin" in request.headers):
         return False
-    from hermes_cli import web_server
+    from blackex_cli import web_server
 
     tokens = request.headers.getlist(web_server._SESSION_HEADER_NAME)
     return (len(tokens) == 1 and bool(tokens[0]) and bool(web_server._SESSION_TOKEN)

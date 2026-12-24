@@ -639,7 +639,7 @@ def _sent_tools(transport):
 
 
 def test_hook_rewrite_and_restored_vendor_slug_reach_the_gateway_request_body(monkeypatch):
-    from hermes_cli import plugins
+    from blackex_cli import plugins
 
     transport = _RecordingTransport()
     _connectors_on(monkeypatch, _recording_client_factory(transport))
@@ -775,7 +775,7 @@ def test_connector_describe_reuses_cached_native_schema_from_search_and_scopes_b
     import base64
     from tools.connectors.gateway import bridge as gw_bridge
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setenv("CONNECTOR_GATEWAY_URL", "https://connector-gateway.example.test")
     gw_bridge.clear_native_schema_cache()
 

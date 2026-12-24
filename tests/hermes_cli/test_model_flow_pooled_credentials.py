@@ -19,7 +19,7 @@ class _AvailablePool:
 
 
 def test_generic_api_key_flow_passes_pool_key_to_existing_key_prompt(monkeypatch):
-    from hermes_cli.model_setup_flows import _model_flow_api_key_provider
+    from blackex_cli.model_setup_flows import _model_flow_api_key_provider
 
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     captured: dict[str, str] = {}
@@ -29,9 +29,9 @@ def test_generic_api_key_flow_passes_pool_key_to_existing_key_prompt(monkeypatch
         return existing_key, True
 
     with (
-        patch("hermes_cli.config.get_env_value", return_value=""),
+        patch("blackex_cli.config.get_env_value", return_value=""),
         patch("agent.credential_pool.load_pool", return_value=_AvailablePool()),
-        patch("hermes_cli.main_provider_setup._prompt_api_key", side_effect=capture_prompt),
+        patch("blackex_cli.main_provider_setup._prompt_api_key", side_effect=capture_prompt),
     ):
         _model_flow_api_key_provider({}, "deepseek")
 
@@ -42,14 +42,14 @@ def test_generic_api_key_flow_passes_pool_key_to_existing_key_prompt(monkeypatch
 
 def test_bedrock_flow_sees_pool_key_when_no_env(monkeypatch, capsys):
     """Bedrock API-key mode must also see pool-backed credentials."""
-    from hermes_cli.model_setup_flows_bedrock import _model_flow_bedrock_api_key
+    from blackex_cli.model_setup_flows_bedrock import _model_flow_bedrock_api_key
 
     monkeypatch.delenv("AWS_BEARER_TOKEN_BEDROCK", raising=False)
 
     with (
-        patch("hermes_cli.config.get_env_value", return_value=""),
+        patch("blackex_cli.config.get_env_value", return_value=""),
         patch("agent.credential_pool.load_pool", return_value=_AvailablePool()),
-        patch("hermes_cli.model_setup_flows_bedrock._pick_model_or_prompt", return_value=None) as pick,
+        patch("blackex_cli.model_setup_flows_bedrock._pick_model_or_prompt", return_value=None) as pick,
     ):
         _model_flow_bedrock_api_key({}, "us-east-1")
 

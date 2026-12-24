@@ -22,11 +22,11 @@ from pathlib import Path
 import pytest
 
 from agent import relay_runtime
-from hermes_cli import lifecycle, plugins
-from hermes_cli.observability import relay_shared_metrics
-from hermes_cli.observability import shared_metrics_process as process_metrics
-from hermes_cli.plugins import PluginManager
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_cli import lifecycle, plugins
+from blackex_cli.observability import relay_shared_metrics
+from blackex_cli.observability import shared_metrics_process as process_metrics
+from blackex_cli.plugins import PluginManager
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 from tests.waiting import wait_until
 
 
@@ -71,13 +71,13 @@ def _zero_plugin_runtimes(monkeypatch) -> None:
 
 @pytest.fixture
 def metrics_home(tmp_path, monkeypatch):
-    """Real NeMo Relay runtime over a temp HERMES_HOME; ``policy['on']`` is the opt-in answer."""
+    """Real NeMo Relay runtime over a temp BLACKEX_HOME; ``policy['on']`` is the opt-in answer."""
     _require_native_relay()
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     policy = {"on": True}
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(
-        "hermes_cli.config.read_raw_config_readonly",
+        "blackex_cli.config.read_raw_config_readonly",
         lambda: {"telemetry": {"shared_metrics": {"enabled": policy["on"], "send": False}}},
     )
     _zero_plugin_runtimes(monkeypatch)
@@ -116,8 +116,8 @@ def _run_gateway_hard_exit_relay_child(
     tmp_path: Path, *, active_operation: bool = False,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
     _require_native_relay()
-    from hermes_cli.relay_plugin_cutover import RELAY_PLUGINS_CONFIG_ENV
-    from hermes_cli.relay_plugin_migrate import dumps_toml
+    from blackex_cli.relay_plugin_cutover import RELAY_PLUGINS_CONFIG_ENV
+    from blackex_cli.relay_plugin_migrate import dumps_toml
     from nemo_relay import observability as obs
 
     home = tmp_path / "home"
@@ -144,10 +144,10 @@ def _run_gateway_hard_exit_relay_child(
     )
     env = os.environ.copy()
     env.update({
-        "HERMES_HOME": str(home),
+        "BLACKEX_HOME": str(home),
         RELAY_PLUGINS_CONFIG_ENV: str(plugins),
-        "HERMES_TEST_SPAN_FILE": str(span_file),
-        "HERMES_TEST_ACTIVE_OPERATION": str(int(active_operation)),
+        "BLACKEX_TEST_SPAN_FILE": str(span_file),
+        "BLACKEX_TEST_ACTIVE_OPERATION": str(int(active_operation)),
     })
     child = """
 import os
@@ -166,13 +166,13 @@ lease = coordinator.acquire_conversation(
 turn = coordinator.begin_turn(lease, turn_id="hard-exit-turn", task_id="hard-exit-task")
 coordinator.end_turn(turn, outcome="success")
 coordinator.release_conversation(lease)
-span_file = Path(os.environ["HERMES_TEST_SPAN_FILE"])
+span_file = Path(os.environ["BLACKEX_TEST_SPAN_FILE"])
 wait_until(
     lambda: span_file.exists() and span_file.stat().st_size > 0,
     timeout=5,
     what="turn span export",
 )
-if os.environ["HERMES_TEST_ACTIVE_OPERATION"] == "1":
+if os.environ["BLACKEX_TEST_ACTIVE_OPERATION"] == "1":
     operation = lease.host.acquire_operation_lease()
     def release_after_shutdown_starts():
         wait_until(lambda: lease.host._closing, what="host shutdown")
@@ -199,8 +199,8 @@ def test_graceful_gateway_hard_exit_exports_core_relay_session(tmp_path, active_
 
     assert completed.returncode == 0, completed.stderr
     names = _otel_span_names(span_file)
-    assert "hermes.turn" in names
-    assert "hermes.session" in names
+    assert "blackex.turn" in names
+    assert "blackex.session" in names
 
 
 def test_graceful_gateway_exit_writes_the_open_sessions_summary(metrics_home, monkeypatch):
@@ -208,14 +208,14 @@ def test_graceful_gateway_exit_writes_the_open_sessions_summary(metrics_home, mo
 
     home, _ = metrics_home
     _finished_task_in_open_session()
-    _wait_for(home, "hermes.task_run.finished")  # the task flush runs on its own worker
-    assert "hermes.session.count" not in _metric_names(home)
+    _wait_for(home, "blackex.task_run.finished")  # the task flush runs on its own worker
+    assert "blackex.session.count" not in _metric_names(home)
 
     monkeypatch.setattr(gateway_run.os, "_exit", _fake_exit)
     with pytest.raises(_Exited):
         gateway_run._exit_after_graceful_shutdown(1)
 
-    assert "hermes.session.count" in _metric_names(home)
+    assert "blackex.session.count" in _metric_names(home)
 
 
 def test_compute_host_shutdown_frame_writes_the_open_sessions_summary(metrics_home):
@@ -225,25 +225,25 @@ def test_compute_host_shutdown_frame_writes_the_open_sessions_summary(metrics_ho
 
     home, _ = metrics_home
     _finished_task_in_open_session()
-    _wait_for(home, "hermes.task_run.finished")
+    _wait_for(home, "blackex.task_run.finished")
     host = ComputeHost(stdout=io.StringIO(), heartbeat_secs=0)
 
     host.handle_frame({"type": "shutdown"})  # the reader thread os._exit(0)s right after this
 
-    assert "hermes.session.count" in _metric_names(home)
+    assert "blackex.session.count" in _metric_names(home)
 
 
 def test_sigtermed_kanban_worker_writes_the_open_sessions_summary(metrics_home, monkeypatch):
     import signal
 
     import cli
-    from hermes_cli import cli_single_query
+    from blackex_cli import cli_single_query
 
     home, _ = metrics_home
     _finished_task_in_open_session()
-    _wait_for(home, "hermes.task_run.finished")
+    _wait_for(home, "blackex.task_run.finished")
     handlers = {}
-    monkeypatch.setenv("HERMES_KANBAN_TASK", "t-1")
+    monkeypatch.setenv("BLACKEX_KANBAN_TASK", "t-1")
     monkeypatch.setattr(signal, "signal", lambda signum, handler: handlers.__setitem__(signum, handler))
     monkeypatch.setattr(signal, "alarm", lambda seconds: 0)
     for name in ("_arm_exit_watchdog_on_shutdown_signal", "_flush_logging_and_stdio"):
@@ -256,7 +256,7 @@ def test_sigtermed_kanban_worker_writes_the_open_sessions_summary(metrics_home, 
     with pytest.raises(_Exited):
         handlers[signal.SIGTERM](signal.SIGTERM, None)
 
-    assert "hermes.session.count" in _metric_names(home)
+    assert "blackex.session.count" in _metric_names(home)
 
 
 @pytest.mark.platforms("posix")  # the legacy parent watchdog is POSIX-only
@@ -265,7 +265,7 @@ def test_orphaned_slash_worker_writes_the_open_sessions_summary(metrics_home, mo
 
     home, _ = metrics_home
     _finished_task_in_open_session()
-    _wait_for(home, "hermes.task_run.finished")
+    _wait_for(home, "blackex.task_run.finished")
     exited = threading.Event()
     monkeypatch.setattr(slash_worker.os, "_exit", lambda code: exited.set())
 
@@ -273,7 +273,7 @@ def test_orphaned_slash_worker_writes_the_open_sessions_summary(metrics_home, mo
     slash_worker._start_legacy_parent_watchdog(os.getppid() + 1_000_000, poll_s=0.01, grace_s=0)
 
     assert exited.wait(10)
-    assert "hermes.session.count" in _metric_names(home)
+    assert "blackex.session.count" in _metric_names(home)
 
 
 def test_graceful_exit_with_collection_off_creates_no_store(metrics_home, monkeypatch):
@@ -310,11 +310,11 @@ def test_exit_flush_applies_each_profiles_own_consent(tmp_path, monkeypatch):
     _write_policy(launch, enabled=True, send=True, endpoint="http://127.0.0.1:9/never")
     _write_policy(send_off, enabled=True, send=False)
     _write_policy(revoked, enabled=True, send=False)
-    monkeypatch.setenv("HERMES_HOME", str(launch))
+    monkeypatch.setenv("BLACKEX_HOME", str(launch))
     _zero_plugin_runtimes(monkeypatch)
     try:
         for home in (send_off, revoked):  # routed turns, each under its own profile scope
-            token = set_hermes_home_override(str(home))
+            token = set_blackex_home_override(str(home))
             try:
                 _finished_task_in_open_session(f"open-{home.name}")
                 # Relay delivers the task end event on its own thread, and the subscriber commits
@@ -324,9 +324,9 @@ def test_exit_flush_applies_each_profiles_own_consent(tmp_path, monkeypatch):
                 runtime = relay_shared_metrics._get_runtime()
                 assert runtime is not None
                 runtime.relay.subscribers.flush()
-                assert "hermes.task_run.finished" in _metric_names(home)
+                assert "blackex.task_run.finished" in _metric_names(home)
             finally:
-                reset_hermes_home_override(token)
+                reset_blackex_home_override(token)
         _write_policy(revoked, enabled=False, send=False)
         rows_before_exit = _metric_names(revoked)
 
@@ -334,7 +334,7 @@ def test_exit_flush_applies_each_profiles_own_consent(tmp_path, monkeypatch):
         with pytest.raises(_Exited):
             gateway_run._exit_after_graceful_shutdown(0)
 
-        assert "hermes.session.count" in _metric_names(send_off)  # its own consent still flushes it
+        assert "blackex.session.count" in _metric_names(send_off)  # its own consent still flushes it
         assert _open_consent_windows(send_off) == []
         assert _metric_names(revoked) == rows_before_exit
     finally:
@@ -352,7 +352,7 @@ def test_a_wedged_exit_flush_is_bounded_and_runs_after_the_clean_exit_stamp(metr
 
     home, _ = metrics_home
     _finished_task_in_open_session()
-    _wait_for(home, "hermes.task_run.finished")
+    _wait_for(home, "blackex.task_run.finished")
     entered, release = threading.Event(), threading.Event()
 
     def wedged_tool(_args):
@@ -374,7 +374,7 @@ def test_a_wedged_exit_flush_is_bounded_and_runs_after_the_clean_exit_stamp(metr
 
     def spawn_tracked(*args, **kwargs):
         thread = real_spawn(*args, **kwargs)
-        if thread.name == "hermes-shared-metrics-exit-flush":
+        if thread.name == "blackex-shared-metrics-exit-flush":
             flush_workers.append(thread)
         return thread
 
@@ -438,15 +438,15 @@ def test_graceful_exit_drains_the_root_profiles_deferred_host_count(tmp_path, mo
     was deferred in memory; the graceful exit still writes it there (and only there) once the store
     frees, instead of losing it to ``os._exit``."""
     import gateway.run as gateway_run
-    from hermes_cli.observability import shared_metrics_engagement as engagement
-    from hermes_cli.observability.shared_metrics import SharedMetricsStore
+    from blackex_cli.observability import shared_metrics_engagement as engagement
+    from blackex_cli.observability.shared_metrics import SharedMetricsStore
 
     root = (tmp_path / "root").resolve()
     profile = root / "profiles" / "work"
     profile.mkdir(parents=True)
     _write_policy(root, enabled=True, send=False)
-    monkeypatch.setenv("HERMES_HOME", str(profile))
-    resource = {"architecture": "x86_64", "hermes_version": "0.0.0", "install_method": "git", "os_family": "linux"}
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
+    resource = {"architecture": "x86_64", "blackex_version": "0.0.0", "install_method": "git", "os_family": "linux"}
     profile_store = SharedMetricsStore(_store(profile), _store(profile).parent / "outbox")
     engagement._root_store(root)  # the store exists; another process now holds its write lock
     holder = sqlite3.connect(_store(root), isolation_level=None)
@@ -472,15 +472,15 @@ def test_exit_flush_drains_deferred_rows_before_a_slow_core_relay_close(tmp_path
     """A core Relay host with no lease out closes inline, and that close flushes the trace exporters.
     A slow collector can hold it past the flush bound, so the deferred rows are written first: the
     exit gives up on the close, never on a local row that only needed its store to be free."""
-    from hermes_cli.observability import shared_metrics_engagement as engagement
-    from hermes_cli.observability.shared_metrics import SharedMetricsStore
+    from blackex_cli.observability import shared_metrics_engagement as engagement
+    from blackex_cli.observability.shared_metrics import SharedMetricsStore
 
     _require_native_relay()
     root = (tmp_path / "root").resolve()
     profile = root / "profiles" / "work"
     profile.mkdir(parents=True)
     _write_policy(root, enabled=True, send=False)
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     _zero_plugin_runtimes(monkeypatch)
     close_entered, release_close = threading.Event(), threading.Event()
     try:
@@ -494,7 +494,7 @@ def test_exit_flush_drains_deferred_rows_before_a_slow_core_relay_close(tmp_path
             finish_shutdown()
 
         monkeypatch.setattr(host, "_finish_shutdown", slow_close)
-        resource = {"architecture": "x86_64", "hermes_version": "0.0.0", "install_method": "git", "os_family": "linux"}
+        resource = {"architecture": "x86_64", "blackex_version": "0.0.0", "install_method": "git", "os_family": "linux"}
         profile_store = SharedMetricsStore(_store(profile), _store(profile).parent / "outbox")
         engagement._root_store(root)  # the store exists; another process now holds its write lock
         holder = sqlite3.connect(_store(root), isolation_level=None)

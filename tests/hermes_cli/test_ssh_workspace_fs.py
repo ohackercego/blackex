@@ -4,8 +4,8 @@ import threading
 
 import pytest
 
-from hermes_cli import ssh_workspace_fs
-from hermes_cli.ssh_workspace_fs import SshWorkspaceFs, SshWorkspaceFsError
+from blackex_cli import ssh_workspace_fs
+from blackex_cli.ssh_workspace_fs import SshWorkspaceFs, SshWorkspaceFsError
 
 
 class FakeEnv:
@@ -47,7 +47,7 @@ def test_ssh_workspace_fs_lists_and_reads_remote_paths():
             },
             {
                 "returncode": 0,
-                "output": "__HERMES_FS_SIZE__:5\naGVsbG8=\n",
+                "output": "__BLACKEX_FS_SIZE__:5\naGVsbG8=\n",
             },
         ]
     )
@@ -70,7 +70,7 @@ def test_ssh_workspace_fs_lists_and_reads_remote_paths():
 
 
 def test_ssh_workspace_fs_maps_remote_size_failure():
-    env = FakeEnv([{"returncode": 47, "output": "__HERMES_FS_ERROR__:EFBIG\n"}])
+    env = FakeEnv([{"returncode": 47, "output": "__BLACKEX_FS_ERROR__:EFBIG\n"}])
     backend = SshWorkspaceFs(env)
 
     with pytest.raises(SshWorkspaceFsError, match="EFBIG") as raised:
@@ -83,7 +83,7 @@ def test_ssh_workspace_fs_inspects_resolved_file_before_streaming(monkeypatch):
     resolved = "/srv/repos/.env"
     encoded = base64.b64encode(resolved.encode()).decode()
     env = FakeEnv(
-        [{"returncode": 0, "output": f"__HERMES_FS_TARGET__:{encoded}\n__HERMES_FS_SIZE__:6\n"}]
+        [{"returncode": 0, "output": f"__BLACKEX_FS_TARGET__:{encoded}\n__BLACKEX_FS_SIZE__:6\n"}]
     )
     backend = SshWorkspaceFs(env)
 
@@ -474,11 +474,11 @@ def test_ssh_workspace_fs_stat_file_parses_metadata_and_maps_errors():
         [
             {
                 "returncode": 0,
-                "output": f"__HERMES_FS_TARGET__:{encoded_path}\n__HERMES_FS_META__:128 991 1700000001 1700000001\n",
+                "output": f"__BLACKEX_FS_TARGET__:{encoded_path}\n__BLACKEX_FS_META__:128 991 1700000001 1700000001\n",
             },
-            {"returncode": 44, "output": "__HERMES_FS_ERROR__:ENOENT\n"},
-            {"returncode": 45, "output": "__HERMES_FS_ERROR__:ENOTREG\n"},
-            {"returncode": 0, "output": f"__HERMES_FS_TARGET__:{encoded_path}\n__HERMES_FS_META__:bad-size 1\n"},
+            {"returncode": 44, "output": "__BLACKEX_FS_ERROR__:ENOENT\n"},
+            {"returncode": 45, "output": "__BLACKEX_FS_ERROR__:ENOTREG\n"},
+            {"returncode": 0, "output": f"__BLACKEX_FS_TARGET__:{encoded_path}\n__BLACKEX_FS_META__:bad-size 1\n"},
         ]
     )
     backend = SshWorkspaceFs(env)
@@ -547,8 +547,8 @@ def test_ssh_workspace_probes_succeed_under_multiplex_with_env_passthrough(monke
     import subprocess
 
     from agent import secret_scope
-    from hermes_cli import profiles as profiles_mod, web_server
-    from hermes_cli.config import invalidate_env_cache
+    from blackex_cli import profiles as profiles_mod, web_server
+    from blackex_cli.config import invalidate_env_cache
     from starlette.testclient import TestClient
     from terminal_backends import env_passthrough, ssh as ssh_env
     from tests.waiting import wait_until
@@ -568,8 +568,8 @@ def test_ssh_workspace_probes_succeed_under_multiplex_with_env_passthrough(monke
     (work_home / "config.yaml").write_text(ssh_cfg, encoding="utf-8")
     (tmp_path / ".env").write_text("MY_SERVICE_KEY=default-secret\n", encoding="utf-8")
     (work_home / ".env").write_text("MY_SERVICE_KEY=work-secret\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setattr(profiles_mod, "_get_default_hermes_home", lambda: tmp_path)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setattr(profiles_mod, "_get_default_blackex_home", lambda: tmp_path)
     invalidate_env_cache()
     monkeypatch.setattr(env_passthrough, "_config_passthrough", {})
     monkeypatch.setattr(ssh_workspace_fs, "_BACKENDS", {})
@@ -603,8 +603,8 @@ def test_ssh_workspace_probes_succeed_under_multiplex_with_env_passthrough(monke
     def fake_popen(cmd, stdin_data=None, **kwargs):
         spawned_calls.append((list(cmd), kwargs.get("env")))
         script = cmd[-1]
-        if "__HERMES_PY3_OK__" in script:
-            return FakeProc("__HERMES_PY3_OK__")
+        if "__BLACKEX_PY3_OK__" in script:
+            return FakeProc("__BLACKEX_PY3_OK__")
         if "branch --show-current" in script:
             return FakeProc("main\n")
         return FakeProc("")

@@ -1,7 +1,7 @@
 """Remote model catalog fetcher.
 
 ``get_catalog()`` returns the parsed manifest: in-process cache (TTL) → disk cache at
-``~/.hermes/cache/model_catalog.json`` → master URL fetch. A stale copy is served at once and
+``~/.blackex/cache/model_catalog.json`` → master URL fetch. A stale copy is served at once and
 revalidated off-thread with ``If-None-Match`` (the ETag is bound to the cached body by hash);
 any fetch failure keeps the stale copy (or ``{}``), and the URL is not retried for
 ``FETCH_RETRY_DELAY_SECONDS``. ``get_curated_openrouter_models()`` / ``get_curated_nous_models()`` are thin accessors
@@ -21,13 +21,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from hermes_cli.version_info import hermes_user_agent
+from blackex_cli.version_info import blackex_user_agent
 from utils import atomic_json_write
 
 logger = logging.getLogger(__name__)
 
 # deploy-site.yml mirrors the docs feed here (CDN77 over R2) after every Pages deploy.
-DEFAULT_CATALOG_URL = "https://hermes-assets.nousresearch.com/api/model-catalog.json"
+DEFAULT_CATALOG_URL = "https://blackex-assets.nousresearch.com/api/model-catalog.json"
 # The docs URL is the same bytes; the docs site sits behind Vercel, which occasionally 403s
 # non-browser clients (bot challenge), and the raw GitHub copies are not bot-gated.
 # Order matters: the manifest lives in the docs app's public tree, so its raw
@@ -35,9 +35,9 @@ DEFAULT_CATALOG_URL = "https://hermes-assets.nousresearch.com/api/model-catalog.
 # released clients fetch it and a web redirect cannot repair a raw path.
 # scripts/build_model_catalog.py keeps the two byte-identical.
 DEFAULT_CATALOG_FALLBACK_URLS: tuple[str, ...] = (
-    "https://hermes-agent.nousresearch.com/docs/api/model-catalog.json",
-    "https://raw.githubusercontent.com/NousResearch/hermes-agent/main/apps/docs/public/api/model-catalog.json",
-    "https://raw.githubusercontent.com/NousResearch/hermes-agent/main/website/static/api/model-catalog.json",
+    "https://blackex.nousresearch.com/docs/api/model-catalog.json",
+    "https://raw.githubusercontent.com/NousResearch/blackex/main/apps/docs/public/api/model-catalog.json",
+    "https://raw.githubusercontent.com/NousResearch/blackex/main/website/static/api/model-catalog.json",
 )
 DEFAULT_TTL_MINUTES = 20
 # Legacy key, honoured only when the user set it explicitly; ``ttl_minutes`` is the shipped default.
@@ -65,8 +65,8 @@ _fetch_retry_lock = threading.Lock()
 
 
 def _backoff_key(kind: str, url: str) -> tuple[str, str, str]:
-    from hermes_constants import hermes_home_key
-    return (hermes_home_key(), kind, url)
+    from blackex_constants import blackex_home_key
+    return (blackex_home_key(), kind, url)
 
 
 def _backing_off(kind: str, url: str) -> bool:
@@ -86,8 +86,8 @@ def _note_fetch_result(kind: str, url: str, ok: bool) -> None:
 
 def clear_fetch_backoff() -> None:
     """Forget the active profile's fetch failures so an explicit refresh retries every URL."""
-    from hermes_constants import hermes_home_key
-    home = hermes_home_key()
+    from blackex_constants import blackex_home_key
+    home = blackex_home_key()
     with _fetch_retry_lock:
         for key in [k for k in _fetch_retry_after if k[0] == home]:
             del _fetch_retry_after[key]
@@ -96,7 +96,7 @@ def clear_fetch_backoff() -> None:
 def _load_catalog_config() -> dict[str, Any]:
     """Load the ``model_catalog`` config block with defaults filled in."""
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         cfg = load_config() or {}
     except Exception:
         cfg = {}
@@ -128,8 +128,8 @@ def _load_catalog_config() -> dict[str, Any]:
 
 def _cache_path() -> Path:
     """Disk cache path; imported lazily so tests can monkeypatch home."""
-    from hermes_constants import get_hermes_home
-    return get_hermes_home() / "cache" / "model_catalog.json"
+    from blackex_constants import get_blackex_home
+    return get_blackex_home() / "cache" / "model_catalog.json"
 
 
 def manifest_written_at() -> float:
@@ -187,7 +187,7 @@ def _body_hash(body: dict[str, Any]) -> str:
 
 
 def _read_validator(body: dict[str, Any]) -> _Validator | None:
-    # The two files can be replaced independently, including by a different Hermes process.
+    # The two files can be replaced independently, including by a different Blackex process.
     try:
         raw = json.loads(_confirmed_path().read_text(encoding="utf-8-sig"))
         if not isinstance(raw, dict) or raw.get("sha256") != _body_hash(body):
@@ -210,7 +210,7 @@ def _write_confirmed(body: dict[str, Any], url: str, etag: str) -> None:
 
 def _fetch_manifest(url: str, timeout: float, etag: str = "") -> FetchOutcome:
     """HTTP GET the manifest URL, conditional on ``etag`` when one is given."""
-    headers = {"Accept": "application/json", "User-Agent": hermes_user_agent()}
+    headers = {"Accept": "application/json", "User-Agent": blackex_user_agent()}
     if etag:
         headers["If-None-Match"] = etag
     try:
@@ -345,7 +345,7 @@ def _spawn_catalog_swr_refresh(url: str) -> threading.Thread | None:
 
         from agent.memory_provider import spawn_context_thread
 
-        # The picker may be serving a profile scoped by the HERMES_HOME ContextVar (tui_gateway
+        # The picker may be serving a profile scoped by the BLACKEX_HOME ContextVar (tui_gateway
         # ``_profile_scoped``), so the worker must write THAT profile's cache file.
         thread = spawn_context_thread(_refresh, name="model-catalog-swr")
         _catalog_swr_inflight[inflight_key] = thread
@@ -418,10 +418,10 @@ def refresh_interval_seconds() -> float:
 
 
 def refresh_catalogs() -> bool:
-    """The explicit refresh behind ``/model --refresh``, ``hermes model --refresh`` and ``model.options
+    """The explicit refresh behind ``/model --refresh``, ``blackex model --refresh`` and ``model.options
     {refresh: true}``: drop every cached provider list and fetch backoff, then revalidate the manifest
     now (a 304 still counts as fresh). Blocking."""
-    from hermes_cli.models import clear_provider_models_cache
+    from blackex_cli.models import clear_provider_models_cache
     clear_provider_models_cache()
     return bool(get_catalog(force_refresh=True))
 
@@ -480,7 +480,7 @@ def _default_model_from_block(block: dict[str, Any] | None) -> str | None:
 
 
 def get_default_model_from_cache(provider: str) -> str | None:
-    """The manifest's labeled default for ``provider`` (the model Hermes silently lands on when the
+    """The manifest's labeled default for ``provider`` (the model Blackex silently lands on when the
     user never picked one) — in-process then disk cache only, never a fetch."""
     cached = _in_process_catalog()
     found = _default_model_from_block(_block_of(cached, provider)) if cached is not None else None
@@ -493,7 +493,7 @@ def get_default_model_from_cache(provider: str) -> str | None:
 def seed_cache_from_checkout(project_root: Path | str) -> bool:
     """Overwrite the disk cache with the checkout's model-catalog manifest.
 
-    After ``hermes update`` that file IS the newest catalog, so the picker stays current even
+    After ``blackex update`` that file IS the newest catalog, so the picker stays current even
     when the remote fetch is bot-gated. The docs app's copy at
     ``apps/docs/public/api/model-catalog.json`` is preferred; the legacy copy at
     ``website/static/api/model-catalog.json`` (kept for the raw URL released clients fetch)
@@ -519,7 +519,7 @@ def seed_cache_from_checkout(project_root: Path | str) -> bool:
 
 
 def reset_cache() -> None:
-    """Clear the in-process cache and fetch-failure backoff. Used by tests and ``hermes model --refresh``."""
+    """Clear the in-process cache and fetch-failure backoff. Used by tests and ``blackex model --refresh``."""
     global _catalog_cache, _catalog_cache_source_mtime, _catalog_cache_source_path
     with _fetch_retry_lock:
         _fetch_retry_after.clear()

@@ -1,9 +1,9 @@
-"""``hermes gateway migrate --backends --apply``: the backend migration's plan and preflight (``--dry-run``),
+"""``blackex gateway migrate --backends --apply``: the backend migration's plan and preflight (``--dry-run``),
 then apply, rollback, restore and status.
 
 A fake host stands in for the service manager, the process table and the network (the gateway's user
 service, the old backend's unit, ``/api/health``); config.yaml, .env, the manifest, its backups and the old
-unit's drop-in are the real files in a temp ``HERMES_HOME``, and the bind check is the gateway's own
+unit's drop-in are the real files in a temp ``BLACKEX_HOME``, and the bind check is the gateway's own
 ``webapp.host`` validation. A dry run changes nothing: no host call, no file, no manifest. (The real command
 on a scratch machine: ``test_gateway_migrate_backends_dry_run_readonly.py``.)
 """
@@ -19,17 +19,17 @@ from typing import Optional
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli.gateway_migrate_backends import BackendItem
-from hermes_cli.gateway_migrate_backends_host import SystemHost
-from hermes_cli.gateway_migrate_backends_plan import WEBAPP_STATUS_WAIT
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli.gateway_migrate_backends import BackendItem
+from blackex_cli.gateway_migrate_backends_host import SystemHost
+from blackex_cli.gateway_migrate_backends_plan import WEBAPP_STATUS_WAIT
 
 
 @pytest.fixture(autouse=True)
 def _standard_root(monkeypatch):
-    """The homes here stand for the user's standard Hermes root, so steps say `hermes -p NAME`; the root
+    """The homes here stand for the user's standard Blackex root, so steps say `blackex -p NAME`; the root
     pin for any other root is tested in test_gateway_migrate_backends_root_pin.py."""
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_plan._is_standard_root", lambda root: True)
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_plan._is_standard_root", lambda root: True)
 
 _PASSWORD = "pw-never-printed-7d1c"
 _SECRET = "secret-never-printed-91aa"
@@ -51,7 +51,7 @@ class FakeHost(SystemHost):
         super().__init__(home)
         self.bind = host
         self.probes: list[tuple[str, int]] = []
-        self.argv = ["/venv/bin/python", "-m", "hermes_cli.main", "dashboard", "--no-open", "--host", host,
+        self.argv = ["/venv/bin/python", "-m", "blackex_cli.main", "dashboard", "--no-open", "--host", host,
                      "--port", "9119"]
         self.supervisor, self.scope = supervisor, scope
         self.old = {"enabled": True, "active": True}
@@ -84,9 +84,9 @@ class FakeHost(SystemHost):
             return []
         return [BackendItem(supervisor=self.supervisor, running=self.old["active"],
                             pid=_BACKEND_PID if self.old["active"] else None, argv=list(self.argv),
-                            unit="hermes-dashboard.service", scope=self.scope,
-                            unit_path="/home/u/.config/systemd/user/hermes-dashboard.service",
-                            state="enabled" if self.old["enabled"] else "disabled", hermes_home=str(self.home),
+                            unit="blackex-dashboard.service", scope=self.scope,
+                            unit_path="/home/u/.config/systemd/user/blackex-dashboard.service",
+                            state="enabled" if self.old["enabled"] else "disabled", blackex_home=str(self.home),
                             this_home=True)]
 
     def unit_launcher_env(self, unit, scope):
@@ -109,8 +109,8 @@ class FakeHost(SystemHost):
                 "ControlGroup": self.unit_cgroup or f"/fake/{unit}"}
 
     def process_env(self, pid):
-        return {"PATH": "/usr/bin", "HERMES_DASHBOARD_BASIC_AUTH_USERNAME": "spike",
-                "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD": _PASSWORD, "HERMES_DASHBOARD_BASIC_AUTH_SECRET": _SECRET}
+        return {"PATH": "/usr/bin", "BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME": "spike",
+                "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD": _PASSWORD, "BLACKEX_DASHBOARD_BASIC_AUTH_SECRET": _SECRET}
 
     def process_cwd(self, pid):
         return "/"
@@ -134,7 +134,7 @@ class FakeHost(SystemHost):
 
     def spawn_detached(self, flags, log):
         """The background run's first act: it got the run lock (the lock tests race real processes)."""
-        from hermes_cli import gateway_migrate_backends_lock as run_lock
+        from blackex_cli import gateway_migrate_backends_lock as run_lock
         i = flags.index("--detached-ack")
         run_lock.write_ack(self.home, flags[i + 1], locked=True)
         self.spawned.append(flags[:i] + flags[i + 2:])
@@ -148,18 +148,18 @@ class FakeHost(SystemHost):
         return "systemd"
 
     def gateway_state(self):
-        return {"kind": "systemd", "unit": "hermes-gateway", **self.gw,
+        return {"kind": "systemd", "unit": "blackex-gateway", **self.gw,
                 "running_pid": _GATEWAY_PID if self.gw["active"] else self.stray_pid}
 
     def gateway_preflight(self):
         return None
 
-    foreign_home = None  # the HERMES_HOME of another home that owns the same-named gateway unit
+    foreign_home = None  # the BLACKEX_HOME of another home that owns the same-named gateway unit
 
     def foreign_gateway_home(self):
         return self.foreign_home
 
-    legacy_units = False  # a legacy hermes.service is installed (that no record describes)
+    legacy_units = False  # a legacy blackex.service is installed (that no record describes)
     legacy_records: list = []  # the legacy units the move may replace (SystemHost.legacy_unit_records)
     legacy_env: list = []  # their Environment=/EnvironmentFile= lines
     stray: dict = {}  # pid -> SystemHost.stray_gateway() of a gateway outside its service
@@ -178,7 +178,7 @@ class FakeHost(SystemHost):
         self.legacy_records = []
 
     def gateway_env_dropin_path(self, name):
-        return str(self.home / "fake-units" / "hermes-gateway.service.d" / name)
+        return str(self.home / "fake-units" / "blackex-gateway.service.d" / name)
 
     def write_gateway_env_dropin(self, path, lines):
         self._change("write_gateway_env_dropin")
@@ -334,9 +334,9 @@ class FakeHost(SystemHost):
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    h = tmp_path / "hermes-home"
+    h = tmp_path / "blackex-home"
     h.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(h))
+    monkeypatch.setenv("BLACKEX_HOME", str(h))
     monkeypatch.setattr(engine, "VERIFY_SECONDS", 0.0)
     monkeypatch.setattr(engine, "ROLLBACK_VERIFY_SECONDS", 0.0)
     monkeypatch.setattr(engine, "RESTART_HANDOFF_SECONDS", 0.0)
@@ -402,7 +402,7 @@ def test_a_specific_ip_backend_is_probed_where_it_listens_and_planned_on_ip_and_
 
 
 def test_the_plan_json_lists_the_steps_by_name(home, capsys):
-    from hermes_cli.gateway_migrate_backends_plan import APPLY_STEPS
+    from blackex_cli.gateway_migrate_backends_plan import APPLY_STEPS
 
     code, out = _plan(FakeHost(home), capsys)
 
@@ -417,7 +417,7 @@ def test_the_plan_never_prints_a_secret_and_names_the_keys_it_would_copy(home, c
     assert engine.cmd_apply(host, _args(dry_run=True, json=as_json)) == engine.EXIT_OK
     out = capsys.readouterr().out
     assert _PASSWORD not in out and _SECRET not in out
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in out
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in out
 
 
 def test_a_running_turn_blocks_unless_force_interrupt(home, capsys):
@@ -438,7 +438,7 @@ def test_only_a_competing_owner_vetoes_the_move(home, capsys, monkeypatch, state
     items = host.backends() + [BackendItem(supervisor="systemd", running=False, unit="old.service", scope="user",
                                           state=state, this_home=True)]
     monkeypatch.setattr(host, "backends", lambda: items)
-    monkeypatch.setattr(host, "unit_environment", lambda *_: ({"HERMES_HOME": str(home)}, None))
+    monkeypatch.setattr(host, "unit_environment", lambda *_: ({"BLACKEX_HOME": str(home)}, None))
     code, out = _plan(host, capsys)
     if state.startswith("enabled"):
         assert code == engine.EXIT_BLOCKED and "old.service" in str(out["plan"]["blockers"])
@@ -470,7 +470,7 @@ def test_unsupported_supervisors_exit_6_and_change_nothing(home, supervisor, sco
     out = capsys.readouterr().out
     assert "webapp.enabled" in out and "webapp.host" in out and "webapp.port" in out
     declared = supervisor in ("nix-systemd", "nix-launchd", "s6", "container")
-    # Nix refuses `hermes config set`, and a container image ships the Webapp built: no host commands there.
+    # Nix refuses `blackex config set`, and a container image ships the Webapp built: no host commands there.
     assert (" config set webapp" in out) is not declared and (" gateway install" in out) is not declared
 
 
@@ -484,11 +484,11 @@ def test_a_system_unit_is_exit_6_with_user_steps_and_one_sudo_line(home, capsys,
     lines = [line.strip() for line in capsys.readouterr().out.splitlines()]
     steps = lines[lines.index("Steps, in this order (one command per line):") + 1:]
     sudo = [line for line in lines if line.startswith("sudo ")]
-    assert sudo == ["sudo systemctl disable --now hermes-dashboard.service"]
+    assert sudo == ["sudo systemctl disable --now blackex-dashboard.service"]
     # The old unit is stopped and shown inactive before anything can start the gateway on its port.
     after = steps[steps.index(sudo[0]) + 1:]
-    assert after[0].startswith("systemctl is-active hermes-dashboard.service")
-    h = "hermes -p default"  # never a bare `hermes`: it would follow a sticky `hermes profile use` choice
+    assert after[0].startswith("systemctl is-active blackex-dashboard.service")
+    h = "blackex -p default"  # never a bare `blackex`: it would follow a sticky `blackex profile use` choice
     assert after[1:] == [f"{h} gateway status",
                          f"# then by what it prints: 'Gateway is not running' (no service installed) -> {h} gateway "
                          f"install; 'service is stopped', 'service is not loaded' or 'registered with launchd' "
@@ -497,9 +497,9 @@ def test_a_system_unit_is_exit_6_with_user_steps_and_one_sudo_line(home, capsys,
                          WEBAPP_STATUS_WAIT, f"{h} webapp --status"]
     before_stop = steps[:steps.index(sudo[0])]
     assert not any(" gateway " in s for s in before_stop)
-    assert all(s.startswith(("hermes -p default ", "sudo ", "systemctl ", "#")) for s in steps)
-    assert not any("sudo hermes" in line or "sudo -E" in line or "systemctl --user" in line for line in lines)
-    assert any("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in s and _PASSWORD not in s for s in steps)
+    assert all(s.startswith(("blackex -p default ", "sudo ", "systemctl ", "#")) for s in steps)
+    assert not any("sudo blackex" in line or "sudo -E" in line or "systemctl --user" in line for line in lines)
+    assert any("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in s and _PASSWORD not in s for s in steps)
 
 
 def _everything(host, capsys, **kw):
@@ -518,7 +518,7 @@ def test_a_public_url_the_gateway_refuses_blocks_without_printing_it(home, capsy
         (home / "config.yaml").write_text(f"dashboard:\n  public_url: {bad}\n", encoding="utf-8")
     else:
         env = host.process_env(_BACKEND_PID)
-        monkeypatch.setattr(host, "process_env", lambda pid: {**env, "HERMES_DASHBOARD_PUBLIC_URL": bad})
+        monkeypatch.setattr(host, "process_env", lambda pid: {**env, "BLACKEX_DASHBOARD_PUBLIC_URL": bad})
 
     code, out = _plan(host, capsys)
 
@@ -537,20 +537,20 @@ def test_an_accepted_public_url_is_copied(home, capsys):
 
 def test_no_secret_reaches_the_plan_from_the_argv_the_env_or_a_url(home, capsys):
     host = FakeHost(home)
-    host.argv = ["/usr/bin/env", "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=argv-pw-77", "/venv/bin/python", "-m",
-                 "hermes_cli.main", "dashboard", "--no-open", "--port", "9119", "--token", "argv-token-88",
+    host.argv = ["/usr/bin/env", "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=argv-pw-77", "/venv/bin/python", "-m",
+                 "blackex_cli.main", "dashboard", "--no-open", "--port", "9119", "--token", "argv-token-88",
                  "--api-key=argv-key-99", "--webhook", "https://u:url-pw-66@hook.example/x"]
 
     out = _everything(host, capsys)
 
     for secret in (_PASSWORD, _SECRET, "argv-pw-77", "argv-token-88", "argv-key-99", "url-pw-66"):
         assert secret not in out
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=<redacted>" in out and '"--port"' in out
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=<redacted>" in out and '"--port"' in out
 
 
 def test_query_string_credentials_and_inline_c_source_are_redacted_in_json_and_text(home, capsys):
     host = FakeHost(home)
-    host.argv = ["/venv/bin/python", "-m", "hermes_cli.main", "dashboard", "--no-open", "--port", "9119",
+    host.argv = ["/venv/bin/python", "-m", "blackex_cli.main", "dashboard", "--no-open", "--port", "9119",
                  "--webhook", "https://hook.example/x?api_key=query-secret-44&mode=1",
                  "-c", "import os; SECRET='inline-secret-55'"]
 
@@ -569,11 +569,11 @@ def test_query_string_credentials_and_inline_c_source_are_redacted_in_json_and_t
 
 @pytest.mark.parametrize("joined", [True, False])
 def test_flag_url_query_credential_is_redacted_without_clobbering_next_flag(home, joined):
-    from hermes_cli.gateway_migrate_backends_plan import build_plan, format_plan
+    from blackex_cli.gateway_migrate_backends_plan import build_plan, format_plan
     host = FakeHost(home)
     url = "https://example.invalid/x?api_key=sample44"
     webhook = [f"--webhook={url}"] if joined else ["--webhook", url]
-    host.argv = ["/venv/bin/python", "-m", "hermes_cli.main", "dashboard", "--no-open", *webhook, "--port", "9119"]
+    host.argv = ["/venv/bin/python", "-m", "blackex_cli.main", "dashboard", "--no-open", *webhook, "--port", "9119"]
 
     plan = build_plan(host)
     data = plan.to_dict()
@@ -586,17 +586,17 @@ def test_flag_url_query_credential_is_redacted_without_clobbering_next_flag(home
 
 
 def test_ordinary_arguments_are_printed_as_they_are():
-    from hermes_cli.gateway_migrate_backends_plan import redacted_argv
-    argv = ["/venv/bin/python", "-m", "hermes_cli.main", "dashboard", "--host", "0.0.0.0", "--port", "9119",
+    from blackex_cli.gateway_migrate_backends_plan import redacted_argv
+    argv = ["/venv/bin/python", "-m", "blackex_cli.main", "dashboard", "--host", "0.0.0.0", "--port", "9119",
             "--config=/srv/a=b/c?d.yaml", "/opt/x=y/run?z", "--root", "C:\\a=b\\q?", "--insecure"]
     assert redacted_argv(argv) == argv
 
 
 @pytest.mark.parametrize("exe", ["/venv/bin/python", "C:\\venv\\Scripts\\pythonw.exe"])
 def test_combined_python_short_c_flag_redacts_inline_source(home, exe):
-    from hermes_cli.gateway_migrate_backends_plan import build_plan, format_plan
+    from blackex_cli.gateway_migrate_backends_plan import build_plan, format_plan
     host = FakeHost(home)
-    host.argv = [exe, "-Ic", "import os; SECRET='inline-ic-66'", "hermes_cli.main",
+    host.argv = [exe, "-Ic", "import os; SECRET='inline-ic-66'", "blackex_cli.main",
                  "dashboard", "--no-open", "--port", "9119"]
 
     plan = build_plan(host)
@@ -618,16 +618,16 @@ def test_without_a_service_manager_the_steps_run_the_gateway_under_the_operators
     code, out = _plan(host, capsys)
 
     (entry,) = out["plan"]["unsupported"]
-    assert code == engine.EXIT_UNSUPPORTED and entry["steps"][-3:] == ["hermes -p default gateway run",
+    assert code == engine.EXIT_UNSUPPORTED and entry["steps"][-3:] == ["blackex -p default gateway run",
                                                                        WEBAPP_STATUS_WAIT,
-                                                                       "hermes -p default webapp --status"]
+                                                                       "blackex -p default webapp --status"]
     assert not any("gateway install" in s or "gateway start" in s for s in entry["steps"])
 
 
 def test_a_profiles_steps_name_the_profile(tmp_path, monkeypatch, capsys):
-    profile = tmp_path / ".hermes" / "profiles" / "work"
+    profile = tmp_path / ".blackex" / "profiles" / "work"
     profile.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     # A standalone profile has a gateway of its own; one served by the default gateway is blocked (below).
     (profile / "config.yaml").write_text("model:\n  default: fake-model\ngateway:\n  standalone: true\n",
                                          encoding="utf-8")
@@ -636,13 +636,13 @@ def test_a_profiles_steps_name_the_profile(tmp_path, monkeypatch, capsys):
 
     lines = [line.strip() for line in capsys.readouterr().out.splitlines()]
     steps = lines[lines.index("Steps, in this order (one command per line):") + 1:]
-    assert [s for s in steps if s.startswith("hermes -p work ")]
-    assert not any(s.startswith("hermes ") and not s.startswith("hermes -p work ") for s in steps)
-    assert all("hermes -p work gateway" in s for s in steps if s.startswith("# then"))
+    assert [s for s in steps if s.startswith("blackex -p work ")]
+    assert not any(s.startswith("blackex ") and not s.startswith("blackex -p work ") for s in steps)
+    assert all("blackex -p work gateway" in s for s in steps if s.startswith("# then"))
 
 
 class StoppedUnitHost(FakeHost):
-    """A stopped system unit the report found by name: no pid, no argv, no HERMES_HOME of its own."""
+    """A stopped system unit the report found by name: no pid, no argv, no BLACKEX_HOME of its own."""
 
     def __init__(self, home, *, supervisor="systemd", user="", exec_start=None, environment=None, env_problem=None,
                  this_home=None):
@@ -655,7 +655,7 @@ class StoppedUnitHost(FakeHost):
         return dict(self.environment), self.env_problem
 
     def backends(self):
-        return [BackendItem(supervisor=self.supervisor, running=False, unit="hermes-dashboard.service",
+        return [BackendItem(supervisor=self.supervisor, running=False, unit="blackex-dashboard.service",
                             scope="system", state="enabled", this_home=self.report_this_home)]
 
     def unit_props(self, unit, scope):
@@ -680,14 +680,14 @@ def test_a_stopped_unpinned_system_unit_belongs_to_this_home_only_when_it_runs_a
 
 
 def test_a_stopped_unit_pinned_to_another_home_by_an_environment_file_is_not_this_homes(home, capsys):
-    code, out = _plan(StoppedUnitHost(home, user="u", environment={"HERMES_HOME": "/srv/other-home"}), capsys)
+    code, out = _plan(StoppedUnitHost(home, user="u", environment={"BLACKEX_HOME": "/srv/other-home"}), capsys)
 
     assert code == engine.EXIT_OK and out["plan"]["nothing_to_do"]
 
 
 def test_a_stopped_nix_unit_is_planned_on_the_address_in_its_exec_start(home, capsys):
     host = StoppedUnitHost(home, supervisor="nix-systemd", user="u", exec_start=(
-        "{ path=/nix/store/x-hermes/bin/hermes ; argv[]=/nix/store/x-hermes/bin/hermes dashboard --no-open "
+        "{ path=/nix/store/x-blackex/bin/blackex ; argv[]=/nix/store/x-blackex/bin/blackex dashboard --no-open "
         "--host 0.0.0.0 --port 9200 ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) }"))
 
     code, out = _plan(host, capsys)
@@ -710,7 +710,7 @@ def test_a_backend_whose_command_line_cannot_be_read_gets_no_invented_address(ho
 def _webapp_conflict(home, capsys, monkeypatch, config_webapp, *, env=None, managed=None):
     for k, v in (env or {}).items():
         monkeypatch.setenv(k, v)
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
     monkeypatch.setattr(managed_scope, "load_managed_config", lambda **_: dict(managed or {}))
     (home / "config.yaml").write_text("model:\n  default: fake-model\n" + config_webapp, encoding="utf-8")
     return _plan(FakeHost(home, host="127.0.0.1"), capsys)
@@ -736,11 +736,11 @@ def test_the_webapp_settings_include_the_managed_overlay(home, capsys, monkeypat
 
 def test_unit_environment_follows_systemd_precedence(tmp_path, monkeypatch):
     """systemd.exec(5): EnvironmentFile= settings override Environment=, and a later file wins."""
-    from hermes_cli import gateway_migrate_backends_host as host_mod
+    from blackex_cli import gateway_migrate_backends_host as host_mod
     first, second = tmp_path / "first.env", tmp_path / "second.env"
-    first.write_text("HERMES_HOME=/srv/first\nA=1\n", encoding="utf-8")
-    second.write_text("HERMES_HOME=/srv/second\n", encoding="utf-8")
-    shown = (f"Environment=HERMES_HOME=/srv/inline B=2\n"
+    first.write_text("BLACKEX_HOME=/srv/first\nA=1\n", encoding="utf-8")
+    second.write_text("BLACKEX_HOME=/srv/second\n", encoding="utf-8")
+    shown = (f"Environment=BLACKEX_HOME=/srv/inline B=2\n"
              f"EnvironmentFiles={first} (ignore_errors=no)\nEnvironmentFiles={second} (ignore_errors=yes)\n"
              f"EnvironmentFiles={tmp_path}/absent.env (ignore_errors=yes)\n")
     monkeypatch.setattr(host_mod, "_systemctl",
@@ -749,15 +749,15 @@ def test_unit_environment_follows_systemd_precedence(tmp_path, monkeypatch):
 
     env, problem = SystemHost(tmp_path).unit_environment("x.service", "system")
 
-    assert problem is None and env == {"HERMES_HOME": "/srv/second", "A": "1", "B": "2"}
+    assert problem is None and env == {"BLACKEX_HOME": "/srv/second", "A": "1", "B": "2"}
 
 
 @pytest.mark.parametrize("make", ["missing", "unreadable"])
 def test_unit_environment_is_unknown_when_a_required_file_cannot_be_read(tmp_path, monkeypatch, make):
-    from hermes_cli import gateway_migrate_backends_host as host_mod
+    from blackex_cli import gateway_migrate_backends_host as host_mod
     path = tmp_path / "unit.env"
     if make == "unreadable":
-        path.write_text("HERMES_HOME=/srv/x\n", encoding="utf-8")
+        path.write_text("BLACKEX_HOME=/srv/x\n", encoding="utf-8")
         monkeypatch.setattr(host_mod.Path, "read_bytes",
                             lambda self: (_ for _ in ()).throw(PermissionError(13, "denied")))
     shown = f"Environment=\nEnvironmentFiles={path} (ignore_errors=no)\n"
@@ -772,7 +772,7 @@ def test_unit_environment_is_unknown_when_a_required_file_cannot_be_read(tmp_pat
 
 def test_an_environment_file_overrides_the_reports_inline_home_for_a_stopped_unit(home, capsys):
     """The report read only Environment= (this home); the unit's EnvironmentFile= pins another one."""
-    host = StoppedUnitHost(home, user="u", environment={"HERMES_HOME": "/srv/other-home"}, this_home=True)
+    host = StoppedUnitHost(home, user="u", environment={"BLACKEX_HOME": "/srv/other-home"}, this_home=True)
 
     code, out = _plan(host, capsys)
 
@@ -780,13 +780,13 @@ def test_an_environment_file_overrides_the_reports_inline_home_for_a_stopped_uni
 
 
 def test_a_stopped_unit_whose_environment_cannot_be_read_blocks(home, capsys):
-    host = StoppedUnitHost(home, user="u", env_problem="its EnvironmentFile=/etc/hermes.env cannot be read by this user",
+    host = StoppedUnitHost(home, user="u", env_problem="its EnvironmentFile=/etc/blackex.env cannot be read by this user",
                            this_home=True)
 
     code, out = _plan(host, capsys)
 
     assert code == engine.EXIT_BLOCKED
-    assert any("Cannot tell which Hermes home hermes-dashboard.service serves" in b for b in out["plan"]["blockers"])
+    assert any("Cannot tell which Blackex home blackex-dashboard.service serves" in b for b in out["plan"]["blockers"])
 
 
 class UnreadableArgvHost(FakeHost):
@@ -813,10 +813,10 @@ def test_an_unknown_address_is_absent_not_a_default(home, capsys):
 
 
 def test_a_glob_environment_file_makes_the_units_home_unknown(tmp_path, monkeypatch):
-    """systemd expands an EnvironmentFile= pattern; an optional `-*.env` may override HERMES_HOME."""
-    from hermes_cli import gateway_migrate_backends_host as host_mod
-    (tmp_path / "override.env").write_text("HERMES_HOME=/srv/other-profile\n", encoding="utf-8")
-    shown = f"Environment=HERMES_HOME={tmp_path}\nEnvironmentFiles={tmp_path}/*.env (ignore_errors=yes)\n"
+    """systemd expands an EnvironmentFile= pattern; an optional `-*.env` may override BLACKEX_HOME."""
+    from blackex_cli import gateway_migrate_backends_host as host_mod
+    (tmp_path / "override.env").write_text("BLACKEX_HOME=/srv/other-profile\n", encoding="utf-8")
+    shown = f"Environment=BLACKEX_HOME={tmp_path}\nEnvironmentFiles={tmp_path}/*.env (ignore_errors=yes)\n"
     monkeypatch.setattr(host_mod, "_systemctl",
                         lambda scope, args: SimpleNamespace(returncode=0, stdout="" if args == ["show-environment"] else shown,
                                                            stderr=""))
@@ -828,13 +828,13 @@ def test_a_glob_environment_file_makes_the_units_home_unknown(tmp_path, monkeypa
 
 def test_a_unit_whose_home_is_unknown_blocks_with_identify_the_owner_guidance(home, capsys):
     host = StoppedUnitHost(home, user="u", this_home=True,
-                           env_problem="its EnvironmentFile=/etc/hermes/*.env is a pattern, so the files that "
-                                       "set its HERMES_HOME are unknown")
+                           env_problem="its EnvironmentFile=/etc/blackex/*.env is a pattern, so the files that "
+                                       "set its BLACKEX_HOME are unknown")
 
     code, out = _plan(host, capsys)
 
     (blocker,) = out["plan"]["blockers"]
-    assert code == engine.EXIT_BLOCKED and "Identify the owner (systemctl cat hermes-dashboard.service)" in blocker
+    assert code == engine.EXIT_BLOCKED and "Identify the owner (systemctl cat blackex-dashboard.service)" in blocker
     assert out["plan"]["steps"] == [] and out["plan"]["old_address"] is None
 
 
@@ -925,7 +925,7 @@ def test_running_turns_count_markers_the_backend_wrote_in_any_profile(tmp_path, 
     work = root / "profiles" / "work"
     work.mkdir(parents=True)
     (work / "config.yaml").write_text("model:\n  default: fake-model\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     turn_marker.record_turn_start(work, "session-1", "hello")
 
     for home in (root, work):
@@ -936,9 +936,9 @@ def test_running_turns_count_markers_the_backend_wrote_in_any_profile(tmp_path, 
 def test_running_turns_returns_none_when_marker_activity_is_unknown(tmp_path, monkeypatch, case):
     """An unreadable or invalid marker file, or a writer whose liveness is unknown, is unknown (None), not 0."""
     from tui_gateway import turn_marker
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     path = turn_marker._marker_path(home)
     path.parent.mkdir(parents=True, exist_ok=True)
     pid = os.getpid()
@@ -952,7 +952,7 @@ def test_running_turns_returns_none_when_marker_activity_is_unknown(tmp_path, mo
         path.write_text("[]", encoding="utf-8")
     else:
         turn_marker.record_turn_start(home, "session-1", "hello")
-        monkeypatch.setattr("hermes_cli.active_sessions._pid_liveness", lambda p, s: None)
+        monkeypatch.setattr("blackex_cli.active_sessions._pid_liveness", lambda p, s: None)
 
     try:
         assert SystemHost(home).running_turns(pid, None) is None
@@ -1099,7 +1099,7 @@ def test_an_existing_refused_webapp_public_url_blocks_the_move(home, capsys, man
 
 
 def _url_plan(home, capsys, monkeypatch, config, env=None, managed=None, shell_env=None):
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
     monkeypatch.setattr(managed_scope, "load_managed_config", lambda **_: dict(managed or {}))
     for k, v in (shell_env or {}).items():
         monkeypatch.setenv(k, v)
@@ -1112,14 +1112,14 @@ def _url_plan(home, capsys, monkeypatch, config, env=None, managed=None, shell_e
 
 def test_the_backends_environment_url_wins_over_config_like_the_backend(home, capsys, monkeypatch):
     code, out = _url_plan(home, capsys, monkeypatch, "dashboard:\n  public_url: https://old.example\n",
-                          env={"HERMES_DASHBOARD_PUBLIC_URL": "https://live.example"})
+                          env={"BLACKEX_DASHBOARD_PUBLIC_URL": "https://live.example"})
 
     assert code == engine.EXIT_OK and out["plan"]["public_url"] == "https://live.example"
 
 
 def test_a_blank_environment_url_falls_back_to_config_like_the_backend(home, capsys, monkeypatch):
     code, out = _url_plan(home, capsys, monkeypatch, "dashboard:\n  public_url: https://cfg.example\n",
-                          env={"HERMES_DASHBOARD_PUBLIC_URL": "  "})
+                          env={"BLACKEX_DASHBOARD_PUBLIC_URL": "  "})
 
     assert code == engine.EXIT_OK and out["plan"]["public_url"] == "https://cfg.example"
 
@@ -1142,16 +1142,16 @@ def test_the_config_url_includes_the_managed_overlay(home, capsys, monkeypatch):
 
 
 def test_a_pinned_system_unit_of_another_account_is_skipped(home, capsys):
-    """Returning on HERMES_HOME skipped the User= check: a unit of root pinned to this path is root's."""
-    code, out = _plan(StoppedUnitHost(home, user="root", environment={"HERMES_HOME": str(home)}), capsys)
+    """Returning on BLACKEX_HOME skipped the User= check: a unit of root pinned to this path is root's."""
+    code, out = _plan(StoppedUnitHost(home, user="root", environment={"BLACKEX_HOME": str(home)}), capsys)
 
     assert code == engine.EXIT_OK and out["plan"]["nothing_to_do"]
     assert any("runs as root, not as u" in n for n in out["plan"]["notices"])
 
 
 def test_a_unit_that_picks_a_profile_on_its_command_line_blocks(home, capsys):
-    host = StoppedUnitHost(home, user="u", environment={"HERMES_HOME": str(home)}, exec_start=(
-        "{ path=/venv/bin/hermes ; argv[]=/venv/bin/hermes -p work dashboard --no-open --port 9119 ; "
+    host = StoppedUnitHost(home, user="u", environment={"BLACKEX_HOME": str(home)}, exec_start=(
+        "{ path=/venv/bin/blackex ; argv[]=/venv/bin/blackex -p work dashboard --no-open --port 9119 ; "
         "ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) }"))
 
     code, out = _plan(host, capsys)
@@ -1164,18 +1164,18 @@ def test_the_default_home_is_the_accounts_not_the_shells_root(tmp_path, monkeypa
     """A shell pinned to a custom root does not make that root the service account's default home."""
     import getpass
     import pwd
-    account = Path(pwd.getpwnam(getpass.getuser()).pw_dir) / ".hermes"
+    account = Path(pwd.getpwnam(getpass.getuser()).pw_dir) / ".blackex"
     custom = tmp_path / "custom-root"
     custom.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(custom))
+    monkeypatch.setenv("BLACKEX_HOME", str(custom))
 
     assert SystemHost(custom).default_home() is False
     assert SystemHost(account).default_home() is True
 
 
 def test_the_managers_environment_sets_a_units_home_unless_the_unit_overrides_it(tmp_path, monkeypatch):
-    from hermes_cli import gateway_migrate_backends_host as host_mod
-    answers = {"show-environment": "HERMES_HOME=/srv/from-manager\nLANG=C\n"}
+    from blackex_cli import gateway_migrate_backends_host as host_mod
+    answers = {"show-environment": "BLACKEX_HOME=/srv/from-manager\nLANG=C\n"}
 
     def systemctl(scope, args):
         unit = "Environment=" + answers.get("unit", "")
@@ -1183,16 +1183,16 @@ def test_the_managers_environment_sets_a_units_home_unless_the_unit_overrides_it
                                else unit + "\n", stderr="")
 
     monkeypatch.setattr(host_mod, "_systemctl", systemctl)
-    assert SystemHost(tmp_path).unit_environment("x.service", "user")[0]["HERMES_HOME"] == "/srv/from-manager"
-    answers["unit"] = "HERMES_HOME=/srv/from-unit"
-    assert SystemHost(tmp_path).unit_environment("x.service", "user")[0]["HERMES_HOME"] == "/srv/from-unit"
+    assert SystemHost(tmp_path).unit_environment("x.service", "user")[0]["BLACKEX_HOME"] == "/srv/from-manager"
+    answers["unit"] = "BLACKEX_HOME=/srv/from-unit"
+    assert SystemHost(tmp_path).unit_environment("x.service", "user")[0]["BLACKEX_HOME"] == "/srv/from-unit"
 
 
-@pytest.mark.parametrize("line", ["HERMES_HOME=/srv/team #1", 'HERMES_HOME="/srv/team"', "HERMES_HOME=/srv/te\\am",
-                                  "HERMES_HOME=$HOME/hermes", "OTHER=a \\\nHERMES_HOME=/srv/team"])
+@pytest.mark.parametrize("line", ["BLACKEX_HOME=/srv/team #1", 'BLACKEX_HOME="/srv/team"', "BLACKEX_HOME=/srv/te\\am",
+                                  "BLACKEX_HOME=$HOME/blackex", "OTHER=a \\\nBLACKEX_HOME=/srv/team"])
 def test_an_environment_file_systemd_reads_differently_makes_the_home_unknown(tmp_path, monkeypatch, line):
-    """`HERMES_HOME=/srv/team #1` is the whole path to systemd, but a .env reader strips ` #1`."""
-    from hermes_cli import gateway_migrate_backends_host as host_mod
+    """`BLACKEX_HOME=/srv/team #1` is the whole path to systemd, but a .env reader strips ` #1`."""
+    from blackex_cli import gateway_migrate_backends_host as host_mod
     unit_env = tmp_path / "unit.env"
     unit_env.write_text(line + "\n", encoding="utf-8")
     shown = f"Environment=\nEnvironmentFiles={unit_env} (ignore_errors=no)\n"
@@ -1205,15 +1205,15 @@ def test_an_environment_file_systemd_reads_differently_makes_the_home_unknown(tm
 
 
 def test_a_plain_environment_file_home_is_read(tmp_path, monkeypatch):
-    from hermes_cli import gateway_migrate_backends_host as host_mod
+    from blackex_cli import gateway_migrate_backends_host as host_mod
     unit_env = tmp_path / "unit.env"
-    unit_env.write_text("# a comment line\nHERMES_HOME=/srv/team\nOTHER=x\n", encoding="utf-8")
+    unit_env.write_text("# a comment line\nBLACKEX_HOME=/srv/team\nOTHER=x\n", encoding="utf-8")
     shown = f"Environment=\nEnvironmentFiles={unit_env} (ignore_errors=no)\n"
     monkeypatch.setattr(host_mod, "_systemctl", lambda scope, args: SimpleNamespace(
         returncode=0, stdout="" if args == ["show-environment"] else shown, stderr=""))
 
     assert SystemHost(tmp_path).unit_environment("x.service", "system") == (
-        {"HERMES_HOME": "/srv/team", "OTHER": "x"}, None)
+        {"BLACKEX_HOME": "/srv/team", "OTHER": "x"}, None)
 
 
 def test_a_backend_that_asked_for_a_free_port_has_no_address(home, capsys):
@@ -1239,10 +1239,10 @@ def test_a_by_hand_move_of_a_free_port_backend_prints_no_port(home, capsys):
 
 
 def _work_profile(tmp_path, monkeypatch, *, installed=False, other=None, hosts=False):
-    from hermes_cli import gateway as gw
-    profile = tmp_path / ".hermes" / "profiles" / "work"
+    from blackex_cli import gateway as gw
+    profile = tmp_path / ".blackex" / "profiles" / "work"
     profile.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     (profile / "config.yaml").write_text("model:\n  default: fake-model\n", encoding="utf-8")
     monkeypatch.setattr(gw, "_is_service_installed", lambda: installed)
     monkeypatch.setattr(gw, "_served_by_another_host_gateway", lambda name=None: other)
@@ -1331,11 +1331,11 @@ def test_a_blocked_automatic_plan_lists_no_steps(home, capsys):
 # --- review round 2: a unit's home from its own HOME / suffix, and `export` lines refused
 
 
-@pytest.mark.parametrize("line", ["export HERMES_HOME=/srv/team", "export HOME=/srv/svc",
-                                  "  export HERMES_DATA_DIR_SUFFIX=-dev", 'HOME="/srv/svc"'])
+@pytest.mark.parametrize("line", ["export BLACKEX_HOME=/srv/team", "export HOME=/srv/svc",
+                                  "  export BLACKEX_DATA_DIR_SUFFIX=-dev", 'HOME="/srv/svc"'])
 def test_environment_file_lines_systemd_reads_differently_for_the_home_variables(tmp_path, monkeypatch, line):
-    """systemd does not strip `export`: `export HERMES_HOME=...` does not set HERMES_HOME for the unit."""
-    from hermes_cli import gateway_migrate_backends_host as host_mod
+    """systemd does not strip `export`: `export BLACKEX_HOME=...` does not set BLACKEX_HOME for the unit."""
+    from blackex_cli import gateway_migrate_backends_host as host_mod
     unit_env = tmp_path / "unit.env"
     unit_env.write_text(line + "\n", encoding="utf-8")
     shown = f"Environment=\nEnvironmentFiles={unit_env} (ignore_errors=no)\n"
@@ -1352,11 +1352,11 @@ def test_a_units_default_home_follows_its_own_home_and_suffix():
     import pwd
     account = Path(pwd.getpwnam(getpass.getuser()).pw_dir)
 
-    assert SystemHost(account / ".hermes").default_home({"HOME": "/srv/svc"}) is False
-    assert SystemHost(Path("/srv/svc/.hermes")).default_home({"HOME": "/srv/svc"}) is True
-    assert SystemHost(account / ".hermes-dev").default_home({"HERMES_DATA_DIR_SUFFIX": "-dev"}) is True
-    assert SystemHost(account / ".hermes").default_home({"HERMES_DATA_DIR_SUFFIX": "-dev"}) is False
-    assert SystemHost(account / ".hermes").default_home({"HOME": "relative/dir"}) is None
+    assert SystemHost(account / ".blackex").default_home({"HOME": "/srv/svc"}) is False
+    assert SystemHost(Path("/srv/svc/.blackex")).default_home({"HOME": "/srv/svc"}) is True
+    assert SystemHost(account / ".blackex-dev").default_home({"BLACKEX_DATA_DIR_SUFFIX": "-dev"}) is True
+    assert SystemHost(account / ".blackex").default_home({"BLACKEX_DATA_DIR_SUFFIX": "-dev"}) is False
+    assert SystemHost(account / ".blackex").default_home({"HOME": "relative/dir"}) is None
 
 
 class UnresolvedHomeUnitHost(StoppedUnitHost):
@@ -1371,20 +1371,20 @@ def test_a_unit_whose_default_home_cannot_be_told_blocks(home, capsys):
     assert any("sets HOME to something other than a plain absolute path" in b for b in out["plan"]["blockers"])
 
 
-# --- review round 2: the public URL as the old backend's process has it after load_hermes_dotenv
+# --- review round 2: the public URL as the old backend's process has it after load_blackex_dotenv
 
 
 def _dotenv_url(home, value):
     with (home / ".env").open("a", encoding="utf-8") as f:
-        f.write(f"HERMES_DASHBOARD_PUBLIC_URL={value}\n")
+        f.write(f"BLACKEX_DASHBOARD_PUBLIC_URL={value}\n")
 
 
 def test_the_homes_env_file_url_beats_the_launcher_env_and_config(home, capsys, monkeypatch):
-    """hermes_cli/main.py loads the home's .env over the launch environment (override), before YAML."""
+    """blackex_cli/main.py loads the home's .env over the launch environment (override), before YAML."""
     _dotenv_url(home, "https://dotenv.example")
 
     code, out = _url_plan(home, capsys, monkeypatch, "dashboard:\n  public_url: https://yaml.example\n",
-                          env={"HERMES_DASHBOARD_PUBLIC_URL": "https://launcher.example"})
+                          env={"BLACKEX_DASHBOARD_PUBLIC_URL": "https://launcher.example"})
 
     assert code == engine.EXIT_OK and out["plan"]["public_url"] == "https://dotenv.example"
 
@@ -1393,14 +1393,14 @@ def test_a_blank_env_file_url_overrides_the_launcher_and_falls_back_to_config(ho
     _dotenv_url(home, "")
 
     code, out = _url_plan(home, capsys, monkeypatch, "dashboard:\n  public_url: https://yaml.example\n",
-                          env={"HERMES_DASHBOARD_PUBLIC_URL": "https://launcher.example"})
+                          env={"BLACKEX_DASHBOARD_PUBLIC_URL": "https://launcher.example"})
 
     assert code == engine.EXIT_OK and out["plan"]["public_url"] == "https://yaml.example"
 
 
 def test_the_managed_env_url_wins(home, capsys, monkeypatch):
-    from hermes_cli import managed_scope
-    monkeypatch.setattr(managed_scope, "load_managed_env", lambda: {"HERMES_DASHBOARD_PUBLIC_URL": "https://managed.example"})
+    from blackex_cli import managed_scope
+    monkeypatch.setattr(managed_scope, "load_managed_env", lambda: {"BLACKEX_DASHBOARD_PUBLIC_URL": "https://managed.example"})
     _dotenv_url(home, "https://dotenv.example")
 
     code, out = _url_plan(home, capsys, monkeypatch, "dashboard:\n  public_url: https://yaml.example\n")
@@ -1438,9 +1438,9 @@ def test_a_backend_without_api_health_is_reported_as_missing(home, monkeypatch, 
     assert SystemHost(home).http_status("127.0.0.1", 9119) == {"health": "missing"}
 
 
-@pytest.mark.parametrize(("supervisor", "hint"), [("systemd", "systemctl --user restart hermes-dashboard.service"),
+@pytest.mark.parametrize(("supervisor", "hint"), [("systemd", "systemctl --user restart blackex-dashboard.service"),
                                                    ("manual", "stop it and start it again the way it was started")])
-def test_an_old_backend_without_api_health_says_to_restart_it_with_the_updated_hermes(home, capsys, monkeypatch,
+def test_an_old_backend_without_api_health_says_to_restart_it_with_the_updated_blackex(home, capsys, monkeypatch,
                                                                                          supervisor, hint):
     host = FakeHost(home, host="127.0.0.1", supervisor=supervisor)
     monkeypatch.setattr(host, "http_status", lambda h, p: {"health": "missing"})
@@ -1449,7 +1449,7 @@ def test_an_old_backend_without_api_health_says_to_restart_it_with_the_updated_h
 
     assert code == engine.EXIT_BLOCKED and out["plan"]["steps"] == []
     (blocker,) = [b for b in out["plan"]["blockers"] if "v2026.7.30" in b]
-    assert "restart the old backend with the updated hermes" in blocker and hint in blocker
+    assert "restart the old backend with the updated blackex" in blocker and hint in blocker
     assert "re-run the dry run" in blocker
 
 
@@ -1473,7 +1473,7 @@ def test_an_old_backend_without_api_health_is_not_restarted_mid_reply(home, caps
 
     (blocker,) = [b for b in out["plan"]["blockers"] if "v2026.7.30" in b]
     assert code == engine.EXIT_BLOCKED and expect in blocker
-    assert "Restart the old backend" not in blocker and "restart the old backend with the updated hermes" in blocker
+    assert "Restart the old backend" not in blocker and "restart the old backend with the updated blackex" in blocker
     assert out["plan"]["running_turns"] == (turns if turns == 2 else None)
 
 
@@ -1482,7 +1482,7 @@ def test_an_old_backend_without_api_health_is_not_restarted_mid_reply(home, caps
 
 @contextlib.contextmanager
 def no_health_server():
-    """A real HTTP server on loopback that answers 404 on every path, as a Hermes before v2026.7.30 does
+    """A real HTTP server on loopback that answers 404 on every path, as a Blackex before v2026.7.30 does
     for GET /api/health (it has no such route and writes no turn markers)."""
     import threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1643,12 +1643,12 @@ def test_a_refused_old_public_url_withholds_the_by_hand_steps(home, capsys, monk
         (home / "config.yaml").write_text(f"dashboard:\n  public_url: {_REFUSED_URL}\n", encoding="utf-8")
     else:
         env = host.process_env(_BACKEND_PID)
-        monkeypatch.setattr(host, "process_env", lambda pid: {**env, "HERMES_DASHBOARD_PUBLIC_URL": _REFUSED_URL})
+        monkeypatch.setattr(host, "process_env", lambda pid: {**env, "BLACKEX_DASHBOARD_PUBLIC_URL": _REFUSED_URL})
 
     code, out = _plan(host, capsys)
 
     assert code == engine.EXIT_BLOCKED and out["plan"]["unsupported"][0]["steps"] == []
-    source = "dashboard.public_url" if where == "config" else "HERMES_DASHBOARD_PUBLIC_URL"
+    source = "dashboard.public_url" if where == "config" else "BLACKEX_DASHBOARD_PUBLIC_URL"
     assert f"The old backend's public URL ({source}) is not one the gateway accepts as webapp.public_url" \
         in " ".join(out["plan"]["blockers"])
     assert "url-pw-never-printed-62" not in _everything(host, capsys)
@@ -1746,7 +1746,7 @@ def test_the_health_probe_follows_no_redirect(home):
 def test_the_health_probe_is_bounded_by_one_timeout(home, monkeypatch):
     import threading
     import time
-    from hermes_cli import gateway_migrate_backends_host as host_mod
+    from blackex_cli import gateway_migrate_backends_host as host_mod
     monkeypatch.setattr(host_mod, "HEALTH_TIMEOUT", 0.5)
     release = threading.Event()
     with _listener(lambda path: release) as stub:
@@ -1774,7 +1774,7 @@ def test_a_forced_no_service_recipe_names_the_running_turns_once(home, capsys, m
 # --- review round 6: the home's .env, not the launcher, holds the sign-in the old backend uses
 
 
-_PW_KEY, _TOKEN_KEY = "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD", "HERMES_DASHBOARD_SESSION_TOKEN"
+_PW_KEY, _TOKEN_KEY = "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD", "BLACKEX_DASHBOARD_SESSION_TOKEN"
 
 
 def _env_file_sets(home, **values):
@@ -1786,22 +1786,22 @@ def _env_file_sets(home, **values):
 def test_a_key_the_env_file_sets_is_not_copied_from_the_launcher(home, capsys, dotenv_value):
     """The old backend loads the home's .env over its launch environment, so it signs in with the .env
     password: copying the launcher's older one into .env would lock out the current password."""
-    from hermes_cli.gateway_migrate_backends_plan import build_plan
+    from blackex_cli.gateway_migrate_backends_plan import build_plan
     _env_file_sets(home, **{_PW_KEY: dotenv_value})
     before = (home / ".env").read_bytes()
 
     code, out = _plan(FakeHost(home), capsys)
 
     assert code == engine.EXIT_OK
-    assert out["plan"]["copy_env_keys"] == ["HERMES_DASHBOARD_BASIC_AUTH_SECRET", "HERMES_DASHBOARD_BASIC_AUTH_USERNAME"]
+    assert out["plan"]["copy_env_keys"] == ["BLACKEX_DASHBOARD_BASIC_AUTH_SECRET", "BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME"]
     assert _PW_KEY not in build_plan(FakeHost(home)).carry and (home / ".env").read_bytes() == before
     assert engine.cmd_apply(FakeHost(home), _args(dry_run=True)) == engine.EXIT_OK
     (copies,) = [line for line in capsys.readouterr().out.splitlines() if ".env copies:" in line]
-    assert _PW_KEY not in copies and "HERMES_DASHBOARD_BASIC_AUTH_USERNAME" in copies
+    assert _PW_KEY not in copies and "BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME" in copies
 
 
 def test_a_key_the_env_file_lacks_is_still_copied_from_the_launcher(home, capsys):
-    from hermes_cli.gateway_migrate_backends_plan import build_plan
+    from blackex_cli.gateway_migrate_backends_plan import build_plan
 
     code, out = _plan(FakeHost(home), capsys)
 
@@ -1832,12 +1832,12 @@ def _system_unit_steps(home, capsys):
 def test_the_by_hand_recipe_copies_only_what_the_env_file_lacks(home, capsys):
     env = home / ".env"
     (copy_all,) = _system_unit_steps(home, capsys)
-    assert copy_all.startswith(f"# copy HERMES_DASHBOARD_BASIC_AUTH_PASSWORD, HERMES_DASHBOARD_BASIC_AUTH_SECRET, "
-                               f"HERMES_DASHBOARD_BASIC_AUTH_USERNAME from the old launcher's environment into {env}")
+    assert copy_all.startswith(f"# copy BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD, BLACKEX_DASHBOARD_BASIC_AUTH_SECRET, "
+                               f"BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME from the old launcher's environment into {env}")
     _env_file_sets(home, **{_PW_KEY: "pw-current-in-env-file"})
     (copy,) = _system_unit_steps(home, capsys)
-    assert copy.startswith("# copy HERMES_DASHBOARD_BASIC_AUTH_SECRET, HERMES_DASHBOARD_BASIC_AUTH_USERNAME from")
-    _env_file_sets(home, HERMES_DASHBOARD_BASIC_AUTH_USERNAME="op", HERMES_DASHBOARD_BASIC_AUTH_SECRET="s")
+    assert copy.startswith("# copy BLACKEX_DASHBOARD_BASIC_AUTH_SECRET, BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME from")
+    _env_file_sets(home, BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME="op", BLACKEX_DASHBOARD_BASIC_AUTH_SECRET="s")
     (rest,) = _system_unit_steps(home, capsys)  # nothing left to name: the generic line must not undo the .env
-    assert rest == (f"# copy every HERMES_DASHBOARD_* line from the old launcher's environment that {env} does "
+    assert rest == (f"# copy every BLACKEX_DASHBOARD_* line from the old launcher's environment that {env} does "
                     f"not already set, if any, into {env} (chmod 600)")

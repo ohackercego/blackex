@@ -37,7 +37,7 @@ let openings = 0
 
 /** The window is about to dial its own gateway: *route*, or without a connection what Electron makes of it. */
 export function noteOpening(route: null | undefined | { connectionId: null | string; profile?: null | string }): void {
-  if (!window.hermesDesktop?.remoteOnlyBackend) {
+  if (!window.blackexDesktop?.remoteOnlyBackend) {
     return
   }
 
@@ -46,7 +46,7 @@ export function noteOpening(route: null | undefined | { connectionId: null | str
   $opening.set(id)
 
   if (!id) {
-    void window.hermesDesktop.getConnectionTarget?.(route?.profile).then(
+    void window.blackexDesktop.getConnectionTarget?.(route?.profile).then(
       target => {
         if (turn === openings) {
           $opening.set(target)
@@ -70,7 +70,7 @@ function isGone(registry: DesktopConnectionsRegistry | null): boolean {
  *  usable until the next one answers. Full Desktop falls back to its own agent instead, and a pop-out
  *  keeps its chat. */
 export function followSavedGateways(): () => void {
-  if (!window.hermesDesktop?.remoteOnlyBackend || !(isMainWindow() || isPeerInstanceWindow())) {
+  if (!window.blackexDesktop?.remoteOnlyBackend || !(isMainWindow() || isPeerInstanceWindow())) {
     return () => undefined
   }
 

@@ -25,7 +25,7 @@ from pathlib import Path
 
 from pm.environments import venv_python
 from utils import atomic_write_text
-from hermes_cli._startup_fast import project_root_str
+from blackex_cli._startup_fast import project_root_str
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ _MARKER_NAME = ".tcc-anchor-source"
 
 _STORE_COMMON_MARKERS = ("cpython-", "-macos-")
 # Recognize both historical interpreter locations during upgrades.
-_STORE_ROOT_MARKERS = ("/uv/python/", "/.hermes-runtime/python/")
+_STORE_ROOT_MARKERS = ("/uv/python/", "/.blackex-runtime/python/")
 
 _ALIAS_NAMES = ("python3", f"python3.{sys.version_info.minor}")
 _STORE_BIN_NAMES = (f"python3.{sys.version_info.minor}", "python3", "python")
@@ -283,7 +283,7 @@ def _passes_boot_gate(staged: Path, venv_dir: Path) -> bool:
 
 def _install_anchor(venv_dir: Path, source_file: Path) -> None:
     """Replace ``bin/python`` with a signed copy, gated on a real boot."""
-    from hermes_cli.macos_signing import sign_managed_python
+    from blackex_cli.macos_signing import sign_managed_python
 
     venv_py = venv_python(venv_dir)
     venv_bin = venv_py.parent
@@ -351,7 +351,7 @@ def ensure_tcc_anchor(project_root: Path | None = None) -> Path | None:
 
 
 def tcc_anchor_state(project_root: Path | None = None) -> tuple[str, str]:
-    """Report the anchor state for ``hermes doctor`` as ``(status, detail)``.
+    """Report the anchor state for ``blackex doctor`` as ``(status, detail)``.
 
     ``skip`` = not applicable; ``active`` = pinned at a stable real-file anchor; ``stale`` = pinned
     but the interpreter changed since the last copy; ``missing`` = uv-managed with no anchor.

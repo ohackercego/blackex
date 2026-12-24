@@ -1,7 +1,7 @@
 import type { Unstable_TriggerAdapter, Unstable_TriggerItem } from '@assistant-ui/core'
 import { type MutableRefObject, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
-import { hermesDirectiveFormatter } from '@/components/assistant-ui/directive-text'
+import { blackexDirectiveFormatter } from '@/components/assistant-ui/directive-text'
 import { desktopSlashCommandArgumentMode, desktopSlashCommandPicksArgument } from '@/lib/desktop-slash-commands'
 
 import {
@@ -382,7 +382,7 @@ export function useComposerTrigger({
       return
     }
 
-    const serialized = hermesDirectiveFormatter.serialize(item)
+    const serialized = blackexDirectiveFormatter.serialize(item)
     const starter = serialized.endsWith(':')
 
     // Tab on a folder walks INTO it instead of committing it: re-type the

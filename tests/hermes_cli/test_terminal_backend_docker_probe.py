@@ -1,7 +1,7 @@
 """Dashboard docker-backend probe must follow the same runtime resolution as the agent.
 
 Regression: Desktop showed "Docker CLI not found" on podman-only machines even
-when the terminal backend was already running containers via HERMES_DOCKER_BINARY
+when the terminal backend was already running containers via BLACKEX_DOCKER_BINARY
 or a PATH podman. The probe looked only for a `docker` binary and called
 `docker info --format {{.ServerVersion}}` (a Docker-only field).
 """
@@ -12,8 +12,8 @@ import subprocess
 
 import pytest
 
-import hermes_constants
-from hermes_cli.web_routers import tools as tools_mod
+import blackex_constants
+from blackex_cli.web_routers import tools as tools_mod
 from terminal_backends import docker as docker_mod
 from terminal_backends import remote_common
 
@@ -28,19 +28,19 @@ def _reset_docker_cache():
 def _hide_host_runtimes(monkeypatch, *, in_container: bool = False):
     """Force find_docker() off the host PATH so the probe cannot luck into a real docker, and pin
     whether the probe believes it runs inside a container (CI may itself be one)."""
-    monkeypatch.delenv("HERMES_DOCKER_BINARY", raising=False)
+    monkeypatch.delenv("BLACKEX_DOCKER_BINARY", raising=False)
     monkeypatch.setattr(docker_mod.shutil, "which", lambda name: None)
     monkeypatch.setattr(docker_mod, "_DOCKER_SEARCH_PATHS", [])
-    monkeypatch.setattr(hermes_constants, "is_container", lambda: in_container)
+    monkeypatch.setattr(blackex_constants, "is_container", lambda: in_container)
 
 
 def test_probe_ready_when_only_podman_is_configured(tmp_path, monkeypatch):
-    """HERMES_DOCKER_BINARY=podman + working `version` is ready; never `docker info`."""
+    """BLACKEX_DOCKER_BINARY=podman + working `version` is ready; never `docker info`."""
     _hide_host_runtimes(monkeypatch)
     fake = tmp_path / "podman"
     fake.write_text("#!/bin/sh\nexit 0\n")
     fake.chmod(0o755)
-    monkeypatch.setenv("HERMES_DOCKER_BINARY", str(fake))
+    monkeypatch.setenv("BLACKEX_DOCKER_BINARY", str(fake))
 
     captured: list[list[str]] = []
 
@@ -74,7 +74,7 @@ def test_probe_in_a_container_without_an_engine_is_unavailable_not_setup(tmp_pat
         fake = tmp_path / "docker"
         fake.write_text("#!/bin/sh\nexit 1\n")
         fake.chmod(0o755)
-        monkeypatch.setenv("HERMES_DOCKER_BINARY", str(fake))
+        monkeypatch.setenv("BLACKEX_DOCKER_BINARY", str(fake))
     monkeypatch.setattr(remote_common, "run_capture",
                         lambda argv, **kw: subprocess.CompletedProcess(argv, 1, stdout="", stderr="no socket"))
 
@@ -88,7 +88,7 @@ def test_probe_in_a_container_with_a_mounted_engine_is_ready(tmp_path, monkeypat
     fake = tmp_path / "docker"
     fake.write_text("#!/bin/sh\nexit 0\n")
     fake.chmod(0o755)
-    monkeypatch.setenv("HERMES_DOCKER_BINARY", str(fake))
+    monkeypatch.setenv("BLACKEX_DOCKER_BINARY", str(fake))
     monkeypatch.setattr(remote_common, "run_capture",
                         lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout="", stderr=""))
 

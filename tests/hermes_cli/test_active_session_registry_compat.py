@@ -1,4 +1,4 @@
-"""Registry entries stay readable across the authority-lease marker (HERMES 37.12).
+"""Registry entries stay readable across the authority-lease marker (BLACKEX 37.12).
 
 A tracked claim with no stored session id writes nothing: one empty-id entry made every strict
 reader raise (guards, claims, its own owner's release) until removed by hand. The authority marker
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import active_sessions
+from blackex_cli import active_sessions
 
 # The last revision before the marker: its reader is the one older builds still run.
 _PRE_MARKER_REVISION = "8edc5ea255aaf17b1f1f944bc2dcce52fce06fa8"
@@ -39,7 +39,7 @@ def test_a_tracked_claim_without_a_session_id_writes_nothing(tmp_path):
 
 
 def _pre_marker_reader(monkeypatch):
-    shown = subprocess.run(["git", "show", f"{_PRE_MARKER_REVISION}:hermes_cli/active_sessions.py"],
+    shown = subprocess.run(["git", "show", f"{_PRE_MARKER_REVISION}:blackex_cli/active_sessions.py"],
                            cwd=_REPO, capture_output=True, text=True, check=False)
     if shown.returncode != 0:
         pytest.skip(f"pre-marker revision not in this checkout: {shown.stderr.strip()}")

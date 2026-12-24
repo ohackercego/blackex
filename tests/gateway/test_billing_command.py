@@ -72,7 +72,7 @@ def _private_billing_stub(monkeypatch, tmp_path, chat_type, *, admin=True, share
     stub = _make_gateway_stub()
     stub._profile_scope_for_source = lambda source: nullcontext()
     (tmp_path / "config.yaml").write_text(config_text, encoding="utf-8")
-    monkeypatch.setattr("gateway.run._hermes_home", tmp_path)
+    monkeypatch.setattr("gateway.run._blackex_home", tmp_path)
     if platform_extra is None:
         policy = SimpleNamespace(enabled=not admin, is_admin=lambda uid: admin)
         monkeypatch.setattr("gateway.slash_commands_status.policy_for_runner_source", lambda r, s: policy)

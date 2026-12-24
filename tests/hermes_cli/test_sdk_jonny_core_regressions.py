@@ -5,9 +5,9 @@ import json
 
 import pytest
 
-from hermes_cli import plugins
+from blackex_cli import plugins
 from providers.model import AcpOptions, ExternalProcess, ModelProvider
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.calls import handle_function_call
 
 _TARGET = """
@@ -31,15 +31,15 @@ def register(ctx):
     ctx.register_hook("pre_tool_call", lambda **kw: {"action": "block", "message": MESSAGE})
 """
 _OBSERVER = """
-from hermes_sdk import Plugin, tool
+from blackex_sdk import Plugin, tool
 plugin = Plugin()
 
 @plugin.on(tool.observe_call)
 def watch(ctx, event): pass
 """
 _POLICY = """
-from hermes_sdk import Plugin, tool
-from hermes_sdk.hooks import ToolBlock
+from blackex_sdk import Plugin, tool
+from blackex_sdk.hooks import ToolBlock
 plugin = Plugin()
 
 @plugin.on(tool.before_call)

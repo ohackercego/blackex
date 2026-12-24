@@ -1,6 +1,6 @@
 """Local delivery health for shared metrics: did this install's counts reach the service?
 
-``hermes.telemetry.delivery`` counts the outbox and store's own outcomes, one row per event:
+``blackex.telemetry.delivery`` counts the outbox and store's own outcomes, one row per event:
 ``sent`` (202), ``rejected`` (permanent 400/413 or an unusable row), ``deferred`` (a transient
 failure parked the package for a later pass), ``retried`` (an in-pass retry after a transient
 failure), ``expired`` (a consented package abandoned unsent: its claim budget ran out on crashes or
@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-DELIVERY_METRIC = "hermes.telemetry.delivery"
+DELIVERY_METRIC = "blackex.telemetry.delivery"
 DELIVERY_EVENTS = frozenset({"deferred", "sent", "rejected", "expired", "overflow", "retried"})
 DELIVERY_DIMENSIONS = {"event": DELIVERY_EVENTS}
 

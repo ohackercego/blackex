@@ -1,5 +1,5 @@
 """What the bundle-migration downgrade check, the post-restore table check and the uninstall home guard answer for
-each state.db they can meet: readable, missing, locked, unreadable, or not Hermes's at all."""
+each state.db they can meet: readable, missing, locked, unreadable, or not Blackex's at all."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import data_cleanup, update_cmd_maint
-from hermes_cli.bundle_migration import git_safety
-from hermes_cli.bundle_migration.git_safety import assess_downgrade_risk
+from blackex_cli import data_cleanup, update_cmd_maint
+from blackex_cli.bundle_migration import git_safety
+from blackex_cli.bundle_migration.git_safety import assess_downgrade_risk
 
 # What assess_downgrade_risk's loop catches from the per-profile read: any of these is "schema unavailable".
 _UNAVAILABLE = (sqlite3.Error, OSError, ValueError)
@@ -30,7 +30,7 @@ def _versioned(path: Path, value: str = "7") -> Path:
     return _db(path, "CREATE TABLE schema_version (version INTEGER)", f"INSERT INTO schema_version VALUES ({value})")
 
 
-def _hermes_like(path: Path, *extra: str) -> Path:
+def _blackex_like(path: Path, *extra: str) -> Path:
     return _db(path, "CREATE TABLE schema_version (version INTEGER)", "INSERT INTO schema_version VALUES (7)",
                "CREATE TABLE sessions (id TEXT)", "CREATE TABLE messages (id INTEGER)",
                *(f"CREATE TABLE {name} (x)" for name in extra))
@@ -119,14 +119,14 @@ def test_a_newer_profile_store_is_found_beside_an_unreadable_one(tmp_path):
 
 
 def test_the_tables_a_restore_lost_are_listed_sorted(tmp_path):
-    snap = _hermes_like(tmp_path / "snap" / "state.db", "zeta", "alpha")
-    restored = _hermes_like(tmp_path / "home" / "state.db")
+    snap = _blackex_like(tmp_path / "snap" / "state.db", "zeta", "alpha")
+    restored = _blackex_like(tmp_path / "home" / "state.db")
     assert update_cmd_maint._tables_missing_after_restore(restored, snap) == ["alpha", "zeta"]
 
 
 def test_a_complete_restore_lists_nothing(tmp_path):
-    snap = _hermes_like(tmp_path / "snap" / "state.db")
-    restored = _hermes_like(tmp_path / "home" / "state.db", "extra")
+    snap = _blackex_like(tmp_path / "snap" / "state.db")
+    restored = _blackex_like(tmp_path / "home" / "state.db", "extra")
     assert update_cmd_maint._tables_missing_after_restore(restored, snap) == []
 
 
@@ -137,22 +137,22 @@ def test_a_complete_restore_lists_nothing(tmp_path):
 ])
 def test_an_unreadable_side_answers_none(tmp_path, broken, make):
     snap, restored = tmp_path / "snap" / "state.db", tmp_path / "home" / "state.db"
-    _hermes_like(restored if broken == "snapshot" else snap)
+    _blackex_like(restored if broken == "snapshot" else snap)
     make(snap if broken == "snapshot" else restored)
     assert update_cmd_maint._tables_missing_after_restore(restored, snap) is None
 
 
 def test_a_locked_restored_store_answers_none(tmp_path, lock_exclusively):
-    snap = _hermes_like(tmp_path / "snap" / "state.db", "extra")
-    restored = lock_exclusively(_hermes_like(tmp_path / "home" / "state.db"))
+    snap = _blackex_like(tmp_path / "snap" / "state.db", "extra")
+    restored = lock_exclusively(_blackex_like(tmp_path / "home" / "state.db"))
     assert update_cmd_maint._tables_missing_after_restore(restored, snap) is None
 
 
-# --- data_cleanup: is this state.db Hermes's own? ---
+# --- data_cleanup: is this state.db Blackex's own? ---
 
 
-def test_a_store_with_hermes_tables_is_hermes(tmp_path):
-    assert data_cleanup._is_hermes_state_db(_hermes_like(tmp_path / "state.db", "kv")) is True
+def test_a_store_with_blackex_tables_is_blackex(tmp_path):
+    assert data_cleanup._is_blackex_state_db(_blackex_like(tmp_path / "state.db", "kv")) is True
 
 
 @pytest.mark.parametrize("make", [
@@ -161,24 +161,24 @@ def test_a_store_with_hermes_tables_is_hermes(tmp_path):
     pytest.param(_garbage, id="not-a-database"),
     pytest.param(lambda p: p.write_bytes(b""), id="empty-file"),
 ])
-def test_a_store_without_hermes_tables_is_not_hermes(tmp_path, make):
+def test_a_store_without_blackex_tables_is_not_blackex(tmp_path, make):
     make(tmp_path / "state.db")
-    assert data_cleanup._is_hermes_state_db(tmp_path / "state.db") is False
+    assert data_cleanup._is_blackex_state_db(tmp_path / "state.db") is False
 
 
-def test_a_locked_store_is_not_hermes(tmp_path, lock_exclusively):
-    db = lock_exclusively(_hermes_like(tmp_path / "state.db"))
-    assert data_cleanup._is_hermes_state_db(db) is False
+def test_a_locked_store_is_not_blackex(tmp_path, lock_exclusively):
+    db = lock_exclusively(_blackex_like(tmp_path / "state.db"))
+    assert data_cleanup._is_blackex_state_db(db) is False
 
 
 def test_checking_another_apps_folder_adds_nothing_to_it(tmp_path, monkeypatch):
     app = tmp_path / "code" / "app"
     _db(app / "state.db", "CREATE TABLE kv (k)")
     (app / "config.yaml").write_text("name: app\n", encoding="utf-8")
-    # Uninstall checks the folder HERMES_HOME names, so the folder under test is the current home.
-    monkeypatch.setenv("HERMES_HOME", str(app))
+    # Uninstall checks the folder BLACKEX_HOME names, so the folder under test is the current home.
+    monkeypatch.setenv("BLACKEX_HOME", str(app))
     before = sorted(p.name for p in app.iterdir())
-    assert data_cleanup._is_hermes_state_db(app / "state.db") is False
+    assert data_cleanup._is_blackex_state_db(app / "state.db") is False
     # SQLite's own -wal/-shm sidecars aside, the folder holds what it held.
     after = sorted(p.name for p in app.iterdir() if not p.name.endswith(("-wal", "-shm")))
     assert after == before
@@ -190,15 +190,15 @@ def test_checking_another_apps_folder_adds_nothing_to_it(tmp_path, monkeypatch):
 @pytest.fixture
 def current_home(tmp_path, monkeypatch):
     home = tmp_path / "current-home"
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 
 def test_the_downgrade_and_restore_checks_leave_the_current_home_alone(tmp_path, current_home):
     inspected = tmp_path / "inspected"
     _versioned(inspected / "state.db", "7")
-    snap = _hermes_like(tmp_path / "snap" / "state.db", "lost")
-    restored = _hermes_like(tmp_path / "restored" / "state.db")
+    snap = _blackex_like(tmp_path / "snap" / "state.db", "lost")
+    restored = _blackex_like(tmp_path / "restored" / "state.db")
     assert _schema_reasons(inspected) == (7, ())
     assert update_cmd_maint._tables_missing_after_restore(restored, snap) == ["lost"]
     assert not current_home.exists()
@@ -209,11 +209,11 @@ def test_a_current_home_naming_another_store_provider_reads_the_same_answers(tmp
     (current_home / "config.yaml").write_text("persistence:\n  provider: not-installed\n", encoding="utf-8")
     inspected = tmp_path / "inspected"
     _versioned(inspected / "state.db", "7")
-    snap = _hermes_like(tmp_path / "snap" / "state.db", "lost")
-    restored = _hermes_like(tmp_path / "restored" / "state.db")
+    snap = _blackex_like(tmp_path / "snap" / "state.db", "lost")
+    restored = _blackex_like(tmp_path / "restored" / "state.db")
     assert _schema_reasons(inspected) == (7, ())
     assert update_cmd_maint._tables_missing_after_restore(restored, snap) == ["lost"]
-    assert data_cleanup._is_hermes_state_db(restored) is True
+    assert data_cleanup._is_blackex_state_db(restored) is True
 
 
 # --- a backend without the admin capability: each caller keeps its "cannot read" answer ---
@@ -236,10 +236,10 @@ def test_without_admin_the_downgrade_check_reads_schema_unavailable(tmp_path, no
 
 
 def test_without_admin_the_restore_check_and_home_guard_cannot_read(tmp_path, no_physical_admin):
-    snap = _hermes_like(tmp_path / "snap" / "state.db", "extra")
-    restored = _hermes_like(tmp_path / "home" / "state.db")
+    snap = _blackex_like(tmp_path / "snap" / "state.db", "extra")
+    restored = _blackex_like(tmp_path / "home" / "state.db")
     assert update_cmd_maint._tables_missing_after_restore(restored, snap) is None
-    assert data_cleanup._is_hermes_state_db(restored) is False
+    assert data_cleanup._is_blackex_state_db(restored) is False
 
 
 def test_a_symlink_loop_the_door_cannot_resolve_reads_as_unreadable(tmp_path, monkeypatch):
@@ -255,4 +255,4 @@ def test_a_symlink_loop_the_door_cannot_resolve_reads_as_unreadable(tmp_path, mo
         git_safety._read_state_db_schema_version(db)
     assert _schema_reasons(tmp_path) == (None, ("state_db_schema_unavailable",))
     assert update_cmd_maint._tables_missing_after_restore(db, db) is None
-    assert data_cleanup._is_hermes_state_db(db) is False
+    assert data_cleanup._is_blackex_state_db(db) is False

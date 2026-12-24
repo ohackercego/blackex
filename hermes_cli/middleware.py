@@ -1,4 +1,4 @@
-"""Hermes middleware contract helpers.
+"""Blackex middleware contract helpers.
 
 Observer hooks report what happened. Middleware can change what happens by rewriting a request or
 wrapping the actual execution callback. Agent-loop call sites and plugins share this vocabulary.
@@ -16,14 +16,14 @@ from threading import get_ident
 from typing import TYPE_CHECKING, Any, Callable, Dict, List
 
 if TYPE_CHECKING:
-    from hermes_cli.plugin_sdk.activation import Activation
-    from hermes_sdk.middleware import ModelRequest
-    from hermes_sdk.plugin import Wrapper
+    from blackex_cli.plugin_sdk.activation import Activation
+    from blackex_sdk.middleware import ModelRequest
+    from blackex_sdk.plugin import Wrapper
 
 logger = logging.getLogger(__name__)
 
-OBSERVER_SCHEMA_VERSION = "hermes.observer.v1"
-MIDDLEWARE_SCHEMA_VERSION = "hermes.middleware.v1"
+OBSERVER_SCHEMA_VERSION = "blackex.observer.v1"
+MIDDLEWARE_SCHEMA_VERSION = "blackex.middleware.v1"
 
 TOOL_REQUEST_MIDDLEWARE = "tool_request"
 TOOL_EXECUTION_MIDDLEWARE = "tool_execution"
@@ -75,7 +75,7 @@ def _apply_request_chain(
     kind: str, payload_key: str, trace: list[dict[str, Any]], original: Any, **kwargs: Any
 ) -> RequestMiddlewareResult:
     """Feed ``kwargs[payload_key]`` through every ``kind`` middleware; each may return ``{payload_key: {...}}``."""
-    from hermes_cli.plugins import invoke_middleware
+    from blackex_cli.plugins import invoke_middleware
 
     current = kwargs[payload_key]
     for result in invoke_middleware(kind, _payload_key=payload_key, **middleware_payload(**kwargs)):
@@ -111,7 +111,7 @@ class SdkMiddlewareError(Exception):
 
 def apply_llm_request_middleware(request: dict[str, Any], **context: Any) -> RequestMiddlewareResult:
     """Apply registered LLM request middleware; ``{"request": {...}}`` replaces the provider kwargs."""
-    from hermes_cli.plugins import has_middleware
+    from blackex_cli.plugins import has_middleware
 
     if not has_middleware(LLM_REQUEST_MIDDLEWARE):
         return RequestMiddlewareResult(payload=request, original_payload=request)
@@ -144,7 +144,7 @@ def apply_tool_request_middleware(
             current_args = _safe_copy(relay_args)
             trace.append({"source": "nemo_relay"})
 
-    from hermes_cli.plugins import has_middleware
+    from blackex_cli.plugins import has_middleware
 
     if not has_middleware(TOOL_REQUEST_MIDDLEWARE):
         return RequestMiddlewareResult(
@@ -167,7 +167,7 @@ def run_llm_execution_middleware(
 
 def agent_tool_wrappers() -> tuple[list[Callable], list[Callable]]:
     """Native wrappers may rewrite before policy. SDK wrappers see the authorized call."""
-    from hermes_cli.plugins import _delivery_manager
+    from blackex_cli.plugins import _delivery_manager
 
     native: list[Callable] = []
     sdk: list[Callable] = []
@@ -216,8 +216,8 @@ class _DownstreamExecutionError(Exception):
 
 def _run_execution_chain(kind: str, terminal_call: Callable[[Any], Any], *,
                          wrappers: list[Callable] | None = None, lock_sdk_args: bool = False, **kwargs: Any) -> Any:
-    from hermes_cli.plugins import _delivery_manager
-    from hermes_cli.plugins_dispatch import PluginDispatchMixin
+    from blackex_cli.plugins import _delivery_manager
+    from blackex_cli.plugins_dispatch import PluginDispatchMixin
 
     payload_key = "request" if "request" in kwargs else "args"
     manager = _delivery_manager()
@@ -315,7 +315,7 @@ def _routing_headers(event: ModelRequest, existing: dict[str, str], additions: o
     merged = dict(existing)
     reserved = {name.lower() for name in existing}
     owned = {f"x-{namespace}-{key}": value for key, value in (
-        ("client", "hermes"), ("session", event.session_id), ("session-id", event.session_id),
+        ("client", "blackex"), ("session", event.session_id), ("session-id", event.session_id),
         ("turn", event.turn_id), ("turn-id", event.turn_id), ("request-id", event.api_request_id),
     )} if namespace else {}
     for name, value in additions.items():
@@ -330,10 +330,10 @@ def _routing_headers(event: ModelRequest, existing: dict[str, str], additions: o
             continue
         if name == "x-initiator":
             valid = value in ("user", "agent")
-        elif name == "x-hermes-request-id":
+        elif name == "x-blackex-request-id":
             valid = value == event.api_request_id
         elif re.fullmatch(r"x-[a-z0-9-]+-client", name):
-            valid = value == "hermes"
+            valid = value == "blackex"
         elif re.fullmatch(r"x-[a-z0-9-]+-session-id", name):
             valid = value == event.session_id
         else:
@@ -347,7 +347,7 @@ def _routing_headers(event: ModelRequest, existing: dict[str, str], additions: o
 
 def _replace_input(key: str, current: dict, replacement: Any, *, route: ModelRequest | None = None,
                    namespace: str = "") -> dict:
-    from hermes_sdk.projection import thaw
+    from blackex_sdk.projection import thaw
 
     edits = thaw(replacement)
     if not isinstance(edits, dict):
@@ -363,11 +363,11 @@ def _replace_input(key: str, current: dict, replacement: Any, *, route: ModelReq
 
 
 def _result_view(key: str, result: Any) -> dict:
-    from hermes_sdk.projection import UnrepresentableValue, thaw
+    from blackex_sdk.projection import UnrepresentableValue, thaw
 
     try:
         if key == "request":
-            from hermes_cli.plugin_sdk.model import ReplyView
+            from blackex_cli.plugin_sdk.model import ReplyView
             result = ReplyView().read(result)
             if not isinstance(result, dict) or not result:
                 return {}
@@ -404,20 +404,20 @@ class SdkMiddleware:
             raise ValueError("Telemetry namespace must be a prefix of the plugin ID")
         else:
             name = declared
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", name) or name == "hermes":
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", name) or name == "blackex":
             name = ""
         return SdkMiddleware(self.kind, self.apply, name, plugin_id)
 
     def __call__(self, **payload: Any) -> Any:
-        from hermes_sdk.projection import project
-        from hermes_sdk.middleware import ModelRequest, _TARGETS
+        from blackex_sdk.projection import project
+        from blackex_sdk.middleware import ModelRequest, _TARGETS
 
         target = _TARGETS[self.kind]
         key = "request" if self.kind in _MODEL_KINDS else "args"
         current = payload[key]
         if key == "request":
-            from hermes_cli.plugin_sdk.model import reasoning_view, request_view
-            from hermes_sdk.projection import route_locality
+            from blackex_cli.plugin_sdk.model import reasoning_view, request_view
+            from blackex_sdk.projection import route_locality
 
             payload.update(reasoning_view(current))
             payload["route_locality"] = route_locality(payload.get("base_url"))
@@ -444,7 +444,7 @@ class SdkMiddleware:
             route = event if isinstance(event, ModelRequest) else None
             rewrite[key] = self._replacement(key, current, rewrite[key], route=route)
             if route is not None and "effort_edit" in rewrite:
-                from hermes_cli.plugin_sdk.model import apply_effort
+                from blackex_cli.plugin_sdk.model import apply_effort
                 apply_effort(rewrite[key], rewrite.pop("effort_edit"), current)
         return rewrite
 
@@ -452,7 +452,7 @@ class SdkMiddleware:
         replaced = _replace_input(key, current, proposed, route=route, namespace=self.namespace)
         if key != "request":
             return replaced
-        from hermes_cli.plugin_sdk.model import restore_blobs
+        from blackex_cli.plugin_sdk.model import restore_blobs
 
         try:
             return restore_blobs(replaced)
@@ -491,7 +491,7 @@ class SdkMiddleware:
         if answer == {"forward": True} and original is not missing:
             return original
         if key == "args" and isinstance(answer, dict) and "return" in answer:
-            from hermes_sdk.projection import thaw
+            from blackex_sdk.projection import thaw
 
             return thaw(answer["return"])
         if failure is not None:
@@ -500,8 +500,8 @@ class SdkMiddleware:
 
 
 def _invoke_wrapper(fn: Callable, ctx: Any, event: Any, next_call: Callable | None) -> dict:
-    from hermes_sdk.projection import thaw
-    from hermes_sdk.middleware import DownstreamFailed, Forward, Return, ToolExecution, Unavailable
+    from blackex_sdk.projection import thaw
+    from blackex_sdk.middleware import DownstreamFailed, Forward, Return, ToolExecution, Unavailable
 
     owner = get_ident()
     forwarded = None
@@ -511,7 +511,7 @@ def _invoke_wrapper(fn: Callable, ctx: Any, event: Any, next_call: Callable | No
         if next_call is None or get_ident() != owner:
             raise RuntimeError("Inactive or already used middleware continuation")
         invoke, next_call = next_call, None
-        from hermes_cli.plugin_host_wire import HostCallableReleased
+        from blackex_cli.plugin_host_wire import HostCallableReleased
 
         try:
             view = invoke(thaw(replacement))
@@ -536,8 +536,8 @@ def _invoke_wrapper(fn: Callable, ctx: Any, event: Any, next_call: Callable | No
 
 
 def _handler(activation: Activation, wrapper: Wrapper) -> Callable:
-    from hermes_sdk.projection import thaw
-    from hermes_sdk.middleware import BlockRequest, MiddlewareContext, ReplaceArgs, ReplaceRequest
+    from blackex_sdk.projection import thaw
+    from blackex_sdk.middleware import BlockRequest, MiddlewareContext, ReplaceArgs, ReplaceRequest
 
     def apply(event: Any, *, next_call: Callable | None = None) -> dict | None:
         if isinstance(event, dict):

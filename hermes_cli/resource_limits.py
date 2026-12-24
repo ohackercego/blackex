@@ -8,7 +8,7 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
-from hermes_cli.config_defaults import DEFAULT_CONFIG
+from blackex_cli.config_defaults import DEFAULT_CONFIG
 
 try:  # ``resource`` is POSIX-only (and unavailable on Windows).
     import resource as _resource
@@ -32,7 +32,7 @@ def _runtime_int(config: Mapping[str, Any] | None, key: str, default: int) -> in
     if config is None:
         try:
             # Profile-aware loader (applies managed-scope overlays and defaults).
-            from hermes_cli.config import load_config_readonly
+            from blackex_cli.config import load_config_readonly
             config = load_config_readonly()
         except Exception:
             logger.debug("Could not load config for runtime.%s", key, exc_info=True)
@@ -44,7 +44,7 @@ def _runtime_int(config: Mapping[str, Any] | None, key: str, default: int) -> in
         return default
     if not isinstance(runtime, Mapping):
         return None
-    from hermes_cli.config_schema import RuntimeSection
+    from blackex_cli.config_schema import RuntimeSection
 
     parsed = getattr(RuntimeSection.parse(runtime), key)
     return parsed if isinstance(parsed, int) and parsed > 0 else None
@@ -59,10 +59,10 @@ def configured_nofile_soft_limit(config: Mapping[str, Any] | None = None) -> int
 def configured_disk_reserve_mb() -> int:
     """``runtime.disk_reserve_mb`` (0 = keep no reserve), read from the ROOT profile's config: the
     profiles under one root share the one reserve file (``storage_space``)."""
-    from hermes_cli.config_effective import load_user_config_effective
-    from hermes_constants import get_default_hermes_root
+    from blackex_cli.config_effective import load_user_config_effective
+    from blackex_constants import get_default_blackex_root
 
-    config = load_user_config_effective(get_default_hermes_root() / "config.yaml")
+    config = load_user_config_effective(get_default_blackex_root() / "config.yaml")
     return _runtime_int(config, "disk_reserve_mb", DEFAULT_CONFIG["runtime"]["disk_reserve_mb"]) or 0
 
 
@@ -118,7 +118,7 @@ def _arena_max_setting(env: Mapping[str, str]) -> str | None:
 def _launch_environ() -> dict[str, str] | None:
     """The environment this process was exec'd with (what glibc read at startup), or ``None``.
 
-    ``/proc/self/environ`` keeps the exec-time block; ``os.environ`` also holds values Hermes loaded
+    ``/proc/self/environ`` keeps the exec-time block; ``os.environ`` also holds values Blackex loaded
     later from the profile ``.env``, which glibc never saw.
     """
     try:
@@ -152,7 +152,7 @@ def apply_malloc_arena_max(config: Mapping[str, Any] | None = None) -> bool:
     watchdog thread arms before config loads, so a gateway may hold one arena beyond a cap of 1.)
 
     An arena setting in the exec-time environment was already applied by glibc and wins. One that
-    is only in ``os.environ`` because Hermes loaded it from the profile ``.env`` is applied here with
+    is only in ``os.environ`` because Blackex loaded it from the profile ``.env`` is applied here with
     the operator's number (glibc never read it). glibc only; never raises.
     """
     libc = glibc_malloc()
@@ -180,7 +180,7 @@ def apply_malloc_arena_max(config: Mapping[str, Any] | None = None) -> bool:
 def server_process_argv(argv: list[str]) -> bool:
     """True when *argv* (``sys.argv[1:]``) launches a long-lived server: ``serve``, ``dashboard`` or a
     foreground ``gateway`` (``gateway`` / ``gateway run``)."""
-    from hermes_cli._parser import command_argv
+    from blackex_cli._parser import command_argv
 
     args = command_argv(argv)
     if not args:

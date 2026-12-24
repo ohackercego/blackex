@@ -1,4 +1,4 @@
-"""Tests for ``hermes webapp register``, ``hermes webapp password``, CLI parsing,
+"""Tests for ``blackex webapp register``, ``blackex webapp password``, CLI parsing,
 and updated auth-gate / plugin skip messages.
 """
 
@@ -12,10 +12,10 @@ import stat
 from pathlib import Path
 from types import SimpleNamespace
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli import dashboard_password, webapp_access, webapp_launcher
+from blackex_cli import dashboard_password, webapp_access, webapp_launcher
 
 
 def _reg_args(**overrides) -> argparse.Namespace:
@@ -32,16 +32,16 @@ def _reg_args(**overrides) -> argparse.Namespace:
 
 @pytest.fixture()
 def reg_env(tmp_path, monkeypatch):
-    """Isolated HERMES_HOME + fake Nous Portal (no network) for ``hermes webapp register`` tests."""
-    from hermes_cli import auth, dashboard_register
+    """Isolated BLACKEX_HOME + fake Nous Portal (no network) for ``blackex webapp register`` tests."""
+    from blackex_cli import auth, dashboard_register
 
-    root = tmp_path / "hermes-home"
+    root = tmp_path / "blackex-home"
     root.mkdir(mode=0o700)
-    monkeypatch.setenv("HERMES_HOME", str(root))
-    monkeypatch.delenv("HERMES_MANAGED_DIR", raising=False)
-    monkeypatch.delenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", raising=False)
-    monkeypatch.delenv("HERMES_DASHBOARD_PUBLIC_URL", raising=False)
-    monkeypatch.setenv("HERMES_DASHBOARD_PORTAL_URL", "https://portal.example.test")
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
+    monkeypatch.delenv("BLACKEX_MANAGED_DIR", raising=False)
+    monkeypatch.delenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", raising=False)
+    monkeypatch.delenv("BLACKEX_DASHBOARD_PUBLIC_URL", raising=False)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PORTAL_URL", "https://portal.example.test")
 
     clients: dict[str, dict] = {}
     requests: list[dict] = []
@@ -78,7 +78,7 @@ def reg_env(tmp_path, monkeypatch):
     monkeypatch.setattr(dashboard_register, "_register_self_hosted_client", fake_register)
     monkeypatch.setattr(auth, "resolve_nous_access_token", lambda: "tok_test_nous")
     monkeypatch.setattr(webapp_access, "lan_address", lambda: "192.168.1.42")
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: False)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: False)
     return SimpleNamespace(root=root, clients=clients, requests=requests)
 
 
@@ -91,7 +91,7 @@ def _read_config(home: Path) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# hermes webapp register — default auto-detection
+# blackex webapp register — default auto-detection
 # ---------------------------------------------------------------------------
 
 
@@ -115,7 +115,7 @@ class TestWebappRegisterDefaults:
         assert "agent:webapp-1" in out
         assert "https://my.example.test/auth/callback" in out
         assert "plain HTTP" not in out
-        assert "hermes dashboard" not in out
+        assert "blackex dashboard" not in out
 
     @pytest.mark.parametrize(
         ("host", "port", "expected_cb"),
@@ -141,7 +141,7 @@ class TestWebappRegisterDefaults:
         out = capsys.readouterr().out
         assert "http://192.168.1.42:9444/auth/callback" in out
         assert "plain HTTP" in out
-        assert "hermes webapp --host 0.0.0.0" in out
+        assert "blackex webapp --host 0.0.0.0" in out
 
     def test_no_lan_ip_exits_nonzero_with_flag_hint(self, reg_env, monkeypatch, capsys):
         monkeypatch.setattr(webapp_access, "lan_address", lambda: None)
@@ -152,7 +152,7 @@ class TestWebappRegisterDefaults:
 
 
 # ---------------------------------------------------------------------------
-# hermes webapp register — --lan, --public-url, --redirect-uri
+# blackex webapp register — --lan, --public-url, --redirect-uri
 # ---------------------------------------------------------------------------
 
 
@@ -166,8 +166,8 @@ class TestWebappRegisterModes:
         )
         env_path = reg_env.root / ".env"
         env_path.write_text(
-            "HERMES_DASHBOARD_OAUTH_CLIENT_ID=agent:dashboard-99\n"
-            "HERMES_DASHBOARD_PUBLIC_URL=https://dash.example.test\n",
+            "BLACKEX_DASHBOARD_OAUTH_CLIENT_ID=agent:dashboard-99\n"
+            "BLACKEX_DASHBOARD_PUBLIC_URL=https://dash.example.test\n",
             encoding="utf-8",
         )
         env_before = env_path.read_bytes()
@@ -188,7 +188,7 @@ class TestWebappRegisterModes:
         assert "Cleared webapp.public_url" in out
         assert "plain HTTP" in out
         assert "gateway restart" in out
-        assert "hermes dashboard" not in out
+        assert "blackex dashboard" not in out
 
     def test_lan_preserves_existing_specific_host_ip(self, reg_env):
         (reg_env.root / "config.yaml").write_text(
@@ -204,16 +204,16 @@ class TestWebappRegisterModes:
     def test_public_url_validates_saves_config_and_registers_callback(self, reg_env, capsys):
         (reg_env.root / "config.yaml").write_text("# keep me\nmodel: foo\n", encoding="utf-8")
         assert webapp_access.cmd_webapp_register(
-            _reg_args(public_url="https://hermes.example.test/sub/")
+            _reg_args(public_url="https://blackex.example.test/sub/")
         ) == 0
-        assert reg_env.requests[-1]["callback"] == "https://hermes.example.test/sub/auth/callback"
+        assert reg_env.requests[-1]["callback"] == "https://blackex.example.test/sub/auth/callback"
         raw_cfg = (reg_env.root / "config.yaml").read_text(encoding="utf-8")
         assert "# keep me" in raw_cfg
         cfg = _read_config(reg_env.root)
         assert cfg["webapp"]["enabled"] is True
-        assert cfg["webapp"]["public_url"] == "https://hermes.example.test/sub"
+        assert cfg["webapp"]["public_url"] == "https://blackex.example.test/sub"
         out = capsys.readouterr().out
-        assert "https://hermes.example.test/sub/auth/callback" in out
+        assert "https://blackex.example.test/sub/auth/callback" in out
         assert "plain HTTP" not in out
 
     def test_public_url_allows_non_loopback_http_with_warning(self, reg_env, capsys):
@@ -230,11 +230,11 @@ class TestWebappRegisterModes:
             "https://localhost:9120",
             "http://[::1]:9120",
             "https://foo.localhost:9120",
-            "https://user:secret@hermes.example.test",
-            "https://hermes.example.test?a=1",
-            "https://hermes.example.test#frag",
-            "ftp://hermes.example.test",
-            "hermes.example.test",
+            "https://user:secret@blackex.example.test",
+            "https://blackex.example.test?a=1",
+            "https://blackex.example.test#frag",
+            "ftp://blackex.example.test",
+            "blackex.example.test",
             "",
         ],
     )
@@ -268,7 +268,7 @@ class TestWebappRegisterModes:
             "webapp:\n  public_url: https://admin.example.test\n",
             encoding="utf-8",
         )
-        monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+        monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
         (reg_env.root / "config.yaml").write_text("model: foo\n", encoding="utf-8")
 
         # Disagreeing HTTPS callback must be refused before contacting Portal.
@@ -315,11 +315,11 @@ class TestWebappRegisterModes:
     @pytest.mark.parametrize(
         "bad_uri",
         [
-            "https://hermes.example.test/wrong",
-            "ftp://hermes.example.test/auth/callback",
-            "https://u:p@hermes.example.test/auth/callback",
-            "https://hermes.example.test/auth/callback?x=1",
-            "https://hermes.example.test/auth/callback#frag",
+            "https://blackex.example.test/wrong",
+            "ftp://blackex.example.test/auth/callback",
+            "https://u:p@blackex.example.test/auth/callback",
+            "https://blackex.example.test/auth/callback?x=1",
+            "https://blackex.example.test/auth/callback#frag",
             "not-a-uri",
         ],
     )
@@ -329,7 +329,7 @@ class TestWebappRegisterModes:
 
 
 # ---------------------------------------------------------------------------
-# hermes webapp register — idempotency, flags, refusals, profiles, E2E
+# blackex webapp register — idempotency, flags, refusals, profiles, E2E
 # ---------------------------------------------------------------------------
 
 
@@ -377,22 +377,22 @@ class TestWebappRegisterLifecycleAndSecurity:
         assert _read_registration(reg_env.root)["portal"] == "https://staging.portal.test"
 
     def test_managed_install_refuses_cleanly(self, reg_env, monkeypatch, capsys):
-        monkeypatch.setattr("hermes_cli.config.is_managed", lambda: True)
+        monkeypatch.setattr("blackex_cli.config.is_managed", lambda: True)
         assert webapp_access.cmd_webapp_register(_reg_args(lan=True)) == 1
         assert reg_env.requests == []
         assert "not available in a managed" in capsys.readouterr().out
 
     @pytest.mark.parametrize("stamp", ["nous_cloud", " Nous_Cloud "])
-    def test_hermes_cloud_refuses_cleanly(self, reg_env, monkeypatch, capsys, stamp):
+    def test_blackex_cloud_refuses_cleanly(self, reg_env, monkeypatch, capsys, stamp):
         cfg = reg_env.root / "config.yaml"
         cfg.write_text("model: foo\n", encoding="utf-8")
         before = cfg.read_bytes()
-        monkeypatch.setenv("HERMES_HOSTING", stamp)
+        monkeypatch.setenv("BLACKEX_HOSTING", stamp)
 
         assert webapp_access.cmd_webapp_register(_reg_args(lan=True)) == 1
         out = capsys.readouterr().out
         assert out.startswith("✗")
-        assert "Hermes Cloud" in out
+        assert "Blackex Cloud" in out
         assert reg_env.requests == []
         assert not (reg_env.root / "webapp" / "sign-in-registration.json").exists()
         assert cfg.read_bytes() == before
@@ -401,7 +401,7 @@ class TestWebappRegisterLifecycleAndSecurity:
         managed = tmp_path / "managed"
         managed.mkdir()
         (managed / "config.yaml").write_text("webapp:\n  host: 127.0.0.1\n", encoding="utf-8")
-        monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+        monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
         (reg_env.root / "config.yaml").write_text("model: foo\n", encoding="utf-8")
         before = (reg_env.root / "config.yaml").read_bytes()
 
@@ -411,21 +411,21 @@ class TestWebappRegisterLifecycleAndSecurity:
         assert "managed by your administrator" in capsys.readouterr().out
 
     def test_not_logged_in_exits_nonzero_with_setup_hint(self, reg_env, monkeypatch, capsys):
-        from hermes_cli.auth import AuthError
+        from blackex_cli.auth import AuthError
 
         err = AuthError("not logged in", provider="nous", relogin_required=True)
-        monkeypatch.setattr("hermes_cli.auth.resolve_nous_access_token", lambda: (_ for _ in ()).throw(err))
+        monkeypatch.setattr("blackex_cli.auth.resolve_nous_access_token", lambda: (_ for _ in ()).throw(err))
         assert webapp_access.cmd_webapp_register(_reg_args()) == 1
         out = capsys.readouterr().out
         assert "not logged into Nous Portal" in out
-        assert "hermes setup" in out
+        assert "blackex setup" in out
 
     def test_named_profile_targets_multiplexed_gateway_home(self, reg_env, monkeypatch):
         (reg_env.root / "config.yaml").write_text("model: default\n", encoding="utf-8")
         profile = reg_env.root / "profiles" / "work"
         profile.mkdir(parents=True)
         (profile / "config.yaml").write_text("model: work\n", encoding="utf-8")
-        monkeypatch.setenv("HERMES_HOME", str(profile))
+        monkeypatch.setenv("BLACKEX_HOME", str(profile))
 
         assert webapp_access.cmd_webapp_register(_reg_args(public_url="https://work.example.test")) == 0
         # Multiplexed profile writes to the default gateway home, leaving profile config untouched.
@@ -436,29 +436,29 @@ class TestWebappRegisterLifecycleAndSecurity:
 
     def test_named_profile_resolves_nous_account_and_portal_in_target_gateway_home(self, reg_env, monkeypatch):
         from agent.secret_scope import get_secret
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
         (reg_env.root / "config.yaml").write_text("model: default\n", encoding="utf-8")
-        (reg_env.root / ".env").write_text("HERMES_DASHBOARD_PORTAL_URL=https://gateway.portal.test\n", encoding="utf-8")
+        (reg_env.root / ".env").write_text("BLACKEX_DASHBOARD_PORTAL_URL=https://gateway.portal.test\n", encoding="utf-8")
         profile = reg_env.root / "profiles" / "work"
         profile.mkdir(parents=True)
         (profile / "config.yaml").write_text("model: work\n", encoding="utf-8")
-        (profile / ".env").write_text("HERMES_DASHBOARD_PORTAL_URL=https://profile.portal.test\n", encoding="utf-8")
-        monkeypatch.setenv("HERMES_HOME", str(profile))
-        monkeypatch.delenv("HERMES_DASHBOARD_PORTAL_URL", raising=False)
+        (profile / ".env").write_text("BLACKEX_DASHBOARD_PORTAL_URL=https://profile.portal.test\n", encoding="utf-8")
+        monkeypatch.setenv("BLACKEX_HOME", str(profile))
+        monkeypatch.delenv("BLACKEX_DASHBOARD_PORTAL_URL", raising=False)
 
         observed: list[tuple[str, Path, str]] = []
 
         def fake_token():
-            observed.append(("token", get_hermes_home().resolve(), get_secret("HERMES_DASHBOARD_PORTAL_URL") or ""))
+            observed.append(("token", get_blackex_home().resolve(), get_secret("BLACKEX_DASHBOARD_PORTAL_URL") or ""))
             return "tok-default-gateway"
 
         def fake_portal(override=None):
-            observed.append(("portal", get_hermes_home().resolve(), str(override or "")))
+            observed.append(("portal", get_blackex_home().resolve(), str(override or "")))
             return (override or "https://portal.example.test").rstrip("/")
 
-        monkeypatch.setattr("hermes_cli.auth.resolve_nous_access_token", fake_token)
-        monkeypatch.setattr("hermes_cli.dashboard_register._resolve_portal_base_url", fake_portal)
+        monkeypatch.setattr("blackex_cli.auth.resolve_nous_access_token", fake_token)
+        monkeypatch.setattr("blackex_cli.dashboard_register._resolve_portal_base_url", fake_portal)
 
         assert webapp_access.cmd_webapp_register(_reg_args(public_url="https://work.example.test")) == 0
         assert observed == [
@@ -466,14 +466,14 @@ class TestWebappRegisterLifecycleAndSecurity:
             ("token", reg_env.root.resolve(), "https://gateway.portal.test"),
         ]
         assert reg_env.requests[-1]["portal"] == "https://gateway.portal.test"
-        # Caller profile's HERMES_HOME must be restored after registration.
-        assert get_hermes_home().resolve() == profile.resolve()
+        # Caller profile's BLACKEX_HOME must be restored after registration.
+        assert get_blackex_home().resolve() == profile.resolve()
 
     def test_standalone_profile_targets_own_home(self, reg_env, monkeypatch):
         profile = reg_env.root / "profiles" / "solo"
         profile.mkdir(parents=True)
         (profile / "config.yaml").write_text("gateway:\n  standalone: true\n", encoding="utf-8")
-        monkeypatch.setenv("HERMES_HOME", str(profile))
+        monkeypatch.setenv("BLACKEX_HOME", str(profile))
 
         assert webapp_access.cmd_webapp_register(_reg_args(lan=True)) == 0
         assert _read_registration(profile)["callback"] == "http://192.168.1.42:9120/auth/callback"
@@ -482,15 +482,15 @@ class TestWebappRegisterLifecycleAndSecurity:
 
     def test_deleted_profile_is_refused(self, reg_env, monkeypatch, capsys):
         ghost = reg_env.root / "profiles" / "ghost"
-        monkeypatch.setenv("HERMES_HOME", str(ghost))
+        monkeypatch.setenv("BLACKEX_HOME", str(ghost))
         assert webapp_access.cmd_webapp_register(_reg_args()) == 1
         assert reg_env.requests == []
         assert "Error:" in capsys.readouterr().err
 
     def test_use_own_sign_in_activates_registered_client_without_dotenv(self, reg_env, tmp_path, monkeypatch):
         from gateway.webapp_listener import WebappMount, use_own_sign_in
-        from hermes_cli.dashboard_auth import clear_providers, get_provider, listener_client
-        from hermes_cli.dashboard_auth.registry import register_global_provider
+        from blackex_cli.dashboard_auth import clear_providers, get_provider, listener_client
+        from blackex_cli.dashboard_auth.registry import register_global_provider
         from plugins.dashboard_auth import nous as nous_plugin
 
         for attr in ("_current", "_swap"):
@@ -521,7 +521,7 @@ class TestWebappRegisterLifecycleAndSecurity:
 
 
 # ---------------------------------------------------------------------------
-# hermes webapp password (and backward-compat hermes dashboard password)
+# blackex webapp password (and backward-compat blackex dashboard password)
 # ---------------------------------------------------------------------------
 
 
@@ -532,11 +532,11 @@ class TestWebappPassword:
         home = tmp_path / f"home-{command}"
         home.mkdir(mode=0o700)
         (home / "config.yaml").write_text("model: x\n", encoding="utf-8")
-        monkeypatch.setenv("HERMES_HOME", str(home))
-        monkeypatch.delenv("HERMES_MANAGED_DIR", raising=False)
-        monkeypatch.setattr("hermes_cli.config.is_managed", lambda: False)
-        monkeypatch.setattr("hermes_cli.web_server_port_holder.running_gateway", lambda: None)
-        monkeypatch.setattr("hermes_cli.main_dashboard._find_stale_dashboard_pids", lambda **_kw: [])
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
+        monkeypatch.delenv("BLACKEX_MANAGED_DIR", raising=False)
+        monkeypatch.setattr("blackex_cli.config.is_managed", lambda: False)
+        monkeypatch.setattr("blackex_cli.web_server_port_holder.running_gateway", lambda: None)
+        monkeypatch.setattr("blackex_cli.main_dashboard._find_stale_dashboard_pids", lambda **_kw: [])
 
         fake_stdin = io.TextIOWrapper(io.BytesIO((password + "\n").encode("utf-8")), encoding="utf-8")
         monkeypatch.setattr("sys.stdin", fake_stdin)
@@ -557,9 +557,9 @@ class TestWebappPassword:
         out = capsys.readouterr().out
         assert secret_pw not in out
         assert "Webapp sign-in set for user 'ops'" in out
-        assert "hermes webapp --host 0.0.0.0" in out
-        assert "hermes gateway restart" in out
-        assert "hermes dashboard" not in out
+        assert "blackex webapp --host 0.0.0.0" in out
+        assert "blackex gateway restart" in out
+        assert "blackex dashboard" not in out
 
     def test_dashboard_password_keeps_backward_compatible_wording(self, tmp_path, monkeypatch, capsys):
         secret_pw = "throwaway-dash-pw-942"
@@ -567,29 +567,29 @@ class TestWebappPassword:
         out = capsys.readouterr().out
         assert secret_pw not in out
         assert "Dashboard sign-in set for user 'ops'" in out
-        assert "A gateway or hermes dashboard / hermes serve started from now on uses it." in out
+        assert "A gateway or blackex dashboard / blackex serve started from now on uses it." in out
 
     def test_webapp_password_profile_scope_names_webapp_password(self, tmp_path, monkeypatch):
-        root = tmp_path / ".hermes"
+        root = tmp_path / ".blackex"
         profile = root / "profiles" / "work"
         profile.mkdir(parents=True)
-        monkeypatch.setattr("hermes_constants.get_default_hermes_root", lambda: root)
-        monkeypatch.setattr("hermes_cli.gateway._profile_arg", lambda _h: "--profile work")
+        monkeypatch.setattr("blackex_constants.get_default_blackex_root", lambda: root)
+        monkeypatch.setattr("blackex_cli.gateway._profile_arg", lambda _h: "--profile work")
         lines = dashboard_password._profile_scope_lines(profile, command_name="webapp")
         joined = "\n".join(lines)
-        assert "hermes -p default webapp password." in joined
+        assert "blackex -p default webapp password." in joined
         assert "dashboard password" not in joined
 
 
 # ---------------------------------------------------------------------------
-# Full CLI argparse routing for hermes webapp & subcommands
+# Full CLI argparse routing for blackex webapp & subcommands
 # ---------------------------------------------------------------------------
 
 
 class TestWebappArgparse:
     def test_full_cli_parser_routes_bare_webapp_and_nested_subcommands(self):
-        from hermes_cli import main as cli_main
-        from hermes_cli.subcommands import webapp as webapp_subcmd
+        from blackex_cli import main as cli_main
+        from blackex_cli.subcommands import webapp as webapp_subcmd
 
         parser, subparsers = cli_main._build_cli_parser()
 
@@ -653,29 +653,29 @@ class TestWebappArgparse:
 class TestAuthHintMessages:
 
     def test_no_auth_provider_message_and_gated_note_point_to_webapp_cli(self, monkeypatch):
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
-        # Webapp listener (listener_public_url set on app.state) points solely to hermes webapp.
+        # Webapp listener (listener_public_url set on app.state) points solely to blackex webapp.
         monkeypatch.setattr(web_server.app.state, "listener_public_url", "", raising=False)
         webapp_msg = web_server._no_auth_provider_message("0.0.0.0")
         assert "--insecure" not in webapp_msg
-        assert "hermes dashboard register" not in webapp_msg
-        assert "hermes webapp password" in webapp_msg
-        assert "hermes webapp register" in webapp_msg
+        assert "blackex dashboard register" not in webapp_msg
+        assert "blackex webapp password" in webapp_msg
+        assert "blackex webapp register" in webapp_msg
         assert "dashboard.basic_auth" in webapp_msg
-        assert "HERMES_DASHBOARD_SESSION_TOKEN" in webapp_msg
+        assert "BLACKEX_DASHBOARD_SESSION_TOKEN" in webapp_msg
 
         # Legacy standalone dashboard/serve listener (listener_public_url absent) includes
-        # dashboard.oauth.client_id / HERMES_DASHBOARD_OAUTH_CLIENT_ID so standalone restarts work.
+        # dashboard.oauth.client_id / BLACKEX_DASHBOARD_OAUTH_CLIENT_ID so standalone restarts work.
         monkeypatch.delattr(web_server.app.state, "listener_public_url", raising=False)
         standalone_msg = web_server._no_auth_provider_message("0.0.0.0")
         assert "--insecure" not in standalone_msg
         assert "dashboard.oauth.client_id" in standalone_msg
-        assert "HERMES_DASHBOARD_OAUTH_CLIENT_ID" in standalone_msg
-        assert "hermes webapp register" in standalone_msg
+        assert "BLACKEX_DASHBOARD_OAUTH_CLIENT_ID" in standalone_msg
+        assert "blackex webapp register" in standalone_msg
 
         note = webapp_launcher._gated_note("0.0.0.0")
         assert note is not None
-        assert "hermes webapp register" in note
-        assert "hermes webapp password" in note
-        assert "hermes dashboard password" not in note
+        assert "blackex webapp register" in note
+        assert "blackex webapp password" in note
+        assert "blackex dashboard password" not in note

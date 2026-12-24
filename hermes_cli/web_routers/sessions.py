@@ -27,13 +27,13 @@ from fastapi.responses import StreamingResponse
 
 from tui_gateway import git_probe
 
-from hermes_cli.session_listing import subagent_listing_scope
-from hermes_cli.web_deps import late
-from hermes_cli.web_server_gateway import _strip_session_list_rows
-from hermes_cli.web_server_sessions import _session_count, _session_latest_descendant, _session_rows
-from hermes_cli.web_models import (
+from blackex_cli.session_listing import subagent_listing_scope
+from blackex_cli.web_deps import late
+from blackex_cli.web_server_gateway import _strip_session_list_rows
+from blackex_cli.web_server_sessions import _session_count, _session_latest_descendant, _session_rows
+from blackex_cli.web_models import (
     BulkDeleteSessions, SessionImport, SessionOwnerBackfill, SessionPrune, SessionRename)
-from hermes_cli.web_routers._common import (
+from blackex_cli.web_routers._common import (
     CORRUPT_STORE_DETAIL, corrupt_store_as_status, corrupt_store_status, log as _log, destructive_profile, http_failure,
     is_transient_store_error,
 )
@@ -50,10 +50,10 @@ list_router = APIRouter()
 search_router = APIRouter()
 manage_router = APIRouter()
 
-_cron_default_profile = late("_cron_default_profile", "hermes_cli.web_server_cron")
-_cron_profile_home = late("_cron_profile_home", "hermes_cli.web_server_cron")
-_open_session_db_for_profile = late("_open_session_db_for_profile", "hermes_cli.web_server_sessions")
-_session_db_path_for_profile = late("_session_db_path_for_profile", "hermes_cli.web_server_sessions")
+_cron_default_profile = late("_cron_default_profile", "blackex_cli.web_server_cron")
+_cron_profile_home = late("_cron_profile_home", "blackex_cli.web_server_cron")
+_open_session_db_for_profile = late("_open_session_db_for_profile", "blackex_cli.web_server_sessions")
+_session_db_path_for_profile = late("_session_db_path_for_profile", "blackex_cli.web_server_sessions")
 
 _NOT_FOUND = "Session not found"
 
@@ -114,10 +114,10 @@ def _prune_plan(body: SessionPrune) -> tuple[Optional[float], Optional[str], dic
 
 
 def _prune_sessions(body: SessionPrune):
-    """Delete ended sessions matching filters (mirrors `hermes sessions prune`)."""
-    from hermes_cli.config import get_hermes_home
+    """Delete ended sessions matching filters (mirrors `blackex sessions prune`)."""
+    from blackex_cli.config import get_blackex_home
     effective_older_than, source, fields = _prune_plan(body)
-    profile_home = _cron_profile_home(body.profile)[1] if body.profile else get_hermes_home()
+    profile_home = _cron_profile_home(body.profile)[1] if body.profile else get_blackex_home()
     with _profile_store(body.profile, read_only=body.dry_run) as store:
         criteria = PruneCriteria(**fields)
         skipped_open = store.maintenance.count_open_prune_matches(effective_older_than, source, criteria=criteria)
@@ -180,7 +180,7 @@ def _conditional_list_response(request: Optional[Request], payload: dict) -> Res
     """
     body = json.dumps(jsonable_encoder(payload), ensure_ascii=False, allow_nan=False,
                       indent=None, separators=(",", ":")).encode("utf-8")
-    minimum = request.scope.get("hermes.gzip_minimum") if request is not None else None
+    minimum = request.scope.get("blackex.gzip_minimum") if request is not None else None
     variant = "-gzip" if minimum is not None and len(body) >= minimum else ""
     etag = f'"{hashlib.sha256(body).hexdigest()}{variant}"'
     headers = {"ETag": etag, "Cache-Control": "no-cache"}
@@ -228,7 +228,7 @@ async def _write_or_hand_to_owner(profile: Optional[str], fn: Callable, owner_pa
     def run():
         with _profile_store(profile, read_only=False) as store:
             return fn(store)
-    from hermes_cli.web_server_sessions import _maintain_via_gateway_owner
+    from blackex_cli.web_server_sessions import _maintain_via_gateway_owner
     return await _maintain_via_gateway_owner(profile, owner_params, run)
 
 
@@ -239,7 +239,7 @@ def _with_db(profile: Optional[str], fn: Callable, *, read_only: bool):
             return fn(store)
     if read_only:
         return run()
-    from hermes_cli.web_server_sessions import _with_session_maintenance
+    from blackex_cli.web_server_sessions import _with_session_maintenance
     return _with_session_maintenance(profile, run)
 
 
@@ -346,7 +346,7 @@ def _resolve_session_id(store, session_id: str) -> Optional[str]:
             detail=(
                 "Session store is corrupt (database disk image is malformed). "
                 "Sessions cannot be read until it is repaired — run "
-                "`hermes doctor` for diagnosis."),
+                "`blackex doctor` for diagnosis."),
         ) from exc
     except StoreReplaced:
         # Same 503 payload as the analytics reads (#110054).
@@ -722,7 +722,7 @@ async def import_sessions_endpoint(request: Request):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid session import payload") from exc
 
-    from hermes_cli.web_server_sessions import _mutate_session_request
+    from blackex_cli.web_server_sessions import _mutate_session_request
     anchor = body.sessions[0].get('id', '') if body.sessions else ''
     return await _mutate_session_request(request, body.profile, anchor,
         request_id=body.request_id, expected_revision=body.expected_revision,
@@ -765,7 +765,7 @@ async def delete_empty_sessions_endpoint(profile: Optional[str] = None):
 
 @manage_router.get("/api/sessions/stats")
 async def get_session_stats(profile: Optional[str] = None):
-    """Session-store statistics (mirrors `hermes sessions stats`)."""
+    """Session-store statistics (mirrors `blackex sessions stats`)."""
     def _stats(store):
         count = store.sessions.count_sessions
         out = {
@@ -807,7 +807,7 @@ async def get_session_detail(session_id: str, profile: Optional[str] = None, req
         # A cron run's liveness is scheduler ownership, not the 300s activity
         # window (#88443): a run inside a long tool call is still owned. A
         # unified-runtime run's local id names no job, so stamp its identity first.
-        from hermes_cli.web_routers.cron import cron_run_scheduler_owned
+        from blackex_cli.web_routers.cron import cron_run_scheduler_owned
 
         if session.get("source") == "cron" and (identity := store.sessions.cron_run_identity(sid)) is not None:
             session.update(cron_job_id=identity.cron_job_id, cron_execution_id=identity.cron_execution_id)
@@ -819,7 +819,7 @@ async def get_session_detail(session_id: str, profile: Optional[str] = None, req
     def _detail_with_repo_root():
         session = _with_db(profile, _detail, read_only=True)
         if str(session.get("source") or "").strip().lower() == "subagent":
-            from hermes_cli.session_listing import show_subagent_sessions
+            from blackex_cli.session_listing import show_subagent_sessions
 
             session["show_subagents"] = bool(show_subagent_sessions(_history_profile_home(profile)))
         cwd = (session.get("cwd") or "").strip()
@@ -838,7 +838,7 @@ async def get_session_detail(session_id: str, profile: Optional[str] = None, req
 
 @manage_router.get("/api/sessions/{session_id}/mutation-snapshot")
 async def get_session_mutation_snapshot(session_id: str, request: Request, profile: Optional[str] = None):
-    from hermes_cli.web_server_sessions import _session_mutation_context
+    from blackex_cli.web_server_sessions import _session_mutation_context
     authority, _actor = _session_mutation_context(request, profile)
     if authority is None:  # standalone serve: the counters the offline receipt checks
         record = await asyncio.to_thread(
@@ -898,11 +898,11 @@ def _with_tool_call_labels(message: dict) -> dict:
 def _history_profile_home(profile):
     if profile:
         return _cron_profile_home(profile)[1]
-    # An omitted profile reads this process's DB (including custom HERMES_HOME),
+    # An omitted profile reads this process's DB (including custom BLACKEX_HOME),
     # not necessarily the registered default profile used by cron routes.
-    from hermes_cli.config import get_hermes_home
+    from blackex_cli.config import get_blackex_home
 
-    return get_hermes_home()
+    return get_blackex_home()
 
 
 def _session_files_dir(profile) -> Path:
@@ -1251,7 +1251,7 @@ async def delete_session_endpoint(session_id: str, request: Request, profile: Op
                                   request_id: Optional[str] = None, expected_revision: Optional[int] = None,
                                   expected_generation: Optional[int] = None, keep_pinned: bool = False):
     """``keep_pinned``: a bulk clean-up's delete, refused (409 ``session_pinned``) when any row it would remove is pinned."""
-    from hermes_cli.web_server_sessions import _mutate_session_request
+    from blackex_cli.web_server_sessions import _mutate_session_request
     from session_retention import remove_session_files
     try:
         result = await _mutate_session_request(request, profile, session_id,
@@ -1330,7 +1330,7 @@ async def backfill_session_owner_profiles(body: SessionOwnerBackfill, request: R
 @manage_router.patch("/api/sessions/{session_id}")
 async def rename_session_endpoint(session_id: str, body: SessionRename, request: Request):
     """Title and sidebar flags share one authoritative revision and receipt."""
-    from hermes_cli.web_server_sessions import _mutate_session_request
+    from blackex_cli.web_server_sessions import _mutate_session_request
     payload = {key: getattr(body, key) for key in ('title', 'archived', 'hidden', 'pinned', 'unread')
                if getattr(body, key) is not None}
     if 'project_membership' in body.model_fields_set:
@@ -1395,7 +1395,7 @@ async def prune_sessions_endpoint(body: SessionPrune):
     # prune_sessions would otherwise put its 90-day default back.
     filters = {"older_than_days": older_than,
                **{key: value for key, value in (("source", source), *fields.items()) if value is not None}}
-    from hermes_cli.web_server_sessions import _maintain_via_gateway_owner
+    from blackex_cli.web_server_sessions import _maintain_via_gateway_owner
     via_owner, result = await _maintain_via_gateway_owner(body.profile, {"filters": filters}, _prune_sessions, body)
     if not via_owner:
         return result

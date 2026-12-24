@@ -1,6 +1,6 @@
-"""Where a rig keeps things: durable caches under the Hermes home, per-run work in scratch.
+"""Where a rig keeps things: durable caches under the Blackex home, per-run work in scratch.
 
-Durable (reused across runs, dropped by ``gc``): ``<hermes home>/cache/desktop-rig/trees/<slot>``,
+Durable (reused across runs, dropped by ``gc``): ``<blackex home>/cache/desktop-rig/trees/<slot>``,
 detached worktrees of this repository for every ref a leg or machine ran at. Per run:
 ``<scratch>/desktop-rig-<run>/`` (fake homes, logs, shots, ``state.json``) plus a short socket
 dir for Chromium (see :func:`socket_dir`).
@@ -11,14 +11,14 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from hermes_constants import get_hermes_home, get_scratch_dir
+from blackex_constants import get_blackex_home, get_scratch_dir
 
 REPO = Path(__file__).resolve().parents[2]
 RUN_PREFIX = "desktop-rig-"
 
 
 def cache_root() -> Path:
-    return get_hermes_home() / "cache" / "desktop-rig"
+    return get_blackex_home() / "cache" / "desktop-rig"
 
 
 def trees_root() -> Path:

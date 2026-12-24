@@ -1,5 +1,5 @@
-from hermes_cli.goals.manager import GoalState
-from hermes_cli.goals.progress import reconcile, progress_prompt
+from blackex_cli.goals.manager import GoalState
+from blackex_cli.goals.progress import reconcile, progress_prompt
 
 
 def test_evidence_survives_restart_and_reopens_on_contradiction():

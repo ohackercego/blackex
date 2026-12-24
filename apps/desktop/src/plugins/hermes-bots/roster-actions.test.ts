@@ -43,7 +43,7 @@ const { hostMock, markUnreadMock, storageMock } = vi.hoisted(() => {
   }
 })
 
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { atom } = await import('nanostores')
 
   return {
@@ -62,7 +62,7 @@ vi.mock('./shared', () => ({
   bumpBotOpenGeneration: vi.fn(),
   getBotOpenGeneration: vi.fn(),
   getPluginCtx: () => ({ storage: storageMock }),
-  ID: 'hermes-bots'
+  ID: 'blackex-bots'
 }))
 
 // The open path drags the whole group-chat surface in; the poll under test

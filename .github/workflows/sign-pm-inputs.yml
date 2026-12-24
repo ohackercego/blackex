@@ -40,7 +40,7 @@ jobs:
   sign:
     name: Sign on-demand Windows llama.cpp archives
     if: >-
-      github.repository == 'NousResearch/hermes-agent' &&
+      github.repository == 'NousResearch/blackex' &&
       github.event_name != 'pull_request' &&
       github.event_name != 'pull_request_target'
     runs-on: blacksmith-8vcpu-windows-2025

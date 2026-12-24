@@ -1,4 +1,4 @@
-"""Implementation of the ``hermes bundles`` CLI subcommand."""
+"""Implementation of the ``blackex bundles`` CLI subcommand."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import List
 from rich.console import Console
 from rich.table import Table
 
-from hermes_cli.cli_output import line_input
+from blackex_cli.cli_output import line_input
 
 from agent.skill_bundles import (
     _bundles_dir, delete_bundle, get_bundle, list_bundles, reload_bundles, save_bundle, scan_bundles
@@ -31,7 +31,7 @@ def _cmd_list(args) -> None:
     if not bundles:
         c.print(
             f"[dim]No bundles installed yet. Create one with:\n"
-            f"  hermes bundles create <name> --skill skill1 --skill skill2[/]\n"
+            f"  blackex bundles create <name> --skill skill1 --skill skill2[/]\n"
             f"Bundles directory: [bold]{_bundles_dir()}[/]")
         return
 
@@ -140,14 +140,14 @@ _HANDLERS = {
 
 
 def register_cli(subparser) -> None:
-    """Build the ``hermes bundles`` argparse tree."""
-    from hermes_cli.subcommands.bundles import attach_bundles_subcommands
+    """Build the ``blackex bundles`` argparse tree."""
+    from blackex_cli.subcommands.bundles import attach_bundles_subcommands
 
     attach_bundles_subcommands(subparser)
 
 
 def bundles_command(args) -> None:
-    """Dispatch ``hermes bundles <subcommand>`` to the right handler."""
+    """Dispatch ``blackex bundles <subcommand>`` to the right handler."""
     # Ensure a fresh scan when any bundles subcommand runs (never during parser construction).
     scan_bundles()
     handler = _HANDLERS.get(getattr(args, "bundles_action", None)) or _cmd_list

@@ -398,11 +398,11 @@ def terminal_admission():
     """Reserve the backend's retirement admission while a terminal starts.
 
     Refused (``RegistryFull``) while the backend is retiring, so a terminal never starts under an exit."""
-    from hermes_cli.backend_retirement import retirement
+    from blackex_cli.backend_retirement import retirement
 
     with retirement.work() as admitted:
         if not admitted:
-            raise RegistryFull("Hermes is restarting; reconnect in a moment.")
+            raise RegistryFull("Blackex is restarting; reconnect in a moment.")
         yield
 
 

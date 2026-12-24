@@ -1,6 +1,6 @@
-"""Which Hermes Cloud machine this gateway IS, so it is never saved, relayed to, or counted twice.
+"""Which Blackex Cloud machine this gateway IS, so it is never saved, relayed to, or counted twice.
 
-A Hermes Cloud machine knows its own machine id (:func:`hermes_cli.hosting.own_cloud_machine_id`). A
+A Blackex Cloud machine knows its own machine id (:func:`blackex_cli.hosting.own_cloud_machine_id`). A
 listed machine whose normalized ``dashboardUrl`` is one of this gateway's public URLs
 (``dashboard.public_url``, the Webapp listener's ``webapp.public_url``) is this machine too. Every
 caller gets the same complete identity, with or without the serving app's state: the Webapp's own
@@ -13,8 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from hermes_cli.cloud_agents.sync import url_key
-from hermes_cli.hosting import own_cloud_machine_id
+from blackex_cli.cloud_agents.sync import url_key
+from blackex_cli.hosting import own_cloud_machine_id
 
 
 @dataclass(frozen=True)
@@ -32,10 +32,10 @@ def own_identity(app_state: Any = None) -> SelfIdentity:
     """This gateway's identity under the caller's profile scope; *app_state* is the serving app's
     state (the Webapp listener declares its own public URL there)."""
     from gateway.webapp_listener import webapp_settings
-    from hermes_cli.dashboard_auth.prefix import resolve_public_url
-    from hermes_constants import get_hermes_home
+    from blackex_cli.dashboard_auth.prefix import resolve_public_url
+    from blackex_constants import get_blackex_home
 
-    urls = {url_key(resolve_public_url(None)), url_key(webapp_settings(get_hermes_home()).public_url)}
+    urls = {url_key(resolve_public_url(None)), url_key(webapp_settings(get_blackex_home()).public_url)}
     if app_state is not None:
         urls.add(url_key(resolve_public_url(app_state)))
     return SelfIdentity(machine_id=own_cloud_machine_id(), urls=frozenset(u for u in urls if u))

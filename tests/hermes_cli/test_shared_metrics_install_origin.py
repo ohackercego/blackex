@@ -1,13 +1,13 @@
-"""Who asked for an extension install (``origin`` on hermes.extension.install.count), the MCP adds
+"""Who asked for an extension install (``origin`` on blackex.extension.install.count), the MCP adds
 the connectors tool and OAuth flows used to save unrecorded, and Desktop's pre-apply ``prepare``."""
 
 from __future__ import annotations
 
 from types import SimpleNamespace
 
-from hermes_cli.observability import shared_metrics_contract as contract
-from hermes_cli.observability import shared_metrics_fields as fields
-from hermes_cli.observability.shared_metrics.install_origin import install_origin
+from blackex_cli.observability import shared_metrics_contract as contract
+from blackex_cli.observability import shared_metrics_fields as fields
+from blackex_cli.observability.shared_metrics.install_origin import install_origin
 
 
 def _row(**kw) -> dict[str, str]:
@@ -19,7 +19,7 @@ def _row(**kw) -> dict[str, str]:
 def _origin_seen_by(install_into, monkeypatch) -> str | None:
     """Run an automatic installer's install callable with the real install stubbed to report the
     origin its row would carry."""
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     seen = {}
 
@@ -33,8 +33,8 @@ def _origin_seen_by(install_into, monkeypatch) -> str | None:
 
 
 def test_automatic_installs_are_not_counted_as_user_installs(tmp_path, monkeypatch):
-    from hermes_cli.left_core_migration.migrate import _install_into
-    from hermes_cli import memory_provider_migration
+    from blackex_cli.left_core_migration.migrate import _install_into
+    from blackex_cli import memory_provider_migration
 
     # default_plugins goes through the migrator's installer: the outer caller's name wins.
     with install_origin("default"):
@@ -52,7 +52,7 @@ def test_automatic_installs_are_not_counted_as_user_installs(tmp_path, monkeypat
 
 
 def test_oauth_mcp_add_is_counted_once_at_its_terminal_outcome(monkeypatch):
-    from hermes_cli import mcp_config
+    from blackex_cli import mcp_config
     from tools.connectors import mcp_oauth
 
     rows: list[dict] = []
@@ -61,7 +61,7 @@ def test_oauth_mcp_add_is_counted_once_at_its_terminal_outcome(monkeypatch):
     configured: dict = {}
     monkeypatch.setattr(mcp_config, "_get_mcp_servers", lambda config=None: configured)
 
-    def committed(server_name, cfg, hermes_home, flow, reconnect_live, *, on_commit=None):
+    def committed(server_name, cfg, blackex_home, flow, reconnect_live, *, on_commit=None):
         flow.committed = True
 
     def refused(*_a, **_kw):
@@ -97,7 +97,7 @@ def test_oauth_mcp_add_is_counted_once_at_its_terminal_outcome(monkeypatch):
 
 
 def test_desktop_prepare_failure_is_a_pre_apply_stage():
-    from hermes_cli.observability.shared_metrics_update import desktop_update_fields
+    from blackex_cli.observability.shared_metrics_update import desktop_update_fields
 
     row = desktop_update_fields(outcome="failed", failed_stage="prepare", duration_ms=1000, mechanism="electron-updater")
     assert row["failed_stage"] == "prepare"

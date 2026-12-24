@@ -12,9 +12,9 @@ from types import MappingProxyType
 
 import pytest
 
-from hermes_cli import kanban_db as kb
-from hermes_cli import kanban_output
-from hermes_cli import kanban_workflow as kw
+from blackex_cli import kanban_db as kb
+from blackex_cli import kanban_output
+from blackex_cli import kanban_workflow as kw
 from tools import kanban_tools_schemas
 
 

@@ -1,9 +1,9 @@
-"""`hermes sessions export` single-file formats accept a directory as OUTPUT."""
+"""`blackex sessions export` single-file formats accept a directory as OUTPUT."""
 
 import json
 import sys
 
-import hermes_cli.main as main_mod
+import blackex_cli.main as main_mod
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -13,7 +13,7 @@ def _export(monkeypatch, *argv):
     with open_persistence(profile_scope()) as store:
         seed_session(store, "sess-123", "cli")
         seed_messages(store, "sess-123", {"role": "user", "content": "hi"})
-    monkeypatch.setattr(sys, "argv", ["hermes", "sessions", "export", "--session-id", "sess", *argv])
+    monkeypatch.setattr(sys, "argv", ["blackex", "sessions", "export", "--session-id", "sess", *argv])
     main_mod.main()
 
 
@@ -23,5 +23,5 @@ def test_jsonl_export_into_directory_writes_default_named_file(monkeypatch, tmp_
 
     _export(monkeypatch, f"{out_dir}/")
 
-    written = out_dir / "hermes_session_sess-123.jsonl"
+    written = out_dir / "blackex_session_sess-123.jsonl"
     assert json.loads(written.read_text(encoding="utf-8"))["id"] == "sess-123"

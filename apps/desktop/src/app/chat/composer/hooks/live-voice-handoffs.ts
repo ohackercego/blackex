@@ -1,5 +1,5 @@
 /**
- * What became of each piece of Hermes' answer handed to a live voice (`session.speak`).
+ * What became of each piece of Blackex' answer handed to a live voice (`session.speak`).
  *
  * Every hand-off has one state: `handed` → `heard` (its reading started) | `unheard` (it timed out)
  * → `retried` once (the retry is a new hand-off, `retry: true`) → `heard` | `given-up`. Retry

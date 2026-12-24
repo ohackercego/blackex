@@ -2,7 +2,7 @@ import sys
 
 
 def test_top_level_skills_flag_defaults_to_chat(monkeypatch):
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
 
     captured = {}
 
@@ -14,19 +14,19 @@ def test_top_level_skills_flag_defaults_to_chat(monkeypatch):
     monkeypatch.setattr(
         sys,
         "argv",
-        ["hermes", "-s", "hermes-agent-dev,github-auth"],
+        ["blackex", "-s", "blackex-dev,github-auth"],
     )
 
     main_mod.main()
 
     assert captured == {
-        "skills": ["hermes-agent-dev,github-auth"],
+        "skills": ["blackex-dev,github-auth"],
         "command": None,
     }
 
 
 def test_continue_worktree_and_skills_flags_work_together(monkeypatch):
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
 
     captured = {}
 
@@ -40,7 +40,7 @@ def test_continue_worktree_and_skills_flags_work_together(monkeypatch):
     monkeypatch.setattr(
         sys,
         "argv",
-        ["hermes", "-c", "-w", "-s", "hermes-agent-dev"],
+        ["blackex", "-c", "-w", "-s", "blackex-dev"],
     )
 
     main_mod.main()
@@ -48,6 +48,6 @@ def test_continue_worktree_and_skills_flags_work_together(monkeypatch):
     assert captured == {
         "continue_last": True,
         "worktree": True,
-        "skills": ["hermes-agent-dev"],
+        "skills": ["blackex-dev"],
         "command": "chat",
     }

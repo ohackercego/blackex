@@ -7,16 +7,16 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_cli.left_core_migration as lcm
-from hermes_cli.left_core_migration import migrate as lcm_migrate
-from hermes_cli import plugin_catalog
+import blackex_cli.left_core_migration as lcm
+from blackex_cli.left_core_migration import migrate as lcm_migrate
+from blackex_cli import plugin_catalog
 
 
 @pytest.fixture(autouse=True)
 def _no_managed_overlay(tmp_path, monkeypatch):
     managed = tmp_path / "managed"
     managed.mkdir()
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     return managed
 
 
@@ -39,7 +39,7 @@ def _home(tmp_path: Path, *, env: str = "", config: str = "") -> Path:
     ("", False),                                                          # keys alone: it was opt-in
 ])
 def test_google_meet_in_use_is_the_bundled_plugin_enabled(tmp_path, config, in_use):
-    home = _home(tmp_path, env="HERMES_MEET_REALTIME_KEY=sk-x\nOPENAI_API_KEY=sk-y\n", config=config)
+    home = _home(tmp_path, env="BLACKEX_MEET_REALTIME_KEY=sk-x\nOPENAI_API_KEY=sk-y\n", config=config)
     assert lcm.google_meet_in_use(home) is in_use
 
 
@@ -69,7 +69,7 @@ def test_old_keys_stay_aliases_of_the_catalog_plugins():
 
 
 def test_the_old_bundled_name_finds_the_catalog_entry_but_saved_names_stay_exact(monkeypatch):
-    """`hermes plugins install|info google_meet` accept the old name; a saved install record's name
+    """`blackex plugins install|info google_meet` accept the old name; a saved install record's name
     (update / repin) never drifts to another entry."""
     entries = [SimpleNamespace(name="google-meet"), SimpleNamespace(name="teams-pipeline")]
     monkeypatch.setattr(plugin_catalog, "load_catalog_live", lambda: entries)
@@ -92,7 +92,7 @@ def test_a_host_isolated_home_is_told_what_the_catalog_plugins_lose(tmp_path, mo
     """Core's bundled pipeline ran in-process even under ``plugins.isolation: host``; the catalog plugins
     run in the plugin host, where platform handlers and CLI commands do not. The migration says so and
     names the setting instead of silently losing the webhook handler; other homes hear nothing new."""
-    import hermes_cli.memory_provider_migration as mpm
+    import blackex_cli.memory_provider_migration as mpm
     monkeypatch.setattr(lcm_migrate, "_attempted", set())
     monkeypatch.setattr(mpm, "catalog_source", lambda name: name)
     config = "plugins:\n  enabled: [teams_pipeline, google_meet]\n"
@@ -110,19 +110,19 @@ def test_a_host_isolated_home_is_told_what_the_catalog_plugins_lose(tmp_path, mo
     meet = next(line for line in said if "Google Meet" in line)
     if isolation == "host":
         assert "msgraph_webhook" in teams and "set plugins.isolation: in_process" in teams
-        assert "`hermes meet` is not available" in meet and "set plugins.isolation: in_process" in meet
+        assert "`blackex meet` is not available" in meet and "set plugins.isolation: in_process" in meet
     else:
         assert "plugins.isolation" not in teams + meet
 
 
 @pytest.mark.parametrize("isolation", ["host", "in_process"])
 def test_a_missing_plugin_command_under_host_isolation_names_the_setting(tmp_path, monkeypatch, isolation):
-    """The plugin host registers no CLI commands, so `hermes meet` is unknown there with the plugin installed and
+    """The plugin host registers no CLI commands, so `blackex meet` is unknown there with the plugin installed and
     enabled; "enable it" would change nothing. In-process, the plugin is simply not loaded."""
     home = _home(tmp_path, config=f"plugins:\n  enabled: [google-meet]\n  isolation: {isolation}\n")
     (home / "plugins" / "google-meet").mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    hint = lcm.moved_command_hint("hermes", "meet")
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    hint = lcm.moved_command_hint("blackex", "meet")
     if isolation == "host":
         assert "set plugins.isolation: in_process" in hint and "Enable it" not in hint
     else:
@@ -132,7 +132,7 @@ def test_a_missing_plugin_command_under_host_isolation_names_the_setting(tmp_pat
 def test_an_administrator_pinned_host_isolation_is_named_as_theirs(tmp_path, monkeypatch, _no_managed_overlay):
     """The loader reads plugins.isolation with the managed overlay applied, so the notice does too; a pinned
     value is not one the user can change, so the notice says whose it is."""
-    import hermes_cli.memory_provider_migration as mpm
+    import blackex_cli.memory_provider_migration as mpm
     monkeypatch.setattr(lcm_migrate, "_attempted", set())
     monkeypatch.setattr(mpm, "catalog_source", lambda name: name)
     (_no_managed_overlay / "config.yaml").write_text("plugins:\n  isolation: host\n", encoding="utf-8")
@@ -153,6 +153,6 @@ def test_a_malformed_profile_config_still_honours_a_pinned_host_isolation(tmp_pa
     (_no_managed_overlay / "config.yaml").write_text("plugins:\n  isolation: host\n", encoding="utf-8")
     home = _home(tmp_path, config="plugins: [unclosed\n")
     (home / "plugins" / "google-meet").mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    hint = lcm.moved_command_hint("hermes", "meet")
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    hint = lcm.moved_command_hint("blackex", "meet")
     assert "your administrator pins plugins.isolation: host" in hint and "Enable it" not in hint

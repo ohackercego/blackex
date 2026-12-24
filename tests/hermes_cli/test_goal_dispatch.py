@@ -6,11 +6,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.goals import manager as goals
+from blackex_cli.goals import manager as goals
 def _surface(surface, mgr, monkeypatch, prompts=None):
     prompts = prompts if prompts is not None else []
     if surface == "cli":
-        from hermes_cli.cli_commands_mixin import CLICommandsMixin
+        from blackex_cli.cli_commands_mixin import CLICommandsMixin
         cli = object.__new__(CLICommandsMixin)
         cli._get_goal_manager = lambda: mgr
         cli._pending_input = queue.Queue()
@@ -62,7 +62,7 @@ def _surface(surface, mgr, monkeypatch, prompts=None):
     'build it\nverify: test passes', 'status', '',
 ])
 def test_surface_goal_state_matches_cli(surface, command, monkeypatch):
-    monkeypatch.setattr('hermes_cli.goals.draft_contract', lambda objective: goals.GoalContract())
+    monkeypatch.setattr('blackex_cli.goals.draft_contract', lambda objective: goals.GoalContract())
     goals._DB_CACHE.clear()
     command = command.format(pid=os.getpid())
     snapshots = []
@@ -97,7 +97,7 @@ def test_drafts_start_work_but_inspection_and_literal_prefixes_do_not_draft(
         if draft_result == 'error':
             raise RuntimeError('aux offline')
         return goals.GoalContract(verification='tests pass') if draft_result == 'contract' else None
-    monkeypatch.setattr('hermes_cli.goals.draft_contract', draft)
+    monkeypatch.setattr('blackex_cli.goals.draft_contract', draft)
     goals._DB_CACHE.clear()
     mgr = goals.GoalManager(session_id='draft-' + surface)
     prompts = []
@@ -120,7 +120,7 @@ def test_drafts_start_work_but_inspection_and_literal_prefixes_do_not_draft(
 
 
 def _dispatch(mgr, arg):
-    from hermes_cli.goal_command import dispatch_goal_command
+    from blackex_cli.goal_command import dispatch_goal_command
     return dispatch_goal_command(mgr, arg, authorize_gate=lambda: None)
 
 
@@ -134,7 +134,7 @@ def test_control_verb_with_trailing_words_never_replaces_the_goal(command, pause
     mgr.set('original objective')
     if paused:
         mgr.pause(reason='user-paused')
-    from hermes_cli.goal_command import is_goal_control
+    from blackex_cli.goal_command import is_goal_control
     assert is_goal_control(command)  # gateway busy path dispatches instead of rejecting
     result = _dispatch(mgr, command)
     state = goals.load_goal(mgr.session_id)

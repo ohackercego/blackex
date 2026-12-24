@@ -27,7 +27,7 @@ _RETIRED_MODELS: dict[str, dict[str, Optional[str]]] = {
 
 @dataclass(frozen=True)
 class RetirementIssue:
-    """A reference to a retired xAI model found in a Hermes config."""
+    """A reference to a retired xAI model found in a Blackex config."""
 
     config_path: str            # e.g. "model.default" or "auxiliary.vision.model"
     current_model: str          # exact value found in config (preserves casing/prefix)
@@ -50,7 +50,7 @@ def _looks_like_xai(model_id: Optional[str]) -> bool:
 
 
 def find_retired_xai_refs(config: dict[str, Any]) -> list[RetirementIssue]:
-    """Walk all model slots in a Hermes config and return retirement issues.
+    """Walk all model slots in a Blackex config and return retirement issues.
 
     Slots scanned: the main model (``model.default``, or its ``model.model`` alias when default is
     unset, or a bare root ``model: <id>`` string; runtime_provider._get_model_config's order),
@@ -92,13 +92,13 @@ def find_retired_xai_refs(config: dict[str, Any]) -> list[RetirementIssue]:
             return True
         if not isinstance(provider, str) or not provider.strip():
             return False
-        from hermes_cli.providers import normalize_provider
+        from blackex_cli.providers import normalize_provider
         canonical = normalize_provider(provider)
         if canonical not in ("xai", "xai-oauth"):
             return False
         # A user-defined endpoint under the name as written wins at runtime (_named_custom_rung):
         # it is xAI's model only when that endpoint is api.x.ai itself.
-        from hermes_cli.runtime_provider_custom import _get_named_custom_provider
+        from blackex_cli.runtime_provider_custom import _get_named_custom_provider
         from utils import base_url_hostname
         entry = _get_named_custom_provider(provider, config=config, resolve_credentials=False)
         if entry:
@@ -208,7 +208,7 @@ def apply_migration(
     Unless ``backup=False`` a copy goes to ``backups/config/`` (reason ``pre-migrate-xai``).
     """
     from ruamel.yaml import YAML  # local import — avoid hard dep at module load
-    from hermes_cli.config_backend import require_file_tooling
+    from blackex_cli.config_backend import require_file_tooling
     # A type-literal-preserving rewrite of the file itself; a non-file backend has no file.
     require_file_tooling("The xAI model migration")
     config_path = Path(config_path)
@@ -218,7 +218,7 @@ def apply_migration(
     if not issues:
         return unchanged
 
-    from hermes_yaml import ROUNDTRIP_YAML_WIDTH
+    from blackex_yaml import ROUNDTRIP_YAML_WIDTH
     yaml = YAML(typ="rt")
     yaml.width = ROUNDTRIP_YAML_WIDTH
     yaml.preserve_quotes = True
@@ -252,10 +252,10 @@ def apply_migration(
 
     backup_path: Optional[Path] = None
     if backup:
-        from hermes_cli.config_backups import backup_config
+        from blackex_cli.config_backups import backup_config
         backup_path = backup_config(config_path, "pre-migrate-xai")
 
-    from hermes_cli.config import require_readable_config_before_write
+    from blackex_cli.config import require_readable_config_before_write
     from utils import atomic_write_text
     require_readable_config_before_write(config_path)
     # Dump to a buffer, then atomic-write: ``open(path, "w")`` truncates before the dump runs, so a
@@ -266,7 +266,7 @@ def apply_migration(
     buf = io.StringIO()
     yaml.dump(doc, buf)
     atomic_write_text(config_path, buf.getvalue(), preserve_mode=True)  # config-reader: ok — file tooling (gated above)
-    from hermes_cli.config_backend import drop_other_access
+    from blackex_cli.config_backend import drop_other_access
     drop_other_access(config_path)
     return ApplyResult(file_path=config_path, backup_path=backup_path, issues_resolved=resolved, config_changed=True,
                        notes=tuple(notes))

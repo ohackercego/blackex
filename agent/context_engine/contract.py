@@ -171,7 +171,7 @@ class EngineHost:
         return ContextOwner(current.session_id, current.parent_session_id, OwnerRole(current.role), current.delegate_depth)
 
     def stock_compressor(self) -> "ContextEngine":
-        """Return Hermes' built-in compressor to delegate to. Raises `RuntimeError` when none is bound."""
+        """Return Blackex' built-in compressor to delegate to. Raises `RuntimeError` when none is bound."""
         if self._local is not None:
             return self._local()
         if self._remote is None:
@@ -335,7 +335,7 @@ class ContextEngine(ABC):
         when that transaction commits or rolls back."""
 
     def on_session_start(self, session_id: str, **kwargs) -> None:
-        """Session begins: load persisted state. kwargs may include hermes_home, platform, model."""
+        """Session begins: load persisted state. kwargs may include blackex_home, platform, model."""
 
     def on_session_end(self, session_id: str, messages: list[dict[str, Any]]) -> None:
         """Real session boundary (CLI exit, /reset, gateway expiry) — never per-turn."""

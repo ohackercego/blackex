@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from hermes_cli.web_routers import profiles
+from blackex_cli.web_routers import profiles
 
 
 class SidebarCacheTests(unittest.TestCase):

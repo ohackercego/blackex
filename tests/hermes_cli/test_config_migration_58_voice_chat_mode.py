@@ -8,7 +8,7 @@ no config.yaml (a fresh install) reads the new ``auto`` default.
 import os
 from unittest.mock import patch
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 
@@ -18,7 +18,7 @@ def _run(home, voice):
     home.mkdir()
     doc = {"_config_version": 57, **({"voice": voice} if voice is not None else {})}
     (home / "config.yaml").write_text(yaml.safe_dump(doc), encoding="utf-8")
-    with patch.dict(os.environ, {"HERMES_HOME": str(home)}, clear=False):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(home)}, clear=False):
         run_migrations(57, {"env_added": [], "config_added": [], "warnings": []}, quiet=True)
     return yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))["voice"]
 
@@ -41,8 +41,8 @@ def test_a_fresh_home_defaults_to_auto(tmp_path):
 
     home = tmp_path / "fresh"
     home.mkdir()
-    with patch.dict(os.environ, {"HERMES_HOME": str(home)}, clear=False):
-        from hermes_cli.config import load_config
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(home)}, clear=False):
+        from blackex_cli.config import load_config
 
         assert voice_chat_mode(load_config()["voice"]) == "auto"
 
@@ -52,12 +52,12 @@ def test_an_unstamped_existing_config_keeps_chained(tmp_path, monkeypatch):
     58 is one of them, so such a home is not moved onto a billed live engine either."""
     from pathlib import Path
 
-    from hermes_cli.config import migrate_config
+    from blackex_cli.config import migrate_config
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / "config.yaml").write_text("voice:\n  auto_tts: true\n", encoding="utf-8")
 
     migrate_config(interactive=False, quiet=True)

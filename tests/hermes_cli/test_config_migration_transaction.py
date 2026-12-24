@@ -4,7 +4,7 @@ from ruamel.yaml import YAML
 
 yaml = YAML(typ="safe")
 
-from hermes_cli import config, config_migrations
+from blackex_cli import config, config_migrations
 
 
 OLD_CONFIG = """\
@@ -20,7 +20,7 @@ custom_setting: preserved
 
 
 def _prepare(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     path = tmp_path / "config.yaml"
     path.write_text(OLD_CONFIG, encoding="utf-8")
     writes = []
@@ -112,7 +112,7 @@ def test_side_effects_run_before_the_write_so_a_failed_write_redoes_them_next_pa
 
 def test_a_step_that_returns_without_saving_leaves_the_document_unchanged(tmp_path, monkeypatch):
     """v17 pops the legacy summary keys and saves only when one held a value: a null-only file stays."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     path = tmp_path / "config.yaml"
     path.write_text("_config_version: 16\ncompression:\n  summary_model: null\n", encoding="utf-8")
     config.migrate_config(interactive=False, quiet=True)
@@ -125,8 +125,8 @@ def test_a_failing_legacy_env_cleanup_still_clears_the_other_variable(tmp_path, 
     """The v13 cleanup tries each dead variable on its own: one failing save leaves the other cleared."""
     import sys
 
-    live_cfg = sys.modules["hermes_cli.config"]
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    live_cfg = sys.modules["blackex_cli.config"]
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text("_config_version: 12\n", encoding="utf-8")
     (tmp_path / ".env").write_text("LLM_MODEL=old-model\nOPENAI_MODEL=old-openai\n", encoding="utf-8")
     save = live_cfg.save_env_value
@@ -136,7 +136,7 @@ def test_a_failing_legacy_env_cleanup_still_clears_the_other_variable(tmp_path, 
             raise OSError("refused")
         return save(name, value, *args, **kwargs)
 
-    monkeypatch.setattr("hermes_cli.config.save_env_value", refuse_llm_model)
+    monkeypatch.setattr("blackex_cli.config.save_env_value", refuse_llm_model)
     live_cfg.migrate_config(interactive=False, quiet=True)
     assert live_cfg.get_env_value("OPENAI_MODEL") in (None, "")
     assert live_cfg.get_env_value("LLM_MODEL") == "old-model"
@@ -149,8 +149,8 @@ def test_a_readonly_home_dir_still_runs_v49_env_cleanup(tmp_path, monkeypatch):
 
     if os.name == "nt" or os.geteuid() == 0:
         return
-    live_cfg = sys.modules["hermes_cli.config"]
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    live_cfg = sys.modules["blackex_cli.config"]
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text("_config_version: 30\n", encoding="utf-8")
     (tmp_path / ".env").write_text("TERMINAL_VERCEL_RUNTIME=node24\n", encoding="utf-8")
     os.chmod(tmp_path, 0o555)
@@ -187,7 +187,7 @@ def test_a_config_edit_made_during_the_env_prompt_survives(tmp_path, monkeypatch
 def test_an_unreadable_config_is_not_migrated(tmp_path, monkeypatch):
     """A read error serves a fallback document; migrating it would replace the user's file.
     Report it through the existing failed_step contract so boot/doctor/update retry next start."""
-    from hermes_cli.config_read_errors import FailedConfigRead
+    from blackex_cli.config_read_errors import FailedConfigRead
 
     path, writes = _prepare(tmp_path, monkeypatch)
     monkeypatch.setattr(config, "read_raw_config", lambda: FailedConfigRead(error=OSError("EIO")))
@@ -225,7 +225,7 @@ def test_a_save_from_another_thread_waits_out_the_migration_pass(tmp_path, monke
 
     def save_from_another_thread():
         worker_started.set()
-        # An in-process read-modify-write holds _CONFIG_LOCK (hermes_cli/plugins.py): read_raw_config()
+        # An in-process read-modify-write holds _CONFIG_LOCK (blackex_cli/plugins.py): read_raw_config()
         # serves cache hits lock-free, so an unlocked read here would see the pre-migration file.
         with config._CONFIG_LOCK:
             raw = dict(config.read_raw_config())

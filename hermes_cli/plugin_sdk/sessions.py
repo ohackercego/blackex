@@ -22,8 +22,8 @@ if TYPE_CHECKING:
     from persistence.core.identity import SessionId
     from persistence_assembly import Persistence, ProfileScope
 
-    from hermes_cli.plugins_context import PluginContext
-    from hermes_sdk.services import (
+    from blackex_cli.plugins_context import PluginContext
+    from blackex_sdk.services import (
         Choice,
         ClientInfo,
         ClientPresence,
@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     )
     from .activation import Registrar
 
-logger = logging.getLogger("hermes_cli.plugins")
+logger = logging.getLogger("blackex_cli.plugins")
 
 JsonRecord = dict[str, object]
 
@@ -173,7 +173,7 @@ class HostSessions:
     @contextmanager
     def _store_errors(self) -> Iterator[None]:
         """A failing store reaches the plugin as one SDK error, without the path or schema it names."""
-        from hermes_sdk.services import SessionStoreError
+        from blackex_sdk.services import SessionStoreError
         from persistence.core.errors import AuthorityRefusal, PersistenceError
 
         try:
@@ -379,7 +379,7 @@ class HostSessions:
         from persistence_assembly import open_persistence
         from session_retention import after_sessions_removed
 
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         scope = self._scope()
         if scope is None:
@@ -413,17 +413,17 @@ class HostSessions:
     def identity(self) -> JsonRecord:
         from gateway.session_context import NON_MESSAGING_SESSION_SURFACES, bound_session_env, bound_session_key
 
-        platform = bound_session_env("HERMES_SESSION_PLATFORM")
-        chat_id = bound_session_env("HERMES_SESSION_CHAT_ID")
+        platform = bound_session_env("BLACKEX_SESSION_PLATFORM")
+        chat_id = bound_session_env("BLACKEX_SESSION_CHAT_ID")
         origin: JsonRecord | None = None
         if chat_id and platform.strip().lower() not in NON_MESSAGING_SESSION_SURFACES:
             origin = {
                 "platform": platform,
                 "chat_id": chat_id,
-                "chat_type": bound_session_env("HERMES_SESSION_CHAT_TYPE"),
-                "thread_id": bound_session_env("HERMES_SESSION_THREAD_ID"),
-                "user_id": bound_session_env("HERMES_SESSION_USER_ID"),
-                "user_name": bound_session_env("HERMES_SESSION_USER_NAME"),
+                "chat_type": bound_session_env("BLACKEX_SESSION_CHAT_TYPE"),
+                "thread_id": bound_session_env("BLACKEX_SESSION_THREAD_ID"),
+                "user_id": bound_session_env("BLACKEX_SESSION_USER_ID"),
+                "user_name": bound_session_env("BLACKEX_SESSION_USER_NAME"),
             }
         return {"key": bound_session_key(), "origin": origin, "platform": platform}
 
@@ -434,18 +434,18 @@ class HostSessions:
         return owned_kanban_task() or None
 
     def cli_prefix(self) -> str:
-        from hermes_cli.plugins_loader import _plugin_home_scope
-        from hermes_constants import profile_cli_selector
+        from blackex_cli.plugins_loader import _plugin_home_scope
+        from blackex_constants import profile_cli_selector
 
         with _plugin_home_scope(self._home()):
-            return f"hermes {profile_cli_selector()}".rstrip()
+            return f"blackex {profile_cli_selector()}".rstrip()
 
     def _receipt(self, message_id: str) -> str:
         """Bind editing to this activation, conversation and message without retaining handles."""
         from gateway.session_context import bound_session_env, bound_session_key
 
-        address = [bound_session_key(), bound_session_env("HERMES_SESSION_PLATFORM"),
-                   bound_session_env("HERMES_SESSION_CHAT_ID"), bound_session_env("HERMES_SESSION_THREAD_ID")]
+        address = [bound_session_key(), bound_session_env("BLACKEX_SESSION_PLATFORM"),
+                   bound_session_env("BLACKEX_SESSION_CHAT_ID"), bound_session_env("BLACKEX_SESSION_THREAD_ID")]
         return hmac.digest(self._receipt_key, json.dumps([address, message_id]).encode(), "sha256").hex()
 
     def _posted(self, ok: bool, message_id: object, error: object) -> JsonRecord:
@@ -457,7 +457,7 @@ class HostSessions:
         return self._posted(handle.ok, handle.message_id, handle.error)
 
     def edit(self, message_id: str, text: str, receipt: str) -> JsonRecord:
-        from hermes_cli.plugin_messages import edit_bound
+        from blackex_cli.plugin_messages import edit_bound
 
         if not hmac.compare_digest(self._receipt(message_id), receipt):
             return self._posted(False, None, "not_owned")
@@ -474,7 +474,7 @@ class HostSessions:
 
 
 def _store_error() -> AbstractContextManager[None]:
-    from hermes_sdk.services import SessionStoreError
+    from blackex_sdk.services import SessionStoreError
 
     return _sdk_error(SessionStoreError)
 
@@ -485,7 +485,7 @@ class _Sessions:
         self._check = check
 
     def get(self, session_id: str) -> "SessionInfo | None":
-        from hermes_sdk.services import SessionInfo
+        from blackex_sdk.services import SessionInfo
 
         self._check()
         with _store_error():
@@ -509,7 +509,7 @@ class _Sessions:
         include_internal: bool = False,
         include_preview: bool = False,
     ) -> "tuple[SessionInfo, ...]":
-        from hermes_sdk.services import SessionInfo
+        from blackex_sdk.services import SessionInfo
 
         self._check()
         with _store_error():
@@ -524,7 +524,7 @@ class _Sessions:
     def transcript(
         self, session_id: str, *, limit: int | None = None, offset: int = 0, view: "TranscriptView" = "display"
     ) -> "tuple[SessionMessage, ...]":
-        from hermes_sdk.services import SessionMessage
+        from blackex_sdk.services import SessionMessage
 
         self._check()
         with _store_error():
@@ -534,7 +534,7 @@ class _Sessions:
     def last_messages(
         self, session_ids: Sequence[str], *, roles: Sequence[str] | None = None
     ) -> "dict[str, SessionMessage]":
-        from hermes_sdk.services import SessionMessage
+        from blackex_sdk.services import SessionMessage
 
         self._check()
         with _store_error():
@@ -542,7 +542,7 @@ class _Sessions:
         return {session_id: _rebuilt(SessionMessage, row) for session_id, row in rows.items()}
 
     def usage(self, session_id: str) -> "SessionUsage | None":
-        from hermes_sdk.services import SessionUsage
+        from blackex_sdk.services import SessionUsage
 
         self._check()
         with _store_error():
@@ -550,7 +550,7 @@ class _Sessions:
         return None if row is None else _rebuilt(SessionUsage, row)
 
     def search(self, query: str, *, limit: int = 20) -> "tuple[SessionHit, ...]":
-        from hermes_sdk.services import SessionHit
+        from blackex_sdk.services import SessionHit
 
         self._check()
         with _store_error():
@@ -564,7 +564,7 @@ class _Sessions:
 
 
 class _HostFacts:
-    """The running call's facts, each read by Hermes in the calling context."""
+    """The running call's facts, each read by Blackex in the calling context."""
 
     def __init__(self, ctx: "Registrar", check: Callable[[], None]) -> None:
         self._ctx = ctx
@@ -587,14 +587,14 @@ class _HostFacts:
         return self._ctx.turn_origin()
 
     def turn_client(self) -> "ClientInfo | None":
-        from hermes_sdk.services import ClientInfo
+        from blackex_sdk.services import ClientInfo
 
         self._check()
         client = self._ctx.turn_client()
         return None if client is None else _rebuilt(ClientInfo, client)
 
     def viewers(self) -> "tuple[ClientPresence, ...]":
-        from hermes_sdk.services import ClientPresence
+        from blackex_sdk.services import ClientPresence
 
         self._check()
         return tuple(_rebuilt(ClientPresence, viewer) for viewer in self._ctx.session_viewers())
@@ -622,7 +622,7 @@ def bind_session(
     is_disposed: Callable[[], bool] | None = None,
 ) -> "SessionService":
     """The session a call serves. Chat operations run on the host in the calling context."""
-    from hermes_sdk.services import PostedMessage, SessionOrigin, SessionService
+    from blackex_sdk.services import PostedMessage, SessionOrigin, SessionService
 
     check = _ensure_active(is_disposed)
 

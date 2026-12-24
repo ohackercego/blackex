@@ -14,7 +14,7 @@ import type { Attachment, GroupMember } from './types'
 
 const { host } = vi.hoisted(() => ({ host: {} as Record<string, unknown> }))
 
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { pluginSdkMock } = await import('./group-test-utils')
 
   return pluginSdkMock(host)
@@ -337,11 +337,11 @@ describe('session-gone classification', () => {
     }
   })
 
-  // The core loop closes a failed turn with a Hermes-authored assistant row
+  // The core loop closes a failed turn with a Blackex-authored assistant row
   // typed `display_kind: failed_turn` (agent/turn_failure_copy.py). That row is
   // a transcript boundary, not the member speaking: read as the reply, the
   // room posted it as the bot's answer, re-drove the member and hid the error.
-  it('reports a failed turn whose transcript Hermes closed with the failed-turn notice', async () => {
+  it('reports a failed turn whose transcript Blackex closed with the failed-turn notice', async () => {
     let now = 1_000_000
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 60_000))
 

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { queryClient } from '@/lib/query-client'
 import { $providerActions } from '@/store/provider-actions'
 import { $shellChoice } from '@/store/shell-variant'
-import type { SkillInfo } from '@/types/hermes'
+import type { SkillInfo } from '@/types/blackex'
 
 import { PageSearchShell } from '../../page-search-shell'
 
@@ -61,7 +61,7 @@ beforeEach(() => {
     if (path === '/api/skills/hub/confirm') { return confirmResponse }
     throw new Error(`Unexpected request ${path}`)
   })
-  window.hermesDesktop = { api } as unknown as typeof window.hermesDesktop
+  window.blackexDesktop = { api } as unknown as typeof window.blackexDesktop
 })
 
 afterEach(() => { cleanup(); queryClient.clear(); $shellChoice.set(null) })

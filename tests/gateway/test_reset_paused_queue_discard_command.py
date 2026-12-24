@@ -1,6 +1,6 @@
 """The /new paused-queue note names a discard command the chat can actually send (#145177).
 
-Slack registers no native ``/discard`` (its slash-command cap); the umbrella ``/hermes discard``
+Slack registers no native ``/discard`` (its slash-command cap); the umbrella ``/blackex discard``
 reaches it, as the lost-turn pause notice already tells Slack users.
 """
 import pytest
@@ -10,7 +10,7 @@ from gateway.session import SessionSource
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("platform,discard", [(Platform.SLACK, "/hermes discard"), (Platform.TELEGRAM, "/discard")])
+@pytest.mark.parametrize("platform,discard", [(Platform.SLACK, "/blackex discard"), (Platform.TELEGRAM, "/discard")])
 async def test_reset_reply_names_the_platform_discard_command(monkeypatch, platform, discard):
     """The /new handler itself fills {discard} per platform, not only the helper."""
     from datetime import datetime

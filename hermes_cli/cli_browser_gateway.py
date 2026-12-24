@@ -5,14 +5,14 @@ from __future__ import annotations
 import os
 from urllib.parse import urlparse
 
-from hermes_cli.browser_connect import DEFAULT_BROWSER_CDP_URL
-from hermes_cli.cli_commands_session_tools import _say_block, _t
+from blackex_cli.browser_connect import DEFAULT_BROWSER_CDP_URL
+from blackex_cli.cli_commands_session_tools import _say_block, _t
 
 
 def _gateway_is_remote() -> bool:
     """True when this CLI attaches to an explicitly named gateway WebSocket that is not loopback
-    (``HERMES_TUI_GATEWAY_URL``): Desktop's ``mode === 'remote'``."""
-    raw = os.environ.get("HERMES_TUI_GATEWAY_URL", "").strip()
+    (``BLACKEX_TUI_GATEWAY_URL``): Desktop's ``mode === 'remote'``."""
+    raw = os.environ.get("BLACKEX_TUI_GATEWAY_URL", "").strip()
     if not raw:
         return False
     host = (urlparse(raw).hostname or "").lower()
@@ -25,7 +25,7 @@ def gateway_browser(cli, connection, word: str, rest: str) -> None:
     ``BROWSER_CDP_URL`` would change nothing the agent uses. ``connect``/``disconnect`` manage a
     browser on the gateway HOST: only against a local gateway (Desktop's rule). The gateway scopes
     them to this session's profile."""
-    from hermes_cli.gateway_client import GatewayClientError
+    from blackex_cli.gateway_client import GatewayClientError
     if word in {"connect", "disconnect"} and _gateway_is_remote():
         return _say_block(_t("browser.remote_gateway"))
     params = {"action": word, "session_id": cli.session_id}

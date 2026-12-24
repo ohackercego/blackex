@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.left_core_migration as lcm
-from hermes_cli.left_core_migration import migrate as lcm_migrate
+import blackex_cli.left_core_migration as lcm
+from blackex_cli.left_core_migration import migrate as lcm_migrate
 
 _CREDS = "QQ_APP_ID=a\nQQ_CLIENT_SECRET=s\n"
 
@@ -21,7 +21,7 @@ def _fresh(monkeypatch):
     monkeypatch.setattr(lcm_migrate, "_attempted", set())
     for name in ("QQ_APP_ID", "QQ_CLIENT_SECRET"):
         monkeypatch.delenv(name, raising=False)
-    import hermes_cli.memory_provider_migration as mpm
+    import blackex_cli.memory_provider_migration as mpm
     monkeypatch.setattr(mpm, "catalog_source", lambda name: name)
 
 
@@ -41,7 +41,7 @@ def _qqbot_in_use(home: Path) -> bool:
 
 # The platform_toolsets block cli-config.yaml.example shipped while QQ Bot was in core; the installers seed
 # config.yaml from it, so its qqbot row alone says nothing about use.
-_SHIPPED_PLATFORM_TOOLSETS = "platform_toolsets:\n  cli: [hermes-cli]\n  telegram: [hermes-telegram]\n  qqbot: [hermes-qqbot]\n"
+_SHIPPED_PLATFORM_TOOLSETS = "platform_toolsets:\n  cli: [blackex-cli]\n  telegram: [blackex-telegram]\n  qqbot: [blackex-qqbot]\n"
 
 
 @pytest.mark.parametrize(("env", "config", "in_use"), [
@@ -51,7 +51,7 @@ _SHIPPED_PLATFORM_TOOLSETS = "platform_toolsets:\n  cli: [hermes-cli]\n  telegra
     ("QQ_CLIENT_SECRET=s\n", "platforms:\n  qqbot:\n    extra: {app_id: a}\n", True),
     ("", "platforms:\n  qqbot:\n    enabled: true\n", True),
     ("", "qqbot:\n  app_id: a\n  client_secret: s\n", True),  # top-level block, bridged into extra
-    ("", "platform_toolsets:\n  telegram: [hermes-qqbot]\n", True),
+    ("", "platform_toolsets:\n  telegram: [blackex-qqbot]\n", True),
     ("", "", False),
     ("QQ_APP_ID=a\n", "", False),  # half a set: core enabled the adapter, but it never connected
     ("", "platforms:\n  qqbot:\n    extra: {app_id: a}\n", False),
@@ -115,8 +115,8 @@ def test_the_gateway_reads_the_old_manifest_key_as_qqbot_once_the_plugin_registe
 @pytest.mark.parametrize("name", ["platforms/qqbot", "qqbot-platform"])
 def test_core_s_old_disable_still_disables_the_installed_plugin(name):
     """``plugins.disabled`` naming core's adapter kept QQ Bot off; it names the catalog plugin now and still wins."""
-    from hermes_cli.plugins_discovery import gate_manifest
-    from hermes_cli.plugins_manifest import PluginManifest
+    from blackex_cli.plugins_discovery import gate_manifest
+    from blackex_cli.plugins_manifest import PluginManifest
     manifest = PluginManifest(name="qqbot", source="user", path="qqbot", key="qqbot")
     assert lcm.legacy_plugin_alias(name) == "qqbot"
     assert gate_manifest(manifest, {name}, {"qqbot"}).error == \
@@ -128,7 +128,7 @@ def test_child_processes_keep_the_qq_strip_set_core_had():
     from terminal_backends import local_env_policy as policy
     assert {"QQ_CLIENT_SECRET", "QQ_STT_API_KEY"} <= policy._ADAPTER_SECRET_ENV & policy._ALWAYS_STRIP_KEYS
     assert {"QQ_APP_ID", "QQ_CLIENT_SECRET", "QQ_ALLOWED_USERS", "QQBOT_HOME_CHANNEL"} <= \
-        policy._HERMES_PROVIDER_ENV_BLOCKLIST
+        policy._BLACKEX_PROVIDER_ENV_BLOCKLIST
 
 
 @pytest.mark.parametrize("name", ["QQ_ALLOWED_USERS", "QQ_ALLOW_ALL_USERS", "QQBOT_ALLOWED_USERS"])
@@ -141,10 +141,10 @@ def test_qq_gates_stay_profile_gates_with_the_plugin_absent(name):
 
 def test_the_channels_card_keeps_the_qq_secret_masked_without_the_plugin_manifest(monkeypatch):
     """The dashboard reads field metadata from OPTIONAL_ENV_VARS, which lists the plugin's names only when the
-    launch home had the plugin when hermes_cli.config was imported. A card built after an in-process install, or
+    launch home had the plugin when blackex_cli.config was imported. A card built after an in-process install, or
     for a secondary profile's plugin, must still render QQ_CLIENT_SECRET as a password field, as core did."""
-    from hermes_cli import config
-    from hermes_cli.web_routers import messaging
+    from blackex_cli import config
+    from blackex_cli.web_routers import messaging
     for name in ("QQ_APP_ID", "QQ_CLIENT_SECRET"):
         monkeypatch.delitem(config.OPTIONAL_ENV_VARS, name, raising=False)
     assert messaging._messaging_env_info("QQ_CLIENT_SECRET")["is_password"] is True
@@ -161,7 +161,7 @@ def test_the_old_manifest_key_is_read_as_platforms_qqbot(tmp_path, config, in_us
     env = _CREDS if not in_use else ""
     assert _qqbot_in_use(_home(tmp_path, env=env, config=config)) is in_use
     from gateway.config import Platform
-    from hermes_cli.left_core_migration import retired_platform_keys
+    from blackex_cli.left_core_migration import retired_platform_keys
     assert retired_platform_keys()["qqbot-platform"] == "qqbot"
     with pytest.raises(ValueError):  # unregistered: no pseudo member until the plugin registers qqbot
         Platform("qqbot-platform")
@@ -172,16 +172,16 @@ def test_webhook_routes_keep_a_qqbot_target_before_the_plugin_registers():
     assert is_dispatchable_target("qqbot") is True
 
 
-def test_a_mixed_list_naming_hermes_qqbot_keeps_its_core_tools_and_an_unchecked_one_stays_off():
-    """``telegram: [hermes-qqbot, file]`` resolved hermes-qqbot's core tools on main, plugin or not (the bundle was
+def test_a_mixed_list_naming_blackex_qqbot_keeps_its_core_tools_and_an_unchecked_one_stays_off():
+    """``telegram: [blackex-qqbot, file]`` resolved blackex-qqbot's core tools on main, plugin or not (the bundle was
     core tools only). The picker treats it as the preset it was: unchecking ``terminal`` sticks on the next read."""
-    from hermes_cli import tools_config
+    from blackex_cli import tools_config
     from tools import toolsets
-    config = {"platform_toolsets": {"telegram": ["hermes-qqbot", "file"]}}
+    config = {"platform_toolsets": {"telegram": ["blackex-qqbot", "file"]}}
     enabled = toolsets._get_platform_tools(config, "telegram")
     assert enabled >= {"file", "terminal", "web"}
     tools_config._save_platform_tools(config, "telegram", enabled - {"terminal"})
-    assert "hermes-qqbot" not in config["platform_toolsets"]["telegram"]
+    assert "blackex-qqbot" not in config["platform_toolsets"]["telegram"]
     assert "terminal" not in toolsets._get_platform_tools(config, "telegram")
 
 
@@ -197,7 +197,7 @@ def test_a_newer_yaml_disable_under_the_old_key_beats_a_gateway_json_enable(tmp_
 def _gateway_qqbot(home: Path, monkeypatch):
     """QQ Bot's ``PlatformConfig`` as the gateway loads *home* once the plugin registers ``qqbot``."""
     from gateway.config import Platform, load_gateway_config
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     added = "qqbot" not in Platform._value2member_map_
     qqbot = Platform._add_pseudo_member("qqbot") if added else Platform("qqbot")
     try:
@@ -257,7 +257,7 @@ def test_host_isolation_pinned_in_the_managed_layer_is_named(tmp_path, monkeypat
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / "config.yaml").write_text("plugins:\n  isolation: host\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     home = _home(tmp_path, env=_CREDS)
     (home / "plugins" / "qqbot").mkdir(parents=True)
     assert "plugins.isolation: host" in next(f for f in lcm.LEFT_CORE if f.plugin == "qqbot").notice(home)

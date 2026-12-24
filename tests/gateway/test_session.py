@@ -7,7 +7,7 @@ import pytest
 from dataclasses import replace
 from datetime import datetime, timedelta
 from unittest.mock import patch, MagicMock
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 from gateway.config import Platform, GatewayConfig, PlatformConfig
 from gateway.platforms.event import MessageEvent
 from gateway.session import (
@@ -117,7 +117,7 @@ class TestBuildSessionContextPrompt:
         token = ss.set_secret_scope(_ExplodingScope())
         try:
             with patch("tools.mcp.manager.get_registered_mcp_server_names", return_value=[]), \
-                    patch("hermes_cli.config.load_config", return_value={}), \
+                    patch("blackex_cli.config.load_config", return_value={}), \
                     patch("tools.toolsets._get_platform_tools", return_value=["slack"]):
                 assert _slack_tools_loaded() is False
         finally:
@@ -154,7 +154,7 @@ class TestBuildSessionContextPrompt:
                 _mcp_registration._forget_mcp_tool_server("mcp-company-slack_post_message")
 
 
-    def test_local_delivery_path_uses_display_hermes_home(self):
+    def test_local_delivery_path_uses_display_blackex_home(self):
         config = GatewayConfig()
         source = SessionSource(
             platform=Platform.LOCAL, chat_id="cli",
@@ -162,10 +162,10 @@ class TestBuildSessionContextPrompt:
         )
         ctx = build_session_context(source, config)
 
-        with patch("hermes_constants.display_hermes_home", return_value="~/.hermes/profiles/coder"):
+        with patch("blackex_constants.display_blackex_home", return_value="~/.blackex/profiles/coder"):
             prompt = build_session_context_prompt(ctx)
 
-        assert "~/.hermes/profiles/coder/cron/output/" in prompt
+        assert "~/.blackex/profiles/coder/cron/output/" in prompt
 
 
     def test_prompt_quotes_untrusted_metadata_labels(self):
@@ -428,14 +428,14 @@ class TestWhatsAppSessionKeyConsistency:
         """With group_sessions_per_user, the same human flipping between
         phone-JID and LID inside a group must not produce two isolated
         per-user sessions."""
-        tmp_home = tmp_path / "hermes-home"
+        tmp_home = tmp_path / "blackex-home"
         mapping_dir = tmp_home / "whatsapp" / "session"
         mapping_dir.mkdir(parents=True, exist_ok=True)
         (mapping_dir / "lid-mapping-999999999999999.json").write_text(
             json.dumps("15551234567@s.whatsapp.net"),
             encoding="utf-8",
         )
-        monkeypatch.setenv("HERMES_HOME", str(tmp_home))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_home))
 
         lid_source = SessionSource(
             platform=Platform.WHATSAPP,
@@ -730,7 +730,7 @@ class TestWhatsAppIdentifierPublicHelpers:
             json.dumps("15551234567@s.whatsapp.net"),
             encoding="utf-8",
         )
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
         canonical = canonical_whatsapp_identifier("999999999999999@lid")
         assert canonical == "15551234567"
@@ -1001,7 +1001,7 @@ class TestRewriteTranscriptPreservesReasoning:
     """rewrite_transcript must not drop reasoning fields from SQLite."""
 
     def test_reasoning_survives_rewrite(self, tmp_path):
-        db = storage_handle(get_hermes_home())
+        db = storage_handle(get_blackex_home())
         session_id = "reasoning-test"
         seed_session(db, session_id, "cli")
 
@@ -1270,10 +1270,10 @@ class TestGatewaySessionDbRecovery:
         toward the same ERROR escalation and, once the session is stalled, the backlog is spooled
         to disk (long before the 200-message cap) and replayed in order on recovery."""
         from types import SimpleNamespace
-        import hermes_constants
+        import blackex_constants
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-        monkeypatch.setattr(hermes_constants, "get_hermes_home", lambda: tmp_path)
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+        monkeypatch.setattr(blackex_constants, "get_blackex_home", lambda: tmp_path)
         store = _bare_store(None, fts_at=time.monotonic())
         threshold = store._TRANSCRIPT_APPEND_FAILURE_ESCALATION_THRESHOLD
         with caplog.at_level(logging.WARNING, logger="gateway.session_transcript"):

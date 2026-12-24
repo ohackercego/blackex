@@ -161,7 +161,7 @@ async def attach_file(connection, ref, params):
     session, so every file drop failed with ``session not found``.
 
     A browser pick arrives as ``staged_upload`` (the Webapp upload route's receipt,
-    ``hermes_cli/staged_uploads.py``): it is copied out of the profile it was uploaded to, which must
+    ``blackex_cli/staged_uploads.py``): it is copied out of the profile it was uploaded to, which must
     be one this connection may reach."""
     staged_upload = params.get('staged_upload')
     if (set(params) - {'session_id', 'profile', 'path', 'data_url', 'name', 'staged_upload'} or not ref.session_id
@@ -514,7 +514,7 @@ async def _held_mcp_rev(connection, ref):
 
 def _mcp_revision(policy):
     from gateway.session_config import mcp_revision
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
     return mcp_revision(policy, load_config())
 
 
@@ -627,9 +627,9 @@ def physical_target(authority, ref):
 
 
 def control_snapshot(authority, ref):
-    from hermes_cli.goals import GoalState
-    from hermes_cli.loops import LoopState
-    from hermes_cli.heartbeat import HeartbeatState
+    from blackex_cli.goals import GoalState
+    from blackex_cli.loops import LoopState
+    from blackex_cli.heartbeat import HeartbeatState
     # These pure serializers don't bind/import the legacy server. In particular
     # do not reuse _snapshot_control: its manager loader can write on a read.
     from tui_gateway.methods_session_control import (

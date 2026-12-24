@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import threading
 
-from hermes_cli.cli_voice_realtime_mixin import CLIVoiceRealtimeMixin
+from blackex_cli.cli_voice_realtime_mixin import CLIVoiceRealtimeMixin
 
 
 class _Session:

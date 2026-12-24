@@ -7,13 +7,13 @@ and starts it — the two things every in-bundle caller needs and each one
 used to work out for itself.
 
 The shape authority is the build stamp (``payload: bundled``, read through
-:func:`hermes_cli.steward.is_bundled_payload`), never a filesystem probe: a
+:func:`blackex_cli.steward.is_bundled_payload`), never a filesystem probe: a
 probe answers "is this artifact intact?", not "which shape am I?". Callers
 gate on the stamp, then ask here WHERE the app is. A stamp that says bundled
 over a tree that is not one is damage, and :func:`resolve_bundle_layout`
 says so instead of degrading to a checkout.
 
-Two consumers today: ``hermes desktop`` (start the app this CLI ships
+Two consumers today: ``blackex desktop`` (start the app this CLI ships
 inside) and the sealed self-updater (stop the app, then relaunch it).
 """
 
@@ -38,7 +38,7 @@ __all__ = [
 PAYLOAD_DIR_NAME = "agent-payload"
 
 #: The marker a Linux AppImage writes into each verified payload copy under
-#: ``<XDG data>/hermes/bundles/<key>/`` (apps/desktop/electron/appimage-payload.ts).
+#: ``<XDG data>/blackex/bundles/<key>/`` (apps/desktop/electron/appimage-payload.ts).
 #: ``appImagePath`` names the AppImage file that owns the copy; the in-place
 #: upgrade guard rewrites it when it adopts a new path and sets ``staged``
 #: while an upgrade has not finished activating the copy.
@@ -88,7 +88,7 @@ def resolve_bundle_layout(
     *project_root* is the payload's ``repo/`` tree — the install root a
     bundled backend runs from. The app sits two directories above the
     payload on Windows and Linux, and four above it on macOS, where the
-    payload lands in ``Hermes.app/Contents/Resources``.
+    payload lands in ``Blackex.app/Contents/Resources``.
 
     The macOS offset is detected from the directory names themselves
     rather than from *platform*, so a layout can be resolved for any host
@@ -107,7 +107,7 @@ def resolve_bundle_layout(
 
     resources = payload.parent
     app_root = resources.parent
-    # macOS: .../Hermes.app/Contents/Resources/agent-payload/repo
+    # macOS: .../Blackex.app/Contents/Resources/agent-payload/repo
     if (
         resources.name == "Resources"
         and app_root.name == "Contents"
@@ -123,10 +123,10 @@ def resolve_bundle_layout(
     # the only authority for which AppImage owns this copy. ``app_root`` stays
     # the whole store: callers protect it as installed code, and every sibling
     # build in it belongs to some AppImage.
-    # payloadCopiesRoot always ends in hermes/bundles, even with a custom
+    # payloadCopiesRoot always ends in blackex/bundles, even with a custom
     # XDG_DATA_HOME. A missing marker must not turn a build into an unpacked app.
     if (resources / _COPY_MARKER).exists() or (
-        app_root.parts[-2:] == ("hermes", "bundles") and resources.name != "resources"
+        app_root.parts[-2:] == ("blackex", "bundles") and resources.name != "resources"
     ):
         launcher, problem = _appimage_owner(resources, payload)
         return BundleLayout(
@@ -298,10 +298,10 @@ def launch_detached(
     The child outlives this process: it leads a new session on POSIX, and
     on Windows it gets the detach creation flags (new process group, own
     hidden console, breakaway from any job object that allows it). Its stdio goes to the
-    null device, because the terminal that ran ``hermes desktop`` is free
+    null device, because the terminal that ran ``blackex desktop`` is free
     to close the moment this call returns.
     """
-    from hermes_cli._subprocess_compat import popen_detached
+    from blackex_cli._subprocess_compat import popen_detached
 
     # detached-spawn: ok — the desktop app launch, meant to outlive the CLI that opens it
     child = popen_detached(

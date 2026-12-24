@@ -1,6 +1,6 @@
 """Interactive messaging-platform setup wizards: WhatsApp (bridge + Cloud API), Slack manifest.
 
-Split out of ``hermes_cli/main.py``. Names that still live in main are imported lazily at call time.
+Split out of ``blackex_cli/main.py``. Names that still live in main are imported lazily at call time.
 """
 
 import contextlib
@@ -9,8 +9,8 @@ import shutil
 import subprocess
 import sys
 
-from hermes_cli.cli_output import line_input
-from hermes_cli.model_setup_flows_common import _say
+from blackex_cli.cli_output import line_input
+from blackex_cli.model_setup_flows_common import _say
 
 
 def _err(msg: str) -> None:
@@ -27,13 +27,13 @@ def _yes_no(prompt: str) -> bool:
 
 
 def _whatsapp_choose_mode(get_env_value, save_env_value):
-    """Step 1 of ``hermes whatsapp``: ``"bot"`` / ``"self-chat"``, or None when cancelled."""
+    """Step 1 of ``blackex whatsapp``: ``"bot"`` / ``"self-chat"``, or None when cancelled."""
     current_mode = get_env_value("WHATSAPP_MODE") or ""
     if current_mode:
         mode_label = "separate bot number" if current_mode == "bot" else "personal number (self-chat)"
         print(f"\n✓ Mode: {mode_label}")
         return current_mode
-    _say("", "How will you use WhatsApp with Hermes?", "",
+    _say("", "How will you use WhatsApp with Blackex?", "",
          "  1. Separate bot number (recommended)",
          "     People message the bot's number directly — cleanest experience.",
          "     Requires a second phone number with WhatsApp installed on a device.", "",
@@ -67,7 +67,7 @@ def _whatsapp_choose_mode(get_env_value, save_env_value):
 
 
 def _whatsapp_allowed_users(wa_mode: str, get_env_value, save_env_value) -> None:
-    """Step 3 of ``hermes whatsapp``: show / set WHATSAPP_ALLOWED_USERS."""
+    """Step 3 of ``blackex whatsapp``: show / set WHATSAPP_ALLOWED_USERS."""
     current_users = get_env_value("WHATSAPP_ALLOWED_USERS") or ""
     if current_users:
         print(f"✓ Allowed users: {current_users}")
@@ -112,7 +112,7 @@ def _whatsapp_warn_customer_facing(wa_mode: str, get_env_value) -> None:
     if (get_env_value("WHATSAPP_HOME_CHANNEL") or "").strip() or config.get_home_channel(Platform.WHATSAPP):
         return
     _say("", "  ⚠ This bot answers anyone and has no home channel. Before opening it to customers, see",
-         "    https://hermes-agent.nousresearch.com/docs/user-guide/messaging/whatsapp/#customer-facing-bot")
+         "    https://blackex.nousresearch.com/docs/user-guide/messaging/whatsapp/#customer-facing-bot")
 
 
 def _whatsapp_bridge_dependencies_current(bridge_dir) -> bool:
@@ -137,7 +137,7 @@ def _whatsapp_bridge_dependencies_current(bridge_dir) -> bool:
 
 
 def _whatsapp_install_bridge(bridge_dir) -> bool:
-    """Step 4 of ``hermes whatsapp``: ``npm install`` the bridge when needed. False = stop."""
+    """Step 4 of ``blackex whatsapp``: ``npm install`` the bridge when needed. False = stop."""
     from utils import env_int
     if _whatsapp_bridge_dependencies_current(bridge_dir):
         print("✓ Bridge dependencies already installed")
@@ -180,10 +180,10 @@ def _whatsapp_has_paired_identity(session_dir):
 
 def cmd_whatsapp(args):
     """Set up WhatsApp: choose mode, configure, install bridge, pair via QR."""
-    from hermes_cli.main import _require_tty, get_hermes_home
+    from blackex_cli.main import _require_tty, get_blackex_home
     _require_tty("whatsapp")
-    from hermes_cli.config import get_env_value, save_env_value
-    from hermes_constants import ensure_private_store, find_node_executable, with_hermes_node_path
+    from blackex_cli.config import get_env_value, save_env_value
+    from blackex_constants import ensure_private_store, find_node_executable, with_blackex_node_path
     _say("", "☤ WhatsApp Setup", "=" * 50)
 
     wa_mode = _whatsapp_choose_mode(get_env_value, save_env_value)
@@ -192,7 +192,7 @@ def cmd_whatsapp(args):
 
     # WHATSAPP_ENABLED=true is deliberately NOT written here: an aborted wizard (Ctrl+C, failed npm
     # install, missed QR scan) would leave .env claiming WhatsApp is ready with no creds.json, and
-    # every `hermes gateway` would pay a 30s bridge timeout + indefinite retries. Set only after
+    # every `blackex gateway` would pay a 30s bridge timeout + indefinite retries. Set only after
     # pairing succeeds; prior successful pairings stay enabled.
     print()
     if (get_env_value("WHATSAPP_ENABLED") or "").lower() == "true":
@@ -215,13 +215,13 @@ def cmd_whatsapp(args):
         return
     from gateway.platforms.whatsapp_common import apply_web_version_env, web_version_from_config, whatsapp_web_version
     try:  # once, before the re-pair prompt can clear a session that a malformed pin would then fail to replace
-        version_pin = whatsapp_web_version(web_version_from_config(get_hermes_home()))
+        version_pin = whatsapp_web_version(web_version_from_config(get_blackex_home()))
     except ValueError as exc:
         print(f"\n✗ {exc}")
         return
 
     # Existing session: re-pair or keep.
-    session_dir = get_hermes_home() / "whatsapp" / "session"
+    session_dir = get_blackex_home() / "whatsapp" / "session"
     # The session holds the account's keys: owner-only, and the pairing child writes at that umask (#80090).
     store_umask = ensure_private_store(session_dir)
     if (session_dir / "creds.json").exists():
@@ -232,12 +232,12 @@ def cmd_whatsapp(args):
             print("  ✓ Session cleared")
         else:
             if not _whatsapp_has_paired_identity(session_dir):
-                print("Pairing is incomplete. Run 'hermes whatsapp' again and choose to re-pair.")
+                print("Pairing is incomplete. Run 'blackex whatsapp' again and choose to re-pair.")
                 return
             # Older installs may have lost WHATSAPP_ENABLED; a kept pairing re-asserts it.
             if (get_env_value("WHATSAPP_ENABLED") or "").lower() != "true":
                 save_env_value("WHATSAPP_ENABLED", "true")
-            _say("\n✓ WhatsApp is configured and paired!", "  Start the gateway with: hermes gateway")
+            _say("\n✓ WhatsApp is configured and paired!", "  Start the gateway with: blackex gateway")
             return
 
     # QR code pairing
@@ -263,9 +263,9 @@ def cmd_whatsapp(args):
     pair_command = [node, str(bridge_script), "--pair-only", "--session", str(session_dir)]
     if getattr(args, "passkey_browser", None):
         pair_command.extend(["--passkey-browser", args.passkey_browser])
-    from terminal_backends.local import hermes_subprocess_env
-    # Pair-only bridge.js reads only the version pin below; its npm deps must not see Hermes' credentials.
-    pair_env = apply_web_version_env(with_hermes_node_path(hermes_subprocess_env()), version_pin)
+    from terminal_backends.local import blackex_subprocess_env
+    # Pair-only bridge.js reads only the version pin below; its npm deps must not see Blackex' credentials.
+    pair_env = apply_web_version_env(with_blackex_node_path(blackex_subprocess_env()), version_pin)
     pair_result = None
     with contextlib.suppress(KeyboardInterrupt):
         # health: allow HX006 -- interactive child: ends on success, failure or Ctrl+C; a fixed bound kills it mid-prompt
@@ -274,50 +274,50 @@ def cmd_whatsapp(args):
 
     print()
     if pair_result is None or pair_result.returncode != 0 or not _whatsapp_has_paired_identity(session_dir):
-        print("⚠ Pairing may not have completed. Run 'hermes whatsapp' to try again.")
+        print("⚠ Pairing may not have completed. Run 'blackex whatsapp' to try again.")
         return
     # Only enable WhatsApp now that pairing actually succeeded (see above).
     save_env_value("WHATSAPP_ENABLED", "true")
     _say("✓ WhatsApp paired successfully!", "")
     if wa_mode == "bot":
-        _say("  Next steps:", "    1. Start the gateway:  hermes gateway",
+        _say("  Next steps:", "    1. Start the gateway:  blackex gateway",
              "    2. Send a message to the bot's WhatsApp number",
              "    3. The agent will reply automatically", "",
-             "  Tip: Agent responses are prefixed with '☤ Hermes Agent'")
+             "  Tip: Agent responses are prefixed with '☤ Blackex Agent'")
     else:
-        _say("  Next steps:", "    1. Start the gateway:  hermes gateway",
+        _say("  Next steps:", "    1. Start the gateway:  blackex gateway",
              "    2. Open WhatsApp → Message Yourself",
              "    3. Type a message — the agent will reply", "",
-             "  Tip: Agent responses are prefixed with '☤ Hermes Agent'",
+             "  Tip: Agent responses are prefixed with '☤ Blackex Agent'",
              "  so you can tell them apart from your own messages.")
-    _say("", "  Or install as a service: hermes gateway install")
+    _say("", "  Or install as a service: blackex gateway install")
 
 
 def cmd_whatsapp_cloud(args):
     """Set up WhatsApp Business Cloud API (official Meta integration) — complementary to the
-    ``hermes whatsapp`` Baileys bridge wizard. See ``plugins/platforms/whatsapp_cloud/setup_wizard.py``."""
-    from hermes_cli.main import _require_tty
+    ``blackex whatsapp`` Baileys bridge wizard. See ``plugins/platforms/whatsapp_cloud/setup_wizard.py``."""
+    from blackex_cli.main import _require_tty
     _require_tty("whatsapp-cloud")
     from plugins.platforms.whatsapp_cloud.setup_wizard import run_whatsapp_cloud_setup
     return run_whatsapp_cloud_setup()
 
 
 def cmd_slack(args):
-    """``hermes slack <subcommand>``; ``manifest`` prints or writes a Slack app manifest with
+    """``blackex slack <subcommand>``; ``manifest`` prints or writes a Slack app manifest with
     every gateway command registered as a first-class slash."""
     sub = getattr(args, "slack_command", None)
     if sub in {None, ""}:
-        _err("usage: hermes slack <subcommand>\n"
+        _err("usage: blackex slack <subcommand>\n"
              "\n"
              "subcommands:\n"
              "  manifest   Generate a Slack app manifest with every gateway\n"
              "             command registered as a native slash\n"
              "\n"
-             "Run `hermes slack manifest -h` for details.")
+             "Run `blackex slack manifest -h` for details.")
         return 1
 
     if sub == "manifest":
-        from hermes_cli.slack_cli import slack_manifest_command
+        from blackex_cli.slack_cli import slack_manifest_command
         status = slack_manifest_command(args)
         if status:
             raise SystemExit(status)

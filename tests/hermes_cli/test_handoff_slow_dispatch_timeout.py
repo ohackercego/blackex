@@ -5,7 +5,7 @@ Bug shape (live-reproduced on main @1c5ee5815f): /handoff poll-waited a flat
 60s for a TERMINAL state. The gateway watcher claims within seconds, but the
 dispatch is a FULL synthetic agent turn (whole transcript replay + delivery)
 that routinely exceeds 60s. The CLI then printed "Timed out waiting for the
-gateway. Is `hermes gateway` running?" (false diagnosis), called
+gateway. Is `blackex gateway` running?" (false diagnosis), called
 fail_handoff() on the RUNNING row (stomping the gateway's claim), and claimed
 "Your CLI session is intact" after switch_session had already re-pointed the
 session. The gateway later overwrote failed -> completed: split-brain.
@@ -27,7 +27,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from agent.i18n import t
-from hermes_cli.gateway_session_store import GatewaySessionStore, SurfaceLabelReader
+from blackex_cli.gateway_session_store import GatewaySessionStore, SurfaceLabelReader
 from persistence.authority.coordination import HandoffStatus
 from tests.fixtures.storage_seed import seed_session
 from tests.gateway.fixtures.storage_handles import close_storage_handles, storage_handle
@@ -35,8 +35,8 @@ from tests.gateway.fixtures.storage_handles import close_storage_handles, storag
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    home = tmp_path / ".blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return storage_handle(home)
 
 
@@ -77,7 +77,7 @@ def _run_handoff(session_db, session_id, monkeypatch, time_budget=30.0):
     compressed so a simulated 60s pending deadline elapses in well under a
     second of wall clock.
     """
-    from hermes_cli.cli_commands_mixin import CLICommandsMixin
+    from blackex_cli.cli_commands_mixin import CLICommandsMixin
 
     printed: list[str] = []
 
@@ -133,9 +133,9 @@ class TestCLIWaitLoop:
 
     def test_without_a_session_store_the_handoff_runs_on_the_home_store(self, tmp_path, monkeypatch):
         """No session store on the CLI: the handoff is armed and CAS-failed on the current home's store."""
-        home = tmp_path / ".hermes"
+        home = tmp_path / ".blackex"
         home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         local = storage_handle(home)
         seed_session(local, "cli-sess-local", "cli")
         keep, printed, _ = _run_handoff(None, "cli-sess-local", monkeypatch)

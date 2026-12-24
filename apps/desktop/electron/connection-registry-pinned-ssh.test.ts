@@ -21,7 +21,7 @@ const ssh = (id: string, remoteProfile?: string) => ({
 })
 
 it('lists a pinned source as one agent with one route, carrying the pinned profile metadata', () => {
-  const botMeta = { display_name: 'Bot A', ui_meta: { 'hermes-bots': { title: 'Bot A' } } }
+  const botMeta = { display_name: 'Bot A', ui_meta: { 'blackex-bots': { title: 'Bot A' } } }
   const source = ssh('box', 'bot-a')
 
   const roster = buildAgentRoster([

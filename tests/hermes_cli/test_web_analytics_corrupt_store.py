@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from hermes_cli.web_routers import _common, analytics
+from blackex_cli.web_routers import _common, analytics
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_seed import seed_session
 
@@ -28,14 +28,14 @@ def _malformed_state_db(home: Path) -> Path:
 
 
 def test_corrupt_store_polls_return_status_and_warn_once_per_interval(tmp_path, monkeypatch, caplog):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     db_path = _malformed_state_db(tmp_path)
     monkeypatch.setattr(_common, "_corrupt_store_warned_at", {})
     app = FastAPI()
     app.include_router(analytics.router)
     client = TestClient(app)
 
-    with caplog.at_level(logging.DEBUG, logger="hermes_cli.web_server"):
+    with caplog.at_level(logging.DEBUG, logger="blackex_cli.web_server"):
         first = client.get("/api/analytics/usage?days=7")
         second = client.get("/api/analytics/usage?days=7")
         third = client.get("/api/analytics/models?days=7")
@@ -46,7 +46,7 @@ def test_corrupt_store_polls_return_status_and_warn_once_per_interval(tmp_path, 
     # once-per-process SQLite-version advisory on some interpreters (CI's 3.50.4).
     warnings = [
         r for r in caplog.records
-        if r.levelno >= logging.WARNING and r.name.startswith("hermes_cli.web_server")
+        if r.levelno >= logging.WARNING and r.name.startswith("blackex_cli.web_server")
     ]
     assert len(warnings) == 1, [r.getMessage() for r in warnings]
     assert not any(r.exc_info for r in caplog.records), "no tracebacks for a known corrupt store"
@@ -55,10 +55,10 @@ def test_corrupt_store_polls_return_status_and_warn_once_per_interval(tmp_path, 
     # The gate re-arms once the interval has elapsed (aged, not slept).
     _common._corrupt_store_warned_at[str(db_path)] -= _common._CORRUPT_STORE_WARN_INTERVAL_S + 1
     caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="hermes_cli.web_server"):
+    with caplog.at_level(logging.WARNING, logger="blackex_cli.web_server"):
         assert client.get("/api/analytics/usage?days=7").status_code == 503
     assert sum(
-        r.levelno >= logging.WARNING and r.name.startswith("hermes_cli.web_server")
+        r.levelno >= logging.WARNING and r.name.startswith("blackex_cli.web_server")
         for r in caplog.records
     ) == 1
 
@@ -84,10 +84,10 @@ def test_corrupt_store_as_status_maps_replaced_store_errors_to_503_without_fix_n
         assert info.value.detail["error"] == code
         assert info.value.detail["path"] == str(db_path)
         msg = info.value.detail["message"]
-        assert "run `hermes doctor`" in msg
+        assert "run `blackex doctor`" in msg
         # `--fix` may only appear negated — never as the action to take while a holder is live.
-        negated = re.findall(r"(?i)(?:do not|don't|never) run `hermes doctor --fix`", msg)
-        assert len(negated) == msg.count("`hermes doctor --fix`"), msg
+        negated = re.findall(r"(?i)(?:do not|don't|never) run `blackex doctor --fix`", msg)
+        assert len(negated) == msg.count("`blackex doctor --fix`"), msg
 
     with pytest.raises(sqlite3.OperationalError):
         with _common.corrupt_store_as_status(db_path):
@@ -95,7 +95,7 @@ def test_corrupt_store_as_status_maps_replaced_store_errors_to_503_without_fix_n
 
     # Sibling route: GET /api/sessions and the session-id resolver used to let the same
     # RuntimeError family fall through to a generic 500.
-    from hermes_cli.web_routers import sessions
+    from blackex_cli.web_routers import sessions
 
     def _retired_listing(*_args, **_kwargs):
         raise DeletedWalGeneration(_DELETED_WAL_GENERATION_MSG)

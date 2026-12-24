@@ -26,7 +26,7 @@ def _clear():
 
 def test_shared_scratch_is_not_a_project_but_its_checkouts_are(tmp_path, monkeypatch):
     home = tmp_path / "profile"
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     scratch = home / "cache" / "scratch"
     (scratch / ".git").mkdir(parents=True)
     task = scratch / "task"
@@ -40,31 +40,31 @@ def test_shared_scratch_is_not_a_project_but_its_checkouts_are(tmp_path, monkeyp
 
 
 def test_other_profiles_scratch_is_not_a_workspace(tmp_path, monkeypatch):
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     alpha = tmp_path / "profiles" / "alpha"
     scratch = alpha / "cache" / "scratch"
     (scratch / ".git").mkdir(parents=True)
     target = scratch / "edit.py"
     target.touch()
     for active in (alpha, tmp_path / "profiles" / "beta", alpha):
-        token = set_hermes_home_override(active)
+        token = set_blackex_home_override(active)
         try:
             assert resolve_workspace_for_file(str(target), cwd=str(scratch)) == (None, False)
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
 
 @pytest.mark.platforms("posix")
 def test_relocated_sibling_scratch_tracks_new_profiles_and_retargeting(tmp_path, monkeypatch):
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     profiles = tmp_path / "profiles"
     beta = profiles / "beta"
     beta.mkdir(parents=True)
-    token = set_hermes_home_override(beta)
+    token = set_blackex_home_override(beta)
     try:
         alpha = profiles / "alpha"
         staged = profiles / ".staged"
@@ -87,7 +87,7 @@ def test_relocated_sibling_scratch_tracks_new_profiles_and_retargeting(tmp_path,
             (repo / ".git").mkdir(parents=True)
             assert resolve_workspace_for_file(str(repo), cwd=str(root)) == (str(repo), True)
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def test_find_git_worktree_finds_dotgit(tmp_path: Path):
@@ -100,10 +100,10 @@ def test_find_git_worktree_finds_dotgit(tmp_path: Path):
 
 
 def test_nearest_root_skips_package_dirs(tmp_path: Path):
-    # hermes_cli/setup.py is a module inside a package, not a project
+    # blackex_cli/setup.py is a module inside a package, not a project
     # marker; treating it as one spawned a second pyright per worktree.
     root = tmp_path / "p"
-    pkg = root / "hermes_cli"
+    pkg = root / "blackex_cli"
     pkg.mkdir(parents=True)
     (root / "pyproject.toml").write_text("", encoding="utf-8")
     (pkg / "__init__.py").write_text("", encoding="utf-8")

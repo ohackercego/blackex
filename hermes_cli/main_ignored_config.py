@@ -1,7 +1,7 @@
-"""The ``hermes`` commands that run while ``--ignore-user-config`` (or ``--safe-mode``) is on.
+"""The ``blackex`` commands that run while ``--ignore-user-config`` (or ``--safe-mode``) is on.
 
 Such a run's loaders serve the defaults (and any managed settings; a frozen worker session keeps
-its own snapshot) and Hermes refuses its own config writes, so a command that changes settings
+its own snapshot) and Blackex refuses its own config writes, so a command that changes settings
 would edit a view that is not the file, and most touch other files first (``.env``, ``auth.json``,
 an install). Only commands that change no settings are let through; what they are explicitly told
 to do (an export, an upload) still happens. The dashboard is refused too: its settings pages would
@@ -9,7 +9,7 @@ show and save the defaults view."""
 import sys
 from typing import Any
 
-from hermes_cli.config_backend import ConfigIgnoredError, user_config_ignored
+from blackex_cli.config_backend import ConfigIgnoredError, user_config_ignored
 
 # command -> the argparse values each of its dests must hold for it to run (empty: every form runs).
 _RUNS_IGNORING_CONFIG: dict[str, dict[str, frozenset[Any]]] = {

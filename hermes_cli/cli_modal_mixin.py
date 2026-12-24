@@ -1,7 +1,7 @@
 """Modal overlays for the interactive CLI: clarify, approval, sudo/secret capture, command palette,
 slash-confirm, external editor.
 
-Mixin split out of ``cli.py``; bound onto ``HermesCLI`` via the MRO. cli.py-internal symbols are
+Mixin split out of ``cli.py``; bound onto ``BlackexCLI`` via the MRO. cli.py-internal symbols are
 imported LAZILY inside each method — the mixin never imports ``cli`` at module load time (cycle).
 """
 
@@ -16,9 +16,9 @@ import webbrowser
 
 from agent.i18n import t
 from approval.slash_confirm import gate_on, persist_opt_out, typed_choice
-from hermes_cli.callbacks import prompt_for_secret
-from hermes_cli.cli_approval_kinds import BatchJob, approval_card, batch_answer
-from hermes_cli.cli_approval_panel import approval_panel_layout
+from blackex_cli.callbacks import prompt_for_secret
+from blackex_cli.cli_approval_kinds import BatchJob, approval_card, batch_answer
+from blackex_cli.cli_approval_panel import approval_panel_layout
 from typing import Any, Optional
 
 _TIMED_OUT = object()  # sentinel returned by _poll_modal_queue when the deadline passes
@@ -106,7 +106,7 @@ def _approval_gate_on(key: str) -> bool:
     Never ``load_cli_config()`` here: that is the launch-time load, and it points ``TERMINAL_CWD`` back at
     the launch directory, out of a ``-w`` worktree or a resumed session's folder.
     """
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
     try:
         return gate_on(load_config(), key)
     except Exception:
@@ -578,7 +578,7 @@ class CLIModalMixin:
         /help filtered to this surface, plus installed skill commands. Selecting inserts the exact
         command string — never a fuzzy resolution."""
         from cli import _session_skill_commands
-        from hermes_cli.commands import COMMANDS_BY_CATEGORY
+        from blackex_cli.commands import COMMANDS_BY_CATEGORY
 
         entries: list[tuple[str, str, str]] = []
         for category, commands in COMMANDS_BY_CATEGORY.items():
@@ -730,8 +730,8 @@ class CLIModalMixin:
         flag = "bell_on_prompt" if prompt else "bell_on_complete"
         if not getattr(self, flag, False) or getattr(self, "_terminal_io_broken", False):
             return
-        from hermes_cli.cli_terminal_mixin import _run_on_app_loop, _write_terminal_sequence
-        from hermes_cli.terminal_notify import notification_sequence, write_tty
+        from blackex_cli.cli_terminal_mixin import _run_on_app_loop, _write_terminal_sequence
+        from blackex_cli.terminal_notify import notification_sequence, write_tty
         body = context or (t("cli.modal.bell_input_needed") if prompt else t("cli.modal.bell_turn_complete"))
         try:
             seq = "\a" + notification_sequence(
@@ -891,7 +891,7 @@ class CLIModalMixin:
         op_id = state["payload"].get("op_id")
 
         def _run() -> None:
-            from hermes_cli.gateway_client import GatewayClientError
+            from blackex_cli.gateway_client import GatewayClientError
             try:
                 getattr(agent, call)(*args)
             except GatewayClientError as exc:  # the gateway refused or was unreachable: say so on the card
@@ -902,7 +902,7 @@ class CLIModalMixin:
                     self._paint_now()
 
         from agent.memory_provider import spawn_context_thread
-        spawn_context_thread(_run, name="hermes-connection-answer").start()
+        spawn_context_thread(_run, name="blackex-connection-answer").start()
 
     def _connection_answer(self, *, approve: bool) -> None:
         state = self._connection_state
@@ -1236,13 +1236,13 @@ class CLIModalMixin:
         description, the panel's truncatable tail, so it never pushes the command or choices off.
 
         Choices: once / session / always / deny (see ``_approval_choices``), plus 'view' for long
-        commands; ``kind`` picks the card copy (``hermes_cli/cli_approval_kinds.py``). ``jobs`` (a
+        commands; ``kind`` picks the card copy (``blackex_cli/cli_approval_kinds.py``). ``jobs`` (a
         batched schedule card) adds per-job toggles; the answer then carries the kept jobs as
         ``include``. ``_approval_lock`` serializes concurrent requests (parallel delegation subtasks)
         so the shared ``_approval_state`` / ``_approval_deadline`` aren't clobbered.
         """
         from cli import CLI_CONFIG, _DIM, _RST, _cprint
-        from hermes_cli.cli_tui_mixin import _approval_panel_rows
+        from blackex_cli.cli_tui_mixin import _approval_panel_rows
 
         card = approval_card(kind)
         subject = card.subject(command, description)[0]

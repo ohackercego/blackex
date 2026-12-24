@@ -2,7 +2,7 @@
 
 Native behavior: snapshot copies whichever Chromium profile was last used
 (Local State -> profile.last_used). The pin lets a machine with a work
-profile and a personal profile lock each Hermes install to one identity so
+profile and a personal profile lock each Blackex install to one identity so
 last-used roulette can never give the agent the wrong principal.
 
 Invariants under test:
@@ -31,11 +31,11 @@ class TestRealProfilePin:
         return root
 
     def test_pin_wins_over_last_used(self, tmp_path, monkeypatch):
-        import hermes_cli.browser_connect as bc
+        import blackex_cli.browser_connect as bc
 
         src = self._make_profile(tmp_path / "real", last_used="Profile 4")
-        home = tmp_path / "hermes-home"
-        monkeypatch.setattr(bc, "get_hermes_home", lambda: home)
+        home = tmp_path / "blackex-home"
+        monkeypatch.setattr(bc, "get_blackex_home", lambda: home)
         monkeypatch.setattr(bc, "real_profile_choice", lambda: (None, "Profile 2"))
 
         dst, err = bc.snapshot_real_profile("chrome", src=str(src))
@@ -44,10 +44,10 @@ class TestRealProfilePin:
         assert got == "cookies-Profile 2", "pin must override last_used"
 
     def test_bad_pin_fails_closed(self, tmp_path, monkeypatch):
-        import hermes_cli.browser_connect as bc
+        import blackex_cli.browser_connect as bc
 
         src = self._make_profile(tmp_path / "real")
-        monkeypatch.setattr(bc, "get_hermes_home", lambda: tmp_path / "hh")
+        monkeypatch.setattr(bc, "get_blackex_home", lambda: tmp_path / "hh")
         monkeypatch.setattr(bc, "real_profile_choice", lambda: (None, "Profile 99"))
 
         dst, err = bc.snapshot_real_profile("chrome", src=str(src))
@@ -57,11 +57,11 @@ class TestRealProfilePin:
         assert not (tmp_path / "hh" / "browser-profile").exists()
 
     def test_no_pin_keeps_native_last_used(self, tmp_path, monkeypatch):
-        import hermes_cli.browser_connect as bc
+        import blackex_cli.browser_connect as bc
 
         src = self._make_profile(tmp_path / "real", last_used="Profile 4")
-        home = tmp_path / "hermes-home"
-        monkeypatch.setattr(bc, "get_hermes_home", lambda: home)
+        home = tmp_path / "blackex-home"
+        monkeypatch.setattr(bc, "get_blackex_home", lambda: home)
         monkeypatch.setattr(bc, "real_profile_choice", lambda: (None, None))
 
         dst, err = bc.snapshot_real_profile("chrome", src=str(src))
@@ -72,11 +72,11 @@ class TestRealProfilePin:
     def test_re_sync_respects_pin_when_last_used_flips(self, tmp_path, monkeypatch):
         """The wrong-principal regression: session 2 with different last_used
         must NOT overlay a different profile's auth onto the pinned copy."""
-        import hermes_cli.browser_connect as bc
+        import blackex_cli.browser_connect as bc
 
         src = self._make_profile(tmp_path / "real", last_used="Profile 2")
-        home = tmp_path / "hermes-home"
-        monkeypatch.setattr(bc, "get_hermes_home", lambda: home)
+        home = tmp_path / "blackex-home"
+        monkeypatch.setattr(bc, "get_blackex_home", lambda: home)
         monkeypatch.setattr(bc, "real_profile_choice", lambda: (None, "Profile 2"))
 
         dst1, err1 = bc.snapshot_real_profile("chrome", src=str(src))

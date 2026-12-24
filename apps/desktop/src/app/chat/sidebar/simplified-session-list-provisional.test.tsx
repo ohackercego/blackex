@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $apiRequestScope } from '@/api/client'
 import { StableNavigateProvider } from '@/app/stable-navigate'
-import { HERMES_CONTEXT_MENU_TRIGGER_ATTR } from '@/components/ui/context-menu'
+import { BLACKEX_CONTEXT_MENU_TRIGGER_ATTR } from '@/components/ui/context-menu'
 import { RootTooltipProvider } from '@/components/ui/tooltip'
-import type { SessionInfo } from '@/hermes'
+import type { SessionInfo } from '@/blackex'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import { setInterfaceMode } from '@/store/interface-mode'
 import { $activeGatewayProfile } from '@/store/profile'
@@ -281,7 +281,7 @@ describe('deleting a provisional new-chat row', () => {
   it('owns its right-click: the row is a context-menu trigger, so the app menu never takes it', () => {
     const { container } = mount([mintedDraft()])
     const row = container.querySelector<HTMLElement>('.portal-session-row[data-provisional="true"]')!
-    const trigger = row.closest(`[${HERMES_CONTEXT_MENU_TRIGGER_ATTR}]`)
+    const trigger = row.closest(`[${BLACKEX_CONTEXT_MENU_TRIGGER_ATTR}]`)
 
     // AppContextMenu skips any target inside one of these (app-context-menu.tsx).
     expect(trigger).not.toBeNull()

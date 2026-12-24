@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from contextlib import suppress
 
-from hermes_cli.cli_commands_session_tools import _command_arg, _cp, _t
+from blackex_cli.cli_commands_session_tools import _command_arg, _cp, _t
 
 
 def _db_unavailable_line() -> str:
@@ -26,7 +26,7 @@ def _local_handoff_store():
 
 
 class CLIHandoffMixin:
-    """``/handoff <platform>`` for ``HermesCLI``."""
+    """``/handoff <platform>`` for ``BlackexCLI``."""
 
     _HANDOFF_PENDING_TIMEOUT = 60.0
     _HANDOFF_RUNNING_TIMEOUT = 900.0  # full synthetic agent turn + delivery
@@ -120,7 +120,7 @@ class CLIHandoffMixin:
         writer handle) or, without one, this process's own store, the shared gateway's
         ``handoff.state`` / ``handoff.fail`` when it owns the session."""
         if read_state is None:
-            from hermes_cli.gateway_session_store import SurfaceLabelReader
+            from blackex_cli.gateway_session_store import SurfaceLabelReader
             read_state = ((lambda: SurfaceLabelReader(store).get_handoff_state(self.session_id)) if store is not None
                           else (lambda: self._session_db.get_handoff_state(self.session_id)))
         fail_pending = fail_pending or (lambda reason: self._handoff_fail_pending(reason, store))

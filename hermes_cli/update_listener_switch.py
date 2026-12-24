@@ -407,9 +407,9 @@ def is_listener_only_commit_move(
     """True only when ``pre -> target`` changes strictly ``gateway/listener/accept.py`` as a valid blob."""
     if sys.platform != "linux":
         return False
-    from hermes_cli._early_recovery import is_object_id
-    from hermes_cli.update_cmd_commit import read_target_files
-    from hermes_cli.update_custody import run_git
+    from blackex_cli._early_recovery import is_object_id
+    from blackex_cli.update_cmd_commit import read_target_files
+    from blackex_cli.update_custody import run_git
 
     if not is_object_id(pre) or not is_object_id(target) or pre == target:
         return False
@@ -463,7 +463,7 @@ def _check_runtime_compat(
     check_accept_on_disk: bool,
     check_state_compat: bool,
 ) -> ListenerSwitchResult | None:
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
 
     if pause_record.runs_on_previous_dependencies(root):
         return _blocked("deferred", profile, pid, "dependency sync failed for the updated code", needs_full_restart=True)
@@ -510,7 +510,7 @@ def _check_runtime_compat(
     if check_accept_on_disk and (accept_err := _check_accept_script(root)):
         return _blocked("deferred", profile, pid, accept_err)
     if check_state_compat:
-        from hermes_cli.update_state_compat import check_state_compat_for_tree
+        from blackex_cli.update_state_compat import check_state_compat_for_tree
 
         report = check_state_compat_for_tree(Path(root), home=home)
         if not report.compatible:
@@ -597,7 +597,7 @@ def probe_listener_owner_eligible(
         return None, _blocked("unsupported", profile, pid, "isolated Webapp listener replacement is only supported on Linux",
                               needs_full_restart=True)
     if not home_raw:
-        return None, _blocked("failed", profile, pid, "gateway Hermes home is unknown")
+        return None, _blocked("failed", profile, pid, "gateway Blackex home is unknown")
     if pid is None:
         return None, _blocked("failed", profile, None, "gateway PID is unknown")
     expected_ct = entry.get("ct")
@@ -841,7 +841,7 @@ def format_listener_switch_status(result: ListenerSwitchResult) -> str:
             "(deferred runtime restart remains pending until idle)."
         )
     profile_arg = result.profile.strip() if isinstance(result.profile, str) and result.profile.strip() else "default"
-    prefix = f"hermes -p {profile_arg}"
+    prefix = f"blackex -p {profile_arg}"
     cmd = f"{prefix} gateway restart" if result.needs_full_restart else f"{prefix} gateway restart --listener-only"
     pid_text = f"gateway PID {result.gateway_pid}" if result.gateway_pid is not None else "gateway PID unknown"
     if result.indeterminate:

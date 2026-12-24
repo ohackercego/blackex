@@ -1,5 +1,5 @@
 """A real gateway (``python -m gateway.run``) in a temp home with the Webapp's listener on a fixed port,
-plus the CLI as a child process of that home: the old ``hermes dashboard`` / ``hermes serve`` entry points
+plus the CLI as a child process of that home: the old ``blackex dashboard`` / ``blackex serve`` entry points
 run against what a migrated host really has. No model is reached (the model points at a closed port and
 no turn is submitted)."""
 from __future__ import annotations
@@ -30,17 +30,17 @@ class LiveGateway:
 
     def cli(self, *argv: str, stdin: str | None = None, extra_env: dict | None = None,
             timeout: float = 120) -> subprocess.CompletedProcess:
-        """``hermes <argv>`` in this home, stdout and stderr merged."""
+        """``blackex <argv>`` in this home, stdout and stderr merged."""
         return run_cli({**self.env, **(extra_env or {})}, *argv, stdin=stdin, timeout=timeout)
 
 
 def run_cli(env: dict, *argv: str, stdin: str | None = None, timeout: float = 120) -> subprocess.CompletedProcess:
-    """``hermes <argv>`` with *env*, stdout and stderr merged."""
-    return subprocess.run([sys.executable, "-m", "hermes_cli.main", *argv], cwd=REPO_ROOT, env=env, input=stdin,
+    """``blackex <argv>`` with *env*, stdout and stderr merged."""
+    return subprocess.run([sys.executable, "-m", "blackex_cli.main", *argv], cwd=REPO_ROOT, env=env, input=stdin,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout, check=False)
 
 
-# ``python -c AUDITED LOG ARGV...`` runs ``hermes ARGV...`` and appends every AF_UNIX path the CLI
+# ``python -c AUDITED LOG ARGV...`` runs ``blackex ARGV...`` and appends every AF_UNIX path the CLI
 # connects to (the gateway's control socket among them) to LOG, one JSON string per line.
 AUDITED = """
 import json, runpy, socket, sys
@@ -49,14 +49,14 @@ def hook(event, args):
     if event == "socket.connect" and args[0].family == socket.AF_UNIX:
         log.write(json.dumps(str(args[1])) + "\\n")
 sys.addaudithook(hook)
-sys.argv = ["hermes", *sys.argv[2:]]
-runpy.run_module("hermes_cli.main", run_name="__main__", alter_sys=True)
+sys.argv = ["blackex", *sys.argv[2:]]
+runpy.run_module("blackex_cli.main", run_name="__main__", alter_sys=True)
 """
 
 
 def audited_launcher(directory: Path, log: Path) -> str:
-    """A ``hermes`` launcher (kept running while the CLI runs as its child) for the audited CLI."""
-    path = directory / "hermes"
+    """A ``blackex`` launcher (kept running while the CLI runs as its child) for the audited CLI."""
+    path = directory / "blackex"
     path.write_text(f'#!/bin/sh\n"{sys.executable}" -c \'{AUDITED}\' "{log}" "$@"\n', encoding="utf-8")
     path.chmod(0o755)
     return str(path)
@@ -68,11 +68,11 @@ def unix_connects(log: Path) -> list[str]:
 
 def home_env(home: Path, user: Path) -> dict:
     env = child_env()
-    env.update(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home), PYTHONPATH=str(REPO_ROOT),
-               PYTHONUNBUFFERED="1", HERMES_GATEWAY_LOCK_DIR=str(user / "locks"),
+    env.update(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home), PYTHONPATH=str(REPO_ROOT),
+               PYTHONUNBUFFERED="1", BLACKEX_GATEWAY_LOCK_DIR=str(user / "locks"),
                # The suite's no-fetch rule: a fresh home's first boot would otherwise start the detached
                # default-plugin installer, which fetches the live catalog.
-               HERMES_DISABLE_LAZY_INSTALLS="1")
+               BLACKEX_DISABLE_LAZY_INSTALLS="1")
     return env
 
 

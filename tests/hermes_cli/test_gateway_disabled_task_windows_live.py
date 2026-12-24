@@ -11,14 +11,14 @@ import pytest
 
 @pytest.mark.platforms("windows")
 def test_a_disabled_gateway_task_names_itself_and_the_way_back(tmp_path, monkeypatch):
-    from hermes_cli import gateway_runtime_service as service
-    from hermes_cli.gateway_runtime_service import RuntimeStartError
-    from hermes_cli.gateway_windows import _build_scheduled_task_xml
-    from tests.hermes_cli.test_gateway_runtime_service import _installed_vbs
+    from blackex_cli import gateway_runtime_service as service
+    from blackex_cli.gateway_runtime_service import RuntimeStartError
+    from blackex_cli.gateway_windows import _build_scheduled_task_xml
+    from tests.blackex_cli.test_gateway_runtime_service import _installed_vbs
 
-    home = tmp_path / "custom-hermes"
+    home = tmp_path / "custom-blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     name = service._windows_task_name(home)
     user = subprocess.run(["whoami"], capture_output=True, text=True, timeout=60, check=True).stdout.strip()
     definition = tmp_path / "task.xml"

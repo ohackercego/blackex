@@ -9,11 +9,11 @@ import logging
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from hermes_cli.local_runtime.context_policy import (
+from blackex_cli.local_runtime.context_policy import (
     RUNTIME_OVERHEAD_BYTES, fit_to_free_memory, launch_args, plan_launch, ub_logits_bytes)
-from hermes_cli.local_runtime.estimator import (
+from blackex_cli.local_runtime.estimator import (
     HardwareBudget, PhysicsRefusal, as_loaded, ctx_bytes, footprint_bytes, profile_from_gguf)
-from hermes_cli.local_runtime.gguf import model_id_from_stem, read_gguf_header
+from blackex_cli.local_runtime.gguf import model_id_from_stem, read_gguf_header
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,7 @@ def _args_to_keys(args: list[str]) -> dict[str, str]:
 
 def _asset_path(asset) -> Path | None:
     """On-disk path of a catalog companion asset, or None when it isn't downloaded."""
-    from hermes_cli.local_runtime.bootstrap import assets_dir
+    from blackex_cli.local_runtime.bootstrap import assets_dir
 
     if asset is None:
         return None
@@ -70,7 +70,7 @@ def _sideload_companions(gguf: Path | None) -> _Companions:
     """A model without a catalog entry: its declared or co-located companions (sideload.py)."""
     if gguf is None:
         return _Companions()
-    from hermes_cli.local_runtime import sideload
+    from blackex_cli.local_runtime import sideload
 
     found = sideload.companions_for(gguf)
     nbytes = 0
@@ -201,8 +201,8 @@ def preset_for_model(gguf: Path, budget: HardwareBudget,
     ``engine_tag`` is the installed llama.cpp release; without it no draft that needs a minimum
     release runs.
     """
-    from hermes_cli.local_runtime.catalog import entry_for_model
-    from hermes_cli.local_runtime.growth import load_window_overrides
+    from blackex_cli.local_runtime.catalog import entry_for_model
+    from blackex_cli.local_runtime.growth import load_window_overrides
 
     model_id = model_id_from_stem(gguf.stem)
     try:
@@ -225,7 +225,7 @@ def preset_for_model(gguf: Path, budget: HardwareBudget,
         # Windows unified memory: the prompt cache shares free commit with the model. The window
         # is planned beside the cache's smallest useful size, or a model whose native window
         # exceeds the budget takes all of it and every return to a parked chat reads it again.
-        from hermes_cli.local_runtime.hardware import usable_beside_prompt_cache
+        from blackex_cli.local_runtime.hardware import usable_beside_prompt_cache
 
         live = replace(live, usable_vram_bytes=usable_beside_prompt_cache(live, residents))
     if live is not None:
@@ -246,7 +246,7 @@ def preset_for_model(gguf: Path, budget: HardwareBudget,
         prefill=plan.prefill,
         mtp_draft_depth=entry.mtp_draft_depth if entry is not None else 3))
     keys["model"] = str(gguf)
-    from hermes_cli.local_runtime.hardware import prompt_cache_bytes
+    from blackex_cli.local_runtime.hardware import prompt_cache_bytes
     cache = prompt_cache_bytes(live, footprint_bytes(plan.profile, decision.window,
                                                      overhead_bytes=plan.overhead_bytes), residents)
     if cache is not None:
@@ -299,7 +299,7 @@ def preset_for_model(gguf: Path, budget: HardwareBudget,
 def resident_footprint(gguf: Path, budget: HardwareBudget, window: int, *, drafting: bool = False) -> int | None:
     """Estimated bytes one staged model holds while loaded at ``window``, or None when unreadable.
     ``drafting`` prices the one-slot DFlash launch its preset runs instead of MTP."""
-    from hermes_cli.local_runtime.catalog import entry_for_model
+    from blackex_cli.local_runtime.catalog import entry_for_model
 
     model_id = model_id_from_stem(gguf.stem)
     try:
@@ -326,8 +326,8 @@ def _launch_footprint(gguf: Path, budget: HardwareBudget, engine_tag: str | None
     """Estimated resident bytes for one staged model at the window this policy grants it, or None
     when it cannot be priced: an unreadable header, or a model the physics check refuses outright
     (it never loads, so it must not shrink the residency cap)."""
-    from hermes_cli.local_runtime.catalog import entry_for_model
-    from hermes_cli.local_runtime.growth import load_window_overrides
+    from blackex_cli.local_runtime.catalog import entry_for_model
+    from blackex_cli.local_runtime.growth import load_window_overrides
 
     model_id = model_id_from_stem(gguf.stem)
     try:
@@ -376,7 +376,7 @@ def admitted_residency_count(models_dir: Path, budget: HardwareBudget, configure
     keeps today's behaviour. On Windows unified memory ``live`` (free commit) bounds it too: the
     models the router holds together must fit in commit, not just in the pool.
     """
-    from hermes_cli.local_runtime.bootstrap import staged_in
+    from blackex_cli.local_runtime.bootstrap import staged_in
 
     if configured <= 1 or budget.usable_vram_bytes <= 0:
         return configured
@@ -397,7 +397,7 @@ def plan_presets(models_dir: Path, budget: HardwareBudget, mtp_capable: set[str]
                  *, live: HardwareBudget | None = None, residents: int = 1,
                  engine_tag: str | None = None) -> list[PresetEntry]:
     """The launch decision for every staged model; unreadable headers are skipped."""
-    from hermes_cli.local_runtime.bootstrap import staged_in
+    from blackex_cli.local_runtime.bootstrap import staged_in
 
     entries = (preset_for_model(gguf, budget, mtp_capable or set(), live=live, residents=residents,
                                 engine_tag=engine_tag)
@@ -428,7 +428,7 @@ def render_presets(entries: list[PresetEntry]) -> str:
     sections: list[str] = []
     for entry in entries:
         # INI comments preserve non-flag facts atomically with the launch policy.
-        sections.append("# hermes-decision: " + json.dumps({
+        sections.append("# blackex-decision: " + json.dumps({
             "model_id": entry.model_id, "window": entry.window,
             "spilled": entry.spilled, "refusal": entry.refusal}) + "\n")
         if entry.keys is not None:
@@ -443,7 +443,7 @@ def read_preset_decisions(preset_path: Path | None = None) -> dict[str, PresetEn
     import configparser
 
     if preset_path is None:
-        from hermes_cli.local_runtime.binaries import runtimes_root
+        from blackex_cli.local_runtime.binaries import runtimes_root
 
         preset_path = runtimes_root() / "presets.ini"
     out: dict[str, PresetEntry] = {}
@@ -453,8 +453,8 @@ def read_preset_decisions(preset_path: Path | None = None) -> dict[str, PresetEn
         parser.read_string(text)
         recorded = {}
         for line in text.splitlines():
-            if line.startswith("# hermes-decision: "):
-                fact = json.loads(line.removeprefix("# hermes-decision: "))
+            if line.startswith("# blackex-decision: "):
+                fact = json.loads(line.removeprefix("# blackex-decision: "))
                 recorded[fact["model_id"]] = fact
                 if fact.get("refusal"):
                     out[fact["model_id"]] = PresetEntry(**fact)

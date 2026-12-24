@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from cli import HermesCLI
+from cli import BlackexCLI
 
 
 
@@ -10,9 +10,9 @@ from cli import HermesCLI
 
 
 def test_process_command_version_prints_version_info():
-    cli_obj = HermesCLI.__new__(HermesCLI)
+    cli_obj = BlackexCLI.__new__(BlackexCLI)
 
-    with patch("hermes_cli.main._print_version_info") as mock_print:
+    with patch("blackex_cli.main._print_version_info") as mock_print:
         assert cli_obj.process_command("/version") is True
 
     mock_print.assert_called_once_with(check_updates=True)

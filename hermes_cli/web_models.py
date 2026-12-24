@@ -1,4 +1,4 @@
-"""Pydantic request/response models for the Hermes dashboard web server."""
+"""Pydantic request/response models for the Blackex dashboard web server."""
 
 from __future__ import annotations
 
@@ -491,15 +491,15 @@ class MemoryReset(BaseModel):
 
 class BackupRequest(BaseModel):
     output: Optional[str] = None  # defaults to a timestamped zip in the home dir
-    # `hermes backup --routines-paused`: the archive's jobs arrive paused on any receiver (a transfer).
+    # `blackex backup --routines-paused`: the archive's jobs arrive paused on any receiver (a transfer).
     routines_paused: bool = False
 
 class ImportRequest(BaseModel):
     archive: str
-    # --force: the spawned `hermes import` has stdin=DEVNULL, so its "Continue? [y/N]" prompt would
+    # --force: the spawned `blackex import` has stdin=DEVNULL, so its "Continue? [y/N]" prompt would
     # hit EOF and abort; the dashboard confirms in its own modal.
     force: bool = False
-    # --keep-host: replace the agent but keep what its host provisioned (Hermes Cloud transfer/undo).
+    # --keep-host: replace the agent but keep what its host provisioned (Blackex Cloud transfer/undo).
     keep_host: bool = False
     # The same key again answers with the import it started (web_routers/import_ops.py).
     request_key: Optional[str] = None
@@ -543,11 +543,11 @@ class ProfileCreate(BaseModel):
     # Profile-builder additions, applied best-effort AFTER the profile dir exists (a hiccup never 500s).
     mcp_servers: list[MCPServerCreate] = []
     keep_skills: list[str] = []  # skills to KEEP: non-empty = replace semantics (unlisted seeded ones disabled)
-    # The Desktop bot page's "Share keys & accounts" defaults (hermes_cli.profile_provision).
+    # The Desktop bot page's "Share keys & accounts" defaults (blackex_cli.profile_provision).
     mirror_credentials: bool = True
     share_auth: bool = True
-    # Installed async via `hermes -p <name> skills install` (skills_hub.SKILLS_DIR is import-time-bound,
-    # so HERMES_HOME can't redirect it); PIDs go back for the UI to poll.
+    # Installed async via `blackex -p <name> skills install` (skills_hub.SKILLS_DIR is import-time-bound,
+    # so BLACKEX_HOME can't redirect it); PIDs go back for the UI to poll.
     hub_skills: list[str] = []
 
 class ProfileRename(BaseModel):
@@ -555,7 +555,7 @@ class ProfileRename(BaseModel):
 
 class ProfileExport(BaseModel):
     extra_files: dict[str, str] = {}  # extra root-level files, filename → text
-    output: str = ""  # archive path; empty → a staging path under HERMES_HOME
+    output: str = ""  # archive path; empty → a staging path under BLACKEX_HOME
 
 class ProfileImport(BaseModel):
     archive: str  # profile .tar.gz on the backend's filesystem

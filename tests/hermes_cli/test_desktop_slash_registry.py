@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from hermes_cli.commands import desktop_surface_registry
+from blackex_cli.commands import desktop_surface_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 DUMP = ROOT / "apps" / "desktop" / "src" / "lib" / "desktop-slash-registry.json"

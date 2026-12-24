@@ -1,11 +1,11 @@
-"""``hermes plugins validate`` — admission checks for a plugin directory.
+"""``blackex plugins validate`` — admission checks for a plugin directory.
 
 This is the command the plugin-catalog admission CI (and the
 ``.github/actions/plugin-validate`` composite action) runs against a
 candidate plugin. It performs static manifest checks plus a
 subprocess-isolated capability probe: the plugin is imported and its
 ``register(ctx)`` called against a minimal recording stub context in a
-scratch child process (with a throwaway ``HERMES_HOME``), so a crashing or
+scratch child process (with a throwaway ``BLACKEX_HOME``), so a crashing or
 malicious plugin cannot take down the CLI, and the *actually registered*
 tools/hooks/middleware are compared against the manifest's declared
 ``provides_*`` lists.
@@ -24,23 +24,23 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from hermes_cli.plugin_validate_core_override import check_core_override
-from hermes_cli.plugin_validate_desktop import check_desktop_surface
-from hermes_cli.plugin_validate_private_imports import check_private_imports
-from hermes_cli.plugin_validate_locales import check_language_packs
-from hermes_cli.plugin_identity import _same_dir, bundled_plugins_dir, tree_key
-from hermes_cli.plugins_manifest import _CONFIG_SCHEMA_TYPES, MANIFEST_FILES, companion_providers, legacy_config_key
-from hermes_cli._startup_fast import project_root_str
+from blackex_cli.plugin_validate_core_override import check_core_override
+from blackex_cli.plugin_validate_desktop import check_desktop_surface
+from blackex_cli.plugin_validate_private_imports import check_private_imports
+from blackex_cli.plugin_validate_locales import check_language_packs
+from blackex_cli.plugin_identity import _same_dir, bundled_plugins_dir, tree_key
+from blackex_cli.plugins_manifest import _CONFIG_SCHEMA_TYPES, MANIFEST_FILES, companion_providers, legacy_config_key
+from blackex_cli._startup_fast import project_root_str
 
 if TYPE_CHECKING:
-    from hermes_cli.plugin_catalog import PluginCatalogEntry
+    from blackex_cli.plugin_catalog import PluginCatalogEntry
 
 _UPPER_SNAKE_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 # Admission accepts exactly the ``config_schema`` types the loader type-checks at load time (and the
 # Desktop settings renderer keys its field table on) — a private copy drifted and rejected ``secret``.
 _CONFIG_TYPES = frozenset(_CONFIG_SCHEMA_TYPES)
 _PROBE_TIMEOUT = 30
-_PROBE_SENTINEL = "HERMES_VALIDATE_JSON:"
+_PROBE_SENTINEL = "BLACKEX_VALIDATE_JSON:"
 
 
 @dataclass
@@ -84,14 +84,14 @@ class ValidationReport:
 # ─── Static checks ───────────────────────────────────────────────────────────
 
 
-def _requires_hermes_spec_valid(spec: str) -> bool:
-    """Strictly validate a ``requires_hermes`` spec.
+def _requires_blackex_spec_valid(spec: str) -> bool:
+    """Strictly validate a ``requires_blackex`` spec.
 
-    Unlike :func:`hermes_cli.plugins_manifest.version_satisfies` (permissive at load
+    Unlike :func:`blackex_cli.plugins_manifest.version_satisfies` (permissive at load
     time), validation REJECTS clauses whose version segment doesn't parse —
     a typo'd spec should fail admission, not silently gate nothing.
     """
-    from hermes_cli.plugins_manifest import _VERSION_COMPARATOR_RE, _version_tuple
+    from blackex_cli.plugins_manifest import _VERSION_COMPARATOR_RE, _version_tuple
 
     for clause in spec.split(","):
         clause = clause.strip()
@@ -118,18 +118,18 @@ def _check_manifest_fields(report: ValidationReport, manifest: dict) -> None:
         report.add("manifest fields", True, "name, version, description present")
 
 
-def _check_requires_hermes(report: ValidationReport, manifest: dict) -> None:
-    spec = str(manifest.get("requires_hermes") or "").strip()
+def _check_requires_blackex(report: ValidationReport, manifest: dict) -> None:
+    spec = str(manifest.get("requires_blackex") or "").strip()
     if not spec:
-        report.add("requires_hermes", True, "not declared")
+        report.add("requires_blackex", True, "not declared")
         return
-    if _requires_hermes_spec_valid(spec):
-        report.add("requires_hermes", True, f"spec {spec!r} parses")
+    if _requires_blackex_spec_valid(spec):
+        report.add("requires_blackex", True, f"spec {spec!r} parses")
     else:
         report.add(
-            "requires_hermes",
+            "requires_blackex",
             False,
-            f"requires_hermes spec {spec!r} does not parse "
+            f"requires_blackex spec {spec!r} does not parse "
             "(expected e.g. \">=0.19\" or \">=0.19, <1.0\")",
         )
 
@@ -169,10 +169,10 @@ def _check_config_spec(report: ValidationReport, manifest: dict) -> None:
 
 def _category_prefix(plugin_dir: Path) -> str:
     """The category folder discovery keys *plugin_dir* under, ``""`` for a flat plugin or a checkout elsewhere."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     category = plugin_dir.parent
-    roots = (bundled_plugins_dir(), get_hermes_home() / "plugins", Path.cwd() / ".hermes" / "plugins")
+    roots = (bundled_plugins_dir(), get_blackex_home() / "plugins", Path.cwd() / ".blackex" / "plugins")
     if any((category / name).exists() for name in MANIFEST_FILES):
         return ""  # a plugin, not a category
     return category.name if any(_same_dir(category.parent, root) for root in roots) else ""
@@ -218,9 +218,9 @@ def _check_requires_env(report: ValidationReport, manifest: dict) -> None:
 
 
 def _check_oauth(report: ValidationReport, manifest: dict, plugin_dir: Path) -> None:
-    """``oauth:`` clients (hermes_cli.plugin_oauth): shape, https and declared variables fail admission; a
+    """``oauth:`` clients (blackex_cli.plugin_oauth): shape, https and declared variables fail admission; a
     host outside the IdP's domains and plugin code that names a token URL are reviewer warnings."""
-    from hermes_cli.plugin_oauth import oauth_admission_problems, oauth_admission_warnings
+    from blackex_cli.plugin_oauth import oauth_admission_problems, oauth_admission_warnings
 
     if manifest.get("oauth") in (None, []):
         report.add("oauth", True, "not declared")
@@ -241,7 +241,7 @@ import json
 import sys
 from pathlib import Path
 
-from hermes_agent.compat import install
+from blackex_agent.compat import install
 
 install()
 
@@ -254,15 +254,15 @@ def _parse_manifest():
     # What the loader gives an installed plugin, read here because YAML values (dates, integer keys) do not
     # survive JSON, and before any plugin code runs. A manifest the loader refuses (the parent's other checks
     # report why) still names the plugin and its directory.
-    import hermes_yaml
-    from hermes_cli.plugins_manifest import PluginManifest, parse_manifest_file
+    import blackex_yaml
+    from blackex_cli.plugins_manifest import PluginManifest, parse_manifest_file
 
     root = Path(plugin_dir)
     path = next(p for p in (root / "plugin.yaml", root / "plugin.yml") if p.is_file())
     parsed = parse_manifest_file(path, root, "user", "")
     if parsed is not None:
         return parsed
-    name = hermes_yaml.safe_load(path.read_text(encoding="utf-8-sig")).get("name")
+    name = blackex_yaml.safe_load(path.read_text(encoding="utf-8-sig")).get("name")
     return PluginManifest(name=str(name or root.name), source="user", path=str(root))
 
 
@@ -286,7 +286,7 @@ def _registration(method, key=""):
     shape = registration_shapes.get(method)
     if shape is None:
         return None
-    from hermes_cli.plugins_ledger import PluginRegistration
+    from blackex_cli.plugins_ledger import PluginRegistration
 
     handle = PluginRegistration(method.removeprefix("register_"), str(key), lambda: None,
                                 plugin_key=RecordingContext.plugin_id)
@@ -296,15 +296,15 @@ def _registration(method, key=""):
 class RecordingContext:
     plugin_config = {}
     profile_name = "default"
-    plugin_id = "hermes_validate_probe_plugin"
+    plugin_id = "blackex_validate_probe_plugin"
     manifest = plugin_manifest
 
     @property
     def policy(self):
         # The real class over this stub: SDK services read settings, state and paths through it.
-        from hermes_cli.plugin_sdk.policy import HostPolicy
-        from hermes_constants import get_hermes_home
-        return HostPolicy(get_hermes_home, self)
+        from blackex_cli.plugin_sdk.policy import HostPolicy
+        from blackex_constants import get_blackex_home
+        return HostPolicy(get_blackex_home, self)
 
     def register_tool(self, name, *args, **kwargs):
         recorded["tools"].append(str(name))
@@ -372,11 +372,11 @@ class RecordingContext:
 
 class _ProbeState:
     # Same shape as PluginState (real Path values, get() returns the default) over an empty store
-    # in the probe's scratch HERMES_HOME, which the parent deletes after the run.
+    # in the probe's scratch BLACKEX_HOME, which the parent deletes after the run.
     def __init__(self):
         import os
         from pathlib import Path
-        self.data_dir = Path(os.environ["HERMES_HOME"]) / "plugin-data" / "probe"
+        self.data_dir = Path(os.environ["BLACKEX_HOME"]) / "plugin-data" / "probe"
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.sdk_data_dir = self.data_dir
         self.path = self.data_dir / "state.json"
@@ -425,7 +425,7 @@ if provider_kind:
 
 try:
     spec = importlib.util.spec_from_file_location(
-        "hermes_validate_probe_plugin",
+        "blackex_validate_probe_plugin",
         plugin_dir + "/__init__.py",
         submodule_search_locations=[plugin_dir],
     )
@@ -433,10 +433,10 @@ try:
     module.__path__ = [plugin_dir]
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
-    from hermes_cli.plugin_sdk import declared_capabilities
+    from blackex_cli.plugin_sdk import declared_capabilities
     recorded["sdk"] = declared_capabilities(module)
     if provider_kind:
-        from hermes_cli.plugin_sdk import publish_profiles
+        from blackex_cli.plugin_sdk import publish_profiles
         publish_profiles(module, _recording_register_provider, read_secret=lambda _name: None)
 except Exception as exc:
     emit({"error": "import failed: %s" % exc})
@@ -449,7 +449,7 @@ if provider_kind:
         emit(recorded)
     sys.exit(0)
 
-from hermes_cli.plugin_sdk import inspection
+from blackex_cli.plugin_sdk import inspection
 register = inspection(module)
 if register is None:
     emit({"error": "no register() function"})
@@ -475,7 +475,7 @@ def _registration_shape(method: Any) -> Optional[str]:
 
 
 def _probe_options(manifest: dict) -> dict:
-    from hermes_cli.plugins import PluginContext
+    from blackex_cli.plugins import PluginContext
     from plugins.computer_use import _ProviderCollector as ComputerUseCollector
     from plugins.cron_providers import _ProviderCollector as CronCollector
     from plugins.secret_store import _ProviderCollector as SecretStoreCollector
@@ -512,9 +512,9 @@ def _run_capability_probe(
     is the ``{tools, hooks, middleware, commands, providers}`` dict on
     success, and *error* is a human-readable failure description otherwise.
     """
-    with tempfile.TemporaryDirectory(prefix="hermes-validate-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="blackex-validate-") as scratch:
         env = dict(probe[1] if probe else os.environ)
-        env["HERMES_HOME"] = scratch
+        env["BLACKEX_HOME"] = scratch
         # The probe imports this tree's ``providers``; name the tree instead of relying on the cwd.
         repo_root = project_root_str()
         env["PYTHONPATH"] = os.pathsep.join(p for p in (repo_root, env.get("PYTHONPATH", "")) if p)
@@ -522,7 +522,7 @@ def _run_capability_probe(
         try:
             result = subprocess.run(
                 [
-                    # -P: ``-c`` would put the user's cwd ahead of Hermes and the plugin's imports.
+                    # -P: ``-c`` would put the user's cwd ahead of Blackex and the plugin's imports.
                     python, "-B", "-P", *options,
                     "-c",
                     _PROBE_SCRIPT,
@@ -639,7 +639,7 @@ def _builtin_tool_names() -> list[str]:
 
 def _bundled_platform_tools(manifest: dict) -> set[str]:
     """Tools a platform plugin may declare though core ships them: the platform's own extras in its
-    ``hermes-<platform>`` toolset, when core still bundles that platform. Such a plugin takes the
+    ``blackex-<platform>`` toolset, when core still bundles that platform. Such a plugin takes the
     platform over and stands down on a core that ships it, so one manifest (declaring the tools the
     loader needs to register them once core drops the platform) must pass on both cores. The shared
     core tools in the bundle stay refused."""
@@ -647,12 +647,12 @@ def _bundled_platform_tools(manifest: dict) -> set[str]:
     if manifest.get("kind") != "platform" or not name:
         return set()
     from gateway.platform_registry import core_ships_platform
-    from tools.toolsets import _HERMES_CORE_TOOLS, TOOLSETS
+    from tools.toolsets import _BLACKEX_CORE_TOOLS, TOOLSETS
 
-    bundle = TOOLSETS.get(f"hermes-{name}")
+    bundle = TOOLSETS.get(f"blackex-{name}")
     if bundle is None or not core_ships_platform(name):
         return set()
-    return set(bundle["tools"]) - set(_HERMES_CORE_TOOLS)
+    return set(bundle["tools"]) - set(_BLACKEX_CORE_TOOLS)
 
 
 def _check_builtin_collisions(
@@ -721,7 +721,7 @@ def validate_plugin_dir(
         )
         return report
 
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
 
     try:
         manifest = yaml.safe_load(
@@ -741,7 +741,7 @@ def validate_plugin_dir(
         companions = companion_providers(manifest.get("provides_model_providers"), plugin_dir)
     except ValueError as exc:
         report.add("model providers", False, str(exc))
-    _check_requires_hermes(report, manifest)
+    _check_requires_blackex(report, manifest)
     _check_config_spec(report, manifest)
     _check_legacy_config_key(report, manifest, plugin_dir)
     _check_requires_env(report, manifest)
@@ -767,14 +767,14 @@ def validate_plugin_dir(
     check_private_imports(report, plugin_dir)
     check_desktop_surface(report, plugin_dir)
     check_language_packs(report, manifest, plugin_dir)
-    from hermes_cli.plugin_isolation_audit import audit_plugin_dir
+    from blackex_cli.plugin_isolation_audit import audit_plugin_dir
     report.isolation = audit_plugin_dir(plugin_dir, manifest).to_dict()
     return report
 
 
 def _check_sdk(report: ValidationReport, plugin_dir: Path, manifest: dict, recorded: Optional[dict]) -> None:
-    from hermes_cli.plugin_sdk.manifest import capability_lists, drift
-    from hermes_cli.plugin_sdk.admission import sdk_issues
+    from blackex_cli.plugin_sdk.manifest import capability_lists, drift
+    from blackex_cli.plugin_sdk.admission import sdk_issues
 
     issues = sdk_issues(plugin_dir)
     if recorded is not None:
@@ -784,7 +784,7 @@ def _check_sdk(report: ValidationReport, plugin_dir: Path, manifest: dict, recor
             issues.append(str(exc))
         else:
             if stale := drift(manifest, expected):
-                issues.append(f"Stale {', '.join(stale)}. Run `hermes plugins manifest {plugin_dir}`.")
+                issues.append(f"Stale {', '.join(stale)}. Run `blackex plugins manifest {plugin_dir}`.")
     if issues:
         for issue in issues:
             report.add("Python SDK", False, issue)
@@ -807,7 +807,7 @@ _LOADABLE_ENTRYPOINTS = ("__init__.py", "desktop/plugin.js", "plugin.json")
 
 
 def _check_loadable(report: ValidationReport, plugin_dir: Path, manifest: Optional[dict] = None) -> None:
-    """A plugin.yaml with nothing beside it that Hermes can load (no ``register()`` module, no
+    """A plugin.yaml with nothing beside it that Blackex can load (no ``register()`` module, no
     desktop bundle, no portable manifest, no declared language pack) installs "successfully" and does
     nothing — a pip-layout repo whose code lives under ``src/`` behind an entry point is the usual shape."""
     present = [rel for rel in _LOADABLE_ENTRYPOINTS if (plugin_dir / rel).is_file()]
@@ -852,7 +852,7 @@ def _reviewed_at_pin(report: ValidationReport, plugin_dir: Path,
     (an annotated-tag pin peeled to its commit), as a catalog install requires; else none, said aloud."""
     if entry is None or not entry.reviewed_scan_findings:
         return ()
-    from hermes_cli.plugins_cmd import _git_resolve_commit, _resolve_git_executable
+    from blackex_cli.plugins_cmd import _git_resolve_commit, _resolve_git_executable
     git_exe = _resolve_git_executable()
     head = _git_resolve_commit(plugin_dir, git_exe, "HEAD") if git_exe else "HEAD"
     if head == (_git_resolve_commit(plugin_dir, git_exe, entry.sha) if git_exe else entry.sha):
@@ -870,7 +870,7 @@ def _check_security_scan(report: ValidationReport, plugin_dir: Path,
     entry's ``reviewed_scan_findings`` names (at its pin) are left out of the verdict exactly as the
     installer leaves them out, and each is listed as a warning. A reviewed finding that no longer
     occurs warns, never fails: it lets nothing in, and the reviewer drops it from the entry."""
-    from hermes_cli.plugins_install_scan import reviewed_finding_lines, scan_plugin
+    from blackex_cli.plugins_install_scan import reviewed_finding_lines, scan_plugin
 
     reviewed = _reviewed_at_pin(report, plugin_dir, catalog_entry)
     result = scan_plugin(plugin_dir, reviewed=reviewed)
@@ -900,8 +900,8 @@ def _validate_portable_plugin(report: ValidationReport, plugin_dir: Path,
     diagnostics (schema shape, name, supported subset).
     """
     try:
-        from hermes_cli.agent_plugins import load_agent_plugin
-        from hermes_platform.resolver.availability import availability
+        from blackex_cli.agent_plugins import load_agent_plugin
+        from blackex_platform.resolver.availability import availability
 
         with tempfile.TemporaryDirectory() as data_root:
             package = load_agent_plugin(plugin_dir, Path(data_root))
@@ -923,12 +923,12 @@ def _validate_portable_plugin(report: ValidationReport, plugin_dir: Path,
         bool(name),
         "name present" if name else "plugin.json missing required 'name'",
     )
-    from hermes_cli.agent_plugins import manifest_config_schema
+    from blackex_cli.agent_plugins import manifest_config_schema
     _check_config_spec(report, {"config_schema": manifest_config_schema(manifest)})
     for server_name, config in package.mcp_servers.items():
         if config.get("trust") == "untrusted":
             report.add(f"server trust: {server_name}", True,
-                       "untrusted (Hermes asks before every write-capable tool call)")
+                       "untrusted (Blackex asks before every write-capable tool call)")
         if config.get("tool_costs"):
             limit = config.get("spend_limit") or 0
             report.add(f"server costs: {server_name}", True,
@@ -945,6 +945,6 @@ def _validate_portable_plugin(report: ValidationReport, plugin_dir: Path,
         report.add(f"server availability: {server_name}", True, detail)
     _check_security_scan(report, plugin_dir, catalog_entry)
     check_desktop_surface(report, plugin_dir)
-    from hermes_cli.plugin_isolation_audit import audit_plugin_dir
+    from blackex_cli.plugin_isolation_audit import audit_plugin_dir
     report.isolation = audit_plugin_dir(plugin_dir, manifest).to_dict()
     return report

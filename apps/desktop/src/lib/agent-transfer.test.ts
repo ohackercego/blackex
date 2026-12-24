@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { HermesApiRequest } from '@/global'
+import type { BlackexApiRequest } from '@/global'
 
 import {
   base64Bytes,
@@ -14,7 +14,7 @@ import {
 } from './agent-transfer'
 import { b64, fakeBackends, instant, SOURCE, TARGET } from './agent-transfer.test-util'
 
-vi.mock('@/lib/hermes-cloud-agents', () => ({ connectCloudAgent: async () => 'saved', transferRequest: vi.fn() }))
+vi.mock('@/lib/blackex-cloud-agents', () => ({ connectCloudAgent: async () => 'saved', transferRequest: vi.fn() }))
 vi.mock('@/api/client', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   ambientOwnerConnectionId: vi.fn(() => undefined)
@@ -47,7 +47,7 @@ describe('transferAgent', () => {
 
     const reads = calls.filter(c => c.req.path.startsWith('/api/ops/backup/chunk'))
     expect(reads.every(c => c.owner === SOURCE)).toBe(true)
-    expect(reads[0].req.path).toContain(`archive=${encodeURIComponent('/home/u/.hermes/backups/b.zip')}`)
+    expect(reads[0].req.path).toContain(`archive=${encodeURIComponent('/home/u/.blackex/backups/b.zip')}`)
     expect(reads[0].req.path).toContain(`length=${CHUNK_BYTES}`)
 
     // Each source chunk goes to the target as the same base64 string, interleaved read → write.
@@ -76,7 +76,7 @@ describe('transferAgent', () => {
   it('refuses a truncated archive instead of restoring it', async () => {
     const { calls, request } = fakeBackends(new Uint8Array([1, 2, 3]))
 
-    const truncated: TransferRequestFn = async <T>(owner: TransferEndpoint, req: HermesApiRequest) =>
+    const truncated: TransferRequestFn = async <T>(owner: TransferEndpoint, req: BlackexApiRequest) =>
       req.path.startsWith('/api/ops/backup/chunk')
         ? ({ data: b64(new Uint8Array([1])), done: true, offset: 0, size: 2 } as T)
         : request<T>(owner, req)
@@ -95,7 +95,7 @@ describe('transferAgent', () => {
       { chunk: 100 }
     )
 
-    const request: TransferRequestFn = async <T>(owner: TransferEndpoint, req: HermesApiRequest) => {
+    const request: TransferRequestFn = async <T>(owner: TransferEndpoint, req: BlackexApiRequest) => {
       const response = await backend.request<T>(owner, req)
 
       if (req.path === '/api/ops/transfer/chunk') {
@@ -117,7 +117,7 @@ describe('runBackup', () => {
   it('rejects a backup response without a path before polling', async () => {
     const calls: string[] = []
 
-    const request: TransferRequestFn = async <T>(_owner: TransferEndpoint, req: HermesApiRequest) => {
+    const request: TransferRequestFn = async <T>(_owner: TransferEndpoint, req: BlackexApiRequest) => {
       calls.push(req.path)
 
       return { name: 'backup' } as T
@@ -146,7 +146,7 @@ describe('failureText', () => {
       '',
       '  Warnings (1 files skipped):',
       '  memories/MEMORY.md: [Errno 13] Permission denied',
-      'Running in Docker: start the gateway with hermes gateway run',
+      'Running in Docker: start the gateway with blackex gateway run',
       'Import incomplete: 1 file(s) were not restored (see Warnings above). Fix the cause and re-run the import.'
     ]
 
@@ -161,7 +161,7 @@ describe('failureText', () => {
       "  _external/.honcho/config.json: left out because no memory provider installed when this import started declares this path",
       '',
       "Import incomplete: 2 file(s) were not restored (see Warnings above). This import installed memory provider plugin 'honcho'; running the same import again may restore 1 of them.",
-      '  hermes -p default import --force --keep-host -- /cloud/backups/transfer-upload.zip',
+      '  blackex -p default import --force --keep-host -- /cloud/backups/transfer-upload.zip',
       'Fix the cause for the other 1, then run the same import again; it may restore the 1 left out for now.'
     ]
 

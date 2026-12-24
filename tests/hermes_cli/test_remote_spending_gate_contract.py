@@ -1,13 +1,13 @@
 """Tests for the Remote-Spending gate denial contract (NAS PR #481).
 
 Behavior contracts: the HTTP→exception mapping in
-``hermes_cli.nous_billing._raise_for_error``: error code, actor, recovery, retry,
+``blackex_cli.nous_billing._raise_for_error``: error code, actor, recovery, retry,
 not specific copy.
 """
 
 import pytest
 
-from hermes_cli.nous_billing import (
+from blackex_cli.nous_billing import (
     BillingError,
     BillingRateLimited,
     BillingRemoteSpendingRevoked,
@@ -23,7 +23,7 @@ def _raise(status, payload, headers=None):
     return ei.value
 
 
-# ── exception mapping (hermes_cli.nous_billing) ──────────────────────
+# ── exception mapping (blackex_cli.nous_billing) ──────────────────────
 
 
 def test_403_remote_spending_revoked_maps_to_typed_exc_with_actor():

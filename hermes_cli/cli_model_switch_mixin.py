@@ -1,11 +1,11 @@
 """Model picker, /model switch application, runtime snapshot/restore, and codex runtime handling for the interactive CLI
 
-Mixin split out of ``cli.py``; bound onto ``HermesCLI`` via the MRO. cli.py-internal
+Mixin split out of ``cli.py``; bound onto ``BlackexCLI`` via the MRO. cli.py-internal
 symbols are imported LAZILY inside each method (``from cli import ...``) — the mixin
 never imports ``cli`` at module load time (import cycle).
 
 Tests drive the switch paths with bare stubs lacking most mixin methods, so shared steps are
-module-level functions taking ``cli`` and siblings are called as ``HermesCLI.<name>(self, ...)``.
+module-level functions taking ``cli`` and siblings are called as ``BlackexCLI.<name>(self, ...)``.
 """
 
 from __future__ import annotations
@@ -18,8 +18,8 @@ import threading
 from rich.markup import escape as _escape
 from agent.i18n import t
 from utils import base_url_host_matches
-from hermes_cli.cli_agent_setup_mixin import _retire_agent
-from hermes_cli.runtime_provider_missing_key import switch_probe_key
+from blackex_cli.cli_agent_setup_mixin import _retire_agent
+from blackex_cli.runtime_provider_missing_key import switch_probe_key
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ def _rollback_model_switch(cli, snapshot, previous_agent) -> None:
     """Restore the route and discard only a stand-in created by this failed switch."""
     if previous_agent is None and cli.agent is not None:
         import cli as cli_module
-        from hermes_cli.gateway_tools import bind_session
+        from blackex_cli.gateway_tools import bind_session
         discarded = cli.agent
         _retire_agent(cli)
         if cli_module._active_agent_ref is discarded:
@@ -64,7 +64,7 @@ def _resolve_cli_reasoning(cli) -> None:
     the launch model's effort and 400s (#112921, #96012). ``agent.switch_model`` re-resolves its own
     copy for the live-agent path."""
     from cli import CLI_CONFIG
-    from hermes_constants import resolve_reasoning_config
+    from blackex_constants import resolve_reasoning_config
     # getattr: tests drive /new unbound on a SimpleNamespace without ``model`` (blank -> config default).
     cli.reasoning_config = resolve_reasoning_config(CLI_CONFIG, getattr(cli, "model", None) or "")
     cli._reasoning_user_set = False
@@ -98,7 +98,7 @@ def stored_session_route(session_meta, *, current_model, current_provider):
     provider_changed = bool(provider) and provider != current_provider
     if stored_model == current_model and not provider_changed:
         return None
-    from hermes_cli.runtime_provider import is_foreign_provider_endpoint
+    from blackex_cli.runtime_provider import is_foreign_provider_endpoint
     if is_foreign_provider_endpoint(provider, base_url):
         # The endpoint and its wire belong to the provider this chat left; resolve the stored one's own.
         base_url = api_mode = None
@@ -106,10 +106,10 @@ def stored_session_route(session_meta, *, current_model, current_provider):
     # pick the wire per model (OpenCode Zen/Go, Nous, plugin profiles) re-derive both from the stored model, or a
     # resumed opencode-go session keeps a MiniMax-era anthropic_messages route for a chat_completions
     # model (#96066) — the CLI/oneshot twin of tui_gateway's _rederive_per_model_route.
-    from hermes_cli.model_switch import model_derived_api_mode
+    from blackex_cli.model_switch import model_derived_api_mode
     derived = model_derived_api_mode(provider or "", stored_model)
     if derived is not None:
-        from hermes_cli.models import normalize_opencode_base_url
+        from blackex_cli.models import normalize_opencode_base_url
         api_mode = derived
         base_url = normalize_opencode_base_url(provider, api_mode, base_url) or None
     return stored_model, provider, base_url, api_mode, provider_changed
@@ -118,7 +118,7 @@ def stored_session_route(session_meta, *, current_model, current_provider):
 def _main_slot_serves(model) -> bool:
     """An empty provider means the row ran on the profile's route; it is lost only once that route
     targets another model (#132648)."""
-    from hermes_cli.runtime_provider import _get_model_config
+    from blackex_cli.runtime_provider import _get_model_config
     return str(_get_model_config().get("default") or "").strip() == str(model or "").strip()
 
 
@@ -130,13 +130,13 @@ def _heal_bare_custom_provider(provider, *, base_url, model):
     if not str(provider or "").strip():
         if _main_slot_serves(model):
             return None
-        from hermes_cli.runtime_provider_custom import empty_provider_identity
+        from blackex_cli.runtime_provider_custom import empty_provider_identity
         return empty_provider_identity(base_url, model)
     try:
         # Heal bare "custom" persisted by older builds / gateway turns: it's the resolved billing class, not
         # a routable identity. (Stricter than the TUI gateway's recovery, which keeps bare "custom" when a
         # base_url exists — the CLI's resolve path would hard-fail on it, #14676.)
-        from hermes_cli.runtime_provider import canonical_custom_identity
+        from blackex_cli.runtime_provider import canonical_custom_identity
         return canonical_custom_identity(base_url=base_url or None, model=model or None) or None
     except Exception:
         return None
@@ -148,7 +148,7 @@ def _merge_preflight_warning(cli, result, custom_providers) -> None:
     if cli.agent is None:
         return
     try:
-        from hermes_cli.context_switch_guard import merge_preflight_compression_warning
+        from blackex_cli.context_switch_guard import merge_preflight_compression_warning
         # Prefer the fresh inventory list (same source as switch_model / TUI); fall back
         # to the agent-init snapshot.
         merge_preflight_compression_warning(
@@ -171,7 +171,7 @@ def _print_switch_summary(cli, result, old_model, *, one_turn: bool, strict_cont
     context-resolution errors propagate; the picker path swallows them.
     """
     from cli import _cprint
-    from hermes_cli.model_switch import format_model_for_display, resolve_display_context_length
+    from blackex_cli.model_switch import format_model_for_display, resolve_display_context_length
     _display_old = format_model_for_display(old_model)
     _display_new = format_model_for_display(result.new_model)
     cli._pending_model_switch_note = (
@@ -183,7 +183,7 @@ def _print_switch_summary(cli, result, old_model, *, one_turn: bool, strict_cont
     _cprint(f"    {t('gateway.model.provider_label', provider=result.provider_label or result.target_provider)}")
     if result.target_provider == "moa":
         # The preset name hides who pays: the aggregator runs every tool-loop step (#112359).
-        from hermes_cli.moa_config import normalize_moa_config
+        from blackex_cli.moa_config import normalize_moa_config
         moa_cfg = cli.config.get("moa") if isinstance(cli.config, dict) else {}
         agg = normalize_moa_config(moa_cfg)["presets"].get(result.new_model, {}).get("aggregator") or {}
         if agg:
@@ -226,7 +226,7 @@ def _print_switch_summary(cli, result, old_model, *, one_turn: bool, strict_cont
 def _switch_model_from(
     cli, raw_input, *, is_global, explicit_provider, user_providers, custom_providers):
     """``switch_model`` seeded with this CLI's live route."""
-    from hermes_cli.model_switch import switch_model
+    from blackex_cli.model_switch import switch_model
     return switch_model(
         raw_input=raw_input, current_provider=cli.provider or "", current_model=cli.model or "",
         current_base_url=cli.base_url or "", current_api_key=cli.api_key or "", is_global=is_global,
@@ -253,7 +253,7 @@ def _one_turn_selection_context(cli):
     A live compressor measurement wins. Otherwise refresh ``session.stats``, then the session row's
     persisted usage anchor (a resume, before this process has run a turn).
     """
-    from hermes_cli.model_selection_guards import SelectionContext, selection_context_for_agent
+    from blackex_cli.model_selection_guards import SelectionContext, selection_context_for_agent
     agent = getattr(cli, "agent", None)
     if agent is not None and hasattr(agent, "_refresh_stats"):
         agent._refresh_stats()
@@ -302,7 +302,7 @@ _MODEL_USAGE_COL = 36
 def _configured_default_route() -> tuple[str, str]:
     """``(model, provider)`` config.yaml names NOW (``/model reset``'s target). A fresh read, not the
     startup snapshot: the dashboard or another surface may have changed the default since launch."""
-    from hermes_cli.config import load_config_readonly
+    from blackex_cli.config import load_config_readonly
     model_cfg = (load_config_readonly() or {}).get("model")
     if not isinstance(model_cfg, dict):
         return (model_cfg.strip() if isinstance(model_cfg, str) else ""), ""
@@ -315,8 +315,8 @@ def _picker_reasoning_rows(result=None) -> list[tuple[str, str]]:
     """``(value, label)`` rows for the picker's effort step: the canonical ladder, the off state,
     then a keep-current row (empty value = leave the effort alone). ``persistent`` rides only for a
     pick (``result``, a ``ModelSwitchResult``) whose route runs GPT-6.3 Astra Persistent."""
-    from hermes_constants import VALID_REASONING_EFFORTS
-    from hermes_cli.reasoning_persistent import filter_persistent
+    from blackex_constants import VALID_REASONING_EFFORTS
+    from blackex_cli.reasoning_persistent import filter_persistent
     levels = filter_persistent(
         VALID_REASONING_EFFORTS, getattr(result, "target_provider", None), getattr(result, "new_model", None),
         getattr(result, "base_url", None), getattr(result, "api_mode", None))
@@ -345,7 +345,7 @@ def _apply_reasoning_after_switch(cli, effort: str, *, persist_global: bool, one
     parsed = _parse_reasoning_config(effort)
     if parsed is None:
         return
-    from hermes_cli.reasoning_persistent import persistent_rejection
+    from blackex_cli.reasoning_persistent import persistent_rejection
     agent = getattr(cli, "agent", None)
     refusal = persistent_rejection(
         effort, getattr(cli, "provider", None), getattr(cli, "model", None),
@@ -355,7 +355,7 @@ def _apply_reasoning_after_switch(cli, effort: str, *, persist_global: bool, one
         return
     cli.reasoning_config = parsed
     if one_turn:
-        from hermes_cli.gateway_agent import GatewayAgent
+        from blackex_cli.gateway_agent import GatewayAgent
         pending = getattr(cli, "_pending_one_turn_model_restore", None)
         if isinstance(pending, dict):
             pending["one_turn_reasoning"] = effort  # the agent chat rebuilds carries it too
@@ -386,8 +386,8 @@ def _commit_model_switch(
     ``picker``: tolerate context-resolution errors and label the config write "(--global)"; the
     typed path additionally records the one-turn restore snapshot. ``reasoning_effort`` (from
     ``--reasoning`` or the picker's effort step) is applied after the swap."""
-    from cli import HermesCLI, _cprint
-    from hermes_cli.config_backend import ConfigIgnoredError, user_config_ignored
+    from cli import BlackexCLI, _cprint
+    from blackex_cli.config_backend import ConfigIgnoredError, user_config_ignored
     if persist_global and user_config_ignored():  # the switch holds for this session only
         _cprint(f"    {ConfigIgnoredError()}")
         persist_global = False
@@ -412,7 +412,7 @@ def _commit_model_switch(
         return
     # A TUI slash worker replays /model on its shadow CLI; the tui_gateway mirror counts the real switch.
     if not getattr(cli, "is_slash_worker", False):
-        from hermes_cli.observability.shared_metrics_events import record_model_switch
+        from blackex_cli.observability.shared_metrics_events import record_model_switch
         record_model_switch(
             from_provider=old_provider, to_provider=result.target_provider, surface="cli", from_model=old_model,
             session_id=getattr(getattr(cli, "agent", None), "session_id", None) or getattr(cli, "session_id", None))
@@ -425,7 +425,7 @@ def _commit_model_switch(
         _apply_reasoning_after_switch(cli, reasoning_effort, persist_global=persist_global and not one_turn,
                                       one_turn=one_turn)
     if persist_global:
-        from hermes_cli.model_switch import persist_model_selection
+        from blackex_cli.model_switch import persist_model_selection
         persist_model_selection(result)
         _cprint(f"    {t('cli.model.saved_global' if picker else 'cli.model.saved')}")
     elif one_turn:
@@ -435,15 +435,15 @@ def _commit_model_switch(
     # The row records what THIS session runs even on --global (else a later resume restores the
     # stale creation-time model); --once is restored after one turn and never touches the row.
     if not one_turn:
-        HermesCLI._persist_model_switch_to_session(cli, result)
+        BlackexCLI._persist_model_switch_to_session(cli, result)
 
 
 def _show_model_picker(cli, ctx, force_refresh: bool) -> None:
     """``/model`` with no args: open the picker, or print usage when nothing is authed."""
     from cli import _cprint
-    from hermes_cli.inventory import build_models_payload
-    from hermes_cli.model_catalog import revalidate_if_stale
-    from hermes_cli.providers import get_label
+    from blackex_cli.inventory import build_models_payload
+    from blackex_cli.model_catalog import revalidate_if_stale
+    from blackex_cli.providers import get_label
     try:
         if ctx is None:
             raise RuntimeError("inventory context unavailable")
@@ -512,7 +512,7 @@ class CLIModelSwitchMixin:
             return changed
 
         try:
-            from hermes_cli.model_normalize import (
+            from blackex_cli.model_normalize import (
                 _AGGREGATOR_PROVIDERS, normalize_model_for_provider)
             if resolved_provider not in _AGGREGATOR_PROVIDERS:
                 _adopt(
@@ -529,15 +529,15 @@ class CLIModelSwitchMixin:
             logger.debug("normalize_model_id(%s) failed", resolved_provider, exc_info=True)
             native_id = None
         if native_id is not None:  # a profile-owned id space also re-derives the wire for the new id
-            from hermes_cli.model_switch import model_derived_api_mode
+            from blackex_cli.model_switch import model_derived_api_mode
             return _adopt_with_mode(
                 lambda m: native_id,
                 lambda m: model_derived_api_mode(resolved_provider, m, self.api_key or "") or self.api_mode,
                 lambda new: t("cli.model.normalized_model", old=current_model, new=new, provider=resolved_provider))
 
-        from hermes_cli.models import opencode_provider_family
+        from blackex_cli.models import opencode_provider_family
         if opencode_provider_family(resolved_provider) is not None:
-            from hermes_cli.models import normalize_opencode_model_id, opencode_model_api_mode
+            from blackex_cli.models import normalize_opencode_model_id, opencode_model_api_mode
             return _adopt_with_mode(
                 lambda m: normalize_opencode_model_id(resolved_provider, m),
                 lambda m: opencode_model_api_mode(resolved_provider, m),
@@ -558,7 +558,7 @@ class CLIModelSwitchMixin:
 
         # 2. Replace untouched default with a Codex model
         if self._model_is_default:
-            from hermes_cli.codex_models import DEFAULT_CODEX_MODELS, get_codex_model_ids
+            from blackex_cli.codex_models import DEFAULT_CODEX_MODELS, get_codex_model_ids
 
             fallback_model = DEFAULT_CODEX_MODELS[0]
             try:
@@ -626,7 +626,7 @@ class CLIModelSwitchMixin:
         if route is None:
             return
         stored_model, stored_provider, stored_base_url, stored_api_mode, provider_changed = route
-        from hermes_cli.local_runtime.endpoint import LLAMACPP_ALIASES
+        from blackex_cli.local_runtime.endpoint import LLAMACPP_ALIASES
         managed = str(stored_provider or "").strip().lower() in LLAMACPP_ALIASES
         self.model = stored_model
         if stored_provider:
@@ -643,7 +643,7 @@ class CLIModelSwitchMixin:
             self._explicit_api_key = None
             self._explicit_base_url = None
             try:
-                from hermes_cli.runtime_provider import resolve_runtime_provider
+                from blackex_cli.runtime_provider import resolve_runtime_provider
                 resolved = resolve_runtime_provider(requested=stored_provider, target_model=self.model or None)
                 if resolved.get("api_key"):
                     self.api_key = resolved["api_key"]
@@ -666,7 +666,7 @@ class CLIModelSwitchMixin:
             self._explicit_api_key = None
             self._explicit_base_url = stored_base_url
             try:
-                from hermes_cli.runtime_provider import resolve_runtime_provider
+                from blackex_cli.runtime_provider import resolve_runtime_provider
                 resolved = resolve_runtime_provider(requested=stored_provider, target_model=self.model or None)
                 if resolved.get("api_key"):
                     self.api_key = resolved["api_key"]
@@ -718,7 +718,7 @@ class CLIModelSwitchMixin:
         if not getattr(result, "success", False):
             return True
         try:
-            from hermes_cli.model_selection_guards import (
+            from blackex_cli.model_selection_guards import (
                 combined_selection_warning, selection_context_for_agent)
             primed = getattr(self, "_one_turn_selection_context", None)
             warning = combined_selection_warning(
@@ -741,7 +741,7 @@ class CLIModelSwitchMixin:
         large context; Ink/Desktop/ACP show the same ``confirm_message``): ask in the same prompt as
         ``_confirm_expensive_model_switch``. Only a yes re-sends with the owner's token. The identical
         warning the user just confirmed for this switch is not asked twice."""
-        from hermes_cli.gateway_mutations import confirmation_title
+        from blackex_cli.gateway_mutations import confirmation_title
         message = refusal.get("confirm_message") or ""
         confirmed, self._confirmed_switch_warning = getattr(self, "_confirmed_switch_warning", None), None
         if message and message == confirmed:
@@ -789,7 +789,7 @@ class CLIModelSwitchMixin:
         agent = getattr(self, "agent", None)
         if agent is None:
             return
-        from hermes_cli.gateway_agent import GatewayAgent
+        from blackex_cli.gateway_agent import GatewayAgent
         # A gateway agent's one-turn level only rode the admission: put it back locally, write nothing.
         restore_reasoning = (agent.restore_reasoning if isinstance(agent, GatewayAgent)
                              else lambda config: setattr(agent, "reasoning_config", config))
@@ -916,7 +916,7 @@ class CLIModelSwitchMixin:
             _rollback_model_switch(self, snapshot, previous_agent)
             if str(exc) == "launch_credentials_unavailable":
                 # No model switch can fix a chat whose launch key changed; say what does.
-                from hermes_cli.cli_chat_error_copy import refusal_text
+                from blackex_cli.cli_chat_error_copy import refusal_text
                 _cprint(f"  {refusal_text(exc)}")
                 return False
             _cprint(f"  {t('cli.model.switch_failed', model=result.new_model, error=exc, old_model=old_model)}")
@@ -951,18 +951,18 @@ class CLIModelSwitchMixin:
                 self._close_model_picker()
                 return
             provider_data = providers[selected]
-            # Curated list (same as `hermes model` / gateway pickers); live catalog only when
+            # Curated list (same as `blackex model` / gateway pickers); live catalog only when
             # it is empty (user-defined endpoints, per-resource providers such as azure-foundry).
             # Disk-cached like the gateway pickers: the live probe can walk several api-version
             # fallbacks with a 6 s timeout each, which must not block the REPL on every select.
             model_list = provider_data.get("models", [])
             if not model_list:
                 try:
-                    from hermes_cli.models import cached_provider_model_ids
+                    from blackex_cli.models import cached_provider_model_ids
                     model_list = cached_provider_model_ids(provider_data["slug"]) or model_list
                 except Exception:
                     pass
-            from hermes_cli.models_validate import offered_model_ids
+            from blackex_cli.models_validate import offered_model_ids
             model_list = offered_model_ids(
                 model_list, provider_data.get("slug"), provider_data.get("api_url"))
             state.update(
@@ -1045,8 +1045,8 @@ class CLIModelSwitchMixin:
         Switches are session-scoped unless ``model.persist_switch_by_default`` or ``--global``.
         """
         from cli import _cprint
-        from hermes_cli.codex_runtime_switch import runtime_flag_args
-        from hermes_cli.model_switch import parse_model_switch_args, resolve_persist_behavior
+        from blackex_cli.codex_runtime_switch import runtime_flag_args
+        from blackex_cli.model_switch import parse_model_switch_args, resolve_persist_behavior
 
         parts = cmd_original.split(None, 1)  # split off '/model'
         if (runtime_args := runtime_flag_args(parts[1] if len(parts) > 1 else "")) is not None:
@@ -1076,14 +1076,14 @@ class CLIModelSwitchMixin:
         # --refresh: wipe the picker cache so every authed provider's /v1/models and the manifest are re-fetched.
         if request.force_refresh:
             try:
-                from hermes_cli.model_catalog import refresh_catalogs
+                from blackex_cli.model_catalog import refresh_catalogs
                 refresh_catalogs()
                 _cprint(f"  {t('cli.model.cleared_picker_cache')}")
             except Exception:
                 pass
 
         # Live session state is overlaid truthy-only so empty self.* attrs don't clobber config.
-        from hermes_cli.inventory import load_picker_context
+        from blackex_cli.inventory import load_picker_context
         try:
             ctx = load_picker_context().with_overrides(
                 current_provider=self.provider or "", current_model=self.model or "",
@@ -1131,12 +1131,12 @@ class CLIModelSwitchMixin:
 
         Usage:
             /model --runtime                     — show current state
-            /model --runtime auto                — Hermes default (chat_completions)
+            /model --runtime auto                — Blackex default (chat_completions)
             /model --runtime codex_app_server    — hand turns to codex subprocess
             /model --runtime on / off            — synonyms for the above
         """
         from cli import _cprint
-        from hermes_cli import codex_runtime_switch as crs
+        from blackex_cli import codex_runtime_switch as crs
 
         parts = cmd_original.split(None, 1)
         new_value, errors = crs.parse_args(parts[1].strip() if len(parts) > 1 else "")
@@ -1145,7 +1145,7 @@ class CLIModelSwitchMixin:
                 _cprint(f"❌ {err}")
             return
         try:
-            from hermes_cli.config import load_config, save_config
+            from blackex_cli.config import load_config, save_config
         except Exception as exc:
             _cprint(t("cli.model.could_not_load_config", error=exc))
             return
@@ -1164,7 +1164,7 @@ class CLIModelSwitchMixin:
         if not text or has_images or not _looks_like_slash_command(text):
             return False
         try:
-            from hermes_cli.commands import resolve_command
+            from blackex_cli.commands import resolve_command
             cmd = resolve_command(text.split(None, 1)[0].lower().lstrip('/'))
             return bool(cmd and cmd.name == "model")
         except Exception:
@@ -1174,7 +1174,7 @@ class CLIModelSwitchMixin:
         """/moa one-shot: run one prompt through the default MoA preset, then restore the prior
         model (a session-long MoA switch goes through the picker's virtual MoA provider)."""
         from cli import _cprint, _slash_args
-        from hermes_cli.moa_config import moa_usage, normalize_moa_config
+        from blackex_cli.moa_config import moa_usage, normalize_moa_config
 
         payload = _slash_args(cmd_original)
         if not payload:

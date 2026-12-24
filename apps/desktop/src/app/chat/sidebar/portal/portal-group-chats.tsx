@@ -1,4 +1,4 @@
-import { host, useValue } from '@hermes/plugin-sdk'
+import { host, useValue } from '@blackex/plugin-sdk'
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -23,23 +23,23 @@ import { RowButton } from '@/components/ui/row-button'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { MessageSquarePlus, MoreHorizontal, Plus } from '@/lib/icons'
-import { botOnConnection } from '@/plugins/hermes-bots/canonical-group-capabilities'
-import { useCanonicalGroupLabels } from '@/plugins/hermes-bots/canonical-group-labels'
+import { botOnConnection } from '@/plugins/blackex-bots/canonical-group-capabilities'
+import { useCanonicalGroupLabels } from '@/plugins/blackex-bots/canonical-group-labels'
 import {
   $disbandedGatewayRooms,
   bindGatewayGroupRoom,
   disbandGatewayGroupRoom,
   type GatewayGroupRoom,
   useGatewayGroupRoomRead
-} from '@/plugins/hermes-bots/canonical-group-registry'
-import { CanonicalGroupRow } from '@/plugins/hermes-bots/canonical-group-row'
-import { CreateGroupChatDialog } from '@/plugins/hermes-bots/create-dialog'
-import { $botMeta, $lastRoster } from '@/plugins/hermes-bots/data'
-import { $groupChats, $groupChatWorkspace } from '@/plugins/hermes-bots/group-chat'
-import { disbandGroupChat, openGroupChat } from '@/plugins/hermes-bots/group-chat-view'
-import { groupChatMemberBots, groupChatNames } from '@/plugins/hermes-bots/group-membership'
-import { useBots } from '@/plugins/hermes-bots/i18n'
-import type { RosterRow } from '@/plugins/hermes-bots/types'
+} from '@/plugins/blackex-bots/canonical-group-registry'
+import { CanonicalGroupRow } from '@/plugins/blackex-bots/canonical-group-row'
+import { CreateGroupChatDialog } from '@/plugins/blackex-bots/create-dialog'
+import { $botMeta, $lastRoster } from '@/plugins/blackex-bots/data'
+import { $groupChats, $groupChatWorkspace } from '@/plugins/blackex-bots/group-chat'
+import { disbandGroupChat, openGroupChat } from '@/plugins/blackex-bots/group-chat-view'
+import { groupChatMemberBots, groupChatNames } from '@/plugins/blackex-bots/group-membership'
+import { useBots } from '@/plugins/blackex-bots/i18n'
+import type { RosterRow } from '@/plugins/blackex-bots/types'
 import { $portalGroupChatsSectionOpen } from '@/store/agent-sidebar-preferences'
 import { confirm } from '@/store/confirm'
 import { $activeGatewayProfile } from '@/store/profile'

@@ -22,8 +22,8 @@ from agent.usage_anchor import capture_usage_anchor, set_usage_anchor
 from agent.usage_pricing import (
     CanonicalUsage, CostResult, estimate_usage_cost, normalize_usage, with_served_service_tier,
 )
-from hermes_cli.config_backend import ConfigBackendUnavailable
-from hermes_constants import PARTIAL_STREAM_STUB_ID
+from blackex_cli.config_backend import ConfigBackendUnavailable
+from blackex_constants import PARTIAL_STREAM_STUB_ID
 
 logger = logging.getLogger("agent.conversation_loop")
 _USAGE_ALREADY_SETTLED_SENTINEL = object()

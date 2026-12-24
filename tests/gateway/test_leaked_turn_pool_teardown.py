@@ -14,8 +14,8 @@ from tests._fixtures.turn_pool_teardown import LeakedTurnPoolWedgedWarning, _shu
 
 def test_teardown_shuts_a_runner_pool_and_leaves_a_singleton_pool_usable():
     before = set(threading.enumerate())
-    runner = _UnboundedThreadExecutor(thread_name_prefix="hermes-gateway")
-    singleton = _UnboundedThreadExecutor(thread_name_prefix="hermes-api-turn")
+    runner = _UnboundedThreadExecutor(thread_name_prefix="blackex-gateway")
+    singleton = _UnboundedThreadExecutor(thread_name_prefix="blackex-api-turn")
     try:
         assert runner.submit(lambda: 1).result(timeout=5) == 1
         _shut_down_pools_started_since(before)
@@ -30,10 +30,10 @@ def test_teardown_shuts_a_runner_pool_and_leaves_a_singleton_pool_usable():
 
 def test_a_wedged_runner_pool_is_warned_not_dropped_silently():
     before = set(threading.enumerate())
-    runner = _UnboundedThreadExecutor(thread_name_prefix="hermes-gateway")
+    runner = _UnboundedThreadExecutor(thread_name_prefix="blackex-gateway")
     runner._lock.acquire()  # the reviewer's repro: hold the pool lock through teardown
     try:
-        with pytest.warns(LeakedTurnPoolWedgedWarning, match="hermes-gateway_starter"):
+        with pytest.warns(LeakedTurnPoolWedgedWarning, match="blackex-gateway_starter"):
             _shut_down_pools_started_since(before, timeout=0.2)
         assert runner._starter.is_alive()
     finally:

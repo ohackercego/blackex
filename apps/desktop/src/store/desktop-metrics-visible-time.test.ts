@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { JsonRpcGatewayError } from '@hermes/shared'
+import { JsonRpcGatewayError } from '@blackex/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { pageStorage } from '@/test/page-storage'
@@ -607,7 +607,7 @@ describe('visible time ownership', () => {
         const held = Promise.withResolvers<void>()
         const acquired = Promise.withResolvers<void>()
 
-        const ownership = navigator.locks.request('hermes-desktop-metrics-coordination', () => {
+        const ownership = navigator.locks.request('blackex-desktop-metrics-coordination', () => {
           acquired.resolve()
 
           return held.promise

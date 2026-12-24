@@ -7,7 +7,7 @@
  * competing answers in each surface.
  */
 
-import { atom, host, useValue } from '@hermes/plugin-sdk'
+import { atom, host, useValue } from '@blackex/plugin-sdk'
 
 import { botActivitySession, botHandle, botRosterKey, isActiveRosterBot } from './data'
 import type { RosterActivityFilter, RosterRow } from './types'
@@ -26,7 +26,7 @@ export const A2A_PREFIX_RE = /^Message from (?:agent '[^']+'|🤖[^:]+):\s*/i
  *  starts with the delivery prefix is a bot-to-bot message — the receiving
  *  bot's row should show WHO sent it, not present it as the human's chat.
  *  `roster` + `connectionId` name the sender's row on the receiver's source,
- *  so its handle follows the roster (a real 'hermes' profile keeps @hermes). */
+ *  so its handle follows the roster (a real 'blackex' profile keeps @blackex). */
 export function previewKind(
   preview: null | string | undefined,
   roster: readonly Partial<RosterRow>[] = [],
@@ -45,7 +45,7 @@ export function previewKind(
   if (match) {
     // The captured name is whatever the delivery prefix carried — a raw
     // profile name. Map it the way every other surface does so the primary
-    // profile reads @hermes, never @default (#89484).
+    // profile reads @blackex, never @default (#89484).
     const sender = (match[1] || match[2] || '').trim().toLowerCase()
 
     const row = roster.find(
@@ -118,7 +118,7 @@ const WORKER_ACTIVE_WINDOW_S = 150
 /** True while this bot's freshest kanban/tool worker looks alive. Workers
  *  never surface in conversation lists, so without this a profile grinding
  *  through a 30-minute kanban task reads idle ("3 hr ago") the whole time
- *  (hermes-agent#90268). Older gateways omit worker_session — always false. */
+ *  (blackex#90268). Older gateways omit worker_session — always false. */
 export function workerActiveAt(bot: null | RosterRow | undefined, now = Date.now()): boolean {
   const ts = bot?.worker_session?.last_active || 0
 

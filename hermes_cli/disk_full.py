@@ -13,8 +13,8 @@ def survives_full_disk(entry):
     """Wrap the CLI entry point."""
     @functools.wraps(entry)
     def run():
-        # Not at load: what ``hermes_cli.main`` imports at load must stay within the cold ``pm install``
-        # source set (hermes_cli/, pm/, utils/, hermes_constants), which has no storage_space.py.
+        # Not at load: what ``blackex_cli.main`` imports at load must stay within the cold ``pm install``
+        # source set (blackex_cli/, pm/, utils/, blackex_constants), which has no storage_space.py.
         from storage_space import NO_SPACE_ERRNOS, release_reserve_if_full
 
         if release_reserve_if_full():

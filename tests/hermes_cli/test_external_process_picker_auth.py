@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import auth, models, models_catalog_static
-from hermes_cli.inventory import ConfigContext, _apply_picker_hints, build_model_options_payload
+from blackex_cli import auth, models, models_catalog_static
+from blackex_cli.inventory import ConfigContext, _apply_picker_hints, build_model_options_payload
 from providers.base import ProviderProfile
 
 
@@ -18,7 +18,7 @@ def picker_profile(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     home = tmp_path / "profile"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / "config.yaml").write_text("model:\n  provider: picker-acp\n  default: acme-model\n")
     credential = tmp_path / "credential"
     executable = tmp_path / ("acme.exe" if os.name == "nt" else "acme")

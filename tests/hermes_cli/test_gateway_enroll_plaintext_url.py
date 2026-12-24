@@ -1,4 +1,4 @@
-"""``hermes gateway enroll`` sends its tokens only over TLS, or in plaintext only to loopback.
+"""``blackex gateway enroll`` sends its tokens only over TLS, or in plaintext only to loopback.
 
 Enrollment posts the caller's identity token and the single-use enrollment token and receives the
 per-gateway relay secret. The remote cases record requests instead of sending them; the loopback
@@ -19,16 +19,16 @@ from urllib.response import addinfourl
 
 import pytest
 
-from hermes_cli import gateway_enroll
+from blackex_cli import gateway_enroll
 
 
 @pytest.fixture(autouse=True)
 def _isolated(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
-    (tmp_path / ".hermes").mkdir()
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
+    (tmp_path / ".blackex").mkdir()
     for k in ("GATEWAY_RELAY_URL", "GATEWAY_RELAY_ENROLL_TOKEN"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: False)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: False)
     monkeypatch.setattr("gateway.relay._resolve_relay_identity_token", lambda: "sentinel-identity")
 
 
@@ -92,7 +92,7 @@ def test_enroll_over_loopback_plaintext_still_works(tmp_path, monkeypatch):
 
     assert code == 0, out
     assert _Connector.seen == [("/relay/enroll", "Bearer sentinel-identity", "sentinel-enroll")]
-    assert "GATEWAY_RELAY_SECRET=sentinel-secret" in (tmp_path / ".hermes" / ".env").read_text()
+    assert "GATEWAY_RELAY_SECRET=sentinel-secret" in (tmp_path / ".blackex" / ".env").read_text()
 
 
 class _Reply(addinfourl):
@@ -126,4 +126,4 @@ def test_enroll_refuses_a_redirect_from_tls_to_plaintext(tmp_path, monkeypatch):
     assert code == 1
     assert "redirect refused" in out
     assert _RedirectToPlaintext.hops == ["https://relay.example/relay/enroll"]
-    assert not (tmp_path / ".hermes" / ".env").exists()
+    assert not (tmp_path / ".blackex" / ".env").exists()

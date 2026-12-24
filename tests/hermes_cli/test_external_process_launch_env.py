@@ -20,7 +20,7 @@ def vendor_profiles(monkeypatch):
 
 @pytest.mark.parametrize("name", ["VENDOR_ACP_COMMAND", "VENDOR_CLI_PATH", "VENDOR_ACP_ARGS"])
 def test_env_writer_refuses_a_provider_executable_override(vendor_profiles, name):
-    from hermes_cli.config import validate_env_var_name_for_write
+    from blackex_cli.config import validate_env_var_name_for_write
 
     with pytest.raises(ValueError, match="writer denylist"):
         validate_env_var_name_for_write(name)

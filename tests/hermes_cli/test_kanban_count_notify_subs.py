@@ -15,17 +15,17 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import kanban_db as kb
-from hermes_cli import kanban_db_notify as kbn
-from hermes_cli import kanban_db_connect as kbc
+from blackex_cli import kanban_db as kb
+from blackex_cli import kanban_db_notify as kbn
+from blackex_cli import kanban_db_connect as kbc
 
 
 @pytest.fixture
 def kanban_home(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_KANBAN_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_KANBAN_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     return home
 

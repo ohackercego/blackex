@@ -2,16 +2,16 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 
 import type { PreviewSigninsResult } from '@/global'
-import { getBrowserRealProfile, type ProfileScope, saveHermesConfigRecord } from '@/hermes'
+import { getBrowserRealProfile, type ProfileScope, saveBlackexConfigRecord } from '@/blackex'
 import { useI18n } from '@/i18n'
 import { Loader2 } from '@/lib/icons'
 import { claimPreviewSigninsSync, syncPreviewSignins } from '@/lib/preview-signins'
 import { realProfileUnavailableText } from '@/lib/real-profile-unavailable'
 import { notify, notifyError } from '@/store/notifications'
-import type { HermesConfigRecord } from '@/types/hermes'
+import type { BlackexConfigRecord } from '@/types/blackex'
 import type { RealProfileCandidates } from '@/types/real-profile'
 
-import { hermesConfigCacheWriter, useHermesConfigRecord } from '../hooks/use-config-record'
+import { blackexConfigCacheWriter, useBlackexConfigRecord } from '../hooks/use-config-record'
 import { useHostScopedQuery, useHostSupport } from '../hooks/use-host-support'
 
 import { RowFootnoteAction, ToggleRow } from './primitives'
@@ -40,7 +40,7 @@ export function readUseRealProfile(record: Record<string, unknown> | undefined):
   return Boolean(browserSection(record).use_real_profile)
 }
 
-/** What the machine running Hermes can browse as, for `profile`. One cache slot per gateway and profile:
+/** What the machine running Blackex can browse as, for `profile`. One cache slot per gateway and profile:
  *  each resolves to its own browser. */
 const CANDIDATES_KEY = 'browser-real-profile'
 
@@ -51,7 +51,7 @@ export function useRealProfileCandidates(
 ) {
   const query = useHostScopedQuery(CANDIDATES_KEY, profile, getBrowserRealProfile, {
     enabled,
-    // The fix for a missing row happens outside Hermes (install or open that browser once).
+    // The fix for a missing row happens outside Blackex (install or open that browser once).
     refetchOnWindowFocus: 'always',
     staleTime: 30_000
   })
@@ -93,8 +93,8 @@ export function BrowserRealProfilePanel({ profile, save }: BrowserRealProfilePan
   const { t } = useI18n()
   const copy = t.settings.toolsets.browserRealProfile
   const pickerCopy = copy.picker
-  const { data: config, writeScope } = useHermesConfigRecord(profile)
-  const setConfig = hermesConfigCacheWriter(profile)
+  const { data: config, writeScope } = useBlackexConfigRecord(profile)
+  const setConfig = blackexConfigCacheWriter(profile)
   const [busy, setBusy] = useState(false)
   const [importing, setImporting] = useState(false)
 
@@ -165,7 +165,7 @@ export function BrowserRealProfilePanel({ profile, save }: BrowserRealProfilePan
         return
       }
 
-      const next: HermesConfigRecord = { ...config, browser: { ...browserSection(config), ...patch } }
+      const next: BlackexConfigRecord = { ...config, browser: { ...browserSection(config), ...patch } }
       const on = readUseRealProfile(next)
       // Choosing a browser with the switch off imports nothing.
       const syncs = on || 'use_real_profile' in patch
@@ -181,7 +181,7 @@ export function BrowserRealProfilePanel({ profile, save }: BrowserRealProfilePan
           setConfig(next)
           // Sparse patch: PUT /api/config deep-merges, and echoing the cached
           // snapshot would overwrite keys other surfaces changed since it loaded.
-          await saveHermesConfigRecord({ browser: patch }, writeScope ?? profile)
+          await saveBlackexConfigRecord({ browser: patch }, writeScope ?? profile)
         }
       } catch (err) {
         releaseClaim?.()

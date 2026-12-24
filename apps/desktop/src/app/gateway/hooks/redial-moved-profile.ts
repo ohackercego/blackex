@@ -1,4 +1,4 @@
-import { reconnectBackoffDelayMs } from '@hermes/shared'
+import { reconnectBackoffDelayMs } from '@blackex/shared'
 
 import { isActivePrimary, primaryGatewayProfile, redialProfileGateway } from '@/store/gateway'
 import { foregroundShows, normalizeProfileKey } from '@/store/profile'

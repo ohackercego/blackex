@@ -1,8 +1,8 @@
-"""Tests for hermes_cli.logs — log viewing and filtering."""
+"""Tests for blackex_cli.logs — log viewing and filtering."""
 
 from datetime import datetime, timedelta
 
-from hermes_cli.logs import (
+from blackex_cli.logs import (
     LOG_FILES,
     _line_matches_component,
     _matches_filters,
@@ -53,7 +53,7 @@ class TestLineMatchesComponent:
         # gateway prefixes (COMPONENT_PREFIXES["gateway"]) the CLI passes, not a
         # bare ("gateway",), since the logger name no longer literally starts
         # with "gateway".
-        from hermes_logging import COMPONENT_PREFIXES
+        from blackex_logging import COMPONENT_PREFIXES
         line = "2026-04-11 10:23:45 INFO plugins.platforms.telegram.adapter: msg"
         assert _line_matches_component(line, COMPONENT_PREFIXES["gateway"])
 
@@ -126,7 +126,7 @@ class TestReadTail:
             f"{new} ERROR gateway.run: new failure\n", *frames, "ValueError: new\n",
         ]))
         since = datetime.now() - timedelta(hours=1)
-        from hermes_logging import COMPONENT_PREFIXES
+        from blackex_logging import COMPONENT_PREFIXES
 
         def read(**filters):
             return "".join(_read_tail(log_file, 50, has_filters=True, **filters))
@@ -149,7 +149,7 @@ def _python_log_line(logger_name: str) -> str:
     import logging
 
     from agent.redact import RedactingFormatter
-    from hermes_logging import _LOG_FORMAT
+    from blackex_logging import _LOG_FORMAT
 
     record = logging.LogRecord(logger_name, logging.WARNING, __file__, 1, "sample", None, None)
     record.session_tag = ""
@@ -169,10 +169,10 @@ def _mcp_output_line() -> str:
 
 
 def _update_log_line() -> str:
-    """The update.log run banner hermes_cli.main_dashboard writes on every update."""
+    """The update.log run banner blackex_cli.main_dashboard writes on every update."""
     import datetime as dt
 
-    return f"\n=== hermes update started {dt.datetime.now().isoformat(timespec='seconds')} ===\n".lstrip()
+    return f"\n=== blackex update started {dt.datetime.now().isoformat(timespec='seconds')} ===\n".lstrip()
 
 
 def _handoff_log_line() -> str:
@@ -192,9 +192,9 @@ def _log_file_samples() -> dict:
         "agent": _python_log_line("run_agent"),
         "errors": _python_log_line("run_agent"),
         "gateway": _python_log_line("gateway.run"),
-        "gui": _python_log_line("hermes_cli.web_server"),
+        "gui": _python_log_line("blackex_cli.web_server"),
         # Written by TypeScript; apps/desktop/electron/desktop-log-line.test.ts pins the same shape.
-        "desktop": "2026-09-28 13:18:46,062 [hermes] [boot] ready",
+        "desktop": "2026-09-28 13:18:46,062 [blackex] [boot] ready",
         "mcp": _mcp_output_line(),
         # update.log mirrors raw update output; handoff lines carry the shim's ISO-8601 stamp.
         "update": _update_log_line(),
@@ -202,28 +202,28 @@ def _log_file_samples() -> dict:
     }
 
 
-def test_every_log_file_writes_a_stamp_hermes_logs_since_can_read():
+def test_every_log_file_writes_a_stamp_blackex_logs_since_can_read():
     samples = _log_file_samples()
     assert set(samples) == set(LOG_FILES), "add a real sample line for each new LOG_FILES entry"
     for name, line in samples.items():
         assert _parse_line_timestamp(line) is not None, (name, line)
     # gateway.error.log (launchd stderr, not in LOG_FILES) uses the shared stamper.
-    from hermes_cli.stderr_timestamp import stamp_line
+    from blackex_cli.stderr_timestamp import stamp_line
     assert _parse_line_timestamp(stamp_line("raw gateway stderr")) is not None
 
 
 def test_update_logs_are_read_from_the_root_home_under_a_profile(tmp_path, monkeypatch, capsys):
-    # ``hermes update`` mirrors to <root>/logs/update.log and the hand-off scripts write the root
-    # too; `hermes logs update` under a sticky profile read the profile's (absent) copy.
-    from hermes_cli.logs import list_logs, log_file_path, tail_log
+    # ``blackex update`` mirrors to <root>/logs/update.log and the hand-off scripts write the root
+    # too; `blackex logs update` under a sticky profile read the profile's (absent) copy.
+    from blackex_cli.logs import list_logs, log_file_path, tail_log
 
     root = tmp_path / "root"
     profile = root / "profiles" / "coder"
     (root / "logs").mkdir(parents=True)
     (profile / "logs").mkdir(parents=True)
-    (root / "logs" / "update.log").write_text("=== hermes update started 2026-10-03T10:00:00 ===\n✓ Update complete!\n")
+    (root / "logs" / "update.log").write_text("=== blackex update started 2026-10-03T10:00:00 ===\n✓ Update complete!\n")
     (profile / "logs" / "agent.log").write_text("2026-10-03 10:00:00,000 INFO run_agent: hi\n")
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
 
     assert log_file_path("update") == root / "logs" / "update.log"
     assert log_file_path("handoff") == root / "logs" / "desktop-update-handoff.log"

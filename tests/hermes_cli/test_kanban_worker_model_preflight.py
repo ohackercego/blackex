@@ -11,18 +11,18 @@ import pytest
 
 @pytest.fixture
 def dispatch_profile(tmp_path, monkeypatch):
-    from hermes_cli import kanban_db as kb, kanban_db_dispatch as dispatch
+    from blackex_cli import kanban_db as kb, kanban_db_dispatch as dispatch
 
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     profile = root / "profiles" / "worker"
     profile.mkdir(parents=True)
     (root / "config.yaml").write_text("model:\n  default: launch-model\n", encoding="utf-8")
     (profile / ".env").write_text("", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(root))
-    monkeypatch.setenv("HERMES_KANBAN_HOME", str(root))
-    monkeypatch.delenv("HERMES_KANBAN_DB", raising=False)
-    monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_KANBAN_HOME", str(root))
+    monkeypatch.delenv("BLACKEX_KANBAN_DB", raising=False)
+    monkeypatch.delenv("BLACKEX_KANBAN_TASK", raising=False)
     monkeypatch.setattr(dispatch, "_memory_pressure_level", lambda: "normal")
     monkeypatch.setattr(dispatch, "_restart_safe_worker_argv", lambda task, command: command)
     spawned = []
@@ -32,8 +32,8 @@ def dispatch_profile(tmp_path, monkeypatch):
 
 
 def _dispatch(profile, config_yaml, **task):
-    from hermes_cli import kanban_db as kb, kanban_db_dispatch as dispatch
-    from hermes_cli.kanban_db_connect import connect_closing
+    from blackex_cli import kanban_db as kb, kanban_db_dispatch as dispatch
+    from blackex_cli.kanban_db_connect import connect_closing
 
     (profile / "config.yaml").write_text(config_yaml, encoding="utf-8")
     with connect_closing(board="work") as conn:
@@ -43,17 +43,17 @@ def _dispatch(profile, config_yaml, **task):
 
 
 def test_unresolved_model_refused_before_spawn_with_task_log(dispatch_profile):
-    from hermes_cli import kanban as cli
+    from blackex_cli import kanban as cli
 
     profile, spawned = dispatch_profile
     task_id, result, task, events, runs = _dispatch(
         profile, "model:\n  provider: custom\n  base_url: https://llm.example.test/v1\n")
     assert not spawned and not result.spawned
     assert task.status == "ready" and task.worker_pid is None
-    assert "No model configured for profile worker; pin one on this card with `hermes kanban set-model`" in task.last_failure_error
-    assert any(e.kind == "spawn_failed" and "hermes -p worker model" in e.payload["error"] for e in events)
+    assert "No model configured for profile worker; pin one on this card with `blackex kanban set-model`" in task.last_failure_error
+    assert any(e.kind == "spawn_failed" and "blackex -p worker model" in e.payload["error"] for e in events)
     assert len(runs) == 1 and runs[0].outcome == "spawn_failed"
-    assert "hermes -p worker model" in cli.run_slash(f"--board work log {task_id}")
+    assert "blackex -p worker model" in cli.run_slash(f"--board work log {task_id}")
 
 
 @pytest.mark.parametrize("config_yaml, task", [
@@ -77,7 +77,7 @@ def test_assignee_dotenv_local_endpoint_defers_in_dispatch_and_owner(
     from agent.runtime_scope import bind_profile_scope
     from gateway.session_kanban import kanban_launch_policy
     from gateway.session_worker_construct import route_runtime
-    from hermes_cli.config_effective import load_user_config_effective
+    from blackex_cli.config_effective import load_user_config_effective
 
     profile, spawned = dispatch_profile
     endpoint = "http://127.0.0.1:9/v1"
@@ -100,9 +100,9 @@ _LAB_ENTRY = [{"name": "lab", "base_url": "https://lab.example.test/v1", "model"
 
 
 def test_a_cards_provider_always_comes_with_its_model(dispatch_profile):
-    from hermes_cli import kanban_db as kb
-    from hermes_cli.kanban_db_connect import connect_closing
-    from hermes_cli.kanban_worker_preflight import task_model
+    from blackex_cli import kanban_db as kb
+    from blackex_cli.kanban_db_connect import connect_closing
+    from blackex_cli.kanban_worker_preflight import task_model
 
     config = {"model": {"provider": "openrouter", "default": "profile-model"}, "custom_providers": _LAB_ENTRY}
     with connect_closing(board="work") as conn:
@@ -121,8 +121,8 @@ def test_a_cards_provider_always_comes_with_its_model(dispatch_profile):
     ({"provider": "anthropic"}, "claude-opus-4-6"),
 ], ids=["string-profile", "profile-default", "held-named-entry", "catalog-default"])
 def test_a_card_without_a_model_takes_the_profiles(profile_model, expected, monkeypatch):
-    from hermes_cli import models
-    from hermes_cli.kanban_worker_preflight import task_model
+    from blackex_cli import models
+    from blackex_cli.kanban_worker_preflight import task_model
 
     monkeypatch.setattr(models, "get_default_model_for_provider", lambda provider: {"anthropic": "claude-opus-4-6"}.get(provider, ""))
     assert task_model(_card(), {"model": profile_model, "custom_providers": _LAB_ENTRY}) == (expected, False)
@@ -156,8 +156,8 @@ def test_deferred_routes_are_left_to_the_turn_without_a_network_call(config, tmp
     import socket
 
     from gateway.session_kanban import kanban_launch_policy
-    from hermes_cli import auth
-    from hermes_cli.kanban_worker_preflight import task_model
+    from blackex_cli import auth
+    from blackex_cli.kanban_worker_preflight import task_model
 
     opened = []
 
@@ -165,7 +165,7 @@ def test_deferred_routes_are_left_to_the_turn_without_a_network_call(config, tmp
         opened.append(args)
         raise OSError("network blocked by test")
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(socket, "socket", no_network)
     monkeypatch.setattr(socket, "create_connection", no_network)
     real_resolve = auth.resolve_provider
@@ -197,8 +197,8 @@ def test_deferred_routes_are_left_to_the_turn_without_a_network_call(config, tmp
         "openai-env-over-model-base-url", "model-base-url-without-env", "tailnet-model-base-url", "tailnet-lookalike-host",
         "lan-lookalike-tld"])
 def test_a_builtin_providers_own_base_url_variable_decides_locality(model, env_var, url, expected, monkeypatch):
-    from hermes_cli import models
-    from hermes_cli.kanban_worker_preflight import task_model
+    from blackex_cli import models
+    from blackex_cli.kanban_worker_preflight import task_model
 
     monkeypatch.setenv(env_var, url)
     monkeypatch.setattr(models, "get_default_model_for_provider", lambda provider: "cloud-model")
@@ -210,8 +210,8 @@ def test_a_builtin_providers_own_base_url_variable_decides_locality(model, env_v
     ({"provider": "anthropic"}, ("claude-opus-4-6", False)),
 ], ids=["named-entry", "builtin-provider"])
 def test_a_local_dotenv_url_does_not_move_a_route_that_ignores_it(profile_model, expected, monkeypatch):
-    from hermes_cli import models
-    from hermes_cli.kanban_worker_preflight import task_model
+    from blackex_cli import models
+    from blackex_cli.kanban_worker_preflight import task_model
 
     monkeypatch.setenv("CUSTOM_BASE_URL", "http://127.0.0.1:9/v1")
     monkeypatch.setenv("OPENROUTER_BASE_URL", "http://127.0.0.1:9/v1")
@@ -225,14 +225,14 @@ def test_owner_policy_takes_the_card_model_or_refuses_before_a_receipt(tmp_path,
 
     from gateway.session_contract import SessionActor
     from gateway.session_kanban import build_kanban_policy
-    from hermes_cli import kanban_db as kb, models
-    from hermes_cli.kanban_db_connect import connect
+    from blackex_cli import kanban_db as kb, models
+    from blackex_cli.kanban_db_connect import connect
     from persistence.core.errors import AuthorityRefusal
 
-    monkeypatch.setenv("HERMES_KANBAN_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.delenv("HERMES_KANBAN_DB", raising=False)
-    monkeypatch.setattr("hermes_cli.profiles.resolve_profile_env", lambda name: str(tmp_path))
+    monkeypatch.setenv("BLACKEX_KANBAN_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.delenv("BLACKEX_KANBAN_DB", raising=False)
+    monkeypatch.setattr("blackex_cli.profiles.resolve_profile_env", lambda name: str(tmp_path))
     monkeypatch.setattr(models, "get_default_model_for_provider", lambda provider: {"anthropic": "claude-opus-4-6"}.get(provider, ""))
     kb.create_board("owned")
     with closing(connect(board="owned")) as conn:
@@ -254,7 +254,7 @@ def test_preflight_never_imports_the_gateway_runner(tmp_path):
     import subprocess
     import sys
 
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     profile = root / "profiles" / "worker"
     profile.mkdir(parents=True)
     (profile / ".env").write_text("", encoding="utf-8")
@@ -262,28 +262,28 @@ def test_preflight_never_imports_the_gateway_runner(tmp_path):
     probe = (
         "import os, sys\n"
         "from types import SimpleNamespace\n"
-        "from hermes_cli.kanban_worker_preflight import refuse_unresolved_model\n"
+        "from blackex_cli.kanban_worker_preflight import refuse_unresolved_model\n"
         "card = SimpleNamespace(id='t_fresh', assignee='worker', model_override=None, provider_override=None)\n"
         "try:\n"
         "    refuse_unresolved_model(card, '.', None)\n"
         "except RuntimeError as exc:\n"
         "    print('refused', exc)\n"
-        "print('gateway.run' in sys.modules, os.environ.get('_HERMES_GATEWAY'))\n"
+        "print('gateway.run' in sys.modules, os.environ.get('_BLACKEX_GATEWAY'))\n"
     )
-    env = {k: v for k, v in os.environ.items() if k != "_HERMES_GATEWAY"}
-    env.update(HOME=str(tmp_path), HERMES_HOME=str(root), HERMES_KANBAN_HOME=str(root))
+    env = {k: v for k, v in os.environ.items() if k != "_BLACKEX_GATEWAY"}
+    env.update(HOME=str(tmp_path), BLACKEX_HOME=str(root), BLACKEX_KANBAN_HOME=str(root))
     out = subprocess.run([sys.executable, "-c", probe], env=env, capture_output=True, text=True, timeout=120, check=False)
     assert out.returncode == 0, out.stderr
     lines = out.stdout.strip().splitlines()
     assert lines[0].startswith("refused No model configured for profile worker")
-    assert f"HERMES_HOME={profile.parent.parent}" in lines[0] and str(profile) not in lines[0]
+    assert f"BLACKEX_HOME={profile.parent.parent}" in lines[0] and str(profile) not in lines[0]
     assert lines[-1] == "False None"
 
 
 def test_unavailable_config_backend_is_an_infrastructure_spawn_failure(dispatch_profile, monkeypatch):
-    from hermes_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli.config_backend import ConfigBackendUnavailable
 
-    from hermes_cli import config_effective
+    from blackex_cli import config_effective
 
     profile, spawned = dispatch_profile
     real = config_effective.load_user_config_effective
@@ -308,10 +308,10 @@ def test_an_env_url_that_is_the_registry_default_yields_to_a_local_model_base_ur
     goes to the loopback server: the preflight must defer instead of freezing a cloud id for it."""
     from types import SimpleNamespace
 
-    from hermes_cli import models
-    from hermes_cli.auth import PROVIDER_REGISTRY
-    from hermes_cli.kanban_worker_preflight import task_model
-    from hermes_cli.runtime_provider import _pool_entry_mode_and_url
+    from blackex_cli import models
+    from blackex_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.kanban_worker_preflight import task_model
+    from blackex_cli.runtime_provider import _pool_entry_mode_and_url
 
     default_url, local = PROVIDER_REGISTRY[provider].inference_base_url, "http://127.0.0.1:9/v1"
     monkeypatch.setenv(env_var, default_url)
@@ -334,8 +334,8 @@ def test_an_env_url_that_is_the_registry_default_yields_to_a_local_model_base_ur
 def test_a_self_hosted_url_the_runtime_may_pick_defers(model, env, expected, monkeypatch):
     """The runtime orders the scoped env URL, model.base_url and the registry default differently per branch (alias
     match, Foundry config-first, Anthropic's /anthropic relay), so any self-hosted candidate defers the card."""
-    from hermes_cli import models
-    from hermes_cli.kanban_worker_preflight import task_model
+    from blackex_cli import models
+    from blackex_cli.kanban_worker_preflight import task_model
 
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -352,8 +352,8 @@ def test_a_self_hosted_url_the_runtime_may_pick_defers(model, env, expected, mon
 ], ids=["public-ipv6", "public-ipv4", "loopback-ipv6", "ula-ipv6", "link-local-ipv6"])
 def test_an_ip_literal_is_judged_by_its_scope(url, expected, monkeypatch):
     """A global IPv6 literal has no dot, but it is public: only a name gets the private-use name rules."""
-    from hermes_cli import models
-    from hermes_cli.kanban_worker_preflight import task_model
+    from blackex_cli import models
+    from blackex_cli.kanban_worker_preflight import task_model
 
     monkeypatch.delenv("DEEPSEEK_BASE_URL", raising=False)
     monkeypatch.setattr(models, "get_default_model_for_provider", lambda provider: "cloud-model")
@@ -362,8 +362,8 @@ def test_an_ip_literal_is_judged_by_its_scope(url, expected, monkeypatch):
 
 def test_a_pinned_card_spawns_without_reading_its_profiles_config(dispatch_profile, monkeypatch):
     """A card with its own model never reads the profile's config: an outage of that read alone must not defer it."""
-    from hermes_cli import config_effective
-    from hermes_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli import config_effective
+    from blackex_cli.config_backend import ConfigBackendUnavailable
 
     profile, spawned = dispatch_profile
     real = config_effective.load_user_config_effective
@@ -380,8 +380,8 @@ def test_a_pinned_card_spawns_without_reading_its_profiles_config(dispatch_profi
 
 def _plane_down(monkeypatch, profile, message="config plane unreachable"):
     """Fail every config read of ``profile`` the way the remote backend does when its boot fetch fails."""
-    from hermes_cli import config_backend
-    from hermes_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli import config_backend
+    from blackex_cli.config_backend import ConfigBackendUnavailable
 
     backend = config_backend.get_config_backend()
     reads = {"read_user_doc", "read_user_doc_readonly", "read_user_layer", "version", "probe_readable", "locked"}
@@ -412,11 +412,11 @@ def test_a_card_defers_when_its_config_plane_is_down(pin, dispatch_profile, monk
 
 def test_a_card_deferred_by_a_config_plane_403_spawns_once_the_plane_is_back(dispatch_profile, monkeypatch):
     """The deferral stores the plane's text; "HTTP 403" in it must not park the card as an auth blocker."""
-    from hermes_cli import config_backend, kanban_db as kb, kanban_db_dispatch as dispatch
-    from hermes_cli.kanban_db_connect import connect_closing
+    from blackex_cli import config_backend, kanban_db as kb, kanban_db_dispatch as dispatch
+    from blackex_cli.kanban_db_connect import connect_closing
 
     profile, spawned = dispatch_profile
-    monkeypatch.setenv("HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS", "0")
+    monkeypatch.setenv("BLACKEX_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS", "0")
     backend = _plane_down(monkeypatch, profile, "Remote Config: HTTP 403 forbidden: instance token rejected")
     task_id, *_ = _dispatch(profile, "model:\n  provider: openrouter\n")
     assert not spawned
@@ -429,11 +429,11 @@ def test_a_card_deferred_by_a_config_plane_403_spawns_once_the_plane_is_back(dis
 def test_a_403_deferral_tied_with_a_reclaim_still_spawns_once_the_plane_is_back(dispatch_profile, monkeypatch):
     """Runs end on whole seconds: a reclaim and the deferral right after it in one tick can tie, and the guard
     must read the deferral, not the older reclaimed run."""
-    from hermes_cli import config_backend, kanban_db as kb, kanban_db_dispatch as dispatch
-    from hermes_cli.kanban_db_connect import connect_closing
+    from blackex_cli import config_backend, kanban_db as kb, kanban_db_dispatch as dispatch
+    from blackex_cli.kanban_db_connect import connect_closing
 
     profile, spawned = dispatch_profile
-    monkeypatch.setenv("HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS", "0")
+    monkeypatch.setenv("BLACKEX_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS", "0")
     (profile / "config.yaml").write_text("model:\n  provider: openrouter\n", encoding="utf-8")
     backend = _plane_down(monkeypatch, profile, "Remote Config: HTTP 403 forbidden: instance token rejected")
     with connect_closing(board="work") as conn:
@@ -456,7 +456,7 @@ def test_a_403_deferral_tied_with_a_reclaim_still_spawns_once_the_plane_is_back(
 def test_an_unreadable_profile_config_is_left_to_the_owner_not_refused(dispatch_profile, monkeypatch):
     """Broken YAML with no last-good copy must not read as an empty config: with a managed overlay naming
     a public custom route, that would be refused as "No model configured" and spend the retry budget."""
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
 
     profile, spawned = dispatch_profile
     route = {"provider": "custom", "base_url": "https://llm.example.test/v1"}
@@ -470,14 +470,14 @@ def test_a_refusal_names_the_unblock_that_re_runs_a_blocked_card(dispatch_profil
     """Refusals spend the retry budget and block the card at the limit; set-model alone then does nothing."""
     profile, _ = dispatch_profile
     task_id, _, task, _, _ = _dispatch(profile, "model:\n  provider: custom\n  base_url: https://llm.example.test/v1\n")
-    assert f"`hermes kanban --board work unblock {task_id}`" in task.last_failure_error
+    assert f"`blackex kanban --board work unblock {task_id}`" in task.last_failure_error
 
 
 def test_a_provider_alias_takes_the_catalog_of_the_provider_the_turn_runs(monkeypatch):
     """``qwen`` is Alibaba in the catalog's aliases but Qwen OAuth for the turn: freezing Alibaba's default would send
     ``qwen3.8-max`` to the Qwen portal. The card is judged as ``qwen-oauth`` is, whose catalog is empty."""
-    from hermes_cli import models
-    from hermes_cli.kanban_worker_preflight import task_model
+    from blackex_cli import models
+    from blackex_cli.kanban_worker_preflight import task_model
 
     monkeypatch.setattr(models, "get_default_model_for_provider", lambda provider: {"alibaba": "qwen3.8-max"}.get(provider, ""))
     assert task_model(_card(), {"model": {"provider": "qwen"}}) == task_model(_card(), {"model": {"provider": "qwen-oauth"}})
@@ -486,15 +486,15 @@ def test_a_provider_alias_takes_the_catalog_of_the_provider_the_turn_runs(monkey
 
 
 @pytest.mark.parametrize("provider, env_var", [
-    ("openai-codex", "HERMES_CODEX_BASE_URL"), ("nous", "NOUS_INFERENCE_BASE_URL"), ("qwen-oauth", "HERMES_QWEN_BASE_URL"),
+    ("openai-codex", "BLACKEX_CODEX_BASE_URL"), ("nous", "NOUS_INFERENCE_BASE_URL"), ("qwen-oauth", "BLACKEX_QWEN_BASE_URL"),
 ])
 @pytest.mark.parametrize("url, expected", [
     ("http://127.0.0.1:8080/v1", ("", False)), ("https://proxy.example.test/v1", ("cloud-model", False)),
 ], ids=["local-override", "public-override"])
 def test_a_providers_own_base_url_override_decides_locality(provider, env_var, url, expected, monkeypatch):
     """These overrides are read by each provider's own resolver, not through the registry's ``base_url_env_var``."""
-    from hermes_cli import models
-    from hermes_cli.kanban_worker_preflight import task_model
+    from blackex_cli import models
+    from blackex_cli.kanban_worker_preflight import task_model
 
     monkeypatch.setenv(env_var, url)
     monkeypatch.setattr(models, "get_default_model_for_provider", lambda name: "cloud-model")

@@ -1,4 +1,4 @@
-"""Pure, immutable store-path layout for one Hermes home (#151791 Step 10).
+"""Pure, immutable store-path layout for one Blackex home (#151791 Step 10).
 
 Declares config, credential/platform-store, durable data, evictable cache/scratch, runtime, and
 root-shared paths on one value object (:class:`HomeLayout`). Callers migrate onto it incrementally
@@ -14,7 +14,7 @@ Design invariants:
 - **Strict cache-vs-credential separation:** :attr:`CACHE_DIR_PAIRS` contains ONLY evictable
   caches; credential/platform stores live separately in :attr:`PLATFORM_STORE_PAIRS` so cache
   sweeps can never touch pairing approvals or messaging sessions.
-- **Late module lookup:** resolves :mod:`hermes_constants` helpers at call time rather than
+- **Late module lookup:** resolves :mod:`blackex_constants` helpers at call time rather than
   capturing them on import so test monkeypatches and partial-update imports stay safe.
 """
 
@@ -26,15 +26,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar, Optional
 
-import hermes_constants
-from hermes_cli.config_home import MANAGED_REQUIRED_SUBDIRS as _MANAGED_REQUIRED_SUBDIRS
-from hermes_cli.home_data_layout import PROXY_TOKEN_FILE
+import blackex_constants
+from blackex_cli.config_home import MANAGED_REQUIRED_SUBDIRS as _MANAGED_REQUIRED_SUBDIRS
+from blackex_cli.home_data_layout import PROXY_TOKEN_FILE
 
 PathLike = str | os.PathLike[str]
 
 
 class ProfileState(str, enum.Enum):
-    """On-disk lifecycle state of a Hermes home or named profile directory."""
+    """On-disk lifecycle state of a Blackex home or named profile directory."""
 
     LIVE = "live"
     ABSENT = "absent"
@@ -46,7 +46,7 @@ class ProfileState(str, enum.Enum):
 
 @dataclass(frozen=True)
 class HomeLayout:
-    """Immutable store-path layout for one Hermes home."""
+    """Immutable store-path layout for one Blackex home."""
 
     home: Path
     _explicit_root: Optional[Path] = field(default=None, repr=False, compare=False)
@@ -65,7 +65,7 @@ class HomeLayout:
     )
     MANAGED_REQUIRED_SUBDIRS: ClassVar[tuple[str, ...]] = _MANAGED_REQUIRED_SUBDIRS
 
-    # Evictable cache directories resolved via ``get_hermes_dir(new_subpath, old_name)``.
+    # Evictable cache directories resolved via ``get_blackex_dir(new_subpath, old_name)``.
     # INVARIANT: must NEVER include any credential or protected store from ``home_data_layout``.
     CACHE_DIR_PAIRS: ClassVar[dict[str, tuple[str, str]]] = {
         "images": ("cache/images", "image_cache"),
@@ -78,7 +78,7 @@ class HomeLayout:
         "delegation": ("cache/delegation", "delegation_cache"),
         "piper_voices": ("cache/piper-voices", "piper_voices_cache"),
     }
-    # Durable platform/credential stores resolved via ``get_hermes_dir(new_subpath, old_name)``.
+    # Durable platform/credential stores resolved via ``get_blackex_dir(new_subpath, old_name)``.
     PLATFORM_STORE_PAIRS: ClassVar[dict[str, tuple[str, str]]] = {
         "pairing": ("platforms/pairing", "pairing"),
         "whatsapp_session": ("platforms/whatsapp/session", "whatsapp/session"),
@@ -107,13 +107,13 @@ class HomeLayout:
 
     @classmethod
     def active(cls) -> HomeLayout:
-        """Layout for the active Hermes home (respects ``HERMES_HOME`` and context overrides)."""
-        return cls(hermes_constants.get_hermes_home())
+        """Layout for the active Blackex home (respects ``BLACKEX_HOME`` and context overrides)."""
+        return cls(blackex_constants.get_blackex_home())
 
     @classmethod
     def root(cls, *, home: Optional[PathLike] = None) -> HomeLayout:
-        """Layout for the root Hermes home (``~/.hermes`` or custom installation root)."""
-        resolved_root = hermes_constants.get_default_hermes_root(
+        """Layout for the root Blackex home (``~/.blackex`` or custom installation root)."""
+        resolved_root = blackex_constants.get_default_blackex_root(
             home=None if home is None else Path(home)
         )
         return cls(resolved_root, _explicit_root=resolved_root)
@@ -128,9 +128,9 @@ class HomeLayout:
         """Layout for profile *name* (``"default"`` resolves to the root home).
 
         Delegates name normalization and fail-closed validation to
-        :func:`hermes_cli.profiles.get_profile_dir` so profile rules have one owner.
+        :func:`blackex_cli.profiles.get_profile_dir` so profile rules have one owner.
         """
-        from hermes_cli.profiles import get_profile_dir, normalize_profile_name
+        from blackex_cli.profiles import get_profile_dir, normalize_profile_name
 
         resolved = get_profile_dir(name)
         if root is None:
@@ -148,25 +148,25 @@ class HomeLayout:
     @property
     def home_key(self) -> str:
         """Canonical string key for caches/equality (separate from logical :attr:`home`)."""
-        return hermes_constants.hermes_home_key(self.home)
+        return blackex_constants.blackex_home_key(self.home)
 
     @property
     def root_home(self) -> Path:
         """Installation root home that owns this home (or ``self.home`` when standalone)."""
         if self._explicit_root is not None:
             return self._explicit_root
-        return hermes_constants.get_default_hermes_root(home=self.home)
+        return blackex_constants.get_default_blackex_root(home=self.home)
 
     @property
     def profile_name(self) -> Optional[str]:
         """Canonical profile id (``"default"`` for the root home, ``<name>`` for a named profile,
         or ``None`` for an unrelated standalone path)."""
         if self._explicit_root is not None and (
-            hermes_constants.hermes_home_key(self.home)
-            == hermes_constants.hermes_home_key(self._explicit_root)
+            blackex_constants.blackex_home_key(self.home)
+            == blackex_constants.blackex_home_key(self._explicit_root)
         ):
             return "default"
-        return hermes_constants.profile_name_for_home(self.home)
+        return blackex_constants.profile_name_for_home(self.home)
 
     @property
     def is_named_profile(self) -> bool:
@@ -176,7 +176,7 @@ class HomeLayout:
 
     @property
     def tombstone_file(self) -> Path:
-        return hermes_constants.profile_tombstone_path(self.home)
+        return blackex_constants.profile_tombstone_path(self.home)
 
     # ---- 1. Config, secrets & platform credential stores ------------------------------------
 
@@ -288,16 +288,16 @@ class HomeLayout:
         """Ephemeral scratch directory under ``cache/scratch``.
 
         Pure when ``prune=False`` (zero I/O); pass ``prune=True`` to create and prune stale
-        entries via :func:`hermes_constants.get_scratch_dir`.
+        entries via :func:`blackex_constants.get_scratch_dir`.
         """
         if prune:
-            return hermes_constants.get_scratch_dir(self.home, prune=True)
+            return blackex_constants.get_scratch_dir(self.home, prune=True)
         return self.home / "cache" / "scratch"
 
     def dir_for(self, key: str) -> Path:
-        """Resolve a legacy-paired store from :attr:`LEGACY_DIR_PAIRS` via ``get_hermes_dir``."""
+        """Resolve a legacy-paired store from :attr:`LEGACY_DIR_PAIRS` via ``get_blackex_dir``."""
         new_subpath, old_name = self.LEGACY_DIR_PAIRS[key]
-        return hermes_constants.get_hermes_dir(new_subpath, old_name, home=self.home)
+        return blackex_constants.get_blackex_dir(new_subpath, old_name, home=self.home)
 
     def media_cache_dirs(self) -> tuple[Path, ...]:
         """All host media cache directories (images, audio, videos, documents, screenshots)."""
@@ -351,7 +351,7 @@ class HomeLayout:
 
     @property
     def connector_downloads_dir(self) -> Path:
-        return self.home / hermes_constants.CONNECTOR_DOWNLOADS_SUBDIR
+        return self.home / blackex_constants.CONNECTOR_DOWNLOADS_SUBDIR
 
     @property
     def profiles_dir(self) -> Path:
@@ -364,16 +364,16 @@ class HomeLayout:
         """Read-only classification of this home's on-disk lifecycle state (never creates dirs)."""
         if not self.is_named_profile:
             return ProfileState.LIVE if self.home.is_dir() else ProfileState.ABSENT
-        deleted = hermes_constants.named_profile_is_deleted(self.home)
+        deleted = blackex_constants.named_profile_is_deleted(self.home)
         if not self.home.is_dir():
             return ProfileState.RETIRED if deleted else ProfileState.ABSENT
         if not deleted:
             return (
                 ProfileState.LIVE
-                if hermes_constants.named_profile_has_identity(self.home)
+                if blackex_constants.named_profile_has_identity(self.home)
                 else ProfileState.SHELL
             )
-        if hermes_constants.named_profile_delete_incomplete(self.home):
+        if blackex_constants.named_profile_delete_incomplete(self.home):
             return ProfileState.DELETE_INCOMPLETE
         return ProfileState.RETIRED_SHELL
 
@@ -383,11 +383,11 @@ class HomeLayout:
         Checks named-profile tombstones before memo lookup so a retired profile is never
         silently recreated.
         """
-        hermes_constants.assert_named_profile_home_live(self.home)
+        blackex_constants.assert_named_profile_home_live(self.home)
         key = str(self.home)
         if ensured is not None and key in ensured and self.home.is_dir():
             return
-        from hermes_cli.config_home import initialize_home
+        from blackex_cli.config_home import initialize_home
 
         initialize_home(
             self.home,

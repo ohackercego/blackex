@@ -1,12 +1,12 @@
 """Messaging-channel settings a profile clone must NOT inherit.
 
 A ``--clone``d profile that keeps the source's bot tokens, allowlists and platform state makes two
-gateways fight over one bot (standalone) or blocks ``hermes gateway migrate --multiplex`` with a
+gateways fight over one bot (standalone) or blocks ``blackex gateway migrate --multiplex`` with a
 duplicate-credential finding per platform.
 
 The inventory is OWNERSHIP-based and evaluated in the SOURCE profile's plugin scope: every adapter
 (built-in ``Platform`` member, a platform that left core — its ``LEFT_CORE`` row, plugin installed or
-not — or a plugin registered under the source's ``HERMES_HOME``) owns the env
+not — or a plugin registered under the source's ``BLACKEX_HOME``) owns the env
 keys it declares outright (``required_env``, allowlist / allow-all / home-channel names, its
 ``env_overrides`` / ``env_enable_credentials``, core's ``config_env._ENV_ENABLE_CREDENTIALS``) plus every key
 under its canonical ``<PLATFORM>_`` prefix and its historical alias prefixes. Gateway-wide channel
@@ -65,12 +65,12 @@ def _plugin_scope(source_dir: Optional[Path]):
     if source_dir is None:
         yield
         return
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-    token = set_hermes_home_override(str(source_dir))
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
+    token = set_blackex_home_override(str(source_dir))
     try:
         yield
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def platform_env_prefixes(platform_id: str) -> tuple[str, ...]:
@@ -81,7 +81,7 @@ def platform_env_prefixes(platform_id: str) -> tuple[str, ...]:
 
 def _registry_entries() -> list:
     with contextlib.suppress(Exception):
-        from hermes_cli.plugins import discover_plugins
+        from blackex_cli.plugins import discover_plugins
         discover_plugins()  # idempotent per profile scope
         from gateway.platform_registry import platform_registry
         return list(platform_registry.all_entries())
@@ -89,9 +89,9 @@ def _registry_entries() -> list:
 
 
 def _left_core_platforms() -> list:
-    """Rows of platforms that left core for a catalog plugin (``hermes_cli.left_core_migration``).
+    """Rows of platforms that left core for a catalog plugin (``blackex_cli.left_core_migration``).
     Their channel ownership comes from the row, so it holds while the plugin is absent."""
-    from hermes_cli.left_core_migration import LEFT_CORE
+    from blackex_cli.left_core_migration import LEFT_CORE
     return [feature for feature in LEFT_CORE if feature.platform]
 
 
@@ -212,13 +212,13 @@ def non_exclusive_platforms(home: Optional[Path], names: Iterable[str]) -> froze
     ``None``): every profile may hold that credential and the multiplexer never parks it. Resolves only
     *names*, never the whole registry, so a check imports no unrelated adapter. A parked profile's
     plugins are never discovered here (#123386), so it declares none."""
-    from hermes_cli.profiles import profile_is_parked
+    from blackex_cli.profiles import profile_is_parked
     wanted = set(names)
     if not wanted or (home is not None and profile_is_parked(home)):
         return frozenset()
     with _plugin_scope(home):
         with contextlib.suppress(Exception):
-            from hermes_cli.plugins import discover_plugins
+            from blackex_cli.plugins import discover_plugins
             discover_plugins()  # idempotent per profile scope
         from gateway.platform_registry import platform_registry
         return frozenset(name for name in wanted
@@ -263,14 +263,14 @@ def credential_env_keys() -> dict[str, str]:
 def _env_values(env_path: Path, wanted: Optional[dict[str, str]] = None) -> dict[str, str]:
     """Non-blank resolved assignments in ``env_path`` (restricted to ``wanted`` keys when given).
 
-    Uses ``hermes_cli.env_loader.resolve_home_dotenv`` without the managed layer (satellite-safe lookup,
+    Uses ``blackex_cli.env_loader.resolve_home_dotenv`` without the managed layer (satellite-safe lookup,
     ``home_runs_elsewhere`` respected) so ``KEY=${OTHER}`` expands identically for launch and
     routed profiles without leaking launch ``os.environ`` secrets into another profile.
     """
     values: dict[str, str] = {}
     if not env_path.is_file():
         return values
-    from hermes_cli.env_loader import resolve_home_dotenv  # health: allow PLC0415 -- env_loader is heavy (60+ modules) and this module imports without it
+    from blackex_cli.env_loader import resolve_home_dotenv  # health: allow PLC0415 -- env_loader is heavy (60+ modules) and this module imports without it
     with contextlib.suppress(Exception):
         resolved = resolve_home_dotenv(env_path.parent, include_managed=False)
         for key, value in resolved.items():
@@ -293,12 +293,12 @@ def _shared_adapters_active(source_dir: Optional[Path], shared: dict[str, tuple[
     """Shared-prefix platforms the SOURCE runs as a channel: explicitly enabled in its config.yaml, or
     auto-enabled by a complete credential set in its ``.env`` and not explicitly disabled — the same
     gate ``gateway.platform_env.EnvCred`` applies at gateway start."""
-    from hermes_cli.config_backend import config_exists
+    from blackex_cli.config_backend import config_exists
     if source_dir is None:
         return set(shared)  # no source to consult: the historical (strip) behaviour
     raw: dict = {}
     if config_exists(source_dir / "config.yaml"):
-        from hermes_cli.config import read_user_config_raw
+        from blackex_cli.config import read_user_config_raw
         with contextlib.suppress(Exception):
             raw = read_user_config_raw(source_dir / "config.yaml") or {}
     env = _env_values(source_dir / ".env")
@@ -411,10 +411,10 @@ def _channel_config_paths(raw: dict, platforms: Iterable[str]) -> list[tuple[str
 
 def strip_channel_config(config_path: Path, index: Optional[ChannelKeyIndex] = None) -> list[str]:
     """Remove platform sections from a raw ``config.yaml`` in place. Returns the dotted paths removed."""
-    from hermes_cli.config_backend import config_exists
+    from blackex_cli.config_backend import config_exists
     if not config_exists(config_path):
         return []
-    from hermes_cli.config import atomic_config_replace, read_user_config_raw
+    from blackex_cli.config import atomic_config_replace, read_user_config_raw
     index = index or ChannelKeyIndex()
     raw = read_user_config_raw(config_path)
     paths = _channel_config_paths(raw, index.platforms)
@@ -476,7 +476,7 @@ def strip_channel_settings(profile_dir: Path, *, include_state: bool, source_dir
 def channel_platforms_configured(profile_dir: Path) -> list[str]:
     """Platform ids with any channel setting in ``profile_dir`` (.env keys or config.yaml sections) —
     what a channel-less clone of it leaves behind. Pure read, in ``profile_dir``'s plugin scope."""
-    from hermes_cli.config_backend import config_exists
+    from blackex_cli.config_backend import config_exists
     index = ChannelKeyIndex(profile_dir)
     found: set[str] = set()
     env_path = profile_dir / ".env"
@@ -488,7 +488,7 @@ def channel_platforms_configured(profile_dir: Path) -> list[str]:
                 found.add(platform)
     config_path = profile_dir / "config.yaml"
     if config_exists(config_path):
-        from hermes_cli.config import read_user_config_raw
+        from blackex_cli.config import read_user_config_raw
         raw = read_user_config_raw(config_path)
         for path in _channel_config_paths(raw, index.platforms):
             node = raw
@@ -505,9 +505,9 @@ def clone_channels_refusal(source_dir: Path, source_label: str) -> Optional[str]
     """Why ``--clone-channels`` must be refused for ``source_dir``: a live multiplexer already serves
     the source, so the copied bot would be parked as a duplicate credential at once (the same finding
     the migrate preflight reports). ``None`` when the copy is allowed. Shared by CLI, REST and TUI
-    through :func:`hermes_cli.profiles.create_profile`."""
-    from hermes_cli.gateway_multiplex_served import recorded_served_profiles
-    from hermes_cli.profiles import normalize_profile_name
+    through :func:`blackex_cli.profiles.create_profile`."""
+    from blackex_cli.gateway_multiplex_served import recorded_served_profiles
+    from blackex_cli.profiles import normalize_profile_name
     served = recorded_served_profiles()
     if not served or len(served) < 2 or normalize_profile_name(source_label) not in {
         normalize_profile_name(p) for p in served
@@ -522,17 +522,17 @@ def clone_channels_refusal(source_dir: Path, source_label: str) -> Optional[str]
         f"--clone-channels would copy {', '.join(platforms)} from '{source_label}', which the running "
         "multiplexed gateway already serves: the bot can only belong to one profile, so the copy would be "
         "parked as a duplicate credential. Clone without --clone-channels and give the new profile its own bot "
-        "(hermes -p <name> setup), or route its chats with gateway.profile_routes instead."
+        "(blackex -p <name> setup), or route its chats with gateway.profile_routes instead."
     )
 
 
 def _config_platform_tokens(config_path: Path) -> dict[str, str]:
     """``{platform: token}`` from ``platforms.<p>.token|api_key`` (both nesting spellings)."""
-    from hermes_cli.config_backend import config_exists
+    from blackex_cli.config_backend import config_exists
     tokens: dict[str, str] = {}
     if not config_exists(config_path):
         return tokens
-    from hermes_cli.config import read_user_config_raw
+    from blackex_cli.config import read_user_config_raw
     raw = read_user_config_raw(config_path)
     gateway: dict = raw["gateway"] if isinstance(raw.get("gateway"), dict) else {}
     for section in (raw.get("platforms"), gateway.get("platforms")):
@@ -549,7 +549,7 @@ def _config_platform_tokens(config_path: Path) -> dict[str, str]:
 def shared_channel_credentials(profile_dir: Path, source_dir: Path) -> list[str]:
     """Platforms whose CONNECTING credential (bot token / app id / account) in ``profile_dir`` is
     byte-identical to ``source_dir``'s — the bots that will collide. Pure file reads: no secret
-    manager, no gateway config load, so ``hermes profile list`` can afford it per profile. A platform
+    manager, no gateway config load, so ``blackex profile list`` can afford it per profile. A platform
     declaring ``credential_exclusive=False`` (a push relay key) never collides: the multiplexer runs
     one adapter per profile with it, so it is not reported."""
     wanted = credential_env_keys()
@@ -567,9 +567,9 @@ def shared_channel_credentials(profile_dir: Path, source_dir: Path) -> list[str]
 def shared_credential_warning(profile: str, platforms: list[str], source: str = "default") -> str:
     return (
         f"⚠ Profile '{profile}' shares its {', '.join(platforms)} credential with {source}: the bot can "
-        f"only belong to one profile. Give '{profile}' its own bot (hermes -p {profile} setup, or the "
+        f"only belong to one profile. Give '{profile}' its own bot (blackex -p {profile} setup, or the "
         f"dashboard Messaging page) or remove the token from '{profile}'; a multiplexed gateway parks "
-        f"the duplicate and `hermes gateway migrate --multiplex` refuses until it is gone."
+        f"the duplicate and `blackex gateway migrate --multiplex` refuses until it is gone."
     )
 
 
@@ -581,6 +581,6 @@ def format_stripped_notice(profile: str, platforms: list[str], clone_flag: str =
     return [
         f"Messaging channels were NOT cloned ({', '.join(platforms)}): a copied bot token or allowlist "
         "would make two gateways fight over one bot.",
-        f"  Configure this profile's own bots:  hermes -p {profile} setup   (or the dashboard Messaging page)",
-        f"  To copy the source's channels anyway:  hermes profile create {profile} {clone_flag} --clone-channels",
+        f"  Configure this profile's own bots:  blackex -p {profile} setup   (or the dashboard Messaging page)",
+        f"  To copy the source's channels anyway:  blackex profile create {profile} {clone_flag} --clone-channels",
     ]

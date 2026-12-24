@@ -1,4 +1,4 @@
-"""``hermes dashboard`` / ``hermes serve`` for a user who never moved to the gateway.
+"""``blackex dashboard`` / ``blackex serve`` for a user who never moved to the gateway.
 
 Naming this home's gateway as the holder of the requested port costs a round trip on the gateway's
 control socket (bounded at 2 s against a slow gateway), so it is asked only once the port is known
@@ -17,15 +17,15 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.gateway_runtime_discovery import resolve_private_socket_path
-from tests.hermes_cli.live_gateway import (
+from blackex_cli.gateway_runtime_discovery import resolve_private_socket_path
+from tests.blackex_cli.live_gateway import (
     AUDITED, REPO_ROOT, audited_launcher, free_port, home_env, live_gateway, unix_connects, write_config,
 )
 
 pytestmark = pytest.mark.platforms("linux")
 
-_OLD_HINT = ("  Port {port} on 127.0.0.1 is already in use — likely another 'hermes serve' / 'hermes dashboard' "
-             "backend or the Hermes gateway. Stop the other process, or pass --port <other> "
+_OLD_HINT = ("  Port {port} on 127.0.0.1 is already in use — likely another 'blackex serve' / 'blackex dashboard' "
+             "backend or the Blackex gateway. Stop the other process, or pass --port <other> "
              "(--port 0 picks a free ephemeral port).")
 
 
@@ -37,13 +37,13 @@ def gateway(tmp_path_factory):
         dist = live.user / "dist"
         dist.mkdir()
         (dist / "index.html").write_text("<!doctype html><title>old dashboard</title>", encoding="utf-8")
-        live.env["HERMES_WEB_DIST"] = str(dist)
+        live.env["BLACKEX_WEB_DIST"] = str(dist)
         yield live
 
 
 @pytest.fixture
 def plain_env(tmp_path):
-    """A home that never ran a gateway, but holds the ``gateway.lock`` an older Hermes left (mode 0644)."""
+    """A home that never ran a gateway, but holds the ``gateway.lock`` an older Blackex left (mode 0644)."""
     home, user = tmp_path / "state", tmp_path / "user"
     home.mkdir(mode=0o700)
     user.mkdir()
@@ -107,7 +107,7 @@ def test_status_with_its_port_free_never_asks_the_gateway(gateway, tmp_path):
                           env=gateway.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120,
                           check=False)
     assert proc.returncode == 0, proc.stdout
-    assert not any(line.startswith("The Hermes gateway") for line in proc.stdout.splitlines()), proc.stdout
+    assert not any(line.startswith("The Blackex gateway") for line in proc.stdout.splitlines()), proc.stdout
     assert _control_socket(gateway) not in unix_connects(log)
 
 
@@ -116,7 +116,7 @@ def _held_port_answer(env: dict) -> tuple[int, str, int]:
         holder.bind(("127.0.0.1", 0))
         holder.listen(1)
         port = holder.getsockname()[1]
-        result = subprocess.run([sys.executable, "-m", "hermes_cli.main", "serve", "--port", str(port)],
+        result = subprocess.run([sys.executable, "-m", "blackex_cli.main", "serve", "--port", str(port)],
                                 cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                 timeout=120, check=False)
     return result.returncode, result.stdout, port
@@ -124,7 +124,7 @@ def _held_port_answer(env: dict) -> tuple[int, str, int]:
 
 def test_a_port_held_by_another_process_keeps_the_old_answer_and_the_homes_files(plain_env):
     """No gateway runs: asking for one only connects, it never judges or narrows ``gateway.lock``."""
-    home = Path(plain_env["HERMES_HOME"])
+    home = Path(plain_env["BLACKEX_HOME"])
     before = _snapshot(home)
     code, out, port = _held_port_answer(plain_env)
     assert code == 75, out
@@ -139,8 +139,8 @@ def test_a_port_held_by_another_process_beside_this_homes_gateway_keeps_the_old_
 
 
 def test_asking_a_home_with_no_gateway_leaves_its_lock_alone(plain_env):
-    from hermes_cli.web_server_port_holder import gateway_holding_port, running_gateway
-    home = Path(plain_env["HERMES_HOME"])
+    from blackex_cli.web_server_port_holder import gateway_holding_port, running_gateway
+    home = Path(plain_env["BLACKEX_HOME"])
     before = _snapshot(home)
     assert running_gateway(home) is None
     assert gateway_holding_port(9119, home, host="127.0.0.1") is None

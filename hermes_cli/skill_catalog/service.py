@@ -6,8 +6,8 @@ import uuid
 from pathlib import Path
 
 from agent.runtime_scope import bind_profile_scope
-from hermes_cli.skill_catalog.registry import snapshot
-from hermes_cli.skill_catalog.validation import CatalogError, _reference, validate_request, validate_result
+from blackex_cli.skill_catalog.registry import snapshot
+from blackex_cli.skill_catalog.validation import CatalogError, _reference, validate_request, validate_result
 
 # Cooperative seconds per call. A plugin that ignores the deadline can hold its request
 # thread indefinitely. Limit actual calls across profiles, not cancellable HTTP waiters,

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type * as HermesSdk from '@hermes/plugin-sdk'
+import type * as BlackexSdk from '@blackex/plugin-sdk'
 import { atom } from 'nanostores'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -20,8 +20,8 @@ const request = vi.fn(async (method: string) =>
   method === 'profiles.list' ? { profiles: [{ name: 'alpha' }, { name: 'beta' }] } : {}
 )
 
-vi.mock('@hermes/plugin-sdk', async importOriginal => {
-  const sdk = await importOriginal<typeof HermesSdk>()
+vi.mock('@blackex/plugin-sdk', async importOriginal => {
+  const sdk = await importOriginal<typeof BlackexSdk>()
 
   return {
     ...sdk,

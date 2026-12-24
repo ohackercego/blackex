@@ -1,5 +1,5 @@
 """``recover_transcripts`` on healthy sources: rows, progress and an untouched source. Damaged sources are in
-``tests/hermes_cli/test_session_recovery*.py``, which run the same function."""
+``tests/blackex_cli/test_session_recovery*.py``, which run the same function."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from persistence.sqlite.admin import SQLiteStoreAdmin
-from tests.hermes_cli.test_session_recovery import (
+from tests.blackex_cli.test_session_recovery import (
     _corrupt_middle_table_leaf, _make_many_sessions_source, _make_page_spanning_source, _make_source, _sha256,
 )
 

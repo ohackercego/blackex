@@ -19,12 +19,12 @@ test('the official home-page SEO title survives the content schema and overrides
   const frontmatter = parse(readFileSync(home, 'utf8').match(/^---\n([\s\S]*?)\n---/)[1]);
   const data = docs.docs.schema({ path: fileURLToPath(home) }).parse(frontmatter);
   const metadata = pageMetadata({ url: '/', data });
-  const officialTitle = 'Hermes Agent Docs (Official) | Nous Research';
+  const officialTitle = 'Blackex Agent Docs (Official) | Nous Research';
   assert.deepEqual(metadata.title, { absolute: officialTitle });
   assert.equal(metadata.openGraph.title, officialTitle);
-  assert.equal(data.title, 'Hermes Agent Documentation', 'SEO must not change the visible/sidebar title');
-  assert.equal(metadata.alternates.canonical, 'https://hermesagent.com/docs');
-  assert.equal(metadata.alternates.languages['x-default'], 'https://hermesagent.com/docs');
+  assert.equal(data.title, 'Blackex Agent Documentation', 'SEO must not change the visible/sidebar title');
+  assert.equal(metadata.alternates.canonical, 'https://blackexagent.com/docs');
+  assert.equal(metadata.alternates.languages['x-default'], 'https://blackexagent.com/docs');
 });
 
 test('description fallback reaches the actual content schema and page metadata', (t) => {
@@ -48,7 +48,7 @@ test('ordinary documents retain their templated title and locale URL', () => {
   assert.equal(metadata.title, 'CLI');
   assert.equal(metadata.openGraph.title, 'CLI');
   assert.equal(metadata.description, 'CLI reference');
-  assert.equal(metadata.alternates.canonical, 'https://hermesagent.com/docs/zh-Hans/user-guide/cli');
+  assert.equal(metadata.alternates.canonical, 'https://blackexagent.com/docs/zh-Hans/user-guide/cli');
   assert.equal(metadata.alternates.languages['x-default'], metadata.alternates.languages.en);
 });
 
@@ -57,8 +57,8 @@ test('the default-language alternate follows the English page without inventing 
   const chinese = { url: '/zh-Hans/guide', data: { title: '指南' } };
   for (const page of [english, chinese]) {
     const metadata = documentPageMetadata(page, { en: english, 'zh-Hans': chinese });
-    assert.equal(metadata.alternates.languages['x-default'], 'https://hermesagent.com/docs/guide');
-    assert.equal(metadata.alternates.languages['zh-Hans'], 'https://hermesagent.com/docs/zh-Hans/guide');
+    assert.equal(metadata.alternates.languages['x-default'], 'https://blackexagent.com/docs/guide');
+    assert.equal(metadata.alternates.languages['zh-Hans'], 'https://blackexagent.com/docs/zh-Hans/guide');
   }
   const localeOnly = documentPageMetadata(chinese, { 'zh-Hans': chinese });
   assert.equal(localeOnly.alternates.languages['x-default'], localeOnly.alternates.canonical);
@@ -76,19 +76,19 @@ test('page-level OpenGraph keeps the site card and name the root layout set', ()
   assert.deepEqual(metadata.openGraph.images, [{ url: publicHref('/img/og/docs.png'), width: 1200, height: 630 }]);
   assert.deepEqual(metadata.openGraph.videos, root.openGraph.videos);
   assert.equal(metadata.openGraph.title, '指南');
-  assert.equal(metadata.openGraph.url, 'https://hermesagent.com/docs/zh-Hans/guide');
+  assert.equal(metadata.openGraph.url, 'https://blackexagent.com/docs/zh-Hans/guide');
 });
 
 test('an English page points og:image at its own card; the docs home keeps the site card', () => {
-  const guide = pageMetadata({ url: '/user-guide/desktop', data: { title: 'Hermes Desktop' } });
+  const guide = pageMetadata({ url: '/user-guide/desktop', data: { title: 'Blackex Desktop' } });
   assert.deepEqual(guide.openGraph.images, [{ url: '/docs/og/user-guide/desktop/image.png', width: 1200, height: 630 }]);
-  assert.equal(guide.openGraph.siteName, 'Hermes Agent');
-  const home = pageMetadata({ url: '/', data: { title: 'Hermes Agent Documentation' } });
+  assert.equal(guide.openGraph.siteName, 'Blackex Agent');
+  const home = pageMetadata({ url: '/', data: { title: 'Blackex Agent Documentation' } });
   assert.deepEqual(home.openGraph.images, siteMetadata('en').openGraph.images);
 });
 
 test('the site share video has an absolute URL', () => {
   const root = siteMetadata('en');
   // Next prints og:video as given (no metadataBase), and crawlers need an absolute URL.
-  assert.equal(root.openGraph.videos[0].url, 'https://hermesagent.com/docs/img/og/docs.mp4?v=2');
+  assert.equal(root.openGraph.videos[0].url, 'https://blackexagent.com/docs/img/og/docs.mp4?v=2');
 });

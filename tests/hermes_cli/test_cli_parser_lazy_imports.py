@@ -10,16 +10,16 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 DEFERRED_MODULES = (
-    "hermes_cli.kanban",
-    "hermes_cli.kanban_db",
-    "hermes_cli.kanban_db_dispatch",
-    "hermes_cli.kanban_db_notify",
+    "blackex_cli.kanban",
+    "blackex_cli.kanban_db",
+    "blackex_cli.kanban_db_dispatch",
+    "blackex_cli.kanban_db_notify",
     "tools.toolsets",
-    "hermes_cli.bundles",
-    "hermes_cli.moa_cmd",
-    "hermes_cli.connectors_cmd",
-    "hermes_cli.fallback_cmd",
-    "hermes_cli.migrate",
+    "blackex_cli.bundles",
+    "blackex_cli.moa_cmd",
+    "blackex_cli.connectors_cmd",
+    "blackex_cli.fallback_cmd",
+    "blackex_cli.migrate",
     "agent.lsp.manager",
 )
 
@@ -43,7 +43,7 @@ def test_build_cli_parser_defers_heavy_subcommand_modules():
     the Kanban DB stack, or run bundle directory scans on every CLI invocation."""
     probe = "\n".join([
         "import sys",
-        "from hermes_cli.main import _build_cli_parser",
+        "from blackex_cli.main import _build_cli_parser",
         "parser, _ = _build_cli_parser()",
         f"loaded = [m for m in {DEFERRED_MODULES!r} if m in sys.modules]",
         "assert not loaded, f'eagerly imported: {loaded}'",
@@ -56,17 +56,17 @@ def test_build_cli_parser_defers_heavy_subcommand_modules():
 
 
 def test_single_subcommand_parser_only_imports_target_subcommand():
-    """Importing ``hermes_cli.main`` and building a single-subcommand parser must
+    """Importing ``blackex_cli.main`` and building a single-subcommand parser must
     only load that subcommand's module — never unrelated subcommand builders."""
     probe = "\n".join([
         "import sys",
-        "from hermes_cli.main import _build_cli_parser, cmd_status",
-        "eager = [m for m in sys.modules if m.startswith('hermes_cli.subcommands.') and m != 'hermes_cli.subcommands._registry']",
+        "from blackex_cli.main import _build_cli_parser, cmd_status",
+        "eager = [m for m in sys.modules if m.startswith('blackex_cli.subcommands.') and m != 'blackex_cli.subcommands._registry']",
         "assert not eager, f'importing main eagerly loaded subcommands: {eager}'",
         "parser, subparsers = _build_cli_parser(only_command='status')",
-        "loaded_sub = sorted(m for m in sys.modules if m.startswith('hermes_cli.subcommands.') and m != 'hermes_cli.subcommands._registry')",
-        "assert loaded_sub == ['hermes_cli.subcommands.status'], loaded_sub",
-        "assert 'hermes_cli.kanban_parser' not in sys.modules",
+        "loaded_sub = sorted(m for m in sys.modules if m.startswith('blackex_cli.subcommands.') and m != 'blackex_cli.subcommands._registry')",
+        "assert loaded_sub == ['blackex_cli.subcommands.status'], loaded_sub",
+        "assert 'blackex_cli.kanban_parser' not in sys.modules",
         "assert 'agent.lsp.cli' not in sys.modules",
         "ns = parser.parse_args(['status'])",
         "assert ns.command == 'status' and ns.func is cmd_status",
@@ -76,9 +76,9 @@ def test_single_subcommand_parser_only_imports_target_subcommand():
 
 def test_single_subcommand_target_routing_rules(monkeypatch):
     """Verify unambiguous built-in routing and safe fallbacks to full parser."""
-    from hermes_cli.main import _BUILTIN_SUBCOMMANDS, _build_cli_parser, _single_subcommand_target
+    from blackex_cli.main import _BUILTIN_SUBCOMMANDS, _build_cli_parser, _single_subcommand_target
 
-    monkeypatch.setattr(sys, "argv", ["hermes", "--help"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "--help"])
 
     assert _single_subcommand_target(["status"]) == "status"
     assert _single_subcommand_target(["status", "--help"]) == "status"
@@ -123,9 +123,9 @@ def test_single_subcommand_target_routing_rules(monkeypatch):
 def test_lazy_dispatch_preserves_ambiguous_option_values(monkeypatch):
     """Abbreviated options, short flag clusters, and multi-word --resume names
     must fall back to the full parser and select the real subcommand."""
-    from hermes_cli.main import _build_cli_parser, _parse_cli_args, _single_subcommand_target
+    from blackex_cli.main import _build_cli_parser, _parse_cli_args, _single_subcommand_target
 
-    monkeypatch.setattr(sys, "argv", ["hermes", "--help"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "--help"])
     for argv, expected in (
         (["--toolset", "status", "gateway", "status"], "gateway"),
         (["-wm", "status", "gateway", "status"], "gateway"),

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from hermes_cli.steward import STEWARD_APT_TERMUX, STEWARD_DESKTOP, STEWARD_DOCKER, STEWARD_NIX
+from blackex_cli.steward import STEWARD_APT_TERMUX, STEWARD_DESKTOP, STEWARD_DOCKER, STEWARD_NIX
 
 logger = logging.getLogger(__name__)
 
@@ -21,13 +21,13 @@ COMMIT_BUILD_UPDATE_MESSAGE = (
 )
 
 LAUNCHER_ENVIRONMENT_UPDATE_MESSAGE = (
-    "✗ This Hermes runs on the Python environment its launcher chose (HERMES_INSTALL_STATE_DIR is set),\n"
-    "  and an update would move the code without its dependencies. Update from Hermes started outside that launcher."
+    "✗ This Blackex runs on the Python environment its launcher chose (BLACKEX_INSTALL_STATE_DIR is set),\n"
+    "  and an update would move the code without its dependencies. Update from Blackex started outside that launcher."
 )
 
 
 def is_commit_build(project_root: Path) -> bool:
-    from hermes_cli.steward import read_install_stamp
+    from blackex_cli.steward import read_install_stamp
 
     return read_install_stamp(project_root).get("source") == "commit-build"
 
@@ -43,7 +43,7 @@ class UpdateRefusal:
 
 def _refusal(code: str, method: str, message: Optional[Callable[[str], str]] = None) -> UpdateRefusal:
     """Refusal for ``method``: ``message(command)`` if given, else docker's full message / the bare command."""
-    from hermes_cli.config import format_docker_update_message, recommended_update_command_for_method
+    from blackex_cli.config import format_docker_update_message, recommended_update_command_for_method
 
     command = recommended_update_command_for_method(method)
     if message is not None:
@@ -65,7 +65,7 @@ _STEWARD_UPDATE_METHODS: dict[str, str] = {
 
 def _steward_refusal(steward: str) -> UpdateRefusal:
     """Refusal for a tree sealed by ``steward``."""
-    from hermes_cli.steward import steward_update_message
+    from blackex_cli.steward import steward_update_message
 
     method = _STEWARD_UPDATE_METHODS.get(steward)
     if method == "docker":
@@ -74,7 +74,7 @@ def _steward_refusal(steward: str) -> UpdateRefusal:
         return _refusal(steward, method, lambda _command: steward_update_message(steward))
     # desktop-app and future package managers have no CLI remediation: the
     # steward's own instructions are the remediation, and
-    # recommended_update_command_for_method would falsely answer "hermes
+    # recommended_update_command_for_method would falsely answer "blackex
     # update" for methods it doesn't know.
     command = (
         "Manage updates from within the desktop app"
@@ -95,7 +95,7 @@ def evaluate_update_admission(project_root: Path) -> Optional[UpdateRefusal]:
 
     # Layer 1: baked provenance marker — authoritative when present.
     try:
-        from hermes_cli.image_provenance import read_image_provenance
+        from blackex_cli.image_provenance import read_image_provenance
 
         provenance = read_image_provenance()
         if provenance is not None:
@@ -118,14 +118,14 @@ def evaluate_update_admission(project_root: Path) -> Optional[UpdateRefusal]:
     # rung that covers ``desktop-app``, which the heuristics below never
     # detect (the payload has no .install_method stamp and no .git).
     try:
-        from hermes_cli.steward import sealed_steward
+        from blackex_cli.steward import sealed_steward
 
         steward = sealed_steward(project_root)
         if steward is None:
-            from hermes_constants import is_termux
+            from blackex_constants import is_termux
 
             if is_termux():
-                from hermes_cli.steward import SOURCE_ON_TERMUX_UPDATE_COMMAND, SOURCE_ON_TERMUX_UPDATE_MESSAGE
+                from blackex_cli.steward import SOURCE_ON_TERMUX_UPDATE_COMMAND, SOURCE_ON_TERMUX_UPDATE_MESSAGE
 
                 return UpdateRefusal(
                     code=STEWARD_APT_TERMUX,
@@ -139,7 +139,7 @@ def evaluate_update_admission(project_root: Path) -> Optional[UpdateRefusal]:
 
     # Layer 3: pre-existing filesystem heuristics, verbatim semantics.
     try:
-        from hermes_cli.config import detect_install_method, is_nix_install_method
+        from blackex_cli.config import detect_install_method, is_nix_install_method
 
         method = detect_install_method(project_root)
         if method == "docker":
@@ -168,7 +168,7 @@ def record_refusal_receipt(refusal: UpdateRefusal) -> None:
     place, use <command>") instead of a silent nothing. Best-effort; never raises.
     """
     try:
-        from hermes_cli.update_receipt import begin_update_receipt, finalize_update_receipt, record_step
+        from blackex_cli.update_receipt import begin_update_receipt, finalize_update_receipt, record_step
 
         begin_update_receipt()
         detail = f"not updatable in place ({refusal.code})"

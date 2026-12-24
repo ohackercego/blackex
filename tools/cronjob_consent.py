@@ -35,9 +35,9 @@ from cron import jobs as cron_jobs
 from cron.jobs_normalize import TOOLSETS_DEFAULTED
 from cron.missed_runs import job_catches_up
 from cron.suggestions import suggestion_policy
-from hermes_cli.config import load_config_readonly
-from hermes_constants import get_hermes_home
-from hermes_time import now as hermes_now
+from blackex_cli.config import load_config_readonly
+from blackex_constants import get_blackex_home
+from blackex_time import now as blackex_now
 from tools import cronjob_turn_proposals as turn_proposals
 from tools.registry import tool_error
 from tools.toolsets import enabled_mcp_server_names, toolsets_within_platform
@@ -65,7 +65,7 @@ def _declined(message: str, **extra) -> ScheduleDeclined:
 # ---- what the card says -------------------------------------------------------------------------
 
 def _local(iso: str, fmt: str = "%a %b %d %H:%M %Z") -> str:
-    return datetime.fromisoformat(iso).astimezone(hermes_now().tzinfo).strftime(fmt)
+    return datetime.fromisoformat(iso).astimezone(blackex_now().tzinfo).strftime(fmt)
 
 
 def approval_when(job: dict[str, Any]) -> str:
@@ -118,7 +118,7 @@ _PREVIEW_BYTES = 16 * 1024
 
 def _script_path(script: str) -> Path:
     path = Path(script).expanduser()
-    return path if path.is_absolute() else get_hermes_home() / "scripts" / path
+    return path if path.is_absolute() else get_blackex_home() / "scripts" / path
 
 
 def scripts_seen(job: dict[str, Any]) -> tuple:
@@ -393,7 +393,7 @@ def turn_user_steered() -> bool:
 
 def _why(request: Optional[str]) -> str:
     if not request:
-        return "Why: Hermes suggested it; you did not ask for a job this turn"
+        return "Why: Blackex suggested it; you did not ask for a job this turn"
     quoted = " ".join(request.split())
     return f"Why: you said \"{quoted[:157] + '...' if len(quoted) > 160 else quoted}\""
 
@@ -458,7 +458,7 @@ def _passed_while_waiting(when: Optional[str]) -> bool:
     """A run time at or before now once the card is answered: saving it would fire late or retire unrun
     (a one-shot already inside create's 120 s grace window when the card appeared)."""
     first = cron_jobs._parse_aware(when) if when else None
-    return first is not None and first <= cron_jobs._hermes_now()
+    return first is not None and first <= cron_jobs._blackex_now()
 
 
 def _answer_by(*whens: Optional[str], names: Optional[list[str]] = None) -> str:
@@ -468,7 +468,7 @@ def _answer_by(*whens: Optional[str], names: Optional[list[str]] = None) -> str:
     only the jobs whose first run passed, and keeps the rest."""
     window = approval_context._get_approval_timeout()
     due = [(i, t) for i, t in enumerate(cron_jobs._parse_aware(w) if w else None for w in whens)
-           if t is not None and (t - cron_jobs._hermes_now()).total_seconds() < window]
+           if t is not None and (t - cron_jobs._blackex_now()).total_seconds() < window]
     if not due:
         return ""
     if names is None:
@@ -695,7 +695,7 @@ class ResumePreview:
 def preview_resume(job: dict[str, Any]) -> ResumePreview:
     """Word the resume ``cron_jobs.plan_resume`` plans. Raises its ``ValueError`` for an expired one-shot."""
     after = merged_edit(job, cron_jobs.plan_resume(job))
-    schedule, now = after["schedule"], cron_jobs._hermes_now()
+    schedule, now = after["schedule"], cron_jobs._blackex_now()
     due = cron_jobs._parse_aware(after["next_run_at"]) if after.get("next_run_at") else None
     if due is None or not cron_jobs._instant_at_or_before(due, now):
         return ResumePreview(after)

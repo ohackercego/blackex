@@ -9,9 +9,9 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from hermes_cli import main, update_cmd
-from hermes_cli.source_releases import resolve_source_target
-from hermes_cli.update_channel import set_install_channel
+from blackex_cli import main, update_cmd
+from blackex_cli.source_releases import resolve_source_target
+from blackex_cli.update_channel import set_install_channel
 
 # The fixture serves release metadata over loopback; stable's real GitHub path is the subject.
 pytestmark = pytest.mark.real_release_channels
@@ -50,16 +50,16 @@ def releases(tmp_path, monkeypatch):
     git(checkout, "config", "commit.gpgsign", "false")
     git(checkout, "checkout", "--detach", commits[0])
     monkeypatch.setattr(main, "PROJECT_ROOT", checkout)
-    monkeypatch.setenv("HERMES_INSTALL_ROOT", str(checkout))
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
+    monkeypatch.setenv("BLACKEX_INSTALL_ROOT", str(checkout))
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
 
     responses = {}
     requests = []
     for channel, tag in tags.items():
-        responses[f"/repos/NousResearch/hermes-agent/commits/{tag}"] = {
+        responses[f"/repos/NousResearch/blackex/commits/{tag}"] = {
             "sha": commits[1 if channel == "stable" else 2],
         }
-    responses["/repos/NousResearch/hermes-agent/releases/latest"] = {
+    responses["/repos/NousResearch/blackex/releases/latest"] = {
         "tag_name": tags["stable"], "draft": False, "prerelease": False,
     }
 
@@ -89,7 +89,7 @@ def releases(tmp_path, monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", local_urlopen)
     # Legacy pointer tests below retain their HTTP/tag boundary. New CLI callers
     # consume the protocol reader, whose complete schema is tested independently.
-    from hermes_cli import source_releases
+    from blackex_cli import source_releases
     def resolve_channel(name, repository):
         record = {"name": name, "repository": repository, "state": "active",
                   "policy": "source-branch" if name == "main" else "preview"}
@@ -163,21 +163,21 @@ def test_source_check_honors_transient_channel_without_rewriting_record(releases
 
 
 def test_fork_origin_uses_its_own_published_release_not_the_official_pointer(releases):
-    url = "https://github.com/Fixture/hermes-agent.git"
+    url = "https://github.com/Fixture/blackex.git"
     git(releases.root, "config", "remote.origin.url", url)
     git(releases.root, "config", f"url.{releases.origin}.insteadOf", url)
     tag = releases.tags["stable"]
     git(releases.origin, "tag", "-f", tag, releases.commits[3])
-    releases.responses["/repos/Fixture/hermes-agent/releases/latest"] = {
+    releases.responses["/repos/Fixture/blackex/releases/latest"] = {
         "tag_name": tag, "draft": False, "prerelease": False,
     }
-    releases.responses[f"/repos/Fixture/hermes-agent/commits/{tag}"] = {"sha": releases.commits[3]}
+    releases.responses[f"/repos/Fixture/blackex/commits/{tag}"] = {"sha": releases.commits[3]}
     assert resolve_source_target("stable", ["git"], releases.root).commit == releases.commits[3]
     assert not any(path.startswith("/releases/") for path in releases.requests)
 
 
 def test_zip_fallback_keeps_selected_repository_and_commit(releases, monkeypatch):
-    from hermes_cli import update_cmd_zip
+    from blackex_cli import update_cmd_zip
 
     seen = []
     monkeypatch.setattr(update_cmd_zip, "_abort_zip_update_if_dirty_tree", lambda: None)
@@ -190,8 +190,8 @@ def test_zip_fallback_keeps_selected_repository_and_commit(releases, monkeypatch
     with pytest.raises(DownloadBoundary):
         update_cmd_zip._update_via_zip(
             SimpleNamespace(branch=None), target_sha=releases.commits[2],
-            target_repository="Fixture/hermes-agent", completion_request={})
-    assert seen == [(f"https://github.com/Fixture/hermes-agent/archive/{releases.commits[2]}.zip",
+            target_repository="Fixture/blackex", completion_request={})
+    assert seen == [(f"https://github.com/Fixture/blackex/archive/{releases.commits[2]}.zip",
                      releases.commits[2])]
 
 
@@ -211,14 +211,14 @@ def test_origin_tag_cannot_substitute_a_fork_commit(releases):
 
 
 def _track_official_origin(releases):
-    official = "https://github.com/NousResearch/hermes-agent.git"
+    official = "https://github.com/NousResearch/blackex.git"
     git(releases.root, "remote", "set-url", "origin", official)
     git(releases.root, "config", f"url.{releases.origin.as_uri()}.insteadOf", official)
 
 
 def test_stable_is_the_latest_published_github_release_without_r2(releases):
     """Publishing a GitHub release is the only promotion stable needs: no R2 record or pointer."""
-    from hermes_cli import source_releases
+    from blackex_cli import source_releases
 
     def no_r2(name, repository):
         raise AssertionError("stable must not read an R2 channel record")
@@ -235,7 +235,7 @@ def test_stable_is_the_latest_published_github_release_without_r2(releases):
 @pytest.mark.parametrize("start,expected", [(0, 1), (3, 3)], ids=["behind-release", "newer-than-release"])
 def test_default_stable_only_moves_forward_until_the_channel_is_chosen(releases, monkeypatch, capsys,
                                                                        start, expected):
-    from hermes_cli.update_channel import default_channel
+    from blackex_cli.update_channel import default_channel
 
     _track_official_origin(releases)
     git(releases.root, "checkout", "--detach", releases.commits[start])

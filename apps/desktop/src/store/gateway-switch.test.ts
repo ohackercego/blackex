@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { $apiRequestScope, setApiRequestConnection } from '@/api/client'
 import { completionOwner } from '@/app/chat/composer/hooks/completion-route'
 import { loadPromptHistory, promptHistoryEntries } from '@/app/chat/composer/prompt-history'
-import type { HermesGateway } from '@/hermes'
+import type { BlackexGateway } from '@/blackex'
 import { rememberArchivedSession, resetArchiveUndoHistory, takeLastArchivedSession } from '@/store/archive-undo'
 import { $goalDialogDrafts } from '@/store/goal-editor-drafts'
 import { $sessionsLimit, resetSessionsLimit, SIDEBAR_SESSIONS_PAGE_SIZE } from '@/store/layout'
@@ -40,7 +40,7 @@ import {
   recordTranscriptTail,
   transcriptTailState
 } from '@/store/transcript-tail'
-import type { StarmapGraph } from '@/types/hermes'
+import type { StarmapGraph } from '@/types/blackex'
 
 import {
   $gatewaySwitching,
@@ -54,7 +54,7 @@ import {
 // Each star map fetch records the connection requests route to when it is issued.
 const { starmapFetchScopes } = vi.hoisted(() => ({ starmapFetchScopes: [] as Array<null | string> }))
 
-vi.mock(import('@/hermes'), async importOriginal => ({
+vi.mock(import('@/blackex'), async importOriginal => ({
   ...(await importOriginal()),
   getStarmapGraph: () => {
     starmapFetchScopes.push($apiRequestScope.get().connectionId)
@@ -119,7 +119,7 @@ describe('wipeSessionListsForGatewaySwitch', () => {
   it('isolates new-chat history across live gateway picks and soft re-homes', async () => {
     const owner = completionOwner(null)
     const client = (text: string) =>
-      ({ socketIdentity: {}, request: vi.fn().mockResolvedValue({ entries: [text] }) }) as unknown as HermesGateway
+      ({ socketIdentity: {}, request: vi.fn().mockResolvedValue({ entries: [text] }) }) as unknown as BlackexGateway
     const a = client('private on A')
     const b = client('private on B')
 

@@ -1,9 +1,9 @@
 """PUT /api/config `unset`: the deep merge can only add or change keys, so a removal names its path."""
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-import hermes_cli.config as config_mod
+import blackex_cli.config as config_mod
 
 _CONFIG = """# hand-written: keep me
 display:
@@ -23,10 +23,10 @@ agent:
 def client(tmp_path, monkeypatch):
     from starlette.testclient import TestClient
     from tui_gateway import server
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setattr(server, "_hermes_home", tmp_path)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setattr(server, "_blackex_home", tmp_path)
     server._cfg_cache = server._cfg_sig = server._cfg_path = None
     config_mod._LOAD_CONFIG_CACHE.clear()
     config_mod._RAW_CONFIG_CACHE.clear()
@@ -100,7 +100,7 @@ def _effective(path):
 def test_unset_runs_before_the_merge_so_a_recreated_entry_replaces_the_old_one(client):
     """Delete then re-create under the same name in one save: the new entry must not inherit the
     deleted one's fields (its tone would reach the prompt)."""
-    from hermes_cli.personality import resolve_ephemeral_system_prompt
+    from blackex_cli.personality import resolve_ephemeral_system_prompt
 
     c, path = client
     path.write_text("display:\n  personality: poet\npersonalities:\n  poet:\n    description: Old\n"
@@ -134,7 +134,7 @@ def test_unset_matches_a_yaml_key_that_is_not_a_string(client):
 def test_a_managed_install_refuses_the_save_and_advertises_no_removal(client):
     """A package-managed config.yaml is never written: the PUT must say so, not answer ok."""
     c, path = client
-    config_mod.ensure_hermes_home()  # a managed home is laid out by its activation, not by Hermes
+    config_mod.ensure_blackex_home()  # a managed home is laid out by its activation, not by Blackex
     (path.parent / ".managed").write_text("nixos", encoding="utf-8")
     before = path.read_bytes()
 

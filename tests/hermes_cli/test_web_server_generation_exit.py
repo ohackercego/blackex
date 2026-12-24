@@ -6,7 +6,7 @@ dashboard now retires once it pins a superseded generation and nothing a user ha
 s6 restarts it on the selection, and the restarted dashboard reclaims the old generation.
 
 Real processes and real leases: each dashboard below boots on the install's selected generation
-the way ``hermes_bootstrap`` does and runs the real watchdog, observer and retirement fence.
+the way ``blackex_bootstrap`` does and runs the real watchdog, observer and retirement fence.
 """
 
 import logging
@@ -15,25 +15,25 @@ import time
 
 import pytest
 
-from hermes_cli.runtime_state import collect_generations
+from blackex_cli.runtime_state import collect_generations
 from tests._fixtures.dependency_generations import make_generations, read_line, select, spawn_reader, stop_reader
 from tests.waiting import wait_until
 
 DASHBOARD = '''
 import logging, types
 import tui_gateway.server as gateway
-from hermes_cli.web_server_generation_exit import start_generation_watchdog
+from blackex_cli.web_server_generation_exit import start_generation_watchdog
 
 class Report(logging.Handler):
     def emit(self, record):
         say("held: " + record.getMessage())
 
-log = logging.getLogger("hermes_cli.web_server_generation_exit")
+log = logging.getLogger("blackex_cli.web_server_generation_exit")
 log.setLevel(logging.INFO)
 log.addHandler(Report())
 import asyncio, threading
-from hermes_cli.pty_bridge import PtyBridge
-from hermes_cli.web_server_chat import PTY_REGISTRY
+from blackex_cli.pty_bridge import PtyBridge
+from blackex_cli.web_server_chat import PTY_REGISTRY
 
 loop = asyncio.new_event_loop()  # the dashboard's serving loop owns the PTY registry
 threading.Thread(target=loop.run_forever, daemon=True).start()
@@ -65,7 +65,7 @@ def _spawn(repo, home, *args):
 def test_supervised_dashboard_retires_off_a_superseded_generation_once_the_chat_closes(tmp_path, monkeypatch, open_chat):
     repo = tmp_path / "repo"
     repo.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     environments = make_generations(repo, "first", "second")
     first = environments / "first"
     # Built two days ago: the restarted dashboard's collector keeps day-young generations.
@@ -100,7 +100,7 @@ def test_supervised_dashboard_retires_off_a_superseded_generation_once_the_chat_
 def test_dashboard_on_the_selection_never_retires(tmp_path, monkeypatch, caplog):
     from types import SimpleNamespace
 
-    from hermes_cli.web_server_generation_exit import GenerationObserver, start_generation_watchdog
+    from blackex_cli.web_server_generation_exit import GenerationObserver, start_generation_watchdog
 
     caplog.set_level(logging.INFO)
     collected = []
@@ -118,8 +118,8 @@ def test_dashboard_on_the_selection_never_retires(tmp_path, monkeypatch, caplog)
 @pytest.fixture
 def fence(monkeypatch):
     """A fresh retirement fence everywhere the process reads it (committing one closes admission for good)."""
-    from hermes_cli import backend_retirement
-    from hermes_cli.web_routers import chat_ws
+    from blackex_cli import backend_retirement
+    from blackex_cli.web_routers import chat_ws
 
     fresh = backend_retirement.RetirementFence()
     monkeypatch.setattr(backend_retirement, "retirement", fresh)
@@ -132,7 +132,7 @@ def serving_loop():
     import asyncio
     import threading
 
-    from hermes_cli.web_server_chat import PTY_REGISTRY
+    from blackex_cli.web_server_chat import PTY_REGISTRY
 
     # A serving dashboard's registry takes spawns; an earlier app lifespan in this process left it closed.
     PTY_REGISTRY.reopen()
@@ -150,7 +150,7 @@ def serving_loop():
 def _retire_once(tmp_path, fence, *, prepare_hook=None):
     from types import SimpleNamespace
 
-    from hermes_cli.web_server_generation_exit import GenerationObserver, start_generation_watchdog
+    from blackex_cli.web_server_generation_exit import GenerationObserver, start_generation_watchdog
 
     if prepare_hook is not None:
         prepare = fence.prepare
@@ -175,10 +175,10 @@ def test_a_terminal_opened_just_before_the_exit_cancels_it_or_is_refused(tmp_pat
     admission freezes cancels the retirement; one that tries to start while it is frozen is refused."""
     import asyncio
 
-    from hermes_cli import web_server_idle_proof
-    from hermes_cli.pty_bridge import PtyBridge
-    from hermes_cli.pty_session import RegistryFull
-    from hermes_cli.web_server_chat import PTY_REGISTRY
+    from blackex_cli import web_server_idle_proof
+    from blackex_cli.pty_bridge import PtyBridge
+    from blackex_cli.pty_session import RegistryFull
+    from blackex_cli.web_server_chat import PTY_REGISTRY
 
     def open_terminal(key):
         return asyncio.run_coroutine_threadsafe(PTY_REGISTRY.attach_or_spawn(
@@ -217,8 +217,8 @@ def test_a_running_console_command_holds_the_dashboard_and_a_new_one_is_refused(
 
     from starlette.testclient import TestClient
 
-    from hermes_cli import web_server
-    from hermes_cli.console_engine import ConsoleResult, HermesConsoleEngine
+    from blackex_cli import web_server
+    from blackex_cli.console_engine import ConsoleResult, BlackexConsoleEngine
 
     started, release = threading.Event(), threading.Event()
 
@@ -227,7 +227,7 @@ def test_a_running_console_command_holds_the_dashboard_and_a_new_one_is_refused(
         assert release.wait(30)
         return ConsoleResult("ok", output="finished", command=line)
 
-    monkeypatch.setattr(HermesConsoleEngine, "execute", execute)
+    monkeypatch.setattr(BlackexConsoleEngine, "execute", execute)
     monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
     monkeypatch.setattr(web_server.app.state, "bound_host", None, raising=False)
     client = TestClient(web_server.app)
@@ -251,9 +251,9 @@ def test_a_running_console_command_holds_the_dashboard_and_a_new_one_is_refused(
 
 
 def test_an_open_browser_connection_holds_the_dashboard(tmp_path, fence, monkeypatch):
-    from hermes_cli import web_server
-    from hermes_cli.web_server_generation_exit import user_session_open
-    from hermes_cli.web_server_idle_exit import IdleClientTracker
+    from blackex_cli import web_server
+    from blackex_cli.web_server_generation_exit import user_session_open
+    from blackex_cli.web_server_idle_exit import IdleClientTracker
 
     sockets = IdleClientTracker()
     monkeypatch.setattr(web_server.app.state, "live_sockets", sockets, raising=False)
@@ -271,9 +271,9 @@ def test_a_console_command_outliving_its_timeout_still_holds_the_dashboard(tmp_p
 
     from starlette.testclient import TestClient
 
-    from hermes_cli import web_server
-    from hermes_cli.console_engine import ConsoleResult, HermesConsoleEngine
-    from hermes_cli.web_routers import chat_ws
+    from blackex_cli import web_server
+    from blackex_cli.console_engine import ConsoleResult, BlackexConsoleEngine
+    from blackex_cli.web_routers import chat_ws
 
     monkeypatch.setattr(chat_ws, "_CONSOLE_COMMAND_TIMEOUT_SECONDS", 0.03)
     monkeypatch.setattr(chat_ws, "_CONSOLE_UNWIND_TIMEOUT_SECONDS", 0.03)
@@ -289,7 +289,7 @@ def test_a_console_command_outliving_its_timeout_still_holds_the_dashboard(tmp_p
         finally:
             finished.set()
 
-    monkeypatch.setattr(HermesConsoleEngine, "execute", execute)
+    monkeypatch.setattr(BlackexConsoleEngine, "execute", execute)
     client = TestClient(web_server.app)
     try:
         with client.websocket_connect("/api/console?token=" + web_server._SESSION_TOKEN) as ws:
@@ -314,8 +314,8 @@ def test_an_mcp_sign_in_or_a_lifted_pin_holds_the_dashboard(tmp_path, fence, mon
     frozen re-check cancels the exit instead of committing it on the earlier reading."""
     from types import SimpleNamespace
 
-    from hermes_cli import web_server_mcp
-    from hermes_cli.web_server_generation_exit import GenerationObserver, start_generation_watchdog, user_session_open
+    from blackex_cli import web_server_mcp
+    from blackex_cli.web_server_generation_exit import GenerationObserver, start_generation_watchdog, user_session_open
 
     monkeypatch.setitem(web_server_mcp._mcp_oauth_flows, "f", SimpleNamespace(worker_done=False))
     assert user_session_open() == "MCP sign-in"

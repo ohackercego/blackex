@@ -1,4 +1,4 @@
-"""Per-terminal session breadcrumbs for ``hermes -c`` / ``--continue``. Strictly best-effort: no
+"""Per-terminal session breadcrumbs for ``blackex -c`` / ``--continue``. Strictly best-effort: no
 function raises; without a stable terminal identity (no tty, no known multiplexer env var) ``-c``
 falls back to latest-session. Gated by ``session.terminal_continue`` (default true)."""
 
@@ -25,8 +25,8 @@ _SANITIZE_RE = re.compile(r"[^A-Za-z0-9._-]")
 
 
 def _breadcrumbs_dir() -> Path:
-    from hermes_constants import get_hermes_home
-    return get_hermes_home() / "terminal-sessions"
+    from blackex_constants import get_blackex_home
+    return get_blackex_home() / "terminal-sessions"
 
 
 def _sanitize(raw: str) -> str:
@@ -54,8 +54,8 @@ def get_terminal_id() -> Optional[str]:
 def is_enabled() -> bool:
     """Config gate: ``session.terminal_continue`` (default true)."""
     try:
-        from hermes_cli.config import load_config
-        from hermes_cli.config_schema import SessionSection
+        from blackex_cli.config import load_config
+        from blackex_cli.config_schema import SessionSection
 
         return SessionSection.from_config(load_config()).terminal_continue
     except Exception:
@@ -72,8 +72,8 @@ def write_breadcrumb(session_id: str, cwd: Optional[str] = None) -> None:
         if not terminal_id:
             return
         directory = _breadcrumbs_dir()
-        from hermes_constants import mkdir_under_hermes_home
-        mkdir_under_hermes_home(directory)
+        from blackex_constants import mkdir_under_blackex_home
+        mkdir_under_blackex_home(directory)
         now = time.time()
         payload = {"session_id": session_id, "cwd": cwd or os.getcwd(), "ts": now}
         atomic_json_write(directory / terminal_id, payload, indent=None)
@@ -113,10 +113,10 @@ def resolve_breadcrumb_session() -> Optional[str]:
     if not session_id:
         return None
     try:
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
         from persistence_assembly import open_persistence_reader
 
-        with open_persistence_reader(get_hermes_home()) as persistence:
+        with open_persistence_reader(get_blackex_home()) as persistence:
             if not persistence.sessions.get(session_id):
                 return None  # session was deleted — fall back to latest
             try:

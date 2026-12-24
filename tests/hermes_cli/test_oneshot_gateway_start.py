@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import gateway_client, gateway_runtime, version_info
+from blackex_cli import gateway_client, gateway_runtime, version_info
 
 
 async def _dial_kwargs(monkeypatch, **kwargs) -> dict:
@@ -28,15 +28,15 @@ async def _dial_kwargs(monkeypatch, **kwargs) -> dict:
 
 @pytest.mark.asyncio
 async def test_a_single_query_process_starts_a_sessions_only_gateway(monkeypatch):
-    monkeypatch.setenv("HERMES_SINGLE_QUERY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SINGLE_QUERY_SESSION", "1")
     assert await _dial_kwargs(monkeypatch) == {"idle_exit": True, "sessions_only": True}
 
 
 @pytest.mark.asyncio
 async def test_other_clients_keep_starting_the_full_gateway(monkeypatch):
-    monkeypatch.delenv("HERMES_SINGLE_QUERY_SESSION", raising=False)
+    monkeypatch.delenv("BLACKEX_SINGLE_QUERY_SESSION", raising=False)
     assert await _dial_kwargs(monkeypatch) == {"idle_exit": True, "sessions_only": False}
-    monkeypatch.setenv("HERMES_SINGLE_QUERY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SINGLE_QUERY_SESSION", "1")
     assert await _dial_kwargs(monkeypatch, sessions_only=False) == {"idle_exit": True, "sessions_only": False}
 
 

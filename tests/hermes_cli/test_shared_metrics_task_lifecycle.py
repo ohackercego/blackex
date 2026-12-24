@@ -9,20 +9,20 @@ from typing import Any
 import pytest
 
 from agent import relay_runtime
-from hermes_cli import lifecycle, plugins
-from hermes_cli.observability import relay_shared_metrics
-from hermes_cli.observability.shared_metrics import SharedMetricsStore
-from hermes_cli.plugins import PluginManager
+from blackex_cli import lifecycle, plugins
+from blackex_cli.observability import relay_shared_metrics
+from blackex_cli.observability.shared_metrics import SharedMetricsStore
+from blackex_cli.plugins import PluginManager
 
-_EXPORT_WORKER = "hermes-shared-metrics-flush"
+_EXPORT_WORKER = "blackex-shared-metrics-flush"
 
 
 def _home_fixture(tmp_path, monkeypatch, loader=None):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes-home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex-home"))
     if loader is not None:
         monkeypatch.setattr(relay_runtime, "_load_nemo_relay", loader)
     monkeypatch.setattr(
-        "hermes_cli.config.read_raw_config_readonly",
+        "blackex_cli.config.read_raw_config_readonly",
         lambda: {"telemetry": {"shared_metrics": {"enabled": True}}},
     )
     relay_shared_metrics._reset_for_tests()
@@ -38,7 +38,7 @@ def real_relay(tmp_path, monkeypatch):
     if getattr(relay, "_native", None) is None:
         pytest.skip("NeMo Relay native binding is unavailable on this platform")
     _home_fixture(tmp_path, monkeypatch)
-    yield tmp_path / "hermes-home"
+    yield tmp_path / "blackex-home"
     relay_shared_metrics._reset_for_tests()
     relay_runtime._reset_for_tests()
 
@@ -76,11 +76,11 @@ def test_task_finished_under_a_sibling_scope_still_gets_its_terminal_row(real_re
     lifecycle.finalize_session(session_id="shared")
     relay_shared_metrics.shutdown_runtimes()
 
-    assert _total(real_relay, "hermes.task_run.started") == 2
-    finished = _rows(real_relay, "hermes.task_run.finished")
+    assert _total(real_relay, "blackex.task_run.started") == 2
+    finished = _rows(real_relay, "blackex.task_run.finished")
     assert sum(v for _, v in finished) == 2
     assert {d["outcome"] for d, _ in finished} == {"success"}
-    assert _total(real_relay, "hermes.task_run.duration") == 2
+    assert _total(real_relay, "blackex.task_run.duration") == 2
 
 
 def test_review_fork_and_delegate_children_report_work_kind_and_the_users_surface(real_relay):
@@ -108,12 +108,12 @@ def test_review_fork_and_delegate_children_report_work_kind_and_the_users_surfac
     relay_shared_metrics.shutdown_runtimes()
 
     started = sorted((d["entrypoint"], d["execution_surface"], v)
-                     for d, v in _rows(real_relay, "hermes.task_run.started"))
+                     for d, v in _rows(real_relay, "blackex.task_run.started"))
     assert started == [
         ("background_review", "desktop", 1), ("delegated", "desktop", 1), ("interactive", "desktop", 1),
     ]
     sessions = [(d["entrypoint"], d["execution_surface"], d["turn_count_bucket"])
-                for d, _ in _rows(real_relay, "hermes.session.count")]
+                for d, _ in _rows(real_relay, "blackex.session.count")]
     assert sessions == [("interactive", "desktop", "1")]
 
 
@@ -130,4 +130,4 @@ def test_repeated_three_way_overlaps_in_every_finish_order(real_relay):
     lifecycle.finalize_session(session_id="overlap")
     relay_shared_metrics.shutdown_runtimes()
     for metric in ("started", "finished", "duration"):
-        assert _total(real_relay, "hermes.task_run." + metric) == 18
+        assert _total(real_relay, "blackex.task_run." + metric) == 18

@@ -9,8 +9,8 @@ import base64
 import json
 import time
 
-from hermes_cli import auth, auth_codex, model_setup_flows
-from hermes_cli.auth import DEFAULT_CODEX_BASE_URL
+from blackex_cli import auth, auth_codex, model_setup_flows
+from blackex_cli.auth import DEFAULT_CODEX_BASE_URL
 
 
 def _jwt(offset_seconds: int) -> str:
@@ -21,13 +21,13 @@ def _jwt(offset_seconds: int) -> str:
 
 
 def _home(tmp_path, monkeypatch, entry: dict, *more: dict):
-    from hermes_cli import codex_models
+    from blackex_cli import codex_models
 
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
     (home / "auth.json").write_text(
         json.dumps({"version": 1, "credential_pool": {"openai-codex": [entry, *more]}}), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "no-codex-cli"))
     seen: list = []
     monkeypatch.setattr(codex_models, "_fetch_models_from_api",
@@ -42,7 +42,7 @@ def _entry(token: str, **extra) -> dict:
 
 
 def test_exhausted_pool_row_still_lists_live(tmp_path, monkeypatch):
-    from hermes_cli.models import _codex_catalog
+    from blackex_cli.models import _codex_catalog
 
     token = _jwt(86400)
     seen = _home(tmp_path, monkeypatch, _entry(
@@ -56,8 +56,8 @@ def test_exhausted_pool_row_still_lists_live(tmp_path, monkeypatch):
 
 
 def test_expired_token_in_cooldown_does_not_list_live(tmp_path, monkeypatch):
-    from hermes_cli.codex_models import codex_catalog_credential_identity
-    from hermes_cli.models import _codex_catalog
+    from blackex_cli.codex_models import codex_catalog_credential_identity
+    from blackex_cli.models import _codex_catalog
 
     seen = _home(tmp_path, monkeypatch, _entry(
         _jwt(-60), last_status="exhausted", last_error_code=429, last_error_reason="usage_limit_reached",
@@ -87,8 +87,8 @@ def test_setup_skips_expired_quota_row_when_runtime_cannot_recover(tmp_path, mon
 
 
 def test_expired_first_cooling_row_falls_through_to_a_live_one(tmp_path, monkeypatch):
-    from hermes_cli.codex_models import codex_catalog_credential_identity
-    from hermes_cli.models import _codex_catalog
+    from blackex_cli.codex_models import codex_catalog_credential_identity
+    from blackex_cli.models import _codex_catalog
 
     cooling = {"last_status": "exhausted", "last_error_code": 429,
                "last_error_reason": "usage_limit_reached", "last_error_reset_at": time.time() + 3 * 86400}
@@ -117,9 +117,9 @@ def _singleton(token: str) -> dict:
 
 
 def _catalog_home(tmp_path, monkeypatch):
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "no-codex-cli"))
     return home
 
@@ -127,10 +127,10 @@ def _catalog_home(tmp_path, monkeypatch):
 def test_expired_refreshable_singleton_does_not_borrow_another_accounts_catalog(tmp_path, monkeypatch):
     """Runtime refreshes and selects a refreshable singleton, so discovery must not advertise
     another pool account's gated models in its place."""
-    from hermes_cli import codex_models
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
-    from hermes_cli.codex_models import codex_catalog_credential_identity
-    from hermes_cli.models import _codex_catalog
+    from blackex_cli import codex_models
+    from blackex_cli.auth_codex import resolve_codex_catalog_credentials
+    from blackex_cli.codex_models import codex_catalog_credential_identity
+    from blackex_cli.models import _codex_catalog
 
     home = _catalog_home(tmp_path, monkeypatch)
     expired, live = _jwt(-60), _jwt(86400)
@@ -151,8 +151,8 @@ def test_expired_refreshable_singleton_does_not_borrow_another_accounts_catalog(
 def test_expired_unrefreshable_singleton_falls_through_to_live_pool_row(tmp_path, monkeypatch):
     """When the singleton has no refresh token (or its grant was terminally rejected), runtime
     uses the pool — so discovery falls through to an unexpired pool account."""
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
-    from hermes_cli.codex_models import codex_catalog_credential_identity
+    from blackex_cli.auth_codex import resolve_codex_catalog_credentials
+    from blackex_cli.codex_models import codex_catalog_credential_identity
 
     home = _catalog_home(tmp_path, monkeypatch)
     expired, live = _jwt(-60), _jwt(86400)
@@ -169,9 +169,9 @@ def test_expired_unrefreshable_singleton_falls_through_to_live_pool_row(tmp_path
 def test_expired_refreshable_pool_row_does_not_borrow_active_siblings_catalog(tmp_path, monkeypatch):
     """When two active pool rows exist and the first can still refresh, direct runtime resolution
     refreshes A — so discovery keeps A's identity and hides B's gated models."""
-    from hermes_cli import codex_models
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
-    from hermes_cli.models import _codex_catalog
+    from blackex_cli import codex_models
+    from blackex_cli.auth_codex import resolve_codex_catalog_credentials
+    from blackex_cli.models import _codex_catalog
 
     home = _catalog_home(tmp_path, monkeypatch)
     expired, live = _jwt(-60), _jwt(86400)
@@ -191,7 +191,7 @@ def test_expired_refreshable_pool_row_does_not_borrow_active_siblings_catalog(tm
 def test_expired_unrefreshable_pool_row_falls_through_to_live_non_cooling_sibling(tmp_path, monkeypatch):
     """When the first active pool row has no refresh grant, runtime falls through — so discovery
     picks an unexpired active sibling."""
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
+    from blackex_cli.auth_codex import resolve_codex_catalog_credentials
 
     home = _catalog_home(tmp_path, monkeypatch)
     live = _jwt(86400)
@@ -206,7 +206,7 @@ def test_expired_unrefreshable_pool_row_falls_through_to_live_non_cooling_siblin
 def test_expired_refreshable_pool_row_does_not_borrow_quota_cooled_sibling(tmp_path, monkeypatch):
     """If an active pool row can refresh while siblings are quota-limited, runtime refreshes the
     active row; discovery must not list a cooled sibling's gated models instead."""
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
+    from blackex_cli.auth_codex import resolve_codex_catalog_credentials
 
     home = _catalog_home(tmp_path, monkeypatch)
     expired, live = _jwt(-60), _jwt(86400)
@@ -226,7 +226,7 @@ def test_expired_refreshable_pool_row_does_not_borrow_quota_cooled_sibling(tmp_p
 def test_auth_failed_exhausted_row_never_precedes_quota_cooled_live_row(tmp_path, monkeypatch):
     """Auth-failed exhausted rows (401/token_invalidated) must be skipped so a valid quota-cooled
     row still supplies live catalog credentials."""
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
+    from blackex_cli.auth_codex import resolve_codex_catalog_credentials
 
     home = _catalog_home(tmp_path, monkeypatch)
     expired, auth_bad, quota_live = _jwt(-60), _jwt(86400), _jwt(86400)
@@ -245,7 +245,7 @@ def test_auth_failed_exhausted_row_never_precedes_quota_cooled_live_row(tmp_path
 
 
 def test_dead_pool_row_never_supplies_catalog_credentials(tmp_path, monkeypatch):
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
+    from blackex_cli.auth_codex import resolve_codex_catalog_credentials
 
     home = _catalog_home(tmp_path, monkeypatch)
     dead = _jwt(86400)
@@ -263,13 +263,13 @@ def test_dead_pool_row_never_supplies_catalog_credentials(tmp_path, monkeypatch)
 def test_quota_exhausted_row_with_unknown_reset_sorts_behind_healthy_row(tmp_path, monkeypatch):
     """A 429-exhausted row with a missing or malformed reset timestamp counts as cooling so a
     healthy account wins, matching ``_codex_pool_cooling_rows``."""
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
+    from blackex_cli.auth_codex import resolve_codex_catalog_credentials
 
     expired, limited, healthy = _jwt(-60), _jwt(86400), _jwt(86400)
     for label, reset_extra in (("missing", {}), ("malformed", {"last_error_reset_at": "not-a-timestamp"})):
-        home = tmp_path / f"hermes-{label}"
+        home = tmp_path / f"blackex-{label}"
         home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         monkeypatch.setenv("CODEX_HOME", str(tmp_path / "no-codex-cli"))
         _write_auth(home, providers={"openai-codex": {"tokens": {"access_token": expired}, "auth_mode": "chatgpt"}}, pool=[
             {**_entry(limited, last_status="exhausted", last_error_code=429,
@@ -283,7 +283,7 @@ def test_quota_exhausted_row_with_unknown_reset_sorts_behind_healthy_row(tmp_pat
 def test_terminally_rejected_singleton_with_mirrored_pool_row_falls_through(tmp_path, monkeypatch):
     """An expired singleton whose refresh grant was terminally rejected must fall through to a
     healthy sibling even when its mirrored pool row still carries the same refresh_token."""
-    from hermes_cli.auth_codex import (
+    from blackex_cli.auth_codex import (
         _TERMINALLY_REJECTED_CODEX_GRANTS, _refresh_grant_fingerprint, resolve_codex_catalog_credentials)
 
     home = _catalog_home(tmp_path, monkeypatch)
@@ -306,7 +306,7 @@ def test_terminally_rejected_singleton_with_mirrored_pool_row_falls_through(tmp_
 def test_unexpired_auth_failed_pool_row_without_reset_skips_to_healthy_sibling(tmp_path, monkeypatch):
     """An unexpired pool row benched for a 401 with no reset timestamp must be skipped by both
     ``_pool_codex_credential`` and ``resolve_codex_catalog_credentials``."""
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
+    from blackex_cli.auth_codex import resolve_codex_catalog_credentials
 
     home = _catalog_home(tmp_path, monkeypatch)
     bad, healthy = _jwt(86400), _jwt(86400)
@@ -322,7 +322,7 @@ def test_unexpired_auth_failed_pool_row_without_reset_skips_to_healthy_sibling(t
 def test_non_quota_exhausted_sole_pool_row_recovers_after_cooldown(tmp_path, monkeypatch):
     """A sole pool row benched by a transient 500 or 401 must recover once its ``_exhausted_until``
     TTL or explicit reset timestamp has elapsed."""
-    from hermes_cli.auth_codex import resolve_codex_runtime_credentials
+    from blackex_cli.auth_codex import resolve_codex_runtime_credentials
 
     live = _jwt(86400)
     stale_at = time.time() - 86400
@@ -332,9 +332,9 @@ def test_non_quota_exhausted_sole_pool_row_recovers_after_cooldown(tmp_path, mon
         ("401-reset", {"last_error_code": 401, "failure_reason": "auth", "last_error_reset_at": time.time() - 60}),
     )
     for label, extra in cases:
-        home = tmp_path / f"hermes-{label}"
+        home = tmp_path / f"blackex-{label}"
         home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         monkeypatch.setenv("CODEX_HOME", str(tmp_path / "no-codex-cli"))
         _write_auth(home, pool=[_entry(live, last_status="exhausted", **extra)])
         creds = resolve_codex_runtime_credentials(read_only=True)
@@ -345,7 +345,7 @@ def test_non_quota_exhausted_sole_pool_row_recovers_after_cooldown(tmp_path, mon
 def test_sole_quota_exhausted_row_without_reset_recovers_after_ttl(tmp_path, monkeypatch):
     """A sole 429 usage-limit row with no reset timestamp recovers once its ``_exhausted_until``
     TTL has passed, instead of raising ``codex_rate_limited`` forever."""
-    from hermes_cli.auth_codex import resolve_codex_runtime_credentials
+    from blackex_cli.auth_codex import resolve_codex_runtime_credentials
 
     home = _catalog_home(tmp_path, monkeypatch)
     live = _jwt(86400)

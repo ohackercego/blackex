@@ -13,18 +13,18 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, Optional
 
-from hermes_cli.providers import (
+from blackex_cli.providers import (
     LLAMACPP_ALIASES, ProviderDef, custom_provider_aliases, determine_api_mode, get_label,
     host_mandated_api_mode, is_aggregator, normalize_provider, overlay_profile_id, resolve_provider_full)
-from hermes_cli.model_normalize import normalize_model_for_provider
+from blackex_cli.model_normalize import normalize_model_for_provider
 from agent.models_dev import (
     ModelCapabilities, ModelInfo, get_model_capabilities, get_model_info, list_provider_models)
 from utils import base_url_host_matches, base_url_hostname, base_url_origin
-# Re-exported: callers/tests patch hermes_cli.model_switch.<name>.
-from hermes_cli.model_switch_providers import (
+# Re-exported: callers/tests patch blackex_cli.model_switch.<name>.
+from blackex_cli.model_switch_providers import (
     _extra_headers_from_config, _saved_entry_on_other_origin, alias_credential_on_disk, alias_route_provider,
     list_authenticated_providers, named_alias_needs_custom_route, user_alias_table)
-from hermes_cli.route_identity import normalize_route_base_url
+from blackex_cli.route_identity import normalize_route_base_url
 
 
 logger = logging.getLogger(__name__)
@@ -35,7 +35,7 @@ def _declared_model_ids(value: Any) -> list[str]:
     if isinstance(value, str):
         candidates: Any = [value]
     elif isinstance(value, dict):
-        # Pre-fix Hermes wrote sentinel keys inside the user-facing ``models`` mapping.
+        # Pre-fix Blackex wrote sentinel keys inside the user-facing ``models`` mapping.
         candidates = (k for k in value if k not in ("__explicit_model_allowlist__", "__discovered_model_catalog__"))
     elif isinstance(value, (list, tuple)):
         candidates = (_declared_item_id(item) if isinstance(item, dict) else item for item in value)
@@ -60,7 +60,7 @@ def _declared_item_id(item: dict) -> Any:
 
 
 def _entry_models_discovered(entry: Any) -> bool:
-    """True when the entry's ``models`` mapping was auto-discovered by Hermes.
+    """True when the entry's ``models`` mapping was auto-discovered by Blackex.
 
     Current shape: entry-level ``models_discovered: true``. Older versions wrote an in-mapping
     ``__discovered_model_catalog__: true`` sentinel — accepted on read (the next save migrates it)."""
@@ -78,7 +78,7 @@ def _models_config_is_allowlist(value: Any, discovered: bool = False) -> bool:
     ``_save_custom_provider`` / the wizard, not a catalog narrow (treating it as one made GUI
     pickers show only the saved default for keyless Ollama while the CLI live-probed). List and
     string shapes remain allowlists for no-key endpoints; pin a dict catalog with
-    ``discover_models: false``. A catalog Hermes itself persisted (``discovered``) is never a pin."""
+    ``discover_models: false``. A catalog Blackex itself persisted (``discovered``) is never a pin."""
     if discovered:
         return False
     if isinstance(value, str):
@@ -100,17 +100,17 @@ def _bare_custom_provider_def(current_base_url: str) -> Optional[ProviderDef]:
 
 # --- Non-agentic model warning
 
-_HERMES_MODEL_WARNING = (
-    "Nous Research Hermes 3 & 4 models are NOT agentic and are not designed "
-    "for use with Hermes Agent. They lack the tool-calling capabilities "
+_BLACKEX_MODEL_WARNING = (
+    "Nous Research Blackex 3 & 4 models are NOT agentic and are not designed "
+    "for use with Blackex Agent. They lack the tool-calling capabilities "
     "required for agent workflows. Consider using an agentic model instead "
     "(Claude, GPT, Gemini, DeepSeek, etc.).")
 
-# Match only the real Nous Research Hermes 3 / 4 chat families; a bare substring check
-# false-positived on tool-capable local Modelfiles like ``hermes-brain:qwen3-14b-ctx16k``.
-#   match:    NousResearch/Hermes-3-Llama-3.1-70B, hermes-4-405b, openrouter/hermes3:70b
-#   no match: hermes-brain:qwen3-14b-ctx16k, qwen3:14b, claude-opus-4-6
-_NOUS_HERMES_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])hermes[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
+# Match only the real Nous Research Blackex 3 / 4 chat families; a bare substring check
+# false-positived on tool-capable local Modelfiles like ``blackex-brain:qwen3-14b-ctx16k``.
+#   match:    NousResearch/Blackex-3-Llama-3.1-70B, blackex-4-405b, openrouter/blackex3:70b
+#   no match: blackex-brain:qwen3-14b-ctx16k, qwen3:14b, claude-opus-4-6
+_NOUS_BLACKEX_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])blackex[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
 
 
 # Opaque proxy model IDs (Palantir Foundry: ``ri.language-model-service..language-model.<slug>``)
@@ -127,14 +127,14 @@ def format_model_for_display(model_name: str) -> str:
     return model_name
 
 
-def is_nous_hermes_non_agentic(model_name: str) -> bool:
-    """True if *model_name* is a real Nous Hermes 3/4 chat model (single owner; cli.py uses it too)."""
-    return bool(model_name and _NOUS_HERMES_NON_AGENTIC_RE.search(model_name))
+def is_nous_blackex_non_agentic(model_name: str) -> bool:
+    """True if *model_name* is a real Nous Blackex 3/4 chat model (single owner; cli.py uses it too)."""
+    return bool(model_name and _NOUS_BLACKEX_NON_AGENTIC_RE.search(model_name))
 
 
-def _check_hermes_model_warning(model_name: str) -> str:
-    """Warning string if *model_name* is a Nous Hermes 3/4 chat model, else ""."""
-    return _HERMES_MODEL_WARNING if is_nous_hermes_non_agentic(model_name) else ""
+def _check_blackex_model_warning(model_name: str) -> str:
+    """Warning string if *model_name* is a Nous Blackex 3/4 chat model, else ""."""
+    return _BLACKEX_MODEL_WARNING if is_nous_blackex_non_agentic(model_name) else ""
 
 
 # --- Model aliases -- short names -> (vendor, family) with NO version numbers,
@@ -217,7 +217,7 @@ def _load_direct_aliases(cfg: Optional[dict] = None) -> dict[str, DirectAlias]:
     merged = dict(_BUILTIN_DIRECT_ALIASES)
     try:
         if cfg is None:
-            from hermes_cli.config import load_config
+            from blackex_cli.config import load_config
             cfg = load_config()
         model_section = cfg.get("model", {})
         current_provider = model_section.get("provider", "") if isinstance(model_section, dict) else ""
@@ -255,11 +255,11 @@ _DIRECT_ALIAS_LOADED: Optional[dict] = None
 def _direct_alias_source_identity() -> Optional[tuple]:
     """Identity of the active profile's alias source; None means "do not reuse the cache"."""
     try:
-        from hermes_constants import get_config_path
+        from blackex_constants import get_config_path
         path = get_config_path()
     except Exception:
         return None
-    from hermes_cli.config_backend import config_cache_version
+    from blackex_cli.config_backend import config_cache_version
     try:
         version = config_cache_version(path)
     except OSError:
@@ -351,7 +351,7 @@ def resolve_startup_model_route(
     custom_providers: Optional[list] = None, alias_config: Optional[dict] = None) -> Optional[StartupModelRoute]:
     """Resolve aliases, ``provider:model`` and configured ``provider/model`` input at startup.
 
-    ``HermesCLI`` is constructed before the interactive ``/model`` pipeline runs; resolving here
+    ``BlackexCLI`` is constructed before the interactive ``/model`` pipeline runs; resolving here
     keeps startup from attaching the configured default provider to an explicitly requested
     model. ``provider/model`` strings are consumed only for providers present in user config. When
     ``current_provider`` is a routing aggregator and the raw string is an aggregator-native slug
@@ -386,8 +386,8 @@ def resolve_startup_model_route(
     # accepts. Left undecoded, the configured default provider receives the unsplit string as
     # the model name and the whole prompt goes to its endpoint before it 404s (#73943). The
     # configured ids come from the caller's config, the same source the ``/`` branch below uses.
-    from hermes_cli.models import parse_model_input
-    from hermes_cli.providers import custom_provider_slug
+    from blackex_cli.models import parse_model_input
+    from blackex_cli.providers import custom_provider_slug
     custom_ids = {custom_provider_slug(str(entry.get("name") or key), str(key))
                   for key, entry in (user_providers or {}).items() if isinstance(entry, dict)}
     custom_ids.update(custom_provider_slug(str(entry.get("name") or ""))
@@ -403,9 +403,9 @@ def resolve_startup_model_route(
 
     if current_provider:
         try:
-            from hermes_cli.providers import is_routing_aggregator, normalize_provider as _norm_prov
+            from blackex_cli.providers import is_routing_aggregator, normalize_provider as _norm_prov
             if is_routing_aggregator(_norm_prov(current_provider)):
-                from hermes_cli.models import _find_openrouter_slug
+                from blackex_cli.models import _find_openrouter_slug
                 if _find_openrouter_slug(raw):
                     return None
         except Exception:
@@ -417,7 +417,7 @@ def resolve_startup_model_route(
         for entry in (custom_providers or [])
         if isinstance(entry, dict) and _clean(entry.get("name")))
     try:
-        from hermes_cli.models import normalize_provider
+        from blackex_cli.models import normalize_provider
         canonical = normalize_provider(prefix)
     except Exception:
         canonical = prefix.lower()
@@ -483,7 +483,7 @@ def parse_model_flags_detailed(raw_args: str) -> ModelFlagParseResult:
     ``--once`` is parsed here but interpreted by each caller (each frontend has its own
     live-session restore hook). ``is_global`` / ``is_session`` are raw flag presences; the
     effective persistence decision belongs to :func:`resolve_persist_behavior`. ``reasoning_effort``
-    is the raw level word (validated by :func:`hermes_constants.parse_reasoning_effort` at apply
+    is the raw level word (validated by :func:`blackex_constants.parse_reasoning_effort` at apply
     time) so a model pick and its effort travel as ONE request on every surface."""
     # Telegram/iOS auto-convert ``--`` to an em/en dash: normalize a single Unicode dash before
     # a flag keyword.
@@ -526,7 +526,7 @@ def resolve_persist_behavior(
     if is_global:
         return True
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         model_cfg = load_config().get("model")
     except Exception:
         return False
@@ -619,7 +619,7 @@ def parse_model_switch_args(raw: str) -> ModelSwitchRequest:
     if parsed.is_once and not parsed.model_input and not parsed.explicit_provider:
         errors.append(MODEL_SWITCH_ERR_ONCE_REQUIRES_TARGET)
     if parsed.reasoning_effort:
-        from hermes_constants import parse_reasoning_effort
+        from blackex_constants import parse_reasoning_effort
         if parse_reasoning_effort(parsed.reasoning_effort) is None:
             errors.append(MODEL_SWITCH_ERR_BAD_REASONING)
     if parsed.model_input.strip().lower() == MODEL_SWITCH_RESET_TOKEN and (
@@ -808,7 +808,7 @@ def resolve_alias(raw_input: str, current_provider: str, user_providers: Optiona
     # models.dev catalog merged with static _PROVIDER_MODELS entries it may be missing.
     catalog = list_provider_models(current_provider)
     try:
-        from hermes_cli.models import static_catalog
+        from blackex_cli.models import static_catalog
         seen = {m.lower() for m in catalog}
         catalog.extend(m for m in static_catalog(current_provider) if m.lower() not in seen)
     except Exception:
@@ -886,7 +886,7 @@ def effective_context_pin(
     if config_context_length is None or not (configured_model or configured_provider or configured_base_url):
         return config_context_length
     try:
-        from hermes_cli.route_identity import should_clear_context_pin
+        from blackex_cli.route_identity import should_clear_context_pin
         clear = should_clear_context_pin(
             configured_model, model, configured_base_url, base_url, configured_provider, provider)
     except Exception:  # any route-identity failure drops the pin, as resolve_display_context_length always did
@@ -981,7 +981,7 @@ def _configured_provider_identity(slug: str, cfg: dict) -> tuple[str, str, str, 
     normalizer that builds the compat view, so a ``providers.<slug>`` row, its ``custom:<name>``
     projection and a legacy duplicate of the same endpoint reduce to one tuple. Any difference in
     endpoint, credential identity or wire protocol keeps two rows distinct."""
-    from hermes_cli.config_providers import _canonical_api_mode, _normalize_custom_provider_entry
+    from blackex_cli.config_providers import _canonical_api_mode, _normalize_custom_provider_entry
     # ``provider_key`` is the compat view's stamp, not a config key: drop it so the normalizer does
     # not warn about it as unknown.
     entry = _normalize_custom_provider_entry({k: v for k, v in cfg.items() if k != "provider_key"},
@@ -1064,23 +1064,23 @@ def _entry_configured_key(cfg: dict, read_env) -> str:
 
 
 def _ollama_configured_base() -> tuple[dict, str]:
-    from hermes_cli.models import _get_provider_config_dict
+    from blackex_cli.models import _get_provider_config_dict
     cfg = _get_provider_config_dict("ollama")
     return cfg, _clean(cfg.get("base_url") or cfg.get("api") or cfg.get("url"))
 
 
 def _unknown_provider_message(explicit_provider: str) -> str:
-    from hermes_cli.left_core_migration import provider_install_hint
+    from blackex_cli.left_core_migration import provider_install_hint
     if moved := provider_install_hint(explicit_provider):
         return f"Unknown provider '{explicit_provider}'. {moved}"
     msg = (
-        f"Unknown provider '{explicit_provider}'. Check 'hermes model' for available "
+        f"Unknown provider '{explicit_provider}'. Check 'blackex model' for available "
         f"providers, or define it in config.yaml under 'providers:'.")
     try:  # Surface common config issues that cause provider resolution failures
-        from hermes_cli.config import validate_config_structure
+        from blackex_cli.config import validate_config_structure
         issues = validate_config_structure()
         if issues:
-            msg += "\n\nRun 'hermes doctor' — config issues detected:" + "".join(f"\n  • {ci.message}" for ci in issues[:3])
+            msg += "\n\nRun 'blackex doctor' — config issues detected:" + "".join(f"\n  • {ci.message}" for ci in issues[:3])
     except Exception:
         pass
     return msg
@@ -1092,8 +1092,8 @@ def _aggregator_alias_error(
     """Guard against silent aggregator hops: a vendor alias like bare "openai" resolves to an
     aggregator ("openrouter"); if that aggregator has no credentials, refuse instead of switching
     the user onto an unauthed endpoint (HTTP 401) and point at the real direct provider."""
-    from hermes_cli.models import _AGGREGATOR_PROVIDERS
-    from hermes_cli.providers import ALIASES
+    from blackex_cli.models import _AGGREGATOR_PROVIDERS
+    from blackex_cli.providers import ALIASES
     explicit_norm = explicit_provider.strip().lower()
     alias_target = ALIASES.get(explicit_norm)
     if not (
@@ -1125,7 +1125,7 @@ def _config_declares_model(
     when the remote /v1/models does not list it (cloud/aliased models). Custom entries match by
     slug alias or by base_url."""
     if user_providers:
-        from hermes_cli.config import is_provider_enabled
+        from blackex_cli.config import is_provider_enabled
         cfg = user_providers.get(target_provider)
         if cfg is not None and is_provider_enabled(cfg) and new_model in _declared_model_ids(cfg.get("models", {})):
             return True
@@ -1145,8 +1145,8 @@ def _apply_direct_alias_endpoint(st: _Switch, da: DirectAlias) -> None:
     own endpoint decides: its declared key; else the session key only for the SAME ORIGIN; else a
     fresh resolution against the alias base_url (env-key fallbacks are host-gated: OLLAMA_API_KEY
     resolves for ollama.com, OPENROUTER_API_KEY never reaches an unrelated host)."""
-    from hermes_cli.models_local import _same_ollama_native_root
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.models_local import _same_ollama_native_root
+    from blackex_cli.runtime_provider import resolve_runtime_provider
     alias_key = direct_alias_api_key(da)
     same_host = _may_reuse_session_credential(st.base_url, da.base_url)
     if alias_key:
@@ -1187,8 +1187,8 @@ def _apply_direct_alias_endpoint(st: _Switch, da: DirectAlias) -> None:
 
 def _moa_default_preset() -> str:
     try:
-        from hermes_cli.config import load_config
-        from hermes_cli.moa_config import normalize_moa_config
+        from blackex_cli.config import load_config
+        from blackex_cli.moa_config import normalize_moa_config
         return normalize_moa_config(load_config().get("moa") or {})["default_preset"]
     except Exception:
         return "default"
@@ -1237,7 +1237,7 @@ class _Switch:
     def resolve_runtime(self, **kwargs) -> None:
         """Fill api_key / base_url / api_mode / validation_headers from ``resolve_runtime_provider``
         for ``new_model``; headers keep their current value when the resolver returns none."""
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
         rt = resolve_runtime_provider(target_model=self.new_model, **kwargs)
         self.api_key, self.base_url = rt.get("api_key", ""), rt.get("base_url", "")
         self.api_mode = rt.get("api_mode", "")
@@ -1268,7 +1268,7 @@ def _route_explicit_provider(st: _Switch) -> Optional[ModelSwitchResult]:
             return st.fail_on_target(
                 f"Provider '{pdef.name}' has no base URL configured. "
                 f"Specify a model: /model <model-name> --provider {st.explicit_provider}")
-        from hermes_cli.runtime_provider import _auto_detect_local_model
+        from blackex_cli.runtime_provider import _auto_detect_local_model
         st.new_model = _auto_detect_local_model(pdef.base_url)
         if not st.new_model:
             return st.fail_on_target(
@@ -1317,7 +1317,7 @@ def _convert_vendor_colon_slug(st: _Switch) -> None:
     a variant tag (:free, :extended, :fast) that must be preserved.
 
     On an aggregator every ``left:right`` is a slug. Elsewhere the colon is converted only when
-    ``left`` names a provider Hermes knows, so ``/model alibaba:qwen3.6-plus`` routes like
+    ``left`` names a provider Blackex knows, so ``/model alibaba:qwen3.6-plus`` routes like
     ``alibaba/qwen3.6-plus`` (#9748) while Ollama-style tags (``qwen3.5:4b``) stay intact."""
     raw_input = st.raw_input
     colon_pos = raw_input.find(":")
@@ -1336,7 +1336,7 @@ def _convert_vendor_colon_slug(st: _Switch) -> None:
 
 def _names_known_provider(name: str, st: _Switch) -> bool:
     """Whether ``name`` is a built-in provider id/alias or a provider the user configured."""
-    from hermes_cli.providers import get_provider
+    from blackex_cli.providers import get_provider
     if resolve_provider_full(name, st.user_providers, st.custom_providers) is not None:
         return True
     try:
@@ -1369,7 +1369,7 @@ def _route_configured_provider(st: _Switch) -> Optional[ModelSwitchResult] | boo
     # A built-in-named entry with its own base_url is the user's endpoint (custom:<key>, #151775);
     # a tuning-only one (no base_url) keeps the built-in. One predicate decides both.
     if isinstance(st.user_providers, dict) and st.target_provider in st.user_providers:
-        from hermes_cli.runtime_provider_custom import persisted_provider_id
+        from blackex_cli.runtime_provider_custom import persisted_provider_id
         persisted = persisted_provider_id(st.target_provider, st.user_providers)
         if persisted != st.target_provider:
             st.target_provider = persisted
@@ -1382,11 +1382,11 @@ def _route_from_model_input(st: _Switch) -> Optional[ModelSwitchResult]:
     """PATH B (no ``--provider``): MoA preset / alias on the current provider (a) -> alias
     fallback (b) or ``vendor:model`` conversion (c) -> aggregator catalog search (d) ->
     configured-provider match (d.5) -> detect_provider_for_model() as last resort (e)."""
-    from hermes_cli.models import detect_provider_for_model
+    from blackex_cli.models import detect_provider_for_model
     raw_input, current_provider = st.raw_input, st.current_provider
     try:
-        from hermes_cli.config import load_config
-        from hermes_cli.moa_config import exact_moa_preset_name, normalize_moa_config
+        from blackex_cli.config import load_config
+        from blackex_cli.moa_config import exact_moa_preset_name, normalize_moa_config
         moa_match = exact_moa_preset_name(normalize_moa_config(load_config().get("moa") or {}), raw_input)
     except Exception:
         moa_match = None  # MoA config unreadable: fall through to plain alias resolution
@@ -1424,7 +1424,7 @@ def _route_from_model_input(st: _Switch) -> Optional[ModelSwitchResult]:
     if current_provider == "nous":
         # The welcome host serves nous/welcome only; a model outside it needs an account or a key.
         # Never hop to another provider on the user's behalf here (there is no key to hop to).
-        from hermes_cli.anon_auth import GUEST_MODEL, route_is_welcome_host
+        from blackex_cli.anon_auth import GUEST_MODEL, route_is_welcome_host
         if route_is_welcome_host(st.current_base_url) and st.new_model != GUEST_MODEL:
             return st.fail(
                 f"{st.new_model} needs a Nous account or an API key. "
@@ -1462,7 +1462,7 @@ def _creds_for_switched_provider(st: _Switch) -> Optional[ModelSwitchResult]:
     user_pdef = None
     explicit_norm = st.explicit_provider.strip().lower()
     if st.explicit_provider and st.user_providers:
-        from hermes_cli.providers import resolve_user_provider
+        from blackex_cli.providers import resolve_user_provider
         user_pdef = (resolve_user_provider(explicit_norm, st.user_providers)
                      or resolve_user_provider(st.target_provider, st.user_providers))
     if user_pdef is not None and user_pdef.base_url:
@@ -1504,7 +1504,7 @@ def _creds_for_switched_provider(st: _Switch) -> Optional[ModelSwitchResult]:
         # one. A built-in label (anthropic, openai, …) must NOT get the alias URL: its resolver
         # would pair the vendor key with the foreign host, and _apply_direct_alias_endpoint then
         # sees a same-origin credential and keeps it (#28660).
-        from hermes_cli.runtime_provider import _resolves_to_custom
+        from blackex_cli.runtime_provider import _resolves_to_custom
         da = DIRECT_ALIASES.get(st.resolved_alias) if st.resolved_alias else None
         alias_url = da.base_url if da is not None and _resolves_to_custom(st.target_provider) else None
         try:
@@ -1516,7 +1516,7 @@ def _creds_for_switched_provider(st: _Switch) -> Optional[ModelSwitchResult]:
                 return st.fail_on_target(str(e))
             return st.fail_on_target(
                 f"{st.provider_label} is not connected: no API key or login was found for it. Add one with "
-                f"`hermes auth add {st.target_provider}`, or pick a connected provider in /model.\n"
+                f"`blackex auth add {st.target_provider}`, or pick a connected provider in /model.\n"
                 f"  Details: {e}")
     return None
 
@@ -1525,12 +1525,12 @@ def _creds_for_current_provider(st: _Switch) -> None:
     """Credentials when staying on the current provider. Mid-session ``/model <name>`` on a local
     Ollama-compatible endpoint keeps the endpoint in use; re-resolving bare ``custom`` from config
     can fall through to an unrelated default provider."""
-    from hermes_cli.models_local import _get_ollama_request_headers, _same_ollama_native_root
+    from blackex_cli.models_local import _get_ollama_request_headers, _same_ollama_native_root
     keep_current_ollama_endpoint = False
     ollama_headers: dict[str, str] = {}
     if st.current_provider == "custom" and st.current_base_url:
         try:
-            from hermes_cli.models_local import should_use_ollama_native_catalog
+            from blackex_cli.models_local import should_use_ollama_native_catalog
             ollama_headers = _get_ollama_request_headers()
             _, configured_ollama_base = _ollama_configured_base()
             # Provider-level Ollama headers only belong to the configured native root; without
@@ -1591,7 +1591,7 @@ def _custom_endpoint_source() -> str:
         env_url = (get_secret_str("CUSTOM_BASE_URL", "") or "").strip()
         if env_url:
             return env_url
-        from hermes_cli.runtime_provider import (
+        from blackex_cli.runtime_provider import (
             _config_base_url_trustworthy_for_bare_custom, _get_model_config)
         model_cfg = _get_model_config() or {}
         base = model_cfg.get("base_url") if isinstance(model_cfg.get("base_url"), str) else ""
@@ -1638,7 +1638,7 @@ def _resolve_switch_credentials(st: _Switch) -> Optional[ModelSwitchResult]:
     # session state when the host mandates one wire protocol (e.g. gpt-5.x on api.openai.com
     # would otherwise 400 on tools+reasoning). ``codex_app_server`` is the resolver's
     # ``model.openai_runtime`` opt-in, not a wire protocol the host can mandate: keep it.
-    from hermes_cli.providers import is_actual_route
+    from blackex_cli.providers import is_actual_route
     mandated_mode = "chat_completions" if is_actual_route(st.target_provider, st.base_url) else host_mandated_api_mode(st.base_url)
     if mandated_mode is not None and st.api_mode != "codex_app_server":
         st.api_mode = mandated_mode
@@ -1649,12 +1649,12 @@ def _resolve_switch_credentials(st: _Switch) -> Optional[ModelSwitchResult]:
 def _validate_switch(st: _Switch) -> Optional[ModelSwitchResult]:
     """COMMON PATH part 2: normalize the model name for the target provider, validate it, and
     accept config-declared models the remote catalog lacks."""
-    from hermes_cli.models_local import _get_ollama_request_headers
-    from hermes_cli.models_validate import validate_requested_model
+    from blackex_cli.models_local import _get_ollama_request_headers
+    from blackex_cli.models_validate import validate_requested_model
     st.new_model = _resolve_named_custom_model_id(st.new_model, st.target_provider, st.custom_providers)
     st.new_model = normalize_model_for_provider(st.new_model, st.target_provider)
 
-    from hermes_cli.chat_catalog import is_known_non_chat_model
+    from blackex_cli.chat_catalog import is_known_non_chat_model
     if is_known_non_chat_model(st.new_model):
         return st.fail(
             f"`{st.new_model}` is a generation model and cannot be used for chat. "
@@ -1709,7 +1709,7 @@ def _opencode_api_mode(provider: str, model: str, api_key: str) -> str:
     # chat_completions (e.g. deepseek-v4-flash) and switching models via /model would otherwise carry the
     # previous mode forward, stripping /v1 from base_url for chat_completions models and 404'ing. Refs
     # #16878.
-    from hermes_cli.models import opencode_model_api_mode
+    from blackex_cli.models import opencode_model_api_mode
     return opencode_model_api_mode(provider, model)
 
 
@@ -1717,7 +1717,7 @@ def _nous_api_mode(provider: str, model: str, api_key: str) -> str:
     # Portal serves anthropic/* on /v1/messages and everything else on /chat/completions;
     # re-derive from the FINAL model so alias clears / empty fallbacks cannot leave Claude on the
     # OpenAI wire.
-    from hermes_cli.providers import nous_api_mode
+    from blackex_cli.providers import nous_api_mode
     return nous_api_mode(model)
 
 
@@ -1734,7 +1734,7 @@ def model_derived_api_mode(provider: str, model: str, api_key: str = "") -> Opti
     declaring ``api_mode_for_model``); None when the provider's wire is fixed by its endpoint. A persisted
     api_mode from an earlier model of such a provider is never authoritative — resume paths must call this
     instead of honoring the row (#96066)."""
-    from hermes_cli.models import opencode_provider_family
+    from blackex_cli.models import opencode_provider_family
     key = str(provider or "").strip().lower()
     override = _PROVIDER_API_MODE_OVERRIDES.get(opencode_provider_family(key) or key)
     if override is None and key:
@@ -1748,7 +1748,7 @@ def model_derived_api_mode(provider: str, model: str, api_key: str = "") -> Opti
 
 def _build_switch_result(st: _Switch) -> ModelSwitchResult:
     """COMMON PATH part 3: final api_mode / base_url shaping, metadata, warnings."""
-    from hermes_cli.runtime_provider_custom import persisted_provider_id
+    from blackex_cli.runtime_provider_custom import persisted_provider_id
     st.target_provider = persisted_provider_id(st.target_provider, st.user_providers)
     derived = model_derived_api_mode(st.target_provider, st.new_model, st.api_key)
     if derived is not None:
@@ -1759,7 +1759,7 @@ def _build_switch_result(st: _Switch) -> ModelSwitchResult:
     # OpenCode base URLs end with /v1 for OpenAI-compatible models but the Anthropic SDK prepends
     # its own /v1/messages: strip for anthropic_messages, re-append for
     # chat_completions/codex_responses (mirrors resolve_runtime_provider).
-    from hermes_cli.models import normalize_opencode_base_url, opencode_provider_family
+    from blackex_cli.models import normalize_opencode_base_url, opencode_provider_family
     if opencode_provider_family(st.target_provider) is not None and isinstance(st.base_url, str):
         st.base_url = normalize_opencode_base_url(st.target_provider, st.api_mode, st.base_url)
 
@@ -1770,13 +1770,13 @@ def _build_switch_result(st: _Switch) -> ModelSwitchResult:
         is_codex_backend=st.target_provider.strip().lower() == "openai-codex")
     model_info = get_model_info(st.target_provider, st.new_model, allow_network=True)
 
-    warnings = [w for w in (st.validation.get("message"), _check_hermes_model_warning(st.new_model)) if w]
+    warnings = [w for w in (st.validation.get("message"), _check_blackex_model_warning(st.new_model)) if w]
 
     # Carry the switched provider's request_overrides (custom_providers ``extra_body`` such as
     # chat_template_kwargs) so the gateway applies them like the default-provider path does.
     request_overrides = None
     try:
-        from hermes_cli.runtime_provider import _get_named_custom_provider, _custom_provider_request_overrides
+        from blackex_cli.runtime_provider import _get_named_custom_provider, _custom_provider_request_overrides
         cp_for_ro = _get_named_custom_provider(st.target_provider)
         request_overrides = _custom_provider_request_overrides(cp_for_ro) or None if cp_for_ro else None
     except Exception:
@@ -1833,7 +1833,7 @@ def model_selection_config_updates(result: ModelSwitchResult, current_model_cfg:
     dashboard re-adds an explicitly submitted key / the target provider's own pointer after this
     (``model_assignment.apply_main_model_assignment`` / ``_resolve_assignment_credentials``). ``alias_credential``
     (the picked alias's own on-disk key field, ``alias_credential_on_disk``) is applied last, over the clears."""
-    from hermes_cli.route_identity import ENDPOINT_CREDENTIAL_KEYS, ENDPOINT_KEY_POINTER_KEYS, should_clear_context_pin
+    from blackex_cli.route_identity import ENDPOINT_CREDENTIAL_KEYS, ENDPOINT_KEY_POINTER_KEYS, should_clear_context_pin
     model_cfg = current_model_cfg if isinstance(current_model_cfg, dict) else {}
     updates: dict[str, Any] = {
         "default": result.new_model, "provider": result.target_provider,
@@ -1846,7 +1846,7 @@ def model_selection_config_updates(result: ModelSwitchResult, current_model_cfg:
             updates["context_length"] = None
     target = str(result.target_provider or "").strip().lower()
     route_changed = selection_route_changed(model_cfg, result)
-    from hermes_cli.runtime_provider import _resolves_to_custom  # ollama / vllm aliases keep their key pointer too
+    from blackex_cli.runtime_provider import _resolves_to_custom  # ollama / vllm aliases keep their key pointer too
     alias_target = result.target_provider
     if alias_credential and not (target.startswith("custom") or _resolves_to_custom(target)):
         if named_alias_needs_custom_route(target, result.base_url, alias_credential):
@@ -1900,13 +1900,13 @@ def remote_model_selection_guard(before: Any, after: Any) -> None:
     would land the rest of the route (a new endpoint with the old provider, say) half-applied;
     :func:`persist_model_selection` gets the same all-or-nothing refusal from its one keyed write.
     No-op for the file backend."""
-    from hermes_cli.config_backend import ConfigLockedError, get_config_backend, supports_file_tooling
+    from blackex_cli.config_backend import ConfigLockedError, get_config_backend, supports_file_tooling
     if supports_file_tooling():
         return
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     before = before if isinstance(before, dict) else {}
     after = after if isinstance(after, dict) else {}
-    backend, home = get_config_backend(), get_hermes_home()
+    backend, home = get_config_backend(), get_blackex_home()
     for key in sorted(set(before) | set(after)):
         if before.get(key, _MISSING) != after.get(key, _MISSING):
             level = backend.locked(home, f"model.{key}")
@@ -1919,7 +1919,7 @@ _MISSING = object()
 
 def persist_model_selection(result: ModelSwitchResult, config_path: Any = None) -> None:
     """Write a successful :func:`switch_model` result to ``config_path`` (default:
-    ``HERMES_HOME/config.yaml`` — the context override or ``HERMES_HOME`` at call time).
+    ``BLACKEX_HOME/config.yaml`` — the context override or ``BLACKEX_HOME`` at call time).
 
     Build the complete selection from one raw snapshot, preserving sibling settings and secret
     references, then publish once. Per-key publication can leave a mixed route after a failed
@@ -1932,8 +1932,8 @@ def persist_model_selection(result: ModelSwitchResult, config_path: Any = None) 
     recomputed against the fresh block. ``_CONFIG_LOCK`` is in-process only: a cross-process
     config lock, once one exists, must wrap the same section."""
     from pathlib import Path
-    from hermes_cli.config import _CONFIG_LOCK, atomic_config_replace, get_config_path, read_user_config_raw
-    from hermes_cli.config_backend import finish_interactive_config_save, supports_file_tooling
+    from blackex_cli.config import _CONFIG_LOCK, atomic_config_replace, get_config_path, read_user_config_raw
+    from blackex_cli.config_backend import finish_interactive_config_save, supports_file_tooling
     path = Path(config_path) if config_path else get_config_path()
     planned_from = (raw_cfg := read_user_config_raw(path)).get("model")
     alias_credential = alias_credential_on_disk(raw_cfg, result)
@@ -1945,7 +1945,7 @@ def persist_model_selection(result: ModelSwitchResult, config_path: Any = None) 
         # profile-level unset cannot reach it (contract §5.4): an inherited old-endpoint api_key
         # would stay active at the new endpoint. A key the switch clears and the effective block
         # still holds is therefore masked with null ("no value"); an absent one is just unset.
-        from hermes_cli.config_backend import Changes, write_changes
+        from blackex_cli.config_backend import Changes, write_changes
         held = planned_from if isinstance(planned_from, dict) else {}
         masked = _merge_selection_updates(held, updates, mask_cleared=True)
         write_changes(path, Changes(
@@ -1978,7 +1978,7 @@ def _scoped_key_env(name: str) -> str:
     value from the process env or the default ``.env``. Multiplexing on with no scope fails closed
     (``UnscopedSecretError`` -> ""). Otherwise resolve through ``get_env_prefer_dotenv`` — the
     chain ``client_lifecycle`` uses for the actual request — so a ``key_env`` that lives only in
-    ``$HERMES_HOME/.env`` authenticates the ``/model`` verification probe (#109315) and a rotated
+    ``$BLACKEX_HOME/.env`` authenticates the ``/model`` verification probe (#109315) and a rotated
     ``.env`` beats a stale value inherited from the parent shell."""
     if not name:
         return ""
@@ -1989,9 +1989,9 @@ def _scoped_key_env(name: str) -> str:
         from agent.credential_pool import get_env_prefer_dotenv
         value = (get_env_prefer_dotenv(name) or "").strip()
         if "${" in value:  # a .env template: the value a load publishes, not the literal line
-            from hermes_cli.env_loader import resolve_home_dotenv
-            from hermes_constants import get_hermes_home
-            value = (resolve_home_dotenv(get_hermes_home()).get(name) or os.getenv(name, "")).strip()
+            from blackex_cli.env_loader import resolve_home_dotenv
+            from blackex_constants import get_blackex_home
+            value = (resolve_home_dotenv(get_blackex_home()).get(name) or os.getenv(name, "")).strip()
         return value
     except Exception:
         return ""

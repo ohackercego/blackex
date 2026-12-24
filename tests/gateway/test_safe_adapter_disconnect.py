@@ -36,7 +36,7 @@ async def test_safe_disconnect_detaches_cancellation_swallowing_disconnect(
     unwinding, so the runner must detach the old close task and continue to the
     reconnect queue instead of waiting indefinitely.
     """
-    monkeypatch.setenv("HERMES_GATEWAY_ADAPTER_DISCONNECT_TIMEOUT", "0.01")
+    monkeypatch.setenv("BLACKEX_GATEWAY_ADAPTER_DISCONNECT_TIMEOUT", "0.01")
     adapter = MagicMock()
     started = asyncio.Event()
     release = asyncio.Event()

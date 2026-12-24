@@ -35,7 +35,7 @@ def _wait(agent, err: Exception) -> float:
 
 @pytest.mark.parametrize("platform", ["tui", "desktop", "cli"])
 def test_attended_turn_retries_a_cloudflare_page_fast_once_per_turn(platform, monkeypatch):
-    monkeypatch.delenv("HERMES_SESSION_SOURCE", raising=False)
+    monkeypatch.delenv("BLACKEX_SESSION_SOURCE", raising=False)
     agent = _agent(platform)
     # A cooldown the provider chose is honoured and does not spend the turn's fast retry.
     assert _wait(agent, _error(502, {"error": "bad gateway"}, {"Retry-After": "60"})) == 60
@@ -56,5 +56,5 @@ def test_attended_turn_retries_a_cloudflare_page_fast_once_per_turn(platform, mo
 
 @pytest.mark.parametrize("platform", ["cron", "telegram", "subagent"])
 def test_unattended_runs_still_honour_a_cloudflare_page_retry_after(platform, monkeypatch):
-    monkeypatch.delenv("HERMES_SESSION_SOURCE", raising=False)
+    monkeypatch.delenv("BLACKEX_SESSION_SOURCE", raising=False)
     assert _wait(_agent(platform), _error(502, _CF_PAGE)) == 60

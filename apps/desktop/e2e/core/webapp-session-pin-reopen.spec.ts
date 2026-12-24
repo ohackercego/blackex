@@ -26,14 +26,14 @@ test('reopening with a pre-flag sidebar snapshot keeps a chat unpinned by anothe
       throw new Error('Missing persisted chat')
     }
 
-    const db = new DatabaseSync(join(sandbox.hermesHome, 'state.db'), { readOnly: true })
+    const db = new DatabaseSync(join(sandbox.blackexHome, 'state.db'), { readOnly: true })
     const pinned = () => db.prepare('SELECT pinned FROM sessions WHERE id = ?').get(id)?.pinned
     // The gateway caches sidebar reads independently of the SQLite commit.
     // Reopen only once the next client can actually see the other client's edit.
     const sidebarPin = (client: Page) =>
       client.evaluate(
         async ({ id, path }) => {
-          const { recents } = await (window as any).hermesDesktop.api({ path })
+          const { recents } = await (window as any).blackexDesktop.api({ path })
 
           return recents.sessions.find((row: { id: string }) => row.id === id)?.pinned
         },
@@ -50,14 +50,14 @@ test('reopening with a pre-flag sidebar snapshot keeps a chat unpinned by anothe
       const cached = async () => {
         const saved = await original.storageState()
         const storage = saved.origins.flatMap(origin => origin.localStorage)
-        const pins = storage.find(entry => entry.name.startsWith('hermes.desktop.pinnedSessions.remote.'))
+        const pins = storage.find(entry => entry.name.startsWith('blackex.desktop.pinnedSessions.remote.'))
         if (!pins || !JSON.parse(pins.value).includes(id)) {
           return null
         }
 
         let found = false
         for (const entry of storage) {
-          if (!entry.name.startsWith('hermes.desktop.sidebar.snapshot.v1.') || entry.name.endsWith('.index')) {
+          if (!entry.name.startsWith('blackex.desktop.sidebar.snapshot.v1.') || entry.name.endsWith('.index')) {
             continue
           }
 

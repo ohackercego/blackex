@@ -1,6 +1,6 @@
 """``gateway.multiplex_profiles`` defaults to ON, but an UNSET flag is settled at boot by
-``hermes_cli.gateway_multiplex_mode.resolve_multiplex_mode`` — the same preflight
-``hermes gateway migrate --multiplex`` runs — so flipping the default can never make a default
+``blackex_cli.gateway_multiplex_mode.resolve_multiplex_mode`` — the same preflight
+``blackex gateway migrate --multiplex`` runs — so flipping the default can never make a default
 gateway double-bind a fleet that still runs per-profile gateways.
 
 The service layer is faked through ``gateway_migrate``'s ``_installed_services`` / ``_live_gateway_pid``
@@ -16,28 +16,28 @@ from pathlib import Path
 
 import pytest
 
-import hermes_constants
+import blackex_constants
 from gateway.config import GatewayConfig, load_gateway_config
-from hermes_cli import gateway_migrate as gm
-from hermes_cli import gateway_multiplex_mode as mode
+from blackex_cli import gateway_migrate as gm
+from blackex_cli import gateway_multiplex_mode as mode
 from datetime import UTC
 
 
 @pytest.fixture
 def fleet(tmp_path, monkeypatch):
     """default + coder + ops with distinct bot tokens; nothing runs a gateway unless a test says so."""
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     for sub in ("profiles/coder", "profiles/ops"):
         (root / sub).mkdir(parents=True)
     (root / "config.yaml").write_text("model:\n  default: x\n", encoding="utf-8")
     (root / ".env").write_text("TELEGRAM_BOT_TOKEN=111111:default-token\n", encoding="utf-8")
     (root / "profiles/coder/.env").write_text("TELEGRAM_BOT_TOKEN=222222:coder-token\n", encoding="utf-8")
     (root / "profiles/ops/.env").write_text("DISCORD_BOT_TOKEN=ops-discord-333333\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     monkeypatch.delenv("GATEWAY_MULTIPLEX_PROFILES", raising=False)
     for name in ("TELEGRAM_BOT_TOKEN", "DISCORD_BOT_TOKEN", "API_SERVER_KEY", "WEBHOOK_ENABLED"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(hermes_constants, "_default_hermes_root_memo", None)
+    monkeypatch.setattr(blackex_constants, "_default_blackex_root_memo", None)
     services: dict[str, list] = {}
     pids: dict[str, int] = {}
     monkeypatch.setattr(gm, "_installed_services", lambda home: services.get(_name(home), []))
@@ -47,7 +47,7 @@ def fleet(tmp_path, monkeypatch):
 
 
 def _name(home: Path) -> str:
-    return hermes_constants.profile_name_for_home(home) or "default"
+    return blackex_constants.profile_name_for_home(home) or "default"
 
 
 def test_default_config_is_on_but_the_loader_leaves_an_unset_flag_undecided():
@@ -82,7 +82,7 @@ def test_unset_flag_multiplexes_a_quiet_fleet_and_stays_standalone_beside_a_live
     assert "'coder'" in decision.reason and gm.MIGRATE_COMMAND in decision.reason
     assert cfg.multiplex_profiles is False
     # The CLI side agrees: no live multiplexer record and no explicit opt-in means coder is NOT served.
-    from hermes_cli.gateway import named_profile_served_by_running_multiplexer
+    from blackex_cli.gateway import named_profile_served_by_running_multiplexer
     assert named_profile_served_by_running_multiplexer("coder") is False
     assert mode.default_gateway_multiplexes(root) is False
 
@@ -162,7 +162,7 @@ def test_explicit_true_is_never_second_guessed_and_explicit_false_is_retired(fle
 
 
 def test_migration_plan_treats_the_unset_default_as_not_yet_multiplexed(fleet):
-    """The fleet the boot guard refuses is exactly the one ``hermes gateway migrate --multiplex`` folds:
+    """The fleet the boot guard refuses is exactly the one ``blackex gateway migrate --multiplex`` folds:
     an unset flag must not read as "already multiplexed" or the migration would short-circuit."""
     _root, services, pids = fleet
     pids.update({"coder": 4101, "ops": 4102})
@@ -177,9 +177,9 @@ def test_live_record_outranks_the_raw_flag_for_other_processes(fleet, monkeypatc
     reading config; a gateway that stayed standalone recorded an empty served set."""
     root, _services, _pids = fleet
     from gateway import status
-    monkeypatch.setattr(status, "_read_process_cmdline", lambda pid: "hermes gateway run")
-    (root / "gateway.pid").write_text(json.dumps({"pid": os.getpid(), "hermes_home": str(root)}))
-    record = {"pid": os.getpid(), "hermes_home": str(root), "gateway_state": "running", "served_profiles": []}
+    monkeypatch.setattr(status, "_read_process_cmdline", lambda pid: "blackex gateway run")
+    (root / "gateway.pid").write_text(json.dumps({"pid": os.getpid(), "blackex_home": str(root)}))
+    record = {"pid": os.getpid(), "blackex_home": str(root), "gateway_state": "running", "served_profiles": []}
     (root / "gateway_state.json").write_text(json.dumps(record))
     assert mode.default_gateway_multiplexes(root) is False
     record["served_profiles"] = ["default", "coder", "ops"]
@@ -188,10 +188,10 @@ def test_live_record_outranks_the_raw_flag_for_other_processes(fleet, monkeypatc
 
 
 def test_guard_refusal_is_recorded_in_runtime_status_and_cleared_on_default(tmp_path, monkeypatch):
-    """A guard refusal must be visible to `hermes gateway status`, not only in the boot log; a later
+    """A guard refusal must be visible to `blackex gateway status`, not only in the boot log; a later
     boot that multiplexes clears it (a stale reason would misdescribe the live gateway)."""
     from gateway import status as gw_status
-    from hermes_cli.gateway_multiplex_mode import MultiplexDecision, record_multiplex_decision
+    from blackex_cli.gateway_multiplex_mode import MultiplexDecision, record_multiplex_decision
     monkeypatch.setattr(gw_status, "_get_runtime_status_path", lambda: tmp_path / "gateway_state.json")
     monkeypatch.setattr(gw_status, "owns_gateway_runtime_lock", lambda: True)  # the serving gateway records
     record_multiplex_decision(MultiplexDecision(False, "guard", "profile(s) 'coder' still run their own gateway"))
@@ -205,7 +205,7 @@ def test_pre_lock_decision_never_publishes_a_rival_gateway_owner(tmp_path):
     """The multiplex decision is made while the config loads, before the runtime-lock claim. Writing
     it then published that launch's pid in gateway_state.json, and a launch racing it read that pid as
     a live gateway and refused, so neither served (the cron e2e's "A gateway already owns this host").
-    A real `hermes gateway run`-shaped child records its decision without the lock; the rival must
+    A real `blackex gateway run`-shaped child records its decision without the lock; the rival must
     still see no owner, and the decision lands only once that child holds the lock."""
     import subprocess
     import sys
@@ -213,22 +213,22 @@ def test_pre_lock_decision_never_publishes_a_rival_gateway_owner(tmp_path):
 
     home = tmp_path / "home"
     home.mkdir()
-    entry = tmp_path / "bin" / "hermes"  # the argv a gateway identity check accepts
+    entry = tmp_path / "bin" / "blackex"  # the argv a gateway identity check accepts
     entry.parent.mkdir()
     entry.write_text(textwrap.dedent("""
         import os, sys
         from gateway import status
-        from hermes_cli.gateway_multiplex_mode import MultiplexDecision, record_multiplex_decision
+        from blackex_cli.gateway_multiplex_mode import MultiplexDecision, record_multiplex_decision
         record_multiplex_decision(MultiplexDecision(False, "guard", "profile 'coder' runs its own gateway"))
         print("decided", flush=True)
         sys.stdin.readline()
         assert status.acquire_gateway_runtime_lock()
-        from hermes_cli.gateway_multiplex_mode import publish_pending_multiplex_decision
+        from blackex_cli.gateway_multiplex_mode import publish_pending_multiplex_decision
         publish_pending_multiplex_decision()
         print("claimed", os.getpid(), flush=True)  # the lock owner (Popen.pid is the venv launcher on Windows)
         sys.stdin.readline()
     """), encoding="utf-8")
-    env = {**os.environ, "HERMES_HOME": str(home), "PYTHONPATH": str(Path(__file__).resolve().parents[2])}
+    env = {**os.environ, "BLACKEX_HOME": str(home), "PYTHONPATH": str(Path(__file__).resolve().parents[2])}
     child = subprocess.Popen([sys.executable, str(entry), "gateway", "run"], env=env, text=True,
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     probe = textwrap.dedent("""

@@ -16,12 +16,12 @@ def _authority_matches_home(authority: Any, owner_home: Optional[Path]) -> bool:
     auth_profile = getattr(authority, "profile_id", None)
     if not isinstance(auth_profile, str) or not auth_profile.strip():
         return False
-    from hermes_constants import hermes_home_key, profile_name_for_home
+    from blackex_constants import blackex_home_key, profile_name_for_home
 
     raw = auth_profile.strip()
     owner_path = Path(owner_home)
     if "/" in raw or "\\" in raw or Path(raw).is_absolute():
-        return hermes_home_key(Path(raw)) == hermes_home_key(owner_path)
+        return blackex_home_key(Path(raw)) == blackex_home_key(owner_path)
     return (raw or "default") == ((profile_name_for_home(owner_path) or "").strip() or "default")
 
 
@@ -36,7 +36,7 @@ def refresh_single_agent_credentials(agent: Any, provider: str, method_name: str
     call_kwargs = dict(kwargs)
     if slug == "nous":
         if current_key := str(getattr(agent, "api_key", "") or "").strip():
-            from hermes_cli.auth_constants import _decode_jwt_claims
+            from blackex_cli.auth_constants import _decode_jwt_claims
 
             sub = _decode_jwt_claims(current_key).get("sub")
             if not sub:

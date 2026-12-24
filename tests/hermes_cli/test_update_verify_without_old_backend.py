@@ -1,4 +1,4 @@
-"""The post-update fleet check for a user with no old ``hermes serve`` / ``hermes dashboard`` backend.
+"""The post-update fleet check for a user with no old ``blackex serve`` / ``blackex dashboard`` backend.
 
 The check prints no old-backend notice, starts no process and opens no connection: the notice only
 looks further when the update's own inventory saw such a backend.
@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from hermes_cli import update_cmd, update_cmd_fleet, update_cmd_fleet_verify as fleet_verify, update_cmd_maint
-from hermes_cli import update_receipt
-from hermes_cli.update_inventory import RuntimeRecord, UpdatePlan
+from blackex_cli import update_cmd, update_cmd_fleet, update_cmd_fleet_verify as fleet_verify, update_cmd_maint
+from blackex_cli import update_receipt
+from blackex_cli.update_inventory import RuntimeRecord, UpdatePlan
 
 _WATCHED = ("subprocess.Popen", "os.posix_spawn", "os.fork", "os.exec", "os.system", "socket.connect")
 _events: list[tuple] = []
@@ -48,14 +48,14 @@ def _sibling_serve(pid):
 def test_the_fleet_check_prints_no_old_backend_notice_and_starts_nothing(plan, monkeypatch, capsys):
     restart = update_cmd_fleet._GatewayRestartOutcome(
         incomplete=False, phase_errors=[], pre_restart_gateway_pids=[1234],
-        restarted_services=["hermes-gateway"], failed_or_stale_units=[],
+        restarted_services=["blackex-gateway"], failed_or_stale_units=[],
         relaunched_profiles=[], externally_supervised_profiles=[], killed_pids=set(),
     )
     monkeypatch.setattr(fleet_verify, "_print_legacy_units_warning", lambda: None)
     monkeypatch.setattr(update_cmd, "_surviving_pre_update_serve_runtimes", lambda plan: [])
     monkeypatch.setattr(update_cmd_maint, "_refresh_dashboard_after_update", lambda **kwargs: set())
     monkeypatch.setattr(update_receipt, "_code_identity", lambda **kwargs: {})
-    monkeypatch.setattr("hermes_cli.gateway_migrate.maybe_auto_migrate_after_update", lambda **_: None)
+    monkeypatch.setattr("blackex_cli.gateway_migrate.maybe_auto_migrate_after_update", lambda **_: None)
     snapshot = [{"profile": "default", "pid": 1234, "state": "current"}]
     monkeypatch.setattr(fleet_verify, "_collect_fleet_snapshot", lambda outcome, rows_expected: snapshot)
 
@@ -71,4 +71,4 @@ def test_the_fleet_check_prints_no_old_backend_notice_and_starts_nothing(plan, m
 
     assert _events == []
     out = capsys.readouterr().out
-    assert "old Hermes backend" not in out
+    assert "old Blackex backend" not in out

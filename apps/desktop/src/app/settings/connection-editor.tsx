@@ -27,7 +27,7 @@ interface ConnectionEditorFieldsProps {
   onSave: () => void
   /** Offer only the editor's own kind (the Webapp's Remote and SSH cards add one kind in place). */
   kindLocked?: boolean
-  /** The Hermes Cloud listing; present, the Cloud tab says how machines are saved instead of
+  /** The Blackex Cloud listing; present, the Cloud tab says how machines are saved instead of
    *  showing a URL form, and an auto-saved machine's row edits only its name. */
   cloud?: {
     autoSaved: boolean
@@ -60,7 +60,7 @@ export function ConnectionEditorFields({
 }: ConnectionEditorFieldsProps) {
   const { t } = useI18n()
   const s = t.settings.connections
-  const light = window.hermesDesktop?.remoteOnlyBackend
+  const light = window.blackexDesktop?.remoteOnlyBackend
   const addingCloud = editor.kind === 'cloud' && !editor.id
   const kinds = availableKinds(editor, kindLocked, light)
 
@@ -72,7 +72,7 @@ export function ConnectionEditorFields({
     )
   }
 
-  // Hermes Cloud machines are discovered and saved by the gateway: a new Cloud entry explains that,
+  // Blackex Cloud machines are discovered and saved by the gateway: a new Cloud entry explains that,
   // and an auto-saved one keeps only its name editable (its address is the portal's).
   const cloudSignIn = Boolean(cloud) && addingCloud
   const cloudAuto = Boolean(cloud?.autoSaved) && editor.kind === 'cloud'
@@ -196,13 +196,13 @@ function ConnectionEditorForm({
           <ListRow
             action={
               <Input
-                onChange={e => onEditorChange({ ...editor, remoteHermesPath: e.target.value })}
-                placeholder={t.settings.gateway.sshHermesPathPlaceholder}
-                value={editor.remoteHermesPath}
+                onChange={e => onEditorChange({ ...editor, remoteBlackexPath: e.target.value })}
+                placeholder={t.settings.gateway.sshBlackexPathPlaceholder}
+                value={editor.remoteBlackexPath}
               />
             }
-            description={t.settings.gateway.sshHermesPathDesc}
-            title={t.settings.gateway.sshHermesPathTitle}
+            description={t.settings.gateway.sshBlackexPathDesc}
+            title={t.settings.gateway.sshBlackexPathTitle}
           />
           <ListRow
             action={
@@ -232,7 +232,7 @@ function ConnectionEditorForm({
   )
 }
 
-/** The Cloud tab of the add editor: machines of this Hermes's Nous sign-in are saved by the
+/** The Cloud tab of the add editor: machines of this Blackex's Nous sign-in are saved by the
  *  gateway itself, so there is nothing to enter; it says where they are, or how to sign in. */
 function CloudEditorNotice({ load, onCancel }: { load: CloudMachinesLoad; onCancel: () => void }) {
   const { t } = useI18n()
@@ -300,7 +300,7 @@ function ConnectionHeadersField({ headers, onChange }: ConnectionHeadersFieldPro
   )
 }
 
-/** Hermes Cloud drafts sign in through the browser before they are saved. */
+/** Blackex Cloud drafts sign in through the browser before they are saved. */
 function CloudSignInRow({ remote, saving }: { remote: ReturnType<typeof useRemoteSetup>; saving: boolean }) {
   const { t } = useI18n()
 

@@ -27,7 +27,7 @@ from tests.ci import _gha_expr as gha
 
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW_PATH = ROOT / ".github/workflows/docker-preview.yml"
-REPOSITORY = "NousResearch/hermes-agent"
+REPOSITORY = "NousResearch/blackex"
 PR = 1234
 HEAD_SHA = "1a2b3c4" + "deadbeef" * 4 + "d"
 WORKFLOW_SHA = "f" * 40
@@ -151,7 +151,7 @@ def github(**overrides: Any) -> dict:
         "run_id": 77, "run_attempt": "1", "workflow_sha": WORKFLOW_SHA, "token": "***",
         "event": {"action": "created", "comment": {"body": f"/preview {HEAD_SHA}", "user": {"login": "octocat"}},
                   "issue": {"number": PR, "pull_request": {"url": "https://api.github.com/x"}},
-                  "repository": {"full_name": REPOSITORY, "name": "hermes-agent"}},
+                  "repository": {"full_name": REPOSITORY, "name": "blackex"}},
     }
     base.update(overrides)
     return base
@@ -498,8 +498,8 @@ def test_auth_runs_for_a_preview_comment_on_an_upstream_pull_request():
 
 @pytest.mark.parametrize("gh", [
     pytest.param({"event": event(issue={"number": PR})}, id="issue, not a pull request"),
-    pytest.param({"repository": "someone/hermes-agent", "repository_owner": "someone",
-                  "event": event(repository={"full_name": "someone/hermes-agent", "name": "hermes-agent"})},
+    pytest.param({"repository": "someone/blackex", "repository_owner": "someone",
+                  "event": event(repository={"full_name": "someone/blackex", "name": "blackex"})},
                  id="fork repository"),
     pytest.param({"repository": "NousResearch/other", "repository_owner": "NousResearch",
                   "event": event(repository={"full_name": "NousResearch/other", "name": "other"})},
@@ -536,7 +536,7 @@ PREFILTER_AND_GATE = {
     "/Preview": (True, "ignored"),
     "/PREVIEW": (True, "ignored"),
     "https://example.com/preview/x": (False, "ignored"),
-    "see https://github.com/NousResearch/hermes-agent/pull/1/preview": (False, "ignored"),
+    "see https://github.com/NousResearch/blackex/pull/1/preview": (False, "ignored"),
     f"see /preview {HEAD_SHA}": (False, "ignored"),
     "please /preview": (False, "ignored"),
     "/preview\n": (False, "ignored"),
@@ -655,14 +655,14 @@ def test_the_image_is_built_offline_into_an_oci_archive_with_the_trusted_labels(
         "org.opencontainers.image.revision": HEAD_SHA,
         "org.opencontainers.image.source": "https://github.com/" + REPOSITORY,
         "org.opencontainers.image.version": "0.23.3+2.g1a2b3c4",
-        "com.nousresearch.hermes-agent.preview.pr": str(PR),
-        "com.nousresearch.hermes-agent.preview.variant": variant,
-        "com.nousresearch.hermes-agent.preview.base": "0.23.3",
+        "com.nousresearch.blackex.preview.pr": str(PR),
+        "com.nousresearch.blackex.preview.variant": variant,
+        "com.nousresearch.blackex.preview.base": "0.23.3",
     }
     # Exactly this argv: no --allow, --network, --secret, --ssh, --build-context, cache, --push, --load.
     assert build_argv(variant, tmp_path) == [
         "buildx", "build", "--platform", "linux/amd64", "--file", f"{rt}/src/Dockerfile",
-        "--build-arg", f"HERMES_BOT_DESKTOP={desktop}", "--provenance=false", "--sbom=false",
+        "--build-arg", f"BLACKEX_BOT_DESKTOP={desktop}", "--provenance=false", "--sbom=false",
         *itertools.chain.from_iterable(("--label", f"{k}={v}") for k, v in labels.items()),
         "--output", f"type=oci,dest={rt}/out/{variant}.oci.tar", f"{rt}/src",
     ]
@@ -751,10 +751,10 @@ def test_build_and_report_output_nothing():
 
 RETIRED_IN_PREVIEW = re.compile(
     r"labeled|'preview-image'|preview-image([^-s]|$)|preview-publish-approval|docker-preview-cleanup"
-    r"|azurecr|hermesagentpreviews|\bACR_|PREVIEW_AUTH_|(?<![\w-])preview-auth(?![\w-])"
+    r"|azurecr|blackexagentpreviews|\bACR_|PREVIEW_AUTH_|(?<![\w-])preview-auth(?![\w-])"
     r"|(?<![\w-])preview-publish(?![\w-])", re.IGNORECASE)
 
-DOCKER_HUB_IMAGE = re.compile(r"nousresearch/hermes-agent")
+DOCKER_HUB_IMAGE = re.compile(r"nousresearch/blackex")
 
 
 def test_the_preview_workflow_names_no_retired_mechanism_and_the_image_only_in_comments():

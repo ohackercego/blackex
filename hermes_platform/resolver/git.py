@@ -4,7 +4,7 @@ On macOS without Xcode Command Line Tools, ``/usr/bin/git`` exists and is execut
 spawning it pops Apple's modal "The git command requires the command line developer tools"
 dialog. Custom/Homebrew/Nix/PM git binaries live elsewhere and remain usable without CLT.
 
-Deciding that runs ``/usr/bin/xcode-select -p``, the one spawn ``hermes_platform/AGENTS.md``
+Deciding that runs ``/usr/bin/xcode-select -p``, the one spawn ``blackex_platform/AGENTS.md``
 allows a lookup.
 """
 
@@ -18,7 +18,7 @@ import threading
 import time
 from typing import Callable, Literal, Mapping
 
-from hermes_platform.resolver.core import ABSENT, LookupContext, locate_command
+from blackex_platform.resolver.core import ABSENT, LookupContext, locate_command
 
 GitStatus = Literal["usable", "missing", "clt_stub"]
 

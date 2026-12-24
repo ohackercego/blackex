@@ -1,12 +1,12 @@
-"""``hermes plugins validate`` warns (never fails) on imports of private Hermes core modules."""
+"""``blackex plugins validate`` warns (never fails) on imports of private Blackex core modules."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli.plugin_validate import validate_plugin_dir
+from blackex_cli.plugin_validate import validate_plugin_dir
 
 
 def _plugin(root: Path, files: dict[str, str]) -> Path:
@@ -29,7 +29,7 @@ def test_private_core_import_warns_with_file_and_line_but_validate_passes(tmp_pa
         "import json\n"
         "def run():\n"
         "    from tools.tirith_security import ensure_installed\n"
-        "    from hermes_cli.config import _private_helper\n"
+        "    from blackex_cli.config import _private_helper\n"
         "    return ensure_installed, _private_helper\n"
     )})
 
@@ -38,7 +38,7 @@ def test_private_core_import_warns_with_file_and_line_but_validate_passes(tmp_pa
     assert report.ok, report.failures
     [warning] = _private_warnings(report)
     assert "lib/agent_runner.py:3 tools.tirith_security.ensure_installed" in warning
-    assert "lib/agent_runner.py:4 hermes_cli.config._private_helper" in warning
+    assert "lib/agent_runner.py:4 blackex_cli.config._private_helper" in warning
     assert "catalog rule 9" in warning
 
 
@@ -50,13 +50,13 @@ def test_documented_public_stdlib_and_own_package_imports_are_not_flagged(tmp_pa
             "import requests\n"
             "from agent.memory_provider import MemoryProvider\n"  # documented provider base class
             "from gateway.platforms import base\n"  # documented module, imported from its package
-            "from hermes_cli.plugins import PluginContext\n"  # what register() receives
+            "from blackex_cli.plugins import PluginContext\n"  # what register() receives
             "from clean_lib.helpers import local_helper\n"  # the plugin's own package
             "from .client import Client\n"
             "if TYPE_CHECKING:\n"
             "    from run_agent import AIAgent\n"
             "def register(ctx):\n"
-            "    from hermes_cli.plugins import get_plugin_manager\n"  # same module, undocumented name
+            "    from blackex_cli.plugins import get_plugin_manager\n"  # same module, undocumented name
             "    return get_plugin_manager\n"
         ),
         "clean_lib/__init__.py": "",
@@ -67,11 +67,11 @@ def test_documented_public_stdlib_and_own_package_imports_are_not_flagged(tmp_pa
     [warning] = _private_warnings(validate_plugin_dir(plugin))
 
     sites = warning.split("release): ", 1)[1].split(". Use ctx.*")[0].split("; ")
-    assert sites == ["__init__.py:12 hermes_cli.plugins.get_plugin_manager"], sites
+    assert sites == ["__init__.py:12 blackex_cli.plugins.get_plugin_manager"], sites
 
 
 _PLATFORM_PLUGIN_SEAMS = (
-    ("hermes_time", "deadline_clock"),
+    ("blackex_time", "deadline_clock"),
     ("gateway.platforms.access_policy_mixin", "OwnAccessPolicyMixin"),
     ("tools.approval", "resolve_gateway_approval"),
     ("tools.clarify_gateway", "get_pending"),
@@ -82,11 +82,11 @@ _PLATFORM_PLUGIN_SEAMS = (
     ("tools.url_safety", "create_ssrf_safe_async_client"),
     ("tools.url_safety", "is_safe_url"),
     ("gateway.platforms._http_client_limits", "platform_httpx_limits"),
-    ("hermes_cli.gateway_setup_wizard", "print_setup_header"),
-    ("hermes_cli.gateway_setup_wizard", "confirm_reconfigure"),
-    ("hermes_cli.gateway_setup_wizard", "offer_home_channel"),
-    ("hermes_cli.gateway_setup_wizard", "save_env_values"),
-    ("hermes_cli.gateway_setup_wizard", "prompt_csv"),
+    ("blackex_cli.gateway_setup_wizard", "print_setup_header"),
+    ("blackex_cli.gateway_setup_wizard", "confirm_reconfigure"),
+    ("blackex_cli.gateway_setup_wizard", "offer_home_channel"),
+    ("blackex_cli.gateway_setup_wizard", "save_env_values"),
+    ("blackex_cli.gateway_setup_wizard", "prompt_csv"),
 )
 
 
@@ -94,7 +94,7 @@ def test_platform_plugin_seams_are_public_and_exist(tmp_path):
     """The documented platform-plugin helpers import cleanly AND raise no private-import finding."""
     import importlib
 
-    from hermes_agent.compat.paths import current_module
+    from blackex_agent.compat.paths import current_module
 
     for module, name in _PLATFORM_PLUGIN_SEAMS:
         assert hasattr(importlib.import_module(current_module(module)), name), f"{module}.{name}"
@@ -117,7 +117,7 @@ def test_documented_session_helper_and_own_install_path_fallback_are_not_flagged
             "    except ImportError:\n"
             "        import plugins.memory.openltm._db as _db\n"
             "        from plugins.memory.openltm import _db\n"
-            "    from hermes_cli.gateway_client import _session_ticket\n"
+            "    from blackex_cli.gateway_client import _session_ticket\n"
             "    return get_session_env, _db, _session_ticket\n"
         ),
         "_db.py": "",
@@ -126,12 +126,12 @@ def test_documented_session_helper_and_own_install_path_fallback_are_not_flagged
     [warning] = _private_warnings(validate_plugin_dir(plugin))
 
     sites = warning.split("release): ", 1)[1].split(". Use ctx.*")[0].split("; ")
-    assert sites == ["__init__.py:8 hermes_cli.gateway_client._session_ticket"], sites
+    assert sites == ["__init__.py:8 blackex_cli.gateway_client._session_ticket"], sites
 
 
 def test_plugin_guide_session_identity_example_validates_clean(tmp_path):
     """Regression for #148311: the plugin guide's ``get_session_env`` example uses the import spelling
-    ``hermes plugins validate`` accepts, so a plugin that copies it gets no private-import warning."""
+    ``blackex plugins validate`` accepts, so a plugin that copies it gets no private-import warning."""
     import ast
     import re
 
@@ -165,7 +165,7 @@ def test_plugin_guide_file_safety_and_yaml_example_validates_clean(tmp_path):
 
 
 def test_retry_after_parser_is_public_but_the_rest_of_retry_utils_is_not(tmp_path):
-    """A plugin that honours a rate limit's Retry-After header with Hermes's parser gets no
+    """A plugin that honours a rate limit's Retry-After header with Blackex's parser gets no
     private-import warning; another name from the same module still warns."""
     clean = _plugin(tmp_path / "graph", {"client.py": (
         "from agent.retry_utils import parse_retry_after_seconds\n"
@@ -181,7 +181,7 @@ def test_retry_after_parser_is_public_but_the_rest_of_retry_utils_is_not(tmp_pat
 
 def test_pause_check_is_public_but_engaging_the_pause_is_not(tmp_path):
     """A plugin that starts agent turns on its own (Feishu document comments,
-    hermes-official-plugins#995) honours `hermes pause` through ``check_paused``: the guide's example
+    blackex-official-plugins#995) honours `blackex pause` through ``check_paused``: the guide's example
     validates clean, while the names that engage or lift the pause still warn."""
     import re
 
@@ -196,7 +196,7 @@ def test_pause_check_is_public_but_engaging_the_pause_is_not(tmp_path):
 
 
 def test_slash_confirm_resolver_is_public_in_both_spellings_but_its_store_is_not(tmp_path):
-    """A platform plugin's confirm card (Feishu, hermes-official-plugins#673) answers a slash-command
+    """A platform plugin's confirm card (Feishu, blackex-official-plugins#673) answers a slash-command
     confirm through ``resolve``: the guide's example and the pre-0.23.6 spelling validate clean, while
     the pending store's other names still warn."""
     import re
@@ -216,7 +216,7 @@ def test_slash_confirm_resolver_is_public_in_both_spellings_but_its_store_is_not
 
 
 def test_silence_helpers_are_public_text_checks_and_the_rest_of_response_filters_is_not(tmp_path):
-    """A plugin that imports Hermes's silence-marker text helpers gets no private-import warning;
+    """A plugin that imports Blackex's silence-marker text helpers gets no private-import warning;
     delivery-policy helpers from the same module (such as ``silence_allowed``) still warn. The
     helpers answer what the docs row says."""
     clean = _plugin(tmp_path / "notifier", {"markers.py": (
@@ -279,22 +279,22 @@ _ROOT = Path(__file__).resolve().parents[2]
 def _published_entries() -> list[str]:
     import json
 
-    data = json.loads((_ROOT / "hermes_cli" / "data" / "plugin_api.json").read_text(encoding="utf-8-sig"))
+    data = json.loads((_ROOT / "blackex_cli" / "data" / "plugin_api.json").read_text(encoding="utf-8-sig"))
     return [entry for group in data["groups"] for entry in group["entries"]]
 
 
 def test_every_published_plugin_api_entry_passes_validate(tmp_path):
-    """hermes_cli/data/plugin_api.json is the list validate enforces: every entry imports without a
+    """blackex_cli/data/plugin_api.json is the list validate enforces: every entry imports without a
     warning, while an unlisted name of a listed name-only module still warns."""
     imports = [f"from {m} import {n}" if n else f"import {m}"
                for m, _, n in (entry.partition(":") for entry in _published_entries())]
-    imports.append("from hermes_cli.plugins import get_plugin_manager")
+    imports.append("from blackex_cli.plugins import get_plugin_manager")
     plugin = _plugin(tmp_path / "api", {"uses_api.py": "\n".join(imports) + "\n"})
 
     [warning] = _private_warnings(validate_plugin_dir(plugin))
 
     sites = warning.split("release): ", 1)[1].split(". Use ctx.*")[0].split("; ")
-    assert sites == [f"uses_api.py:{len(imports)} hermes_cli.plugins.get_plugin_manager"], sites
+    assert sites == [f"uses_api.py:{len(imports)} blackex_cli.plugins.get_plugin_manager"], sites
 
 
 def test_public_api_docs_page_is_generated_from_the_data_file():
@@ -308,18 +308,18 @@ def test_public_api_docs_page_is_generated_from_the_data_file():
     assert gen.check() == 0, "apps/docs/content/en/developer-guide/plugins/public-api.md is stale"
 
 
-def test_a_published_module_moved_under_hermes_agent_is_public_in_every_spelling(tmp_path, monkeypatch):
-    """Once ``hermes_constants`` moves, ``from hermes_agent import hermes_constants`` names the same
-    published module as ``import hermes_constants`` and must not warn."""
-    from hermes_agent.compat.paths import PathMoves
-    from hermes_cli import plugin_validate_private_imports as private_imports
+def test_a_published_module_moved_under_blackex_agent_is_public_in_every_spelling(tmp_path, monkeypatch):
+    """Once ``blackex_constants`` moves, ``from blackex_agent import blackex_constants`` names the same
+    published module as ``import blackex_constants`` and must not warn."""
+    from blackex_agent.compat.paths import PathMoves
+    from blackex_cli import plugin_validate_private_imports as private_imports
 
     monkeypatch.setattr(private_imports, "original_module",
-                        PathMoves({"hermes_constants": "hermes_agent.hermes_constants"}).original_module)
+                        PathMoves({"blackex_constants": "blackex_agent.blackex_constants"}).original_module)
     plugin = _plugin(tmp_path / "moved", {"uses_moved.py": (
-        "from hermes_agent import hermes_constants\n"
-        "from hermes_agent.hermes_constants import get_hermes_home\n"
-        "import hermes_agent.hermes_constants\n"
+        "from blackex_agent import blackex_constants\n"
+        "from blackex_agent.blackex_constants import get_blackex_home\n"
+        "import blackex_agent.blackex_constants\n"
     )})
 
     assert _private_warnings(validate_plugin_dir(plugin)) == []

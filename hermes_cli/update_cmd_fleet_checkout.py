@@ -11,7 +11,7 @@ import logging
 from pathlib import Path
 import subprocess
 
-from hermes_cli._subprocess_compat import NO_LAZY_FETCH_ENV, noninteractive_git_env
+from blackex_cli._subprocess_compat import NO_LAZY_FETCH_ENV, noninteractive_git_env
 
 logger = logging.getLogger(__name__)
 
@@ -25,8 +25,8 @@ def checkout_contains(sha: str) -> bool:
     A packaged image (Docker, Nix, CI build) carries ``install-stamp.json`` instead of ``.git``;
     with no history to walk, "contained" collapses to "equal to the stamp".
     """
-    from hermes_cli.version_info import _stamp_or_none
-    from hermes_cli.update_cmd import _m
+    from blackex_cli.version_info import _stamp_or_none
+    from blackex_cli.update_cmd import _m
     stamp = _stamp_or_none()
     if stamp is not None and stamp.commit and (
         stamp.source != "git" or not (Path(_m().PROJECT_ROOT) / ".git").exists()
@@ -34,7 +34,7 @@ def checkout_contains(sha: str) -> bool:
         stamped = str(stamp.commit)
         return bool(sha) and (stamped == sha or stamped.startswith(sha) or sha.startswith(stamped))
     try:
-        from hermes_cli.update_custody import run_git
+        from blackex_cli.update_custody import run_git
 
         result = run_git(
             ["git"], ["merge-base", "--is-ancestor", sha, "HEAD"],

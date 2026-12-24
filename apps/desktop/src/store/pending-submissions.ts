@@ -1,6 +1,6 @@
-import type { CanonicalDetachedHold } from '@hermes/shared'
+import type { CanonicalDetachedHold } from '@blackex/shared'
 
-import type { SessionRuntimeInfo } from '@/types/hermes'
+import type { SessionRuntimeInfo } from '@/types/blackex'
 
 import { noteListedSubmissions } from './admitted-submissions'
 import {
@@ -17,9 +17,9 @@ import { submissionJournal } from './submission-journal'
 // storage with last-writer-wins per KEY, so a single journal blob let one window's
 // read-modify-write silently drop an entry another window had just tracked. Per-entry keys make
 // each write touch only the record it owns.
-const ENTRY_PREFIX = 'hermes.desktop.pendingSubmissions.v2:'
+const ENTRY_PREFIX = 'blackex.desktop.pendingSubmissions.v2:'
 // The pre-v2 single blob, read for upgrade and drained per session as entries are rewritten.
-const LEGACY_KEY = 'hermes.desktop.pendingSubmissions.v1'
+const LEGACY_KEY = 'blackex.desktop.pendingSubmissions.v1'
 interface PendingSubmission {
   id: string
   text: string
@@ -82,7 +82,7 @@ const SETTLED_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000
 // When a sweep first met settled records that carry no time. Only older builds wrote those, so one
 // time serves them all, and the sweep never rewrites a record another window may be updating.
-const UNTIMED_SINCE_KEY = 'hermes.desktop.pendingSubmissionsUntimedSince.v1'
+const UNTIMED_SINCE_KEY = 'blackex.desktop.pendingSubmissionsUntimedSince.v1'
 let sweptAt = -Infinity
 
 /** Drop records nothing waits on any more, in every chat: without this each send left one behind

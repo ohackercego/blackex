@@ -10,7 +10,7 @@
  * touch stay below, in `group-panes.ts`.
  */
 
-import * as sdk from '@hermes/plugin-sdk'
+import * as sdk from '@blackex/plugin-sdk'
 import {
   atom,
   Button,
@@ -34,7 +34,7 @@ import {
   useGatewayActivationEpoch,
   useI18n,
   useValue
-} from '@hermes/plugin-sdk'
+} from '@blackex/plugin-sdk'
 import type { ClipboardEvent, DragEvent, ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -882,11 +882,11 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
       return
     }
 
-    const desktopBridge = window.hermesDesktop?.windowRelay
+    const desktopBridge = window.blackexDesktop?.windowRelay
 
     const channel =
       !desktopBridge && typeof BroadcastChannel !== 'undefined'
-        ? new BroadcastChannel('hermes.desktop.preview-annotate-handoff.v1')
+        ? new BroadcastChannel('blackex.desktop.preview-annotate-handoff.v1')
         : null
 
     if (!desktopBridge && !channel) {
@@ -916,7 +916,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
       }
 
       const destination = request.destination
-      const sourceWindowId = window.sessionStorage.getItem('hermes.desktop.previewAnnotate.windowId')?.trim()
+      const sourceWindowId = window.sessionStorage.getItem('blackex.desktop.previewAnnotate.windowId')?.trim()
 
       if (
         !sourceWindowId ||
@@ -1006,7 +1006,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
   const bottomSentinelRef = useRef<HTMLDivElement | null>(null)
   const [mainComposerInput, threadReplyInput] = [useRef<HTMLTextAreaElement>(null), useRef<HTMLTextAreaElement>(null)]
   const stickToBottomRef = useRef(true)
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- tracks live scroll position from a DOM listener, not an atom
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- tracks live scroll position from a DOM listener, not an atom
   useEffect(() => {
     const sentinel = bottomSentinelRef.current
 
@@ -1042,7 +1042,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
   // hidden → visible edge — an explicit reopen, so it overrides a stale
   // read-position and mirrors what a fresh open does.
   const wasVisibleRef = useRef(visible)
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- previous-value tracker for the hidden → visible edge; lagging a render IS the contract
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- previous-value tracker for the hidden → visible edge; lagging a render IS the contract
   useEffect(() => {
     if (visible && !wasVisibleRef.current) {
       stickToBottomRef.current = true
@@ -1454,7 +1454,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
 
     // Match this speaker back to its member descriptor so display
     // names and disambiguating handles come from the roster (the
-    // primary "default" profile renders as Hermes, remote dupes
+    // primary "default" profile renders as Blackex, remote dupes
     // carry their @name-device handle); a former member as its own machine names it.
     const speaker = groupTranscriptSpeaker(entry, members, liveRoster)
     const member = members.find(bot => bot === speaker) ?? null

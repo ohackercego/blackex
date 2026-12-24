@@ -2,7 +2,7 @@
 the reverse, the Python half asking its own frontend (``request_client``, the ``plugin.request`` server
 request answered by the desktop half's ``ctx.onRequest``).
 
-Bound into ``PluginContext`` (``from hermes_cli.plugin_rpc import ...``), so they are ordinary
+Bound into ``PluginContext`` (``from blackex_cli.plugin_rpc import ...``), so they are ordinary
 ``ctx.*`` methods and ``register_rpc`` gets the abandoned-load guard of every registrar. The session
 authority serves the methods (``gateway/session_plugin_rpc.py``); unload drops them with the ledger.
 """
@@ -12,8 +12,8 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Optional
 
-from hermes_cli.plugin_events import PLUGIN_EVENT_PREFIX, emit_plugin_session_event, plugin_event_name
-from hermes_cli.plugins_ledger import PluginRegistration
+from blackex_cli.plugin_events import PLUGIN_EVENT_PREFIX, emit_plugin_session_event, plugin_event_name
+from blackex_cli.plugins_ledger import PluginRegistration
 
 __all__ = ["PluginClientRequestError", "emit_to_session", "plugin_rpc_handler", "register_rpc", "request_client"]
 
@@ -47,7 +47,7 @@ def emit_to_session(self, session_id: str, event: str, payload: Optional[dict[st
 
     Looked up in the plugin's own profile (its manager's home), never the ambient scope: a thread the
     plugin started carries none, and on a multiplexed gateway that would read as the launch profile."""
-    from hermes_cli.plugins_loader import _plugin_home_scope
+    from blackex_cli.plugins_loader import _plugin_home_scope
     with _plugin_home_scope(self._manager.owner_home):
         return emit_plugin_session_event(self.plugin_id, session_id, event, payload)
 
@@ -66,13 +66,13 @@ def request_client(self, session_id: str, name: str, payload: Any = None, *, tim
     # Encoded here: a frame a viewer's socket cannot encode would end that connection.
     body = json.loads(json.dumps(payload, allow_nan=False))
     from gateway.session_plugin_rpc import ask_session_client
-    from hermes_cli.plugins_loader import _plugin_home_scope
+    from blackex_cli.plugins_loader import _plugin_home_scope
     with _plugin_home_scope(self._manager.owner_home):
         result = ask_session_client(session_id, {"plugin": self.plugin_id, "name": name, "payload": body},
                                     timeout=float(timeout))
     if result is None:
         raise PluginClientRequestError(
-            f"No Hermes window viewing this chat answered '{name}' (none attached or showing it, the "
+            f"No Blackex window viewing this chat answered '{name}' (none attached or showing it, the "
             "plugin's desktop half is off, the turn was stopped, or it timed out).", reason="unanswered")
     if result.get("ok") is not True:
         raise PluginClientRequestError(str(result.get("error") or f"'{name}' failed in the desktop half"))
@@ -83,5 +83,5 @@ def plugin_rpc_handler(method: Any) -> Optional[Callable[..., Any]]:
     """The loaded plugin handler serving wire ``method`` for the active profile, else None."""
     if not isinstance(method, str) or not method.startswith(PLUGIN_EVENT_PREFIX):
         return None
-    from hermes_cli.plugins import _ensure_plugins_discovered
+    from blackex_cli.plugins import _ensure_plugins_discovered
     return _ensure_plugins_discovered()._plugin_rpc_methods.get(method)

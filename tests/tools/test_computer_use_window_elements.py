@@ -124,7 +124,7 @@ def test_windows_sequence_checks_live_owner_and_foreground_before_dispatch():
     import win32gui
 
     # A hidden, enabled window belongs to this process but cannot own foreground input.
-    hwnd = win32gui.CreateWindow("STATIC", "Hermes sequence test", 0, 0, 0, 100, 50, 0, 0, 0, None)
+    hwnd = win32gui.CreateWindow("STATIC", "Blackex sequence test", 0, 0, 0, 100, 50, 0, 0, 0, None)
     target = {"pid": os.getpid(), "window_id": hwnd}
     backend = cua_backend.CuaDriverBackend()
     try:

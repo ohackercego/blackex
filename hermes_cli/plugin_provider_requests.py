@@ -1,16 +1,16 @@
 """Signed-in provider requests that core makes FOR plugins, without handing them the credential.
 
 A plugin that needs the user's subscription sign-in (Codex / ChatGPT, or Nous Portal) must not read,
-refresh or rewrite Hermes's auth store or ``~/.codex/auth.json``. Refresh tokens are single-use, so a
-second refresher races Hermes's locked refresh and can sign the user out. Instead the plugin declares
+refresh or rewrite Blackex's auth store or ``~/.codex/auth.json``. Refresh tokens are single-use, so a
+second refresher races Blackex's locked refresh and can sign the user out. Instead the plugin declares
 ``requires_auth: [openai-codex]`` (or ``[nous]``) in its ``plugin.yaml`` and calls
 :func:`credentialed_provider_request`.
-Hermes resolves the credential through its own locked-refresh path, attaches ``Authorization``
+Blackex resolves the credential through its own locked-refresh path, attaches ``Authorization``
 itself, sends only to that provider's origins, never follows a redirect, and hands back
 status, headers and body. A plaintext ``http`` request (loopback only) ignores environment proxies, so
 the bearer cannot reach a proxy in clear text; the Nous resolver's own token refresh and guest mint dial a
 plaintext loopback Portal directly too (``auth_nous._nous_http_client``).
-Hermes never hands the plugin its auth objects, and replaces the exact credential it attached with
+Blackex never hands the plugin its auth objects, and replaces the exact credential it attached with
 ``[REDACTED]`` wherever the response or a request error echoes it; encoded or derived forms of the
 credential are not detected.
 
@@ -29,11 +29,11 @@ from typing import Any, Callable, Mapping, Optional
 from urllib.parse import urlsplit
 
 from agent.proxy_bypass import is_loopback_host
-from hermes_cli.urllib_security import url_origin
+from blackex_cli.urllib_security import url_origin
 
 
 class ProviderNotSignedIn(RuntimeError):
-    """The user has no usable sign-in for the provider in this Hermes profile."""
+    """The user has no usable sign-in for the provider in this Blackex profile."""
 
 
 @dataclass(frozen=True)
@@ -51,11 +51,11 @@ class ProviderResponse:
 
 
 def _codex_auth(url: str) -> tuple[dict[str, str], str]:
-    """``(auth headers, credential base URL)`` from Hermes's own locked-refresh resolver."""
+    """``(auth headers, credential base URL)`` from Blackex's own locked-refresh resolver."""
     from agent.codex_headers import codex_account_headers
     from agent.turn_failure_copy import oauth_relogin_command
-    from hermes_cli.auth_codex import resolve_codex_runtime_credentials
-    from hermes_cli.auth_constants import AuthError
+    from blackex_cli.auth_codex import resolve_codex_runtime_credentials
+    from blackex_cli.auth_constants import AuthError
 
     try:
         creds = resolve_codex_runtime_credentials()
@@ -66,8 +66,8 @@ def _codex_auth(url: str) -> tuple[dict[str, str], str]:
     token = str(creds.get("api_key") or "").strip()
     if not token:
         raise ProviderNotSignedIn(
-            f"Not signed in to Codex in Hermes. Run `{oauth_relogin_command('openai-codex')}` "
-            "or sign in to OpenAI Codex under Providers in the Hermes desktop app.")
+            f"Not signed in to Codex in Blackex. Run `{oauth_relogin_command('openai-codex')}` "
+            "or sign in to OpenAI Codex under Providers in the Blackex desktop app.")
     headers = codex_account_headers(token) if url_origin(url)[1] == "chatgpt.com" else {}
     headers["Authorization"] = f"Bearer {token}"
     return headers, str(creds.get("base_url") or "")
@@ -80,7 +80,7 @@ def _nous_portal_url() -> str:
     made against a staging override that has since been removed). For a plugin request that fallback
     would send the staging-issued token to production, so this refuses instead and asks for a new
     sign-in."""
-    from hermes_cli.auth import get_provider_auth_state, nous_portal_base_url
+    from blackex_cli.auth import get_provider_auth_state, nous_portal_base_url
 
     state = get_provider_auth_state("nous") or {}
     portal = nous_portal_base_url(state)
@@ -91,22 +91,22 @@ def _nous_portal_url() -> str:
         raise ProviderNotSignedIn(
             "This profile's Nous sign-in belongs to a different Portal. "
             f"Run `{oauth_relogin_command('nous')}` to sign in again, or restore the original "
-            "HERMES_PORTAL_BASE_URL setting.")
+            "BLACKEX_PORTAL_BASE_URL setting.")
     return portal
 
 
 def _nous_auth(url: str) -> tuple[dict[str, str], str]:
-    """``(auth headers, credential base URL)`` from Hermes's own locked-refresh Nous resolver."""
+    """``(auth headers, credential base URL)`` from Blackex's own locked-refresh Nous resolver."""
     from agent.turn_failure_copy import oauth_relogin_command
-    from hermes_cli.auth import resolve_nous_access_token
-    from hermes_cli.auth_constants import AuthError
+    from blackex_cli.auth import resolve_nous_access_token
+    from blackex_cli.auth_constants import AuthError
 
     try:
         token = resolve_nous_access_token(expected_portal_origin=url_origin(url))
     except AuthError as exc:
         if not exc.relogin_required:
-            from hermes_cli.anon_auth import ANON_FAILURE_COPY, anon_failure_copy
-            from hermes_cli.auth_constants import MODEL_RATE_LIMITED_CODE
+            from blackex_cli.anon_auth import ANON_FAILURE_COPY, anon_failure_copy
+            from blackex_cli.auth_constants import MODEL_RATE_LIMITED_CODE
 
             # The message and even an unknown OAuth error code can be supplied by the server.
             code = exc.code or "refresh_failed"
@@ -122,8 +122,8 @@ def _nous_auth(url: str) -> tuple[dict[str, str], str]:
         token = ""
     if not str(token or "").strip():
         raise ProviderNotSignedIn(
-            f"Not signed in to Nous Portal in Hermes. Run `{oauth_relogin_command('nous')}` "
-            "or sign in to Nous Portal in the Hermes desktop app.")
+            f"Not signed in to Nous Portal in Blackex. Run `{oauth_relogin_command('nous')}` "
+            "or sign in to Nous Portal in the Blackex desktop app.")
     # The resolver checked this origin under lock; do not pair the token with another store read.
     return {"Authorization": f"Bearer {token}"}, url
 
@@ -142,11 +142,11 @@ _PROVIDERS: dict[str, tuple[Callable[[], frozenset], Callable[[str], tuple[dict[
 
 def _plugin_roots() -> set[Path]:
     """Every plugins directory an installed plugin can live under, as given and resolved."""
-    from hermes_cli.plugins import get_bundled_plugins_dir
-    from hermes_constants import get_default_hermes_root, get_hermes_home, get_process_hermes_home
+    from blackex_cli.plugins import get_bundled_plugins_dir
+    from blackex_constants import get_default_blackex_root, get_blackex_home, get_process_blackex_home
 
-    bases = (get_hermes_home() / "plugins", get_process_hermes_home() / "plugins",
-             get_default_hermes_root() / "plugins", get_bundled_plugins_dir())
+    bases = (get_blackex_home() / "plugins", get_process_blackex_home() / "plugins",
+             get_default_blackex_root() / "plugins", get_bundled_plugins_dir())
     return {r for base in bases for r in (base.absolute(), base.resolve())}
 
 
@@ -196,7 +196,7 @@ _REDACTED = "[REDACTED]"
 
 
 def _credential_strings(auth_headers: Mapping[str, str]) -> list[str]:
-    """The exact ``Authorization`` value Hermes attached and its credential part, longest first.
+    """The exact ``Authorization`` value Blackex attached and its credential part, longest first.
 
     Also their JSON string-escaped forms, which differ only for a token holding quotes, backslashes,
     control or non-ASCII characters. Other encodings or values derived from the token (base64 of it,
@@ -243,10 +243,10 @@ def declared_auth_providers(manifest: Mapping[str, Any]) -> list[str]:
 
 def requires_auth_notice(manifest: Mapping[str, Any]) -> str:
     """One line for install/show surfaces; empty when the plugin declares no sign-in use."""
-    from hermes_cli.plugin_oauth import oauth_notice
+    from blackex_cli.plugin_oauth import oauth_notice
 
     providers = declared_auth_providers(manifest)
-    sign_in = (f"Uses your sign-in for: {', '.join(providers)} (Hermes sends the requests; "
+    sign_in = (f"Uses your sign-in for: {', '.join(providers)} (Blackex sends the requests; "
                "the plugin is not handed the token)") if providers else ""
     return "; ".join(part for part in (sign_in, oauth_notice(manifest)) if part)
 
@@ -262,17 +262,17 @@ def credentialed_provider_request(
     provider: str, method: str, url: str, *, json: Any = None,
     headers: Optional[Mapping[str, str]] = None, timeout: float = 30.0,
 ) -> ProviderResponse:
-    """Send ``method url`` with the user's *provider* sign-in attached by Hermes.
+    """Send ``method url`` with the user's *provider* sign-in attached by Blackex.
 
-    *provider* is a Hermes sign-in (listed under ``requires_auth``) or an ``id`` the calling plugin
-    declares under ``oauth:`` (:mod:`hermes_cli.plugin_oauth`); the plugin's own entry wins.
+    *provider* is a Blackex sign-in (listed under ``requires_auth``) or an ``id`` the calling plugin
+    declares under ``oauth:`` (:mod:`blackex_cli.plugin_oauth`); the plugin's own entry wins.
     Refuses (``PermissionError``) a caller outside an installed plugin, a plugin whose ``plugin.yaml``
     does not list *provider* under ``requires_auth``, and any origin outside the provider's
     allowlist; raises :class:`ProviderNotSignedIn` when this profile has no sign-in. Redirects are
     returned as-is, never followed; a plaintext loopback request ignores environment proxies. The
-    exact credential Hermes attached is redacted from the returned headers and body and from the
+    exact credential Blackex attached is redacted from the returned headers and body and from the
     message of a request error. A failed Nous refresh is reported by type or known code.
-    Hermes's own resolver errors (not signed in, re-login required) are its own text.
+    Blackex's own resolver errors (not signed in, re-login required) are its own text.
     """
     plugin_dir = _calling_plugin_dir()
     if plugin_dir is None:
@@ -286,7 +286,7 @@ def plugin_provider_request(
 ) -> ProviderResponse:
     """:func:`credentialed_provider_request` for the plugin installed at *plugin_dir*, which the caller
     identified itself (the SDK binds it at activation)."""
-    from hermes_cli.plugin_oauth import _plugin_oauth_spec
+    from blackex_cli.plugin_oauth import _plugin_oauth_spec
 
     _refuse_unsafe_transport(provider, url)
     # The plugin's own oauth: entry first, so a core provider added later under the same id cannot take it over.
@@ -309,8 +309,8 @@ def plugin_provider_request(
 
 @dataclass(frozen=True)
 class _Signer:
-    """The origins a sign-in may reach and how Hermes attaches it. ``resolve(url)`` returns the auth headers
-    and the credential's base URL; ``renew(url, rejected)``, for grants Hermes can refresh, does the same
+    """The origins a sign-in may reach and how Blackex attaches it. ``resolve(url)`` returns the auth headers
+    and the credential's base URL; ``renew(url, rejected)``, for grants Blackex can refresh, does the same
     after the API answered 401 to the bearer *rejected*."""
 
     origins: frozenset
@@ -329,7 +329,7 @@ def _attach(request: Any, provider: str, signer: _Signer, url: str, rejected: Op
             auth_headers, credential_base = signer.resolve(url)
     except httpx.HTTPError as exc:
         # A resolver's own refresh POST failed. Its request holds the refresh token and its text may
-        # quote the token endpoint's reply, before Hermes knows what to redact: keep only the type.
+        # quote the token endpoint's reply, before Blackex knows what to redact: keep only the type.
         return _http_error(exc, f"Refreshing the {provider} sign-in failed ({type(exc).__name__})")
     except (RuntimeError, OSError, ValueError, LookupError, TypeError) as exc:
         return _detached(exc)

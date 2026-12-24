@@ -5,8 +5,8 @@ import os
 
 import pytest
 
-from hermes_cli import plugins
-from hermes_cli.plugin_validate import validate_plugin_dir
+from blackex_cli import plugins
+from blackex_cli.plugin_validate import validate_plugin_dir
 from terminal_backends.backends import _create_environment
 from terminal_backends.environment import EnvironmentConnectionError
 from terminal_backends.process_registry import ProcessRegistry
@@ -19,9 +19,9 @@ pytestmark = pytest.mark.platforms("posix")
 _BOX = """
 import os
 from pathlib import Path
-from hermes_sdk import Plugin
-from hermes_sdk.hooks import ReplaceOutput
-from hermes_sdk.terminal import (
+from blackex_sdk import Plugin
+from blackex_sdk.hooks import ReplaceOutput
+from blackex_sdk.terminal import (
     EnvironmentConnectionError, HostSandbox, ScriptBackend, ShellBackend, TerminalEnvironmentProvider, transform_output,
 )
 
@@ -118,8 +118,8 @@ def mode(tmp_path, monkeypatch, request):
     folder.mkdir(parents=True)
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     (tmp_path / "config.yaml").write_text(f"plugins:\n  enabled: [sdkbox]\n  isolation: {request.param}\n")
     (folder / "plugin.yaml").write_text("name: sdkbox\nversion: 1.0.0\ndescription: Box terminal\n"
                                      "provides_hooks: [transform_terminal_output]\n")
@@ -135,7 +135,7 @@ def mode(tmp_path, monkeypatch, request):
     manager.unload()
 
 
-def test_sandbox_shell_runs_in_hermes_around_the_plugin_sandbox(mode, tmp_path):
+def test_sandbox_shell_runs_in_blackex_around_the_plugin_sandbox(mode, tmp_path):
     _isolation, folder, plugin_pid = mode
     work = tmp_path / "work"
     work.mkdir()
@@ -168,7 +168,7 @@ def test_custom_environment_is_cleaned_up_on_refusal(mode, tmp_path):
     assert (folder / "cleaned").exists()
 
 
-def test_prefixed_shell_runs_in_hermes_inside_the_plugins_container(mode, tmp_path):
+def test_prefixed_shell_runs_in_blackex_inside_the_plugins_container(mode, tmp_path):
     _isolation, folder, plugin_pid = mode
     work = tmp_path / "work"
     work.mkdir()
@@ -189,7 +189,7 @@ def test_prefixed_shell_runs_in_hermes_inside_the_plugins_container(mode, tmp_pa
     assert (folder / "closed").read_text() == str(plugin_pid)
 
 
-def test_a_sandboxes_background_refusal_reaches_hermes(mode, tmp_path):
+def test_a_sandboxes_background_refusal_reaches_blackex(mode, tmp_path):
     env = _create_environment("sdkoneshot", "", str(tmp_path), 15)
     try:
         with pytest.raises(RuntimeError, match="^one-shot box$"):

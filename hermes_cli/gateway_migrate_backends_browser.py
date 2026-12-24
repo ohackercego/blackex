@@ -1,8 +1,8 @@
 """Browser access and Nous sign-in for a backend move.
 
-After a move the old backend's address is served by the gateway's Webapp (the browser version of Hermes
+After a move the old backend's address is served by the gateway's Webapp (the browser version of Blackex
 Desktop), so the Web Dashboard's own pages are not served there. On a loopback address that asks for no
-sign-in the Webapp opens only through the one-use link ``hermes webapp`` hands the browser. Each line says
+sign-in the Webapp opens only through the one-use link ``blackex webapp`` hands the browser. Each line says
 only what the plan's fields make certain for this plan.
 """
 
@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hermes_cli import webapp_access
+from blackex_cli import webapp_access
 
 REGISTRATION = webapp_access._REGISTRATION_PATH.as_posix()
-_CLIENT = "HERMES_DASHBOARD_OAUTH_CLIENT_ID"
+_CLIENT = "BLACKEX_DASHBOARD_OAUTH_CLIENT_ID"
 
 #: The Web Dashboard's main pages, named as its navigation labels them (``web/src/App.tsx``).
 DASHBOARD_PAGES = ("Sessions", "Analytics", "Logs", "Cron", "Skills", "Plugins", "MCP", "Channels",
@@ -21,40 +21,40 @@ DASHBOARD_PAGES = ("Sessions", "Analytics", "Logs", "Cron", "Skills", "Plugins",
 
 
 def launch_link_only(plan) -> bool:
-    """Whether the address the Webapp takes will open only through ``hermes webapp``: that bind (with the
+    """Whether the address the Webapp takes will open only through ``blackex webapp``: that bind (with the
     public URL the move copies, if any) leaves the gateway's sign-in gate off. Decided from the address
     the Webapp will serve, never from the old backend's sign-in state. False without an address."""
-    from hermes_cli.web_server_boundary import public_hosts_engage_gate, public_url_hosts, should_require_auth
+    from blackex_cli.web_server_boundary import public_hosts_engage_gate, public_url_hosts, should_require_auth
     if plan.new_host is None:
         return False
     return not (should_require_auth(plan.new_host) or public_hosts_engage_gate(public_url_hosts(plan.public_url or "")))
 
 
-def _way_in(plan, hermes: str) -> list[str]:
+def _way_in(plan, blackex: str) -> list[str]:
     """How a browser gets in afterwards, or nothing where the plan cannot tell (no address)."""
     if plan.new_host is None:
         return []
     if launch_link_only(plan):
         return [f"No sign-in is set up on this loopback address, so typing or reloading it does not open the "
-                f"Webapp: run `{hermes} webapp` on this computer, which opens it through a one-use link."]
+                f"Webapp: run `{blackex} webapp` on this computer, which opens it through a one-use link."]
     return ["Each browser signs in once more (new cookies)."]
 
 
-def after_move_lines(plan, hermes: str, old: str) -> list[str]:
+def after_move_lines(plan, blackex: str, old: str) -> list[str]:
     """The plan text's closing lines: what a browser gets at the address afterwards, what is not served
-    there, how to get in, and how to keep the Web Dashboard. *hermes* is the command typed for this home,
+    there, how to get in, and how to keep the Web Dashboard. *blackex* is the command typed for this home,
     *old* the address the Webapp takes. The restore command is named only for a
     move this command carries out and records, never beside steps to follow by hand."""
     pages = f"the Web Dashboard's pages ({', '.join(DASHBOARD_PAGES)} and its other pages)"
-    first = (f"{old} serves the Webapp (the browser version of Hermes Desktop); {pages} are not served at "
+    first = (f"{old} serves the Webapp (the browser version of Blackex Desktop); {pages} are not served at "
              f"that address.")
     if plan.unsupported:
         keep = "To keep the Web Dashboard at this address, do not carry out the move."
     else:
         keep = (f"To keep the Web Dashboard at this address, do not move it. After a finished move, "
-                f"`{hermes} gateway migrate --backends --restore` puts the old backend back on its address.")
+                f"`{blackex} gateway migrate --backends --restore` puts the old backend back on its address.")
     return ["  After a move, in the browser:",
-            *[f"    • {line}" for line in (first, *_way_in(plan, hermes))],
+            *[f"    • {line}" for line in (first, *_way_in(plan, blackex))],
             "    • Old-protocol WebSocket clients and loopback page-token clients stop working.", f"    • {keep}"]
 
 
@@ -62,8 +62,8 @@ def _dashboard_client(host, carry: dict) -> str:
     """Only a setting that will reach the service, never the migration shell's environment."""
     client = host.managed_env().get(_CLIENT, carry.get(_CLIENT, host.dotenv().get(_CLIENT, "")))
     if "${" in client:
-        from hermes_cli.dotenv_parser import resolve_dotenv_assignments
-        from hermes_cli.env_loader import resolve_home_dotenv_layers
+        from blackex_cli.dotenv_parser import resolve_dotenv_assignments
+        from blackex_cli.env_loader import resolve_home_dotenv_layers
 
         # Read the service environment only for templates. Resolve in file order, not from
         # host.dotenv()'s last value per key. Apply appends carried keys before the managed layer.
@@ -80,7 +80,7 @@ def _dashboard_client(host, carry: dict) -> str:
 
 def plan_sign_in(plan, host) -> None:
     """Plan locally. Never register a client or fetch a token during preview."""
-    from hermes_cli.gateway_migrate_backends_plan import format_address
+    from blackex_cli.gateway_migrate_backends_plan import format_address
     if not plan.new_host or plan.no_service:
         return
     record = webapp_access._registration(host.home)
@@ -125,7 +125,7 @@ def verify_sign_in(host, manifest: dict, dial: str, port: int) -> str | None:
 def register_sign_in(home: Path, callback: str) -> str:
     """After local verification only. A Portal outage must also be visible to detached callers."""
     warning = ("Warning: the Nous sign-in callback could not be confirmed. Sign in to Nous and run "
-               "`hermes webapp register` when online, then restart the gateway.")
+               "`blackex webapp register` when online, then restart the gateway.")
     previous = webapp_access.sign_in_client(home)
     try:
         result = webapp_access._register_nous_sign_in(callback, target_home=home)

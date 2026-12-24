@@ -427,7 +427,7 @@ async def test_timed_out_compression_checks_do_not_starve_foreground_setup():
         assert await asyncio.wait_for(hold_for_inflight_compression(runner, "other", generation), 2)
         runner.persistence.coordination.get_compression_lock_holder.assert_called_once_with(session_id="unrelated")
         assert await asyncio.wait_for(run_setup_io(runner, lambda: "foreground"), 2) == "foreground"
-        assert all(name.startswith("hermes-gateway-compress") for name in blocked), blocked
+        assert all(name.startswith("blackex-gateway-compress") for name in blocked), blocked
     finally:
         release.set()
         runner._shutdown_executor(drain_timeout=5)

@@ -1,11 +1,11 @@
-"""`hermes computer-use screen install` shares the Desktop pane's installer (one lock, list-form spawn)."""
+"""`blackex computer-use screen install` shares the Desktop pane's installer (one lock, list-form spawn)."""
 
 from __future__ import annotations
 
 import argparse
 import subprocess
 
-from hermes_cli.subcommands.computer_use_screen import build_screen_parser
+from blackex_cli.subcommands.computer_use_screen import build_screen_parser
 from bots.desktop import install, runtime
 
 

@@ -64,7 +64,7 @@ export function useConnectionsRegistry(): void {
       }
     }
 
-    const off = window.hermesDesktop?.connections?.onChanged?.(() => void refresh())
+    const off = window.blackexDesktop?.connections?.onChanged?.(() => void refresh())
     const unfollow = followSavedGateways()
     window.addEventListener('focus', onFocus)
     void refresh()

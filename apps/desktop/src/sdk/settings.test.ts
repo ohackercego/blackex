@@ -75,13 +75,13 @@ describe('host.settings', () => {
 
     expect(writes).toEqual(
       expect.arrayContaining([
-        ['hermes.desktop.sessionListDensity', 'detailed'],
-        ['hermes.desktop.tabStripDefault', 'never'],
-        ['hermes.desktop.backdrop.v1', 'true'],
-        ['hermes.desktop.intro-splash.v1', 'false'],
-        ['hermes.desktop.reasoning.collapsedByDefault', 'true'],
-        ['hermes.desktop.composerPopout.gesturesEnabled', 'false'],
-        ['hermes.desktop.chat-text-scale.v1', '150']
+        ['blackex.desktop.sessionListDensity', 'detailed'],
+        ['blackex.desktop.tabStripDefault', 'never'],
+        ['blackex.desktop.backdrop.v1', 'true'],
+        ['blackex.desktop.intro-splash.v1', 'false'],
+        ['blackex.desktop.reasoning.collapsedByDefault', 'true'],
+        ['blackex.desktop.composerPopout.gesturesEnabled', 'false'],
+        ['blackex.desktop.chat-text-scale.v1', '150']
       ])
     )
   })

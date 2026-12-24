@@ -7,13 +7,13 @@ does. Paths are Windows spellings handled with ``ntpath``, so these run on every
 """
 import pytest
 
-from hermes_cli import gateway_windows_store
-from hermes_cli.gateway_windows_store import (
+from blackex_cli import gateway_windows_store
+from blackex_cli.gateway_windows_store import (
     AliasUnavailable,
     LogonProgram,
     logon_program,
 )
-from tests.hermes_cli.gateway_windows_store.packaged import (
+from tests.blackex_cli.gateway_windows_store.packaged import (
     ALIASES,
     PER_PACKAGE,
     PYTHON,
@@ -40,8 +40,8 @@ def test_the_shared_alias_is_never_used(store):
 
 
 def test_an_ordinary_install_runs_python(store):
-    python = r"C:\Users\Sam\AppData\Local\hermes\hermes-agent\venv\Scripts\python.exe"
-    assert logon_program(python) == LogonProgram((python, "-m", "hermes_cli.main"))
+    python = r"C:\Users\Sam\AppData\Local\blackex\blackex\venv\Scripts\python.exe"
+    assert logon_program(python) == LogonProgram((python, "-m", "blackex_cli.main"))
 
 
 @pytest.mark.parametrize("error", [RuntimeError("payload launcher escapes its root"),
@@ -55,4 +55,4 @@ def test_an_unreadable_launcher_name_falls_back_to_the_stable_alias(store, monke
 
     monkeypatch.setattr(environments, "cli_command_name", broken_manifest)
     monkeypatch.setattr(gateway_windows_store, "_alias_name", _READ_ALIAS_NAME)
-    assert gateway_windows_store.own_alias(PYTHON) == rf"{ALIASES}\NousResearchInc.HermesAgent_sznbd6dv1j3v4\hermes.exe"
+    assert gateway_windows_store.own_alias(PYTHON) == rf"{ALIASES}\NousResearchInc.BlackexAgent_sznbd6dv1j3v4\blackex.exe"

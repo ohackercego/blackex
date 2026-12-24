@@ -27,15 +27,15 @@ def test_root_switch_uses_only_transferred_env(homes, monkeypatch, capsys, value
 
 @pytest.mark.parametrize("env_first", [False, True])
 @pytest.mark.parametrize("ref, host_on", [
-    ("${HERMES_BOT_ENABLED}", True), ("${env:HERMES_BOT_ENABLED}", True),
+    ("${BLACKEX_BOT_ENABLED}", True), ("${env:BLACKEX_BOT_ENABLED}", True),
     ("${BOT_ENABLED}", True), ("${env:BOT_ENABLED}", True), ("${BOT_ENABLED}", False),
 ])
 def test_root_switch_uses_merged_env(homes, monkeypatch, capsys, env_first, ref, host_on):
     src, dst, tmp = homes
-    _write(dst, ".env", f"HERMES_BOT_ENABLED={str(host_on).lower()}\n")
+    _write(dst, ".env", f"BLACKEX_BOT_ENABLED={str(host_on).lower()}\n")
     incoming = str(not host_on).lower()
-    monkeypatch.setenv("HERMES_BOT_ENABLED", incoming)
-    env = f"HERMES_BOT_ENABLED={incoming}\nBOT_ENABLED=${{HERMES_BOT_ENABLED}}\nBOT_TOKEN=kept\n"
+    monkeypatch.setenv("BLACKEX_BOT_ENABLED", incoming)
+    env = f"BLACKEX_BOT_ENABLED={incoming}\nBOT_ENABLED=${{BLACKEX_BOT_ENABLED}}\nBOT_TOKEN=kept\n"
     cfg = json.dumps({"platforms": {"telegram": {"enabled": ref, "token": "${BOT_TOKEN}"}}})
     archive = _ordered_config_backup(monkeypatch, src, tmp, ".env", env.encode(), cfg, env_first)
     _import(monkeypatch, dst, archive, keep_host=True, messaging_off=True)

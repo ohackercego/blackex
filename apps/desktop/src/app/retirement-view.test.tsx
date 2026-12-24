@@ -13,7 +13,7 @@ afterEach((): void => {
   cleanup()
   resetUpdateApplyState()
   $updateStatus.set(null)
-  Reflect.deleteProperty(window, 'hermesDesktop')
+  Reflect.deleteProperty(window, 'blackexDesktop')
 })
 
 test('discontinued retirement shows the uninstall notice with no update action, and dismisses', async (): Promise<void> => {

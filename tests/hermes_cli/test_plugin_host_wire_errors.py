@@ -5,10 +5,10 @@ import json
 import pytest
 
 from agent.secret_scope import UnscopedSecretError
-from hermes_cli.plugin_host_wire import PluginHostError, error_payload, raise_remote
-from hermes_cli.plugin_rpc import PluginClientRequestError
-from hermes_sdk.services import HttpError, OAuthError
-from hermes_sdk.terminal import EnvironmentConnectionError
+from blackex_cli.plugin_host_wire import PluginHostError, error_payload, raise_remote
+from blackex_cli.plugin_rpc import PluginClientRequestError
+from blackex_sdk.services import HttpError, OAuthError
+from blackex_sdk.terminal import EnvironmentConnectionError
 
 
 def _roundtrip(exc: BaseException):
@@ -65,7 +65,7 @@ def test_a_plugins_own_class_sharing_an_sdk_name_without_a_mapped_base_is_a_plug
 
 
 @pytest.mark.parametrize("cls", [HttpError, OAuthError, PluginClientRequestError])
-def test_a_hermes_error_keeps_its_class_and_reason(cls):
+def test_a_blackex_error_keeps_its_class_and_reason(cls):
     for raised in (cls, type(cls.__name__, (cls,), {})):  # a plugin's refinement under the same name included
         with pytest.raises(cls) as info:
             _roundtrip(raised("no", reason="refused"))

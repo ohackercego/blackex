@@ -9,14 +9,14 @@ import providers
 from agent.context_references import get_context_reference_providers
 from agent.secret_sources.registry import get_source
 from gateway import platform_adapter
-from hermes_cli import plugins
-from hermes_cli.plugin_host import is_hosted_object
-from hermes_sdk import PolicyService, platform
-from hermes_sdk import providers as spi
+from blackex_cli import plugins
+from blackex_cli.plugin_host import is_hosted_object
+from blackex_sdk import PolicyService, platform
+from blackex_sdk import providers as spi
 from plugins.computer_use import load_computer_use_provider
 from plugins.memory import load_memory_provider
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 
 def test_gateway_records_and_media_have_one_owner():
@@ -58,8 +58,8 @@ def _registered(family):
 
 _HEADER = """
 import os
-from hermes_sdk import Plugin
-from hermes_sdk.models import ApiEndpoint
+from blackex_sdk import Plugin
+from blackex_sdk.models import ApiEndpoint
 plugin = Plugin()
 """
 _MODELS = {
@@ -69,7 +69,7 @@ _MODELS = {
 
 
 def _package(family):
-    header = _HEADER + f"from hermes_sdk.providers import {family}\n"
+    header = _HEADER + f"from blackex_sdk.providers import {family}\n"
     if family in _MODELS:
         return header + f"plugin.provider({_MODELS[family]})\n"
     declaration = "plugin.memory(Example)" if family == "MemoryProvider" else "plugin.provider(Example())"

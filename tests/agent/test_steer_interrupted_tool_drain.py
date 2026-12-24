@@ -16,7 +16,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from agent import turn_liveness
-from hermes_state import SessionDB
+from blackex_state import SessionDB
 from tests.agent.test_run_agent import _mock_response
 from tools.registry import registry
 

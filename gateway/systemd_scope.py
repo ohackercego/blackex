@@ -59,7 +59,7 @@ _OOM_PREFERENCE_PREFIX: list[str] = []
 
 def drop_inherited_oom_preference() -> None:
     """A gateway or dashboard backend started from a scoped command (a kanban worker's client,
-    ``hermes update`` in a terminal) serves everyone and outlives that command: go back to a
+    ``blackex update`` in a terminal) serves everyone and outlives that command: go back to a
     service's score, so it is not killed first in the command's place. Best effort."""
     if not _IS_LINUX:
         return
@@ -243,7 +243,7 @@ def _systemd_run_user_scope_available() -> bool:
                 binary = shutil.which("systemd-run")
                 if binary:
                     # Unique unit avoids collisions; the timeout bounds D-Bus.
-                    probe_unit = f"hermes-probe-scope-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+                    probe_unit = f"blackex-probe-scope-{os.getpid()}-{uuid.uuid4().hex[:8]}"
                     choom = shutil.which("choom")
                     prefix = [choom, "-n", str(_CHILD_OOM_SCORE_ADJ), "--"] if choom else []
                     for _attempt in range(2):
@@ -284,14 +284,14 @@ def _systemd_run_user_scope_available() -> bool:
 
 
 def _is_supervised_gateway_process() -> bool:
-    """Whether this process is the live, supervised Hermes gateway itself.
-    Supervisor markers and ``_HERMES_GATEWAY`` are inherited by every descendant (and
+    """Whether this process is the live, supervised Blackex gateway itself.
+    Supervisor markers and ``_BLACKEX_GATEWAY`` are inherited by every descendant (and
     importing ``gateway.run`` sets the latter), so also require ownership of the live
     gateway PID file — scopes are for the gateway, not terminal children or CLIs.
-    Reads the launch marker (``HERMES_SUPERVISED_CHILD`` included), not the restart-route
+    Reads the launch marker (``BLACKEX_SUPERVISED_CHILD`` included), not the restart-route
     probe: a Windows Scheduled-Task gateway sets only that marker, and the self-kill guards
     gated here must protect it too (#113667)."""
-    if os.environ.get("_HERMES_GATEWAY") != "1":
+    if os.environ.get("_BLACKEX_GATEWAY") != "1":
         return False
     try:
         from gateway.restart import is_supervised_gateway_launch
@@ -304,7 +304,7 @@ def _is_supervised_gateway_process() -> bool:
 
 
 def _build_systemd_scope_argv(shell_argv: list[str], unit_suffix: str, *,
-                              prefix: str = "hermes-worker", memory_max: bool = True) -> list[str]:
+                              prefix: str = "blackex-worker", memory_max: bool = True) -> list[str]:
     """Wrap *shell_argv* in a ``systemd-run --user --scope`` invocation with its own
     memory accounting, so an OOM in the worker cannot kill the gateway cgroup, and make it
     the kernel's preferred victim when the whole host runs out (``_OOM_PREFERENCE_PREFIX``).

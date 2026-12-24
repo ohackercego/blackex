@@ -1,7 +1,7 @@
 """A fresh install's first CLI message reaches the model exactly as typed.
 
 The first-contact note (the profile-build offer or the plain intro) is sent by the messaging gateway and
-the TUI/desktop backend. The CLI never sent one. A one-shot ``hermes chat -q`` in a fresh home, which is
+the TUI/desktop backend. The CLI never sent one. A one-shot ``blackex chat -q`` in a fresh home, which is
 how kanban workers and scripted runs start, must not gain that note or record
 ``onboarding.seen.profile_build_offered`` in the profile's config.
 """
@@ -14,26 +14,26 @@ import sys
 from pathlib import Path
 
 from agent.onboarding import PROFILE_BUILD_FLAG, is_seen
-from hermes_cli.config_effective import load_user_config_effective
-from tests.fakes.fake_llm_provider import FakeLLMServer, Text, write_hermes_home
+from blackex_cli.config_effective import load_user_config_effective
+from tests.fakes.fake_llm_provider import FakeLLMServer, Text, write_blackex_home
 
 ROOT = Path(__file__).parents[2]
 PROMPT = "work kanban task t_1"
 
 
 def test_first_cli_message_in_a_fresh_home_reaches_the_model_unchanged(tmp_path):
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     with FakeLLMServer([Text("done")]) as srv:
-        write_hermes_home(
+        write_blackex_home(
             home, srv.base_url,
             extra_config="updates:\n  check: false\nmodels_dev:\n  url: http://127.0.0.1:9/api.json\n",
         )
-        env = {**os.environ, "HERMES_HOME": str(home), "PYTHONUTF8": "1"}
+        env = {**os.environ, "BLACKEX_HOME": str(home), "PYTHONUTF8": "1"}
         env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
-        for name in ("HERMES_DESKTOP", "HERMES_DASHBOARD_SESSION_TOKEN"):
+        for name in ("BLACKEX_DESKTOP", "BLACKEX_DASHBOARD_SESSION_TOKEN"):
             env.pop(name, None)
         proc = subprocess.run(
-            [sys.executable, "-m", "hermes_cli.main", "chat", "-q", PROMPT],
+            [sys.executable, "-m", "blackex_cli.main", "chat", "-q", PROMPT],
             cwd=ROOT, env=env, stdin=subprocess.DEVNULL, capture_output=True,
             text=True, encoding="utf-8", timeout=240, check=False,
         )

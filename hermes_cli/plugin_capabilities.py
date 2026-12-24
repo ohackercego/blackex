@@ -51,7 +51,7 @@ _CAPABILITY_ROWS = (
      "Run a background copy of your agent after a turn. It sees the whole session, including "
      "memory, can use the plugin's own tools, and spends your main model's tokens."),
     ("skills.catalog", (),
-     "Show this plugin's skill catalog in Hermes. Catalog searches may contact its service. "
+     "Show this plugin's skill catalog in Blackex. Catalog searches may contact its service. "
      "When you confirm an install, update or uninstall, the plugin performs it in this profile "
      "under its own policy. The provider decides whether its installed skills accept local edits, "
      "even if disabled or unavailable. Removing the plugin makes them ordinary local skills."),
@@ -116,7 +116,7 @@ def validate_install_consent(manifest: Mapping[str, Any], sha: str, consent: Map
         or consent.get("sha") != sha
         or consent.get("hash") != disclosure["hash"]
     ):
-        from hermes_cli.plugins_cmd import PluginSourceMoved
+        from blackex_cli.plugins_cmd import PluginSourceMoved
         raise PluginSourceMoved("The source or capability review changed. Re-open the install dialog to review it again.")
 
 
@@ -138,7 +138,7 @@ def _plugin_entry(plugin_id: str, config: Optional[Mapping[str, Any]] = None) ->
     try:
         cfg: Any = config
         if cfg is None:
-            from hermes_cli.config import load_config
+            from blackex_cli.config import load_config
             cfg = load_config() or {}
         entry = ((cfg.get("plugins") or {}).get("entries") or {}).get(plugin_id) or {}
         return entry if isinstance(entry, dict) else {}
@@ -201,7 +201,7 @@ def record_consent(plugin_id: str, granted: Iterable[str], declared: Iterable[st
     """Persist a consent decision: ``granted_capabilities`` (union with prior grants), the consent
     record (hash of the declared set the user saw + UTC timestamp), and the legacy ``allow_*`` key
     for each grant so existing enforcement sites keep working unchanged."""
-    from hermes_cli.config import load_config, save_config
+    from blackex_cli.config import load_config, save_config
     config = load_config()
     entry = _child_dict(_child_dict(_child_dict(config, "plugins"), "entries"), plugin_id)
     previous = entry.get(GRANTED_KEY)

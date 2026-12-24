@@ -17,7 +17,7 @@ KEY_CMD = "key-cmd"
 MINIMAX_OAUTH = "minimax-oauth"
 
 # Attribute read with getattr only: reading it never invokes the callable.
-SOURCE_ATTR = "hermes_credential_source"
+SOURCE_ATTR = "blackex_credential_source"
 # Stable credential identity read the same way (``CommandTokenSource.cache_identity``, ``endpoint_memo_key``).
 IDENTITY_ATTR = "cache_identity"
 

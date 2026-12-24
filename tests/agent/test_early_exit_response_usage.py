@@ -13,7 +13,7 @@ from agent.model_metadata import estimate_messages_tokens_rough
 from agent.turn_final_response import _MERGED_PRIOR_CONTEXT_HEADER
 from agent.usage_anchor import anchored_reading, persisted_anchor_tokens, restore_usage_anchor
 from tests.agent.test_steer_stop_finalizer import SessionDB, _agent
-from tests.fakes.fake_llm_provider import write_hermes_home
+from tests.fakes.fake_llm_provider import write_blackex_home
 
 KEYS = ("api_call_count", "input_tokens", "output_tokens", "cache_read_tokens")
 _CUT_ARGS = '{"path":"/wo'
@@ -182,7 +182,7 @@ def test_usage_less_voice_turn_is_booked_on_the_voice_route_without_renaming_the
         run, tmp_path, monkeypatch, step):
     agent, go, ledger, _ = run
     voice = "http://127.0.0.1:9/voice/v1"
-    monkeypatch.setenv("HERMES_HOME", str(write_hermes_home(tmp_path / ".hermes", "http://127.0.0.1:9/v1", extra_config=(
+    monkeypatch.setenv("BLACKEX_HOME", str(write_blackex_home(tmp_path / ".blackex", "http://127.0.0.1:9/v1", extra_config=(
         f"auxiliary:\n  voice_chat:\n    provider: custom\n    base_url: {voice}\n    model: voice-model\n"
         f"    api_key: sk-fake-voice\ncustom_providers:\n  - name: voice\n    base_url: {voice}\n"
         "    models:\n      voice-model:\n        context_length: 128000\n"))))
@@ -203,7 +203,7 @@ def test_lazy_session_row_during_voice_turn_keeps_session_model(run, tmp_path, m
     ``_ensure_db_session()`` mid-voice-turn, ``sessions.model`` still records the session's own model."""
     agent, go, ledger, _ = run
     voice = "http://127.0.0.1:9/voice/v1"
-    monkeypatch.setenv("HERMES_HOME", str(write_hermes_home(tmp_path / ".hermes", "http://127.0.0.1:9/v1", extra_config=(
+    monkeypatch.setenv("BLACKEX_HOME", str(write_blackex_home(tmp_path / ".blackex", "http://127.0.0.1:9/v1", extra_config=(
         f"auxiliary:\n  voice_chat:\n    provider: custom\n    base_url: {voice}\n    model: voice-model\n"
         f"    api_key: sk-fake-voice\ncustom_providers:\n  - name: voice\n    base_url: {voice}\n"
         "    models:\n      voice-model:\n        context_length: 128000\n"))))

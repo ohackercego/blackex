@@ -1,4 +1,4 @@
-"""N8 review 2.2: quitting a clean ``hermes --tui -w`` session that had a conversation removes its
+"""N8 review 2.2: quitting a clean ``blackex --tui -w`` session that had a conversation removes its
 tree and branch, but the session's policy froze that cwd, so a later resume had every turn refused
 ``workspace_unavailable``. A resume (``--tui --resume``, ``-c``, classic CLI; all go through
 ``_resolve_chat_session_args``) now recreates a missing tree the ``--tui -w`` launcher created, at
@@ -32,25 +32,25 @@ def _branches(repo):
 
 
 def _quit_clean_session_with_history(tmp_path, monkeypatch):
-    """``hermes --tui -w``, one user + assistant exchange, ``/quit`` (row ended ``tui_shutdown``)."""
-    from hermes_cli import main_tui_launch, session_worktree
-    from hermes_cli.worktree_ops import _setup_worktree
-    from hermes_constants import get_hermes_home
+    """``blackex --tui -w``, one user + assistant exchange, ``/quit`` (row ended ``tui_shutdown``)."""
+    from blackex_cli import main_tui_launch, session_worktree
+    from blackex_cli.worktree_ops import _setup_worktree
+    from blackex_constants import get_blackex_home
 
     repo = _repo(tmp_path)
     monkeypatch.chdir(repo)
-    monkeypatch.setenv('HERMES_PYTHON', sys.executable)
-    wt_info = _setup_worktree(str(repo), sync_base=False, retain_db=get_hermes_home() / 'state.db')
+    monkeypatch.setenv('BLACKEX_PYTHON', sys.executable)
+    wt_info = _setup_worktree(str(repo), sync_base=False, retain_db=get_blackex_home() / 'state.db')
     monkeypatch.setattr(session_worktree, 'create', lambda: wt_info)
     monkeypatch.setattr(main_tui_launch, '_make_tui_argv', lambda *_: (['node'], Path('.')))
     monkeypatch.setattr(main_tui_launch, '_print_tui_exit_summary', lambda *_: None)
 
     def ink(_argv, cwd=None, env=None):
         with open_persistence(profile_scope()) as store:
-            seed_session(store, 'tui-wt', 'tui', cwd=env['HERMES_TUI_CWD'])
+            seed_session(store, 'tui-wt', 'tui', cwd=env['BLACKEX_TUI_CWD'])
             seed_messages(store, 'tui-wt', {'role': 'user', 'content': 'hello'}, {'role': 'assistant', 'content': 'hi'})
             store.sessions.end('tui-wt', 'tui_shutdown')
-        Path(env['HERMES_TUI_ACTIVE_SESSION_FILE']).write_text(json.dumps({'session_id': 'tui-wt'}))
+        Path(env['BLACKEX_TUI_ACTIVE_SESSION_FILE']).write_text(json.dumps({'session_id': 'tui-wt'}))
         return 0
 
     monkeypatch.setattr(main_tui_launch.subprocess, 'call', ink)
@@ -62,7 +62,7 @@ def _quit_clean_session_with_history(tmp_path, monkeypatch):
 
 
 def _resume(session_id, **extra):
-    from hermes_cli import main as m
+    from blackex_cli import main as m
     args = SimpleNamespace(resume=session_id, continue_last=None, in_dir=None, worktree=False,
                            no_restore_cwd=False, create_if_missing=False, **extra)
     m._resolve_chat_session_args(args, use_tui=True)
@@ -87,7 +87,7 @@ def _turn_runs_in(cwd):
 def test_resume_recreates_the_removed_tui_worktree_so_turns_run(tmp_path, monkeypatch, no_restore_cwd):
     repo, tree, wt_info = _quit_clean_session_with_history(tmp_path, monkeypatch)
     monkeypatch.chdir(tmp_path)
-    from hermes_cli import main as m
+    from blackex_cli import main as m
     args = SimpleNamespace(resume='tui-wt', continue_last=None, in_dir=None, worktree=False,
                            no_restore_cwd=no_restore_cwd, create_if_missing=False)
     m._resolve_chat_session_args(args, use_tui=True)
@@ -104,12 +104,12 @@ def test_resume_recreates_the_removed_tui_worktree_so_turns_run(tmp_path, monkey
 
 def test_resume_reuses_the_surviving_branch(tmp_path, monkeypatch):
     """A tree removed while its branch survived comes back on that branch, at its commit."""
-    from hermes_cli.worktree_ops import _setup_worktree
-    from hermes_constants import get_hermes_home
+    from blackex_cli.worktree_ops import _setup_worktree
+    from blackex_constants import get_blackex_home
 
     repo = _repo(tmp_path)
     monkeypatch.chdir(repo)
-    wt_info = _setup_worktree(str(repo), sync_base=False, retain_db=get_hermes_home() / 'state.db')
+    wt_info = _setup_worktree(str(repo), sync_base=False, retain_db=get_blackex_home() / 'state.db')
     tree = Path(wt_info['path'])
     (tree / 'f.txt').write_text('work')
     subprocess.run([*GIT, '-C', str(tree), 'add', 'f.txt'], check=True)
@@ -134,17 +134,17 @@ def test_resume_does_not_recreate_a_tree_on_a_full_disk(tmp_path, monkeypatch, c
     import shutil
     from collections import namedtuple
 
-    from hermes_cli.worktree_ops import _setup_worktree
-    from hermes_constants import get_hermes_home
+    from blackex_cli.worktree_ops import _setup_worktree
+    from blackex_constants import get_blackex_home
 
     repo = _repo(tmp_path)
     monkeypatch.chdir(repo)
-    tree = Path(_setup_worktree(str(repo), sync_base=False, retain_db=get_hermes_home() / 'state.db')['path'])
+    tree = Path(_setup_worktree(str(repo), sync_base=False, retain_db=get_blackex_home() / 'state.db')['path'])
     with open_persistence(profile_scope()) as store:
         seed_session(store, 'tui-wt', 'tui', cwd=str(tree))
         seed_messages(store, 'tui-wt', {'role': 'user', 'content': 'hello'})
     subprocess.run(['git', '-C', str(repo), 'worktree', 'remove', '--force', '--force', str(tree)], check=True)
-    (get_hermes_home() / 'config.yaml').write_text('worktree_min_free_gb: 2\n', encoding='utf-8')
+    (get_blackex_home() / 'config.yaml').write_text('worktree_min_free_gb: 2\n', encoding='utf-8')
     monkeypatch.setattr(shutil, 'disk_usage', lambda _p: namedtuple('U', 'total used free')(10 ** 12, 0, 1024))
     monkeypatch.chdir(tmp_path)
 
@@ -158,14 +158,14 @@ def test_low_space_refusal_keeps_a_desktop_tree_recoverable(tmp_path, monkeypatc
     """Desktop has no launcher record. Git's registration is the only way to retry after cleanup."""
     import shutil
 
-    from hermes_cli.tui_worktree_resume import recreate_tui_worktree
-    from hermes_constants import get_hermes_home
+    from blackex_cli.tui_worktree_resume import recreate_tui_worktree
+    from blackex_constants import get_blackex_home
 
     repo = _repo(tmp_path)
     tree = repo / '.worktrees' / 'desktop'
     subprocess.run(['git', '-C', str(repo), 'worktree', 'add', '-b', 'topic', str(tree)], check=True)
     shutil.rmtree(tree)
-    (get_hermes_home() / 'config.yaml').write_text('worktree_min_free_gb: 2\n', encoding='utf-8')
+    (get_blackex_home() / 'config.yaml').write_text('worktree_min_free_gb: 2\n', encoding='utf-8')
     monkeypatch.setattr(shutil, 'disk_usage', lambda _p: SimpleNamespace(free=1024))
     assert recreate_tui_worktree(str(tree), 'desktop-wt') is None
     assert not tree.exists()
@@ -177,7 +177,7 @@ def test_low_space_refusal_keeps_a_desktop_tree_recoverable(tmp_path, monkeypatc
 
 def test_resume_never_creates_a_missing_dir_the_launcher_did_not_make(tmp_path, monkeypatch):
     repo = _repo(tmp_path)
-    foreign = repo / '.worktrees' / 'hermes-deadbeef'  # looks like ours; no launcher record
+    foreign = repo / '.worktrees' / 'blackex-deadbeef'  # looks like ours; no launcher record
     with open_persistence(profile_scope()) as store:
         seed_session(store, 'other', 'tui', cwd=str(foreign))
         seed_messages(store, 'other', {'role': 'user', 'content': 'hello'})
@@ -195,13 +195,13 @@ def test_a_store_error_reading_the_policy_falls_back_to_the_row_cwd(tmp_path, mo
     the tree from the row's cwd instead of skipping the resume step."""
     import sqlite3
 
-    from hermes_cli.worktree_ops import _setup_worktree
-    from hermes_constants import get_hermes_home
+    from blackex_cli.worktree_ops import _setup_worktree
+    from blackex_constants import get_blackex_home
     from persistence.sqlite.authority import _local
 
     repo = _repo(tmp_path)
     monkeypatch.chdir(repo)
-    tree = Path(_setup_worktree(str(repo), sync_base=False, retain_db=get_hermes_home() / 'state.db')['path'])
+    tree = Path(_setup_worktree(str(repo), sync_base=False, retain_db=get_blackex_home() / 'state.db')['path'])
     with open_persistence(profile_scope()) as store:
         seed_session(store, 'tui-wt', 'tui', cwd=str(tree))
         seed_messages(store, 'tui-wt', {'role': 'user', 'content': 'hello'})
@@ -219,7 +219,7 @@ def test_a_store_error_reading_the_policy_falls_back_to_the_row_cwd(tmp_path, mo
 
 @pytest.mark.asyncio
 async def test_resume_recreates_the_removed_classic_worktree(tmp_path, monkeypatch):
-    """Classic ``hermes -w`` runs its session's tools in the tree (frozen policy cwd) while the row
+    """Classic ``blackex -w`` runs its session's tools in the tree (frozen policy cwd) while the row
     keeps main's stamp, the repo root. Quit removes the clean tree; ``-c`` now gets it back."""
     import cli
     from gateway.config import GatewayConfig
@@ -227,7 +227,7 @@ async def test_resume_recreates_the_removed_classic_worktree(tmp_path, monkeypat
     from gateway.session_authority import initialize_session_authority
     from gateway.session_controls import AuthorityConnection
     from gateway.session_local import create_local_session
-    from hermes_cli import main as m
+    from blackex_cli import main as m
 
     repo = _repo(tmp_path)
     monkeypatch.chdir(repo)

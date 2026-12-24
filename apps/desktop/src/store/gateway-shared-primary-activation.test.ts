@@ -2,7 +2,7 @@
 import { atom, type ReadableAtom } from 'nanostores'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 
 // On a local multiplex install every agent rides the one host backend's primary
 // socket. Opening an agent's chat activates that socket for the agent; what the
@@ -10,9 +10,9 @@ import type { HermesConnection } from '@/global'
 // reload, status, config, sidebar) reacts to, so it must name the agent with
 // its own descriptor — never the primary's profile on the way to the agent.
 
-vi.mock('@/hermes', () => ({
+vi.mock('@/blackex', () => ({
   setApiRequestConnection: vi.fn(),
-  HermesGateway: class {
+  BlackexGateway: class {
     connectionState = 'closed'
     connect = vi.fn()
     close = vi.fn()
@@ -32,11 +32,11 @@ const {
   setPrimaryGatewayConnectionId
 } = await import('./gateway')
 
-const descriptor = (profile: string): HermesConnection =>
-  ({ connectionId: 'local', mode: 'local', profile, registryScoped: true, sharedPrimary: true }) as HermesConnection
+const descriptor = (profile: string): BlackexConnection =>
+  ({ connectionId: 'local', mode: 'local', profile, registryScoped: true, sharedPrimary: true }) as BlackexConnection
 
 const $profile = atom('alpha')
-const $connection = atom<HermesConnection | null>(descriptor('alpha'))
+const $connection = atom<BlackexConnection | null>(descriptor('alpha'))
 let seen: string[] = []
 let stop = (): void => {}
 
@@ -51,7 +51,7 @@ beforeEach(() => {
   seen = []
   $profile.set('alpha')
   $connection.set(descriptor('alpha'))
-  ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = {
+  ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = {
     getConnection: vi.fn(async (profile: string) => descriptor(profile)),
     getConnectionFor: vi.fn(async ({ profile }: { profile: string }) => descriptor(profile))
   }
@@ -69,7 +69,7 @@ beforeEach(() => {
 afterEach(() => {
   stop()
   closeSecondaryGateways()
-  delete (window as unknown as { hermesDesktop?: unknown }).hermesDesktop
+  delete (window as unknown as { blackexDesktop?: unknown }).blackexDesktop
 })
 
 describe('activating an agent that rides the shared primary socket', () => {
@@ -117,7 +117,7 @@ describe('riding the shared primary without a resolved descriptor', () => {
         mode: 'remote',
         sharedPrimary: false,
         sharedRemote: true
-      }) as HermesConnection
+      }) as BlackexConnection
     const getConnectionFor = vi.fn(async ({ profile }: { profile: string }) => {
       if (profile === 'gamma') {
         throw new Error('probe failed')
@@ -125,7 +125,7 @@ describe('riding the shared primary without a resolved descriptor', () => {
 
       return remote(profile)
     })
-    ;(window as unknown as { hermesDesktop: { getConnectionFor: unknown } }).hermesDesktop.getConnectionFor =
+    ;(window as unknown as { blackexDesktop: { getConnectionFor: unknown } }).blackexDesktop.getConnectionFor =
       getConnectionFor
 
     await expect(ensureGatewayForAgent('remote-1', 'beta')).resolves.toBe(true)

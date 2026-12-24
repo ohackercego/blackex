@@ -147,7 +147,7 @@ export async function downloadArchiveToTemp(url: string, sha: string, subdir: st
   let root = ''
 
   try {
-    root = await fsp.mkdtemp(path.join(os.tmpdir(), 'hermes-plugin-'))
+    root = await fsp.mkdtemp(path.join(os.tmpdir(), 'blackex-plugin-'))
 
     for (const [rel, data] of files) {
       const target = path.join(root, rel)

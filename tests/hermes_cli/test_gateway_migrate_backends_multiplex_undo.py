@@ -13,17 +13,17 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli.gateway_migrate import _write_multiplex_flag
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli.gateway_migrate import _write_multiplex_flag
 
-from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost, _args
+from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost, _args
 
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    h = tmp_path / "hermes-home"
+    h = tmp_path / "blackex-home"
     h.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(h))
+    monkeypatch.setenv("BLACKEX_HOME", str(h))
     monkeypatch.setattr(engine, "VERIFY_SECONDS", 0.0)
     monkeypatch.setattr(engine, "ROLLBACK_VERIFY_SECONDS", 0.0)
     monkeypatch.setattr(engine, "RESTART_HANDOFF_SECONDS", 0.0)
@@ -97,7 +97,7 @@ def test_a_single_profile_move_records_no_gateway_write(home):
 
 
 def test_an_operator_opt_in_after_a_finished_move_is_kept(home):
-    """``hermes config set gateway.multiplex_profiles true`` after the move writes the same bytes the
+    """``blackex config set gateway.multiplex_profiles true`` after the move writes the same bytes the
     gateway would. Only the run itself can tell the two apart, so a later restore keeps the file."""
     host = FakeHost(home)
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
@@ -163,12 +163,12 @@ def test_a_user_edit_during_the_run_is_not_taken_for_the_gateways(home):
 
 
 @pytest.mark.parametrize("change", ["gateway", "user"])
-def test_the_check_creates_nothing_in_any_hermes_home(home, tmp_path, monkeypatch, change):
-    """The check replays the write on a private copy: it never creates the Hermes home skeleton (``SOUL.md``,
+def test_the_check_creates_nothing_in_any_blackex_home(home, tmp_path, monkeypatch, change):
+    """The check replays the write on a private copy: it never creates the Blackex home skeleton (``SOUL.md``,
     ``cron``, ...) in the ambient home, nor anything in the migrated one."""
     ambient = tmp_path / "ambient"
     ambient.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(ambient))
+    monkeypatch.setenv("BLACKEX_HOME", str(ambient))
     data = (home / "config.yaml").read_bytes()
     m = {"files_after_apply": {"config.yaml": hashlib.sha256(data).hexdigest()}}
     if change == "gateway":

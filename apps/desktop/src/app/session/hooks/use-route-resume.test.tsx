@@ -857,7 +857,7 @@ describe('useRouteResume bounded auto-retry after a failed resume', () => {
 
     try {
       // Native Electron keeps the prior resumeSession(sessionId, true) call.
-      delete window.document.documentElement.dataset.hermesDesktopHost
+      delete window.document.documentElement.dataset.blackexDesktopHost
       const { unmount } = render(
         <ResumeExhaustedOverlay
           onRetryResume={sessionId => retryManualRouteResume(resumeSession, sessionId)}
@@ -870,7 +870,7 @@ describe('useRouteResume bounded auto-retry after a failed resume', () => {
       unmount()
 
       // Browser Webapp pins manual Retry to the relayed secondary pop-out URL owner.
-      window.document.documentElement.dataset.hermesDesktopHost = 'browser'
+      window.document.documentElement.dataset.blackexDesktopHost = 'browser'
       render(
         <ResumeExhaustedOverlay
           onRetryResume={sessionId => retryManualRouteResume(resumeSession, sessionId)}
@@ -882,7 +882,7 @@ describe('useRouteResume bounded auto-retry after a failed resume', () => {
 
       expect(resumeSession).toHaveBeenLastCalledWith('m1', true, { connectionId: 'mini', profile: 'research' }, { fresh: true })
     } finally {
-      delete window.document.documentElement.dataset.hermesDesktopHost
+      delete window.document.documentElement.dataset.blackexDesktopHost
       _resetSessionOwnerHintsForTests({ storage: true })
       window.history.replaceState(null, '', '/#/')
     }

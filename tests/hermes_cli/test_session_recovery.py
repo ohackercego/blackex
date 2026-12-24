@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.session_recovery import (
+from blackex_cli.session_recovery import (
     SessionRecoverySafetyError,
     SessionRecoverySourceError,
     inspect_session_database,
@@ -353,7 +353,7 @@ def test_snapshot_blocks_connections_opened_during_the_copy(
     import threading
 
     from persistence.sqlite.admin import _recovery as recovery_module
-    from hermes_cli.sqlite_safe_read import connect_tracked
+    from blackex_cli.sqlite_safe_read import connect_tracked
 
     source = tmp_path / "racy" / "state.db"
     snapshot_dir = tmp_path / "snapshot"
@@ -553,12 +553,12 @@ def test_cli_allow_partial_salvages_rows_across_a_corrupt_leaf(
     assert not rejected_output.exists()
 
     env = os.environ.copy()
-    env["HERMES_HOME"] = str(tmp_path / "isolated-hermes-home")
+    env["BLACKEX_HOME"] = str(tmp_path / "isolated-blackex-home")
     result = subprocess.run(
         [
             sys.executable,
             "-m",
-            "hermes_cli.main",
+            "blackex_cli.main",
             "sessions",
             "recover",
             "--source",
@@ -967,7 +967,7 @@ def test_salvage_bounds_damaged_low_edge_from_the_aggregate_not_the_int64_domain
 
 
 def test_recover_carries_message_identity_columns(tmp_path):
-    """``hermes sessions recover`` copies the compatible columns of ``messages`` into a current-schema
+    """``blackex sessions recover`` copies the compatible columns of ``messages`` into a current-schema
     database: the durable ids (``message_uid``, the merge witness, the tool-call uids) survive with the rows."""
     source = tmp_path / "source" / "state.db"
     with _store(source) as store:

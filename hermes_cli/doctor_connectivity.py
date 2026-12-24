@@ -1,4 +1,4 @@
-"""API connectivity probes for ``hermes doctor`` (split out of ``doctor.py``).
+"""API connectivity probes for ``blackex doctor`` (split out of ``doctor.py``).
 
 Every probe is a pure function: one HTTP/SDK call returning a ``ProbeResult`` with the row(s) to
 print and issue strings to append. No printing inside workers — the caller prints in submission order.
@@ -15,9 +15,9 @@ import socket
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
-from hermes_cli.colors import Colors, color
-from hermes_cli.version_info import hermes_user_agent
-from hermes_constants import OPENROUTER_MODELS_URL
+from blackex_cli.colors import Colors, color
+from blackex_cli.version_info import blackex_user_agent
+from blackex_constants import OPENROUTER_MODELS_URL
 from utils import base_url_host_matches, normalize_proxy_env_vars
 
 _APIKEY_PROVIDERS_CACHE: list | None = None
@@ -49,7 +49,7 @@ def _has_healthy_oauth_fallback_for_apikey_provider(provider_label: str) -> bool
     if not getter:
         return False
     try:
-        from hermes_cli import auth
+        from blackex_cli import auth
         return bool((getattr(auth, getter)() or {}).get("logged_in"))
     except Exception:
         return False
@@ -96,7 +96,7 @@ def _build_apikey_providers_list() -> list:
         from providers import list_providers
         from providers.base import ProviderProfile as _PP
         try:
-            from hermes_cli.providers import normalize_provider as _normalize_provider
+            from blackex_cli.providers import normalize_provider as _normalize_provider
         except Exception:  # pragma: no cover - normalization is best-effort
             def _normalize_provider(_name: str) -> str:
                 return (_name or "").strip().lower()
@@ -126,7 +126,7 @@ _OPENROUTER_STATUS = {
     401: ("(invalid API key)", "Check OPENROUTER_API_KEY in .env"),
     402: ("(out of credits — payment required)",
           "OpenRouter account has insufficient credits. "
-          "Fix: run 'hermes config set model.provider <provider>' "
+          "Fix: run 'blackex config set model.provider <provider>' "
           "to switch providers, or fund your OpenRouter account "
           "at https://openrouter.ai/settings/credits"),
     429: ("(rate limited)", "OpenRouter rate limit hit — consider switching to a different provider or waiting"),
@@ -135,8 +135,8 @@ _OPENROUTER_STATUS = {
 
 def _probe_openrouter() -> ProbeResult:
     name = "OpenRouter API"
-    from hermes_cli.auth_openrouter import resolve_openrouter_api_key
-    key = resolve_openrouter_api_key()  # a `hermes auth add openrouter` key lives in the pool, not the env
+    from blackex_cli.auth_openrouter import resolve_openrouter_api_key
+    key = resolve_openrouter_api_key()  # a `blackex auth add openrouter` key lives in the pool, not the env
     if not key:
         return _row(name, "warn", "(not configured)")
     try:
@@ -153,8 +153,8 @@ def _probe_openrouter() -> ProbeResult:
 def _anthropic_probe_base() -> str:
     """The base URL native-Anthropic traffic really goes to, in the runtime's order: a trusted config
     ``model.base_url`` (provider anthropic), then the ``ANTHROPIC_BASE_URL`` the env pool rows carry."""
-    from hermes_cli.config import get_env_value_prefer_dotenv
-    from hermes_cli.runtime_provider import _anthropic_cfg_base_url
+    from blackex_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.runtime_provider import _anthropic_cfg_base_url
     env_base = get_env_value_prefer_dotenv("ANTHROPIC_BASE_URL") or ""
     return (_anthropic_cfg_base_url(_model_cfg()) or env_base).strip().rstrip("/")
 
@@ -163,7 +163,7 @@ def _anthropic_gateway_key(base: str, key: str) -> str:
     """The key chat sends to a non-anthropic.com *base*, or "" where chat refuses the route: a
     ``providers:`` entry owning ``model.base_url`` supplies its own key, Foundry never gets the
     Anthropic token (``runtime_provider._anthropic_env_runtime`` / ``anthropic_foundry_key``)."""
-    from hermes_cli.runtime_provider import _owned_url_credential, anthropic_foundry_key
+    from blackex_cli.runtime_provider import _owned_url_credential, anthropic_foundry_key
     declared, owned = _owned_url_credential(base, _model_cfg(), "anthropic")
     if declared:
         return str((owned() if callable(owned) else owned) or "")
@@ -197,7 +197,7 @@ def _probe_anthropic_gateway(name: str, base: str, key: str) -> ProbeResult:
 
 def _probe_anthropic() -> ProbeResult:
     name = "Anthropic API"
-    from hermes_cli.auth import get_anthropic_key
+    from blackex_cli.auth import get_anthropic_key
     from agent.anthropic_endpoints import _is_third_party_anthropic_endpoint
     key = get_anthropic_key()
     base = _anthropic_probe_base()
@@ -263,10 +263,10 @@ def _anthropic_messages_probe(base: str, key: str):
     from agent.anthropic_endpoints import _requires_bearer_auth
     normalized, kwargs = _base_client_kwargs(base, None)
     auth = {"Authorization": f"Bearer {key}"} if _requires_bearer_auth(normalized) else {"x-api-key": key}
-    headers = {"anthropic-version": "2023-06-01", "User-Agent": hermes_user_agent(), **auth}
+    headers = {"anthropic-version": "2023-06-01", "User-Agent": blackex_user_agent(), **auth}
     # The adapter merges the route's custom_providers[].extra_headers last (Cloudflare Access service
     # tokens and the like); without them a protected gateway 403s doctor while chat works.
-    from hermes_cli.config import get_custom_provider_extra_headers
+    from blackex_cli.config import get_custom_provider_extra_headers
     headers.update(get_custom_provider_extra_headers(base))
     model = str(_model_cfg().get("default") or "").strip() or "claude-sonnet-4-5"
     body = {"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "ping"}]}
@@ -275,7 +275,7 @@ def _anthropic_messages_probe(base: str, key: str):
 
 def _model_cfg() -> dict:
     try:
-        from hermes_cli.config import load_config_readonly
+        from blackex_cli.config import load_config_readonly
         model_cfg = (load_config_readonly() or {}).get("model")
     except Exception:
         return {}
@@ -286,9 +286,9 @@ def bedrock_is_configured_provider() -> bool:
     """True when Bedrock (or an alias) is ``model.provider`` or an entry of the fallback chain. The doctor then
     keeps boto3's EC2 metadata lookup: on an instance-role host that is where the Bedrock credential comes from
     (#153434), and the Bedrock probe runs whether Bedrock is the primary or only a fallback."""
-    from hermes_cli.config import load_config_readonly
-    from hermes_cli.fallback_config import get_fallback_chain
-    from hermes_cli.providers import normalize_provider
+    from blackex_cli.config import load_config_readonly
+    from blackex_cli.fallback_config import get_fallback_chain
+    from blackex_cli.providers import normalize_provider
     config = load_config_readonly() or {}
     model_cfg = config.get("model") if isinstance(config.get("model"), dict) else {}
     providers = [str(model_cfg.get("provider") or "").strip(), *(e["provider"] for e in get_fallback_chain(config))]
@@ -311,7 +311,7 @@ def _apikey_request(key: str, base_env, default_url) -> tuple:
     if base_url_host_matches(base, "api.kimi.com") and base.rstrip("/").endswith("/coding"):
         base = base.rstrip("/") + "/v1"
     url = (base.rstrip("/") + "/models") if base else default_url
-    headers = {"Authorization": f"Bearer {key}", "User-Agent": hermes_user_agent()}
+    headers = {"Authorization": f"Bearer {key}", "User-Agent": blackex_user_agent()}
     if base_url_host_matches(base, "api.kimi.com"):
         headers["User-Agent"] = "claude-code/0.1.0"
     # Google's Generative Language API rejects ``Authorization: Bearer <api-key>`` with 401
@@ -348,9 +348,9 @@ def _probe_bedrock() -> ProbeResult:
         n = len(client.list_foundation_models().get("modelSummaries", []))
         return _row(name, "ok", f"({auth_var}, {region}, {n} models)", label=label)
     except ImportError:
-        hint = ("From the Hermes environment, run: "
+        hint = ("From the Blackex environment, run: "
                 f"{install_hint('bedrock')}. "
-                "Then restart Hermes.")
+                "Then restart Blackex.")
         return _row(name, "warn", "(boto3 not installed)", [hint], label=label)
     except Exception as e:
         err_name = type(e).__name__
@@ -366,7 +366,7 @@ def _probe_azure_entra() -> ProbeResult:
     name = "Azure Foundry (Entra ID)"
     label = name.ljust(28)
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         cfg = load_config()
         model_cfg = cfg.get("model") if isinstance(cfg, dict) else {}
         if not isinstance(model_cfg, dict):
@@ -382,9 +382,9 @@ def _probe_azure_entra() -> ProbeResult:
     except Exception as exc:
         return _row(name, "warn", f"(adapter import failed: {exc})", [f"Azure Foundry adapter import failed: {exc}"], label=label)
     if not has_azure_identity_installed():
-        return _row(name, "warn", "(azure-identity not installed)", ["From the Hermes environment, run: "
+        return _row(name, "warn", "(azure-identity not installed)", ["From the Blackex environment, run: "
                      f"{install_hint('azure-identity')}. "
-                     "Then restart Hermes."], label=label)
+                     "Then restart Blackex."], label=label)
     entra_cfg = model_cfg.get("entra") or {}
     scope = (str(entra_cfg.get("scope") or "").strip() if isinstance(entra_cfg, dict) else "") or SCOPE_AI_AZURE_DEFAULT
     info = describe_active_credential(config=EntraIdentityConfig(scope=scope), timeout_seconds=10.0)
@@ -398,7 +398,7 @@ def _probe_azure_entra() -> ProbeResult:
 
 def _load_network_config() -> dict:
     try:
-        from hermes_cli.config import load_config_readonly
+        from blackex_cli.config import load_config_readonly
         net = (load_config_readonly() or {}).get("network")
     except Exception:
         return {}
@@ -455,16 +455,16 @@ def _probe_github_token() -> ProbeResult:
     still carries the stale token so they can remove it.
     """
     name = "GitHub token"
-    from hermes_cli.config import get_env_value, load_env
+    from blackex_cli.config import get_env_value, load_env
     var = next((v for v in ("GITHUB_TOKEN", "GH_TOKEN") if get_env_value(v)), None)
     if var is None:
         return _skip(name)  # the Skills Hub section already reports gh-CLI / no-token state
-    from hermes_cli.doctor import _DHH
+    from blackex_cli.doctor import _DHH
     where = f"{_DHH}/.env" if var in load_env() else "the environment"
     try:
         import httpx
         r = httpx.get(GITHUB_API_PROBE_URL, timeout=10, headers={
-            "Authorization": f"Bearer {get_env_value(var)}", "User-Agent": hermes_user_agent(),
+            "Authorization": f"Bearer {get_env_value(var)}", "User-Agent": blackex_user_agent(),
             "Accept": "application/vnd.github+json"})
     except Exception as e:
         return _row(name, "fail", f"({e})", ["Check network connectivity"])

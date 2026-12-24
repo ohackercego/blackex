@@ -1,4 +1,4 @@
-"""Values supplied by Hermes, never by the model."""
+"""Values supplied by Blackex, never by the model."""
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field

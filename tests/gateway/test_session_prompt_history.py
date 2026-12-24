@@ -27,7 +27,7 @@ def connect(tmp_path):
                 return await connection.dispatch({'id': 1, 'method': method, 'params': params})
             return call
 
-        yield connect, home / '.hermes_history'
+        yield connect, home / '.blackex_history'
 
 
 @pytest.mark.asyncio

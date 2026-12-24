@@ -13,7 +13,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket
 
-from tests.hermes_cli.conftest_plugin_ws_tickets import (
+from tests.blackex_cli.conftest_plugin_ws_tickets import (
     _PLUGIN_PROTO,
     _PLUGIN_TICKET_PREFIX,
     _expect_refused,
@@ -23,7 +23,7 @@ from tests.hermes_cli.conftest_plugin_ws_tickets import (
     _plugin_protocols,
     plugin_webapp_context,
 )
-from tests.hermes_cli.test_webapp_socket_tickets import _SESSION, _TOKEN
+from tests.blackex_cli.test_webapp_socket_tickets import _SESSION, _TOKEN
 from tests.waiting import wait_until
 
 
@@ -34,15 +34,15 @@ def plugin_webapp(tmp_path, monkeypatch):
 
 
 def test_relayed_plugin_ws_enforces_scope_and_forwards_frames(plugin_webapp, monkeypatch):
-    from hermes_cli import gateway_connections
-    from hermes_cli.web_routers import webapp_relay_proxy
+    from blackex_cli import gateway_connections
+    from blackex_cli.web_routers import webapp_relay_proxy
 
     remote_token = "r" * 43
     seen: dict[str, list] = {"dials": [], "subprotocols": [], "mints": []}
 
     async def mint_remote_plugin_ticket(request: Request):
         seen["mints"].append(dict(request.query_params))
-        if request.headers.get("x-hermes-session-token") != remote_token:
+        if request.headers.get("x-blackex-session-token") != remote_token:
             return JSONResponse({"detail": "Unauthorized"}, status_code=401)
         if request.query_params.get("socket") == "plugin" and request.query_params.get("plugin") == "kanban":
             return JSONResponse({"ticket": "remote-plugin-ticket", "ttl_seconds": 30})
@@ -268,10 +268,10 @@ def test_relayed_plugin_ws_enforces_scope_and_forwards_frames(plugin_webapp, mon
 def test_relayed_plugin_ws_falls_back_to_legacy_remote_token_auth(plugin_webapp, legacy_mode):
     """When a saved remote gateway predates ``socket=plugin`` (404, or 405 from a GET-only SPA
     catch-all), the relay still requires a plugin-scoped subprotocol ticket from the browser, falls
-    back server-to-server to the saved token without forwarding ``hermes-plugin-v1``, and negotiates
-    ``hermes-plugin-v1`` with the browser."""
-    from hermes_cli import gateway_connections
-    from hermes_cli.web_routers import webapp_relay_proxy
+    back server-to-server to the saved token without forwarding ``blackex-plugin-v1``, and negotiates
+    ``blackex-plugin-v1`` with the browser."""
+    from blackex_cli import gateway_connections
+    from blackex_cli.web_routers import webapp_relay_proxy
 
     remote_token = "t" * 43
     seen: dict[str, list] = {"dials": [], "subprotocols": []}
@@ -340,7 +340,7 @@ def test_relayed_oauth_plugin_ws_refreshes_rejected_token_and_checks_address(plu
     """On a 401 from ``/api/webapp/socket-ticket?socket=plugin``, OAuth remotes force one token
     refresh and retry; if the saved connection's address changed concurrently, minting fails
     closed instead of handing one host's ticket to another."""
-    from hermes_cli import gateway_connections, gateway_connections_oauth as oauth, webapp_relay_target as reach
+    from blackex_cli import gateway_connections, gateway_connections_oauth as oauth, webapp_relay_target as reach
 
     seen_auth: list[str] = []
     seen_params: list[dict[str, str]] = []

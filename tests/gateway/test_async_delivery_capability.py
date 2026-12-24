@@ -44,9 +44,9 @@ class TestAsyncDeliverySupported:
 # ---------------------------------------------------------------------------
 
 class TestDeclareStatelessChannel:
-    """``hermes -z`` and cron cannot receive a completion after their turn ends.
+    """``blackex -z`` and cron cannot receive a completion after their turn ends.
 
-    Cron clears the ``HERMES_SESSION_*`` routing keys, so an async delegation's
+    Cron clears the ``BLACKEX_SESSION_*`` routing keys, so an async delegation's
     completion event carries ``session_key=""`` and the gateway watcher drops it
     for lack of routing metadata; either way the job's final response has already
     shipped. One-shot simply exits. Both must bind the capability, or
@@ -151,7 +151,7 @@ class TestAdapterCapabilityFlag:
         )
         try:
             assert async_delivery_supported() is False
-            assert get_session_env("HERMES_SESSION_PLATFORM") == "api_server"
+            assert get_session_env("BLACKEX_SESSION_PLATFORM") == "api_server"
         finally:
             clear_session_vars(tokens)
 

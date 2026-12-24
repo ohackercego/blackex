@@ -1,4 +1,4 @@
-"""Windows update ACL repair contracts (the Windows ACL effect: ``tests/test_hermes_dir_acl_windows.py``)."""
+"""Windows update ACL repair contracts (the Windows ACL effect: ``tests/test_blackex_dir_acl_windows.py``)."""
 
 import os
 import subprocess
@@ -7,20 +7,20 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_dir_acl
-from hermes_cli import update_windows_acl as maint
+import blackex_dir_acl
+from blackex_cli import update_windows_acl as maint
 
 
 @pytest.fixture(autouse=True)
 def _full_token(monkeypatch):
     """These contracts are a UAC-elevated (Full token) session's. A Default token (UAC off, the
     built-in Administrator) skips the repair (#143124 ruling), and some runners have one."""
-    monkeypatch.setattr(hermes_dir_acl, "process_elevation_type", lambda: 2)
+    monkeypatch.setattr(blackex_dir_acl, "process_elevation_type", lambda: 2)
 
 
 def _fake_elevated(monkeypatch, tmp_path, elevated=True):
     granted, runs = [], []
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     sid_row = '"host\\\\user","S-1-5-21-1-2-3-1001"\n'  # whoami /user /fo csv /nh
 
     def run(argv, **kw):
@@ -28,8 +28,8 @@ def _fake_elevated(monkeypatch, tmp_path, elevated=True):
         return subprocess.CompletedProcess(argv, 0, sid_row if argv[0] == "whoami" else "", "")
 
     monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(hermes_dir_acl, "process_is_elevated", lambda: elevated)
-    monkeypatch.setattr(hermes_dir_acl, "_grant_with_pywin32",
+    monkeypatch.setattr(blackex_dir_acl, "process_is_elevated", lambda: elevated)
+    monkeypatch.setattr(blackex_dir_acl, "_grant_with_pywin32",
                         lambda path, *_a, **_k: granted.append(os.path.realpath(path)))
     return granted, runs
 
@@ -67,13 +67,13 @@ def test_repair_stays_owed_when_nothing_could_be_granted(monkeypatch, tmp_path):
     def denied(path, *_a, **_k):
         raise OSError("access denied")
 
-    monkeypatch.setattr(hermes_dir_acl, "_grant_with_pywin32", denied)
+    monkeypatch.setattr(blackex_dir_acl, "_grant_with_pywin32", denied)
     with pytest.raises(RuntimeError, match="could not restore user access"):
         maint.repair_windows_home_acl()
 
 
 def test_repair_walks_below_an_operator_linked_home(monkeypatch, tmp_path):
-    """Review-9 (d): with HERMES_HOME itself a link the tree repair returned (0, [home], []) and the
+    """Review-9 (d): with BLACKEX_HOME itself a link the tree repair returned (0, [home], []) and the
     update step reported success having repaired nothing. The home is pinned to its real dir; a link
     beneath it is still refused."""
     real = tmp_path / "real-home"
@@ -107,7 +107,7 @@ def test_repair_budget_grants_startup_paths_first_and_bounds_every_stage(monkeyp
     sibling step's failure re-running the tail does not pay the budget again; a closed stderr never
     aborts it; and every enumeration (links included), the link map and the subprocess waits stop at
     the deadline."""
-    from hermes_cli import update_receipt
+    from blackex_cli import update_receipt
 
     home = tmp_path / "home"
     (home / "zzz-cache").mkdir(parents=True)
@@ -118,9 +118,9 @@ def test_repair_budget_grants_startup_paths_first_and_bounds_every_stage(monkeyp
         for i in range(300):
             (where / f"link{i}").symlink_to(tmp_path, target_is_directory=True)
         checked = []
-        real = hermes_dir_acl.is_reparse_point
-        monkeypatch.setattr(hermes_dir_acl, "is_reparse_point", lambda p: checked.append(p) or real(p))
-        monkeypatch.setattr(hermes_dir_acl, "time", SimpleNamespace(
+        real = blackex_dir_acl.is_reparse_point
+        monkeypatch.setattr(blackex_dir_acl, "is_reparse_point", lambda p: checked.append(p) or real(p))
+        monkeypatch.setattr(blackex_dir_acl, "time", SimpleNamespace(
             monotonic=lambda: 0.0 if len(checked) < 20 else float("inf")))
         if "named" in case:  # the token locks' listing did not finish: a named path is left
             with pytest.raises(RuntimeError, match="may not be able to use"):
@@ -130,20 +130,20 @@ def test_repair_budget_grants_startup_paths_first_and_bounds_every_stage(monkeyp
         assert len(checked) < 40, "an enumeration ran past the deadline"
         return
     if case == "deadline: link map":
-        with pytest.raises(hermes_dir_acl.AclGrantDeferred):
-            hermes_dir_acl._link_ancestor_dirs(home, {home / f"l{n}" for n in range(1000)}, time.monotonic() - 1)
+        with pytest.raises(blackex_dir_acl.AclGrantDeferred):
+            blackex_dir_acl._link_ancestor_dirs(home, {home / f"l{n}" for n in range(1000)}, time.monotonic() - 1)
         return
     if case == "deadline: subprocess waits":
         waits = []
-        monkeypatch.setattr(hermes_dir_acl.subprocess, "run", lambda argv, **kw: waits.append(kw["timeout"]) or
+        monkeypatch.setattr(blackex_dir_acl.subprocess, "run", lambda argv, **kw: waits.append(kw["timeout"]) or
                             SimpleNamespace(stdout='"h\\\\u","S-1-5-21-1"'))
-        hermes_dir_acl._whoami_sid.cache_clear()
-        token = hermes_dir_acl._walk_deadline.set(time.monotonic() + 5)
+        blackex_dir_acl._whoami_sid.cache_clear()
+        token = blackex_dir_acl._walk_deadline.set(time.monotonic() + 5)
         try:
-            hermes_dir_acl._grant_with_icacls(home / "f", False, expected=str(home / "f"))
+            blackex_dir_acl._grant_with_icacls(home / "f", False, expected=str(home / "f"))
         finally:
-            hermes_dir_acl._walk_deadline.reset(token)
-            hermes_dir_acl._whoami_sid.cache_clear()
+            blackex_dir_acl._walk_deadline.reset(token)
+            blackex_dir_acl._whoami_sid.cache_clear()
         assert len(waits) == 2 and max(waits) <= 5  # whoami and icacls, clamped to what is left
         return
     for name in ("sessions", "gateway-locks", "memories", "profiles/work"):
@@ -159,30 +159,30 @@ def test_repair_budget_grants_startup_paths_first_and_bounds_every_stage(monkeyp
     if case.startswith("owed"):  # never certified: the step fails and stays owed, on either exit
         outside = tmp_path / "outside"
         outside.mkdir()
-        (outside / "gateway.log").write_text("not Hermes's")
+        (outside / "gateway.log").write_text("not Blackex's")
         if "linked" in case:
             (home / "logs").symlink_to(outside, target_is_directory=True)  # never granted through
         elif "hard link" in case:
             os.link(home / "state.db", tmp_path / "state.db.other-name")
         elif "unlistable" in case:
-            monkeypatch.setattr(hermes_dir_acl.os, "scandir", lambda d, real=os.scandir: (
+            monkeypatch.setattr(blackex_dir_acl.os, "scandir", lambda d, real=os.scandir: (
                 (_ for _ in ()).throw(PermissionError(13, "denied", str(d))) if os.path.basename(d) == "profiles" else real(d)))
         elif "budget" in case:
-            monkeypatch.setattr(hermes_dir_acl, "time", SimpleNamespace(
+            monkeypatch.setattr(blackex_dir_acl, "time", SimpleNamespace(
                 monotonic=lambda: 0.0 if len(granted) < 2 else float("inf")))
         with pytest.raises(RuntimeError, match="may not be able to use"):
             maint.repair_windows_home_acl(budget_s=60 if "budget" in case else 0)
-        assert "Hermes needs to start" in capsys.readouterr().err
+        assert "Blackex needs to start" in capsys.readouterr().err
         assert not any("outside" in p for p in granted)
         return
     budget = len(named)
-    monkeypatch.setattr(hermes_dir_acl, "time", SimpleNamespace(
+    monkeypatch.setattr(blackex_dir_acl, "time", SimpleNamespace(
         monotonic=lambda: 0.0 if len(granted) < budget else float("inf")))
     monkeypatch.setattr(update_receipt, "current_correlation_id", lambda: None)  # a receiptless source tail
     pending = tmp_path / "state" / "source-completion-pending"
     pending.parent.mkdir()
     pending.write_text("source update tail not finished\n")
-    monkeypatch.setattr("hermes_cli.venv_sync.completion_pending_path", lambda _root: pending)
+    monkeypatch.setattr("blackex_cli.venv_sync.completion_pending_path", lambda _root: pending)
 
     maint.repair_windows_home_acl(budget_s=60)  # deferred after the named paths: returns
 
@@ -204,7 +204,7 @@ def test_repair_budget_grants_startup_paths_first_and_bounds_every_stage(monkeyp
     maint.repair_windows_home_acl(budget_s=0)  # a new update over the still-pending tail resumes
     assert len(granted) > len(named)
     before = len(granted)
-    from hermes_cli import venv_sync
+    from blackex_cli import venv_sync
     venv_sync.clear_completion(tmp_path)  # that tail finished; a receiptless change arms its own
     monkeypatch.setattr(update_receipt, "current_correlation_id", lambda: None)
     pending.write_text("source update tail not finished\n")

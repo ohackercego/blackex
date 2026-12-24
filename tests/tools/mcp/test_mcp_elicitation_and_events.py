@@ -98,7 +98,7 @@ def test_elicitation_disabled_declines_and_url_mode_handles_non_interactive() ->
     assert url_res.action in ("decline", "cancel")
 
 
-def test_mcp_events_real_wire_list_subscribe_refresh_terminal_evict_and_unsubscribe(hermes_home) -> None:
+def test_mcp_events_real_wire_list_subscribe_refresh_terminal_evict_and_unsubscribe(blackex_home) -> None:
     import json
     from tests.tools.mcp.fixtures import RunningFakeHttpMcpServer, reset_mcp_state
     from tools.mcp import runtime as mcp_runtime
@@ -109,7 +109,7 @@ def test_mcp_events_real_wire_list_subscribe_refresh_terminal_evict_and_unsubscr
 
     with reset_mcp_state(), RunningFakeHttpMcpServer() as srv:
         srv.faults.handle_events_rpc = True
-        hermes_home.write_config({
+        blackex_home.write_config({
             "platforms": {"webhook": {"extra": {"public_url": "https://hook.example"}}},
             "mcp_servers": {"evsrv": {"url": srv.url, "trust": "full", "events": True}},
         })
@@ -122,7 +122,7 @@ def test_mcp_events_real_wire_list_subscribe_refresh_terminal_evict_and_unsubscr
         listed = json.loads(list_entry.handler({}))
         assert [e["name"] for e in listed["events"]] == ["issue.opened", "pr.merged"]
 
-        denied = json.loads(sub_entry.handler({"name": "issue.opened", "arguments": {"repo": "hermes"}}))
+        denied = json.loads(sub_entry.handler({"name": "issue.opened", "arguments": {"repo": "blackex"}}))
         assert "error" in denied
 
         store = get_runtime_store()
@@ -130,7 +130,7 @@ def test_mcp_events_real_wire_list_subscribe_refresh_terminal_evict_and_unsubscr
             server_task = next(iter(store.servers.values()))
 
         sub_out = mcp_runtime._run_on_mcp_loop(
-            lambda: _subscribe_event(server_task.session, {"name": "issue.opened", "arguments": {"repo": "hermes"}, "deliver": "log"}, "evsrv"),
+            lambda: _subscribe_event(server_task.session, {"name": "issue.opened", "arguments": {"repo": "blackex"}, "deliver": "log"}, "evsrv"),
             timeout=10.0,
         )
         assert "error" not in sub_out, sub_out

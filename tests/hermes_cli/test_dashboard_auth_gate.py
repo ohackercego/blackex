@@ -7,7 +7,7 @@ import asyncio
 import logging
 
 import pytest
-import hermes_cli.web_server_lifecycle as _web_server_lifecycle
+import blackex_cli.web_server_lifecycle as _web_server_lifecycle
 
 # Phase 5 / Phase 6: these tests mutate ``web_server.app.state.auth_required``
 # at module level. Run them in the same xdist worker so they don't race
@@ -17,7 +17,7 @@ import hermes_cli.web_server_lifecycle as _web_server_lifecycle
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from hermes_cli import web_server
+from blackex_cli import web_server
 
 
 # ---------------------------------------------------------------------------
@@ -31,16 +31,16 @@ from hermes_cli import web_server
     ("localhost", False, False),
     ("::1",       False, False),
     # --insecure (allow_public=True) NO LONGER bypasses the gate on a public
-    # bind (June 2026 hermes-0day hardening). Non-loopback always requires auth.
+    # bind (June 2026 blackex-0day hardening). Non-loopback always requires auth.
     ("0.0.0.0",   True,  True),
     ("0.0.0.0",   False, True),
     ("192.168.1.5", False, True),
     ("10.0.0.1",  True,  True),     # allow_public ignored — LAN IP is public
     ("100.64.0.1", False, True),    # Tailscale CGNAT — treated as public
-    ("hermes-agent-prod-abc.fly.dev", False, True),
+    ("blackex-prod-abc.fly.dev", False, True),
 ])
 def test_should_require_auth_truth_table(host, allow_public, expected):
-    from hermes_cli.web_server import should_require_auth
+    from blackex_cli.web_server import should_require_auth
     assert should_require_auth(host, allow_public) is expected
 
 
@@ -139,7 +139,7 @@ def test_start_server_insecure_public_no_longer_bypasses_gate(monkeypatch):
     June 2026 hardening: --insecure no longer disables auth. With no providers
     registered, the bind fails closed (SystemExit) and auth_required is True.
     """
-    from hermes_cli.dashboard_auth import clear_providers
+    from blackex_cli.dashboard_auth import clear_providers
     clear_providers()
     _stub_uvicorn_run(monkeypatch)
     web_server.app.state.auth_required = None
@@ -158,7 +158,7 @@ def test_start_server_public_without_insecure_records_auth_required(monkeypatch)
     flag-stashing happens BEFORE the exit so the rest of the system can
     branch on it. (See task 3.5 tests below for the with-provider path.)
     """
-    from hermes_cli.dashboard_auth import clear_providers
+    from blackex_cli.dashboard_auth import clear_providers
     clear_providers()
     _stub_uvicorn_run(monkeypatch)
     web_server.app.state.auth_required = None
@@ -183,8 +183,8 @@ def test_start_server_gate_with_provider_proceeds_and_sets_proxy_headers(monkeyp
     succeeds.  uvicorn is called with proxy_headers=True so X-Forwarded-Proto
     from Fly's TLS terminator is honoured for cookie Secure-flag decisions.
     """
-    from hermes_cli.dashboard_auth import clear_providers, register_provider
-    from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+    from blackex_cli.dashboard_auth import clear_providers, register_provider
+    from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
     clear_providers()
     register_provider(StubAuthProvider())
@@ -208,8 +208,8 @@ def test_start_server_gate_with_provider_proceeds_and_sets_proxy_headers(monkeyp
 
 def test_start_server_passes_bounded_trusted_proxy_networks(monkeypatch, caplog):
     """A configured proxy network reaches uvicorn without broadening to all peers."""
-    from hermes_cli.dashboard_auth import clear_providers, register_provider
-    from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+    from blackex_cli.dashboard_auth import clear_providers, register_provider
+    from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
     clear_providers()
     register_provider(StubAuthProvider())
@@ -250,7 +250,7 @@ def test_trusted_proxy_allowlist_rejects_unbounded_entries(caplog):
 
 def test_trusted_container_proxy_controls_https_detection():
     """Only a configured bridge peer may turn X-Forwarded-Proto into HTTPS."""
-    from hermes_cli.dashboard_auth.cookies import detect_https
+    from blackex_cli.dashboard_auth.cookies import detect_https
     from starlette.requests import Request
     from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
@@ -277,7 +277,7 @@ def test_trusted_container_proxy_controls_https_detection():
             "root_path": "",
             "headers": [(b"x-forwarded-proto", b"https")],
             "client": (peer, 43120),
-            "server": ("hermes", 9119),
+            "server": ("blackex", 9119),
         }
 
         async def receive():
@@ -296,11 +296,11 @@ def test_trusted_container_proxy_controls_https_detection():
 
 def test_start_server_loopback_public_url_enables_gate(monkeypatch):
     """A declared external URL turns a loopback reverse proxy into gated mode."""
-    from hermes_cli.dashboard_auth import clear_providers, register_provider
-    from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+    from blackex_cli.dashboard_auth import clear_providers, register_provider
+    from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
     monkeypatch.setenv(
-        "HERMES_DASHBOARD_PUBLIC_URL",
+        "BLACKEX_DASHBOARD_PUBLIC_URL",
         "https://dashboard.example.test:9443",
     )
     clear_providers()
@@ -330,10 +330,10 @@ def test_start_server_loopback_public_url_enables_gate(monkeypatch):
 
 def test_start_server_loopback_public_url_without_provider_fails_closed(monkeypatch):
     """Trusting an external Host must never expose the loopback token mode."""
-    from hermes_cli.dashboard_auth import clear_providers
+    from blackex_cli.dashboard_auth import clear_providers
 
     monkeypatch.setenv(
-        "HERMES_DASHBOARD_PUBLIC_URL",
+        "BLACKEX_DASHBOARD_PUBLIC_URL",
         "https://dashboard.example.test:9443",
     )
     clear_providers()
@@ -364,12 +364,12 @@ def test_desktop_ssh_backend_serves_session_token_requests_despite_public_url(mo
     #96490). The gate predicate alone cannot catch a middleware-order or
     ``auth_required`` plumbing regression that re-engages the cookie gate.
     """
-    from hermes_cli.dashboard_auth import clear_providers, register_provider
-    from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+    from blackex_cli.dashboard_auth import clear_providers, register_provider
+    from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
-    monkeypatch.setenv("HERMES_DASHBOARD_PUBLIC_URL", "https://dashboard.example.test:9443")
-    monkeypatch.setenv("HERMES_DESKTOP", "1")
-    monkeypatch.delenv("HERMES_DASHBOARD_SESSION_TOKEN", raising=False)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PUBLIC_URL", "https://dashboard.example.test:9443")
+    monkeypatch.setenv("BLACKEX_DESKTOP", "1")
+    monkeypatch.delenv("BLACKEX_DASHBOARD_SESSION_TOKEN", raising=False)
     clear_providers()
     register_provider(StubAuthProvider())
     _stub_uvicorn_run(monkeypatch)
@@ -385,7 +385,7 @@ def test_desktop_ssh_backend_serves_session_token_requests_despite_public_url(mo
             ssh_session_token=ssh_token,
         )
         client = TestClient(web_server.app, base_url="http://127.0.0.1")
-        with_token = client.get("/api/profiles", headers={"X-Hermes-Session-Token": ssh_token})
+        with_token = client.get("/api/profiles", headers={"X-Blackex-Session-Token": ssh_token})
         assert with_token.status_code == 200, with_token.text
         without_token = client.get("/api/profiles")
         assert without_token.status_code == 401
@@ -413,15 +413,15 @@ def test_desktop_ssh_backend_serves_session_token_requests_despite_public_url(mo
 def test_windows_ssh_spawned_backend_serves_session_token_despite_public_url(monkeypatch):
     """The serve a Windows SSH remote spawns for Desktop runs with the environment
     ``windows_ssh_runtime._spawn_env`` builds, and an SSH login shell does not export
-    ``HERMES_DESKTOP``. Under a public ``dashboard.public_url`` that child must still answer the
-    Desktop's session token, as the POSIX spawn's ``exec env HERMES_DESKTOP=1`` does (#135784)."""
-    from hermes_cli.dashboard_auth import clear_providers, register_provider
-    from hermes_cli.windows_ssh_runtime import _spawn_env
-    from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+    ``BLACKEX_DESKTOP``. Under a public ``dashboard.public_url`` that child must still answer the
+    Desktop's session token, as the POSIX spawn's ``exec env BLACKEX_DESKTOP=1`` does (#135784)."""
+    from blackex_cli.dashboard_auth import clear_providers, register_provider
+    from blackex_cli.windows_ssh_runtime import _spawn_env
+    from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
-    monkeypatch.setenv("HERMES_DASHBOARD_PUBLIC_URL", "https://dashboard.example.test:9443")
-    monkeypatch.delenv("HERMES_DESKTOP", raising=False)
-    monkeypatch.delenv("HERMES_DASHBOARD_SESSION_TOKEN", raising=False)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PUBLIC_URL", "https://dashboard.example.test:9443")
+    monkeypatch.delenv("BLACKEX_DESKTOP", raising=False)
+    monkeypatch.delenv("BLACKEX_DASHBOARD_SESSION_TOKEN", raising=False)
     for key, value in _spawn_env({}).items():
         monkeypatch.setenv(key, value)
     clear_providers()
@@ -438,7 +438,7 @@ def test_windows_ssh_spawned_backend_serves_session_token_despite_public_url(mon
             ssh_session_token=ssh_token, ssh_owner_nonce="0123456789abcdef",
         )
         client = TestClient(web_server.app, base_url="http://127.0.0.1")
-        reply = client.get("/api/profiles", headers={"X-Hermes-Session-Token": ssh_token})
+        reply = client.get("/api/profiles", headers={"X-Blackex-Session-Token": ssh_token})
         assert reply.status_code == 200, reply.text
     finally:
         clear_providers()
@@ -465,13 +465,13 @@ def test_windows_ssh_spawned_backend_serves_session_token_despite_public_url(mon
 def test_should_require_dashboard_auth_truth_table(
     monkeypatch, host, public_url, expected
 ):
-    from hermes_cli.web_server import should_require_dashboard_auth
+    from blackex_cli.web_server import should_require_dashboard_auth
 
     if public_url is None:
-        monkeypatch.delenv("HERMES_DASHBOARD_PUBLIC_URL", raising=False)
+        monkeypatch.delenv("BLACKEX_DASHBOARD_PUBLIC_URL", raising=False)
         monkeypatch.setattr(
             web_server, "_dashboard_public_hosts", lambda: frozenset()
         )
     else:
-        monkeypatch.setenv("HERMES_DASHBOARD_PUBLIC_URL", public_url)
+        monkeypatch.setenv("BLACKEX_DASHBOARD_PUBLIC_URL", public_url)
     assert should_require_dashboard_auth(host) is expected

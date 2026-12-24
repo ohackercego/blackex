@@ -5,7 +5,7 @@ projects/tree, pull-requests) was registered long before the generic
 ``/api/profiles/{name}`` routes on ``router``; the original global registration order is
 preserved rather than relying on Starlette's literal-before-param matching.
 
-Shared helpers are reached via the late-binding seam in :mod:`hermes_cli.web_deps`
+Shared helpers are reached via the late-binding seam in :mod:`blackex_cli.web_deps`
 so a test's ``monkeypatch.setattr(<owning module>, "_helper", ...)`` keeps working.
 """
 
@@ -13,7 +13,7 @@ import asyncio
 import contextlib
 import copy
 import functools
-from hermes_cli.web_read_coalescing import coalesced_read
+from blackex_cli.web_read_coalescing import coalesced_read
 import inspect
 import json
 import logging
@@ -34,31 +34,31 @@ import anyio
 from fastapi import APIRouter, Body, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
-from hermes_cli.session_listing import subagent_listing_scope
-from hermes_cli.web_deps import late
-from hermes_cli.config import get_process_hermes_home
-from hermes_cli.isolated_scope import scope_to_launch_profile
-from hermes_cli.managed_scope import get_managed_dir
-from hermes_cli.profiles import ProfileIdentitySettlementPending
-from hermes_cli.web_server_gateway import _strip_session_list_rows
-from hermes_cli.web_server_profiles import (
+from blackex_cli.session_listing import subagent_listing_scope
+from blackex_cli.web_deps import late
+from blackex_cli.config import get_process_blackex_home
+from blackex_cli.isolated_scope import scope_to_launch_profile
+from blackex_cli.managed_scope import get_managed_dir
+from blackex_cli.profiles import ProfileIdentitySettlementPending
+from blackex_cli.web_server_gateway import _strip_session_list_rows
+from blackex_cli.web_server_profiles import (
     _fallback_profile_dicts, _hub_action_name,
 )
-from hermes_cli.web_server_sessions import _open_session_db_at_path, _session_count, _session_rows
+from blackex_cli.web_server_sessions import _open_session_db_at_path, _session_count, _session_rows
 from gateway.session_persistence import owner_rule
 from persistence import AuthorityRefusal, DeclarativeDrift, SessionId, StorageState
 from persistence.conversation.sessions import SessionQuery, SessionWindow
 from persistence_assembly import profile_scope, storage_health, store_location
 from starlette.concurrency import run_in_threadpool
-from hermes_cli.web_models import (
+from blackex_cli.web_models import (
     ProfileCreate, ProfileActiveUpdate, ProfileExport, ProfileImport, ProfileRename,
     ProfileSoulUpdate, ProfileDescriptionUpdate, ProfileModelUpdate, ProfileDescribeAuto,
     SessionPrScanBody)
-from hermes_cli.web_server_profiles import _hermes_home_scope
-from hermes_cli.profile_provision import write_profile_model as _write_profile_model
+from blackex_cli.web_server_profiles import _blackex_home_scope
+from blackex_cli.profile_provision import write_profile_model as _write_profile_model
 
 # Same logger the handlers used before extraction (identical logger object).
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 
 # A per-profile read failure is not an empty session list. The sidebar slice for
 # that profile is a failed load (``failed`` + ``retry``) so Desktop can offer Retry
@@ -80,9 +80,9 @@ sessions_router = APIRouter()
 router = APIRouter()
 
 # Late-bound web_server helpers (resolved at call time; cycle-safe, monkeypatch-transparent).
-_cron_profile_home = late("_cron_profile_home", "hermes_cli.web_server_cron")
-_resolve_profile_dir = late("_resolve_profile_dir", "hermes_cli.web_server_profiles")
-_spawn_hermes_action = late("_spawn_hermes_action", "hermes_cli.web_server_gateway")
+_cron_profile_home = late("_cron_profile_home", "blackex_cli.web_server_cron")
+_resolve_profile_dir = late("_resolve_profile_dir", "blackex_cli.web_server_profiles")
+_spawn_blackex_action = late("_spawn_blackex_action", "blackex_cli.web_server_gateway")
 
 # ---------------------------------------------------------------------------
 # Profile management endpoints (minimal — list/create/rename/delete + SOUL.md)
@@ -114,7 +114,7 @@ def _profile_setup_command(name: str) -> str:
     """Return the shell command used to configure a profile in the CLI."""
     _resolve_profile_dir(name)
     # The name runs in a shell (open-terminal); validated ids pass through shlex.quote unchanged.
-    return "hermes setup" if name == "default" else f"{shlex.quote(name)} setup"
+    return "blackex setup" if name == "default" else f"{shlex.quote(name)} setup"
 
 
 # Returned by the offloaded file readers below to mean "the file is not there", which a plain
@@ -125,7 +125,7 @@ _MISSING = object()
 @contextlib.contextmanager
 def _profile_errors(log_msg: str, *args, not_found=(FileNotFoundError,),
                     bad_request=(ValueError,)):
-    """Map hermes_cli.profiles exceptions to HTTP: ``not_found`` -> 404, ``bad_request`` -> 400
+    """Map blackex_cli.profiles exceptions to HTTP: ``not_found`` -> 404, ``bad_request`` -> 400
     (in that order), anything else is logged with ``log_msg`` -> 500. HTTPException passes, and so
     does ``ProfileIdentitySettlementPending`` — a typed partial success the calling endpoint (the
     delete route) owns; it must not flatten into the generic 500."""
@@ -167,7 +167,7 @@ def _profile_targets(log_label: str) -> list[tuple[str, Path]]:
     ``profiles_to_serve`` (pure directory read) instead of ``list_profiles``, which parses
     config/meta and probes gateways per profile — every caller here is a polled sidebar
     fan-out that only needs name/path (#114041)."""
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     try:
         targets = list(profiles_mod.profiles_to_serve(multiplex=True, include_standalone=True, include_parked=True))
     except Exception:
@@ -239,7 +239,7 @@ def _read_profile_db(name: str, home, errors: Optional[list[dict[str, str]]],
             message = "Could not read the session store. Check the server logs for details."
             # The store opener wraps schema drift in a 503. Keep the remedy, not the diagnostic.
             if isinstance(exc.__cause__, DeclarativeDrift):
-                message = "Session store is behind this Hermes version. "
+                message = "Session store is behind this Blackex version. "
                 message += ("Restart the owning gateway." if exc.__cause__.owned
                             else "Check the server logs for recovery instructions.")
             errors.append({"profile": name, "error": message})
@@ -301,7 +301,7 @@ def _sidebar_targets_fingerprint(
     targets = _scoped_profile_targets(log_label, profile)
     projects_db_path = None
     if include_projects_db:
-        from hermes_cli import projects_db
+        from blackex_cli import projects_db
         projects_db_path = projects_db.projects_db_path
     entries = []
     for name, home in targets:
@@ -671,7 +671,7 @@ def get_profiles_sessions(
         _strip_session_list_rows(window)
     # Function-level import: the same sibling-router pattern files.py uses for
     # sessions.py (no module-level edge between the two routers).
-    from hermes_cli.web_routers.sessions import _conditional_list_response
+    from blackex_cli.web_routers.sessions import _conditional_list_response
 
     return _conditional_list_response(
         request,
@@ -843,7 +843,7 @@ def get_profiles_sessions_sidebar(
         return body
     # Function-level import: the same sibling-router pattern files.py uses for
     # sessions.py (no module-level edge between the two routers).
-    from hermes_cli.web_routers.sessions import _conditional_list_response
+    from blackex_cli.web_routers.sessions import _conditional_list_response
 
     return _conditional_list_response(request, body)
 
@@ -921,7 +921,7 @@ def _projects_tree_payload(preview_limit: int = 3, session_limit: int = 2000, pr
 
     for name, home in _scoped_profile_targets("GET /api/profiles/projects/tree", profile):
         def _read(store, name=name, home=home):
-            with _hermes_home_scope(home):
+            with _blackex_home_scope(home):
                 tree, _active_id = gateway_server._build_project_tree(
                     None, preview_limit=preview_limit, hydrate=False, session_limit=session_limit,
                     include_discovered=False, persistence=store)
@@ -955,7 +955,7 @@ def get_profiles_projects_tree(
     body = _projects_tree_payload(preview_limit=preview_limit, session_limit=session_limit, profile=profile)
     if request is None:
         return body
-    from hermes_cli.web_routers.sessions import _conditional_list_response
+    from blackex_cli.web_routers.sessions import _conditional_list_response
 
     return _conditional_list_response(request, body)
 
@@ -1005,11 +1005,11 @@ def post_profiles_sessions_pull_requests(body: SessionPrScanBody, profile: Optio
 
 @functools.partial(coalesced_read, thread_runner=lambda func: run_in_threadpool(func))
 def _read_profiles():
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     try:
         # Polled by the Desktop on every focus/roster tick: never walk skill trees in-request.
         profiles = [_profile_to_dict(p) for p in profiles_mod.list_profiles(lazy_skill_count=True)]
-        from hermes_cli.gateway_connections import local_machine_display_name
+        from blackex_cli.gateway_connections import local_machine_display_name
         machine_name = local_machine_display_name()
         if machine_name:
             for row in profiles:
@@ -1025,8 +1025,8 @@ def _read_profiles():
 
 
 def _unfinished_delete_rows() -> list[dict[str, str]]:
-    """What ``hermes profile list`` shows as delete incomplete, with its finish-or-keep remedy."""
-    from hermes_cli.profiles_remove import delete_incomplete_message, unfinished_deletes
+    """What ``blackex profile list`` shows as delete incomplete, with its finish-or-keep remedy."""
+    from blackex_cli.profiles_remove import delete_incomplete_message, unfinished_deletes
     rows = []
     try:
         for name, path in unfinished_deletes():
@@ -1055,14 +1055,14 @@ async def create_profile_endpoint(body: ProfileCreate):
     else:
         clone_from = "default" if body.clone_from_default else None
         clone_config = body.clone_from_default
-    from hermes_cli.profile_provision import CREATE_REFUSALS, ProfileCreateRequest, provision_profile
+    from blackex_cli.profile_provision import CREATE_REFUSALS, ProfileCreateRequest, provision_profile
     provider = (body.provider or "").strip()
     model = (body.model or "").strip()
     request = ProfileCreateRequest(
         name=body.name, clone_from=clone_from, clone_all=body.clone_all, clone_config=clone_config,
         no_skills=body.no_skills, description=body.description, clone_channels=body.clone_channels,
         soul=body.soul,
-        model=model, provider=provider, model_validate_in=get_process_hermes_home(),
+        model=model, provider=provider, model_validate_in=get_process_blackex_home(),
         mcp_servers=tuple(body.mcp_servers), keep_skills=tuple(body.keep_skills),
         mirror_credentials=body.mirror_credentials, share_auth=body.share_auth)
     with _profile_errors("POST /api/profiles failed", not_found=(),
@@ -1075,7 +1075,7 @@ async def create_profile_endpoint(body: ProfileCreate):
     # Hub installs spawn async, scoped via `-p <name>` (a fresh subprocess re-binds
     # skills_hub.SKILLS_DIR at import). PIDs go back for the UI to poll.
     def _spawn_install(ident: str):
-        return _spawn_hermes_action(["-p", body.name, "skills", "install", ident, "--yes"],
+        return _spawn_blackex_action(["-p", body.name, "skills", "install", ident, "--yes"],
                                     _hub_action_name("install", ident, body.name)).pid
 
     hub_installs: list[dict[str, Any]] = [
@@ -1092,9 +1092,9 @@ async def create_profile_endpoint(body: ProfileCreate):
 
 @router.get("/api/profiles/active")
 async def get_active_profile_endpoint():
-    """``active`` is the sticky default written by ``hermes profile use`` (what new CLI
+    """``active`` is the sticky default written by ``blackex profile use`` (what new CLI
     invocations pick up); ``current`` is the profile this running dashboard is scoped to."""
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
 
     def _run():
         # Both reads touch the filesystem; one hop so sidebar polling costs one round-trip.
@@ -1113,9 +1113,9 @@ async def get_active_profile_endpoint():
 
 @router.post("/api/profiles/active")
 async def set_active_profile_endpoint(body: ProfileActiveUpdate):
-    """Set the sticky active profile (mirrors ``hermes profile use``); does not retarget the
+    """Set the sticky active profile (mirrors ``blackex profile use``); does not retarget the
     running dashboard, only subsequent CLI commands and gateways."""
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     with _profile_errors("POST /api/profiles/active failed"):
         # Stats the target, creates the state directory, writes via temp file + replace.
         await run_in_threadpool(profiles_mod.set_active_profile, body.name)
@@ -1167,7 +1167,7 @@ async def open_profile_terminal_endpoint(name: str):
 
 @router.patch("/api/profiles/{name}")
 async def rename_profile_endpoint(name: str, body: ProfileRename):
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     with _profile_errors("PATCH /api/profiles/%s failed", name,
                          bad_request=(ValueError, FileExistsError)):
         # Stops a running gateway (10 s poll), renames the directory, lets the profile's memory
@@ -1193,7 +1193,7 @@ async def delete_profile_endpoint(name: str):
     and the retry command: the profile directory is already gone, and folding that state into
     the generic 500 made a dashboard client read a completed delete as a failure (its retry
     then 404'd)."""
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     try:
         with _profile_errors("DELETE /api/profiles/%s failed", name):
             # Polls a running gateway's PID for up to 10 s, then rmtree()s the directory; on the
@@ -1246,7 +1246,7 @@ async def update_profile_soul(name: str, body: ProfileSoulUpdate):
 async def update_profile_description_endpoint(name: str, body: ProfileDescriptionUpdate):
     """Set or clear a profile's role description (kanban routing signal), stored as
     user-authored (``description_auto: false``) so the auto-describer won't overwrite it."""
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     profile_dir = _resolve_profile_dir(name)
     text = (body.description or "").strip()
     with _profile_errors("PUT /api/profiles/%s/description failed", name,
@@ -1259,13 +1259,13 @@ async def update_profile_description_endpoint(name: str, body: ProfileDescriptio
 @router.put("/api/profiles/{name}/model")
 async def update_profile_model_endpoint(name: str, body: ProfileModelUpdate):
     """Set the main model for a specific profile's config.yaml without touching the dashboard's
-    own profile — ``POST /api/model/set`` (main scope) via the HERMES_HOME override."""
+    own profile — ``POST /api/model/set`` (main scope) via the BLACKEX_HOME override."""
     profile_dir = _resolve_profile_dir(name)
     provider = (body.provider or "").strip()
     model = (body.model or "").strip()
     if not provider or not model:
         raise HTTPException(status_code=400, detail="provider and model are required")
-    from hermes_cli.model_assignment import ModelAssignmentRejected
+    from blackex_cli.model_assignment import ModelAssignmentRejected
     with _profile_errors("PUT /api/profiles/%s/model failed", name,
                          not_found=(), bad_request=(ModelAssignmentRejected,)):
         await run_in_threadpool(_write_profile_model, profile_dir, provider, model)
@@ -1274,15 +1274,15 @@ async def update_profile_model_endpoint(name: str, body: ProfileModelUpdate):
 
 @router.post("/api/profiles/{name}/describe-auto")
 async def describe_profile_auto_endpoint(name: str, body: ProfileDescribeAuto):
-    """Auto-generate a profile's description via the auxiliary LLM (mirrors ``hermes profile
+    """Auto-generate a profile's description via the auxiliary LLM (mirrors ``blackex profile
     describe <name> --auto``). A failed generation is ``ok: false`` with a reason rather than
     an HTTP error so the UI can surface it inline and let the operator retry."""
     # Resolution stays on the loop: it owns the 400/404 mapping the 500 fallback would flatten.
     _resolve_profile_dir(name)
 
     def _run():
-        from hermes_cli import profile_describer
-        from hermes_cli.web_server_profiles import _config_profile_scope
+        from blackex_cli import profile_describer
+        from blackex_cli.web_server_profiles import _config_profile_scope
 
         # describe_profile reads this profile's API key through the auxiliary
         # client. Under multiplexing an unscoped secret read is fail-closed, so
@@ -1303,7 +1303,7 @@ async def describe_profile_auto_endpoint(name: str, body: ProfileDescribeAuto):
             "description_auto": bool(outcome.ok)}
 
 
-# ── Export / Import ── wraps hermes_cli.profiles.export_profile / import_profile. Paths are
+# ── Export / Import ── wraps blackex_cli.profiles.export_profile / import_profile. Paths are
 # exchanged, not bytes — the desktop backends share the filesystem with the native dialogs.
 
 
@@ -1332,13 +1332,13 @@ class _TempDirFileResponse(FileResponse):
 def _build_export_download_archive(
     name: str, profile_dir: Path, extra_files: Optional[dict[str, str]]
 ) -> tuple[Path, Path, str]:
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     canon = profiles_mod.normalize_profile_name(name)
     filename = f"{canon}.tar.gz"
-    tmp_dir = Path(tempfile.mkdtemp(prefix="hermes-profile-export-"))
+    tmp_dir = Path(tempfile.mkdtemp(prefix="blackex-profile-export-"))
     try:
         target = tmp_dir / filename
-        with _hermes_home_scope(profile_dir):
+        with _blackex_home_scope(profile_dir):
             archive = profiles_mod.export_profile(canon, str(target), extra_files=extra_files or None)
         return tmp_dir, Path(archive), filename
     except BaseException:
@@ -1348,7 +1348,7 @@ def _build_export_download_archive(
 
 @router.post("/api/profiles/{name}/export")
 async def export_profile_endpoint(name: str, body: ProfileExport):
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     output = (body.output or "").strip()
     if not output:
         try:
@@ -1385,7 +1385,7 @@ async def download_profile_export_endpoint(
 
 @router.post("/api/profiles/import")
 async def import_profile_endpoint(body: ProfileImport):
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     archive = (body.archive or "").strip()
     if not archive:
         raise HTTPException(status_code=400, detail="archive path is required")

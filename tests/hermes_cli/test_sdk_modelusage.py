@@ -10,9 +10,9 @@ import pytest
 import providers
 from agent.account_usage import AccountUsageSnapshot, AccountUsageWindow, fetch_account_usage
 from agent.usage_pricing import CanonicalUsage, CostResult, estimate_usage_cost
-from hermes_cli import plugins
+from blackex_cli import plugins
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 _PLUGIN = """
 import os
@@ -21,9 +21,9 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from agent.account_usage import AccountUsageSnapshot, AccountUsageWindow
 from agent.usage_pricing import CostResult
-from hermes_sdk import Plugin
-from hermes_sdk.models import AccountUsage, ApiEndpoint, ExternalProcess, ModelProvider, UsageWindow
-from hermes_sdk.providers import ProviderProfile
+from blackex_sdk import Plugin
+from blackex_sdk.models import AccountUsage, ApiEndpoint, ExternalProcess, ModelProvider, UsageWindow
+from blackex_sdk.providers import ProviderProfile
 
 plugin = Plugin()
 

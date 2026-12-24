@@ -23,7 +23,7 @@ FIXTURE["schemas"].update(json.loads(Path(__file__).with_name("fal_muse_video_sc
 
 
 def _upstream(endpoint: str, payload: dict) -> dict:
-    """hermes-portal tool-gateway rewrites.ts: drop, rename (the endpoint's own spelling wins), duration form, set."""
+    """blackex-portal tool-gateway rewrites.ts: drop, rename (the endpoint's own spelling wins), duration form, set."""
     row = FIXTURE["gateway_rows"].get(endpoint, {})
     rename = row.get("rename", {})
     body = {}

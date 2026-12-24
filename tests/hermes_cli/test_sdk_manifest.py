@@ -6,15 +6,15 @@ from pathlib import Path
 
 import pytest
 
-import hermes_yaml
-from hermes_cli import plugins
-from hermes_cli.plugins_cmd import plugins_command
-from hermes_cli.plugins_manifest import parse_manifest_file
-from hermes_cli.subcommands.plugins import build_plugins_parser
+import blackex_yaml
+from blackex_cli import plugins
+from blackex_cli.plugins_cmd import plugins_command
+from blackex_cli.plugins_manifest import parse_manifest_file
+from blackex_cli.subcommands.plugins import build_plugins_parser
 
 
 _PACKAGE = """
-from hermes_sdk import Plugin, middleware, turn
+from blackex_sdk import Plugin, middleware, turn
 plugin = Plugin()
 
 @plugin.setup
@@ -59,7 +59,7 @@ def test_author_updates_manifest_and_check_never_repairs_drift(tmp_path, capsys)
     _cli("manifest", root)
     current = manifest.read_bytes()
     assert b"# audio settings" in current
-    assert hermes_yaml.safe_load(current.decode()) == {
+    assert blackex_yaml.safe_load(current.decode()) == {
         "name": "voice",
         "version": "1.0.0",
         "description": "Example voice",
@@ -86,7 +86,7 @@ def test_only_strict_validation_rejects_legacy_public_imports(tmp_path, capsys):
     )
     entry = tmp_path / "__init__.py"
     entry.write_text(
-        "from hermes_sdk import Plugin\nfrom . import helper\nplugin = Plugin()\n"
+        "from blackex_sdk import Plugin\nfrom . import helper\nplugin = Plugin()\n"
     )
     (tmp_path / "helper.py").write_text(
         "from tools.registry import tool_error\nimport agent.secret_scope as scope\n"
@@ -124,7 +124,7 @@ def test_strict_validation_requires_the_selected_entry_and_exact_lists(
     assert "Stale provides_tools" in capsys.readouterr().out
     assert manifest.read_bytes() == drift
     entry.write_text(
-        "from hermes_sdk import Plugin\nplugin = Plugin()\ndef register(ctx): pass\n"
+        "from blackex_sdk import Plugin\nplugin = Plugin()\ndef register(ctx): pass\n"
     )
     with pytest.raises(SystemExit, match="1"):
         _cli("validate", "--json", "--require-sdk", root)
@@ -140,8 +140,8 @@ def test_migration_notice_survives_reload_without_repetition(
     folder.mkdir(parents=True)
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     (tmp_path / "config.yaml").write_text(
         f"plugins:\n  enabled: [{name}]\n  isolation: {mode}\n"
     )
@@ -161,12 +161,12 @@ def test_migration_notice_survives_reload_without_repetition(
         other = tmp_path / "second"
         shutil.copytree(folder, other / "plugins" / name)
         shutil.copyfile(tmp_path / "config.yaml", other / "config.yaml")
-        monkeypatch.setenv("HERMES_HOME", str(other))
+        monkeypatch.setenv("BLACKEX_HOME", str(other))
         plugins.discover_plugins(force=True)
         assert plugins.get_plugin_manager() is not first
         handler = plugins.get_plugin_command_handler("old-voice")
         assert handler and handler("three") == "legacy:three"
-        notices = [s for s in caplog.messages if name in s and "hermes_sdk.Plugin" in s]
+        notices = [s for s in caplog.messages if name in s and "blackex_sdk.Plugin" in s]
         assert len(notices) == 1 and "No removal is scheduled" in notices[0]
     finally:
         plugins.get_plugin_manager().unload()
@@ -178,9 +178,9 @@ def test_strict_validation_probes_companion_model_providers(tmp_path: Path, caps
     (tmp_path / "plugin.yaml").write_text(
         "name: router-kit\nversion: 1.0.0\ndescription: Kit\nprovides_model_providers: [route]\n"
     )
-    (tmp_path / "__init__.py").write_text("from hermes_sdk import Plugin\nplugin = Plugin()\n")
+    (tmp_path / "__init__.py").write_text("from blackex_sdk import Plugin\nplugin = Plugin()\n")
     (route / "plugin.yaml").write_text("name: route\nkind: model-provider\n")
-    (route / "__init__.py").write_text("from hermes_sdk import Plugin\nplugin = Plugin()\n")
+    (route / "__init__.py").write_text("from blackex_sdk import Plugin\nplugin = Plugin()\n")
 
     with pytest.raises(SystemExit) as empty:
         _cli("validate", "--json", "--require-sdk", str(tmp_path))
@@ -189,7 +189,7 @@ def test_strict_validation_probes_companion_model_providers(tmp_path: Path, caps
     assert "ProviderProfile" in empty_out
 
     (route / "__init__.py").write_text(
-        "from hermes_sdk import Plugin\nfrom hermes_sdk.providers import ProviderProfile\n"
+        "from blackex_sdk import Plugin\nfrom blackex_sdk.providers import ProviderProfile\n"
         "plugin = Plugin()\nplugin.provider(ProviderProfile(name='route'))\n"
     )
     with pytest.raises(SystemExit) as ok:
@@ -200,7 +200,7 @@ def test_strict_validation_probes_companion_model_providers(tmp_path: Path, caps
     desktop = tmp_path / "desktop"
     desktop.mkdir()
     (desktop / "plugin.js").write_text("export default {};\n")
-    (route / "__init__.py").write_text("from hermes_sdk import Plugin\nplugin = Plugin()\n")
+    (route / "__init__.py").write_text("from blackex_sdk import Plugin\nplugin = Plugin()\n")
     with pytest.raises(SystemExit) as no_root:
         _cli("validate", "--json", "--require-sdk", str(tmp_path))
     no_root_out = capsys.readouterr().out

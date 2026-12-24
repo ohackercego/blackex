@@ -5,12 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 
-ACCOUNT, SID = "MXC-WIN11\\hermes", "S-1-5-21-3316076380-1684120700-1229173288-1000"
+ACCOUNT, SID = "MXC-WIN11\\blackex", "S-1-5-21-3316076380-1684120700-1229173288-1000"
 
 
 def _legacy_task_xml(command, *, arguments=None, user=SID, extra_principal="", extra_settings=""):
-    """``schtasks /Query /TN Hermes_Gateway /XML`` on Windows 11 (build 26200) for the task the old
-    installer's ``schtasks /Create /F /SC ONLOGON /RL LIMITED /TN Hermes_Gateway /TR <wrapper>`` made:
+    """``schtasks /Query /TN Blackex_Gateway /XML`` on Windows 11 (build 26200) for the task the old
+    installer's ``schtasks /Create /F /SC ONLOGON /RL LIMITED /TN Blackex_Gateway /TR <wrapper>`` made:
     schema 1.2, a logon trigger, no restart policy, and the ``.cmd`` wrapper as the whole action."""
     args = f"\n      <Arguments>{arguments}</Arguments>" if arguments is not None else ""
     return f"""<?xml version="1.0" encoding="UTF-16"?>
@@ -18,7 +18,7 @@ def _legacy_task_xml(command, *, arguments=None, user=SID, extra_principal="", e
   <RegistrationInfo>
     <Date>2026-11-26T02:55:05</Date>
     <Author>{ACCOUNT}</Author>
-    <URI>\\Hermes_Gateway</URI>
+    <URI>\\Blackex_Gateway</URI>
   </RegistrationInfo>
   <Principals>
     <Principal id="Author">
@@ -51,20 +51,20 @@ def _legacy_task_xml(command, *, arguments=None, user=SID, extra_principal="", e
 """
 
 
-def _wrapper(home: Path, task_name: str = "Hermes_Gateway") -> Path:
+def _wrapper(home: Path, task_name: str = "Blackex_Gateway") -> Path:
     return home / "gateway-service" / f"{task_name}.cmd"
 
 
 @pytest.mark.parametrize("case", ["bare", "quoted", "utf16"])
 def test_the_pre_wscript_task_of_this_home_is_logon_only(case, tmp_path):
-    from hermes_cli.gateway_runtime_service_identity import LogonOnlyTask, verify_windows_task
+    from blackex_cli.gateway_runtime_service_identity import LogonOnlyTask, verify_windows_task
 
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     command = str(_wrapper(home))
     xml = _legacy_task_xml(f'"{command}"' if case == "quoted" else command)
     with pytest.raises(LogonOnlyTask):
         verify_windows_task(xml.encode("utf-16") if case == "utf16" else xml, home, ACCOUNT, SID,
-                            task_name="Hermes_Gateway")
+                            task_name="Blackex_Gateway")
 
 
 @pytest.mark.parametrize("case,reason,check", [
@@ -89,20 +89,20 @@ def test_the_pre_wscript_task_of_this_home_is_logon_only(case, tmp_path):
     ("extra_action", "service_identity_unverified", "action(s)"),
 ])
 def test_only_this_homes_own_wrapper_is_recognised(case, reason, check, tmp_path):
-    from hermes_cli.gateway_runtime_service_identity import verify_windows_task
+    from blackex_cli.gateway_runtime_service_identity import verify_windows_task
 
-    home = tmp_path / "hermes"
-    command, kwargs, task_name = str(_wrapper(home)), {}, "Hermes_Gateway"
+    home = tmp_path / "blackex"
+    command, kwargs, task_name = str(_wrapper(home)), {}, "Blackex_Gateway"
     if case == "other_home":
         command = str(_wrapper(tmp_path / "elsewhere"))
     if case == "other_task_name":
-        command = str(_wrapper(home, "Hermes_Gateway_work"))
+        command = str(_wrapper(home, "Blackex_Gateway_work"))
     if case == "other_script":
         command = str(home / "gateway-service" / "anything.cmd")
     if case == "with_arguments":
         kwargs["arguments"] = "/c calc.exe"
     if case == "relative":
-        command = "gateway-service\\Hermes_Gateway.cmd"
+        command = "gateway-service\\Blackex_Gateway.cmd"
     if case == "no_task_name":
         task_name = None
     if case == "renamed_link":  # another registered name for the same file is not the installer's action
@@ -149,11 +149,11 @@ def _schtasks(service, monkeypatch, name, xml):
 
 
 def test_discovery_still_refuses_a_task_running_another_script(tmp_path, monkeypatch):
-    from hermes_cli import gateway_runtime_service as service
+    from blackex_cli import gateway_runtime_service as service
 
     home = tmp_path / "profile"
     home.mkdir()
-    name = "Hermes_Gateway_" + service.service_suffix(home)
+    name = "Blackex_Gateway_" + service.service_suffix(home)
     _schtasks(service, monkeypatch, name, _legacy_task_xml(str(home.resolve() / "gateway-service" / "other.cmd")))
     with pytest.raises(service.RuntimeStartError, match="service_identity_unverified") as refused:
         service._windows(home.resolve(), time.monotonic() + 5)
@@ -163,12 +163,12 @@ def test_discovery_still_refuses_a_task_running_another_script(tmp_path, monkeyp
 def test_ensure_starts_a_stopped_gateway_beside_the_pre_wscript_task(tmp_path, monkeypatch):
     """The reported boot: Desktop's ensure met the old registration and refused with
     ``service_identity_unverified`` on every launch. It now takes the detached direct spawn manual
-    ``hermes gateway start`` uses, and never runs or rewrites the task."""
-    from hermes_cli import gateway_runtime as runtime, gateway_runtime_service as service, gateway_runtime_start as start
+    ``blackex gateway start`` uses, and never runs or rewrites the task."""
+    from blackex_cli import gateway_runtime as runtime, gateway_runtime_service as service, gateway_runtime_start as start
 
     home = tmp_path / "profile"
     home.mkdir(mode=0o700)
-    name = "Hermes_Gateway_" + service.service_suffix(home)
+    name = "Blackex_Gateway_" + service.service_suffix(home)
     queries = _schtasks(service, monkeypatch, name, _legacy_task_xml(str(_wrapper(home.resolve(), name))))
     spawned, owner = [], [runtime.GatewayDiscovery("absent")]
     monkeypatch.setattr(service.sys, "platform", "win32")

@@ -10,9 +10,9 @@ from urllib.parse import urlsplit
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from hermes_cli.dashboard_auth.base import ProviderError, Session, TokenPrincipal
-from hermes_cli.dashboard_auth.registry import ProviderEntry, list_session_entries
-from hermes_cli.web_server_surface import surface
+from blackex_cli.dashboard_auth.base import ProviderError, Session, TokenPrincipal
+from blackex_cli.dashboard_auth.registry import ProviderEntry, list_session_entries
+from blackex_cli.web_server_surface import surface
 
 # Paths a post-login redirect must never land on: the auth flow itself (would loop) and any
 # ``/api/*`` target (raw JSON in the address bar, indistinguishable from a weaponised redirect).
@@ -62,8 +62,8 @@ def cookie_origin_is_allowed(request: Request) -> bool:
     verdict behind proxies. The standalone dashboard also compares the external
     URL, even with Fetch Metadata, and supports proxies that rewrite Host.
     """
-    from hermes_cli.dashboard_auth.prefix import resolve_public_url
-    from hermes_cli.web_server import _is_accepted_host
+    from blackex_cli.dashboard_auth.prefix import resolve_public_url
+    from blackex_cli.web_server import _is_accepted_host
 
     bound_host = getattr(request.app.state, "bound_host", None)
     if bound_host and not _is_accepted_host(
@@ -145,7 +145,7 @@ def keyed_identity(identity: _Identity, name: str) -> _Identity:
     """*identity* (a :class:`Session` or :class:`TokenPrincipal`) naming its provider by the registry
     key *name*. The ``provider`` field is written by the provider, which may report a name other than
     the one it registered under; the session cookie's hint, the native bearer payload, the audit trail
-    and every later dispatch use Hermes's key instead. The copy is ``dataclasses.replace``, which
+    and every later dispatch use Blackex's key instead. The copy is ``dataclasses.replace``, which
     calls the concrete class's constructor: the supported returns are ``Session``/``TokenPrincipal``
     themselves, or subclasses whose constructor takes every field as a keyword."""
     # A str subclass can compare equal but serialize differently (e.g. a string enum in a cookie).

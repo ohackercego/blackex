@@ -28,7 +28,7 @@ from typing import Literal
 
 def gateway_store(cli):
     """The CLI's gateway session store, or None (a test double / an unavailable store)."""
-    from hermes_cli.gateway_session_store import GatewaySessionStore
+    from blackex_cli.gateway_session_store import GatewaySessionStore
     store = getattr(cli, "_session_db", None)
     return store if isinstance(store, GatewaySessionStore) else None
 
@@ -61,7 +61,7 @@ def queue_admitted_turn(cli, store) -> None:
             recover_queued(cli, store)
             return
         if isinstance(frame, Exception):
-            from hermes_cli.gateway_connection import lost_before
+            from blackex_cli.gateway_connection import lost_before
             if lost_before(frame, getattr(connection, "epoch", None)):
                 continue  # a connection a reconnect already replaced
             events.put(frame)  # the disconnect belongs to the next turn
@@ -72,7 +72,7 @@ def queue_admitted_turn(cli, store) -> None:
         if params.get("type") in ("review.summary", "plugin.card"):
             # The background review (/refine, the post-turn review) reports after its turn settled; a
             # plugin's card is a note between turns. Both print as main's status line.
-            from hermes_cli.gateway_agent import review_summary_line
+            from blackex_cli.gateway_agent import review_summary_line
             line = review_summary_line(params.get("payload"))
             if line:
                 cli._agent_status_print(line)
@@ -139,7 +139,7 @@ def recover_queued(cli, store) -> None:
     Settled: adopted with its saved result, painted without a pump. One that never ran (cancelled,
     rejected) is forgotten: the only point where ``queued_inputs`` drops a row unpainted.
     """
-    from hermes_cli.gateway_client import GatewayClientError
+    from blackex_cli.gateway_client import GatewayClientError
     state = store.connection.state(getattr(cli, "session_id", None))
     if not state.queued_inputs or (state.recovered_seq == state.pending_seq and not state.missed):
         return
@@ -313,7 +313,7 @@ def _paint_start(cli, event):
 def _paint_tool(cli, event):
     """The finished call's scrollback row, where this terminal's own tool rows would show (its
     ``tool_progress`` mode; the focus view hides them)."""
-    from hermes_cli.cli_modern_layout import completed_tool_line
+    from blackex_cli.cli_modern_layout import completed_tool_line
     mode, tool = getattr(cli, "tool_progress_mode", "all"), event.tool
     if mode not in {"new", "all", "verbose"} or getattr(cli, "_focus_view_enabled", False) or (
             mode == "new" and tool.get("repeat")):
@@ -324,7 +324,7 @@ def _paint_tool(cli, event):
 
 
 def _paint_reply(cli, event):
-    from hermes_cli.cli_chat_turn_mixin import print_reply_box
+    from blackex_cli.cli_chat_turn_mixin import print_reply_box
     print_reply_box(cli, event.text)
 
 

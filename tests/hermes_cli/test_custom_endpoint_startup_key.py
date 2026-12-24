@@ -45,16 +45,16 @@ def models_endpoint():
 def test_model_switch_on_custom_endpoint_never_sends_ambient_vendor_keys(models_endpoint, monkeypatch):
     """``--provider custom --base-url <host>`` then ``/model`` before the first turn: the endpoint is
     probed with no OPENAI_API_KEY / OPENROUTER_API_KEY, which belong to their own hosts."""
-    from cli import HermesCLI
-    from hermes_cli.cli_model_switch_mixin import _switch_model_from
+    from cli import BlackexCLI
+    from blackex_cli.cli_model_switch_mixin import _switch_model_from
 
     base_url, seen = models_endpoint
     monkeypatch.setenv("OPENAI_API_KEY", _OPENAI)
     monkeypatch.setenv("OPENROUTER_API_KEY", _OPENROUTER)
-    for name in ("OPENAI_BASE_URL", "OPENROUTER_BASE_URL", "CUSTOM_BASE_URL", "HERMES_INFERENCE_PROVIDER"):
+    for name in ("OPENAI_BASE_URL", "OPENROUTER_BASE_URL", "CUSTOM_BASE_URL", "BLACKEX_INFERENCE_PROVIDER"):
         monkeypatch.delenv(name, raising=False)
 
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli._init_model_and_provider(model=None, provider="custom", api_key=None, base_url=base_url)
     result = _switch_model_from(cli, "m1", is_global=False, explicit_provider="",
                                 user_providers=None, custom_providers=None)
@@ -68,13 +68,13 @@ def test_model_switch_on_custom_endpoint_never_sends_ambient_vendor_keys(models_
 
 def test_startup_key_keeps_openai_key_for_its_paired_base_url(monkeypatch):
     """OPENAI_BASE_URL names the endpoint OPENAI_API_KEY belongs to, so that endpoint keeps it."""
-    from cli import HermesCLI
+    from cli import BlackexCLI
 
     proxy = "http://127.0.0.1:9/v1"
     monkeypatch.setenv("OPENAI_API_KEY", _OPENAI)
     monkeypatch.setenv("OPENROUTER_API_KEY", _OPENROUTER)
     monkeypatch.setenv("OPENAI_BASE_URL", proxy)
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli._init_model_and_provider(model=None, provider="custom", api_key=None, base_url=proxy)
     assert cli.api_key == _OPENAI
 
@@ -83,7 +83,7 @@ def test_startup_key_keeps_openai_key_for_its_paired_base_url(monkeypatch):
 def test_mirror_status_is_neutral_until_resolution(monkeypatch, capsys, via_env):
     from datetime import datetime
 
-    from cli import CLI_CONFIG, HermesCLI
+    from cli import CLI_CONFIG, BlackexCLI
 
     mirror = "https://mirror.invalid/v1"
     model = {"provider": "openrouter"}
@@ -95,8 +95,8 @@ def test_mirror_status_is_neutral_until_resolution(monkeypatch, capsys, via_env)
     monkeypatch.setitem(CLI_CONFIG, "model", model)
     monkeypatch.setenv("OPENROUTER_API_KEY", _OPENROUTER)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.setenv("HERMES_DEFER_AGENT_STARTUP", "1")
-    cli = HermesCLI.__new__(HermesCLI)
+    monkeypatch.setenv("BLACKEX_DEFER_AGENT_STARTUP", "1")
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli._init_model_and_provider(model="m1", provider="openrouter", api_key=None, base_url=None)
     assert cli.base_url == mirror
     cli.agent = None

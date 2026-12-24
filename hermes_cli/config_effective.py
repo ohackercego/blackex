@@ -25,12 +25,12 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from agent.safe_worker_policy import worker_config_snapshot
-from hermes_cli import config as _config
-from hermes_cli import managed_scope
-from hermes_cli.config_backend import (
+from blackex_cli import config as _config
+from blackex_cli import managed_scope
+from blackex_cli.config_backend import (
     config_cache_version_or_none, read_config_doc, user_config_ignored, versioned_cache_entry)
-from hermes_cli.config_env_refs import env_snapshot_current, one_override_scope_per_read
-from hermes_cli.config_read_errors import FailedConfigRead, _warn_config_parse_failure, section_mapping
+from blackex_cli.config_env_refs import env_snapshot_current, one_override_scope_per_read
+from blackex_cli.config_read_errors import FailedConfigRead, _warn_config_parse_failure, section_mapping
 
 # path -> raw user mapping from the last successful parse in this process; served (through the
 # normal pipeline) when the file is later found mid-edit as broken YAML.
@@ -55,7 +55,7 @@ def _record_parsed_user_raw(config_path: Path, path_key: str, user_sig: tuple[An
     # must not create backups/ inside that profile.
     write_backup = (config_path == _config.get_config_path()) if allow_backup is None else allow_backup
     if write_backup:
-        from hermes_cli.config_backups import backup_config
+        from blackex_cli.config_backups import backup_config
         backup_config(config_path, "good")
 
 
@@ -123,7 +123,7 @@ def _recover_user_raw(
         raw = _LAST_GOOD_USER_RAW.get(path_key)
     fallback = "last-known-good"
     if raw is None:
-        from hermes_cli.config_backups import load_newest_good_backup
+        from blackex_cli.config_backups import load_newest_good_backup
         raw = load_newest_good_backup(config_path)
         fallback = "last-known-good-backup"
     _warn_config_parse_failure(config_path, exc, fallback=fallback if raw is not None else "defaults")
@@ -262,10 +262,10 @@ class RootConfigUnavailable(RuntimeError):
 def load_root_config() -> dict[str, Any]:
     """The root home's merged config (``DEFAULT_CONFIG`` included).
 
-    Thin facade over :meth:`hermes_cli.config_store.ConfigStore.root`: reads the root home's
+    Thin facade over :meth:`blackex_cli.config_store.ConfigStore.root`: reads the root home's
     config under a root profile scope (``hydrate_secrets=False``) and raises
     :class:`RootConfigUnavailable` in a managed worker serving a named profile.
     """
-    from hermes_cli.config_store import ConfigLayer, ConfigStore
+    from blackex_cli.config_store import ConfigLayer, ConfigStore
 
     return ConfigStore.root().read(ConfigLayer.MERGED)

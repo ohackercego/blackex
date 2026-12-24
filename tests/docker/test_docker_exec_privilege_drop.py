@@ -1,21 +1,21 @@
 """Regression tests for the docker-exec privilege-drop shim.
 
-The shim (docker/hermes-exec-shim.sh, installed at /opt/hermes/bin/hermes)
+The shim (docker/blackex-exec-shim.sh, installed at /opt/blackex/bin/blackex)
 exists to prevent the auth.json ownership-mismatch bug where
-`docker exec <c> hermes login` would write /opt/data/auth.json as
+`docker exec <c> blackex login` would write /opt/data/auth.json as
 root:root mode 0600, leaving the supervised gateway (UID 10000) unable
 to read its own credentials and returning "Provider authentication
-failed: Hermes is not logged into Nous Portal" on every message.
+failed: Blackex is not logged into Nous Portal" on every message.
 
 These tests verify:
 
-1. ``docker exec <c> hermes …`` (defaulting to root) gets dropped to the
-   hermes user before the real binary runs.
-2. ``docker exec --user hermes <c> hermes …`` (already non-root) short-
+1. ``docker exec <c> blackex …`` (defaulting to root) gets dropped to the
+   blackex user before the real binary runs.
+2. ``docker exec --user blackex <c> blackex …`` (already non-root) short-
    circuits and doesn't try to drop again.
-3. Files written under $HERMES_HOME from a ``docker exec`` session land
-   as hermes:hermes — the actual user-visible invariant.
-4. The HERMES_DOCKER_EXEC_AS_ROOT opt-out lets diagnostic sessions keep
+3. Files written under $BLACKEX_HOME from a ``docker exec`` session land
+   as blackex:blackex — the actual user-visible invariant.
+4. The BLACKEX_DOCKER_EXEC_AS_ROOT opt-out lets diagnostic sessions keep
    running as root deliberately.
 
 The main CMD path through the shim is covered by
@@ -43,19 +43,19 @@ def _wait_for_cont_init(container: str) -> None:
 
     The earlier ``_wait_for_init`` only polled ``docker exec <c> true``,
     which succeeds almost immediately on s6-overlay — long before the
-    ``01-hermes-setup`` cont-init hook (docker/stage2-hook.sh) has
-    finished seeding + ``chown hermes:hermes`` config.yaml and running the
+    ``01-blackex-setup`` cont-init hook (docker/stage2-hook.sh) has
+    finished seeding + ``chown blackex:blackex`` config.yaml and running the
     Python config migration. A test that wipes config.yaml and then writes
     it as root would then race that boot-time chown: on native amd64
     stage2-hook wins in a blink and the test always passed, but under arm64
     QEMU emulation the slow Python migration was still in flight and
-    clobbered the root-written file's ownership back to hermes:hermes,
+    clobbered the root-written file's ownership back to blackex:blackex,
     failing ``test_shim_opt_out_keeps_root`` non-deterministically.
 
     The reliable "cont-init is done" signal is
-    ``$HERMES_HOME/logs/container-boot.log``: it is written by
-    ``02-reconcile-profiles`` (hermes_cli.container_boot), which s6 runs
-    *strictly after* ``01-hermes-setup`` in lexicographic order. The
+    ``$BLACKEX_HOME/logs/container-boot.log``: it is written by
+    ``02-reconcile-profiles`` (blackex_cli.container_boot), which s6 runs
+    *strictly after* ``01-blackex-setup`` in lexicographic order. The
     reconciler always logs at least one ``profile=default`` line even for a
     bare ``sleep infinity`` container, so once that marker appears every
     stage2-hook side effect (seed, chown, migrate) is guaranteed complete.
@@ -105,19 +105,19 @@ def sleep_container(built_image: str, container_name: str) -> Iterator[str]:
         )
 
 
-def test_shim_drops_root_to_hermes_uid(sleep_container: str) -> None:
+def test_shim_drops_root_to_blackex_uid(sleep_container: str) -> None:
     """docker exec defaults to root; the shim should drop to uid 10000.
 
-    We invoke `hermes` with a Python-style `-c` shim equivalent — there's no
-    pure-hermes "print my uid" command, so we use the venv's python directly
+    We invoke `blackex` with a Python-style `-c` shim equivalent — there's no
+    pure-blackex "print my uid" command, so we use the venv's python directly
     via the shim's PATH lookup: `python -c 'print(os.getuid())'` is resolved
     through the venv. But that bypasses the shim. Instead, we exploit the
-    fact that the venv's `hermes` is a console_scripts entry — under the
+    fact that the venv's `blackex` is a console_scripts entry — under the
     hood it's a tiny Python wrapper. We can't easily inject "print my uid"
-    into it without forking subcommands. Simplest approach: have `hermes`
+    into it without forking subcommands. Simplest approach: have `blackex`
     do anything that writes to disk, then check the file's owner.
 
-    Use `hermes config set` which writes config.yaml under HERMES_HOME.
+    Use `blackex config set` which writes config.yaml under BLACKEX_HOME.
     The resulting file ownership tells us what UID the shim ended up at.
     """
     # Wipe any prior state.
@@ -130,13 +130,13 @@ def test_shim_drops_root_to_hermes_uid(sleep_container: str) -> None:
     # Default docker exec (root) — should be dropped by the shim.
     r = subprocess.run(
         ["docker", "exec", sleep_container,
-         "hermes", "config", "set", "_test.shim_marker", "1"],
+         "blackex", "config", "set", "_test.shim_marker", "1"],
         capture_output=True, text=True, timeout=30,
         check=False,
     )
     assert r.returncode == 0, f"config set failed: stdout={r.stdout!r} stderr={r.stderr!r}"
 
-    # The written file must be owned by hermes, not root.
+    # The written file must be owned by blackex, not root.
     r = subprocess.run(
         ["docker", "exec", sleep_container,
          "stat", "-c", "%U:%G", "/opt/data/config.yaml"],
@@ -144,7 +144,7 @@ def test_shim_drops_root_to_hermes_uid(sleep_container: str) -> None:
         check=False,
     )
     assert r.returncode == 0, f"stat failed: {r.stderr}"
-    assert r.stdout.strip() == "hermes:hermes", (
-        f"config.yaml owned by {r.stdout.strip()!r}, expected hermes:hermes. "
-        "The shim did not drop privileges before invoking hermes."
+    assert r.stdout.strip() == "blackex:blackex", (
+        f"config.yaml owned by {r.stdout.strip()!r}, expected blackex:blackex. "
+        "The shim did not drop privileges before invoking blackex."
     )

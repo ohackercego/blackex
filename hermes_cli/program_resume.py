@@ -1,8 +1,8 @@
 """OSC 7577 Program Resume reporting for the interactive CLI surfaces.
 
-``terminal_notify`` encodes the sequences. This module decides which command brings Hermes back and
+``terminal_notify`` encodes the sequences. This module decides which command brings Blackex back and
 keeps one pane's record in step with it: report when the command changes, clear when the user ends
-Hermes, keep the record when the terminal goes away.
+Blackex, keep the record when the terminal goes away.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 from contextlib import suppress
 from functools import lru_cache
 
-from hermes_cli.terminal_notify import (
+from blackex_cli.terminal_notify import (
     _is_valid_osc7577_argv0,
     osc7577_token,
     program_resume_clear_sequence,
@@ -28,32 +28,32 @@ _ENCODE_ERRORS = (TypeError, ValueError, UnicodeError)
 
 def _entrypoint() -> list[str]:
     """The command that runs this install: the launcher this process came from, else this install's
-    own command for ``python -m`` and source runs (``resolve_hermes_bin`` would otherwise fall back to
-    whichever ``hermes`` is on PATH), which needs no PYTHONPATH from the old shell."""
+    own command for ``python -m`` and source runs (``resolve_blackex_bin`` would otherwise fall back to
+    whichever ``blackex`` is on PATH), which needs no PYTHONPATH from the old shell."""
     if not sys.argv[0].lower().endswith((".py", ".pyc")):
-        from hermes_cli.relaunch import resolve_hermes_bin
+        from blackex_cli.relaunch import resolve_blackex_bin
 
-        bin_path = resolve_hermes_bin()
+        bin_path = resolve_blackex_bin()
         if bin_path and _is_valid_osc7577_argv0(bin_path):
             return [bin_path]
-    from hermes_cli.chat_launch import hermes_command
+    from blackex_cli.chat_launch import blackex_command
 
-    return hermes_command()
+    return blackex_command()
 
 
 def _profile_args() -> list[str] | None:
     """``-p NAME`` for this process's home, default included: the resumed command starts in a fresh
-    environment, where a sticky profile or HERMES_HOME may differ. None for a home no ``-p`` value
-    names there: a HERMES_HOME outside the profiles root, or a custom root (Docker's /opt/data, a
-    HERMES_DATA_DIR_SUFFIX build), whose ``-p default`` means ``~/.hermes`` in a fresh environment."""
+    environment, where a sticky profile or BLACKEX_HOME may differ. None for a home no ``-p`` value
+    names there: a BLACKEX_HOME outside the profiles root, or a custom root (Docker's /opt/data, a
+    BLACKEX_DATA_DIR_SUFFIX build), whose ``-p default`` means ``~/.blackex`` in a fresh environment."""
     import os
 
-    from hermes_cli.profiles import get_active_profile_name, profile_matches_home
-    from hermes_constants import get_default_hermes_root, hermes_root_for_environment
+    from blackex_cli.profiles import get_active_profile_name, profile_matches_home
+    from blackex_constants import get_default_blackex_root, blackex_root_for_environment
 
-    root_vars = {"HERMES_HOME", "HERMES_DATA_DIR_SUFFIX"}  # the resumed command carries neither
-    fresh_root = hermes_root_for_environment({k: v for k, v in os.environ.items() if k.upper() not in root_vars})
-    if fresh_root is None or fresh_root.resolve() != get_default_hermes_root().resolve():
+    root_vars = {"BLACKEX_HOME", "BLACKEX_DATA_DIR_SUFFIX"}  # the resumed command carries neither
+    fresh_root = blackex_root_for_environment({k: v for k, v in os.environ.items() if k.upper() not in root_vars})
+    if fresh_root is None or fresh_root.resolve() != get_default_blackex_root().resolve():
         return None
     name = get_active_profile_name()
     return ["-p", name] if profile_matches_home(name) else None
@@ -66,7 +66,7 @@ def bypass_flags(args=None) -> tuple[str, ...]:
     """The config-bypass flag this launch runs under: from *args* or the env opt-ins. The TUI and
     classic launches set the env at startup; a gateway chat bypass launch does not (it passes *args*).
     Safe mode implies the other."""
-    from hermes_cli.gateway_chat import env_launch_flags
+    from blackex_cli.gateway_chat import env_launch_flags
 
     launch = {**env_launch_flags(), **{name: True for name in ("safe_mode", "ignore_user_config")
                                         if getattr(args, name, False)}}
@@ -87,15 +87,15 @@ def _cached_prefix(surface: str, flags: tuple[str, ...], home: str) -> tuple[str
 
 
 def resume_argv_prefix(surface: str = "cli", *flags: str) -> tuple[str, ...] | None:
-    """``hermes -p NAME --cli|--tui [flags] [bypass flag]``, resolved once per home; None when no command
+    """``blackex -p NAME --cli|--tui [flags] [bypass flag]``, resolved once per home; None when no command
     can bring this session back (report nothing)."""
     import os
 
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    if os.environ.get("HERMES_TUI_GATEWAY_URL", "").strip():
+    if os.environ.get("BLACKEX_TUI_GATEWAY_URL", "").strip():
         return None  # attached to a named gateway: a fresh launch would open this machine's store instead
-    return _cached_prefix(surface, flags, str(get_hermes_home()))
+    return _cached_prefix(surface, flags, str(get_blackex_home()))
 
 
 def resume_argv(session_id: str | None, surface: str = "cli", *flags: str) -> tuple[str, ...] | None:
@@ -127,7 +127,7 @@ class ProgramResumeReporter:
 
     ``sync`` reports the command when it changed; no command (None) or one that cannot be encoded
     sends a clear for a reported record so it is not resumed in its place (best effort: a failed write
-    is dropped). ``clear`` is for the user ending Hermes; ``keep`` closes
+    is dropped). ``clear`` is for the user ending Blackex; ``keep`` closes
     the reporter without clearing (signal, terminal loss, relaunch handoff). A lock orders the writes: a SIGCONT
     re-report runs on its own thread and must not land after the user's clear.
     """

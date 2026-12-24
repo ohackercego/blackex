@@ -19,7 +19,7 @@ from typing import Any
 from terminal_backends.workspace_paths import _terminal_env_type_for_task
 from agent import file_safety
 from agent.memory_provider import ctx_bound
-from hermes_constants import CONNECTOR_DOWNLOADS_SUBDIR, get_hermes_home, mkdir_under_hermes_home
+from blackex_constants import CONNECTOR_DOWNLOADS_SUBDIR, get_blackex_home, mkdir_under_blackex_home
 from tools.connectors.gateway import wire
 from tools.connectors.gateway.client import ConnectorClient
 from tools.connectors.gateway.errors import ToolGatewayError
@@ -38,7 +38,7 @@ class Destination:
 
 
 def _automatic_folder() -> Path:
-    folder = mkdir_under_hermes_home(get_hermes_home() / CONNECTOR_DOWNLOADS_SUBDIR)
+    folder = mkdir_under_blackex_home(get_blackex_home() / CONNECTOR_DOWNLOADS_SUBDIR)
     cutoff = time.time() - 7 * 86400
     with os.scandir(folder) as entries:
         for entry in entries:
@@ -234,7 +234,7 @@ def _replace(value: Any, saved: list[dict]) -> Any:
         return [_replace(child, saved) for child in value]
     if not isinstance(value, dict):
         return value
-    index = value.get("hermes_file")
+    index = value.get("blackex_file")
     if len(value) == 1 and type(index) is int and 0 <= index < len(saved):
         return saved[index]
     return {k: _replace(child, saved) for k, child in value.items()}

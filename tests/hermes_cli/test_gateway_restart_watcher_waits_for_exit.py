@@ -1,4 +1,4 @@
-"""``hermes update`` leaves a busy manual gateway running with its restart pending, after arming the
+"""``blackex update`` leaves a busy manual gateway running with its restart pending, after arming the
 detached restart watcher. The watcher used to respawn ``gateway run --replace`` at its 120 s
 deadline, and ``--replace`` SIGTERMs/SIGKILLs the still-busy gateway: the live work the update had
 just declined to stop was killed anyway. On POSIX the watcher now waits for the old PID to exit.
@@ -12,8 +12,8 @@ import time
 
 import pytest
 
-from hermes_cli import gateway
-from hermes_cli.gateway_restart_watcher import watcher_source
+from blackex_cli import gateway
+from blackex_cli.gateway_restart_watcher import watcher_source
 from tests.waiting import wait_until
 
 
@@ -24,13 +24,13 @@ def test_watcher_relaunches_after_checkout_moves_to_older_revision(tmp_path, has
         old.wait(timeout=10)
     source = watcher_source(old.pid, respawn_cwd=str(tmp_path), respawn_env_overlay={},
                             timeout_s=30, project_root=str(tmp_path))
-    package = tmp_path / "hermes_cli"
+    package = tmp_path / "blackex_cli"
     package.mkdir()
     (package / "__init__.py").touch()
     if has_pid_probe:
         # The checkout immediately before the start-time reader was added.
         (package / "_subprocess_compat.py").write_text(
-            "_WINDOWS_GATEWAY_BREAKAWAY_ENV = '_HERMES_GATEWAY_BREAKAWAY'\n"
+            "_WINDOWS_GATEWAY_BREAKAWAY_ENV = '_BLACKEX_GATEWAY_BREAKAWAY'\n"
             "def windows_detach_flags(): return 0\n"
             "def windows_detach_flags_without_breakaway(): return 0\n"
             "def pid_exists_stdlib(pid): return False\n"
@@ -54,7 +54,7 @@ def test_watcher_never_respawns_while_the_old_gateway_is_still_running(tmp_path,
     release, exited, marker = tmp_path / "release", tmp_path / "old-exited", tmp_path / "respawned"
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     # The busy gateway: runs until released, and records its own exit.
     old = subprocess.Popen([sys.executable, "-c", (
         "import os, time\n"
@@ -94,11 +94,11 @@ def test_watcher_judges_the_old_gateway_by_pid_and_start_time(tmp_path, monkeypa
     own (pid, start time) keeps it waiting. A reused PID is simulated by arming the watcher with a
     start time the live process does not have."""
     from gateway import status as gateway_status
-    from hermes_cli import gateway_restart_watcher
+    from blackex_cli import gateway_restart_watcher
 
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     old = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
     real_start = gateway_status.get_process_start_time(old.pid)
     spawned = []

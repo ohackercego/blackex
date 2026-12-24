@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { $favoriteModels, favoriteModelKey, isModelFavorite, toggleFavoriteModel } from './favorite-models'
 
-const STORAGE_KEY = 'hermes.desktop.favorite-models'
+const STORAGE_KEY = 'blackex.desktop.favorite-models'
 
 beforeEach(() => {
   window.localStorage.clear()

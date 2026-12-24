@@ -18,11 +18,11 @@ def _recording_interpreter(path, witness):
 
 
 def _commit_an_environment(root):
-    """A dependency environment committed for this install under the Hermes root *root*, as PM
+    """A dependency environment committed for this install under the Blackex root *root*, as PM
     records one after a sync."""
     from pathlib import Path
 
-    from hermes_cli._startup_fast import project_root_str
+    from blackex_cli._startup_fast import project_root_str
     from pm.environments import install_key
     state = root / "installs" / install_key(Path(project_root_str()))
     generation = state / "environments" / "g1"
@@ -36,7 +36,7 @@ def _commit_an_environment(root):
 @pytest.mark.platforms("linux")
 @pytest.mark.spawns_gateway_lookalike  # stub interpreters record their path then exit; reaped below
 def test_unmanaged_daemon_boots_on_the_committed_python(tmp_path, monkeypatch):
-    from hermes_cli import gateway_runtime_start as start
+    from blackex_cli import gateway_runtime_start as start
     store = tmp_path / "store"
     store.mkdir()
     (store / "facts.json").write_text(json.dumps({"packages": {"python": {"entry": "py"}}}), encoding="utf-8")
@@ -44,7 +44,7 @@ def test_unmanaged_daemon_boots_on_the_committed_python(tmp_path, monkeypatch):
     _recording_interpreter(store / "py" / "bin" / "python3", witness)
     client = tmp_path / "client-python"
     _recording_interpreter(client, witness)
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(store))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(store))
     monkeypatch.setattr(sys, "executable", str(client))
     home = tmp_path / "home"
     home.mkdir(mode=0o700)
@@ -64,10 +64,10 @@ def test_unmanaged_daemon_boots_on_the_committed_python(tmp_path, monkeypatch):
 @pytest.mark.spawns_gateway_lookalike  # stub interpreters record their path then exit; reaped below
 def test_an_install_with_nothing_committed_keeps_the_clients_interpreter(tmp_path, monkeypatch):
     """A checkout that runs on its own environment, on a computer whose tool store records a Python
-    (an installed Hermes beside it, or ``HERMES_RUNTIME_DIR``): nothing is committed for this install,
+    (an installed Blackex beside it, or ``BLACKEX_RUNTIME_DIR``): nothing is committed for this install,
     so the bare store Python would exit with nothing to import. The client's interpreter carries the
     packages."""
-    from hermes_cli import gateway_runtime_start as start
+    from blackex_cli import gateway_runtime_start as start
     store = tmp_path / "store"
     store.mkdir()
     (store / "facts.json").write_text(json.dumps({"packages": {"python": {"entry": "py"}}}), encoding="utf-8")
@@ -75,7 +75,7 @@ def test_an_install_with_nothing_committed_keeps_the_clients_interpreter(tmp_pat
     _recording_interpreter(store / "py" / "bin" / "python3", witness)
     client = tmp_path / "checkout-venv" / "bin" / "python"
     _recording_interpreter(client, witness)
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(store))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(store))
     monkeypatch.setattr(sys, "executable", str(client))
     home = tmp_path / "home"
     home.mkdir(mode=0o700)
@@ -95,9 +95,9 @@ def test_an_install_with_nothing_committed_keeps_the_clients_interpreter(tmp_pat
 def test_the_daemons_home_decides_not_the_clients(tmp_path, monkeypatch):
     """The daemon selects its environment under the root of the home it is started for. An
     environment committed under the client's own root is not one the daemon will find there."""
-    from hermes_constants import get_default_hermes_root
+    from blackex_constants import get_default_blackex_root
 
-    from hermes_cli import gateway_runtime_start as start
+    from blackex_cli import gateway_runtime_start as start
     store = tmp_path / "store"
     store.mkdir()
     (store / "facts.json").write_text(json.dumps({"packages": {"python": {"entry": "py"}}}), encoding="utf-8")
@@ -105,9 +105,9 @@ def test_the_daemons_home_decides_not_the_clients(tmp_path, monkeypatch):
     _recording_interpreter(store / "py" / "bin" / "python3", witness)
     client = tmp_path / "checkout-venv" / "bin" / "python"
     _recording_interpreter(client, witness)
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(store))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(store))
     monkeypatch.setattr(sys, "executable", str(client))
-    _commit_an_environment(get_default_hermes_root())
+    _commit_an_environment(get_default_blackex_root())
     home = tmp_path / "another-root"
     home.mkdir(mode=0o700)
 
@@ -124,9 +124,9 @@ def test_the_daemons_home_decides_not_the_clients(tmp_path, monkeypatch):
 @pytest.mark.platforms("linux")
 @pytest.mark.spawns_gateway_lookalike  # stub interpreters record their path then exit; reaped below
 def test_named_install_state_keeps_the_launchers_prepared_python(tmp_path, monkeypatch):
-    """A launcher that named an install state runs Hermes on an interpreter it prepared; under that
+    """A launcher that named an install state runs Blackex on an interpreter it prepared; under that
     state bootstrap selects no recorded environment, so the bare store Python could not start."""
-    from hermes_cli import gateway_runtime_start as start
+    from blackex_cli import gateway_runtime_start as start
     store = tmp_path / "store"
     store.mkdir()
     (store / "facts.json").write_text(json.dumps({"packages": {"python": {"entry": "py"}}}), encoding="utf-8")
@@ -134,8 +134,8 @@ def test_named_install_state_keeps_the_launchers_prepared_python(tmp_path, monke
     _recording_interpreter(store / "py" / "bin" / "python3", witness)
     prepared = tmp_path / "prepared" / "bin" / "python"
     _recording_interpreter(prepared, witness)
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(store))
-    monkeypatch.setenv("HERMES_INSTALL_STATE_DIR", str(tmp_path / "named-state"))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(store))
+    monkeypatch.setenv("BLACKEX_INSTALL_STATE_DIR", str(tmp_path / "named-state"))
     monkeypatch.setattr(sys, "executable", str(prepared))
     home = tmp_path / "home"
     home.mkdir(mode=0o700)
@@ -158,8 +158,8 @@ def test_unreadable_record_keeps_the_store_python(tmp_path, monkeypatch):
     reports the damage with its repair remedy."""
     from pathlib import Path
 
-    from hermes_cli import gateway_runtime_start as start
-    from hermes_cli._startup_fast import project_root_str
+    from blackex_cli import gateway_runtime_start as start
+    from blackex_cli._startup_fast import project_root_str
     from pm.environments import install_key
 
     store = tmp_path / "store"
@@ -169,7 +169,7 @@ def test_unreadable_record_keeps_the_store_python(tmp_path, monkeypatch):
     _recording_interpreter(store / "py" / "bin" / "python3", witness)
     client = tmp_path / "checkout-venv" / "bin" / "python"
     _recording_interpreter(client, witness)
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(store))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(store))
     monkeypatch.setattr(sys, "executable", str(client))
     home = tmp_path / "home"
     state = home / "installs" / install_key(Path(project_root_str()))
@@ -191,7 +191,7 @@ def test_unreadable_record_keeps_the_store_python(tmp_path, monkeypatch):
 def test_profile_home_uses_its_root_committed_environment(tmp_path, monkeypatch):
     """A named profile home (<root>/profiles/<name>) selects the environment committed under its
     owning root, so its daemon runs on the store's Python."""
-    from hermes_cli import gateway_runtime_start as start
+    from blackex_cli import gateway_runtime_start as start
 
     store = tmp_path / "store"
     store.mkdir()
@@ -200,7 +200,7 @@ def test_profile_home_uses_its_root_committed_environment(tmp_path, monkeypatch)
     _recording_interpreter(store / "py" / "bin" / "python3", witness)
     client = tmp_path / "checkout-venv" / "bin" / "python"
     _recording_interpreter(client, witness)
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(store))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(store))
     monkeypatch.setattr(sys, "executable", str(client))
     root_home = tmp_path / "root"
     _commit_an_environment(root_home)
@@ -228,7 +228,7 @@ def test_committed_venv_under_falls_back_to_payload_venv(tmp_path):
     repo.mkdir(parents=True)
     venv.mkdir(parents=True)
     (payload / "manifest.json").write_text(
-        json.dumps({"repo": "repo", "venv": "venv", "store": "store", "runtime": {"commands": {"hermes": "bin/hermes"}}}),
+        json.dumps({"repo": "repo", "venv": "venv", "store": "store", "runtime": {"commands": {"blackex": "bin/blackex"}}}),
         encoding="utf-8",
     )
     home = tmp_path / "home"

@@ -1,15 +1,15 @@
-"""Home scoping for ``hermes update``'s fleet restart (#93349).
+"""Home scoping for ``blackex update``'s fleet restart (#93349).
 
-The restart phase enumerates ``hermes-gateway*``/``hermes-serve*`` units, ``ai.hermes.gateway*``
+The restart phase enumerates ``blackex-gateway*``/``blackex-serve*`` units, ``ai.blackex.gateway*``
 LaunchAgents and every ``gateway run`` process on the host. Those are HOST-wide namespaces: a
-second Hermes install (another ``HERMES_HOME`` root under the same account, its own checkout and
+second Blackex install (another ``BLACKEX_HOME`` root under the same account, its own checkout and
 venv) shares them, and the update used to restart that install's gateway too — including the
-account's real ``hermes-gateway.service`` when a scratch home ran ``hermes update``.
+account's real ``blackex-gateway.service`` when a scratch home ran ``blackex update``.
 
 The fleet an update owns is the set of homes its plan inventories: the updating root plus every
 ``<root>/profiles/<name>``. Ownership is judged from what a runtime actually runs on — the live
-process environment (``HERMES_HOME``/``HOME``, via ``_hermes_home_for_pid``), the unit's declared
-``Environment=`` or the plist's pinned ``HERMES_HOME`` — never from a unit label or an argv
+process environment (``BLACKEX_HOME``/``HOME``, via ``_blackex_home_for_pid``), the unit's declared
+``Environment=`` or the plist's pinned ``BLACKEX_HOME`` — never from a unit label or an argv
 substring. Unknown ownership is left alone: a restart we cannot prove is ours is somebody else's
 outage.
 
@@ -38,15 +38,15 @@ def _resolved(path) -> Path | None:
 def update_scope_homes() -> set[Path]:
     """Resolved homes the running update owns: the invoking home, the install root and its profiles.
 
-    A home NESTED inside an inventoried home (a scratch ``HERMES_HOME`` under ``~/.hermes/cache``
+    A home NESTED inside an inventoried home (a scratch ``BLACKEX_HOME`` under ``~/.blackex/cache``
     resolves the account's root) is not that install: it owns only itself."""
     invoking: Path | None = None
     with suppress(Exception):
-        from hermes_constants import get_hermes_home
-        invoking = _resolved(get_hermes_home())
+        from blackex_constants import get_blackex_home
+        invoking = _resolved(get_blackex_home())
     inventory: set[Path] = set()
     with suppress(Exception):
-        from hermes_cli.update_receipt import _profile_homes
+        from blackex_cli.update_receipt import _profile_homes
         inventory = {resolved for _profile, home in _profile_homes() if (resolved := _resolved(home)) is not None}
     if invoking is None:
         return inventory
@@ -70,10 +70,10 @@ def _ledger_gateway_home(pid: int) -> str | None:
     only for an exact live ``(pid, create_time)`` match. Proof for a gateway whose environment is
     unreadable (elevated, or another account's service) while its create time still is."""
     with suppress(Exception):
-        from hermes_cli.process_identity import ledger_entries
+        from blackex_cli.process_identity import ledger_entries
         for entry in ledger_entries(verified_only=True):
             if entry.get("pid") == pid and entry.get("purpose") == "gateway":
-                return entry.get("hermes_home") or None
+                return entry.get("blackex_home") or None
     return None
 
 
@@ -81,9 +81,9 @@ def gateway_pid_home(pid: int) -> str | None:
     """The home gateway *pid* runs on: its live environment, else the exact-birth ledger witness;
     ``None`` when neither proves one. Discovery, the Windows pause record and its readiness check
     share it, so the home discovery proved is the home the restart debt keeps."""
-    from hermes_cli.dashboard_procs import _hermes_home_for_pid
+    from blackex_cli.dashboard_procs import _blackex_home_for_pid
     try:
-        home = _hermes_home_for_pid(pid)
+        home = _blackex_home_for_pid(pid)
     except Exception:  # health: allow BLE001 -- tri-state resolver: any environment-read failure is "unknown" and the ledger witness decides
         home = None
     return home or _ledger_gateway_home(pid)
@@ -110,23 +110,23 @@ def partition_gateway_pids_by_scope(pids, scope: set[Path] | None = None) -> tup
             home = None
             if verdict is False:
                 with suppress(Exception):
-                    from hermes_cli.dashboard_procs import _hermes_home_for_pid
-                    home = _hermes_home_for_pid(pid)
+                    from blackex_cli.dashboard_procs import _blackex_home_for_pid
+                    home = _blackex_home_for_pid(pid)
             foreign.append((pid, home))
     return owned, foreign
 
 
-def systemd_unit_hermes_home(scope_cmd: list, svc_name: str) -> str | None:
+def systemd_unit_blackex_home(scope_cmd: list, svc_name: str) -> str | None:
     """Home the systemd unit *svc_name* runs on: its live MainPID's environment first, then the
-    unit's declared ``Environment=HERMES_HOME``; for a user-scope unit that declares none, the
+    unit's declared ``Environment=BLACKEX_HOME``; for a user-scope unit that declares none, the
     user's own default home. ``None`` when nothing readable names a home."""
-    from hermes_cli.update_cmd_fleet import _systemctl, _unit_main_pid
+    from blackex_cli.update_cmd_fleet import _systemctl, _unit_main_pid
 
     pid = _unit_main_pid(scope_cmd, svc_name)
     if pid > 0:
         with suppress(Exception):
-            from hermes_cli.dashboard_procs import _hermes_home_for_pid
-            if (home := _hermes_home_for_pid(pid)) is not None:
+            from blackex_cli.dashboard_procs import _blackex_home_for_pid
+            if (home := _blackex_home_for_pid(pid)) is not None:
                 return home
     try:
         shown = _systemctl(list(scope_cmd) + ["show", svc_name, "--property=Environment", "--value"], timeout=10)
@@ -141,34 +141,34 @@ def systemd_unit_hermes_home(scope_cmd: list, svc_name: str) -> str | None:
         tokens = env_line.split()
     for token in tokens:
         key, sep, value = token.partition("=")
-        if sep and key == "HERMES_HOME" and value.strip():
+        if sep and key == "BLACKEX_HOME" and value.strip():
             return value.strip()
     if "--user" in scope_cmd:
-        return str(Path.home() / ".hermes")
+        return str(Path.home() / ".blackex")
     return None
 
 
 def systemd_unit_in_update_scope(scope_cmd: list, svc_name: str, scope: set[Path] | None = None) -> bool | None:
     """Does unit *svc_name* belong to this update? ``None`` = ownership unreadable (leave it alone)."""
-    home = systemd_unit_hermes_home(scope_cmd, svc_name)
+    home = systemd_unit_blackex_home(scope_cmd, svc_name)
     if home is None:
         return None
     return home_in_update_scope(home, scope)
 
 
 def launchd_label_foreign_home(label: str, scope: set[Path] | None = None) -> str | None:
-    """The HERMES_HOME a derived launchd label's installed plist pins when that home is NOT one of
+    """The BLACKEX_HOME a derived launchd label's installed plist pins when that home is NOT one of
     this update's — labels are account-global, so root B's default profile derives the same bare
-    ``ai.hermes.gateway`` root A installed. ``None`` = ours, or no/unreadable plist (the locate step
+    ``ai.blackex.gateway`` root A installed. ``None`` = ours, or no/unreadable plist (the locate step
     decides whether a job exists; only a proven foreign home is refused)."""
     import plistlib
     with suppress(Exception):
-        from hermes_cli.gateway import get_launchd_plist_path
+        from blackex_cli.gateway import get_launchd_plist_path
         plist_path = get_launchd_plist_path().with_name(f"{label}.plist")
         if not plist_path.exists():
             return None
         data = plistlib.loads(plist_path.read_bytes())
-        pinned = str(data["EnvironmentVariables"]["HERMES_HOME"])
+        pinned = str(data["EnvironmentVariables"]["BLACKEX_HOME"])
         return None if home_in_update_scope(pinned, scope) else pinned
     return None
 
@@ -179,9 +179,9 @@ _EMBEDDED_PATH = re.compile(r"""'(/[^']+)'|"(/[^"]+)"|(/[^\s'"]+)""")
 
 
 def _checkouts_named(strings) -> set[Path]:
-    """Every Hermes checkout an argv names: as an argument, or as a path inside one (the
+    """Every Blackex checkout an argv names: as an argument, or as a path inside one (the
     ``python -I -c "...sys.path.insert(0, '<root>')..."`` launcher form)."""
-    from hermes_cli.update_receipt import _code_root_for_path
+    from blackex_cli.update_receipt import _code_root_for_path
     roots: set[Path] = set()
     for raw in strings:
         embedded = (next(group for group in match if group) for match in _EMBEDDED_PATH.findall(str(raw)))
@@ -204,7 +204,7 @@ def _source_checkouts(argv, interpreter=()) -> set[Path]:
 
 def _foreign_of(roots: set[Path]) -> str | None:
     """A checkout from *roots* when none of them is the one running this update, else None."""
-    from hermes_cli.update_receipt import _updater_code_root
+    from blackex_cli.update_receipt import _updater_code_root
     mine = _updater_code_root()
     if mine is None or not roots or mine in roots:
         return None
@@ -259,7 +259,7 @@ def definition_foreign_checkout(path) -> str | None:
 
 def systemd_unit_foreign_checkout(scope_cmd: list, svc_name: str) -> str | None:
     """The other checkout unit *svc_name* runs (its MainPID) or would start (its unit file)."""
-    from hermes_cli.update_cmd_fleet import _systemctl, _unit_main_pid
+    from blackex_cli.update_cmd_fleet import _systemctl, _unit_main_pid
 
     pid = _unit_main_pid(scope_cmd, svc_name)
     if pid > 0 and (foreign := gateway_pid_foreign_checkout(pid)) is not None:
@@ -279,7 +279,7 @@ def launchd_label_skip_notice(label: str, scope: set[Path] | None = None) -> str
     if (home := launchd_label_foreign_home(label, scope)) is not None:
         return describe_skipped_runtime("launchd job", label, home)
     with suppress(Exception):
-        from hermes_cli.gateway import get_launchd_plist_path
+        from blackex_cli.gateway import get_launchd_plist_path
         if (checkout := definition_foreign_checkout(get_launchd_plist_path().with_name(f"{label}.plist"))) is not None:
             return describe_skipped_runtime("launchd job", label, None, checkout=checkout)
     return None
@@ -289,10 +289,10 @@ def describe_skipped_runtime(kind: str, name: str, home: str | None, *, checkout
     """One notice line for a runtime the update leaves alone (foreign home or checkout, or
     unreadable ownership)."""
     if checkout is not None:
-        return f"  ↷ {name}: {kind} of another Hermes checkout ({checkout}) — left alone (not restarted)"
+        return f"  ↷ {name}: {kind} of another Blackex checkout ({checkout}) — left alone (not restarted)"
     if home is None:
-        return f"  ↷ {name}: {kind} whose Hermes home could not be read — left alone (not restarted)"
-    return f"  ↷ {name}: {kind} of another Hermes home ({home}) — left alone (not restarted)"
+        return f"  ↷ {name}: {kind} whose Blackex home could not be read — left alone (not restarted)"
+    return f"  ↷ {name}: {kind} of another Blackex home ({home}) — left alone (not restarted)"
 
 
 def announce_skipped_runtime(kind: str, name: str, home: str | None, *, checkout: str | None = None) -> None:
@@ -302,7 +302,7 @@ def announce_skipped_runtime(kind: str, name: str, home: str | None, *, checkout
     and the restart phase runs in a fresh completion process, so only the run's receipt (handed to
     that process) knows what the pause already announced. No open receipt: every call prints.
     """
-    from hermes_cli import update_receipt
+    from blackex_cli import update_receipt
     entry = [kind, name, checkout or home]
     current = update_receipt._current.get()
     announced = list((current.data if current is not None else {}).get("runtimes_left_alone") or [])

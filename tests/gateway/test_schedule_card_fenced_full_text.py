@@ -34,7 +34,7 @@ def _chat(platform, *, fail_after=None):
 
         def buttons():
             actions = [b for b in posts[-1].get("blocks") or () if b["type"] == "actions"]
-            return [e["action_id"].removeprefix("hermes_") for e in actions[0]["elements"]]
+            return [e["action_id"].removeprefix("blackex_") for e in actions[0]["elements"]]
         return adapter, "C1", lambda: [p["text"] for p in posts if not any(
             b["type"] == "actions" for b in p.get("blocks") or ())], buttons
     adapter, posts = _whatsapp(), []

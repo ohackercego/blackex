@@ -320,9 +320,9 @@ def test_aborted_compaction_keeps_a_concurrent_tool_reload(monkeypatch, tmp_path
     from agent import delegation_backends
     from agent.conversation_compression import compress_context
     from agent.tool_snapshot import agent_tool_names, persist_agent_tool_names, refresh_agent_mcp_tools
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    (get_hermes_home() / "config.yaml").write_text('tools: {tool_search: {enabled: "off"}}\n', encoding="utf-8")
+    (get_blackex_home() / "config.yaml").write_text('tools: {tool_search: {enabled: "off"}}\n', encoding="utf-8")
     with _session_db(str(tmp_path / "state")) as db:
         sid = "20261222_reload_race"
         _seed(db, sid, n=0)

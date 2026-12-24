@@ -1,4 +1,4 @@
-"""``--detach`` for ``hermes gateway migrate --backends --apply / --restore``, and the record a refused
+"""``--detach`` for ``blackex gateway migrate --backends --apply / --restore``, and the record a refused
 detached run leaves for ``--status``.
 
 A detached run is started in the background (its own transient systemd unit, or a new session) and its
@@ -6,7 +6,7 @@ caller returns at once: the dashboard's button, Desktop, or a terminal inside th
 When that background run refuses to start (blocked, unsupported, nothing to restore, another run live),
 no manifest is written, so nothing would tell the caller why. It writes
 ``backend_migration/detached-refused.json`` instead, which ``--status`` reports as state ``failed`` with
-the reason. It is a separate file on purpose: ``backend_migration.json`` is what ``hermes update`` reads
+the reason. It is a separate file on purpose: ``backend_migration.json`` is what ``blackex update`` reads
 to keep a retired backend down (``backend_migration_marker``), and a refusal changed nothing.
 """
 
@@ -17,8 +17,8 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from hermes_cli.gateway_migrate_backends_host import profile_args
-from hermes_cli.gateway_migrate_backends_plan import hermes_command
+from blackex_cli.gateway_migrate_backends_host import profile_args
+from blackex_cli.gateway_migrate_backends_plan import blackex_command
 
 REFUSED_NAME = "detached-refused.json"
 #: The background run was started but never said whether it got the run lock: its outcome is unknown.
@@ -49,7 +49,7 @@ def detach(host, args, mode: str = "apply") -> int:
     not be started outside this process's unit (nothing changed), 7 when it was started but never
     answered in time (outcome unknown: ``--status`` tells). JSON ``outcome``: ``started``, ``busy``,
     ``refused`` or ``unconfirmed``."""
-    from hermes_cli import gateway_migrate_backends_lock as run_lock
+    from blackex_cli import gateway_migrate_backends_lock as run_lock
     log = log_path(host.home)
     token = run_lock.new_ack_token()
     as_json = bool(getattr(args, "json", False))
@@ -66,7 +66,7 @@ def detach(host, args, mode: str = "apply") -> int:
         run_lock.print_busy(host.home, as_json=as_json, mode=mode)
         return 3
     what = "restore" if mode == "restore" else "migration"
-    status = f"{hermes_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --status"
+    status = f"{blackex_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --status"
     outcome = "started" if ack is not None else "unconfirmed"
     if as_json:
         print(json.dumps({"detached": True, "mode": mode, **where, "confirmed": ack is not None, "outcome": outcome,

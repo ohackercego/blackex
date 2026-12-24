@@ -1,5 +1,5 @@
-"""Config step 51 -> 52 (registered in ``hermes_cli.config_migrations.MIGRATIONS``): agent-browser and the
-built-in browser_* tools left Hermes, so ``browser.backend`` / ``browser.extension_control`` go and the
+"""Config step 51 -> 52 (registered in ``blackex_cli.config_migrations.MIGRATIONS``): agent-browser and the
+built-in browser_* tools left Blackex, so ``browser.backend`` / ``browser.extension_control`` go and the
 AGENT_BROWSER_* settings a home's .env gave agent-browser move to the ``browser.*`` keys the launcher reads."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 
-# AGENT_BROWSER_* (read by agent-browser, which left Hermes) -> the browser.* key Hermes reads now.
+# AGENT_BROWSER_* (read by agent-browser, which left Blackex) -> the browser.* key Blackex reads now.
 _AGENT_BROWSER_ENV_KEYS = (
     ("AGENT_BROWSER_EXECUTABLE_PATH", "executable_path"),
     ("AGENT_BROWSER_PROFILE", "user_data_dir"),
@@ -32,11 +32,11 @@ def _normalize_agent_browser_env(values: dict[str, str]) -> dict[str, str]:
 def _agent_browser_env(home) -> dict[str, str]:
     """AGENT_BROWSER_* as *home* set them: its dotenv layers, then the process env for the launch home
     only (a served profile's env is the launch profile's, not its own)."""
-    from hermes_cli.env_loader import resolve_home_dotenv
-    from hermes_constants import get_routing_process_hermes_home, hermes_home_key
+    from blackex_cli.env_loader import resolve_home_dotenv
+    from blackex_constants import get_routing_process_blackex_home, blackex_home_key
 
     dotenv = resolve_home_dotenv(home)
-    launch = hermes_home_key(home) == hermes_home_key(get_routing_process_hermes_home())
+    launch = blackex_home_key(home) == blackex_home_key(get_routing_process_blackex_home())
     merged = {
         name: (dotenv.get(name) or (os.environ.get(name) if launch else None) or "")
         for name, _key in _AGENT_BROWSER_ENV_KEYS
@@ -70,15 +70,15 @@ def _browser_value_from_env(key: str, value: str) -> Any:
     if key == "executable_path" and _inside_pm_store(value):
         return None
     if key == "user_data_dir" and not os.path.isabs(os.path.expanduser(value)):
-        # agent-browser inherited Hermes's cwd and resolved a relative profile there; browser.user_data_dir
-        # anchors relative paths at HERMES_HOME, so pin the directory the logins are in now.
+        # agent-browser inherited Blackex's cwd and resolved a relative profile there; browser.user_data_dir
+        # anchors relative paths at BLACKEX_HOME, so pin the directory the logins are in now.
         return os.path.abspath(os.path.expanduser(value))
     return value
 
 
 def _config_decided(key: str, current: Any) -> bool:
     """``browser.<key>`` already won over its AGENT_BROWSER_* var, as core resolved them: ``engine: auto``
-    deferred to AGENT_BROWSER_ENGINE and ``headed`` was config OR env, so those defaults (core's `hermes
+    deferred to AGENT_BROWSER_ENGINE and ``headed`` was config OR env, so those defaults (core's `blackex
     tools` Local Browser row wrote ``engine: auto``; old saves materialised both) do not block the move."""
     if key == "engine":
         return str(current or "").strip().lower() not in ("", "auto")
@@ -91,11 +91,11 @@ def _config_decided(key: str, current: Any) -> bool:
 # ``browser-use`` meant the built-in tools, on whatever browser the value named.
 _BACKEND_REASONS = {
     "browser-use": "browser_exec (Browser Use mode) is the only browser now",
-    "agent-browser": "agent-browser left Hermes; browser_exec is the browser now",
-    "camofox": "Camofox is now the camofox plugin (`hermes plugins install camofox`)",
-    "local": "browser_exec launches Hermes's packaged Chromium itself (browser.cloud_provider: local)",
+    "agent-browser": "agent-browser left Blackex; browser_exec is the browser now",
+    "camofox": "Camofox is now the camofox plugin (`blackex plugins install camofox`)",
+    "local": "browser_exec launches Blackex's packaged Chromium itself (browser.cloud_provider: local)",
     **dict.fromkeys(("browserbase", "firecrawl", "nous"),
-                    "a cloud browser is chosen with browser.cloud_provider (`hermes tools` → Browser Automation)"),
+                    "a cloud browser is chosen with browser.cloud_provider (`blackex tools` → Browser Automation)"),
 }
 
 
@@ -127,9 +127,9 @@ def move_agent_browser_env(
         browser[key] = new
         moved.append(f"{name} → browser.{key}")
         if key == "user_data_dir" and new != value:
-            # Resolved against this process's cwd, which need not be where Hermes ran before.
+            # Resolved against this process's cwd, which need not be where Blackex ran before.
             pinned.append(f"pinned browser.user_data_dir to {new}: {name}={value} was relative to the directory "
-                          f"Hermes ran in; check that the browser logins are there")
+                          f"Blackex ran in; check that the browser logins are there")
     return moved, pinned
 
 
@@ -137,12 +137,12 @@ def agent_browser_env_pending() -> bool:
     """The active home's config.yaml would still take AGENT_BROWSER_* settings from its .env (the v52 move)."""
     from pathlib import Path
 
-    from hermes_cli.config import read_raw_config
-    from hermes_constants import get_hermes_home
+    from blackex_cli.config import read_raw_config
+    from blackex_constants import get_blackex_home
 
     config = read_raw_config()
     browser = config.get("browser") if isinstance(config.get("browser"), dict) else {}
-    return bool(move_agent_browser_env(Path(get_hermes_home()), dict(browser))[0])
+    return bool(move_agent_browser_env(Path(get_blackex_home()), dict(browser))[0])
 
 
 def adopt_agent_browser_env(
@@ -163,14 +163,14 @@ def adopt_agent_browser_env(
         else:
             from pathlib import Path
 
-            from hermes_cli.left_core_migration import defer_startup_notice
+            from blackex_cli.left_core_migration import defer_startup_notice
             for note in formatted:
                 defer_startup_notice(note, home=Path(home))
     return moved
 
 
 def migrate_to_52(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
-    # 51 -> 52: agent-browser and the built-in browser_* tools left Hermes; browser_exec is the only
+    # 51 -> 52: agent-browser and the built-in browser_* tools left Blackex; browser_exec is the only
     # browser. `browser.backend` chose between the two, so it is dropped (an `off`, the opt-out of
     # browser_exec, gets a notice saying how to turn browsing off now). The AGENT_BROWSER_* settings
     # this home's .env gave agent-browser move to the browser.* keys the launcher reads, never over
@@ -180,9 +180,9 @@ def migrate_to_52(config: dict[str, Any], results: dict[str, Any], quiet: bool) 
     # browser-extension control lane dispatched to the removed tools, so its key goes too.
     from pathlib import Path
 
-    from hermes_cli.config_migrations import _PLAN_INPUTS, _keep, _print
-    from hermes_cli.left_core_migration import record_core_use
-    from hermes_constants import get_hermes_home
+    from blackex_cli.config_migrations import _PLAN_INPUTS, _keep, _print
+    from blackex_cli.left_core_migration import record_core_use
+    from blackex_constants import get_blackex_home
 
     plan_inputs = _PLAN_INPUTS.get()
     browser = config.get("browser")
@@ -194,9 +194,9 @@ def migrate_to_52(config: dict[str, Any], results: dict[str, Any], quiet: bool) 
         backend = browser.pop("backend")
         # YAML 1.1 reads an unquoted `off` as False; core treated that as off too.
         if backend is False or (isinstance(backend, str) and backend.strip().lower() == "off"):
-            # config_added is what `hermes update` re-surfaces on its quiet path, so the notice rides in it.
+            # config_added is what `blackex update` re-surfaces on its quiet path, so the notice rides in it.
             note = ("removed browser.backend: off — the built-in browser tools are gone and browser_exec is the "
-                    "browser now; to turn browsing off, disable the `browser` toolset in `hermes tools`")
+                    "browser now; to turn browsing off, disable the `browser` toolset in `blackex tools`")
             added.append(note)
             messages.append(f"  ✓ {note[0].upper()}{note[1:]}.")
             notices.append(f"{note[0].upper()}{note[1:]}.")
@@ -209,7 +209,7 @@ def migrate_to_52(config: dict[str, Any], results: dict[str, Any], quiet: bool) 
         moved, pinned = move_agent_browser_env(None, browser, env_values=dict(plan_inputs.agent_browser_env))
         used = False
     else:
-        home = Path(get_hermes_home())
+        home = Path(get_blackex_home())
         moved, pinned = move_agent_browser_env(home, browser)
         used = record_core_use(home, config, 52)
     for note in pinned:

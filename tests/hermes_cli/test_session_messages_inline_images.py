@@ -28,9 +28,9 @@ def client(tmp_path, monkeypatch):
     from tests.fixtures.storage_seed import seed_session
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     with open_persistence(profile_scope(home=home)) as store:
         seed_session(store, "img-chat", "desktop")
@@ -39,7 +39,7 @@ def client(tmp_path, monkeypatch):
             {"role": "assistant", "content": "a chart"},
         )])
 
-    from hermes_cli.web_routers.sessions import manage_router
+    from blackex_cli.web_routers.sessions import manage_router
 
     app = FastAPI()
     app.include_router(manage_router)

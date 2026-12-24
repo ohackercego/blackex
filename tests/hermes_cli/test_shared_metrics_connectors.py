@@ -8,15 +8,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import lifecycle
-from hermes_cli.observability import shared_metrics_contract as contract
-from hermes_cli.observability.shared_metrics import SharedMetricsStore
-from hermes_cli.observability.shared_metrics_connectors import tool_batch_fields
+from blackex_cli import lifecycle
+from blackex_cli.observability import shared_metrics_contract as contract
+from blackex_cli.observability.shared_metrics import SharedMetricsStore
+from blackex_cli.observability.shared_metrics_connectors import tool_batch_fields
 
-from tests.hermes_cli.test_relay_shared_metrics import _schema_validator
-from tests.hermes_cli import test_relay_shared_metrics_runtime as runtime_tests
+from tests.blackex_cli.test_relay_shared_metrics import _schema_validator
+from tests.blackex_cli import test_relay_shared_metrics_runtime as runtime_tests
 
-_RESOURCE = {"architecture": "x86_64", "hermes_version": "0.0.0", "install_method": "git", "os_family": "linux"}
+_RESOURCE = {"architecture": "x86_64", "blackex_version": "0.0.0", "install_method": "git", "os_family": "linux"}
 _ROUTE = {"model": "m", "provider": "openrouter"}
 @pytest.fixture
 def fake_relay(tmp_path, monkeypatch):
@@ -122,7 +122,7 @@ def test_a_connector_batch_counts_each_entry_once_and_not_the_wrapper(fake_relay
         ("connector", "connector", "failed", "connection_required"),
     ]
     [task_end] = [event[2]["output"] for event in fake_relay.events
-                  if event[0] == "scope.pop" and event[1][1] == "hermes.task_run"]
+                  if event[0] == "scope.pop" and event[1][1] == "blackex.task_run"]
     assert task_end["tool_call_count_bucket"] == "2"
 
 
@@ -151,7 +151,7 @@ def test_a_batch_the_executor_abandons_mid_entry_counts_that_entry_once(fake_rel
     [end] = [event[2] for event in fake_relay.events if event[0] == "tool.call_end"]
     assert (end["tool_name"], end["tool_category"], end["outcome"]) == ("connector", "connector", "timed_out")
     [task_end] = [event[2]["output"] for event in fake_relay.events
-                  if event[0] == "scope.pop" and event[1][1] == "hermes.task_run"]
+                  if event[0] == "scope.pop" and event[1][1] == "blackex.task_run"]
     assert task_end["tool_call_count_bucket"] == "1"
 
 
@@ -193,7 +193,7 @@ def test_a_plugin_approval_on_a_connector_entry_is_attributed_to_that_entry(fake
 
 
 def test_the_chain_survives_a_compression_rotation(fake_relay):
-    from hermes_cli.observability import relay_shared_metrics
+    from blackex_cli.observability import relay_shared_metrics
 
     lifecycle.invoke_hook("pre_llm_call", **_BASE)
     for n, (name, args) in enumerate([
@@ -218,7 +218,7 @@ def test_entries_report_their_own_post_even_under_the_executor_suppression(monke
     """The sequential executor suppresses the inner post_tool_call for the call it owns; connector
     entries are their own calls and must still report, or each entry's lifecycle never closes."""
     from tools import calls as call_path
-    from hermes_cli import lifecycle as lc
+    from blackex_cli import lifecycle as lc
     from tools.connectors.gateway import bridge, config
     from tools.registry import invalidate_check_fn_cache
 
@@ -247,7 +247,7 @@ def test_entries_report_their_own_post_even_under_the_executor_suppression(monke
 
 
 def test_a_package_with_each_new_row_validates_against_the_v4_schema(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     store = SharedMetricsStore()
     store.record_counter(contract.TOOL_SEARCH_METRIC,
                          {"hits_bucket": "3_to_5", "outcome": "hits", "scope": "both"}, _RESOURCE)

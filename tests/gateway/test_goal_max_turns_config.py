@@ -6,7 +6,7 @@ from gateway.config import GatewayConfig, Platform, PlatformConfig
 from gateway.platforms.event import MessageEvent, MessageType
 from gateway.run import GatewayRunner
 from gateway.session import SessionSource
-from hermes_cli.goals import manager as goals
+from blackex_cli.goals import manager as goals
 class _FakeSessionEntry:
     session_id = "sid-gateway-goal-config"
 
@@ -57,7 +57,7 @@ async def test_goal_command_slow_db_init_still_persists(tmp_path, monkeypatch):
     window, so the window-only path would drop the write — this test
     discriminates the off-loop warm-up from mere window-widening without
     multi-second sleeps. Loop-freeze bounds are covered separately in
-    tests/hermes_cli/test_goals_db_bootstrap_off_loop.py; no wall-clock
+    tests/blackex_cli/test_goals_db_bootstrap_off_loop.py; no wall-clock
     gap assertions here (those are their own flake class).
     """
     monkeypatch.setattr(goals, "_DB_BOOTSTRAP_INIT_WAIT_S", 0.2)
@@ -71,10 +71,10 @@ async def test_goal_command_slow_db_init_still_persists(tmp_path, monkeypatch):
 
     monkeypatch.setattr(goals, "_acquire_session_db", _slow_acquire)
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text("goals:\n  max_turns: 7\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     goals._DB_CACHE.clear()
 
     runner = _make_runner()

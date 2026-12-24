@@ -11,9 +11,9 @@ OPENROUTER = "https://openrouter.ai/api/v1"
 
 
 def _resolve(tmp_path, monkeypatch, model_key, providers):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     for var in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "CUSTOM_BASE_URL", "OPENROUTER_BASE_URL"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("MY_OR_KEY", "own-env-key")
@@ -21,7 +21,7 @@ def _resolve(tmp_path, monkeypatch, model_key, providers):
     (home / "config.yaml").write_text(json.dumps(
         {"model": {"provider": "custom", "base_url": OPENROUTER, "default": "m", **model_key},
          "providers": providers}), encoding="utf-8")
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     resolved = resolve_runtime_provider(requested="custom")
     assert resolved["base_url"] == OPENROUTER

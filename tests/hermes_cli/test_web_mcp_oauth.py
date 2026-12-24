@@ -12,10 +12,10 @@ import pytest
 from fastapi import FastAPI, HTTPException, Request
 from starlette.testclient import TestClient
 
-from hermes_cli import web_server_mcp
-from hermes_cli.web_routers import mcp as mcp_router
-from hermes_cli.web_routers import webapp_relay_proxy
-from tests.hermes_cli.test_webapp_socket_tickets import _SESSION, serve_webapp
+from blackex_cli import web_server_mcp
+from blackex_cli.web_routers import mcp as mcp_router
+from blackex_cli.web_routers import webapp_relay_proxy
+from tests.blackex_cli.test_webapp_socket_tickets import _SESSION, serve_webapp
 from tests.waiting import wait_until
 
 
@@ -36,7 +36,7 @@ def _fake_worker_factory(recorded: list[dict]):
             recorded.append(
                 {
                     "flow_id": flow.flow_id,
-                    "hermes_home": flow.hermes_home,
+                    "blackex_home": flow.blackex_home,
                     "redirect_uri": flow.redirect_uri,
                     "server_name": flow.server_name,
                     "state": state,
@@ -63,7 +63,7 @@ def _fake_worker_factory(recorded: list[dict]):
 @pytest.fixture
 def mcp_webapp(tmp_path, monkeypatch):
     served = serve_webapp(tmp_path, monkeypatch)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     _write_mcp_config(home, {"reports": {"auth": "oauth", "url": "https://mcp.example/reports"}})
     work_home = home / "profiles" / "work"
     _write_mcp_config(work_home, {"work_srv": {"auth": "oauth", "url": "https://mcp.example/work"}})
@@ -84,7 +84,7 @@ def test_webapp_public_url_callback_completes_flow_and_rejects_replay(mcp_webapp
     monkeypatch.setattr(
         mcp_webapp.server.app.state,
         "listener_public_url",
-        "https://agent.example/hermes",
+        "https://agent.example/blackex",
         raising=False,
     )
     started = mcp_webapp.browser.post("/api/mcp/servers/reports/auth")
@@ -94,7 +94,7 @@ def test_webapp_public_url_callback_completes_flow_and_rejects_replay(mcp_webapp
 
     parsed = urlparse(body["authorization_url"])
     qs = parse_qs(parsed.query)
-    assert qs["redirect_uri"] == ["https://agent.example/hermes/api/mcp/oauth/callback/reports"]
+    assert qs["redirect_uri"] == ["https://agent.example/blackex/api/mcp/oauth/callback/reports"]
     state = qs["state"][0]
 
     # Public browser redirect carries no session token or cookie.
@@ -146,11 +146,11 @@ def test_server_name_with_slash_starts_and_completes_over_http(mcp_webapp):
 def test_x_forwarded_prefix_shapes_callback_when_public_url_is_unset(mcp_webapp):
     started = mcp_webapp.browser.post(
         "/api/mcp/servers/reports/auth",
-        headers={"X-Forwarded-Prefix": "/hermes-sub"},
+        headers={"X-Forwarded-Prefix": "/blackex-sub"},
     )
     assert started.status_code == 200, started.text
     qs = parse_qs(urlparse(started.json()["authorization_url"]).query)
-    assert qs["redirect_uri"] == ["http://localhost/hermes-sub/api/mcp/oauth/callback/reports"]
+    assert qs["redirect_uri"] == ["http://localhost/blackex-sub/api/mcp/oauth/callback/reports"]
 
     cancelled = mcp_webapp.browser.delete(f"/api/mcp/oauth/flows/{started.json()['flow_id']}")
     assert cancelled.status_code == 200
@@ -161,14 +161,14 @@ def test_named_profile_flow_is_isolated_across_poll_cancel_and_round_trip(mcp_we
     default_start = mcp_webapp.browser.post("/api/mcp/servers/reports/auth", params={"profile": "default"})
     assert default_start.status_code == 200, default_start.text
     default_flow_id = default_start.json()["flow_id"]
-    assert Path(mcp_webapp.recorded[-1]["hermes_home"]).resolve() == mcp_webapp.home.resolve()
+    assert Path(mcp_webapp.recorded[-1]["blackex_home"]).resolve() == mcp_webapp.home.resolve()
     mcp_webapp.browser.delete(f"/api/mcp/oauth/flows/{default_flow_id}", params={"profile": "default"})
 
     work_start = mcp_webapp.browser.post("/api/mcp/servers/work_srv/auth", params={"profile": "work"})
     assert work_start.status_code == 200, work_start.text
     work_flow_id = work_start.json()["flow_id"]
     work_state = parse_qs(urlparse(work_start.json()["authorization_url"]).query)["state"][0]
-    assert Path(mcp_webapp.recorded[-1]["hermes_home"]).resolve() == mcp_webapp.work_home.resolve()
+    assert Path(mcp_webapp.recorded[-1]["blackex_home"]).resolve() == mcp_webapp.work_home.resolve()
 
     # Cross-profile poll must not expose work's flow.
     wrong_poll = mcp_webapp.browser.get(f"/api/mcp/oauth/flows/{work_flow_id}", params={"profile": "default"})
@@ -195,7 +195,7 @@ def test_named_profile_flow_is_isolated_across_poll_cancel_and_round_trip(mcp_we
     # Return to A (default) works without leakage from work.
     retry_default = mcp_webapp.browser.post("/api/mcp/servers/reports/auth", params={"profile": "default"})
     assert retry_default.status_code == 200, retry_default.text
-    assert Path(mcp_webapp.recorded[-1]["hermes_home"]).resolve() == mcp_webapp.home.resolve()
+    assert Path(mcp_webapp.recorded[-1]["blackex_home"]).resolve() == mcp_webapp.home.resolve()
     mcp_webapp.browser.delete(f"/api/mcp/oauth/flows/{retry_default.json()['flow_id']}", params={"profile": "default"})
 
 
@@ -220,7 +220,7 @@ def test_poll_and_cancel_without_profile_only_reach_this_homes_flows(mcp_webapp)
 
 
 def test_user_config_ignored_blocks_config_server_oauth_before_starting_worker(mcp_webapp, monkeypatch):
-    from hermes_cli import config_backend
+    from blackex_cli import config_backend
 
     monkeypatch.setattr(config_backend, "user_config_ignored", lambda: True)
     resp = mcp_webapp.browser.post("/api/mcp/servers/reports/auth")
@@ -229,7 +229,7 @@ def test_user_config_ignored_blocks_config_server_oauth_before_starting_worker(m
 
 
 def test_relayed_saved_connection_routes_oauth_start_and_poll_to_gateway_b(tmp_path, monkeypatch):
-    from hermes_cli import gateway_connections
+    from blackex_cli import gateway_connections
 
     served = serve_webapp(tmp_path, monkeypatch)
     remote_token = "remote-b-token-0123456789"
@@ -240,7 +240,7 @@ def test_relayed_saved_connection_routes_oauth_start_and_poll_to_gateway_b(tmp_p
 
     @remote_app.post("/b/api/mcp/servers/{name}/auth")
     async def remote_auth(name: str, request: Request, profile: str | None = None):
-        if request.headers.get("x-hermes-session-token") != remote_token:
+        if request.headers.get("x-blackex-session-token") != remote_token:
             raise HTTPException(status_code=401)
         flow_id = "remote-flow-1"
         state = "remote-state-1"
@@ -270,7 +270,7 @@ def test_relayed_saved_connection_routes_oauth_start_and_poll_to_gateway_b(tmp_p
 
     @remote_app.get("/b/api/mcp/oauth/flows/{flow_id}")
     async def remote_poll(flow_id: str, request: Request, profile: str | None = None):
-        assert request.headers.get("x-hermes-session-token") == remote_token
+        assert request.headers.get("x-blackex-session-token") == remote_token
         flow = remote_flows[flow_id]
         assert flow["profile"] == profile
         return flow

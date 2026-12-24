@@ -318,7 +318,7 @@ class approval:
     requested: Hook[ApprovalRequested, None] = Hook(
         "pre_approval_request", ApprovalRequested
     )
-    """Fires before Hermes asks for an approval decision, including smart decisions made without a person."""
+    """Fires before Blackex asks for an approval decision, including smart decisions made without a person."""
     resolved: Hook[ApprovalReported, None] = Hook(
         "post_approval_response", ApprovalReported
     )
@@ -370,7 +370,7 @@ class input:
     requested: Hook[HumanWaitStarted, None] = Hook(
         "on_human_input_request", HumanWaitStarted
     )
-    """Fires before Hermes blocks on a person: a sudo password, a clarify question or an approval."""
+    """Fires before Blackex blocks on a person: a sudo password, a clarify question or an approval."""
     resolved: Hook[HumanWaitEnded, None] = Hook(
         "on_human_input_resolved", HumanWaitEnded
     )
@@ -417,9 +417,9 @@ class model:
     classify_error: Hook[ClassifyFailure, Classification | None] = Hook(
         "transform_api_error_classification", ClassifyFailure, (Classification,)
     )
-    """Fires once per failed model call before Hermes classifies it. The first valid `Classification` wins."""
+    """Fires once per failed model call before Blackex classifies it. The first valid `Classification` wins."""
     output = OutputHook("transform_llm_output", ModelOutput, (str,), "transform")
-    """Fires once per turn with the final reply, before Hermes stores it. Return text to replace it; pass
+    """Fires once per turn with the final reply, before Blackex stores it. Return text to replace it; pass
     `hold_stream=True` to rewrite before delivery.
     """
 
@@ -455,7 +455,7 @@ class session:
     close: Hook[SessionClosing, Notice | None] = Hook(
         "on_session_finalize", SessionClosing, (Notice,)
     )
-    """Fires when Hermes tears down a whole conversation. Return `Notice` to show the user a message."""
+    """Fires when Blackex tears down a whole conversation. Return `Notice` to show the user a message."""
     compacted: Hook[Compacted, None] = Hook("post_compaction", Compacted)
     """Fires once after each committed compaction."""
     deleted: Hook[SessionsDeleted, None] = Hook("on_session_delete", SessionsDeleted)
@@ -480,7 +480,7 @@ class skill:
     """Skill usage."""
 
     lifecycle: Hook[SkillChanged, None] = Hook("on_skill_lifecycle", SkillChanged)
-    """Fires after Hermes records a change in a skill's usage state."""
+    """Fires after Blackex records a change in a skill's usage state."""
 
 
 class stream:

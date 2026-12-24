@@ -34,7 +34,7 @@ from gateway.session_runtime_workers import cancel_turn_warmup, track_mutation, 
 from gateway.session_producer_lifecycle import drop_producer_turn, mark_producer_admission
 from gateway.user_device_bridge import note_connection as note_device_connection, release_if_not_local
 from agent.stream_diag import TurnTrace, park_turn_trace
-from hermes_cli.observability.shared_metrics_busy import busy_row_settled
+from blackex_cli.observability.shared_metrics_busy import busy_row_settled
 from persistence.authority.admissions import AdmissionHold, GateRefusal
 from persistence.authority.vocabulary import STEERING
 from persistence.core.answering import answers_client
@@ -1074,7 +1074,7 @@ class SessionAuthority:
                       api_target=None, hosted=None, resumes_hold=False, _trace=None):
         self._require_admission_open(queue_only=queue_only)
         if (request.intent != 'queue' or not {'text'} <= set(request.payload) <= {
-                'text', 'attachments', 'finite', 'unattended', 'hermes_launched', 'surface', 'voice_context', 'interrupted',
+                'text', 'attachments', 'finite', 'unattended', 'blackex_launched', 'surface', 'voice_context', 'interrupted',
                 'voice_turn', 'voice_aside', 'display_kind', 'title_preview', 'reply_to', 'turn_author', 'api_text', 'goal_resume', 'model_override',
                 'clarify_batch', 'observe_computer', 'client'}
                 or not isinstance(request.payload['text'], str)):
@@ -1952,7 +1952,7 @@ async def initialize_session_authority(runner, *, profile_id, instance_id, persi
     if persistence is None:
         from persistence import StoreUnavailable
         raise StoreUnavailable('the session store has no storage interface handle')
-    store_key = persistence.scope.hermes_home_key
+    store_key = persistence.scope.blackex_home_key
     epoch = await persistence.aio.runtime.begin_epoch(instance_id=instance_id)
     from gateway.session_prompt_restore import reconcile_owner_prompts
     await asyncio.to_thread(reconcile_owner_prompts, persistence, epoch)  # no earlier owner's consent survives

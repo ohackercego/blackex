@@ -15,12 +15,12 @@ import {
 } from './transcript-backfill'
 import { extendRefreshPageToOverlap } from './transcript-backfill-overlap'
 
-vi.mock('@/hermes', () => ({
+vi.mock('@/blackex', () => ({
   getOlderSessionMessages: vi.fn(),
   getSessionMessages: vi.fn()
 }))
 
-const { getOlderSessionMessages, getSessionMessages } = await import('@/hermes')
+const { getOlderSessionMessages, getSessionMessages } = await import('@/blackex')
 
 const chat = (id: string, rowId?: number): ChatMessage => ({
   id,

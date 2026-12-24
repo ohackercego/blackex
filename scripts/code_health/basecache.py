@@ -1,10 +1,10 @@
 """The ratchet's base side, measured once per base commit and reused by every later run.
 
 A base commit never changes, so what the engine measures there (each file's ``FileMeasure``, the
-tree's ``HERMES_*`` names) depends only on the commit, the engine and the context the head adds.
-The cache lives in the clone's git directory (``hermes-check-cache/<base sha>/``), shared by every
-worktree and removed with the clone; ``HERMES_CHECK_CACHE_DIR`` moves it (to a
-``hermes-check-cache/`` directory inside it). The newest few base commits are kept. Anything unreadable is a miss: the cache can make a run faster, never different.
+tree's ``BLACKEX_*`` names) depends only on the commit, the engine and the context the head adds.
+The cache lives in the clone's git directory (``blackex-check-cache/<base sha>/``), shared by every
+worktree and removed with the clone; ``BLACKEX_CHECK_CACHE_DIR`` moves it (to a
+``blackex-check-cache/`` directory inside it). The newest few base commits are kept. Anything unreadable is a miss: the cache can make a run faster, never different.
 """
 
 from __future__ import annotations
@@ -33,14 +33,14 @@ _POLICY_FILES = ("scripts/ci/profile_scope_patterns.json", "ruff.toml", "package
 
 def cache_dir(repo: Path, base_sha: str) -> Path | None:
     """``<root>/<base sha>``, or None when there is no git directory to keep it in."""
-    root_env = os.environ.get("HERMES_CHECK_CACHE_DIR")
+    root_env = os.environ.get("BLACKEX_CHECK_CACHE_DIR")
     if root_env:
-        root = Path(root_env) / "hermes-check-cache"
+        root = Path(root_env) / "blackex-check-cache"
     else:
         common = gitio.git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False).strip()
         if not common:
             return None
-        root = Path(common) / "hermes-check-cache"
+        root = Path(common) / "blackex-check-cache"
     return root / base_sha
 
 
@@ -58,7 +58,7 @@ def engine_digest(repo: Path, extra: Iterable[str] = ()) -> str:
     # The interpreter too: Python's AST dump, which body hashes are taken from, differs by version.
     parts: list[str | bytes] = [str(_SCHEMA), sys.implementation.name, sys.version, *extra]
     for path in sorted((*_ENGINE_DIR.glob("*.py"), *_ENGINE_DIR.glob("*.mjs"),
-                        *(repo / "hermes_agent/compat").glob("*.py"))):
+                        *(repo / "blackex_agent/compat").glob("*.py"))):
         parts += [path.name, path.read_bytes()]
     for rel in _POLICY_FILES:
         path = repo / rel

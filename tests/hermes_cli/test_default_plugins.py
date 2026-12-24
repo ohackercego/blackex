@@ -11,21 +11,21 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.left_core_migration import homes as lcm_homes
-from hermes_cli.left_core_migration import migrate as lcm_migrate
-from hermes_cli import default_plugins
-from hermes_cli.plugin_catalog import entry_from_mapping
+from blackex_cli.left_core_migration import homes as lcm_homes
+from blackex_cli.left_core_migration import migrate as lcm_migrate
+from blackex_cli import default_plugins
+from blackex_cli.plugin_catalog import entry_from_mapping
 
 
 def _entry(name: str, tier: str = "official"):
-    return entry_from_mapping({"name": name, "repo": "https://github.com/NousResearch/hermes-official-plugins",
+    return entry_from_mapping({"name": name, "repo": "https://github.com/NousResearch/blackex-official-plugins",
                                "sha": "a" * 40, "description": "d", "maintainer": "NousResearch", "tier": tier,
                                "default": True}, name)
 
 
 @pytest.fixture
 def installs(monkeypatch):
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)  # the suite turns fetching off
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)  # the suite turns fetching off
     calls: list[tuple[Path, str]] = []
 
     def install_into(home, consent=None):
@@ -56,7 +56,7 @@ def test_the_default_retry_enables_the_left_core_migrators_tree_in_place(tmp_pat
     enable was refused. The default pass resumes that install in place (the installer reuses a recorded, not
     enabled tree), never discarding it to refetch: the copy and anything local in it survive, also offline."""
     import json
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     home = tmp_path / "home"
     tree = home / "plugins" / "weixin"
     tree.mkdir(parents=True)
@@ -71,13 +71,13 @@ def test_the_default_retry_enables_the_left_core_migrators_tree_in_place(tmp_pat
         def install(name, discard=None):
             discards.append(discard)
             if discard is not None:  # the real remove path, as the installer runs it
-                from hermes_cli.plugins_cmd_remove import _remove_plugin_core
-                from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-                token = set_hermes_home_override(h)
+                from blackex_cli.plugins_cmd_remove import _remove_plugin_core
+                from blackex_constants import reset_blackex_home_override, set_blackex_home_override
+                token = set_blackex_home_override(h)
                 try:
                     _remove_plugin_core(discard)
                 finally:
-                    reset_hermes_home_override(token)
+                    reset_blackex_home_override(token)
             if (h / "plugins" / name).is_dir():
                 return {"ok": True}  # the recorded, not enabled tree is enabled as it is
             return {"ok": False, "error": "fatal: unable to access 'https://github.com/'"}
@@ -105,7 +105,7 @@ def test_a_tree_the_left_core_migrator_placed_and_the_user_removed_stays_removed
 def test_a_left_core_leftover_the_retry_removed_and_then_failed_stays_owed(tmp_path, monkeypatch):
     """The default pass discards a tree the left-core migrator left (no install record to resume from), then the
     refetch fails. That missing tree is ours, not the user's removal: the next pass tries again."""
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     home = tmp_path / "home"
     (home / "plugins" / "weixin").mkdir(parents=True)
     lcm_homes._placed(home, "weixin").parent.mkdir(parents=True)
@@ -166,7 +166,7 @@ def test_default_is_installed_once_and_a_removal_sticks(tmp_path, installs):
 def test_a_refused_enable_is_retried_until_the_user_decides(tmp_path, monkeypatch):
     """Co-authored with @BearHuddleston's review patch on #154858."""
     import json
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     home = tmp_path / "home"
     for name in ("kept-off", "by-hand"):  # disabled by the user; installed by hand with the enable declined
         (home / "plugins" / name).mkdir(parents=True)
@@ -177,7 +177,7 @@ def test_a_refused_enable_is_retried_until_the_user_decides(tmp_path, monkeypatc
     def install_into(h, consent=None):
         def install(name, discard=None):
             calls.append(name)
-            installed = name.removeprefix("hermes-")  # hermes-user-off installs as user-off, like hermes-memory-wiki
+            installed = name.removeprefix("blackex-")  # blackex-user-off installs as user-off, like blackex-memory-wiki
             (h / "plugins" / installed).mkdir(parents=True, exist_ok=True)  # the clone lands before the enable
             sidecar = h / "plugins" / ".install-metadata.json"
             rows = json.loads(sidecar.read_text()) if sidecar.exists() else {}
@@ -187,20 +187,20 @@ def test_a_refused_enable_is_retried_until_the_user_decides(tmp_path, monkeypatc
             return {"ok": True}
         return install
     monkeypatch.setattr(lcm_migrate, "_install_into", install_into)
-    entries = [_entry(name) for name in ("kept-off", "by-hand", "accent-picker", "user-on", "hermes-user-off")]
+    entries = [_entry(name) for name in ("kept-off", "by-hand", "accent-picker", "user-on", "blackex-user-off")]
 
     # An older install record (top-level catalog_name) under another dir name, disabled by the user.
     (home / "plugins" / "legacy-dir").mkdir()
-    (home / "plugins" / ".install-metadata.json").write_text(json.dumps({"legacy-dir": {"catalog_name": "hermes-legacy"}}))
+    (home / "plugins" / ".install-metadata.json").write_text(json.dumps({"legacy-dir": {"catalog_name": "blackex-legacy"}}))
     config.write_text("plugins:\n  disabled: [kept-off, legacy-dir]\n", encoding="utf-8")
-    entries.append(_entry("hermes-legacy"))
+    entries.append(_entry("blackex-legacy"))
 
     first = default_plugins.install_defaults(home, entries=entries)
-    assert first["owed"] == ["accent-picker", "user-on", "hermes-user-off"]
+    assert first["owed"] == ["accent-picker", "user-on", "blackex-user-off"]
     # The user settles two of the leftover trees by hand before the next attempt (by their installed names).
     config.write_text("plugins:\n  enabled: [user-on]\n  disabled: [kept-off, user-off]\n", encoding="utf-8")
     assert default_plugins.install_defaults(home, entries=entries) == {"installed": ["accent-picker"], "owed": []}
-    assert calls == ["accent-picker", "user-on", "hermes-user-off", "accent-picker"], "retried the wrong trees"
+    assert calls == ["accent-picker", "user-on", "blackex-user-off", "accent-picker"], "retried the wrong trees"
     assert default_plugins.install_defaults(home, entries=entries) == {"installed": [], "owed": []}
 
     # A tree a refused enable left, which the user then removes, is their removal: never reinstalled.
@@ -221,7 +221,7 @@ def test_a_home_that_turned_lazy_installs_off_fetches_nothing(tmp_path, installs
 
 def test_an_owed_boot_step_stays_owed_until_it_succeeds(tmp_path, monkeypatch):
     """An owed step that raises on a retry is still owed; only a success clears it."""
-    from hermes_cli import boot_bootstrap, post_update
+    from blackex_cli import boot_bootstrap, post_update
     monkeypatch.setattr(boot_bootstrap, "current_install_identity", lambda root: "a" * 40)
     script = iter([{"ok": True, "owed": True}, OSError("profiles dir unreadable"), {"ok": True}])
 
@@ -261,12 +261,12 @@ def test_a_new_home_or_a_failed_pass_unsettles_the_revision(tmp_path, monkeypatc
     """@BearHuddleston's review patch on #154858."""
     import subprocess
 
-    import hermes_cli.plugin_catalog
+    import blackex_cli.plugin_catalog
     import pm.plugins_state
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setattr(default_plugins, "_identity", lambda: "rev-1")
     live: list = [None]  # the live catalog is unreadable until the first pass
-    monkeypatch.setattr(hermes_cli.plugin_catalog, "fetch_live_catalog", lambda **kwargs: live[0])
+    monkeypatch.setattr(blackex_cli.plugin_catalog, "fetch_live_catalog", lambda **kwargs: live[0])
     entries = [_entry("accent-picker")]
     monkeypatch.setattr(default_plugins, "default_entries", lambda: list(entries))
     homes = [tmp_path / "home"]
@@ -311,8 +311,8 @@ def test_a_new_home_or_a_failed_pass_unsettles_the_revision(tmp_path, monkeypatc
 def test_default_entries_keep_the_tier_and_platform_rules(monkeypatch):
     import dataclasses
 
-    import hermes_cli.plugin_catalog as catalog
-    from hermes_platform.host.facts import os_family
+    import blackex_cli.plugin_catalog as catalog
+    from blackex_platform.host.facts import os_family
     elsewhere = "linux" if os_family() == "win32" else "windows"
     entries = [_entry("here"), dataclasses.replace(_entry("merged"), tier="community"),
                dataclasses.replace(_entry("elsewhere"), platforms=[elsewhere])]
@@ -324,8 +324,8 @@ def test_a_platform_core_still_bundles_is_not_a_default_until_core_drops_it(tmp_
     """Its plugin stands down on such a core, so a default install would only fetch an inert copy."""
     import dataclasses
 
-    import hermes_cli.plugin_catalog as catalog
-    from hermes_cli import plugins
+    import blackex_cli.plugin_catalog as catalog
+    from blackex_cli import plugins
     bundled = tmp_path / "plugins" / "platforms" / "weixin"
     bundled.mkdir(parents=True)
     (bundled / "__init__.py").write_text("", encoding="utf-8")
@@ -340,7 +340,7 @@ def test_a_platform_core_still_bundles_is_not_a_default_until_core_drops_it(tmp_
 
 def test_an_unreadable_config_keeps_the_home_owed_and_a_repinned_leftover_is_replaced(tmp_path, monkeypatch):
     """The leftover is replaced by removing that dir, never by forcing over the destination (Greptile)."""
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     home = tmp_path / "home"
     home.mkdir()
     config = home / "config.yaml"
@@ -376,7 +376,7 @@ def test_an_unreadable_config_keeps_the_home_owed_and_a_repinned_leftover_is_rep
 def test_a_retry_that_removed_our_leftover_and_then_failed_stays_owed(tmp_path, monkeypatch):
     """Greptile: the retry removes the leftover with the real remove path, then the install fails before
     publishing (offline). The missing tree is ours, not the user's removal: the next pass tries again."""
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     home = tmp_path / "home"
     home.mkdir()
     attempts: list[str] = []
@@ -385,13 +385,13 @@ def test_a_retry_that_removed_our_leftover_and_then_failed_stays_owed(tmp_path, 
         def install(name, discard=None):
             attempts.append(name)
             if discard is not None:  # the real remove path, as the installer runs it
-                from hermes_cli.plugins_cmd_remove import _remove_plugin_core
-                from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-                token = set_hermes_home_override(h)
+                from blackex_cli.plugins_cmd_remove import _remove_plugin_core
+                from blackex_constants import reset_blackex_home_override, set_blackex_home_override
+                token = set_blackex_home_override(h)
                 try:
                     _remove_plugin_core(discard)
                 finally:
-                    reset_hermes_home_override(token)
+                    reset_blackex_home_override(token)
             if len(attempts) == 1:  # the clone lands, then the enable is refused
                 (h / "plugins" / name).mkdir(parents=True)
                 (h / "plugins" / name / "plugin.yaml").write_text(f"name: {name}\n", encoding="utf-8")
@@ -410,13 +410,13 @@ def test_a_retry_that_removed_our_leftover_and_then_failed_stays_owed(tmp_path, 
 
 @pytest.mark.parametrize("running, is_default", [("0.23.6", True), ("0.24.0", True), ("0.23.5", False),
                                                  ("unknown", True)])
-def test_a_version_spec_default_is_a_default_only_on_the_hermes_it_names(monkeypatch, running, is_default):
+def test_a_version_spec_default_is_a_default_only_on_the_blackex_it_names(monkeypatch, running, is_default):
     """``default: ">=0.23.6"``: a plugin that becomes a default on the first release without its core copy. Cores
     before this field read only ``default: true``, so they skip it too (the reason the field is a spec, not a second
-    key those cores would ignore). The verdict is requires_hermes's: an unknown version (a local build) passes."""
-    from hermes_cli import plugins_manifest
-    monkeypatch.setattr(plugins_manifest, "running_hermes_version", lambda: running)
-    entry = entry_from_mapping({"name": "weixin", "repo": "https://github.com/NousResearch/hermes-official-plugins",
+    key those cores would ignore). The verdict is requires_blackex's: an unknown version (a local build) passes."""
+    from blackex_cli import plugins_manifest
+    monkeypatch.setattr(plugins_manifest, "running_blackex_version", lambda: running)
+    entry = entry_from_mapping({"name": "weixin", "repo": "https://github.com/NousResearch/blackex-official-plugins",
                                 "sha": "a" * 40, "description": "d", "maintainer": "NousResearch",
                                 "tier": "official", "default": ">=0.23.6"}, "weixin")
     assert entry.default is is_default
@@ -449,7 +449,7 @@ def test_pass_in_flight_is_false_while_this_process_holds_installer_lock(tmp_pat
     """This process's own installer_lock never looks like another process's pass, even before reading the file."""
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     with default_plugins.installer_lock(5):
         assert default_plugins._pass_in_flight(home) is False
         waited: list[bool] = []
@@ -467,13 +467,13 @@ def test_windows_wait_out_other_pass_waits_for_mandatory_byte_lock(tmp_path, mon
 
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     release = tmp_path / "release"
     checkout = Path(__file__).resolve().parents[2]
     child = subprocess.Popen(
         [sys.executable, "-I", "-B", "-c", (
             f"import sys, time; from pathlib import Path; sys.path.insert(0, {str(checkout)!r})\n"
-            "from hermes_cli.default_plugins import installer_lock\n"
+            "from blackex_cli.default_plugins import installer_lock\n"
             "with installer_lock(30):\n"
             "    print('LOCKED', flush=True)\n"
             "    deadline = time.monotonic() + 10\n"
@@ -481,7 +481,7 @@ def test_windows_wait_out_other_pass_waits_for_mandatory_byte_lock(tmp_path, mon
             "        time.sleep(0.02)\n"
         )],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-        env={**os.environ, "HERMES_HOME": str(home)},
+        env={**os.environ, "BLACKEX_HOME": str(home)},
     )
     try:
         assert child.stdout.readline().strip() == "LOCKED", child.stderr.read()

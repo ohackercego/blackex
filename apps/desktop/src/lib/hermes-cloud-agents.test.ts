@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { DesktopCloudAgent } from '@/global'
 
-import { backup, connectCloudAgent } from './hermes-cloud-agents'
+import { backup, connectCloudAgent } from './blackex-cloud-agents'
 
 const AGENT: DesktopCloudAgent = {
   dashboardGatewayState: 'active',
@@ -38,7 +38,7 @@ function stubBridge({ signInSaves }: { signInSaves: boolean }) {
     return { baseUrl: url, connected: true }
   })
 
-  vi.stubGlobal('hermesDesktop', {
+  vi.stubGlobal('blackexDesktop', {
     api: vi.fn(),
     cloud: { agentSignIn },
     connections: { list: async () => ({ connections: [...connections] }), save }
@@ -57,7 +57,7 @@ describe('connectCloudAgent', () => {
 
   it('prefers the connection id the sign-in reports', async () => {
     const { save } = stubBridge({ signInSaves: false })
-    const desktop = window.hermesDesktop as unknown as { cloud: { agentSignIn: ReturnType<typeof vi.fn> } }
+    const desktop = window.blackexDesktop as unknown as { cloud: { agentSignIn: ReturnType<typeof vi.fn> } }
     desktop.cloud.agentSignIn.mockResolvedValueOnce({ baseUrl: '', connected: true, connectionId: 'from-sign-in' })
 
     await expect(connectCloudAgent(AGENT)).resolves.toBe('from-sign-in')
@@ -81,14 +81,14 @@ describe('connectCloudAgent', () => {
 describe('backup', () => {
   it('saves the archive through the backup route of the backend that wrote it', async () => {
     const owner = { connectionId: 'ssh-1', profile: 'coder' }
-    const archive = '/home/u/.hermes/profiles/coder/backups/hermes-backup.zip'
+    const archive = '/home/u/.blackex/profiles/coder/backups/blackex-backup.zip'
 
     const api = vi.fn(async (req: { path: string }) =>
       req.path === '/api/ops/backup' ? { archive, name: 'backup' } : { exit_code: 0, lines: [], running: false }
     )
 
     const saveGatewayFile = vi.fn(async () => ({ saved: true }))
-    vi.stubGlobal('hermesDesktop', { api, saveGatewayFile })
+    vi.stubGlobal('blackexDesktop', { api, saveGatewayFile })
     vi.useFakeTimers()
 
     try {
@@ -105,7 +105,7 @@ describe('backup', () => {
       downloadPath: `/api/ops/backup/download?archive=${encodeURIComponent(archive)}`,
       path: archive,
       profile: 'coder',
-      suggestedName: 'hermes-backup.zip'
+      suggestedName: 'blackex-backup.zip'
     })
   })
 })

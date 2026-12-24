@@ -1,8 +1,8 @@
-#!/usr/bin/env -S bash -c 'exec "$BASH" "$(dirname "$0")/run-in-hermes-env" python3 "$0" "$@"'
-"""Build the Hermes Skills Index from the configured publication sources.
+#!/usr/bin/env -S bash -c 'exec "$BASH" "$(dirname "$0")/run-in-blackex-env" python3 "$0" "$@"'
+"""Build the Blackex Skills Index from the configured publication sources.
 
 The index is served as a static file on the docs site so that
-`hermes skills search/install` can use it without hitting the GitHub API.
+`blackex skills search/install` can use it without hitting the GitHub API.
 
 Usage:
     # Local (uses gh CLI or GITHUB_TOKEN for auth)
@@ -28,8 +28,8 @@ from pathlib import Path
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
 
-# Ensure HERMES_HOME is set (needed by tools/skills_hub*.py imports)
-os.environ.setdefault("HERMES_HOME", os.path.join(os.path.expanduser("~"), ".hermes"))
+# Ensure BLACKEX_HOME is set (needed by tools/skills_hub*.py imports)
+os.environ.setdefault("BLACKEX_HOME", os.path.join(os.path.expanduser("~"), ".blackex"))
 
 from scripts.ci.validate_deploy_index import is_retired
 from tools.skills_hub_github import GitHubAuth, GitHubSource
@@ -73,7 +73,7 @@ def crawl_source(source, source_name: str, limit: int) -> list:
 
 
 def main():
-    print("Building Hermes Skills Index...", flush=True)
+    print("Building Blackex Skills Index...", flush=True)
     overall_start = time.time()
 
     auth = GitHubAuth()
@@ -92,7 +92,7 @@ def main():
 
     all_skills: list[dict] = []
 
-    # Hermes refuses skills.sh and ClawHub, so neither registry is crawled or published.
+    # Blackex refuses skills.sh and ClawHub, so neither registry is crawled or published.
     SOURCE_LIMITS = {
         "lobehub": 100_000,
         "browse-sh": 5_000,

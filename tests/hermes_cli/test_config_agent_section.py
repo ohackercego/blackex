@@ -2,8 +2,8 @@
 
 ``agent: fast`` / ``true`` / ``90`` / ``[max_turns]`` all died inside
 ``dict(config.get("agent") or {})`` with a raw ValueError/TypeError, taking
-down every config-loading command — including ``hermes config show`` and
-``hermes status``, the two a user needs to fix it. The malformed section is
+down every config-loading command — including ``blackex config show`` and
+``blackex status``, the two a user needs to fix it. The malformed section is
 now ignored with a warning naming the key and the value's type, and the
 agent defaults apply.
 """
@@ -15,14 +15,14 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.config as config_module
-from hermes_cli.config import load_config
+import blackex_cli.config as config_module
+from blackex_cli.config import load_config
 
 
 @pytest.fixture()
 def isolated_home(tmp_path, monkeypatch):
     home = str(tmp_path)
-    monkeypatch.setenv("HERMES_HOME", home)
+    monkeypatch.setenv("BLACKEX_HOME", home)
     config_module._LOAD_CONFIG_CACHE.clear()
     config_module._RAW_CONFIG_CACHE.clear()
     yield home
@@ -59,7 +59,7 @@ def test_root_max_turns_still_relocates_beside_a_malformed_agent_section(isolate
 
 def test_effective_loader_serves_a_malformed_agent_section_as_a_mapping(isolated_home):
     """Gateway, TUI and cron read ``agent`` through ``load_user_config_effective`` and index it."""
-    from hermes_cli.config_effective import load_user_config_effective
+    from blackex_cli.config_effective import load_user_config_effective
 
     Path(isolated_home, "config.yaml").write_text("agent: fast\nmodel:\n  default: x/y\n", encoding="utf-8")
     config = load_user_config_effective()
@@ -78,7 +78,7 @@ def test_migrate_config_rewrites_a_malformed_agent_section_as_a_mapping(isolated
 
 def test_one_malformed_section_warns_once_across_both_loaders(isolated_home, caplog):
     """The CLI reads the file through load_config() and load_user_config_effective()."""
-    from hermes_cli.config_effective import load_user_config_effective
+    from blackex_cli.config_effective import load_user_config_effective
 
     Path(isolated_home, "config.yaml").write_text(f"agent: {secrets.token_hex(8)}\n", encoding="utf-8")
     with caplog.at_level("WARNING"):

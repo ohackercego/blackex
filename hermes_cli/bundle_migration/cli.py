@@ -6,10 +6,10 @@ import json
 from pathlib import Path
 import sys
 
-from hermes_cli.bundle_migration.cleanup import migrate_from_source
-from hermes_cli.bundle_migration.inspect import inspect_source_install
-from hermes_cli.bundle_migration.models import MigrationResult, SourceInstallInspection
-from hermes_cli.bundle_migration.state_compat import exit_code_for_result
+from blackex_cli.bundle_migration.cleanup import migrate_from_source
+from blackex_cli.bundle_migration.inspect import inspect_source_install
+from blackex_cli.bundle_migration.models import MigrationResult, SourceInstallInspection
+from blackex_cli.bundle_migration.state_compat import exit_code_for_result
 
 
 def _print_dry_run_preview(inspection: SourceInstallInspection, *, keep_checkout: bool, as_json: bool) -> None:
@@ -32,7 +32,7 @@ def _print_dry_run_preview(inspection: SourceInstallInspection, *, keep_checkout
         print(f"  CLI shims to remove: {', '.join(shims)}")
     if inspection.downgrade_risk.warning:
         print(f"  Warning: {inspection.downgrade_risk.warning}")
-    print(f"  User data preserved: {inspection.hermes_home}")
+    print(f"  User data preserved: {inspection.blackex_home}")
 
 
 def _confirm_cli_migration(
@@ -68,7 +68,7 @@ def _confirm_cli_migration(
         print(f"Source services to replace: {', '.join(s.identifier for s in inspection.services)}")
     if inspection.downgrade_risk.warning:
         print(f"WARNING: {inspection.downgrade_risk.warning}")
-    print(f"User data ({inspection.hermes_home}) will NOT be touched.")
+    print(f"User data ({inspection.blackex_home}) will NOT be touched.")
     try:
         reply = input("Type 'yes' to continue: ")
     except (EOFError, KeyboardInterrupt):
@@ -103,7 +103,7 @@ def _repair_dangling_shims_cli(args, *, explicit_src: Path | None, keep_checkout
         )
         print(json.dumps(result.to_dict()) if as_json else f"Error: {result.error}", file=sys.stdout if as_json else sys.stderr)
         return 2
-    from hermes_cli.bundle_migration.shim_repair import repair_dangling_source_shims
+    from blackex_cli.bundle_migration.shim_repair import repair_dangling_source_shims
 
     result = repair_dangling_source_shims()
     if as_json:
@@ -116,7 +116,7 @@ def _repair_dangling_shims_cli(args, *, explicit_src: Path | None, keep_checkout
 
 
 def cleanup_source_install_cli(args) -> int:
-    """Handler shared by ``hermes uninstall --migrate-from-source`` and ``python -m hermes_cli.bundle_migration``."""
+    """Handler shared by ``blackex uninstall --migrate-from-source`` and ``python -m blackex_cli.bundle_migration``."""
     as_json = bool(getattr(args, "json", False))
     running_app = Path(args.running_app_path) if getattr(args, "running_app_path", None) else None
     raw_migrate = getattr(args, "migrate_from_source", None)

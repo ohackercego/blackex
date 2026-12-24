@@ -1,5 +1,5 @@
 """Opt-in GTK regression. Run once per case in a disposable X11 seat with an
-isolated session bus, empty HOME, capture_after_mode: ax and HERMES_INTERACTIVE=1.
+isolated session bus, empty HOME, capture_after_mode: ax and BLACKEX_INTERACTIVE=1.
 Pass the case name (ready, missing, partial, renamed). Requires system PyGObject.
 """
 import json
@@ -70,7 +70,7 @@ def run(case):
 
 
 if __name__ == '__main__':
-    if os.environ.get('HERMES_PRIVATE_X11_FIXTURE') != '1' or sys.argv[1:] not in (
+    if os.environ.get('BLACKEX_PRIVATE_X11_FIXTURE') != '1' or sys.argv[1:] not in (
             ['ready'], ['partial'], ['missing'], ['renamed']):
         raise SystemExit('Use a private X11 fixture seat and select a case')
     tool.set_approval_callback(lambda *_args, **_kwargs: 'once')

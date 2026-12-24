@@ -1,8 +1,8 @@
-import { resolveGatewayWsUrl } from '@hermes/shared'
+import { resolveGatewayWsUrl } from '@blackex/shared'
 
 import { openGatewaySocket } from '@/api/canonical-protocol'
 import type { OwnerScope } from '@/api/client'
-import { getApiRequestConnection, getApiRequestProfile, speakText } from '@/hermes'
+import { getApiRequestConnection, getApiRequestProfile, speakText } from '@/blackex'
 import { endAudibleSpeech, markSpeechAudible } from '@/lib/voice-audible-speech'
 import { directTtsConfig, type DirectTtsConfig } from '@/lib/voice-client-direct'
 import { openClientDirectSpeechSession } from '@/lib/voice-direct-speech'
@@ -267,7 +267,7 @@ export function stopVoicePlayback() {
 /** Exported for tests: the (connection, profile) routing contract below is
  *  exactly what broke in the desktop-remote voice report — keep it pinned. */
 export async function resolveSpeakStreamUrl(owner?: OwnerScope): Promise<null | string> {
-  const desktop = window.hermesDesktop
+  const desktop = window.blackexDesktop
 
   if (!desktop?.getConnection) {
     return null

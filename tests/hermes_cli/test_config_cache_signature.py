@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 import pytest
 
-from hermes_cli import config as config_mod
-from hermes_constants import mark_named_profile_deleted, reset_hermes_home_override, set_hermes_home_override
+from blackex_cli import config as config_mod
+from blackex_constants import mark_named_profile_deleted, reset_blackex_home_override, set_blackex_home_override
 
 
 def _replace_pinning_mtime(path, content: str) -> None:
@@ -24,7 +24,7 @@ def _replace_pinning_mtime(path, content: str) -> None:
 
 
 def test_load_config_sees_replacement_with_pinned_mtime_and_size(tmp_path):
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}):
         config_mod._LOAD_CONFIG_CACHE.clear()
         config_mod._RAW_CONFIG_CACHE.clear()
         cfg = tmp_path / "config.yaml"
@@ -38,7 +38,7 @@ def test_load_config_sees_replacement_with_pinned_mtime_and_size(tmp_path):
 def test_home_without_config_file_caches_defaults_and_keeps_reads_isolated(tmp_path):
     """No config.yaml and no managed file: defaults are built once, yet every read (readonly too)
     is still a private copy, and creating the file is picked up (adapted from #133709)."""
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path), "HERMES_MANAGED_DIR": str(tmp_path / "none")}):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path), "BLACKEX_MANAGED_DIR": str(tmp_path / "none")}):
         config_mod._LOAD_CONFIG_CACHE.clear()
         config_mod._RAW_CONFIG_CACHE.clear()
         builds = []
@@ -60,35 +60,35 @@ def test_cached_defaults_still_initialize_the_home_and_apply_its_redaction_polic
     """A plugin's explicit-path read may build the cached defaults first; the profile's own next load
     must still create its directories and replace the policy left by a since-deleted config.yaml."""
     from agent import redact
-    from hermes_cli.plugin_sdk.policy import HostPolicy
-    from hermes_cli.session_listing import show_subagent_sessions
+    from blackex_cli.plugin_sdk.policy import HostPolicy
+    from blackex_cli.session_listing import show_subagent_sessions
 
-    home = tmp_path / ".hermes" / "profiles" / "p"
+    home = tmp_path / ".blackex" / "profiles" / "p"
     home.mkdir(parents=True)
     cfg = home / "config.yaml"
     cfg.write_text("security:\n  redact_secrets: false\n", encoding="utf-8")
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path / ".hermes"), "HERMES_MANAGED_DIR": str(tmp_path / "none")}):
-        token = set_hermes_home_override(str(home))
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path / ".blackex"), "BLACKEX_MANAGED_DIR": str(tmp_path / "none")}):
+        token = set_blackex_home_override(str(home))
         try:
             redact.resolve_profile_policy(home)
             assert not redact._redact_enabled()
             cfg.unlink()
             shutil.rmtree(home / "sessions")
-            config_mod._HERMES_HOME_ENSURED.discard(str(home))
+            config_mod._BLACKEX_HOME_ENSURED.discard(str(home))
             HostPolicy(lambda: home).host_setting("display.language")
             show_subagent_sessions(home)
             assert redact._redact_enabled()
             assert (home / "sessions").is_dir()
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
 
 @pytest.mark.parametrize("retire", [shutil.rmtree, mark_named_profile_deleted], ids=["removed", "tombstoned"])
 def test_cached_defaults_do_not_outlive_a_deleted_profile(tmp_path, retire):
     """A process still bound to a deleted profile that never had a config.yaml gets the error, not defaults."""
-    home = tmp_path / ".hermes" / "profiles" / "p"
+    home = tmp_path / ".blackex" / "profiles" / "p"
     home.mkdir(parents=True)
-    with patch.dict(os.environ, {"HERMES_HOME": str(home), "HERMES_MANAGED_DIR": str(tmp_path / "none")}):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(home), "BLACKEX_MANAGED_DIR": str(tmp_path / "none")}):
         config_mod.load_config()
         retire(home)
         for read in (config_mod.load_config, config_mod.load_config_readonly):

@@ -1,4 +1,4 @@
-"""Tests for hermes_cli.personality — the single owner of personality state —
+"""Tests for blackex_cli.personality — the single owner of personality state —
 and the v34 one-time personality reset migration.
 
 Regression coverage for the post-#81946 resurrection bug: personality state
@@ -12,9 +12,9 @@ import os
 from unittest.mock import patch
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli.personality import (
+from blackex_cli.personality import (
     BUILTIN_PERSONALITIES,
     available_personalities,
     active_personality_name,
@@ -116,8 +116,8 @@ def test_prompt_text_normalizes_none_str_list():
 @pytest.mark.platforms("linux")
 @pytest.mark.parametrize("managed, launch, expected", [("nixos", "", 0o660), ("", "", 0o600), ("", "true", 0o660)])
 def test_persist_personality_config_mode(tmp_path, monkeypatch, managed, launch, expected):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_MANAGED", launch)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_MANAGED", launch)
     if managed:
         (tmp_path / ".managed").write_text(managed)
     config = tmp_path / "config.yaml"
@@ -131,7 +131,7 @@ def test_persist_personality_config_mode(tmp_path, monkeypatch, managed, launch,
 @pytest.mark.platforms("linux")
 @pytest.mark.parametrize("launch, marker, expected", [("true", None, 0o600), ("home-manager", "nixos", 0o660)])
 def test_personality_mode_with_pinned_launch_home(tmp_path, monkeypatch, launch, marker, expected):
-    import hermes_constants
+    import blackex_constants
 
     target = tmp_path / "profiles" / "other"
     target.mkdir(parents=True)
@@ -141,22 +141,22 @@ def test_personality_mode_with_pinned_launch_home(tmp_path, monkeypatch, launch,
     config = target / "config.yaml"
     config.write_text("model: test/model\n")
     config.chmod(0o660)
-    monkeypatch.setenv("HERMES_MANAGED", launch)
-    monkeypatch.setenv("HERMES_HOME", str(target))
-    hermes_constants.pin_process_hermes_home(tmp_path)
+    monkeypatch.setenv("BLACKEX_MANAGED", launch)
+    monkeypatch.setenv("BLACKEX_HOME", str(target))
+    blackex_constants.pin_process_blackex_home(tmp_path)
     try:
         for value in ("concise", "helpful"):
             assert persist_personality(value)
             assert yaml.safe_load(config.read_text())["display"]["personality"] == value
             assert config.stat().st_mode & 0o777 == expected
     finally:
-        hermes_constants.pin_process_hermes_home(None)
+        blackex_constants.pin_process_blackex_home(None)
 
 
 def test_persist_personality_roundtrip(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    with patch.dict(os.environ, {"HERMES_HOME": str(home)}):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(home)}):
         assert persist_personality("KAWAII ") is True
         raw = yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
         assert raw["display"]["personality"] == "kawaii"
@@ -167,12 +167,12 @@ def test_persist_personality_roundtrip(tmp_path):
 
 
 def test_persist_personality_never_touches_system_prompt(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text(
         yaml.safe_dump({"agent": {"system_prompt": "manual forever"}})
     , encoding="utf-8")
-    with patch.dict(os.environ, {"HERMES_HOME": str(home)}):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(home)}):
         assert persist_personality("kawaii") is True
         raw = yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
         assert raw["agent"]["system_prompt"] == "manual forever"
@@ -184,8 +184,8 @@ def test_persist_personality_never_touches_system_prompt(tmp_path):
 
 def _run_migration(home, cfg):
     (home / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
-    with patch.dict(os.environ, {"HERMES_HOME": str(home)}):
-        from hermes_cli.config import migrate_config, read_raw_config
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(home)}):
+        from blackex_cli.config import migrate_config, read_raw_config
 
         results = migrate_config(interactive=False, quiet=True)
         return read_raw_config(), results
@@ -194,7 +194,7 @@ def _run_migration(home, cfg):
 def test_migration_resets_stale_personality_name(tmp_path):
     # Shape 1: TUI/desktop wrote the name years ago; the old CLI/gateway
     # "/personality none" never cleared it. Post-#81946 it resurrected.
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     raw, results = _run_migration(
         home,
@@ -209,7 +209,7 @@ def test_migration_scrubs_personality_text_from_system_prompt(tmp_path):
     # Shape 2: old CLI/gateway wrote rendered personality TEXT into
     # agent.system_prompt. Verbatim match with a known personality render
     # proves machine-written — scrub it.
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     raw, _ = _run_migration(
         home,
@@ -222,7 +222,7 @@ def test_migration_scrubs_personality_text_from_system_prompt(tmp_path):
 def test_migration_preserves_manual_system_prompt(tmp_path):
     # Shape 3: a hand-written prompt never verbatim-matches a personality
     # render — it must survive untouched while the stale name is reset.
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     raw, _ = _run_migration(
         home,
@@ -238,7 +238,7 @@ def test_migration_preserves_manual_system_prompt(tmp_path):
 
 
 def test_migration_noop_when_nothing_stale(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _raw, results = _run_migration(home, {"_config_version": 33})
     assert not any("personality" in item for item in results["config_added"])
@@ -247,7 +247,7 @@ def test_migration_noop_when_nothing_stale(tmp_path):
 def test_post_v34_choice_is_never_reset(tmp_path):
     # The reset fires exactly once (33→34). A personality chosen AFTER the
     # migration is the user's real selection and must survive later runs.
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     raw, _ = _run_migration(
         home,

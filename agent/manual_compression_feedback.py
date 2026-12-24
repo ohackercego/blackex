@@ -133,13 +133,13 @@ def summarize_manual_compression(
         headline = "Compressed and saved"
         note = f"This chat changed during compression, so the open session kept its {after_count} messages."
         if fallback_used:
-            note = f"Summary generation failed; Hermes saved limited fallback context. {note}"
+            note = f"Summary generation failed; Blackex saved limited fallback context. {note}"
     elif fallback_used:
         headline = f"Compressed with fallback: {before_count} → {after_count} messages"
         if not isinstance(dropped_count, int) or isinstance(dropped_count, bool):
             dropped_count = max(before_count - after_count, 0)
         note = (
-            "Summary generation failed; Hermes used limited fallback context "
+            "Summary generation failed; Blackex used limited fallback context "
             f"and removed {dropped_count} message(s)."
         )
     elif noop:

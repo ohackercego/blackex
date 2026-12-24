@@ -34,8 +34,8 @@ def chat(tmp_path, monkeypatch):
     from approval.context import reset_current_session_key, set_current_session_key
     env = cron_store_env(tmp_path, monkeypatch)
     store = next(env)
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "telegram")
     sent, attempts, faults = [], [], []
 
     class Adapter:
@@ -86,8 +86,8 @@ def chat(tmp_path, monkeypatch):
 def test_a_job_whose_first_run_passed_while_the_card_waited_is_reported_once(chat, monkeypatch):
     chat.propose(_SOON, _LATER)
     wait_until(lambda: chat.sent, what="the card's text")
-    now = chat.store._hermes_now
-    monkeypatch.setattr(chat.store, "_hermes_now", lambda: now() + timedelta(hours=4))
+    now = chat.store._blackex_now
+    monkeypatch.setattr(chat.store, "_blackex_now", lambda: now() + timedelta(hours=4))
     chat.answer()
     chat.settled()
     assert [j["name"] for j in chat.store.load_jobs()] == ["Pack"]

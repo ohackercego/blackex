@@ -23,7 +23,7 @@ from tests.tools.test_delegate import _make_mock_parent
 
 @pytest.fixture
 def spawns(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(dt, "_build_child_agent", lambda **kw: MagicMock())
     monkeypatch.setattr("agent.subagents.routes._resolve_delegation_credentials", lambda *a, **kw: {
         "model": "test-model", "provider": "custom", "base_url": None, "api_key": None,
@@ -438,7 +438,7 @@ def test_crashed_before_submission_with_ledger_row_refuses_unconfirmed(spawns, m
 
 
 def test_receipts_and_fences_follow_bound_profile_home_across_ambient_drift(tmp_path, monkeypatch, spawns):
-    """Changing ambient HERMES_HOME between attempts must not split receipts or hide effect fences
+    """Changing ambient BLACKEX_HOME between attempts must not split receipts or hide effect fences
     when the parent carries a bound persistence.scope.profile_dir."""
     from types import SimpleNamespace
     from agent.subagents import background, effect_fence
@@ -447,7 +447,7 @@ def test_receipts_and_fences_follow_bound_profile_home_across_ambient_drift(tmp_
     drifted_home = tmp_path / "profile-b"
     bound_home.mkdir()
     drifted_home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(bound_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(bound_home))
 
     parent = _parent("sess-bound")
     parent.persistence = SimpleNamespace(
@@ -461,8 +461,8 @@ def test_receipts_and_fences_follow_bound_profile_home_across_ambient_drift(tmp_
         "dispatched_at": 1.0, "goal": "file the report",
     })
 
-    # Ambient HERMES_HOME drifts to a different profile; retry with same bound parent still replays!
-    monkeypatch.setenv("HERMES_HOME", str(drifted_home))
+    # Ambient BLACKEX_HOME drifts to a different profile; retry with same bound parent still replays!
+    monkeypatch.setenv("BLACKEX_HOME", str(drifted_home))
     second = _delegate(parent, "call_profile_bound")
     assert second["replayed"] is True and second["delegation_id"] == first["delegation_id"]
     assert len(spawns["units"]) == 1
@@ -472,7 +472,7 @@ def test_receipts_and_fences_follow_bound_profile_home_across_ambient_drift(tmp_
     assert held is not None and "call_profile_bound" in held
 
     # Crashed admission recovery under ambient drift: receipt + submitted ledger row live in
-    # bound_home while HERMES_HOME points at drifted_home; recovery must still find bound_home's ledger.
+    # bound_home while BLACKEX_HOME points at drifted_home; recovery must still find bound_home's ledger.
     rec_path = dispatch_receipts._record_path("sess-bound", "call_profile_bound", home=bound_home)
     saved = json.loads(rec_path.read_text(encoding="utf-8"))
     rec_path.write_text(json.dumps({
@@ -501,7 +501,7 @@ def test_receipts_and_fences_follow_bound_profile_home_across_ambient_drift(tmp_
 def test_note_delegation_write_failure_releases_claim_and_settles_transcripts(monkeypatch, spawns):
     """If Admission.note_delegation() raises before any child starts, transcripts and manifest are
     settled, the claim is released, and an immediate same-ID retry succeeds."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     parent = _parent("sess-note-fail")
     orig_write = dispatch_receipts._write
     failed_once = {"done": False}
@@ -517,7 +517,7 @@ def test_note_delegation_write_failure_releases_claim_and_settles_transcripts(mo
         _delegate(parent, "call_note_fail")
     assert len(spawns["units"]) == 0
     assert not dispatch_receipts._record_path("sess-note-fail", "call_note_fail").exists()
-    manifests = list(get_hermes_home().rglob("manifest.json"))
+    manifests = list(get_blackex_home().rglob("manifest.json"))
     assert len(manifests) == 1
     manifest = json.loads(manifests[0].read_text(encoding="utf-8"))
     assert manifest.get("completed")

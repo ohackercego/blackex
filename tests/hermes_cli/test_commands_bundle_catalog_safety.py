@@ -3,17 +3,17 @@
 import pytest
 
 from agent.skill_bundles import resolve_bundle_command_key
-from hermes_cli.commands_platforms import discord_skill_commands_by_category, telegram_menu_commands
+from blackex_cli.commands_platforms import discord_skill_commands_by_category, telegram_menu_commands
 
 
 @pytest.fixture
 def catalog(tmp_path, monkeypatch):
     bundle_dir = tmp_path / "skill-bundles"
     bundle_dir.mkdir()
-    monkeypatch.setenv("HERMES_BUNDLES_DIR", str(bundle_dir))
-    monkeypatch.setattr("hermes_cli.commands_platforms._gateway_available_commands", list)
-    monkeypatch.setattr("hermes_cli.commands_platforms._iter_plugin_command_entries", lambda: iter([]))
-    monkeypatch.setattr("hermes_cli.commands_platforms._iter_gateway_skills",
+    monkeypatch.setenv("BLACKEX_BUNDLES_DIR", str(bundle_dir))
+    monkeypatch.setattr("blackex_cli.commands_platforms._gateway_available_commands", list)
+    monkeypatch.setattr("blackex_cli.commands_platforms._iter_plugin_command_entries", lambda: iter([]))
+    monkeypatch.setattr("blackex_cli.commands_platforms._iter_gateway_skills",
                         lambda _platform: iter([("/valid-skill", {"description": "A valid skill"}, ())]))
     return bundle_dir
 

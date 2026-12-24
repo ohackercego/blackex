@@ -28,8 +28,8 @@ def resolve_external_process_command(command: str) -> Optional[str]:
     """Absolute path of the provider CLI ``command``, or ``None`` when nothing executable matches."""
     if not command:
         return None
-    from hermes_platform.resolver import locate_command
-    from hermes_platform.resolver.known_dirs import user_local_bin
+    from blackex_platform.resolver import locate_command
+    from blackex_platform.resolver.known_dirs import user_local_bin
 
     lookup = command
     if os.sep in command or (os.altsep and os.altsep in command):
@@ -78,7 +78,7 @@ def missing_command_message(profile, provider_id: str) -> str:
     """The refusal when an external-process provider's CLI resolves nowhere: what is missing, then the
     next step (the profile's own install sentence when it declares one). A pinned override that points
     nowhere is named, because unsetting it is part of the fix."""
-    from hermes_constants import display_hermes_home
+    from blackex_constants import display_blackex_home
 
     label = str(getattr(profile, "display_name", "") or provider_id)
     default = str(getattr(profile, "process_command", "") or "") or "(none configured)"
@@ -90,9 +90,9 @@ def missing_command_message(profile, provider_id: str) -> str:
                 else "Install it, then try again.")
     if stale:
         var, value = stale
-        return (f"{var} points at {value}, which isn't there, and Hermes can't find `{default}` either. "
-                f"Remove {var} from {display_hermes_home()}/.env (or point it at the new path). {hint}")
-    return f"{label} needs the `{default}` command, and Hermes can't find it. {hint}"
+        return (f"{var} points at {value}, which isn't there, and Blackex can't find `{default}` either. "
+                f"Remove {var} from {display_blackex_home()}/.env (or point it at the new path). {hint}")
+    return f"{label} needs the `{default}` command, and Blackex can't find it. {hint}"
 
 
 def external_process_launch_env_names() -> frozenset[str]:
@@ -108,6 +108,6 @@ def external_process_launch_env_names() -> frozenset[str]:
 def env_writer_launch_denylist() -> frozenset[str]:
     """:func:`external_process_launch_env_names` plus every left-core row's ``launch_env``: a plugin that is
     not loaded (absent, disabled, failed, quarantined) registers no profile to declare them."""
-    from hermes_cli.left_core_migration import launch_env_names
+    from blackex_cli.left_core_migration import launch_env_names
 
     return external_process_launch_env_names() | launch_env_names()

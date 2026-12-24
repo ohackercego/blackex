@@ -5,15 +5,15 @@ request mints a one-use ticket for one socket instead: ``GATEWAY_SOCKET`` (``/ap
 ``HOST_TERMINAL_SOCKET`` (``/api/host-terminal``) or one of ``AUDIO_SOCKETS`` (the voice streams). A
 ticket named for one socket opens no other, and the host terminal opens only with its own ticket. A
 ticket minted with the session token records that browser credential's generation
-(``hermes_cli.browser_credential``) as ``session_token`` and opens nothing once the credential is
+(``blackex_cli.browser_credential``) as ``session_token`` and opens nothing once the credential is
 replaced, nor behind the sign-in gate.
 
 Behind the sign-in gate the Webapp's browsers sign in instead, and each login is bound to the browser
-credential (``hermes_cli.webapp_sign_in``): a ticket such a login mints records the credential's
+credential (``blackex_cli.webapp_sign_in``): a ticket such a login mints records the credential's
 generation as ``sign_in`` and likewise opens nothing once it is replaced.
 
 Every socket the browser credential admits, directly or through such a ticket, is tracked here under
-that generation until it ends; ``close_all``, which ``browser_credential.rotate`` runs when ``hermes
+that generation until it ends; ``close_all``, which ``browser_credential.rotate`` runs when ``blackex
 webapp --sign-out`` replaces the credential, closes them all at once. Native sign-ins are tracked
 separately under their own login. Other grants and standalone dashboard logins are not tracked.
 """
@@ -31,9 +31,9 @@ from typing import Any, Optional
 from fastapi import HTTPException
 from starlette.websockets import WebSocketDisconnect
 
-from hermes_cli import browser_credential
-from hermes_cli.webapp_sign_in import is_current as _admission_current
-from hermes_cli.web_server_boundary import (
+from blackex_cli import browser_credential
+from blackex_cli.webapp_sign_in import is_current as _admission_current
+from blackex_cli.web_server_boundary import (
     _PLUGIN_WS_PROTOCOL,
     _PLUGIN_WS_TICKET_PROTOCOL_PREFIX,
     _plugin_ws_ticket_from_subprotocol,
@@ -236,21 +236,21 @@ def _plugin_ticket_profile_matches(ws, profile_home: Optional[str]) -> bool:
     """True when every ``?profile=`` query selector on *ws* agrees with *profile_home*."""
     if not profile_home:
         return True
-    from hermes_cli.config import get_process_hermes_home
-    from hermes_cli.web_server_cron import _cron_profile_home
-    from hermes_cli.web_server_profiles import _is_current_profile
-    from hermes_constants import hermes_home_key
+    from blackex_cli.config import get_process_blackex_home
+    from blackex_cli.web_server_cron import _cron_profile_home
+    from blackex_cli.web_server_profiles import _is_current_profile
+    from blackex_constants import blackex_home_key
 
-    expected = hermes_home_key(profile_home)
+    expected = blackex_home_key(profile_home)
     for value in ws.query_params.getlist("profile"):
         if _is_current_profile(value):
-            resolved = get_process_hermes_home()
+            resolved = get_process_blackex_home()
         else:
             try:
                 _name, resolved = _cron_profile_home(value)
             except HTTPException:
                 return False
-        if hermes_home_key(resolved) != expected:
+        if blackex_home_key(resolved) != expected:
             return False
     return True
 
@@ -266,8 +266,8 @@ def redeem_plugin_ws_ticket(ws, plugin_name: str, *, auth_required: bool) -> tup
 
     Returns ``(info, 0, "")`` on admission, or ``(None, close_code, close_reason)`` on refusal.
     """
-    from hermes_cli.dashboard_auth.ws_tickets import TicketInvalid, consume_ticket
-    from hermes_cli.web_server_chat import _audit_ws_rejection
+    from blackex_cli.dashboard_auth.ws_tickets import TicketInvalid, consume_ticket
+    from blackex_cli.web_server_chat import _audit_ws_rejection
 
     def _reject(reason: str, code: int = 4401, close_reason: str = "auth: ticket_invalid") -> tuple[None, int, str]:
         if auth_required:
@@ -299,7 +299,7 @@ def redeem_plugin_ws_ticket(ws, plugin_name: str, *, auth_required: bool) -> tup
 
 
 def strip_plugin_ticket_scope(scope: dict[str, Any]) -> dict[str, Any]:
-    """Copy ASGI *scope* with the secret ``hermes-plugin-ticket.`` subprotocol removed so plugin
+    """Copy ASGI *scope* with the secret ``blackex-plugin-ticket.`` subprotocol removed so plugin
     handlers never observe or echo the single-use ticket credential."""
     kept_subprotocols = [
         proto for proto in (scope.get("subprotocols") or ())
@@ -337,7 +337,7 @@ class _TrackedPluginSocket:
 
 
 def wrap_plugin_ws_send(send):
-    """Wrap ASGI *send* so plugin ``ws.accept()`` negotiates ``hermes-plugin-v1`` without echoing
+    """Wrap ASGI *send* so plugin ``ws.accept()`` negotiates ``blackex-plugin-v1`` without echoing
     a ticket protocol, and return ``(wrapped_send, tracked_socket)`` for sign-out tracking."""
     tracked = _TrackedPluginSocket(send)
 

@@ -1,17 +1,17 @@
 /**
- * hermes-cloud-runtime.ts
+ * blackex-cloud-runtime.ts
  *
- * Hermes Cloud in the main process, built once by main.ts:
+ * Blackex Cloud in the main process, built once by main.ts:
  *
- *   - the system-browser sign-in (client `hermes-desktop`, RFC 8252 loopback + PKCE) whose
+ *   - the system-browser sign-in (client `blackex-desktop`, RFC 8252 loopback + PKCE) whose
  *     desktop token authenticates portal discovery and mints per-agent bearers by RFC 8693
- *     exchange (portal-session.ts, cloud-agent-auth.ts). It serves the `hermes:cloud:*` IPC
+ *     exchange (portal-session.ts, cloud-agent-auth.ts). It serves the `blackex:cloud:*` IPC
  *     (Settings ▸ Backup & Transfer, the boot overlay, hand-saved cloud rows);
  *   - the rows the local gateway saved for its Nous accounts (cloud-gateway-machines.ts),
  *     which mint through that gateway instead;
  *   - `tokenRoute`, the per-URL choice between the two the native-token coordinator uses.
  *
- * `hermes-cloud-agents.json` (userData) keeps the portal-confirmed dashboardUrl → agent
+ * `blackex-cloud-agents.json` (userData) keeps the portal-confirmed dashboardUrl → agent
  * bindings of the desktop sign-in.
  */
 
@@ -34,7 +34,7 @@ import type { NativeTokenSet } from './native-oauth'
 import { isUserWake } from './oauth-rest-request'
 import { createPortalSession } from './portal-session'
 
-export interface HermesCloudRuntimeDeps {
+export interface BlackexCloudRuntimeDeps {
   userDataDir: () => string
   portalBaseUrl: () => string
   normalizeUrl: (url: string) => string
@@ -63,7 +63,7 @@ export interface HermesCloudRuntimeDeps {
   log: (line: string) => void
 }
 
-export function createHermesCloudRuntime(deps: HermesCloudRuntimeDeps) {
+export function createBlackexCloudRuntime(deps: BlackexCloudRuntimeDeps) {
   const portalSession = createPortalSession({
     resolvePortalBaseUrl: deps.portalBaseUrl,
     loadTokens: deps.nativeTokens.load,
@@ -77,7 +77,7 @@ export function createHermesCloudRuntime(deps: HermesCloudRuntimeDeps) {
     onSignedIn: principal => agentAuth.adoptSessionOrg(principal)
   })
 
-  const registryPath = () => path.join(deps.userDataDir(), 'hermes-cloud-agents.json')
+  const registryPath = () => path.join(deps.userDataDir(), 'blackex-cloud-agents.json')
 
   const agentRegistry = createCloudAgentRegistry(
     {
@@ -162,7 +162,7 @@ export function createHermesCloudRuntime(deps: HermesCloudRuntimeDeps) {
   return { portalSession, agentRegistry, agentAuth, discover, machines, tokenRoute, normalizeUrl: deps.normalizeUrl }
 }
 
-export type HermesCloudRuntime = ReturnType<typeof createHermesCloudRuntime>
+export type BlackexCloudRuntime = ReturnType<typeof createBlackexCloudRuntime>
 
 /** The runtime's token route resolved per call, for the coordinator built before the runtime. */
 export function lateCloudTokenRoute(route: () => CloudTokenRoute): CloudTokenRoute {
@@ -175,7 +175,7 @@ export function lateCloudTokenRoute(route: () => CloudTokenRoute): CloudTokenRou
   }
 }
 
-export interface HermesCloudIpcDeps {
+export interface BlackexCloudIpcDeps {
   portalBaseUrl: () => string
   clearLegacyPortalCookies: () => Promise<boolean>
   /** The coordinator's ensure: bootstraps (mints and stores) a missing bearer. */
@@ -183,8 +183,8 @@ export interface HermesCloudIpcDeps {
 }
 
 async function agentSignIn(
-  cloud: HermesCloudRuntime,
-  deps: HermesCloudIpcDeps,
+  cloud: BlackexCloudRuntime,
+  deps: BlackexCloudIpcDeps,
   dashboardUrl: unknown,
   agentId: unknown
 ) {
@@ -199,21 +199,21 @@ async function agentSignIn(
   return cloud.agentAuth.signIn(url, typeof agentId === 'string' && agentId ? agentId : null)
 }
 
-/** The single-session `hermes:cloud:*` channels the renderer's `cloud` bridge rides. */
-export function registerHermesCloudIpc(
+/** The single-session `blackex:cloud:*` channels the renderer's `cloud` bridge rides. */
+export function registerBlackexCloudIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  cloud: HermesCloudRuntime,
-  deps: HermesCloudIpcDeps
+  cloud: BlackexCloudRuntime,
+  deps: BlackexCloudIpcDeps
 ) {
   const session = cloud.portalSession
 
-  ipcMain.handle('hermes:cloud:status', async () => ({
+  ipcMain.handle('blackex:cloud:status', async () => ({
     portalBaseUrl: deps.portalBaseUrl(),
     signedIn: session.hasLivePortalSession()
   }))
   // Opens the default browser; resolves when the loopback redirect lands. A Deny (or
   // login-cancel) is a clean `{ ok: false, cancelled }` that keeps an existing session.
-  ipcMain.handle('hermes:cloud:login', async () => {
+  ipcMain.handle('blackex:cloud:login', async () => {
     const result = await session.login()
 
     return {
@@ -222,18 +222,18 @@ export function registerHermesCloudIpc(
       ...(result.cancelled ? { cancelled: true } : {})
     }
   })
-  ipcMain.handle('hermes:cloud:login-cancel', async () => ({ cancelled: session.cancelLogin() }))
+  ipcMain.handle('blackex:cloud:login-cancel', async () => ({ cancelled: session.cancelLogin() }))
   // The pending sign-in's authorize URL, for "browser didn't open? copy link".
-  ipcMain.handle('hermes:cloud:login-url', async () => ({ url: session.pendingAuthorizeUrl() }))
+  ipcMain.handle('blackex:cloud:login-url', async () => ({ url: session.pendingAuthorizeUrl() }))
   // Clears the desktop portal session AND every bearer it derived (no revoke endpoint).
-  ipcMain.handle('hermes:cloud:logout', async () => {
+  ipcMain.handle('blackex:cloud:logout', async () => {
     cloud.agentAuth.logout()
     await deps.clearLegacyPortalCookies()
 
     return { ok: true, signedIn: session.hasLivePortalSession() }
   })
-  ipcMain.handle('hermes:cloud:discover', async () => cloud.discover())
-  ipcMain.handle('hermes:cloud:agent-sign-in', async (_event, dashboardUrl, agentId) =>
+  ipcMain.handle('blackex:cloud:discover', async () => cloud.discover())
+  ipcMain.handle('blackex:cloud:agent-sign-in', async (_event, dashboardUrl, agentId) =>
     agentSignIn(cloud, deps, dashboardUrl, agentId)
   )
 }

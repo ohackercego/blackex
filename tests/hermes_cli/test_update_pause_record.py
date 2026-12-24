@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import update_pause_record as pause_record
+from blackex_cli import update_pause_record as pause_record
 from datetime import UTC
 
 REPO = Path(__file__).resolve().parents[2]
@@ -22,16 +22,16 @@ pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals; 
 
 # Every child (and its children) locks a private file for THIS repo's checkout, like the
 # conftest fixture does in-process: the real one lives in the git common dir that parallel test
-# files and, from a linked worktree, the live install's `hermes update` share. A held one reads
+# files and, from a linked worktree, the live install's `blackex update` share. A held one reads
 # as "another update is live" and recovery correctly defers to it.
 _PRIVATE_CHECKOUT_LOCK = """
 import os
 from pathlib import Path
-from hermes_cli import update_lock as _lock
+from blackex_cli import update_lock as _lock
 _repo, _real = Path(_lock.__file__).resolve().parents[1], _lock.checkout_lock_path
 def checkout_lock_path(install_root=None):
     root = Path(install_root) if install_root else _repo
-    return Path(os.environ["HERMES_TEST_CHECKOUT_LOCK"]) if root.resolve() == _repo else _real(install_root)
+    return Path(os.environ["BLACKEX_TEST_CHECKOUT_LOCK"]) if root.resolve() == _repo else _real(install_root)
 _lock.checkout_lock_path = checkout_lock_path
 """
 
@@ -52,11 +52,11 @@ def _reap_children():
 
 
 def _child(code: str, *argv: str, env: dict) -> subprocess.Popen:
-    shim = Path(env["HERMES_HOME"]) / "checkout-lock-shim"
+    shim = Path(env["BLACKEX_HOME"]) / "checkout-lock-shim"
     shim.mkdir(exist_ok=True)
     (shim / "sitecustomize.py").write_text(_PRIVATE_CHECKOUT_LOCK, encoding="utf-8")
     env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(shim), str(REPO))),
-           "HERMES_TEST_CHECKOUT_LOCK": str(shim / "hermes-update.lock"), **env}
+           "BLACKEX_TEST_CHECKOUT_LOCK": str(shim / "blackex-update.lock"), **env}
     child = subprocess.Popen([sys.executable, "-c", textwrap.dedent(code), *argv], cwd=REPO,
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, env=env)
     _SPAWNED.append(child)
@@ -67,23 +67,23 @@ def _orphaned_profiles(home: Path) -> dict | None:
     """The first orphan's profiles, read by a fresh process (the liveness probe reads the checkout's git dir)."""
     probe = _child("""
         import json
-        from hermes_cli import update_pause_record as r
+        from blackex_cli import update_pause_record as r
         found = r.orphans()
         print(json.dumps(found[0][1]["token"]["profiles"] if found else None))
-    """, env={"HERMES_HOME": str(home)})
+    """, env={"BLACKEX_HOME": str(home)})
     out, _ = probe.communicate(timeout=60)
     return json.loads(out.strip().splitlines()[-1])
 
 
 def test_record_written_by_a_killed_updater_is_orphaned_only_after_its_death(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     owner = _child("""
         import sys, time
-        from hermes_cli import update_pause_record as r
+        from blackex_cli import update_pause_record as r
         r.write(r.stamp_tree({"resume_needed": True, "profiles": {"default": 4242}}), owner=r.identity())
         print("written", flush=True)
         time.sleep(120)
-    """, env={"HERMES_HOME": str(tmp_path)})
+    """, env={"BLACKEX_HOME": str(tmp_path)})
     try:
         assert owner.stdout.readline().strip() == "written"
         body = pause_record.read()
@@ -119,7 +119,7 @@ def test_resume_waits_for_a_whole_tree(tmp_path):
     assert not whole and "a.py" in why
 
     (root / "a.py").write_text("v1\n", encoding="utf-8")
-    marker = root / ".git" / "hermes-update-pull"
+    marker = root / ".git" / "blackex-update-pull"
     marker.write_text("pid\n", encoding="utf-8")
     assert pause_record.tree_is_whole(token, root)[0] is False
     marker.unlink()
@@ -159,7 +159,7 @@ def test_an_update_adopting_an_orphan_never_certifies_the_tree_it_left_torn(tmp_
     (root / "a.py").write_text("v1\n", encoding="utf-8")
     _git(root, "add", ".")
     _git(root, "commit", "-qm", "v1")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(pause_record, "install_root", lambda: root)
     pause_record.write(pause_record.stamp_tree({"resume_needed": True, "profiles": {"default": 4242}}),
                        owner=pause_record.UNOWNED)
@@ -181,7 +181,7 @@ def test_an_adopted_baseline_never_replaces_this_runs_own(tmp_path, monkeypatch)
     (root / "a.py").write_text("v1\n", encoding="utf-8")
     _git(root, "add", ".")
     _git(root, "commit", "-qm", "X")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(pause_record, "install_root", lambda: root)
     pause_record.write(pause_record.stamp_tree({"resume_needed": True, "profiles": {"default": 4242}}),
                        owner=pause_record.UNOWNED)
@@ -198,14 +198,14 @@ def test_an_adopted_baseline_never_replaces_this_runs_own(tmp_path, monkeypatch)
 
 
 def _orphan(tmp_path: Path, profiles: dict) -> None:
-    """A record whose owner — a real ``hermes update`` stand-in — was SIGKILLed after writing it."""
+    """A record whose owner — a real ``blackex update`` stand-in — was SIGKILLed after writing it."""
     owner = _child(f"""
         import time
-        from hermes_cli import update_pause_record as r
+        from blackex_cli import update_pause_record as r
         r.write(r.stamp_tree({{"resume_needed": True, "profiles": {profiles!r}}}), owner=r.identity())
         print("written", flush=True)
         time.sleep(120)
-    """, env={"HERMES_HOME": str(tmp_path)})
+    """, env={"BLACKEX_HOME": str(tmp_path)})
     assert owner.stdout.readline().strip() == "written"
     owner.send_signal(signal.SIGKILL)  # windows-footgun: ok — module skips on Windows
     owner.wait(timeout=10)
@@ -216,14 +216,14 @@ def _orphan(tmp_path: Path, profiles: dict) -> None:
 # relaunch verification.
 _RECOVER = """
     import sys, time
-    import hermes_cli.update_cmd_windows as w
+    import blackex_cli.update_cmd_windows as w
     def resume(token):
         print("resume", sorted(token.get("profiles") or {}), file=sys.__stdout__, flush=True)  # recovery sends stdout to stderr
         if sys.argv[1] == "hang":
             time.sleep(120)
         token["resume_needed"] = False
     w._resume_windows_gateways_after_update = resume
-    from hermes_cli import update_pause_record as r
+    from blackex_cli import update_pause_record as r
     r.recover(["status"])
     print("done", flush=True)
 """
@@ -232,7 +232,7 @@ _RECOVER = """
 @pytest.mark.live_system_guard_bypass
 def test_a_launch_killed_mid_recovery_leaves_the_set_to_the_next_launch(tmp_path):
     _orphan(tmp_path, {"default": 4242})
-    env = {"HERMES_HOME": str(tmp_path)}
+    env = {"BLACKEX_HOME": str(tmp_path)}
     first = _child(_RECOVER, "hang", env=env)
     try:
         assert first.stdout.readline().strip() == "resume ['default']"
@@ -250,8 +250,8 @@ def test_a_launch_killed_mid_recovery_leaves_the_set_to_the_next_launch(tmp_path
 # An update takes the checkout right after this launch claimed the set (the race window).
 _UPDATE_AFTER_CLAIM = """
     import subprocess, sys
-    from hermes_cli import update_pause_record as r
-    hold = ("import time; from hermes_cli import update_lock as l; from hermes_cli.update_pause_record import install_root;"
+    from blackex_cli import update_pause_record as r
+    hold = ("import time; from blackex_cli import update_lock as l; from blackex_cli.update_pause_record import install_root;"
             "print(l.UpdateLock().acquire_checkout(install_root()), flush=True); time.sleep(120)")
     real_claim, updates = r.claim, []
     def claim(src):
@@ -270,7 +270,7 @@ _UPDATE_AFTER_CLAIM = """
 @pytest.mark.live_system_guard_bypass
 def test_recovery_never_starts_gateways_under_an_update_that_took_the_checkout(tmp_path):
     _orphan(tmp_path, {"default": 4242})
-    env = {"HERMES_HOME": str(tmp_path)}
+    env = {"BLACKEX_HOME": str(tmp_path)}
     out, _ = _child(_UPDATE_AFTER_CLAIM, "ok", env=env).communicate(timeout=60)
     assert out.strip() == "done", f"gateways restarted while an update owned the checkout: {out}"
     out, _ = _child(_RECOVER, "ok", env=env).communicate(timeout=60)
@@ -289,20 +289,20 @@ def test_startup_recovery_follows_the_parsed_command_not_raw_argv(tmp_path, argv
     (tmp_path / "config.yaml").write_text("updates:\n  check: false\n", encoding="utf-8")
     cli = _child("""
         import sys
-        from hermes_cli.main import main
-        sys.argv = ["hermes", *sys.argv[1:]]
+        from blackex_cli.main import main
+        sys.argv = ["blackex", *sys.argv[1:]]
         try:
             main()
         except SystemExit:
             pass
-    """, *argv, env={"HERMES_HOME": str(tmp_path), "HOME": str(tmp_path / "home")})
+    """, *argv, env={"BLACKEX_HOME": str(tmp_path), "HOME": str(tmp_path / "home")})
     out, _ = cli.communicate(timeout=120)
     assert (_record_files(tmp_path) == []) is recovers, out
 
 
 _HOLDER = """
     import subprocess, sys, time
-    from hermes_cli.update_lock import UpdateLock
+    from blackex_cli.update_lock import UpdateLock
     lock = UpdateLock()
     assert lock.acquire() and lock.acquired
     host = subprocess.Popen([sys.executable, *sys.argv[1:]], stdout=subprocess.PIPE, text=True)
@@ -310,10 +310,10 @@ _HOLDER = """
     host.wait()
 """
 # A stand-in for the host the update relaunched: its argv names the host command, and the
-# ``hermes update`` its agent starts is its child.
+# ``blackex update`` its agent starts is its child.
 _HOST = """
 import subprocess, sys
-probe = "from hermes_cli.update_lock import UpdateLock; l = UpdateLock(); print(l.acquire(), l.holder is not None)"
+probe = "from blackex_cli.update_lock import UpdateLock; l = UpdateLock(); print(l.acquire(), l.holder is not None)"
 print(subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True).stdout.strip())
 """
 
@@ -321,16 +321,16 @@ print(subprocess.run([sys.executable, "-c", probe], capture_output=True, text=Tr
 # The intermediate is a stand-in script, not a real gateway/update: nothing touches the checkout.
 @pytest.mark.live_system_guard_bypass
 @pytest.mark.parametrize("host_argv, adopts", [
-    (("hermes_cli.main", "gateway", "run"), False),
-    (("hermes_cli.main", "--profile", "work", "gateway", "run"), False),
-    (("/opt/hermes/hermes_cli/main.py", "-p", "work", "gateway", "run"), False),
-    (("-m", "hermes_cli.main", "--profile", "work", "dashboard"), False),
-    (("hermes_cli.main", "status"), True),
+    (("blackex_cli.main", "gateway", "run"), False),
+    (("blackex_cli.main", "--profile", "work", "gateway", "run"), False),
+    (("/opt/blackex/blackex_cli/main.py", "-p", "work", "gateway", "run"), False),
+    (("-m", "blackex_cli.main", "--profile", "work", "dashboard"), False),
+    (("blackex_cli.main", "status"), True),
 ])
 def test_update_started_from_a_relaunched_gateway_does_not_share_the_claim(tmp_path, host_argv, adopts):
     script = tmp_path / "host.py"
     script.write_text(_HOST, encoding="utf-8")
-    holder = _child(_HOLDER, str(script), *host_argv, env={"HERMES_HOME": str(tmp_path)})
+    holder = _child(_HOLDER, str(script), *host_argv, env={"BLACKEX_HOME": str(tmp_path)})
     out, _ = holder.communicate(timeout=60)
     assert holder.returncode == 0, out
     assert out.strip() == ("True False" if adopts else "False True"), out
@@ -342,7 +342,7 @@ def test_update_started_from_a_relaunched_gateway_does_not_share_the_claim(tmp_p
 _AT_LINE = """
     import inspect, json, os, sys, time
     from pathlib import Path
-    from hermes_cli import update_pause_record as r
+    from blackex_cli import update_pause_record as r
     def stop_at(fn, text, action, flag=None):
         lines, start = inspect.getsourcelines(fn)
         line = start + next(i for i, t in enumerate(lines) if text in t)
@@ -359,7 +359,7 @@ _AT_LINE = """
         sys.settrace(trace)
 """
 _RESUMES = """
-    import hermes_cli.update_cmd_windows as w
+    import blackex_cli.update_cmd_windows as w
     def resume(token):
         print("resume", sorted(token.get("profiles") or {}), file=sys.__stdout__, flush=True)  # recovery sends stdout to stderr
         token["resume_needed"] = False
@@ -373,7 +373,7 @@ def _launches(tmp_path: Path, n: int) -> list[list[str]]:
     """What each of *n* successive fresh launches resumed."""
     seen = []
     for _ in range(n):
-        out, _ = _child(_AT_LINE + _RESUMES, env={"HERMES_HOME": str(tmp_path)}).communicate(timeout=60)
+        out, _ = _child(_AT_LINE + _RESUMES, env={"BLACKEX_HOME": str(tmp_path)}).communicate(timeout=60)
         seen.append([line for line in out.splitlines() if line.startswith("resume")])
     return seen
 
@@ -385,7 +385,7 @@ def _record_files(tmp_path: Path) -> list[str]:
 
 @pytest.mark.live_system_guard_bypass
 def test_a_claim_in_transfer_cannot_be_taken_by_a_second_launch(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     # Each rival waits out the paused child's record mutex. ``_mutex`` binds its 10 s default at import,
     # so patching ``_MUTEX_WAIT_S`` never reached it: shorten only the default, so callers passing their
     # own wait (positionally, as gateway/status.py does) keep it.
@@ -399,7 +399,7 @@ def test_a_claim_in_transfer_cannot_be_taken_by_a_second_launch(tmp_path, monkey
     won = r.claim(Path(sys.argv[1]))
     sys.settrace(None)
     print(json.dumps(won and str(won[0])), flush=True)
-    """, str(src), str(flag), env={"HERMES_HOME": str(tmp_path)})
+    """, str(src), str(flag), env={"BLACKEX_HOME": str(tmp_path)})
     try:
         assert first.stdout.readline().strip() == "paused"
         rivals = [pause_record.claim(p) for p in (src, *pause_record._claims(src))]
@@ -417,7 +417,7 @@ def test_a_launch_killed_between_claim_and_retire_resumes_the_set_once(tmp_path)
     killed = _child(_AT_LINE + """
     stop_at(r.claim, "src.unlink()", "kill")
     r.recover(["status"])
-    """, env={"HERMES_HOME": str(tmp_path)})
+    """, env={"BLACKEX_HOME": str(tmp_path)})
     killed.wait(timeout=60)
     assert killed.returncode == 71 and len(_record_files(tmp_path)) == 2, "premise: killed after publishing the claim"
     assert _launches(tmp_path, 2) == [["resume ['default']"], []]
@@ -431,7 +431,7 @@ def test_an_update_killed_after_publishing_its_record_never_restarts_a_set_twice
     adopted, claims = r.adopt_orphans()
     stop_at(r.record_pause, "release_claims(claims)", "kill")
     r.record_pause({"resume_needed": True, "profiles": {"beta": 99}}, adopted, claims)
-    """, env={"HERMES_HOME": str(tmp_path)})
+    """, env={"BLACKEX_HOME": str(tmp_path)})
     killed.wait(timeout=60)
     assert killed.returncode == 71 and len(_record_files(tmp_path)) == 2, "premise: killed before retiring the claim"
     assert _launches(tmp_path, 2) == [["resume ['beta', 'default']"], []]
@@ -457,7 +457,7 @@ _DRAINING = """
 @pytest.mark.live_system_guard_bypass
 def test_a_gateway_draining_after_the_stop_request_keeps_its_restart_debt(tmp_path):
     flag = tmp_path / "drained"
-    gateway = _child(_DRAINING, str(flag), env={"HERMES_HOME": str(tmp_path)})
+    gateway = _child(_DRAINING, str(flag), env={"BLACKEX_HOME": str(tmp_path)})
     assert gateway.stdout.readline().strip() == "up"
     updater = _child(_AT_LINE + """
     pid = int(sys.argv[1])
@@ -468,7 +468,7 @@ def test_a_gateway_draining_after_the_stop_request_keeps_its_restart_debt(tmp_pa
     os.kill(pid, 15)
     print("asked", flush=True)
     time.sleep(120)
-    """, str(gateway.pid), env={"HERMES_HOME": str(tmp_path)})
+    """, str(gateway.pid), env={"BLACKEX_HOME": str(tmp_path)})
     try:
         assert updater.stdout.readline().strip() == "asked"
         assert gateway.stdout.readline().strip() == "stopping"
@@ -487,7 +487,7 @@ def test_a_gateway_draining_after_the_stop_request_keeps_its_restart_debt(tmp_pa
 
 @pytest.mark.live_system_guard_bypass
 def test_a_gateway_never_asked_to_stop_is_not_restarted(tmp_path):
-    gateway = _child(_DRAINING, str(tmp_path / "unused"), env={"HERMES_HOME": str(tmp_path)})
+    gateway = _child(_DRAINING, str(tmp_path / "unused"), env={"BLACKEX_HOME": str(tmp_path)})
     assert gateway.stdout.readline().strip() == "up"
     updater = _child(_AT_LINE + """
     pid = int(sys.argv[1])
@@ -495,7 +495,7 @@ def test_a_gateway_never_asked_to_stop_is_not_restarted(tmp_path):
                     "identities": {str(pid): r.identity(pid)["ct"]}}, None, [])
     print("recorded", flush=True)
     time.sleep(120)
-    """, str(gateway.pid), env={"HERMES_HOME": str(tmp_path)})
+    """, str(gateway.pid), env={"BLACKEX_HOME": str(tmp_path)})
     try:
         assert updater.stdout.readline().strip() == "recorded"
         updater.send_signal(signal.SIGKILL)  # windows-footgun: ok — killed before its first stop request
@@ -511,7 +511,7 @@ def test_a_gateway_never_asked_to_stop_is_not_restarted(tmp_path):
 def test_a_stop_intended_but_never_issued_leaves_a_serving_gateway_alone_and_a_later_user_stop_final(tmp_path):
     """The updater recorded its intent, then died before the request (N1): the gateway was never
     asked, keeps serving and owes nothing; when the user stops it later, no launch restarts it."""
-    gateway = _child(_DRAINING, str(tmp_path / "unused"), env={"HERMES_HOME": str(tmp_path)})
+    gateway = _child(_DRAINING, str(tmp_path / "unused"), env={"BLACKEX_HOME": str(tmp_path)})
     assert gateway.stdout.readline().strip() == "up"
     updater = _child(_AT_LINE + """
     pid = int(sys.argv[1])
@@ -520,7 +520,7 @@ def test_a_stop_intended_but_never_issued_leaves_a_serving_gateway_alone_and_a_l
     r.mark_stop_requested(token, [pid])
     print("intended", flush=True)
     time.sleep(120)
-    """, str(gateway.pid), env={"HERMES_HOME": str(tmp_path)})
+    """, str(gateway.pid), env={"BLACKEX_HOME": str(tmp_path)})
     try:
         assert updater.stdout.readline().strip() == "intended"
         updater.send_signal(signal.SIGKILL)  # windows-footgun: ok — killed between the intent and the request
@@ -539,18 +539,18 @@ def test_a_request_on_disk_is_owed_even_before_it_is_recorded_sent(tmp_path):
     gateway acts on it, so it is owed; a marker the USER's stop wrote is no evidence."""
     marker = tmp_path / "profile" / ".gateway-planned-stop.json"
     marker.parent.mkdir()
-    gateway = _child(_DRAINING, str(tmp_path / "unused"), env={"HERMES_HOME": str(tmp_path)})
+    gateway = _child(_DRAINING, str(tmp_path / "unused"), env={"BLACKEX_HOME": str(tmp_path)})
     assert gateway.stdout.readline().strip() == "up"
     updater = _child(_AT_LINE + """
     pid, marker = int(sys.argv[1]), Path(sys.argv[2])
     token = r.record_pause({"resume_needed": True, "profiles": {"default": pid},
                             "identities": {str(pid): r.identity(pid)["ct"]}}, None, [])
     r.mark_stop_requested(token, [pid], markers={pid: marker})
-    from hermes_cli.update_cmd_windows import _write_update_planned_stop_marker
+    from blackex_cli.update_cmd_windows import _write_update_planned_stop_marker
     assert _write_update_planned_stop_marker(marker.parent, pid)
     print("requested", flush=True)
     time.sleep(120)
-    """, str(gateway.pid), str(marker), env={"HERMES_HOME": str(tmp_path)})
+    """, str(gateway.pid), str(marker), env={"BLACKEX_HOME": str(tmp_path)})
     try:
         assert updater.stdout.readline().strip() == "requested"
         updater.send_signal(signal.SIGKILL)  # windows-footgun: ok — killed before mark_stop_sent
@@ -567,8 +567,8 @@ def test_a_request_on_disk_is_owed_even_before_it_is_recorded_sent(tmp_path):
 # --- R13: a checkout sharing the home never takes another checkout's paused set --------------
 def _checkout_copy(root: Path) -> Path:
     """A second checkout: the real module file under another install root."""
-    (root / "hermes_cli").mkdir(parents=True)
-    (root / "hermes_cli" / "update_pause_record.py").write_bytes(Path(pause_record.__file__).read_bytes())
+    (root / "blackex_cli").mkdir(parents=True)
+    (root / "blackex_cli" / "update_pause_record.py").write_bytes(Path(pause_record.__file__).read_bytes())
     _git(root, "init", "-q")
     _git(root, "add", ".")
     _git(root, "commit", "-qm", "b")
@@ -577,7 +577,7 @@ def _checkout_copy(root: Path) -> Path:
 
 @pytest.mark.live_system_guard_bypass
 def test_another_checkouts_writer_never_imports_or_relabels_this_checkouts_debt(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     _orphan(tmp_path, {"alpha": 4242})
     other = _checkout_copy(tmp_path / "other")
     writer = _child("""
@@ -586,7 +586,7 @@ def test_another_checkouts_writer_never_imports_or_relabels_this_checkouts_debt(
         b = importlib.util.module_from_spec(spec); spec.loader.exec_module(b)
         b.write(b.stamp_tree({"resume_needed": True, "profiles": {"beta": 1}}), owner=b.UNOWNED)
         print(json.dumps([len(b.orphans()), b.read()]), flush=True)
-    """, str(other / "hermes_cli" / "update_pause_record.py"), env={"HERMES_HOME": str(tmp_path)})
+    """, str(other / "blackex_cli" / "update_pause_record.py"), env={"BLACKEX_HOME": str(tmp_path)})
     out, _ = writer.communicate(timeout=60)
     seen, theirs = json.loads(out.strip().splitlines()[-1])
     assert seen == 1 and sorted(theirs["token"]["profiles"]) == ["beta"], f"imported this checkout's set: {theirs}"
@@ -617,7 +617,7 @@ def test_a_record_naming_our_pid_without_a_creation_time_is_a_previous_incarnati
 def test_an_unreadable_retired_list_claims_nothing_and_forgets_nothing(tmp_path, monkeypatch):
     """Mode 000 on the real list stands in for a Windows read refusal (a sharing violation, an AV
     scanner): which obligations are complete is then unknown, never "none"."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     src = pause_record.record_path()
     retired = src.with_suffix(".retired")
     done = "a" * 32  # completed earlier; Windows kept its record file
@@ -662,7 +662,7 @@ def _unreadable(path: Path, how: str) -> None:
 def test_an_unreadable_newer_carrier_never_lets_its_older_copy_execute(tmp_path, monkeypatch, how):
     """Partial progress left the newer claim owing only beta beside an older alpha+beta copy of the
     same obligation (its unlink was refused). That claim becoming unreadable must not resurrect alpha."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     src = pause_record.record_path()
     pause_id = "d" * 32
     pause_record.write({"pause_id": pause_id, "resume_needed": True, "profiles": {"alpha": 11, "beta": 12}},
@@ -690,7 +690,7 @@ def test_an_unreadable_newer_carrier_never_lets_its_older_copy_execute(tmp_path,
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads a mode-000 file")
 @pytest.mark.parametrize("how", ["refused", "malformed"])
 def test_an_unreadable_orphan_is_never_overwritten_by_a_new_pause(tmp_path, monkeypatch, how):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     src = pause_record.record_path()
     pause_record.write({"pause_id": "e" * 32, "resume_needed": True, "profiles": {"alpha": 11}}, owner=pause_record.UNOWNED)
     saved = src.read_bytes()
@@ -723,7 +723,7 @@ def test_an_accepted_stop_the_record_could_not_checkpoint_outlives_the_request_t
     from gateway import status
     root, home = tmp_path / "root", tmp_path / "root" / "profiles" / "p"
     home.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     pid = os.getpid()
     marker = status._get_planned_stop_marker_path()
     token = pause_record.record_pause({"resume_needed": True, "profiles": {"p": pid},
@@ -762,7 +762,7 @@ def test_a_refused_publish_leaves_no_temp_beside_the_record(tmp_path, monkeypatc
 def test_the_record_mutex_excludes_other_threads_of_this_process(tmp_path, monkeypatch):
     import threading
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     held, release = threading.Event(), threading.Event()
 
     def holder():
@@ -784,7 +784,7 @@ def test_the_record_mutex_excludes_other_threads_of_this_process(tmp_path, monke
 
 
 def test_a_malformed_retired_list_is_set_aside_only_when_nothing_refers_to_it(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     retired = pause_record._retired_path(pause_record.record_path())
     retired.write_text("{trunc", encoding="utf-8")
     assert pause_record.adopt_orphans() == (None, []), "a corrupt history aborted the update"
@@ -802,7 +802,7 @@ def test_a_malformed_retired_list_is_set_aside_only_when_nothing_refers_to_it(tm
 def test_a_host_without_psutil_records_an_identity_the_liveness_rule_can_prove(monkeypatch):
     """Review 5411136378 fix 2: the record's creation time comes from the same probe the reader
     judges with, so a psutil-less host never writes ``ct=None`` (unprovable, so never orphaned)."""
-    from hermes_cli import update_lock
+    from blackex_cli import update_lock
     monkeypatch.setitem(sys.modules, "psutil", None)  # `import psutil` raises ImportError
     # Our own creation time is cached per process; one an earlier test read with psutil differs
     # from the stdlib probe by its resolution (macOS `ps -o lstart`: 1 s). Judge with one probe.
@@ -819,7 +819,7 @@ def test_the_tree_gate_finds_pm_git_and_runs_it_in_the_updaters_custody(tmp_path
     from types import SimpleNamespace
 
     import pm
-    from hermes_cli import update_custody
+    from blackex_cli import update_custody
     root = tmp_path / "checkout"
     root.mkdir()
     _git(root, "init", "-q")
@@ -848,7 +848,7 @@ def test_a_moved_head_holds_gateways_for_dependencies_only_where_a_launch_syncs_
     """Review 5411136378 decision (moved HEAD): stale dependencies defer the resume only where the
     next launch makes them current; an unknown currency never strands a committed update's set."""
     import pm
-    from hermes_cli import steward
+    from blackex_cli import steward
     root = tmp_path / "checkout"
     root.mkdir()
     _git(root, "init", "-q")
@@ -857,7 +857,7 @@ def test_a_moved_head_holds_gateways_for_dependencies_only_where_a_launch_syncs_
     _git(root, "commit", "-qm", "v1")
     token = pause_record.stamp_tree({"resume_needed": True}, root)
     _git(root, "commit", "-q", "--allow-empty", "-m", "v2")  # the update moved HEAD
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setattr(steward, "read_install_stamp", lambda r: {"updateMechanism": mechanism} if mechanism else {})
     monkeypatch.setattr(pm, "venv_is_current", probe)
     whole, why = pause_record.tree_is_whole(token, root)
@@ -867,14 +867,14 @@ def test_a_moved_head_holds_gateways_for_dependencies_only_where_a_launch_syncs_
 
 def _fail_update_dependency_step(root: Path) -> None:
     """The completion bootstrap's PM step, run as the update runs it after the tree moved."""
-    from hermes_cli import update_completion
+    from blackex_cli import update_completion
     request = {"source": str(root), "receipt": {"update_id": "u1"}, "bytecode_cache": str(root / "bc")}
     update_completion._prepare(request, root / "request.json", root / "result.json")
 
 
 def _fail_launch_dependency_sync(root: Path) -> None:
-    """A later launch's own sync (``hermes_bootstrap`` runs ``prepare_launch`` before anything)."""
-    from hermes_cli import venv_sync
+    """A later launch's own sync (``blackex_bootstrap`` runs ``prepare_launch`` before anything)."""
+    from blackex_cli import venv_sync
     venv_sync.prepare_launch(root, ["status"])
 
 
@@ -883,12 +883,12 @@ def _fail_launch_dependency_sync(root: Path) -> None:
 def test_a_failed_dependency_sync_does_not_keep_paused_gateways_stopped(tmp_path, monkeypatch, capsys, fail_sync):
     """#145470: the update's dependency step failed after the code swap (a timed-out download, a
     misdetected libc). The update exits 0 (C3) and the hold left the paused gateways stopped until
-    another `hermes` command; on a cron/messaging host none comes. Every launch whose sync fails
+    another `blackex` command; on a cron/messaging host none comes. Every launch whose sync fails
     runs on the previous dependency generation (a failed sync commits nothing), so the paused set
     resumes on it too instead of waiting for a retry that may fail the same way."""
     import pm
     from pm import client, receipt
-    from hermes_cli import gitlock
+    from blackex_cli import gitlock
     root = tmp_path / "checkout"
     root.mkdir()
     _git(root, "init", "-q")
@@ -899,7 +899,7 @@ def test_a_failed_dependency_sync_does_not_keep_paused_gateways_stopped(tmp_path
     (root / "install-stamp.json").write_text(json.dumps({"updateMechanism": "self"}), encoding="utf-8")
     token = pause_record.stamp_tree({"resume_needed": True}, root)
     _git(root, "commit", "-q", "--allow-empty", "-m", "v2")  # the update moved HEAD
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setattr(pm, "venv_is_current", lambda **kw: False)  # the failed sync committed nothing
     monkeypatch.setattr(client, "ensure_tools_for_sync", lambda: None)
     monkeypatch.setattr(pm, "sync_venv", lambda *a, **kw: (_ for _ in ()).throw(
@@ -912,16 +912,16 @@ def test_a_failed_dependency_sync_does_not_keep_paused_gateways_stopped(tmp_path
         fail_sync(root)
     assert pause_record.tree_is_whole(token, root) == (True, "")
     # The resume says which dependencies they run on and how to finish the sync.
-    from hermes_cli import update_cmd_windows
+    from blackex_cli import update_cmd_windows
     monkeypatch.setattr(pause_record, "install_root", lambda: root)
     monkeypatch.setattr(update_cmd_windows, "_resume_paused_set", lambda token: token.update(resume_needed=False))
     update_cmd_windows._resume_unless_torn(dict(token))
     out = capsys.readouterr().out
     assert "left stopped" not in out
-    assert "run on the previous dependencies" in out and "`hermes gateway restart`" in out
+    assert "run on the previous dependencies" in out and "`blackex gateway restart`" in out
 
     def partial(token):  # one gateway restarted, another did not
-        print("  ▶ Restarted paused gateway(s): hermes-gateway.service")
+        print("  ▶ Restarted paused gateway(s): blackex-gateway.service")
         raise RuntimeError("Could not restart every paused gateway: gateway PID 7")
     monkeypatch.setattr(update_cmd_windows, "_resume_paused_set", partial)
     with pytest.raises(RuntimeError, match="Could not restart"):
@@ -987,7 +987,7 @@ def _cloned_checkout(tmp_path: Path) -> tuple[Path, Path]:
 def test_a_later_fetch_never_certifies_bytes_an_earlier_recorded_move_left(tmp_path, monkeypatch):
     """Review D: the move's target goes on the record before git writes; a later fetch whose refs
     no longer touch a.py must not turn the gate from false to true on the same partial bytes."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     origin, root = _cloned_checkout(tmp_path)
     token = pause_record.stamp_tree({"resume_needed": True, "profiles": {"default": 4242}}, root)
     _git(root, "fetch", "-q", "origin")
@@ -1008,7 +1008,7 @@ def test_a_later_fetch_never_certifies_bytes_an_earlier_recorded_move_left(tmp_p
 def test_an_autostashed_edit_vouches_only_for_its_own_bytes(tmp_path, monkeypatch):
     """Review D / F3: a.py was dirty at pause, the update stashed it and its move wrote a.py partly.
     The pathname alone no longer admits the different bytes; the restored edit itself still passes."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     _origin, root = _cloned_checkout(tmp_path)
     (root / "a.py").write_text("user edit\n", encoding="utf-8")
     token = pause_record.stamp_tree({"resume_needed": True, "profiles": {"default": 4242}}, root)
@@ -1024,26 +1024,26 @@ def test_an_autostashed_edit_vouches_only_for_its_own_bytes(tmp_path, monkeypatc
 
 
 def test_resume_deferred_keys_scope_backoff_and_strip_on_persist(tmp_path, monkeypatch):
-    import hermes_cli.update_cmd_windows as win
+    import blackex_cli.update_cmd_windows as win
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(pause_record, "_live_update_elsewhere", lambda: False)
     empty_held: dict = {"profiles": {}, "unmapped": [], "posix_units": []}
 
-    iso = {"pid": 500, "ct": 1, "home": "/h/a", "argv": ["hermes", "--iso"]}
-    other_pid = {"pid": 501, "ct": 1, "home": "/h/a", "argv": ["hermes", "--p"]}
-    same_pid_ct = {"pid": 500, "ct": 2, "home": "/h/a", "argv": ["hermes", "--sib"]}
-    same_pid_none_a = {"pid": 500, "ct": None, "home": "/h/a", "argv": ["hermes", "--na"]}
-    same_pid_none_b = {"pid": 500, "ct": None, "home": "/h/b", "argv": ["hermes", "--nb"]}
+    iso = {"pid": 500, "ct": 1, "home": "/h/a", "argv": ["blackex", "--iso"]}
+    other_pid = {"pid": 501, "ct": 1, "home": "/h/a", "argv": ["blackex", "--p"]}
+    same_pid_ct = {"pid": 500, "ct": 2, "home": "/h/a", "argv": ["blackex", "--sib"]}
+    same_pid_none_a = {"pid": 500, "ct": None, "home": "/h/a", "argv": ["blackex", "--na"]}
+    same_pid_none_b = {"pid": 500, "ct": None, "home": "/h/b", "argv": ["blackex", "--nb"]}
     u_user = {"kind": "systemd", "scope": "user", "unit": "gw.service", "pid": 10, "ct": 1}
     u_user_other = {"kind": "systemd", "scope": "user", "unit": "gw2.service", "pid": 10, "ct": 1}
     u_sys = {"kind": "systemd", "scope": "system", "unit": "gw.service", "pid": 10, "ct": 1}
     u_user_new = {"kind": "systemd", "scope": "user", "unit": "gw.service", "pid": 11, "ct": 1}
     u_user_ct = {"kind": "systemd", "scope": "user", "unit": "gw.service", "pid": 10, "ct": 2}
-    u_launchd_a = {"kind": "launchd", "domain": "gui/501", "label": "ai.hermes.gw", "pid": 20, "ct": 1}
-    u_launchd_b = {"kind": "launchd", "domain": "user/501", "label": "ai.hermes.gw", "pid": 20, "ct": 1}
-    u_launchd_other = {"kind": "launchd", "domain": "gui/501", "label": "ai.hermes.gw2", "pid": 20, "ct": 1}
-    ok_entry = {"pid": 600, "ct": 1, "home": "/h/ok", "argv": ["hermes", "--ok"]}
+    u_launchd_a = {"kind": "launchd", "domain": "gui/501", "label": "ai.blackex.gw", "pid": 20, "ct": 1}
+    u_launchd_b = {"kind": "launchd", "domain": "user/501", "label": "ai.blackex.gw", "pid": 20, "ct": 1}
+    u_launchd_other = {"kind": "launchd", "domain": "gui/501", "label": "ai.blackex.gw2", "pid": 20, "ct": 1}
+    ok_entry = {"pid": 600, "ct": 1, "home": "/h/ok", "argv": ["blackex", "--ok"]}
 
     def _key(bucket: str, entry: dict) -> str:
         return next(iter(pause_record._relaunch_keys({bucket: [entry]})))

@@ -13,12 +13,12 @@ from aiohttp.test_utils import unused_port
 from gateway.config import Platform, PlatformConfig
 from gateway.platforms.api_server import APIServerAdapter
 from gateway.run_plugin_rewire import GatewayPluginRewireMixin, wire_platform_handlers
-from hermes_cli import plugins
+from blackex_cli import plugins
 from plugins.platforms.telegram.adapter import TelegramAdapter
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 SOURCE = """
-from hermes_sdk import Plugin
+from blackex_sdk import Plugin
 plugin = Plugin()
 @plugin.button("vote")
 def vote(services, press): return f"voted {press.payload}"
@@ -143,7 +143,7 @@ def _install(tmp_path, monkeypatch, plugin: str, module: str, source: str, targe
     info = site / f"{module}-1.0.dist-info"
     info.mkdir(parents=True)
     (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {module}\nVersion: 1.0\n", encoding="utf-8")
-    (info / "entry_points.txt").write_text(f"[hermes_agent.plugins]\n{plugin} = {target}\n", encoding="utf-8")
+    (info / "entry_points.txt").write_text(f"[blackex_agent.plugins]\n{plugin} = {target}\n", encoding="utf-8")
     (site / f"{module}.py").write_text(source, encoding="utf-8")
     monkeypatch.syspath_prepend(str(site))
 

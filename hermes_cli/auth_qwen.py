@@ -1,7 +1,7 @@
 """Qwen OAuth (qwen-cli token file) runtime credentials and status.
 
-Split out of ``hermes_cli/auth.py``; origin helpers are imported lazily per function so
-``hermes_cli.auth.<helper>`` patches still intercept and no cycle forms.
+Split out of ``blackex_cli/auth.py``; origin helpers are imported lazily per function so
+``blackex_cli.auth.<helper>`` patches still intercept and no cycle forms.
 """
 
 from __future__ import annotations
@@ -12,16 +12,16 @@ import os
 import time
 from pathlib import Path
 from typing import Any, Dict
-from hermes_cli.auth_constants import (
+from blackex_cli.auth_constants import (
     AuthError, DEFAULT_QWEN_BASE_URL, QWEN_ACCESS_TOKEN_REFRESH_SKEW_SECONDS, QWEN_OAUTH_CLIENT_ID,
     QWEN_OAUTH_TOKEN_URL, _FORM_JSON_HEADERS, _qwen_err, httpx,
 )
 
-logger = logging.getLogger("hermes_cli.auth")
+logger = logging.getLogger("blackex_cli.auth")
 
 QWEN_OAUTH_DISCONTINUED = (
     "Qwen OAuth was discontinued on 2026-04-15 and current Qwen CLI no longer creates "
-    "~/.qwen/oauth_creds.json. Pick an API-key provider in `hermes model` instead: "
+    "~/.qwen/oauth_creds.json. Pick an API-key provider in `blackex model` instead: "
     "Alibaba Cloud (Token Plan), Alibaba Cloud (Coding Plan) or Qwen Cloud."
 )
 
@@ -31,7 +31,7 @@ def _qwen_cli_auth_path() -> Path:
 
 
 def _read_qwen_cli_tokens() -> dict[str, Any]:
-    from hermes_cli.auth import _qwen_cli_auth_path
+    from blackex_cli.auth import _qwen_cli_auth_path
     auth_path = _qwen_cli_auth_path()
     if not auth_path.exists():
         raise _qwen_err(f"Qwen CLI credentials not found. {QWEN_OAUTH_DISCONTINUED}", "qwen_auth_missing")
@@ -47,7 +47,7 @@ def _read_qwen_cli_tokens() -> dict[str, Any]:
 
 
 def _save_qwen_cli_tokens(tokens: dict[str, Any]) -> Path:
-    from hermes_cli.auth import _qwen_cli_auth_path, _save_private_json
+    from blackex_cli.auth import _qwen_cli_auth_path, _save_private_json
     auth_path = _qwen_cli_auth_path()
     _save_private_json(auth_path, tokens, sort_keys=True)
     return auth_path
@@ -111,7 +111,7 @@ def _refresh_qwen_cli_tokens(tokens: dict[str, Any], timeout_seconds: float = 20
 
 def _mark_qwen_oauth_active(creds: dict[str, Any]) -> None:
     """Set active_provider to qwen-oauth with a minimal state entry (tokens stay in the Qwen CLI file)."""
-    from hermes_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store, _save_provider_state
+    from blackex_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store, _save_provider_state
     with _auth_store_lock():
         auth_store = _load_auth_store()
         state: dict[str, Any] = {"base_url": str(creds["base_url"])} if creds.get("base_url") else {}
@@ -120,14 +120,14 @@ def _mark_qwen_oauth_active(creds: dict[str, Any]) -> None:
 
 
 def _qwen_base_url() -> str:
-    return os.getenv("HERMES_QWEN_BASE_URL", "").strip().rstrip("/") or DEFAULT_QWEN_BASE_URL
+    return os.getenv("BLACKEX_QWEN_BASE_URL", "").strip().rstrip("/") or DEFAULT_QWEN_BASE_URL
 
 
 def resolve_qwen_runtime_credentials(
     *, force_refresh: bool = False, refresh_if_expiring: bool = True,
     refresh_skew_seconds: int = QWEN_ACCESS_TOKEN_REFRESH_SKEW_SECONDS,
 ) -> dict[str, Any]:
-    from hermes_cli.auth import _qwen_cli_auth_path, _refresh_qwen_cli_tokens
+    from blackex_cli.auth import _qwen_cli_auth_path, _refresh_qwen_cli_tokens
     tokens = _read_qwen_cli_tokens()
     should_refresh = bool(force_refresh)
     if not should_refresh and refresh_if_expiring:
@@ -147,10 +147,10 @@ def resolve_qwen_runtime_credentials(
 
 
 def get_qwen_auth_status() -> dict[str, Any]:
-    from hermes_cli.auth import _qwen_cli_auth_path, resolve_qwen_runtime_credentials
+    from blackex_cli.auth import _qwen_cli_auth_path, resolve_qwen_runtime_credentials
     auth_path = _qwen_cli_auth_path()
     try:
-        # Refresh-validate: otherwise stale CLI tokens read as "logged in" and break `hermes model`.
+        # Refresh-validate: otherwise stale CLI tokens read as "logged in" and break `blackex model`.
         creds = resolve_qwen_runtime_credentials(refresh_if_expiring=True)
         return {
             "logged_in": True, "auth_file": str(auth_path), "source": creds.get("source"),

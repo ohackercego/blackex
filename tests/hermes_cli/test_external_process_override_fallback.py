@@ -1,6 +1,6 @@
 """A pinned absolute ``process_command_env_vars`` override that stops resolving must fall back.
 
-Field case (hermes-agent#164760): ``CLAUDE_SUBSCRIPTION_DIRECTSDK_COMMAND`` pointed at a
+Field case (blackex#164760): ``CLAUDE_SUBSCRIPTION_DIRECTSDK_COMMAND`` pointed at a
 mise-installed Claude Code CLI. A distro migration moved the CLI (mise -> a per-account
 dispatcher) and deleted the old path; every turn then failed with
 ``code="missing_external_process_cli"`` ("Could not find ... CLI command") although a working
@@ -14,7 +14,7 @@ import pytest
 
 from providers.base import ProviderProfile
 
-_OVERRIDE_VAR = "HERMES_CLAUDE_OVERRIDE_ACP_COMMAND"
+_OVERRIDE_VAR = "BLACKEX_CLAUDE_OVERRIDE_ACP_COMMAND"
 _SLUG = "claude-cli-acp-override-test"
 
 
@@ -22,9 +22,9 @@ _SLUG = "claude-cli-acp-override-test"
 def _override_provider(request):
     """Registered for each test and removed from every registry mirror afterwards, so no other module's
     tests see a provider they never registered."""
-    import hermes_cli.auth
+    import blackex_cli.auth
     import providers
-    from hermes_cli import auth_plugin_providers
+    from blackex_cli import auth_plugin_providers
 
     providers.register_provider(ProviderProfile(
         name=_SLUG, display_name="Claude CLI override (test)", base_url=f"process://{_SLUG}",
@@ -34,7 +34,7 @@ def _override_provider(request):
         providers._REGISTRY.pop(_SLUG, None)
         providers._SOURCES.pop(_SLUG, None)
         providers._PROVIDER_LIST_CACHE = None
-        hermes_cli.auth.PROVIDER_REGISTRY.pop(_SLUG, None)
+        blackex_cli.auth.PROVIDER_REGISTRY.pop(_SLUG, None)
         auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(_SLUG)
 
     request.addfinalizer(_unregister)
@@ -68,7 +68,7 @@ def default_claude(tmp_path, monkeypatch):
 
 @pytest.mark.platforms("posix")  # HOME-relative prefixes and the exec bit are the POSIX layout
 def test_a_stale_override_falls_back_to_the_profile_command(default_claude, tmp_path, monkeypatch):
-    from hermes_cli.auth import get_external_process_provider_status, resolve_external_process_provider_credentials
+    from blackex_cli.auth import get_external_process_provider_status, resolve_external_process_provider_credentials
 
     monkeypatch.setenv(_OVERRIDE_VAR, str(tmp_path / "moved-away" / "claude"))
 
@@ -80,7 +80,7 @@ def test_a_stale_override_falls_back_to_the_profile_command(default_claude, tmp_
 
 @pytest.mark.platforms("posix")
 def test_a_resolving_override_still_wins(default_claude, tmp_path, monkeypatch):
-    from hermes_cli.auth import resolve_external_process_provider_credentials
+    from blackex_cli.auth import resolve_external_process_provider_credentials
 
     override = _install(tmp_path / "custom-bin")
     monkeypatch.setenv(_OVERRIDE_VAR, override)
@@ -89,8 +89,8 @@ def test_a_resolving_override_still_wins(default_claude, tmp_path, monkeypatch):
 
 @pytest.mark.platforms("posix")
 def test_no_resolvable_command_still_raises(tmp_path, monkeypatch):
-    from hermes_cli.auth import resolve_external_process_provider_credentials
-    from hermes_cli.auth_constants import AuthError
+    from blackex_cli.auth import resolve_external_process_provider_credentials
+    from blackex_cli.auth_constants import AuthError
 
     _hermetic_home(tmp_path, monkeypatch)
     stale = str(tmp_path / "gone" / "claude")

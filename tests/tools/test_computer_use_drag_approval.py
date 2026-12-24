@@ -38,7 +38,7 @@ _CASES = {
 @pytest.mark.parametrize("batched", [False, True], ids=["drag", "run_steps"])
 @pytest.mark.parametrize("args", _CASES.values(), ids=_CASES.keys())
 def test_approval_names_the_endpoints_the_backend_sends(args, batched, monkeypatch):
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
     shown = []
     tool.set_approval_callback(lambda command, description, **kw: (shown.append(command), "once")[1])
     try:

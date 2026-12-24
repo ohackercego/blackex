@@ -11,8 +11,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from hermes_cli import models
-from hermes_constants import get_hermes_home
+from blackex_cli import models
+from blackex_constants import get_blackex_home
 
 WORKSPACE = {"anthropic-workspace-id": "workspace-test"}
 
@@ -56,7 +56,7 @@ def _write_config(route_url, extra_headers, **model):
     # JSON is valid YAML: the real config loader and route matching run.
     config = {"model": model, "providers": {"claude-api": {
         "base_url": route_url, "api_mode": "anthropic_messages", "extra_headers": extra_headers}}}
-    (get_hermes_home() / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
+    (get_blackex_home() / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
 
 
 @pytest.mark.parametrize("entry_point", ["picker", "setup_profile"])
@@ -87,7 +87,7 @@ def test_workspace_switch_invalidates_cached_catalog(workspace_server, monkeypat
     if via_pool:
         route = dict(provider="anthropic")
         pool = [{"id": "p1", "auth_type": "api_key", "source": "manual", "access_token": "sk-ant-api-fixture", "base_url": base}]
-        (get_hermes_home() / "auth.json").write_text(json.dumps({"version": 1, "credential_pool": {"anthropic": pool}}))
+        (get_blackex_home() / "auth.json").write_text(json.dumps({"version": 1, "credential_pool": {"anthropic": pool}}))
     _write_config(base, WORKSPACE, **route)
     assert models.cached_provider_model_ids("anthropic", force_refresh=True)[-2:] == ["claude-fixture-a", "claude-fixture-b"]
     _write_config(base, {"anthropic-workspace-id": "workspace-other"}, **route)

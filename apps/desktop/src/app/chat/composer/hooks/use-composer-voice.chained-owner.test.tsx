@@ -61,7 +61,7 @@ it("keeps a chained call's warm-up, startup and TTS lease on the agent the call 
   const B = { connectionId: 'conn-b', profile: 'bot' }
   const chained = { mode: 'chained', selected: 'chained' } as never
   const api = vi.fn(async (_request: { body?: { active?: boolean }; path: string; profile?: string }) => ({ ok: false }))
-  window.hermesDesktop = { ...window.hermesDesktop, api } as never
+  window.blackexDesktop = { ...window.blackexDesktop, api } as never
   $apiRequestScope.set({ ...A })
   $voiceLiveStatus.set(chained)
   $voiceLiveOwnerStatuses.set({ [voiceLiveOwnerKey(B)!]: chained })

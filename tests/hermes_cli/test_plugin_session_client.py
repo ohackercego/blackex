@@ -12,9 +12,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
-TERN = {'name': 'hermes-tern', 'version': '0.4.1'}
+TERN = {'name': 'blackex-tern', 'version': '0.4.1'}
 
 SECTION_PLUGIN = '''
 def register(ctx):
@@ -28,7 +28,7 @@ def register(ctx):
 def _turn_of(tmp_path, monkeypatch, **request):
     """The task-local state a local session's turn runs under (``policy_scope`` sets the same var)."""
     from gateway import session_policy
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     policy = session_policy.build_policy({'source': 'tui', 'cwd': str(tmp_path), **request}, {'model': {'default': 'm'}})
     token = session_policy._ACTIVE_POLICY.set(policy)
     try:
@@ -39,7 +39,7 @@ def _turn_of(tmp_path, monkeypatch, **request):
 
 def test_session_client_answers_for_the_running_session_only(tmp_path, monkeypatch):
     from gateway.session_context import clear_session_vars, set_session_vars
-    from hermes_cli.plugin_session import session_client
+    from blackex_cli.plugin_session import session_client
     assert session_client() is None  # outside any session
     with _turn_of(tmp_path, monkeypatch, client=dict(TERN)):
         first = session_client()
@@ -67,9 +67,9 @@ def test_prompt_section_info_carries_the_client_as_strings(tmp_path, monkeypatch
     agent = SimpleNamespace(session_id='s', model='m', provider='p', platform='tui')
     info = _plugin_session_info(agent)
     assert (info['client'], info['client_version']) == ('', '')
-    with _turn_of(tmp_path, monkeypatch, client={'name': 'hermes-tern'}):
+    with _turn_of(tmp_path, monkeypatch, client={'name': 'blackex-tern'}):
         info = _plugin_session_info(agent)
-    assert (info['client'], info['client_version']) == ('hermes-tern', '')
+    assert (info['client'], info['client_version']) == ('blackex-tern', '')
     assert all(isinstance(value, str) for value in info.values())
 
 
@@ -79,7 +79,7 @@ def test_a_plugins_prompt_section_sees_the_client_in_either_isolation_mode(tmp_p
     """A hosted section's callable gets the session info as plain data (a read-only mapping crosses the
     host wire as a dict, not an opaque placeholder), so it reads ``client`` exactly as in-process."""
     from agent.system_prompt import _plugin_session_info
-    from hermes_cli.plugins import PluginManager
+    from blackex_cli.plugins import PluginManager
     home = _home_with_plugins(tmp_path, monkeypatch, {'clientprobe': SECTION_PLUGIN}, isolation=isolation)
     manager = PluginManager()
     manager.discover_and_load()
@@ -89,7 +89,7 @@ def test_a_plugins_prompt_section_sees_the_client_in_either_isolation_mode(tmp_p
         with _turn_of(home, monkeypatch, client=dict(TERN)):
             named = manager.render_system_prompt_sections(_plugin_session_info(agent))
         plain = manager.render_system_prompt_sections(_plugin_session_info(agent))
-        assert [s.content for s in named] == ['platform=tui client=hermes-tern version=0.4.1']
+        assert [s.content for s in named] == ['platform=tui client=blackex-tern version=0.4.1']
         assert [s.content for s in plain] == ['platform=tui client= version=']
     finally:
         manager.unload()
@@ -97,14 +97,14 @@ def test_a_plugins_prompt_section_sees_the_client_in_either_isolation_mode(tmp_p
             manager._plugin_host().shutdown()
 
 
-DESKTOP = {'name': 'hermes-desktop', 'version': '2.1.0', 'kind': 'desktop'}
-WEBAPP = {'name': 'hermes-webapp', 'kind': 'webapp'}
+DESKTOP = {'name': 'blackex-desktop', 'version': '2.1.0', 'kind': 'desktop'}
+WEBAPP = {'name': 'blackex-webapp', 'kind': 'webapp'}
 
 TURN_PLUGIN = '''
 import json
 import threading
 
-from hermes_cli import plugin_session
+from blackex_cli import plugin_session
 
 OUT = {out!r}
 _LOCK = threading.Lock()
@@ -191,7 +191,7 @@ def test_turn_hooks_read_their_own_turn_s_client_and_viewers_while_two_sessions_
         'platform_toolsets': {'gui': []}, 'terminal': {'cwd': str(home)},
         'plugins': {'enabled': ['turnprobe']},
     }))
-    env = child_env() | dict(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home),
+    env = child_env() | dict(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home),
         PYTHONPATH=str(root), OPENAI_API_KEY='loopback-only', OPENAI_BASE_URL=base, PYTHONUNBUFFERED='1')
     reports = {'a': (DESKTOP, 'system', True), 'b': (WEBAPP, 'page', False)}
 
@@ -236,7 +236,7 @@ def test_turn_hooks_read_their_own_turn_s_client_and_viewers_while_two_sessions_
             'name': label['name'], 'kind': label['kind'], 'basis': basis, 'can_alert': can_alert}, line
         assert 0 <= viewer['idle_seconds'] < 60, line
         active_by_name = {c['name']: c for c in line['active_clients'] if c['name']}
-        assert set(active_by_name) == {'hermes-desktop', 'hermes-webapp'}, line
+        assert set(active_by_name) == {'blackex-desktop', 'blackex-webapp'}, line
         for expected_label, expected_basis, expected_alert in reports.values():
             entry = active_by_name[expected_label['name']]
             assert {key: entry[key] for key in ('name', 'kind', 'basis', 'can_alert')} == {
@@ -245,12 +245,12 @@ def test_turn_hooks_read_their_own_turn_s_client_and_viewers_while_two_sessions_
             assert 0 <= entry['idle_seconds'] < 60, line
         ctx_client, ctx_viewers, ctx_active = line['ctx']  # read a moment later: only the idle time moved
         assert ctx_client == label and [v['name'] for v in ctx_viewers] == [label['name']], line
-        assert {c['name'] for c in ctx_active if c['name']} == {'hermes-desktop', 'hermes-webapp'}, line
+        assert {c['name'] for c in ctx_active if c['name']} == {'blackex-desktop', 'blackex-webapp'}, line
 
 
 def test_outside_a_gateway_turn_and_in_a_messaging_turn_there_is_no_client_or_viewer():
     from gateway.session_context import clear_session_vars, set_session_vars
-    from hermes_cli.plugin_session import active_clients, session_viewers, turn_client
+    from blackex_cli.plugin_session import active_clients, session_viewers, turn_client
     assert (turn_client(), session_viewers(), active_clients()) == (None, [], [])
     tokens = set_session_vars(platform='telegram', chat_id='1', session_key='agent:main:telegram:dm:1', session_id='s')
     try:
@@ -260,7 +260,7 @@ def test_outside_a_gateway_turn_and_in_a_messaging_turn_there_is_no_client_or_vi
 
 
 HOSTED_TURN_PLUGIN = '''
-from hermes_cli import plugin_session
+from blackex_cli import plugin_session
 
 
 def register(ctx):
@@ -282,7 +282,7 @@ async def test_a_hosted_plugin_reads_the_turn_through_ctx_and_nothing_at_module_
 
     from gateway.session_context import clear_session_vars
     from gateway.session_surface import surface_turn_scope
-    from hermes_cli.plugins import PluginManager
+    from blackex_cli.plugins import PluginManager
     _authority, client = await _served_session(tmp_path, monkeypatch)
     _home_with_plugins(tmp_path / 'plugins', monkeypatch, {'hostedturn': HOSTED_TURN_PLUGIN}, isolation='host')
     manager = PluginManager()
@@ -330,7 +330,7 @@ def _local_turn_vars():
 
 
 _ROUTE = 's'  # ``LiveSession(source, 's')``: the live session's route
-_DESKTOP_VIEWER = {'name': 'hermes-desktop', 'kind': 'desktop', 'idle_seconds': None, 'basis': None, 'can_alert': None}
+_DESKTOP_VIEWER = {'name': 'blackex-desktop', 'kind': 'desktop', 'idle_seconds': None, 'basis': None, 'can_alert': None}
 
 
 def _desktop_viewer(client):
@@ -342,7 +342,7 @@ async def test_a_delegated_child_reads_no_client_or_viewers_of_its_parent_s_turn
     """A child runs in a copy of its parent turn's context: that turn's admission is not the child's."""
     from gateway.session_context import clear_session_vars
     from gateway.session_surface import surface_turn_scope
-    from hermes_cli.plugin_session import active_clients, session_viewers, turn_client
+    from blackex_cli.plugin_session import active_clients, session_viewers, turn_client
     from agent.subagents.child_run import _ChildRun
     _authority, client = await _served_session(tmp_path, monkeypatch)
     seen = []
@@ -378,10 +378,10 @@ async def test_outside_a_turn_nothing_is_read_from_the_process_environment(tmp_p
     import contextvars
 
     from gateway.session_context import clear_session_vars, scoped_session_key
-    from hermes_cli.plugin_session import session_viewers, turn_client
+    from blackex_cli.plugin_session import session_viewers, turn_client
     _authority, client = await _served_session(tmp_path, monkeypatch)
-    monkeypatch.setenv('HERMES_SESSION_PLATFORM', 'local')
-    monkeypatch.setenv('HERMES_SESSION_CHAT_ID', 's')
+    monkeypatch.setenv('BLACKEX_SESSION_PLATFORM', 'local')
+    monkeypatch.setenv('BLACKEX_SESSION_CHAT_ID', 's')
 
     def route_only():
         with scoped_session_key(_ROUTE):
@@ -409,7 +409,7 @@ async def test_a_plugin_s_slash_command_reads_its_session_s_viewers_and_no_turn_
     from gateway.platforms.event import MessageEvent
     from gateway.run import GatewayRunner
     from gateway.session import SessionSource
-    from hermes_cli.plugin_session import session_viewers, turn_client
+    from blackex_cli.plugin_session import session_viewers, turn_client
     _authority, client = await _served_session(tmp_path, monkeypatch)
     runner = object.__new__(GatewayRunner)
     runner.config, runner._draining = GatewayConfig(), False
@@ -432,9 +432,9 @@ async def test_a_plugin_s_slash_command_reads_its_session_s_viewers_and_no_turn_
 
 
 def test_session_source_never_reads_the_process_environment(monkeypatch):
-    from hermes_cli.plugin_session import session_source
-    monkeypatch.setenv('HERMES_SESSION_SOURCE', 'gui')
-    monkeypatch.setenv('HERMES_SESSION_PLATFORM', 'local')
+    from blackex_cli.plugin_session import session_source
+    monkeypatch.setenv('BLACKEX_SESSION_SOURCE', 'gui')
+    monkeypatch.setenv('BLACKEX_SESSION_PLATFORM', 'local')
     assert session_source() == ''
 
 
@@ -455,8 +455,8 @@ def test_the_ctx_session_accessors_answer_what_the_functions_answer(tmp_path, mo
     from agent import background_review, curator
     from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER, delegated_child_context
     from agent.side_question import answer_side_question
-    from hermes_cli import plugin_session
-    from hermes_cli.plugins import PluginManager
+    from blackex_cli import plugin_session
+    from blackex_cli.plugins import PluginManager
     from tools.calls import handle_function_call
     from run_agent import AIAgent
     from tools.registry import registry

@@ -1,12 +1,12 @@
 """Passive opt-out keeps explicit update checks available."""
 import subprocess
 
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 
 
 def test_explicit_check_fetches_local_origin_despite_passive_opt_out(tmp_path, monkeypatch, capsys):
-    from hermes_cli import main
-    from hermes_cli.update_cmd import _cmd_update_check
+    from blackex_cli import main
+    from blackex_cli.update_cmd import _cmd_update_check
 
     remote = tmp_path / "remote"
     local = tmp_path / "checkout"
@@ -17,7 +17,7 @@ def test_explicit_check_fetches_local_origin_despite_passive_opt_out(tmp_path, m
     git("clone", remote, local)
     git("-C", remote, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-m", "next")
     monkeypatch.setattr(main, "PROJECT_ROOT", local)
-    (get_hermes_home() / "config.yaml").write_text("updates:\n  check: false\n", encoding="utf-8")
+    (get_blackex_home() / "config.yaml").write_text("updates:\n  check: false\n", encoding="utf-8")
     _cmd_update_check()
     output = capsys.readouterr().out
     assert "Fetching from origin" in output

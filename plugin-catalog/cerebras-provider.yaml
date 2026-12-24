@@ -1,9 +1,9 @@
 name: cerebras-provider
-repo: https://github.com/VAMFI/hermes-cerebras-provider
+repo: https://github.com/VAMFI/blackex-cerebras-provider
 sha: 1f7cbdb576cf70cea399fd22b9069002c7f5f87d
 description: >-
-  Cerebras Inference as a Hermes model provider (`--provider cerebras`, or Cerebras in
-  `hermes model`): wafer-scale OpenAI-compatible Chat Completions (`https://api.cerebras.ai/v1`)
+  Cerebras Inference as a Blackex model provider (`--provider cerebras`, or Cerebras in
+  `blackex model`): wafer-scale OpenAI-compatible Chat Completions (`https://api.cerebras.ai/v1`)
   with live `/v1/models` discovery, `models.dev` metadata linkage, and per-model
   `reasoning_effort` clamping (so `gpt-oss-120b` never receives unsupported `none` values).
   Community plugin maintained by VAMFI Inc., not affiliated with Cerebras Systems. Disclosure —
@@ -13,8 +13,8 @@ description: >-
 maintainer: VAMFI
 tier: community
 category: models
-requires_hermes: ">=1.0.0"
-docs_url: https://github.com/VAMFI/hermes-cerebras-provider
+requires_blackex: ">=1.0.0"
+docs_url: https://github.com/VAMFI/blackex-cerebras-provider
 readme: true
 version: "1.0.0"
 platforms: []

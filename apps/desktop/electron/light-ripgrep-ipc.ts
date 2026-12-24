@@ -11,5 +11,5 @@ export function registerLightRipgrepIpc() {
   }
   const tool = new LightRipgrep(app.getPath('userData'), ripgrepPin())
   setDeviceRipgrep(() => tool.executable())
-  handleLightDownload('hermes:light-ripgrep', action => tool.act(action))
+  handleLightDownload('blackex:light-ripgrep', action => tool.act(action))
 }

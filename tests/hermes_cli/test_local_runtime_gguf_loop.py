@@ -7,8 +7,8 @@ full-attention layers at 136.00 MiB per 8,192 cells of q8_0 cache, and 40 slidin
 
 from __future__ import annotations
 
-from hermes_cli.local_runtime.estimator import LayerKind, ctx_bytes, profile_from_gguf
-from hermes_cli.local_runtime.gguf import GGUFHeader
+from blackex_cli.local_runtime.estimator import LayerKind, ctx_bytes, profile_from_gguf
+from blackex_cli.local_runtime.gguf import GGUFHeader
 
 _ARCH = "inkling2_loop"
 _MIB = 1 << 20

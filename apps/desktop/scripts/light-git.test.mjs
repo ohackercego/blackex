@@ -21,7 +21,7 @@ afterEach(() => {
 
 /** @param {string} variant */
 function windowsResources(variant) {
-  vi.stubEnv('HERMES_DESKTOP_VARIANT', variant)
+  vi.stubEnv('BLACKEX_DESKTOP_VARIANT', variant)
   forget()
   return require(CONFIG[0]).win.extraResources.map((/** @type {{ to: string }} */ entry) => entry.to)
 }

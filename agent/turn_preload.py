@@ -58,7 +58,7 @@ FIRST_TURN_MODULES = (
     "gateway.session_ingress",
     "gateway.session_managed_worker",
     "gateway.status_phrases",
-    "hermes_cli.profile_distribution",
+    "blackex_cli.profile_distribution",
     "tools.message_agent_tool",
     "unittest.mock",
 )

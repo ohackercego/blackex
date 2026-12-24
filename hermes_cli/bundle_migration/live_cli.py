@@ -5,12 +5,12 @@ serving the old layout, and its update kept rewriting the checkout the switch re
 
 Identity is never inferred from a command line. The switch signals only a process the old install's OWN
 records name: a dashboard (or headless serve) is its entry in the machine spawn ledger, which every
-standalone `hermes dashboard` / `hermes serve` writes for itself after binding (``web_server`` →
+standalone `blackex dashboard` / `blackex serve` writes for itself after binding (``web_server`` →
 ``process_identity.register_self``: pid, exact create time, install id of its checkout, home). It must still
 have exactly that create time and run as this user. Gateways keep their own pid records
 (``service_handoff``); a running update is the holder of the checkout's updater lock (``inspect``). A process
 with no record is left alone, as on main. A launcher waiting on a recorded process (Windows' distlib
-``hermes.exe``, a venv redirector) exits by itself once that process is stopped, so it is never signalled.
+``blackex.exe``, a venv redirector) exits by itself once that process is stopped, so it is never signalled.
 """
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ from contextlib import suppress
 import os
 from pathlib import Path
 
-from hermes_cli.bundle_migration._paths import _profile_homes
-from hermes_cli.bundle_migration.launchers import _PID_LOOKUP_ERRORS, _psutil
+from blackex_cli.bundle_migration._paths import _profile_homes
+from blackex_cli.bundle_migration.launchers import _PID_LOOKUP_ERRORS, _psutil
 
 
 def _owner(proc) -> str | None:
@@ -38,28 +38,28 @@ def _mine(pid: int) -> bool:
     return False
 
 
-def _home_keys(hermes_home: Path) -> set[str]:
-    from hermes_constants import hermes_home_key
+def _home_keys(blackex_home: Path) -> set[str]:
+    from blackex_constants import blackex_home_key
 
     keys = set()
-    for home in (hermes_home, *(h for _, h in _profile_homes(hermes_home))):
+    for home in (blackex_home, *(h for _, h in _profile_homes(blackex_home))):
         with suppress(OSError, ValueError):
-            keys.add(hermes_home_key(home))
+            keys.add(blackex_home_key(home))
     return keys
 
 
-def recorded_source_backends(source_root: Path, hermes_home: Path) -> dict[int, float]:
-    """``pid -> create time`` of the old install's live dashboards / serves for *hermes_home* and its
+def recorded_source_backends(source_root: Path, blackex_home: Path) -> dict[int, float]:
+    """``pid -> create time`` of the old install's live dashboards / serves for *blackex_home* and its
     profiles, as their own spawn-ledger entries name them (exact pid and create time, this user)."""
-    from hermes_cli.process_identity import install_id, ledger_entries
+    from blackex_cli.process_identity import install_id, ledger_entries
 
-    want, homes = install_id(source_root), _home_keys(hermes_home)
+    want, homes = install_id(source_root), _home_keys(blackex_home)
     found: dict[int, float] = {}
     with suppress(Exception):  # an unreadable ledger names nothing: whatever runs is then refused, not killed
         for entry in ledger_entries(all_installs=True, verified_only=True):
             pid, born = entry.get("pid"), entry.get("create_time")
             if (entry.get("install") == want and entry.get("purpose") in ("dashboard", "serve")
-                    and entry.get("hermes_home") in homes and isinstance(pid, int) and isinstance(born, float)
+                    and entry.get("blackex_home") in homes and isinstance(pid, int) and isinstance(born, float)
                     and pid != os.getpid() and _mine(pid)):
                 found[pid] = born
     return found
@@ -76,7 +76,7 @@ def _ps():
 
 
 def _born(proc) -> float:
-    from hermes_cli.process_identity import process_birth
+    from blackex_cli.process_identity import process_birth
 
     return process_birth(proc)
 
@@ -106,7 +106,7 @@ def _wait_exited(proc, born: float, seconds: float) -> bool:
 def stop_source_dashboards(
     pids: tuple[int, ...],
     source_root: Path,
-    hermes_home: Path,
+    blackex_home: Path,
     warnings: list[str],
     *,
     expected_start_times: dict[int, float],
@@ -120,7 +120,7 @@ def stop_source_dashboards(
     if _psutil is None:
         warnings.append("Cannot inspect processes (psutil missing); the previous install's dashboard was left running.")
         return []
-    current = recorded_source_backends(source_root, hermes_home)
+    current = recorded_source_backends(source_root, blackex_home)
     gone: list[int] = []
     for pid in pids:
         born = expected_start_times.get(pid)

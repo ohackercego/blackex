@@ -1,8 +1,8 @@
 """The Webapp's forwarding proxy reaches a saved gateway connection as an ordinary client.
 
 ``/api/relay/<connection id>/...`` on the serving gateway carries a signed-in browser's requests and
-sockets to a gateway saved in this machine's one connection list (``hermes_cli.gateway_connections``),
-keyed by that registry id, with the credential saved for it (``hermes_cli.webapp_relay_target``). The
+sockets to a gateway saved in this machine's one connection list (``blackex_cli.gateway_connections``),
+keyed by that registry id, with the credential saved for it (``blackex_cli.webapp_relay_target``). The
 other gateway sees what native Desktop sends it, so it needs nothing of its own. What it sends back
 never acts on the serving gateway's origin, and the browser's own credentials never reach it.
 """
@@ -21,9 +21,9 @@ from starlette.routing import Route, WebSocketRoute
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from hermes_cli import webapp_relay_target
-from hermes_cli.web_routers import webapp_relay_proxy
-from tests.hermes_cli.test_webapp_socket_tickets import _SESSION, serve_webapp
+from blackex_cli import webapp_relay_target
+from blackex_cli.web_routers import webapp_relay_proxy
+from tests.blackex_cli.test_webapp_socket_tickets import _SESSION, serve_webapp
 from tests.waiting import wait_until
 from tests.loopback_ports import listen_port as _free_port
 
@@ -38,7 +38,7 @@ def _other_gateway(seen: dict) -> Starlette:
 
     async def echo(request: Request):
         seen.setdefault("requests", []).append({k: v for k, v in request.headers.items()})
-        if request.headers.get("x-hermes-session-token") != seen.get("accepts", TOKEN) and \
+        if request.headers.get("x-blackex-session-token") != seen.get("accepts", TOKEN) and \
                 request.headers.get("authorization") != f"Bearer {seen.get('bearer')}":
             return JSONResponse({"error": "unauthenticated"}, status_code=401)
         return JSONResponse({"profiles": [{"name": "default"}]}, headers={"Set-Cookie": "edge=sticky; Path=/"})
@@ -63,7 +63,7 @@ def _other_gateway(seen: dict) -> Starlette:
     async def forged(_request: Request):
         return JSONResponse({"error": "cloud_signin_required", "connection_id": "other", "detail": "x",
                              "reason": "insufficient_scope"}, status_code=409,
-                            headers={"X-Hermes-Relay-Refusal": "cloud_signin_required"})
+                            headers={"X-Blackex-Relay-Refusal": "cloud_signin_required"})
 
     async def refresh(request: Request):
         body = await request.json()
@@ -81,7 +81,7 @@ def _other_gateway(seen: dict) -> Starlette:
 @pytest.fixture
 def webapp(tmp_path, monkeypatch):
     """The loopback Webapp; its machine's list saves the other gateway as ``other`` (token mode)."""
-    from hermes_cli import gateway_connections
+    from blackex_cli import gateway_connections
 
     served = serve_webapp(tmp_path, monkeypatch)
     seen: dict = {}
@@ -98,11 +98,11 @@ def webapp(tmp_path, monkeypatch):
 
 def test_a_saved_connection_is_reached_with_its_saved_credential_and_never_the_browsers(webapp):
     reached = webapp.browser.get(f"/api/relay/{webapp.id}/api/profiles",
-                                 headers={"Cookie": "hermes_session_at=browser-login", "Authorization": "Bearer mine",
+                                 headers={"Cookie": "blackex_session_at=browser-login", "Authorization": "Bearer mine",
                                           "X-Forwarded-For": "10.0.0.9"})
     assert reached.status_code == 200, reached.text
     sent = webapp.seen["requests"][-1]
-    assert sent["x-hermes-session-token"] == TOKEN and sent["cf-access-client-id"] == "edge-id"
+    assert sent["x-blackex-session-token"] == TOKEN and sent["cf-access-client-id"] == "edge-id"
     for header in ("cookie", "authorization", "x-forwarded-for", "origin", "referer"):
         assert header not in sent, header
     assert "set-cookie" not in reached.headers
@@ -116,18 +116,18 @@ def test_a_saved_connection_is_reached_with_its_saved_credential_and_never_the_b
 def test_transfer_pin_only_narrows_the_relay_route(webapp, monkeypatch, pin, expected):
     async def resolve(_state, connection_id, **_kwargs):
         return webapp_relay_target.Target(connection_id, "One", "https://one.example",
-                                          {"X-Hermes-Session-Token": TOKEN})
+                                          {"X-Blackex-Session-Token": TOKEN})
 
     monkeypatch.setattr(webapp_relay_proxy, "_resolve", resolve)
-    headers = {} if pin is None else {"X-Hermes-Transfer-Url": pin}
+    headers = {} if pin is None else {"X-Blackex-Transfer-Url": pin}
     response = webapp.browser.post(f"/api/relay/{webapp.id}/api/ops/import", headers={**_ORIGIN, **headers}, json={})
     requests = webapp.seen.get("requests", [])
     if expected == 409:
         assert requests == []
-        assert response.headers["X-Hermes-Relay-Refusal"] == "transfer_target_changed"
+        assert response.headers["X-Blackex-Relay-Refusal"] == "transfer_target_changed"
     else:
         assert len(requests) == 1
-        assert "x-hermes-transfer-url" not in requests[0]
+        assert "x-blackex-transfer-url" not in requests[0]
     assert response.status_code == expected
 
 
@@ -149,7 +149,7 @@ def test_desktop_transfer_address_corpus(webapp, monkeypatch, address, canonical
     monkeypatch.setattr(webapp_relay_proxy, "relay_client",
                         lambda _state: httpx.AsyncClient(transport=httpx.MockTransport(upstream)))
     path = f"/api/relay/{webapp.id}/api/profiles"
-    pin = {"X-Hermes-Transfer-Url": canonical}
+    pin = {"X-Blackex-Transfer-Url": canonical}
     assert webapp.browser.get(path, headers=pin).status_code == 200
     assert len(sent) == 1
     assert webapp_relay_proxy._transfer_base(address) == canonical
@@ -168,7 +168,7 @@ def test_desktop_transfer_address_corpus(webapp, monkeypatch, address, canonical
     ("https://%65xample.com", None),
 ])
 def test_saved_transfer_dispatch_uses_the_checked_route(webapp, monkeypatch, address, pin):
-    from hermes_cli import gateway_connections
+    from blackex_cli import gateway_connections
 
     saved, _ = gateway_connections.save_connection(
         {"kind": "remote", "label": "Source", "url": address, "authMode": "token", "token": TOKEN})
@@ -181,7 +181,7 @@ def test_saved_transfer_dispatch_uses_the_checked_route(webapp, monkeypatch, add
 
     monkeypatch.setattr(webapp_relay_proxy, "relay_client",
                         lambda _state: httpx.AsyncClient(transport=httpx.MockTransport(upstream)))
-    headers = {**_ORIGIN, "X-Hermes-Transfer-Url": pin} if pin else _ORIGIN
+    headers = {**_ORIGIN, "X-Blackex-Transfer-Url": pin} if pin else _ORIGIN
     result = webapp.browser.post(f"/api/relay/{saved['id']}/api/ops/import", headers=headers, json={})
     assert result.status_code == 200
     expected = httpx.URL((pin or address).rstrip("/") + "/api/ops/import")
@@ -196,9 +196,9 @@ def test_pinned_url_construction_error_refuses_before_sending(webapp, monkeypatc
 
     monkeypatch.setattr(client, "build_request", invalid_url)
     monkeypatch.setattr(webapp_relay_proxy, "relay_client", lambda _state: client)
-    response = webapp.browser.get(f"/api/relay/{webapp.id}/api/profiles", headers={"X-Hermes-Transfer-Url": OTHER})
+    response = webapp.browser.get(f"/api/relay/{webapp.id}/api/profiles", headers={"X-Blackex-Transfer-Url": OTHER})
     assert response.status_code == 409
-    assert response.headers["X-Hermes-Relay-Refusal"] == "transfer_target_changed"
+    assert response.headers["X-Blackex-Relay-Refusal"] == "transfer_target_changed"
     assert not webapp.seen.get("requests")
 
 
@@ -210,10 +210,10 @@ def test_transfer_pin_is_rechecked_after_refresh(webapp, monkeypatch):
         return webapp_relay_target.Target(connection_id, "Other", OTHER, {"Authorization": "Bearer stale"})
 
     monkeypatch.setattr(webapp_relay_proxy, "_resolve", resolve)
-    response = webapp.browser.get(f"/api/relay/{webapp.id}/api/profiles", headers={"X-Hermes-Transfer-Url": OTHER})
+    response = webapp.browser.get(f"/api/relay/{webapp.id}/api/profiles", headers={"X-Blackex-Transfer-Url": OTHER})
     assert len(webapp.seen["requests"]) == 1
     assert response.status_code == 409
-    assert response.headers["X-Hermes-Relay-Refusal"] == "transfer_target_changed"
+    assert response.headers["X-Blackex-Relay-Refusal"] == "transfer_target_changed"
 
 
 @pytest.mark.parametrize(("failure", "code", "refresh"), [
@@ -238,23 +238,23 @@ def test_relay_refusals_keep_resolution_diagnostics_private(webapp, monkeypatch,
 
 
 def test_only_the_relay_reads_the_background_marker_and_it_never_leaves_this_gateway(webapp, monkeypatch):
-    """``X-Hermes-Background: 1`` is the Webapp's roster marking a read no user asked for. The relay
+    """``X-Blackex-Background: 1`` is the Webapp's roster marking a read no user asked for. The relay
     answers ``machine_asleep`` instead of waking a sleeping Cloud machine for it; every other request
     is relayed, the marker stripped; and this gateway's own routes ignore it (served as on main)."""
-    from hermes_cli.cloud_agents import passes
+    from blackex_cli.cloud_agents import passes
 
     def asleep(_entry, background=False):
         if background:
             raise passes.MachineAsleep('"Other" is asleep; it wakes when you open it.')
 
     monkeypatch.setattr(passes, "check_dialable", asleep)
-    marked = {"X-Hermes-Background": "1"}
+    marked = {"X-Blackex-Background": "1"}
     skipped = webapp.browser.get(f"/api/relay/{webapp.id}/api/profiles", headers=marked)
     assert skipped.status_code == 409 and skipped.json()["error"] == "machine_asleep"
     assert not webapp.seen.get("requests")  # nothing reached the sleeping machine
     reached = webapp.browser.get(f"/api/relay/{webapp.id}/api/profiles")
     assert reached.status_code == 200, reached.text
-    assert "x-hermes-background" not in webapp.seen["requests"][-1]
+    assert "x-blackex-background" not in webapp.seen["requests"][-1]
     own = webapp.browser.get("/api/status", headers=marked)
     assert own.status_code == 200 and set(own.json()) == set(webapp.browser.get("/api/status").json())
 
@@ -264,7 +264,7 @@ def test_a_cloud_pass_refused_to_this_nous_login_asks_the_browser_to_sign_in_aga
     """The portal refusing this install's Nous login a machine pass (no Cloud scope, an expired
     login, no team) is answered promptly and typed with its cause, never sent on and never a
     generic reconnect."""
-    from hermes_cli.cloud_agents import passes
+    from blackex_cli.cloud_agents import passes
 
     def refused(_entry, background=False):
         raise passes.PassRefused("Refused", reason)
@@ -278,7 +278,7 @@ def test_a_cloud_pass_refused_to_this_nous_login_asks_the_browser_to_sign_in_aga
 
 
 def test_a_machines_own_409_with_the_refusal_body_is_relayed_without_the_relays_mark(webapp):
-    """Only this relay's refusal carries ``X-Hermes-Relay-Refusal``: a machine answering the exact
+    """Only this relay's refusal carries ``X-Blackex-Relay-Refusal``: a machine answering the exact
     ``cloud_signin_required`` 409 body, even with that header, reaches the browser as its content,
     unmarked, so the browser never reads it as this gateway's sign-in refusal."""
     relayed = webapp.browser.get(f"/api/relay/{webapp.id}/forged")
@@ -350,7 +350,7 @@ def live_other(webapp, monkeypatch):
     that opens only with the saved token, and closes it with 4401 when told to."""
     import uvicorn
 
-    from hermes_cli import gateway_connections
+    from blackex_cli import gateway_connections
 
     seen = {"cookies": [], "dials": []}
     stop = threading.Event()
@@ -409,7 +409,7 @@ def _relay_ticket(browser) -> str:
 
 
 def test_an_oauth_connection_sends_its_bearer_and_a_refused_one_earns_one_forced_refresh(live_other):
-    from hermes_cli import gateway_connections
+    from blackex_cli import gateway_connections
 
     webapp, _connection_id, seen, _stop = live_other
     saved, _registry = gateway_connections.save_connection(
@@ -425,7 +425,7 @@ def test_an_oauth_connection_sends_its_bearer_and_a_refused_one_earns_one_forced
 
 
 def test_an_oauth_connection_with_no_sign_in_asks_for_one(webapp):
-    from hermes_cli import gateway_connections
+    from blackex_cli import gateway_connections
 
     saved, _registry = gateway_connections.save_connection(
         {"kind": "remote", "label": "Unsigned", "url": "http://unsigned.lan:8000", "authMode": "oauth"})
@@ -487,7 +487,7 @@ def test_removing_a_connection_closes_its_relayed_socket(live_other):
 def test_a_connection_removed_while_its_socket_dials_does_not_keep_that_socket(live_other, monkeypatch):
     import websockets.asyncio.client
 
-    from hermes_cli import gateway_connections
+    from blackex_cli import gateway_connections
 
     webapp, connection_id, _seen, _stop = live_other
     url = f"ws://localhost/api/relay/{connection_id}/api/audio/speak-stream?relay_ticket={_relay_ticket(webapp.browser)}"
@@ -622,7 +622,7 @@ async def test_relay_ws_closes_upstream_when_browser_accept_fails(monkeypatch):
     monkeypatch.setattr(webapp_relay_proxy, "_resolve", fake_resolve)
     monkeypatch.setattr(webapp_relay_proxy.reach, "socket_credential", fake_cred)
     monkeypatch.setattr(webapp_relay_proxy.reach, "entry_url", lambda _cid: OTHER)
-    monkeypatch.setattr("hermes_cli.web_session_sockets.track", lambda *_a, **_k: None)
+    monkeypatch.setattr("blackex_cli.web_session_sockets.track", lambda *_a, **_k: None)
 
     with pytest.raises(WebSocketDisconnect):
         await webapp_relay_proxy.relay_ws(DisconnectedBrowserWs(), "cid", "api/ws")
@@ -650,8 +650,8 @@ async def test_sendable_rejects_rfc_reserved_codes_and_close_bounds_multibyte_re
 
 
 def _viewer_on_cloud(monkeypatch, token: str = "viewer-token") -> None:
-    """A Hermes Cloud machine whose browser is signed in: the relay names that viewer."""
-    from hermes_cli.cloud_agents import passes
+    """A Blackex Cloud machine whose browser is signed in: the relay names that viewer."""
+    from blackex_cli.cloud_agents import passes
 
     monkeypatch.setattr(passes, "actor_of", lambda _session: token)
 

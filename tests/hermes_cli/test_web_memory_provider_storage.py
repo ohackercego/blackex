@@ -5,7 +5,7 @@ core coerces values, keeps secrets write-only, and never opens the file itself."
 import json
 
 import pytest
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 
 _INIT = """
 import json
@@ -33,15 +33,15 @@ class OwnProv(MemoryProvider):
     def get_tool_schemas(self):
         return []
 
-    def read_config_fields(self, hermes_home):
-        _path, cfg = _read(hermes_home)
-        block = (cfg.get("hosts") or {}).get("hermes") or {}
+    def read_config_fields(self, blackex_home):
+        _path, cfg = _read(blackex_home)
+        block = (cfg.get("hosts") or {}).get("blackex") or {}
         values = {**{k: v for k, v in cfg.items() if k in _ROOT_KEYS}, **block}
-        return {"values": values, "placeholders": {"workspace": "hermes", "aiPeer": "hermes"}}
+        return {"values": values, "placeholders": {"workspace": "blackex", "aiPeer": "blackex"}}
 
-    def write_config_fields(self, values, hermes_home):
-        path, cfg = _read(hermes_home)  # a file that does not parse raises JSONDecodeError: no write
-        block = cfg.setdefault("hosts", {}).setdefault("hermes", {})
+    def write_config_fields(self, values, blackex_home):
+        path, cfg = _read(blackex_home)  # a file that does not parse raises JSONDecodeError: no write
+        block = cfg.setdefault("hosts", {}).setdefault("blackex", {})
         for key, value in values.items():
             target = cfg if key in _ROOT_KEYS else block
             if value is None:
@@ -77,17 +77,17 @@ _URL = "/api/memory/providers/ownprov/config?surface=declared"
 
 
 @pytest.fixture
-def client(monkeypatch, _isolate_hermes_home):
+def client(monkeypatch, _isolate_blackex_home):
     try:
         from starlette.testclient import TestClient
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
-    import hermes_state
-    from hermes_constants import get_hermes_home
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    import blackex_state
+    from blackex_constants import get_blackex_home
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
-    monkeypatch.setattr(hermes_state, "DEFAULT_DB_PATH", get_hermes_home() / "state.db")
-    plugin_dir = get_hermes_home() / "plugins" / "ownprov"
+    monkeypatch.setattr(blackex_state, "DEFAULT_DB_PATH", get_blackex_home() / "state.db")
+    plugin_dir = get_blackex_home() / "plugins" / "ownprov"
     plugin_dir.mkdir(parents=True)
     (plugin_dir / "__init__.py").write_text(_INIT, encoding="utf-8")
     (plugin_dir / "config_schema.py").write_text(_SCHEMA, encoding="utf-8")
@@ -97,12 +97,12 @@ def client(monkeypatch, _isolate_hermes_home):
 
 
 def _config_path():
-    from hermes_constants import get_hermes_home
-    return get_hermes_home() / "ownprov.json"
+    from blackex_constants import get_blackex_home
+    return get_blackex_home() / "ownprov.json"
 
 
 def test_put_writes_through_the_provider_with_natives_and_saves_the_secret(client):
-    from hermes_cli.config import load_config, load_env
+    from blackex_cli.config import load_config, load_env
 
     resp = client.put(_URL, json={"values": {
         "apiKey": "own-test-key", "baseUrl": "https://own.example.dev", "workspace": "myws", "saveMessages": "false",
@@ -113,7 +113,7 @@ def test_put_writes_through_the_provider_with_natives_and_saves_the_secret(clien
     assert load_env()["OWNPROV_API_KEY"] == "own-test-key"
     cfg = json.loads(_config_path().read_text(encoding="utf-8"))
     assert cfg["baseUrl"] == "https://own.example.dev"
-    assert cfg["hosts"]["hermes"] == {"apiKey": "own-test-key", "workspace": "myws", "saveMessages": False}
+    assert cfg["hosts"]["blackex"] == {"apiKey": "own-test-key", "workspace": "myws", "saveMessages": False}
 
 
 def test_get_keeps_secrets_write_only_and_shows_placeholders_and_presence(client):
@@ -125,7 +125,7 @@ def test_get_keeps_secrets_write_only_and_shows_placeholders_and_presence(client
     assert "secret-value" not in json.dumps(resp.json())
     fields = {field["key"]: field for field in resp.json()["fields"]}
     assert fields["apiKey"]["is_set"] is True and fields["apiKey"]["value"] == ""
-    assert fields["workspace"]["placeholder"] == "hermes" and fields["workspace"]["is_set"] is False
+    assert fields["workspace"]["placeholder"] == "blackex" and fields["workspace"]["is_set"] is False
     assert fields["saveMessages"]["is_set"] is True  # a stored False is still set
     assert fields["saveMessages"]["value"] == "false"
 
@@ -133,7 +133,7 @@ def test_get_keeps_secrets_write_only_and_shows_placeholders_and_presence(client
 def test_a_blank_field_clears_the_key(client):
     client.put(_URL, json={"values": {"workspace": "myws"}})
     client.put(_URL, json={"values": {"workspace": ""}})
-    assert "workspace" not in json.loads(_config_path().read_text(encoding="utf-8"))["hosts"]["hermes"]
+    assert "workspace" not in json.loads(_config_path().read_text(encoding="utf-8"))["hosts"]["blackex"]
 
 
 def test_a_config_the_provider_cannot_read_is_a_400(client):
@@ -146,7 +146,7 @@ def test_a_config_the_provider_cannot_read_is_a_400(client):
 
 
 def test_a_refused_write_is_a_400_with_no_secret_saved_and_no_switch(client):
-    from hermes_cli.config import load_config, load_env
+    from blackex_cli.config import load_config, load_env
 
     _config_path().write_text("{not json", encoding="utf-8")
 
@@ -159,15 +159,15 @@ def test_a_refused_write_is_a_400_with_no_secret_saved_and_no_switch(client):
 
 
 def _install(name, init, schema):
-    from hermes_constants import get_hermes_home
-    plugin_dir = get_hermes_home() / "plugins" / name
+    from blackex_constants import get_blackex_home
+    plugin_dir = get_blackex_home() / "plugins" / name
     plugin_dir.mkdir(parents=True)
     (plugin_dir / "__init__.py").write_text(init, encoding="utf-8")
     (plugin_dir / "config_schema.py").write_text(schema, encoding="utf-8")
 
 
 def test_storage_provider_without_a_writer_is_a_501_with_no_secret_saved(client):
-    from hermes_cli.config import load_env
+    from blackex_cli.config import load_env
 
     init = _INIT.replace("class OwnProv", "class _Unused").replace("def write_config_fields", "def _unused_write")
     init = init.replace("ctx.register_memory_provider(OwnProv())", "ctx.register_memory_provider(_Unused())")
@@ -188,7 +188,7 @@ def test_a_provider_that_fails_to_load_is_a_503_not_unknown(client):
 
 
 def test_an_unknown_storage_kind_shows_no_panel_and_writes_no_stray_file(client):
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     _install("oddstore", _INIT.replace('name = "ownprov"', 'name = "oddstore"'),
              _SCHEMA.replace('name="ownprov"', 'name="oddstore"').replace("storage=STORAGE_PROVIDER", 'storage="retired_kind"'))
@@ -196,7 +196,7 @@ def test_an_unknown_storage_kind_shows_no_panel_and_writes_no_stray_file(client)
 
     assert client.get(url).json()["fields"] == []
     assert client.put(url, json={"values": {"workspace": "x"}}).status_code == 400
-    assert not (get_hermes_home() / "oddstore").exists()
+    assert not (get_blackex_home() / "oddstore").exists()
 
 
 def test_a_schema_that_fails_to_load_logs_its_traceback_once(client, caplog):
@@ -209,7 +209,7 @@ def test_a_schema_that_fails_to_load_logs_its_traceback_once(client, caplog):
 
 
 def _park(home, spelling, provider=None):
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
 
     path = home / "config.yaml"
     config = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None) or {}
@@ -220,23 +220,23 @@ def _park(home, spelling, provider=None):
 
 
 def test_a_parked_provider_says_plugins_disabled_turned_it_off(client):
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    _park(get_hermes_home(), "ownprov", provider="ownprov")
+    _park(get_blackex_home(), "ownprov", provider="ownprov")
 
     resp = client.get(_URL)
 
     assert resp.status_code == 503
     detail = resp.json()["detail"]
     assert "plugins.disabled" in detail, detail
-    assert f"`hermes -p default plugins enable ownprov` with HERMES_HOME set to {get_hermes_home()}." in detail, detail
+    assert f"`blackex -p default plugins enable ownprov` with BLACKEX_HOME set to {get_blackex_home()}." in detail, detail
     assert "external memory is off" in detail, detail
 
 
 def test_a_parked_provider_while_another_is_selected_does_not_say_external_memory_is_off(client):
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    _park(get_hermes_home(), "ownprov", provider="otherprov")
+    _park(get_blackex_home(), "ownprov", provider="otherprov")
 
     detail = client.get(_URL).json()["detail"]
 
@@ -244,10 +244,10 @@ def test_a_parked_provider_while_another_is_selected_does_not_say_external_memor
 
 
 def test_a_secondary_profile_panel_names_that_profile_and_its_refused_save_changes_nothing(client, monkeypatch):
-    from hermes_cli import profiles
-    from hermes_constants import get_hermes_home
+    from blackex_cli import profiles
+    from blackex_constants import get_blackex_home
 
-    default_home = get_hermes_home()
+    default_home = get_blackex_home()
     work_home = default_home / "profiles" / "work"
     plugin_dir = work_home / "plugins" / "ownprov"
     plugin_dir.mkdir(parents=True)
@@ -256,7 +256,7 @@ def test_a_secondary_profile_panel_names_that_profile_and_its_refused_save_chang
     (plugin_dir / "plugin.yaml").write_text("name: ownprov-manifest\n", encoding="utf-8")
     _park(work_home, "ownprov-manifest", provider="otherprov")  # the manifest spelling parks it too
     (work_home / "ownprov.json").write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(profiles, "_get_default_hermes_home", lambda: default_home)
+    monkeypatch.setattr(profiles, "_get_default_blackex_home", lambda: default_home)
     monkeypatch.setattr(profiles, "_get_profiles_root", lambda: default_home / "profiles")
     default_config = (default_home / "config.yaml").read_bytes() if (default_home / "config.yaml").exists() else None
     work_config = (work_home / "config.yaml").read_bytes()
@@ -267,7 +267,7 @@ def test_a_secondary_profile_panel_names_that_profile_and_its_refused_save_chang
 
     assert got.status_code == put.status_code == 503, (got.text, put.text)
     for detail in (got.json()["detail"], put.json()["detail"]):
-        assert f"`hermes plugins enable ownprov` with HERMES_HOME set to {work_home}." in detail, detail
+        assert f"`blackex plugins enable ownprov` with BLACKEX_HOME set to {work_home}." in detail, detail
         assert "external memory is off" not in detail, detail
     assert (work_home / "config.yaml").read_bytes() == work_config  # no switch to ownprov
     assert (work_home / "ownprov.json").read_text(encoding="utf-8") == "{}"
@@ -278,7 +278,7 @@ def test_a_secondary_profile_panel_names_that_profile_and_its_refused_save_chang
 
 
 _NATIVE, _NATIVE_WORK, _CUSTOM, _CUSTOM_WORK, _LOOSE = (
-    ".hermes", ".hermes/profiles/work", "custom", "custom/profiles/work", ".hermes/loose-home")
+    ".blackex", ".blackex/profiles/work", "custom", "custom/profiles/work", ".blackex/loose-home")
 
 
 def run_enable_command_case(tmp_path, monkeypatch, inspected, launch, shell, sticky):
@@ -287,8 +287,8 @@ def run_enable_command_case(tmp_path, monkeypatch, inspected, launch, shell, sti
     import sys
     from pathlib import Path
 
-    import hermes_yaml as yaml
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    import blackex_yaml as yaml
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     from plugins.memory import parked_provider_notice
 
     homes = [tmp_path / rel for rel in (_NATIVE, _NATIVE_WORK, _CUSTOM, _CUSTOM_WORK, _LOOSE)]
@@ -302,24 +302,24 @@ def run_enable_command_case(tmp_path, monkeypatch, inspected, launch, shell, sti
     if sticky:
         for root in (_NATIVE, _CUSTOM):
             (tmp_path / root / "active_profile").write_text(f"{sticky}\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / launch))
-    token = set_hermes_home_override(tmp_path / inspected)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / launch))
+    token = set_blackex_home_override(tmp_path / inspected)
     try:
         notice = parked_provider_notice("ownprov")
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
     assert "external memory is off" in notice, notice
     before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
 
-    # A shell somewhere else follows the notice: its own HERMES_HOME (or none), with HERMES_HOME set when told to.
+    # A shell somewhere else follows the notice: its own BLACKEX_HOME (or none), with BLACKEX_HOME set when told to.
     repo = Path(__file__).resolve().parents[2]
-    env = hermes_child_env(lambda k: not k.startswith("HERMES_"))
-    env.update(HOME=str(tmp_path), PYTHONPATH=str(repo), **({"HERMES_HOME": str(tmp_path / shell)} if shell else {}))
-    told = re.search(r"with HERMES_HOME set to (.+)\.$", notice)
+    env = blackex_child_env(lambda k: not k.startswith("BLACKEX_"))
+    env.update(HOME=str(tmp_path), PYTHONPATH=str(repo), **({"BLACKEX_HOME": str(tmp_path / shell)} if shell else {}))
+    told = re.search(r"with BLACKEX_HOME set to (.+)\.$", notice)
     if told:
-        env["HERMES_HOME"] = told.group(1)
-    command = re.search(r"`hermes (.+?)`", notice).group(1).split()
-    run = subprocess.run([sys.executable, "-m", "tests.hermes_cli.parked_provider_cli", *command], cwd=repo, env=env,
+        env["BLACKEX_HOME"] = told.group(1)
+    command = re.search(r"`blackex (.+?)`", notice).group(1).split()
+    run = subprocess.run([sys.executable, "-m", "tests.blackex_cli.parked_provider_cli", *command], cwd=repo, env=env,
                          capture_output=True, text=True, timeout=120, check=False)
 
     assert run.returncode == 0, (notice, run.stdout, run.stderr)

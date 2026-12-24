@@ -17,14 +17,14 @@ from fastapi import APIRouter, HTTPException, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from gateway.platforms._shared import loopback_peer_uid
-from hermes_cli.dashboard_auth.request_utils import _http_origin
-from hermes_cli.web_server_surface import policy, private_launch
-from hermes_cli.web_session_sockets import (
+from blackex_cli.dashboard_auth.request_utils import _http_origin
+from blackex_cli.web_server_surface import policy, private_launch
+from blackex_cli.web_session_sockets import (
     BatchTicketParseError, GATEWAY_SOCKET, HOST_TERMINAL_SOCKET, MAX_BATCH_TICKET_BODY_BYTES,
     PLUGIN_SOCKET, RELAY_SOCKET, SPEAK_STREAM_SOCKET, TRANSCRIBE_STREAM_SOCKET,
     parse_socket_ticket_batch, validate_plugin_id)
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 router = APIRouter()
 WINDOW_TICKET_TTL_SECONDS = 30
 #: A sandboxed (snap/Flatpak) browser's cold start can take several seconds to reach the page.
@@ -43,9 +43,9 @@ def _require_private_webapp(request: Request) -> None:
 
 @router.websocket("/api/host-terminal")
 async def host_terminal_ws(ws: WebSocket) -> None:
-    from hermes_cli import web_host_terminal
-    from hermes_cli.web_host_terminal_sessions import host_terminal
-    from hermes_cli.web_server_chat import _PTY_BRIDGE_AVAILABLE, PtyUnavailableError, _pty_fail, _ws_gate
+    from blackex_cli import web_host_terminal
+    from blackex_cli.web_host_terminal_sessions import host_terminal
+    from blackex_cli.web_server_chat import _PTY_BRIDGE_AVAILABLE, PtyUnavailableError, _pty_fail, _ws_gate
 
     gate = await _ws_gate(ws, HOST_TERMINAL_SOCKET)
     if gate is None:
@@ -56,7 +56,7 @@ async def host_terminal_ws(ws: WebSocket) -> None:
         return
     # A ticket offered as a subprotocol (native Desktop's dial) selects the stable public one; the
     # ticket-bearing protocol is never reflected back.
-    await ws.accept(subprotocol=getattr(ws, "_hermes_ws_subprotocol", None))
+    await ws.accept(subprotocol=getattr(ws, "_blackex_ws_subprotocol", None))
     _log.info("host terminal accepted peer=%s mode=%s cred=%s", peer, mode, cred)
     if not _PTY_BRIDGE_AVAILABLE:
         await _pty_fail(
@@ -68,7 +68,7 @@ async def host_terminal_ws(ws: WebSocket) -> None:
 def _mint_handoff_ticket(state, ttl: float, *, launch: bool) -> str:
     """One-use ticket that ``/webapp/window-session`` exchanges for this start's session token. The
     store keeps ``(expiry, browser credential generation, launch)``, never the credential itself."""
-    from hermes_cli import browser_credential
+    from blackex_cli import browser_credential
 
     now = time.monotonic()
     with _ticket_lock:
@@ -105,7 +105,7 @@ def launch_url(state, origin: str, query: str = "", *, checked: bool) -> str:
 def mint_printed_launch_ticket(state) -> str:
     """Ticket for a launch link the user opens by hand where nothing identifies the redeeming
     connection's owner (macOS, the BSDs, WSL): it spends without that check, as a window ticket does, so
-    ``hermes webapp`` prints it and never passes it to a browser launcher."""
+    ``blackex webapp`` prints it and never passes it to a browser launcher."""
     return _mint_handoff_ticket(state, LAUNCH_TICKET_TTL_SECONDS, launch=False)
 
 
@@ -118,7 +118,7 @@ def _peer_is_server_user(request: Request, platform: str = sys.platform) -> bool
     launcher's command line, which only its own user, SYSTEM and elevated administrators can read.
     Elsewhere (macOS, the BSDs) every local user can read the launcher's argv and nothing here
     identifies the connection's owner, so an argv-carried launch ticket cannot be redeemed; WSL
-    never mints one. Authenticated child-window tickets and the launch tickets ``hermes webapp``
+    never mints one. Authenticated child-window tickets and the launch tickets ``blackex webapp``
     prints for the user to open by hand (``mint_printed_launch_ticket``) do not use this launcher
     channel.
     """
@@ -134,7 +134,7 @@ def _peer_is_server_user(request: Request, platform: str = sys.platform) -> bool
 
 @router.post("/api/webapp/window-ticket")
 async def issue_window_ticket(request: Request):
-    from hermes_cli.web_server import _require_token
+    from blackex_cli.web_server import _require_token
 
     _require_private_webapp(request)
     _require_token(request)
@@ -145,14 +145,14 @@ async def issue_window_ticket(request: Request):
 def _ticket_principal(request: Request) -> tuple[dict, str | None]:
     """``({user_id, provider, issuer}, session_token)`` of the caller: its verified login (no
     token), or on an unauthenticated loopback bind ``SESSION_TOKEN_OWNER`` and the browser session
-    token it presented (``None`` for a provisioned ``HERMES_DASHBOARD_SESSION_TOKEN``)."""
+    token it presented (``None`` for a provisioned ``BLACKEX_DASHBOARD_SESSION_TOKEN``)."""
     session = getattr(request.state, "session", None)
     if session is not None:
         return {"user_id": session.user_id, "provider": session.provider,
                 "issuer": getattr(session, "issuer", "") or ""}, None
     if not getattr(request.app.state, "auth_required", False):
-        from hermes_cli import web_server
-        from hermes_cli.web_server_boundary import loopback_browser_token
+        from blackex_cli import web_server
+        from blackex_cli.web_server_boundary import loopback_browser_token
         if web_server._has_valid_session_token(request):
             return dict(SESSION_TOKEN_OWNER), loopback_browser_token(
                 request, web_server._SESSION_TOKEN, web_server._SESSION_HEADER_NAME)
@@ -166,17 +166,17 @@ def mint_socket_ticket(identity: dict, socket: str, *, session_token: str | None
     """A one-use ticket that opens only *socket* (``web_session_sockets.GATEWAY_SOCKET``,
     ``HOST_TERMINAL_SOCKET``, ``PLUGIN_SOCKET``, ``RELAY_SOCKET`` or one of ``AUDIO_SOCKETS``) as
     *identity*. Minted with *session_token*, or by a login whose sign-in binding was checked against
-    the browser credential of generation *sign_in* (``hermes_cli.webapp_sign_in``), it records that
-    credential's generation (``hermes_cli.browser_credential``): it opens nothing once that
+    the browser credential of generation *sign_in* (``blackex_cli.webapp_sign_in``), it records that
+    credential's generation (``blackex_cli.browser_credential``): it opens nothing once that
     credential is replaced, and the socket it opens closes when the browser signs out. With
     *profile_home* the socket it opens answers for that profile (``chat_ws.gateway_ws`` /
     ``PluginApiWebSocketGate``). With *plugin* it opens only that plugin's namespace; with
     *connection_id* and *remote_profile* a plugin-scoped relay ticket binds both the saved gateway
-    and its remote profile selector. *portal_token* (a relay ticket on a Hermes Cloud machine: the
+    and its remote profile selector. *portal_token* (a relay ticket on a Blackex Cloud machine: the
     viewer's Portal sign-in, ``passes.actor_of``) stays server-side with the ticket, so the relayed
     socket mints its machine pass for that viewer."""
-    from hermes_cli.browser_credential import generation_of
-    from hermes_cli.dashboard_auth.ws_tickets import mint_ticket
+    from blackex_cli.browser_credential import generation_of
+    from blackex_cli.dashboard_auth.ws_tickets import mint_ticket
 
     extra = {"socket": socket}
     if session_token is not None:
@@ -199,8 +199,8 @@ def mint_socket_ticket(identity: dict, socket: str, *, session_token: str | None
 
 def _relay_portal_token(request: Request, socket: str) -> str | None:
     """The viewer's Portal sign-in a relay ticket keeps (``passes.actor_of``); None for any other
-    socket, or off a Hermes Cloud machine."""
-    from hermes_cli.cloud_agents.passes import actor_of
+    socket, or off a Blackex Cloud machine."""
+    from blackex_cli.cloud_agents.passes import actor_of
 
     return (actor_of(getattr(request.state, "session", None)) or None) if socket == RELAY_SOCKET else None
 
@@ -209,8 +209,8 @@ def _socket_ticket_response(request: Request, identity: dict, socket: str, sessi
                             profile_home: str | None = None, plugin: str | None = None,
                             remote_profile: str | None = None,
                             connection_id: str | None = None) -> JSONResponse:
-    from hermes_cli.dashboard_auth.ws_tickets import TTL_SECONDS
-    from hermes_cli.webapp_sign_in import sign_in_of
+    from blackex_cli.dashboard_auth.ws_tickets import TTL_SECONDS
+    from blackex_cli.webapp_sign_in import sign_in_of
 
     ticket = mint_socket_ticket(identity, socket, session_token=session_token, sign_in=sign_in_of(request),
                                 profile_home=profile_home, plugin=plugin, remote_profile=remote_profile,
@@ -259,8 +259,8 @@ async def _read_bounded_body(request: Request, limit: int) -> bytes:
 @router.post("/api/webapp/experiments/evaluate")
 async def evaluate_experiments(request: Request) -> JSONResponse:
     """Use the local login only on an authenticated native request, never a browser's."""
-    from hermes_cli import experiments, webapp_sign_in
-    from hermes_cli.auth_constants import DEFAULT_NOUS_PORTAL_URL
+    from blackex_cli import experiments, webapp_sign_in
+    from blackex_cli.auth_constants import DEFAULT_NOUS_PORTAL_URL
 
     native = getattr(request.state, "native_http_principal", None) is not None
     if not native and not (webapp_sign_in.applies(request) and webapp_sign_in.sign_in_of(request)):
@@ -306,9 +306,9 @@ def _ticket_scope(socket: str, checks_profile: bool, profile: str | None, plugin
                   connection_id: str | None) -> dict:
     """What one *socket* ticket is bound to (``mint_socket_ticket``'s scope keywords), validated:
     400/404 for a plugin, connection or profile the ticket cannot answer for."""
-    from hermes_cli.config import get_process_hermes_home
-    from hermes_cli.web_server_cron import _cron_profile_home
-    from hermes_cli.web_server_profiles import _is_current_profile
+    from blackex_cli.config import get_process_blackex_home
+    from blackex_cli.web_server_cron import _cron_profile_home
+    from blackex_cli.web_server_profiles import _is_current_profile
 
     validated_plugin: str | None = None
     if socket == PLUGIN_SOCKET or (socket == RELAY_SOCKET and plugin is not None):
@@ -328,13 +328,13 @@ def _ticket_scope(socket: str, checks_profile: bool, profile: str | None, plugin
                 _name, home = _cron_profile_home(profile)
                 profile_home = str(home.resolve())
             else:
-                profile_home = str(get_process_hermes_home().resolve())
+                profile_home = str(get_process_blackex_home().resolve())
         else:
             _name, home = _cron_profile_home(profile)
             if socket == GATEWAY_SOCKET and profile:
                 profile_home = str(home)
     elif socket == RELAY_SOCKET and validated_plugin is not None:
-        from hermes_cli.profiles import normalize_profile_name, validate_profile_name
+        from blackex_cli.profiles import normalize_profile_name, validate_profile_name
 
         trimmed_conn = (connection_id or "").strip()
         if not trimmed_conn or trimmed_conn == "local" or len(trimmed_conn) > 128 or any(c in "/\\?#" for c in trimmed_conn):
@@ -360,10 +360,10 @@ def _ticket_scope(socket: str, checks_profile: bool, profile: str | None, plugin
 async def issue_socket_ticket(request: Request, socket: str = "", profile: str | None = None,
                               plugin: str | None = None, connection_id: str | None = None):
     """The browser's one-use ticket for one dial of *socket* on this same origin: ``gateway`` for
-    ``/api/ws`` (also offered as the ``hermes-gateway-ticket.`` subprotocol), ``host-terminal`` for
+    ``/api/ws`` (also offered as the ``blackex-gateway-ticket.`` subprotocol), ``host-terminal`` for
     ``/api/host-terminal``, ``speak-stream`` and ``transcribe-stream`` for ``/api/audio/<name>``,
     ``relay`` for ``/api/relay/<id>/...``, and ``plugin`` for ``/api/plugins/<plugin>/...`` (offered
-    only as the ``hermes-plugin-ticket.`` subprotocol). The upgrade gate redeems it as this caller's
+    only as the ``blackex-plugin-ticket.`` subprotocol). The upgrade gate redeems it as this caller's
     login; it opens that socket and nothing else, so the browser mints one per dial. A ``gateway``
     or ``plugin`` ticket minted with *profile* binds it so the socket answers for *profile*, never
     for the gateway's launch profile.
@@ -395,8 +395,8 @@ def _batch_ticket_response(request: Request, identity: dict, session_token: str 
                            scopes: dict[str, dict]) -> JSONResponse:
     """One ``mint_socket_ticket`` per named socket, in order: batching is the round trip, never the
     credential — each is the same single-use ticket the single form mints, with its own grant."""
-    from hermes_cli.dashboard_auth.ws_tickets import TTL_SECONDS
-    from hermes_cli.webapp_sign_in import sign_in_of
+    from blackex_cli.dashboard_auth.ws_tickets import TTL_SECONDS
+    from blackex_cli.webapp_sign_in import sign_in_of
 
     sign_in = sign_in_of(request)
     tickets = [{"socket": name, "ticket": mint_socket_ticket(identity, name, session_token=session_token,
@@ -408,7 +408,7 @@ def _batch_ticket_response(request: Request, identity: dict, session_token: str 
 
 @router.post("/webapp/window-session")
 async def redeem_window_ticket(request: Request):
-    from hermes_cli import browser_credential
+    from blackex_cli import browser_credential
 
     _require_private_webapp(request)
     # This endpoint deliberately sits outside /api: the child window or launch
@@ -424,7 +424,7 @@ async def redeem_window_ticket(request: Request):
         raise HTTPException(403, "Webapp window handoff requires a same-origin request")
     # Keep the unauthenticated exchange body-free; never parse an arbitrary
     # JSON/multipart payload just to extract a fixed-size capability.
-    ticket = request.headers.get("X-Hermes-Window-Ticket", "")
+    ticket = request.headers.get("X-Blackex-Window-Ticket", "")
     with _ticket_lock:
         tickets = getattr(request.app.state, "webapp_window_tickets", {})
         entry = tickets.get(ticket)
@@ -453,14 +453,14 @@ if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) {
   fail();
 } else {
   fetch(`${basePath}/webapp/window-session`, {
-    method: 'POST', credentials: 'same-origin', headers: {'X-Hermes-Window-Ticket': ticket}
+    method: 'POST', credentials: 'same-origin', headers: {'X-Blackex-Window-Ticket': ticket}
   }).then(response => response.ok ? response.json() : Promise.reject()).then(({token}) => {
-    // Any value the backend accepts: a provisioned token (HERMES_DASHBOARD_SESSION_TOKEN) has no fixed form.
+    // Any value the backend accepts: a provisioned token (BLACKEX_DASHBOARD_SESSION_TOKEN) has no fixed form.
     if (typeof token !== 'string' || !token) throw new Error();
     try {
-      sessionStorage.setItem(`hermes.webapp.session.v1:${JSON.stringify([location.origin, basePath])}`, token);
+      sessionStorage.setItem(`blackex.webapp.session.v1:${JSON.stringify([location.origin, basePath])}`, token);
     } catch {
-      show('This browser does not let Hermes keep its sign-in in this tab. Allow site data for this '
+      show('This browser does not let Blackex keep its sign-in in this tab. Allow site data for this '
         + 'address, then run __COMMAND__ again.');
       return;
     }
@@ -474,7 +474,7 @@ if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) {
 
 def _handoff_page(request: Request, title: str, status: str, script: str) -> HTMLResponse:
     """Credential-free, uncached page whose only script is *script* (``__BASE_PATH__`` bound)."""
-    from hermes_cli.web_server_dashboard import _normalise_prefix
+    from blackex_cli.web_server_dashboard import _normalise_prefix
 
     prefix = _normalise_prefix(request.headers.get("x-forwarded-prefix"))
     nonce = secrets.token_urlsafe(16)
@@ -496,11 +496,11 @@ async def launch_page(request: Request):
     """Where the server's own browser-open lands: spends the one-use launch ticket from the
     fragment (never sent to the server), keeps the credential it receives in this tab's
     sessionStorage and enters the Webapp at an address that carries neither."""
-    from hermes_cli.web_server_surface import surface
+    from blackex_cli.web_server_surface import surface
 
     _require_private_webapp(request)
-    command = "hermes webapp" if surface(request.app.state) == "webapp" else "hermes dashboard"
-    return _handoff_page(request, "Opening Hermes", "Opening Hermes…", _LAUNCH_SCRIPT.replace("__COMMAND__", command))
+    command = "blackex webapp" if surface(request.app.state) == "webapp" else "blackex dashboard"
+    return _handoff_page(request, "Opening Blackex", "Opening Blackex…", _LAUNCH_SCRIPT.replace("__COMMAND__", command))
 
 
 # No credential appears in this public page or in its URL. The fragment
@@ -512,9 +512,9 @@ history.replaceState(null, '', location.pathname);
 const id = params.get('channel') || '';
 const status = document.getElementById('status');
 if (!/^[a-f0-9-]{36}$/.test(id)) {
-  status.textContent = 'Open this window from an authorized Hermes Webapp tab.';
+  status.textContent = 'Open this window from an authorized Blackex Webapp tab.';
 } else {
-  const channel = new BroadcastChannel(`hermes.webapp.window:${id}`);
+  const channel = new BroadcastChannel(`blackex.webapp.window:${id}`);
   let receiving = false;
   let finished = false;
   const controller = new AbortController();
@@ -537,13 +537,13 @@ if (!/^[a-f0-9-]{36}$/.test(id)) {
     try {
       const response = await fetch(`${basePath}/webapp/window-session`, {
         method: 'POST', credentials: 'same-origin',
-        headers: {'X-Hermes-Window-Ticket': ticket}, signal: controller.signal
+        headers: {'X-Blackex-Window-Ticket': ticket}, signal: controller.signal
       });
       if (!response.ok) throw new Error('Window authorization expired. Open a new window from the original tab.');
       const {token} = await response.json();
       if (finished) return;
       if (typeof token !== 'string' || !token) throw new Error('Invalid window authorization.');
-      sessionStorage.setItem(`hermes.webapp.session.v1:${JSON.stringify([location.origin, basePath])}`, token);
+      sessionStorage.setItem(`blackex.webapp.session.v1:${JSON.stringify([location.origin, basePath])}`, token);
       const target = new URL(`${basePath}/`, location.origin);
       target.search = params.get('query') || '';
       target.hash = params.get('route') || '/';
@@ -562,4 +562,4 @@ if (!/^[a-f0-9-]{36}$/.test(id)) {
 @router.get("/webapp/window")
 async def child_window_page(request: Request):
     _require_private_webapp(request)
-    return _handoff_page(request, "Opening Hermes", "Authorizing this Hermes window…", _WINDOW_SCRIPT)
+    return _handoff_page(request, "Opening Blackex", "Authorizing this Blackex window…", _WINDOW_SCRIPT)

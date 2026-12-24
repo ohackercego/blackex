@@ -10,15 +10,15 @@ import base64
 import pytest
 from starlette.testclient import TestClient
 
-from hermes_cli import web_server
+from blackex_cli import web_server
 
 
 @pytest.fixture
 def home_client(monkeypatch, tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.delenv("HERMES_DASHBOARD_FILES_ROOT", raising=False)
-    monkeypatch.delenv("HERMES_HOME", raising=False)
+    monkeypatch.delenv("BLACKEX_DASHBOARD_FILES_ROOT", raising=False)
+    monkeypatch.delenv("BLACKEX_HOME", raising=False)
     monkeypatch.setenv("HOME", str(home))
     previous = getattr(web_server.app.state, "auth_required", None)
     web_server.app.state.auth_required = False
@@ -74,20 +74,20 @@ def test_symlinked_credential_dir_and_file_stay_hidden(home_client):
     assert not (home / "keys" / "authorized_keys").exists()
 
 
-def test_symlinked_hermes_store_dir_and_file_stay_hidden(home_client, monkeypatch):
-    """A Hermes store moved behind a link (``mcp-tokens -> ~/external-tokens``) is refused by the
+def test_symlinked_blackex_store_dir_and_file_stay_hidden(home_client, monkeypatch):
+    """A Blackex store moved behind a link (``mcp-tokens -> ~/external-tokens``) is refused by the
     file tools and chat delivery; the Files API must refuse its resolved form as well."""
     client, home = home_client
-    hermes_home = home / ".hermes"
-    hermes_home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = home / ".blackex"
+    blackex_home.mkdir()
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     (home / "external-tokens").mkdir()
     (home / "external-tokens" / "server.json").write_text('{"t": "tok-TEST"}')
     (home / "kept").mkdir()
     (home / "kept" / "auth-store").write_text('{"token": "tok-TEST"}')
     (home / "notes.txt").write_text("safe")
-    _link(hermes_home / "mcp-tokens", home / "external-tokens", is_dir=True)
-    _link(hermes_home / "auth.json", home / "kept" / "auth-store", is_dir=False)
+    _link(blackex_home / "mcp-tokens", home / "external-tokens", is_dir=True)
+    _link(blackex_home / "auth.json", home / "kept" / "auth-store", is_dir=False)
 
     names = [e["name"] for e in client.get("/api/files", params={"path": str(home)}).json()["entries"]]
     assert "notes.txt" in names and "kept" in names
@@ -128,11 +128,11 @@ def test_file_credential_check_runs_off_the_event_loop(home_client, monkeypatch,
     import time
     from concurrent.futures import ThreadPoolExecutor
 
-    from hermes_cli.web_routers import files
+    from blackex_cli.web_routers import files
 
     client, home = home_client
     if locked_root:  # _hosted_fs_read_guard runs the same store check on a locked files root
-        monkeypatch.setenv("HERMES_DASHBOARD_FILES_ROOT", str(home))
+        monkeypatch.setenv("BLACKEX_DASHBOARD_FILES_ROOT", str(home))
     (home / "clip.mp3").write_bytes(b"ID3")  # /api/files/stream serves media only
     entered, release = threading.Event(), threading.Event()
     real_stores = files.credential_locations

@@ -1,4 +1,4 @@
-"""``hermes sessions repair-profiles`` — settle crossed-profile durable state across every store.
+"""``blackex sessions repair-profiles`` — settle crossed-profile durable state across every store.
 
 The per-profile store model (#88734) and the identity fences that followed are forward-only: they
 put NEW rows in the right place and refuse to widen existing damage, but nothing walks the stores
@@ -134,8 +134,8 @@ def enumerate_stores() -> list[Store]:
     """Default root plus every live named profile (a live profile claims its namespace whether or not
     it has written a ``state.db`` yet). The root store owns the routing index: the multiplexer's
     ``_routing_home`` is its launch home, the root."""
-    from hermes_cli.profiles import _get_default_hermes_home, _iter_named_profile_dirs
-    root = _get_default_hermes_home()
+    from blackex_cli.profiles import _get_default_blackex_home, _iter_named_profile_dirs
+    root = _get_default_blackex_home()
     stores = [Store("default", root, routing=True)]
     stores.extend(Store(entry.name, entry) for entry in _iter_named_profile_dirs())
     return stores
@@ -145,7 +145,7 @@ def _gateway_multiplexes(root: Path) -> bool:
     """Does the default gateway serve every profile? Same reader as every other CLI surface: the live
     record, else the explicit flag, else False — an unset flag is a verdict only the gateway reaches,
     and guessing "yes" would uproot a standalone gateway's own routing index."""
-    from hermes_cli.gateway_multiplex_mode import default_gateway_multiplexes
+    from blackex_cli.gateway_multiplex_mode import default_gateway_multiplexes
     try:
         return default_gateway_multiplexes(root)
     except Exception:
@@ -174,7 +174,7 @@ class RepairPlan:
         self.routing_store = next((s for s in stores if s.routing), None)
         self.legacy_main = legacy_main
         self.multiplexes = _gateway_multiplexes(self.routing_store.home) if self.routing_store else False
-        from hermes_cli.profiles import profile_is_standalone
+        from blackex_cli.profiles import profile_is_standalone
         # A profile that still opts out of the host multiplexer is an island: its agent:main rows
         # and routing index are its own live gateway's state, never strays for this command.
         self.standalone_profiles = {
@@ -257,7 +257,7 @@ class RepairPlan:
             self._add(Finding(
                 "unclaimed_namespace", store.profile, sid, detail,
                 reason=f"no live profile named {key_profile!r}; create it, then rerun, or "
-                       f"`hermes profile migrate-identity {key_profile} <target>`"))
+                       f"`blackex profile migrate-identity {key_profile} <target>`"))
             return
         moving.add(sid)
         self._add(Finding(
@@ -583,9 +583,9 @@ def scan_stores(stores: Optional[list[Store]] = None, *, legacy_main: str = "rep
 
 
 def default_snapshot(store: Store) -> Optional[str]:
-    from hermes_cli.backup import create_quick_snapshot
+    from blackex_cli.backup import create_quick_snapshot
     try:
-        return create_quick_snapshot(label="repair-profiles", hermes_home=store.home)
+        return create_quick_snapshot(label="repair-profiles", blackex_home=store.home)
     except Exception as exc:
         logger.warning("repair-profiles: snapshot of %s failed: %s", store.home, exc)
         return None

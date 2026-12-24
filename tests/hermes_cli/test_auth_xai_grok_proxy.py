@@ -6,32 +6,32 @@ import time
 
 import pytest
 
-from hermes_cli.auth import (
+from blackex_cli.auth import (
     AuthError,
     DEFAULT_XAI_OAUTH_BASE_URL,
     resolve_xai_oauth_runtime_credentials,
 )
-from tests.hermes_cli.test_auth_xai_oauth_provider import _setup_hermes_auth
+from tests.blackex_cli.test_auth_xai_oauth_provider import _setup_blackex_auth
 
 
 def test_default_xai_oauth_base_url_and_escape_hatch(monkeypatch):
-    from hermes_cli.auth import PROVIDER_REGISTRY
-    from hermes_cli.auth_xai import _xai_oauth_inference_base_url
+    from blackex_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth_xai import _xai_oauth_inference_base_url
 
     assert DEFAULT_XAI_OAUTH_BASE_URL == "https://cli-chat-proxy.grok.com/v1"
     assert PROVIDER_REGISTRY["xai-oauth"].inference_base_url == "https://cli-chat-proxy.grok.com/v1"
     assert PROVIDER_REGISTRY["xai"].inference_base_url == "https://api.x.ai/v1"
 
-    monkeypatch.delenv("HERMES_XAI_BASE_URL", raising=False)
+    monkeypatch.delenv("BLACKEX_XAI_BASE_URL", raising=False)
     monkeypatch.delenv("XAI_BASE_URL", raising=False)
     assert _xai_oauth_inference_base_url() == "https://cli-chat-proxy.grok.com/v1"
 
-    monkeypatch.setenv("HERMES_XAI_BASE_URL", "https://api.x.ai/v1")
+    monkeypatch.setenv("BLACKEX_XAI_BASE_URL", "https://api.x.ai/v1")
     assert _xai_oauth_inference_base_url() == "https://api.x.ai/v1"
 
 
 def test_grok_proxy_origin_guard_and_oidc_pinning():
-    from hermes_cli.auth_xai import _xai_validate_inference_base_url, _xai_validate_oauth_endpoint
+    from blackex_cli.auth_xai import _xai_validate_inference_base_url, _xai_validate_oauth_endpoint
 
     fb = "https://api.x.ai/v1"
     assert _xai_validate_inference_base_url("https://cli-chat-proxy.grok.com/v1", fallback=fb) == "https://cli-chat-proxy.grok.com/v1"
@@ -56,7 +56,7 @@ def test_grok_proxy_origin_guard_and_oidc_pinning():
 
 
 def test_xai_grok_proxy_headers_origin_scoped_and_add_only():
-    from hermes_cli.auth import (
+    from blackex_cli.auth import (
         XAI_GROK_PROXY_REQUIRED_HEADERS,
         apply_xai_grok_proxy_headers,
         xai_grok_proxy_headers_for,
@@ -154,11 +154,11 @@ def test_primary_aux_sync_and_async_clients_inject_grok_proxy_headers(tmp_path, 
     from openai import OpenAI
     from agent.auxiliary_client import _endpoint_default_headers
     from agent.client_lifecycle import ClientLifecycleMixin
-    from hermes_cli.auth_xai import apply_xai_grok_proxy_headers
+    from blackex_cli.auth_xai import apply_xai_grok_proxy_headers
 
     monkeypatch.setattr("agent.auxiliary_client._openai_http_client_kwargs", lambda *_a, **_kw: {})
     monkeypatch.setattr(
-        "hermes_cli.config.load_config",
+        "blackex_cli.config.load_config",
         lambda: {"model": {"default_headers": {"X-Grok-Client-Version": "1.0.99"}}},
     )
 
@@ -196,11 +196,11 @@ def test_primary_aux_sync_and_async_clients_inject_grok_proxy_headers(tmp_path, 
     assert "X-XAI-Token-Auth" not in (captured[-1].get("default_headers") or {})
 
     # 3. _resolve_xai_oauth_for_aux migrates legacy api.x.ai pool rows unless overridden.
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
-    (hermes_home / "auth.json").write_text(json.dumps({"version": 1, "providers": {}}))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    monkeypatch.delenv("HERMES_XAI_BASE_URL", raising=False)
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
+    (blackex_home / "auth.json").write_text(json.dumps({"version": 1, "providers": {}}))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    monkeypatch.delenv("BLACKEX_XAI_BASE_URL", raising=False)
     monkeypatch.delenv("XAI_BASE_URL", raising=False)
     pool = load_pool("xai-oauth")
     pool.add_entry(PooledCredential(
@@ -209,16 +209,16 @@ def test_primary_aux_sync_and_async_clients_inject_grok_proxy_headers(tmp_path, 
         refresh_token="pool-rt", base_url="https://api.x.ai/v1",
     ))
     assert _resolve_xai_oauth_for_aux() == ("pool-tok", "https://cli-chat-proxy.grok.com/v1")
-    monkeypatch.setenv("HERMES_XAI_BASE_URL", "https://api.x.ai/v1")
+    monkeypatch.setenv("BLACKEX_XAI_BASE_URL", "https://api.x.ai/v1")
     assert _resolve_xai_oauth_for_aux() == ("pool-tok", "https://api.x.ai/v1")
 
 
 def test_xai_proxy_adapter_attaches_origin_scoped_grok_headers(tmp_path, monkeypatch):
-    from hermes_cli.proxy.adapters.xai import XAIGrokAdapter
+    from blackex_cli.proxy.adapters.xai import XAIGrokAdapter
 
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
-    (hermes_home / "auth.json").write_text(json.dumps({
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
+    (blackex_home / "auth.json").write_text(json.dumps({
         "version": 1,
         "providers": {},
         "credential_pool": {"xai-oauth": [{
@@ -227,15 +227,15 @@ def test_xai_proxy_adapter_attaches_origin_scoped_grok_headers(tmp_path, monkeyp
             "refresh_token": "rt-1", "base_url": "https://api.x.ai/v1",
         }]},
     }))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    monkeypatch.delenv("HERMES_XAI_BASE_URL", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    monkeypatch.delenv("BLACKEX_XAI_BASE_URL", raising=False)
     monkeypatch.delenv("XAI_BASE_URL", raising=False)
 
     cred = XAIGrokAdapter().get_credential()
     assert cred.base_url == "https://cli-chat-proxy.grok.com/v1"
     assert dict(cred.extra_headers) == _EXPECTED_GROK_PROXY_HEADERS
 
-    monkeypatch.setenv("HERMES_XAI_BASE_URL", "https://api.x.ai/v1")
+    monkeypatch.setenv("BLACKEX_XAI_BASE_URL", "https://api.x.ai/v1")
     escaped = XAIGrokAdapter().get_credential()
     assert escaped.base_url == "https://api.x.ai/v1"
     assert escaped.extra_headers == ()
@@ -246,10 +246,10 @@ def test_xai_proxy_adapter_attaches_origin_scoped_grok_headers(tmp_path, monkeyp
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, patch
     import httpx
-    from hermes_cli.proxy.server import _open_upstream
+    from blackex_cli.proxy.server import _open_upstream
 
-    monkeypatch.delenv("HERMES_XAI_BASE_URL", raising=False)
-    (hermes_home / "config.yaml").write_text(
+    monkeypatch.delenv("BLACKEX_XAI_BASE_URL", raising=False)
+    (blackex_home / "config.yaml").write_text(
         'model:\n  default_headers:\n    X-Grok-Client-Version: "1.0.99"\n    X-Unrelated: "do-not-forward"\n'
     )
     overridden = XAIGrokAdapter().get_credential()
@@ -259,7 +259,7 @@ def test_xai_proxy_adapter_attaches_origin_scoped_grok_headers(tmp_path, monkeyp
 
     sess = SimpleNamespace(request=AsyncMock())
     fake_aiohttp = SimpleNamespace(ClientSession=lambda **_kw: sess, ClientTimeout=lambda **_kw: None, ClientError=OSError)
-    with patch("hermes_cli.proxy.server.aiohttp", fake_aiohttp):
+    with patch("blackex_cli.proxy.server.aiohttp", fake_aiohttp):
         asyncio.run(_open_upstream(SimpleNamespace(headers={}, method="POST", query_string=""), "/responses", b"{}", overridden))
         sent = httpx.Headers(sess.request.await_args.kwargs["headers"])
         assert sent.get_list("x-grok-client-version") == ["1.0.99"]
@@ -283,32 +283,32 @@ def test_xai_oauth_inference_base_url_honors_profile_scope_and_model_base_url(tm
         set_secret_scope,
     )
 
-    hermes_home = tmp_path / "hermes"
-    _setup_hermes_auth(hermes_home, access_token="tok-1", refresh_token="rt-1")
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    monkeypatch.delenv("HERMES_XAI_BASE_URL", raising=False)
+    blackex_home = tmp_path / "blackex"
+    _setup_blackex_auth(blackex_home, access_token="tok-1", refresh_token="rt-1")
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    monkeypatch.delenv("BLACKEX_XAI_BASE_URL", raising=False)
     monkeypatch.delenv("XAI_BASE_URL", raising=False)
 
     # Configured non-legacy model.base_url (staging.x.ai) is preserved; legacy api.x.ai still migrates.
-    (hermes_home / "config.yaml").write_text("model:\n  provider: xai-oauth\n  base_url: https://staging.x.ai/v1\n")
+    (blackex_home / "config.yaml").write_text("model:\n  provider: xai-oauth\n  base_url: https://staging.x.ai/v1\n")
     assert resolve_xai_oauth_runtime_credentials(refresh_if_expiring=False)["base_url"] == "https://staging.x.ai/v1"
-    (hermes_home / "config.yaml").write_text("model:\n  provider: xai-oauth\n  base_url: https://api.x.ai/v1\n")
+    (blackex_home / "config.yaml").write_text("model:\n  provider: xai-oauth\n  base_url: https://api.x.ai/v1\n")
     assert resolve_xai_oauth_runtime_credentials(refresh_if_expiring=False)["base_url"] == DEFAULT_XAI_OAUTH_BASE_URL
 
     # Under multiplexing, the bound profile's secret scope wins over the launch process's os.environ.
-    (hermes_home / "config.yaml").write_text("model:\n  provider: xai-oauth\n")
-    monkeypatch.setenv("HERMES_XAI_BASE_URL", "https://api.x.ai/v1")
+    (blackex_home / "config.yaml").write_text("model:\n  provider: xai-oauth\n")
+    monkeypatch.setenv("BLACKEX_XAI_BASE_URL", "https://api.x.ai/v1")
     mux_tok = set_multiplex_context(True)
-    scope_tok = set_secret_scope({}, profile_home=str(hermes_home))
+    scope_tok = set_secret_scope({}, profile_home=str(blackex_home))
     try:
         assert resolve_xai_oauth_runtime_credentials(refresh_if_expiring=False)["base_url"] == DEFAULT_XAI_OAUTH_BASE_URL
     finally:
         reset_secret_scope(scope_tok)
         reset_multiplex_context(mux_tok)
 
-    monkeypatch.delenv("HERMES_XAI_BASE_URL", raising=False)
+    monkeypatch.delenv("BLACKEX_XAI_BASE_URL", raising=False)
     mux_tok = set_multiplex_context(True)
-    scope_tok = set_secret_scope({"HERMES_XAI_BASE_URL": "https://api.x.ai/v1"}, profile_home=str(hermes_home))
+    scope_tok = set_secret_scope({"BLACKEX_XAI_BASE_URL": "https://api.x.ai/v1"}, profile_home=str(blackex_home))
     try:
         assert resolve_xai_oauth_runtime_credentials(refresh_if_expiring=False)["base_url"] == "https://api.x.ai/v1"
     finally:
@@ -328,12 +328,12 @@ def test_xai_oauth_token_refresh_keeps_configured_staging_route(tmp_path, monkey
 
     monkeypatch.setattr("tools.schemas.get_tool_definitions", lambda **kwargs: [])
     monkeypatch.setattr("tools.schemas.check_toolset_requirements", dict)
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     fresh = _jwt("acct-1", 3600)
-    _setup_hermes_auth(hermes_home, access_token=fresh, refresh_token="rt-1")
-    (hermes_home / "config.yaml").write_text("model:\n  provider: xai-oauth\n  base_url: https://staging.x.ai/v1\n")
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    monkeypatch.delenv("HERMES_XAI_BASE_URL", raising=False)
+    _setup_blackex_auth(blackex_home, access_token=fresh, refresh_token="rt-1")
+    (blackex_home / "config.yaml").write_text("model:\n  provider: xai-oauth\n  base_url: https://staging.x.ai/v1\n")
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    monkeypatch.delenv("BLACKEX_XAI_BASE_URL", raising=False)
     monkeypatch.delenv("XAI_BASE_URL", raising=False)
 
     agent = run_agent.AIAgent(

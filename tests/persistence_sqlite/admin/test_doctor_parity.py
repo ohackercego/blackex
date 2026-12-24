@@ -28,7 +28,7 @@ sys.stdin.read()
 
 
 def _seed(path: Path, *, rows: int = 120) -> Path:
-    from hermes_state import SessionDB
+    from blackex_state import SessionDB
 
     path.parent.mkdir(parents=True, exist_ok=True)
     db = SessionDB(db_path=path)
@@ -47,7 +47,7 @@ def _store_seed(path: Path, *, rows: int = 120) -> Path:
     """One session of ``rows`` user messages written through the backend's store, its WAL checkpointed into the file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     scope = ProfileScope(profile_dir=path.parent, name="default")
-    backend = SQLiteBackend({scope.hermes_home_key: path})
+    backend = SQLiteBackend({scope.blackex_home_key: path})
     try:
         store = backend.open(scope)
         seed_session(store, "s1", "cli")
@@ -265,12 +265,12 @@ def test_repair_schema_on_a_read_only_handle_refuses(store_path):
 
 
 def test_integrity_check_claims_and_renews_the_startup_lease(store_path, monkeypatch):
-    import hermes_startup_watchdog
+    import blackex_startup_watchdog
     from persistence.sqlite._state import repair
 
     calls: list[tuple[float, str]] = []
     monkeypatch.setattr(
-        hermes_startup_watchdog, "report_startup_progress",
+        blackex_startup_watchdog, "report_startup_progress",
         lambda seconds, *, phase: calls.append((seconds, phase)),
     )
     monkeypatch.setattr(repair, "_INTEGRITY_CHECK_LEASE_RENEW_S", 0.0)

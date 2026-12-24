@@ -1,4 +1,4 @@
-"""``hermes sessions adopt``: bring this profile's pre-gateway history under its gateway, as the host.
+"""``blackex sessions adopt``: bring this profile's pre-gateway history under its gateway, as the host.
 
 Since #106742 the profile's gateway owns its sessions. Chats written before that (main's CLI, TUI and
 Desktop rows) carry no gateway receipt until one native, same-OS-user client resumes them, which
@@ -61,8 +61,8 @@ async def adopt_sessions(rows, *, report=print) -> tuple[int, Counter]:
     """Resume each row once over this host's native connection (the owner adopts it), then detach
     without ending it. ``(adopted, skipped-by-refusal)``; a row the owner refuses is skipped,
     never retried as another principal."""
-    from hermes_cli.gateway_client import GatewayRPCError, connect_gateway
-    from hermes_cli.web_server_boundary import _DESKTOP_ATTACHMENT_WS_MAX_BYTES
+    from blackex_cli.gateway_client import GatewayRPCError, connect_gateway
+    from blackex_cli.web_server_boundary import _DESKTOP_ATTACHMENT_WS_MAX_BYTES
 
     adopted, skipped = 0, Counter()
     # The owner answers a resume with the session's whole history; a long chat outgrows the default frame.
@@ -104,25 +104,25 @@ def _unreadable_store(exc: Exception, store: str) -> str:
     if is_lock_contention(exc):
         return f'Error: {store} is locked by another program. Close that program, then run this command again.'
     if schema_not_built(exc):
-        return (f'Error: {store} is from an older Hermes and has not been upgraded ({exc}). Run '
-                '`hermes sessions repair` to upgrade it (it makes a backup first), then run this command again.')
-    return f'Error: could not read {store} ({exc}). Run `hermes sessions repair` to check it.'
+        return (f'Error: {store} is from an older Blackex and has not been upgraded ({exc}). Run '
+                '`blackex sessions repair` to upgrade it (it makes a backup first), then run this command again.')
+    return f'Error: could not read {store} ({exc}). Run `blackex sessions repair` to check it.'
 
 
 def cmd_adopt(args) -> int:
     import asyncio
     from websockets.exceptions import WebSocketException
-    from hermes_cli.gateway_client import GatewayClientError
-    from hermes_constants import display_hermes_home, get_hermes_home
+    from blackex_cli.gateway_client import GatewayClientError
+    from blackex_constants import display_blackex_home, get_blackex_home
 
-    path = get_hermes_home() / 'state.db'
+    path = get_blackex_home() / 'state.db'
     if not path.exists():
-        print(f'No session database at {display_hermes_home()}/state.db (nothing to adopt).')
+        print(f'No session database at {display_blackex_home()}/state.db (nothing to adopt).')
         return 0
     try:
         rows = adoptable_sessions(path)
     except (sqlite3.Error, *STORE_FAILURES) as exc:
-        print(_unreadable_store(exc, f'{display_hermes_home()}/state.db'), file=sys.stderr)
+        print(_unreadable_store(exc, f'{display_blackex_home()}/state.db'), file=sys.stderr)
         return 1
     if not rows:
         print('Nothing to adopt: every local chat in this profile already belongs to its gateway.')
@@ -150,5 +150,5 @@ def add_adopt_parser(sessions_subparsers) -> None:
         description="Chats written before the gateway owned sessions become gateway sessions the first "
             "time a native client on this host opens them. This adopts them all at once, so remote "
             "clients such as the Webapp can continue them. Run it as the gateway's OS user; use "
-            "`hermes -p <profile> sessions adopt` for another profile.")
+            "`blackex -p <profile> sessions adopt` for another profile.")
     parser.add_argument('--dry-run', action='store_true', help='Only count what would be adopted')

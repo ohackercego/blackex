@@ -3,9 +3,9 @@
 Every ``git fetch --depth 1`` appends the fetched tip to ``.git/shallow`` as a
 new graft and never removes the previous one, so a long-lived shallow installer
 checkout accumulates one line per update check (57 observed in the wild). The
-stale grafts break ``merge-base`` and push ``hermes update`` into the
+stale grafts break ``merge-base`` and push ``blackex update`` into the
 orphan-divergence reset path. ``prune_stale_shallow_grafts()`` drops grafts no
-live ref points at; ``hermes update --check`` calls it after its successful
+live ref points at; ``blackex update --check`` calls it after its successful
 depth-1 fetch, clearing the grafts accumulated by past checks (the passive
 banner check no longer git-fetches since #107648).
 """
@@ -15,7 +15,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from hermes_cli.gitlock import prune_stale_shallow_grafts
+from blackex_cli.gitlock import prune_stale_shallow_grafts
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -116,8 +116,8 @@ def test_prune_is_idempotent_and_noop_without_grafts(tmp_path):
 
 
 def test_update_check_prunes_and_reports_count(tmp_path, monkeypatch, capsys):
-    """`hermes update --check` prunes grafts after its depth-1 fetch and reports the prune."""
-    from hermes_cli import update_cmd
+    """`blackex update --check` prunes grafts after its depth-1 fetch and reports the prune."""
+    from blackex_cli import update_cmd
 
     clone = _mk_shallow_scenario(tmp_path)
     assert len(_shallow_lines(clone)) == 3
@@ -130,11 +130,11 @@ def test_update_check_prunes_and_reports_count(tmp_path, monkeypatch, capsys):
     # The check runs git directly, reading main.PROJECT_ROOT through _m().
     monkeypatch.setattr(update_cmd._m(), "PROJECT_ROOT", clone)
     monkeypatch.setattr(
-        "hermes_cli.update_contract.evaluate_update_admission", lambda root: None
+        "blackex_cli.update_contract.evaluate_update_admission", lambda root: None
     )
     # Local fixture commits have no GitHub compare result; keep the check offline.
     monkeypatch.setattr(
-        "hermes_cli.source_check._github_compare_behind", lambda *a, **k: None
+        "blackex_cli.source_check._github_compare_behind", lambda *a, **k: None
     )
 
     update_cmd._cmd_update_check("main")

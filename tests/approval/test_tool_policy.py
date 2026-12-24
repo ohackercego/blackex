@@ -1,7 +1,7 @@
 """approvals.tools: an ask grant covers only the exact invocation shown, and an unusable policy blocks.
 
 The runtime tests drive the real ``tools.calls.handle_function_call`` with a real config.yaml in the
-sandboxed HERMES_HOME and a real registered handler; only the human's answer is a callback.
+sandboxed BLACKEX_HOME and a real registered handler; only the human's answer is a callback.
 """
 
 import json
@@ -11,11 +11,11 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_cli.plugins as plugins_mod
+import blackex_cli.plugins as plugins_mod
 from approval import gate as approval
 from approval import tool_policy
-from hermes_cli.config_store import ConfigStore
-from hermes_cli.plugins import PluginContext, PluginManager, PluginManifest
+from blackex_cli.config_store import ConfigStore
+from blackex_cli.plugins import PluginContext, PluginManager, PluginManifest
 from tools import calls
 from tools.registry import registry
 
@@ -35,7 +35,7 @@ def probe():
 
 
 def _write_policy(tools_block: str) -> None:
-    Path(os.environ["HERMES_HOME"], "config.yaml").write_text(f"approvals:\n  tools:\n{tools_block}", encoding="utf-8")
+    Path(os.environ["BLACKEX_HOME"], "config.yaml").write_text(f"approvals:\n  tools:\n{tools_block}", encoding="utf-8")
 
 
 def test_session_grant_is_bound_to_the_shown_arguments(probe, monkeypatch):
@@ -127,7 +127,7 @@ def test_dry_run_previews_the_verdict_and_every_matching_rule():
     "gate-fault",                    # the ask gate itself raises
 ])
 def test_unusable_policy_blocks_instead_of_allowing(probe, monkeypatch, tools_block):
-    assert not Path(os.environ["HERMES_HOME"], "backups").exists()  # nothing to recover a policy from
+    assert not Path(os.environ["BLACKEX_HOME"], "backups").exists()  # nothing to recover a policy from
     if tools_block == "reader-fault":
         _write_policy(f"    {_TOOL}: deny\n")
         monkeypatch.setattr(ConfigStore, "read", _boom)
@@ -241,8 +241,8 @@ def test_policy_judges_the_coerced_args_the_handler_receives(list_probe, monkeyp
     (f"approvals:\n  tools:\n    {_TOOL}: ask\nmodel: [unterminated\n", False),  # may declare tools, no backup
 ])
 def test_broken_config_fails_closed_only_when_it_could_declare_a_tool_policy(probe, monkeypatch, config_text, allowed):
-    assert not Path(os.environ["HERMES_HOME"], "backups").exists()  # no last-known-good copy
-    Path(os.environ["HERMES_HOME"], "config.yaml").write_text(config_text, encoding="utf-8")
+    assert not Path(os.environ["BLACKEX_HOME"], "backups").exists()  # no last-known-good copy
+    Path(os.environ["BLACKEX_HOME"], "config.yaml").write_text(config_text, encoding="utf-8")
     _human(monkeypatch, [])
     payload = json.loads(calls.handle_function_call(_TOOL, {"to": "alice"}))
     if allowed:
@@ -257,7 +257,7 @@ def test_subagent_auto_approve_cannot_answer_an_ask_rule(probe, monkeypatch):
     from agent.subagents.config import _get_subagent_approval_callback
     from tools.terminal_tool import set_approval_callback
 
-    Path(os.environ["HERMES_HOME"], "config.yaml").write_text(
+    Path(os.environ["BLACKEX_HOME"], "config.yaml").write_text(
         f"delegation:\n  subagent_auto_approve: true\napprovals:\n  tools:\n    {_TOOL}: ask\n", encoding="utf-8")
     monkeypatch.setattr(approval, "_is_interactive_cli", lambda: True)
     # The delegated worker thread is set up exactly as child_run's executor does it.
@@ -358,7 +358,7 @@ def test_dry_run_refuses_on_a_reader_fault_like_the_runtime(monkeypatch):
     def _boom():
         raise OSError("EIO")
 
-    monkeypatch.setattr("hermes_cli.config.load_config_readonly", _boom)
+    monkeypatch.setattr("blackex_cli.config.load_config_readonly", _boom)
     verdict = explain_tool_call(_TOOL, {"to": "alice"})
     assert verdict["verdict"] == "deny" and "OSError: EIO" in verdict["detail"]
 
@@ -366,7 +366,7 @@ def test_dry_run_refuses_on_a_reader_fault_like_the_runtime(monkeypatch):
 def test_cli_preview_redacts_arguments_and_rejects_mixed_modes(capsys):
     from argparse import Namespace
 
-    from hermes_cli.approvals_test import EXIT_ASK, EXIT_USAGE, approvals_test_command
+    from blackex_cli.approvals_test import EXIT_ASK, EXIT_USAGE, approvals_test_command
 
     secret = "sk-proj-abcdefghijklmnopqrstuvwxyz0123456789"
     _write_policy(f"    {_TOOL}: ask\n")

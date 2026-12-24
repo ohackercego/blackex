@@ -130,15 +130,15 @@ def _probe_oauth_endpoint(
 
 
 def _is_relogin_auth_error(exc: Exception) -> bool:
-    from hermes_cli.auth import AuthError
+    from blackex_cli.auth import AuthError
 
     return isinstance(exc, AuthError) and bool(exc.relogin_required)
 
 
 def _inspect_codex() -> _LocalGrant:
     from agent.credential_pool import AUTH_TYPE_OAUTH
-    from hermes_cli.auth import AuthError, get_provider_auth_state, read_credential_pool
-    from hermes_cli.auth_codex import (
+    from blackex_cli.auth import AuthError, get_provider_auth_state, read_credential_pool
+    from blackex_cli.auth_codex import (
         CODEX_ACCESS_TOKEN_REFRESH_SKEW_SECONDS,
         _codex_access_token_is_expiring,
         resolve_codex_runtime_credentials,
@@ -161,7 +161,7 @@ def _inspect_codex() -> _LocalGrant:
 
 
 def _refresh_codex(_ctx: Any, _force: bool) -> tuple[str, str]:
-    from hermes_cli.auth_codex import resolve_codex_runtime_credentials
+    from blackex_cli.auth_codex import resolve_codex_runtime_credentials
 
     creds = resolve_codex_runtime_credentials(refresh_if_expiring=True)
     return str(creds.get("api_key") or "").strip(), str(creds.get("base_url") or "")
@@ -169,13 +169,13 @@ def _refresh_codex(_ctx: Any, _force: bool) -> tuple[str, str]:
 
 def _probe_codex_active(access_token: str, base_url: str) -> tuple[ProbeOutcome, str]:
     from agent.codex_headers import codex_account_headers
-    from hermes_cli.auth_codex import _codex_http_client, _codex_usage_probe_url
-    from hermes_cli.version_info import hermes_user_agent
+    from blackex_cli.auth_codex import _codex_http_client, _codex_usage_probe_url
+    from blackex_cli.version_info import blackex_user_agent
 
     headers = {
         "Authorization": f"Bearer {access_token}",
         "Accept": "application/json",
-        "User-Agent": hermes_user_agent(),
+        "User-Agent": blackex_user_agent(),
         **codex_account_headers(access_token),
     }
     return _probe_oauth_endpoint(
@@ -190,11 +190,11 @@ def _entry_is_unexpired(entry: Any) -> bool:
 
 
 def _load_anthropic_owned_state() -> tuple[Any, Optional[dict[str, Any]], list[Any], Optional[str], bool]:
-    """Single-pass load of Hermes-owned Anthropic OAuth credentials (excludes borrowed ``claude_code``)."""
-    from agent.anthropic_credentials import _anthropic_pool_token_from_entries, read_hermes_oauth_credentials
+    """Single-pass load of Blackex-owned Anthropic OAuth credentials (excludes borrowed ``claude_code``)."""
+    from agent.anthropic_credentials import _anthropic_pool_token_from_entries, read_blackex_oauth_credentials
     from agent.credential_pool import AUTH_TYPE_OAUTH, load_pool
 
-    hermes_creds = read_hermes_oauth_credentials()
+    blackex_creds = read_blackex_oauth_credentials()
     pool, entries = None, []
     try:
         pool = load_pool("anthropic")
@@ -205,17 +205,17 @@ def _load_anthropic_owned_state() -> tuple[Any, Optional[dict[str, Any]], list[A
             ]
     except Exception as exc:
         logger.debug("Failed to read Anthropic pool entries", exc_info=True)
-        if not hermes_creds:
+        if not blackex_creds:
             raise TransientAuthEvalError("Could not read Anthropic credential pool") from exc
     usable = [e for e in entries if getattr(e, "last_status", None) != "dead"]
     live_tok = _anthropic_pool_token_from_entries([e for e in usable if _entry_is_unexpired(e)], skip_borrowed=True)
-    return pool, hermes_creds, usable, live_tok, bool(entries) and not usable and not hermes_creds
+    return pool, blackex_creds, usable, live_tok, bool(entries) and not usable and not blackex_creds
 
 
-def _refresh_hermes_anthropic_pkce(
+def _refresh_blackex_anthropic_pkce(
     creds: Optional[dict[str, Any]] = None, *, pool: Any = None, usable_entries: Optional[list[Any]] = None
 ) -> Optional[str]:
-    from agent.anthropic_credentials import is_claude_code_token_valid, read_hermes_oauth_credentials
+    from agent.anthropic_credentials import is_claude_code_token_valid, read_blackex_oauth_credentials
     from agent.credential_pool import AUTH_TYPE_OAUTH, load_pool
 
     pre_rt = str((creds or {}).get("refreshToken") or "").strip()
@@ -242,7 +242,7 @@ def _refresh_hermes_anthropic_pkce(
         except Exception as exc:
             logger.debug("Anthropic pool refresh attempt failed", exc_info=True)
             last_exc = exc
-            reread_file = read_hermes_oauth_credentials()
+            reread_file = read_blackex_oauth_credentials()
             if (
                 reread_file and pre_rt
                 and str(reread_file.get("refreshToken") or "").strip() != pre_rt
@@ -265,7 +265,7 @@ def _resolve_anthropic_oauth_bearer_only(*, allow_refresh: bool, state: Any = No
         return str(creds.get("accessToken") or "").strip()
     if live_tok:
         return live_tok.strip()
-    return (_refresh_hermes_anthropic_pkce(creds, pool=pool, usable_entries=usable) or "") if allow_refresh else ""
+    return (_refresh_blackex_anthropic_pkce(creds, pool=pool, usable_entries=usable) or "") if allow_refresh else ""
 
 
 def _inspect_anthropic() -> _LocalGrant:
@@ -304,9 +304,9 @@ def _probe_anthropic_active(access_token: str, _base_url: str = "") -> tuple[Pro
 
 
 def _inspect_nous() -> _LocalGrant:
-    from hermes_cli.anon_auth import is_guest_state
-    from hermes_cli.auth import get_provider_auth_state
-    from hermes_cli.auth_nous import get_nous_auth_status_local
+    from blackex_cli.anon_auth import is_guest_state
+    from blackex_cli.auth import get_provider_auth_state
+    from blackex_cli.auth_nous import get_nous_auth_status_local
 
     state = get_provider_auth_state("nous")
     if not state or is_guest_state(state):
@@ -320,7 +320,7 @@ def _inspect_nous() -> _LocalGrant:
 
 
 def _refresh_nous(_ctx: Any, force: bool) -> tuple[str, str]:
-    from hermes_cli.auth_nous import resolve_nous_runtime_credentials
+    from blackex_cli.auth_nous import resolve_nous_runtime_credentials
 
     kw: dict[str, Any] = {"timeout_seconds": _PROBE_TIMEOUT_SECONDS, **({"force_refresh": True} if force else {})}
     creds = resolve_nous_runtime_credentials(**kw)

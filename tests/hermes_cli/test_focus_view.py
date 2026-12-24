@@ -19,7 +19,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hermes_cli.focus_view import (
+from blackex_cli.focus_view import (
     FOCUS_CONFIG_KEY,
     FOCUS_STATUSBAR_LABEL,
     FOCUS_TOOL_PROGRESS_MODE,
@@ -27,7 +27,7 @@ from hermes_cli.focus_view import (
     resolve_focus_arg,
     would_display_tool_line,
 )
-from hermes_cli.cli_commands_mixin import CLICommandsMixin
+from blackex_cli.cli_commands_mixin import CLICommandsMixin
 
 
 # =========================================================================
@@ -172,9 +172,9 @@ class TestFocusCommandHandler:
 class TestStatusBarSegment:
     @pytest.mark.parametrize("width", [40, 60, 120])
     def test_text_renderer_includes_the_badge_at_every_width_tier(self, width):
-        from cli import HermesCLI
+        from cli import BlackexCLI
 
-        host = HermesCLI.__new__(HermesCLI)
+        host = BlackexCLI.__new__(BlackexCLI)
         host.model = "opus"
         host._focus_view_enabled = True
 
@@ -196,9 +196,9 @@ class TestStatusBarSegment:
             "idle_since": "",
         }
 
-        with patch.object(HermesCLI, "_get_status_bar_snapshot", return_value=snapshot), \
-             patch.object(HermesCLI, "_is_session_yolo_active", return_value=False):
-            text = HermesCLI._build_status_bar_text(host, width=width)
+        with patch.object(BlackexCLI, "_get_status_bar_snapshot", return_value=snapshot), \
+             patch.object(BlackexCLI, "_is_session_yolo_active", return_value=False):
+            text = BlackexCLI._build_status_bar_text(host, width=width)
 
         assert "focus" in text
 
@@ -227,7 +227,7 @@ def _make_agent(tool_progress_mode: str):
     with (
         patch("tools.schemas.get_tool_definitions", return_value=tool_defs),
         patch("tools.schemas.check_toolset_requirements", return_value={}),
-        patch("hermes_cli.config.load_config", return_value={}),
+        patch("blackex_cli.config.load_config", return_value={}),
         patch("agent.process_bootstrap.OpenAI"),
     ):
         agent = AIAgent(
@@ -268,7 +268,7 @@ def _run_fake_turn(tool_progress_mode: str, dispatch_mode: str = "sequential"):
         ],
     )
     messages: list = [
-        {"role": "system", "content": "you are hermes"},
+        {"role": "system", "content": "you are blackex"},
         {"role": "user", "content": "find three things"},
     ]
 
@@ -324,9 +324,9 @@ class TestCommandRegistration:
     def test_verbose_cycle_releases_focus_view(self):
         # /verbose is the explicit tool-progress control; cycling it must clear
         # the focus badge so the indicator can never contradict the display.
-        from cli import HermesCLI
+        from cli import BlackexCLI
 
-        host = HermesCLI.__new__(HermesCLI)
+        host = BlackexCLI.__new__(BlackexCLI)
         host.tool_progress_mode = "off"
         host._focus_view_enabled = True
         host._focus_saved_tool_progress = "all"
@@ -335,7 +335,7 @@ class TestCommandRegistration:
         host.agent = None
 
         with patch("cli.save_config_value", return_value=True), patch("cli._cprint"):
-            HermesCLI._toggle_verbose(host)
+            BlackexCLI._toggle_verbose(host)
 
         assert host._focus_view_enabled is False
         assert host._focus_saved_tool_progress is None

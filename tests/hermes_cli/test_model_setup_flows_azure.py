@@ -2,17 +2,17 @@
 
 from unittest.mock import Mock
 
-from hermes_cli import model_setup_flows_azure as azure
+from blackex_cli import model_setup_flows_azure as azure
 
 
 def test_saved_key_stays_out_of_summary_and_prompt(monkeypatch, capsys):
     saved = "Zq7marker-example"
     endpoint = "https://example.openai.azure.com/openai/v1"
     monkeypatch.setenv("AZURE_FOUNDRY_API_KEY", saved)
-    monkeypatch.setattr("hermes_cli.model_setup_flows_common.line_input", lambda _: endpoint)
+    monkeypatch.setattr("blackex_cli.model_setup_flows_common.line_input", lambda _: endpoint)
     monkeypatch.setattr("builtins.input", lambda _: "1")
     prompt = Mock(return_value="")
-    monkeypatch.setattr("hermes_cli.secret_prompt.masked_secret_prompt", prompt)
+    monkeypatch.setattr("blackex_cli.secret_prompt.masked_secret_prompt", prompt)
     detect = Mock(return_value=None)
     monkeypatch.setattr(azure, "_azure_detect_transport", detect)
 

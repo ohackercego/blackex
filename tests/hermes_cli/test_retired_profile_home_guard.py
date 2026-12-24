@@ -2,7 +2,7 @@
 re-create it in this process, through ``Path.mkdir``, ``os.makedirs`` or ``shutil.copytree``.
 
 Three writers are shipped code (pairing, the SQLite quarantine lock, the sandbox dir) that rebuilt the
-home on main; the others spell the mkdir in ways a static check missed. ``hermes_constants`` lists
+home on main; the others spell the mkdir in ways a static check missed. ``blackex_constants`` lists
 what the guard does not cover.
 """
 
@@ -21,9 +21,9 @@ from unittest.mock import patch
 
 import pytest
 
-from hermes_cli import profiles, profiles_initialization
-from hermes_cli.backup import run_import
-from hermes_constants import (
+from blackex_cli import profiles, profiles_initialization
+from blackex_cli.backup import run_import
+from blackex_constants import (
     TOMBSTONE_DELETED, TOMBSTONE_INCOMPLETE, mark_named_profile_deleted, named_profile_is_deleted, profile_tombstone_path,
     restoring_profile_homes,
 )
@@ -34,15 +34,15 @@ MOVES = ("delete", "rename")
 @pytest.fixture()
 def root(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 
 def _retire(name: str, move: str) -> Path:
-    with patch("hermes_cli.profiles._cleanup_gateway_service"), patch("hermes_cli.profiles._stop_profile_backends"), \
-         patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles._cleanup_gateway_service"), patch("blackex_cli.profiles._stop_profile_backends"), \
+         patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         home = profiles.create_profile(name, no_alias=True, no_skills=True)
         if move == "delete":
             profiles.delete_profile(name, yes=True)
@@ -65,7 +65,7 @@ def _quarantine_lock(home: Path, monkeypatch) -> None:
 
 def _sandbox_dir(home: Path, monkeypatch) -> None:
     from terminal_backends import environment
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     environment.get_sandbox_dir()
 
 
@@ -121,14 +121,14 @@ def _try(fn, errors):
 
 def test_the_refusal_names_the_command_that_brings_the_name_back(root):
     home = _retire("worker", "delete")
-    with pytest.raises(FileNotFoundError, match="hermes profile create worker"):
+    with pytest.raises(FileNotFoundError, match="blackex profile create worker"):
         (home / "cache").mkdir(parents=True)
 
 
 @pytest.mark.parametrize("move", MOVES)
 def test_create_brings_a_retired_name_back(root, move):
     home = _retire("worker", move)
-    with patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         assert profiles.create_profile("worker", no_alias=True, no_skills=True) == home
     assert not named_profile_is_deleted(home)
     (home / "cache" / "x").mkdir(parents=True)  # a live profile's writers are untouched
@@ -172,8 +172,8 @@ def _backup(tmp_path, files):
 
 
 def _import(backup, monkeypatch, **flags):
-    import hermes_cli.gateway as gateway_mod
-    import hermes_cli.gateway_setup_service as service_setup
+    import blackex_cli.gateway as gateway_mod
+    import blackex_cli.gateway_setup_service as service_setup
     monkeypatch.setattr(service_setup, "ensure_gateway_service", lambda **kw: False)
     monkeypatch.setattr(gateway_mod, "_is_service_running", lambda: False)
     return run_import(Namespace(zipfile=str(backup), force=True, **flags))
@@ -181,15 +181,15 @@ def _import(backup, monkeypatch, **flags):
 
 def test_a_rename_onto_a_retired_name_makes_it_live(root):
     _retire("after", "delete")
-    with patch("hermes_cli.profiles._cleanup_gateway_service"), patch("hermes_cli.profiles._stop_profile_backends"), \
-         patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles._cleanup_gateway_service"), patch("blackex_cli.profiles._stop_profile_backends"), \
+         patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         profiles.create_profile("before", no_alias=True, no_skills=True)
         new = profiles.rename_profile("before", "after")
     assert profiles.profile_exists("after") and not named_profile_is_deleted(new)
 
 
 def test_distribution_install_brings_a_deleted_name_back(root, tmp_path):
-    from hermes_cli.profile_distribution import DistributionManifest, install_distribution, write_manifest
+    from blackex_cli.profile_distribution import DistributionManifest, install_distribution, write_manifest
     home = _retire("worker", "delete")
     staged = tmp_path / "staged"
     staged.mkdir()
@@ -209,9 +209,9 @@ def test_a_restore_into_a_retired_home_completes_as_before_the_guard(root, tmp_p
 
 
 def test_a_restore_whose_target_is_the_retired_home_itself_completes(root, tmp_path, monkeypatch):
-    """``HERMES_HOME`` names the deleted profile: the restore makes its own target as on main."""
+    """``BLACKEX_HOME`` names the deleted profile: the restore makes its own target as on main."""
     home = _retire("worker", "delete")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     _import(_backup(tmp_path, {"config.yaml": "model: {}\n"}), monkeypatch)
     assert (home / "config.yaml").is_file()
 
@@ -229,7 +229,7 @@ def test_a_writer_thread_during_a_restore_is_still_refused(root):
 
 def test_an_existing_home_still_gets_eexist_from_an_exist_ok_mkdir(root):
     """An unfinished delete keeps its home and its record; the owner reservation re-mkdirs it exist_ok."""
-    with patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         home = profiles.create_profile("worker", no_alias=True, no_skills=True)
     mark_named_profile_deleted(home, incomplete=True)
     home.mkdir(parents=True, exist_ok=True)
@@ -238,13 +238,13 @@ def test_an_existing_home_still_gets_eexist_from_an_exist_ok_mkdir(root):
 
 
 def test_a_custom_root_home_spelled_with_dotdot_guards_its_real_root(tmp_path, monkeypatch):
-    """HERMES_HOME=<root>/profiles/x/../w is a profile of <root>, so <root>'s retired homes stay retired."""
+    """BLACKEX_HOME=<root>/profiles/x/../w is a profile of <root>, so <root>'s retired homes stay retired."""
     custom_root = tmp_path / "deployment"
     (custom_root / "profiles" / "x").mkdir(parents=True)
     (custom_root / "profiles" / "w").mkdir()
     (custom_root / "config.yaml").write_text("")
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "native-home")
-    monkeypatch.setenv("HERMES_HOME", f"{custom_root}/profiles/x/../w")
+    monkeypatch.setenv("BLACKEX_HOME", f"{custom_root}/profiles/x/../w")
     dead = custom_root / "profiles" / "dead"
     mark_named_profile_deleted(dead)
     with pytest.raises(FileNotFoundError):
@@ -253,16 +253,16 @@ def test_a_custom_root_home_spelled_with_dotdot_guards_its_real_root(tmp_path, m
 
 
 def test_the_guard_is_installed_once_however_often_the_module_is_reloaded(tmp_path):
-    """Test files reload hermes_constants; a reload adds no second hook, and the guard still refuses a
+    """Test files reload blackex_constants; a reload adds no second hook, and the guard still refuses a
     retired home (and leaves a live path alone) after the reloads."""
     script = (
-        "import importlib, sys, hermes_constants as hc\n"
+        "import importlib, sys, blackex_constants as hc\n"
         "added = []\n"
         "real_add = sys.addaudithook\n"
         "sys.addaudithook = lambda hook: added.append(hook) or real_add(hook)\n"
         "for _ in range(5): importlib.reload(hc)\n"
         "sys.addaudithook = real_add\n"
-        "root = hc.get_default_hermes_root()\n"
+        "root = hc.get_default_blackex_root()\n"
         "home = root / 'profiles' / 'worker'\n"
         "hc.mark_named_profile_deleted(home)\n"
         "try:\n"
@@ -272,9 +272,9 @@ def test_the_guard_is_installed_once_however_often_the_module_is_reloaded(tmp_pa
         "    refused = True\n"
         "(root / 'profiles' / 'live' / 'logs').mkdir(parents=True)\n"
         "print(len(added), refused, home.exists())\n")
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     root.mkdir()
-    env = {**os.environ, "HERMES_HOME": str(root), "HOME": str(tmp_path)}
+    env = {**os.environ, "BLACKEX_HOME": str(root), "HOME": str(tmp_path)}
     out = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True, env=env,
                          cwd=Path(__file__).resolve().parents[2])
     assert out.stdout.split() == ["0", "True", "False"]
@@ -290,8 +290,8 @@ def test_a_rename_that_loses_its_source_to_a_racing_delete_keeps_the_record(root
         src.rename(dst)  # the source is gone: FileNotFoundError
 
     monkeypatch.setattr(profiles, "_maybe_register_gateway_service", lambda name: None)
-    with patch("hermes_cli.profiles._cleanup_gateway_service"), patch("hermes_cli.profiles._stop_profile_backends"), \
-         patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles._cleanup_gateway_service"), patch("blackex_cli.profiles._stop_profile_backends"), \
+         patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         home = profiles.create_profile("worker", no_alias=True, no_skills=True)
         monkeypatch.setattr(profiles_initialization, "publish_staging", delete_lands_first)
         with pytest.raises(FileNotFoundError):
@@ -315,8 +315,8 @@ def test_a_create_racing_the_rename_before_its_move_never_replaces_the_home(root
             refused.append((src / "memories" / "MEMORY.md").read_text(encoding="utf-8"))
         real(src, dst, exists_error)
 
-    with patch("hermes_cli.profiles._cleanup_gateway_service"), patch("hermes_cli.profiles._stop_profile_backends"), \
-         patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles._cleanup_gateway_service"), patch("blackex_cli.profiles._stop_profile_backends"), \
+         patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         home = profiles.create_profile("worker", no_alias=True, no_skills=True)
         for marker in ("config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db"):
             (home / marker).unlink(missing_ok=True)  # only memories: create would replace a settled shell
@@ -338,8 +338,8 @@ def test_a_create_racing_the_rename_after_its_move_keeps_the_new_profile(root, m
         if dst.name == "worker-renamed":
             profiles.create_profile("worker", no_alias=True, no_skills=True)
 
-    with patch("hermes_cli.profiles._cleanup_gateway_service"), patch("hermes_cli.profiles._stop_profile_backends"), \
-         patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles._cleanup_gateway_service"), patch("blackex_cli.profiles._stop_profile_backends"), \
+         patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         home = profiles.create_profile("worker", no_alias=True, no_skills=True)
         monkeypatch.setattr(profiles_initialization, "publish_staging", move_then_create)
         profiles.rename_profile("worker", "worker-renamed")
@@ -364,8 +364,8 @@ def test_a_delete_racing_the_rename_after_its_move_keeps_its_unfinished_record(r
             (again / "memories" / "MEMORY.md").write_text("keep\n", encoding="utf-8")
             seen["home"] = again
 
-    with patch("hermes_cli.profiles._cleanup_gateway_service"), patch("hermes_cli.profiles._stop_profile_backends"), \
-         patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles._cleanup_gateway_service"), patch("blackex_cli.profiles._stop_profile_backends"), \
+         patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         profiles.create_profile("worker", no_alias=True, no_skills=True)
         monkeypatch.setattr(profiles_initialization, "publish_staging", move_create_half_delete)
         profiles.rename_profile("worker", "worker-renamed")
@@ -378,8 +378,8 @@ def test_a_delete_racing_the_rename_after_its_move_keeps_its_unfinished_record(r
 def test_a_home_rebuilt_under_a_renamed_away_name_is_never_replaced_by_create(root):
     """A writer the guard does not cover rebuilds the renamed-away home after the move: create names it
     as an unfinished delete instead of replacing it, and leaves its files."""
-    with patch("hermes_cli.profiles._cleanup_gateway_service"), patch("hermes_cli.profiles._stop_profile_backends"), \
-         patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles._cleanup_gateway_service"), patch("blackex_cli.profiles._stop_profile_backends"), \
+         patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         home = profiles.create_profile("worker", no_alias=True, no_skills=True)
         profiles.rename_profile("worker", "worker-renamed")
         with restoring_profile_homes():  # stands in for an uncovered writer
@@ -394,7 +394,7 @@ def test_a_restored_record_never_retires_a_profile_live_here(root, tmp_path, mon
     """A backup taken after a rename or delete carries the old name's record; restoring it after that name
     was created again here keeps the new profile live. A record for a name not live here still restores,
     even when the archive restores that profile's files first."""
-    with patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         home = profiles.create_profile("worker", no_alias=True, no_skills=True)
     _import(_backup(tmp_path, {"config.yaml": "model: {}\n", "profiles/./.deleted/worker": "deleted\n",
                                "profiles/gone/config.yaml": "model: {}\n", "profiles/.deleted/gone": "deleted\n"}),
@@ -416,7 +416,7 @@ def _damaged_record_backup(tmp_path, name):
 def test_a_damaged_record_of_a_profile_live_here_does_not_block_the_restore(root, tmp_path, monkeypatch):
     """The integrity pre-flight checks what the restore restores: a damaged record the restore would skip,
     for a profile live here, does not refuse the backup."""
-    with patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    with patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         home = profiles.create_profile("worker", no_alias=True, no_skills=True)
     assert _import(_damaged_record_backup(tmp_path, "worker"), monkeypatch) != 1
     assert profiles.profile_exists("worker") and not named_profile_is_deleted(home)
@@ -425,8 +425,8 @@ def test_a_damaged_record_of_a_profile_live_here_does_not_block_the_restore(root
 def test_a_record_the_pre_flight_skipped_is_never_restored(root, tmp_path, monkeypatch):
     """A delete lands between the pre-flight and the restore: the restore still skips the record the
     pre-flight did not check, instead of reaching it after other writes."""
-    import hermes_cli.backup as backup_impl
-    with patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+    import blackex_cli.backup as backup_impl
+    with patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         home = profiles.create_profile("worker", no_alias=True, no_skills=True)
     real = backup_impl._import_members
 
@@ -452,7 +452,7 @@ def test_the_steps_after_a_restore_are_still_guarded(root, tmp_path, monkeypatch
     reaches a retired home the backup never targeted is refused."""
     home = _retire("worker", "delete")
     errors = []
-    monkeypatch.setattr("hermes_cli.backup._revive_gateway_after_import",
+    monkeypatch.setattr("blackex_cli.backup._revive_gateway_after_import",
                         lambda root_: _try(lambda: (home / "logs").mkdir(parents=True), errors))
     _import(_backup(tmp_path, {"config.yaml": "model: {}\n"}), monkeypatch)
     assert errors and not home.exists()
@@ -461,7 +461,7 @@ def test_the_steps_after_a_restore_are_still_guarded(root, tmp_path, monkeypatch
 @pytest.mark.platforms("any")
 @pytest.mark.parametrize("spelling", ["{p}/live/../worker", "{r}/../{rn}/profiles/worker"])
 def test_a_path_through_dotdot_is_refused(root, spelling):
-    """A ``HERMES_HOME`` may carry ``..`` (#122513), so a writer's path to the retired home may too."""
+    """A ``BLACKEX_HOME`` may carry ``..`` (#122513), so a writer's path to the retired home may too."""
     home = _retire("worker", "delete")
     (home.parent / "live").mkdir()
     with pytest.raises(FileNotFoundError):
@@ -495,7 +495,7 @@ def test_a_dotdot_after_a_symlink_leaves_this_root(root, tmp_path):
 
 
 def test_a_profiles_tree_outside_this_root_is_not_guarded(root, tmp_path):
-    """A user's own ``profiles/.deleted/<name>`` elsewhere is not a Hermes record for this process."""
+    """A user's own ``profiles/.deleted/<name>`` elsewhere is not a Blackex record for this process."""
     foreign = tmp_path / "work" / "site" / "profiles"
     (foreign / ".deleted").mkdir(parents=True)
     (foreign / ".deleted" / "alpha").write_bytes(b"deleted\n")

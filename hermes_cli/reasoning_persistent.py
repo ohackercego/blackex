@@ -1,6 +1,6 @@
 """Route gate for the GPT-6.3 Astra ``persistent`` reasoning level on every effort surface.
 
-``persistent`` is in the global effort vocabulary (``hermes_constants.VALID_REASONING_EFFORTS``)
+``persistent`` is in the global effort vocabulary (``blackex_constants.VALID_REASONING_EFFORTS``)
 so config files and wire payloads parse it, but it is only *offered* (menus, pickers, usage lines)
 and *accepted* (typed ``/reasoning persistent``, ``/model X --reasoning persistent``, TUI
 ``config.set reasoning``) on a route that runs GPT-6.3 Astra on an official OpenAI Responses or
@@ -13,7 +13,7 @@ from typing import Any, Iterable, Optional
 
 PERSISTENT = "persistent"
 # ``model.openai_runtime`` values callers may hand over in place of a resolved api_mode.
-_RUNTIME_WORDS = frozenset({"auto", "hermes", "default"})
+_RUNTIME_WORDS = frozenset({"auto", "blackex", "default"})
 
 PERSISTENT_UNAVAILABLE = (
     "Persistent reasoning is only available for GPT-6.3 Astra on OpenAI or ChatGPT/Codex routes "

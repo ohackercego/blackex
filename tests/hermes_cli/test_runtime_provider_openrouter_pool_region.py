@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import pytest
 
 from agent.agent_runtime_helpers import recover_with_credential_pool
-from hermes_cli import runtime_provider as rp
-from hermes_cli.config import save_config
-from hermes_constants import get_hermes_home
+from blackex_cli import runtime_provider as rp
+from blackex_cli.config import save_config
+from blackex_constants import get_blackex_home
 
 _EU = "https://eu.openrouter.ai/api/v1"
 _KEYS = ("sk-or-" + "v1-" + "p" * 40, "sk-or-" + "v1-" + "q" * 40)
@@ -20,7 +20,7 @@ def _profile(monkeypatch, config_url, keys):
     save_config({"model": {"provider": "openrouter", "base_url": config_url, "default": "openai/gpt-5"}})
     rows = [{"id": f"or{i}", "label": f"k{i}", "auth_type": "api_key", "priority": i, "source": "manual",
              "access_token": key, "base_url": "https://openrouter.ai/api/v1"} for i, key in enumerate(keys)]
-    (get_hermes_home() / "auth.json").write_text(json.dumps({"version": 1, "providers": {},
+    (get_blackex_home() / "auth.json").write_text(json.dumps({"version": 1, "providers": {},
                                                              "credential_pool": {"openrouter": rows}}))
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import patch
 
-from hermes_cli.web_routers import tools as tools_router
+from blackex_cli.web_routers import tools as tools_router
 
 
 def test_get_toolset_models_returns_current_none_for_inactive_provider():

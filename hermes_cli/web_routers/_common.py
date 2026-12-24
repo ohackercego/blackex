@@ -1,5 +1,5 @@
 """Shared plumbing for the extracted dashboard routers — thin wrappers over the
-late-binding seam in :mod:`hermes_cli.web_deps` (web_server owns helpers/state;
+late-binding seam in :mod:`blackex_cli.web_deps` (web_server owns helpers/state;
 every access resolves at call time so ``monkeypatch.setattr(<owning module>, ...)`` wins)."""
 
 from __future__ import annotations
@@ -14,16 +14,16 @@ from typing import Any, Callable, Dict, Optional
 
 from fastapi import HTTPException
 
-from hermes_cli.config_backend import CONFIG_MUTATION_LOCK, ConfigLockedError, ConfigValueError, ConfigWriteError
-from hermes_cli.web_deps import late
-from hermes_cli.web_server_profiles import _profile_cli_args
+from blackex_cli.config_backend import CONFIG_MUTATION_LOCK, ConfigLockedError, ConfigValueError, ConfigWriteError
+from blackex_cli.web_deps import late
+from blackex_cli.web_server_profiles import _profile_cli_args
 
 # Same logger the handlers used before extraction (identical logger object).
-log = logging.getLogger("hermes_cli.web_server")
+log = logging.getLogger("blackex_cli.web_server")
 
-_profile_scope = late("_profile_scope", "hermes_cli.web_server_profiles")
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
-_spawn_hermes_action = late("_spawn_hermes_action", "hermes_cli.web_server_gateway")
+_profile_scope = late("_profile_scope", "blackex_cli.web_server_profiles")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
+_spawn_blackex_action = late("_spawn_blackex_action", "blackex_cli.web_server_gateway")
 
 
 def client_error(text: Any) -> str:
@@ -72,7 +72,7 @@ def destructive_profile(profile: Optional[str], route: str) -> Optional[str]:
     (``is_multiplex_active()``, decided once at boot by
     ``activate_multi_profile_hosting_eagerly``). A genuinely single-profile host has
     nothing to confuse, so there an omitted profile keeps meaning the launch profile
-    and `curl` against a plain ``hermes serve`` is unchanged.
+    and `curl` against a plain ``blackex serve`` is unchanged.
 
     "Privileged" is the same class as "destructive": arming an auto-approved shell hook
     in the wrong profile is at least as bad as removing one from it.
@@ -114,7 +114,7 @@ def config_write_allowed_or_409(action: str) -> None:
     answers ``{"ok": true}`` for a write that never happened. 409, not 403: the Desktop transport
     reads 403 as an auth rejection and answers with a re-login. Call before the read→mutate→save
     span so a refusal never leaves a partial write behind."""
-    from hermes_cli.config import format_managed_message, is_managed
+    from blackex_cli.config import format_managed_message, is_managed
 
     if is_managed():
         raise HTTPException(status_code=409, detail=" ".join(format_managed_message(action).split()))
@@ -126,7 +126,7 @@ def env_write_allowed_or_409(key: str, action: str) -> None:
     ``save_env_value`` / ``remove_env_value`` print their refusal and return, which a caller cannot
     tell from a successful write; routes ask first through ``config.require_env_writable`` (the same
     lock ``PUT /api/env`` uses) and answer the refusal instead of ``{"ok": true}``."""
-    from hermes_cli.config import require_env_writable
+    from blackex_cli.config import require_env_writable
 
     try:
         require_env_writable(key, action)
@@ -162,10 +162,10 @@ def http_failure(log_msg: str, status: int, prefix: Optional[str] = None, *, det
 def spawn_profile_action(
     profile: Optional[str], argv: list, name: str, *, log_msg: str, prefix: str
 ) -> dict:
-    """Spawn a background ``hermes -p <profile> <argv>`` action; a spawn
+    """Spawn a background ``blackex -p <profile> <argv>`` action; a spawn
     failure is logged and becomes ``500 "<prefix>: <exc>"``."""
     with http_failure(log_msg, 500, prefix):
-        proc = _spawn_hermes_action(_profile_cli_args(profile) + argv, name)
+        proc = _spawn_blackex_action(_profile_cli_args(profile) + argv, name)
     return {"ok": True, "pid": proc.pid, "name": name}
 
 
@@ -186,7 +186,7 @@ def redacted_credential_preview(value: Any) -> Optional[str]:
     """Return a display-only credential sentinel that can never gain write authority."""
     if not value:
         return None
-    from hermes_cli.config import redact_key
+    from blackex_cli.config import redact_key
     return f"«redacted:{redact_key(str(value))}»"
 
 
@@ -210,13 +210,13 @@ def is_redacted_credential_preview(submitted: Any) -> bool:
 # Corrupt-store reporting for polled read endpoints. The dashboard polls analytics every few
 # seconds; a persistently malformed state.db once produced ~520K identical tracebacks in 24 h
 # (#96591). One WARNING per store per interval, then debug; the caller gets an explicit status
-# instead of a 500. The file is never quarantined or renamed from here — that is `hermes doctor`'s job.
+# instead of a 500. The file is never quarantined or renamed from here — that is `blackex doctor`'s job.
 _CORRUPT_STORE_WARN_INTERVAL_S = 300.0
 _corrupt_store_warned_at: dict[str, float] = {}  # {db path: monotonic}
 
 CORRUPT_STORE_DETAIL = {
     "error": "state_db_corrupt",
-    "message": "state.db corrupt — run `hermes doctor` (then `hermes doctor --fix` or `hermes sessions repair`).",
+    "message": "state.db corrupt — run `blackex doctor` (then `blackex doctor --fix` or `blackex sessions repair`).",
 }
 # One payload per persistence-cause bucket (``classify_persistence_error``); ``error`` codes
 # all follow the ``state_db_*`` scheme of the pre-existing ``state_db_corrupt``.
@@ -224,14 +224,14 @@ CORRUPT_STORE_DETAIL = {
 # lives would repair the wrong generation in place, so it is deliberately NOT suggested here.
 DELETED_WAL_DETAIL = {
     "error": "state_db_deleted_wal",
-    "message": "another Hermes process still holds an old copy of the session database's write-ahead log — "
-               "quit every Hermes process on this profile, run `hermes doctor` (it names the holders), "
-               "then start Hermes again. Do not run `hermes doctor --fix` while they run.",
+    "message": "another Blackex process still holds an old copy of the session database's write-ahead log — "
+               "quit every Blackex process on this profile, run `blackex doctor` (it names the holders), "
+               "then start Blackex again. Do not run `blackex doctor --fix` while they run.",
 }
 STATE_DB_REPLACED_DETAIL = {
     "error": "state_db_replaced",
-    "message": "state.db was replaced while Hermes was running — stop Hermes, run `hermes doctor`, "
-               "then start it again. Do not run `hermes doctor --fix`, which would repair the wrong file in place.",
+    "message": "state.db was replaced while Blackex was running — stop Blackex, run `blackex doctor`, "
+               "then start it again. Do not run `blackex doctor --fix`, which would repair the wrong file in place.",
 }
 # Every other bucket a malformed image can classify as ("corrupt", "fts_index") is the corrupt payload.
 _STORE_STATUS_DETAIL_BY_CAUSE = {"deleted_wal": DELETED_WAL_DETAIL, "replaced": STATE_DB_REPLACED_DETAIL}
@@ -247,7 +247,7 @@ def corrupt_store_status(db_path, exc) -> HTTPException:
     if last is None or now - last >= _CORRUPT_STORE_WARN_INTERVAL_S:
         _corrupt_store_warned_at[key] = now
         log.warning("state.db at %s is unreadable (%s); dashboard reads return a status payload until it is "
-                    "repaired — run `hermes doctor`", db_path, exc)
+                    "repaired — run `blackex doctor`", db_path, exc)
     else:
         log.debug("state.db at %s still has error: %s", db_path, exc)
     return HTTPException(status_code=503, detail={**detail, "path": key})

@@ -26,12 +26,12 @@ afterEach(() => {
 })
 
 describe('ShellMenuItems update row (#165407)', () => {
-  it('does not add an Update Hermes row when an update is actually waiting', () => {
+  it('does not add an Update Blackex row when an update is actually waiting', () => {
     $updateStatus.set({ supported: true, updateAvailable: true, behind: 3 })
 
     mountShellMenu()
 
     expect(screen.getByText('Settings')).toBeTruthy()
-    expect(screen.queryByText('Update Hermes')).toBeNull()
+    expect(screen.queryByText('Update Blackex')).toBeNull()
   })
 })

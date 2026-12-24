@@ -5,9 +5,9 @@ the pure value parsing and the rollback it falls back to when a saved list could
 """
 import logging
 
-import hermes_yaml as yaml
-from hermes_cli import config as _hermes_config
-from hermes_cli.config_worker_save import ABSENT as _ABSENT
+import blackex_yaml as yaml
+from blackex_cli import config as _blackex_config
+from blackex_cli.config_worker_save import ABSENT as _ABSENT
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +41,8 @@ def roll_back_allowlist(config: dict, live: dict | None, prior, written: list[st
         config["command_allowlist"] = prior
     try:
         if live is None:
-            _hermes_config.save_config(config)
+            _blackex_config.save_config(config)
         else:
-            _hermes_config.save_config(config, edit_base={"command_allowlist": written})
+            _blackex_config.save_config(config, edit_base={"command_allowlist": written})
     except Exception as e:  # health: allow BLE001 -- best-effort undo: the save already reports not_saved
         logger.warning("Could not roll back an unverified allowlist write: %s", e, exc_info=True)

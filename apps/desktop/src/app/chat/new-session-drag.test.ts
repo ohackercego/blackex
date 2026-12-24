@@ -168,14 +168,14 @@ describe('startNewSessionDrag', () => {
   it('pins the created session to the project cwd on a center drop', () => {
     const onCreate = vi.fn()
     subZonePosition.mockReturnValue('center')
-    const spec = engage(onCreate, { cwd: '/repo/hermes-browser' })
+    const spec = engage(onCreate, { cwd: '/repo/blackex-browser' })
 
     const hint = spec.resolveMove(400, 300, false)
     spec.onCommit(hint)
 
     expect(onCreate).toHaveBeenCalledWith({
       anchor: 'workspace',
-      cwd: '/repo/hermes-browser',
+      cwd: '/repo/blackex-browser',
       dir: 'center'
     } satisfies NewSessionPlacement)
   })
@@ -183,14 +183,14 @@ describe('startNewSessionDrag', () => {
   it('pins the created session to the project cwd on an edge split', () => {
     const onCreate = vi.fn()
     subZonePosition.mockReturnValue('left')
-    const spec = engage(onCreate, { cwd: '/repo/hermes-browser' })
+    const spec = engage(onCreate, { cwd: '/repo/blackex-browser' })
 
     const hint = spec.resolveMove(20, 300, false)
     spec.onCommit(hint)
 
     expect(onCreate).toHaveBeenCalledWith({
       anchor: 'workspace',
-      cwd: '/repo/hermes-browser',
+      cwd: '/repo/blackex-browser',
       dir: 'left'
     } satisfies NewSessionPlacement)
   })

@@ -1,4 +1,4 @@
-"""``hermes usage`` — the account-limits block of the REPL ``/usage`` without starting a session.
+"""``blackex usage`` — the account-limits block of the REPL ``/usage`` without starting a session.
 
 Script-friendly Codex / Anthropic / OpenRouter quota view (issue #33094): same fetch and renderer as
 ``/usage`` (``agent.account_usage``), same credential resolution as a session with no live agent, plus
@@ -13,7 +13,7 @@ import sys
 
 
 def usage_snapshot_document(snapshot) -> dict:
-    """``hermes usage --json`` document. Schema is documented in apps/docs/content/en/reference/cli-commands.md —
+    """``blackex usage --json`` document. Schema is documented in apps/docs/content/en/reference/cli-commands.md —
     keep the keys stable; extend only by adding keys."""
     return {
         "provider": snapshot.provider,
@@ -52,7 +52,7 @@ def _usage_failure(provider: str, failures: list[BaseException]) -> str:
 def cmd_usage(args: argparse.Namespace) -> int:
     """Print the configured (or ``--provider``) account's usage windows; exit 1 when nothing could be fetched."""
     from agent.account_usage import fetch_account_usage, render_account_usage_lines
-    from hermes_cli.runtime_provider import resolve_requested_provider
+    from blackex_cli.runtime_provider import resolve_requested_provider
 
     provider = resolve_requested_provider(getattr(args, "provider", None))
     # No explicit key: the fetcher resolves the credential exactly as a session without a live agent

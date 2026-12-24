@@ -30,9 +30,9 @@ from gateway.platforms.base import (
 from gateway.platforms.event import MessageEvent, MessageType, ProcessingOutcome
 from gateway.platforms.helpers import authorization_ready
 from gateway.platforms.plugin_send import send_opus, sender_facts
-from hermes_cli.plugin_host_wire import restore
-from hermes_scope import current_scope, current_state
-from hermes_sdk.tools import declaration
+from blackex_cli.plugin_host_wire import restore
+from blackex_scope import current_scope, current_state
+from blackex_sdk.tools import declaration
 
 if TYPE_CHECKING:
     from aiohttp import web
@@ -117,7 +117,7 @@ def send_result(receipt: Receipt) -> SendResult:
 
 
 class PluginAdapter(BasePlatformAdapter):
-    """The gateway's side of a plugin transport. Hermes builds it; plugins implement `PlatformAdapter`."""
+    """The gateway's side of a plugin transport. Blackex builds it; plugins implement `PlatformAdapter`."""
 
     _token: str | None = None  # the declared account's digest, never the credential itself
     opus_voice = False  # ``PlatformTraits.opus_voice``: voice notes are converted before the transport gets them
@@ -582,9 +582,9 @@ def adapter_class(cards: bool, access_policy: bool, streaming_voice: bool, edits
 
 
 def credential_digest(platform: str, credential: str | None) -> str | None:
-    """The only form in which Hermes keeps or compares a platform's account credential."""
+    """The only form in which Blackex keeps or compares a platform's account credential."""
     text = (credential or "").strip()
-    return hashlib.sha256(f"hermes-platform:{platform}:{text}".encode("utf-8", "surrogatepass")).hexdigest() if text \
+    return hashlib.sha256(f"blackex-platform:{platform}:{text}".encode("utf-8", "surrogatepass")).hexdigest() if text \
         else None
 
 

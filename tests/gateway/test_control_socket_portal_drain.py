@@ -31,9 +31,9 @@ from gateway.drain_control import (
 from gateway.runtime_bootstrap import TicketStore
 from gateway.status import _get_runtime_status_path
 from gateway.status_report.public import merge_profile_gateway_platforms
-from hermes_cli import isolated_scope, web_server_gateway
-from hermes_cli.dashboard_auth.registry import clear_providers, register_global_provider
-from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+from blackex_cli import isolated_scope, web_server_gateway
+from blackex_cli.dashboard_auth.registry import clear_providers, register_global_provider
+from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
 _PORTAL_KEYS = frozenset({
     "gateway_exit_reason",
@@ -61,10 +61,10 @@ def _reset_shared_caches(monkeypatch):
 
 @pytest.fixture()
 def home(tmp_path: Path, monkeypatch) -> Path:
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     root.mkdir(mode=0o700)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     return root.resolve()
 
 
@@ -217,7 +217,7 @@ def test_status_portal_platforms_profiles_timeout_and_peer_access(home: Path, mo
     _create_profile(home, "alpha")
     _create_profile(home, "beta", parked=True)
     _create_profile(home, "gamma", standalone=True)
-    monkeypatch.setenv("HERMES_RESTART_DRAIN_TIMEOUT", "45")
+    monkeypatch.setenv("BLACKEX_RESTART_DRAIN_TIMEOUT", "45")
     monkeypatch.setattr(web_server_gateway, "_load_configured_gateway_platforms", lambda: {"telegram"})
     monkeypatch.setattr(
         web_server_gateway,
@@ -545,8 +545,8 @@ def test_status_portal_projects_stopped_and_startup_failed_platforms(home: Path,
 def test_merge_profile_platforms_falls_back_to_default_on_oserror(home: Path, monkeypatch):
     from starlette.testclient import TestClient
 
-    import hermes_cli.web_server as ws
-    from hermes_cli import profiles as profiles_mod
+    import blackex_cli.web_server as ws
+    from blackex_cli import profiles as profiles_mod
 
     def _boom() -> str:
         raise OSError("broken symlink")
@@ -592,7 +592,7 @@ def test_merge_profile_platforms_falls_back_to_default_on_oserror(home: Path, mo
 
 
 def test_status_portal_peer_access_degrades_to_zero_on_errors(home: Path, monkeypatch):
-    from hermes_cli.dashboard_auth import peer_pass
+    from blackex_cli.dashboard_auth import peer_pass
 
     monkeypatch.setattr(web_server_gateway, "_load_configured_gateway_platforms", set)
     _write_state(home, {"gateway_state": "running", "platforms": {}})
@@ -601,7 +601,7 @@ def test_status_portal_peer_access_degrades_to_zero_on_errors(home: Path, monkey
     assert _read_peer_access() == 0
     assert build_status_payload({"portal": True})["peer_access"] == 0
 
-    monkeypatch.setitem(sys.modules, "hermes_cli.dashboard_auth.peer_pass", None)
+    monkeypatch.setitem(sys.modules, "blackex_cli.dashboard_auth.peer_pass", None)
     assert _read_peer_access() == 0
     assert build_status_payload({"portal": True})["peer_access"] == 0
 
@@ -618,7 +618,7 @@ def test_parse_drain_principal_trims_printable_spaces():
 
 
 def test_http_gateway_drain_route_delegates_drain_and_cancel(home: Path):
-    from hermes_cli.web_routers.actions import gateway_drain
+    from blackex_cli.web_routers.actions import gateway_drain
 
     async def _call(body: dict, principal: str | None = "token-ops") -> dict:
         async def _json() -> dict:

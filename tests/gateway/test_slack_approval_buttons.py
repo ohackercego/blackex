@@ -112,10 +112,10 @@ class TestSlackExecApproval:
         elements = blocks[1]["elements"]
         assert len(elements) == 4
         action_ids = [e["action_id"] for e in elements]
-        assert "hermes_approve_once" in action_ids
-        assert "hermes_approve_session" in action_ids
-        assert "hermes_approve_always" in action_ids
-        assert "hermes_deny" in action_ids
+        assert "blackex_approve_once" in action_ids
+        assert "blackex_approve_session" in action_ids
+        assert "blackex_approve_always" in action_ids
+        assert "blackex_deny" in action_ids
         # Each button carries the session key as value
         for e in elements:
             assert e["value"] == "agent:main:slack:group:C1:1111"
@@ -134,7 +134,7 @@ class TestSlackExecApproval:
         kwargs = mock_client.chat_postMessage.call_args.kwargs
         elements = kwargs["blocks"][1]["elements"]
         assert [element["action_id"] for element in elements] == [
-            "hermes_approve_once", "hermes_deny",
+            "blackex_approve_once", "blackex_deny",
         ]
         assert "one operation" in kwargs["blocks"][0]["text"]["text"].lower()
 
@@ -166,7 +166,7 @@ class TestSlackApprovalAction:
             "channel": {"id": "C1"},
             "user": {"name": "alice", "id": "U_ALICE"},
         }
-        action = {"action_id": "hermes_approve_once", "value": "session-key"}
+        action = {"action_id": "blackex_approve_once", "value": "session-key"}
 
         mock_client = adapter._team_clients["T1"]
         mock_client.chat_update = AsyncMock()
@@ -194,7 +194,7 @@ class TestSlackApprovalAction:
             "user": {"name": "mallory", "id": "U_ATTACKER"},
         }
         action = {
-            "action_id": "hermes_approve_once",
+            "action_id": "blackex_approve_once",
             "value": "agent:main:slack:group:C1:1111",
         }
 
@@ -249,7 +249,7 @@ class TestSlackSlashConfirmAction:
             "user": {"name": "owner", "id": "U_OWNER"},
         }
         action = {
-            "action_id": "hermes_confirm_once",
+            "action_id": "blackex_confirm_once",
             "value": "agent:main:slack:group:C1:1111|confirm-1",
         }
 
@@ -582,11 +582,11 @@ class TestSlackReactionForwarding:
         # Distinct synthetic ts so dedup doesn't merge with anything else.
         assert synth["ts"] == "3000.0"
         # Reaction metadata preserved for downstream introspection.
-        assert synth["_hermes_reaction"]["name"] == "thumbsup"
-        assert synth["_hermes_reaction"]["action"] == "added"
-        assert synth["_hermes_reaction"]["reacted_to_ts"] == "2000.0"
+        assert synth["_blackex_reaction"]["name"] == "thumbsup"
+        assert synth["_blackex_reaction"]["action"] == "added"
+        assert synth["_blackex_reaction"]["reacted_to_ts"] == "2000.0"
         # Pre-authorized as addressed-to-the-bot (skips mention gate only).
-        assert synth["_hermes_force_process"] is True
+        assert synth["_blackex_force_process"] is True
 
 
     @pytest.mark.asyncio
@@ -619,8 +619,8 @@ class TestSlackReactionForwarding:
         synth = forwarded[0]
         assert synth["channel"] == "C_TRAIN"
         assert "thread_ts" not in synth
-        assert synth["_hermes_no_thread_response"] is True
-        assert synth["_hermes_reaction_source_channel"] == "C1"
+        assert synth["_blackex_no_thread_response"] is True
+        assert synth["_blackex_reaction_source_channel"] == "C1"
 
     @pytest.mark.asyncio
     async def test_target_channel_with_thread_routes_to_thread(self):
@@ -650,7 +650,7 @@ class TestSlackReactionForwarding:
         assert len(forwarded) == 1
         assert forwarded[0]["channel"] == "C_TRAIN"
         assert forwarded[0]["thread_ts"] == "1719.0001"
-        assert "_hermes_no_thread_response" not in forwarded[0]
+        assert "_blackex_no_thread_response" not in forwarded[0]
 
     @pytest.mark.asyncio
     async def test_hook_fires_even_when_routing_disabled(self):
@@ -784,7 +784,7 @@ async def test_a_clicked_schedule_card_keeps_the_schedule_wording(count):
         body = {"message": {"ts": "1.2", "blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": sent}}]},
                 "channel": {"id": "C1"}, "user": {"name": "alice", "id": "U_ALICE"}}
         with patch("approval.gate.resolve_gateway_approval_card", return_value=count):
-            await adapter._handle_approval_action(AsyncMock(), body, {"action_id": "hermes_approve_once", "value": "sk"})
+            await adapter._handle_approval_action(AsyncMock(), body, {"action_id": "blackex_approve_once", "value": "sk"})
     update = client.chat_update.call_args.kwargs
     final = update["blocks"][0]["text"]["text"] + update["text"]
     assert "the job will NOT be created" in sent and "the job will NOT be created" not in final

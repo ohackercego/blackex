@@ -1,15 +1,15 @@
-"""The launchd staleness check must see the Hermes-owned PATH prefix.
+"""The launchd staleness check must see the Blackex-owned PATH prefix.
 
 A pm-managed Node bump rewrites the store dir the generated plist pins, but
 ``_normalize_launchd_plist_for_comparison`` blanked the whole PATH payload before comparing, so an
 installed plist that still pointed at the OLD Node tree kept passing the check: ``gateway status``
-reported "Service definition matches the current Hermes install", ``gateway install`` refused without
+reported "Service definition matches the current Blackex install", ``gateway install`` refused without
 ``--force``, and ``refresh_launchd_plist_if_needed()`` never rewrote the plist — leaving the
 long-running gateway (the process that fetches arbitrary URLs) on the previous Node binary (#144735).
 
-The masking still has a reason to exist: the PATH tail is whatever shell ran ``hermes gateway
+The masking still has a reason to exist: the PATH tail is whatever shell ran ``blackex gateway
 install``, and that must not flag a plist as stale. So these tests pin BOTH halves: the deterministic
-Hermes-owned prefix is compared, the shell tail is not.
+Blackex-owned prefix is compared, the shell tail is not.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import re
 
-from hermes_cli import gateway as gateway_cli
+from blackex_cli import gateway as gateway_cli
 
 
 def _seed_managed_node(home, version: str) -> str:
@@ -41,7 +41,7 @@ def _seed_managed_node(home, version: str) -> str:
 
 def _install_plist(monkeypatch, tmp_path, home) -> tuple:
     """Write the plist a ``gateway install`` would leave behind for the current managed Node."""
-    plist_path = tmp_path / "ai.hermes.gateway.plist"
+    plist_path = tmp_path / "ai.blackex.gateway.plist"
     monkeypatch.setattr(gateway_cli, "get_launchd_plist_path", lambda: plist_path)
     plist_path.write_text(gateway_cli.generate_launchd_plist(), encoding="utf-8")
     return plist_path, plist_path.read_text(encoding="utf-8")
@@ -49,9 +49,9 @@ def _install_plist(monkeypatch, tmp_path, home) -> tuple:
 
 def test_a_managed_node_bump_makes_the_installed_plist_stale(monkeypatch, tmp_path):
     """The pm-managed Node dir is part of the generated definition, so a bump must flag the plist."""
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     bin_dir = home / "node_modules" / ".bin"  # a service bin dir ahead of Node: the prefix count must decide
     bin_dir.mkdir(parents=True)
     old_dir = _seed_managed_node(home, "26.7.0")
@@ -69,9 +69,9 @@ def test_a_managed_node_bump_makes_the_installed_plist_stale(monkeypatch, tmp_pa
 
 def test_a_changed_shell_path_does_not_flag_the_installed_plist(monkeypatch, tmp_path):
     """The PATH tail is the invoking shell's; a different shell must not report a stale service."""
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     _seed_managed_node(home, "26.7.0")
     _install_plist(monkeypatch, tmp_path, home)
     assert gateway_cli.launchd_plist_is_current() is True
@@ -83,9 +83,9 @@ def test_a_changed_shell_path_does_not_flag_the_installed_plist(monkeypatch, tmp
 
 def test_an_installed_plist_without_the_managed_node_dir_is_stale(monkeypatch, tmp_path):
     """A definition written before pm recorded Node pins no store dir; that is drift, not a match."""
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     node_dir = _seed_managed_node(home, "26.7.0")
     plist_path, installed = _install_plist(monkeypatch, tmp_path, home)
     assert node_dir in installed
@@ -99,9 +99,9 @@ def test_an_installed_plist_without_the_managed_node_dir_is_stale(monkeypatch, t
 
 def test_removing_managed_node_makes_installed_plist_stale(monkeypatch, tmp_path):
     """Removing the pm Node record must not hide a still-installed old Node in the PATH tail."""
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     old_dir = _seed_managed_node(home, "26.7.0")
     _, installed = _install_plist(monkeypatch, tmp_path, home)
     assert old_dir in installed
@@ -118,9 +118,9 @@ def test_removing_managed_node_makes_installed_plist_stale(monkeypatch, tmp_path
 def test_a_refresh_from_the_gateway_env_does_not_keep_the_superseded_node(monkeypatch, tmp_path):
     """A refresh run inside the gateway inherits the installed plist's PATH; after a Node bump the
     rewritten plist must not carry the old store Node, or the user's shell then reports it stale."""
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
     old_dir = _seed_managed_node(home, "26.7.0")
     plist_path, installed = _install_plist(monkeypatch, tmp_path, home)

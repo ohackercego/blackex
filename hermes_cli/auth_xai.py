@@ -1,7 +1,7 @@
 """xAI Grok OAuth: token store, discovery, refresh, device-code login.
 
-Split out of ``hermes_cli/auth.py``; origin helpers are imported lazily per function so
-``hermes_cli.auth.<helper>`` patches still intercept and no cycle forms.
+Split out of ``blackex_cli/auth.py``; origin helpers are imported lazily per function so
+``blackex_cli.auth.<helper>`` patches still intercept and no cycle forms.
 """
 
 from __future__ import annotations
@@ -14,8 +14,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional, TYPE_CHECKING
 from urllib.parse import urlparse
-from hermes_cli.auth_codex import _load_auth_store_maybe_locked, _refresh_payload_access_token
-from hermes_cli.auth_constants import (
+from blackex_cli.auth_codex import _load_auth_store_maybe_locked, _refresh_payload_access_token
+from blackex_cli.auth_constants import (
     AUTH_LOCK_TIMEOUT_SECONDS, AuthError, DEFAULT_XAI_API_BASE_URL, DEFAULT_XAI_GROK_CLIENT_VERSION,
     DEFAULT_XAI_OAUTH_BASE_URL, DEVICE_CODE_GRANT_TYPE, XAI_ACCESS_TOKEN_REFRESH_SKEW_SECONDS,
     XAI_GROK_PROXY_HOST, XAI_OAUTH_CLIENT_ID, XAI_OAUTH_DEVICE_CODE_URL, XAI_OAUTH_DISCOVERY_URL,
@@ -24,10 +24,10 @@ from hermes_cli.auth_constants import (
 from utils import env_float
 
 if TYPE_CHECKING:  # annotation-only; the runtime import would be a cycle
-    from hermes_cli.auth import ProviderConfig
-logger = logging.getLogger("hermes_cli.auth")
+    from blackex_cli.auth import ProviderConfig
+logger = logging.getLogger("blackex_cli.auth")
 
-_RELOGIN = "Re-authenticate with `hermes model`."
+_RELOGIN = "Re-authenticate with `blackex model`."
 
 
 def _clean(value: Any) -> str:
@@ -43,8 +43,8 @@ def _token_pair(tokens: Any) -> tuple[str, str]:
 
 def _xai_oauth_state_from_store(auth_store: dict[str, Any]) -> Optional[dict[str, Any]]:
     """Return usable xAI OAuth state from provider state or credential pool."""
-    from hermes_cli.auth import _load_provider_state
-    from agent.credential_pool import STATUS_DEAD  # health: allow PLC0415 -- credential_pool imports hermes_cli.auth at module top
+    from blackex_cli.auth import _load_provider_state
+    from agent.credential_pool import STATUS_DEAD  # health: allow PLC0415 -- credential_pool imports blackex_cli.auth at module top
     state = _load_provider_state(auth_store, "xai-oauth")
     if isinstance(state, dict) and all(_token_pair(state.get("tokens"))):
         return state
@@ -77,7 +77,7 @@ def _xai_oauth_state_has_usable_tokens(state: Optional[dict[str, Any]]) -> bool:
 
 
 def _read_xai_oauth_tokens(*, _lock: bool = True) -> dict[str, Any]:
-    from hermes_cli.auth import _load_global_auth_store
+    from blackex_cli.auth import _load_global_auth_store
     state = _xai_oauth_state_from_store(_load_auth_store_maybe_locked(_lock))
     if not _xai_oauth_state_has_usable_tokens(state):
         global_state = _xai_oauth_state_from_store(_load_global_auth_store())
@@ -85,7 +85,7 @@ def _read_xai_oauth_tokens(*, _lock: bool = True) -> dict[str, Any]:
             state = global_state
     if not state:
         raise _xai_err(
-            "No xAI OAuth credentials stored. Select xAI Grok OAuth (SuperGrok / Premium+) in `hermes model`.",
+            "No xAI OAuth credentials stored. Select xAI Grok OAuth (SuperGrok / Premium+) in `blackex model`.",
             "xai_auth_missing", relogin=True,
         )
     tokens = state.get("tokens")
@@ -110,15 +110,15 @@ def _write_through_xai_oauth_to_global_root(state: dict[str, Any]) -> None:
     must write the chain back to root. Touches only root ``providers.xai-oauth``; swallows all
     errors (root-stale is better than breaking the profile's own save).
     """
-    from hermes_cli.auth import _global_auth_file_path, _persist_provider_state_to_store
+    from blackex_cli.auth import _global_auth_file_path, _persist_provider_state_to_store
     global_path = _global_auth_file_path()
     if global_path is None:  # classic mode (profile == root); the profile save already hit root
         return
-    # Seat belt: under pytest never write the real ~/.hermes/auth.json (mirrors the read-side guard
+    # Seat belt: under pytest never write the real ~/.blackex/auth.json (mirrors the read-side guard
     # in _load_global_auth_store). Uses raw HOME, not Path.home(), which fixtures may monkeypatch.
     real_home_env = os.environ.get("HOME", "") if os.environ.get("PYTEST_CURRENT_TEST") else ""
     if real_home_env:
-        real_root = Path(real_home_env) / ".hermes" / "auth.json"
+        real_root = Path(real_home_env) / ".blackex" / "auth.json"
         try:
             if global_path.resolve(strict=False) == real_root.resolve(strict=False):
                 return
@@ -140,7 +140,7 @@ def _save_xai_oauth_tokens(
     Pass ``set_active=False`` for side-tool bootstrap (TTS/setup, tools config, dashboard, refresh)
     so inference routing is unchanged.
     """
-    from hermes_cli.auth import _auth_store_lock, _global_auth_file_path, _load_auth_store, _load_provider_state_with_source, _same_path, _save_auth_store, _store_provider_state, _utc_now_z, _write_through_xai_oauth_to_global_root
+    from blackex_cli.auth import _auth_store_lock, _global_auth_file_path, _load_auth_store, _load_provider_state_with_source, _same_path, _save_auth_store, _store_provider_state, _utc_now_z, _write_through_xai_oauth_to_global_root
     if last_refresh is None:
         last_refresh = _utc_now_z()
     with _auth_store_lock():
@@ -247,7 +247,7 @@ def _xai_validate_oauth_endpoint(url: str, *, field: str) -> str:
     message = {
         "authority": (
             f"xAI OIDC discovery {field} has userinfo or a backslash in its authority, so it is "
-            f"not on the xAI origin; re-authenticate with `hermes model` to re-fetch."
+            f"not on the xAI origin; re-authenticate with `blackex model` to re-fetch."
         ),
         "malformed": f"xAI OIDC discovery {field} is not a valid URL.",
         "scheme": f"xAI OIDC discovery returned a non-HTTPS {field}.",
@@ -256,7 +256,7 @@ def _xai_validate_oauth_endpoint(url: str, *, field: str) -> str:
             f"xAI OIDC discovery {field} host {host!r} is not on the xAI origin "
             f"(expected x.ai or a *.x.ai subdomain). Refusing to use a cached "
             f"endpoint that may have been substituted by a MITM during initial "
-            f"discovery; re-authenticate with `hermes model` to re-fetch."
+            f"discovery; re-authenticate with `blackex model` to re-fetch."
         ),
     }[problem]
     raise _xai_err(message, "xai_discovery_invalid")
@@ -318,7 +318,7 @@ def _is_xai_grok_proxy_url(base_url: Any) -> bool:
 def _configured_xai_grok_client_version() -> str:
     """Read configured ``x-grok-client-version`` from ``model.extra_headers`` / ``model.default_headers``."""
     try:
-        from hermes_cli.config import cfg_get, load_config
+        from blackex_cli.config import cfg_get, load_config
         cfg = load_config()
         for key in ("extra_headers", "default_headers"):
             hdrs = cfg_get(cfg, "model", key)
@@ -397,7 +397,7 @@ def _xai_resolve_token_endpoint(token_endpoint: Any, timeout_seconds: float) -> 
     value that isn't a parseable URL string (hand edit, bad port) carries no origin to refuse, so it
     is replaced the same way instead of crashing the refresh; an off-origin value is still refused.
     """
-    from hermes_cli.auth import _xai_oauth_discovery
+    from blackex_cli.auth import _xai_oauth_discovery
     endpoint = token_endpoint.strip() if isinstance(token_endpoint, str) else ""
     if not endpoint or _xai_url_problem(endpoint)[0] == "malformed" or _xai_is_retired_token_endpoint(endpoint):
         endpoint = _xai_oauth_discovery(timeout_seconds)["token_endpoint"]
@@ -418,7 +418,7 @@ def refresh_xai_oauth_pure(
     access_token: str, refresh_token: str, *, token_endpoint: str = "",
     timeout_seconds: float = 20.0,
 ) -> dict[str, Any]:
-    from hermes_cli.auth import _nonempty_str, _utc_now_z
+    from blackex_cli.auth import _nonempty_str, _utc_now_z
     del access_token
     if not _nonempty_str(refresh_token):
         raise _xai_err(
@@ -439,7 +439,7 @@ def refresh_xai_oauth_pure(
         # 403 is almost always a tier/entitlement gate; re-login won't fix it, so use a separate
         # code and format_auth_error skips the re-authenticate hint.
         # ``403`` from xAI's token endpoint is almost always a tier / entitlement gate (the OAuth grant
-        # exists but the account isn't on the allowlist for API access). Re-running ``hermes model`` won't
+        # exists but the account isn't on the allowlist for API access). Re-running ``blackex model`` won't
         # fix that — surface a separate error code so ``format_auth_error`` doesn't append a misleading
         # re-authenticate hint, and point users at the ``XAI_API_KEY`` fallback. See #26847.
         if response.status_code == 403:
@@ -471,7 +471,7 @@ def _refresh_xai_oauth_tokens(
     tokens: dict[str, Any], *, token_endpoint: str, redirect_uri: str = "", timeout_seconds: float
 ) -> dict[str, Any]:
     # Keep the stored auth_mode (legacy logins may carry ``oauth_pkce``): refresh must not relabel it.
-    from hermes_cli.auth import _load_auth_store, _load_provider_state, refresh_xai_oauth_pure
+    from blackex_cli.auth import _load_auth_store, _load_provider_state, refresh_xai_oauth_pure
     try:
         state = _load_provider_state(_load_auth_store(), "xai-oauth") or {}
         auth_mode = str(state.get("auth_mode") or "oauth_device_code")
@@ -503,7 +503,7 @@ def _quarantine_xai_oauth_tokens(exc: AuthError) -> None:
 
     Best-effort: persistence failures are logged and swallowed; the caller re-raises regardless.
     """
-    from hermes_cli.auth import _last_auth_error_marker, _load_auth_store, _load_provider_state, _save_auth_store, _store_provider_state
+    from blackex_cli.auth import _last_auth_error_marker, _load_auth_store, _load_provider_state, _save_auth_store, _store_provider_state
     try:
         store = _load_auth_store()
         state = _load_provider_state(store, "xai-oauth") or {}
@@ -512,7 +512,7 @@ def _quarantine_xai_oauth_tokens(exc: AuthError) -> None:
         tokens.pop("refresh_token", None)
         # Capture the previous singleton tokens BEFORE overwriting them. The pool-sync step uses this to
         # distinguish legacy singleton-aliases (which should be refreshed) from independent accounts that
-        # ``hermes auth add openai-codex`` created (which must not be overwritten — see #39236).
+        # ``blackex auth add openai-codex`` created (which must not be overwritten — see #39236).
         state["tokens"] = tokens
         state["last_auth_error"] = _last_auth_error_marker(
             "xai-oauth", exc, reason="runtime_refresh_failure", default_code="xai_refresh_failed",
@@ -526,7 +526,7 @@ def _quarantine_xai_oauth_tokens(exc: AuthError) -> None:
 def _xai_oauth_inference_base_url() -> str:
     """Singleton/refresh inference URL, from the same profile-scoped, ``model.base_url``-aware source as
     pool rows so a token refresh never moves an active route (staging.x.ai, scoped escape hatch)."""
-    from hermes_cli.runtime_provider import pool_row_route_override  # runtime_provider imports hermes_cli.auth
+    from blackex_cli.runtime_provider import pool_row_route_override  # runtime_provider imports blackex_cli.auth
     try:
         return pool_row_route_override("xai-oauth", "") or DEFAULT_XAI_OAUTH_BASE_URL
     except Exception:
@@ -539,7 +539,7 @@ def resolve_xai_oauth_runtime_credentials(
     refresh_skew_seconds: Optional[int] = None,
     expected_access_token: Optional[str] = None,
 ) -> dict[str, Any]:
-    from hermes_cli.auth import _auth_store_lock, _is_terminal_xai_oauth_refresh_error, _refresh_xai_oauth_tokens
+    from blackex_cli.auth import _auth_store_lock, _is_terminal_xai_oauth_refresh_error, _refresh_xai_oauth_tokens
 
     def _should_refresh(data: dict[str, Any]) -> bool:
         access_token = _clean(data["tokens"].get("access_token"))
@@ -553,7 +553,7 @@ def resolve_xai_oauth_runtime_credentials(
 
     data = _read_xai_oauth_tokens()
     tokens = dict(data["tokens"])
-    refresh_timeout_seconds = env_float("HERMES_XAI_REFRESH_TIMEOUT_SECONDS", 20)
+    refresh_timeout_seconds = env_float("BLACKEX_XAI_REFRESH_TIMEOUT_SECONDS", 20)
     if _should_refresh(data):
         with _auth_store_lock(timeout_seconds=max(float(AUTH_LOCK_TIMEOUT_SECONDS), refresh_timeout_seconds + 5.0)):
             # Re-read under the lock: a concurrent caller may already have rotated the grant.
@@ -585,7 +585,7 @@ def resolve_xai_oauth_runtime_credentials(
         "provider": "xai-oauth",
         "base_url": _xai_oauth_inference_base_url(),
         "api_key": _clean(tokens.get("access_token")),
-        "source": "hermes-auth-store",
+        "source": "blackex-auth-store",
         "last_refresh": data.get("last_refresh"),
         # Display only; auth.json may still carry a legacy ``oauth_pkce`` label.
         "auth_mode": "oauth_device_code",
@@ -593,7 +593,7 @@ def resolve_xai_oauth_runtime_credentials(
 
 
 def _login_xai_oauth(args, pconfig: ProviderConfig, *, force_new_login: bool = False) -> None:
-    from hermes_cli.auth import _is_remote_session, _offer_existing_oauth_credentials, _print_login_success, _update_config_for_provider, _xai_oauth_device_code_login, resolve_xai_oauth_runtime_credentials, unsuppress_credential_source
+    from blackex_cli.auth import _is_remote_session, _offer_existing_oauth_credentials, _print_login_success, _update_config_for_provider, _xai_oauth_device_code_login, resolve_xai_oauth_runtime_credentials, unsuppress_credential_source
     del pconfig
 
     if not force_new_login and _offer_existing_oauth_credentials(
@@ -607,7 +607,7 @@ def _login_xai_oauth(args, pconfig: ProviderConfig, *, force_new_login: bool = F
 
     print()
     print("Signing in to xAI Grok OAuth (SuperGrok / Premium+)...")
-    print("(Hermes creates its own local OAuth session)")
+    print("(Blackex creates its own local OAuth session)")
     print()
 
     timeout_seconds = float(getattr(args, "timeout", None) or 20.0)
@@ -622,7 +622,7 @@ def _login_xai_oauth(args, pconfig: ProviderConfig, *, force_new_login: bool = F
         auth_mode="oauth_device_code",
     )
     # Explicit re-login re-enables the credential: clear the ``device_code`` suppression marker left
-    # by ``hermes auth remove xai-oauth``. Deliberately NOT inside _save_xai_oauth_tokens — the
+    # by ``blackex auth remove xai-oauth``. Deliberately NOT inside _save_xai_oauth_tokens — the
     # refresh hot path shares that helper and must never mutate suppression state.
     unsuppress_credential_source("xai-oauth", "device_code")
     config_path = _update_config_for_provider("xai-oauth", creds.get("base_url", DEFAULT_XAI_OAUTH_BASE_URL))
@@ -651,7 +651,7 @@ def _xai_oauth_poll_device_token(
     client: httpx.Client, *, token_endpoint: str, device_code: str, expires_in: int,
     poll_interval: int,
 ) -> dict[str, Any]:
-    from hermes_cli.auth import _poll_device_token_generic
+    from blackex_cli.auth import _poll_device_token_generic
     def _validate(payload: dict[str, Any]) -> None:
         for field_name, article in (("access_token", "an"), ("refresh_token", "a")):
             if not payload.get(field_name):
@@ -683,7 +683,7 @@ def _xai_oauth_poll_device_token(
 
 
 def _xai_oauth_device_code_login(*, timeout_seconds: float = 20.0, open_browser: bool = True) -> dict[str, Any]:
-    from hermes_cli.auth import _can_open_graphical_browser, _is_remote_session, _print_device_code_instructions, _utc_now_z, _xai_oauth_discovery, _xai_oauth_poll_device_token
+    from blackex_cli.auth import _can_open_graphical_browser, _is_remote_session, _print_device_code_instructions, _utc_now_z, _xai_oauth_discovery, _xai_oauth_poll_device_token
     discovery = _xai_oauth_discovery(timeout_seconds)
     timeout = httpx.Timeout(max(20.0, timeout_seconds))
     with httpx.Client(timeout=timeout, headers={"Accept": "application/json"}) as client:
@@ -731,8 +731,8 @@ def has_xai_credentials() -> bool:
     if (get_secret("XAI_API_KEY", "") or "").strip():
         return True
     try:
-        from hermes_constants import get_hermes_home
-        auth_path = get_hermes_home() / "auth.json"
+        from blackex_constants import get_blackex_home
+        auth_path = get_blackex_home() / "auth.json"
         if not auth_path.exists():
             return False
         store = json.loads(auth_path.read_text(encoding="utf-8-sig"))
@@ -758,9 +758,9 @@ def _resolve_explicit_xai_api_key() -> str:
 
 
 def _xai_base_url_override() -> str:
-    """``HERMES_XAI_BASE_URL`` then ``XAI_BASE_URL``, stripped; '' when unset."""
-    from hermes_cli.config import get_env_value
-    return str(get_env_value("HERMES_XAI_BASE_URL") or get_env_value("XAI_BASE_URL") or "").strip().rstrip("/")
+    """``BLACKEX_XAI_BASE_URL`` then ``XAI_BASE_URL``, stripped; '' when unset."""
+    from blackex_cli.config import get_env_value
+    return str(get_env_value("BLACKEX_XAI_BASE_URL") or get_env_value("XAI_BASE_URL") or "").strip().rstrip("/")
 
 
 def resolve_xai_http_credentials(
@@ -768,24 +768,24 @@ def resolve_xai_http_credentials(
 ) -> dict[str, str]:
     """Resolve bearer credentials for direct xAI HTTP endpoints.
 
-    Default order: Hermes-managed xAI OAuth, then ``XAI_API_KEY`` (via ``get_env_value`` so
-    ``~/.hermes/.env`` keys count). ``prefer_api_key=True`` inverts that for API-metered
+    Default order: Blackex-managed xAI OAuth, then ``XAI_API_KEY`` (via ``get_env_value`` so
+    ``~/.blackex/.env`` keys count). ``prefer_api_key=True`` inverts that for API-metered
     endpoints where the subscription OAuth bearer authorizes but misbehaves (x_search answers
-    without citations, TTS 403s). Both branches honor ``HERMES_XAI_BASE_URL``/``XAI_BASE_URL``
+    without citations, TTS 403s). Both branches honor ``BLACKEX_XAI_BASE_URL``/``XAI_BASE_URL``
     behind the same origin-pinning validation. ``force_refresh=True`` forces an OAuth refresh;
     pass the rejected bearer as ``api_key_hint`` so a multi-account pool refreshes the issuing
     entry, not whichever its strategy selects first.
 
-    Prefers Hermes-managed xAI OAuth credentials when available, then falls back to ``XAI_API_KEY`` resolved
-    via ``hermes_cli.config.get_env_value`` so keys stored in ``~/.hermes/.env`` (the standard Hermes
+    Prefers Blackex-managed xAI OAuth credentials when available, then falls back to ``XAI_API_KEY`` resolved
+    via ``blackex_cli.config.get_env_value`` so keys stored in ``~/.blackex/.env`` (the standard Blackex
     location) are honored — not just ones already exported into ``os.environ``. This keeps direct xAI
     endpoints (images, TTS, STT, etc.) aligned with the main runtime auth model and preserves the regression
     contract from PR #17140 / #17163.
     The key is read through :func:`tools.tool_backend_helpers.resolve_provider_secret` so profile secret
-    scoping is identical to the fallback branch, and the base URL honors ``HERMES_XAI_BASE_URL`` /
+    scoping is identical to the fallback branch, and the base URL honors ``BLACKEX_XAI_BASE_URL`` /
     ``XAI_BASE_URL`` behind the same origin-pinning validation as the OAuth branch. See #87045, #88040.
     """
-    import hermes_cli.auth as auth_mod
+    import blackex_cli.auth as auth_mod
     if prefer_api_key and (explicit_key := str(_resolve_explicit_xai_api_key() or "").strip()):
         # Origin-pinned so a tampered env override can't exfiltrate the bearer; rejection -> default URL.
         override = _xai_base_url_override()

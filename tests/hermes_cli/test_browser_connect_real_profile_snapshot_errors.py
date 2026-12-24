@@ -11,7 +11,7 @@ import sqlite3
 
 import pytest
 
-import hermes_cli.browser_connect as bc
+import blackex_cli.browser_connect as bc
 
 _LOCKED = ("Login Data", "Login Data For Account", "Web Data")
 
@@ -33,7 +33,7 @@ def test_snapshot_succeeds_while_the_browser_locks_password_and_autofill_dbs(tmp
     fail the snapshot: the cookie DB lands, the locked ones are skipped quickly."""
     root = tmp_path / "real"
     _fake_profile(root)
-    monkeypatch.setattr(bc, "get_hermes_home", lambda: tmp_path / "hh")
+    monkeypatch.setattr(bc, "get_blackex_home", lambda: tmp_path / "hh")
     holders = []
     for name in _LOCKED:
         h = sqlite3.connect(root / "Default" / name)
@@ -58,7 +58,7 @@ def test_snapshot_error_names_databases_and_reason(tmp_path, monkeypatch, reason
     wording when the failure is the backup deadline, the SQLite error otherwise."""
     root = tmp_path / "real"
     _fake_profile(root)
-    monkeypatch.setattr(bc, "get_hermes_home", lambda: tmp_path / "hh")
+    monkeypatch.setattr(bc, "get_blackex_home", lambda: tmp_path / "hh")
     locked_reason = reason or bc._AUTH_DB_LOCKED
 
     def fake_copy(src, dst_file, **_kw):

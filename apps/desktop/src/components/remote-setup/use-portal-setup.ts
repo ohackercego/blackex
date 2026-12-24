@@ -51,7 +51,7 @@ export function usePortalSetup(onApplied?: () => void) {
   }
 
   const discover = (account: 'current' | 'another' | 'personal' = 'current') => run('loading', async signal => {
-    const cloud = window.hermesDesktop.cloud
+    const cloud = window.blackexDesktop.cloud
     const { signedIn, portalBaseUrl } = await cloud.status()
     signal.throwIfAborted()
 
@@ -82,7 +82,7 @@ export function usePortalSetup(onApplied?: () => void) {
   })
 
   const connect = () => run('connecting', async signal => {
-    const desktop = window.hermesDesktop
+    const desktop = window.blackexDesktop
     const first = picks[0]
     if (!first?.dashboardUrl || !team) {
       return
@@ -132,7 +132,7 @@ export function usePortalSetup(onApplied?: () => void) {
 
   // Switching accounts and leaving the picker must never clear the Portal session.
   const signOut = () => run('signing-out', async signal => {
-    const result = await window.hermesDesktop.cloud.logout()
+    const result = await window.blackexDesktop.cloud.logout()
     signal.throwIfAborted()
     if (!result.ok || result.signedIn) {
       throw new Error('Sign-out incomplete')
@@ -149,7 +149,7 @@ export function usePortalSetup(onApplied?: () => void) {
     setLoginFailed(false)
     setError('')
     try {
-      await window.hermesDesktop.openExternal(url)
+      await window.blackexDesktop.openExternal(url)
     } catch {
       setError(t.externalOpenFailed.title)
     }

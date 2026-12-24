@@ -12,12 +12,12 @@ import runpy
 import sys
 from pathlib import Path
 
-from hermes_agent.compat.finder import current_name
+from blackex_agent.compat.finder import current_name
 
 
 def rebind_loaded_modules(package: str) -> None:
     """Bind each module this process loaded under an old name to its current name in ``package``."""
-    from hermes_agent.compat.moves import MOVES as moves
+    from blackex_agent.compat.moves import MOVES as moves
 
     if not any(new == package or new.startswith(f"{package}.") for new in moves.values()):
         # This process read the table before the package moved; the tree it runs now has the rows.

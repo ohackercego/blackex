@@ -1,8 +1,8 @@
-# The Hermes plugin catalog entry for this plugin.
+# The Blackex plugin catalog entry for this plugin.
 #
-# THIS FILE IS NOT READ BY HERMES. It is kept here so the submission is a copy,
-# not a reconstruction: the catalog lives in the hermes-agent repository, and
-# admission is a pull request adding `plugin-catalog/hermes-anilist.yaml` with
+# THIS FILE IS NOT READ BY BLACKEX. It is kept here so the submission is a copy,
+# not a reconstruction: the catalog lives in the blackex repository, and
+# admission is a pull request adding `plugin-catalog/blackex-anilist.yaml` with
 # exactly these contents. Checklist: that repo's plugin-catalog/README.md.
 #
 #   sha     the commit that was reviewed: the v0.10.0 code plus the documentation
@@ -24,20 +24,20 @@
 #           No `screenshots:` list on purpose: that fills a separate gallery section from
 #           the entry rather than the README, and the README's own table already shows
 #           all three captures (markdown images resolve against the pinned commit).
-name: hermes-anilist
-repo: https://github.com/BatataBF/hermes-anilist
+name: blackex-anilist
+repo: https://github.com/BatataBF/blackex-anilist
 sha: "1b3549d3027e4cdc417283325ae2816098c50a9a"
-description: "AniList tracker for Hermes Desktop — airing countdowns, a season browser, a local or account-backed watchlist, episode alerts and a daily digest, plus agent tools that read and update your own list and answer about a single show. Disclosure — stores your pasted AniList token in the active profile .env (sent only to graphql.anilist.co); alerts and the daily digest are Hermes cron jobs it creates on the host you pick, and the digest job asks that host's agent to query the public AniList API itself; the agent tools anilist_mark and anilist_remove can change or delete entries on your AniList list (instructed to act only when you ask, and to ask before removing)."
+description: "AniList tracker for Blackex Desktop — airing countdowns, a season browser, a local or account-backed watchlist, episode alerts and a daily digest, plus agent tools that read and update your own list and answer about a single show. Disclosure — stores your pasted AniList token in the active profile .env (sent only to graphql.anilist.co); alerts and the daily digest are Blackex cron jobs it creates on the host you pick, and the digest job asks that host's agent to query the public AniList API itself; the agent tools anilist_mark and anilist_remove can change or delete entries on your AniList list (instructed to act only when you ask, and to ask before removing)."
 maintainer: BatataBF
 tier: community
 category: desktop
-requires_hermes: ">=0.21"
-docs_url: https://github.com/BatataBF/hermes-anilist#readme
+requires_blackex: ">=0.21"
+docs_url: https://github.com/BatataBF/blackex-anilist#readme
 version: "0.10.0"
 platforms: []
-image: https://raw.githubusercontent.com/BatataBF/hermes-anilist/1b3549d3027e4cdc417283325ae2816098c50a9a/docs/assets/banner.png
+image: https://raw.githubusercontent.com/BatataBF/blackex-anilist/1b3549d3027e4cdc417283325ae2816098c50a9a/docs/assets/banner.png
 capabilities:
-  # Must match what register(ctx) actually does at `sha`: `hermes plugins
+  # Must match what register(ctx) actually does at `sha`: `blackex plugins
   # validate` diffs these against reality and fails the entry on drift.
   provides_tools:
     - anilist_list

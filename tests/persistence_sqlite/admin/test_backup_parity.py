@@ -1,5 +1,5 @@
 """``BackupAdmin`` on real files. Backup, pre-flight and file verification are compared with their second live
-implementation in ``hermes_cli`` (``backup_sqlite`` / ``backup_integrity``, which must load without the backend)."""
+implementation in ``blackex_cli`` (``backup_sqlite`` / ``backup_integrity``, which must load without the backend)."""
 
 from __future__ import annotations
 
@@ -17,13 +17,13 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.backup import verify_sqlite_integrity
-from hermes_cli.backup_sqlite import _safe_copy_db, preflight_state_db
+from blackex_cli.backup import verify_sqlite_integrity
+from blackex_cli.backup_sqlite import _safe_copy_db, preflight_state_db
 from persistence import PermanentStoreError, PersistenceError, ProfileScope
 from persistence.sqlite import SQLiteBackend
 from persistence.sqlite.admin import SQLiteStoreAdmin
 from tests.fixtures.storage_seed import seed_messages, seed_session
-from tests.hermes_cli.test_session_recovery import _corrupt_middle_table_leaf, _make_page_spanning_source
+from tests.blackex_cli.test_session_recovery import _corrupt_middle_table_leaf, _make_page_spanning_source
 from tests.waiting import wait_until
 
 _DUMPED = ("sessions", "messages", "runtime_epoch")
@@ -33,7 +33,7 @@ def _store_seed(path: Path, *, sessions: int = 2, epochs: int = 0) -> Path:
     """Sessions with three messages each and ``epochs`` runtime epochs, written through the backend's store."""
     path.parent.mkdir(parents=True, exist_ok=True)
     scope = ProfileScope(profile_dir=path.parent, name="default")
-    backend = SQLiteBackend({scope.hermes_home_key: path})
+    backend = SQLiteBackend({scope.blackex_home_key: path})
     try:
         store = backend.open(scope)
         for number in range(sessions):
@@ -191,7 +191,7 @@ def _statements(monkeypatch) -> list[str]:
 
 
 def _cap_preflight_check(monkeypatch, max_bytes: int) -> None:
-    from hermes_cli import backup_sqlite
+    from blackex_cli import backup_sqlite
     from persistence.sqlite.admin import _backup
 
     monkeypatch.setattr(backup_sqlite, "_QUICK_CHECK_MAX_BYTES", max_bytes)
@@ -224,7 +224,7 @@ def test_preflight_quick_checks_only_a_copy_within_max_bytes(tmp_path, monkeypat
 
 @pytest.mark.parametrize("side", ["legacy", "admin"])
 def test_preflight_over_max_bytes_still_refuses_a_copy_with_a_bad_header(tmp_path, monkeypatch, side):
-    from hermes_cli import backup_sqlite
+    from blackex_cli import backup_sqlite
     from persistence.sqlite.admin import _backup
 
     home = tmp_path / "home"
@@ -507,7 +507,7 @@ def test_restore_from_refuses_an_unreadable_destination_epoch(tmp_path, caplog):
     assert SQLiteStoreAdmin(destination, read_only=False).restore_from(snapshot) is False
     assert destination.read_bytes() == b"not a database " * 300
     [message] = _messages(caplog)
-    assert str(destination) in message and "hermes sessions recover" in message
+    assert str(destination) in message and "blackex sessions recover" in message
 
 
 def test_restore_from_refuses_a_zeroed_snapshot(tmp_path, caplog):

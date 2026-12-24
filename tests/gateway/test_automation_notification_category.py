@@ -12,7 +12,7 @@ from persistence.core.errors import AuthorityRefusal
 
 
 async def _authority(tmp_path, monkeypatch):
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     monkeypatch.setattr(SessionAuthority, '_schedule', lambda self, ref: None)
     monkeypatch.setattr('gateway.session_bot._watch_reply', lambda *args: None)
     runner = GatewayRunner(GatewayConfig(sessions_dir=tmp_path / 'sessions'))
@@ -263,7 +263,7 @@ def test_presentation_is_declared_by_the_producer_not_the_trust_flag():
 
 @pytest.mark.asyncio
 async def test_a_peer_dm_to_bot_chat_is_the_persons_words_and_cron_declares_a_notice(tmp_path, monkeypatch):
-    """The Bot Chat door (``hermes peer dm`` -> /api/sessions/{id}/chat -> ``bot_relay.deliver``) runs a
+    """The Bot Chat door (``blackex peer dm`` -> /api/sessions/{id}/chat -> ``bot_relay.deliver``) runs a
     person's DM as a trusted internal turn: its row, rebuilt from the admission, stays theirs. Cron's
     delivery through the same door (the local socket's operator grant, no author) declares itself a
     notice, and the declaration survives the rebuild. No one else may declare it: a DM with an author,

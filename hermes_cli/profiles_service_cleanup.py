@@ -2,9 +2,9 @@
 the user systemd / launchd arms in ``profiles._cleanup_gateway_service``.
 
 Every registration is keyed on the profile name and starts ``--profile <old>`` with
-``HERMES_HOME`` pinned to a directory that the delete removed or the rename moved, so a
+``BLACKEX_HOME`` pinned to a directory that the delete removed or the rename moved, so a
 survivor crash-loops (KeepAlive / Restart= / Task Scheduler retry) at the next boot or login.
-Callers bind the profile's home (``set_hermes_home_override``) before calling so the
+Callers bind the profile's home (``set_blackex_home_override``) before calling so the
 name-deriving helpers resolve THAT profile, never the ambient one.
 """
 from __future__ import annotations
@@ -15,24 +15,24 @@ from pathlib import Path
 
 
 def owned_by_profile(definition: Path, profile_dir: Path) -> bool:
-    """False (one-line notice) when *definition* pins another HERMES_HOME. Unit names derive from the
+    """False (one-line notice) when *definition* pins another BLACKEX_HOME. Unit names derive from the
     profile name, and a scratch ``HOME``'s ``profiles/<name>`` resolves the ACCOUNT's real
-    ``hermes-gateway-<name>`` unit (the unit dir is account-anchored): delete/rename then disabled,
+    ``blackex-gateway-<name>`` unit (the unit dir is account-anchored): delete/rename then disabled,
     stopped and unlinked a live gateway of another install. Same owner rule as
     ``gateway_service_owner.definition_belongs_to_home``."""
-    from hermes_cli.gateway_service_owner import _resolve, pinned_home
+    from blackex_cli.gateway_service_owner import _resolve, pinned_home
     raw = pinned_home(definition)
     if raw is None or _resolve(raw) == _resolve(profile_dir):
         return True
-    print(f"↷ {definition} runs HERMES_HOME={raw}, not {profile_dir}: another install's service, left alone")
+    print(f"↷ {definition} runs BLACKEX_HOME={raw}, not {profile_dir}: another install's service, left alone")
     return False
 
 
 def remove_system_systemd_unit(profile_dir: Path) -> bool:
-    """Remove ``/etc/systemd/system/hermes-gateway-<profile>.service`` when root; otherwise
+    """Remove ``/etc/systemd/system/blackex-gateway-<profile>.service`` when root; otherwise
     name the leftover and the exact command, because the profile dir the ``gateway uninstall
     --system`` verb would need to resolve the name from is about to vanish."""
-    from hermes_cli import gateway
+    from blackex_cli import gateway
     svc_name = gateway.get_service_name()
     unit = gateway._SYSTEM_UNIT_DIR / f"{svc_name}.service"
     if not unit.exists() or not owned_by_profile(unit, profile_dir):
@@ -59,7 +59,7 @@ def remove_windows_task() -> bool:
     """Delete the profile's Scheduled Task and Startup-folder login item. Direct ``schtasks
     /Delete`` rather than ``gateway_windows.uninstall()``: that verb may open a UAC prompt,
     which a dashboard DELETE or a scripted rename must never block on."""
-    from hermes_cli import gateway_windows as gw
+    from blackex_cli import gateway_windows as gw
     task_name = gw.get_task_name()
     removed = False
     if gw.is_task_registered():

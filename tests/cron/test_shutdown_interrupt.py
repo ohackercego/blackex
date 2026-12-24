@@ -39,7 +39,7 @@ class TestMarkRunningJobsInterrupted:
 
         sched._running_job_ids.update(
             {sched._inflight_key("job-1"), sched._inflight_key("job-2")})
-        profile_home = sched._get_hermes_home().resolve()
+        profile_home = sched._get_blackex_home().resolve()
         sched._running_fire_owners.update(
             {
                 sched._inflight_key("job-1"): {object(): ("owner-1", profile_home)},
@@ -78,7 +78,7 @@ class TestMarkRunningJobsInterrupted:
 
         sched._running_job_ids.update(
             {sched._inflight_key("job-1"), sched._inflight_key("job-2")})
-        profile_home = sched._get_hermes_home().resolve()
+        profile_home = sched._get_blackex_home().resolve()
         sched._running_fire_owners.update(
             {
                 sched._inflight_key("job-1"): {object(): ("owner-1", profile_home)},
@@ -213,7 +213,7 @@ class TestExecutionScopedInterruption:
     def test_interruption_targets_only_the_interrupted_execution(self):
         import cron.scheduler as sched
 
-        profile_home = sched._get_hermes_home().resolve()
+        profile_home = sched._get_blackex_home().resolve()
         old_token = object()
         sched._running_fire_owners[sched._inflight_key("job-1")] = {
             old_token: ("owner-1", profile_home),
@@ -233,7 +233,7 @@ class TestExecutionScopedInterruption:
     def test_only_owners_marks_only_targeted_executions(self):
         import cron.scheduler as sched
 
-        profile_home = sched._get_hermes_home().resolve()
+        profile_home = sched._get_blackex_home().resolve()
         token_a, token_b = object(), object()
         sched._running_fire_owners[sched._inflight_key("job-a")] = {token_a: ("owner-a", profile_home)}
         sched._running_fire_owners[sched._inflight_key("job-b")] = {token_b: ("owner-b", profile_home)}
@@ -255,7 +255,7 @@ class TestExecutionScopedInterruption:
         complete through the normal mark path, not the interrupted one."""
         import cron.scheduler as sched
 
-        profile_home = sched._get_hermes_home().resolve()
+        profile_home = sched._get_blackex_home().resolve()
         stale_token = object()
         sched._running_fire_owners[sched._inflight_key("job-1")] = {
             stale_token: ("stale-owner", profile_home),

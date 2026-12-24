@@ -1,4 +1,4 @@
-"""Plugins read the Hermes producer of the running turn (``turn_origin()``), which ``turn_client()``
+"""Plugins read the Blackex producer of the running turn (``turn_origin()``), which ``turn_client()``
 cannot say: a connection that announced nothing reads ``None`` there too. Only a process
 notification and a delegation result name one; every other turn reads ``None``."""
 import asyncio
@@ -11,14 +11,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
-from tests.hermes_cli.test_plugin_session_client import DESKTOP, _PairedModel, _terminal
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.test_plugin_session_client import DESKTOP, _PairedModel, _terminal
 from tests.waiting import async_wait_until
 
 
 def _bound(event):
     from gateway.session_context import clear_session_vars, set_session_vars
-    from hermes_cli.plugin_session import turn_origin
+    from blackex_cli.plugin_session import turn_origin
     tokens = set_session_vars(platform='local', chat_id='s', session_key='s', session_id='agent-s', turn_event=event)
     try:
         return turn_origin()
@@ -41,7 +41,7 @@ def test_the_bound_turn_event_decides_and_no_turn_says_nothing():
     import dataclasses
 
     from gateway.platforms.event import MessageEvent
-    from hermes_cli.plugin_session import turn_origin
+    from blackex_cli.plugin_session import turn_origin
     assert turn_origin() is None
     assert _bound(None) is None  # a context that bound only a route (a plugin's slash command)
     assert _bound(MessageEvent(text='typed', source=_source('local'))) is None
@@ -70,9 +70,9 @@ async def test_only_process_and_delegation_notices_name_their_producer(tmp_path,
     from gateway.session_automation import admit_route_wake
     from gateway.session_contract import SessionActor, Submission
     from gateway.session_local import create_local_session
-    from hermes_cli.plugin_session import turn_client, turn_origin
+    from blackex_cli.plugin_session import turn_client, turn_origin
 
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     runner = GatewayRunner(GatewayConfig(sessions_dir=tmp_path / 'sessions'))
     authority = await initialize_session_authority(runner, profile_id='default', instance_id='owner')
     seen = {}
@@ -128,7 +128,7 @@ PROBE_PLUGIN = '''
 import json
 import threading
 
-from hermes_cli import plugin_session
+from blackex_cli import plugin_session
 
 OUT = {out!r}
 _LOCK = threading.Lock()
@@ -175,7 +175,7 @@ def test_a_typed_turn_from_a_connection_that_announced_nothing_names_no_origin(t
         'platform_toolsets': {'gui': []}, 'terminal': {'cwd': str(home)},
         'plugins': {'enabled': ['originprobe']},
     }))
-    env = child_env() | dict(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home),
+    env = child_env() | dict(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home),
         PYTHONPATH=str(root), OPENAI_API_KEY='loopback-only', OPENAI_BASE_URL=base, PYTHONUNBUFFERED='1')
 
     async def drive(desc):
@@ -205,12 +205,12 @@ def test_a_typed_turn_from_a_connection_that_announced_nothing_names_no_origin(t
     by_session = {sid: name for name, sid in sessions.items()}
     seen = {(line['hook'], by_session[line['session_id']], line['origin'], line['ctx'],
              (line['client'] or {}).get('name')) for line in map(json.loads, out.read_text().splitlines())}
-    assert seen == {(hook, name, None, None, 'hermes-desktop' if name == 'announced' else None)
+    assert seen == {(hook, name, None, None, 'blackex-desktop' if name == 'announced' else None)
                     for hook in ('post_llm_call', 'on_session_end') for name in sessions}, seen
 
 
 HOSTED_PLUGIN = '''
-from hermes_cli import plugin_session
+from blackex_cli import plugin_session
 
 
 def register(ctx):
@@ -222,7 +222,7 @@ def register(ctx):
 def test_a_hosted_plugin_reads_it_through_ctx_and_nothing_at_module_level(tmp_path, monkeypatch):
     from gateway.platforms.event import MessageEvent
     from gateway.session_context import clear_session_vars, set_session_vars
-    from hermes_cli.plugins import PluginManager
+    from blackex_cli.plugins import PluginManager
     _home_with_plugins(tmp_path, monkeypatch, {'hostedorigin': HOSTED_PLUGIN}, isolation='host')
     manager = PluginManager()
     manager.discover_and_load()
@@ -247,7 +247,7 @@ def test_a_hosted_plugin_reads_it_through_ctx_and_nothing_at_module_level(tmp_pa
 def test_a_delegated_child_reads_nothing_of_its_parent_s_turn():
     from gateway.platforms.event import MessageEvent
     from gateway.session_context import clear_session_vars, set_session_vars
-    from hermes_cli.plugin_session import turn_origin
+    from blackex_cli.plugin_session import turn_origin
     from agent.subagents.child_run import _ChildRun
     seen = []
 
@@ -275,9 +275,9 @@ def test_a_detached_fork_reads_nothing_of_its_parent_s_turn(fork):
     from agent.turn_facade import bind_detached_fork_origin
     from gateway.platforms.event import MessageEvent
     from gateway.session_context import clear_session_vars, set_session_vars
-    from hermes_cli.plugin_session import turn_origin
-    from hermes_cli.plugins import PluginManifest
-    from hermes_cli.plugins_context import PluginContext
+    from blackex_cli.plugin_session import turn_origin
+    from blackex_cli.plugins import PluginManifest
+    from blackex_cli.plugins_context import PluginContext
     ctx = PluginContext(PluginManifest(name='wisdom'), SimpleNamespace())
     event = _named(MessageEvent(text='[process done]', source=_source('local'), internal=True), 'process_notification')
     tokens = set_session_vars(platform='local', chat_id='s', session_key='s', session_id='agent-s', turn_event=event)
@@ -306,9 +306,9 @@ async def test_a_pre_upgrade_local_watch_match_retry_is_acknowledged_and_runs_on
     from gateway.session_authority import initialize_session_authority
     from gateway.session_contract import SessionActor
     from gateway.session_local import create_local_session
-    from hermes_cli.plugin_session import turn_origin
+    from blackex_cli.plugin_session import turn_origin
 
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     runner = GatewayRunner(GatewayConfig(sessions_dir=tmp_path / 'sessions'))
     authority = await initialize_session_authority(runner, profile_id='default', instance_id='owner')
     seen = []

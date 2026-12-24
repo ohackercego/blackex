@@ -4,7 +4,7 @@ On a usage-window plan every listed model is included, so the picker shows how m
 is used instead of per-token prices. Each priced model row carries the gateway's cost multiplier
 against one base model (``usage_multiplier`` on ``/v1/models``, already rounded), shown as ``3×`` /
 ``0.4×`` (``<0.1×`` below 0.1); $0 rows say ``Free``. The base model is named beside ``data``
-(``usage_basis``, shown as ``1× = <name> price``). Hermes
+(``usage_basis``, shown as ``1× = <name> price``). Blackex
 only formats what the gateway sends: it never derives a multiplier or a tier from prices.
 
 Every other account (credit-grant, pay-as-you-go, free tier) gets nothing from here.
@@ -109,8 +109,8 @@ def on_demand_usage_providers() -> dict[str, str]:
     ``fetch_mode: on_demand``."""
     from agent.account_usage import declared_account_usage_policy
     from agent.account_usage_cache import has_account_usage
-    from hermes_cli.auth import read_credential_pool
-    from hermes_cli.models import _provider_has_credentials
+    from blackex_cli.auth import read_credential_pool
+    from blackex_cli.models import _provider_has_credentials
     from providers import list_providers
 
     pooled = {slug: len(entries) for slug, entries in read_credential_pool().items() if entries}
@@ -142,7 +142,7 @@ def _signed_in_for_usage(profile: Any, slug: str, has_credentials: Any) -> bool:
             return bool(status.get("logged_in"))
     if str(getattr(profile, "auth_type", "") or "").startswith("oauth"):
         try:
-            from hermes_cli.auth import get_auth_status
+            from blackex_cli.auth import get_auth_status
 
             return bool(get_auth_status(slug).get("logged_in"))
         except Exception:  # health: allow BLE001 -- fail closed: no read without a confirmed login
@@ -181,7 +181,7 @@ _YELLOW_BELOW = 0.5
 _RED_BELOW = 0.2
 
 # Words and limit lines come from ``plan_usage.*`` in locales/ (``usage_chip_label``, ``basis_line``,
-# ``_t``); the `hermes model` setup picker passes ``lang="en"`` (its own text is English, as on main).
+# ``_t``); the `blackex model` setup picker passes ``lang="en"`` (its own text is English, as on main).
 # The multiplier sign the chips use (a real multiplication sign, not the letter x).
 MULTIPLIER_SIGN = "\u00d7"
 # Window pickers split the list here; messaging pickers just order recommended first.
@@ -190,7 +190,7 @@ SECTION_OTHER = "Other models"
 
 _BP_FULL = 10_000
 
-# The server's allowance ids Hermes has its own words for (agent/usage_gauges.py); any other id
+# The server's allowance ids Blackex has its own words for (agent/usage_gauges.py); any other id
 # renders with the server's label.
 GAUGE_TODAY = "day"
 GAUGE_WEEK = "week"
@@ -304,7 +304,7 @@ class PickerUsage:
         plan is paused."""
         if self.paused_reason:
             return "included usage paused"
-        # Only the `hermes model` setup picker shows this, and its own text is English.
+        # Only the `blackex model` setup picker shows this, and its own text is English.
         return self.limit_line(lang="en") or "every model below is included"
 
     def gauges_for_model(self, model_id: str) -> tuple[UsageGauge, ...]:
@@ -388,7 +388,7 @@ def usage_free_models(model_ids: list[str], pricing: Optional[dict[str, dict[str
 
 def is_subscription_billed_row(pricing_row: Any) -> bool:
     """The gateway bills this catalog row to a subscription the account holds (``billing_mode: subscription``)."""
-    from hermes_cli.models import _is_subscription_billed
+    from blackex_cli.models import _is_subscription_billed
     return _is_subscription_billed(pricing_row)
 
 
@@ -440,7 +440,7 @@ def usage_chip_label(model_id: str, pricing: Optional[dict[str, dict[str, Any]]]
 def usage_basis() -> Optional[dict[str, str]]:
     """``{"model_id", "name"}``: the base model the gateway priced this caller's Nous catalog against (sent
     beside ``data``, never on a row), or None. Cache-only."""
-    from hermes_cli.models_pricing import nous_usage_basis
+    from blackex_cli.models_pricing import nous_usage_basis
     return nous_usage_basis()
 
 
@@ -458,7 +458,7 @@ def basis_line(model_ids: list[str], pricing: Optional[dict[str, dict[str, Any]]
 def is_free_model(pricing_row: Optional[dict[str, Any]]) -> bool:
     """True when the catalog lists the model at $0 in and $0 out (``:free`` / natively free). A row
     with no pricing is NOT free — unknown price is not a promise."""
-    from hermes_cli.models_pricing import _price_float
+    from blackex_cli.models_pricing import _price_float
     if not pricing_row:
         return False
     inp = _price_float(pricing_row.get("prompt"), positive=False)
@@ -578,7 +578,7 @@ def nous_picker_usage(*, warm: bool = False, any_age: bool = False) -> Optional[
     on a cold start. ``any_age`` reads the last snapshot past the 60s TTL (plan-shape callers only:
     its percents may be stale). Never raises."""
     try:
-        from hermes_cli.nous_account import cached_nous_portal_account_info, get_nous_portal_account_info
+        from blackex_cli.nous_account import cached_nous_portal_account_info, get_nous_portal_account_info
         if warm and cached_nous_portal_account_info() is None:
             # A known window plan needs a real fetch: the JWT snapshot carries no gauges and never fills the cache.
             from agent.credits_tracker import _window_seed_fields
@@ -635,7 +635,7 @@ def plan_gauge_lines(usage: PickerUsage) -> list[str]:
     stays readable at a normal terminal width."""
     from agent.usage_gauges import paused_for_payment
     paused = (" (paused: renewal unpaid)" if paused_for_payment(usage.paused_reason) else " (paused)") if usage.paused_reason else ""
-    head = (usage.plan or "Hermes plan") + paused
+    head = (usage.plan or "Blackex plan") + paused
     label_w = max((len(_gauge_name(g)) for g in usage.gauges), default=4)
     return [head, *(
         f"{_gauge_name(g):<{label_w}}  {g.bar}  {g.percent_used + ' used':<9}  {format_resets_in(g.resets_at_ms)}"

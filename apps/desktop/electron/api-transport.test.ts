@@ -1,5 +1,5 @@
 /**
- * Unit + live-transport tests for the Electron main process's Hermes REST
+ * Unit + live-transport tests for the Electron main process's Blackex REST
  * retry policy (#92976 / PR #92977 salvage).
  *
  * The live tests run REAL node http servers that misbehave the way the
@@ -453,7 +453,7 @@ describe('htmlResponseError', () => {
     for (const [url, location] of [
       ['http://gateway.example.com/api/profiles', 'https://gateway.example.com/api/profiles'],
       ['https://gateway.example.com/api/profiles', '/api/profiles/'],
-      ['https://gateway.example.com/hermes/api/health', 'https://gateway.example.com/hermes/api/health/']
+      ['https://gateway.example.com/blackex/api/health', 'https://gateway.example.com/blackex/api/health/']
     ]) {
       const message = htmlResponseError(url, 301, location).message
 
@@ -493,7 +493,7 @@ describe('withRequestDeadline', () => {
       await vi.advanceTimersByTimeAsync(1)
 
       expect(destroyed).toHaveLength(1)
-      expect(destroyed[0].message).toBe('Timed out connecting to Hermes backend after 250ms')
+      expect(destroyed[0].message).toBe('Timed out connecting to Blackex backend after 250ms')
       expect(reject).toHaveBeenCalledTimes(1)
       expect(reject).toHaveBeenCalledWith(destroyed[0])
       // Fired timer is gone, and the loser (a destroyed request's 'error'
@@ -557,7 +557,7 @@ describe('withRequestDeadline', () => {
       })
 
     try {
-      await expect(queued()).rejects.toThrow('Timed out connecting to Hermes backend after 100ms')
+      await expect(queued()).rejects.toThrow('Timed out connecting to Blackex backend after 100ms')
       // The deadline dropped the queued request, not the stalled one.
       expect(hung.destroyed).toBe(false)
     } finally {
@@ -776,7 +776,7 @@ describe('ConditionalJsonCache and conditional headers', () => {
 
     const doGet = (): Promise<{ status: number; value: JsonCacheValue }> =>
       new Promise((resolve, reject) => {
-        const headers: Record<string, string> = { 'X-Hermes-Session-Token': 'secret' }
+        const headers: Record<string, string> = { 'X-Blackex-Session-Token': 'secret' }
         const conditional = prepareConditionalHeaders('GET', url, headers, ['json'], { cache })
         const req = http.request(new URL(url), { headers, method: 'GET' }, res => {
           wireJsonHttpResponse(res, {

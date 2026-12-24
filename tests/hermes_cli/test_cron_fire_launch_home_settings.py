@@ -20,8 +20,8 @@ import pytest
 
 from starlette.requests import Request
 
-import hermes_cli.web_server_cron as _web_server_cron
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+import blackex_cli.web_server_cron as _web_server_cron
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
 AUD = "agent:inst-dashboard"
 ISS = "https://portal.example.test"
@@ -56,7 +56,7 @@ def _mint(priv: str) -> str:
 @pytest.fixture
 def homes(rsa_keys):
     _, pub = rsa_keys
-    root = Path(os.environ["HERMES_HOME"])
+    root = Path(os.environ["BLACKEX_HOME"])
     root.mkdir(parents=True, exist_ok=True)
     (root / "config.yaml").write_text(json.dumps({
         "cron": {"provider": "chronos", "chronos": {
@@ -83,7 +83,7 @@ def _request(token: str, body: dict) -> Request:
 
 
 def test_dashboard_webhook_verifies_with_launch_home_under_profile_scope(homes, rsa_keys, monkeypatch):
-    from hermes_cli.web_routers.cron import cron_fire_webhook
+    from blackex_cli.web_routers.cron import cron_fire_webhook
 
     priv, _ = rsa_keys
     _root, worker = homes
@@ -98,11 +98,11 @@ def test_dashboard_webhook_verifies_with_launch_home_under_profile_scope(homes, 
 
     async def run():
         # The request runs inside the worker profile's scope (the job's profile).
-        token = set_hermes_home_override(str(worker))
+        token = set_blackex_home_override(str(worker))
         try:
             return await cron_fire_webhook(_request(_mint(priv), {"job_id": "job-worker"}))
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
     resp = asyncio.run(run())
     assert resp.status_code == 202, resp.body

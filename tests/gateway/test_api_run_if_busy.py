@@ -28,7 +28,7 @@ class Agent(InterruptControlMixin):
 
 async def _busy_session(tmp_path, monkeypatch):
     """A gateway whose first run on ``api-session`` holds the turn until ``release`` is set."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     store = SessionStore(tmp_path / "sessions", GatewayConfig())
     db = storage_handle(tmp_path)
     agent, adopted, release = Agent(), asyncio.Event(), threading.Event()

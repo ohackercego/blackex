@@ -4,7 +4,7 @@ Real wire everywhere we own the code: real stdio MCP children (``mcp`` SDK serve
 ``mcp/fixtures/ns1212_conformance_server.py``), real streamable-HTTP MCP servers and a real OAuth 2.1
 authorization server on loopback (``tests.tools.mcp.fixtures``), the real ``manage_connections``
 tool (card path and registry dispatch), the real connection-operation state machine, real
-``config.yaml`` / ``.env`` writes in the conftest-isolated ``HERMES_HOME``, the real Tool Search
+``config.yaml`` / ``.env`` writes in the conftest-isolated ``BLACKEX_HOME``, the real Tool Search
 bridge (``tools.calls.handle_function_call`` for ``tool_search`` / ``tool_describe`` / ``tool_call``),
 and for Scenarios 9 and 11 a real ``AIAgent`` conversation against the recording fake LLM provider.
 Only the human is simulated: card answers, approval-button taps and the browser leg of OAuth.
@@ -27,8 +27,8 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from hermes_cli.config import load_config, save_config
-from hermes_constants import get_hermes_home
+from blackex_cli.config import load_config, save_config
+from blackex_constants import get_blackex_home
 from tests.tools.mcp.fixtures import RunningFakeHttpMcpServer, RunningFakeOAuthServer, reset_mcp_state
 from tests.waiting import wait_until
 from tools.connectors import live
@@ -65,7 +65,7 @@ def _stdio_target(name: str, *, tools: int = 0, env: Optional[dict[str, str]] = 
 
 
 def _env_path() -> Path:
-    return Path(get_hermes_home()) / ".env"
+    return Path(get_blackex_home()) / ".env"
 
 
 def _env_text() -> str:
@@ -75,13 +75,13 @@ def _env_text() -> str:
 
 def _servers() -> dict[str, Any]:
     """``mcp_servers`` as written on disk (``load_config`` would expand ``${VAR}`` placeholders)."""
-    import hermes_yaml
+    import blackex_yaml
 
-    return (hermes_yaml.safe_load(_config_text() or "{}") or {}).get("mcp_servers") or {}
+    return (blackex_yaml.safe_load(_config_text() or "{}") or {}).get("mcp_servers") or {}
 
 
 def _config_text() -> str:
-    p = Path(get_hermes_home()) / "config.yaml"
+    p = Path(get_blackex_home()) / "config.yaml"
     return p.read_text(encoding="utf-8") if p.exists() else ""
 
 
@@ -385,7 +385,7 @@ def _browser(url: str) -> httpx.Response:
 
 
 def test_s6_remote_oauth_dcr_pkce_connect_cancel_rollback_and_401_needs_auth():
-    from tools.mcp.auth import HermesTokenStorage
+    from tools.mcp.auth import BlackexTokenStorage
     import asyncio
 
     with RunningFakeHttpMcpServer() as mcp_srv, RunningFakeOAuthServer() as oauth_srv:
@@ -420,7 +420,7 @@ def test_s6_remote_oauth_dcr_pkce_connect_cancel_rollback_and_401_needs_auth():
         assert "connect_url" not in row, "the authorization URL leaked into the model result"
         assert oauth_srv.config.access_token not in raw
         assert _servers()["s6oauth"].get("auth") == "oauth"
-        stored = asyncio.run(HermesTokenStorage("s6oauth").get_tokens())
+        stored = asyncio.run(BlackexTokenStorage("s6oauth").get_tokens())
         assert stored is not None and stored.access_token == oauth_srv.config.access_token
 
         rt = _bridge_round_trip(_mcp_name("s6oauth", "read_item"), "read item", {"item_id": "oauth-ok"})
@@ -445,7 +445,7 @@ def test_s6_remote_oauth_dcr_pkce_connect_cancel_rollback_and_401_needs_auth():
         wait_until(lambda: not any(t.name == "mcp-oauth-s6cancel" for t in threading.enumerate()), timeout=30,
                    what="the canceled attempt's OAuth worker exited")
         assert "s6cancel" not in _servers(), "a canceled OAuth install was committed"
-        assert asyncio.run(HermesTokenStorage("s6cancel").get_tokens()) is None, "canceled attempt kept its tokens"
+        assert asyncio.run(BlackexTokenStorage("s6cancel").get_tokens()) is None, "canceled attempt kept its tokens"
         assert late.status_code in (200, 400), late.status_code
 
         # the grant is revoked server side: 401 parks the server as needs_auth -> next_action authorize
@@ -531,7 +531,7 @@ def test_s7_mcp_remote_lookalikes_are_not_refused():
 
 
 def _write_portable_plugin(dirname: str, server: str) -> Path:
-    root = Path(get_hermes_home()) / "plugins" / dirname
+    root = Path(get_blackex_home()) / "plugins" / dirname
     root.mkdir(parents=True, exist_ok=True)
     (root / "plugin.json").write_text(json.dumps({
         "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": dirname, "version": "1.0.0"}))
@@ -545,7 +545,7 @@ def _write_portable_plugin(dirname: str, server: str) -> Path:
 
 
 def test_s8_hosted_plugin_and_missing_mcp_flag_targets_stay_isolated():
-    from hermes_cli.plugins import discover_plugins, get_plugin_manager
+    from blackex_cli.plugins import discover_plugins, get_plugin_manager
 
     cfg = load_config()
     cfg.setdefault("nous", {})["guest"] = False
@@ -728,9 +728,9 @@ def test_s10_messaging_blocking_approval_is_yolo_immune_secret_refused_and_cron_
     from approval import gate
 
     key = "agent:main:telegram:dm:ns1212"
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
-    monkeypatch.setenv("HERMES_SESSION_KEY", key)
-    monkeypatch.delenv("HERMES_CRON_SESSION", raising=False)
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("BLACKEX_SESSION_KEY", key)
+    monkeypatch.delenv("BLACKEX_CRON_SESSION", raising=False)
     cfg = load_config()
     cfg.setdefault("approvals", {})["mode"] = "off"
     save_config(cfg)
@@ -772,7 +772,7 @@ def test_s10_messaging_blocking_approval_is_yolo_immune_secret_refused_and_cron_
         assert len(asks) == before, "a secret-needing install asked for approval in chat"
         assert "s10key" not in _servers() and "NS_API_KEY" not in _env_text()
 
-        monkeypatch.setenv("HERMES_CRON_SESSION", "1")
+        monkeypatch.setenv("BLACKEX_CRON_SESSION", "1")
         cfg_before = _config_text()
         for action, tgt in (("install", _stdio_target("s10cron")), ("disable", {"name": "s10msg", "mcp": True}),
                             ("remove", {"name": "s10msg", "mcp": True}), ("enable", {"name": "s10msg", "mcp": True})):
@@ -794,7 +794,7 @@ def test_s10_messaging_blocking_approval_is_yolo_immune_secret_refused_and_cron_
 
 def _seed_server(name: str, cfg: dict[str, Any], env: dict[str, str]) -> None:
     """A server as a user configured it by hand: ``${VAR}`` refs in config.yaml, values in .env."""
-    from hermes_cli.config import save_env_value
+    from blackex_cli.config import save_env_value
 
     for key, value in env.items():
         save_env_value(key, value, env_path=_env_path())
@@ -819,8 +819,8 @@ class _ConfigWriteSpy:
         self.writes: list[str] = []
 
     def __enter__(self):
-        from hermes_cli import config as cfg_mod
-        from hermes_cli import mcp_config
+        from blackex_cli import config as cfg_mod
+        from blackex_cli import mcp_config
         from tools.connectors import mcp_ops
 
         real_save_config, real_save_server = cfg_mod.save_config, mcp_config._save_mcp_server
@@ -873,7 +873,7 @@ def test_s12_stdio_api_key_rotation_via_authorize_keeps_args_env_and_reconnects(
     assert [(f["name"], f["secret"], f["required"]) for f in req["required_env"]] == [("NS_API_KEY", True, True)], req
     assert str(SERVER_SCRIPT) in json.dumps(req["launch"]), req["launch"]
     # the Classic CLI card opens that request on its masked form, not on an OAuth wait
-    from hermes_cli.cli_modal_mixin import CLIModalMixin
+    from blackex_cli.cli_modal_mixin import CLIModalMixin
 
     assert req["action"] == "authorize" and CLIModalMixin._connection_opening_phase(req) == "form", req
     assert CLIModalMixin._connection_opening_phase({**req, "required_env": []}) == "waiting"
@@ -978,7 +978,7 @@ def test_s12_rotation_fields_cover_cursor_env_refs_and_url_but_not_context_or_pr
     from tools.connectors.targets import env_var_refs
 
     assert env_var_refs(["${env:S12C_TOKEN}", "${ env:S12C_TOKEN }", "${workspaceFolder}/x", "${userHome}",
-                         "${workspaceFolderBasename}", "${HOME}", "${PATH}", "${LD_PRELOAD}", "${HERMES_HOME}",
+                         "${workspaceFolderBasename}", "${HOME}", "${PATH}", "${LD_PRELOAD}", "${BLACKEX_HOME}",
                          "${S12C_OTHER}"]) == ["S12C_TOKEN", "S12C_OTHER"]
 
     cfg = {"url": "https://mcp.example.test/mcp?tenant=${S12C_TENANT}",

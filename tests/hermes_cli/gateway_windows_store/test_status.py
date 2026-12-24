@@ -1,8 +1,8 @@
-"""``hermes gateway status`` never calls a Store install's auto-start healthy when it cannot start (#154335)."""
+"""``blackex gateway status`` never calls a Store install's auto-start healthy when it cannot start (#154335)."""
 import pytest
 
-from hermes_cli import gateway_windows, gateway_windows_legacy, gateway_windows_store
-from tests.hermes_cli.gateway_windows_store.packaged import PER_PACKAGE, SHARED
+from blackex_cli import gateway_windows, gateway_windows_legacy, gateway_windows_store
+from tests.blackex_cli.gateway_windows_store.packaged import PER_PACKAGE, SHARED
 
 pytestmark = pytest.mark.platforms("any")
 
@@ -37,7 +37,7 @@ def test_status_does_not_call_a_blocked_or_alias_less_auto_start_healthy(broken,
 
 def test_status_judges_the_program_the_installed_launcher_runs(store, monkeypatch, capsys, tmp_path):
     """Alias off, but the launcher in the shared home is a script install's working one: no problem."""
-    from tests.hermes_cli.gateway_windows_store.test_repair import _script_install
+    from tests.blackex_cli.gateway_windows_store.test_repair import _script_install
 
     name, _vbs, _python = _script_install(store, monkeypatch, tmp_path)
     monkeypatch.setattr(gateway_windows, "get_task_name", lambda: name)
@@ -52,6 +52,6 @@ def test_status_names_the_alias_when_only_the_shared_one_is_there(broken, monkey
     broken.present.discard(PER_PACKAGE)
     broken.present.add(SHARED)
 
-    assert "App execution aliases > Hermes (hermes-canary.exe)" in gateway_windows_store.autostart_problem()
+    assert "App execution aliases > Blackex (blackex-canary.exe)" in gateway_windows_store.autostart_problem()
     broken.present.add(PER_PACKAGE)
     assert gateway_windows_store.autostart_problem() is None

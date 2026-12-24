@@ -12,16 +12,16 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from hermes_cli import main, plugins
-from hermes_cli.plugin_sdk.cli_input import MAX_READ_BYTES, read_input
-from hermes_sdk import CliArgument
+from blackex_cli import main, plugins
+from blackex_cli.plugin_sdk.cli_input import MAX_READ_BYTES, read_input
+from blackex_sdk import CliArgument
 
 
 @pytest.fixture(params=["in_process", "host"])
 def activate(tmp_path, monkeypatch, request):
     (tmp_path / "empty").mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(tmp_path / "empty"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(tmp_path / "empty"))
 
     def load(**sources: str):
         (tmp_path / "config.yaml").write_text(
@@ -42,14 +42,14 @@ def activate(tmp_path, monkeypatch, request):
 
 def _commands(**commands: tuple[str, ...]) -> str:
     """A plugin whose commands print their own name; each keyword maps a command to its aliases."""
-    return "from hermes_sdk import Plugin\nplugin = Plugin()\n" + "".join(
+    return "from blackex_sdk import Plugin\nplugin = Plugin()\n" + "".join(
         f"@plugin.cli_command({name!r}, aliases={aliases!r})\ndef {name}(ctx, args): return ctx.plugin_id + ' {name}'\n"
         for name, aliases in commands.items())
 
 
 def _run(capsys, monkeypatch, *argv: str) -> str:
-    """Run ``hermes *argv`` through the parser the real command line builds."""
-    monkeypatch.setattr(sys, "argv", ["hermes", *argv])
+    """Run ``blackex *argv`` through the parser the real command line builds."""
+    monkeypatch.setattr(sys, "argv", ["blackex", *argv])
     parser, _ = main._build_cli_parser()
     parsed = parser.parse_args(argv)
     capsys.readouterr()
@@ -59,10 +59,10 @@ def _run(capsys, monkeypatch, *argv: str) -> str:
 
 # ``logs`` registers after plugin commands and ``status`` before them; ``pm`` never reaches the parser.
 @pytest.mark.parametrize("taken", ["logs", "status", "chat", "help", "gui", "pm"])
-def test_an_alias_never_takes_a_hermes_command(activate, monkeypatch, capsys, caplog, taken):
+def test_an_alias_never_takes_a_blackex_command(activate, monkeypatch, capsys, caplog, taken):
     manager = activate(desk=_commands(desk=(taken, "dsk"), extra=()))
     assert set(manager._cli_commands) == {"desk", "dsk", "extra"}
-    assert f"skipped alias {taken} of hermes desk; the name belongs to Hermes" in caplog.text
+    assert f"skipped alias {taken} of blackex desk; the name belongs to Blackex" in caplog.text
     assert _run(capsys, monkeypatch, "desk") == _run(capsys, monkeypatch, "dsk") == "desk desk"
     assert _run(capsys, monkeypatch, "extra") == "desk extra"
 
@@ -83,7 +83,7 @@ def test_the_first_of_two_equal_aliases_stays(activate, monkeypatch, capsys, cap
     activate(aa=_commands(desk=("d",)), zz=_commands(door=("d",)))
     assert _run(capsys, monkeypatch, "d") == "aa desk"
     assert _run(capsys, monkeypatch, "door") == "zz door"
-    assert "Plugin zz: skipped alias d of hermes door; the name belongs to plugin aa" in caplog.text
+    assert "Plugin zz: skipped alias d of blackex door; the name belongs to plugin aa" in caplog.text
 
 
 # ``made`` keeps the handles the test disposes, in the order the commands register.
@@ -106,10 +106,10 @@ def test_an_alias_never_takes_its_own_plugins_command(activate, monkeypatch, cap
     manager = activate(desk=_DIRECT)
     assert _run(capsys, monkeypatch, "taken") == "action taken"
     assert _run(capsys, monkeypatch, "d") == _run(capsys, monkeypatch, "desk") == "action desk"
-    assert "skipped alias taken of hermes desk; the name belongs to this plugin's command taken" in caplog.text
-    assert "skipped alias d of hermes door; the name belongs to this plugin's command desk" in caplog.text
+    assert "skipped alias taken of blackex desk; the name belongs to this plugin's command taken" in caplog.text
+    assert "skipped alias d of blackex door; the name belongs to this plugin's command desk" in caplog.text
     # Registering ``desk`` again replaced its alias, so that is no conflict.
-    assert "skipped alias d of hermes desk" not in caplog.text
+    assert "skipped alias d of blackex desk" not in caplog.text
     manager.unload("desk")
     assert not manager._cli_commands
 
@@ -128,8 +128,8 @@ def test_disposing_a_command_releases_its_aliases(activate, monkeypatch, capsys)
 
 
 @pytest.mark.parametrize("alias", ["-h", "-p", "-c", "-r", "--help", "--profile", "--continue", "--resume"])
-def test_an_option_alias_cannot_be_one_hermes_reads_first(alias):
-    with pytest.raises(ValueError, match=f"Hermes reads {alias} itself"):
+def test_an_option_alias_cannot_be_one_blackex_reads_first(alias):
+    with pytest.raises(ValueError, match=f"Blackex reads {alias} itself"):
         CliArgument("--account", aliases=(alias,))
 
 
@@ -159,7 +159,7 @@ def test_a_handler_gets_the_new_keywords_only_when_it_asks(activate, monkeypatch
 # Its own process: a real SIGINT, and a clean exit shows no thread still holds standard input.
 _WAITING = """
 import argparse, sys
-from hermes_cli.plugin_sdk import cli
+from blackex_cli.plugin_sdk import cli
 
 def handler(values, *, cli_read_input, cli_ask, **others):
     first = cli_ask('', '', False) if 'ask' in sys.argv else None
@@ -181,7 +181,7 @@ cli.run_action(argparse.Namespace(_plugin_arguments=(), _plugin_action=handler))
     (b"", (), "(None, '', None)"), (b"partial \xc3", (), "(None, '', None)"),
     (b"yes\nkept", ("ask",), "('yes', '', 'after\\n')")])
 def test_ctrl_c_ends_a_read_of_a_pipe_still_open(tmp_path, sent, argv, expected):
-    env = {**os.environ, "HERMES_HOME": str(tmp_path)}
+    env = {**os.environ, "BLACKEX_HOME": str(tmp_path)}
     with subprocess.Popen([sys.executable, "-c", _WAITING, *argv], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, env=env) as child:
         assert child.stdin and child.stdout and child.stderr
@@ -308,7 +308,7 @@ def test_the_calling_process_bounds_the_read_itself(monkeypatch, limit):
 
 def test_a_plugin_sees_the_bound_as_a_value_error(activate, monkeypatch, capsys):
     activate(desk="""
-from hermes_sdk import Plugin
+from blackex_sdk import Plugin
 plugin = Plugin()
 @plugin.cli_command('desk')
 def desk(ctx, args):

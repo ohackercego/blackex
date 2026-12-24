@@ -7,7 +7,7 @@ description: "The mechacut.studio contract for agents, as two portable skills: t
 maintainer: C.V.
 tier: community
 category: tools
-requires_hermes: ">=0.22.0"
+requires_blackex: ">=0.22.0"
 docs_url: https://github.com/mechacut/plugin#readme
 readme: true
 platforms: []

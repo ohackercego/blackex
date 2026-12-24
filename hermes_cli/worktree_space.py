@@ -1,4 +1,4 @@
-"""The free-space gate in front of every fresh Hermes worktree, and the ways past it.
+"""The free-space gate in front of every fresh Blackex worktree, and the ways past it.
 
 A new checkout is refused while the disk holding ``<repo>/.worktrees`` has less free than
 ``worktree_min_free_gb`` (the margin sessions and tools need to keep writing) plus twice the
@@ -49,7 +49,7 @@ class WorktreeSpaceShortfall:
 
 
 def _floor_bytes() -> int:
-    from hermes_cli.config import load_config_readonly
+    from blackex_cli.config import load_config_readonly
     raw = load_config_readonly().get("worktree_min_free_gb", _DEFAULT_MIN_FREE_GB)
     try:
         return int(float(raw) * _GB)
@@ -81,7 +81,7 @@ def _checkout_bytes(repo_root: str, ref: str) -> int:
     the disk being measured. With lazy fetch off git prints no size for it, so it counts at the
     mean size of the blobs that are here (``_UNKNOWN_BLOB_BYTES`` when none are). A git too old
     for ``--no-lazy-fetch`` (before 2.44) fails the call: 0, and the floor alone gates."""
-    from hermes_cli._subprocess_compat import workspace_git
+    from blackex_cli._subprocess_compat import workspace_git
     guarded = workspace_git(repo_root)
     if guarded is None:
         return 0
@@ -129,23 +129,23 @@ def _size(n: int) -> str:
 
 def shortfall_summary(s: WorktreeSpaceShortfall) -> str:
     """What happened, without any command: for every surface."""
-    checkout = (f"A new worktree of this repo needs about {_size(s.checkout_bytes)}, and Hermes keeps"
-                if s.checkout_bytes else "Hermes keeps")
+    checkout = (f"A new worktree of this repo needs about {_size(s.checkout_bytes)}, and Blackex keeps"
+                if s.checkout_bytes else "Blackex keeps")
     return (f"Not creating a worktree: {s.path} is on a disk with {_size(s.free_bytes)} free. {checkout} "
             f"{_size(s.floor_bytes)} free so sessions and tools can still write.")
 
 
-def shortfall_message(s: WorktreeSpaceShortfall, *, anyway: str = "run hermes without -w") -> str:
+def shortfall_message(s: WorktreeSpaceShortfall, *, anyway: str = "run blackex without -w") -> str:
     """The refusal a terminal prints: ``shortfall_summary`` plus the ways past it. *anyway* is the
     surface's own way to go ahead without the margin."""
-    from hermes_constants import profile_cli_selector
+    from blackex_constants import profile_cli_selector
     sel = profile_cli_selector()
     return "\n".join([
         shortfall_summary(s),
         "To get past this:",
-        f"  - free space: hermes {sel}worktree prune --emergency  (deletes dependency folders and idle worktrees"
-        " Hermes made; no work is lost)",
-        f"  - lower or turn off the margin: hermes {sel}config set worktree_min_free_gb 0",
+        f"  - free space: blackex {sel}worktree prune --emergency  (deletes dependency folders and idle worktrees"
+        " Blackex made; no work is lost)",
+        f"  - lower or turn off the margin: blackex {sel}config set worktree_min_free_gb 0",
         f"  - or {anyway}",
     ])
 
@@ -158,18 +158,18 @@ def _wrapped(text: str) -> str:
 
 
 def _free_space_now(repo_root: str) -> None:
-    """The same reclaim as ``hermes worktree prune --emergency``, run in this process."""
-    from hermes_cli.worktree_cmd import cmd_worktree
+    """The same reclaim as ``blackex worktree prune --emergency``, run in this process."""
+    from blackex_cli.worktree_cmd import cmd_worktree
     cmd_worktree(argparse.Namespace(repo=repo_root, emergency=True, dry_run=False))
 
 
-_CHOICES = ["Free space now (hermes worktree prune --emergency)",
+_CHOICES = ["Free space now (blackex worktree prune --emergency)",
             "Create the worktree anyway (this time only)",
             "Cancel"]
 _FREE, _ANYWAY, _CANCEL = range(3)
 
 
-def resolve_shortfall(repo_root: str, ref: str = "HEAD", *, anyway: str = "run hermes without -w") -> bool:
+def resolve_shortfall(repo_root: str, ref: str = "HEAD", *, anyway: str = "run blackex without -w") -> bool:
     """True when a fresh worktree of *repo_root* checking out *ref* may be created. On a terminal
     a shortfall is put to the user (free space and re-measure / create anyway / cancel, the
     default, also on Esc and Ctrl-C); otherwise it is printed to stderr, with *anyway* as the
@@ -182,7 +182,7 @@ def resolve_shortfall(repo_root: str, ref: str = "HEAD", *, anyway: str = "run h
     if threading.current_thread() is not threading.main_thread() or not (sys.stdin.isatty() and sys.stdout.isatty()):
         print(shortfall_message(s, anyway=anyway), file=sys.stderr)
         return False
-    from hermes_cli.curses_ui import curses_radiolist
+    from blackex_cli.curses_ui import curses_radiolist
     while s is not None:
         print(f"\n{shortfall_message(s)}")
         choice = curses_radiolist("Not enough disk space for a new worktree", list(_CHOICES), _CANCEL,

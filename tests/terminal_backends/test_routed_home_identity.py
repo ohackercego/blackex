@@ -1,15 +1,15 @@
-"""Sibling launch-home check: _is_routed_home compares through the hermes_home_key cache.
+"""Sibling launch-home check: _is_routed_home compares through the blackex_home_key cache.
 
 terminal_backends.local._is_routed_home is named alongside profile_env.is_process_home by
-hermes_constants.pin_process_hermes_home as a launch-home identity check; both must share the
-one identity seam (hermes_constants.hermes_home_key), not a raw Path.resolve() round-trip per
+blackex_constants.pin_process_blackex_home as a launch-home identity check; both must share the
+one identity seam (blackex_constants.blackex_home_key), not a raw Path.resolve() round-trip per
 call (#145022)."""
 
 import pathlib
 
 import pytest
 
-from hermes_constants import reset_hermes_home_key_cache
+from blackex_constants import reset_blackex_home_key_cache
 from terminal_backends.local import _is_routed_home
 
 
@@ -29,8 +29,8 @@ def resolve_calls(monkeypatch):
 def _launch_home(tmp_path, monkeypatch):
     home = tmp_path / "launch"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    reset_hermes_home_key_cache()
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    reset_blackex_home_key_cache()
     return home
 
 

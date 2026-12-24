@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AgentOrb } from '@/components/ui/agent-orb'
 import { AgentOrbPicker } from '@/components/ui/agent-orb-picker'
-import { mirrorOrbAppearanceToPortal } from '@/plugins/hermes-bots/data'
+import { mirrorOrbAppearanceToPortal } from '@/plugins/blackex-bots/data'
 import {
   $portalAgentAvatars,
   $portalAgentPhotos,

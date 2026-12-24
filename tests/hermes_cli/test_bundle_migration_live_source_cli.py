@@ -12,9 +12,9 @@ import sys
 
 import pytest
 
-from hermes_cli.bundle_migration import migrate_from_source
+from blackex_cli.bundle_migration import migrate_from_source
 from tests.waiting import wait_until
-from tests.hermes_cli.bundle_migration_test_support import _fake_bundle_root, _init_source_repo, _seed_hermes_home
+from tests.blackex_cli.bundle_migration_test_support import _fake_bundle_root, _init_source_repo, _seed_blackex_home
 
 _SLEEPING_MAIN = "import time\n\ndef main():\n    time.sleep(120)\n\nif __name__ == '__main__':\n    main()\n"
 
@@ -39,28 +39,28 @@ def _start(argv: list[str], marker: str, *, program: str | None = None, **kwargs
     return proc
 
 
-def _published_launcher(source_root: Path, hermes_home: Path, command: str) -> subprocess.Popen:
-    """``hermes_cli._launchers.runtime_command``: python -I -c "<bootstrap: sys.path.insert(0, checkout)>" <cmd>."""
-    from hermes_cli._launchers import runtime_command
+def _published_launcher(source_root: Path, blackex_home: Path, command: str) -> subprocess.Popen:
+    """``blackex_cli._launchers.runtime_command``: python -I -c "<bootstrap: sys.path.insert(0, checkout)>" <cmd>."""
+    from blackex_cli._launchers import runtime_command
 
-    return _start(runtime_command(source_root, (command,), python=sys.executable, home=hermes_home),
-                  "hermes_bootstrap")
+    return _start(runtime_command(source_root, (command,), python=sys.executable, home=blackex_home),
+                  "blackex_bootstrap")
 
 
-def _native_launcher(source_root: Path, hermes_home: Path, command: str) -> subprocess.Popen:
-    """The checkout's published `hermes` launcher, minted by the real ``_launchers.mint_launcher``: on Windows
-    distlib's native hermes.exe, which waits on ``python -I hermes.exe <args>``; elsewhere a shell launcher."""
-    from hermes_cli._launchers import mint_launcher
+def _native_launcher(source_root: Path, blackex_home: Path, command: str) -> subprocess.Popen:
+    """The checkout's published `blackex` launcher, minted by the real ``_launchers.mint_launcher``: on Windows
+    distlib's native blackex.exe, which waits on ``python -I blackex.exe <args>``; elsewhere a shell launcher."""
+    from blackex_cli._launchers import mint_launcher
 
     bin_dir = source_root / "venv" / ("Scripts" if os.name == "nt" else "bin")
     bin_dir.mkdir(parents=True, exist_ok=True)
-    launcher = mint_launcher("hermes", source_root, bin_dir, Path(sys.executable), None)
+    launcher = mint_launcher("blackex", source_root, bin_dir, Path(sys.executable), None)
     assert launcher is not None
-    return _start([str(launcher), command], command, env={**os.environ, "HERMES_HOME": str(hermes_home)})
+    return _start([str(launcher), command], command, env={**os.environ, "BLACKEX_HOME": str(blackex_home)})
 
 
 def _leaf(proc: subprocess.Popen):
-    """The process that actually runs Hermes under its launchers (the one that writes its own record)."""
+    """The process that actually runs Blackex under its launchers (the one that writes its own record)."""
     import psutil
 
     def settled():
@@ -81,16 +81,16 @@ def _is_python(node) -> bool:
         return False
 
 
-def _record_as_the_old_install(proc: subprocess.Popen, source_root: Path, hermes_home: Path) -> int:
-    """The entry every `hermes dashboard` writes for itself after binding (web_server → register_self):
+def _record_as_the_old_install(proc: subprocess.Popen, source_root: Path, blackex_home: Path) -> int:
+    """The entry every `blackex dashboard` writes for itself after binding (web_server → register_self):
     this pid, its exact create time, its checkout's install id and its home. Returns the recorded pid."""
-    from hermes_constants import hermes_home_key
-    from hermes_cli import process_identity
+    from blackex_constants import blackex_home_key
+    from blackex_cli import process_identity
 
     pid = _leaf(proc).pid
     entry = process_identity._new_entry(pid, process_identity._process_create_time(pid), "dashboard",
                                         source_root, None, None)
-    entry.hermes_home = hermes_home_key(hermes_home)
+    entry.blackex_home = blackex_home_key(blackex_home)
     assert process_identity._append_entry(entry)
     return pid
 
@@ -105,40 +105,40 @@ def _kill(proc: subprocess.Popen) -> None:
     proc.wait(10)
 
 
-@pytest.mark.live_system_guard_bypass  # every "hermes" here is a sleeping stand-in under tmp_path
+@pytest.mark.live_system_guard_bypass  # every "blackex" here is a sleeping stand-in under tmp_path
 @pytest.mark.platforms("any")
 def test_the_switch_waits_for_the_old_update_and_stops_only_the_recorded_old_dashboard(tmp_path, monkeypatch):
     import psutil
 
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
-    (source_root / "hermes_bootstrap.py").write_text("", encoding="utf-8")
-    (source_root / "hermes_cli" / "main.py").write_text(_SLEEPING_MAIN, encoding="utf-8")
+    (source_root / "blackex_bootstrap.py").write_text("", encoding="utf-8")
+    (source_root / "blackex_cli" / "main.py").write_text(_SLEEPING_MAIN, encoding="utf-8")
     worker = tmp_path / "worker.py"
     worker.write_text("import time\ntime.sleep(120)\n", encoding="utf-8")
-    entry_point = str(source_root / "venv" / "bin" / "hermes")
+    entry_point = str(source_root / "venv" / "bin" / "blackex")
     bundle = _fake_bundle_root(tmp_path)
-    env = {**os.environ, "HERMES_HOME": str(hermes_home)}
-    dashboard = _native_launcher(source_root, hermes_home, "dashboard")
-    recorded = psutil.Process(_record_as_the_old_install(dashboard, source_root, hermes_home))
-    unrecorded = _published_launcher(source_root, hermes_home, "dashboard")  # no record: never signalled
+    env = {**os.environ, "BLACKEX_HOME": str(blackex_home)}
+    dashboard = _native_launcher(source_root, blackex_home, "dashboard")
+    recorded = psutil.Process(_record_as_the_old_install(dashboard, source_root, blackex_home))
+    unrecorded = _published_launcher(source_root, blackex_home, "dashboard")  # no record: never signalled
     sleep = "import sys, time\n"
-    bystanders = [  # nothing here is a recorded Hermes process, whatever its command line says
+    bystanders = [  # nothing here is a recorded Blackex process, whatever its command line says
         _start([sys.executable, str(worker), entry_point, "dashboard"], str(worker), env=env),
         _start([sys.executable, "-", entry_point, "dashboard"], entry_point, env=env, program=sleep + "time.sleep(120)\n"),
         _start([sys.executable, "-c", sleep + f"sys.path.insert(0, {str(source_root)!r})\ntime.sleep(120)\n"],
                "sys.path.insert", env=env),
     ]
-    lock = ("import sys, time\nfrom hermes_cli.update_lock import UpdateLock\n"
+    lock = ("import sys, time\nfrom blackex_cli.update_lock import UpdateLock\n"
             "lock = UpdateLock(install_root=sys.argv[1])\nassert lock.acquire_checkout(sys.argv[1])\n"
             "print('held', flush=True)\ntime.sleep(120)\n")
-    # The old install's `hermes update`, by its own record: it holds the checkout's updater lock.
+    # The old install's `blackex update`, by its own record: it holds the checkout's updater lock.
     update = subprocess.Popen([sys.executable, "-c", lock, str(source_root)], stdout=subprocess.PIPE, text=True,
                               cwd=Path(__file__).resolve().parents[2])
 
     def migrate():
-        return migrate_from_source(hermes_home=hermes_home, running_bundle_root=bundle, delete_checkout=False)
+        return migrate_from_source(blackex_home=blackex_home, running_bundle_root=bundle, delete_checkout=False)
 
     def alive(*procs) -> bool:
         return all(proc.poll() is None for proc in procs)
@@ -164,13 +164,13 @@ def test_the_switch_waits_for_the_old_update_and_stops_only_the_recorded_old_das
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("unopenable", ["git-dir-read-only", "lock-file-unreadable"])
 def test_a_lock_that_cannot_be_opened_is_reported_as_such_not_as_an_update(tmp_path, monkeypatch, unopenable):
-    from hermes_cli.bundle_migration import inspect_source_install
-    from hermes_cli.update_lock import UpdateLock, checkout_lock_path
+    from blackex_cli.bundle_migration import inspect_source_install
+    from blackex_cli.update_lock import UpdateLock, checkout_lock_path
 
     if os.geteuid() == 0:
         pytest.skip("root opens any file")
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
     bundle = _fake_bundle_root(tmp_path)
     if unopenable == "lock-file-unreadable":  # an earlier update left the lock file; now nobody can read it
@@ -182,8 +182,8 @@ def test_a_lock_that_cannot_be_opened_is_reported_as_such_not_as_an_update(tmp_p
         blocked, mode = source_root / ".git", 0o555
     blocked.chmod(mode)
     try:
-        report = inspect_source_install(hermes_home, running_bundle_root=bundle)
-        refused = migrate_from_source(hermes_home=hermes_home, running_bundle_root=bundle, delete_checkout=False)
+        report = inspect_source_install(blackex_home, running_bundle_root=bundle)
+        refused = migrate_from_source(blackex_home=blackex_home, running_bundle_root=bundle, delete_checkout=False)
     finally:
         blocked.chmod(0o755 if blocked.is_dir() else 0o644)
     assert report.running_update_pids == (), "an unopenable lock is not a running update (Desktop would wait forever)"

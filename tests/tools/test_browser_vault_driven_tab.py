@@ -134,7 +134,7 @@ def test_the_driven_tab_wins_across_every_saved_origin_of_the_item(supervisor):
 def test_harness_current_target_reads_the_daemons_attached_tab(owners, expected):
     """Both vault and teardown query the actual owner without allocating a tab."""
     from browser import session_lifecycle
-    from hermes_constants import socket_safe_tmpdir
+    from blackex_constants import socket_safe_tmpdir
     from tools import browser_use_cli as cli
     from tools.browser_harness_dirs import daemon_identity, harness_current_target, harness_owner
 

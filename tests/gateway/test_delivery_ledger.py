@@ -26,9 +26,9 @@ from tests.gateway.fixtures.storage_handles import close_storage_handles, storag
 
 @pytest.fixture(autouse=True)
 def _fresh_db(tmp_path, monkeypatch):
-    """Isolated state.db per test (autouse HERMES_HOME isolation already
-    redirects get_hermes_home; make the redirect explicit and per-test)."""
-    home = tmp_path / ".hermes"
+    """Isolated state.db per test (autouse BLACKEX_HOME isolation already
+    redirects get_blackex_home; make the redirect explicit and per-test)."""
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr(dl, "_scope", lambda: profile_scope(home=home))
     yield
@@ -406,7 +406,7 @@ class TestGatewayRedeliverySweep:
         from gateway.inbound_reply_context import reply_pointer
 
         # A standalone gateway may have a named launch home even for its primary adapter.
-        monkeypatch.setattr("hermes_cli.profiles.get_profile_dir", lambda _: tmp_path / "other")
+        monkeypatch.setattr("blackex_cli.profiles.get_profile_dir", lambda _: tmp_path / "other")
         report = "Cronjob Response: nightly\n(job_id: j1)\nReport text"
         _record(session_key="cron:slack:C1", content=report,
                 routing_metadata={"profile": routed} if routed else {})

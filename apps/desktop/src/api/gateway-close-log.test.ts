@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { HermesGateway } from './client'
+import { BlackexGateway } from './client'
 
 const READY = { jsonrpc: '2.0', method: 'event', params: { type: 'gateway.ready', payload: { heartbeat: false } } }
 
@@ -38,9 +38,9 @@ class FakeSocket extends EventTarget {
 function desktopWithLog(connectionId: string) {
   const lines: string[] = []
   vi.stubGlobal('WebSocket', FakeSocket)
-  vi.stubGlobal('window', { hermesDesktop: { logLine: (line: string) => lines.push(line) }, location: { search: '' } })
+  vi.stubGlobal('window', { blackexDesktop: { logLine: (line: string) => lines.push(line) }, location: { search: '' } })
 
-  const gateway = new HermesGateway({
+  const gateway = new BlackexGateway({
     dialTarget: () => ({ connectionId, launcher: undefined, mode: 'remote', profile: 'coder', sharedRemote: false }),
     role: 'secondary'
   })
@@ -100,7 +100,7 @@ test('a refused handshake is not logged as a renderer close, and a throwing log 
 
   // A log bridge that throws never keeps the socket open.
   FakeSocket.refuse = false
-  vi.stubGlobal('window', { hermesDesktop: { logLine: () => { throw new Error('bridge gone') } }, location: { search: '' } })
+  vi.stubGlobal('window', { blackexDesktop: { logLine: () => { throw new Error('bridge gone') } }, location: { search: '' } })
 
   await gateway.connect('ws://127.0.0.1:9/api/ws?token=x')
   const socket = (gateway as unknown as { socket: FakeSocket | null }).socket

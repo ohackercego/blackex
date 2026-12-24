@@ -10,7 +10,7 @@ False on any error, so a broken read would otherwise kill the feature silently.
 The agent is a named custom provider (`providers.<name>` resolves at runtime to
 `provider == "custom"`): the flag must take effect there too, not key on the name.
 
-Uses a temp HERMES_HOME + real `load_config_readonly` (the config cache is
+Uses a temp BLACKEX_HOME + real `load_config_readonly` (the config cache is
 path-keyed, so this is hermetic) — no live server, no hand-set flag.
 """
 
@@ -21,8 +21,8 @@ from run_agent import AIAgent
 
 
 def _write_home(tmp_path, monkeypatch, reasoning_echo: bool):
-    """Point HERMES_HOME at a temp profile declaring a named custom provider."""
-    home = tmp_path / "hermes"
+    """Point BLACKEX_HOME at a temp profile declaring a named custom provider."""
+    home = tmp_path / "blackex"
     home.mkdir()
     lines = [
         "model:",
@@ -38,10 +38,10 @@ def _write_home(tmp_path, monkeypatch, reasoning_echo: bool):
         "    key_env: LLAMACPP_KEY",
     ]
     (home / "config.yaml").write_text("\n".join(lines) + "\n")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     # Drop any path-keyed config cache from a prior test.
     try:
-        from hermes_cli import config as _cfg
+        from blackex_cli import config as _cfg
         for name in ("_CONFIG_CACHE", "_config_cache"):
             if hasattr(_cfg, name):
                 getattr(_cfg, name).clear()

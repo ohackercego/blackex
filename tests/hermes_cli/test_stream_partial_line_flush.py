@@ -22,10 +22,10 @@ def _strip_ansi(s: str) -> str:
 
 @pytest.fixture
 def cli_stub(monkeypatch):
-    from cli import HermesCLI
+    from cli import BlackexCLI
     import cli as climod
 
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.show_reasoning = False
     cli.final_response_markdown = "raw"
     cli.show_timestamps = False
@@ -108,13 +108,13 @@ class TestLogicalLineStreaming:
         import queue
         import threading
         import time
-        from cli import HermesCLI
+        from cli import BlackexCLI
 
         class NoPollQueue(queue.Queue):  # only a put can wake the monitor before 5 s
             def get(self, block=True, timeout=None):
                 return super().get(block, 5.0)
 
-        cli = HermesCLI.__new__(HermesCLI)
+        cli = BlackexCLI.__new__(BlackexCLI)
         cli._interrupt_queue, cli._pending_input = NoPollQueue(), queue.Queue()
         cli.agent, cli._voice_mode, cli._clarify_state, cli._clarify_freetext = None, False, None, None
         cli._invalidate = lambda *a, **kw: None

@@ -2,7 +2,7 @@
 
 A gateway or managed session worker that booted on v0.23.6 caches ``tools.toolsets`` during turn
 warm-up, before ``is_parked_mcp_tool_selected`` existed, and first imports ``tools.calls`` from the
-updated checkout on its next tool call after ``hermes update``. One that booted on v1.0.8 likewise
+updated checkout on its next tool call after ``blackex update``. One that booted on v1.0.8 likewise
 holds that release's ``session_rules.recovery``, connector, middleware, delegation, MoA, computer-use and MCP modules.
 """
 
@@ -71,7 +71,7 @@ def test_v108_worker_runs_a_tool_call_after_the_update(monkeypatch):
 def test_v108_worker_revives_a_parked_mcp_tool_called_through_the_bridge(monkeypatch):
     """A parked MCP tool keeps its ``tool_call`` wrapper: reviving it must not load connector dispatch, nor need
     the middleware entry point v1.0.8 lacks."""
-    from hermes_cli import middleware
+    from blackex_cli import middleware
     from tools import calls
     from tools.mcp import manager
     from tools.registry import registry

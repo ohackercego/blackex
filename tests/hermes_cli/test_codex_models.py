@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from hermes_cli.codex_models import (
+from blackex_cli.codex_models import (
     _FORWARD_COMPAT_TEMPLATE_MODELS,
     DEFAULT_CODEX_MODELS,
     get_codex_model_ids,
@@ -24,7 +24,7 @@ def test_prefixed_codex_hint_does_not_set_offline_default(monkeypatch, tmp_path,
 
 @pytest.mark.parametrize("model", ["gpt-6.2-sol", "openai/gpt-6.2-astra"])
 def test_saved_gpt62_is_not_injected_into_codex_picker(model):
-    from hermes_cli.model_switch_providers import _finalize_picker_rows
+    from blackex_cli.model_switch_providers import _finalize_picker_rows
 
     for provider in ("openai-codex", "openai-api"):
         rows = [{"slug": provider, "is_current": True, "total_models": 1, "models": ["gpt-6-sol"]}]
@@ -62,7 +62,7 @@ def test_codex_catalog_never_offers_chatgpt_rejected_pro_slugs(monkeypatch, tmp_
     # synthesis rule; none of what it adds may be -pro.
     templates = list(dict.fromkeys(t for _, ts in _FORWARD_COMPAT_TEMPLATE_MODELS for t in ts))
     monkeypatch.setattr(
-        "hermes_cli.codex_models._fetch_models_from_api", lambda access_token, **_kw: templates
+        "blackex_cli.codex_models._fetch_models_from_api", lambda access_token, **_kw: templates
     )
     live = get_codex_model_ids(access_token="codex-access-token")
     assert {synthetic for synthetic, _ in _FORWARD_COMPAT_TEMPLATE_MODELS} <= set(live)
@@ -92,8 +92,8 @@ def test_retired_chatgpt_codex_slugs_are_never_offered(monkeypatch, tmp_path):
     Codex (the backend 400s them). Neither the curated list, a stale ~/.codex config/cache written
     before the cutoff, nor forward-compat synthesis over a live catalog may offer one, while a live
     catalog that still lists one stays authoritative."""
-    from hermes_cli.codex_models import _finalize_codex_models
-    from hermes_cli.models_catalog_static import _PROVIDER_MODELS
+    from blackex_cli.codex_models import _finalize_codex_models
+    from blackex_cli.models_catalog_static import _PROVIDER_MODELS
 
     retired = {"gpt-5.5", "gpt-5.4", "gpt-5.4-mini", "gpt-5.3-codex-spark"}
     (tmp_path / "config.toml").write_text('model = "gpt-5.5"\n', encoding="utf-8")
@@ -112,7 +112,7 @@ def test_retired_chatgpt_codex_slugs_are_never_offered(monkeypatch, tmp_path):
     assert retired.isdisjoint(live[1:])  # ...never synthesizes further retired rows
 
     # A saved retired model is not injected back into the shared /model picker row.
-    from hermes_cli.model_switch_providers import _finalize_picker_rows
+    from blackex_cli.model_switch_providers import _finalize_picker_rows
     rows = [{"slug": "openai-codex", "is_current": True, "total_models": 1, "models": ["gpt-6-sol"]}]
     assert _finalize_picker_rows(rows, {}, "gpt-5.5")[0]["models"] == ["gpt-6-sol"]
 
@@ -121,7 +121,7 @@ def test_picker_synthesizes_900k_for_the_current_codex_lineup():
     """The 6.1 and 6.2 tiers publish an 872K ``max_context_window`` on the Codex
     catalog and accepted 860K input live, so each base gets its ``-900k`` row;
     leaving one out capped it at its advertised 272K/500K with no opt-in."""
-    from hermes_cli.codex_models import _finalize_codex_models
+    from blackex_cli.codex_models import _finalize_codex_models
 
     lineup = ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol", "gpt-6.1-terra"]
     out = _finalize_codex_models(lineup)
@@ -136,7 +136,7 @@ def test_picker_never_synthesizes_900k_for_pro_or_unknown_slugs():
     ``-pro`` slugs are not routable on Codex OAuth (backend 400s them) and
     unknown future descendants were never probed — neither may gain a
     synthetic ``-900k`` entry (#92797 review)."""
-    from hermes_cli.codex_models import _finalize_codex_models
+    from blackex_cli.codex_models import _finalize_codex_models
 
     out = _finalize_codex_models(["gpt-5.6-sol-pro", "gpt-5.6-nova"])
     assert "gpt-5.6-sol-pro-900k" not in out
@@ -144,7 +144,7 @@ def test_picker_never_synthesizes_900k_for_pro_or_unknown_slugs():
 
 
 def test_catalog_identity_stays_stable_for_rotation_but_changes_with_route(monkeypatch):
-    from hermes_cli import auth, codex_models
+    from blackex_cli import auth, codex_models
     import agent.credential_pool as pool
 
     credentials = {"api_key": "first-token", "base_url": "https://first.example/codex/"}
@@ -175,7 +175,7 @@ def test_fetch_from_api_keeps_supported_in_api_false_models(monkeypatch):
     the separate signal that *should* still filter entries out.
     """
     import sys
-    from hermes_cli import codex_models
+    from blackex_cli import codex_models
 
     class _FakeResp:
         status_code = 200
@@ -205,7 +205,7 @@ def test_fetch_from_api_keeps_supported_in_api_false_models(monkeypatch):
 
 def test_astra_requires_live_codex_account_discovery(monkeypatch, tmp_path):
     """Cached/configured Astra names must not manufacture current OAuth entitlement."""
-    from hermes_cli import codex_models
+    from blackex_cli import codex_models
 
     (tmp_path / "config.toml").write_text('model = "gpt-6-astra"\n', encoding="utf-8")
     (tmp_path / "models_cache.json").write_text(
@@ -239,18 +239,18 @@ def test_astra_requires_live_codex_account_discovery(monkeypatch, tmp_path):
 
 
 def test_model_command_prompts_to_reuse_or_reauthenticate_codex_session(monkeypatch, capsys):
-    from hermes_cli.model_setup_flows import _model_flow_openai_codex
+    from blackex_cli.model_setup_flows import _model_flow_openai_codex
 
     captured = {"login_calls": 0}
     choices = iter(["2"])
 
     monkeypatch.setattr("builtins.input", lambda prompt="": next(choices))
     monkeypatch.setattr(
-        "hermes_cli.auth.get_codex_auth_status",
-        lambda: {"logged_in": True, "source": "hermes-auth-store"},
+        "blackex_cli.auth.get_codex_auth_status",
+        lambda: {"logged_in": True, "source": "blackex-auth-store"},
     )
     monkeypatch.setattr(
-        "hermes_cli.auth.resolve_codex_runtime_credentials",
+        "blackex_cli.auth.resolve_codex_runtime_credentials",
         lambda *args, **kwargs: {"api_key": "fresh-codex-token"},
     )
 
@@ -258,13 +258,13 @@ def test_model_command_prompts_to_reuse_or_reauthenticate_codex_session(monkeypa
         captured["login_calls"] += 1
         captured["force_new_login"] = force_new_login
 
-    monkeypatch.setattr("hermes_cli.auth._login_openai_codex", _fake_login)
+    monkeypatch.setattr("blackex_cli.auth._login_openai_codex", _fake_login)
     monkeypatch.setattr(
-        "hermes_cli.codex_models.get_codex_model_ids",
+        "blackex_cli.codex_models.get_codex_model_ids",
         lambda access_token=None, **_kw: ["gpt-5.4", "gpt-5.5"],
     )
     monkeypatch.setattr(
-        "hermes_cli.auth._prompt_model_selection",
+        "blackex_cli.auth._prompt_model_selection",
         lambda model_ids, current_model="", **_kwargs: None,
     )
 
@@ -278,9 +278,9 @@ def test_model_command_prompts_to_reuse_or_reauthenticate_codex_session(monkeypa
 
 
 def _make_cli(model="anthropic/claude-opus-4.6", **kwargs):
-    """Create a HermesCLI with minimal mocking."""
+    """Create a BlackexCLI with minimal mocking."""
     import cli as _cli_mod
-    from cli import HermesCLI
+    from cli import BlackexCLI
 
     _clean_config = {
         "model": {
@@ -292,13 +292,13 @@ def _make_cli(model="anthropic/claude-opus-4.6", **kwargs):
         "agent": {},
         "terminal": {"env_type": "local"},
     }
-    clean_env = {"LLM_MODEL": "", "HERMES_MAX_ITERATIONS": ""}
+    clean_env = {"LLM_MODEL": "", "BLACKEX_MAX_ITERATIONS": ""}
     with (
         patch("cli.get_tool_definitions", return_value=[]),
         patch.dict("os.environ", clean_env, clear=False),
         patch.dict(_cli_mod.__dict__, {"CLI_CONFIG": _clean_config}),
     ):
-        cli = HermesCLI(model=model, **kwargs)
+        cli = BlackexCLI(model=model, **kwargs)
     return cli
 
 
@@ -342,15 +342,15 @@ class TestNormalizeModelForProvider:
         # Don't pass model= so _model_is_default is True
         with (
             patch("cli.get_tool_definitions", return_value=[]),
-            patch.dict("os.environ", {"LLM_MODEL": "", "HERMES_MAX_ITERATIONS": ""}, clear=False),
+            patch.dict("os.environ", {"LLM_MODEL": "", "BLACKEX_MAX_ITERATIONS": ""}, clear=False),
             patch.dict(_cli_mod.__dict__, {"CLI_CONFIG": _clean_config}),
         ):
-            from cli import HermesCLI
-            cli = HermesCLI()
+            from cli import BlackexCLI
+            cli = BlackexCLI()
 
         assert cli._model_is_default is True
         with patch(
-            "hermes_cli.codex_models.get_codex_model_ids",
+            "blackex_cli.codex_models.get_codex_model_ids",
             return_value=["gpt-5.5", "gpt-5.4"],
         ):
             changed = cli._normalize_model_for_provider("openai-codex")
@@ -391,7 +391,7 @@ def test_catalog_requests_ask_as_the_newest_client(monkeypatch):
     from urllib.parse import parse_qs, urlparse
 
     from agent import model_metadata
-    from hermes_cli import codex_models
+    from blackex_cli import codex_models
 
     seen_urls = []
     get = _gated_codex_catalog(seen_urls)
@@ -410,11 +410,11 @@ def test_catalog_requests_ask_as_the_newest_client(monkeypatch):
 
 
 def test_gateway_key_is_never_sent_to_the_direct_catalog(monkeypatch):
-    """A ``HERMES_CODEX_BASE_URL`` gateway's key is not a ChatGPT token; the picker must not
+    """A ``BLACKEX_CODEX_BASE_URL`` gateway's key is not a ChatGPT token; the picker must not
     send it to chatgpt.com (a service it does not belong to, #121486). Discovery declines
     and falls back to the offline sources instead of firing a doomed request."""
     import sys
-    from hermes_cli import codex_models
+    from blackex_cli import codex_models
 
     calls = {"n": 0}
 
@@ -428,17 +428,17 @@ def test_gateway_key_is_never_sent_to_the_direct_catalog(monkeypatch):
 
 
 def test_picker_catalog_honours_the_custom_codex_base(monkeypatch):
-    """With ``HERMES_CODEX_BASE_URL`` set, the picker's live discovery probes the gateway's
+    """With ``BLACKEX_CODEX_BASE_URL`` set, the picker's live discovery probes the gateway's
     own ``/models``, not the hard-coded chatgpt.com host (#121486)."""
     import sys
     from urllib.parse import urlparse
 
-    from hermes_cli import codex_models
+    from blackex_cli import codex_models
 
     seen_urls = []
     get = _gated_codex_catalog(seen_urls)
     monkeypatch.setitem(sys.modules, "httpx", type("_FakeHttpx", (), {"get": staticmethod(get)}))
-    monkeypatch.setenv("HERMES_CODEX_BASE_URL", "https://codex-gw.example/backend-api/codex")
+    monkeypatch.setenv("BLACKEX_CODEX_BASE_URL", "https://codex-gw.example/backend-api/codex")
 
     assert "gpt-6-sol" in codex_models._fetch_models_from_api(access_token=_codex_jwt("acct"))
     assert seen_urls, "discovery must still run for a JWT credential"

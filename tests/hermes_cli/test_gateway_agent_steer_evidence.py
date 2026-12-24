@@ -5,8 +5,8 @@ import types
 
 import pytest
 
-from hermes_cli.cli_chat_turn_mixin import CLIChatTurnMixin
-from hermes_cli.gateway_agent import GatewayAgent, _Turn
+from blackex_cli.cli_chat_turn_mixin import CLIChatTurnMixin
+from blackex_cli.gateway_agent import GatewayAgent, _Turn
 
 
 def _recovered(evidence):

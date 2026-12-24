@@ -23,9 +23,9 @@ from pathlib import Path
 from typing import Any, Optional
 
 from gateway.status import get_process_start_time
-from hermes_cli._subprocess_compat import pid_exists_stdlib
-from hermes_cli.auth import _file_lock
-from hermes_constants import get_hermes_home
+from blackex_cli._subprocess_compat import pid_exists_stdlib
+from blackex_cli.auth import _file_lock
+from blackex_constants import get_blackex_home
 from utils.files import atomic_json_write
 
 RECORD_NAME = "imports.json"
@@ -184,7 +184,7 @@ def register_child(home: Path, action_id: str, pid: int, keep_host: bool) -> Non
 
 
 def _begin(home: Path, keep_host: bool) -> bool:
-    action_id = os.environ.get("HERMES_ACTION_ID")
+    action_id = os.environ.get("BLACKEX_ACTION_ID")
     pid = os.getpid()
     try:
         with record_lock(home):
@@ -222,7 +222,7 @@ def _store_unavailable(exc: OSError) -> bool:
 
 def _update_own(change: dict[str, Any]) -> None:
     """Apply *change* to this process's unfinished entry in the current home's record."""
-    home = get_hermes_home()
+    home = get_blackex_home()
     with record_lock(home):
         entries = list(read_record(home))
         for index in range(len(entries) - 1, -1, -1):
@@ -233,13 +233,13 @@ def _update_own(change: dict[str, Any]) -> None:
 
 
 def _warn(exc: OSError) -> None:
-    print(f"  Could not update this agent's import record ({record_path(get_hermes_home())}): {exc}",
+    print(f"  Could not update this agent's import record ({record_path(get_blackex_home())}): {exc}",
           file=sys.stderr)
 
 
 def record_plain_restore_start() -> None:
     """After maintenance admission, even a failed restore may have replaced files."""
-    if record_path(get_hermes_home()).is_file():
+    if record_path(get_blackex_home()).is_file():
         _update_own({"plain_restore_started": True})
 
 
@@ -252,11 +252,11 @@ def record_undo_point(archive: Path, source: Path) -> None:
 
 
 def run_recorded_import(args) -> Optional[int]:
-    """``hermes import`` (``backup.run_import``), with its start and end in the home's record."""
-    from hermes_cli.backup import run_import  # backup imports this module (through backup_keep_host)
-    home = get_hermes_home()
+    """``blackex import`` (``backup.run_import``), with its start and end in the home's record."""
+    from blackex_cli.backup import run_import  # backup imports this module (through backup_keep_host)
+    home = get_blackex_home()
     if not _begin(home, bool(getattr(args, "keep_host", False))):
-        if os.environ.get("HERMES_ACTION_ID"):
+        if os.environ.get("BLACKEX_ACTION_ID"):
             print("Import not registered by the dashboard; nothing was restored.", file=sys.stderr)
         return 1
     code = 1

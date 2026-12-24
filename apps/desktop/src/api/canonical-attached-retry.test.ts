@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, test } from 'vitest'
 
-import { HermesGateway } from './client'
+import { BlackexGateway } from './client'
 
 // Attached /retry on the canonical owner, through the REAL client layer against a fixture owner.
 // The owner's closed `prompt.submit` has no truncation keys, so a truncating submit is split by
@@ -47,7 +47,7 @@ async function wire(params: Record<string, unknown>, refuseSubmit: boolean) {
     })
   })
 
-  const client = new HermesGateway()
+  const client = new BlackexGateway()
 
   try {
     const address = server.address() as { port: number }

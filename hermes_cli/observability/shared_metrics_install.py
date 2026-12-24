@@ -2,7 +2,7 @@
 
 Everything here is read offline: the installed version's own commit date, the install stamp and
 per-install channel record, the update check's cached result (never a network call), and cached
-``hermes_platform.host`` facts. Only closed enums and buckets leave; the git remote, branch names,
+``blackex_platform.host`` facts. Only closed enums and buckets leave; the git remote, branch names,
 paths and endpoint URLs stay local.
 """
 
@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from hermes_cli.config_backend import ConfigBackendUnavailable
+from blackex_cli.config_backend import ConfigBackendUnavailable
 
 from . import shared_metrics_contract as contract
 from .shared_metrics_contract import _bucket, _norm
@@ -53,13 +53,13 @@ def _safe(reader, default: str) -> str:
 
 
 def _version_info():
-    from hermes_cli.version_info import get_version_info
+    from blackex_cli.version_info import get_version_info
 
     return get_version_info()
 
 
 def _project_root() -> Path:
-    from hermes_cli.config import get_project_root
+    from blackex_cli.config import get_project_root
 
     return get_project_root()
 
@@ -67,7 +67,7 @@ def _project_root() -> Path:
 def client_os_name() -> str:
     """``platform.system()``, except Android: Termux's Python reports ``Linux``, so the fleet could
     not tell phones from Linux servers. CPython's own Android build reports ``Android`` already."""
-    from hermes_platform.host.runtime import is_termux
+    from blackex_platform.host.runtime import is_termux
 
     return "Android" if is_termux() else platform.system()
 
@@ -76,8 +76,8 @@ def detect_client_install_method() -> str:
     """``detect_install_method()``, except the Microsoft Store build, which the stamp names and
     that function's update-gating vocabulary has no word for (it would read ``unknown``).
     Kept out of ``detect_install_method`` on purpose: update and uninstall branch on its result."""
-    from hermes_cli.config import detect_install_method
-    from hermes_cli.steward import read_install_stamp
+    from blackex_cli.config import detect_install_method
+    from blackex_cli.steward import read_install_stamp
 
     root = _project_root()
     if read_install_stamp(root).get("updateMechanism") == "microsoft-store":
@@ -88,7 +88,7 @@ def detect_client_install_method() -> str:
 def release_channel(config: dict[str, Any]) -> str:
     """The channel this install follows: a package's baked channel, a source install's channel
     record, else the checkout's branch (``main`` for main/master, ``dev`` for any other)."""
-    from hermes_cli.update_channel import _package_channel, _read_stamp, resolve_update_channel
+    from blackex_cli.update_channel import _package_channel, _read_stamp, resolve_update_channel
 
     root = _project_root()
     resolved = resolve_update_channel(config, root)
@@ -111,11 +111,11 @@ def version_age_bucket(now: float | None = None) -> str:
 
 def behind_bucket(home: Path | None = None, now: float | None = None) -> str:
     """Commits/releases behind, from the update check's cached result for this exact revision."""
-    from hermes_cli.update_channel import install_id
-    from hermes_constants import get_hermes_home
+    from blackex_cli.update_channel import install_id
+    from blackex_constants import get_blackex_home
 
     root = _project_root()
-    cache_file = (home or get_hermes_home()) / "source-checks" / f"{install_id(root)}.json"
+    cache_file = (home or get_blackex_home()) / "source-checks" / f"{install_id(root)}.json"
     try:
         cached = json.loads(cache_file.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
@@ -136,7 +136,7 @@ def behind_bucket(home: Path | None = None, now: float | None = None) -> str:
 
 
 def ram_bucket() -> str:
-    from hermes_platform.host.facts import ram_total_bytes
+    from blackex_platform.host.facts import ram_total_bytes
 
     total = ram_total_bytes()
     if not total:
@@ -145,7 +145,7 @@ def ram_bucket() -> str:
 
 
 def gpu_class() -> str:
-    from hermes_platform.host.facts import gpu_class as host_gpu_class
+    from blackex_platform.host.facts import gpu_class as host_gpu_class
 
     value = host_gpu_class()
     return value if value in contract.GPU_CLASSES else "unknown"
@@ -162,7 +162,7 @@ def _is_local_endpoint(base_url: Any, provider: str) -> bool:
 def _custom_base_url(provider: str) -> Any:
     """A ``providers:`` / ``custom_providers:`` entry's endpoint, by ``custom:<name>`` or bare name
     (built-in ids shadow entries, as at runtime)."""
-    from hermes_cli.runtime_provider_custom import _get_named_custom_provider
+    from blackex_cli.runtime_provider_custom import _get_named_custom_provider
 
     entry = _get_named_custom_provider(provider)
     return entry.get("base_url") if isinstance(entry, dict) else None
@@ -201,22 +201,22 @@ def local_model_provider_used(config: dict[str, Any]) -> str:
 
 
 def install_hosting() -> str:
-    """``nous_cloud`` when the hosting platform says so (``HERMES_HOSTING``), else ``self_hosted``.
+    """``nous_cloud`` when the hosting platform says so (``BLACKEX_HOSTING``), else ``self_hosted``.
     The variable's raw value is never recorded."""
     import os
 
-    # Set by the hosting platform as container env (like HERMES_ENVIRONMENT_HINT): a fact about the
+    # Set by the hosting platform as container env (like BLACKEX_ENVIRONMENT_HINT): a fact about the
     # machine, not a user setting, and config.yaml travels with a profile when it moves hosts.
-    value = _norm(os.environ.get("HERMES_HOSTING"))  # health: allow HX002 -- host-set machine fact, see above
+    value = _norm(os.environ.get("BLACKEX_HOSTING"))  # health: allow HX002 -- host-set machine fact, see above
     return value if value in contract.HOSTINGS else "self_hosted"
 
 
 def _root_release_channel() -> str:
-    from hermes_cli.config_backend import supports_file_tooling
-    from hermes_cli.update_channel import _package_channel, _read_stamp, channel_config_path, read_channel_config
-    from hermes_constants import get_hermes_home
+    from blackex_cli.config_backend import supports_file_tooling
+    from blackex_cli.update_channel import _package_channel, _read_stamp, channel_config_path, read_channel_config
+    from blackex_constants import get_blackex_home
 
-    if not supports_file_tooling() and channel_config_path().parent.resolve() != get_hermes_home().resolve():
+    if not supports_file_tooling() and channel_config_path().parent.resolve() != get_blackex_home().resolve():
         # Another profile's remote config is a network fetch, here under the session lock; a stamped
         # bundle's channel comes from its install stamp and needs no config.
         return release_channel({}) if _package_channel(_read_stamp(_project_root())) else "unknown"

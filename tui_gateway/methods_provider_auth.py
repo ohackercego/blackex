@@ -45,9 +45,9 @@ def _session_matches_home(rec: Any, owner_home_key: Optional[str]) -> bool:
         return True
     rec_home = rec.get("profile_home") if isinstance(rec, dict) else getattr(rec, "profile_home", None)
     try:
-        from hermes_constants import get_process_hermes_home, hermes_home_key
+        from blackex_constants import get_process_blackex_home, blackex_home_key
 
-        return hermes_home_key(Path(rec_home) if rec_home else get_process_hermes_home()) == owner_home_key
+        return blackex_home_key(Path(rec_home) if rec_home else get_process_blackex_home()) == owner_home_key
     except (OSError, TypeError, ValueError):
         return False
 
@@ -59,9 +59,9 @@ def _hot_swap_live_sessions(provider: str, *, owner_home: Optional[Path] = None)
         return 0
     method_name, kwargs = spec
     from gateway.session_provider_auth import refresh_authority_provider_credentials, refresh_single_agent_credentials
-    from hermes_constants import hermes_home_key
+    from blackex_constants import blackex_home_key
 
-    owner_key = hermes_home_key(owner_home) if owner_home is not None else None
+    owner_key = blackex_home_key(owner_home) if owner_home is not None else None
     swapped = 0
     with _authorities_lock:
         authorities = list(_registered_authorities)
@@ -88,9 +88,9 @@ def _hot_swap_live_sessions(provider: str, *, owner_home: Optional[Path] = None)
 def _deliver_provider_auth_event(health: Any, owner_home: Path) -> None:
     payload = health.to_payload()
     try:
-        from hermes_constants import get_process_hermes_home, hermes_home_key
+        from blackex_constants import get_process_blackex_home, blackex_home_key
 
-        owner_key, launch_key = hermes_home_key(owner_home), hermes_home_key(get_process_hermes_home())
+        owner_key, launch_key = blackex_home_key(owner_home), blackex_home_key(get_process_blackex_home())
         lock, live, event_frame = globals().get("_live_transports_lock"), globals().get("_live_transports"), globals().get("_event_frame")
         if lock is not None and live is not None and callable(event_frame):
             with lock:
@@ -99,7 +99,7 @@ def _deliver_provider_auth_event(health: Any, owner_home: Path) -> None:
                 recipients = [
                     p for p in peers
                     if getattr(p, "host_scoped", False)
-                    or ((bound := getattr(p, "skin_home", None)) and hermes_home_key(Path(bound)) == owner_key)
+                    or ((bound := getattr(p, "skin_home", None)) and blackex_home_key(Path(bound)) == owner_key)
                     or (not getattr(p, "skin_home", None) and owner_key == launch_key)
                 ]
                 if recipients:
@@ -120,16 +120,16 @@ def _deliver_provider_auth_event(health: Any, owner_home: Path) -> None:
 def _ensure_monitor_started() -> None:
     global _listener_unsubscribe
     with _listener_lock:
-        from hermes_cli.provider_auth_monitor import register_health_listener, start_provider_auth_monitor
+        from blackex_cli.provider_auth_monitor import register_health_listener, start_provider_auth_monitor
 
         if _listener_unsubscribe is not None:
             start_provider_auth_monitor()
             return
 
         def _on_health(health: Any) -> None:
-            from hermes_constants import get_hermes_home
+            from blackex_constants import get_blackex_home
 
-            owner_home = get_hermes_home().resolve()
+            owner_home = get_blackex_home().resolve()
             if health.status.value == "healthy":
                 try:
                     _hot_swap_live_sessions(health.provider, owner_home=owner_home)
@@ -149,7 +149,7 @@ def _ensure_monitor_started() -> None:
 @method("provider.auth.status")
 @_profile_scoped
 def _(rid, params: dict) -> dict:
-    from hermes_cli.provider_auth_monitor import snapshot_provider_auth_health
+    from blackex_cli.provider_auth_monitor import snapshot_provider_auth_health
 
     try:
         items = snapshot_provider_auth_health()
@@ -163,7 +163,7 @@ def _(rid, params: dict) -> dict:
 @method("provider.auth.refresh")
 @_profile_scoped
 def _(rid, params: dict) -> dict:
-    from hermes_cli.provider_auth_monitor import report_provider_auth_restored
+    from blackex_cli.provider_auth_monitor import report_provider_auth_restored
 
     _ensure_monitor_started()
     provider = str(params.get("provider") or "").strip().lower()

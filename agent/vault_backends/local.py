@@ -23,7 +23,7 @@ def _store():
 
 class LocalLoginBackend(LoginBackend):
     name = "local"
-    display_name = "Hermes vault"
+    display_name = "Blackex vault"
     prefix = "vault_"
 
     @contextmanager

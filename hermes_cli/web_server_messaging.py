@@ -11,14 +11,14 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 from pathlib import Path
 from typing import Any, Optional
-from hermes_cli.config_provider_env import core_declared_env_names
-from hermes_cli.config import (
+from blackex_cli.config_provider_env import core_declared_env_names
+from blackex_cli.config import (
     OPTIONAL_ENV_VARS, _manifest_env_info, _platform_plugin_manifests, write_platform_config_field)
-from hermes_cli.setup_hidden_env import is_setup_hidden_env as _is_setup_hidden_env
-from hermes_cli.version_info import hermes_user_agent
+from blackex_cli.setup_hidden_env import is_setup_hidden_env as _is_setup_hidden_env
+from blackex_cli.version_info import blackex_user_agent
 
 # Same logger the code used before extraction (record parity).
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 
 
 # Card metadata for core-only platforms (no plugin, so no PlatformEntry to declare it). Plugin
@@ -28,8 +28,8 @@ _log = logging.getLogger("hermes_cli.web_server")
 _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
     "api_server": {
         "name": "API server",
-        "description": "Expose Hermes as an OpenAI-compatible HTTP API for tools like Open WebUI.",
-        "docs_url": "https://hermes-agent.nousresearch.com/docs/user-guide/messaging/",
+        "description": "Expose Blackex as an OpenAI-compatible HTTP API for tools like Open WebUI.",
+        "docs_url": "https://blackex.nousresearch.com/docs/user-guide/messaging/",
         "env_vars": (
             "API_SERVER_ENABLED", "API_SERVER_KEY", "API_SERVER_PORT", "API_SERVER_HOST",
             "API_SERVER_MODEL_NAME",
@@ -39,18 +39,18 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
     "webhook": {
         "name": "Webhooks",
         "description": "Receive events from GitHub, GitLab, and other webhook sources.",
-        "docs_url": "https://hermes-agent.nousresearch.com/docs/user-guide/messaging/webhooks/",
+        "docs_url": "https://blackex.nousresearch.com/docs/user-guide/messaging/webhooks/",
         "env_vars": ("WEBHOOK_ENABLED", "WEBHOOK_PORT", "WEBHOOK_SECRET"), "required_env": (),
     },
     "msgraph_webhook": {
         "name": "Microsoft Graph Webhook",
         "description": "Receive Microsoft Graph change notifications (Teams meetings, Outlook, …).",
-        "docs_url": "https://hermes-agent.nousresearch.com/docs/user-guide/messaging/msgraph-webhook",
+        "docs_url": "https://blackex.nousresearch.com/docs/user-guide/messaging/msgraph-webhook",
         "required_env": (),
     },
     "relay": {
         "name": "Relay (experimental)",
-        "description": "Generic relay adapter fronted by the Hermes Relay connector.",
+        "description": "Generic relay adapter fronted by the Blackex Relay connector.",
         "docs_url": "", "required_env": (),
     },
 }
@@ -97,7 +97,7 @@ def _messaging_platform_catalog() -> tuple[dict[str, Any], ...]:
         # This server process does not import model_tools (whose import discovers plugins), and it
         # outlives installs made elsewhere (the gateway's background default install, another
         # terminal): refresh against the plugin tree on every read, not once per process.
-        from hermes_cli.catalog_platform_listing import refresh_platform_plugins
+        from blackex_cli.catalog_platform_listing import refresh_platform_plugins
         refresh_platform_plugins()
         from gateway.platform_registry import platform_registry
         for plugin_entry in platform_registry.plugin_entries():
@@ -142,7 +142,7 @@ _MESSAGING_KEYS_PAGE_KEYS = frozenset({
 def _platform_env_prefixes(platform_id: str) -> tuple[str, ...]:
     """Env-var prefixes owned by a messaging platform card (shared with the profile-clone
     channel stripper so a card and a clone agree on which keys belong to a platform)."""
-    from hermes_cli.profile_channels import platform_env_prefixes
+    from blackex_cli.profile_channels import platform_env_prefixes
     return platform_env_prefixes(platform_id)
 
 
@@ -236,7 +236,7 @@ _whatsapp_onboarding_sessions: dict[str, _WhatsAppOnboardingSession] = {}
 
 
 def _whatsapp_session_path() -> Path:
-    from hermes_cli.home_layout import HomeLayout
+    from blackex_cli.home_layout import HomeLayout
 
     return HomeLayout.active().whatsapp_session_dir
 
@@ -252,11 +252,11 @@ def _whatsapp_onboarding_payload(pairing_id: str, record: _WhatsAppOnboardingSes
 
 
 def _restart_gateway_after_whatsapp_onboarding(profile: Optional[str] = None) -> dict[str, Any]:
-    from hermes_cli.web_server_gateway import _restart_gateway_after
+    from blackex_cli.web_server_gateway import _restart_gateway_after
     return _restart_gateway_after(profile, what="WhatsApp onboarding", label="WhatsApp onboarding")
 
 
-_TELEGRAM_ONBOARDING_DEFAULT_URL = "https://setup.hermes-agent.nousresearch.com"
+_TELEGRAM_ONBOARDING_DEFAULT_URL = "https://setup.blackex.nousresearch.com"
 
 
 @dataclass
@@ -296,7 +296,7 @@ def _telegram_onboarding_request_sync(
     method: str, path: str, *, body: dict[str, Any] | None = None, bearer_token: str | None = None
 ) -> dict[str, Any]:
     import httpx
-    headers = {"Accept": "application/json", "User-Agent": hermes_user_agent("HermesDashboard")}
+    headers = {"Accept": "application/json", "User-Agent": blackex_user_agent("BlackexDashboard")}
     request_kwargs: dict[str, Any] = {}
     if body is not None:
         headers["Content-Type"] = "application/json"

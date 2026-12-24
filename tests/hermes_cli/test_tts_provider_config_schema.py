@@ -4,7 +4,7 @@
 from the schema could pick it.
 """
 
-from hermes_cli.web_server_config import CONFIG_SCHEMA
+from blackex_cli.web_server_config import CONFIG_SCHEMA
 from tools.tts_tool import BUILTIN_TTS_PROVIDERS
 
 

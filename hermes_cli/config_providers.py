@@ -1,8 +1,8 @@
 """Custom-provider entry normalization and per-route lookups (TLS, headers, context length, capabilities).
 
-Split out of ``hermes_cli/config.py``; every name is re-imported there, so
-``hermes_cli.config.<name>`` keeps resolving (and monkeypatching) as before. Functions that call
-``get_compatible_custom_providers`` / ``load_config*`` import them lazily from ``hermes_cli.config``
+Split out of ``blackex_cli/config.py``; every name is re-imported there, so
+``blackex_cli.config.<name>`` keeps resolving (and monkeypatching) as before. Functions that call
+``get_compatible_custom_providers`` / ``load_config*`` import them lazily from ``blackex_cli.config``
 so tests patching that module still intercept the call.
 """
 
@@ -12,10 +12,10 @@ from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tupl
 from urllib.parse import urlparse
 
 from agent.header_merge import merge_headers_ci
-from hermes_cli.route_identity import normalize_route_base_url
+from blackex_cli.route_identity import normalize_route_base_url
 
 # Log-record parity with the origin module.
-logger = logging.getLogger("hermes_cli.config")
+logger = logging.getLogger("blackex_cli.config")
 
 
 # ``_normalize_custom_provider_entry`` runs on every ``load_picker_context()`` call, so a warning
@@ -117,7 +117,7 @@ ENDPOINT_ADDRESS_FIELDS = ("base_url", "url", "api",
 
 
 _KNOWN_PROVIDER_KEYS = {
-    # ``provider`` duplicates the ``providers.<name>`` mapping key and is unused here, but Hermes'
+    # ``provider`` duplicates the ``providers.<name>`` mapping key and is unused here, but Blackex'
     # own config writer has historically emitted it. Accept it so self-written configs don't warn.
     "provider",
     "name", "api", "url", "base_url", "api_key", "key_env", "api_key_env", "key_cmd",
@@ -252,7 +252,7 @@ def _normalize_custom_provider_entry(
     # Catalogued vendor whose models this endpoint resells (metadata lookups only, never routing).
     _put("catalog_provider", _stripped("catalog_provider"))
 
-    # ``models_discovered`` marks a mapping auto-discovered by Hermes, not hand-curated.
+    # ``models_discovered`` marks a mapping auto-discovered by Blackex, not hand-curated.
     models_dict, discovered = _normalize_provider_models(entry.get("models"))
     _put("models", models_dict)
     if entry.get("models_discovered") is True or discovered:
@@ -329,7 +329,7 @@ def get_compatible_custom_providers(
 
     Never materialised back into config.yaml (it would duplicate entries in UIs).
     """
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
     if config is None:
         config = load_config()
 
@@ -379,7 +379,7 @@ def _entries_for_route(
 
     None *custom_providers* → ``get_compatible_custom_providers(config)`` (failure → none).
     """
-    from hermes_cli.config import get_compatible_custom_providers
+    from blackex_cli.config import get_compatible_custom_providers
     if custom_providers is None:
         try:
             custom_providers = get_compatible_custom_providers(config)
@@ -492,7 +492,7 @@ def normalize_extra_headers(extra_headers: Any) -> dict[str, str]:
 
 def _named_route_entry(entries: list[dict[str, Any]], provider_name: Optional[str]) -> Optional[dict[str, Any]]:
     """The entry among *entries* (one URL's) that the route named *provider_name* runs on, else None."""
-    from hermes_cli.providers import custom_provider_aliases
+    from blackex_cli.providers import custom_provider_aliases
     wanted = str(provider_name or "").strip().lower().replace(" ", "-")
     if not wanted:
         return None
@@ -546,13 +546,13 @@ def get_custom_provider_session_affinity_header(
     config: Optional[dict[str, Any]] = None) -> str:
     """Header NAME declared as ``session_affinity_header`` on the route-matching entry, else "".
 
-    Opt-in per provider (default off): Hermes never ships a session identifier to an endpoint
+    Opt-in per provider (default off): Blackex never ships a session identifier to an endpoint
     that did not ask for one (#86241).
     """
     if custom_providers is None and config is None:
         # Asked on every request build: the read-only loader skips the whole-config deepcopy
         # load_config() pays (same pattern as get_custom_provider_context_length).
-        from hermes_cli.config import load_config_readonly
+        from blackex_cli.config import load_config_readonly
         config = load_config_readonly()
     for entry in _entries_for_route(base_url, custom_providers, config):
         header = entry.get("session_affinity_header")
@@ -571,7 +571,7 @@ def get_custom_provider_context_length(
     Before this helper existed, the lookup was duplicated in ``run_agent.py``'s startup path only; every
     other path (notably ``/model`` switch) fell back to the 128K default. See #15779.
     """
-    from hermes_cli.config import get_compatible_custom_providers, load_config_readonly
+    from blackex_cli.config import get_compatible_custom_providers, load_config_readonly
     if not model or not base_url:
         return None
     if custom_providers is None:
@@ -614,7 +614,7 @@ def get_custom_provider_model_capability(
     config: Optional[dict[str, Any]] = None) -> Optional[bool]:
     """Explicit boolean capability for one custom-provider model, or ``None``. Scoped to the
     normalized route + exact runtime model id so aliases can declare capabilities."""
-    from hermes_cli.config import get_compatible_custom_providers, load_config_readonly
+    from blackex_cli.config import get_compatible_custom_providers, load_config_readonly
     if not model or not base_url or not capability:
         return None
     if custom_providers is None:
@@ -649,7 +649,7 @@ def is_provider_enabled(provider_cfg: Optional[dict[str, Any]]) -> bool:
 
 
 def _matches_declaration(source: dict[str, Any], entry: dict[str, Any], fields: Iterable[str]) -> bool:
-    from hermes_cli.config import _expand_env_vars
+    from blackex_cli.config import _expand_env_vars
 
     return all(str(_expand_env_vars(source.get(k)) or "").strip() == str(entry.get(k) or "").strip()
                for k in fields)
@@ -657,9 +657,9 @@ def _matches_declaration(source: dict[str, Any], entry: dict[str, Any], fields: 
 
 def provider_declaration_source(entry: dict[str, Any]) -> dict[str, Any] | None:
     """Recover the selected provider's unexpanded declaration; never infer origin from key equality."""
-    from hermes_cli import config, managed_scope
-    from hermes_cli.config_backend import user_config_ignored
-    from hermes_cli.config_store import ConfigStore
+    from blackex_cli import config, managed_scope
+    from blackex_cli.config_backend import user_config_ignored
+    from blackex_cli.config_store import ConfigStore
 
     # A worker's already-expanded snapshot cannot prove the original source.
     if config._worker_config_snapshot() is not None:
@@ -680,8 +680,8 @@ def provider_declaration_current(
     source: dict[str, Any], entry: dict[str, Any], *, inline: bool, binding_current: Callable[[str, str], bool],
 ) -> bool:
     """Re-attest the route and selected grant, never an unused fallback variable."""
-    from hermes_cli.config import _env_ref_snapshot
-    from hermes_cli.config_env_refs import env_snapshot_current
+    from blackex_cli.config import _env_ref_snapshot
+    from blackex_cli.config_env_refs import env_snapshot_current
 
     fields = ["name", "base_url", "api_key", "key_cmd"]
     if not inline:

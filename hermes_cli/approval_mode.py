@@ -101,7 +101,7 @@ def _persist_mode(requested: str, current: str) -> ApprovalModeResult:
     # policy through stderr + SystemExit, and the fail-closed write guard raises RuntimeError on an
     # unparseable config.yaml; capture both for slash-command output instead of terminating the
     # interactive worker.
-    from hermes_cli.config import set_config_value
+    from blackex_cli.config import set_config_value
     output = StringIO()
     try:
         with redirect_stdout(output), redirect_stderr(output):

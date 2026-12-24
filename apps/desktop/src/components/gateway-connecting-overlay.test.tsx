@@ -30,7 +30,7 @@ import { $firstRunRemoteSetupOpen, FirstRunRemoteSetupHost } from './shell-modal
 // reconnects, leaving chat/settings usable while the reconnect loop runs.
 
 function resetStores() {
-  delete window.document.documentElement.dataset.hermesDesktopHost
+  delete window.document.documentElement.dataset.blackexDesktopHost
   $shellChoice.set(false)
   setGatewayState('idle')
   $gatewaySwitching.set(false)
@@ -86,7 +86,7 @@ describe('connecting overlay vs recovery surface', () => {
     const resetBootstrap = vi.fn().mockResolvedValue({ ok: true })
     const retry = vi.fn()
     const unregister = registerBootRetry(retry)
-    vi.stubGlobal('hermesDesktop', {
+    vi.stubGlobal('blackexDesktop', {
       remoteOnlyBackend: light,
       cloud: { status: async () => ({ signedIn: true }), discover: async () => ({ agents: [] }) },
       getConnectionConfig: async () => ({ envOverride: false }),
@@ -146,7 +146,7 @@ describe('connecting overlay vs recovery surface', () => {
     ['shortcut on Retry', false, button => fireEvent.keyDown(button, { key: 'Enter', ctrlKey: true })]
   ])('slow Light boot: %s leaves restore eligible = %s', async (_action, restore, input) => {
     vi.useFakeTimers()
-    vi.stubGlobal('hermesDesktop', {
+    vi.stubGlobal('blackexDesktop', {
       remoteOnlyBackend: true,
       getConnectionConfig: async () => ({ envOverride: false }),
       resetBootstrap: async () => ({ ok: true })
@@ -437,7 +437,7 @@ describe('loading copy by host', () => {
   })
 
   it('names the Webapp in a browser tab', async () => {
-    window.document.documentElement.dataset.hermesDesktopHost = 'browser'
+    window.document.documentElement.dataset.blackexDesktopHost = 'browser'
 
     await showLoadingScreen()
 

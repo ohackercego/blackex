@@ -1,4 +1,4 @@
-"""Contract and integration tests for GET /api/hermes/update/check track metadata."""
+"""Contract and integration tests for GET /api/blackex/update/check track metadata."""
 
 from __future__ import annotations
 
@@ -12,12 +12,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 pytestmark = pytest.mark.real_release_channels
 
-_OFFICIAL_URL = "https://github.com/NousResearch/hermes-agent.git"
+_OFFICIAL_URL = "https://github.com/NousResearch/blackex.git"
 
 
 def _write_yaml(path: Path, data: dict) -> None:
@@ -26,7 +26,7 @@ def _write_yaml(path: Path, data: dict) -> None:
 
 
 def _install_config(repo: Path, channel: str) -> dict:
-    from hermes_cli.update_channel import install_id
+    from blackex_cli.update_channel import install_id
 
     return {"update": {"installs": {install_id(repo): {"path": str(repo), "channel": channel}}}}
 
@@ -35,11 +35,11 @@ def _rest_client(repo: Path, root: Path, worker: Path, monkeypatch):
     from fastapi import FastAPI
     from starlette.testclient import TestClient
 
-    from hermes_cli import web_server_profiles
-    from hermes_cli.web_routers import actions
+    from blackex_cli import web_server_profiles
+    from blackex_cli.web_routers import actions
 
-    monkeypatch.setenv("HERMES_HOME", str(root))
-    monkeypatch.setattr("hermes_cli.config.get_project_root", lambda: repo)
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
+    monkeypatch.setattr("blackex_cli.config.get_project_root", lambda: repo)
     monkeypatch.setattr(actions, "_server_path", lambda _name: repo)
     monkeypatch.setattr(actions, "_dashboard_local_update_managed_externally", lambda: False)
     monkeypatch.setattr(actions, "detect_install_method", lambda _root: "git")
@@ -56,22 +56,22 @@ def _rest_client(repo: Path, root: Path, worker: Path, monkeypatch):
 
 @pytest.fixture
 def checkout_env(tmp_path, monkeypatch):
-    import hermes_constants
-    from hermes_cli import github_api, source_check, source_releases
+    import blackex_constants
+    from blackex_cli import github_api, source_check, source_releases
 
     fake_home = tmp_path / "userhome"
-    root = fake_home / ".hermes"
+    root = fake_home / ".blackex"
     worker = root / "profiles" / "worker"
     worker.mkdir(parents=True)
 
     monkeypatch.setattr(Path, "home", lambda: fake_home)
-    monkeypatch.setattr(hermes_constants, "_get_platform_default_hermes_home", lambda: root)
-    monkeypatch.setattr(hermes_constants, "_default_hermes_root_memo", None)
-    monkeypatch.setenv("HERMES_HOME", str(root))
-    monkeypatch.delenv("HERMES_REVISION", raising=False)
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
+    monkeypatch.setattr(blackex_constants, "_get_platform_default_blackex_home", lambda: root)
+    monkeypatch.setattr(blackex_constants, "_default_blackex_root_memo", None)
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
+    monkeypatch.delenv("BLACKEX_REVISION", raising=False)
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
 
-    repo = tmp_path / "hermes-agent"
+    repo = tmp_path / "blackex"
     repo.mkdir()
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
 
@@ -108,12 +108,12 @@ def checkout_env(tmp_path, monkeypatch):
     monkeypatch.setattr(source_check, "remote_git_run", local_remote_git_run)
 
     responses = {
-        "/repos/NousResearch/hermes-agent/releases/latest": (
+        "/repos/NousResearch/blackex/releases/latest": (
             200, {"tag_name": "v0.23.6", "draft": False, "prerelease": False},
         ),
-        "/repos/NousResearch/hermes-agent/commits/v0.23.6": (200, {"sha": release_sha}),
-        "/repos/NousResearch/hermes-agent/commits/main": (200, main_tip),
-        "/repos/NousResearch/hermes-agent/commits/feat%2Fcustom": (200, custom_tip),
+        "/repos/NousResearch/blackex/commits/v0.23.6": (200, {"sha": release_sha}),
+        "/repos/NousResearch/blackex/commits/main": (200, main_tip),
+        "/repos/NousResearch/blackex/commits/feat%2Fcustom": (200, custom_tip),
     }
 
     class Handler(BaseHTTPRequestHandler):
@@ -134,7 +134,7 @@ def checkout_env(tmp_path, monkeypatch):
 
     def local_open(request, *args, **kwargs):
         url = urlsplit(request.full_url)
-        assert url.hostname in {"api.github.com", "hermes-assets.nousresearch.com", "raw.githubusercontent.com"}
+        assert url.hostname in {"api.github.com", "blackex-assets.nousresearch.com", "raw.githubusercontent.com"}
         rewritten = urllib.request.Request(
             f"http://127.0.0.1:{server.server_port}{url.path}" + (f"?{url.query}" if url.query else ""),
             headers=dict(request.header_items()),
@@ -163,13 +163,13 @@ def checkout_env(tmp_path, monkeypatch):
 
 
 def test_up_to_date_rest_check_exposes_root_track_across_channels_for_named_profile(checkout_env, monkeypatch):
-    from hermes_cli import source_releases
+    from blackex_cli import source_releases
 
     env = checkout_env
     client = _rest_client(env.repo, env.root, env.worker, monkeypatch)
 
     # 1. Implicit default stable (forward_only) when checkout is ahead of v0.23.6.
-    resp = client.get("/api/hermes/update/check?profile=worker&force=true")
+    resp = client.get("/api/blackex/update/check?profile=worker&force=true")
     assert resp.status_code == 200
     body = resp.json()
     assert body["behind"] == 0
@@ -182,7 +182,7 @@ def test_up_to_date_rest_check_exposes_root_track_across_channels_for_named_prof
     # 2. Explicit stable on root when checkout is at the exact release commit.
     env.git("checkout", "--detach", env.release_sha)
     _write_yaml(env.root / "config.yaml", _install_config(env.repo, "stable"))
-    resp = client.get("/api/hermes/update/check?profile=worker&force=true")
+    resp = client.get("/api/blackex/update/check?profile=worker&force=true")
     assert resp.status_code == 200
     body = resp.json()
     assert body["behind"] == 0
@@ -196,7 +196,7 @@ def test_up_to_date_rest_check_exposes_root_track_across_channels_for_named_prof
     env.git("checkout", "main")
     _write_yaml(env.root / "config.yaml", _install_config(env.repo, "main"))
     _write_yaml(env.worker / "config.yaml", _install_config(env.repo, "stable"))
-    resp = client.get("/api/hermes/update/check?profile=worker&force=true")
+    resp = client.get("/api/blackex/update/check?profile=worker&force=true")
     assert resp.status_code == 200
     body = resp.json()
     assert body["behind"] == 0
@@ -208,7 +208,7 @@ def test_up_to_date_rest_check_exposes_root_track_across_channels_for_named_prof
 
     # 4. Root configured to main on a custom branch at its remote tip.
     env.git("checkout", "feat/custom")
-    resp = client.get("/api/hermes/update/check?profile=worker&force=true")
+    resp = client.get("/api/blackex/update/check?profile=worker&force=true")
     assert resp.status_code == 200
     body = resp.json()
     assert body["behind"] == 0
@@ -222,7 +222,7 @@ def test_up_to_date_rest_check_exposes_root_track_across_channels_for_named_prof
     env.git("checkout", "--detach", env.main_tip)
     _write_yaml(env.root / "config.yaml", _install_config(env.repo, "canary"))
     canary_record = {
-        "schema": 1, "name": "canary", "repository": "NousResearch/hermes-agent",
+        "schema": 1, "name": "canary", "repository": "NousResearch/blackex",
         "policy": "preview", "state": "active", "identity": {}, "nextSequence": 2,
         "head": {"buildId": "canary-build", "sequence": 1},
     }
@@ -235,19 +235,19 @@ def test_up_to_date_rest_check_exposes_root_track_across_channels_for_named_prof
                 "buildId": "canary-build",
                 "channel": "canary",
                 "sequence": 1,
-                "repository": "NousResearch/hermes-agent",
+                "repository": "NousResearch/blackex",
                 "commit": env.main_tip,
                 "sourceVersion": "0.24.0",
                 "version": "0.24.0+canary.20261204T000000Z",
                 "identity": {},
                 "bundleEnv": {},
-                "publicBase": "https://hermes-assets.nousresearch.com",
+                "publicBase": "https://blackex-assets.nousresearch.com",
             },
             "packages": [],
         },
     )
     monkeypatch.setattr(source_releases, "_resolve_channel", lambda name, repository: deepcopy(canary_resolved))
-    resp = client.get("/api/hermes/update/check?profile=worker&force=true")
+    resp = client.get("/api/blackex/update/check?profile=worker&force=true")
     assert resp.status_code == 200
     body = resp.json()
     assert body["behind"] == 0
@@ -260,7 +260,7 @@ def test_up_to_date_rest_check_exposes_root_track_across_channels_for_named_prof
 
 def test_default_stable_pin_without_proof_is_not_reported_ahead(checkout_env, monkeypatch, tmp_path):
     """Forward-only keeps HEAD when it cannot prove HEAD contains the release; that pin is not proof."""
-    from hermes_cli import source_check
+    from blackex_cli import source_check
 
     env = checkout_env
     shallow = tmp_path / "shallow-checkout"
@@ -270,24 +270,24 @@ def test_default_stable_pin_without_proof_is_not_reported_ahead(checkout_env, mo
     client = _rest_client(shallow, env.root, env.worker, monkeypatch)
 
     # The release commit is outside this clone and the fixture's GitHub answers 404 for compare.
-    body = client.get("/api/hermes/update/check?profile=worker&force=true").json()
+    body = client.get("/api/blackex/update/check?profile=worker&force=true").json()
     assert (body["behind"], body["update_available"], body["channel"], body["source_version"]) == (
         0, False, "stable", "0.23.6")
     assert body["ahead_of_release"] is None
 
     # What the previous checker cached for this same HEAD called the pin ahead; a plain check
     # (the 24 h cache path About uses) must not serve it.
-    from hermes_cli.update_channel import install_id
+    from blackex_cli.update_channel import install_id
 
     (cache_file,) = env.root.rglob(f"source-checks/{install_id(shallow)}.json")
     cached = json.loads(cache_file.read_text(encoding="utf-8"))
     cached["identity"]["channelProtocol"] = 3
     cached["status"]["aheadOfRelease"] = True
     cache_file.write_text(json.dumps(cached), encoding="utf-8")
-    assert client.get("/api/hermes/update/check?profile=worker").json()["ahead_of_release"] is None
+    assert client.get("/api/blackex/update/check?profile=worker").json()["ahead_of_release"] is None
 
     monkeypatch.setattr(source_check, "_github_compare", lambda *a, **k: {"status": "ahead"})
-    body = client.get("/api/hermes/update/check?profile=worker&force=true").json()
+    body = client.get("/api/blackex/update/check?profile=worker&force=true").json()
     assert (body["behind"], body["update_available"]) == (0, False)
     assert body["ahead_of_release"] is True
 
@@ -296,7 +296,7 @@ def test_held_and_behind_rest_checks_include_track_metadata(checkout_env, monkey
     env = checkout_env
     client = _rest_client(env.repo, env.root, env.worker, monkeypatch)
 
-    monkeypatch.setattr("hermes_cli.source_check.check_for_updates", lambda **kw: {
+    monkeypatch.setattr("blackex_cli.source_check.check_for_updates", lambda **kw: {
         "behind": 0,
         "held": "downgrade",
         "channel": "stable",
@@ -304,7 +304,7 @@ def test_held_and_behind_rest_checks_include_track_metadata(checkout_env, monkey
         "aheadOfRelease": False,
         "commits": [],
     })
-    held_resp = client.get("/api/hermes/update/check?profile=worker&force=true")
+    held_resp = client.get("/api/blackex/update/check?profile=worker&force=true")
     assert held_resp.status_code == 200
     held_body = held_resp.json()
     assert held_body["behind"] == 0
@@ -314,14 +314,14 @@ def test_held_and_behind_rest_checks_include_track_metadata(checkout_env, monkey
     assert held_body["source_version"] == "0.22.2"
     assert held_body["ahead_of_release"] is False
 
-    monkeypatch.setattr("hermes_cli.source_check.check_for_updates", lambda **kw: {
+    monkeypatch.setattr("blackex_cli.source_check.check_for_updates", lambda **kw: {
         "behind": -1,
         "channel": "stable",
         "sourceVersion": "0.24.0",
         "aheadOfRelease": False,
         "commits": [],
     })
-    behind_resp = client.get("/api/hermes/update/check?profile=worker&force=true")
+    behind_resp = client.get("/api/blackex/update/check?profile=worker&force=true")
     assert behind_resp.status_code == 200
     behind_body = behind_resp.json()
     assert behind_body["update_available"] is True

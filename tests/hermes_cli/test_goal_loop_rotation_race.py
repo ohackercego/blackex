@@ -12,11 +12,11 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_cli.goals as goals_pkg
+import blackex_cli.goals as goals_pkg
 from gateway.session_viewer_automation import invoke
-from hermes_cli import loops
-from hermes_cli.goals import manager as goals
-from hermes_cli.loops import LoopManager
+from blackex_cli import loops
+from blackex_cli.goals import manager as goals
+from blackex_cli.loops import LoopManager
 
 CHAIN = ['s0', 's1', 's2']
 CONTINUE = ('continue', 'progress', False, None, False)
@@ -24,8 +24,8 @@ CONTINUE = ('continue', 'progress', False, None, False)
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    from hermes_state import SessionDB
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    from blackex_state import SessionDB
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     db = SessionDB(tmp_path / 'state.db')
     db.create_session(CHAIN[0], source='cli')
     db.append_message(CHAIN[0], role='user', content='hello')

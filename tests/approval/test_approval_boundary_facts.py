@@ -1,4 +1,4 @@
-"""The approval card's boundary facts: what each says, and how Hermes knows it."""
+"""The approval card's boundary facts: what each says, and how Blackex knows it."""
 from types import SimpleNamespace
 
 from approval import gate
@@ -6,7 +6,7 @@ from approval import context as approval_context
 from approval.boundary import boundary_facts
 from approval.gate import _gateway_command_prompt
 
-_AUTO = "/root/.hermes/"
+_AUTO = "/root/.blackex/"
 
 
 def _configured(facts: dict) -> list[str]:
@@ -132,19 +132,19 @@ def test_persistent_sandbox_dirs_are_listed_instead_of_no_folders():
 def test_automatic_read_only_mounts_are_disclosed_without_host_paths():
     """The backend binds skills, skill credential files and (persistent) cache dirs read-only on its
     own, so a card with no configured volumes still lists them, by container path only."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from terminal_backends import credential_files
 
-    home = get_hermes_home()
+    home = get_blackex_home()
     (home / "skills").mkdir(parents=True, exist_ok=True)
     (home / "gcloud.json").write_text("{}")
     assert credential_files.register_credential_file("gcloud.json")
     try:
         ephemeral = boundary_facts("docker", {"container_persistent": False})
-        assert ephemeral["mounts"]["paths"] == ["/root/.hermes/gcloud.json (read-only)",
-                                                "/root/.hermes/skills (read-only)"]
+        assert ephemeral["mounts"]["paths"] == ["/root/.blackex/gcloud.json (read-only)",
+                                                "/root/.blackex/skills (read-only)"]
         persistent = boundary_facts("docker", {})["mounts"]["paths"]
-        assert "/root/.hermes/cache/documents (read-only)" in persistent
+        assert "/root/.blackex/cache/documents (read-only)" in persistent
         assert persistent[:2] == ["/root", "/workspace"]
         # The desktop card shows 12 mounts at most: writable and explicit binds must lead the list
         # so the automatic read-only caches can never push them off it.
@@ -170,8 +170,8 @@ def test_cli_prompt_never_reads_terminal_config_for_the_card(monkeypatch):
     """The facts are built only when a gateway card is drawn, not for every guarded command."""
     reads = []
     monkeypatch.setattr(gate, "card_boundary", lambda *a: reads.append(a) or {})
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
-    monkeypatch.setenv("HERMES_SESSION_KEY", "boundary-lazy")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_KEY", "boundary-lazy")
     monkeypatch.setattr(approval_context, "_get_approval_mode", lambda: "manual")
     monkeypatch.setattr(gate, "_YOLO_MODE_FROZEN", False)
     asked = []
@@ -208,10 +208,10 @@ def test_managed_worker_forwards_boundary_and_owner_admits_it(monkeypatch):
 def test_gateway_card_for_a_dropped_device_route_says_unavailable(monkeypatch):
     """The real command gate draws the card after the dispatch's check: a route gone since then is not verified."""
     from tools.user_device.routes import CallGrant, current_call
-    for k in ("HERMES_CRON_SESSION", "HERMES_YOLO_MODE", "HERMES_INTERACTIVE"):
+    for k in ("BLACKEX_CRON_SESSION", "BLACKEX_YOLO_MODE", "BLACKEX_INTERACTIVE"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
-    monkeypatch.setenv("HERMES_SESSION_KEY", "boundary-device")
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_KEY", "boundary-device")
     monkeypatch.setattr(gate, "_YOLO_MODE_FROZEN", False)
     monkeypatch.setattr(approval_context, "_get_approval_config", lambda: {"mode": "manual", "timeout": 60})
     monkeypatch.setitem(gate._gateway_notify_cbs, "boundary-device", lambda data: None)

@@ -6,7 +6,7 @@ Real plugin directories, real loader, real config files under a temp home.
 
 from __future__ import annotations
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 pytest.importorskip("fastapi")
@@ -23,9 +23,9 @@ def register(ctx):
 
 @pytest.fixture
 def homes(tmp_path, monkeypatch):
-    from hermes_cli import plugins as plugins_mod
+    from blackex_cli import plugins as plugins_mod
 
-    root = tmp_path / "hermes_home"
+    root = tmp_path / "blackex_home"
     work = root / "profiles" / "work"
     plugin_dir = work / "plugins" / "worktools"
     plugin_dir.mkdir(parents=True)
@@ -35,7 +35,7 @@ def homes(tmp_path, monkeypatch):
     (root / "config.yaml").write_text(yaml.safe_dump({"model": {"default": "gpt-5"}}), encoding="utf-8")
     empty_bundled = tmp_path / "bundled"
     empty_bundled.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     monkeypatch.setattr(plugins_mod, "get_bundled_plugins_dir", lambda: empty_bundled)
     from agent import secret_scope
     from tui_gateway import launch_profile_policy as lpp
@@ -48,7 +48,7 @@ def homes(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(homes):
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
     c = TestClient(app)
     c.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
     return c
@@ -102,9 +102,9 @@ def test_an_unset_stt_provider_reports_what_autodetect_runs_in_that_profile(clie
     _root, work = homes
     (work / ".env").write_text("GROQ_API_KEY=gsk-work\n", encoding="utf-8")
     for key in ("GROQ_API_KEY", "OPENAI_API_KEY", "VOICE_TOOLS_OPENAI_KEY", "MISTRAL_API_KEY", "XAI_API_KEY",
-                "ELEVENLABS_API_KEY", "DEEPINFRA_API_KEY", "HERMES_LOCAL_STT_COMMAND"):
+                "ELEVENLABS_API_KEY", "DEEPINFRA_API_KEY", "BLACKEX_LOCAL_STT_COMMAND"):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("HERMES_DISABLE_LAZY_INSTALLS", "1")
+    monkeypatch.setenv("BLACKEX_DISABLE_LAZY_INSTALLS", "1")
     from speech.transcription import transcriber
     monkeypatch.setattr(transcriber, "_HAS_FASTER_WHISPER", False)
     monkeypatch.setattr(transcriber, "_has_local_command", lambda: False)
@@ -145,7 +145,7 @@ def test_stt_rows_tell_an_unentitled_nous_plan_from_signed_out_and_offer_xai_its
     carries XAI_API_KEY, the credential the runtime accepts beside its OAuth sign-in."""
     from types import SimpleNamespace
 
-    import hermes_cli.nous_subscription as subscription
+    import blackex_cli.nous_subscription as subscription
 
     monkeypatch.delenv("XAI_API_KEY", raising=False)
 

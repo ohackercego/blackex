@@ -1,4 +1,4 @@
-"""Tests for the Speech-to-Text category in `hermes tools` (tools_config).
+"""Tests for the Speech-to-Text category in `blackex tools` (tools_config).
 
 Covers the STT provider picker rows, config writes (stt.provider /
 use_gateway), the model picker catalog, config-only checklist exclusion,
@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from hermes_cli.tools_config import (
+from blackex_cli.tools_config import (
     STT_MODEL_CATALOG,
     TOOL_CATEGORIES,
     _checklist_toolset_keys,
@@ -39,7 +39,7 @@ class TestConfigWrites:
     def test_apply_provider_selection_stt(self):
         config = {}
         with patch(
-            "hermes_cli.tools_config.get_nous_subscription_features"
+            "blackex_cli.tools_config.get_nous_subscription_features"
         ) as feats:
             feats.return_value = MagicMock(
                 nous_auth_present=False, account_info=None
@@ -62,7 +62,7 @@ class TestModelPicker:
         """Dashboard selects and Desktop suggestions offer exactly STT_MODEL_CATALOG per provider."""
         import re
 
-        from hermes_cli.web_server_config import _SCHEMA_OVERRIDES
+        from blackex_cli.web_server_config import _SCHEMA_OVERRIDES
         from speech.transcription.settings import BUILTIN_STT_PROVIDERS, STT_MODEL_CONFIG_KEY
 
         desktop = (Path(__file__).resolve().parents[2] / "apps/desktop/src/app/settings/constants.ts").read_text()
@@ -80,7 +80,7 @@ class TestModelPicker:
     def test_configure_stt_model_defaults_to_current(self):
         config = {"stt": {"openai": {"model": "gpt-transcribe"}}}
         with patch(
-            "hermes_cli.tools_config._prompt_choice", return_value=0
+            "blackex_cli.tools_config._prompt_choice", return_value=0
         ) as pc:
             _configure_stt_model("openai", config)
         # default index should point at the currently configured model
@@ -101,7 +101,7 @@ class TestPluginSttRows:
     def test_plugin_provider_is_listed_selectable_and_reports_its_own_readiness(self):
         from agent import transcription_registry
         from agent.transcription_provider import TranscriptionProvider
-        from hermes_cli.tools_config import _visible_providers, provider_readiness_status
+        from blackex_cli.tools_config import _visible_providers, provider_readiness_status
 
         class _EngineProvider(TranscriptionProvider):
             installed = False
@@ -135,7 +135,7 @@ class TestPluginSttRows:
     def test_keyed_plugin_with_its_key_but_no_engine_is_not_ready(self, monkeypatch):
         from agent import transcription_registry
         from agent.transcription_provider import TranscriptionProvider
-        from hermes_cli.tools_config import _visible_providers, provider_readiness_status
+        from blackex_cli.tools_config import _visible_providers, provider_readiness_status
 
         class _KeyedProvider(TranscriptionProvider):
             @property

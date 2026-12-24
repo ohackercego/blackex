@@ -12,9 +12,9 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    from hermes_cli import profiles as profiles_mod
-    from hermes_cli import web_server
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    from blackex_cli import profiles as profiles_mod
+    from blackex_cli import web_server
 
     d = profiles_mod.get_profile_dir("demo")
     d.mkdir(parents=True, exist_ok=True)
@@ -32,7 +32,7 @@ def test_setup_command_rejects_name_with_trailing_newline(client):
 
 
 def test_open_terminal_never_spawns_a_command_with_a_newline(client, monkeypatch):
-    from hermes_cli.web_routers import profiles as router_mod
+    from blackex_cli.web_routers import profiles as router_mod
 
     spawned = []
     monkeypatch.setattr(router_mod.subprocess, "Popen", lambda args, *a, **k: spawned.append(args))

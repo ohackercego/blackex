@@ -1,5 +1,5 @@
 """``onboarding.run`` lives in the root profile's config.yaml: unset runs onboarding only on a
-machine that never used Hermes, an explicit bool wins, and a backend launched under a named profile reads and writes
+machine that never used Blackex, an explicit bool wins, and a backend launched under a named profile reads and writes
 the same root file."""
 
 from __future__ import annotations
@@ -8,18 +8,18 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import onboarding_run, profiles
-from hermes_cli.config import read_user_config_raw
+from blackex_cli import onboarding_run, profiles
+from blackex_cli.config import read_user_config_raw
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_seed import seed_messages, seed_session
 
 
 @pytest.fixture
 def root(tmp_path, monkeypatch) -> Path:
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 
@@ -30,10 +30,10 @@ def _add_chat(home: Path) -> None:
 
 
 def _launch_under(monkeypatch, root: Path, name: str) -> Path:
-    """A pooled backend launched under ``-p <name>``: HERMES_HOME is the profile's home."""
+    """A pooled backend launched under ``-p <name>``: BLACKEX_HOME is the profile's home."""
     home = profiles.create_profile(name, no_alias=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    assert onboarding_run.get_default_hermes_root() == root
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    assert onboarding_run.get_default_blackex_root() == root
     return home
 
 
@@ -65,12 +65,12 @@ def test_a_user_profile_is_history(root):
 
 def test_a_managed_run_false_wins_on_a_fresh_install(root, tmp_path, monkeypatch):
     # IT can pin onboarding off through the managed overlay; the root file stays unset.
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
 
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / "config.yaml").write_text("onboarding:\n  run: false\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     managed_scope.invalidate_managed_cache()
 
     assert onboarding_run.should_run() is False
@@ -111,7 +111,7 @@ def test_named_profile_launch_uses_the_root_file(root, monkeypatch):
 @pytest.mark.parametrize("step", [None, "invalid", "preferences", "model"])
 @pytest.mark.parametrize("run", [True, False])
 def test_sessionless_initial_latch_preserves_peer_state(root, step, run):
-    from hermes_cli.config import atomic_config_write
+    from blackex_cli.config import atomic_config_write
 
     section = {"run": run}
     if step is not None:
@@ -139,9 +139,9 @@ def test_classic_run_again_still_reopens_without_starting_the_guide(root):
 
 
 def test_latch_first_install_creating_config_stamps_current_version(root):
-    from hermes_cli import post_update
-    from hermes_cli.config_defaults import DEFAULT_CONFIG
-    from hermes_cli.config_version_stamp import check_config_version
+    from blackex_cli import post_update
+    from blackex_cli.config_defaults import DEFAULT_CONFIG
+    from blackex_cli.config_version_stamp import check_config_version
 
     latest = int(DEFAULT_CONFIG["_config_version"])
     assert onboarding_run.latch_first_install() is True
@@ -164,25 +164,25 @@ def test_set_run_on_existing_unstamped_config_leaves_version_untouched(root):
 
 
 def test_named_profile_root_creation_sends_browser_notice_to_root(root, monkeypatch):
-    from hermes_cli.left_core_migration import claim_kept_notices
+    from blackex_cli.left_core_migration import claim_kept_notices
 
     work = root / "profiles" / "work"
     work.mkdir(parents=True)
     (root / ".env").write_text("AGENT_BROWSER_PROFILE=rel-profile\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(work))
+    monkeypatch.setenv("BLACKEX_HOME", str(work))
 
     onboarding_run.set_run(True)
 
     assert claim_kept_notices() == []
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     notices = claim_kept_notices()
     assert len(notices) == 1
     assert "browser.user_data_dir" in notices[0]
 
 
 def test_set_run_lost_creation_race_preserves_peer_config_version(root, monkeypatch):
-    from hermes_cli import config_version_stamp
-    from hermes_cli.left_core_migration import claim_kept_notices
+    from blackex_cli import config_version_stamp
+    from blackex_cli.left_core_migration import claim_kept_notices
 
     (root / ".env").write_text("AGENT_BROWSER_PROFILE=rel-profile\n", encoding="utf-8")
     real_stamp = config_version_stamp.stamp_new_config
@@ -205,11 +205,11 @@ def test_set_run_lost_creation_race_preserves_peer_config_version(root, monkeypa
 
 
 def test_set_run_write_refusal_queues_no_browser_notice(root, monkeypatch):
-    from hermes_cli.config_backend import ConfigIgnoredError
-    from hermes_cli.left_core_migration import claim_kept_notices
+    from blackex_cli.config_backend import ConfigIgnoredError
+    from blackex_cli.left_core_migration import claim_kept_notices
 
     (root / ".env").write_text("AGENT_BROWSER_PROFILE=rel-profile\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_IGNORE_USER_CONFIG", "1")
+    monkeypatch.setenv("BLACKEX_IGNORE_USER_CONFIG", "1")
 
     with pytest.raises(ConfigIgnoredError):
         onboarding_run.set_run(True)
@@ -220,8 +220,8 @@ def test_set_run_write_refusal_queues_no_browser_notice(root, monkeypatch):
 
 @pytest.mark.platforms("posix")
 def test_set_run_dangling_symlink_creates_stamped_target_and_keeps_symlink(root, tmp_path):
-    from hermes_cli.config_defaults import DEFAULT_CONFIG
-    from hermes_cli.left_core_migration import claim_kept_notices
+    from blackex_cli.config_defaults import DEFAULT_CONFIG
+    from blackex_cli.left_core_migration import claim_kept_notices
 
     target_dir = tmp_path / "external"
     target_dir.mkdir()
@@ -251,9 +251,9 @@ def test_set_run_dangling_symlink_creates_stamped_target_and_keeps_symlink(root,
 def test_set_run_unsupported_hardlink_uses_atomic_noreplace_rename(root, monkeypatch):
     import errno
     import os
-    from hermes_cli import config_version_stamp
-    from hermes_cli.config_defaults import DEFAULT_CONFIG
-    from hermes_cli.left_core_migration import claim_kept_notices
+    from blackex_cli import config_version_stamp
+    from blackex_cli.config_defaults import DEFAULT_CONFIG
+    from blackex_cli.left_core_migration import claim_kept_notices
 
     (root / ".env").write_text(
         "AGENT_BROWSER_ENGINE=lightpanda\nAGENT_BROWSER_PROFILE=rel-profile\n",
@@ -297,9 +297,9 @@ def test_set_run_missing_libc_renameat2_uses_raw_syscall_fallback(root, monkeypa
     import ctypes
     import errno
     import os
-    from hermes_cli import config_version_stamp
-    from hermes_cli.config_defaults import DEFAULT_CONFIG
-    from hermes_cli.left_core_migration import claim_kept_notices
+    from blackex_cli import config_version_stamp
+    from blackex_cli.config_defaults import DEFAULT_CONFIG
+    from blackex_cli.left_core_migration import claim_kept_notices
 
     (root / ".env").write_text("AGENT_BROWSER_ENGINE=lightpanda\n", encoding="utf-8")
     real_cdll = ctypes.CDLL
@@ -341,7 +341,7 @@ def test_set_run_unsupported_hardlink_and_noreplace_rename_fails_closed(root, mo
     import errno
     import os
     from utils import atomic_rename
-    from hermes_cli.left_core_migration import claim_kept_notices
+    from blackex_cli.left_core_migration import claim_kept_notices
 
     (root / ".env").write_text("AGENT_BROWSER_PROFILE=rel-profile\n", encoding="utf-8")
 

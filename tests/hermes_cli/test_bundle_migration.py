@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.bundle_migration import (
+from blackex_cli.bundle_migration import (
     assess_downgrade_risk,
     compare_versions,
     inspect_git_state,
@@ -20,26 +20,26 @@ from hermes_cli.bundle_migration import (
     is_official_origin_url,
     migrate_from_source,
 )
-from tests.hermes_cli.bundle_migration_test_support import (
+from tests.blackex_cli.bundle_migration_test_support import (
     _fake_bundle_root,
     _git,
     _init_source_repo,
     _record_source_python,
-    _seed_hermes_home,
+    _seed_blackex_home,
 )
 
 
 def test_desktop_switch_preserves_retained_install_channel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from hermes_cli.update_channel import install_id, read_channel_config, resolve_update_channel
+    from blackex_cli.update_channel import install_id, read_channel_config, resolve_update_channel
 
-    _, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    _, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     _init_source_repo(root)
     installs = {install_id(root): {"path": str(root), "channel": "main"}}
     (home / "config.yaml").write_text(json.dumps({"update": {"installs": installs}}), encoding="utf-8")
     assert resolve_update_channel(read_channel_config(home), root) == "main"
 
-    result = migrate_from_source(hermes_home=home, source_root=root, delete_checkout=False, require_compatible=True)
+    result = migrate_from_source(blackex_home=home, source_root=root, delete_checkout=False, require_compatible=True)
 
     assert result.status == "switched_only"
     assert resolve_update_channel(read_channel_config(home), root) == "main"
@@ -47,12 +47,12 @@ def test_desktop_switch_preserves_retained_install_channel(tmp_path: Path, monke
 
 
 def test_official_origin_url_matching() -> None:
-    assert is_official_origin_url("https://github.com/NousResearch/hermes-agent")
-    assert is_official_origin_url("https://github.com/NousResearch/hermes-agent.git")
-    assert is_official_origin_url("git@github.com:NousResearch/hermes-agent.git")
-    assert is_official_origin_url("ssh://git@github.com/nousresearch/hermes-agent.git")
-    assert not is_official_origin_url("https://github.com/someone-else/hermes-agent.git")
-    assert not is_official_origin_url("git@gitlab.com:NousResearch/hermes-agent.git")
+    assert is_official_origin_url("https://github.com/NousResearch/blackex")
+    assert is_official_origin_url("https://github.com/NousResearch/blackex.git")
+    assert is_official_origin_url("git@github.com:NousResearch/blackex.git")
+    assert is_official_origin_url("ssh://git@github.com/nousresearch/blackex.git")
+    assert not is_official_origin_url("https://github.com/someone-else/blackex.git")
+    assert not is_official_origin_url("git@gitlab.com:NousResearch/blackex.git")
     assert not is_official_origin_url("")
     assert not is_official_origin_url(None)
 
@@ -72,19 +72,19 @@ def test_semver_version_comparison() -> None:
 def test_clean_official_source_full_migration_preserves_data_and_local_bin_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
-    source_root = hermes_home / "hermes-agent"
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root, version="0.24.0")
 
     # User data that MUST survive untouched.
-    (hermes_home / ".env").write_text("OPENAI_API_KEY=sk-test\n", encoding="utf-8")
-    (hermes_home / "skills").mkdir()
-    (hermes_home / "skills" / "custom.md").write_text("# Keep me\n", encoding="utf-8")
+    (blackex_home / ".env").write_text("OPENAI_API_KEY=sk-test\n", encoding="utf-8")
+    (blackex_home / "skills").mkdir()
+    (blackex_home / "skills" / "custom.md").write_text("# Keep me\n", encoding="utf-8")
     from pm.environments import install_key
 
     old_sha16 = install_key(source_root)
-    (hermes_home / "config.yaml").write_text(
+    (blackex_home / "config.yaml").write_text(
         "# User comment must survive\n"
         "model:\n  provider: nous\n"
         "update:\n  installs:\n"
@@ -94,19 +94,19 @@ def test_clean_official_source_full_migration_preserves_data_and_local_bin_path(
     )
 
     # Electron userData must survive untouched.
-    userdata = fake_home / ".config" / "Hermes"
+    userdata = fake_home / ".config" / "Blackex"
     userdata.mkdir(parents=True)
     (userdata / "connections.json").write_text('{"keep": true}\n', encoding="utf-8")
 
     # Source CLI shim + bundle CLI symlink sibling (bundle symlink MUST stay).
     local_bin = fake_home / ".local" / "bin"
     local_bin.mkdir(parents=True)
-    source_shim = local_bin / "hermes"
-    source_shim.write_text(f'#!/bin/sh\nexec "{source_root}/.hermes/bin/hermes" "$@"\n', encoding="utf-8")
-    bundle_cmd = bundle_root.parent / "bin" / "hermes-acp"
+    source_shim = local_bin / "blackex"
+    source_shim.write_text(f'#!/bin/sh\nexec "{source_root}/.blackex/bin/blackex" "$@"\n', encoding="utf-8")
+    bundle_cmd = bundle_root.parent / "bin" / "blackex-acp"
     bundle_cmd.parent.mkdir(parents=True, exist_ok=True)
     bundle_cmd.write_text("#!/bin/sh\n", encoding="utf-8")
-    bundle_link = local_bin / "hermes-acp"
+    bundle_link = local_bin / "blackex-acp"
     bundle_link.symlink_to(bundle_cmd)
 
     # Shell rc with BOTH ~/.local/bin (MUST stay) and explicit source checkout PATH (stripped).
@@ -120,16 +120,16 @@ def test_clean_official_source_full_migration_preserves_data_and_local_bin_path(
     # Source-owned systemd user unit + source desktop entry + build stamp.
     unit_dir = fake_home / ".config" / "systemd" / "user"
     unit_dir.mkdir(parents=True)
-    unit_file = unit_dir / "hermes-gateway.service"
-    unit_file.write_text(f"[Service]\nExecStart={source_root}/.hermes/bin/hermes gateway run\n", encoding="utf-8")
+    unit_file = unit_dir / "blackex-gateway.service"
+    unit_file.write_text(f"[Service]\nExecStart={source_root}/.blackex/bin/blackex gateway run\n", encoding="utf-8")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(fake_home / ".config"))
     monkeypatch.setenv("XDG_DATA_HOME", str(fake_home / ".local" / "share"))
 
     desktop_dir = fake_home / ".local" / "share" / "applications"
     desktop_dir.mkdir(parents=True)
-    src_desktop = desktop_dir / "com.nousresearch.hermes.desktop"
-    src_desktop.write_text(f"[Desktop Entry]\nExec={source_root}/apps/desktop/release/hermes\n", encoding="utf-8")
-    (hermes_home / "desktop-build-stamp.json").write_text("{}\n", encoding="utf-8")
+    src_desktop = desktop_dir / "com.nousresearch.blackex.desktop"
+    src_desktop.write_text(f"[Desktop Entry]\nExec={source_root}/apps/desktop/release/blackex\n", encoding="utf-8")
+    (blackex_home / "desktop-build-stamp.json").write_text("{}\n", encoding="utf-8")
 
     removed_svcs: list[str] = []
     reregistered: list[tuple[str, bool]] = []
@@ -145,7 +145,7 @@ def test_clean_official_source_full_migration_preserves_data_and_local_bin_path(
         return True
 
     result = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         delete_checkout=True,
         bundle_version="0.25.0",
@@ -162,10 +162,10 @@ def test_clean_official_source_full_migration_preserves_data_and_local_bin_path(
     assert not source_shim.exists()
     assert bundle_link.is_symlink()  # bundle CLI symlink untouched
     assert not unit_file.exists()
-    assert removed_svcs == ["hermes-gateway"]
+    assert removed_svcs == ["blackex-gateway"]
     assert reregistered == [("default", False)]
     assert not src_desktop.exists()
-    assert not (hermes_home / "desktop-build-stamp.json").exists()
+    assert not (blackex_home / "desktop-build-stamp.json").exists()
 
     # ~/.local/bin stays on PATH; source-checkout PATH line removed.
     rc_text = bashrc.read_text(encoding="utf-8")
@@ -173,12 +173,12 @@ def test_clean_official_source_full_migration_preserves_data_and_local_bin_path(
     assert str(source_root) not in rc_text
 
     # User data, comments, sibling install record, and Electron userData preserved.
-    cfg_text = (hermes_home / "config.yaml").read_text(encoding="utf-8")
+    cfg_text = (blackex_home / "config.yaml").read_text(encoding="utf-8")
     assert "# User comment must survive" in cfg_text
     assert old_sha16 not in cfg_text
     assert "deadbeef12345678" in cfg_text
-    assert (hermes_home / ".env").read_text(encoding="utf-8") == "OPENAI_API_KEY=sk-test\n"
-    assert (hermes_home / "skills" / "custom.md").exists()
+    assert (blackex_home / ".env").read_text(encoding="utf-8") == "OPENAI_API_KEY=sk-test\n"
+    assert (blackex_home / "skills" / "custom.md").exists()
     assert (userdata / "connections.json").exists()
 
 
@@ -187,21 +187,21 @@ def test_clean_official_source_full_migration_preserves_data_and_local_bin_path(
 def test_unsafe_source_checkouts_refuse_deletion_but_allow_switch_over(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dirty_kind: str
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
 
     if dirty_kind == "custom_path":
-        source_root = fake_home / "Projects" / "my-hermes"
+        source_root = fake_home / "Projects" / "my-blackex"
         _init_source_repo(source_root)
         local_bin = fake_home / ".local" / "bin"
         local_bin.mkdir(parents=True)
-        (local_bin / "hermes").write_text(f'#!/bin/sh\nexec "{source_root}/.hermes/bin/hermes" "$@"\n', encoding="utf-8")
+        (local_bin / "blackex").write_text(f'#!/bin/sh\nexec "{source_root}/.blackex/bin/blackex" "$@"\n', encoding="utf-8")
     else:
-        source_root = hermes_home / "hermes-agent"
+        source_root = blackex_home / "blackex"
         origin = (
-            "https://github.com/alice/hermes-agent.git"
+            "https://github.com/alice/blackex.git"
             if dirty_kind == "fork_remote"
-            else "https://github.com/NousResearch/hermes-agent.git"
+            else "https://github.com/NousResearch/blackex.git"
         )
         _init_source_repo(source_root, origin_url=origin)
         if dirty_kind == "dirty_file":
@@ -217,14 +217,14 @@ def test_unsafe_source_checkouts_refuse_deletion_but_allow_switch_over(
             _git(source_root, "commit", "-m", "branch commit")
             _git(source_root, "checkout", "main")
 
-    inspection = inspect_source_install(hermes_home, running_bundle_root=bundle_root, platform="linux")
+    inspection = inspect_source_install(blackex_home, running_bundle_root=bundle_root, platform="linux")
     assert inspection.found is True
     assert inspection.can_delete_checkout is False
     assert inspection.git is not None and not inspection.git.safe_to_delete
 
     # Deletion MUST be refused fail-closed.
     refused = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         delete_checkout=True,
         platform="linux",
@@ -235,7 +235,7 @@ def test_unsafe_source_checkouts_refuse_deletion_but_allow_switch_over(
 
     # Switch-over only (delete_checkout=False) succeeds and keeps the repo untouched.
     switched = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         delete_checkout=False,
         platform="linux",
@@ -252,18 +252,18 @@ def test_unsafe_source_checkouts_refuse_deletion_but_allow_switch_over(
 def test_sealed_steward_without_git_is_never_detected_or_deleted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
 
-    sealed = hermes_home / "hermes-agent"
-    (sealed / "hermes_cli").mkdir(parents=True)
-    (sealed / "hermes_cli" / "__init__.py").write_text("", encoding="utf-8")
+    sealed = blackex_home / "blackex"
+    (sealed / "blackex_cli").mkdir(parents=True)
+    (sealed / "blackex_cli" / "__init__.py").write_text("", encoding="utf-8")
     (sealed / "install-stamp.json").write_text(
         json.dumps({"distribution": "nix", "updateMechanism": "external"}),
         encoding="utf-8",
     )
 
-    inspection = inspect_source_install(hermes_home, running_bundle_root=bundle_root, platform="linux")
+    inspection = inspect_source_install(blackex_home, running_bundle_root=bundle_root, platform="linux")
     assert inspection.found is False
     assert sealed.exists()
 
@@ -272,19 +272,19 @@ def test_sealed_steward_without_git_is_never_detected_or_deleted(
 def test_downgrade_and_schema_guard_warns_when_source_or_db_is_newer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     first_commit = _init_source_repo(source_root, version="0.24.0")
 
     # Advance source checkout ahead of bundle commit.
     (source_root / "ahead.txt").write_text("ahead\n", encoding="utf-8")
     _git(source_root, "add", "ahead.txt")
     _git(source_root, "commit", "-m", "ahead of release")
-    git_state = inspect_git_state(source_root, hermes_home=hermes_home)
+    git_state = inspect_git_state(source_root, blackex_home=blackex_home)
 
     risk_commit = assess_downgrade_risk(
         source_root,
-        hermes_home,
+        blackex_home,
         source_git=git_state,
         bundle_version="0.24.0",
         bundle_commit=first_commit,
@@ -294,7 +294,7 @@ def test_downgrade_and_schema_guard_warns_when_source_or_db_is_newer(
     assert risk_commit.warning is not None
 
     # Seed state.db with a schema version strictly higher than bundle's SCHEMA_VERSION.
-    db_path = hermes_home / "state.db"
+    db_path = blackex_home / "state.db"
     conn = sqlite3.connect(db_path)
     try:
         conn.execute("CREATE TABLE schema_version (version INTEGER)")
@@ -305,7 +305,7 @@ def test_downgrade_and_schema_guard_warns_when_source_or_db_is_newer(
 
     risk_schema = assess_downgrade_risk(
         source_root,
-        hermes_home,
+        blackex_home,
         source_git=git_state,
         bundle_version="0.25.0",
     )
@@ -319,10 +319,10 @@ def test_downgrade_and_schema_guard_warns_when_source_or_db_is_newer(
 def test_desktop_switch_preserves_separate_source_app_and_shared_records(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    fake_home, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    fake_home, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     _init_source_repo(root)
-    app = fake_home / "Applications" / "Hermes.app"
+    app = fake_home / "Applications" / "Blackex.app"
     stamp = app / "Contents" / "Resources" / "install-stamp.json"
     stamp.parent.mkdir(parents=True)
     record = home / "desktop-installed-apps.json"
@@ -336,7 +336,7 @@ def test_desktop_switch_preserves_separate_source_app_and_shared_records(
         path.write_text(json.dumps(data), encoding="utf-8")
 
     result = migrate_from_source(
-        hermes_home=home, source_root=root, platform="darwin", delete_checkout=False, require_compatible=True,
+        blackex_home=home, source_root=root, platform="darwin", delete_checkout=False, require_compatible=True,
     )
     assert result.status == "switched_only"
     assert not result.removed_gui_leftovers
@@ -348,21 +348,21 @@ def test_desktop_switch_preserves_separate_source_app_and_shared_records(
 def test_desktop_switch_only_removes_generated_menu_entry_for_this_checkout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from hermes_cli import linux_desktop_entry as menu
+    from blackex_cli import linux_desktop_entry as menu
 
-    fake_home, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    fake_home, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     _init_source_repo(root)
     monkeypatch.setenv("XDG_DATA_HOME", str(fake_home / ".local" / "share"))
     entry = menu.desktop_entry_path()
     entry.parent.mkdir(parents=True)
-    command = menu._quote_exec_arg(str(root / ".hermes" / "bin" / "hermes"))
-    entry.write_text(menu.render_desktop_entry(f"{command} desktop", "hermes"), encoding="utf-8")
+    command = menu._quote_exec_arg(str(root / ".blackex" / "bin" / "blackex"))
+    entry.write_text(menu.render_desktop_entry(f"{command} desktop", "blackex"), encoding="utf-8")
     other = entry.with_name(menu.LEGACY_DESKTOP_ENTRY_NAME)
-    custom = menu.render_desktop_entry("/opt/fork/hermes desktop", str(menu.icon_path(root)))
+    custom = menu.render_desktop_entry("/opt/fork/blackex desktop", str(menu.icon_path(root)))
     other.write_text(custom, encoding="utf-8")
 
-    result = migrate_from_source(hermes_home=home, source_root=root, delete_checkout=False, require_compatible=True)
+    result = migrate_from_source(blackex_home=home, source_root=root, delete_checkout=False, require_compatible=True)
     assert result.status == "switched_only"
     assert not entry.exists()
     assert other.read_text(encoding="utf-8") == custom
@@ -371,15 +371,15 @@ def test_desktop_switch_only_removes_generated_menu_entry_for_this_checkout(
 def test_macos_gui_leftover_removes_source_app_but_never_bundled_or_running_app(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
-    source_root = hermes_home / "hermes-agent"
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
     user_apps = fake_home / "Applications"
     user_apps.mkdir()
 
-    source_app = user_apps / "Hermes.app"
+    source_app = user_apps / "Blackex.app"
     (source_app / "Contents" / "Resources").mkdir(parents=True)
     (source_app / "Contents" / "Resources" / "install-stamp.json").write_text(
         json.dumps({"payload": "bootstrap", "updateMechanism": "self"}),
@@ -387,7 +387,7 @@ def test_macos_gui_leftover_removes_source_app_but_never_bundled_or_running_app(
     )
 
     result = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         running_app_path=bundle_root.parents[3],
         delete_checkout=False,
@@ -397,11 +397,11 @@ def test_macos_gui_leftover_removes_source_app_but_never_bundled_or_running_app(
     assert not source_app.exists()
     assert bundle_root.exists()
 
-    # If ~/Applications/Hermes.app is actually a bundled app, it MUST NOT be removed.
-    bundled_copy = user_apps / "Hermes.app"
+    # If ~/Applications/Blackex.app is actually a bundled app, it MUST NOT be removed.
+    bundled_copy = user_apps / "Blackex.app"
     (bundled_copy / "Contents" / "Resources" / "agent-payload").mkdir(parents=True)
     res2 = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         delete_checkout=False,
         platform="darwin",
@@ -414,22 +414,22 @@ def test_macos_gui_leftover_removes_source_app_but_never_bundled_or_running_app(
 def test_windows_dangling_source_shims_detected_and_cleaned(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
-    missing_checkout = hermes_home / "hermes-agent"
-    bin_dir = hermes_home / "bin"
+    missing_checkout = blackex_home / "blackex"
+    bin_dir = blackex_home / "bin"
     bin_dir.mkdir()
-    cmd_shim = bin_dir / "hermes.cmd"
+    cmd_shim = bin_dir / "blackex.cmd"
     cmd_shim.write_text(
         f'@echo off\r\n"C:\\python.exe" -I -c "sys.path.insert(0, \'{missing_checkout}\')" %*\r\n',
         encoding="utf-8",
     )
 
-    inspection = inspect_source_install(hermes_home, running_bundle_root=bundle_root, platform="win32")
+    inspection = inspect_source_install(blackex_home, running_bundle_root=bundle_root, platform="win32")
     assert inspection.found is False
     assert str(cmd_shim) in inspection.dangling_shims
 
-    cleaned = migrate_from_source(hermes_home=hermes_home, running_bundle_root=bundle_root, platform="win32")
+    cleaned = migrate_from_source(blackex_home=blackex_home, running_bundle_root=bundle_root, platform="win32")
     assert cleaned.ok is True
     assert cleaned.status == "cleaned_dangling_shims"
     assert not cmd_shim.exists()
@@ -439,17 +439,17 @@ def test_windows_dangling_source_shims_detected_and_cleaned(
 def test_cli_migrate_from_source_bypasses_bundled_steward_refusal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    (hermes_home / "config.yaml").write_text("model: test\n", encoding="utf-8")
-    (hermes_home / ".env").write_text("OPENROUTER_API_KEY=secret\n", encoding="utf-8")
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    (blackex_home / "config.yaml").write_text("model: test\n", encoding="utf-8")
+    (blackex_home / ".env").write_text("OPENROUTER_API_KEY=secret\n", encoding="utf-8")
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
     proc = subprocess.run(
         [
             sys.executable,
             "-m",
-            "hermes_cli.bundle_migration",
+            "blackex_cli.bundle_migration",
             "inspect",
             "--json",
             "--bundle-version",
@@ -461,9 +461,9 @@ def test_cli_migrate_from_source_bypasses_bundled_steward_refusal(
         check=False,
         env={
             "PATH": str(Path(sys.executable).parent) + ":/usr/bin:/bin",
-            "HOME": str(hermes_home.parent),
-            "HERMES_HOME": str(hermes_home),
-            "HERMES_DISABLE_LAZY_INSTALLS": "1",
+            "HOME": str(blackex_home.parent),
+            "BLACKEX_HOME": str(blackex_home),
+            "BLACKEX_DISABLE_LAZY_INSTALLS": "1",
         },
     )
     assert proc.returncode == 0, proc.stderr
@@ -472,15 +472,15 @@ def test_cli_migrate_from_source_bypasses_bundled_steward_refusal(
     assert data["can_delete_checkout"] is True
     assert Path(data["source_root"]).resolve() == source_root.resolve()
 
-    # Now exercise `hermes uninstall --migrate-from-source <path> --yes --json` via hermes_cli.main
+    # Now exercise `blackex uninstall --migrate-from-source <path> --yes --json` via blackex_cli.main
     # even while the active runtime is a sealed bundled install (where plain `uninstall` refuses).
-    from hermes_cli import uninstall as uninstall_mod
+    from blackex_cli import uninstall as uninstall_mod
 
     bundle_root = _fake_bundle_root(tmp_path)
     monkeypatch.setattr(uninstall_mod, "project_root_str", lambda: str(bundle_root))
     assert uninstall_mod.code_removal_refusal() is not None
 
-    from hermes_cli.main import main as hermes_main
+    from blackex_cli.main import main as blackex_main
 
     import io
     from contextlib import redirect_stdout
@@ -489,7 +489,7 @@ def test_cli_migrate_from_source_bypasses_bundled_steward_refusal(
         sys,
         "argv",
         [
-            "hermes",
+            "blackex",
             "uninstall",
             "--migrate-from-source",
             str(source_root),
@@ -500,14 +500,14 @@ def test_cli_migrate_from_source_bypasses_bundled_steward_refusal(
     )
     buf = io.StringIO()
     with redirect_stdout(buf):
-        hermes_main()
+        blackex_main()
     mig = json.loads(buf.getvalue())
     assert mig["ok"] is True
     assert mig["status"] == "migrated"
     assert mig["deleted_checkout"] is True
     assert not source_root.exists()
-    assert (hermes_home / "config.yaml").exists()
-    assert (hermes_home / ".env").exists()
+    assert (blackex_home / "config.yaml").exists()
+    assert (blackex_home / ".env").exists()
 
 
 
@@ -516,17 +516,17 @@ def test_dry_run_preview_does_not_delete_checkout_even_with_yes(
 ) -> None:
     import io
     from contextlib import redirect_stdout
-    from hermes_cli.main import main as hermes_main
+    from blackex_cli.main import main as blackex_main
 
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
     monkeypatch.setattr(
         sys,
         "argv",
         [
-            "hermes",
+            "blackex",
             "uninstall",
             "--migrate-from-source",
             str(source_root),
@@ -537,7 +537,7 @@ def test_dry_run_preview_does_not_delete_checkout_even_with_yes(
     )
     buf = io.StringIO()
     with redirect_stdout(buf):
-        hermes_main()
+        blackex_main()
     preview = json.loads(buf.getvalue())
     assert preview["dry_run"] is True
     assert preview["found"] is True
@@ -552,10 +552,10 @@ def test_cli_migrate_without_yes_requires_confirmation_and_refuses_non_tty(
     import argparse
     import io
     from contextlib import redirect_stdout
-    from hermes_cli.bundle_migration import cleanup_source_install_cli
+    from blackex_cli.bundle_migration import cleanup_source_install_cli
 
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
     args = argparse.Namespace(
@@ -596,14 +596,14 @@ def test_cli_migrate_without_yes_requires_confirmation_and_refuses_non_tty(
 def test_invalid_explicit_source_root_never_falls_back_to_default_checkout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
-    default_checkout = hermes_home / "hermes-agent"
+    default_checkout = blackex_home / "blackex"
     _init_source_repo(default_checkout)
-    typo_path = tmp_path / "does-not-exist-hermes"
+    typo_path = tmp_path / "does-not-exist-blackex"
 
     insp = inspect_source_install(
-        hermes_home,
+        blackex_home,
         explicit_source_root=typo_path,
         running_bundle_root=bundle_root,
         platform="linux",
@@ -613,7 +613,7 @@ def test_invalid_explicit_source_root_never_falls_back_to_default_checkout(
 
     res = migrate_from_source(
         source_root=typo_path,
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         delete_checkout=True,
         platform="linux",
@@ -627,8 +627,8 @@ def test_invalid_explicit_source_root_never_falls_back_to_default_checkout(
 def test_gitignored_local_files_block_deletion_while_disposable_caches_allow_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
     (source_root / ".gitignore").write_text("__pycache__/\n.env\nlocal-notes/\n", encoding="utf-8")
     _git(source_root, "add", ".gitignore")
@@ -637,15 +637,15 @@ def test_gitignored_local_files_block_deletion_while_disposable_caches_allow_it(
     _git(source_root, "update-ref", "refs/remotes/origin/main", sha)
 
     # Disposable __pycache__ alone still counts as clean & safe to delete.
-    pycache = source_root / "hermes_cli" / "__pycache__"
+    pycache = source_root / "blackex_cli" / "__pycache__"
     pycache.mkdir(parents=True)
     (pycache / "mod.cpython-314.pyc").write_bytes(b"pyc")
-    clean_state = inspect_git_state(source_root, hermes_home=hermes_home)
+    clean_state = inspect_git_state(source_root, blackex_home=blackex_home)
     assert clean_state.safe_to_delete is True
 
     # Adding a gitignored local file (.env) MUST block automatic deletion.
     (source_root / ".env").write_text("SECRET=keep-me\n", encoding="utf-8")
-    dirty_ignored = inspect_git_state(source_root, hermes_home=hermes_home)
+    dirty_ignored = inspect_git_state(source_root, blackex_home=blackex_home)
     assert dirty_ignored.safe_to_delete is False
     assert "ignored_local_files" in dirty_ignored.keep_reasons
 
@@ -656,28 +656,28 @@ def test_windows_base64_cmd_launcher_is_detected_and_removed(
 ) -> None:
     import base64
 
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
-    source_root = hermes_home / "hermes-agent"
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
-    bin_dir = hermes_home / "bin"
+    bin_dir = blackex_home / "bin"
     bin_dir.mkdir()
-    script_body = f"import sys\nsys.path.insert(0, {str(source_root)!r})\nfrom hermes_cli.main import main\nmain()\n"
+    script_body = f"import sys\nsys.path.insert(0, {str(source_root)!r})\nfrom blackex_cli.main import main\nmain()\n"
     b64 = base64.b64encode(script_body.encode("utf-8")).decode("ascii")
     decode_expr = f"base64.b64decode('{b64}')"
     inline_code = f"import base64;exec({decode_expr})"
-    cmd_shim = bin_dir / "hermes.cmd"
+    cmd_shim = bin_dir / "blackex.cmd"
     cmd_shim.write_text(
-        f'@echo off\r\n"C:\\hermes\\tools\\python.exe" -I -c "{inline_code}" %*\r\n',
+        f'@echo off\r\n"C:\\blackex\\tools\\python.exe" -I -c "{inline_code}" %*\r\n',
         encoding="utf-8",
     )
 
-    insp = inspect_source_install(hermes_home, running_bundle_root=bundle_root, platform="win32")
+    insp = inspect_source_install(blackex_home, running_bundle_root=bundle_root, platform="win32")
     assert str(cmd_shim) in insp.cli_shims
 
     res = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         delete_checkout=False,
         platform="win32",
@@ -690,11 +690,11 @@ def test_windows_base64_cmd_launcher_is_detected_and_removed(
 
 @pytest.mark.platforms("linux", "macos")
 def test_desktop_switch_keeps_path_only_command_in_new_shell(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    fake_home, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    fake_home, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     _init_source_repo(root)
     (root / ".git" / "info" / "exclude").write_text("venv/\n", encoding="utf-8")
-    command = root / "venv" / "bin" / "hermes"
+    command = root / "venv" / "bin" / "blackex"
     command.parent.mkdir(parents=True)
     command.write_text("#!/bin/sh\necho source\n", encoding="utf-8")
     command.chmod(0o755)
@@ -702,12 +702,12 @@ def test_desktop_switch_keeps_path_only_command_in_new_shell(tmp_path: Path, mon
 
     def fresh_shell() -> str:
         return subprocess.check_output(
-            ["/bin/bash", "--noprofile", "--norc", "-c", 'source "$HOME/.bashrc"; hermes'],
+            ["/bin/bash", "--noprofile", "--norc", "-c", 'source "$HOME/.bashrc"; blackex'],
             env={"HOME": str(fake_home), "PATH": str(fake_home / "empty")}, text=True, timeout=10,
         ).strip()
 
     assert fresh_shell() == "source"
-    result = migrate_from_source(hermes_home=home, source_root=root, delete_checkout=False, require_compatible=True)
+    result = migrate_from_source(blackex_home=home, source_root=root, delete_checkout=False, require_compatible=True)
     assert result.status == "switched_only"
     assert fresh_shell() == "source"
 
@@ -717,20 +717,20 @@ def test_desktop_switch_keeps_path_only_command_in_new_shell(tmp_path: Path, mon
 def test_switch_only_retains_node_and_user_tools_in_shell_paths(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, desktop: bool,
 ) -> None:
-    fake_home, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    fake_home, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     _init_source_repo(root)
     bashrc = fake_home / ".bashrc"
     fish = fake_home / ".config" / "fish" / "config.fish"
     fish.parent.mkdir(parents=True)
-    tools = "$HOME/.hermes/hermes-agent/tools/bin"
-    node = "$HOME/.hermes/node/bin"
+    tools = "$HOME/.blackex/blackex/tools/bin"
+    node = "$HOME/.blackex/node/bin"
     bashrc.write_text(f'export PATH="{tools}:{root}/venv/bin:{node}:$PATH"\n', encoding="utf-8")
-    fish.write_text(f'fish_add_path {node} {root}/.hermes/bin {tools}\n', encoding="utf-8")
+    fish.write_text(f'fish_add_path {node} {root}/.blackex/bin {tools}\n', encoding="utf-8")
     original = bashrc.read_bytes(), fish.read_bytes()
 
     result = migrate_from_source(
-        hermes_home=home, source_root=root, delete_checkout=False, require_compatible=desktop,
+        blackex_home=home, source_root=root, delete_checkout=False, require_compatible=desktop,
     )
     assert result.status == "switched_only"
     if desktop:
@@ -740,12 +740,12 @@ def test_switch_only_retains_node_and_user_tools_in_shell_paths(
         assert fish.read_text(encoding="utf-8") == f"fish_add_path {node} {tools}\n"
 
 
-def test_shell_path_cleanup_preserves_sibling_dirs_and_unrelated_hermes_agent_names(
+def test_shell_path_cleanup_preserves_sibling_dirs_and_unrelated_blackex_agent_names(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
-    source_root = hermes_home / "hermes-agent"
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
     bashrc = fake_home / ".bashrc"
@@ -754,7 +754,7 @@ def test_shell_path_cleanup_preserves_sibling_dirs_and_unrelated_hermes_agent_na
             [
                 f'export PATH="$HOME/.local/bin:{source_root}/venv/bin:/opt/custom/bin:$PATH"',
                 f'export PATH="{source_root}/venv/bin:$PATH"',
-                'export PATH="/opt/my-hermes-agent-tools/bin:$PATH"',
+                'export PATH="/opt/my-blackex-tools/bin:$PATH"',
                 "",
             ]
         ),
@@ -762,7 +762,7 @@ def test_shell_path_cleanup_preserves_sibling_dirs_and_unrelated_hermes_agent_na
     )
 
     res = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         delete_checkout=False,
         platform="linux",
@@ -770,7 +770,7 @@ def test_shell_path_cleanup_preserves_sibling_dirs_and_unrelated_hermes_agent_na
     assert res.ok is True
     after = bashrc.read_text(encoding="utf-8")
     assert "$HOME/.local/bin:/opt/custom/bin:$PATH" in after
-    assert "/opt/my-hermes-agent-tools/bin:$PATH" in after
+    assert "/opt/my-blackex-tools/bin:$PATH" in after
     assert str(source_root) not in after
 
 
@@ -778,20 +778,20 @@ def test_shell_path_cleanup_preserves_sibling_dirs_and_unrelated_hermes_agent_na
 def test_symlinked_managed_checkout_cannot_be_deleted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
     external_clone = tmp_path / "external-dev-clone"
     _init_source_repo(external_clone)
-    (hermes_home / "hermes-agent").symlink_to(external_clone)
+    (blackex_home / "blackex").symlink_to(external_clone)
 
-    insp = inspect_source_install(hermes_home, running_bundle_root=bundle_root, platform="linux")
+    insp = inspect_source_install(blackex_home, running_bundle_root=bundle_root, platform="linux")
     assert insp.found is True
     assert insp.can_delete_checkout is False
     assert insp.git is not None
     assert "symlinked_checkout" in insp.git.keep_reasons
 
     refused = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         delete_checkout=True,
         platform="linux",
@@ -805,8 +805,8 @@ def test_symlinked_managed_checkout_cannot_be_deleted(
 def test_main_checkout_with_attached_worktree_cannot_be_deleted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
     wt_dir = tmp_path / "linked-wt"
     _git(source_root, "worktree", "add", "-b", "wt-branch", str(wt_dir), "HEAD")
@@ -814,7 +814,7 @@ def test_main_checkout_with_attached_worktree_cannot_be_deleted(
     sha = _git(source_root, "rev-parse", "HEAD")
     _git(source_root, "update-ref", "refs/remotes/origin/wt-branch", sha)
 
-    state = inspect_git_state(source_root, hermes_home=hermes_home)
+    state = inspect_git_state(source_root, blackex_home=blackex_home)
     assert state.safe_to_delete is False
     assert "has_linked_worktrees" in state.keep_reasons
 
@@ -823,8 +823,8 @@ def test_main_checkout_with_attached_worktree_cannot_be_deleted(
 def test_unpushed_local_tag_only_commit_blocks_deletion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     base_sha = _init_source_repo(source_root)
     # Create a commit retained ONLY by a local tag, then reset main back to origin/main.
     (source_root / "tagged.txt").write_text("important tagged work\n", encoding="utf-8")
@@ -833,7 +833,7 @@ def test_unpushed_local_tag_only_commit_blocks_deletion(
     _git(source_root, "tag", "v-local-backup")
     _git(source_root, "reset", "--hard", base_sha)
 
-    state = inspect_git_state(source_root, hermes_home=hermes_home)
+    state = inspect_git_state(source_root, blackex_home=blackex_home)
     assert state.safe_to_delete is False
     assert state.has_unpushed_commits is True
     assert "unpushed_commits" in state.keep_reasons
@@ -843,41 +843,41 @@ def test_unpushed_local_tag_only_commit_blocks_deletion(
 def test_migration_only_uninstall_flags_rejected_without_migrate_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from hermes_cli.main import main as hermes_main
+    from blackex_cli.main import main as blackex_main
 
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
-    monkeypatch.setattr(sys, "argv", ["hermes", "uninstall", "--keep-checkout", "--yes"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "uninstall", "--keep-checkout", "--yes"])
     with pytest.raises(SystemExit) as exc:
-        hermes_main()
+        blackex_main()
     assert exc.value.code == 2
     assert "--keep-checkout" in capsys.readouterr().err
     assert source_root.exists()
 
 
 
-def test_macos_unidentified_hermes_app_is_never_deleted(
+def test_macos_unidentified_blackex_app_is_never_deleted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import hermes_cli.bundle_migration.launchers as launchers_mod
+    import blackex_cli.bundle_migration.launchers as launchers_mod
 
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
     fake_sys_apps = tmp_path / "sys-applications"
     fake_sys_apps.mkdir(exist_ok=True)
     user_apps = fake_home / "Applications"
     user_apps.mkdir()
-    unrelated_app = user_apps / "Hermes.app"
+    unrelated_app = user_apps / "Blackex.app"
     (unrelated_app / "Contents" / "MacOS").mkdir(parents=True)
-    (unrelated_app / "Contents" / "MacOS" / "Hermes").write_text("#!/bin/sh\n", encoding="utf-8")
+    (unrelated_app / "Contents" / "MacOS" / "Blackex").write_text("#!/bin/sh\n", encoding="utf-8")
 
     leftovers = launchers_mod.find_source_gui_leftovers(
         source_root,
-        hermes_home,
+        blackex_home,
         platform="darwin",
         mac_applications_dirs=(fake_sys_apps, user_apps),
     )
@@ -889,28 +889,28 @@ def test_macos_unidentified_hermes_app_is_never_deleted(
 def test_windows_switch_only_preserves_retained_runtime_path_entries(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from hermes_cli.bundle_migration.cleanup import _clean_windows_source_env, _windows_removed_path_dirs
-    from hermes_cli import uninstall as uninstall_mod
+    from blackex_cli.bundle_migration.cleanup import _clean_windows_source_env, _windows_removed_path_dirs
+    from blackex_cli import uninstall as uninstall_mod
 
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
-    (hermes_home / "bin").mkdir()
-    (hermes_home / "bin" / "uv.exe").write_text("retained tool", encoding="utf-8")
-    (hermes_home / "git" / "cmd").mkdir(parents=True)
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
+    (blackex_home / "bin").mkdir()
+    (blackex_home / "bin" / "uv.exe").write_text("retained tool", encoding="utf-8")
+    (blackex_home / "git" / "cmd").mkdir(parents=True)
 
     # Switch-only (checkout & runtimes kept, bin still contains uv.exe): removed_dirs must be empty!
     dirs_switch_only = _windows_removed_path_dirs(
-        hermes_home,
+        blackex_home,
         target_root=source_root,
         deleted_checkout=False,
-        removed_shims=[str(hermes_home / "bin" / "hermes.cmd")],
+        removed_shims=[str(blackex_home / "bin" / "blackex.cmd")],
         removed_runtimes=[],
     )
     assert dirs_switch_only == []
 
     # When git IS deleted, only <home>\git\cmd is stripped; <home>\git-extra and <home>\node stay!
     stored_path = (
-        f"{hermes_home}\\git\\cmd;{hermes_home}\\git-extra;{hermes_home}\\node;{hermes_home}\\bin"
+        f"{blackex_home}\\git\\cmd;{blackex_home}\\git-extra;{blackex_home}\\node;{blackex_home}\\bin"
     )
     written: list[str] = []
 
@@ -930,27 +930,27 @@ def test_windows_switch_only_preserves_retained_runtime_path_entries(
 
     monkeypatch.setattr(uninstall_mod, "_edit_user_environment", fake_edit)
     removed = _clean_windows_source_env(
-        hermes_home,
-        removed_dirs=[hermes_home / "git"],
+        blackex_home,
+        removed_dirs=[blackex_home / "git"],
         removed_portable_git=False,
     )
-    assert removed == [f"{hermes_home}\\git\\cmd"]
-    assert written == [f"{hermes_home}\\git-extra;{hermes_home}\\node;{hermes_home}\\bin"]
+    assert removed == [f"{blackex_home}\\git\\cmd"]
+    assert written == [f"{blackex_home}\\git-extra;{blackex_home}\\node;{blackex_home}\\bin"]
 
 
 
 def test_junction_at_managed_path_blocks_checkout_deletion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import hermes_cli.bundle_migration.git_safety as git_safety_mod
+    import blackex_cli.bundle_migration.git_safety as git_safety_mod
 
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
     # Simulate a Windows directory junction (not a POSIX symlink, is_junction() == True).
     monkeypatch.setattr(git_safety_mod, "_is_link_or_junction", lambda p: p == source_root)
-    state = inspect_git_state(source_root, hermes_home=hermes_home)
+    state = inspect_git_state(source_root, blackex_home=blackex_home)
     assert state.safe_to_delete is False
     assert "symlinked_checkout" in state.keep_reasons
 
@@ -959,24 +959,24 @@ def test_junction_at_managed_path_blocks_checkout_deletion(
 def test_empty_migrate_from_source_and_zero_commit_date_are_rejected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from hermes_cli.main import main as hermes_main
+    from blackex_cli.main import main as blackex_main
 
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
     # Empty string to --migrate-from-source must NEVER fall through to ordinary uninstall.
-    monkeypatch.setattr(sys, "argv", ["hermes", "uninstall", "--migrate-from-source", "", "--yes"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "uninstall", "--migrate-from-source", "", "--yes"])
     with pytest.raises(SystemExit) as exc1:
-        hermes_main()
+        blackex_main()
     assert exc1.value.code == 2
     assert "--migrate-from-source" in capsys.readouterr().err
     assert source_root.exists()
 
     # Explicitly supplied --bundle-commit-date 0 without --migrate-from-source must be rejected too.
-    monkeypatch.setattr(sys, "argv", ["hermes", "uninstall", "--bundle-commit-date", "0", "--yes"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "uninstall", "--bundle-commit-date", "0", "--yes"])
     with pytest.raises(SystemExit) as exc2:
-        hermes_main()
+        blackex_main()
     assert exc2.value.code == 2
     assert "--bundle-commit-date" in capsys.readouterr().err
     assert source_root.exists()
@@ -988,27 +988,27 @@ def test_empty_migrate_from_source_and_zero_commit_date_are_rejected(
 def test_desktop_rechecks_custom_checkout_before_force_stop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root, version="0.24.0")
-    shim = fake_home / ".local" / "bin" / "hermes"
+    shim = fake_home / ".local" / "bin" / "blackex"
     shim.parent.mkdir(parents=True)
-    command = f'#!/bin/sh\nexec "{source_root}/.hermes/bin/hermes" "$@"\n'
+    command = f'#!/bin/sh\nexec "{source_root}/.blackex/bin/blackex" "$@"\n'
     shim.write_text(command, encoding="utf-8")
-    assert inspect_source_install(hermes_home).can_delete_checkout
+    assert inspect_source_install(blackex_home).can_delete_checkout
     if change == "dirty":
         (source_root / "my_script.py").touch()
     else:
-        _git(source_root, "remote", "set-url", "origin", "https://github.com/custom/hermes-agent.git")
+        _git(source_root, "remote", "set-url", "origin", "https://github.com/custom/blackex.git")
 
     result = migrate_from_source(
-        source_root=source_root, hermes_home=hermes_home, delete_checkout=False,
+        source_root=source_root, blackex_home=blackex_home, delete_checkout=False,
         require_compatible=True, force_stop=True,
     )
     assert result.status == "deferred"
     assert shim.read_text(encoding="utf-8") == command
     # An explicit CLI switch is still available to the owner of a custom install.
-    assert migrate_from_source(source_root=source_root, hermes_home=hermes_home, delete_checkout=False).ok
+    assert migrate_from_source(source_root=source_root, blackex_home=blackex_home, delete_checkout=False).ok
     assert not shim.exists()
 
 
@@ -1016,19 +1016,19 @@ def test_desktop_rechecks_custom_checkout_before_force_stop(
 def test_desktop_refuses_unverified_when_existing_database_cannot_be_checked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root, version="0.24.0")
-    shim = fake_home / ".local" / "bin" / "hermes"
+    shim = fake_home / ".local" / "bin" / "blackex"
     shim.parent.mkdir(parents=True)
-    command = f'#!/bin/sh\nexec "{source_root}/.hermes/bin/hermes" "$@"\n'
+    command = f'#!/bin/sh\nexec "{source_root}/.blackex/bin/blackex" "$@"\n'
     shim.write_text(command, encoding="utf-8")
-    db = sqlite3.connect(hermes_home / "state.db")
+    db = sqlite3.connect(blackex_home / "state.db")
     try:
         db.executescript("CREATE TABLE schema_version (version INTEGER); INSERT INTO schema_version VALUES (999);")
         db.execute("BEGIN EXCLUSIVE")
         result = migrate_from_source(
-            source_root=source_root, hermes_home=hermes_home, delete_checkout=False, require_compatible=True,
+            source_root=source_root, blackex_home=blackex_home, delete_checkout=False, require_compatible=True,
         )
         assert result.status == "refused"
         assert result.stop_class == "state_compat_unverified"
@@ -1036,24 +1036,24 @@ def test_desktop_refuses_unverified_when_existing_database_cannot_be_checked(
         # A dirty checkout still defers on checkout safety even when the database is locked.
         (source_root / "local_note.py").touch()
         dirty = migrate_from_source(
-            source_root=source_root, hermes_home=hermes_home, delete_checkout=False, require_compatible=True,
+            source_root=source_root, blackex_home=blackex_home, delete_checkout=False, require_compatible=True,
         )
         assert dirty.status == "deferred"
     finally:
         db.close()
-    assert inspect_source_install(hermes_home).downgrade_risk.schema_newer
+    assert inspect_source_install(blackex_home).downgrade_risk.schema_newer
 
 
 @pytest.mark.platforms("linux", "macos")
 @pytest.mark.parametrize("stale", [False, True], ids=["desktop", "repair"])
-def test_custom_link_inside_managed_venv_is_not_a_hermes_command(
+def test_custom_link_inside_managed_venv_is_not_a_blackex_command(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stale: bool,
 ) -> None:
-    from hermes_cli.bundle_migration.shim_repair import repair_dangling_source_shims
+    from blackex_cli.bundle_migration.shim_repair import repair_dangling_source_shims
     from pm import environments
 
-    fake_home, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    fake_home, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     target = root / "venv" / "bin" / "other-tool"
     if not stale:
         _init_source_repo(root)
@@ -1061,19 +1061,19 @@ def test_custom_link_inside_managed_venv_is_not_a_hermes_command(
         target.parent.mkdir(parents=True)
         target.write_text("#!/bin/sh\necho custom\n", encoding="utf-8")
         target.chmod(0o755)
-    shim = fake_home / ".local" / "bin" / "hermes"
+    shim = fake_home / ".local" / "bin" / "blackex"
     shim.parent.mkdir(parents=True)
     shim.symlink_to(target)
     payload = _fake_bundle_root(tmp_path).parent / "bin"
     payload.mkdir()
-    (payload / "hermes").write_text("#!/bin/sh\necho bundled\n", encoding="utf-8")
-    (payload / "hermes").chmod(0o755)
+    (payload / "blackex").write_text("#!/bin/sh\necho bundled\n", encoding="utf-8")
+    (payload / "blackex").chmod(0o755)
     monkeypatch.setattr(environments, "payload_command_dir", lambda _: payload)
 
     if stale:
-        result = repair_dangling_source_shims(hermes_home=home)
+        result = repair_dangling_source_shims(blackex_home=home)
     else:
-        result = migrate_from_source(source_root=root, hermes_home=home, delete_checkout=False, require_compatible=True)
+        result = migrate_from_source(source_root=root, blackex_home=home, delete_checkout=False, require_compatible=True)
     assert shim.readlink() == target
     assert result.status == ("nothing_to_migrate" if stale else "deferred")
 
@@ -1084,23 +1084,23 @@ def test_desktop_switch_requires_a_working_posix_replacement(
 ) -> None:
     from pm import environments
 
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root, version="0.24.0")
-    shim = fake_home / ".local" / "bin" / "hermes"
+    shim = fake_home / ".local" / "bin" / "blackex"
     shim.parent.mkdir(parents=True)
-    command = f'#!/bin/sh\nexec "{source_root}/.hermes/bin/hermes" "$@"\n'
+    command = f'#!/bin/sh\nexec "{source_root}/.blackex/bin/blackex" "$@"\n'
     shim.write_text(command, encoding="utf-8")
     payload = _fake_bundle_root(tmp_path).parent / "bin"
     payload.mkdir(exist_ok=True)
     monkeypatch.setattr(environments, "payload_command_dir", lambda _: payload)
-    launcher = payload / "hermes"
+    launcher = payload / "blackex"
     launcher.write_text("#!/bin/sh\necho bundled\n", encoding="utf-8")
     launcher.chmod(0o644)
 
     def switch():
         return migrate_from_source(
-            source_root=source_root, hermes_home=hermes_home, delete_checkout=False, require_compatible=True,
+            source_root=source_root, blackex_home=blackex_home, delete_checkout=False, require_compatible=True,
         )
 
     assert switch().status == "deferred"
@@ -1114,41 +1114,41 @@ def test_desktop_switch_requires_a_working_posix_replacement(
         assert not switch().ok
         assert shim.read_text(encoding="utf-8") == command
     assert switch().status == "switched_only"
-    assert subprocess.check_output(["hermes"], env={"PATH": str(shim.parent)}, text=True).strip() == "bundled"
+    assert subprocess.check_output(["blackex"], env={"PATH": str(shim.parent)}, text=True).strip() == "bundled"
 
 
 @pytest.mark.platforms("any")
 def test_desktop_switch_checks_windows_alias_before_removing_source_command(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from hermes_cli import _launchers, gateway_windows_store
-    from hermes_cli.bundle_migration import cleanup
-    from hermes_platform.resolver import windows_package
+    from blackex_cli import _launchers, gateway_windows_store
+    from blackex_cli.bundle_migration import cleanup
+    from blackex_platform.resolver import windows_package
 
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
-    shim = hermes_home / "bin" / "hermes.cmd"
+    shim = blackex_home / "bin" / "blackex.cmd"
     shim.parent.mkdir()
-    target = source_root / "venv" / "Scripts" / "hermes.exe"
+    target = source_root / "venv" / "Scripts" / "blackex.exe"
     command = f'@echo off\n"{target}" %*\n'.encode()
     shim.write_bytes(command)
     console = {"LOCALAPPDATA": r"C:\Local", "PATH": r"C:\Tools", "PATHEXT": ".COM;.EXE;.BAT;.CMD"}
     monkeypatch.setattr(_launchers, "_new_console_environment", lambda: console)
     monkeypatch.setenv("LOCALAPPDATA", console["LOCALAPPDATA"])
     monkeypatch.setattr(cleanup, "_clean_windows_source_env", lambda *a, **kw: [])
-    monkeypatch.setattr(gateway_windows_store, "_alias_name", lambda: "hermes")
-    monkeypatch.setattr(windows_package, "package_full_name", lambda *_: "Nous.Hermes_1.2.3.0_x64__abc123")
+    monkeypatch.setattr(gateway_windows_store, "_alias_name", lambda: "blackex")
+    monkeypatch.setattr(windows_package, "package_full_name", lambda *_: "Nous.Blackex_1.2.3.0_x64__abc123")
     apps = r"C:\Local\Microsoft\WindowsApps"
-    private = apps + r"\Nous.Hermes_abc123\hermes.exe"
-    shared = apps + r"\hermes.exe"
+    private = apps + r"\Nous.Blackex_abc123\blackex.exe"
+    shared = apps + r"\blackex.exe"
     links: dict[str, bytes] = {}
     monkeypatch.setattr(windows_package, "alias_present", lambda path: path in links)
-    assert str(shim) in inspect_source_install(hermes_home, platform="win32").cli_shims
+    assert str(shim) in inspect_source_install(blackex_home, platform="win32").cli_shims
 
     def switch():
         return migrate_from_source(
-            source_root=source_root, hermes_home=hermes_home, delete_checkout=False,
+            source_root=source_root, blackex_home=blackex_home, delete_checkout=False,
             confirmed_downgrade=True, platform="win32",
         )
 
@@ -1170,7 +1170,7 @@ def test_desktop_switch_checks_windows_alias_before_removing_source_command(
 
 def _v0236_bootstrap(root: Path) -> str:
     # The -c argument from v0.23.6's mint_launcher (a6d60eda2aa6), with only the checkout path removed.
-    fixture = Path(__file__).parents[1] / "fixtures" / "legacy_desktop" / "hermes-v0.23.6.txt"
+    fixture = Path(__file__).parents[1] / "fixtures" / "legacy_desktop" / "blackex-v0.23.6.txt"
     return fixture.read_text(encoding="utf-8").replace("__CHECKOUT_ROOT__", repr(str(root.resolve())))
 
 
@@ -1179,26 +1179,26 @@ def _v0236_bootstrap(root: Path) -> str:
 def test_desktop_switch_recognizes_generated_local_launchers_without_permitting_deletion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, legacy: bool,
 ) -> None:
-    from hermes_cli import _launchers
+    from blackex_cli import _launchers
     from pm import environments
 
-    fake_home, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    fake_home, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     _init_source_repo(root)
-    (root / ".git" / "info" / "exclude").write_text(".hermes/\n", encoding="utf-8")
-    local = root / ".hermes" / "bin"
+    (root / ".git" / "info" / "exclude").write_text(".blackex/\n", encoding="utf-8")
+    local = root / ".blackex" / "bin"
     local.mkdir(parents=True)
-    commands = (*_launchers.WINDOWS_BIN_LAUNCHERS, "hermes-agent")
+    commands = (*_launchers.WINDOWS_BIN_LAUNCHERS, "blackex")
     python = _record_source_python(home)
 
-    def mint_hermes(interpreter: Path) -> None:
+    def mint_blackex(interpreter: Path) -> None:
         if legacy:
-            assert _launchers._mint_shell_launcher("hermes", local, interpreter, _v0236_bootstrap(root))
+            assert _launchers._mint_shell_launcher("blackex", local, interpreter, _v0236_bootstrap(root))
         else:
-            assert _launchers.mint_launcher("hermes", root, local, interpreter, None)
+            assert _launchers.mint_launcher("blackex", root, local, interpreter, None)
 
-    mint_hermes(python)
-    assert _launchers.mint_launcher("hermes-acp", root, local, python, None)
+    mint_blackex(python)
+    assert _launchers.mint_launcher("blackex-acp", root, local, python, None)
     user_bin = fake_home / ".local" / "bin"
     _launchers._publish_conveniences(root, user_bin, commands)
     payload = _fake_bundle_root(tmp_path).parent / "bin"
@@ -1209,31 +1209,31 @@ def test_desktop_switch_recognizes_generated_local_launchers_without_permitting_
     monkeypatch.setattr(environments, "payload_command_dir", lambda _: payload)
 
     def switch():
-        return migrate_from_source(source_root=root, hermes_home=home, delete_checkout=False, require_compatible=True)
+        return migrate_from_source(source_root=root, blackex_home=home, delete_checkout=False, require_compatible=True)
 
     note = local / "private.txt"
     note.touch()
     assert switch().status == "deferred"
     note.unlink()
-    launcher = local / "hermes"
+    launcher = local / "blackex"
     original = launcher.read_bytes()
     launcher.write_bytes(original.replace(b"exec ", b"export CUSTOM=1\nexec ", 1))
     assert switch().status == "deferred"
     launcher.write_bytes(original.replace(b"import os, re, sys", b'import os, re, sys\nos.environ["CUSTOM"] = "1"'))
     assert switch().status == "deferred"
-    mint_hermes(Path(sys.executable))
+    mint_blackex(Path(sys.executable))
     assert switch().status == "deferred"
     launcher.write_bytes(original)
     assert not inspect_source_install(home).can_delete_checkout
     assert switch().status == "switched_only"
     assert all((user_bin / name).resolve() == payload / name for name in commands)
-    assert (local / "hermes").is_file()
+    assert (local / "blackex").is_file()
 
 
 def _write_windows_launcher(launcher: Path, script: bytes, interpreter: Path) -> None:
     from zipfile import ZipFile
 
-    from hermes_cli import _launchers
+    from blackex_cli import _launchers
 
     if launcher.suffix == ".exe":
         launcher.write_bytes(f"MZ\0#!{interpreter} -I\n".encode())
@@ -1247,27 +1247,27 @@ def _write_windows_launcher(launcher: Path, script: bytes, interpreter: Path) ->
 def test_installer_desktop_output_allows_switch_but_never_checkout_deletion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from hermes_cli import _launchers, source_stamp, webapp
-    from hermes_cli.bundle_migration import cleanup
+    from blackex_cli import _launchers, source_stamp, webapp
+    from blackex_cli.bundle_migration import cleanup
 
-    _, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    _, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     head = _init_source_repo(root)
     (root / ".git" / "info" / "exclude").write_text(
-        ".hermes/\napps/desktop/release/\n.hermes-bootstrap-complete\ninstall-stamp.json\n.bytecode-fingerprint\n"
-        "hermes_cli/web_dist/\napps/desktop/dist-webapp/\n.web_ui_build.lock\n",
+        ".blackex/\napps/desktop/release/\n.blackex-bootstrap-complete\ninstall-stamp.json\n.bytecode-fingerprint\n"
+        "blackex_cli/web_dist/\napps/desktop/dist-webapp/\n.web_ui_build.lock\n",
         encoding="utf-8",
     )
-    local = root / ".hermes" / "bin"
+    local = root / ".blackex" / "bin"
     local.mkdir(parents=True)
     python = _record_source_python(home)
-    script = _launchers._launcher_script("hermes", root, None).encode()
+    script = _launchers._launcher_script("blackex", root, None).encode()
     for suffix in (".cmd", ".exe"):
-        _write_windows_launcher(local / f"hermes{suffix}", script, python)
+        _write_windows_launcher(local / f"blackex{suffix}", script, python)
     app = root / "apps" / "desktop" / "release" / "win-unpacked"
     stamp = app / "resources" / "install-stamp.json"
     stamp.parent.mkdir(parents=True)
-    exe = app / "Hermes.exe"
+    exe = app / "Blackex.exe"
     exe.touch()
     receipt = root / source_stamp.BOOTSTRAP_RECEIPT
     built = {
@@ -1278,7 +1278,7 @@ def test_installer_desktop_output_allows_switch_but_never_checkout_deletion(
     monkeypatch.setattr(cleanup, "_clean_windows_source_env", lambda *a, **kw: [])
 
     def inspect():
-        return inspect_git_state(root, hermes_home=home)
+        return inspect_git_state(root, blackex_home=home)
 
     assert not inspect().safe_to_switch
     receipt.write_text(json.dumps({"schemaVersion": 1, "pinnedCommit": head}), encoding="utf-8-sig")
@@ -1287,12 +1287,12 @@ def test_installer_desktop_output_allows_switch_but_never_checkout_deletion(
     assert source_stamp.write_source_stamp(root)
     (root / ".bytecode-fingerprint").write_text(f"git:refs/heads/main:{head}", encoding="utf-8-sig")
     assert inspect().safe_to_switch
-    for product, path in (("web", "hermes_cli/web_dist"), ("webapp", "apps/desktop/dist-webapp")):
+    for product, path in (("web", "blackex_cli/web_dist"), ("webapp", "apps/desktop/dist-webapp")):
         output = root / path
         (output / "assets").mkdir(parents=True)
         (output / "assets" / "bundle.js").write_bytes(b"ready")
         (output / "index.html").write_bytes(b"<html></html>")
-        (output / ".hermes-product").write_bytes(b"hermes-frontend-product-v1\n")
+        (output / ".blackex-product").write_bytes(b"blackex-frontend-product-v1\n")
         assert not inspect().safe_to_switch
         # recordProduct() from scripts/build/freshness.mjs on the two files above.
         receipt_data = {
@@ -1300,7 +1300,7 @@ def test_installer_desktop_output_allows_switch_but_never_checkout_deletion(
             "outputHash": "13265124561f6a0d178d5de322bf8aa19055dc5c7ac99344ac10f1c113859010",
         }
         encoding = "utf-8-sig" if product == "web" else "utf-8"
-        (output / "hermes-build.json").write_text(json.dumps(receipt_data), encoding=encoding)
+        (output / "blackex-build.json").write_text(json.dumps(receipt_data), encoding=encoding)
         assert inspect().safe_to_switch
         (output / "assets" / "._bundle.js").write_bytes(b"AppleDouble metadata")
         assert inspect().safe_to_switch
@@ -1325,7 +1325,7 @@ def test_installer_desktop_output_allows_switch_but_never_checkout_deletion(
     note.unlink()
     assert not inspect().safe_to_delete
     result = migrate_from_source(
-        source_root=root, hermes_home=home, platform="win32", delete_checkout=False, require_compatible=True,
+        source_root=root, blackex_home=home, platform="win32", delete_checkout=False, require_compatible=True,
     )
     assert result.status == "switched_only" and exe.is_file()
 
@@ -1337,28 +1337,28 @@ def test_windows_alias_replaces_only_verified_source_launchers_together(
 ) -> None:
     import ntpath
 
-    from hermes_cli import _launchers, gateway_windows_store
-    from hermes_cli.bundle_migration import cleanup, shim_repair
-    from hermes_platform.resolver import windows_package
+    from blackex_cli import _launchers, gateway_windows_store
+    from blackex_cli.bundle_migration import cleanup, shim_repair
+    from blackex_platform.resolver import windows_package
 
-    _, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    _, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     if not stale:
         _init_source_repo(root)
     python = _record_source_python(home)
-    script = _launchers._launcher_script("hermes", root, None).encode()
+    script = _launchers._launcher_script("blackex", root, None).encode()
     folder = home / "bin"
     folder.mkdir()
-    exe, cmd = folder / "hermes.exe", folder / "hermes.cmd"
+    exe, cmd = folder / "blackex.exe", folder / "blackex.cmd"
     _write_windows_launcher(exe, script, python)
     _write_windows_launcher(cmd, script, python)
-    private = r"C:\Local\Microsoft\WindowsApps\Nous.Hermes_abc123"
+    private = r"C:\Local\Microsoft\WindowsApps\Nous.Blackex_abc123"
     console = {"LOCALAPPDATA": r"C:\Local", "PATH": f"{folder};{private}"}
     monkeypatch.setattr(_launchers, "_new_console_environment", lambda: console)
     monkeypatch.setattr(cleanup, "_clean_windows_source_env", lambda *a, **kw: [])
-    monkeypatch.setattr(gateway_windows_store, "_alias_name", lambda: "hermes")
-    monkeypatch.setattr(windows_package, "package_full_name", lambda *_: "Nous.Hermes_1.2.3.0_x64__abc123")
-    monkeypatch.setattr(windows_package, "alias_present", lambda path: path == private + r"\hermes.exe")
+    monkeypatch.setattr(gateway_windows_store, "_alias_name", lambda: "blackex")
+    monkeypatch.setattr(windows_package, "package_full_name", lambda *_: "Nous.Blackex_1.2.3.0_x64__abc123")
+    monkeypatch.setattr(windows_package, "alias_present", lambda path: path == private + r"\blackex.exe")
     # Map the console's source bin to the temporary filesystem, including drive-less POSIX paths.
     source_bin = ntpath.normpath(folder)
     isabs = ntpath.isabs
@@ -1369,12 +1369,12 @@ def test_windows_alias_replaces_only_verified_source_launchers_together(
 
     def switch():
         if stale:
-            return shim_repair.repair_dangling_source_shims(hermes_home=home, platform="win32")
+            return shim_repair.repair_dangling_source_shims(blackex_home=home, platform="win32")
         return migrate_from_source(
-            source_root=root, hermes_home=home, platform="win32", delete_checkout=False, require_compatible=True,
+            source_root=root, blackex_home=home, platform="win32", delete_checkout=False, require_compatible=True,
         )
 
-    other = folder / "hermes.bat"
+    other = folder / "blackex.bat"
     other.touch()
     assert not switch().ok and exe.exists() and cmd.exists()
     other.unlink()
@@ -1393,26 +1393,26 @@ def test_windows_alias_replaces_only_verified_source_launchers_together(
 def test_desktop_switch_verifies_windows_user_bin_separately(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suffix: str, legacy: bool,
 ) -> None:
-    from hermes_cli import _launchers
-    from hermes_cli.bundle_migration import cleanup, shim_repair
+    from blackex_cli import _launchers
+    from blackex_cli.bundle_migration import cleanup, shim_repair
 
-    _, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    _, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     _init_source_repo(root)
-    (root / ".git" / "info" / "exclude").write_text(".hermes/\n", encoding="utf-8")
+    (root / ".git" / "info" / "exclude").write_text(".blackex/\n", encoding="utf-8")
     monkeypatch.setattr(shim_repair, "bundled_cli_unavailable_reason", lambda *_: None)
     monkeypatch.setattr(cleanup, "_clean_windows_source_env", lambda *a, **kw: [])
     python = _record_source_python(home)
-    script = (_v0236_bootstrap(root) if legacy else _launchers._launcher_script("hermes", root, None)).encode()
-    user = home / "bin" / f"hermes{suffix}"
-    local = root / ".hermes" / "bin" / user.name
+    script = (_v0236_bootstrap(root) if legacy else _launchers._launcher_script("blackex", root, None)).encode()
+    user = home / "bin" / f"blackex{suffix}"
+    local = root / ".blackex" / "bin" / user.name
     user.parent.mkdir()
     local.parent.mkdir(parents=True)
     _write_windows_launcher(local, script, python)
 
     def switch():
         return migrate_from_source(
-            source_root=root, hermes_home=home, platform="win32", delete_checkout=False, require_compatible=True,
+            source_root=root, blackex_home=home, platform="win32", delete_checkout=False, require_compatible=True,
         )
 
     modified = script.replace(b"import os, re, sys", b'import os, re, sys\nos.environ["CUSTOM"] = "1"')
@@ -1431,15 +1431,15 @@ def test_desktop_switch_verifies_windows_user_bin_separately(
 def test_desktop_switch_requires_unmodified_windows_bootstrap(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suffix: str, legacy: bool,
 ) -> None:
-    from hermes_cli import _launchers
+    from blackex_cli import _launchers
 
-    _, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    _, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     _init_source_repo(root)
-    (root / ".git" / "info" / "exclude").write_text(".hermes/\n", encoding="utf-8")
-    launcher = root / ".hermes" / "bin" / f"hermes{suffix}"
+    (root / ".git" / "info" / "exclude").write_text(".blackex/\n", encoding="utf-8")
+    launcher = root / ".blackex" / "bin" / f"blackex{suffix}"
     launcher.parent.mkdir(parents=True)
-    generated = (_v0236_bootstrap(root) if legacy else _launchers._launcher_script("hermes", root, None)).encode()
+    generated = (_v0236_bootstrap(root) if legacy else _launchers._launcher_script("blackex", root, None)).encode()
 
     python = _record_source_python(home)
 
@@ -1460,14 +1460,14 @@ def test_desktop_switch_requires_unmodified_windows_bootstrap(
 def test_automatic_switch_rechecks_compatibility_before_removing_launchers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from hermes_cli.bundle_migration.__main__ import main as module_main
+    from blackex_cli.bundle_migration.__main__ import main as module_main
 
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root, version="0.24.0")
-    shim = fake_home / ".local" / "bin" / "hermes"
+    shim = fake_home / ".local" / "bin" / "blackex"
     shim.parent.mkdir(parents=True)
-    command = f'#!/bin/sh\nexec "{source_root}/.hermes/bin/hermes" "$@"\n'
+    command = f'#!/bin/sh\nexec "{source_root}/.blackex/bin/blackex" "$@"\n'
     shim.write_text(command, encoding="utf-8")
     opts = ["--source-root", str(source_root), "--bundle-version", "0.25.0", "--json"]
     assert module_main(["inspect", *opts]) == 0
@@ -1476,7 +1476,7 @@ def test_automatic_switch_rechecks_compatibility_before_removing_launchers(
     assert str(shim) in inspection["cli_shims"]
 
     # Another client updates the database while Desktop is preparing the payload.
-    db = sqlite3.connect(hermes_home / "state.db")
+    db = sqlite3.connect(blackex_home / "state.db")
     try:
         db.executescript("CREATE TABLE schema_version (version INTEGER); INSERT INTO schema_version VALUES (999);")
     finally:
@@ -1495,10 +1495,10 @@ def test_module_cli_rejects_empty_source_root_without_deleting_default_checkout(
 ) -> None:
     import io
     from contextlib import redirect_stdout
-    from hermes_cli.bundle_migration.__main__ import main as module_main
+    from blackex_cli.bundle_migration.__main__ import main as module_main
 
-    _, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    _, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root)
 
     buf = io.StringIO()

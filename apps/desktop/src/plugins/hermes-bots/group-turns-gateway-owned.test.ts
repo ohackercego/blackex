@@ -8,12 +8,12 @@ import type { GroupMember } from './types'
 // A Desktop-driven room seats members whose sessions live on the gateway that
 // owns local sessions (gateway/session_controls.py). That gateway answers a
 // missing session with a 4001 refusal whose reason is `not_found`, where a
-// `hermes serve` socket answers 4007. Both mean "nothing to resume, mint one";
+// `blackex serve` socket answers 4007. Both mean "nothing to resume, mint one";
 // every other refusal still fails closed.
 
 const { host } = vi.hoisted(() => ({ host: {} as Record<string, unknown> }))
 
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { pluginSdkMock } = await import('./group-test-utils')
 
   return pluginSdkMock(host)

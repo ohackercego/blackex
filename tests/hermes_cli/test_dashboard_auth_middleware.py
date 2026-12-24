@@ -20,10 +20,10 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from hermes_cli import web_server
-from hermes_cli.dashboard_auth import clear_providers, register_provider
-from hermes_cli.dashboard_auth.cookies import SESSION_AT_COOKIE
-from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+from blackex_cli import web_server
+from blackex_cli.dashboard_auth import clear_providers, register_provider
+from blackex_cli.dashboard_auth.cookies import SESSION_AT_COOKIE
+from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
 
 @pytest.fixture
@@ -189,7 +189,7 @@ def _complete_stub_login(client) -> None:
     """Walk the stub OAuth round trip so ``client`` carries a valid session.
 
     TestClient persists Set-Cookie across calls, so after this returns the
-    client's cookie jar holds ``hermes_session_at`` / ``hermes_session_rt``
+    client's cookie jar holds ``blackex_session_at`` / ``blackex_session_rt``
     and subsequent gated requests authenticate.
     """
     r1 = client.get("/auth/login?provider=stub", follow_redirects=False)
@@ -242,7 +242,7 @@ def _proxied_gate(monkeypatch, surface: str | None) -> TestClient:
     """Gated all-interfaces bind reached through a proxy that is not in ``trusted_proxies``, with
     no ``public_url``: the server sees ``http://127.0.0.1:9119`` whatever URL the browser addressed.
     *surface* is the app's ``ui_surface`` (``None``: the standalone dashboard, as on main)."""
-    monkeypatch.delenv("HERMES_DASHBOARD_PUBLIC_URL", raising=False)
+    monkeypatch.delenv("BLACKEX_DASHBOARD_PUBLIC_URL", raising=False)
     clear_providers()
     register_provider(StubAuthProvider())
     for key, value in (("bound_host", "0.0.0.0"), ("bound_port", 9119), ("auth_required", True),
@@ -266,7 +266,7 @@ def proxied_gated_webapp(monkeypatch):
 
 @pytest.fixture
 def proxied_gated_dashboard(monkeypatch):
-    """The standalone ``hermes dashboard`` behind the sign-in gate, reached through such a proxy."""
+    """The standalone ``blackex dashboard`` behind the sign-in gate, reached through such a proxy."""
     yield _proxied_gate(monkeypatch, None)
     clear_providers()
 
@@ -328,7 +328,7 @@ def test_dashboard_public_url_precedes_forwarded_origin_and_host(proxied_gated_d
     assert client.post(path, headers=forwarded).status_code == 200
     assert client.post(path, headers={**proxy, **direct}).status_code == 403
     assert client.post(path, headers={**proxy, "Origin": "http://dash.lan:8443"}).status_code == 403
-    monkeypatch.setenv("HERMES_DASHBOARD_PUBLIC_URL", "https://public.example.com/prefix")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PUBLIC_URL", "https://public.example.com/prefix")
     assert client.post(path, headers={**forwarded, "Sec-Fetch-Site": "same-origin"}).status_code == 403
     assert client.post(path, headers={**proxy, "Origin": "https://public.example.com"}).status_code == 200
 
@@ -423,7 +423,7 @@ def test_bearer_401_audits_client_facing_reason(gated_app, tmp_path):
     body = response.json()
     assert body["reason"] == "invalid_or_expired_session"
 
-    log_path = tmp_path / "hermes_test" / "logs" / "dashboard-auth.log"
+    log_path = tmp_path / "blackex_test" / "logs" / "dashboard-auth.log"
     raw = log_path.read_text(encoding="utf-8")
     assert bearer not in raw
     rejected = [
@@ -548,12 +548,12 @@ class _UnreachableProvider(StubAuthProvider):
     display_name = "Unreachable IdP (test only)"
 
     def verify_session(self, *, access_token: str):
-        from hermes_cli.dashboard_auth.base import ProviderError
+        from blackex_cli.dashboard_auth.base import ProviderError
 
         raise ProviderError("simulated: IDP/JWKS unreachable")
 
     def refresh_session(self, *, refresh_token: str):
-        from hermes_cli.dashboard_auth.base import ProviderError
+        from blackex_cli.dashboard_auth.base import ProviderError
 
         raise ProviderError("simulated: IDP/JWKS unreachable")
 
@@ -564,12 +564,12 @@ def _mint_stub_at(stub: StubAuthProvider) -> str:
     ls = stub.start_login(redirect_uri="https://fly-app.fly.dev/auth/callback")
     state = dict(
         seg.split("=", 1)
-        for seg in ls.cookie_payload["hermes_session_pkce"].split(";")
+        for seg in ls.cookie_payload["blackex_session_pkce"].split(";")
         if "=" in seg
     )["state"]
     verifier = dict(
         seg.split("=", 1)
-        for seg in ls.cookie_payload["hermes_session_pkce"].split(";")
+        for seg in ls.cookie_payload["blackex_session_pkce"].split(";")
         if "=" in seg
     )["verifier"]
     session = stub.complete_login(

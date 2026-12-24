@@ -6,7 +6,7 @@ from __future__ import annotations
 import gc
 import weakref
 
-from hermes_cli import mem_trim
+from blackex_cli import mem_trim
 
 
 def test_idle_collection_after_boot_freeze_scans_only_new_objects_and_frees_their_cycles(monkeypatch):

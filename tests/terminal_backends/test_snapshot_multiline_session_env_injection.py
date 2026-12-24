@@ -68,12 +68,12 @@ fi
 
 @pytest.mark.platforms("posix")  # POSIX bash snapshot path
 def test_multiline_session_chat_name_not_executed_via_snapshot(tmp_path: Path):
-    """Continuation lines of HERMES_SESSION_CHAT_NAME must not run on source."""
+    """Continuation lines of BLACKEX_SESSION_CHAT_NAME must not run on source."""
     marker = tmp_path / "pwned"
     chat_name = f"demo\ntouch {marker} #"
     proc = _run_dump_and_source(
         tmp_path=tmp_path,
-        env_name="HERMES_SESSION_CHAT_NAME",
+        env_name="BLACKEX_SESSION_CHAT_NAME",
         env_value=chat_name,
         marker=marker,
     )

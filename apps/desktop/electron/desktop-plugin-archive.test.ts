@@ -90,15 +90,15 @@ afterAll(() => host.close())
 const call = (channel: string, payload: Record<string, unknown>) =>
   electron.handlers.get(channel)!({}, { identifier: REPO, ...payload }) as Promise<Record<string, unknown>>
 
-const probe = (ref?: string) => call('hermes:plugin:probe', { ref })
-const install = () => call('hermes:plugin:installDesktop', { sha: SHA, catalogName: 'accent' })
+const probe = (ref?: string) => call('blackex:plugin:probe', { ref })
+const install = () => call('blackex:plugin:installDesktop', { sha: SHA, catalogName: 'accent' })
 const installed = (...rel: string[]) => path.join(home, 'desktop-plugins', 'accent', ...rel)
 
 const register = (resolveGitBinary = () => 'git', unpackGit?: () => Promise<boolean>) =>
   registerFsIpc({
     directoryExists: value => fs.existsSync(value),
     expandUserPath: value => value,
-    hermesHome: home,
+    blackexHome: home,
     isLaunchedProfile: () => false,
     readActiveDesktopProfile: () => null,
     resolveGitBinary,
@@ -107,7 +107,7 @@ const register = (resolveGitBinary = () => 'git', unpackGit?: () => Promise<bool
   })
 
 beforeEach(() => {
-  home = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-no-git-'))
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-no-git-'))
   vi.stubEnv('PATH', home)
   register()
 })
@@ -214,7 +214,7 @@ describe('installing a plugin on a computer without git', () => {
     serve(() => new Response(archive({ 'accent/desktop/plugin.js': 'x' })))
     expect(await probe(SHA)).toMatchObject({ ok: true })
     expect(unpackGit).not.toHaveBeenCalled()
-    const own = await call('hermes:plugin:probe', { identifier: pathToFileURL(repo).href })
+    const own = await call('blackex:plugin:probe', { identifier: pathToFileURL(repo).href })
     expect(own).toMatchObject({ desktop: true, ok: true })
     expect(unpackGit).toHaveBeenCalledOnce()
   })

@@ -1,8 +1,8 @@
 """Regression tests for #172490: managed_worker must bind policy before runtime imports.
 
-Importing ``agent.managed_worker`` runs ``hermes_bootstrap`` -> ``prepare_launch`` ->
+Importing ``agent.managed_worker`` runs ``blackex_bootstrap`` -> ``prepare_launch`` ->
 ``_launch_venv_is_current``. The in-process currency check introduced in #171956 imports
-``hermes_cli.env_loader`` (via ``config_backend_selection.selected_backend_name`` and
+``blackex_cli.env_loader`` (via ``config_backend_selection.selected_backend_name`` and
 ``pm.install.venv_is_current``), which is in ``agent.safe_worker_policy._RUNTIME_IMPORTS``.
 When ``bind_worker_policy`` runs immediately afterwards, ``_bind()`` raises
 ``RuntimeError: worker policy must bind before runtime imports``.
@@ -18,7 +18,7 @@ import sys
 import pytest
 
 from agent.safe_worker_policy import _RUNTIME_IMPORTS
-from hermes_cli import venv_sync
+from blackex_cli import venv_sync
 
 
 _SUBPROCESS_PROBE = r"""
@@ -34,10 +34,10 @@ sys.path.insert(0, str(repo))
 
 # Stage a realistic self-managed source root with a leased committed generation,
 # and intercept only the external PM worker fallback (pm.venv_is_current) and
-# activate_dependencies so we exercise the real hermes_bootstrap -> prepare_launch
+# activate_dependencies so we exercise the real blackex_bootstrap -> prepare_launch
 # -> _launch_venv_is_current path without spawning uv or touching the real home.
 import pm
-from hermes_cli import _launchers
+from blackex_cli import _launchers
 from pm import environments
 
 worker_calls = []
@@ -53,12 +53,12 @@ environments.activate_dependencies = lambda _root: None
 _launchers.resolve_store_python = lambda _root: Path(sys.executable)
 pm.venv_is_current = lambda **kwargs: (worker_calls.append(str(kwargs.get("project_root"))), True)[1]
 
-import hermes_cli.venv_sync as vs
+import blackex_cli.venv_sync as vs
 vs._leased_launch_generation = lambda _root: fake_gen
 vs._finish_source_update = lambda *a, **k: None
 vs._sync_source_dependencies = lambda *a, **k: None
 vs.publish_launchers = lambda *a, **k: None
-# Point hermes_bootstrap's _root at our staged self-managed checkout by overriding
+# Point blackex_bootstrap's _root at our staged self-managed checkout by overriding
 # prepare_launch's project_root argument through a thin wrapper.
 real_prepare_launch = vs.prepare_launch
 def staged_prepare_launch(_project_root, argv):
@@ -75,7 +75,7 @@ main_mod = types.ModuleType("__main__")
 main_mod.__spec__ = spec
 main_mod.__file__ = spec.origin
 sys.modules["__main__"] = main_mod
-import hermes_bootstrap  # noqa: F401
+import blackex_bootstrap  # noqa: F401
 
 from agent.safe_worker_policy import _RUNTIME_IMPORTS, _bind_worker_config
 
@@ -113,14 +113,14 @@ def test_managed_worker_bootstrap_leaves_runtime_imports_unloaded(tmp_path):
 
     env = {
         k: v for k, v in os.environ.items()
-        if k not in ("HERMES_DISABLE_LAZY_INSTALLS", "HERMES_CONFIG_BACKEND", "HERMES_INSTALL_STATE_DIR")
+        if k not in ("BLACKEX_DISABLE_LAZY_INSTALLS", "BLACKEX_CONFIG_BACKEND", "BLACKEX_INSTALL_STATE_DIR")
     }
     env.update({
         "HOME": str(tmp_path),
         "USERPROFILE": str(tmp_path),
-        "HERMES_HOME": str(home),
-        "HERMES_RUNTIME_DIR": str(tmp_path / "store"),
-        "HERMES_DISABLE_LAZY_INSTALLS": "0",
+        "BLACKEX_HOME": str(home),
+        "BLACKEX_RUNTIME_DIR": str(tmp_path / "store"),
+        "BLACKEX_DISABLE_LAZY_INSTALLS": "0",
         "PYTHONDONTWRITEBYTECODE": "1",
     })
     proc = subprocess.run(
@@ -150,7 +150,7 @@ def test_ordinary_launch_keeps_in_process_fast_path_even_if_managed_worker_impor
     root = tmp_path / "repo"
     root.mkdir()
     monkeypatch.setattr(venv_sync, "_LAUNCH_CURRENCY", {})
-    monkeypatch.setattr(sys, "argv", ["hermes", "gateway", "run"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "gateway", "run"])
     in_process_calls = []
     monkeypatch.setattr(
         venv_sync,

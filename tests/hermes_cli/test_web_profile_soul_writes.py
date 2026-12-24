@@ -28,9 +28,9 @@ SOUL = "# Persona\n\nYou are a careful, terse assistant.\n"
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_DASHBOARD_SESSION_TOKEN", "soul-test-token")
-    from hermes_cli import web_server
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_DASHBOARD_SESSION_TOKEN", "soul-test-token")
+    from blackex_cli import web_server
 
     with TestClient(web_server.app, raise_server_exceptions=False) as c:
         # web_server resolves _SESSION_TOKEN once, at import. Read it back from
@@ -43,9 +43,9 @@ def client(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def profile_dir(tmp_path, monkeypatch) -> Path:
-    """Create a real profile directory under the test HERMES_HOME."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    from hermes_cli import profiles as profiles_mod
+    """Create a real profile directory under the test BLACKEX_HOME."""
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    from blackex_cli import profiles as profiles_mod
 
     d = profiles_mod.get_profile_dir("demo")
     d.mkdir(parents=True, exist_ok=True)
@@ -84,7 +84,7 @@ class TestSoulWriteDurability:
             raise OSError("simulated crash mid-write")
 
         # Scoped context so restoring os.fsync doesn't also undo the
-        # HERMES_HOME patch the client/profile_dir fixtures installed.
+        # BLACKEX_HOME patch the client/profile_dir fixtures installed.
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(os, "fsync", boom)
             r = client.put(

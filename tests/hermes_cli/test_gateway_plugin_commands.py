@@ -10,9 +10,9 @@ from unittest.mock import ANY
 import pytest
 
 import cli as cli_mod
-from cli import HermesCLI
-from hermes_cli.commands_completion import SlashCommandCompleter
-from hermes_cli.gateway_client import GatewayClientError
+from cli import BlackexCLI
+from blackex_cli.commands_completion import SlashCommandCompleter
+from blackex_cli.gateway_client import GatewayClientError
 
 
 class _Conn:
@@ -72,15 +72,15 @@ def local_plugin_reads(monkeypatch):
             return {} if name == "get_plugin_commands" else None
         return read
     for name in ("get_plugin_commands", "get_plugin_command_handler", "discover_plugins"):
-        monkeypatch.setattr(f"hermes_cli.plugins.{name}", recorder(name))
+        monkeypatch.setattr(f"blackex_cli.plugins.{name}", recorder(name))
     return reads
 
 
 def _cli(monkeypatch, conn):
-    monkeypatch.setattr("hermes_cli.gateway_side.connection_for", lambda cli: conn)
+    monkeypatch.setattr("blackex_cli.gateway_side.connection_for", lambda cli: conn)
     monkeypatch.setattr(cli_mod, "_ensure_skill_commands", dict)
     monkeypatch.setattr(cli_mod, "get_skill_bundles", dict)
-    c = HermesCLI.__new__(HermesCLI)
+    c = BlackexCLI.__new__(BlackexCLI)
     c.config = {}
     c.session_id = "local-s"
     return c
@@ -129,7 +129,7 @@ def test_non_plugin_command_falls_through_without_loading_plugins(monkeypatch, l
     conn = _Conn({"mcp-status": "Ask the MCP server"})
     c = _cli(monkeypatch, conn)
     expanded = []
-    monkeypatch.setattr(HermesCLI, "_expand_slash_prefix", lambda self, *a: expanded.append(a) or True)
+    monkeypatch.setattr(BlackexCLI, "_expand_slash_prefix", lambda self, *a: expanded.append(a) or True)
     assert c._process_unregistered_slash("/zzz", "/zzz") is True
     assert expanded and not any(method == "slash.exec" for method, _ in conn.calls)
     assert local_plugin_reads == []
@@ -156,7 +156,7 @@ def test_a_plugin_the_gateway_gained_dispatches_after_one_miss_refresh(monkeypat
     conn = _Conn({})
     c = _cli(monkeypatch, conn)
     expanded = []
-    monkeypatch.setattr(HermesCLI, "_expand_slash_prefix", lambda self, *a: expanded.append(a) or True)
+    monkeypatch.setattr(BlackexCLI, "_expand_slash_prefix", lambda self, *a: expanded.append(a) or True)
     c._process_unregistered_slash("/zzz", "/zzz")
     reads = _catalog_reads(conn)
     conn._plugins["late-plugin"] = "Enabled after the CLI opened"
@@ -170,7 +170,7 @@ def test_an_unknown_command_refreshes_the_catalog_once_then_falls_through(monkey
     conn = _Conn({"mcp-status": "Ask the MCP server"})
     c = _cli(monkeypatch, conn)
     expanded = []
-    monkeypatch.setattr(HermesCLI, "_expand_slash_prefix", lambda self, *a: expanded.append(a) or True)
+    monkeypatch.setattr(BlackexCLI, "_expand_slash_prefix", lambda self, *a: expanded.append(a) or True)
     c._process_unregistered_slash("/mcp-status", "/mcp-status")
     for submitted in range(1, 4):  # each repeat of the unknown name: exactly one read, no retry loop
         c._process_unregistered_slash("/zzz", "/zzz")
@@ -182,7 +182,7 @@ def test_an_unknown_command_refreshes_the_catalog_once_then_falls_through(monkey
 def test_a_session_boundary_rereads_the_catalog(monkeypatch, boundary):
     """/new or resume (a new session id) and a redial to another gateway life re-read the names,
     so completion also sees a plugin set the gateway changed meanwhile."""
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     conn = _Conn({"old-plugin": "Before"})
     c = _cli(monkeypatch, conn)
     assert set(gateway_plugin_commands.names(c) or ()) == {"old-plugin"}
@@ -206,7 +206,7 @@ def test_a_failed_catalog_read_runs_nothing_else(monkeypatch, capsys, local_plug
     monkeypatch.setattr(cli_mod, "_ensure_skill_commands", lambda: {"/mcp-status": {"name": "mcp-status"}})
     monkeypatch.setattr(cli_mod, "get_skill_bundles", lambda: {"/mcp-status": {"skills": []}})
     for name in ("_run_skill_bundle_command", "_run_skill_slash_command", "_expand_slash_prefix"):
-        monkeypatch.setattr(HermesCLI, name, lambda self, *a, _n=name: ran.append(_n) or True)
+        monkeypatch.setattr(BlackexCLI, name, lambda self, *a, _n=name: ran.append(_n) or True)
     assert c._process_unregistered_slash("/mcp-status", "/mcp-status") is True
     assert "gateway restarting" in capsys.readouterr().out
     assert ran == [] and _execs(conn) == [] and local_plugin_reads == []
@@ -217,14 +217,14 @@ def _colliding_skill_and_bundle(monkeypatch, name):
     monkeypatch.setattr(cli_mod, "_ensure_skill_commands", lambda: {f"/{name}": {"name": name}})
     monkeypatch.setattr(cli_mod, "get_skill_bundles", lambda: {f"/{name}": {"skills": []}})
     for meth in ("_run_skill_bundle_command", "_run_skill_slash_command", "_expand_slash_prefix"):
-        monkeypatch.setattr(HermesCLI, meth, lambda self, *a, _n=meth: ran.append(_n) or True)
+        monkeypatch.setattr(BlackexCLI, meth, lambda self, *a, _n=meth: ran.append(_n) or True)
     return ran
 
 
 def test_a_catalog_whose_plugin_discovery_failed_runs_nothing_else(monkeypatch, capsys, local_plugin_reads):
     """The gateway answers commands.catalog but says its plugin discovery failed: the missing plugin
     list is not evidence the name is no plugin, so the colliding skill or bundle must not run."""
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     conn = _Conn({})
     conn.extra = {"plugin_discovery_error": "boom in register()",
                   "warning": "plugin command discovery unavailable: boom in register()"}
@@ -253,7 +253,7 @@ def test_an_older_gateway_without_the_discovery_field_keeps_todays_behaviour(mon
 def test_a_plugin_command_a_display_entry_hides_still_dispatches(monkeypatch, local_plugin_reads):
     """Ink's ``/logs`` row hides a plugin's ``/logs`` from the display categories; the catalog's
     ``plugin_commands`` still names it, and that list routes and completes."""
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     conn = _Conn({})
     conn.extra = {"plugin_commands": {"logs": "Plugin logs"}}
     c = _cli(monkeypatch, conn)
@@ -280,7 +280,7 @@ def test_a_hung_up_connection_rereads_the_catalog_before_a_cached_name_runs(monk
 
 def test_a_hung_up_connection_rereads_the_sessions_skills(monkeypatch):
     """/help and completion: the old gateway life's skills are not served after it hung up."""
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     conn = _Conn({})
     conn.extra = {"skills": ["/old-skill"]}
     c = _cli(monkeypatch, conn)
@@ -293,9 +293,9 @@ def test_a_hung_up_connection_rereads_the_sessions_skills(monkeypatch):
 def test_skills_changed_refreshes_the_attached_clis_skill_list(monkeypatch):
     """The gateway's ``skills.changed`` reaches the CLI through its real connection pump and the next
     completion reads the catalog again; without one the list is read once."""
-    from hermes_cli import gateway_plugin_commands
-    from hermes_cli.gateway_connection import GatewayConnection
-    from tests.hermes_cli.test_gateway_connection_reconnect import Gateway
+    from blackex_cli import gateway_plugin_commands
+    from blackex_cli.gateway_connection import GatewayConnection
+    from tests.blackex_cli.test_gateway_connection_reconnect import Gateway
     from tests.waiting import wait_until
     gateway = Gateway()
     real = GatewayConnection(connect=gateway.dial)
@@ -318,7 +318,7 @@ def test_skills_changed_refreshes_the_attached_clis_skill_list(monkeypatch):
 
 def test_a_hung_up_connection_rereads_the_plugin_toolsets(monkeypatch):
     """/tools validation: the old gateway life's plugin toolsets are not served after it hung up."""
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     conn = _Conn({}, reply={"toolsets": [{"key": "old-ts"}]})
     c = _cli(monkeypatch, conn)
     assert gateway_plugin_commands.toolsets(c) == ([("old-ts", "old-ts", "")], set())
@@ -330,7 +330,7 @@ def test_a_hung_up_connection_rereads_the_plugin_toolsets(monkeypatch):
 def test_a_gateway_session_keeps_a_plugin_toolset_to_its_default_platforms(monkeypatch):
     """A classic CLI on a gateway session resolves plugin toolsets from the gateway's ``plugins.list``,
     including the platforms one defaults on for: off for the CLI, on for its own platform."""
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     from tools import toolsets
     conn = _Conn({}, reply={"toolsets": [{"key": "scoped-ts", "default_platforms": ["slack"]}, {"key": "any-ts"}]})
     c = _cli(monkeypatch, conn)
@@ -355,7 +355,7 @@ def test_a_reply_that_is_no_plugin_run_is_reported(monkeypatch, capsys):
 def test_a_catalog_served_before_a_redial_is_not_cached_as_the_new_lifes(monkeypatch):
     """Completion worker: the reply comes from epoch E, another caller redials to E+1 before the worker
     publishes it. The cache must not take E's names as E+1's; the next lookup reads again."""
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     conn = _Conn({"old-plugin": "Served by the old gateway life"})
     c = _cli(monkeypatch, conn)
 
@@ -371,7 +371,7 @@ def test_a_catalog_served_before_a_redial_is_not_cached_as_the_new_lifes(monkeyp
 
 
 def test_a_catalog_read_across_a_session_change_is_not_cached_for_the_new_session(monkeypatch):
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     conn = _Conn({"old-plugin": "Before"})
     c = _cli(monkeypatch, conn)
 
@@ -387,10 +387,10 @@ def test_a_catalog_read_across_a_session_change_is_not_cached_for_the_new_sessio
 def test_slash_new_rereads_the_catalog(monkeypatch):
     """The real /new path (``new_session``), not a hand-set session id. Off a GatewaySessionStore the
     id is main's local mint; the gateway's session.create path is covered by its own tests."""
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     conn = _Conn({"old-plugin": "Before"})
-    monkeypatch.setattr("hermes_cli.gateway_side.connection_for", lambda cli: conn)
-    c = HermesCLI()
+    monkeypatch.setattr("blackex_cli.gateway_side.connection_for", lambda cli: conn)
+    c = BlackexCLI()
     c.agent = None
     assert set(gateway_plugin_commands.names(c) or ()) == {"old-plugin"}
     conn._plugins = {"new-plugin": "After"}
@@ -408,13 +408,13 @@ def test_a_failed_refresh_on_a_miss_runs_nothing_else(monkeypatch, capsys):
     conn.catalog_error = GatewayClientError("gateway restarting")
     ran = []
     monkeypatch.setattr(cli_mod, "_ensure_skill_commands", lambda: {"/probe-skill": {"name": "probe-skill"}})
-    monkeypatch.setattr(HermesCLI, "_run_skill_slash_command", lambda self, *a: ran.append(a))
+    monkeypatch.setattr(BlackexCLI, "_run_skill_slash_command", lambda self, *a: ran.append(a))
     assert c._process_unregistered_slash("/probe-skill", "/probe-skill") is True
     assert "gateway restarting" in capsys.readouterr().out and ran == []
 
 
 def test_completion_degrades_quietly_when_the_catalog_fails(monkeypatch, capsys):
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     c = _cli(monkeypatch, _Conn({}, catalog_error=GatewayClientError("gateway restarting")))
     assert gateway_plugin_commands.names(c) == {}
     assert capsys.readouterr().out == ""
@@ -432,7 +432,7 @@ def _unloaded_since_the_cached_read(monkeypatch, name, skills=()):
     """The CLI ran ``/name`` and cached the catalog (``skills``: the session's skill commands the
     gateway lists); then a gateway plugin reload dropped it (same session, same gateway life), so
     ``slash.exec`` refuses it as the gateway does."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
     conn = _Conn({name: "Before the reload"})
     conn.extra = {"skills": {"/" + skill: {} for skill in skills}}
     c = _cli(monkeypatch, conn)
@@ -449,7 +449,7 @@ def test_a_command_a_reload_unloaded_is_named_not_the_raw_refusal(monkeypatch, c
     assert "no longer has this plugin command" in out and "unsupported_command" not in out, out
     assert _execs(conn) == ["gone-plugin"] * 2 and _catalog_reads(conn) == 2  # one re-read, no retry
     expanded = []
-    monkeypatch.setattr(HermesCLI, "_expand_slash_prefix", lambda self, *a: expanded.append(a) or True)
+    monkeypatch.setattr(BlackexCLI, "_expand_slash_prefix", lambda self, *a: expanded.append(a) or True)
     c._process_unregistered_slash("/gone-plugin", "/gone-plugin")  # the cache is fresh: never sent
     assert _execs(conn) == ["gone-plugin"] * 2 and len(expanded) == 1 and local_plugin_reads == []
 
@@ -457,7 +457,7 @@ def test_a_command_a_reload_unloaded_is_named_not_the_raw_refusal(monkeypatch, c
 def test_a_same_named_skill_runs_once_a_reload_unloaded_the_plugin_command(monkeypatch, capsys):
     conn, c = _unloaded_since_the_cached_read(monkeypatch, "pptwin", skills=["pptwin"])
     ran = []
-    monkeypatch.setattr(HermesCLI, "_run_skill_slash_command", lambda self, *a: ran.append(a[0]))
+    monkeypatch.setattr(BlackexCLI, "_run_skill_slash_command", lambda self, *a: ran.append(a[0]))
     capsys.readouterr()
     for _ in range(2):
         assert c._process_unregistered_slash("/pptwin", "/pptwin") is True
@@ -471,7 +471,7 @@ def test_a_skill_the_same_reload_brought_runs_on_the_first_try(monkeypatch, caps
     conn, c = _unloaded_since_the_cached_read(monkeypatch, "pptwin")
     conn.extra = {"skills": {"/pptwin": {}}}
     ran = []
-    monkeypatch.setattr(HermesCLI, "_run_skill_slash_command", lambda self, *a: ran.append(a[0]))
+    monkeypatch.setattr(BlackexCLI, "_run_skill_slash_command", lambda self, *a: ran.append(a[0]))
     capsys.readouterr()
     assert c._process_unregistered_slash("/pptwin", "/pptwin") is True
     out = capsys.readouterr().out
@@ -485,7 +485,7 @@ def test_a_skill_reply_for_an_unloaded_plugin_command_runs_the_skill_here(monkey
     conn, c = _unloaded_since_the_cached_read(monkeypatch, "pptwin", skills=["pptwin"])
     conn._reply = {"type": "skill", "name": "pptwin", "message": "skill body"}
     ran = []
-    monkeypatch.setattr(HermesCLI, "_run_skill_slash_command", lambda self, *a: ran.append(a[0]))
+    monkeypatch.setattr(BlackexCLI, "_run_skill_slash_command", lambda self, *a: ran.append(a[0]))
     assert c._process_unregistered_slash("/pptwin", "/pptwin") is True
     assert ran == ["/pptwin"] and "nothing was run" not in capsys.readouterr().out
 
@@ -493,8 +493,8 @@ def test_a_skill_reply_for_an_unloaded_plugin_command_runs_the_skill_here(monkey
 def test_the_open_sessions_catalog_is_read_and_an_older_gateway_is_asked_without_it(monkeypatch, local_plugin_reads):
     """On its open gateway session the CLI reads that session's catalog (skills from the session's folder);
     a gateway older than this CLI refuses ``session_id`` and is asked again without it."""
-    from hermes_cli import gateway_plugin_commands
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli import gateway_plugin_commands
+    from blackex_cli.gateway_client import GatewayRPCError
     conn = _Conn({"mcp-status": "Ask the MCP server"})
     c = _cli(monkeypatch, conn)
     c._gateway_session_open = True
@@ -521,7 +521,7 @@ def test_the_gateway_plugins_list_reply_carries_default_platforms_under_its_cont
     from types import SimpleNamespace
 
     from gateway.session_discovery import list_plugins
-    from hermes_cli import plugins as plugins_mod
+    from blackex_cli import plugins as plugins_mod
     from tui_gateway.contracts import METHODS
 
     manager = SimpleNamespace(list_plugins=list, get_portable_mcp_servers=list)
@@ -541,7 +541,7 @@ def test_the_gateway_plugins_list_reply_carries_default_platforms_under_its_cont
 def test_a_dispatch_command_the_gateway_gained_after_the_catalog_read_runs_mid_turn(monkeypatch):
     """busy_policy="dispatch" on a plugin enabled after the CLI cached the catalog: the busy check reads
     the catalog again on a miss (as dispatch does), so the command runs beside the turn instead of waiting."""
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     conn = _Conn({})
     c = _cli(monkeypatch, conn)
     assert gateway_plugin_commands.runs_mid_turn(c, "side-look") is False  # caches a catalog without it
@@ -553,7 +553,7 @@ def test_a_dispatch_command_the_gateway_gained_after_the_catalog_read_runs_mid_t
 def test_every_spelling_idle_dispatch_resolves_runs_mid_turn(monkeypatch):
     """The CLI's busy check resolves the typed name as idle dispatch does (``resolve``): each spelling
     of a busy_policy="dispatch" command that idle runs, lowercased as the CLI types it, runs mid-turn."""
-    from hermes_cli import gateway_plugin_commands
+    from blackex_cli import gateway_plugin_commands
     conn = _Conn({"side-look": "Look aside", "side_snake": "Snake aside", "later": "Later"})
     conn.extra["plugin_busy_commands"] = ["/side-look", "/side_snake"]
     c = _cli(monkeypatch, conn)

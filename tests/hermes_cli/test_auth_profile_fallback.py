@@ -1,6 +1,6 @@
 """Tests for cross-profile auth fallback.
 
-When ``HERMES_HOME`` points to a named profile, ``read_credential_pool()``
+When ``BLACKEX_HOME`` points to a named profile, ``read_credential_pool()``
 and ``get_provider_auth_state()`` fall back to the global-root
 ``auth.json`` per-provider when the profile has no entries for that
 provider.  Writes still target the profile only.
@@ -31,21 +31,21 @@ def _make_auth_store(pool: dict | None = None, providers: dict | None = None) ->
 
 @pytest.fixture()
 def profile_env(tmp_path, monkeypatch):
-    """Set up a global root + an active profile under Path.home()/.hermes/profiles/coder.
+    """Set up a global root + an active profile under Path.home()/.blackex/profiles/coder.
 
     * Path.home() -> tmp_path
-    * Global root -> tmp_path/.hermes            (has its own auth.json fixture)
-    * Profile     -> tmp_path/.hermes/profiles/coder   (active, HERMES_HOME points here)
+    * Global root -> tmp_path/.blackex            (has its own auth.json fixture)
+    * Profile     -> tmp_path/.blackex/profiles/coder   (active, BLACKEX_HOME points here)
 
     This mirrors the real "named profile mounted under the default root"
     layout that profile users actually have on disk.
     """
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    global_root = tmp_path / ".hermes"
+    global_root = tmp_path / ".blackex"
     global_root.mkdir()
     profile_dir = global_root / "profiles" / "coder"
     profile_dir.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(profile_dir))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile_dir))
     return {"global": global_root, "profile": profile_dir}
 
 
@@ -66,7 +66,7 @@ def _write(path: Path, payload: dict) -> None:
 
 def test_missing_global_auth_file_is_safe(profile_env):
     """Profile processes that never had a global auth.json still work."""
-    from hermes_cli.auth import read_credential_pool
+    from blackex_cli.auth import read_credential_pool
 
     # No global auth.json written at all.
     _write(profile_env["profile"] / "auth.json", _make_auth_store(pool={
@@ -97,7 +97,7 @@ def test_malformed_global_auth_file_does_not_break_profile_read(profile_env):
         }],
     }))
 
-    from hermes_cli.auth import read_credential_pool
+    from blackex_cli.auth import read_credential_pool
 
     # Profile reads still work; malformed global is silently ignored.
     assert read_credential_pool("openrouter")[0]["id"] == "prof-1"
@@ -116,7 +116,7 @@ def test_malformed_global_auth_file_does_not_break_profile_read(profile_env):
 
 
 def test_provider_auth_state_falls_back_to_global_when_profile_has_none(profile_env):
-    from hermes_cli.auth import get_provider_auth_state
+    from blackex_cli.auth import get_provider_auth_state
 
     _write(profile_env["global"] / "auth.json", _make_auth_store(providers={
         "nous": {"access_token": "nous-global", "refresh_token": "rt-global"},
@@ -129,7 +129,7 @@ def test_provider_auth_state_falls_back_to_global_when_profile_has_none(profile_
 
 
 def test_provider_auth_state_returns_none_when_neither_has_it(profile_env):
-    from hermes_cli.auth import get_provider_auth_state
+    from blackex_cli.auth import get_provider_auth_state
 
     _write(profile_env["global"] / "auth.json", _make_auth_store(providers={}))
     _write(profile_env["profile"] / "auth.json", _make_auth_store(providers={}))
@@ -144,7 +144,7 @@ def test_provider_auth_state_returns_none_when_neither_has_it(profile_env):
 # ``resolve_nous_access_token``) call ``_load_provider_state`` directly with
 # a profile-loaded auth store rather than going through
 # ``get_provider_auth_state``. Without the fallback wired into
-# ``_load_provider_state`` itself, those helpers raise ``"Hermes is not
+# ``_load_provider_state`` itself, those helpers raise ``"Blackex is not
 # logged into Nous Portal"`` even though the user has a valid global Nous
 # login. These tests pin the per-provider shadowing into the helper.
 # ---------------------------------------------------------------------------
@@ -152,7 +152,7 @@ def test_provider_auth_state_returns_none_when_neither_has_it(profile_env):
 
 def test_codex_runtime_uses_global_pool_when_profile_singleton_is_empty(profile_env):
     """Stale empty profile Codex state must not block the global credential pool."""
-    from hermes_cli.auth import resolve_codex_runtime_credentials
+    from blackex_cli.auth import resolve_codex_runtime_credentials
 
     _write(profile_env["global"] / "auth.json", _make_auth_store(pool={
         "openai-codex": [{
@@ -191,7 +191,7 @@ def test_codex_runtime_uses_global_pool_when_profile_singleton_is_empty(profile_
 def test_codex_cooldown_clear_writes_to_the_store_that_owns_the_borrowed_pool(profile_env):
     """A restored quota must unfreeze the ROOT row a profile borrows; clearing the (empty)
     profile store would leave every later resolve stuck on the stale cooldown."""
-    from hermes_cli.auth_codex import clear_codex_pool_quota_cooldowns
+    from blackex_cli.auth_codex import clear_codex_pool_quota_cooldowns
 
     _write(profile_env["global"] / "auth.json", _make_auth_store(pool={
         "openai-codex": [{"id": "glob", "auth_type": "oauth", "priority": 0,
@@ -209,7 +209,7 @@ def test_codex_cooldown_clear_writes_to_the_store_that_owns_the_borrowed_pool(pr
 def test_codex_cooldown_clear_never_touches_root_when_profile_owns_rows(profile_env):
     """A profile with its own Codex rows is the owner: the root's cooldown state is not ours to
     clear, even when none of the profile's rows are exhausted (0 cleared, root byte-identical)."""
-    from hermes_cli.auth_codex import clear_codex_pool_quota_cooldowns
+    from blackex_cli.auth_codex import clear_codex_pool_quota_cooldowns
 
     root_file = profile_env["global"] / "auth.json"
     _write(root_file, _make_auth_store(pool={
@@ -232,7 +232,7 @@ def test_root_write_through_is_visible_to_the_next_fallback_read(profile_env):
     """``_save_auth_store(target_path=root)`` must invalidate the mtime memo: a same-tick
     read-after-write (coarse-mtime filesystems) would otherwise keep serving the stale root."""
     import os
-    from hermes_cli.auth import _save_auth_store, read_credential_pool
+    from blackex_cli.auth import _save_auth_store, read_credential_pool
 
     root_file = profile_env["global"] / "auth.json"
     _write(root_file, _make_auth_store(pool={"openai-codex": [{"id": "glob", "access_token": "old"}]}))
@@ -260,7 +260,7 @@ def test_root_write_through_is_visible_to_the_next_fallback_read(profile_env):
 
 
 def test_write_credential_pool_targets_profile_not_global(profile_env):
-    from hermes_cli.auth import read_credential_pool, write_credential_pool
+    from blackex_cli.auth import read_credential_pool, write_credential_pool
 
     _write(profile_env["global"] / "auth.json", _make_auth_store(pool={
         "openrouter": [{
@@ -298,8 +298,8 @@ def test_write_credential_pool_targets_profile_not_global(profile_env):
 
 def test_auth_lock_reentrancy_is_scoped_after_profile_context_switch(profile_env):
     """Changing profile context cannot inherit another store's lock depth."""
-    from hermes_cli import auth
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import auth
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     profile_b = profile_env["global"] / "profiles" / "reviewer"
     profile_b.mkdir(parents=True)
@@ -309,7 +309,7 @@ def test_auth_lock_reentrancy_is_scoped_after_profile_context_switch(profile_env
         holder_a = auth._auth_lock_holder_for(profile_env["profile"] / "auth.json")
         assert getattr(holder_a, "depth", 0) == 1
 
-        token = set_hermes_home_override(profile_b)
+        token = set_blackex_home_override(profile_b)
         try:
             holder_b = auth._auth_lock_holder_for(profile_b / "auth.json")
             assert holder_b is not holder_a
@@ -320,7 +320,7 @@ def test_auth_lock_reentrancy_is_scoped_after_profile_context_switch(profile_env
                 assert profile_b_lock.exists()
                 assert getattr(holder_b, "depth", 0) == 1
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
     assert getattr(holder_a, "depth", 0) == 0
 
@@ -332,8 +332,8 @@ def test_auth_lock_is_shared_by_homes_whose_auth_json_symlinks_one_store(tmp_pat
     erase what the other just wrote."""
     import threading
 
-    from hermes_cli import auth
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import auth
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     shared = tmp_path / "shared" / "auth.json"
     shared.parent.mkdir()
@@ -342,19 +342,19 @@ def test_auth_lock_is_shared_by_homes_whose_auth_json_symlinks_one_store(tmp_pat
     for home in (home_a, home_b):
         home.mkdir()
         (home / "auth.json").symlink_to(shared)
-    monkeypatch.setenv("HERMES_HOME", str(home_a))
+    monkeypatch.setenv("BLACKEX_HOME", str(home_a))
 
     outcome: list = []
 
     def home_b_takes_the_lock():
-        token = set_hermes_home_override(home_b)
+        token = set_blackex_home_override(home_b)
         try:
             with auth._auth_store_lock(timeout_seconds=1.0):
                 outcome.append("acquired")
         except TimeoutError:
             outcome.append("waited")
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
     with auth._auth_store_lock():  # home A holds the shared store
         peer = threading.Thread(target=home_b_takes_the_lock)
@@ -369,7 +369,7 @@ def test_auth_lock_is_shared_by_homes_whose_auth_json_symlinks_one_store(tmp_pat
 def test_auth_lock_stays_beside_the_link_when_the_shared_directory_is_read_only(tmp_path, monkeypatch):
     """A shared store whose directory we cannot write keeps working (atomic_replace's copy fallback
     writes through the file): the lock must then stay beside the link, not fail to create."""
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     shared = tmp_path / "shared" / "auth.json"
     shared.parent.mkdir()
@@ -377,7 +377,7 @@ def test_auth_lock_stays_beside_the_link_when_the_shared_directory_is_read_only(
     home = tmp_path / "agent-a"
     home.mkdir()
     (home / "auth.json").symlink_to(shared)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     shared.parent.chmod(0o555)
     try:
         with auth._auth_store_lock(timeout_seconds=1.0):
@@ -390,7 +390,7 @@ def test_auth_lock_stays_beside_the_link_when_the_shared_directory_is_read_only(
 
     # A lock that already exists in the shared directory is always the agreed one, even read-only:
     # falling back beside each link would let two homes replace the store at once.
-    from hermes_cli.auth_store_paths import store_lock_path
+    from blackex_cli.auth_store_paths import store_lock_path
 
     shared_lock = shared.parent / "auth.lock"
     shared_lock.write_text(" ", encoding="utf-8")
@@ -409,14 +409,14 @@ def test_auth_lock_stays_beside_the_link_when_the_shared_directory_is_read_only(
 
 @pytest.fixture()
 def classic_env(tmp_path, monkeypatch):
-    """Classic single-root layout (HERMES_HOME != ~/.hermes, no profiles)."""
+    """Classic single-root layout (BLACKEX_HOME != ~/.blackex, no profiles)."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: fake_home)
-    hermes_home = tmp_path / "classic"
-    hermes_home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    return hermes_home
+    blackex_home = tmp_path / "classic"
+    blackex_home.mkdir()
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    return blackex_home
 
 
 def _pool_entry(**overrides) -> dict:
@@ -440,7 +440,7 @@ def test_write_pool_never_merges_cooldown_onto_reauthed_entry(classic_env):
     A fresh login intentionally clears the entry's status; resurrecting the
     stale cooldown onto the new credentials would bench a just-authorized key.
     """
-    from hermes_cli.auth import write_credential_pool
+    from blackex_cli.auth import write_credential_pool
 
     _write(classic_env / "auth.json", _make_auth_store(pool={
         "openrouter": [_pool_entry(

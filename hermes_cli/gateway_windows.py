@@ -27,14 +27,14 @@ from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
 from agent.deadline import poll_until
-from hermes_cli._subprocess_compat import (
+from blackex_cli._subprocess_compat import (
     _WINDOWS_GATEWAY_BREAKAWAY_ENV,
     windows_detach_flags,
     windows_detach_flags_without_breakaway,
     windows_hide_flags,
 )
-from hermes_cli._startup_fast import project_root_str
-from hermes_cli.gateway_windows_store import (
+from blackex_cli._startup_fast import project_root_str
+from blackex_cli.gateway_windows_store import (
     AliasUnavailable,
     autostart_problem,
     logon_program,
@@ -62,8 +62,8 @@ _ACCESS_DENIED_PATTERN = re.compile(rf"({_ACCESS_DENIED_WORDS})", re.IGNORECASE)
 # shell exits. Dict (not bare bool) so the flag is mutable without ``global``.
 _LAST_SPAWN_BREAKAWAY_FALLBACK: dict = {"fallback": False}
 
-_TASK_NAME_DEFAULT = "Hermes_Gateway"
-_TASK_DESCRIPTION = "Hermes Agent Gateway - Messaging Platform Integration"
+_TASK_NAME_DEFAULT = "Blackex_Gateway"
+_TASK_DESCRIPTION = "Blackex Agent Gateway - Messaging Platform Integration"
 _TASK_LOGON_DELAY = "PT30S"
 _TASK_RESTART_INTERVAL = "PT1M"
 _TASK_RESTART_COUNT = 999
@@ -76,13 +76,13 @@ _TASK_RESTART_COUNT = 999
 _LAUNCHER_FATAL_CONFIG_EXIT = "If code = 78 Then code = 0"
 
 
-def _launcher_owned_exit_line(hermes_home: str) -> str:
-    from hermes_cli.gateway_runtime_service_identity import launcher_pid_file
+def _launcher_owned_exit_line(blackex_home: str) -> str:
+    from blackex_cli.gateway_runtime_service_identity import launcher_pid_file
     return (f'If code = 1 And CreateObject("Scripting.FileSystemObject").FileExists('
-            f'{_quote_vbs_string(launcher_pid_file(hermes_home))}) Then code = 0')
+            f'{_quote_vbs_string(launcher_pid_file(blackex_home))}) Then code = 0')
 
 
-_GATEWAY_ENV = (("PYTHONIOENCODING", "utf-8"), ("HERMES_GATEWAY_DETACHED", "1"), ("HERMES_SUPERVISED_CHILD", "1"))
+_GATEWAY_ENV = (("PYTHONIOENCODING", "utf-8"), ("BLACKEX_GATEWAY_DETACHED", "1"), ("BLACKEX_SUPERVISED_CHILD", "1"))
 
 
 def _schtasks_encoding() -> str:
@@ -138,44 +138,44 @@ def _assert_windows() -> None:
         raise RuntimeError("gateway_windows is Windows-only")
 
 
-def _hermes_home() -> Path:
-    from hermes_cli.config import get_hermes_home
+def _blackex_home() -> Path:
+    from blackex_cli.config import get_blackex_home
 
-    return Path(get_hermes_home())
+    return Path(get_blackex_home())
 
 
-def hermes_service_roots() -> tuple[str, ...]:
-    """Directories a Hermes-owned SCM service binary lives under: the checkout (its ``venv`` included),
-    the running interpreter's ``Scripts`` dir (``hermes.exe`` shim) and the ``gateway-service`` launcher dir."""
+def blackex_service_roots() -> tuple[str, ...]:
+    """Directories a Blackex-owned SCM service binary lives under: the checkout (its ``venv`` included),
+    the running interpreter's ``Scripts`` dir (``blackex.exe`` shim) and the ``gateway-service`` launcher dir."""
     project_root = Path(project_root_str())
-    return (str(project_root), str(Path(sys.executable).parent), str(_hermes_home() / "gateway-service"))
+    return (str(project_root), str(Path(sys.executable).parent), str(_blackex_home() / "gateway-service"))
 
 
 def _normalize_windows_path(value: str) -> str:
     return value.strip().lstrip('"').replace("\\", "/").rstrip("/").casefold()
 
 
-def hermes_owns_windows_service(name: str, binpath: str, hermes_roots: tuple[str, ...]) -> bool:
-    """Positive ownership of an SCM service: Hermes-named (``hermes*``) or its binary path starts under a
-    Hermes root. Pure so it is testable off-Windows. A Scheduled-Task-launched gateway descends from
+def blackex_owns_windows_service(name: str, binpath: str, blackex_roots: tuple[str, ...]) -> bool:
+    """Positive ownership of an SCM service: Blackex-named (``blackex*``) or its binary path starts under a
+    Blackex root. Pure so it is testable off-Windows. A Scheduled-Task-launched gateway descends from
     ``svchost.exe`` hosting ``Schedule``; without this gate the updater took Task Scheduler for the
     gateway's supervisor and ``sc.exe stop Schedule`` aborted every update (#97208)."""
     normalized_name = "".join(char for char in name.casefold() if char.isalnum())
-    if normalized_name.startswith("hermes"):
+    if normalized_name.startswith("blackex"):
         return True
     candidate = _normalize_windows_path(binpath)
-    return any(candidate.startswith(_normalize_windows_path(root) + "/") for root in hermes_roots if root)
+    return any(candidate.startswith(_normalize_windows_path(root) + "/") for root in blackex_roots if root)
 
 
-def _preserve_hermes_home_path(path: str | Path) -> str:
-    r"""Render Hermes-owned paths under the configured HERMES_HOME spelling.
+def _preserve_blackex_home_path(path: str | Path) -> str:
+    r"""Render Blackex-owned paths under the configured BLACKEX_HOME spelling.
 
-    ``%LOCALAPPDATA%\hermes`` may be a symlink/junction to another drive; launcher files must not
-    bake in the resolved target for paths under HERMES_HOME.
+    ``%LOCALAPPDATA%\blackex`` may be a symlink/junction to another drive; launcher files must not
+    bake in the resolved target for paths under BLACKEX_HOME.
     """
     candidate = Path(path)
     try:
-        home = _hermes_home()
+        home = _blackex_home()
         resolved_home = home.resolve()
         resolved_candidate = candidate.resolve()
         home_key = os.path.normcase(str(resolved_home))
@@ -249,13 +249,13 @@ def _is_running_as_admin() -> bool:
     """Return True when the current Windows process is elevated (the shared ``TokenElevation``
     probe; ``IsUserAnAdmin`` is deprecated and answered the same question a second way)."""
     _assert_windows()
-    from hermes_dir_acl import process_is_elevated
+    from blackex_dir_acl import process_is_elevated
     return process_is_elevated()
 
 
 def _current_profile_cli_args() -> list[str]:
-    """Return CLI args that preserve the current Hermes profile."""
-    from hermes_cli.gateway import _profile_arg
+    """Return CLI args that preserve the current Blackex profile."""
+    from blackex_cli.gateway import _profile_arg
 
     profile_arg = _profile_arg()
     return shlex.split(profile_arg) if profile_arg else []
@@ -270,7 +270,7 @@ def _launch_elevated_gateway_command(command: str, extra_args: list[str] | None 
     All operator decisions are already collected in the parent shell before this point. See #54220, #56747.
     """
     _assert_windows()
-    args = ["-m", "hermes_cli.main", *_current_profile_cli_args(), "gateway", command, *(extra_args or [])]
+    args = ["-m", "blackex_cli.main", *_current_profile_cli_args(), "gateway", command, *(extra_args or [])]
     params = subprocess.list2cmdline(args)
     cwd = project_root_str()
     try:
@@ -286,13 +286,13 @@ def _launch_elevated_gateway_command(command: str, extra_args: list[str] | None 
 
 def _launch_elevated_install(force: bool = False, *, start_now: bool | None = None, start_on_login: bool | None = None) -> bool:
     """Launch an elevated gateway install via UAC and return True on handoff."""
-    overrides = {"HERMES_GATEWAY_ELEVATED_HANDOFF": "1"}
+    overrides = {"BLACKEX_GATEWAY_ELEVATED_HANDOFF": "1"}
     extra_args = ["--elevated-handoff"]
     if force:
         extra_args.append("--force")
     for choice, env_key, flag in (
-        (start_now, "HERMES_GATEWAY_INSTALL_START_NOW", "start-now"),
-        (start_on_login, "HERMES_GATEWAY_INSTALL_START_ON_LOGIN", "start-on-login"),
+        (start_now, "BLACKEX_GATEWAY_INSTALL_START_NOW", "start-now"),
+        (start_on_login, "BLACKEX_GATEWAY_INSTALL_START_ON_LOGIN", "start-on-login"),
     ):
         if choice is not None:
             overrides[env_key] = "1" if choice else "0"
@@ -314,7 +314,7 @@ def _launch_elevated_install(force: bool = False, *, start_now: bool | None = No
 def get_task_name() -> str:
     """Scheduled Task name, scoped per profile."""
     _assert_windows()
-    from hermes_cli.gateway import _profile_suffix  # local: avoids circular init during boot
+    from blackex_cli.gateway import _profile_suffix  # local: avoids circular init during boot
 
     suffix = _profile_suffix()
     return f"{_TASK_NAME_DEFAULT}_{suffix}" if suffix else _TASK_NAME_DEFAULT
@@ -326,10 +326,10 @@ def _sanitize_filename(value: str) -> str:
 
 
 def get_task_script_path() -> Path:
-    """The generated ``gateway.cmd`` wrapper under ``<HERMES_HOME>/gateway-service/`` (per-profile
+    """The generated ``gateway.cmd`` wrapper under ``<BLACKEX_HOME>/gateway-service/`` (per-profile
     installs stay self-contained); the VBS launcher lives beside it."""
     _assert_windows()
-    script_dir = _hermes_home() / "gateway-service"
+    script_dir = _blackex_home() / "gateway-service"
     script_dir.mkdir(parents=True, exist_ok=True)
     return script_dir / f"{_sanitize_filename(get_task_name())}.cmd"
 
@@ -360,12 +360,12 @@ def _startup_staging_path() -> Path:
 
 
 def _stable_gateway_working_dir(project_root: Path, home: Path | None = None) -> str:
-    """Stable cwd for detached/startup runs: anchor at ``home`` (default HERMES_HOME) when it exists (mirrors
+    """Stable cwd for detached/startup runs: anchor at ``home`` (default BLACKEX_HOME) when it exists (mirrors
     the POSIX service invariant) so a moved checkout/worktree can't fail the ``cd`` step; else the checkout."""
-    from hermes_cli.config import get_hermes_home
+    from blackex_cli.config import get_blackex_home
 
     try:
-        home = home if home is not None else get_hermes_home()
+        home = home if home is not None else get_blackex_home()
         if home and Path(home).is_dir():
             return str(Path(home))
     except Exception:
@@ -376,9 +376,9 @@ def _stable_gateway_working_dir(project_root: Path, home: Path | None = None) ->
 # ── Script rendering
 
 def _gateway_run_argv(python_exe: str, profile_arg: str, program: tuple[str, ...] = ()) -> list[str]:
-    """``python -m hermes_cli.main [--profile X] gateway run`` — shared by every launcher renderer.
-    ``program`` replaces ``python -m hermes_cli.main`` (a sign-in launcher's ``logon_program``)."""
-    argv = list(program or (python_exe, "-m", "hermes_cli.main"))
+    """``python -m blackex_cli.main [--profile X] gateway run`` — shared by every launcher renderer.
+    ``program`` replaces ``python -m blackex_cli.main`` (a sign-in launcher's ``logon_program``)."""
+    argv = list(program or (python_exe, "-m", "blackex_cli.main"))
     if profile_arg:
         argv.extend(profile_arg.split())
     argv.extend(["gateway", "run"])
@@ -386,27 +386,27 @@ def _gateway_run_argv(python_exe: str, profile_arg: str, program: tuple[str, ...
 
 
 def _launcher_settings(home: Path | None = None) -> tuple[str, str, str, str]:
-    """Return (python_path, working_dir, hermes_home, profile_arg) for generated launchers.
-    ``home`` targets another profile's HERMES_HOME (per-profile cold-start, #110959)."""
-    from hermes_cli.gateway import PROJECT_ROOT, _profile_arg, get_python_path  # avoid circular init
+    """Return (python_path, working_dir, blackex_home, profile_arg) for generated launchers.
+    ``home`` targets another profile's BLACKEX_HOME (per-profile cold-start, #110959)."""
+    from blackex_cli.gateway import PROJECT_ROOT, _profile_arg, get_python_path  # avoid circular init
 
-    hermes_home = str(home if home is not None else _hermes_home())
+    blackex_home = str(home if home is not None else _blackex_home())
     return (
-        _preserve_hermes_home_path(get_python_path()),
+        _preserve_blackex_home_path(get_python_path()),
         _stable_gateway_working_dir(PROJECT_ROOT, home),
-        hermes_home,
-        _profile_arg(hermes_home),
+        blackex_home,
+        _profile_arg(blackex_home),
     )
 
 
 def _launcher_pythonpath_entries(extra_pythonpath: list[str]) -> list[str]:
     return [
-        _preserve_hermes_home_path(Path(project_root_str())),
-        *[_preserve_hermes_home_path(entry) for entry in extra_pythonpath],
+        _preserve_blackex_home_path(Path(project_root_str())),
+        *[_preserve_blackex_home_path(entry) for entry in extra_pythonpath],
     ]
 
 
-def _build_gateway_cmd_script(python_path: str, working_dir: str, hermes_home: str, profile_arg: str) -> str:
+def _build_gateway_cmd_script(python_path: str, working_dir: str, blackex_home: str, profile_arg: str) -> str:
     """Build the ``gateway.cmd`` wrapper (CRLF-terminated). No PATH overrides (rewriting PATH breaks
     Homebrew/nvm-style installs), no ``start`` (extra wrapper process muddles lifecycle/status), no
     ``--replace`` (repeated /Run calls must be idempotent, not takeover loops)."""
@@ -417,10 +417,10 @@ def _build_gateway_cmd_script(python_path: str, working_dir: str, hermes_home: s
         "@echo off",
         f"rem {_TASK_DESCRIPTION}",
         f"cd /d {_quote_cmd_script_arg(working_dir)}",
-        f'set "HERMES_HOME={hermes_home}"',
+        f'set "BLACKEX_HOME={blackex_home}"',
         *[f'set "{k}={v}"' for k, v in _GATEWAY_ENV],
         # VIRTUAL_ENV lets the gateway's own python detection find the venv.
-        f'set "VIRTUAL_ENV={_preserve_hermes_home_path(venv_dir)}"',
+        f'set "VIRTUAL_ENV={_preserve_blackex_home_path(venv_dir)}"',
         f'set "PYTHONPATH={pythonpath}"',
         *program.cmd_guard(),
         " ".join(_quote_cmd_script_arg(a) for a in _gateway_run_argv(python_exe_path, profile_arg, program.argv)),
@@ -429,7 +429,7 @@ def _build_gateway_cmd_script(python_path: str, working_dir: str, hermes_home: s
     return "\r\n".join(lines) + "\r\n"
 
 
-def _build_gateway_vbs_script(python_path: str, working_dir: str, hermes_home: str, profile_arg: str) -> str:
+def _build_gateway_vbs_script(python_path: str, working_dir: str, blackex_home: str, profile_arg: str) -> str:
     """Build the hidden-console ``gateway.vbs`` launcher (CRLF-terminated).
 
     Run via ``wscript.exe``, not ``cmd.exe``: at logon Windows broadcasts CTRL_CLOSE_EVENT to console
@@ -458,9 +458,9 @@ def _build_gateway_vbs_script(python_path: str, working_dir: str, hermes_home: s
         "Dim sh, env, existing_pp, code",
         'Set sh = CreateObject("WScript.Shell")',
         'Set env = sh.Environment("PROCESS")',
-        f"env.Item({q('HERMES_HOME')}) = {q(hermes_home)}",
+        f"env.Item({q('BLACKEX_HOME')}) = {q(blackex_home)}",
         *[f"env.Item({q(k)}) = {q(v)}" for k, v in _GATEWAY_ENV],
-        f"env.Item({q('VIRTUAL_ENV')}) = {q(_preserve_hermes_home_path(venv_dir))}",
+        f"env.Item({q('VIRTUAL_ENV')}) = {q(_preserve_blackex_home_path(venv_dir))}",
         # Mirror the cmd wrapper's ``PYTHONPATH=<static>;%PYTHONPATH%`` at runtime.
         f"existing_pp = env.Item({q('PYTHONPATH')})",
         "If Len(existing_pp) > 0 Then",
@@ -475,7 +475,7 @@ def _build_gateway_vbs_script(python_path: str, working_dir: str, hermes_home: s
         # that returned at once ended the task "successfully" before the gateway could ever fail.
         f"code = sh.Run({q(command_line)}, 0, True)",
         _LAUNCHER_FATAL_CONFIG_EXIT,
-        _launcher_owned_exit_line(hermes_home),
+        _launcher_owned_exit_line(blackex_home),
         "WScript.Quit code",
     ]
     return "\r\n".join(lines) + "\r\n"
@@ -483,7 +483,7 @@ def _build_gateway_vbs_script(python_path: str, working_dir: str, hermes_home: s
 
 def _build_startup_launcher(script_path: Path) -> str:
     """The Startup-folder .vbs that chains hidden and relaunches a gateway exit 75 (#156780)."""
-    from hermes_cli.gateway_windows_startup import build_startup_launcher
+    from blackex_cli.gateway_windows_startup import build_startup_launcher
     return build_startup_launcher(script_path, _TASK_DESCRIPTION, _quote_vbs_string)
 
 
@@ -497,7 +497,7 @@ def _launcher_scripts() -> list[tuple[Path, str, str]]:
 
 
 def _render_launchers(settings: tuple[str, str, str, str], script_path: Path) -> list[tuple[Path, str, str]]:
-    from hermes_cli.gateway_windows_startup import build_decision_launcher, decision_launcher_path
+    from blackex_cli.gateway_windows_startup import build_decision_launcher, decision_launcher_path
     return [(script_path, _build_gateway_cmd_script(*settings), "utf-8"),
             (script_path.with_suffix(".vbs"), _build_gateway_vbs_script(*settings), "utf-16"),
             (decision_launcher_path(script_path), build_decision_launcher(settings, _quote_vbs_string),
@@ -541,11 +541,11 @@ def _atomic_write(path: Path, content: str, tmp: Path, *, encoding: str = "utf-8
 
     The staging file is removed even when the rename fails: the Startup-folder caller stages
     inside the Startup folder itself, and Windows opens every file there at login — a leftover
-    ``Hermes_Gateway.tmp`` pops up in Notepad after every sign-in (#114093).
+    ``Blackex_Gateway.tmp`` pops up in Notepad after every sign-in (#114093).
 
     ``.vbs`` launchers pass ``utf-16`` (BOM included): Windows Script Host decodes a BOM-less script
     with the ANSI code page, so a non-ASCII install path reached python as mojibake, ``PYTHONPATH``
-    no longer imported ``hermes_cli`` and every task or Startup start died before logging a line.
+    no longer imported ``blackex_cli`` and every task or Startup start died before logging a line.
     """
     try:
         tmp.write_text(content, encoding=encoding, newline="")
@@ -781,12 +781,12 @@ def _build_gateway_argv(home: Path | None = None) -> tuple[list[str], str, dict[
     """Build (argv, working_dir, env_overlay) for the gateway subprocess — the same logical command
     as gateway.cmd, assembled as a native argv so no cmd.exe layer sits in between."""
     _assert_windows()
-    from hermes_cli.gateway import PROJECT_ROOT
+    from blackex_cli.gateway import PROJECT_ROOT
 
-    python_path, working_dir, hermes_home, profile_arg = _launcher_settings(home)
+    python_path, working_dir, blackex_home, profile_arg = _launcher_settings(home)
     python_exe, venv_dir, extra_pythonpath = _resolve_detached_python(python_path)
-    env_overlay = {"HERMES_HOME": hermes_home, **dict(_GATEWAY_ENV), "VIRTUAL_ENV": _preserve_hermes_home_path(venv_dir)}
-    _prepend_pythonpath(env_overlay, [_preserve_hermes_home_path(p) for p in (PROJECT_ROOT, *extra_pythonpath)])
+    env_overlay = {"BLACKEX_HOME": blackex_home, **dict(_GATEWAY_ENV), "VIRTUAL_ENV": _preserve_blackex_home_path(venv_dir)}
+    _prepend_pythonpath(env_overlay, [_preserve_blackex_home_path(p) for p in (PROJECT_ROOT, *extra_pythonpath)])
     return _gateway_run_argv(python_exe, profile_arg), working_dir, env_overlay
 
 
@@ -799,14 +799,14 @@ def windowless_gateway_restart_spec(run_argv: list[str], home: str | None = None
     flags, so the respawned gateway owns a single hidden console that all of its descendants inherit —
     nothing flashes (#54220/#56747; the old pythonw.exe rewrite here produced a console-less gateway whose
     every console-subsystem child allocated a visible conhost). This helper now only normalizes the
-    interpreter via ``_resolve_detached_python`` and supplies the stable cwd + env overlay (HERMES_HOME,
+    interpreter via ``_resolve_detached_python`` and supplies the stable cwd + env overlay (BLACKEX_HOME,
     VIRTUAL_ENV, PYTHONPATH) so the respawn doesn't depend on the watcher's transient working directory.
-    ``HERMES_HOME`` is ``home`` when given: a replayed selectorless argv runs on whatever home its
+    ``BLACKEX_HOME`` is ``home`` when given: a replayed selectorless argv runs on whatever home its
     environment names, so the paused runtime's home, not the updater's, must come back.
     """
     if not run_argv or sys.platform != "win32":
         return run_argv, "", {}
-    from hermes_cli.gateway import PROJECT_ROOT
+    from blackex_cli.gateway import PROJECT_ROOT
 
     try:
         hidden_console_python, venv_dir, extra_pythonpath = _resolve_detached_python(run_argv[0])
@@ -814,12 +814,12 @@ def windowless_gateway_restart_spec(run_argv: list[str], home: str | None = None
         return run_argv, "", {}
 
     try:
-        hermes_home = str(Path(home or _hermes_home()).resolve())
+        blackex_home = str(Path(home or _blackex_home()).resolve())
     except Exception:
-        hermes_home = ""
-    env_overlay: dict[str, str] = {"PYTHONIOENCODING": "utf-8", "HERMES_GATEWAY_DETACHED": "1", "VIRTUAL_ENV": str(venv_dir)}
-    if hermes_home:
-        env_overlay["HERMES_HOME"] = hermes_home
+        blackex_home = ""
+    env_overlay: dict[str, str] = {"PYTHONIOENCODING": "utf-8", "BLACKEX_GATEWAY_DETACHED": "1", "VIRTUAL_ENV": str(venv_dir)}
+    if blackex_home:
+        env_overlay["BLACKEX_HOME"] = blackex_home
     _prepend_pythonpath(env_overlay, [str(PROJECT_ROOT), *extra_pythonpath])
     return [hidden_console_python, *run_argv[1:]], _stable_gateway_working_dir(PROJECT_ROOT), env_overlay
 
@@ -843,12 +843,12 @@ def _spawn_detached(script_path: Path | None = None, home: Path | None = None) -
     from terminal_backends.local import gateway_child_env
     # home=None is this process's own gateway, not a forced jump to the default root.
     # gateway_child_env overlays that home's secrets instead of os.environ.copy().
-    target = home if home is not None else _hermes_home()
+    target = home if home is not None else _blackex_home()
     env = {**gateway_child_env(target), **env_overlay}
 
     # Stray print()/native stderr goes to a sidecar log; real gateway logs still land in gateway.log
     # via the logging FileHandler.
-    log_dir = _hermes_home() / "logs"
+    log_dir = _blackex_home() / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     stray_log = log_dir / "gateway-stdio.log"
 
@@ -877,7 +877,7 @@ def _spawn_detached(script_path: Path | None = None, home: Path | None = None) -
 
 def _stdin_is_interactive(*, isatty: bool, console_mode_ok: bool | None) -> bool:
     """A human can answer a prompt only on a real console. The Windows CRT reports isatty()==True for
-    every character device — the NUL device included (`hermes gateway start < NUL`, stdin=DEVNULL) — so
+    every character device — the NUL device included (`blackex gateway start < NUL`, stdin=DEVNULL) — so
     isatty must be confirmed by GetConsoleMode accepting the handle (#113977). ``console_mode_ok`` is
     None where that fact does not exist (not Windows) and isatty alone decides."""
     return isatty and console_mode_ok is not False
@@ -900,7 +900,7 @@ def _stdin_console_mode_ok() -> bool | None:
 
 def _console_can_answer() -> bool:
     """Someone at a console can answer a prompt or a UAC offer; never a captured or closed stdio."""
-    from hermes_cli.setup import is_interactive_stdin, is_noninteractive
+    from blackex_cli.setup import is_interactive_stdin, is_noninteractive
     return not is_noninteractive() and _stdout_isatty() and _stdin_is_interactive(
         isatty=is_interactive_stdin(), console_mode_ok=_stdin_console_mode_ok())
 
@@ -920,13 +920,13 @@ def _install_choice_from_env(name: str) -> bool | None:
 def _prompt_install_choices(start_now: bool | None = None, start_on_login: bool | None = None) -> tuple[bool, bool]:
     """Return (start_now, start_on_login), asking before any UAC escalation."""
     if start_now is None:
-        start_now = _install_choice_from_env("HERMES_GATEWAY_INSTALL_START_NOW")
+        start_now = _install_choice_from_env("BLACKEX_GATEWAY_INSTALL_START_NOW")
     if start_on_login is None:
-        start_on_login = _install_choice_from_env("HERMES_GATEWAY_INSTALL_START_ON_LOGIN")
+        start_on_login = _install_choice_from_env("BLACKEX_GATEWAY_INSTALL_START_ON_LOGIN")
     if start_now is not None and start_on_login is not None:
         return start_now, start_on_login
 
-    from hermes_cli.setup import prompt_yes_no
+    from blackex_cli.setup import prompt_yes_no
 
     if start_now is None:
         start_now = prompt_yes_no("Start the gateway now after install?", True)
@@ -943,7 +943,7 @@ def _start_or_report_running(running_pids: list[int] | None = None, start_now: b
     """Spawn the gateway unless one is already running for this profile (*start_now* False: only report)."""
     if running_pids is None:
         running_pids = _gateway_pids()
-    from hermes_cli.gateway_runtime_replace import retire_sessions_only_owner  # the dashboard's: replace it
+    from blackex_cli.gateway_runtime_replace import retire_sessions_only_owner  # the dashboard's: replace it
     if running_pids and not (start_now and retire_sessions_only_owner()):
         _report_already_running(running_pids)
     else:
@@ -958,7 +958,7 @@ def _install_startup_fallback(script_path: Path, start_now: bool, detail: str) -
         # An earlier task survives (UAC declined, access denied on re-create) and still fires at
         # logon; adding the fallback beside it would start the gateway twice (#80569).
         print("⚠ Scheduled Task is still registered — skipped the Startup fallback to avoid a duplicate autostart.")
-        print("  If that task is disabled or broken, run 'hermes gateway uninstall', then install again.")
+        print("  If that task is disabled or broken, run 'blackex gateway uninstall', then install again.")
     else:
         entry = _install_startup_entry(script_path)
         print(f"✓ Installed Windows login item: {entry}")
@@ -970,10 +970,10 @@ def _install_startup_fallback(script_path: Path, start_now: bool, detail: str) -
     if running_pids or start_now:
         _start_or_report_running(running_pids, start_now=start_now)
     else:
-        from hermes_cli.gateway import _profile_arg
+        from blackex_cli.gateway import _profile_arg
 
         profile_arg = _profile_arg()
-        start_cmd = f"hermes {profile_arg} gateway start" if profile_arg else "hermes gateway start"
+        start_cmd = f"blackex {profile_arg} gateway start" if profile_arg else "blackex gateway start"
         print("ℹ Startup fallback installed; gateway not started now.")
         print(f"  Start manually with: {start_cmd}")
     _print_next_steps()
@@ -981,17 +981,17 @@ def _install_startup_fallback(script_path: Path, start_now: bool, detail: str) -
 
 def _offer_elevated_install(headline: str, force: bool, start_now: bool, start_on_login: bool) -> bool:
     """Offer the UAC prompt for a Scheduled Task install. True when handed off to an elevated child."""
-    from hermes_cli.setup import prompt_yes_no
+    from blackex_cli.setup import prompt_yes_no
 
     print(headline)
     print("  UAC is Windows' admin approval prompt; it is needed to create/update the Scheduled Task.")
     if prompt_yes_no("  Open the UAC prompt now?", False):
         if _launch_elevated_install(force=force, start_now=start_now, start_on_login=start_on_login):
-            print("✓ Launched elevated Hermes gateway install prompt.")
+            print("✓ Launched elevated Blackex gateway install prompt.")
             if start_now:
                 print("  Approve the Windows UAC prompt; the elevated install will start the gateway afterwards.")
             else:
-                print("  Approve the Windows UAC prompt, then run: hermes gateway status")
+                print("  Approve the Windows UAC prompt, then run: blackex gateway status")
             return True
         print("⚠ Falling back to Startup folder because elevation was unavailable or cancelled.")
     else:
@@ -1013,7 +1013,7 @@ def install(force: bool = False, *, start_now: bool | None = None, start_on_logi
             _start_or_report_running()
         else:
             print("ℹ Gateway not started and no auto-start service installed.")
-            print("  Run in the foreground later with: hermes gateway run")
+            print("  Run in the foreground later with: blackex gateway run")
         return
 
     task_name = get_task_name()
@@ -1024,16 +1024,16 @@ def install(force: bool = False, *, start_now: bool | None = None, start_on_logi
         if start_now:
             _start_or_report_running()
         sys.exit(1)
-    # A pre-fix install that failed its Startup-folder swap left `Hermes_Gateway.tmp` there, and the
+    # A pre-fix install that failed its Startup-folder swap left `Blackex_Gateway.tmp` there, and the
     # Scheduled Task path below never touches that folder — sweep it so a re-run clears the debris.
     try:
         _startup_staging_path().unlink(missing_ok=True)
     except OSError:
         pass
     if force:
-        # Pre-suffix strays (task ``Hermes_Gateway``, Startup ``Hermes_Gateway.vbs``) are unreachable by
+        # Pre-suffix strays (task ``Blackex_Gateway``, Startup ``Blackex_Gateway.vbs``) are unreachable by
         # the current names, so a plain reconcile never heals them (#116157).
-        from hermes_cli.gateway_windows_legacy import remove_legacy_launchers
+        from blackex_cli.gateway_windows_legacy import remove_legacy_launchers
         remove_legacy_launchers()
 
     # On locked-down accounts schtasks can sit for the full timeout before returning Access Denied.
@@ -1062,7 +1062,7 @@ def install(force: bool = False, *, start_now: bool | None = None, start_on_logi
             _start_or_report_running()
         else:
             print("ℹ Gateway not started now.")
-            print("  Start manually with: hermes gateway start")
+            print("  Start manually with: blackex gateway start")
         _print_next_steps()
         return
 
@@ -1092,7 +1092,7 @@ def _live_gateway_pids(
         pid = get_running_pid(home / "gateway.pid", cleanup_stale=False)
         pids = [pid] if pid else []
     else:
-        from hermes_cli.gateway import find_gateway_pids
+        from blackex_cli.gateway import find_gateway_pids
         pids = list(find_gateway_pids(all_profiles=all_profiles))
     return list(pid_filter(pids)) if pid_filter is not None else pids
 
@@ -1156,7 +1156,7 @@ _START_ATTESTATION_RELATIVE = ("state", "gateway.start-attestation.json")
 
 def _start_attestation_path(home: Path | None = None) -> Path:
     """Marker path; ``home`` addresses another profile's marker (per-profile cold-start, #110959)."""
-    return (home if home is not None else _hermes_home()).joinpath(*_START_ATTESTATION_RELATIVE)
+    return (home if home is not None else _blackex_home()).joinpath(*_START_ATTESTATION_RELATIVE)
 
 
 def _write_start_attestation(pids: list[int], via: str, home: Path | None = None) -> None:
@@ -1164,11 +1164,11 @@ def _write_start_attestation(pids: list[int], via: str, home: Path | None = None
 
     ``generation`` identifies this marker instance: the update resume token records the generation
     whose death authorized a cold-start, so execution consumes exactly that marker and never a
-    newer one written by a concurrent ``hermes gateway start`` (#110020 review)."""
+    newer one written by a concurrent ``blackex gateway start`` (#110020 review)."""
     try:
         path = _start_attestation_path(home)
         path.parent.mkdir(parents=True, exist_ok=True)
-        from hermes_cli.process_identity import _process_create_time
+        from blackex_cli.process_identity import _process_create_time
 
         payload = {
             "pids": [int(p) for p in pids], "via": via, "ts": datetime.now(UTC).isoformat(),
@@ -1193,7 +1193,7 @@ def _clear_start_attestation(home: Path | None = None) -> None:
 
 
 # A start attestation older than this is no authority (#110020 review (d)): the marker is a one-shot
-# meant to bridge the seconds between a ✓ and the next ``hermes gateway status``/``update``; a
+# meant to bridge the seconds between a ✓ and the next ``blackex gateway status``/``update``; a
 # historical marker must never later override Desktop ownership into a duplicate gateway (#76129).
 START_ATTESTATION_MAX_AGE_S = 24 * 3600
 # Same slack process_identity uses for psutil create_time comparisons (PID reuse disambiguation).
@@ -1266,7 +1266,7 @@ def _attested_pid_exited_cleanly(pid: int, create_time: float | None = None, hom
     try:
         from gateway.lifecycle_ledger import get_lifecycle_sentinel_path
 
-        sentinel = get_lifecycle_sentinel_path(home if home is not None else _hermes_home())
+        sentinel = get_lifecycle_sentinel_path(home if home is not None else _blackex_home())
         data = json.loads(sentinel.read_text(encoding="utf-8-sig"))
     except OSError:
         return False
@@ -1299,7 +1299,7 @@ def attested_death_generation(current_pids: list[int], home: Path | None = None)
     or ``None``.
 
     Read-only twin of :func:`check_start_attestation` for callers that must not consume the
-    one-shot marker — ``hermes update`` consults it to decide whether a Desktop-owned install
+    one-shot marker — ``blackex update`` consults it to decide whether a Desktop-owned install
     still owes a gateway cold-start (#109538) and records the generation in its resume token so the
     execution step consumes exactly the marker it was authorized by. Callers pass the liveness they
     already established (``[]`` after their own discovery came back empty) so the process table is
@@ -1326,7 +1326,7 @@ def check_start_attestation(current_pids: list[int] | None = None) -> str | None
 
     if current_pids is None:
         try:
-            from hermes_cli.gateway import find_gateway_pids
+            from blackex_cli.gateway import find_gateway_pids
 
             current_pids = list(find_gateway_pids())
         except Exception:
@@ -1345,7 +1345,7 @@ def _format_attestation_warning(attested: list[int], data: dict) -> str:
         f"⚠ The previous gateway start ({via}, {ts}) reported success, but the "
         f"process (PID {', '.join(map(str, attested))}) died without a clean "
         "shutdown record.",
-        "  This usually means the shell that ran `hermes gateway start` was inside "
+        "  This usually means the shell that ran `blackex gateway start` was inside "
         "a Windows Job Object that killed the gateway on exit (#91675).",
     ]
     hint = _task_run_hint("  Recovery: schtasks /Run /TN {}   (Task Scheduler starts the gateway outside any Job Object)")
@@ -1391,13 +1391,13 @@ def _report_gateway_start(via: str) -> None:
     else:
         print(f"✗ Gateway start via {via} FAILED — no stable gateway process detected within the verification window.")
         print("  (The process may have been created and then killed — e.g. by a parent Job Object, #91675.)")
-        print(f"  Check the log for startup errors:\n    type {_hermes_home()}\\logs\\gateway.log\n    type {_hermes_home()}\\logs\\gateway-stdio.log")
+        print(f"  Check the log for startup errors:\n    type {_blackex_home()}\\logs\\gateway.log\n    type {_blackex_home()}\\logs\\gateway-stdio.log")
         _print_task_run_hint("  Recovery: schtasks /Run /TN {}   (starts the gateway outside any Job Object)")
 
 
 def _print_next_steps() -> None:
-    print("\nNext steps:\n  hermes gateway status                      # Check status")
-    print(f"  type {_hermes_home()}\\logs\\gateway.log       # View logs")
+    print("\nNext steps:\n  blackex gateway status                      # Check status")
+    print(f"  type {_blackex_home()}\\logs\\gateway.log       # View logs")
 
 
 def uninstall() -> bool:
@@ -1412,14 +1412,14 @@ def uninstall() -> bool:
             scheduled_task_removed = True
             print(f"✓ Removed Scheduled Task {task_name!r}")
         elif _is_access_denied(detail) and not _is_running_as_admin():
-            from hermes_cli.setup import prompt_yes_no
+            from blackex_cli.setup import prompt_yes_no
 
             print(f"↻ Scheduled Task uninstall needs administrator approval ({detail or 'access denied'})")
             print("  UAC is Windows' admin approval prompt; it is needed to remove the Scheduled Task.")
             if prompt_yes_no("  Open the UAC prompt now?", False):
                 if _launch_elevated_gateway_command("uninstall"):
-                    print("✓ Launched elevated Hermes gateway uninstall prompt.")
-                    print("  Approve the Windows UAC prompt, then run: hermes gateway status")
+                    print("✓ Launched elevated Blackex gateway uninstall prompt.")
+                    print("  Approve the Windows UAC prompt, then run: blackex gateway status")
                     return True
                 print("⚠ Elevated uninstall prompt was unavailable or cancelled.")
             else:
@@ -1427,7 +1427,7 @@ def uninstall() -> bool:
         else:
             print(f"⚠ schtasks /Delete returned code {code}: {detail}")
 
-    from hermes_cli.gateway_windows_startup import decision_launcher_path
+    from blackex_cli.gateway_windows_startup import decision_launcher_path
     for path, label in (
         (get_startup_entry_path(), "Windows login item"), (_legacy_startup_entry_path(), "legacy Windows login item"),
         (_startup_staging_path(), "Windows login item staging file"),
@@ -1440,7 +1440,7 @@ def uninstall() -> bool:
         except FileNotFoundError:
             pass
 
-    from hermes_cli.gateway_windows_legacy import remove_legacy_launchers
+    from blackex_cli.gateway_windows_legacy import remove_legacy_launchers
     remove_legacy_launchers()
 
     lingering = not scheduled_task_removed and is_task_registered()
@@ -1475,12 +1475,12 @@ _TASK_PROBE_TIMEOUT_S = 5
 
 
 def registered_task_launchers() -> list[str]:
-    """The scripts this OS user's ``Hermes_Gateway*`` Scheduled Tasks start (``install_state``). A task
+    """The scripts this OS user's ``Blackex_Gateway*`` Scheduled Tasks start (``install_state``). A task
     install removes the Startup-folder entries, so for a custom home the task is all that still names
     it. Empty off Windows, and when Task Scheduler does not answer, as for an unreadable Startup entry."""
     if sys.platform != "win32":
         return []
-    from hermes_cli.gateway_service_owner import service_definition_launchers
+    from blackex_cli.gateway_service_owner import service_definition_launchers
 
     code, listing, _err = _exec_schtasks(["/Query", "/FO", "CSV", "/NH"], timeout=_TASK_PROBE_TIMEOUT_S)
     names = re.findall(rf'^"\\({_TASK_NAME_DEFAULT}[^"\\]*)"', listing, flags=re.MULTILINE) if code == 0 else []
@@ -1564,18 +1564,18 @@ def scheduled_task_drift(task_name: str) -> list[str]:
 
 def _print_scheduled_task_drift(task_name: str) -> None:
     """Warn when the registered task predates the current template (status is read-only; the
-    repair runs from ``start()`` / ``hermes update`` via ``reconcile_scheduled_task``)."""
+    repair runs from ``start()`` / ``blackex update`` via ``reconcile_scheduled_task``)."""
     drift = scheduled_task_drift(task_name)
     if drift:
         print(f"⚠ Scheduled Task registration predates the current template ({'; '.join(drift)})")
-        print("  Repair: hermes gateway start  (or: hermes gateway install)")
+        print("  Repair: blackex gateway start  (or: blackex gateway install)")
 
 
 def reconcile_scheduled_task(task_name: str) -> bool:
     """Re-register the task from the current template when it drifts (#113670) — the Windows sibling
     of ``gateway.py::refresh_systemd_unit_if_needed``. Template hardening (``RestartOnFailure``, logon
     ``Delay``) otherwise only ever reaches fresh installs. False when aligned/unqueryable or when
-    ``schtasks`` refused (typically Access Denied — the elevating ``hermes gateway install`` is the fallback)."""
+    ``schtasks`` refused (typically Access Denied — the elevating ``blackex gateway install`` is the fallback)."""
     drift = scheduled_task_drift(task_name)
     if not drift:
         return False
@@ -1588,7 +1588,7 @@ def reconcile_scheduled_task(task_name: str) -> bool:
     ok, detail = _install_scheduled_task(task_name, script)
     print(f"{'✓' if ok else '⚠'} {detail}")
     if not ok:
-        print("  Repair manually: hermes gateway install")
+        print("  Repair manually: blackex gateway install")
     return ok
 
 
@@ -1620,7 +1620,7 @@ def query_task_status() -> dict[str, str]:
 
 def _gateway_pids() -> list[int]:
     """Reuse the cross-platform PID scanner in gateway.py."""
-    from hermes_cli.gateway import find_gateway_pids
+    from blackex_cli.gateway import find_gateway_pids
 
     return list(find_gateway_pids())
 
@@ -1731,7 +1731,7 @@ def _probe_exit_diag(diag_path: Path) -> None:
 def _print_deep_probes() -> None:
     """Print PASS/FAIL per individual liveness signal, so when the collapsed ✓/✗ summary disagrees
     with reality the user can see exactly which signal is wrong."""
-    home = _hermes_home()
+    home = _blackex_home()
     print("\nDeep probes:")
     pid_value = _probe_pid_file(home / "gateway.pid")
     _probe_lock_file(home / "gateway.lock")
@@ -1766,7 +1766,7 @@ def status(deep: bool = False) -> None:
         print("✗ Gateway service not installed")
     if problem:
         print(f"✗ Auto-start at sign-in cannot start the gateway: {problem}")
-    from hermes_cli.gateway_windows_legacy import warn_legacy_launchers
+    from blackex_cli.gateway_windows_legacy import warn_legacy_launchers
     warn_legacy_launchers()
 
     print(f"✓ Gateway process running (PID: {', '.join(map(str, pids))})" if pids else "✗ No gateway process detected")
@@ -1779,7 +1779,7 @@ def status(deep: bool = False) -> None:
         _print_deep_probes()
 
     if not task_installed and not startup_installed and not pids:
-        print("\nTo install:\n  hermes gateway install")
+        print("\nTo install:\n  blackex gateway install")
 
 
 def start() -> None:
@@ -1787,18 +1787,18 @@ def start() -> None:
     _assert_windows()
     _print_start_attestation_warning()   # once: the LAST start's ✓ turned out to be false
     running_pids = _gateway_pids()
-    from hermes_cli.gateway_runtime_replace import retire_sessions_only_owner  # the dashboard's: replace it
+    from blackex_cli.gateway_runtime_replace import retire_sessions_only_owner  # the dashboard's: replace it
     if running_pids and not retire_sessions_only_owner():
         _report_already_running(running_pids)
         return
 
     if not is_task_registered() and not is_startup_entry_installed():
         # Login persistence is a lasting system change: a bare ``start`` installs it only on an explicit
-        # answer — the HERMES_GATEWAY_INSTALL_START_ON_LOGIN override or a real TTY prompt — never on a
+        # answer — the BLACKEX_GATEWAY_INSTALL_START_ON_LOGIN override or a real TTY prompt — never on a
         # non-TTY default (#113977). Declining still starts the gateway; the command is ``start``.
-        start_on_login = _install_choice_from_env("HERMES_GATEWAY_INSTALL_START_ON_LOGIN")
+        start_on_login = _install_choice_from_env("BLACKEX_GATEWAY_INSTALL_START_ON_LOGIN")
         if start_on_login is None:
-            from hermes_cli.setup import prompt_yes_no
+            from blackex_cli.setup import prompt_yes_no
             print("✗ Gateway service is not installed")
             start_on_login = _console_can_answer() and prompt_yes_no("  Install it now so the gateway starts on login?", True)
         if start_on_login:
@@ -1806,7 +1806,7 @@ def start() -> None:
             # hand-off to an elevated child — so there is nothing left to spawn or to warn about here.
             install(force=False, start_now=True, start_on_login=True)
             return
-        print("ℹ Login auto-start not installed; add it later with: hermes gateway install")
+        print("ℹ Login auto-start not installed; add it later with: blackex gateway install")
     elif is_task_registered():
         reconcile_scheduled_task(get_task_name())   # like systemd's regenerate-on-stale before a start
 
@@ -1823,7 +1823,7 @@ def _drain_gateway_pid(pid: int, drain_timeout: float) -> bool:
         return False
     try:
         from gateway.status import write_planned_stop_marker
-        from hermes_cli.gateway import _wait_for_pid_exit
+        from blackex_cli.gateway import _wait_for_pid_exit
     except ImportError:
         return False
 
@@ -1837,7 +1837,7 @@ def _drain_gateway_pid(pid: int, drain_timeout: float) -> bool:
 def _windows_stop_drain_timeout() -> float:
     """Bounded stop grace period: a real graceful-drain window, but the CLI must never wedge."""
     try:
-        from hermes_cli.gateway import _get_restart_drain_timeout
+        from blackex_cli.gateway import _get_restart_drain_timeout
 
         configured = float(_get_restart_drain_timeout() or 30.0)
     except Exception:
@@ -1907,7 +1907,7 @@ def stop() -> None:
 
     # A user-initiated stop is a planned death: don't later report it as a silent crash.
     _clear_start_attestation()
-    from hermes_cli.gateway_windows_startup import cancel_login_item_relaunches
+    from blackex_cli.gateway_windows_startup import cancel_login_item_relaunches
     cancel_login_item_relaunches()  # its pause after a 75 has no PID to drain (#156780)
 
     pid = get_running_pid()
@@ -1981,7 +1981,7 @@ def restart() -> None:
                 "start a duplicate. Investigate stray PIDs before retrying."
             )
 
-    from hermes_cli.gateway import _wait_for_api_server_port_free  # avoid circular init
+    from blackex_cli.gateway import _wait_for_api_server_port_free  # avoid circular init
 
     _wait_for_api_server_port_free()
     _mark_planned_restart()
@@ -1990,5 +1990,5 @@ def restart() -> None:
     if not _wait_for_gateway_ready(timeout_s=15.0):
         raise RuntimeError(
             "Gateway restart did not produce a running gateway process. "
-            "Check logs/gateway.log and run `hermes gateway status`."
+            "Check logs/gateway.log and run `blackex gateway status`."
         )

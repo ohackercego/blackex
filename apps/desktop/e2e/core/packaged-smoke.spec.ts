@@ -18,18 +18,18 @@
  *     is proven from the dependency's installed files, not assumed. The main
  *     entry the archive's own package.json names must be present.
  *  2. Boot to first chat: the PACKAGED binary (release/linux-unpacked/<exe>,
- *     `app.isPackaged` asserted) with a sandboxed HOME/HERMES_HOME and only
+ *     `app.isPackaged` asserted) with a sandboxed HOME/BLACKEX_HOME and only
  *     the LLM faked (scripted loopback provider) completes a first turn: the
  *     reply is rendered, persisted (state.db + REST), and passes the core
  *     transcript oracle. The packaged app is pointed at THIS checkout's
- *     Python backend (HERMES_DESKTOP_HERMES_ROOT = repo root, selected PM interpreter), so
+ *     Python backend (BLACKEX_DESKTOP_BLACKEX_ROOT = repo root, selected PM interpreter), so
  *     this proves the packaged Electron shell + renderer, not a bundled
  *     backend/runtime install. For Light, a separately sandboxed backend
  *     is reached only through the connection form, never a local override.
  *
  * No packaged build: skipped with a reason locally; FAILS when CI is set and
- * HERMES_E2E_REQUIRE_PACKAGED=1 (the CI step that builds the pack sets it).
- * HERMES_E2E_PACKAGED_DIR points the spec at another `*-unpacked` dir (used
+ * BLACKEX_E2E_REQUIRE_PACKAGED=1 (the CI step that builds the pack sets it).
+ * BLACKEX_E2E_PACKAGED_DIR points the spec at another `*-unpacked` dir (used
  * by the sabotage proofs on a copied release).
  */
 
@@ -86,8 +86,8 @@ const BUILD = JSON.parse(
 
 /** electron-builder's Linux `--dir` output: `linux-unpacked` for x64, `linux-<arch>-unpacked` otherwise. */
 function unpackedDir(): string {
-  if (process.env.HERMES_E2E_PACKAGED_DIR) {
-    return path.resolve(process.env.HERMES_E2E_PACKAGED_DIR)
+  if (process.env.BLACKEX_E2E_PACKAGED_DIR) {
+    return path.resolve(process.env.BLACKEX_E2E_PACKAGED_DIR)
   }
 
   const out = path.resolve(DESKTOP_ROOT, BUILD.directories?.output ?? 'dist')
@@ -98,7 +98,7 @@ function unpackedDir(): string {
 
 /** electron-builder's Linux executable name: linux.executableName > executableName > lowercased package name. */
 function executableName(): string {
-  return BUILD.linux?.executableName ?? BUILD.executableName ?? 'hermes'
+  return BUILD.linux?.executableName ?? BUILD.executableName ?? 'blackex'
 }
 
 function asArray(value: string | string[] | undefined): string[] {
@@ -113,7 +113,7 @@ interface PackagedBuild {
   executable: string
 }
 
-/** The packaged build, or skip (local) / throw (CI with HERMES_E2E_REQUIRE_PACKAGED=1). */
+/** The packaged build, or skip (local) / throw (CI with BLACKEX_E2E_REQUIRE_PACKAGED=1). */
 function packagedBuildOrSkip(): PackagedBuild {
   test.skip(process.platform !== 'linux', 'packaged smoke covers the Linux electron-builder --dir output only')
   const dir = unpackedDir()
@@ -134,8 +134,8 @@ function packagedBuildOrSkip(): PackagedBuild {
       `no packaged build (missing ${missing.join(', ')}): run ` +
       "'pnpm run build && pnpm run builder --dir --publish never --linux' in apps/desktop"
 
-    if (process.env.CI && process.env.HERMES_E2E_REQUIRE_PACKAGED === '1') {
-      throw new Error(`HERMES_E2E_REQUIRE_PACKAGED=1 but ${reason}`)
+    if (process.env.CI && process.env.BLACKEX_E2E_REQUIRE_PACKAGED === '1') {
+      throw new Error(`BLACKEX_E2E_REQUIRE_PACKAGED=1 but ${reason}`)
     }
 
     test.skip(true, reason)
@@ -472,10 +472,10 @@ async function launchPackaged(
 async function connectLight(page: Page, remote: RemoteBackend): Promise<void> {
   await test.step('Light offers three paths and connects without a local agent', async () => {
     await expect(page.getByText('Sign in with Nous Portal', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Other ways to use Hermes', expanded: false }).click()
-    await expect(page.getByText('Run Hermes on this computer', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Other ways to use Blackex', expanded: false }).click()
+    await expect(page.getByText('Run Blackex on this computer', { exact: true })).toBeVisible()
     await page.getByText('Connect to a self-hosted agent', { exact: true }).click()
-    await page.getByLabel('Hermes gateway URL', { exact: true }).fill(remote.url)
+    await page.getByLabel('Blackex gateway URL', { exact: true }).fill(remote.url)
     await page.getByLabel('Session token', { exact: true }).fill(remote.token)
     await page.getByRole('button', { name: 'Test connection', exact: true }).click()
     await page.getByRole('button', { name: 'Connect', exact: true }).click()
@@ -503,9 +503,9 @@ test('packaged binary boots against a scripted provider and completes a first ch
   const build = packagedBuildOrSkip()
   const provider = await startScriptedProvider()
   const sandbox = createCoreSandbox('packaged')
-  const light = process.env.HERMES_DESKTOP_VARIANT === 'light'
+  const light = process.env.BLACKEX_DESKTOP_VARIANT === 'light'
   const backend = light ? createCoreSandbox('packaged-backend') : sandbox
-  writeProviderHome(backend.hermesHome, provider.url)
+  writeProviderHome(backend.blackexHome, provider.url)
   let remote: RemoteBackend | undefined
   let app: ElectronApplication | undefined
 
@@ -515,9 +515,9 @@ test('packaged binary boots against a scripted provider and completes a first ch
     if (light) {
       expect(JSON.parse(fs.readFileSync(path.join(build.resources, 'install-stamp.json'), 'utf8')).payload).toBe('light')
       expect(fs.existsSync(path.join(build.resources, 'agent-payload'))).toBe(false)
-      delete env.HERMES_DESKTOP_HERMES_ROOT
-      delete env.HERMES_DESKTOP_PYTHON
-      delete env.HERMES_DESKTOP_IGNORE_EXISTING
+      delete env.BLACKEX_DESKTOP_BLACKEX_ROOT
+      delete env.BLACKEX_DESKTOP_PYTHON
+      delete env.BLACKEX_DESKTOP_IGNORE_EXISTING
       remote = await startRemoteBackend(backend)
     }
 
@@ -572,7 +572,7 @@ test('packaged binary boots against a scripted provider and completes a first ch
     if (remote) {
       const expectRemoteOnly = () => {
         expect(backendProcesses(sandbox)).toHaveLength(0)
-        expect(fs.existsSync(path.join(sandbox.hermesHome, 'state.db'))).toBe(false)
+        expect(fs.existsSync(path.join(sandbox.blackexHome, 'state.db'))).toBe(false)
       }
       const sessionId = await currentSessionId(page)
       const { restart } = remote

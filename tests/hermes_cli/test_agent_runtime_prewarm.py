@@ -12,9 +12,9 @@ REPO = Path(__file__).resolve().parents[2]
 _PREWARM = """
 import threading
 from types import SimpleNamespace
-from hermes_cli import model_switch_providers
-from hermes_cli.cli_tui_runtime_mixin import CLITuiRuntimeMixin
-from hermes_cli.plugins import get_plugin_manager
+from blackex_cli import model_switch_providers
+from blackex_cli.cli_tui_runtime_mixin import CLITuiRuntimeMixin
+from blackex_cli.plugins import get_plugin_manager
 model_switch_providers.prewarm_picker_cache_async = lambda: None  # only the runtime prewarm may load plugins
 CLITuiRuntimeMixin._tui_startup_prewarm_and_warnings(
     SimpleNamespace(config={}, _console_print=lambda *a, **k: None), None)
@@ -26,7 +26,7 @@ print([(p["name"], p["error"]) for p in get_plugin_manager().list_plugins() if p
 
 
 def test_a_plugin_importing_the_agent_runtime_loads_during_the_prewarm(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     plugin = home / "plugins" / "uses-runtime"
     plugin.mkdir(parents=True)
     (plugin / "plugin.yaml").write_text("name: uses-runtime\nversion: 1.0.0\ndescription: test\n", encoding="utf-8")
@@ -39,5 +39,5 @@ def test_a_plugin_importing_the_agent_runtime_loads_during_the_prewarm(tmp_path)
     done = subprocess.run(
         [sys.executable, "-c", _PREWARM], cwd=REPO, stdin=subprocess.DEVNULL, capture_output=True, text=True,
         encoding="utf-8", timeout=240, check=False,
-        env={**os.environ, "HOME": str(tmp_path), "HERMES_HOME": str(home), "PYTHONPATH": str(REPO)})
+        env={**os.environ, "HOME": str(tmp_path), "BLACKEX_HOME": str(home), "PYTHONPATH": str(REPO)})
     assert done.stdout.strip().splitlines()[-1:] == ["[('uses-runtime', None)]"], done.stderr[-2000:]

@@ -1,4 +1,4 @@
-"""Tests that `hermes model` always shows the model selection menu for custom
+"""Tests that `blackex model` always shows the model selection menu for custom
 providers, even when a model is already saved.
 
 Regression test for the bug where _model_flow_named_custom() returned
@@ -13,17 +13,17 @@ import pytest
 
 @pytest.fixture
 def config_home(tmp_path, monkeypatch):
-    """Isolated HERMES_HOME with a minimal config."""
-    home = tmp_path / "hermes"
+    """Isolated BLACKEX_HOME with a minimal config."""
+    home = tmp_path / "blackex"
     home.mkdir()
     config_yaml = home / "config.yaml"
     config_yaml.write_text("model: old-model\ncustom_providers: []\n")
     env_file = home / ".env"
     env_file.write_text("")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_MODEL", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_MODEL", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
-    monkeypatch.delenv("HERMES_INFERENCE_PROVIDER", raising=False)
+    monkeypatch.delenv("BLACKEX_INFERENCE_PROVIDER", raising=False)
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     return home
@@ -38,10 +38,10 @@ class TestCustomProviderModelSwitch:
     ):
         """Switching custom endpoints must not leave the old model.api_key
         credential selectable from the previous endpoint's pool."""
-        import hermes_yaml as yaml
+        import blackex_yaml as yaml
         from agent.credential_pool import load_pool
-        from hermes_cli.auth import read_credential_pool, write_credential_pool
-        from hermes_cli.model_setup_flows import _model_flow_custom
+        from blackex_cli.auth import read_credential_pool, write_credential_pool
+        from blackex_cli.model_setup_flows import _model_flow_custom
 
         config_path = config_home / "config.yaml"
         config_path.write_text(
@@ -79,15 +79,15 @@ class TestCustomProviderModelSwitch:
         )
 
         with patch(
-            "hermes_cli.models.probe_api_models",
+            "blackex_cli.models.probe_api_models",
             return_value={
                 "models": ["new-model"],
                 "used_fallback": False,
                 "probed_url": "https://new.example.test/v1/models",
             },
         ), \
-             patch("hermes_cli.secret_prompt.masked_secret_prompt", return_value="sk-new"), \
-             patch("hermes_cli.main_provider_setup._prompt_custom_api_mode_selection", return_value=""), \
+             patch("blackex_cli.secret_prompt.masked_secret_prompt", return_value="sk-new"), \
+             patch("blackex_cli.main_provider_setup._prompt_custom_api_mode_selection", return_value=""), \
              patch(
                  "builtins.input",
                  side_effect=[
@@ -121,8 +121,8 @@ class TestCustomProviderModelSwitch:
 
     def test_env_template_api_key_is_preserved_in_model_config(self, config_home, monkeypatch):
         """Selecting an env-backed custom provider must not inline the secret."""
-        import hermes_yaml as yaml
-        from hermes_cli.model_setup_flows import _model_flow_named_custom
+        import blackex_yaml as yaml
+        from blackex_cli.model_setup_flows import _model_flow_named_custom
 
         config_path = config_home / "config.yaml"
         config_path.write_text(
@@ -145,8 +145,8 @@ class TestCustomProviderModelSwitch:
             "model": "qwen3.6-35b-fast",
         }
 
-        with patch("hermes_cli.models.fetch_api_models", return_value=["qwen3.6-35b-fast"]) as mock_fetch, \
-             patch("hermes_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
+        with patch("blackex_cli.models.fetch_api_models", return_value=["qwen3.6-35b-fast"]) as mock_fetch, \
+             patch("blackex_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
              patch("builtins.input", return_value="1"), \
              patch("builtins.print"):
             _model_flow_named_custom({}, provider_info)
@@ -159,8 +159,8 @@ class TestCustomProviderModelSwitch:
 
     def test_key_env_custom_provider_persists_reference_not_secret(self, config_home, monkeypatch):
         """key_env custom providers should also avoid writing plaintext keys."""
-        import hermes_yaml as yaml
-        from hermes_cli.model_setup_flows import _model_flow_named_custom
+        import blackex_yaml as yaml
+        from blackex_cli.model_setup_flows import _model_flow_named_custom
 
         config_path = config_home / "config.yaml"
         config_path.write_text(
@@ -182,8 +182,8 @@ class TestCustomProviderModelSwitch:
             "model": "qwen3.6-35b-fast",
         }
 
-        with patch("hermes_cli.models.fetch_api_models", return_value=["qwen3.6-35b-fast"]), \
-             patch("hermes_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
+        with patch("blackex_cli.models.fetch_api_models", return_value=["qwen3.6-35b-fast"]), \
+             patch("blackex_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
              patch("builtins.input", return_value="1"), \
              patch("builtins.print"):
             _model_flow_named_custom({}, provider_info)
@@ -206,8 +206,8 @@ class TestCustomProviderModelSwitch:
         ``api_key_ref`` to stay empty and the resolved secret to be written to
         ``config.yaml``. This test drives the real picker-callsite code path.
         """
-        import hermes_yaml as yaml
-        from hermes_cli.main import select_provider_and_model
+        import blackex_yaml as yaml
+        from blackex_cli.main import select_provider_and_model
 
         config_path = config_home / "config.yaml"
         config_path.write_text(
@@ -237,11 +237,11 @@ class TestCustomProviderModelSwitch:
                 f"NeuralWatt entry missing from provider menu: {labels}"
             )
 
-        with patch("hermes_cli.main._prompt_provider_choice",
+        with patch("blackex_cli.main._prompt_provider_choice",
                    side_effect=_pick_neuralwatt), \
-             patch("hermes_cli.models.fetch_api_models",
+             patch("blackex_cli.models.fetch_api_models",
                    return_value=["qwen3.6-35b-fast"]) as mock_fetch, \
-             patch("hermes_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
+             patch("blackex_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
              patch("builtins.input", return_value="1"), \
              patch("builtins.print"):
             select_provider_and_model()
@@ -274,8 +274,8 @@ class TestCustomProviderModelSwitch:
         ``key_env``; the runtime resolves it directly, so no inline
         ``api_key`` belongs on disk.
         """
-        import hermes_yaml as yaml
-        from hermes_cli.model_setup_flows import _model_flow_named_custom
+        import blackex_yaml as yaml
+        from blackex_cli.model_setup_flows import _model_flow_named_custom
 
         config_path = config_home / "config.yaml"
         config_path.write_text(
@@ -283,13 +283,13 @@ class TestCustomProviderModelSwitch:
             "  crs-henkee:\n"
             "    name: CRS Henkee\n"
             "    base_url: http://127.0.0.1:3000/api/v1\n"
-            "    key_env: HERMES_CRS_HENKEE_KEY\n"
+            "    key_env: BLACKEX_CRS_HENKEE_KEY\n"
             "    transport: anthropic_messages\n"
             "    model: claude-opus-4-7\n"
             "    default_model: claude-opus-4-7\n"
             "custom_providers: []\n"
         )
-        monkeypatch.setenv("HERMES_CRS_HENKEE_KEY", "cr_live_secret_xyz")
+        monkeypatch.setenv("BLACKEX_CRS_HENKEE_KEY", "cr_live_secret_xyz")
 
         # provider_info as built by _named_custom_provider_map for a
         # ``providers:`` entry that has key_env but no inline api_key.
@@ -297,7 +297,7 @@ class TestCustomProviderModelSwitch:
             "name": "CRS Henkee",
             "base_url": "http://127.0.0.1:3000/api/v1",
             "api_key": "",
-            "key_env": "HERMES_CRS_HENKEE_KEY",
+            "key_env": "BLACKEX_CRS_HENKEE_KEY",
             "model": "claude-opus-4-7",
             "api_mode": "anthropic_messages",
             "provider_key": "crs-henkee",
@@ -305,10 +305,10 @@ class TestCustomProviderModelSwitch:
         }
 
         with patch(
-            "hermes_cli.models.fetch_api_models",
+            "blackex_cli.models.fetch_api_models",
             return_value=["claude-opus-4-7"],
         ) as mock_fetch, \
-             patch("hermes_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
+             patch("blackex_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
              patch("builtins.input", return_value="1"), \
              patch("builtins.print"):
             _model_flow_named_custom({}, provider_info)
@@ -327,13 +327,13 @@ class TestCustomProviderModelSwitch:
         assert "api_key" not in entry, (
             f"providers.crs-henkee gained an api_key field: {entry.get('api_key')!r}"
         )
-        assert entry["key_env"] == "HERMES_CRS_HENKEE_KEY"
+        assert entry["key_env"] == "BLACKEX_CRS_HENKEE_KEY"
         assert entry["default_model"] == "claude-opus-4-7"
 
         # And the plaintext secret must never appear anywhere on disk.
         assert "cr_live_secret_xyz" not in saved_text
         # The synthesized template is also redundant here — key_env owns it.
-        assert "${HERMES_CRS_HENKEE_KEY}" not in saved_text
+        assert "${BLACKEX_CRS_HENKEE_KEY}" not in saved_text
 
     @pytest.mark.parametrize(
         "stored_provider",
@@ -347,7 +347,7 @@ class TestCustomProviderModelSwitch:
         self, config_home, monkeypatch, stored_provider
     ):
         """The classic picker maps legacy and stable IDs to the keyed row."""
-        from hermes_cli.main import select_provider_and_model
+        from blackex_cli.main import select_provider_and_model
 
         config_path = config_home / "config.yaml"
         config_path.write_text(
@@ -373,7 +373,7 @@ class TestCustomProviderModelSwitch:
             return len(labels) - 1
 
         with patch(
-            "hermes_cli.main._prompt_provider_choice",
+            "blackex_cli.main._prompt_provider_choice",
             side_effect=_capture_and_cancel,
         ), patch("builtins.print"):
             select_provider_and_model()
@@ -388,8 +388,8 @@ class TestCustomProviderModelSwitch:
         """A ``providers:`` entry that already has an inline ``api_key``
         template must keep it untouched. Only entries that never declared
         an ``api_key`` should skip the write."""
-        import hermes_yaml as yaml
-        from hermes_cli.model_setup_flows import _model_flow_named_custom
+        import blackex_yaml as yaml
+        from blackex_cli.model_setup_flows import _model_flow_named_custom
 
         config_path = config_home / "config.yaml"
         config_path.write_text(
@@ -397,31 +397,31 @@ class TestCustomProviderModelSwitch:
             "  crs-henkee:\n"
             "    name: CRS Henkee\n"
             "    base_url: http://127.0.0.1:3000/api/v1\n"
-            "    api_key: ${HERMES_CRS_HENKEE_KEY}\n"
-            "    key_env: HERMES_CRS_HENKEE_KEY\n"
+            "    api_key: ${BLACKEX_CRS_HENKEE_KEY}\n"
+            "    key_env: BLACKEX_CRS_HENKEE_KEY\n"
             "    transport: anthropic_messages\n"
             "    model: claude-opus-4-7\n"
             "    default_model: claude-opus-4-7\n"
             "custom_providers: []\n"
         )
-        monkeypatch.setenv("HERMES_CRS_HENKEE_KEY", "cr_live_secret_xyz")
+        monkeypatch.setenv("BLACKEX_CRS_HENKEE_KEY", "cr_live_secret_xyz")
 
         provider_info = {
             "name": "CRS Henkee",
             "base_url": "http://127.0.0.1:3000/api/v1",
             "api_key": "cr_live_secret_xyz",  # expanded by load_config
-            "key_env": "HERMES_CRS_HENKEE_KEY",
+            "key_env": "BLACKEX_CRS_HENKEE_KEY",
             "model": "claude-opus-4-7",
             "api_mode": "anthropic_messages",
             "provider_key": "crs-henkee",
-            "api_key_ref": "${HERMES_CRS_HENKEE_KEY}",  # raw template preserved
+            "api_key_ref": "${BLACKEX_CRS_HENKEE_KEY}",  # raw template preserved
         }
 
         with patch(
-            "hermes_cli.models.fetch_api_models",
+            "blackex_cli.models.fetch_api_models",
             return_value=["claude-opus-4-7"],
         ), \
-             patch("hermes_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
+             patch("blackex_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
              patch("builtins.input", return_value="1"), \
              patch("builtins.print"):
             _model_flow_named_custom({}, provider_info)
@@ -431,19 +431,19 @@ class TestCustomProviderModelSwitch:
         entry = saved["providers"]["crs-henkee"]
         # Existing api_key template must survive (the resolved secret must not
         # clobber it via _preserve_env_ref_templates).
-        assert entry["api_key"] == "${HERMES_CRS_HENKEE_KEY}"
+        assert entry["api_key"] == "${BLACKEX_CRS_HENKEE_KEY}"
         assert "cr_live_secret_xyz" not in saved_text
 
 
 class TestCustomProviderDiscoverModels:
-    """#18726: honor ``discover_models: false`` in the terminal ``hermes model``
+    """#18726: honor ``discover_models: false`` in the terminal ``blackex model``
     named-custom flow so the picker shows the configured ``models:`` subset
     instead of the endpoint's full live catalog."""
 
 
     def test_discover_false_with_only_singular_model_skips_probe(self, config_home):
         """An active singular model is not an implicit discovery catalog."""
-        from hermes_cli.model_setup_flows import _model_flow_named_custom
+        from blackex_cli.model_setup_flows import _model_flow_named_custom
 
         provider_info = {
             "name": "Headered Ollama",
@@ -453,9 +453,9 @@ class TestCustomProviderDiscoverModels:
             "model": "qwen3:8b",
         }
 
-        with patch("hermes_cli.models.fetch_api_models") as mock_fetch, \
-             patch("hermes_cli.models_local.fetch_ollama_local_models") as mock_ollama, \
-             patch("hermes_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
+        with patch("blackex_cli.models.fetch_api_models") as mock_fetch, \
+             patch("blackex_cli.models_local.fetch_ollama_local_models") as mock_ollama, \
+             patch("blackex_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
              patch("builtins.input", return_value="1"), \
              patch("builtins.print"):
             _model_flow_named_custom({}, provider_info)
@@ -465,8 +465,8 @@ class TestCustomProviderDiscoverModels:
 
     def test_discover_false_saves_choice_from_configured_list(self, config_home):
         """User picks the 2nd configured model; it persists, list-driven."""
-        import hermes_yaml as yaml
-        from hermes_cli.model_setup_flows import _model_flow_named_custom
+        import blackex_yaml as yaml
+        from blackex_cli.model_setup_flows import _model_flow_named_custom
 
         provider_info = {
             "name": "Baidu Coding",
@@ -477,8 +477,8 @@ class TestCustomProviderDiscoverModels:
             "model": "kimi-k2.5",
         }
 
-        with patch("hermes_cli.models.fetch_api_models") as mock_fetch, \
-             patch("hermes_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
+        with patch("blackex_cli.models.fetch_api_models") as mock_fetch, \
+             patch("blackex_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
              patch("builtins.input", return_value="2"), \
              patch("builtins.print"):
             _model_flow_named_custom({}, provider_info)
@@ -493,8 +493,8 @@ class TestCustomProviderDiscoverModels:
     def test_probe_empty_falls_back_to_configured_list(self, config_home):
         """When discovery is on but the probe returns nothing, fall back to the
         configured models: list instead of forcing manual entry."""
-        import hermes_yaml as yaml
-        from hermes_cli.model_setup_flows import _model_flow_named_custom
+        import blackex_yaml as yaml
+        from blackex_cli.model_setup_flows import _model_flow_named_custom
 
         provider_info = {
             "name": "My Gateway",
@@ -504,8 +504,8 @@ class TestCustomProviderDiscoverModels:
             "model": "fallback-a",
         }
 
-        with patch("hermes_cli.models.fetch_api_models", return_value=[]), \
-             patch("hermes_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
+        with patch("blackex_cli.models.fetch_api_models", return_value=[]), \
+             patch("blackex_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
              patch("builtins.input", return_value="2"), \
              patch("builtins.print"):
             _model_flow_named_custom({}, provider_info)
@@ -517,7 +517,7 @@ class TestCustomProviderDiscoverModels:
 
     def test_discover_false_string_is_normalised(self, config_home):
         """String 'false' (hand-edited configs) disables discovery too."""
-        from hermes_cli.model_setup_flows import _model_flow_named_custom
+        from blackex_cli.model_setup_flows import _model_flow_named_custom
 
         provider_info = {
             "name": "Baidu Coding",
@@ -528,8 +528,8 @@ class TestCustomProviderDiscoverModels:
             "model": "kimi-k2.5",
         }
 
-        with patch("hermes_cli.models.fetch_api_models") as mock_fetch, \
-             patch("hermes_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
+        with patch("blackex_cli.models.fetch_api_models") as mock_fetch, \
+             patch("blackex_cli.curses_ui.curses_radiolist", side_effect=ImportError), \
              patch("builtins.input", return_value="1"), \
              patch("builtins.print"):
             _model_flow_named_custom({}, provider_info)

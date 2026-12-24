@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import profiles_run_elsewhere as pre
+from blackex_cli import profiles_run_elsewhere as pre
 
 
 @pytest.fixture
 def root(tmp_path, monkeypatch):
-    """A Hermes root with the default profile and two named profiles, ``ops`` and ``dev``."""
-    home = tmp_path / ".hermes"
+    """A Blackex root with the default profile and two named profiles, ``ops`` and ``dev``."""
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text("{}\n", encoding="utf-8")
     for name in ("ops", "dev"):
@@ -25,7 +25,7 @@ def root(tmp_path, monkeypatch):
         profile.mkdir(parents=True)
         (profile / "config.yaml").write_text("{}\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 
@@ -46,7 +46,7 @@ def _alias(link: Path, target: Path) -> Path:
 
 
 def test_an_alias_of_a_named_profile_home_reads_that_profiles_marker(root, tmp_path):
-    """``HERMES_HOME`` may be a symlink or junction to ``<root>/profiles/<id>``: the path names no
+    """``BLACKEX_HOME`` may be a symlink or junction to ``<root>/profiles/<id>``: the path names no
     ``profiles`` folder, the home is still that profile's."""
     pre.mark_profile_run_elsewhere("ops", "sandbox-plugin")
     ops_link = _alias(tmp_path / "ops-link", root / "profiles" / "ops")
@@ -101,9 +101,9 @@ def test_a_default_home_whose_real_path_looks_like_a_profile_keeps_its_default_m
     addressed as: either reading being marked refuses, so neither can hide the other."""
     real = tmp_path / "srv" / "profiles" / "main"
     real.mkdir(parents=True)
-    home = _alias(tmp_path / "hermes-home", real)
+    home = _alias(tmp_path / "blackex-home", real)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     assert pre.run_elsewhere_for_home(home) is None
     pre.mark_profile_run_elsewhere("default", "sandbox-plugin", root=home)
     assert pre.run_elsewhere_for_home(home).profile == "default"
@@ -115,13 +115,13 @@ def test_the_refusal_names_the_marker_file_when_it_names_a_plugin(root):
     all the owner of the profile sees, and "turn this off in the plugin" is advice he cannot
     follow. So the refusal for a marker that names its plugin ends with one more sentence: when
     that plugin is no longer installed or no longer loads, deleting the marker file, named by its
-    path, lets Hermes run the profile here again. The sentences before it stay as they were."""
+    path, lets Blackex run the profile here again. The sentences before it stay as they were."""
     entry = pre.mark_profile_run_elsewhere("ops", "plugin-that-is-gone", root=root)
 
     message = pre.run_elsewhere("ops", root=root).message()
 
-    as_before = ("Profile 'ops' runs elsewhere: the 'plugin-that-is-gone' plugin runs its backend, so Hermes "
-                 "does not run it on this host. Use the profile from the Hermes desktop app, or turn this off "
+    as_before = ("Profile 'ops' runs elsewhere: the 'plugin-that-is-gone' plugin runs its backend, so Blackex "
+                 "does not run it on this host. Use the profile from the Blackex desktop app, or turn this off "
                  "in the 'plugin-that-is-gone' plugin to run it here.")
     assert message.startswith(as_before + " "), message
     added = message[len(as_before):]
@@ -136,7 +136,7 @@ def test_the_refusal_names_the_marker_file_when_it_names_a_plugin(root):
 def test_a_file_where_the_marker_folder_belongs_runs_no_profile(root):
     """Only a missing folder means "nothing is marked". A regular file in its place is a folder that
     cannot be read: the host cannot tell which profiles are marked, so it runs none."""
-    from hermes_cli.profiles import profiles_to_serve
+    from blackex_cli.profiles import profiles_to_serve
 
     assert pre.run_elsewhere("ops") is None  # missing folder: nothing is marked
     (root / "profiles_run_elsewhere").write_text("not a folder\n", encoding="utf-8")
@@ -150,10 +150,10 @@ def test_a_file_where_the_marker_folder_belongs_runs_no_profile(root):
 
 
 def test_the_line_for_a_listed_backend_says_what_the_marker_tells(root):
-    """The lists of ``hermes serve`` / ``hermes dashboard`` backends say why a backend of a marked home is
-    not one to move: the plugin by name, "a plugin" when the marker cannot be read, and that Hermes cannot
+    """The lists of ``blackex serve`` / ``blackex dashboard`` backends say why a backend of a marked home is
+    not one to move: the plugin by name, "a plugin" when the marker cannot be read, and that Blackex cannot
     tell when the marker folder cannot be read."""
-    not_moved = "Hermes does not move this backend to the gateway on this host."
+    not_moved = "Blackex does not move this backend to the gateway on this host."
     named = pre.mark_profile_run_elsewhere("ops", "sandbox-plugin", root=root)
     assert named.backend_note() == (
         f"Profile 'ops' runs elsewhere (the 'sandbox-plugin' plugin runs its backend): {not_moved}")
@@ -170,7 +170,7 @@ def test_the_line_for_a_listed_backend_says_what_the_marker_tells(root):
     cannot_tell = pre.run_elsewhere("ops", root=root)
     assert cannot_tell.folder_error
     assert cannot_tell.backend_note() == (
-        f"Hermes cannot read {folder}, so it cannot tell whether a plugin runs profile 'ops' elsewhere: it does "
+        f"Blackex cannot read {folder}, so it cannot tell whether a plugin runs profile 'ops' elsewhere: it does "
         "not move this backend to the gateway on this host.")
 
 
@@ -261,8 +261,8 @@ def test_mark_still_publishes_where_the_filesystem_has_no_hard_links(root, monke
 
 
 def _private_import_warnings(tmp_path: Path, name: str, source: str) -> list[str]:
-    import hermes_yaml as yaml
-    from hermes_cli.plugin_validate import validate_plugin_dir
+    import blackex_yaml as yaml
+    from blackex_cli.plugin_validate import validate_plugin_dir
 
     plugin = tmp_path / name
     plugin.mkdir()
@@ -296,14 +296,14 @@ def test_mark_leaves_the_marker_folder_listable_by_other_local_users(root):
 
 
 def test_the_documented_marker_functions_are_public_plugin_api(tmp_path):
-    """The user guide tells host-side plugin code to call these, so ``hermes plugins validate`` must
+    """The user guide tells host-side plugin code to call these, so ``blackex plugins validate`` must
     not call them private. The rest of the module stays internal."""
     assert _private_import_warnings(tmp_path, "documented", (
-        "from hermes_cli.profiles_run_elsewhere import (\n"
+        "from blackex_cli.profiles_run_elsewhere import (\n"
         "    clear_profile_run_elsewhere, mark_profile_run_elsewhere, run_elsewhere)\n")) == []
 
     [warning] = _private_import_warnings(tmp_path, "internal", (
-        "from hermes_cli.profiles_run_elsewhere import own_profile_dir_when_unlistable\n"
-        "from hermes_cli import profiles_run_elsewhere\n"))
-    assert "marker.py:1 hermes_cli.profiles_run_elsewhere.own_profile_dir_when_unlistable" in warning
-    assert "marker.py:2 hermes_cli.profiles_run_elsewhere" in warning
+        "from blackex_cli.profiles_run_elsewhere import own_profile_dir_when_unlistable\n"
+        "from blackex_cli import profiles_run_elsewhere\n"))
+    assert "marker.py:1 blackex_cli.profiles_run_elsewhere.own_profile_dir_when_unlistable" in warning
+    assert "marker.py:2 blackex_cli.profiles_run_elsewhere" in warning

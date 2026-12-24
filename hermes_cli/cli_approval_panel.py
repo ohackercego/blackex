@@ -12,9 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from agent.i18n import t
-from hermes_cli.cli_approval_kinds import (JOBS_PAGE, approval_card, batch_checklist, batch_full_text, jobs_page,
+from blackex_cli.cli_approval_kinds import (JOBS_PAGE, approval_card, batch_checklist, batch_full_text, jobs_page,
                                            typing_past_suggestion)
-from hermes_cli.cli_tui_wrap import _num_prefix, _wrap_rows
+from blackex_cli.cli_tui_wrap import _num_prefix, _wrap_rows
 
 
 @dataclass(frozen=True)
@@ -93,7 +93,7 @@ def _batch_layout(state: dict, available: int, card, title: str) -> ApprovalPane
     page turn first) is reserved. Each job's full text follows when it fits; otherwise the body is
     cut and the whole card goes to scrollback (``body_cut``)."""
     from cli import _panel_box_width, _wrap_panel_text_keep_ws as wrap
-    from hermes_cli.cli_render import _clip_cells
+    from blackex_cli.cli_render import _clip_cells
     jobs, selected = state["jobs"], state.get("selected", 0)
     header, full = batch_full_text(state["description"], jobs)
     labels = [f"{'❯' if i == selected else ' '} {card.choice_label(c)}" for i, c in enumerate(state["choices"])]

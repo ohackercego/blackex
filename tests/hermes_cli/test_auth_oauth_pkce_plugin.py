@@ -17,10 +17,10 @@ from urllib.request import urlopen
 
 import pytest
 
-import hermes_cli.auth
+import blackex_cli.auth
 import providers
-from hermes_cli import auth_oauth_pkce_plugin as pkce
-from hermes_cli.auth_constants import AuthError
+from blackex_cli import auth_oauth_pkce_plugin as pkce
+from blackex_cli.auth_constants import AuthError
 from providers import register_provider
 from providers.base import ProviderProfile
 from tests.providers.fake_pkce_idp import FakeIdP
@@ -28,8 +28,8 @@ from tests.waiting import wait_until
 
 
 def test_loopback_timeout_closes_listener_and_frees_port(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
-    monkeypatch.setattr("hermes_cli.auth_device_flow._can_open_graphical_browser", lambda: False)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
+    monkeypatch.setattr("blackex_cli.auth_device_flow._can_open_graphical_browser", lambda: False)
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -58,7 +58,7 @@ def test_access_denied_cancels_neutrally_preserves_existing_accounts_and_never_l
 ):
     from agent.credential_pool import AUTH_TYPE_OAUTH, PooledCredential, load_pool
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     provider_name = "test-cancel-provider"
     browser_opens: list[str] = []
     callback_html: list[str] = []
@@ -81,7 +81,7 @@ def test_access_denied_cancels_neutrally_preserves_existing_accounts_and_never_l
         return True
 
     monkeypatch.setattr(pkce.webbrowser, "open", browser_clicks_cancel)
-    monkeypatch.setattr("hermes_cli.auth_device_flow._can_open_graphical_browser", lambda: True)
+    monkeypatch.setattr("blackex_cli.auth_device_flow._can_open_graphical_browser", lambda: True)
 
     cfg = pkce.OAuthPKCEConfig(
         client_id="test-cid",
@@ -102,7 +102,7 @@ def test_access_denied_cancels_neutrally_preserves_existing_accounts_and_never_l
     ))
     request.addfinalizer(lambda: (
         providers._REGISTRY.pop(provider_name, None),
-        hermes_cli.auth.PROVIDER_REGISTRY.pop(provider_name, None),
+        blackex_cli.auth.PROVIDER_REGISTRY.pop(provider_name, None),
     ))
 
     # Pre-seed an existing signed-in account in the pool.
@@ -177,9 +177,9 @@ def test_parse_oauth_callback_url_handles_success_cancel_and_invalid_input():
 def test_remote_ssh_manual_callback_url_paste_completes_pkce_exchange_and_prints_both_hints(
     monkeypatch, tmp_path, capsys
 ):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     monkeypatch.setenv("SSH_TTY", "/dev/pts/1")
-    monkeypatch.setattr("hermes_cli.auth_device_flow._can_open_graphical_browser", lambda: False)
+    monkeypatch.setattr("blackex_cli.auth_device_flow._can_open_graphical_browser", lambda: False)
 
     idp = FakeIdP().start()
     try:
@@ -227,22 +227,22 @@ def test_remote_ssh_manual_callback_url_paste_completes_pkce_exchange_and_prints
 
 
 def test_cli_auth_parser_wires_disconnect_sub_and_force_consent(monkeypatch, tmp_path):
-    """`hermes auth disconnect`, `--sub`, and `--force-consent` parse and dispatch cleanly."""
+    """`blackex auth disconnect`, `--sub`, and `--force-consent` parse and dispatch cleanly."""
     import argparse
 
-    from hermes_cli.auth_commands import auth_command
-    from hermes_cli.subcommands.auth import build_auth_parser
+    from blackex_cli.auth_commands import auth_command
+    from blackex_cli.subcommands.auth import build_auth_parser
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     seen: list[tuple[str, Any, Any, bool]] = []
 
     def fake_dispatch(action: str, args: Any, provider: str) -> bool:
         seen.append((action, provider, getattr(args, "sub", None), getattr(args, "force_consent", False)))
         return True
 
-    monkeypatch.setattr("hermes_cli.auth_commands.dispatch_plugin_auth", fake_dispatch)
+    monkeypatch.setattr("blackex_cli.auth_commands.dispatch_plugin_auth", fake_dispatch)
 
-    parser = argparse.ArgumentParser(prog="hermes")
+    parser = argparse.ArgumentParser(prog="blackex")
     subparsers = parser.add_subparsers(dest="command")
     build_auth_parser(subparsers, cmd_auth=auth_command)
 
@@ -264,9 +264,9 @@ def test_desktop_oauth_router_generic_pkce_start_poll_submit_active_provider_and
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from hermes_cli.web_routers import oauth as oauth_router
+    from blackex_cli.web_routers import oauth as oauth_router
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     monkeypatch.setattr(oauth_router, "_require_token", lambda _req: None)
     provider_name = "test-desktop-pkce"
     state: dict[str, Any] = {"signed_in": False, "email": None, "disconnect_modes": []}
@@ -327,8 +327,8 @@ def test_desktop_oauth_router_generic_pkce_start_poll_submit_active_provider_and
     ))
     request.addfinalizer(lambda: (
         providers._REGISTRY.pop(provider_name, None),
-        hermes_cli.auth.PROVIDER_REGISTRY.pop(provider_name, None),
-        hermes_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(provider_name),
+        blackex_cli.auth.PROVIDER_REGISTRY.pop(provider_name, None),
+        blackex_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(provider_name),
     ))
 
     app = FastAPI()
@@ -355,7 +355,7 @@ def test_desktop_oauth_router_generic_pkce_start_poll_submit_active_provider_and
     polled = wait_until(_settled, timeout=5.0, what="loopback PKCE session leaves pending")
     assert polled["status"] == "approved"
     assert polled["account_email"] == "desktop@example.com"
-    assert hermes_cli.auth.get_active_provider() == provider_name
+    assert blackex_cli.auth.get_active_provider() == provider_name
 
     # DELETE ?mode=sign_out calls disconnect_account(mode="sign_out").
     out = client.delete(f"/api/providers/oauth/{provider_name}?mode=sign_out")
@@ -388,18 +388,18 @@ def test_refreshable_oauth_session_counts_as_configured_and_default_model_fallba
     oauth_external profiles without changing api_key providers."""
     from agent.credential_pool import AUTH_TYPE_OAUTH, PooledCredential, load_pool
     from gateway import run_turn_prepare, session_authorities, session_policy, session_worker_construct
-    from hermes_cli.auth import (
+    from blackex_cli.auth import (
         PROVIDER_REGISTRY,
         _logged_in_oauth_active_provider,
         get_auth_status,
         mark_provider_active_if_unset,
     )
-    from hermes_cli.main import _auth_store_logged_in, _has_any_provider_configured
-    from hermes_cli.models import get_default_model_for_provider
+    from blackex_cli.main import _auth_store_logged_in, _has_any_provider_configured
+    from blackex_cli.models import get_default_model_for_provider
 
     home = tmp_path / "fresh-home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     for k in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_TOKEN",
               "OPENAI_BASE_URL", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
         monkeypatch.delenv(k, raising=False)
@@ -427,10 +427,10 @@ def test_refreshable_oauth_session_counts_as_configured_and_default_model_fallba
     request.addfinalizer(lambda: (
         providers._REGISTRY.pop(oauth_slug, None),
         providers._REGISTRY.pop(apikey_slug, None),
-        hermes_cli.auth.PROVIDER_REGISTRY.pop(oauth_slug, None),
-        hermes_cli.auth.PROVIDER_REGISTRY.pop(apikey_slug, None),
-        hermes_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(oauth_slug),
-        hermes_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(apikey_slug),
+        blackex_cli.auth.PROVIDER_REGISTRY.pop(oauth_slug, None),
+        blackex_cli.auth.PROVIDER_REGISTRY.pop(apikey_slug, None),
+        blackex_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(oauth_slug),
+        blackex_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(apikey_slug),
     ))
 
     load_pool(oauth_slug).add_entry(PooledCredential(
@@ -473,11 +473,11 @@ def test_refreshable_oauth_session_counts_as_configured_and_default_model_fallba
 
 
 def test_targeted_pkce_logout_preserves_other_accounts_and_rejects_unknown_sub(monkeypatch, tmp_path):
-    """Targeted `hermes auth logout <provider> --sub <id>` removes only the matching row
+    """Targeted `blackex auth logout <provider> --sub <id>` removes only the matching row
     and fails cleanly without deleting unrelated accounts when --sub is unknown."""
     from agent.credential_pool import AUTH_TYPE_OAUTH, PooledCredential, load_pool
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     provider_name = "test-targeted-logout"
     cfg = pkce.OAuthPKCEConfig(
         client_id="cid",
@@ -513,9 +513,9 @@ def test_manual_pkce_submit_stays_pending_during_exchange_and_honors_cancellatio
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from hermes_cli.web_routers import oauth as oauth_router
+    from blackex_cli.web_routers import oauth as oauth_router
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     monkeypatch.setattr(oauth_router, "_require_token", lambda _req: None)
     provider_name = "test-submit-cancel-race"
     exchange_started = threading.Event()
@@ -551,8 +551,8 @@ def test_manual_pkce_submit_stays_pending_during_exchange_and_honors_cancellatio
     ))
     request.addfinalizer(lambda: (
         providers._REGISTRY.pop(provider_name, None),
-        hermes_cli.auth.PROVIDER_REGISTRY.pop(provider_name, None),
-        hermes_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(provider_name),
+        blackex_cli.auth.PROVIDER_REGISTRY.pop(provider_name, None),
+        blackex_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(provider_name),
     ))
 
     app = FastAPI()
@@ -596,22 +596,22 @@ def test_manual_pkce_submit_stays_pending_during_exchange_and_honors_cancellatio
 
     assert submit_out["body"]["ok"] is False
     assert persisted == []
-    assert hermes_cli.auth.get_active_provider() is None
+    assert blackex_cli.auth.get_active_provider() is None
 
 
 def test_builtin_logout_rejects_targeted_sub_before_clearing_credentials(monkeypatch, tmp_path):
-    """`hermes auth logout <built-in> --sub X` must fail without reaching the clear-everything path."""
+    """`blackex auth logout <built-in> --sub X` must fail without reaching the clear-everything path."""
     import argparse
 
-    from hermes_cli.auth_commands import auth_command
-    from hermes_cli.subcommands.auth import build_auth_parser
+    from blackex_cli.auth_commands import auth_command
+    from blackex_cli.subcommands.auth import build_auth_parser
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     cleared: list[Any] = []
-    monkeypatch.setattr(hermes_cli.auth, "logout_command", lambda a: cleared.append(("logout", a)))
-    monkeypatch.setattr(hermes_cli.auth, "clear_provider_auth", lambda *a, **k: cleared.append(("clear", a)))
+    monkeypatch.setattr(blackex_cli.auth, "logout_command", lambda a: cleared.append(("logout", a)))
+    monkeypatch.setattr(blackex_cli.auth, "clear_provider_auth", lambda *a, **k: cleared.append(("clear", a)))
 
-    parser = argparse.ArgumentParser(prog="hermes")
+    parser = argparse.ArgumentParser(prog="blackex")
     build_auth_parser(parser.add_subparsers(dest="command"), cmd_auth=auth_command)
 
     parsed = parser.parse_args(["auth", "logout", "openai-codex", "--sub", "acct-1"])
@@ -630,8 +630,8 @@ def test_builtin_logout_rejects_targeted_sub_before_clearing_credentials(monkeyp
 
 def test_pkce_auth_handler_force_consent_adds_prompt_consent(monkeypatch, tmp_path):
     """The real pkce_auth_handler forwards --force-consent as prompt=consent on the authorize URL."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
-    monkeypatch.setattr("hermes_cli.auth_device_flow._can_open_graphical_browser", lambda: True)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
+    monkeypatch.setattr("blackex_cli.auth_device_flow._can_open_graphical_browser", lambda: True)
     monkeypatch.setattr(pkce, "_pool_provider", lambda args: "test-force-consent")
     opened: list[str] = []
 
@@ -692,10 +692,10 @@ def test_console_key_paste_accumulates_backspaces_and_skips_scan_codes():
 
 def test_paste_hint_is_not_advertised_when_stdin_is_not_a_tty(monkeypatch, tmp_path, capsys):
     """When stdin is not a terminal, _stdin_supports_poll() is False and login() does not advertise paste."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     monkeypatch.setattr(sys, "stdin", None)
     assert pkce._stdin_supports_poll() is False
-    monkeypatch.setattr("hermes_cli.auth_device_flow._can_open_graphical_browser", lambda: False)
+    monkeypatch.setattr("blackex_cli.auth_device_flow._can_open_graphical_browser", lambda: False)
     cfg = pkce.OAuthPKCEConfig(
         client_id="no-tty-cid",
         authorize_url="https://accounts.example.invalid/authorize",

@@ -7,9 +7,9 @@ Two additive capabilities, both designed so a failure inside them can never
 break an update (every public entry point is exception-swallowing):
 
 1. **Update receipt** — a machine-readable JSON record of what one
-   ``hermes update`` run discovered, did, skipped (and why), written to
-   the ROOT home's ``logs/update_receipts/`` (``get_default_hermes_root()``,
-   never a sticky profile's ``HERMES_HOME``). Silent-failure classes this
+   ``blackex update`` run discovered, did, skipped (and why), written to
+   the ROOT home's ``logs/update_receipts/`` (``get_default_blackex_root()``,
+   never a sticky profile's ``BLACKEX_HOME``). Silent-failure classes this
    makes visible: #88848 (helper died after "success" printed), #74973
    (restart silently skipped), #85753 (restart phase never ran), #81193
    (desktop shows failure for a successful update).
@@ -22,7 +22,7 @@ break an update (every public entry point is exception-swallowing):
    become a loud, actionable report instead of a latent state.
 
 Deployment-kind awareness (docker/image-managed installs) rides on
-``hermes_cli.version_info.get_code_identity()``: a packaged build reports
+``blackex_cli.version_info.get_code_identity()``: a packaged build reports
 its install-stamp provenance (``source="docker"``/``"nix"``/…) and the
 receipt records that the install is not in-place updatable.
 """
@@ -57,7 +57,7 @@ _FINALIZED: dict[str, dict[str, Any]] = {}
 COMMAND_BOUNDARY_STOP_REASON = "completed at command boundary"
 
 # Receipt state is per-CONTEXT, not a module global: a nested
-# ``hermes update`` receipt (or one in another thread) must never clobber
+# ``blackex update`` receipt (or one in another thread) must never clobber
 # the outer one, and the boundary finalize must see exactly its own
 # process's receipt. Same pattern as pm.receipt's ContextVars — no
 # manager object.
@@ -119,7 +119,7 @@ def _utc_now_iso() -> str:
 def _code_identity(refresh: bool = False) -> dict[str, Any]:
     """Running-code identity, or ``{}`` when the probe fails."""
     with suppress(Exception):
-        from hermes_cli.version_info import get_code_identity
+        from blackex_cli.version_info import get_code_identity
 
         return get_code_identity(refresh=refresh) or {}
     return {}
@@ -140,14 +140,14 @@ def _str_records(entries: Any, keys: tuple[str, ...], *, pid: bool = False) -> l
 def _launcher_correlation_id() -> Optional[str]:
     """Correlation id handed in by an external launcher, or None.
 
-    Desktop's managed SSH update exports ``HERMES_UPDATE_CORRELATION_ID`` and
+    Desktop's managed SSH update exports ``BLACKEX_UPDATE_CORRELATION_ID`` and
     only accepts a receipt whose ``correlation_id`` equals it. This is separate
     from ``update_id``, which stays the CLI's own id for pm sync receipts."""
-    return os.environ.get("HERMES_UPDATE_CORRELATION_ID", "").strip() or None
+    return os.environ.get("BLACKEX_UPDATE_CORRELATION_ID", "").strip() or None
 
 
 class UpdateReceipt:
-    """Collects the observable facts of one ``hermes update`` run."""
+    """Collects the observable facts of one ``blackex update`` run."""
 
     def __init__(self) -> None:
         self.data: dict[str, Any] = {
@@ -164,7 +164,7 @@ class UpdateReceipt:
         self.data["correlation_id"] = _launcher_correlation_id()
         # The dashboard action that spawned this run: the receipt store is root-wide, so the
         # action-status route certifies an outcome only from a receipt naming ITS action.
-        self.data["action_id"] = os.environ.get("HERMES_ACTION_ID", "").strip() or None
+        self.data["action_id"] = os.environ.get("BLACKEX_ACTION_ID", "").strip() or None
 
     def step(self, name: str, ok: bool, detail: str = "") -> None:
         self.data["steps"].append({"name": name, "ok": bool(ok), "detail": detail, "at": _utc_now_iso()})
@@ -209,7 +209,7 @@ class UpdateReceipt:
             persisted["skipped"] = _str_records(
                 fresh_recovery.get("skipped", []), ("profile", "kind", "supervisor", "reason")
             )
-            # ``hermes serve`` hosts tui_gateway and is not a gateway profile, so neither the
+            # ``blackex serve`` hosts tui_gateway and is not a gateway profile, so neither the
             # per-profile buckets above nor the fleet-version matrix can describe it. Persist its
             # unit outcomes and any process that survived on the pre-update generation, or the
             # receipt keeps claiming a clean recovery the operator's box contradicts.
@@ -232,23 +232,23 @@ class UpdateReceipt:
 
 
 def _receipt_dir() -> Path:
-    # ``hermes_constants`` (stdlib-only), never ``hermes_cli.config``: the receipt must be
+    # ``blackex_constants`` (stdlib-only), never ``blackex_cli.config``: the receipt must be
     # writable from the refused/failed paths where config loading itself may be what broke
     # (#112465, #112558). The ROOT home, never a sticky profile's: an update mutates the
     # checkout every profile shares, and the Desktop and the hand-off scripts read the root.
-    from hermes_constants import get_default_hermes_root
+    from blackex_constants import get_default_blackex_root
 
-    return get_default_hermes_root() / "logs" / "update_receipts"
+    return get_default_blackex_root() / "logs" / "update_receipts"
 
 
 def _receipt_dirs() -> list[Path]:
     """The root store, then the profile's own when a named profile makes them differ. ``pm/``
-    writes its sync receipts to ``get_hermes_home()`` and receipts from before the root move live
-    there too, so readers take both and writers mirror ``latest.json`` into it (``hermes -p <name>
+    writes its sync receipts to ``get_blackex_home()`` and receipts from before the root move live
+    there too, so readers take both and writers mirror ``latest.json`` into it (``blackex -p <name>
     pm status`` reads only that one)."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    root, profile = _receipt_dir(), get_hermes_home() / "logs" / "update_receipts"
+    root, profile = _receipt_dir(), get_blackex_home() / "logs" / "update_receipts"
     return [root] if profile.resolve() == root.resolve() else [root, profile]
 
 
@@ -383,7 +383,7 @@ _OWN_CREATE_TIME_EPSILON = 0.005
 
 
 def _stamp_boot_identity(record: dict[str, Any], pid: int, create_time: Any, boot_key: str) -> None:
-    from hermes_cli.process_identity import _live_boot_id, _verified_boot_start
+    from blackex_cli.process_identity import _live_boot_id, _verified_boot_start
 
     live_boot_id = _live_boot_id()
     if live_boot_id is None:
@@ -404,7 +404,7 @@ def _persist_running(data: dict[str, Any]) -> None:
     with suppress(Exception):
         directory = _receipt_dir()
         path = _run_file(directory, data)
-        from hermes_cli.process_identity import _process_create_time
+        from blackex_cli.process_identity import _process_create_time
 
         payload: Optional[bytes] = None
         with pm_receipt.receipt_lock(directory):
@@ -428,7 +428,7 @@ def _persist_running(data: dict[str, Any]) -> None:
 
 
 def _matches_this_process(create_time: Any, boot: Optional[float]) -> bool:
-    from hermes_cli.process_identity import _process_create_time, boot_start
+    from blackex_cli.process_identity import _process_create_time, boot_start
 
     if boot is not None and not isinstance(boot, bool):
         try:
@@ -461,7 +461,7 @@ def _matches_this_process(create_time: Any, boot: Optional[float]) -> bool:
 
 
 def _owner_alive(record: dict[str, Any]) -> bool:
-    from hermes_cli.process_identity import _entry_boot, _pid_alive_matches
+    from blackex_cli.process_identity import _entry_boot, _pid_alive_matches
 
     identities: dict[int, tuple[Any, Optional[float]]] = {}
     for key, time_key, boot_key in (
@@ -543,7 +543,7 @@ def begin_update_receipt(*, previous: dict | None = None, correlation_id: str | 
         # A handoff receipt from an older interpreter may predate the field.
         receipt.data["correlation_id"] = receipt.data.get("correlation_id") or _launcher_correlation_id()
         with suppress(Exception):
-            from hermes_cli.process_identity import _process_create_time
+            from blackex_cli.process_identity import _process_create_time
 
             pid = receipt.data["pid"]
             receipt.data.setdefault("pid_create_time", _process_create_time(pid))
@@ -559,7 +559,7 @@ def begin_update_receipt(*, previous: dict | None = None, correlation_id: str | 
                 rows = list((prior.get("plan") or {}).get("runtimes") or [])
                 rows += list(prior.get("pending_manual_serves") or [])
                 rows += list(prior.get("carried_manual_serves") or [])  # a run killed before finalize
-                from hermes_cli.update_serve_obligations import is_reminder_row
+                from blackex_cli.update_serve_obligations import is_reminder_row
 
                 receipt.data["carried_manual_serves"] = [row for row in rows if is_reminder_row(row)]
     except Exception as exc:  # pragma: no cover - defensive
@@ -592,12 +592,12 @@ def record_build_stage(followups) -> None:
     record_stage("build", "failed" if any(step in BUILD_FOLLOWUPS for step, _ in followups) else "success")
 
 
-def record_followup(step: str, reason: str, *, retry: str = "the next launch or `hermes update` retries it") -> None:
+def record_followup(step: str, reason: str, *, retry: str = "the next launch or `blackex update` retries it") -> None:
     """A post-commit step failed: print ⚠, keep the run a success, and say what is still owed.
 
     The code already committed, so the update does not fail; the step's own obligation (the
     source tail, the fleet restart, the launch-time bytecode sweep) stays armed and the next
-    launch or ``hermes update`` retries it. Never raises. The printed line is a protocol: the
+    launch or ``blackex update`` retries it. Never raises. The printed line is a protocol: the
     Desktop hand-offs (scripts/desktop-update/posix.sh, windows.ps1) parse ``Update follow-up
     '<step>' did not finish:`` to report every owed step, so keep it one whole line.
     """
@@ -617,7 +617,7 @@ def record_user_action(step: str, reason: str) -> None:
 
     Unlike a follow-up nothing retries it (a stash whose restore conflicted stays parked until the
     user re-applies it), so the run can never be a plain success: it finalizes ``partial`` and
-    ``hermes update`` exits 1, as #122557 established for an unrestored autostash.
+    ``blackex update`` exits 1, as #122557 established for an unrestored autostash.
     """
     _record("fact", f"update user action {step}", "user_action", {"step": step, "reason": " ".join(str(reason).split())[:500]})
     persist_running_receipt()
@@ -721,7 +721,7 @@ _GIT_FILE_PERMISSION = re.compile(r"Permission denied(?! *\()|\bEACCES\b")
 def git_error_stop_class(exc: BaseException) -> Optional[str]:
     """The closed stop token for a git ``CalledProcessError`` that is about to end the run, or None.
 
-    Reads only the failed argv and fixed git/Hermes phrases in its output, never stores either.
+    Reads only the failed argv and fixed git/Blackex phrases in its output, never stores either.
     """
     if not isinstance(exc, subprocess.CalledProcessError):
         return None
@@ -757,18 +757,18 @@ def _started_by_handoff_partner() -> str | None:
     ours" (update_cmd._record_update_initiator, which runs under the lock) would call every
     refusal Desktop-started. The claim is ours only when it names us as its delegate (the posix and
     Windows hand-offs write that line before the update runs) or names our hand-off partner on
-    line 1 or the delegate line (``HERMES_UPDATE_HANDOFF_PID``, the Tauri updater; our parent, a
+    line 1 or the delegate line (``BLACKEX_UPDATE_HANDOFF_PID``, the Tauri updater; our parent, a
     launcher between the hand-off and us). The marker is read raw: no liveness probe and no
     cleanup (those are lock policy, not a metrics side effect).
     """
-    from hermes_cli.update_lock import _handoff_pid, _parse_marker, update_marker_path
+    from blackex_cli.update_lock import _handoff_pid, _parse_marker, update_marker_path
 
     marker = _parse_marker(update_marker_path().read_bytes())
     if marker.started_at is None:
         return None
     pid = os.getpid()
     # Our parent too: on Windows the hand-off names the exact process it created (suspended), and
-    # hermes_bootstrap's relaunch (or the legacy .cmd's cmd.exe) makes the updater its child.
+    # blackex_bootstrap's relaunch (or the legacy .cmd's cmd.exe) makes the updater its child.
     if marker.delegate_pid in (pid, os.getppid()):
         return "delegate"
     partners = {_handoff_pid(), os.getppid()} - {None, 0, 1, pid}
@@ -800,7 +800,7 @@ def record_stop_without_receipt(reason: str, outcome: str) -> None:
                 # The Desktop checked the marker, handed this run off and quit; its result dialog
                 # reports the refusal as a failed update, so the row must not read a benign one.
                 data["outcome"] = "failed"
-        from hermes_cli.observability.shared_metrics_update import record_update_receipt
+        from blackex_cli.observability.shared_metrics_update import record_update_receipt
 
         record_update_receipt(data)
 
@@ -841,7 +841,7 @@ def finalize_update_receipt(outcome: str, fleet: list | None = None, stop_reason
         # Manual serve restart obligations outlive one receipt rotation: carry the previous
         # receipt's still-pending rows forward so the startup warning survives (see
         # update_serve_obligations).
-        from hermes_cli.update_serve_obligations import retain_receipt_manual_serves
+        from blackex_cli.update_serve_obligations import retain_receipt_manual_serves
         if "carried_manual_serves" in receipt.data:
             prior = {"pending_manual_serves": receipt.data.pop("carried_manual_serves") or []}
         else:  # a receipt begun before the running record existed
@@ -895,7 +895,7 @@ def finalize_update_receipt(outcome: str, fleet: list | None = None, stop_reason
 def _collection_enabled_now() -> Optional[bool]:
     """Shared-metrics consent via the ALREADY-LOADED config module (never an import: this interpreter
     predates the checkout swap). None when it cannot tell (not loaded, unreadable config)."""
-    reader = getattr(sys.modules.get("hermes_cli.config"), "read_raw_config_readonly", None)
+    reader = getattr(sys.modules.get("blackex_cli.config"), "read_raw_config_readonly", None)
     if reader is None:
         return None
     try:
@@ -910,7 +910,7 @@ def _collection_enabled_now() -> Optional[bool]:
 
 
 #: The leading label of a stop reason the parked copy may keep, exactly what the classifier reads:
-#: an exception type name (plus its errno token) or one of the fixed phrases Hermes writes
+#: an exception type name (plus its errno token) or one of the fixed phrases Blackex writes
 #: (shared_metrics_update._STOP_REASON_PREFIX_CLASSES); never the message after it.
 _PARKED_REASON_LABEL = re.compile(
     r"(?:[A-Z][A-Za-z0-9_]{0,63}:(?: \[(?:Errno|WinError) \d+\])?"
@@ -964,11 +964,11 @@ def _consent_reader_importable() -> bool:
 
     False in the bare ``-I -S`` bootstrap interpreter that finalizes an update whose dependency
     preparation failed (update_completion._settle_after_commit): it has the new tree but no
-    third-party packages, so ``hermes_cli.config`` dies on ``ruamel``. Only asked of an interpreter
+    third-party packages, so ``blackex_cli.config`` dies on ``ruamel``. Only asked of an interpreter
     that runs the new tree (never the pre-pull one, which must import nothing); the recorder's
     pre-gate imports the same module next, so a working interpreter loads nothing extra."""
     try:
-        import hermes_cli.config
+        import blackex_cli.config
     except ImportError:  # ruamel and every other third-party package are missing here
         return False
     return True
@@ -981,10 +981,10 @@ def _bare_collection_enabled() -> Optional[bool]:
     enabled = _collection_enabled_now()
     if enabled is not None:
         return enabled
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     try:
-        (get_hermes_home() / "config.yaml").stat()  # config-reader: ok — bare interpreter has no config stack; presence probe only
+        (get_blackex_home() / "config.yaml").stat()  # config-reader: ok — bare interpreter has no config stack; presence probe only
     except FileNotFoundError:
         return False
     except OSError:
@@ -993,12 +993,12 @@ def _bare_collection_enabled() -> Optional[bool]:
 
 
 def _park_metric_receipt(data: dict[str, Any], enabled: Optional[bool]) -> None:
-    """Keep the bounded fields for the next Hermes start (stdlib only): ``report_pending_updates``
+    """Keep the bounded fields for the next Blackex start (stdlib only): ``report_pending_updates``
     records them when collection is on, ``begin_process`` purges them when it is off. Collection
     known off: park nothing and purge what an earlier run parked."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    pending = get_hermes_home() / "telemetry" / "shared_metrics" / "pending_updates"  # = PENDING_DIRNAME
+    pending = get_blackex_home() / "telemetry" / "shared_metrics" / "pending_updates"  # = PENDING_DIRNAME
     if enabled is False:
         import shutil
 
@@ -1012,7 +1012,7 @@ def _park_metric_receipt(data: dict[str, Any], enabled: Optional[bool]) -> None:
 
 
 def _publish_shared_metrics(data: dict[str, Any]) -> None:
-    """hermes.update.run/stage from this FINAL receipt; must never fail or slow the update.
+    """blackex.update.run/stage from this FINAL receipt; must never fail or slow the update.
 
     Rows are emitted only by an interpreter that can read consent with the real config reader.
     Any other interpreter parks the bounded fields instead, and the next normal start applies the
@@ -1029,7 +1029,7 @@ def _publish_shared_metrics(data: dict[str, Any]) -> None:
             # it can neither read consent nor emit. Park, unless consent is knowably off.
             _park_metric_receipt(data, _bare_collection_enabled())
             return
-        from hermes_cli.observability.shared_metrics_update import record_update_receipt
+        from blackex_cli.observability.shared_metrics_update import record_update_receipt
 
         record_update_receipt(data)
 
@@ -1048,7 +1048,7 @@ def finalized_receipt(update_id: str) -> Optional[dict[str, Any]]:
 def finalize_pending_update_receipt(exit_code: Optional[int] = None, stop_reason: str = "") -> Optional[Path]:
     """Command-boundary safety net: persist a still-open receipt, if any. Never raises.
 
-    ``hermes update`` has many early ``sys.exit`` paths (preflight refusals, venv-holder refusal,
+    ``blackex update`` has many early ``sys.exit`` paths (preflight refusals, venv-holder refusal,
     fetch failure) predating the inner finalize calls; finalizing here means refused/failed runs —
     where a receipt matters most — leave a record. Exit 0/None → ``success``, exit 2 → ``refused``
     (preflight convention), else → ``failed`` (``partial`` when the run committed and only owes a
@@ -1110,7 +1110,7 @@ def finalize_interrupted_update_receipt(stop_reason: str, *, exit_code: int = 13
     along (the completion child persisted stages this process never saw).
     """
     print("⚠ Interrupted after the code was updated: the new code is in place; its remaining steps are owed "
-          "and the next launch or `hermes update` finishes them.", flush=True)
+          "and the next launch or `blackex update` finishes them.", flush=True)
     if _current.get() is None:
         return None
     closed = resume_run_record()
@@ -1149,8 +1149,8 @@ def settle_latest_receipt_fleet(fleet: list[dict[str, Any]], *, discharges) -> b
     """Record on ``latest-update.json`` that the fleet it still reports as owed now serves the checkout.
 
     A failed receipt whose plan rows cannot be matched to a live gateway (unknown identity,
-    pre-pull SHAs) keeps ``hermes update`` exiting 1 and every CLI start warning about mixed
-    modules, long after the operator's ``hermes gateway restart`` fixed the fleet (#117051). The
+    pre-pull SHAs) keeps ``blackex update`` exiting 1 and every CLI start warning about mixed
+    modules, long after the operator's ``blackex gateway restart`` fixed the fleet (#117051). The
     caller has just verified every live row is current at the checkout SHA; persisting that
     matrix as the receipt's post-restart ``fleet`` (and un-flagging ``gateway_restart``) is what
     lets the stale-runtime readers see the recovery. ``discharges(settled_receipt)`` decides on
@@ -1260,10 +1260,10 @@ def read_receipt_for_action(action_id: str) -> Optional[dict[str, Any]]:
 
 def _profile_homes() -> list[tuple[str, Path]]:
     """``(profile, home)`` for the default home plus every valid named profile dir, sorted."""
-    from hermes_cli.profiles import _get_default_hermes_home, _get_profiles_root, _PROFILE_ID_RE
+    from blackex_cli.profiles import _get_default_blackex_home, _get_profiles_root, _PROFILE_ID_RE
 
     homes: list[tuple[str, Path]] = []
-    default_home = _get_default_hermes_home()
+    default_home = _get_default_blackex_home()
     if default_home.is_dir():
         homes.append(("default", default_home))
     root = _get_profiles_root()
@@ -1298,7 +1298,7 @@ _CODE_ROOT_MAX_DEPTH = 8
 
 
 def _code_root_for_path(raw: Any) -> Optional[Path]:
-    """Return the Hermes checkout containing an absolute process path."""
+    """Return the Blackex checkout containing an absolute process path."""
     if not isinstance(raw, str) or not raw:
         return None
     with suppress(Exception):
@@ -1306,7 +1306,7 @@ def _code_root_for_path(raw: Any) -> Optional[Path]:
         if not candidate.is_absolute():
             return None
         for parent in [candidate, *candidate.parents][:_CODE_ROOT_MAX_DEPTH]:
-            if (parent / "hermes_cli" / "main.py").is_file():
+            if (parent / "blackex_cli" / "main.py").is_file():
                 return parent.resolve()
     return None
 
@@ -1503,7 +1503,7 @@ _FLEET_ROW_UNKNOWN = "  ? {profile} (pid {pid}) — version unknown (gateway pre
 # so the copy does not claim one.
 _FLEET_ROW_IDENTITY_PENDING = (
     "  ? {profile} (pid {pid}) — new pid since the update, code identity not published yet"
-    " — re-check with `hermes gateway status`"
+    " — re-check with `blackex gateway status`"
 )
 
 
@@ -1540,7 +1540,7 @@ def print_fleet_version_matrix(fleet: list[dict[str, Any]]) -> bool:
     if RESTART_PENDING_STATE in states:
         print()
         print("  ℹ A restart-pending gateway has not yet been verified on the new code;")
-        print("    check after this update exits with `hermes gateway status`.")
+        print("    check after this update exits with `blackex gateway status`.")
     stale_or_down = sum(1 for entry in fleet if entry.get("state") in ("stale", "down"))
     if stale_or_down:
         print()
@@ -1553,6 +1553,6 @@ def print_fleet_version_matrix(fleet: list[dict[str, Any]]) -> bool:
         print()
         print(
             f"⚠ Gateway restart still owed: {stale_or_down} gateway(s) still running the old code (or stopped).")
-        print("  Run `hermes gateway restart` (or `hermes -p <profile> gateway restart` for a named")
-        print("  profile), then `hermes gateway status` to confirm.")
+        print("  Run `blackex gateway restart` (or `blackex -p <profile> gateway restart` for a named")
+        print("  profile), then `blackex gateway status` to confirm.")
     return stale_or_down > 0

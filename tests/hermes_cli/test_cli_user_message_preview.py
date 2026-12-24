@@ -6,7 +6,7 @@ def _make_cli(display=None):
 
     with patch.object(cli, "CLI_CONFIG", {**cli.CLI_CONFIG, "display": display or {}}), \
          patch.object(cli, "get_tool_definitions", return_value=[]):
-        return cli.HermesCLI()
+        return cli.BlackexCLI()
 
 
 class TestSubmittedUserMessagePreview:

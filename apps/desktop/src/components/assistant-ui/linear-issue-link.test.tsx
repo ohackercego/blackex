@@ -19,8 +19,8 @@ import {
 } from './linear-issue-link'
 import { MarkdownTextContent } from './markdown-text'
 
-const URL_455 = 'https://linear.app/hermes/issue/HADESK-455/linear-issue-link-previews'
-const PR_URL = 'https://github.com/NousResearch/hermes-agent/pull/164443'
+const URL_455 = 'https://linear.app/blackex/issue/HADESK-455/linear-issue-link-previews'
+const PR_URL = 'https://github.com/NousResearch/blackex/pull/164443'
 
 const STATES: Record<string, [LinearIssuePreview['stateType'], string]> = {
   'HADESK-455': ['started', 'In Progress']
@@ -45,11 +45,11 @@ function preview(identifier: string, extra: Partial<LinearIssuePreview> = {}): L
     stateName,
     stateType,
     teamKey: 'HADESK',
-    teamName: 'Hermes Desktop',
+    teamName: 'Blackex Desktop',
     title: `${identifier} title`,
     updatedAt: '2026-12-05T08:00:44Z',
-    url: `https://linear.app/hermes/issue/${identifier}`,
-    workspace: 'hermes',
+    url: `https://linear.app/blackex/issue/${identifier}`,
+    workspace: 'blackex',
     ...extra
   }
 }
@@ -73,7 +73,7 @@ function defaultAnswer(path: string): unknown {
       merged: true,
       number: Number(params.get('number')),
       owner: 'NousResearch',
-      repo: 'hermes-agent',
+      repo: 'blackex',
       state: 'merged',
       title: 'PR title',
       updatedAt: '2026-12-05T08:00:44Z',
@@ -86,7 +86,7 @@ function defaultAnswer(path: string): unknown {
 
 function installApi(handler: (path: string) => unknown = defaultAnswer) {
   api = vi.fn(async ({ path }: { path: string }) => handler(path))
-  Object.defineProperty(window, 'hermesDesktop', {
+  Object.defineProperty(window, 'blackexDesktop', {
     configurable: true,
     value: { api, openExternal: vi.fn().mockResolvedValue(undefined) },
     writable: true
@@ -151,7 +151,7 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
   globalThis.IntersectionObserver = realIntersectionObserver
-  Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: undefined, writable: true })
+  Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: undefined, writable: true })
 })
 
 describe('Linear issue inline links', () => {
@@ -171,7 +171,7 @@ describe('Linear issue inline links', () => {
     expect(link.getAttribute('data-linear-state')).toBe('started')
     expect(link.getAttribute('data-shortened')).toBe('true')
     expect(api).toHaveBeenCalledTimes(1)
-    expect(api.mock.calls[0][0].path).toBe('/api/linear/issue?identifier=HADESK-455&workspace=hermes')
+    expect(api.mock.calls[0][0].path).toBe('/api/linear/issue?identifier=HADESK-455&workspace=blackex')
   })
 
   it('falls back to the localized state-type name when the issue state has no name', async () => {
@@ -217,11 +217,11 @@ describe('Linear issue inline links', () => {
     expect(anchor.getAttribute('title')).toBe(URL_455)
 
     fireEvent.click(anchor, { ctrlKey: true, metaKey: true })
-    expect(window.hermesDesktop?.openExternal).toHaveBeenCalledWith(URL_455)
+    expect(window.blackexDesktop?.openExternal).toHaveBeenCalledWith(URL_455)
   })
 
   it('leaves non-issue Linear links alone', async () => {
-    render(<MarkdownTextContent isRunning={false} text="See https://linear.app/hermes/project/desktop-polish" />)
+    render(<MarkdownTextContent isRunning={false} text="See https://linear.app/blackex/project/desktop-polish" />)
 
     const anchor = await screen.findByRole('link')
     expect(anchor.closest('[data-slot="linear-issue-link"]')).toBeNull()
@@ -498,7 +498,7 @@ describe('LinearIssueCardBody', () => {
     expect(screen.queryByRole('img', { name: 'Priority' })).toBeNull()
     expect(screen.queryByRole('group', { name: 'Labels' })).toBeNull()
     expect(screen.queryByRole('img', { name: 'Assignee' })).toBeNull()
-    expect(container.querySelector('.linear-issue-card-context')?.textContent).toBe('hermes')
+    expect(container.querySelector('.linear-issue-card-context')?.textContent).toBe('blackex')
     expect(container.querySelector('.linear-issue-card-workspace')).toBeNull()
     expect(container.querySelectorAll('.linear-issue-card-row')).toHaveLength(1)
   })

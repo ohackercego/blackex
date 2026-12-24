@@ -1,4 +1,4 @@
-"""`hermes curator archive` refuses pinned skills (with an `unpin` hint) and never archives them."""
+"""`blackex curator archive` refuses pinned skills (with an `unpin` hint) and never archives them."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ def _ns(**kwargs):
 
 
 def test_archive_refuses_pinned(monkeypatch, capsys):
-    import hermes_cli.curator as curator_cli
+    import blackex_cli.curator as curator_cli
     from tools import skill_usage
 
     monkeypatch.setattr(skill_usage, "get_record", lambda name: {"pinned": True})
@@ -28,7 +28,7 @@ def test_archive_refuses_pinned(monkeypatch, capsys):
     assert called == []
     out = capsys.readouterr().out
     assert "pinned" in out.lower()
-    assert "hermes curator unpin" in out
+    assert "blackex curator unpin" in out
 
 
 # ─── purge ──────────────────────────────────────────────────────────────────
@@ -40,10 +40,10 @@ def test_purge_ages_an_archive_from_when_it_was_archived(tmp_path, monkeypatch):
     import os
     import time
 
-    import hermes_cli.curator as curator_cli
+    import blackex_cli.curator as curator_cli
     from tools import skill_usage
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     skill_dir = tmp_path / "skills" / "old-helper"
     skill_dir.mkdir(parents=True)
     (skill_dir / "SKILL.md").write_text(
@@ -69,10 +69,10 @@ def test_purge_prefers_recorded_archived_at_over_a_stale_dir_mtime(tmp_path, mon
     import os
     import time
 
-    import hermes_cli.curator as curator_cli
+    import blackex_cli.curator as curator_cli
     from tools import skill_usage
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     skill_dir = tmp_path / "skills" / "legacy"
     skill_dir.mkdir(parents=True)
     (skill_dir / "SKILL.md").write_text(
@@ -112,10 +112,10 @@ def _aged_archive(home, name, files):
 
 
 def test_purge_only_removes_archives_with_retained_undo(tmp_path, monkeypatch):
-    from hermes_cli import curator
+    from blackex_cli import curator
     from tools import skill_ledger
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     # The ledger only has room for the newest entry of this batch.
     (tmp_path / "config.yaml").write_text("skills:\n  ledger_max_bytes: 1\n", encoding="utf-8")
     alpha, bravo = (_aged_archive(tmp_path, n, {"SKILL.md": n.encode(), "scripts/run": b"\x00\xff"})
@@ -131,10 +131,10 @@ def test_purge_only_removes_archives_with_retained_undo(tmp_path, monkeypatch):
 
 def test_purge_undo_restores_only_archived_files_but_archive_undo_uses_the_backup(tmp_path, monkeypatch):
     from agent import curator_backup
-    from hermes_cli import curator
+    from blackex_cli import curator
     from tools import skill_ledger, skill_usage
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     live = tmp_path / "skills" / "bread"
     (live / "references").mkdir(parents=True)
     (live / "SKILL.md").write_text("---\nname: bread\ndescription: x\n---\nBake.\n", encoding="utf-8")

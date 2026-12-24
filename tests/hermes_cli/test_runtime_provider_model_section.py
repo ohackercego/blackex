@@ -3,15 +3,15 @@ without copying unrelated settings."""
 
 from __future__ import annotations
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli import runtime_provider as rp
+from blackex_cli import runtime_provider as rp
 
 
 def _write_home(tmp_path, monkeypatch, model):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / "config.yaml").write_text(yaml.safe_dump({"model": model}), encoding="utf-8")
     return home
 

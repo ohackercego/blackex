@@ -14,5 +14,5 @@ def test_a_refused_row_projects_as_a_tagged_ask_and_its_notice():
     assert [(u.session_update, u.content.text) for u in updates] == [
         ("user_message_chunk", "hello"), ("agent_message_chunk", "Hello there."),
         ("user_message_chunk", "refused ask"), ("agent_message_chunk", CONTENT_REFUSED_NOTICE)]
-    tagged = [bool((u.field_meta or {}).get("hermes", {}).get("contentRefused")) for u in updates]
+    tagged = [bool((u.field_meta or {}).get("blackex", {}).get("contentRefused")) for u in updates]
     assert tagged == [False, False, True, False]

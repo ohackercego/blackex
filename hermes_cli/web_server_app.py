@@ -7,16 +7,16 @@ import os
 import threading
 
 from fastapi import FastAPI
-from hermes_cli.pty_session import run_reaper
+from blackex_cli.pty_session import run_reaper
 
-logger = logging.getLogger("hermes_cli.web_server")
+logger = logging.getLogger("blackex_cli.web_server")
 
 
 def _unlink_pty_markers(app: FastAPI) -> None:
     """Second pass after ``PTY_REGISTRY.close_all()``: drop channel markers left in app state,
     including stale paths from sessions reaped earlier (``PtySession.close()`` only removes
     markers owned by live registry sessions)."""
-    from hermes_cli.web_server import _get_pty_active_session_files
+    from blackex_cli.web_server import _get_pty_active_session_files
 
     for marker in set(_get_pty_active_session_files(app).values()):
         try:
@@ -27,12 +27,12 @@ def _unlink_pty_markers(app: FastAPI) -> None:
 
 @asynccontextmanager
 async def standalone_lifespan(app: "FastAPI"):
-    from hermes_cli.web_server import (
+    from blackex_cli.web_server import (
         _eager_reconcile_own_session_db, _warm_gateway_module,
         _start_desktop_cron_ticker, _dashboard_selftest_loop,
         _auto_archive_ticker_loop, _terminate_desktop_managed_gateway,
     )
-    from hermes_cli.web_server_chat import PTY_REGISTRY
+    from blackex_cli.web_server_chat import PTY_REGISTRY
 
     app.state.event_channels = {}  # dict[str, set]
     app.state.event_lock = asyncio.Lock()
@@ -43,7 +43,7 @@ async def standalone_lifespan(app: "FastAPI"):
     app.state.chat_argv_lock = asyncio.Lock()
 
     # Bring state.db schema current BEFORE the first session-list poll
-    # (#79531/#80037): a store left behind by `hermes update` otherwise 500s
+    # (#79531/#80037): a store left behind by `blackex update` otherwise 500s
     # every poll until its owner completes schema reconciliation.
     # Off-thread so a locked store never delays the socket (Desktop
     # ready-probe times out at 10s, GH-73083). NOT a daemon, and joined at
@@ -58,13 +58,13 @@ async def standalone_lifespan(app: "FastAPI"):
     )
     eager_reconcile_thread.start()
 
-    # Import hermes_cli.gateway *before* the yield: on Windows + 3.11 the
+    # Import blackex_cli.gateway *before* the yield: on Windows + 3.11 the
     # import holds the GIL, so run_in_executor still froze the loop 15-22s and
     # the Desktop's 10s ready-probe timed out (GH-73083).
     _warm_gateway_module()
 
     # Snapshot the checkout revision so lazy-import paths (model picker) can
-    # refuse with "restart required" after `hermes update` replaced the code
+    # refuse with "restart required" after `blackex update` replaced the code
     # (#86207); the update flow does not reliably restart the dashboard.
     from gateway.code_skew import record_boot_fingerprint
 
@@ -93,7 +93,7 @@ async def standalone_lifespan(app: "FastAPI"):
                 _hosted_groups.stop_hosted_room_service(timeout=1.0)
 
     # dashboard.sessions=gateway: rooms ride the relayed socket to the gateway, which runs its own service.
-    from hermes_cli.web_server_session_relay import hosted_rooms_on_gateway
+    from blackex_cli.web_server_session_relay import hosted_rooms_on_gateway
 
     hosted_room_start_thread: threading.Thread | None = None
     if not hosted_rooms_on_gateway(app):
@@ -105,9 +105,9 @@ async def standalone_lifespan(app: "FastAPI"):
         hosted_room_start_thread.start()
 
     # Desktop-spawned backends fire cron jobs themselves, since the app has no
-    # gateway running the scheduler. Server `hermes dashboard` is unaffected —
+    # gateway running the scheduler. Server `blackex dashboard` is unaffected —
     # it relies on its own gateway.
-    from hermes_cli.process_identity import is_desktop_owned_backend
+    from blackex_cli.process_identity import is_desktop_owned_backend
     cron_stop: threading.Event | None = None
     cron_thread: threading.Thread | None = None
     desktop_owned = is_desktop_owned_backend()
@@ -119,8 +119,8 @@ async def standalone_lifespan(app: "FastAPI"):
         # INSIDE the reaper (registration probed with cleanup_stale=False).
         # Startup grace: spare a gateway still claiming gateway.pid/lock (#122533).
         try:
-            from hermes_cli.dashboard_procs import _REAP_MIN_AGE_SECONDS
-            from hermes_cli.gateway import _reap_unsupervised_gateway_orphans
+            from blackex_cli.dashboard_procs import _REAP_MIN_AGE_SECONDS
+            from blackex_cli.gateway import _reap_unsupervised_gateway_orphans
 
             _reap_unsupervised_gateway_orphans(min_age_s=_REAP_MIN_AGE_SECONDS)
         except Exception:
@@ -150,8 +150,8 @@ async def standalone_lifespan(app: "FastAPI"):
     # models load on first inference (an empty router holds no VRAM).
     def _boot_local_runtime():
         try:
-            from hermes_cli.config import load_config
-            from hermes_cli.local_runtime.bootstrap import ensure_local_runtime
+            from blackex_cli.config import load_config
+            from blackex_cli.local_runtime.bootstrap import ensure_local_runtime
 
             ensure_local_runtime(load_config())
         except Exception as exc:
@@ -162,12 +162,12 @@ async def standalone_lifespan(app: "FastAPI"):
     # Records who carries inference for setup.status / free_tier.status and broadcasts `setup.ready`
     # (no identity is created at boot). Off-thread; the desktop's first setup.status waits on the
     # record (bounded) instead.
-    from hermes_cli.free_tier_bootstrap import start_background_bootstrap
+    from blackex_cli.free_tier_bootstrap import start_background_bootstrap
 
     start_background_bootstrap()
 
     # dashboard.sessions=gateway (the default): /api/ws sockets are piped to the gateway.
-    from hermes_cli.web_server_session_relay import start_session_relay
+    from blackex_cli.web_server_session_relay import start_session_relay
 
     session_relay = start_session_relay(app)
 
@@ -199,7 +199,7 @@ async def standalone_lifespan(app: "FastAPI"):
 
         # Stop the managed llama-server with its parent (an orphan pins VRAM).
         try:
-            from hermes_cli.local_runtime.bootstrap import shutdown_local_runtime
+            from blackex_cli.local_runtime.bootstrap import shutdown_local_runtime
 
             shutdown_local_runtime()
         except Exception:
@@ -215,11 +215,11 @@ async def http_lifespan(app: FastAPI):
     """The gateway already owns schema, rooms, scheduler and model services."""
     from contextlib import AsyncExitStack
 
-    from hermes_cli.cloud_agents import machines
-    from hermes_cli.pool_claim import is_pool_unclaimed
-    from hermes_cli.web_server import _dashboard_selftest_loop
-    from hermes_cli.web_server_chat import PTY_REGISTRY
-    from hermes_cli.web_server_surface import policy
+    from blackex_cli.cloud_agents import machines
+    from blackex_cli.pool_claim import is_pool_unclaimed
+    from blackex_cli.web_server import _dashboard_selftest_loop
+    from blackex_cli.web_server_chat import PTY_REGISTRY
+    from blackex_cli.web_server_surface import policy
 
     app.state.event_channels = {}
     app.state.event_lock = asyncio.Lock()
@@ -237,8 +237,8 @@ async def http_lifespan(app: FastAPI):
         async with AsyncExitStack() as surface:
             await surface.enter_async_context(_host_terminals(app))
             if policy(app.state).gateway_connections:
-                from hermes_cli import gateway_connections_ssh
-                from hermes_cli.gateway_connections_watch import watch_store
+                from blackex_cli import gateway_connections_ssh
+                from blackex_cli.gateway_connections_watch import watch_store
                 # Registered first so it runs last: the watcher stops, then every SSH tunnel this
                 # listener opened (and the remote serve it owns) is closed, never orphaned.
                 surface.push_async_callback(asyncio.to_thread, gateway_connections_ssh.close_all)
@@ -255,12 +255,12 @@ async def http_lifespan(app: FastAPI):
 @asynccontextmanager
 async def _host_terminals(app: FastAPI):
     """The host-terminal service, on a surface whose policy opens host shells."""
-    from hermes_cli.web_server_surface import policy
+    from blackex_cli.web_server_surface import policy
 
     if not policy(app.state).host_terminal:
         yield
         return
-    from hermes_cli.web_host_terminal_sessions import host_terminal_lifespan
+    from blackex_cli.web_host_terminal_sessions import host_terminal_lifespan
 
     async with host_terminal_lifespan(app):
         yield

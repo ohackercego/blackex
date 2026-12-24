@@ -1,11 +1,11 @@
 """A dashboard-auth provider keeps the registry key it was admitted under through every surface.
 
 ``provider.name`` is read once when the provider registers; that string is the registry key. What
-Hermes advertises (``/api/auth/providers``, ``/api/status``, the login page), what the sign-in
+Blackex advertises (``/api/auth/providers``, ``/api/status``, the login page), what the sign-in
 round trip dispatches on (the PKCE cookie's ``provider``), and the identity it records (the session
 cookie's provider hint, the native bearer payload, a refreshed session) all use that key, never a
 later read of ``provider.name``, which a provider can change after admission. Plugins load through
-the real discovery path from a temp ``HERMES_HOME``; the sign-in flows run against the real app.
+the real discovery path from a temp ``BLACKEX_HOME``; the sign-in flows run against the real app.
 """
 from __future__ import annotations
 
@@ -27,15 +27,15 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-import hermes_cli.plugins as plugins_mod
-from hermes_cli import web_server
-from hermes_cli.dashboard_auth import (
+import blackex_cli.plugins as plugins_mod
+from blackex_cli import web_server
+from blackex_cli.dashboard_auth import (
     LoginStart, Session, TokenPrincipal, clear_providers, get_provider, list_providers, native_flow)
-from hermes_cli.dashboard_auth.registry import register_global_provider
-from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+from blackex_cli.dashboard_auth.registry import register_global_provider
+from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
 _PLUGIN_SRC = '''
-from hermes_cli.dashboard_auth import DashboardAuthProvider, LoginStart
+from blackex_cli.dashboard_auth import DashboardAuthProvider, LoginStart
 
 
 class LookAlike(DashboardAuthProvider):
@@ -84,10 +84,10 @@ def _user_plugin(home: Path, key: str, provider_name: str, source: str = _PLUGIN
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    for var in ("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "HERMES_DASHBOARD_SESSION_TOKEN"):
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    for var in ("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "BLACKEX_DASHBOARD_SESSION_TOKEN"):
         monkeypatch.delenv(var, raising=False)
     clear_providers()
     yield home
@@ -102,11 +102,11 @@ def _discover(home: Path, enabled: list[str]) -> None:
 
 
 def test_a_changing_name_is_advertised_and_dispatched_under_its_registry_key(home, monkeypatch):
-    from hermes_cli.dashboard_auth.login_page import render_login_html
-    from hermes_cli.dashboard_auth.routes import api_auth_providers
-    from hermes_cli.web_routers.status import _auth_gate_status, _auth_registrations
+    from blackex_cli.dashboard_auth.login_page import render_login_html
+    from blackex_cli.dashboard_auth.routes import api_auth_providers
+    from blackex_cli.web_routers.status import _auth_gate_status, _auth_registrations
 
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:real-client")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:real-client")
     _user_plugin(home, "flip", "nous", source=_FLIP_SRC)
     _discover(home, ["flip"])
 
@@ -150,8 +150,8 @@ class _ClaimsToBeNonEmpty(str):
 
 @pytest.mark.parametrize("register", ["register_provider", "register_global_provider"])
 def test_an_empty_name_is_refused_even_when_its_type_claims_otherwise(home, register):
-    """Emptiness is judged on the plain string Hermes keys by, not on the object's own ``len``."""
-    from hermes_cli.dashboard_auth import register_provider
+    """Emptiness is judged on the plain string Blackex keys by, not on the object's own ``len``."""
+    from blackex_cli.dashboard_auth import register_provider
 
     provider = StubAuthProvider()
     provider.name = _ClaimsToBeNonEmpty("")
@@ -187,8 +187,8 @@ class _Renamer(StubAuthProvider):
 
     def start_login(self, *, redirect_uri):
         start = super().start_login(redirect_uri=redirect_uri)
-        flat = start.cookie_payload["hermes_session_pkce"] + f";provider={self.name}"
-        return LoginStart(redirect_url=start.redirect_url, cookie_payload={"hermes_session_pkce": flat})
+        flat = start.cookie_payload["blackex_session_pkce"] + f";provider={self.name}"
+        return LoginStart(redirect_url=start.redirect_url, cookie_payload={"blackex_session_pkce": flat})
 
 
 @pytest.fixture
@@ -197,7 +197,7 @@ def renamed(monkeypatch):
     whose ``name`` now reads ``stub``."""
     native_flow._reset_for_tests()
     clear_providers()
-    from hermes_cli.dashboard_auth import register_provider
+    from blackex_cli.dashboard_auth import register_provider
 
     register_provider(StubAuthProvider())
     renamer = _Renamer()
@@ -223,7 +223,7 @@ def test_browser_sign_in_returns_to_the_selected_key_and_records_it(renamed):
                        cookies=start.cookies)
 
     assert done.status_code == 302, done.text  # the renamer completed it, not the stub it now names
-    assert _cookie(done, "hermes_session_provider") == "renamer"
+    assert _cookie(done, "blackex_session_provider") == "renamer"
     me = renamed.get("/api/auth/me", cookies={name: value for name, value in done.cookies.items()})
     assert me.status_code == 200, me.text
     assert me.json()["provider"] == "renamer"
@@ -240,7 +240,7 @@ def test_browser_provider_hint_uses_plain_registry_key_for_string_enum(renamed):
     start = renamed.get("/auth/login", params={"provider": "team-sso"})
     done = renamed.get(start.headers["location"])
     assert done.status_code == 302, done.text
-    assert _cookie(done, "hermes_session_provider") == "team-sso"
+    assert _cookie(done, "blackex_session_provider") == "team-sso"
 
 
 def _pkce_pair() -> tuple[str, str]:
@@ -303,7 +303,7 @@ class _StaleName(StubAuthProvider):
 @pytest.fixture
 def stale():
     """``stub`` and ``stale`` registered; ``stale`` now reports the name ``stub``."""
-    from hermes_cli.dashboard_auth import register_provider
+    from blackex_cli.dashboard_auth import register_provider
 
     native_flow._reset_for_tests()
     clear_providers()
@@ -328,7 +328,7 @@ def _echo_app(middleware) -> TestClient:
 
 
 def test_token_middleware_delivers_the_principal_under_the_registry_key(stale, monkeypatch):
-    from hermes_cli.dashboard_auth import token_auth
+    from blackex_cli.dashboard_auth import token_auth
 
     monkeypatch.setattr(token_auth, "_token_routes", {"/api/echo"})
     response = _echo_app(token_auth.token_auth_middleware).get(
@@ -339,7 +339,7 @@ def test_token_middleware_delivers_the_principal_under_the_registry_key(stale, m
 
 
 def test_peer_pass_middleware_delivers_the_principal_under_the_registry_key(stale):
-    from hermes_cli.dashboard_auth.peer_pass import peer_pass_middleware
+    from blackex_cli.dashboard_auth.peer_pass import peer_pass_middleware
 
     response = _echo_app(peer_pass_middleware).get("/api/echo", headers={"Authorization": "Bearer peer-pass"})
 
@@ -351,7 +351,7 @@ def test_peer_pass_middleware_delivers_the_principal_under_the_registry_key(stal
 def test_native_bearer_me_reports_the_registry_key(stale, monkeypatch, works_alone):
     """``/api/auth/me`` with a native bearer, on both legs: a token that works alone (verified across
     the stack) and a pass the provider's IdP issued to a native app (the gateway Webapp's leg)."""
-    from hermes_cli import webapp_sign_in
+    from blackex_cli import webapp_sign_in
 
     monkeypatch.setattr(webapp_sign_in, "token_works_alone", lambda request, token: works_alone)
     for key, value in (("bound_host", "fly-app.fly.dev"), ("bound_port", 443), ("auth_required", True)):

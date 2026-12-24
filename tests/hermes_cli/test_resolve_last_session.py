@@ -1,13 +1,13 @@
-"""Verify `hermes -c` picks the session the user most recently used."""
+"""Verify `blackex -c` picks the session the user most recently used."""
 
 from __future__ import annotations
 
-from hermes_cli.main import _resolve_last_session
+from blackex_cli.main import _resolve_last_session
 
 
 def test_search_sessions_exposes_last_active_column(tmp_path, monkeypatch):
     # End-to-end: the store must surface last_active and order by MRU.
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
 
     from persistence.conversation.sessions import SessionWindow
@@ -49,7 +49,7 @@ def test_search_sessions_exposes_last_active_column(tmp_path, monkeypatch):
 def test_resolve_last_session_real_db_prefers_workspace(monkeypatch, tmp_path):
     # End-to-end through the real store + _resolve_last_session: -c from
     # repo A picks repo A's session even though repo B is globally newer.
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
 
     from persistence_assembly import open_persistence, profile_scope
@@ -69,19 +69,19 @@ def test_resolve_last_session_real_db_prefers_workspace(monkeypatch, tmp_path):
 
     monkeypatch.chdir(repo_a)
     monkeypatch.setattr(
-        "hermes_cli.main.subprocess.run",
+        "blackex_cli.main.subprocess.run",
         lambda cmd, **kw: __import__("subprocess").CompletedProcess(
             cmd, 0, stdout=str(repo_a), stderr=""
         ),
     )
-    monkeypatch.setattr("hermes_cli.main.get_hermes_home", lambda: tmp_path)
+    monkeypatch.setattr("blackex_cli.main.get_blackex_home", lambda: tmp_path)
     assert _resolve_last_session("cli") == "repo_a"
 
 
 def test_resolve_last_session_cli_continues_a_oneshot(monkeypatch, tmp_path):
-    """`hermes -z … --resume latest` / `hermes -c` chain on the previous one-shot: its distinct `oneshot`
+    """`blackex -z … --resume latest` / `blackex -c` chain on the previous one-shot: its distinct `oneshot`
     source hides it from pickers but it is still CLI history (#112550)."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
 
     from persistence_assembly import open_persistence, profile_scope
@@ -97,9 +97,9 @@ def test_resolve_last_session_cli_continues_a_oneshot(monkeypatch, tmp_path):
             ((100.0, "interactive"), (200.0, "oneshot_run"), (300.0, "tui_chat")),
         ))
 
-    monkeypatch.setattr("hermes_cli.main._resolve_workspace_key", lambda: None)
+    monkeypatch.setattr("blackex_cli.main._resolve_workspace_key", lambda: None)
     # The lookup opens the active home's store by explicit path (a served-profile process has no
     # single default home), so the home is the seam — same as the workspace test above.
-    monkeypatch.setattr("hermes_cli.main.get_hermes_home", lambda: tmp_path)
+    monkeypatch.setattr("blackex_cli.main.get_blackex_home", lambda: tmp_path)
     assert _resolve_last_session("cli") == "oneshot_run"
     assert _resolve_last_session("tui") == "tui_chat"

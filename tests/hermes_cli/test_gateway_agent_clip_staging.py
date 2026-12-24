@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from agent.media_input import build_native_media_parts
 
-from hermes_cli.gateway_agent import GatewayAgent
+from blackex_cli.gateway_agent import GatewayAgent
 
 
 def test_clips_are_staged_as_files_and_their_built_parts_dropped(tmp_path):
@@ -65,7 +65,7 @@ def test_a_hint_line_typed_in_the_prompt_never_uploads_a_host_file(tmp_path):
 
 
 def test_an_attached_path_that_is_not_a_regular_file_is_refused_unread(tmp_path):
-    from hermes_cli.gateway_agent import ClipRefused
+    from blackex_cli.gateway_agent import ClipRefused
     import pytest
     agent = SimpleNamespace(connection=SimpleNamespace(call=lambda *a, **k: pytest.fail("uploaded")), session_id="s")
     GatewayAgent.set_turn_attachments(agent, [str(tmp_path)])

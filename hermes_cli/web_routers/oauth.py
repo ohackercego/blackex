@@ -1,6 +1,6 @@
 """OAuth provider dashboard routes: catalog/status, disconnect, and in-browser device-code login flows.
 
-Extracted from ``hermes_cli.web_server``; helpers/state that tests monkeypatch on
+Extracted from ``blackex_cli.web_server``; helpers/state that tests monkeypatch on
 ``web_server`` stay there and are late-bound (cycle-safe).
 """
 
@@ -15,33 +15,33 @@ from typing import Any, Callable, Dict, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 
-from hermes_cli.auth_constants import _codex_err
-from hermes_cli.web_deps import LateState, late
-from hermes_cli.web_server_oauth import (  # session registry re-exported: tests and callers use these names
+from blackex_cli.auth_constants import _codex_err
+from blackex_cli.web_deps import LateState, late
+from blackex_cli.web_server_oauth import (  # session registry re-exported: tests and callers use these names
     _drop_oauth_session, _external_process_cli_command, _gc_oauth_sessions, _new_oauth_session, _oauth_profile_name,
     _oauth_sessions, _oauth_sessions_lock, _scoped_card, _start_poller, _track_oauth_setup, _truncate_token,
-    is_hermes_minted_anthropic_oauth, login_inherited_from_root, own_credential_pool,
+    is_blackex_minted_anthropic_oauth, login_inherited_from_root, own_credential_pool,
 )
-from hermes_cli.web_models import OAuthStartBody, OAuthSubmitBody
-from hermes_cli.web_routers import oauth_cli_login, oauth_pkce
-from hermes_cli.web_routers._common import config_scoped_to_thread, destructive_profile, scoped_to_thread
+from blackex_cli.web_models import OAuthStartBody, OAuthSubmitBody
+from blackex_cli.web_routers import oauth_cli_login, oauth_pkce
+from blackex_cli.web_routers._common import config_scoped_to_thread, destructive_profile, scoped_to_thread
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 router = APIRouter()
 
 # Late-bound so a test's monkeypatch on the owning module wins at call time.
-_profile_scope = late("_profile_scope", "hermes_cli.web_server_profiles")
+_profile_scope = late("_profile_scope", "blackex_cli.web_server_profiles")
 _require_token = late("_require_token")
-_resolve_profile_dir = late("_resolve_profile_dir", "hermes_cli.web_server_profiles")
-_OAUTH_PROVIDER_CATALOG = LateState("_OAUTH_PROVIDER_CATALOG", "hermes_cli.web_server_oauth")
+_resolve_profile_dir = late("_resolve_profile_dir", "blackex_cli.web_server_profiles")
+_OAUTH_PROVIDER_CATALOG = LateState("_OAUTH_PROVIDER_CATALOG", "blackex_cli.web_server_oauth")
 # Pollers are late-bound: they run on a background thread AFTER the route returns, so a
 # test's monkeypatch on web_server_oauth must win at spawn time, not router-import time.
 # A direct import here made those mocks no-ops — the real poller then hit the network
 # from the leaked thread and segfaulted a later test's collection (CI flake, 2026-09-09).
-_nous_sign_in_poller = late("_nous_sign_in_poller", "hermes_cli.web_server_oauth")
-_minimax_poller = late("_minimax_poller", "hermes_cli.web_server_oauth")
-_xai_device_poller = late("_xai_device_poller", "hermes_cli.web_server_oauth")
-_profile_device_poller = late("_profile_device_poller", "hermes_cli.web_server_oauth")
+_nous_sign_in_poller = late("_nous_sign_in_poller", "blackex_cli.web_server_oauth")
+_minimax_poller = late("_minimax_poller", "blackex_cli.web_server_oauth")
+_xai_device_poller = late("_xai_device_poller", "blackex_cli.web_server_oauth")
+_profile_device_poller = late("_profile_device_poller", "blackex_cli.web_server_oauth")
 
 _CODEX_ISSUER = "https://auth.openai.com"
 _JSON_HEADERS = {"Content-Type": "application/json"}
@@ -75,7 +75,7 @@ def _codex_device_code_start_error(resp: Any) -> str:
     if "device" in lower and ("authori" in lower or "enable" in lower):
         message = (
             "OpenAI rejected the device-code login request. Your OpenAI "
-            "account may need device-code authorization enabled before Hermes "
+            "account may need device-code authorization enabled before Blackex "
             "can start this dashboard login. Enable device-code authorization "
             "in OpenAI, then return here and click Login again."
         )
@@ -134,7 +134,7 @@ def _codex_client(httpx) -> Any:
     The helpers take the ``httpx`` module as a parameter (tests inject a scripted one), so the
     dashboard builds its own client here and only shares the response hook, not the client factory.
     """
-    from hermes_cli.auth_codex import _cap_codex_response_body
+    from blackex_cli.auth_codex import _cap_codex_response_body
 
     return httpx.Client(timeout=httpx.Timeout(15.0), event_hooks={"response": [_cap_codex_response_body]})
 
@@ -146,7 +146,7 @@ def _codex_post(httpx, url: str, **kwargs: Any) -> Any:
     linear backoff before propagating: losing the token exchange to a single SSL EOF wastes a
     device-code approval the user already completed in the browser (#114610).
     """
-    from hermes_cli.auth_codex import _is_transient_transport_error
+    from blackex_cli.auth_codex import _is_transient_transport_error
 
     attempt, attempts = 1, 3
     while True:
@@ -170,7 +170,7 @@ def _codex_http_error(status: int) -> Callable[[str], Exception]:
 
 def _codex_request_user_code(httpx) -> dict[str, Any]:
     """Step 1: request device code; returns device_data with ``interval`` clamped (>= 3s)."""
-    from hermes_cli.auth import CODEX_OAUTH_CLIENT_ID
+    from blackex_cli.auth import CODEX_OAUTH_CLIENT_ID
 
     resp = _codex_post(
         httpx, f"{_CODEX_ISSUER}/api/accounts/deviceauth/usercode", json={"client_id": CODEX_OAUTH_CLIENT_ID},
@@ -187,7 +187,7 @@ def _codex_request_user_code(httpx) -> dict[str, Any]:
 
 def _codex_poll_authorization(httpx, sess: dict[str, Any], session_id: str) -> Any:
     """Step 2: poll until authorized. ``None`` = expired; ``_CANCELLED`` = user cancelled."""
-    from hermes_cli.auth_codex import _is_transient_transport_error
+    from blackex_cli.auth_codex import _is_transient_transport_error
 
     deadline = time.monotonic() + sess["expires_in"]
     payload = {"device_auth_id": sess["device_auth_id"], "user_code": sess["user_code"]}
@@ -224,7 +224,7 @@ def _codex_poll_authorization(httpx, sess: dict[str, Any], session_id: str) -> A
 
 def _codex_exchange_tokens(httpx, code_resp: dict[str, Any]) -> dict[str, str]:
     """Step 3: exchange authorization_code for tokens."""
-    from hermes_cli.auth import CODEX_OAUTH_CLIENT_ID, CODEX_OAUTH_TOKEN_URL
+    from blackex_cli.auth import CODEX_OAUTH_CLIENT_ID, CODEX_OAUTH_TOKEN_URL
 
     authorization_code = code_resp.get("authorization_code", "")
     code_verifier = code_resp.get("code_verifier", "")
@@ -277,7 +277,7 @@ def _codex_full_login_worker(session_id: str) -> None:
             return
 
         tokens = _codex_exchange_tokens(httpx, code_resp)
-        from hermes_cli.auth import _save_codex_tokens, mark_provider_active_if_unset
+        from blackex_cli.auth import _save_codex_tokens, mark_provider_active_if_unset
 
         # The cancellation check and the save are one atomic critical section
         # under the lock cancel_oauth_session() uses; otherwise DELETE could
@@ -293,7 +293,7 @@ def _codex_full_login_worker(session_id: str) -> None:
             sess["status"] = "approved"
         _log.info("oauth/device: openai-codex login completed (session=%s)", session_id)
     except Exception as e:
-        from hermes_cli.observability.shared_metrics_setup import note_oauth_failure
+        from blackex_cli.observability.shared_metrics_setup import note_oauth_failure
         _log.warning("codex device-code worker failed (session=%s): %s", session_id, e)
         with _oauth_sessions_lock:
             s = _oauth_sessions.get(session_id)
@@ -368,7 +368,7 @@ def _provider_status(provider_id: str, status_fn) -> dict[str, Any]:
     try:
         if status_fn is not None:
             return status_fn()
-        from hermes_cli import auth as hauth
+        from blackex_cli import auth as hauth
         entry = _PROVIDER_STATUS.get(provider_id)
         if entry is not None:
             getter, shape = entry
@@ -402,12 +402,12 @@ async def _start_nous_device_code(profile: Optional[str]) -> dict[str, Any]:
     This route creates the generator, pulls its first state (the device page link and code) and
     hands that to the UI, then the poller drains the rest. A free tier the account replaces hands
     its apps over after the save, inside the flow."""
-    from hermes_cli import anon_auth
-    from hermes_cli.auth import PROVIDER_REGISTRY
-    from hermes_cli.web_server_profiles import _config_profile_scope
+    from blackex_cli import anon_auth
+    from blackex_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.web_server_profiles import _config_profile_scope
     pconfig = PROVIDER_REGISTRY["nous"]
     portal_base_url = (
-        os.getenv("HERMES_PORTAL_BASE_URL") or os.getenv("NOUS_PORTAL_BASE_URL") or pconfig.portal_base_url
+        os.getenv("BLACKEX_PORTAL_BASE_URL") or os.getenv("NOUS_PORTAL_BASE_URL") or pconfig.portal_base_url
     ).rstrip("/")
 
     # The session is registered BEFORE the generator exists, so a cancel landing in the start
@@ -480,7 +480,7 @@ async def _start_codex_device_code(profile: Optional[str]) -> dict[str, Any]:
     with _oauth_sessions_lock:
         s = _oauth_sessions.get(sid, {})
     if s.get("status") == "error":
-        from hermes_cli.observability.shared_metrics_setup import _OAUTH_FAILURE_KEY
+        from blackex_cli.observability.shared_metrics_setup import _OAUTH_FAILURE_KEY
         err = HTTPException(status_code=500, detail=s.get("error_message") or "device-auth failed")
         err.setup_failure_class = s.get(_OAUTH_FAILURE_KEY) or "other"  # the worker's class, not "500"
         raise err
@@ -495,7 +495,7 @@ async def _start_codex_device_code(profile: Optional[str]) -> dict[str, Any]:
 async def _start_minimax_device_code(profile: Optional[str]) -> dict[str, Any]:
     # Device-code flow with a PKCE extension: verifier + challenge from
     # _minimax_pkce_pair bind the token exchange to the original session.
-    from hermes_cli.auth import (
+    from blackex_cli.auth import (
         MINIMAX_OAUTH_CLIENT_ID, MINIMAX_OAUTH_GLOBAL_BASE, _minimax_pkce_pair, _minimax_request_user_code,
     )
     verifier, challenge, state = _minimax_pkce_pair()
@@ -530,7 +530,7 @@ async def _start_minimax_device_code(profile: Optional[str]) -> dict[str, Any]:
 
 
 async def _start_xai_device_code(profile: Optional[str]) -> dict[str, Any]:
-    from hermes_cli.auth import _xai_oauth_request_device_code
+    from blackex_cli.auth import _xai_oauth_request_device_code
     device_data = await _httpx_call(_xai_oauth_request_device_code, timeout=20.0)
     return _device_session_started(
         "xai-oauth", profile, _xai_device_poller,
@@ -623,14 +623,14 @@ def _oauth_provider_disconnect_command(
 
 def _oauth_provider_disconnect_hint(provider: dict[str, Any], status: dict[str, Any]) -> Optional[str]:
     """Return the manual disconnect path when the API cannot clear this provider."""
-    # "anthropic" is flow == "external" (no in-dashboard login) but Hermes still
-    # OWNS its credential (the PKCE file ~/.hermes/.anthropic_oauth.json and its
-    # credential-pool entry, written by `hermes auth add anthropic`), so it is
+    # "anthropic" is flow == "external" (no in-dashboard login) but Blackex still
+    # OWNS its credential (the PKCE file ~/.blackex/.anthropic_oauth.json and its
+    # credential-pool entry, written by `blackex auth add anthropic`), so it is
     # excluded from the "external providers can't be auto-disconnected" rule.
     if provider.get("flow") == "external" and provider.get("id") != "anthropic":
         if _oauth_provider_disconnect_command(provider):
             # Fallback wording for surfaces without the one-click "run in terminal" path.
-            return "Managed outside Hermes — run the disconnect command to remove it."
+            return "Managed outside Blackex — run the disconnect command to remove it."
         return "Managed by that provider's CLI; remove it there."
     if status.get("source") == "env_var":
         return "Remove the API key from Settings → Keys instead."
@@ -638,14 +638,14 @@ def _oauth_provider_disconnect_hint(provider: dict[str, Any], status: dict[str, 
         # Root owns that login: deleting it from here would sign out every profile, and rewriting
         # the rest of root's rows into this profile would shadow root from then on.
         return ("Signed in through the default profile; disconnect it there. "
-                f"`hermes -p <profile> auth add {provider.get('id')}` gives this profile a login of its own.")
+                f"`blackex -p <profile> auth add {provider.get('id')}` gives this profile a login of its own.")
     return None
 
 
 def _build_oauth_catalog() -> list[dict[str, Any]]:
     """Accounts-tab provider list: ``_OAUTH_PROVIDER_CATALOG`` cards first (curated
     order, win on metadata), then every other accounts-tab ``provider_catalog()`` entry
-    in ``hermes model`` order, so plugin-added OAuth/external providers appear automatically."""
+    in ``blackex model`` order, so plugin-added OAuth/external providers appear automatically."""
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
     for entry in _OAUTH_PROVIDER_CATALOG:
@@ -653,7 +653,7 @@ def _build_oauth_catalog() -> list[dict[str, Any]]:
             seen.add(entry["id"])
             rows.append(_scoped_card(entry))
     try:
-        from hermes_cli.provider_catalog import provider_catalog
+        from blackex_cli.provider_catalog import provider_catalog
         for d in provider_catalog():
             if d.slug in seen:
                 continue
@@ -680,7 +680,7 @@ def _profile_account_row(d) -> Optional[dict[str, Any]]:
     return {
         "id": d.slug, "name": card.get("name") or d.label,
         "flow": "device_code" if device else ("pkce" if pkce else card.get("flow") or "external"),
-        "cli_command": card.get("cli_command") or f"hermes auth add {d.slug}",
+        "cli_command": card.get("cli_command") or f"blackex auth add {d.slug}",
         "docs_url": card.get("docs_url") or d.signup_url or "",
         "status_fn": getattr(prof, "account_status", None), "card_extras": oauth_pkce.account_card_extras(card),
     }
@@ -717,16 +717,16 @@ def _reject_if_not_disconnectable(provider: dict[str, Any], status: dict[str, An
 
 
 def _clear_anthropic_auth() -> bool:
-    """Clear the Hermes-managed PKCE file and the pool's Hermes-minted OAuth rows (never ~/.claude/*).
+    """Clear the Blackex-managed PKCE file and the pool's Blackex-minted OAuth rows (never ~/.claude/*).
 
-    The card names one sign-in, so its delete removes that sign-in: API-key rows (``hermes auth add
+    The card names one sign-in, so its delete removes that sign-in: API-key rows (``blackex auth add
     anthropic --type api-key``), ``claude_code`` and env-seeded rows stay. Only when nothing is left
     in the Anthropic pool does the whole auth-store entry go, as before. Only THIS profile's store:
     a pool read through the default profile's fallback is root's, never rewritten here."""
     cleared = False
     try:
-        from agent.anthropic_credentials import _get_hermes_oauth_file
-        oauth_file = _get_hermes_oauth_file()
+        from agent.anthropic_credentials import _get_blackex_oauth_file
+        oauth_file = _get_blackex_oauth_file()
         if oauth_file.exists():
             oauth_file.unlink()
             cleared = True
@@ -734,9 +734,9 @@ def _clear_anthropic_auth() -> bool:
         _log.exception("disconnect anthropic OAuth file failed")
         raise
     try:
-        from hermes_cli.auth import clear_provider_auth, write_credential_pool
+        from blackex_cli.auth import clear_provider_auth, write_credential_pool
         rows = own_credential_pool("anthropic")
-        minted = {str(row["id"]) for row in rows if is_hermes_minted_anthropic_oauth(row) and row.get("id")}
+        minted = {str(row["id"]) for row in rows if is_blackex_minted_anthropic_oauth(row) and row.get("id")}
         kept = [row for row in rows if not (isinstance(row, dict) and str(row.get("id")) in minted)]
         if kept:
             if minted:
@@ -799,7 +799,7 @@ async def disconnect_oauth_provider(
             _log.info("oauth/disconnect: %s", provider_id)
             return {"ok": True, "provider": provider_id}
         try:
-            from hermes_cli.auth import clear_provider_auth, invalidate_nous_auth_status_cache
+            from blackex_cli.auth import clear_provider_auth, invalidate_nous_auth_status_cache
             cleared = clear_provider_auth(provider_id)
             if provider_id == "nous":
                 invalidate_nous_auth_status_cache()
@@ -871,7 +871,7 @@ async def start_oauth_login(
 async def _begin_oauth_setup_metric(provider_id: str, profile: Optional[str]):
     """Start the provider-setup metric off the event loop (a cold metrics runtime blocks); None when the
     owning profile does not collect. Never raises: the start route's own validation owns errors."""
-    from hermes_cli.observability.shared_metrics_setup import begin_oauth_setup, collection_enabled
+    from blackex_cli.observability.shared_metrics_setup import begin_oauth_setup, collection_enabled
     try:
         profile_name = _oauth_profile_name(profile)
         home = _resolve_profile_dir(profile_name) if profile_name else None
@@ -885,7 +885,7 @@ async def _begin_oauth_setup_metric(provider_id: str, profile: Optional[str]):
 async def _end_oauth_setup_metric(flow, exc: Exception) -> None:
     if flow is None:
         return
-    from hermes_cli.observability.shared_metrics_setup import finish_provider_setup, setup_failure_class
+    from blackex_cli.observability.shared_metrics_setup import finish_provider_setup, setup_failure_class
     with contextlib.suppress(Exception):
         # A 401/403 from the start route is the provider refusing this account/client; a 504 is the
         # provider not answering in time.
@@ -995,7 +995,7 @@ async def nous_handoff_status(
     profile_name = _validate_oauth_profile(profile)
 
     def _read() -> dict[str, Any]:
-        from hermes_cli.guest_handoff import handoff_status, wire_status
+        from blackex_cli.guest_handoff import handoff_status, wire_status
         return wire_status(handoff_status())
 
     return await _long_poll(
@@ -1027,7 +1027,7 @@ async def cancel_oauth_session(session_id: str, request: Request, profile: Optio
     if sess is None:
         return {"ok": False, "message": "session not found"}
     # Recorded now, not when the poller next wakes: a Nous/xAI poll can block for the code's lifetime.
-    from hermes_cli.observability.shared_metrics_setup import settle_oauth_setup
+    from blackex_cli.observability.shared_metrics_setup import settle_oauth_setup
     await asyncio.to_thread(settle_oauth_setup, sess)
     return {"ok": True, "session_id": session_id}
 
@@ -1039,7 +1039,7 @@ async def list_cli_login_accounts(provider_id: str, profile: Optional[str] = Non
 
     def _run():
         if oauth_cli_login.cli_login_profile(provider_id) is None:
-            raise HTTPException(400, f"{provider_id} has no sign-in Hermes can run")
+            raise HTTPException(400, f"{provider_id} has no sign-in Blackex can run")
         return {"provider": provider_id, "accounts": oauth_cli_login.account_rows(provider_id)}
 
     return await scoped_to_thread(profile, _run)
@@ -1047,14 +1047,14 @@ async def list_cli_login_accounts(provider_id: str, profile: Optional[str] = Non
 
 @router.delete("/api/providers/oauth/{provider_id}/accounts/{entry_id}")
 async def remove_cli_login_account(provider_id: str, entry_id: str, request: Request, profile: Optional[str] = None):
-    """Remove one pooled account (and the sign-in folder Hermes made for it). Token-protected."""
+    """Remove one pooled account (and the sign-in folder Blackex made for it). Token-protected."""
     _require_token(request)
     profile = destructive_profile(profile, "DELETE /api/providers/oauth/{provider_id}/accounts/{entry_id}")
     _validate_oauth_profile(profile)
 
     def _run():
         if oauth_cli_login.cli_login_profile(provider_id) is None:
-            raise HTTPException(400, f"{provider_id} has no sign-in Hermes can run")
+            raise HTTPException(400, f"{provider_id} has no sign-in Blackex can run")
         if not oauth_cli_login.remove_account(provider_id, entry_id):
             raise HTTPException(404, "No such account")
         return {"ok": True, "provider": provider_id}

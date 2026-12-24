@@ -1,4 +1,4 @@
-"""``hermes connectors call``: only a labelled read runs, and a script can tell why nothing ran.
+"""``blackex connectors call``: only a labelled read runs, and a script can tell why nothing ran.
 
 The MCP cases drive the real command against a real stdio server. No hosted answer is faked: the hosted
 cases stop before any request, and the Portal label gate is checked on the listing's own row type.
@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.config import save_config
-from hermes_cli.connectors_cmd import EXIT_SIGN_IN
-from hermes_cli.subcommands.connectors import build_connectors_parser
+from blackex_cli.config import save_config
+from blackex_cli.connectors_cmd import EXIT_SIGN_IN
+from blackex_cli.subcommands.connectors import build_connectors_parser
 from tests.tools.mcp.fixtures.fake_mcp_server import stdio_server_config
 from tests.tools.mcp.fixtures.runtime import reset_mcp_state
 from tools.connectors import read
@@ -71,7 +71,7 @@ def test_signed_out_has_its_own_exit_code(capsys):
     rc, out = _run(capsys, "gmail", "GMAIL_FETCH_EMAILS")
 
     assert rc == EXIT_SIGN_IN
-    assert "hermes auth upgrade" in out["error"]["message"]
+    assert "blackex auth upgrade" in out["error"]["message"]
 
 
 def test_an_app_turned_off_for_this_agent_stays_off(capsys):
@@ -90,10 +90,10 @@ def test_bad_arguments_are_a_usage_error(capsys, bad):
 
 
 def test_a_profile_running_elsewhere_returns_json(capsys):
-    from hermes_cli.profiles_run_elsewhere import run_elsewhere_dir
-    from hermes_constants import get_hermes_home
+    from blackex_cli.profiles_run_elsewhere import run_elsewhere_dir
+    from blackex_constants import get_blackex_home
 
-    folder = run_elsewhere_dir(get_hermes_home())
+    folder = run_elsewhere_dir(get_blackex_home())
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "default.json").write_text("{}", encoding="utf-8")
     rc, out = _run(capsys, "mcp:docs", "read_note")

@@ -68,16 +68,16 @@ interface FilePasteDetail {
   surfaceId: string
 }
 
-const FOCUS_EVENT = 'hermes:composer-focus'
-const FILE_PASTE_EVENT = 'hermes:composer-file-paste'
-const INSERT_EVENT = 'hermes:composer-insert'
-const INSERT_REPLY_EVENT = 'hermes:composer-insert-reply'
-const ATTACH_IMAGES_EVENT = 'hermes:composer-attach-images'
-const INSERT_REFS_EVENT = 'hermes:composer-insert-refs'
-const SUBMIT_EVENT = 'hermes:composer-submit'
-const VOICE_TOGGLE_EVENT = 'hermes:composer-voice-toggle'
-const DICTATION_EVENT = 'hermes:composer-dictation'
-const MODEL_MENU_EVENT = 'hermes:composer-model-menu'
+const FOCUS_EVENT = 'blackex:composer-focus'
+const FILE_PASTE_EVENT = 'blackex:composer-file-paste'
+const INSERT_EVENT = 'blackex:composer-insert'
+const INSERT_REPLY_EVENT = 'blackex:composer-insert-reply'
+const ATTACH_IMAGES_EVENT = 'blackex:composer-attach-images'
+const INSERT_REFS_EVENT = 'blackex:composer-insert-refs'
+const SUBMIT_EVENT = 'blackex:composer-submit'
+const VOICE_TOGGLE_EVENT = 'blackex:composer-voice-toggle'
+const DICTATION_EVENT = 'blackex:composer-dictation'
+const MODEL_MENU_EVENT = 'blackex:composer-model-menu'
 
 /** Inline edit composer root — mounted only while a user bubble is being edited. */
 export const EDIT_COMPOSER_ROOT = '[data-slot="aui_edit-composer-root"]'
@@ -582,9 +582,9 @@ interface DraftReplyDetail {
   token: number
 }
 
-const GET_DRAFT_EVENT = 'hermes:composer-get-draft'
-const SET_DRAFT_EVENT = 'hermes:composer-set-draft'
-const DRAFT_REPLY_EVENT = 'hermes:composer-draft-reply'
+const GET_DRAFT_EVENT = 'blackex:composer-get-draft'
+const SET_DRAFT_EVENT = 'blackex:composer-set-draft'
+const DRAFT_REPLY_EVENT = 'blackex:composer-draft-reply'
 const DRAFT_REPLY_TIMEOUT_MS = 50
 
 let draftToken = 0

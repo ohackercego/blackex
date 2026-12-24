@@ -38,7 +38,7 @@ def refusal_text(error: BaseException | str) -> str:
     named one (``invalid_params (toolsets: unknown or invalid toolset name: 'mcp-codegraph')``).
 
     The gateway sends ``field``/``detail`` in the JSON-RPC error's ``data``
-    (``gateway/session_controls.py``), and ``hermes_cli.gateway_client.rpc_error`` carries the
+    (``gateway/session_controls.py``), and ``blackex_cli.gateway_client.rpc_error`` carries the
     bounded scalars onto ``GatewayRPCError.data``. A refusal from anywhere else has no ``data`` and
     reads exactly as before."""
     if str(error) == "launch_credentials_unavailable":
@@ -93,7 +93,7 @@ def agent_init_failure_message(error: BaseException) -> str:
     bounded (``DiscoveryError.bounded_detail``) and ends in the repair command, which the summary
     limit would cut mid-path. A full disk gets its own sentence: the gateway reports it as
     ``storage_unavailable`` or fails to start at all, and neither names the cause."""
-    from hermes_cli.gateway_client import GatewayUnavailableError
+    from blackex_cli.gateway_client import GatewayUnavailableError
     from storage_user_copy import disk_full_notice, out_of_space
 
     if out_of_space(error):

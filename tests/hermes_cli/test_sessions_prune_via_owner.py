@@ -1,4 +1,4 @@
-"""`hermes sessions prune` while the always-on gateway owns state.db (live smoke LS-F7).
+"""`blackex sessions prune` while the always-on gateway owns state.db (live smoke LS-F7).
 
 The gateway is always up, so a CLI prune that refuses whenever a process holds the store (and
 deletes under it with ``--force``) is unusable or a second writer. With a ready owner the CLI only
@@ -18,7 +18,7 @@ import pytest
 
 from gateway.session_authority import LiveSession, SessionAuthority
 from gateway.session_controls import AuthorityConnection
-from hermes_cli import sessions_cmd
+from blackex_cli import sessions_cmd
 from persistence.authority.runtime import Reset
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_holder import raw_holder
@@ -80,7 +80,7 @@ def _connection(authority, *, operator, native=True):
 
 @pytest.fixture
 def owned_store(monkeypatch, tmp_path):
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     handle = open_persistence(profile_scope(home=tmp_path))
     epoch = handle.runtime.begin_epoch(instance_id='owner')
     retired = []
@@ -101,10 +101,10 @@ def owned_store(monkeypatch, tmp_path):
 
 
 def test_prune_under_the_live_owner_is_applied_by_the_owner_not_refused(owned_store, monkeypatch, capsys):
-    from hermes_cli import gateway_client
-    from hermes_cli import gateway_runtime
+    from blackex_cli import gateway_client
+    from blackex_cli import gateway_runtime
     import persistence_assembly
-    from hermes_cli.gateway_client import rpc_error
+    from blackex_cli.gateway_client import rpc_error
     store = owned_store
     holder = subprocess.Popen([sys.executable, '-c', _HOLDER, str(store.path)],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)

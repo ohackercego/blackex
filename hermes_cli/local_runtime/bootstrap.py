@@ -13,12 +13,12 @@ import os
 import time
 from pathlib import Path
 
-from hermes_cli.local_runtime.binaries import runtimes_root
-from hermes_cli.local_runtime.gguf import SPLIT_PART_RE, model_id_from_stem
+from blackex_cli.local_runtime.binaries import runtimes_root
+from blackex_cli.local_runtime.gguf import SPLIT_PART_RE, model_id_from_stem
 
 logger = logging.getLogger(__name__)
 
-_SUPERVISOR = None  # process-wide singleton; one router per Hermes process
+_SUPERVISOR = None  # process-wide singleton; one router per Blackex process
 # The engine that singleton runs (or is booting). Budgets price ITS devices: the server is shared by
 # every profile this process hosts, so another profile's ``local_runtime.backend`` must not resize it.
 _SERVING_ENGINE = None
@@ -44,8 +44,8 @@ def _detect_gpu_vendor() -> str | None:
     Preserve NVIDIA's detailed name when nvidia-smi is available, then use the
     platform host facts so Intel and AMD do not silently demote ``auto`` to CPU.
     """
-    from hermes_cli.local_runtime.hardware import _cached_nvidia_gpu_query
-    from hermes_platform.host.facts import gpu_class
+    from blackex_cli.local_runtime.hardware import _cached_nvidia_gpu_query
+    from blackex_platform.host.facts import gpu_class
 
     query = _cached_nvidia_gpu_query()
     if query is not None and query.get("gpu_name"):
@@ -57,9 +57,9 @@ def _detect_gpu_vendor() -> str | None:
 def models_dir() -> Path:
     """Machine-scoped, deliberately NOT profile-scoped: a 20 GB GGUF is a machine asset, and every
     profile shares the one managed server that serves it (same rule as runtimes_root())."""
-    from hermes_constants import get_default_hermes_root
+    from blackex_constants import get_default_blackex_root
 
-    return get_default_hermes_root() / "models"
+    return get_default_blackex_root() / "models"
 
 
 def assets_dir() -> Path:
@@ -74,7 +74,7 @@ def staged_in(models_dir: Path, *, require_complete: bool = True) -> list[Path]:
     is not servable and must not surface anywhere as a model. Dangling symlinks and directories
     are not model files; valid symlinks to files remain supported. Companions (a vision projector
     or MTP head placed beside the models) are not models either."""
-    from hermes_cli.local_runtime.sideload import is_companion_file
+    from blackex_cli.local_runtime.sideload import is_companion_file
 
     found = sorted(p for p in models_dir.glob("*.gguf") if p.is_file())
     files = [p for p in found if not is_companion_file(p.name, found)]
@@ -105,9 +105,9 @@ def adopt_legacy_models() -> list[Path]:
     adopting two profiles' same-named file at once, and a same name is the same catalog variant).
     Two processes racing on one file are harmless: the loser's rename finds the source gone and
     skips it. Returns the new paths of the moved files."""
-    from hermes_constants import get_default_hermes_root, named_profile_has_identity
+    from blackex_constants import get_default_blackex_root, named_profile_has_identity
 
-    profiles_root = get_default_hermes_root() / "profiles"
+    profiles_root = get_default_blackex_root() / "profiles"
     if not profiles_root.is_dir():
         return []
     moved: list[Path] = []
@@ -151,7 +151,7 @@ def _presets_stale() -> bool:
     """True when a staged model has no section in the preset INI — it would autoload with stock
     fit instead of a policy decision."""
     with suppress(Exception):
-        from hermes_cli.local_runtime.presets import read_preset_decisions
+        from blackex_cli.local_runtime.presets import read_preset_decisions
 
         known = read_preset_decisions()
         return any(mid not in known or (not known[mid].refusal and not (known[mid].keys or {}).get("model"))
@@ -164,19 +164,19 @@ def _stop_state_server() -> None:
     an orphan (recorded owner gone): a live owner's watchdog would respawn its router, so that one
     is left running and the replacement boots beside it, as it always has. The process comes from
     the identity-guarded reader, never a bare PID — the endpoint dict callers hold has none."""
-    from hermes_cli.local_runtime.recovery import (
+    from blackex_cli.local_runtime.recovery import (
         _owner_is_dead,
         is_modern,
         legacy_recorded_process,
         read_state,
         recorded_process,
     )
-    from hermes_cli.local_runtime.supervisor import LlamaServerSupervisor
+    from blackex_cli.local_runtime.supervisor import LlamaServerSupervisor
 
     state = read_state()
     if is_modern(state):
         if not _owner_is_dead(state):
-            logger.info("llama-server pid=%s belongs to a live Hermes process; leaving it", state.get("pid"))
+            logger.info("llama-server pid=%s belongs to a live Blackex process; leaving it", state.get("pid"))
             return
         proc = recorded_process(state)
     else:
@@ -196,10 +196,10 @@ def refresh_local_runtime() -> bool:
     anything that changes the staged set while the server runs must bounce it."""
     global _SUPERVISOR
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
 
         if _SUPERVISOR is None:
-            from hermes_cli.local_runtime.endpoint import _state_endpoint
+            from blackex_cli.local_runtime.endpoint import _state_endpoint
 
             state = _state_endpoint()
             if state is None:
@@ -222,8 +222,8 @@ def _admitted_models_max(mdir: Path, configured: int, engine_tag: str | None = N
     block a boot. On Windows unified memory, free commit bounds the count too.
     """
     try:
-        from hermes_cli.local_runtime.hardware import probe_budget
-        from hermes_cli.local_runtime.presets import admitted_residency_count
+        from blackex_cli.local_runtime.hardware import probe_budget
+        from blackex_cli.local_runtime.presets import admitted_residency_count
 
         capacity = probe_budget(planning=True)
         live = _launch_budget(capacity) if capacity.uma else None
@@ -254,8 +254,8 @@ def _generate_presets(mdir: Path, preset_path: Path, residents: int = 1, *,
     ``residents`` is the router's model count, which splits the prompt-cache room on Windows
     unified memory.
     """
-    from hermes_cli.local_runtime.hardware import probe_budget
-    from hermes_cli.local_runtime.presets import generate_presets
+    from blackex_cli.local_runtime.hardware import probe_budget
+    from blackex_cli.local_runtime.presets import generate_presets
 
     try:
         capacity = probe_budget(planning=True)
@@ -278,7 +278,7 @@ def _generate_presets(mdir: Path, preset_path: Path, residents: int = 1, *,
 
 def _launch_budget(capacity, own_bytes: int = 0):
     """``hardware.launch_budget``, or None when the probe fails: a boot never waits on it."""
-    from hermes_cli.local_runtime.hardware import launch_budget
+    from blackex_cli.local_runtime.hardware import launch_budget
 
     try:
         return launch_budget(capacity, own_bytes=own_bytes)
@@ -301,8 +301,8 @@ def refit_idle_presets(sup) -> bool:
     unloaded by the router and fails once; that gap is a few milliseconds, and only when a preset
     changes.
     """
-    from hermes_cli.local_runtime.hardware import probe_budget
-    from hermes_cli.local_runtime.presets import plan_presets, render_presets
+    from blackex_cli.local_runtime.hardware import probe_budget
+    from blackex_cli.local_runtime.presets import plan_presets, render_presets
 
     path = sup.preset_path
     if path is None or not path.exists() or _any_holds_memory(sup):
@@ -383,7 +383,7 @@ def _unlock_boot_fd(fd: int) -> None:
 
 @contextmanager
 def _cross_process_boot_lock(timeout_s: float = 130.0):
-    """Serialize the state-check-then-spawn sequence across every Hermes process on this
+    """Serialize the state-check-then-spawn sequence across every Blackex process on this
     machine — the ``_SUPERVISOR`` singleton above only rules out a race within ONE process.
     Two profiles booting in the same second each see no ``server.json`` yet and each spawn a
     router on the stable port (#116682); an OS-held lock makes the second caller wait for the
@@ -436,7 +436,7 @@ def ensure_local_runtime(config: dict, force: bool = False) -> object | None:
         logger.info("local runtime enabled but no models staged; not booting")
         return None
 
-    # Another Hermes process may already be supervising — reuse via state, but ONLY while its
+    # Another Blackex process may already be supervising — reuse via state, but ONLY while its
     # launch policy still covers every staged model. A server whose preset file predates a
     # download serves the new model with no policy at all (--models-autoload + stock fit). A stale
     # incumbent gets stopped and replaced by a fresh boot with regenerated presets; sessions ride
@@ -445,7 +445,7 @@ def ensure_local_runtime(config: dict, force: bool = False) -> object | None:
     # The state check and the spawn below run under a cross-process lock: two backends racing
     # to boot (#116682) must not both find no state file and both spawn a router on the stable
     # port — the loser waits here, then re-checks state and adopts the winner's server instead.
-    from hermes_cli.local_runtime.endpoint import _state_endpoint
+    from blackex_cli.local_runtime.endpoint import _state_endpoint
 
     with _cross_process_boot_lock():
         state = _state_endpoint()
@@ -458,8 +458,8 @@ def ensure_local_runtime(config: dict, force: bool = False) -> object | None:
             _stop_state_server()
 
         try:
-            from hermes_cli.local_runtime.binaries import installed_engine
-            from hermes_cli.local_runtime.supervisor import LlamaServerSupervisor
+            from blackex_cli.local_runtime.binaries import installed_engine
+            from blackex_cli.local_runtime.supervisor import LlamaServerSupervisor
 
             engine = installed_engine(section.get("backend", "auto"))
             if engine is None:

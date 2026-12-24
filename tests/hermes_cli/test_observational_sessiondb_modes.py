@@ -1,18 +1,18 @@
-"""Regression coverage for #110173: observational `hermes sessions` readers stay read-only."""
+"""Regression coverage for #110173: observational `blackex sessions` readers stay read-only."""
 
 from argparse import Namespace
 
 
-from hermes_cli import sessions_cmd
+from blackex_cli import sessions_cmd
 
 
 
 
 def test_sessions_observational_commands_on_missing_store_stay_empty(monkeypatch, tmp_path, capsys):
     """Fresh profile: list/stats/pinned report empty without creating a writable store."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    db_path = get_hermes_home() / "state.db"
+    db_path = get_blackex_home() / "state.db"
 
     list_args = Namespace(sessions_action="list", source=None, limit=20, workspace=None)
     assert sessions_cmd.cmd_sessions(list_args) is None
@@ -34,7 +34,7 @@ def test_doctor_write_probe_never_touches_a_store_a_live_writer_holds(monkeypatc
     import sqlite3
 
     from persistence.sqlite._state import holders
-    from hermes_cli import doctor_state
+    from blackex_cli import doctor_state
     from persistence.sqlite.admin import _doctor
 
     state_db = tmp_path / "state.db"

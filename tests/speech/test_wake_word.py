@@ -1,4 +1,4 @@
-"""Tests for speech.wake_word.listener — the "Hey Hermes" hotword detector.
+"""Tests for speech.wake_word.listener — the "Hey Blackex" hotword detector.
 
 No live audio or network: the sounddevice import is faked, engines are stubbed,
 and lazy-dep availability is monkeypatched. Covers config resolution, engine
@@ -58,7 +58,7 @@ def test_wake_surface_enabled_gate():
 
 def test_looks_like_path():
     from speech.wake_word.engines import _looks_like_path
-    assert _looks_like_path("models/hey_hermes.onnx")
+    assert _looks_like_path("models/hey_blackex.onnx")
     assert _looks_like_path("custom.ppn")
     assert not _looks_like_path("hey_jarvis")
 
@@ -77,7 +77,7 @@ def test_loaded_wake_defaults_resolve_supported_provider(tmp_path, monkeypatch, 
 
     from pm.extras import extra_supported
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     path = tmp_path / "config.yaml"
     if saved is not None:
         path.write_text(saved, encoding="utf-8")
@@ -96,7 +96,7 @@ def test_loaded_wake_defaults_resolve_supported_provider(tmp_path, monkeypatch, 
 
 def test_load_wake_word_config_guards_non_dict(monkeypatch):
     monkeypatch.setattr(
-        "hermes_cli.config.load_config", lambda: {"wake_word": "oops"}
+        "blackex_cli.config.load_config", lambda: {"wake_word": "oops"}
     )
     assert ww.load_wake_word_config() == {}
 
@@ -139,7 +139,7 @@ def test_engine_construction_ensures_audio_io_only_for_local_capture(monkeypatch
     monkeypatch.setattr(pm, "available", lambda feature: feature in ensured)
 
     class _FakeModel:
-        id = "hey_hermes"
+        id = "hey_blackex"
 
         @staticmethod
         def from_model(model_path, libtensorflowlite_c_path=None):
@@ -216,7 +216,7 @@ def test_loaded_provider_requirements_preserve_choices_and_require_keys(tmp_path
 
     from pm.extras import extra_supported
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.delenv("PORCUPINE_ACCESS_KEY", raising=False)
     saved = f"wake_word:\n  provider: {provider}\n  capture: client\n"
     path = tmp_path / "config.yaml"
@@ -254,11 +254,11 @@ def test_requirements_openwakeword_available(monkeypatch):
     monkeypatch.setattr(ww, "_audio_available", lambda: True)
     monkeypatch.setattr(pm, "available", lambda f: True)
     r = ww.check_wake_word_requirements(
-        {"provider": "openwakeword", "phrase": "hey hermes"}
+        {"provider": "openwakeword", "phrase": "hey blackex"}
     )
     assert r["available"] is True
     assert r["provider"] == "openwakeword"
-    assert r["phrase"] == "hey hermes"
+    assert r["phrase"] == "hey blackex"
 
 
 def test_tts_ready_is_a_probe_never_an_installer(monkeypatch):
@@ -359,7 +359,7 @@ def test_requirements_lazy_disabled_returns_remedy_not_nameerror(monkeypatch):
     r = ww.check_wake_word_requirements({"provider": "openwakeword"})
     assert r["available"] is False
     assert r["deps_available"] is False
-    assert "hermes pm install --extra wake-openwakeword" in r["hint"]
+    assert "blackex pm install --extra wake-openwakeword" in r["hint"]
 
 
 def test_requirements_deps_present_but_no_audio_hint(monkeypatch):
@@ -439,14 +439,14 @@ def test_openwakeword_custom_model_path_used(monkeypatch):
     monkeypatch.setitem(sys.modules, "pyopen_wakeword", mod)
     monkeypatch.setattr(pm, "ensure_import", lambda *a, **k: None)
     eng = ww._OpenWakeWordEngine(
-        {"provider": "openwakeword", "openwakeword": {"model": "/models/hey_hermes.tflite"}}
+        {"provider": "openwakeword", "openwakeword": {"model": "/models/hey_blackex.tflite"}}
     )
-    assert captured["path"] == "/models/hey_hermes.tflite"
-    assert eng._labels == ["hey_hermes"]
+    assert captured["path"] == "/models/hey_blackex.tflite"
+    assert eng._labels == ["hey_blackex"]
 
 
-def test_bundled_hey_hermes_model_ships_on_disk():
-    # The "hey hermes" wake word works out of the box only if the model is
+def test_bundled_hey_blackex_model_ships_on_disk():
+    # The "hey blackex" wake word works out of the box only if the model is
     # actually bundled. pyopen-wakeword runs TFLite only.
     path = ww._bundled_wakeword_path()
     assert os.path.exists(path), path

@@ -2,8 +2,8 @@
 
 import pytest
 
-from hermes_cli.providers import determine_api_mode, host_mandated_api_mode
-from hermes_cli import runtime_provider as rp
+from blackex_cli.providers import determine_api_mode, host_mandated_api_mode
+from blackex_cli import runtime_provider as rp
 
 class TestHostMandatedMetaResponses:
     @pytest.mark.parametrize(

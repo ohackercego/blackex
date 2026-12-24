@@ -49,7 +49,7 @@ def _set_last_used(src, profile):
 
 @pytest.fixture
 def bc():
-    import hermes_cli.browser_connect as module
+    import blackex_cli.browser_connect as module
     return module
 
 
@@ -275,7 +275,7 @@ class TestSnapshotIdentitySwap:
 
     def test_each_pinned_profile_has_its_own_copy(self, bc, tmp_path, monkeypatch):
         src = _make_user_data_dir(tmp_path / "real")
-        monkeypatch.setattr(bc, "get_hermes_home", lambda: tmp_path / "home")
+        monkeypatch.setattr(bc, "get_blackex_home", lambda: tmp_path / "home")
 
         first = self._snapshot(bc, src, monkeypatch, "Default")
         second = self._snapshot(bc, src, monkeypatch, "Profile 2")
@@ -287,7 +287,7 @@ class TestSnapshotIdentitySwap:
     def test_an_unpinned_copy_follows_last_used_without_overwriting_the_first(self, bc, tmp_path, monkeypatch):
         src = _make_user_data_dir(tmp_path / "real", last_used="Default")
         (src / "Default" / "Bookmarks").write_text("default-bookmarks")
-        monkeypatch.setattr(bc, "get_hermes_home", lambda: tmp_path / "home")
+        monkeypatch.setattr(bc, "get_blackex_home", lambda: tmp_path / "home")
         first = self._snapshot(bc, src, monkeypatch, None)
         _set_last_used(src, "Profile 2")
         second = self._snapshot(bc, src, monkeypatch, None)
@@ -298,7 +298,7 @@ class TestSnapshotIdentitySwap:
 
     def test_same_profile_reuses_the_tree(self, bc, tmp_path, monkeypatch):
         src = _make_user_data_dir(tmp_path / "real")
-        monkeypatch.setattr(bc, "get_hermes_home", lambda: tmp_path / "home")
+        monkeypatch.setattr(bc, "get_blackex_home", lambda: tmp_path / "home")
         dst = self._snapshot(bc, src, monkeypatch, "Default")
         marker = tmp_path / "home/browser-profile" / dst.rsplit("/", 1)[-1] / "Default/marker-of-reuse"
         marker.write_text("kept")
@@ -310,7 +310,7 @@ class TestSnapshotIdentitySwap:
     def test_a_pin_is_a_directory_name_not_a_path(self, bc, tmp_path, monkeypatch, pin):
         src = _make_user_data_dir(tmp_path / "real")
         (src / "a" / "b").mkdir(parents=True)
-        monkeypatch.setattr(bc, "get_hermes_home", lambda: tmp_path / "home")
+        monkeypatch.setattr(bc, "get_blackex_home", lambda: tmp_path / "home")
 
         assert bc._resolve_source_profile(str(src), (None, pin))[0] is None
         store = tmp_path / "home" / "browser-profile"
@@ -329,7 +329,7 @@ class TestRunningBrowserFollowsTheChoice:
         src = _make_user_data_dir(tmp_path / "chrome-data")
         home = tmp_path / "home"
         home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         monkeypatch.setattr(bc, "detect_default_chromium", lambda system=None: "chrome")
         monkeypatch.setattr(bc, "real_profile_data_dir", lambda browser, system=None: str(src))
         monkeypatch.setattr(bc, "chromium_executable", lambda browser, system=None: "/usr/bin/x")
@@ -461,7 +461,7 @@ class TestRunningBrowserFollowsTheChoice:
         assert (env.store / "chrome" / "Default" / "site-data").read_text() == "kept"
 
     def test_the_released_versions_copy_is_not_rebuilt_for_another_profile(self, env, monkeypatch):
-        """An older Hermes may still run on it: the other profile gets its own dir, and this one stays whole."""
+        """An older Blackex may still run on it: the other profile gets its own dir, and this one stays whole."""
         self._released_copy(env)
         monkeypatch.setattr(env.launcher, "_browser_running_on", lambda d: d.endswith("chrome"))
         env.choose(real_profile_pin="Profile 2")
@@ -472,7 +472,7 @@ class TestRunningBrowserFollowsTheChoice:
         assert (env.store / "chrome" / "Default" / "site-data").read_text() == "kept"
 
     def test_a_second_copy_of_the_same_profile_is_kept(self, env):
-        """An older Hermes run after the update makes its own again; what it saved there exists nowhere else."""
+        """An older Blackex run after the update makes its own again; what it saved there exists nowhere else."""
         env.choose()
         env.rp.real_profile_cdp()
         env.rp.terminate_real_profile_browser()
@@ -484,7 +484,7 @@ class TestRunningBrowserFollowsTheChoice:
     @pytest.mark.parametrize("holds", ["Profile 2", None])
     def test_a_released_copy_replaced_while_waiting_for_it_is_refused(self, env, monkeypatch, holds):
         self._released_copy(env)
-        marker, real_launch = env.store / "chrome" / ".hermes-snapshot-complete", env.launcher.launch_chromium
+        marker, real_launch = env.store / "chrome" / ".blackex-snapshot-complete", env.launcher.launch_chromium
 
         def replaced_first(key, **kw):
             marker.write_text(holds) if holds else marker.unlink()
@@ -712,7 +712,7 @@ class TestRunningBrowserFollowsTheChoice:
             raise OSError("stat failed")
 
         monkeypatch.setattr("browser.session_cloud.use_real_profile", lambda: True)
-        monkeypatch.setattr("hermes_cli.config_effective.load_user_config_effective", unreadable)
+        monkeypatch.setattr("blackex_cli.config_effective.load_user_config_effective", unreadable)
         cdp_url, err = env.rp.real_profile_cdp()
         assert cdp_url is None and "could not be read" in err and not env.launches
         info = bc.list_real_profile_candidates(system="Linux")
@@ -923,15 +923,15 @@ class TestSupersededHarnessDaemon:
 
 
 class TestProfileScopedSelection:
-    """Two Hermes profiles on one machine must be able to browse as different identities.
+    """Two Blackex profiles on one machine must be able to browse as different identities.
 
     This is the whole point of the feature: the settings live in each profile's own
-    config.yaml, so the resolver must read the CURRENT HERMES_HOME, never a cached one.
+    config.yaml, so the resolver must read the CURRENT BLACKEX_HOME, never a cached one.
     """
 
     def test_two_homes_resolve_to_different_browsers(self, bc, tmp_path, monkeypatch):
         """E2E through the REAL config loader: write two profiles' config.yaml, point
-        HERMES_HOME at each in turn, and confirm the resolver reads that home's file."""
+        BLACKEX_HOME at each in turn, and confirm the resolver reads that home's file."""
         for browser_dir in ("chrome-data", "brave-data"):
             _make_user_data_dir(tmp_path / browser_dir, profiles=("Default", "Profile 2"))
         monkeypatch.setattr(bc, "real_profile_data_dir", lambda browser, system=None: {
@@ -952,7 +952,7 @@ class TestProfileScopedSelection:
 
         seen = {}
         for name, home in homes.items():
-            monkeypatch.setenv("HERMES_HOME", str(home))
+            monkeypatch.setenv("BLACKEX_HOME", str(home))
             browser, err = bc.resolve_real_profile_browser("Linux")
             assert err is None, err
             src = bc.real_profile_data_dir(browser)
@@ -968,6 +968,6 @@ class TestProfileScopedSelection:
         or the second launch would overwrite the first's cookies."""
         seen = set()
         for name in ("coder", "omar"):
-            monkeypatch.setenv("HERMES_HOME", str(tmp_path / name))
+            monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / name))
             seen.add(bc.real_profile_copy_dir("chrome", "Default"))
-        assert len(seen) == 2, "snapshot dir must be scoped to HERMES_HOME"
+        assert len(seen) == 2, "snapshot dir must be scoped to BLACKEX_HOME"

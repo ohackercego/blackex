@@ -8,24 +8,24 @@ import pytest
 
 from gateway.control_socket import GatewayControlServer
 from gateway.shutdown_watchdog import resolve_shutdown_watchdog_delay
-from hermes_cli import update_cancel_gate as gate
-from hermes_cli import update_cmd_windows as windows
-from hermes_cli import update_pause_record as record
-from hermes_cli.web_routers import update_wait
+from blackex_cli import update_cancel_gate as gate
+from blackex_cli import update_cmd_windows as windows
+from blackex_cli import update_pause_record as record
+from blackex_cli.web_routers import update_wait
 
 
 @pytest.fixture
 def action(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_ACTION_ID", "windows-pause-test")
-    return os.environ["HERMES_ACTION_ID"]
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_ACTION_ID", "windows-pause-test")
+    return os.environ["BLACKEX_ACTION_ID"]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("choice", ["cancel", "force", "finish", "idle", "unbounded"])
 async def test_only_commit_can_send_a_stop(tmp_path, action, capsys, choice, monkeypatch):
     if choice == "unbounded":
-        monkeypatch.setattr("hermes_cli.update_cmd_fleet._gateway_drain_budget", lambda: float("inf"))
+        monkeypatch.setattr("blackex_cli.update_cmd_fleet._gateway_drain_budget", lambda: float("inf"))
     pid = os.getpid()
     proc = SimpleNamespace(profile="default", path=tmp_path)
     marker = tmp_path / ".gateway-planned-stop.json"
@@ -126,12 +126,12 @@ def test_preparation_is_fleet_wide_before_even_a_legacy_marker(tmp_path, action,
         return {"pid": 33 if failure == "wrong-pid" else 22,
                 "active_agents": int(failure in ("busy", "no-targets")), "active_work": []}, True
 
-    monkeypatch.setattr("hermes_cli.update_cmd_fleet._gateway_drain_budget", lambda: 0.0)
+    monkeypatch.setattr("blackex_cli.update_cmd_fleet._gateway_drain_budget", lambda: 0.0)
     monkeypatch.setattr("gateway.control_socket.query_gateway_control_checked", exchange)
     if failure == "missing":
         monkeypatch.setattr("gateway.status.get_process_start_time", lambda pid: pid * 100)
-        monkeypatch.setattr("hermes_cli.main._venv_launcher_ancestors", lambda pids: [])
-        monkeypatch.setattr("hermes_cli.main._wait_for_windows_update_gateway_exit", lambda pids, timeout: set())
+        monkeypatch.setattr("blackex_cli.main._venv_launcher_ancestors", lambda pids: [])
+        monkeypatch.setattr("blackex_cli.main._wait_for_windows_update_gateway_exit", lambda pids, timeout: set())
         monkeypatch.setattr("gateway.status.terminate_pid", lambda *a, **k: pytest.fail("unexpected termination"))
         windows._stop_windows_gateways(list(fleet), fleet, set(), [], [])
         assert (first / ".gateway-planned-stop.json").exists()
@@ -155,8 +155,8 @@ def test_legacy_marker_only_targets_the_discovered_process(action, tmp_path, mon
     assert birth is not None
     seen = {"same": birth, "reused": birth - 1, "unverified": None}[discovery]
     fleet = {pid: SimpleNamespace(profile="default", path=tmp_path)}
-    monkeypatch.setattr("hermes_cli.main._venv_launcher_ancestors", lambda pids: [])
-    monkeypatch.setattr("hermes_cli.main._wait_for_windows_update_gateway_exit", lambda pids, timeout: set())
+    monkeypatch.setattr("blackex_cli.main._venv_launcher_ancestors", lambda pids: [])
+    monkeypatch.setattr("blackex_cli.main._wait_for_windows_update_gateway_exit", lambda pids, timeout: set())
     monkeypatch.setattr(status, "terminate_pid", lambda *a, **k: pytest.fail("unexpected termination"))
     sent = []
     windows._stop_windows_gateways([pid], fleet, set(), [], [], born={pid: seen}, on_request=sent.append)
@@ -165,11 +165,11 @@ def test_legacy_marker_only_targets_the_discovered_process(action, tmp_path, mon
 
 
 def test_cancel_is_a_clean_cli_refusal_before_a_stop(action, tmp_path, monkeypatch, capsys):
-    from hermes_cli import update_cmd
+    from blackex_cli import update_cmd
 
     assert gate.request_cancel(action)
     fleet = {11: SimpleNamespace(profile="default", path=tmp_path)}
-    monkeypatch.setattr("hermes_cli.main._pause_windows_gateways_for_update",
+    monkeypatch.setattr("blackex_cli.main._pause_windows_gateways_for_update",
                         lambda: windows._request_socket_pauses([11], fleet, set()))
     with pytest.raises(SystemExit) as exc:
         update_cmd._pause_gateways_for_update(SimpleNamespace(force=False, no_gateway_restart=False))
@@ -188,9 +188,9 @@ def test_force_during_final_busy_probe_wins_the_deadline(tmp_path, action, monke
             return {"pid": 22, "pausing": True, "force": True, "drain_timeout": 0}, True
         return {"pid": 22, "active_agents": 1, "active_work": []}, True
 
-    monkeypatch.setattr("hermes_cli.update_cmd_fleet._gateway_drain_budget", lambda: 0.0)
+    monkeypatch.setattr("blackex_cli.update_cmd_fleet._gateway_drain_budget", lambda: 0.0)
     monkeypatch.setattr("gateway.control_socket.query_gateway_control_checked", exchange)
-    monkeypatch.setenv("HERMES_RESTART_DRAIN_TIMEOUT", "inf")
+    monkeypatch.setenv("BLACKEX_RESTART_DRAIN_TIMEOUT", "inf")
     _, _, acks = windows._request_socket_pauses([22], {22: SimpleNamespace(profile="default", path=tmp_path)}, set())
     assert stops == [{"force": True}] and gate.read_gate_state() == "committed"
     # Force has no work grace, but interrupted jobs can still take the entire shutdown leash.
@@ -200,7 +200,7 @@ def test_force_during_final_busy_probe_wins_the_deadline(tmp_path, action, monke
 @pytest.mark.parametrize("late,restored,retry", [(True, True, None), (False, True, None),
                                                  (True, False, None), (True, True, 31), (True, True, 33)])
 def test_partial_socket_failure_restarts_only_exited_siblings(tmp_path, action, monkeypatch, capsys, late, restored, retry):
-    from hermes_cli import update_cmd
+    from blackex_cli import update_cmd
 
     pid = os.getpid()
     home = tmp_path / "current"
@@ -250,11 +250,11 @@ def test_partial_socket_failure_restarts_only_exited_siblings(tmp_path, action, 
         return {"pid": pid, "active_agents": 0, "active_work": []}, True
 
     monkeypatch.setattr("gateway.control_socket.query_gateway_control_checked", exchange)
-    monkeypatch.setattr("hermes_cli.main._venv_launcher_ancestors", lambda pids: [])
-    monkeypatch.setattr("hermes_cli.main._wait_for_windows_update_gateway_exit", wait)
+    monkeypatch.setattr("blackex_cli.main._venv_launcher_ancestors", lambda pids: [])
+    monkeypatch.setattr("blackex_cli.main._wait_for_windows_update_gateway_exit", wait)
     monkeypatch.setattr("gateway.status.terminate_pid", lambda *a, **k: pytest.fail("unexpected termination"))
     monkeypatch.setattr(windows, "_resume_windows_gateways_after_update", resume)
-    monkeypatch.setattr("hermes_cli.main._pause_windows_gateways_for_update",
+    monkeypatch.setattr("blackex_cli.main._pause_windows_gateways_for_update",
                         lambda: windows._stop_windows_gateways(list(fleet), fleet, set(), [], [], intended=token,
                                                                adopted=adopted))
     with pytest.raises(SystemExit) as exc:
@@ -318,12 +318,12 @@ def test_in_flight_socket_debt_survives_split_then_adoption(action):
 
 @pytest.mark.parametrize("mode", ["unmapped-replacement", "mapped-replacement"])
 def test_retry_ignores_adopted_unmapped_debt_when_probing_listeners(tmp_path, action, monkeypatch, mode):
-    from hermes_cli import main
+    from blackex_cli import main
 
     pid = os.getpid()
     home = tmp_path / "unmapped"
     home.mkdir()
-    stale = {"pid": 5000001, "argv": ["hermes", "gateway"], "home": str(home), "ct": 1, "host": False}
+    stale = {"pid": 5000001, "argv": ["blackex", "gateway"], "home": str(home), "ct": 1, "host": False}
     record.write({
         "pause_id": "prior-pause", "profiles": {}, "unmapped": [stale],
         "identities": {"5000001": "ct:0.000"}, "stop_requested": ["5000001"], "stop_sent": ["5000001"],
@@ -331,9 +331,9 @@ def test_retry_ignores_adopted_unmapped_debt_when_probing_listeners(tmp_path, ac
     profiles = {pid: SimpleNamespace(profile="extra", path=home)} if mode == "mapped-replacement" else {}
     monkeypatch.setattr(main, "_is_windows", lambda: True)
     monkeypatch.setattr(windows, "_discover_windows_gateways", lambda: (profiles, [], set(), [pid]))
-    monkeypatch.setattr("hermes_cli.update_fleet_scope.gateway_pid_home", lambda p: str(home) if p == pid else None)
-    monkeypatch.setattr("hermes_cli.gateway._capture_gateway_argv", lambda p: ["hermes", "gateway"])
-    monkeypatch.setattr("hermes_cli.gateway_restart_env.restart_argv_is_host_gateway", lambda *a, **k: False)
+    monkeypatch.setattr("blackex_cli.update_fleet_scope.gateway_pid_home", lambda p: str(home) if p == pid else None)
+    monkeypatch.setattr("blackex_cli.gateway._capture_gateway_argv", lambda p: ["blackex", "gateway"])
+    monkeypatch.setattr("blackex_cli.gateway_restart_env.restart_argv_is_host_gateway", lambda *a, **k: False)
     monkeypatch.setattr(windows, "_record_attested_cold_start_profiles", lambda *a: None)
     monkeypatch.setattr(main, "_venv_launcher_ancestors", lambda pids: [])
     monkeypatch.setattr(main, "_wait_for_windows_update_gateway_exit", lambda pids, timeout: set())
@@ -401,8 +401,8 @@ def test_infinite_ack_does_not_extend_unanswered_socket_exit_wait(tmp_path, acti
         ready.update(profiles={}, resume_needed=False)
 
     monkeypatch.setattr("gateway.control_socket.query_gateway_control_checked", exchange)
-    monkeypatch.setattr("hermes_cli.main._venv_launcher_ancestors", lambda pids: [])
-    monkeypatch.setattr("hermes_cli.main._wait_for_windows_update_gateway_exit", wait)
+    monkeypatch.setattr("blackex_cli.main._venv_launcher_ancestors", lambda pids: [])
+    monkeypatch.setattr("blackex_cli.main._wait_for_windows_update_gateway_exit", wait)
     monkeypatch.setattr("gateway.status.terminate_pid", lambda *a, **k: pytest.fail("unexpected termination"))
     monkeypatch.setattr(windows, "_resume_windows_gateways_after_update", resume)
 

@@ -1,7 +1,7 @@
 """`Services.cron`: its host side, served as the `ctx.cron` facade, and its SDK adapter.
 
 Every call binds the plugin's owning profile and its cron store, then runs the `cronjob` tool's own
-action, so prompt checks, delivery resolution and scheduler registration match `hermes cron`. A job
+action, so prompt checks, delivery resolution and scheduler registration match `blackex cron`. A job
 belongs to the plugin whose ID it stores under `OWNER`; every other job reads as unknown.
 """
 
@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING
 from .adapters import _names, _rebuilt, _sdk_error
 
 if TYPE_CHECKING:
-    from hermes_cli.plugins_context import PluginContext
-    from hermes_sdk.services import CronJob
+    from blackex_cli.plugins_context import PluginContext
+    from blackex_sdk.services import CronJob
     from .activation import Registrar
 
 JsonRecord = dict[str, object]
@@ -134,7 +134,7 @@ class HostCron:
         enabled_toolsets: Sequence[str] | None = None,
     ) -> JsonRecord:
         from cron.jobs import list_jobs
-        from hermes_sdk.services import CronAmbiguousError
+        from blackex_sdk.services import CronAmbiguousError
 
         if not isinstance(name, str) or not name or name != name.strip():
             raise ValueError(f"A job name must be non-empty with no leading or trailing whitespace, got {name!r}")
@@ -226,7 +226,7 @@ class HostCron:
 
 
 def _cron_job(row: Mapping[str, object]) -> "CronJob":
-    from hermes_sdk.services import CronJob
+    from blackex_sdk.services import CronJob
 
     skills = row.get("skills")
     return _rebuilt(CronJob, {**row, "skills": tuple(str(s) for s in skills) if isinstance(skills, (list, tuple)) else ()})
@@ -278,7 +278,7 @@ class _Cron:
         repeat: int | None = None,
         enabled_toolsets: Sequence[str] | None = None,
     ) -> "CronJob":
-        from hermes_sdk.services import CronAmbiguousError
+        from blackex_sdk.services import CronAmbiguousError
 
         self._check()
         with _sdk_error(CronAmbiguousError):

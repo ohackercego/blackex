@@ -1,4 +1,4 @@
-"""SDK CLI actions: the local argparse tree under ``hermes <name>`` and the interruptible run.
+"""SDK CLI actions: the local argparse tree under ``blackex <name>`` and the interruptible run.
 
 The parser stays in this process; a hosted handler receives only the declared values. The handler runs on a
 worker thread in either plugin host, so Ctrl-C reaches it the same way: the first press makes its
@@ -16,7 +16,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hermes_sdk.commands import CliUI
+    from blackex_sdk.commands import CliUI
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,7 @@ def _without_terminal(handler: Callable[..., CliOutcome]) -> Callable[..., CliOu
 
 
 def add_actions(parser: argparse.ArgumentParser, actions: Sequence[Mapping[str, Any]]) -> None:
-    """Build every declared ``path`` below ``hermes <name>``; the empty path is the command itself."""
+    """Build every declared ``path`` below ``blackex <name>``; the empty path is the command itself."""
     by_path = {tuple(action["path"]): action for action in actions}
     if len(by_path) != len(actions):
         raise ValueError(f"Duplicate CLI command under {parser.prog}")
@@ -108,7 +108,7 @@ def _add_field(parser: argparse.ArgumentParser, field: Mapping[str, Any]) -> str
 
 
 def run_action(namespace: argparse.Namespace) -> int:
-    """``func`` of ``hermes <name>``: run the selected handler, print its text, exit with its status."""
+    """``func`` of ``blackex <name>``: run the selected handler, print its text, exit with its status."""
     values = {
         key: tuple(value) if isinstance(value, list) else value
         for key in namespace._plugin_arguments
@@ -136,7 +136,7 @@ def _echo(text: str, style: str | None = None) -> None:
     if style is None:
         print(text, flush=True)
         return
-    from hermes_cli import cli_output
+    from blackex_cli import cli_output
 
     {"info": cli_output.print_info, "success": cli_output.print_success, "warning": cli_output.print_warning,
      "error": cli_output.print_error, "header": cli_output.print_header}[style](text)
@@ -152,7 +152,7 @@ def _interactive() -> bool:
 
 
 def _read_input(interrupted: threading.Event, raw: bool, max_bytes: int) -> str:
-    from hermes_cli.plugin_sdk.cli_input import read_input
+    from blackex_cli.plugin_sdk.cli_input import read_input
 
     try:
         return read_input(raw, max_bytes, interrupted)
@@ -161,14 +161,14 @@ def _read_input(interrupted: threading.Event, raw: bool, max_bytes: int) -> str:
 
 
 def _open_browser(url: str) -> bool:
-    from hermes_cli.plugin_sdk.cli_input import open_browser
+    from blackex_cli.plugin_sdk.cli_input import open_browser
 
     return _interactive() and open_browser(url)
 
 
 def _choose(title: str, items: list[str], selected: int, description: str = "",
             searchable: bool = False) -> int | None:
-    from hermes_cli.curses_ui import curses_radiolist, curses_single_select
+    from blackex_cli.curses_ui import curses_radiolist, curses_single_select
 
     if not (description or searchable):
         return curses_single_select(title, items, selected)
@@ -178,14 +178,14 @@ def _choose(title: str, items: list[str], selected: int, description: str = "",
 
 
 def _checklist(title: str, items: list[str], selected: list[int]) -> list[int] | None:
-    from hermes_cli.curses_ui import curses_checklist
+    from blackex_cli.curses_ui import curses_checklist
 
     answer = curses_checklist(title, items, set(selected), cancel_returns={-1})
     return None if -1 in answer else sorted(answer)
 
 
 def _ask(prompt: str, default: str, secret: bool) -> str | None:
-    from hermes_cli.cli_output import line_input, masked_secret_prompt
+    from blackex_cli.cli_output import line_input, masked_secret_prompt
 
     suffix = f" [{default}]" if default and not secret else ""
     try:
@@ -201,11 +201,11 @@ def _confirm(prompt: str, default: bool) -> bool:
 
 
 def _model(models: list[str], current: str, title: str, provider: str | None = None) -> str | None:
-    from hermes_cli.auth_model_picker import prompt_model_selection
+    from blackex_cli.auth_model_picker import prompt_model_selection
 
     if not provider:
         return prompt_model_selection(models, current_model=current, title=title)
-    from hermes_cli.models_pricing import get_pricing_for_provider
+    from blackex_cli.models_pricing import get_pricing_for_provider
 
     try:
         pricing = get_pricing_for_provider(provider)
@@ -218,7 +218,7 @@ def _model(models: list[str], current: str, title: str, provider: str | None = N
 
 def terminal_ui() -> "CliUI":
     """The pickers bound to this terminal, for host setup flows that call a plugin."""
-    from hermes_sdk.commands import CliUI
+    from blackex_sdk.commands import CliUI
 
     return CliUI(_choose, _checklist, _ask, _confirm, _model, interactive=_interactive(),
                  _read_input=partial(_read_input, threading.Event()), _open_browser=_open_browser)
@@ -227,7 +227,7 @@ def terminal_ui() -> "CliUI":
 def _run_interruptible(handler: Callable[..., CliOutcome], values: dict[str, Any],
                        more: Callable[[threading.Event], dict[str, Any]] = lambda _interrupted: {}) -> CliOutcome:
     from agent.memory_provider import spawn_context_thread
-    from hermes_cli.plugin_sdk.cli_input import restore_terminal
+    from blackex_cli.plugin_sdk.cli_input import restore_terminal
 
     interrupted = threading.Event()
     outcome: Future[CliOutcome] = Future()

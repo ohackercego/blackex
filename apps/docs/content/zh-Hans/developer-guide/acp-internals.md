@@ -6,7 +6,7 @@ description: "ACP 适配器的工作原理：生命周期、会话、事件桥�
 
 # ACP 内部机制
 
-`hermes acp` 是一个异步 JSON-RPC stdio 服务器，向编辑器展示当前 profile 的 gateway 守护进程中的会话。agent、工具和 MCP 服务器都在守护进程中运行；ACP 进程从不创建 `AIAgent`。
+`blackex acp` 是一个异步 JSON-RPC stdio 服务器，向编辑器展示当前 profile 的 gateway 守护进程中的会话。agent、工具和 MCP 服务器都在守护进程中运行；ACP 进程从不创建 `AIAgent`。
 
 关键实现文件：
 
@@ -24,10 +24,10 @@ description: "ACP 适配器的工作原理：生命周期、会话、事件桥�
 ## 启动流程
 
 ```text
-hermes acp / hermes-acp / python -m acp_adapter
+blackex acp / blackex-acp / python -m acp_adapter
   -> acp_adapter.entry.main()
   -> parse --version / --check / --setup before server startup
-  -> load ~/.hermes/.env
+  -> load ~/.blackex/.env
   -> configure stderr logging
   -> construct GatewayACPAgent
   -> acp.run_agent(agent, use_unstable_protocol=True)
@@ -65,16 +65,16 @@ stdout 保留用于 ACP JSON-RPC 传输。人类可读的日志输出至 stderr�
 
 映射关系：
 
-- `allow_once` -> Hermes `once`
-- `allow_session` -> Hermes `session`
-- `allow_always` -> Hermes `always`
-- 拒绝选项 -> Hermes `deny`
+- `allow_once` -> Blackex `once`
+- `allow_session` -> Blackex `session`
+- `allow_always` -> Blackex `always`
+- 拒绝选项 -> Blackex `deny`
 
 关闭审批卡片或编辑器断开连接不算作答复：提示在 gateway 中保持打开，其他客户端仍可答复。
 
 ### 工具渲染辅助
 
-`acp_adapter/tools.py` 将 Hermes 工具映射到 ACP 工具类型，并构建面向编辑器的内容。
+`acp_adapter/tools.py` 将 Blackex 工具映射到 ACP 工具类型，并构建面向编辑器的内容。
 
 示例：
 
@@ -109,12 +109,12 @@ prompt(..., session_id)
 
 ACP 不实现自己的认证存储。
 
-而是复用 Hermes 的运行时解析器：
+而是复用 Blackex 的运行时解析器：
 
 - `acp_adapter/auth.py`
-- `hermes_cli/runtime_provider.py`
+- `blackex_cli/runtime_provider.py`
 
-因此 ACP 通告并使用当前配置的 Hermes provider/凭据。它还始终通告一个终端 setup 认证方法（`hermes-setup`，参数 `--setup`），以便首次运行的 ACP 客户端在启动正常 ACP 会话前可以打开 Hermes 的交互式模型/provider 配置。
+因此 ACP 通告并使用当前配置的 Blackex provider/凭据。它还始终通告一个终端 setup 认证方法（`blackex-setup`，参数 `--setup`），以便首次运行的 ACP 客户端在启动正常 ACP 会话前可以打开 Blackex 的交互式模型/provider 配置。
 
 ## 工作目录绑定
 
@@ -130,6 +130,6 @@ gateway 将该 cwd 保存在会话上，使文件和终端工具相对于编辑�
 ## 相关文件
 
 - `tests/acp_adapter/` — ACP 测试套件
-- `tools/toolsets.py` — `hermes-acp` toolset 定义
-- `hermes_cli/main.py` — `hermes acp` CLI 子命令
-- `pyproject.toml` — `[acp]` 可选依赖 + `hermes-acp` 脚本
+- `tools/toolsets.py` — `blackex-acp` toolset 定义
+- `blackex_cli/main.py` — `blackex acp` CLI 子命令
+- `pyproject.toml` — `[acp]` 可选依赖 + `blackex-acp` 脚本

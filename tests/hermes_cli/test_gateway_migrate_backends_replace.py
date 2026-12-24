@@ -1,7 +1,7 @@
-"""The config rename of ``hermes gateway migrate --backends`` (``gateway_migrate_backends_host._replace``).
+"""The config rename of ``blackex gateway migrate --backends`` (``gateway_migrate_backends_host._replace``).
 
 Windows refuses a rename over a file another process holds open without delete sharing (a backend that
-``hermes update`` just restarted reads config.yaml while it starts), so there the rename is tried again for
+``blackex update`` just restarted reads config.yaml while it starts), so there the rename is tried again for
 a moment, and only while the file still holds what the migration checked it against. Elsewhere a refused
 rename raises at once. The retry is driven through ``windows=True`` (the platform as data); the default,
 which follows the host, is tested on each host.
@@ -14,7 +14,7 @@ import os
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_host as hostmod
+from blackex_cli import gateway_migrate_backends_host as hostmod
 
 _OLD = hashlib.sha256(b"old").hexdigest()  # what _staged_copy checked config.yaml against
 

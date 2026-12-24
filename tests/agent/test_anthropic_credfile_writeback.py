@@ -1,4 +1,4 @@
-"""A Hermes refresh of the borrowed Claude Code login writes back a file Claude Code still accepts.
+"""A Blackex refresh of the borrowed Claude Code login writes back a file Claude Code still accepts.
 
 The refresh POSTs to a loopback token endpoint (``_OAUTH_TOKEN_URLS`` points at it), so the real
 request/parse/commit path runs; ``CLAUDE_CONFIG_DIR`` points the credentials file into ``tmp_path``.
@@ -50,9 +50,9 @@ def claude_dir(tmp_path, monkeypatch):
 
 
 def _configure_anthropic(monkeypatch, claude_dir):
-    home = claude_dir.parent / "hermes"
+    home = claude_dir.parent / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / "config.yaml").write_text("model:\n  provider: anthropic\n  default: claude-sonnet-4-6\n")
     return home
 
@@ -563,7 +563,7 @@ def test_a_tokenless_file_record_lends_no_metadata(monkeypatch, claude_dir, keyc
 @pytest.mark.allow_macos_keychain
 def test_an_unreadable_keychain_item_never_spends_the_claude_code_token(monkeypatch, token_endpoint, claude_dir):
     """An item that exists but cannot be read may hold the token Claude Code signs in with: the borrowed login's
-    refresh must not POST, on the direct path or through the pool. Hermes's own login still refreshes."""
+    refresh must not POST, on the direct path or through the pool. Blackex's own login still refreshes."""
     _write_creds(claude_dir, {"accessToken": "A0", "refreshToken": "R0-unreadable", "expiresAt": 1})
     run = _keychain(monkeypatch, unreadable=True)
     token_endpoint["response"] = {"access_token": "A1", "refresh_token": "R1", "expires_in": 3600}
@@ -575,7 +575,7 @@ def test_an_unreadable_keychain_item_never_spends_the_claude_code_token(monkeypa
     assert _read_oauth(claude_dir)["refreshToken"] == "R0-unreadable"
     run.assert_not_called()
 
-    assert ac.refresh_anthropic_oauth_pure("hermes-own-rt")["access_token"] == "A1"  # control
+    assert ac.refresh_anthropic_oauth_pure("blackex-own-rt")["access_token"] == "A1"  # control
 
 
 @pytest.mark.allow_macos_keychain

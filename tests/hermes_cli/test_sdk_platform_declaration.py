@@ -7,15 +7,15 @@ from typing import Optional
 
 import pytest
 
-from hermes_cli.plugin_sdk.platform import _is_settings, _predicate, _with_settings
-from hermes_sdk.platform import (
+from blackex_cli.plugin_sdk.platform import _is_settings, _predicate, _with_settings
+from blackex_sdk.platform import (
     Platform,
     PlatformSettings,
     SendPolicy,
     is_silent,
     strip_silence_marker,
 )
-from hermes_sdk.testing import FakeServices, FakeSettings
+from blackex_sdk.testing import FakeServices, FakeSettings
 
 
 def _platform(**fields) -> Platform:
@@ -99,7 +99,7 @@ def test_predicates_and_factories_follow_one_call_plan():
     (lambda services, settings, extra: True, "no value for extra"),
     (lambda *, settings: True, "must come after"),
 ])
-def test_a_callback_hermes_could_never_call_is_refused(callback, message):
+def test_a_callback_blackex_could_never_call_is_refused(callback, message):
     for bind in (lambda: _with_settings(callback, 1), lambda: _predicate(callback, "s")):
         with pytest.raises(TypeError, match=message):
             bind()
@@ -141,9 +141,9 @@ def test_silence_helpers_follow_core():
 
 def test_declaring_a_platform_imports_no_core():
     code = (
-        "import sys; from hermes_sdk.platform import Platform, PlatformTraits, SendPolicy\n"
+        "import sys; from blackex_sdk.platform import Platform, PlatformTraits, SendPolicy\n"
         "Platform(name='x', label='X', available=lambda: True, create=lambda s: None, traits=PlatformTraits())\n"
-        "core = {'agent', 'gateway', 'hermes_cli', 'persistence', 'providers', 'tools'}\n"
+        "core = {'agent', 'gateway', 'blackex_cli', 'persistence', 'providers', 'tools'}\n"
         "sys.exit(str(sorted(core & {name.split('.')[0] for name in sys.modules})) if core & set(sys.modules) else 0)"
     )
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)

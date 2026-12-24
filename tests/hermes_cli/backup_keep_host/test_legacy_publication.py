@@ -18,8 +18,8 @@ from .helpers import (
 @pytest.mark.parametrize("retry", [False, True])
 @pytest.mark.parametrize("failure", ["journal", "generated", "interrupt", "archived"])
 def test_legacy_publication_waits_for_config_and_ownership(homes, monkeypatch, failure, retry):
-    from hermes_cli import backup_restore
-    from hermes_cli.backup_keep_host import policy
+    from blackex_cli import backup_restore
+    from blackex_cli.backup_keep_host import policy
 
     src, dst, tmp = homes
     profile = dst / "profiles/new"

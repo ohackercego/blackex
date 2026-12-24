@@ -1,4 +1,4 @@
-"""Stage publishing into a watching desktop-update UI (hermes_cli.update_stage).
+"""Stage publishing into a watching desktop-update UI (blackex_cli.update_stage).
 
 The desktop hand-off shim renders progress from a status JSON file. The
 regression: during an old→new checkout transition the OLD shim never exports
@@ -18,12 +18,12 @@ import time
 
 import pytest
 
-from hermes_cli import update_stage
+from blackex_cli import update_stage
 
 
 @pytest.fixture
 def status_file(tmp_path):
-    return tmp_path / "hermes-update-status.80335"
+    return tmp_path / "blackex-update-status.80335"
 
 
 @pytest.fixture(autouse=True)
@@ -52,10 +52,10 @@ def test_publishes_through_exported_env_var(status_file, monkeypatch):
 def test_marker_fallback_covers_the_old_shim(status_file, tmp_path, monkeypatch):
     """The old→new transition: no env var, but the marker names the shim pid.
 
-    The shim's status file is ${TMPDIR}/hermes-update-status.<shim pid> and
+    The shim's status file is ${TMPDIR}/blackex-update-status.<shim pid> and
     the marker's first line IS that pid (update_lock adopts, never rewrites).
     """
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / update_stage.MARKER_NAME).write_text(
         f"80335\n{int(time.time())}\n", encoding="utf-8")
     status_file.write_text('{"status":"running","message":"old"}', encoding="utf-8")
@@ -68,12 +68,12 @@ def test_marker_fallback_covers_the_old_shim(status_file, tmp_path, monkeypatch)
 
 
 def test_marker_fallback_uses_the_platform_home_without_env_var(status_file, tmp_path, monkeypatch):
-    """The shim without HERMES_HOME resolved the platform default, which is not ~/.hermes
+    """The shim without BLACKEX_HOME resolved the platform default, which is not ~/.blackex
     on every host (sudo invoker, data-dir suffix); the marker must be looked up there."""
-    import hermes_constants
+    import blackex_constants
 
-    monkeypatch.delenv("HERMES_HOME", raising=False)
-    monkeypatch.setattr(hermes_constants, "_get_platform_default_hermes_home", lambda: tmp_path / "platform")
+    monkeypatch.delenv("BLACKEX_HOME", raising=False)
+    monkeypatch.setattr(blackex_constants, "_get_platform_default_blackex_home", lambda: tmp_path / "platform")
     (tmp_path / "platform").mkdir()
     (tmp_path / "platform" / update_stage.MARKER_NAME).write_text(
         f"80335\n{int(time.time())}\n", encoding="utf-8")
@@ -87,7 +87,7 @@ def test_marker_fallback_uses_the_platform_home_without_env_var(status_file, tmp
 
 def test_no_ui_sources_is_inert(status_file, tmp_path, monkeypatch):
     """A plain CLI update has no env var and no marker: publish must no-op."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))  # no marker inside
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))  # no marker inside
     monkeypatch.setenv("TMPDIR", str(tmp_path))
 
     update_stage.publish_stage("anything")

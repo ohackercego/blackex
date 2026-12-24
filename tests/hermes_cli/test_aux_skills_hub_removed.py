@@ -6,19 +6,19 @@ Skills Hub search/install never called an LLM, so the slot was a silent no-op (#
 
 from __future__ import annotations
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 from fastapi import HTTPException
 
 
 def test_leftover_skills_hub_block_is_kept_but_never_acted_on(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     leftover = {"provider": "openrouter", "model": "some/model"}
     (home / "config.yaml").write_text(yaml.safe_dump({"auxiliary": {"skills_hub": leftover}}))
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli.config import load_config
-    from hermes_cli.web_server_config import _apply_aux_assignment_sync, _stale_aux_pins
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli.config import load_config
+    from blackex_cli.web_server_config import _apply_aux_assignment_sync, _stale_aux_pins
 
     cfg = load_config()
     assert cfg["auxiliary"]["skills_hub"]["model"] == "some/model"

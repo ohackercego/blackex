@@ -56,11 +56,11 @@ function run (argv) {
     false
   )
 
-  // Don't allow closing while Hermes is updating.
+  // Don't allow closing while Blackex is updating.
   const closeButton = win.standardWindowButton($.NSWindowCloseButton)
   closeButton.enabled = false
 
-  win.title = 'Hermes'
+  win.title = 'Blackex'
   win.center
   win.releasedWhenClosed = false
   const config = $.WKWebViewConfiguration.alloc.init

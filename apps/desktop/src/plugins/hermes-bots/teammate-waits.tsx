@@ -21,7 +21,7 @@ import {
   useComposerSession,
   useQuery,
   useValue
-} from '@hermes/plugin-sdk'
+} from '@blackex/plugin-sdk'
 
 import { avatarColor, botAppearance, BotBadge } from './avatar'
 import { $botMeta, botRosterKey, useRoster } from './data'
@@ -48,7 +48,7 @@ export interface TeammateDelivery {
   error?: null | string
 }
 
-const DISMISSED_KEY = 'hermes.plugin.hermes-bots.teammate-waits-dismissed'
+const DISMISSED_KEY = 'blackex.plugin.blackex-bots.teammate-waits-dismissed'
 
 const readDismissed = (): Record<string, true> => {
   try {
@@ -217,7 +217,7 @@ export function TeammateWaits() {
   const dismissed = useValue($dismissedDeliveries)
 
   const deliveries = useQuery({
-    queryKey: ['hermes-bots', 'teammate-waits', sender ? botRosterKey(sender) : ''],
+    queryKey: ['blackex-bots', 'teammate-waits', sender ? botRosterKey(sender) : ''],
     queryFn: () => (sender ? listDeliveries(sender) : Promise.resolve([])),
     enabled: Boolean(sender) && typeof host.requestProfile === 'function',
     refetchInterval: 5000,

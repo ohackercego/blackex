@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import sessions_cmd
-from hermes_cli.web_server_sessions import _open_session_db_at_path
+from blackex_cli import sessions_cmd
+from blackex_cli.web_server_sessions import _open_session_db_at_path
 from persistence_assembly import open_persistence, open_store_admin, profile_scope
 from tests.fixtures.storage_holder import schema_version
 from tests.fixtures.storage_seed import seed_messages, seed_session
@@ -17,7 +17,7 @@ def _volume_headroom(monkeypatch):
     """The backup/snapshot guards reserve 2% of the volume: hermetic on a nearly full dev disk."""
     from persistence.sqlite._state import repair
     monkeypatch.setattr(repair, '_REPAIR_BACKUP_FREE_FRACTION', 0.0)
-    # The holder scan sees every process on the host: a developer's running Hermes would hold a
+    # The holder scan sees every process on the host: a developer's running Blackex would hold a
     # real state.db and refuse these tmp_path repairs. Same stub as test_state_db_repair_non_destructive.
     monkeypatch.setattr(repair, '_live_writer_holds_db', lambda _path: False)
 
@@ -35,8 +35,8 @@ def _legacy_store(tmp_path, monkeypatch):
             conn.execute(f'DROP TABLE {table}')
         conn.commit()
         assert conn.execute('SELECT version FROM schema_version').fetchone()[0] == schema_version()
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
-    monkeypatch.setattr(sessions_cmd, 'get_hermes_home', lambda: tmp_path)
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
+    monkeypatch.setattr(sessions_cmd, 'get_blackex_home', lambda: tmp_path)
     return path
 
 
@@ -83,7 +83,7 @@ def test_canonical_store_is_unchanged(tmp_path, monkeypatch, with_history):
         if with_history:
             seed_session(store, 'normal', 'cli')
             seed_messages(store, 'normal', {'role': 'user', 'content': 'normal'})
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     before = path.read_bytes()
     assert sessions_cmd._cmd_repair(SimpleNamespace(check_only=False)) in (None, 0)
     assert path.read_bytes() == before
@@ -129,7 +129,7 @@ def test_repair_restores_missing_indexed_column(tmp_path, monkeypatch):
     with open_persistence(profile_scope(home=tmp_path)) as store:
         seed_session(store, 'retained', 'cli')
         seed_messages(store, 'retained', {'role': 'user', 'content': 'history survives'})
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     with closing(sqlite3.connect(path)) as conn:
         conn.execute('DROP INDEX idx_async_delegations_delivery')
         conn.execute('ALTER TABLE async_delegations DROP COLUMN completed_at')

@@ -34,13 +34,13 @@ describe('displayName inherits a real machine name for the default bot', () => {
     expect(displayName(row({ connectionLabel: 'Spark', remoteSource: true }), null)).toBe('Spark')
   })
 
-  it('leaves the untouched default as Hermes on a generic or address/host-derived label', () => {
-    expect(displayName(row({ connectionLabel: 'This device' }), null)).toBe('Hermes')
-    expect(displayName(row({ connectionLabel: '10.0.0.5:9119', remoteSource: true }), null)).toBe('Hermes')
-    expect(displayName(row({ connectionLabel: 'box.example.com' }), null)).toBe('Hermes')
-    expect(displayName(row({ connectionLabel: 'spark.tailnet-1234.ts.net' }), null)).toBe('Hermes')
-    expect(displayName(row({ connectionLabel: 'teknium@vps' }), null)).toBe('Hermes')
-    expect(displayName(row({}))).toBe('Hermes')
+  it('leaves the untouched default as Blackex on a generic or address/host-derived label', () => {
+    expect(displayName(row({ connectionLabel: 'This device' }), null)).toBe('Blackex')
+    expect(displayName(row({ connectionLabel: '10.0.0.5:9119', remoteSource: true }), null)).toBe('Blackex')
+    expect(displayName(row({ connectionLabel: 'box.example.com' }), null)).toBe('Blackex')
+    expect(displayName(row({ connectionLabel: 'spark.tailnet-1234.ts.net' }), null)).toBe('Blackex')
+    expect(displayName(row({ connectionLabel: 'teknium@vps' }), null)).toBe('Blackex')
+    expect(displayName(row({}))).toBe('Blackex')
   })
   it('never lets a machine name replace an explicit title, display name, or alias', () => {
     expect(displayName(row({ connectionLabel: 'Spark' }), { title: 'Concierge' })).toBe('Concierge')

@@ -1,4 +1,4 @@
-"""A client that stops reading (a suspended ``hermes`` CLI) must not hold its gateway socket forever.
+"""A client that stops reading (a suspended ``blackex`` CLI) must not hold its gateway socket forever.
 
 Measured live: a SIGSTOPped CLI kept ``127.0.0.1:9120`` ESTABLISHED for 17 h with ~2.6 MB unsent.
 The app's 30 s send deadline fired and asked for a close, but uvicorn's ``send`` waits for the
@@ -27,8 +27,8 @@ import time
 import pytest
 from fastapi import FastAPI, WebSocket
 
-from hermes_cli import web_server_keepalive
-from hermes_cli.web_server_lifecycle import build_listener_server
+from blackex_cli import web_server_keepalive
+from blackex_cli.web_server_lifecycle import build_listener_server
 from tests.waiting import wait_until
 from tui_gateway import server as gateway_server
 from tui_gateway import ws as ws_mod

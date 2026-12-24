@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-import hermes_time
+import blackex_time
 import tui_gateway.server as srv
 from agent.vault_backends import unlock
 
@@ -25,7 +25,7 @@ else:
 @pytest.fixture
 def unlocked_from_settings(tmp_path, monkeypatch):
     """Bitwarden unlocked through the Settings RPC, on a clock the test moves."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     bw = tmp_path / "bw"
     bw.write_text(_FAKE_BW.format(python=sys.executable), encoding="utf-8")
@@ -36,10 +36,10 @@ def unlocked_from_settings(tmp_path, monkeypatch):
     (home / "config.yaml").write_text(
         f"vault:\n  bitwarden:\n    binary_path: {bw}\n  onepassword:\n    binary_path: {op}\n", encoding="utf-8"
     )
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     unlock.lock_all_profiles()
     now = [time.monotonic() + 5000]
-    monkeypatch.setattr(hermes_time, "deadline_clock", lambda: now[0])
+    monkeypatch.setattr(blackex_time, "deadline_clock", lambda: now[0])
     answer = srv._methods["vault.unlock"](1, {"name": "bitwarden", "password": "dummy"})
     assert "error" not in answer, answer
     yield now

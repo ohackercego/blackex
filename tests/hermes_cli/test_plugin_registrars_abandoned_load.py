@@ -6,12 +6,12 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_cli.plugins import PluginContext, PluginManager, PluginManifest
+from blackex_cli.plugins import PluginContext, PluginManager, PluginManifest
 
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     return tmp_path
 
 

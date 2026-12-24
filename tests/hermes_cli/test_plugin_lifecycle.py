@@ -10,9 +10,9 @@ import pytest
 from agent.delegation_context import delegated_child_context
 from agent.subagents.results import _fire_subagent_stop_hooks
 from cron.execution_identity import current_cron_execution, enter_cron_execution, exit_cron_execution
-from hermes_cli import lifecycle, plugins
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import lifecycle, plugins
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.registry import registry
 
 
@@ -21,7 +21,7 @@ import json
 import os
 from dataclasses import asdict
 from cron.execution_identity import CronExecution
-from hermes_cli.plugin_events import PluginInventory, RegisteredPlugin, RegisteredTool, SubagentEvent
+from blackex_cli.plugin_events import PluginInventory, RegisteredPlugin, RegisteredTool, SubagentEvent
 
 
 def register(ctx):
@@ -73,7 +73,7 @@ def test_profile_inventory_and_delegation_events(tmp_path: Path, monkeypatch: py
                 assert report()["execution"] is None
             other = home.parent / "second"
             other.mkdir()
-            binding = set_hermes_home_override(other)
+            binding = set_blackex_home_override(other)
             try:
                 assert current_cron_execution() is None
                 assert registry.get_entry("run_report") is None
@@ -85,7 +85,7 @@ def test_profile_inventory_and_delegation_events(tmp_path: Path, monkeypatch: py
                 finally:
                     exit_cron_execution(foreign)
             finally:
-                reset_hermes_home_override(binding)
+                reset_blackex_home_override(binding)
             assert report()["execution"] == "run-1"
         finally:
             exit_cron_execution(token)

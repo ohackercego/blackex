@@ -1,4 +1,4 @@
-"""Tests for hermes_cli.web_server and related config utilities."""
+"""Tests for blackex_cli.web_server and related config utilities."""
 
 import asyncio
 import os
@@ -20,26 +20,26 @@ from tests.fixtures.storage_holder import drift_probe_seam, holder_type, raw_hol
 from tests.fixtures.storage_read import session_row, transcript_rows
 from tests.fixtures.storage_seed import seed_messages, seed_session
 from tests.gateway.fixtures.storage_handles import close_storage_handles, storage_handle
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli.config import (
+from blackex_cli.config import (
     reload_env,
     redact_key,
     OPTIONAL_ENV_VARS,
 )
-from hermes_cli.config_secret_refs import provider_name_key_env
+from blackex_cli.config_secret_refs import provider_name_key_env
 import gateway.status as _gw_status
-import hermes_cli.config as _cfg_mod
-import hermes_cli.web_routers.chat_ws as _rt_chat_ws
-import hermes_cli.web_server_chat as _web_server_chat
-import hermes_cli.web_server_config as _web_server_config
-import hermes_cli.web_server_dashboard as _web_server_dashboard
-import hermes_cli.web_server_files as _web_server_files
-import hermes_cli.web_server_gateway as _web_server_gateway
-import hermes_cli.web_server_lifecycle as _web_server_lifecycle
-import hermes_cli.web_server_memory as _web_server_memory
-import hermes_cli.web_server_messaging as _web_server_messaging
-import hermes_cli.web_server_sessions as _web_server_sessions
+import blackex_cli.config as _cfg_mod
+import blackex_cli.web_routers.chat_ws as _rt_chat_ws
+import blackex_cli.web_server_chat as _web_server_chat
+import blackex_cli.web_server_config as _web_server_config
+import blackex_cli.web_server_dashboard as _web_server_dashboard
+import blackex_cli.web_server_files as _web_server_files
+import blackex_cli.web_server_gateway as _web_server_gateway
+import blackex_cli.web_server_lifecycle as _web_server_lifecycle
+import blackex_cli.web_server_memory as _web_server_memory
+import blackex_cli.web_server_messaging as _web_server_messaging
+import blackex_cli.web_server_sessions as _web_server_sessions
 from datetime import UTC
 
 
@@ -59,8 +59,8 @@ _EXAMPLE_PLUGIN_FIXTURE = (
 
 
 @pytest.fixture
-def _install_example_plugin(_isolate_hermes_home):
-    """Drop the example-dashboard fixture into the per-test HERMES_HOME
+def _install_example_plugin(_isolate_blackex_home):
+    """Drop the example-dashboard fixture into the per-test BLACKEX_HOME
     user-plugins directory and force the web_server's dashboard plugin
     cache + API mount to rediscover it.
 
@@ -69,20 +69,20 @@ def _install_example_plugin(_isolate_hermes_home):
     user's sidebar. It is now a tests-only fixture: any test that needs
     ``/api/plugins/example/hello`` or ``/dashboard-plugins/example/...``
     requests this fixture so the plugin appears only for that test's
-    isolated ``HERMES_HOME``.
+    isolated ``BLACKEX_HOME``.
 
     The user-plugin source is preferred over a transient
-    ``HERMES_BUNDLED_PLUGINS`` override because the bundled dir is
+    ``BLACKEX_BUNDLED_PLUGINS`` override because the bundled dir is
     resolved per-call (other tests in the suite implicitly rely on the
-    real bundled plugins — kanban, hermes-achievements, model providers
+    real bundled plugins — kanban, blackex-achievements, model providers
     — being available, and globally swapping that root would yank them
     all). User plugins are first in the discovery search order, so
     laying down the fixture here is enough.
     """
-    from hermes_constants import get_hermes_home
-    from hermes_cli import web_server
+    from blackex_constants import get_blackex_home
+    from blackex_cli import web_server
 
-    user_plugins_dir = get_hermes_home() / "plugins"
+    user_plugins_dir = get_blackex_home() / "plugins"
     user_plugins_dir.mkdir(parents=True, exist_ok=True)
     dst = user_plugins_dir / "example-dashboard"
     if dst.exists():
@@ -94,9 +94,9 @@ def _install_example_plugin(_isolate_hermes_home):
     # An installed-but-not-enabled user plugin has its API mount skipped
     # and its assets 404'd — which is the whole point of the gate. These
     # fixtures exist to exercise the *serving* paths, so opt the example
-    # plugin in exactly as a real operator would with `hermes plugins
+    # plugin in exactly as a real operator would with `blackex plugins
     # enable example`.
-    from hermes_cli.config import load_config, save_config
+    from blackex_cli.config import load_config, save_config
     _cfg = load_config()
     _plugins_cfg = _cfg.setdefault("plugins", {})
     _enabled = _plugins_cfg.get("enabled")
@@ -111,7 +111,7 @@ def _install_example_plugin(_isolate_hermes_home):
     #   1. Identify the routes the mount call appends.
     #   2. Restore the original list on teardown — otherwise leftover
     #      ``/api/plugins/example/*`` routes leak into subsequent tests
-    #      and start serving requests against a torn-down HERMES_HOME.
+    #      and start serving requests against a torn-down BLACKEX_HOME.
     app = web_server.app
     original_routes = list(app.router.routes)
 
@@ -173,7 +173,7 @@ class TestReloadEnv:
 
 
     def test_removes_deleted_known_vars(self, tmp_path):
-        """reload_env() removes known Hermes vars not present in .env."""
+        """reload_env() removes known Blackex vars not present in .env."""
         env_file = tmp_path / ".env"
         env_file.write_text("")  # empty .env
         # Pick a known key from OPTIONAL_ENV_VARS
@@ -204,12 +204,12 @@ class TestRedactKey:
 
 
 @pytest.fixture
-def mutation_owner(monkeypatch, _isolate_hermes_home):
+def mutation_owner(monkeypatch, _isolate_blackex_home):
     from gateway.session_authority import SessionAuthority
-    from hermes_constants import get_hermes_home
-    from hermes_cli.web_server import app
+    from blackex_constants import get_blackex_home
+    from blackex_cli.web_server import app
 
-    home = get_hermes_home()
+    home = get_blackex_home()
     persistence = storage_handle(home)
     authority = SessionAuthority(SimpleNamespace(_draining=False), profile_id=str(home),
         instance_id='test-owner', epoch=persistence.runtime.begin_epoch(instance_id='test-owner'), persistence=persistence)
@@ -247,14 +247,14 @@ class TestWebServerEndpoints:
     """Test the FastAPI REST endpoints using Starlette TestClient."""
 
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home):
-        """Create a TestClient; the state DB lives under the test HERMES_HOME."""
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home):
+        """Create a TestClient; the state DB lives under the test BLACKEX_HOME."""
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -264,10 +264,10 @@ class TestWebServerEndpoints:
         """Repeated GET-only polls must not checkpoint another writer's WAL."""
         import sqlite3
 
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
         _web_server_sessions._last_auto_archive_check.clear()
-        db_path = get_hermes_home() / "state.db"
+        db_path = get_blackex_home() / "state.db"
         wal_path = Path(f"{db_path}-wal")
         writer = open_persistence(profile_scope(home=db_path.parent))
         monitor = None
@@ -343,11 +343,11 @@ class TestWebServerEndpoints:
 
 
     def test_get_sessions_leaves_auto_archive_to_owner(self):
-        from hermes_cli import web_server
-        from hermes_cli.config import load_config, save_config
-        from hermes_constants import get_hermes_home
+        from blackex_cli import web_server
+        from blackex_cli.config import load_config, save_config
+        from blackex_constants import get_blackex_home
 
-        db_path = get_hermes_home() / "state.db"
+        db_path = get_blackex_home() / "state.db"
         seed = open_persistence(profile_scope(home=db_path.parent))
         try:
             seed_session(seed, "stale", "cli")
@@ -386,14 +386,14 @@ class TestWebServerEndpoints:
             assert verify.state_meta.get("last_auto_archive")
 
     def test_get_sessions_missing_store_is_unavailable_without_creation(self):
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
-        before = set(get_hermes_home().glob("state.db*"))
+        before = set(get_blackex_home().glob("state.db*"))
         response = self.client.get("/api/sessions?limit=50&offset=0")
 
         assert response.status_code == 503
         assert "not initialized" in response.json()["detail"]
-        assert set(get_hermes_home().glob("state.db*")) == before
+        assert set(get_blackex_home().glob("state.db*")) == before
 
     def test_startup_eager_reconcile_is_read_only_on_a_healthy_store(self, monkeypatch):
         """A current-schema store gets NO writable open from the dashboard (#107688).
@@ -436,9 +436,9 @@ class TestWebServerEndpoints:
 
     def test_failed_schema_probes_never_escalate_reads(self, monkeypatch):
         from fastapi import HTTPException
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
-        db_path = get_hermes_home() / "state.db"
+        db_path = get_blackex_home() / "state.db"
         with open_persistence(profile_scope(home=db_path.parent)) as seed:
             seed_session(seed, "unfixable", "cli")
         monkeypatch.setattr(*drift_probe_seam(), lambda _conn, _home: "no such column: not_a_real_column")
@@ -481,9 +481,9 @@ class TestWebServerEndpoints:
         assert writable == []
 
     def test_get_sessions_zero_byte_store_is_not_quarantined(self):
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
-        db_path = get_hermes_home() / "state.db"
+        db_path = get_blackex_home() / "state.db"
         db_path.parent.mkdir(parents=True, exist_ok=True)
         db_path.touch()
 
@@ -512,13 +512,13 @@ class TestWebServerEndpoints:
         """?profile=<name> must resolve liveness from the profile's own home.
 
         The gateway status readers resolve process-level paths and ignore the
-        HERMES_HOME contextvar override (#56986), so /api/messaging/platforms
+        BLACKEX_HOME contextvar override (#56986), so /api/messaging/platforms
         has to pass the profile directory explicitly — otherwise it reports a
         DIFFERENT profile's gateway as this profile's, which hides a real
         outage behind a false "connected" (issue #71211).
         """
-        from hermes_cli import web_server
-        from hermes_cli import profiles as profiles_mod
+        from blackex_cli import web_server
+        from blackex_cli import profiles as profiles_mod
 
         worker_home = profiles_mod.get_profile_dir("worker")
         worker_home.mkdir(parents=True)
@@ -590,12 +590,12 @@ class FlatProvMemoryProvider(MemoryProvider):
             {"key": "mode", "label": "Mode", "choices": ["cloud", "local_external"], "default": "cloud"},
             {"key": "api_url", "label": "API URL", "default": ""},
             {"key": "api_key", "label": "API key", "secret": True, "env_var": "FLATPROV_API_KEY"},
-            {"key": "bank_id", "label": "Bank", "default": "hermes"},
+            {"key": "bank_id", "label": "Bank", "default": "blackex"},
             {"key": "recall_budget", "label": "Budget", "choices": ["low", "mid", "high"], "default": "mid"},
         ]
 
-    def save_config(self, values, hermes_home):
-        path = Path(hermes_home) / "flatprov" / "config.json"
+    def save_config(self, values, blackex_home):
+        path = Path(blackex_home) / "flatprov" / "config.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         existing = json.loads(path.read_text()) if path.exists() else {}
         existing.update(values)
@@ -619,17 +619,17 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 """
 
     def _install_flatprov(self):
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
-        plugin_dir = get_hermes_home() / "plugins" / "flatprov"
+        plugin_dir = get_blackex_home() / "plugins" / "flatprov"
         plugin_dir.mkdir(parents=True, exist_ok=True)
         (plugin_dir / "__init__.py").write_text(self._FLATPROV_INIT, encoding="utf-8")
         (plugin_dir / "config_schema.py").write_text(self._FLATPROV_SCHEMA, encoding="utf-8")
         return plugin_dir
 
     def test_declared_surface_put_writes_config_and_secret(self):
-        from hermes_constants import get_hermes_home
-        from hermes_cli.config import load_env
+        from blackex_constants import get_blackex_home
+        from blackex_cli.config import load_env
 
         self._install_flatprov()
         resp = self.client.put(
@@ -647,7 +647,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         assert resp.json() == {"ok": True}
         assert load_env()["FLATPROV_API_KEY"] == "fp-declared-key"
 
-        config_path = get_hermes_home() / "flatprov" / "config.json"
+        config_path = get_blackex_home() / "flatprov" / "config.json"
         provider_config = json.loads(config_path.read_text(encoding="utf-8"))
         assert provider_config["mode"] == "local_external"
         assert provider_config["api_url"] == "http://localhost:8888"
@@ -658,8 +658,8 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         """Dashboard dependency setup publishes through PM, never direct pip."""
         import subprocess as _subprocess
 
-        from hermes_cli import web_server
-        from hermes_cli import memory_setup
+        from blackex_cli import web_server
+        from blackex_cli import memory_setup
 
         prepared = []
         monkeypatch.setattr(
@@ -687,13 +687,13 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         data = resp.json()
         pip_rows = [row for row in data["results"] if row["kind"] == "pip"]
         assert pip_rows and pip_rows[0]["status"] == "installed"
-        assert pip_rows[0]["command"] == "hermes pm install"
+        assert pip_rows[0]["command"] == "blackex pm install"
         assert prepared == ["flatprov"]
 
 
     def test_put_memory_provider_config_writes_config_and_secret(self):
-        from hermes_constants import get_hermes_home
-        from hermes_cli.config import load_config, load_env
+        from blackex_constants import get_blackex_home
+        from blackex_cli.config import load_config, load_env
 
         self._install_flatprov()
         resp = self.client.put(
@@ -714,7 +714,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         assert load_config()["memory"]["provider"] == "flatprov"
         assert load_env()["FLATPROV_API_KEY"] == "fp-test-key"
 
-        config_path = get_hermes_home() / "flatprov" / "config.json"
+        config_path = get_blackex_home() / "flatprov" / "config.json"
         provider_config = json.loads(config_path.read_text(encoding="utf-8"))
         assert provider_config["mode"] == "local_external"
         assert provider_config["api_url"] == "http://localhost:8888"
@@ -732,7 +732,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
                     "mode": "cloud",
                     "api_url": "https://api.example.invalid",
                     "api_key": "secret-value",
-                    "bank_id": "hermes",
+                    "bank_id": "blackex",
                     "recall_budget": "mid",
                 }
             },
@@ -752,7 +752,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 
 
     def test_get_media_requires_auth(self):
-        from hermes_cli.web_server import _SESSION_HEADER_NAME
+        from blackex_cli.web_server import _SESSION_HEADER_NAME
 
         resp = self.client.get(
             "/api/media",
@@ -765,7 +765,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 
 
     def test_media_proxy_requires_auth(self):
-        from hermes_cli.web_server import _SESSION_HEADER_NAME
+        from blackex_cli.web_server import _SESSION_HEADER_NAME
 
         resp = self.client.get(
             "/api/media/proxy",
@@ -918,66 +918,66 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         assert resp.json()["session_id"] == "primary-cont"
 
 
-    def test_update_hermes_returns_docker_guidance_without_spawning(self, monkeypatch):
+    def test_update_blackex_returns_docker_guidance_without_spawning(self, monkeypatch):
 
         spawned = False
 
         def fail_spawn(*_args, **_kwargs):
             nonlocal spawned
             spawned = True
-            raise AssertionError("docker update guard should not spawn hermes update")
+            raise AssertionError("docker update guard should not spawn blackex update")
 
         # Bypass the managed-externally gate so we reach the docker install check.
         monkeypatch.setattr(_web_server_files, "_dashboard_local_update_managed_externally", lambda: False)
         # The shared admission gate (#91277 Phase 3) resolves the install
-        # method through hermes_cli.config directly.
+        # method through blackex_cli.config directly.
         monkeypatch.setattr(
-            "hermes_cli.config.detect_install_method", lambda *_a, **_k: "docker"
+            "blackex_cli.config.detect_install_method", lambda *_a, **_k: "docker"
         )
         monkeypatch.setattr(_cfg_mod, "detect_install_method", lambda _root: "docker")
-        monkeypatch.setattr(_web_server_gateway, "_spawn_hermes_action", fail_spawn)
-        _web_server_gateway._ACTION_PROCS.pop("hermes-update", None)
-        _web_server_gateway._ACTION_RESULTS.pop("hermes-update", None)
+        monkeypatch.setattr(_web_server_gateway, "_spawn_blackex_action", fail_spawn)
+        _web_server_gateway._ACTION_PROCS.pop("blackex-update", None)
+        _web_server_gateway._ACTION_RESULTS.pop("blackex-update", None)
 
-        resp = self.client.post("/api/hermes/update")
+        resp = self.client.post("/api/blackex/update")
 
         assert resp.status_code == 200
         data = resp.json()
         assert data["ok"] is False
-        assert data["name"] == "hermes-update"
+        assert data["name"] == "blackex-update"
         assert data["pid"] is None
         assert data["error"] == "docker_update_unsupported"
         assert spawned is False
 
-        status = self.client.get("/api/actions/hermes-update/status")
+        status = self.client.get("/api/actions/blackex-update/status")
         assert status.status_code == 200
         status_data = status.json()
         assert status_data["running"] is False
         assert status_data["exit_code"] == 1
         assert status_data["pid"] is None
 
-    def test_update_hermes_returns_apt_guidance_without_spawning(self, monkeypatch):
+    def test_update_blackex_returns_apt_guidance_without_spawning(self, monkeypatch):
 
         spawned = False
 
         def fail_spawn(*_args, **_kwargs):
             nonlocal spawned
             spawned = True
-            raise AssertionError("APT-managed update guard should not spawn hermes update")
+            raise AssertionError("APT-managed update guard should not spawn blackex update")
 
         monkeypatch.setattr(_web_server_files, "_dashboard_local_update_managed_externally", lambda: False)
         # The shared admission gate (#91277 Phase 3) resolves the install
-        # method through hermes_cli.config directly, so patch it there (the
+        # method through blackex_cli.config directly, so patch it there (the
         # web_server module alias only feeds the /update/check endpoint).
         monkeypatch.setattr(
-            "hermes_cli.config.detect_install_method", lambda *_a, **_k: "apt"
+            "blackex_cli.config.detect_install_method", lambda *_a, **_k: "apt"
         )
         monkeypatch.setattr(_cfg_mod, "detect_install_method", lambda _root: "apt")
-        monkeypatch.setattr(_web_server_gateway, "_spawn_hermes_action", fail_spawn)
-        _web_server_gateway._ACTION_PROCS.pop("hermes-update", None)
-        _web_server_gateway._ACTION_RESULTS.pop("hermes-update", None)
+        monkeypatch.setattr(_web_server_gateway, "_spawn_blackex_action", fail_spawn)
+        _web_server_gateway._ACTION_PROCS.pop("blackex-update", None)
+        _web_server_gateway._ACTION_RESULTS.pop("blackex-update", None)
 
-        resp = self.client.post("/api/hermes/update")
+        resp = self.client.post("/api/blackex/update")
 
         assert resp.status_code == 200
         data = resp.json()
@@ -987,15 +987,15 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         assert data["update_command"]
         assert spawned is False
 
-        check = self.client.get("/api/hermes/update/check")
+        check = self.client.get("/api/blackex/update/check")
         assert check.status_code == 200
         check_data = check.json()
         assert check_data["install_method"] == "apt"
         assert check_data["can_apply"] is False
         assert check_data["update_command"] == data["update_command"]
 
-    def test_update_hermes_spawns_with_action_id(self, monkeypatch):
-        from hermes_cli import web_server
+    def test_update_blackex_spawns_with_action_id(self, monkeypatch):
+        from blackex_cli import web_server
 
         class Proc:
             pid = 12345
@@ -1009,24 +1009,24 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         monkeypatch.setattr(_web_server_files, "_dashboard_local_update_managed_externally", lambda: False)
         monkeypatch.setattr(_cfg_mod, "detect_install_method", lambda _root: "git")
         monkeypatch.setattr(web_server.secrets, "token_hex", lambda _size: "a" * 32)
-        monkeypatch.setattr(_web_server_gateway, "_spawn_hermes_action", fake_spawn)
-        _web_server_gateway._ACTION_PROCS.pop("hermes-update", None)
-        _web_server_gateway._ACTION_RESULTS.pop("hermes-update", None)
+        monkeypatch.setattr(_web_server_gateway, "_spawn_blackex_action", fake_spawn)
+        _web_server_gateway._ACTION_PROCS.pop("blackex-update", None)
+        _web_server_gateway._ACTION_RESULTS.pop("blackex-update", None)
 
-        resp = self.client.post("/api/hermes/update")
+        resp = self.client.post("/api/blackex/update")
 
         assert resp.status_code == 200
         assert resp.json() == {
             "ok": True,
             "pid": 12345,
-            "name": "hermes-update",
+            "name": "blackex-update",
             "action_id": "a" * 32,
         }
         assert calls == [
-            (["update"], "hermes-update", {"HERMES_ACTION_ID": "a" * 32})
+            (["update"], "blackex-update", {"BLACKEX_ACTION_ID": "a" * 32})
         ]
 
-    def test_update_hermes_reuses_running_action(self, monkeypatch):
+    def test_update_blackex_reuses_running_action(self, monkeypatch):
 
         class Proc:
             pid = 24680
@@ -1038,23 +1038,23 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         monkeypatch.setattr(_cfg_mod, "detect_install_method", lambda _root: "git")
         monkeypatch.setattr(
             _web_server_gateway,
-            "_spawn_hermes_action",
+            "_spawn_blackex_action",
             lambda *_args, **_kwargs: pytest.fail("must not spawn a duplicate update"),
         )
-        _web_server_gateway._ACTION_PROCS["hermes-update"] = Proc()
-        _web_server_gateway._ACTION_IDS["hermes-update"] = "b" * 32
+        _web_server_gateway._ACTION_PROCS["blackex-update"] = Proc()
+        _web_server_gateway._ACTION_IDS["blackex-update"] = "b" * 32
 
         try:
-            resp = self.client.post("/api/hermes/update")
+            resp = self.client.post("/api/blackex/update")
         finally:
-            _web_server_gateway._ACTION_PROCS.pop("hermes-update", None)
-            _web_server_gateway._ACTION_IDS.pop("hermes-update", None)
+            _web_server_gateway._ACTION_PROCS.pop("blackex-update", None)
+            _web_server_gateway._ACTION_IDS.pop("blackex-update", None)
 
         assert resp.status_code == 200
         assert resp.json() == {
             "ok": True,
             "pid": 24680,
-            "name": "hermes-update",
+            "name": "blackex-update",
             "already_running": True,
             "action_id": "b" * 32,
         }
@@ -1062,13 +1062,13 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 
     def test_model_set_maps_unknown_vendor_to_aggregator(self, monkeypatch):
         """A bare vendor name from analytics rows (no billing_provider) is not
-        a Hermes provider — keep the user's aggregator instead of writing a
+        a Blackex provider — keep the user's aggregator instead of writing a
         provider that can never resolve credentials."""
         monkeypatch.setattr(
-            "hermes_cli.model_cost_guard.expensive_model_warning",
+            "blackex_cli.model_cost_guard.expensive_model_warning",
             lambda *_args, **_kwargs: None,
         )
-        from hermes_cli.config import load_config, save_config
+        from blackex_cli.config import load_config, save_config
         cfg = load_config()
         cfg["model"] = {"provider": "openrouter", "default": "openai/gpt-5.5"}
         save_config(cfg)
@@ -1093,10 +1093,10 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         (``provider_configured: false``: nothing carried inference at boot) must follow at once, with
         the ``setup.ready`` broadcast, or the web chat stays gated on "need setup" until a restart
         (setup.status answers from the record)."""
-        from hermes_cli import free_tier_bootstrap as fb
+        from blackex_cli import free_tier_bootstrap as fb
 
         fb.reset_for_tests()
-        monkeypatch.setattr("hermes_cli.model_cost_guard.expensive_model_warning", lambda *_a, **_k: None)
+        monkeypatch.setattr("blackex_cli.model_cost_guard.expensive_model_warning", lambda *_a, **_k: None)
         monkeypatch.setattr("agent.bedrock_adapter.has_aws_credentials", lambda *_a, **_kw: False)
         broadcasts = []
         monkeypatch.setattr(fb, "_broadcast", broadcasts.append)
@@ -1122,8 +1122,8 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 
     def test_reveal_env_var_custom_session_header_ignores_proxy_authorization(self, tmp_path):
         """A valid dashboard session header should coexist with proxy auth."""
-        from hermes_cli.config import save_env_value
-        from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.config import save_env_value
+        from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         save_env_value("TEST_REVEAL_PROXY_AUTH", "secret-value")
         resp = self.client.post(
@@ -1140,8 +1140,8 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 
     def test_reveal_env_var_legacy_authorization_header_still_works(self, tmp_path):
         """Keep old dashboard bundles working while the new header rolls out."""
-        from hermes_cli.config import save_env_value
-        from hermes_cli.web_server import _SESSION_TOKEN
+        from blackex_cli.config import save_env_value
+        from blackex_cli.web_server import _SESSION_TOKEN
 
         save_env_value("TEST_REVEAL_LEGACY_AUTH", "secret-value")
         resp = self.client.post(
@@ -1193,7 +1193,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
     def test_telegram_onboarding_apply_reports_restart_failure_after_save(
         self, monkeypatch
     ):
-        from hermes_cli.config import load_config, load_env
+        from blackex_cli.config import load_config, load_env
 
         with _web_server_messaging._telegram_onboarding_lock:
             _web_server_messaging._telegram_onboarding_pairings.clear()
@@ -1203,9 +1203,9 @@ CONFIG_SCHEMA = ProviderConfigSchema(
                 return {
                     "pairing_id": "pair-restart-fails",
                     "poll_token": "poll-secret",
-                    "suggested_username": "hermes_pair_restart_fails_bot",
-                    "deep_link": "https://t.me/newbot/HermesSetupBot/hermes_pair_restart_fails_bot",
-                    "qr_payload": "https://t.me/newbot/HermesSetupBot/hermes_pair_restart_fails_bot",
+                    "suggested_username": "blackex_pair_restart_fails_bot",
+                    "deep_link": "https://t.me/newbot/BlackexSetupBot/blackex_pair_restart_fails_bot",
+                    "qr_payload": "https://t.me/newbot/BlackexSetupBot/blackex_pair_restart_fails_bot",
                     "expires_at": "2027-05-18T00:00:00.000Z",
                 }
             assert method == "GET"
@@ -1213,7 +1213,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
             assert bearer_token == "poll-secret"
             return {
                 "status": "ready",
-                "bot_username": "hermes_pair_restart_fails_bot",
+                "bot_username": "blackex_pair_restart_fails_bot",
                 "owner_user_id": 123456789,
                 "token": "123456:SECRET",
             }
@@ -1227,7 +1227,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
             assert name == "gateway-restart"
             raise RuntimeError("supervisor unavailable")
 
-        monkeypatch.setattr(_web_server_gateway, "_spawn_hermes_action", fail_spawn_action)
+        monkeypatch.setattr(_web_server_gateway, "_spawn_blackex_action", fail_spawn_action)
 
         start = self.client.post("/api/messaging/telegram/onboarding/start", json={})
         assert start.status_code == 200
@@ -1256,7 +1256,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
     def test_unauthenticated_api_blocked(self):
         """API requests without the session token should be rejected."""
         from starlette.testclient import TestClient
-        from hermes_cli.web_server import app
+        from blackex_cli.web_server import app
         # Create a client WITHOUT the dashboard session header
         unauth_client = TestClient(app)
         resp = unauth_client.get("/api/env")
@@ -1277,7 +1277,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
     def test_parse_model_ids_handles_openai_and_bare_shapes(self):
         """Model discovery must tolerate the common /v1/models shapes and
         never raise (so a slightly non-standard local endpoint still works)."""
-        from hermes_cli.web_server_profiles import _parse_model_ids
+        from blackex_cli.web_server_profiles import _parse_model_ids
 
         class FakeResp:
             def __init__(self, payload, ok=True):
@@ -1307,9 +1307,9 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         """A custom endpoint that requires auth must persist model.api_key (where
         the runtime reads it) AND register a named custom_providers entry so the
         endpoint reappears as a ready row in the picker — matching the
-        ``hermes model`` custom flow. Regression for the desktop loop where a
+        ``blackex model`` custom flow. Regression for the desktop loop where a
         keyed custom endpoint could never be configured from the GUI."""
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
 
         resp = self.client.post(
             "/api/model/set",
@@ -1352,7 +1352,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         authenticating to the deleted host, and the credential the operator
         just removed through the dashboard survives the delete.
         """
-        from hermes_cli.config import get_env_value, load_config
+        from blackex_cli.config import get_env_value, load_config
 
         self.client.post(
             "/api/providers/custom-endpoints",
@@ -1393,7 +1393,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         PyYAML loads unquoted 2070 as int; string lookup then 404ed, so
         Desktop could list the endpoint but not assign or delete it.
         """
-        from hermes_cli.config import get_config_path, load_config
+        from blackex_cli.config import get_config_path, load_config
 
         get_config_path().write_text(
             "model:\n"
@@ -1435,7 +1435,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         """
         from urllib.parse import quote
 
-        from hermes_cli.config import get_config_path, load_config
+        from blackex_cli.config import get_config_path, load_config
 
         get_config_path().write_text(
             "model:\n"
@@ -1485,7 +1485,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
     def test_unslugged_display_name_still_resolves_to_its_slug_key(self):
         """Compatibility fallback: a caller sending the display name reaches the
         dashboard-minted slug key; an unknown id is still a 404."""
-        from hermes_cli.config import get_config_path, load_config
+        from blackex_cli.config import get_config_path, load_config
 
         get_config_path().write_text(
             "providers:\n"
@@ -1510,10 +1510,10 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         so every custom provider silently landed in the default profile and
         never appeared for the profile the user was actually configuring.
         """
-        from hermes_cli import profiles as profiles_mod
-        from hermes_constants import get_hermes_home
+        from blackex_cli import profiles as profiles_mod
+        from blackex_constants import get_blackex_home
 
-        default_home = get_hermes_home()
+        default_home = get_blackex_home()
         worker_home = profiles_mod.get_profile_dir("worker")
         worker_home.mkdir(parents=True)
         (worker_home / "config.yaml").touch()  # identity marker: bare dirs are not profiles
@@ -1553,7 +1553,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 
 
     def test_custom_endpoint_rejects_malformed_url_without_changing_saved_state(self):
-        from hermes_cli.config import get_config_path, get_env_path
+        from blackex_cli.config import get_config_path, get_env_path
 
         assert self.client.post("/api/providers/custom-endpoints", json={
             "id": "proxy", "name": "Proxy", "base_url": "https://llm.example.com/v1",
@@ -1575,7 +1575,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 
     def test_custom_endpoint_save_keeps_the_api_key_out_of_config(self):
         """The key belongs in .env behind key_env, never in config.yaml (#69449)."""
-        from hermes_cli.config import get_env_value, load_config
+        from blackex_cli.config import get_env_value, load_config
 
         self.client.post(
             "/api/providers/custom-endpoints",
@@ -1607,7 +1607,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         alias resolves to its canonical model + ``agent.reasoning_overrides`` instead of being
         saved as a literal upstream model id.
         """
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
 
         response = self.client.post(
             "/api/providers/custom-endpoints",
@@ -1652,7 +1652,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         the ``canonical_model`` / ``reasoning_effort`` a gateway advertises (#93622)."""
         import contextlib
 
-        from hermes_cli.web_routers import config_env
+        from blackex_cli.web_routers import config_env
 
         class FakeResp:
             status_code = 200
@@ -1691,7 +1691,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         POST /chat/completions — the #93622 reporter's host."""
         import contextlib
 
-        from hermes_cli.web_routers import config_env
+        from blackex_cli.web_routers import config_env
 
         class Resp:
             def __init__(self, status):
@@ -1746,9 +1746,9 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         secret by the time Save sees it. Migrating it would duplicate the
         user's secret into a second env var they never asked for.
         """
-        import hermes_yaml as yaml
+        import blackex_yaml as yaml
 
-        from hermes_cli.config import get_config_path, get_env_value
+        from blackex_cli.config import get_config_path, get_env_value
 
         monkeypatch.setenv("MY_PROXY_KEY", "sk-user-managed")
         get_config_path().write_text(
@@ -1787,7 +1787,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         and ``:8001`` onto one name, so saving the second silently overwrites
         the first's key.
         """
-        from hermes_cli.config import get_env_value
+        from blackex_cli.config import get_env_value
 
         for port, key in ((8000, "sk-first"), (8001, "sk-second")):
             self.client.post(
@@ -1828,7 +1828,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
     def test_env_rejects_its_redacted_preview(self):
         """Invariant: a GET preview (sentinel or legacy bare mask) never gains write
         authority, even after another actor rotates the secret behind it."""
-        from hermes_cli.config import load_env, save_env_value
+        from blackex_cli.config import load_env, save_env_value
 
         key = "OPENAI_API_KEY"
         real = "sk-live-secret-abcdef1234567890"
@@ -1851,7 +1851,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         """Invariant: preview rejection runs before any mutation (messaging clear+set),
         and custom-endpoint display strings (``${KEY_ENV}`` / legacy plaintext preview)
         are refused even after the entry rotated underneath them."""
-        from hermes_cli.config import load_config, load_env, save_config, save_env_value
+        from blackex_cli.config import load_config, load_env, save_config, save_env_value
 
         key = "DISCORD_BOT_TOKEN"
         real = "discord-live-secret-abcdef1234567890"
@@ -1894,7 +1894,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 
     def test_activating_an_endpoint_carries_its_credential_either_way(self):
         """Activate must work for both key_env and pre-#69449 plaintext entries."""
-        from hermes_cli.config import load_config, save_config
+        from blackex_cli.config import load_config, save_config
 
         cfg = load_config()
         cfg["providers"] = {
@@ -1931,14 +1931,14 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         providers forked a keyless entry and left the legacy row, so the next
         request 401s (#126589).
         """
-        from hermes_cli.config import load_config, save_config, save_env_value
+        from blackex_cli.config import load_config, save_config, save_env_value
 
-        save_env_value("HERMES_CUSTOM_127_0_0_1_8001_API_KEY", "secret-value")
+        save_env_value("BLACKEX_CUSTOM_127_0_0_1_8001_API_KEY", "secret-value")
         cfg = load_config()
         cfg["custom_providers"] = [{
             "name": "Qwen Local",
             "base_url": "http://127.0.0.1:8001/v1",
-            "key_env": "HERMES_CUSTOM_127_0_0_1_8001_API_KEY",
+            "key_env": "BLACKEX_CUSTOM_127_0_0_1_8001_API_KEY",
             "model": "qwen",
             "api_mode": "chat_completions",
         }]
@@ -1958,17 +1958,17 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 
         cfg = load_config()
         assert cfg.get("custom_providers") == []
-        assert cfg["providers"]["qwen-local"]["key_env"] == "HERMES_CUSTOM_127_0_0_1_8001_API_KEY"
+        assert cfg["providers"]["qwen-local"]["key_env"] == "BLACKEX_CUSTOM_127_0_0_1_8001_API_KEY"
         rows = {e["id"]: e for e in self.client.get("/api/providers/custom-endpoints").json()["endpoints"]}
         assert rows["qwen-local"]["source"] == "providers"
         assert rows["qwen-local"]["has_api_key"] is True
-        assert rows["qwen-local"]["api_key_preview"] == "${HERMES_CUSTOM_127_0_0_1_8001_API_KEY}"
+        assert rows["qwen-local"]["api_key_preview"] == "${BLACKEX_CUSTOM_127_0_0_1_8001_API_KEY}"
 
     def test_legacy_custom_providers_entries_get_a_row_and_can_be_deleted(self):
         """A post-migration ``custom_providers:`` list entry is still routed by the
         runtime (``get_compatible_custom_providers``), so Custom Endpoints must show
         it — and Delete must remove it from the legacy list, not 404 (#114471)."""
-        from hermes_cli.config import load_config, save_config
+        from blackex_cli.config import load_config, save_config
 
         cfg = load_config()
         cfg["providers"] = {
@@ -1995,7 +1995,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
     def test_activating_a_legacy_custom_providers_entry_promotes_it(self):
         """Use on a legacy row moves the entry under ``providers:`` (the v12+ shape the
         main slot names by key) instead of 404ing on a row the list just rendered."""
-        from hermes_cli.config import load_config, save_config
+        from blackex_cli.config import load_config, save_config
 
         cfg = load_config()
         cfg["custom_providers"] = [
@@ -2339,7 +2339,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         assert calls == [(500, 0, True), (500, 500, True)]
     def test_pick_silent_default_model_empty_list_returns_empty_string(self):
         """Empty model list must return \"\" so the caller degrades gracefully."""
-        from hermes_cli.models import pick_silent_default_model
+        from blackex_cli.models import pick_silent_default_model
 
         assert pick_silent_default_model([], "nous") == ""
 
@@ -2347,7 +2347,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         """Unit coverage for the frontier-tier predicate used by the cost-safe
         silent policy. Anchored on the claude- prefix so community/distill
         slugs whose lowercase form merely contains opus are rejected."""
-        from hermes_cli.models import _is_anthropic_frontier_tier
+        from blackex_cli.models import _is_anthropic_frontier_tier
 
         # Opus + Fable, dash + dot, vendor-prefixed, colon-suffixed.
         assert _is_anthropic_frontier_tier("claude-opus-4-8") is True
@@ -2389,7 +2389,7 @@ class TestBuildSchemaFromConfig:
         blank entry server-side (the clear item is client-side via
         ``clearable``).
         """
-        from hermes_cli.web_server_config import CONFIG_SCHEMA
+        from blackex_cli.web_server_config import CONFIG_SCHEMA
 
         entry = CONFIG_SCHEMA["timezone"]
         assert entry["type"] == "select"
@@ -2437,7 +2437,7 @@ class TestConfigRoundTrip:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
@@ -2447,7 +2447,7 @@ class TestConfigRoundTrip:
         round-trip. Deep-merge is required — a shallow merge would drop
         ``agent.<custom_key>`` when the frontend sends a partial ``agent``
         dict containing only schema-known sub-fields."""
-        from hermes_cli.config import read_raw_config, save_config
+        from blackex_cli.config import read_raw_config, save_config
 
         # Seed config with a key under `agent` that isn't in the schema.
         # Use a sentinel name to avoid colliding with future schema fields.
@@ -2509,7 +2509,7 @@ class TestConfigRoundTrip:
 
     def test_desktop_terminal_font_round_trip_preserves_terminal_config(self):
         """The Appearance picker persists a font without replacing sibling settings."""
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
 
         web_config = self.client.get("/api/config").json()
         terminal_before = dict(web_config.get("terminal", {}))
@@ -2537,13 +2537,13 @@ class TestNewEndpoints:
     """Tests for session detail, logs, cron, skills, tools, raw config, analytics."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, monkeypatch, _isolate_hermes_home):
+    def _setup(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -2558,8 +2558,8 @@ class TestNewEndpoints:
     def test_profiles_create_builder_mcp_auth_is_profile_scoped(
         self, monkeypatch
     ):
-        from hermes_constants import get_hermes_home
-        import hermes_cli.profiles as profiles_mod
+        from blackex_constants import get_blackex_home
+        import blackex_cli.profiles as profiles_mod
 
         monkeypatch.setattr(profiles_mod, "create_wrapper_script", lambda name: None)
 
@@ -2603,7 +2603,7 @@ class TestNewEndpoints:
         assert resp.status_code == 200
         assert resp.json()["mcp_written"] == 3
 
-        root = get_hermes_home()
+        root = get_blackex_home()
         profile_dir = root / "profiles" / "builder-auth"
         config_text = (profile_dir / "config.yaml").read_text(encoding="utf-8")
         config = yaml.safe_load(config_text)
@@ -2643,9 +2643,9 @@ class TestNewEndpoints:
     def test_the_toolset_list_and_toggle_leave_out_the_context_engine_and_discord(self):
         """The context engine follows ``context.engine`` and the Discord toolsets serve the Discord adapter's
         own sessions: none of them is a row in the list Desktop/dashboard switch from, nor toggleable."""
-        from hermes_cli.config import load_config, save_config
+        from blackex_cli.config import load_config, save_config
 
-        save_config({"context": {"engine": "lcm"}, "platform_toolsets": {"discord": ["hermes-discord"]}})
+        save_config({"context": {"engine": "lcm"}, "platform_toolsets": {"discord": ["blackex-discord"]}})
         before = load_config().get("platform_toolsets")
 
         names = {t["name"] for t in self.client.get("/api/tools/toolsets").json()}
@@ -2699,18 +2699,18 @@ class TestNewEndpoints:
         never-installed KittenTTS/Piper. The endpoint now reports the honest
         state so keyless ≠ ready.
         """
-        from hermes_cli import tools_config
-        from hermes_cli.nous_account import NousPortalAccountInfo
+        from blackex_cli import tools_config
+        from blackex_cli.nous_account import NousPortalAccountInfo
 
         # Logged out of Nous Portal → managed subscription rows need sign-in.
         monkeypatch.setattr(
-            "hermes_cli.nous_subscription.get_nous_portal_account_info",
+            "blackex_cli.nous_subscription.get_nous_portal_account_info",
             lambda *a, **k: NousPortalAccountInfo(
                 logged_in=False, source="none", fresh=False, paid_service_access=None
             ),
         )
         # No xAI credentials → the Grok OAuth-backed row needs sign-in.
-        from hermes_cli import tools_config_post_setup
+        from blackex_cli import tools_config_post_setup
 
         monkeypatch.setattr("tools.toolsets._xai_credentials_present", lambda: False)
         # Local TTS engines not installed → their rows need setup.
@@ -2744,10 +2744,10 @@ class TestNewEndpoints:
         told the user to sign in. The endpoint now reports the entitlement
         gap so the client can drive the existing Nous OAuth flow.
         """
-        from hermes_cli.nous_account import NousPortalAccountInfo
+        from blackex_cli.nous_account import NousPortalAccountInfo
 
         monkeypatch.setattr(
-            "hermes_cli.nous_subscription.get_nous_portal_account_info",
+            "blackex_cli.nous_subscription.get_nous_portal_account_info",
             lambda *a, **k: NousPortalAccountInfo(
                 logged_in=False, source="none", fresh=False, paid_service_access=None
             ),
@@ -2765,7 +2765,7 @@ class TestNewEndpoints:
         # The selection is still persisted — activation is what's gated.
         # Managed rows store the single 'nous' provider string (the runtime
         # maps it to the Browser Use cloud through the Nous Tool Gateway).
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         cfg = load_config()
         assert cfg["browser"]["cloud_provider"] == "nous"
         assert "use_gateway" not in cfg["browser"]
@@ -2798,7 +2798,7 @@ class TestNewEndpoints:
         assert body["ok"] is True
         assert body["capability"] == "search"
 
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         cfg = load_config()
         assert cfg["web"]["search_backend"] == "searxng"
         # The shared backend selected first must be preserved for extract.
@@ -2820,19 +2820,19 @@ class TestNewEndpoints:
 
     def test_terminal_ssh_probe_ready_when_configured(self, monkeypatch):
         """SSH host + user in config.yaml -> ready."""
-        from hermes_cli.config import load_config, save_config
+        from blackex_cli.config import load_config, save_config
 
         monkeypatch.setattr(shutil, "which", lambda name: None)
         config = load_config()
         config.setdefault("terminal", {})
         config["terminal"]["ssh_host"] = "devbox.example.com"
-        config["terminal"]["ssh_user"] = "hermes"
+        config["terminal"]["ssh_user"] = "blackex"
         save_config(config)
 
         body = self.client.get("/api/tools/terminal/backends").json()
         ssh = next(r for r in body["backends"] if r["name"] == "ssh")
         assert ssh["status"] == "ready"
-        assert "hermes@devbox.example.com" in ssh["detail"]
+        assert "blackex@devbox.example.com" in ssh["detail"]
 
 
     def test_analytics_usage_includes_skill_breakdown(self):
@@ -2944,18 +2944,18 @@ class TestDesktopLoopbackAuthExemption:
     """``_desktop_loopback_auth_exempt`` decides the #96490 exemption."""
 
     def test_exempt_with_desktop_env_and_session_token_on_loopback(self, monkeypatch):
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
-        monkeypatch.setenv("HERMES_DESKTOP", "1")
-        monkeypatch.setenv("HERMES_DASHBOARD_SESSION_TOKEN", "desktop-minted")
+        monkeypatch.setenv("BLACKEX_DESKTOP", "1")
+        monkeypatch.setenv("BLACKEX_DASHBOARD_SESSION_TOKEN", "desktop-minted")
         assert web_server._desktop_loopback_auth_exempt("127.0.0.1") is True
         assert web_server._desktop_loopback_auth_exempt("::1") is True
 
     def test_exempt_via_ssh_spawn_credentials_without_env_token(self, monkeypatch):
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
-        monkeypatch.setenv("HERMES_DESKTOP", "1")
-        monkeypatch.delenv("HERMES_DASHBOARD_SESSION_TOKEN", raising=False)
+        monkeypatch.setenv("BLACKEX_DESKTOP", "1")
+        monkeypatch.delenv("BLACKEX_DASHBOARD_SESSION_TOKEN", raising=False)
         assert web_server._desktop_loopback_auth_exempt(
             "127.0.0.1", ssh_session_token="tok"
         )
@@ -2964,35 +2964,35 @@ class TestDesktopLoopbackAuthExemption:
         )
 
     def test_not_exempt_without_desktop_env(self, monkeypatch):
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
-        monkeypatch.delenv("HERMES_DESKTOP", raising=False)
-        monkeypatch.setenv("HERMES_DASHBOARD_SESSION_TOKEN", "tok")
+        monkeypatch.delenv("BLACKEX_DESKTOP", raising=False)
+        monkeypatch.setenv("BLACKEX_DASHBOARD_SESSION_TOKEN", "tok")
         assert web_server._desktop_loopback_auth_exempt("127.0.0.1") is False
 
     def test_not_exempt_without_any_credential(self, monkeypatch):
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
-        # HERMES_DESKTOP=1 alone is not enough: a plain serve with the env var
+        # BLACKEX_DESKTOP=1 alone is not enough: a plain serve with the env var
         # exported must stay gated.
-        monkeypatch.setenv("HERMES_DESKTOP", "1")
-        monkeypatch.delenv("HERMES_DASHBOARD_SESSION_TOKEN", raising=False)
+        monkeypatch.setenv("BLACKEX_DESKTOP", "1")
+        monkeypatch.delenv("BLACKEX_DASHBOARD_SESSION_TOKEN", raising=False)
         assert web_server._desktop_loopback_auth_exempt("127.0.0.1") is False
 
     def test_not_exempt_on_non_loopback_bind(self, monkeypatch):
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
-        monkeypatch.setenv("HERMES_DESKTOP", "1")
-        monkeypatch.setenv("HERMES_DASHBOARD_SESSION_TOKEN", "tok")
+        monkeypatch.setenv("BLACKEX_DESKTOP", "1")
+        monkeypatch.setenv("BLACKEX_DASHBOARD_SESSION_TOKEN", "tok")
         assert web_server._desktop_loopback_auth_exempt("0.0.0.0") is False
         assert web_server._desktop_loopback_auth_exempt("192.168.1.10") is False
 
     def test_public_url_engages_gate_for_non_desktop_loopback(self, monkeypatch):
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
         # Sanity: the base behaviour is untouched — a non-Desktop loopback
         # serve with a public_url configured stays ticket-gated.
-        monkeypatch.delenv("HERMES_DESKTOP", raising=False)
+        monkeypatch.delenv("BLACKEX_DESKTOP", raising=False)
         assert web_server.should_require_dashboard_auth(
             "127.0.0.1", frozenset({"dash.example.com"})
         ) is True
@@ -3003,18 +3003,18 @@ class TestDesktopHostRendezvousIsolation:
 
     def test_desktop_backend_does_not_claim_the_host_serve_record(self, monkeypatch, tmp_path):
         """A Desktop child must not block a separately supervised public dashboard, yet a
-        terminal `hermes plugins install` on a Desktop-only box must still find it (#119644):
+        terminal `blackex plugins install` on a Desktop-only box must still find it (#119644):
         it publishes under its OWN role, which the attach ladder never reads."""
         import io
         import urllib.request
         from gateway import host_rendezvous as hr
-        from hermes_cli import web_server
-        from hermes_cli.main_dashboard import _host_backend_attachment
-        from hermes_cli.plugins_activation import notify_serve_backend
+        from blackex_cli import web_server
+        from blackex_cli.main_dashboard import _host_backend_attachment
+        from blackex_cli.plugins_activation import notify_serve_backend
 
-        monkeypatch.setenv("HERMES_GATEWAY_LOCK_DIR", str(tmp_path / "locks"))
-        monkeypatch.setenv("HERMES_DESKTOP", "1")
-        monkeypatch.setenv("HERMES_DASHBOARD_SESSION_TOKEN", "desktop-spawn-token")
+        monkeypatch.setenv("BLACKEX_GATEWAY_LOCK_DIR", str(tmp_path / "locks"))
+        monkeypatch.setenv("BLACKEX_DESKTOP", "1")
+        monkeypatch.setenv("BLACKEX_DASHBOARD_SESSION_TOKEN", "desktop-spawn-token")
         monkeypatch.setattr(web_server, "_SESSION_TOKEN", "desktop-spawn-token")
         monkeypatch.setattr(hr, "cleanup_on_exit", lambda role: None)
         dialed = []
@@ -3027,7 +3027,7 @@ class TestDesktopHostRendezvousIsolation:
                 return False
 
         def _fake_urlopen(request, timeout=None):
-            dialed.append((request.full_url, request.get_header("X-hermes-session-token")))
+            dialed.append((request.full_url, request.get_header("X-blackex-session-token")))
             return _Reply(b'{"ok": true}')
 
         monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
@@ -3037,7 +3037,7 @@ class TestDesktopHostRendezvousIsolation:
             # Not a host owner: the supervised public dashboard's attach ladder sees nobody.
             assert hr.read_record(hr.ROLE_SERVE) is None
             assert _host_backend_attachment() is None
-            # ...but a terminal `hermes plugins install` still lights up its open chats.
+            # ...but a terminal `blackex plugins install` still lights up its open chats.
             assert notify_serve_backend("demo", tmp_path) == {"ok": True}
             assert dialed == [("http://127.0.0.1:9231/api/dashboard/agent-plugins/activate",
                                "desktop-spawn-token")]
@@ -3047,12 +3047,12 @@ class TestDesktopHostRendezvousIsolation:
 
     def test_standalone_backend_still_claims_the_host_serve_record(self, monkeypatch):
         """The Desktop exclusion must not alter standalone dashboard discovery — including a
-        supervised service whose shell merely inherited HERMES_DESKTOP=1 without the token."""
+        supervised service whose shell merely inherited BLACKEX_DESKTOP=1 without the token."""
         from gateway import host_rendezvous as hr
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
-        monkeypatch.setenv("HERMES_DESKTOP", "1")
-        monkeypatch.delenv("HERMES_DASHBOARD_SESSION_TOKEN", raising=False)
+        monkeypatch.setenv("BLACKEX_DESKTOP", "1")
+        monkeypatch.delenv("BLACKEX_DASHBOARD_SESSION_TOKEN", raising=False)
         claimed = []
         published = []
         monkeypatch.setattr(
@@ -3087,7 +3087,7 @@ class TestOrphanedOwnerReclaim:
             updated_at="2026-09-24T00:00:00+00:00")
 
     def _owner_entry(self, pid=555, create_time=55.0, spawner_pid=700, spawner_create=7.0):
-        from hermes_cli import process_identity as pi
+        from blackex_cli import process_identity as pi
         from pathlib import Path as _Path
 
         return {
@@ -3105,10 +3105,10 @@ class TestOrphanedOwnerReclaim:
         """
         import types
         from gateway import host_rendezvous as hr
-        from hermes_cli import web_server
-        from hermes_cli import process_identity as pi
+        from blackex_cli import web_server
+        from blackex_cli import process_identity as pi
 
-        monkeypatch.setenv("HERMES_GATEWAY_LOCK_DIR", str(tmp_path / "locks"))
+        monkeypatch.setenv("BLACKEX_GATEWAY_LOCK_DIR", str(tmp_path / "locks"))
         monkeypatch.setattr(web_server, "is_desktop_owned_backend", lambda: False)
         claims = iter([hr.HostLockOutcome.HELD_BY_OTHER, hr.HostLockOutcome.ACQUIRED])
         claimed, published = [], []
@@ -3166,7 +3166,7 @@ class TestOrphanedOwnerReclaim:
 
     def test_unprovable_owner_is_untouched(self, monkeypatch, tmp_path):
         """Null spawner whose parent is alive: unprovable means never touch."""
-        from hermes_cli import dashboard_procs
+        from blackex_cli import dashboard_procs
 
         entry = self._owner_entry(spawner_pid=None, spawner_create=None)
         monkeypatch.setattr(dashboard_procs, "_process_ppid", lambda pid: 1234)
@@ -3188,7 +3188,7 @@ class TestModelContextLength:
 
     def test_normalize_extracts_context_length_from_dict(self):
         """normalize should surface context_length from model dict."""
-        from hermes_cli.web_server_config import _normalize_config_for_web
+        from blackex_cli.web_server_config import _normalize_config_for_web
 
         cfg = {
             "model": {
@@ -3203,7 +3203,7 @@ class TestModelContextLength:
 
     def test_normalize_bare_string_model_yields_zero(self):
         """normalize should set model_context_length=0 for bare string model."""
-        from hermes_cli.web_server_config import _normalize_config_for_web
+        from blackex_cli.web_server_config import _normalize_config_for_web
 
         result = _normalize_config_for_web({"model": "anthropic/claude-sonnet-4"})
         assert result["model"] == "anthropic/claude-sonnet-4"
@@ -3212,8 +3212,8 @@ class TestModelContextLength:
 
     def test_denormalize_writes_context_length_into_model_dict(self):
         """denormalize should write model_context_length back into model dict."""
-        from hermes_cli.web_server_config import _denormalize_config_from_web
-        from hermes_cli.config import save_config
+        from blackex_cli.web_server_config import _denormalize_config_from_web
+        from blackex_cli.config import save_config
 
         # Set up disk config with model as a dict
         save_config({
@@ -3232,8 +3232,8 @@ class TestModelContextLength:
         """The Settings autosave now sends a diff, not the full draft: editing
         only the Context Window control must not omit ``model`` and thereby
         drop the context_length edit on the floor (#89597 review)."""
-        from hermes_cli.web_server_config import _denormalize_config_from_web
-        from hermes_cli.config import save_config
+        from blackex_cli.web_server_config import _denormalize_config_from_web
+        from blackex_cli.config import save_config
 
         save_config({
             "model": {"default": "anthropic/claude-sonnet-4", "provider": "anthropic",
@@ -3254,8 +3254,8 @@ class TestModelContextLength:
         to the diff-omission bug rather than the separate, pre-existing (and
         intentional, see ``apply_main_model_assignment``) behavior where a
         real provider switch drops the context_length override."""
-        from hermes_cli.web_server_config import _denormalize_config_from_web
-        from hermes_cli.config import save_config
+        from blackex_cli.web_server_config import _denormalize_config_from_web
+        from blackex_cli.config import save_config
 
         save_config({
             "model": {"default": "anthropic/claude-sonnet-4", "context_length": 150000}
@@ -3274,9 +3274,9 @@ class TestDenormalizeProviderSwitch:
     def test_vendor_slug_switches_off_non_aggregator_provider(self):
         """ollama-local + a vendor/model slug → switch to openrouter and drop
         the stale local base_url (the issue's exact repro)."""
-        from hermes_cli.web_server_config import _denormalize_config_from_web
+        from blackex_cli.web_server_config import _denormalize_config_from_web
         from unittest.mock import patch as _patch
-        from hermes_cli.config import save_config
+        from blackex_cli.config import save_config
 
         save_config({
             "model": {
@@ -3287,7 +3287,7 @@ class TestDenormalizeProviderSwitch:
             }
         })
 
-        with _patch("hermes_cli.models_detect.provider_has_credentials", lambda p: p == "openrouter"):
+        with _patch("blackex_cli.models_detect.provider_has_credentials", lambda p: p == "openrouter"):
             result = _denormalize_config_from_web({"model": "google/gemini-2.5-flash"})
         model = result["model"]
         assert model["provider"] == "openrouter"
@@ -3300,13 +3300,13 @@ class TestDenormalizeProviderSwitch:
     def test_context_length_override_survives_provider_switch(self):
         """An explicit context-length override must persist alongside a
         provider switch."""
-        from hermes_cli.web_server_config import _denormalize_config_from_web
+        from blackex_cli.web_server_config import _denormalize_config_from_web
         from unittest.mock import patch as _patch
-        from hermes_cli.config import save_config
+        from blackex_cli.config import save_config
 
         save_config({"model": {"default": "llama3.2", "provider": "ollama-local"}})
 
-        with _patch("hermes_cli.models_detect.provider_has_credentials", lambda p: p == "openrouter"):
+        with _patch("blackex_cli.models_detect.provider_has_credentials", lambda p: p == "openrouter"):
             result = _denormalize_config_from_web({
                 "model": "google/gemini-2.5-flash",
                 "model_context_length": 128000,
@@ -3320,11 +3320,11 @@ class TestDenormalizeProviderSwitch:
         ``PUT /api/config`` — not fall back to the flat string, which the deep-merge would
         write OVER the on-disk ``model:`` dict (provider/base_url/api_mode/slots destroyed)."""
         from starlette.testclient import TestClient
-        from hermes_constants import get_hermes_home
-        from hermes_cli.model_switch import ModelSwitchResult
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_constants import get_blackex_home
+        from blackex_cli.model_switch import ModelSwitchResult
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
-        cfg_path = get_hermes_home() / "config.yaml"
+        cfg_path = get_blackex_home() / "config.yaml"
         cfg_path.write_text(
             "model:\n"
             "  default: llama3.2\n"
@@ -3336,8 +3336,8 @@ class TestDenormalizeProviderSwitch:
             "    fast: qwen3\n",
             encoding="utf-8")
         before = cfg_path.read_bytes()
-        monkeypatch.setattr("hermes_cli.models_detect.provider_has_credentials", lambda p: p == "openrouter")
-        monkeypatch.setattr("hermes_cli.model_switch.switch_model",
+        monkeypatch.setattr("blackex_cli.models_detect.provider_has_credentials", lambda p: p == "openrouter")
+        monkeypatch.setattr("blackex_cli.model_switch.switch_model",
                             lambda **_kw: ModelSwitchResult(success=False, error_message="models.dev offline"))
 
         client = TestClient(app)
@@ -3357,7 +3357,7 @@ class TestModelInfoEndpoint:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
-        from hermes_cli.web_server import app
+        from blackex_cli.web_server import app
         self.client = TestClient(app)
 
 
@@ -3412,13 +3412,13 @@ class TestStatusRemoteGateway:
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
     def test_status_falls_back_to_remote_probe(self, monkeypatch):
         """When local PID check fails and remote probe succeeds, gateway shows running."""
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         monkeypatch.setattr(_gw_status, "get_running_pid_cached", lambda: None)
         monkeypatch.setattr(_gw_status, "read_runtime_status", lambda: None)
@@ -3441,7 +3441,7 @@ class TestStatusRemoteGateway:
 
     def test_status_remote_running_null_pid(self, monkeypatch):
         """Remote gateway running but PID not in response — pid should be None."""
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         monkeypatch.setattr(_gw_status, "get_running_pid_cached", lambda: None)
         monkeypatch.setattr(_gw_status, "read_runtime_status", lambda: None)
@@ -3462,7 +3462,7 @@ class TestStatusInstallId:
     """Stable per-install identity on /api/status.
 
     Behaviour contracts: the id is minted once, persisted under the ROOT
-    Hermes home (not the profile home), survives a fresh process-cache read,
+    Blackex home (not the profile home), survives a fresh process-cache read,
     and is byte-identical for every profile served by the same install — the
     desktop uses it to collapse duplicate roster rows when one backend is
     registered under two addresses.
@@ -3475,8 +3475,8 @@ class TestStatusInstallId:
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        import hermes_cli.web_server as ws
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        import blackex_cli.web_server as ws
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         # Fresh process cache per test: the cache is process-global by design
         # (stability), so tests must not observe a previous test's id.
@@ -3485,7 +3485,7 @@ class TestStatusInstallId:
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
     def test_status_reports_persistent_install_id(self, monkeypatch):
-        from hermes_constants import get_default_hermes_root
+        from blackex_constants import get_default_blackex_root
 
         monkeypatch.setattr(_gw_status, "get_running_pid_cached", lambda: None)
         monkeypatch.setattr(_gw_status, "read_runtime_status", lambda: None)
@@ -3498,7 +3498,7 @@ class TestStatusInstallId:
         assert re.fullmatch(r"[0-9a-f]{32}", install_id)
 
         # Persisted under the ROOT home, and stable across calls.
-        id_file = get_default_hermes_root() / "install_id"
+        id_file = get_default_blackex_root() / "install_id"
         assert id_file.is_file()
         assert id_file.read_text(encoding="utf-8").strip() == install_id
 
@@ -3506,20 +3506,20 @@ class TestStatusInstallId:
         assert second.json().get("install_id") == install_id
 
     def test_all_profiles_of_one_install_share_the_id(self, monkeypatch, tmp_path):
-        """HERMES_HOME=<root> and HERMES_HOME=<root>/profiles/<name> resolve to
+        """BLACKEX_HOME=<root> and BLACKEX_HOME=<root>/profiles/<name> resolve to
         the same id file — profiles share one physical install identity."""
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
-        root = tmp_path / "hermes-root"
+        root = tmp_path / "blackex-root"
         profile_home = root / "profiles" / "research"
         profile_home.mkdir(parents=True)
 
-        monkeypatch.setenv("HERMES_HOME", str(root))
+        monkeypatch.setenv("BLACKEX_HOME", str(root))
         monkeypatch.setattr(ws, "_INSTALL_ID_CACHE", {"value": None})
         root_id = ws.get_install_id()
         assert root_id
 
-        monkeypatch.setenv("HERMES_HOME", str(profile_home))
+        monkeypatch.setenv("BLACKEX_HOME", str(profile_home))
         monkeypatch.setattr(ws, "_INSTALL_ID_CACHE", {"value": None})
         assert ws.get_install_id() == root_id
         # Exactly one id file exists — under the root, not the profile home.
@@ -3527,12 +3527,12 @@ class TestStatusInstallId:
         assert not (profile_home / "install_id").exists()
 
     def test_corrupt_id_file_is_replaced_not_propagated(self, monkeypatch, tmp_path):
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
-        root = tmp_path / "hermes-root"
+        root = tmp_path / "blackex-root"
         root.mkdir()
         (root / "install_id").write_text("not-a-valid-id\n", encoding="utf-8")
-        monkeypatch.setenv("HERMES_HOME", str(root))
+        monkeypatch.setenv("BLACKEX_HOME", str(root))
         monkeypatch.setattr(ws, "_INSTALL_ID_CACHE", {"value": None})
 
         value = ws.get_install_id()
@@ -3556,7 +3556,7 @@ class TestGatewayBusyReadout:
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
@@ -3604,7 +3604,7 @@ class TestStatusMemoryBlock:
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
@@ -3653,7 +3653,7 @@ class TestGatewayUpdatedAtContract:
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
@@ -3694,7 +3694,7 @@ class TestGatewayUpdatedAtContract:
         """Cross-container path: the remote /health/detailed body is the
         runtime source, and a numeric updated_at from an older gateway build
         must still come out as string|null."""
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         monkeypatch.setattr(_gw_status, "get_running_pid_cached", lambda: None)
         monkeypatch.setattr(_gw_status, "read_runtime_status", lambda: None)
@@ -3727,8 +3727,8 @@ class TestThemeBootstrapCSS:
     the default-teal first-paint flash for user YAML themes."""
 
     @staticmethod
-    def _write_theme(hermes_home, name="ocean"):
-        themes_dir = hermes_home / "dashboard-themes"
+    def _write_theme(blackex_home, name="ocean"):
+        themes_dir = blackex_home / "dashboard-themes"
         themes_dir.mkdir(exist_ok=True)
         (themes_dir / f"{name}.yaml").write_text(
             f"name: {name}\n"
@@ -3749,7 +3749,7 @@ class TestThemeBootstrapCSS:
     def _mount_spa_client(tmp_path, monkeypatch):
         from fastapi import FastAPI
         from starlette.testclient import TestClient
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         dist = tmp_path / "web_dist"
         (dist / "assets").mkdir(parents=True)
@@ -3763,7 +3763,7 @@ class TestThemeBootstrapCSS:
         return TestClient(spa_app)
 
     def test_serve_index_injects_bootstrap_for_user_theme(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         self._write_theme(tmp_path)
         monkeypatch.setattr(
             _cfg_mod, "load_config", lambda: {"dashboard": {"theme": "ocean"}}
@@ -3771,11 +3771,11 @@ class TestThemeBootstrapCSS:
         client = self._mount_spa_client(tmp_path, monkeypatch)
         resp = client.get("/chat")
         assert resp.status_code == 200
-        assert '<style id="hermes-theme-bootstrap">' in resp.text
+        assert '<style id="blackex-theme-bootstrap">' in resp.text
         assert "--background-base:#0a1628;" in resp.text
         # Injected inside <head>, before the closing tag.
         head = resp.text.split("</head>")[0]
-        assert "hermes-theme-bootstrap" in head
+        assert "blackex-theme-bootstrap" in head
 
 
 class TestNormaliseThemeExtensions:
@@ -3785,7 +3785,7 @@ class TestNormaliseThemeExtensions:
 
 
     def test_custom_css_passthrough_and_capped(self):
-        from hermes_cli.web_server_dashboard import _normalise_theme_definition
+        from blackex_cli.web_server_dashboard import _normalise_theme_definition
         # Small CSS passes through verbatim.
         r = _normalise_theme_definition({
             "name": "t",
@@ -3800,7 +3800,7 @@ class TestNormaliseThemeExtensions:
 
 
     def test_component_styles_per_bucket(self):
-        from hermes_cli.web_server_dashboard import _normalise_theme_definition
+        from blackex_cli.web_server_dashboard import _normalise_theme_definition
         r = _normalise_theme_definition({
             "name": "t",
             "componentStyles": {
@@ -3834,13 +3834,13 @@ class TestDeleteSessionEndpoint:
     """
 
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         self.auth_client = TestClient(app)
         self.auth_client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -3886,10 +3886,10 @@ class TestDeleteSessionEndpoint:
     def test_delete_existing_session_scrubs_row_and_disk(self, mutation_owner):
         # The canonical delete retires rows; the endpoint must also remove the secret-bearing
         # session_<id>.json snapshots and request dumps the CLI delete path removes (#60207).
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
         self._seed(["disk-scrub"])
-        sessions_dir = get_hermes_home() / "sessions"
+        sessions_dir = get_blackex_home() / "sessions"
         sessions_dir.mkdir(parents=True, exist_ok=True)
         for name, body in (
             ("session_disk-scrub.json", '{"messages": [{"content": "secret-token"}]}'),
@@ -3912,8 +3912,8 @@ class TestDeleteSessionEndpoint:
 
     def test_delete_named_profile_session_scrubs_profile_disk(self, monkeypatch):
         from gateway.session_authority import SessionAuthority
-        from hermes_cli import profiles as profiles_mod
-        from hermes_cli.web_server import app
+        from blackex_cli import profiles as profiles_mod
+        from blackex_cli.web_server import app
 
         profile_home = profiles_mod.get_profile_dir("worker")
         profile_home.mkdir(parents=True)
@@ -3952,7 +3952,7 @@ class TestDeleteSessionEndpoint:
             assert mutation_owner.persistence.coordination.try_acquire_compression_lock(
                 session_id=sid, holder="foreign-compressor")
         from starlette.testclient import TestClient
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
         client = TestClient(app, raise_server_exceptions=False)
         client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
         self.auth_client = client
@@ -3980,13 +3980,13 @@ class TestDeleteEmptySessionsEndpoint:
     """
 
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         self.client = TestClient(app)
         self.auth_client = TestClient(app)
@@ -4053,10 +4053,10 @@ class TestDeleteEmptySessionsEndpoint:
     def test_delete_removes_on_disk_files_of_deleted_sessions_only(self):
         """Deleting an empty session also removes its files in ``sessions/``.
         A kept session's files stay."""
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
         self._seed()
-        sessions_dir = get_hermes_home() / "sessions"
+        sessions_dir = get_blackex_home() / "sessions"
         sessions_dir.mkdir(parents=True, exist_ok=True)
         deleted_files = [sessions_dir / "session_empty1.json", sessions_dir / "request_dump_empty2_1.json"]
         kept_file = sessions_dir / "session_hasmsg.json"
@@ -4074,20 +4074,20 @@ class TestPluginAPIAuth:
     """Tests that plugin API routes require the session token (issue #19533)."""
 
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home, _install_example_plugin):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home, _install_example_plugin):
         """Create a TestClient without the session token header.
 
         Pulls in ``_install_example_plugin`` so ``test_plugin_route_allows_auth``
         has the ``/api/plugins/example/hello`` endpoint available — the
         example plugin is no longer a bundled plugin, so the fixture
-        installs it into the per-test ``HERMES_HOME``.
+        installs it into the per-test ``BLACKEX_HOME``.
         """
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         self.client = TestClient(app)
         self.auth_client = TestClient(app)
@@ -4098,7 +4098,7 @@ class TestPluginAPIAuth:
         """Plugin API routes should work with a valid session token.
 
         Uses ``/api/plugins/example/hello`` from the example-dashboard
-        test fixture (installed into HERMES_HOME by the class-level
+        test fixture (installed into BLACKEX_HOME by the class-level
         ``_install_example_plugin`` fixture) — a stable, side-effect-free
         GET that's only loaded for tests. With a valid token the handler
         should run (200); without one the middleware should 401 before
@@ -4131,12 +4131,12 @@ class TestPluginAPIAuth:
         """Auth must be plugin-agnostic, not kanban-specific.
 
         The middleware fix is at the gate level (no per-plugin allowlist),
-        so any plugin's API surface — kanban, hermes-achievements, future
+        so any plugin's API surface — kanban, blackex-achievements, future
         plugins — must require the session token. Hit a non-kanban plugin
         path to lock that in.
         """
-        # Real plugin path (hermes-achievements is loaded by default).
-        resp = self.client.get("/api/plugins/hermes-achievements/overview")
+        # Real plugin path (blackex-achievements is loaded by default).
+        resp = self.client.get("/api/plugins/blackex-achievements/overview")
         assert resp.status_code == 401
         # Same for an arbitrary plugin namespace that doesn't even exist —
         # the middleware should 401 before routing decides 404, so an
@@ -4157,7 +4157,7 @@ class TestDashboardPluginManifestExtensions:
         return plug_dir
 
     def test_override_and_hidden_carried_through(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         self._write_plugin(tmp_path, "skin-home", {
             "name": "skin-home",
             "label": "Skin Home",
@@ -4165,7 +4165,7 @@ class TestDashboardPluginManifestExtensions:
             "slots": ["sidebar", "header-left"],
             "entry": "dist/index.js",
         })
-        from hermes_cli import web_server
+        from blackex_cli import web_server
         # Bust the process-level cache so the test plugin is picked up.
         web_server._dashboard_plugins_cache = None
         plugins = web_server._get_dashboard_plugins(force_rescan=True)
@@ -4177,10 +4177,10 @@ class TestDashboardPluginManifestExtensions:
     def test_user_plugins_ignore_profile_home_override(self, tmp_path, monkeypatch):
         """Regression: user dashboard extensions are a dashboard-owned asset
         (like theme YAML), so they must stay visible after a context-local
-        HERMES_HOME override scopes a request to another profile."""
-        from hermes_constants import (
-            reset_hermes_home_override,
-            set_hermes_home_override,
+        BLACKEX_HOME override scopes a request to another profile."""
+        from blackex_constants import (
+            reset_blackex_home_override,
+            set_blackex_home_override,
         )
         launch_home = tmp_path / "launch"
         launch_home.mkdir()
@@ -4193,19 +4193,19 @@ class TestDashboardPluginManifestExtensions:
         other = tmp_path / "other-profile"
         other.mkdir()
 
-        monkeypatch.setenv("HERMES_HOME", str(launch_home))
-        token = set_hermes_home_override(str(other))
+        monkeypatch.setenv("BLACKEX_HOME", str(launch_home))
+        token = set_blackex_home_override(str(other))
         try:
             plugins = _web_server_dashboard._discover_dashboard_plugins()
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
         assert any(p["name"] == "skin-home" for p in plugins)
 
     def test_user_plugins_found_under_profile_scoped_process(self, tmp_path, monkeypatch):
         """Regression #87197: a profile-scoped process (``--profile <name>``
-        sets HERMES_HOME=<root>/profiles/<name>) must still discover user
-        plugins installed in the hermes root's plugins/ directory."""
-        root = tmp_path / "hermes-root"
+        sets BLACKEX_HOME=<root>/profiles/<name>) must still discover user
+        plugins installed in the blackex root's plugins/ directory."""
+        root = tmp_path / "blackex-root"
         profile_home = root / "profiles" / "presale"
         profile_home.mkdir(parents=True)
         self._write_plugin(root, "meeting-intelligence", {
@@ -4215,14 +4215,14 @@ class TestDashboardPluginManifestExtensions:
             "entry": "dist/index.js",
         })
 
-        monkeypatch.setenv("HERMES_HOME", str(profile_home))
+        monkeypatch.setenv("BLACKEX_HOME", str(profile_home))
         plugins = _web_server_dashboard._discover_dashboard_plugins()
         assert any(p["name"] == "meeting-intelligence" for p in plugins)
 
     def test_profile_local_plugin_wins_over_root_plugin(self, tmp_path, monkeypatch):
         """A same-named plugin in the profile home takes precedence over the
         root copy (seen_names dedupe, profile scanned first)."""
-        root = tmp_path / "hermes-root"
+        root = tmp_path / "blackex-root"
         profile_home = root / "profiles" / "presale"
         profile_home.mkdir(parents=True)
         self._write_plugin(profile_home, "dupe", {
@@ -4238,7 +4238,7 @@ class TestDashboardPluginManifestExtensions:
             "entry": "dist/index.js",
         })
 
-        monkeypatch.setenv("HERMES_HOME", str(profile_home))
+        monkeypatch.setenv("BLACKEX_HOME", str(profile_home))
         plugins = _web_server_dashboard._discover_dashboard_plugins()
         entries = [p for p in plugins if p["name"] == "dupe"]
         assert len(entries) == 1
@@ -4248,7 +4248,7 @@ class TestDashboardPluginManifestExtensions:
         """A denied plugin directory or manifest must not prevent valid plugins loading."""
         from pathlib import Path
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         self._write_plugin(tmp_path, "valid", {
             "name": "valid",
             "label": "Valid Plugin",
@@ -4260,7 +4260,7 @@ class TestDashboardPluginManifestExtensions:
         (denied_plugin / "dashboard").mkdir(parents=True)
         (denied_plugin / "dashboard" / "manifest.json").write_text("{}", encoding="utf-8")
 
-        from hermes_cli import web_server_dashboard
+        from blackex_cli import web_server_dashboard
         original_search_dirs = web_server_dashboard._dashboard_plugin_search_dirs
         original_scandir = web_server_dashboard.os.scandir
         original_exists = Path.exists
@@ -4292,12 +4292,12 @@ class TestDashboardPluginManifestExtensions:
 # /api/pty WebSocket — terminal bridge for the dashboard "Chat" tab.
 #
 # These tests drive the endpoint with a tiny fake command (typically ``cat``
-# or ``sh -c 'printf …'``) instead of the real ``hermes --tui`` binary.  The
+# or ``sh -c 'printf …'``) instead of the real ``blackex --tui`` binary.  The
 # endpoint resolves its argv through ``_resolve_chat_argv``, so tests
 # monkeypatch that hook.
 # ---------------------------------------------------------------------------
 
-from hermes_cli import main as _main_mod, main_tui_launch
+from blackex_cli import main as _main_mod, main_tui_launch
 
 
 skip_on_windows = pytest.mark.skipif(
@@ -4308,10 +4308,10 @@ skip_on_windows = pytest.mark.skipif(
 @skip_on_windows
 class TestPtyWebSocket:
     @pytest.fixture(autouse=True)
-    def _setup(self, monkeypatch, _isolate_hermes_home):
+    def _setup(self, monkeypatch, _isolate_blackex_home):
         from starlette.testclient import TestClient
 
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         # Avoid exec'ing the actual TUI in tests: every test below installs
         # its own fake argv via ``web_server_chat._resolve_chat_argv``.
@@ -4334,7 +4334,7 @@ class TestPtyWebSocket:
     def test_tui_python_env_is_this_process_not_the_shell(self, tmp_path):
         """A dev shell's interpreter and tree never reach the TUI's gateway child."""
 
-        command = f"hermes-review-python{Path(sys.executable).suffix}"
+        command = f"blackex-review-python{Path(sys.executable).suffix}"
         bin_dir = tmp_path / "bin"
         bin_dir.mkdir()
         executable = bin_dir / command
@@ -4342,18 +4342,18 @@ class TestPtyWebSocket:
         # the venv (tmpfs /tmp vs disk home) where hard links raise EXDEV.
         shutil.copy2(sys.executable, executable)
         env = {
-            "HERMES_CWD": str(tmp_path), "HERMES_PYTHON_SRC_ROOT": str(tmp_path),
-            "HERMES_PYTHON": str(executable),
+            "BLACKEX_CWD": str(tmp_path), "BLACKEX_PYTHON_SRC_ROOT": str(tmp_path),
+            "BLACKEX_PYTHON": str(executable),
             "PATH": str(bin_dir),
         }
 
         main_tui_launch._apply_tui_python_env(env)
 
-        assert (env["HERMES_PYTHON"], env["HERMES_PYTHON_SRC_ROOT"]) == (sys.executable, str(_main_mod.PROJECT_ROOT))
+        assert (env["BLACKEX_PYTHON"], env["BLACKEX_PYTHON_SRC_ROOT"]) == (sys.executable, str(_main_mod.PROJECT_ROOT))
 
 
     def test_unavailable_platform_closes_with_message(self, monkeypatch):
-        from hermes_cli.pty_bridge import PtyUnavailableError
+        from blackex_cli.pty_bridge import PtyUnavailableError
 
         def _raise(argv, **kwargs):
             raise PtyUnavailableError("pty missing for tests")
@@ -4387,7 +4387,7 @@ class TestPtyWebSocket:
         asserting the exact fan-out contract.
         """
         import asyncio
-        from hermes_cli import web_server as ws_mod
+        from blackex_cli import web_server as ws_mod
 
         class _FakeSub:
             def __init__(self):
@@ -4431,8 +4431,8 @@ class TestPtyWebSocket:
 
 
 def test_resolve_chat_argv_injects_gateway_ws_url(monkeypatch):
-    import hermes_cli.main_tui_launch as tui_launch
-    import hermes_cli.web_server as ws
+    import blackex_cli.main_tui_launch as tui_launch
+    import blackex_cli.web_server as ws
 
     monkeypatch.setenv("PATH", "/run/current-system/sw/bin:/usr/bin")
     monkeypatch.setattr(
@@ -4446,7 +4446,7 @@ def test_resolve_chat_argv_injects_gateway_ws_url(monkeypatch):
     _argv, _cwd, env = _web_server_chat._resolve_chat_argv()
 
     assert env is not None
-    gateway_url = env.get("HERMES_TUI_GATEWAY_URL", "")
+    gateway_url = env.get("BLACKEX_TUI_GATEWAY_URL", "")
     assert gateway_url.startswith("ws://127.0.0.1:9119/api/ws?")
     assert "token=" in gateway_url
 
@@ -4465,7 +4465,7 @@ class TestDashboardPluginStaticAssetAllowlist:
     """
 
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home, _install_example_plugin):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home, _install_example_plugin):
         """Create a TestClient and install the example-dashboard fixture.
 
         The static-asset allowlist tests need a plugin to point at —
@@ -4473,14 +4473,14 @@ class TestDashboardPluginStaticAssetAllowlist:
         is served while ``plugin_api.py`` and ``__pycache__/*.pyc``
         from the same directory are not. Since the example plugin is
         no longer bundled, ``_install_example_plugin`` lays it down in
-        the per-test ``HERMES_HOME`` user-plugins dir.
+        the per-test ``BLACKEX_HOME`` user-plugins dir.
         """
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app
+        from blackex_cli.web_server import app
 
         self.client = TestClient(app)
 
@@ -4536,13 +4536,13 @@ class TestValidateProviderCredential:
     """Live-probe credential validation (/api/providers/validate)."""
 
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -4717,17 +4717,17 @@ class TestDesktopCronTicker:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
-        from hermes_cli.web_server import app
+        from blackex_cli.web_server import app
 
         return TestClient(app)
 
-    def test_ticker_runs_when_desktop(self, monkeypatch, _isolate_hermes_home):
+    def test_ticker_runs_when_desktop(self, monkeypatch, _isolate_blackex_home):
         import cron.scheduler as sched
 
         called = threading.Event()
         monkeypatch.setattr(sched, "tick", lambda *a, **k: called.set())
-        monkeypatch.setenv("HERMES_DESKTOP", "1")
-        monkeypatch.setenv("HERMES_DASHBOARD_SESSION_TOKEN", "desktop-spawn-token")
+        monkeypatch.setenv("BLACKEX_DESKTOP", "1")
+        monkeypatch.setenv("BLACKEX_DASHBOARD_SESSION_TOKEN", "desktop-spawn-token")
 
         with self._client():
             assert called.wait(3.0), "expected cron tick under a Desktop-owned backend"
@@ -4743,7 +4743,7 @@ class TestServeIndexMissingIndex:
     def _client_with_dist(tmp_path, monkeypatch, *, write_index: bool):
         from fastapi import FastAPI
         from starlette.testclient import TestClient
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         dist = tmp_path / "web_dist"
         (dist / "assets").mkdir(parents=True)
@@ -4752,7 +4752,7 @@ class TestServeIndexMissingIndex:
                 "<html><head></head><body>SPA</body></html>", encoding="utf-8"
             )
         monkeypatch.setattr(ws, "WEB_DIST", dist)
-        monkeypatch.delenv("HERMES_SERVE_HEADLESS", raising=False)
+        monkeypatch.delenv("BLACKEX_SERVE_HEADLESS", raising=False)
         spa_app = FastAPI()
         _web_server_dashboard.mount_spa(spa_app)
         return TestClient(spa_app), dist
@@ -4774,7 +4774,7 @@ class TestServeIndexMissingIndex:
 
 
 class TestHeadlessServeRoot:
-    """Headless `hermes serve` answers every path, `/` included, with the 404 JSON and never its
+    """Headless `blackex serve` answers every path, `/` included, with the 404 JSON and never its
     session token: whoever spawned it provisioned the token, and any process that can reach the
     port could read a page carrying it."""
 
@@ -4782,9 +4782,9 @@ class TestHeadlessServeRoot:
     def _headless_client(monkeypatch, *, gated: bool):
         from fastapi import FastAPI
         from starlette.testclient import TestClient
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
-        monkeypatch.setenv("HERMES_SERVE_HEADLESS", "1")
+        monkeypatch.setenv("BLACKEX_SERVE_HEADLESS", "1")
         spa_app = FastAPI()
         spa_app.state.auth_required = gated
         _web_server_dashboard.mount_spa(spa_app)
@@ -4821,7 +4821,7 @@ class TestHashedAssetCacheHeaders:
     def _client(tmp_path, monkeypatch):
         from fastapi import FastAPI
         from starlette.testclient import TestClient
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         dist = tmp_path / "web_dist"
         (dist / "assets").mkdir(parents=True)
@@ -4837,7 +4837,7 @@ class TestHashedAssetCacheHeaders:
             encoding="utf-8",
         )
         monkeypatch.setattr(ws, "WEB_DIST", dist)
-        monkeypatch.delenv("HERMES_SERVE_HEADLESS", raising=False)
+        monkeypatch.delenv("BLACKEX_SERVE_HEADLESS", raising=False)
         spa_app = FastAPI()
         _web_server_dashboard.mount_spa(spa_app)
         return TestClient(spa_app)
@@ -4860,12 +4860,12 @@ class TestHashedAssetCacheHeaders:
         # handling) must survive the header change.
         prefixed = client.get(
             "/assets/index-abc123.css",
-            headers={"X-Forwarded-Prefix": "/hermes"},
+            headers={"X-Forwarded-Prefix": "/blackex"},
         )
         assert prefixed.status_code == 200
         assert prefixed.headers["cache-control"] == self._IMMUTABLE
-        assert "url(/hermes/ds-assets/bg.png)" in prefixed.text
-        assert "url(/hermes/fonts-terminal/x.woff2)" in prefixed.text
+        assert "url(/blackex/ds-assets/bg.png)" in prefixed.text
+        assert "url(/blackex/fonts-terminal/x.woff2)" in prefixed.text
 
     def test_index_html_stays_no_store(self, tmp_path, monkeypatch):
         client = self._client(tmp_path, monkeypatch)
@@ -4889,13 +4889,13 @@ class TestDashboardComponentHealth:
     """Component-health rollup: error middleware, /api/status components, self-test."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, monkeypatch, _isolate_hermes_home):
+    def _setup(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         # Fresh state holder per test so counters don't leak across tests.
         monkeypatch.setattr(ws, "DASHBOARD_HEALTH", ws.DashboardHealth())
@@ -4952,13 +4952,13 @@ class TestSessionPatchUnread:
     read/unread, and GET /api/sessions surfaces the derived flag."""
 
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home, mutation_owner):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home, mutation_owner):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         self.owner = mutation_owner
         self.client = TestClient(app)
@@ -5025,7 +5025,7 @@ class TestSessionPatchUnread:
 def test_mount_spa_dynamic_web_dist_recheck(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from hermes_cli import web_server
+    from blackex_cli import web_server
 
     app = FastAPI()
     dist = tmp_path / "web_dist"
@@ -5054,14 +5054,14 @@ class TestSubmittedCustomEndpointSurvivesAssignment:
     replace what the user typed and had persisted."""
 
     def test_submitted_custom_endpoint_wins_over_an_env_endpoint(self, monkeypatch):
-        from hermes_cli.model_assignment import apply_main_model_assignment
+        from blackex_cli.model_assignment import apply_main_model_assignment
 
         monkeypatch.setenv("CUSTOM_BASE_URL", "http://127.0.0.1:9999/v1")
         monkeypatch.setattr(
-            "hermes_cli.models_validate.validate_requested_model",
+            "blackex_cli.models_validate.validate_requested_model",
             lambda *a, **k: {"accepted": True, "persist": True, "recognized": True, "message": None})
-        monkeypatch.setattr("hermes_cli.model_switch.get_model_info", lambda *a, **k: None)
-        monkeypatch.setattr("hermes_cli.model_switch.get_model_capabilities", lambda *a, **k: None)
+        monkeypatch.setattr("blackex_cli.model_switch.get_model_info", lambda *a, **k: None)
+        monkeypatch.setattr("blackex_cli.model_switch.get_model_capabilities", lambda *a, **k: None)
 
         cfg = {"model": {"provider": "openrouter", "default": "m"}}
         result = _web_server_config._validated_main_model_selection(

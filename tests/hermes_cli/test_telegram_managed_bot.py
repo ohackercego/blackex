@@ -1,18 +1,18 @@
-"""Tests for hermes_cli.telegram_managed_bot — QR codes, deep links, pairing."""
+"""Tests for blackex_cli.telegram_managed_bot — QR codes, deep links, pairing."""
 
 from __future__ import annotations
 
 from pathlib import PureWindowsPath
 from unittest.mock import MagicMock, patch
 
-from hermes_cli.telegram_managed_bot import (
+from blackex_cli.telegram_managed_bot import (
     TELEGRAM_ONBOARDING_URL_ENV,
     TelegramPairing,
     create_pairing,
     poll_for_setup_result,
     print_qr_code,
 )
-from hermes_cli import setup_platforms
+from blackex_cli import setup_platforms
 
 
 VALID_TOKEN = "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef"
@@ -29,7 +29,7 @@ class TestQRCode:
 
     def test_print_qr_code_tip_targets_active_interpreter(self, capsys):
         # Regression for #111695: a bare `pip install` targets the wrong
-        # environment when Hermes runs in an isolated venv (which has no pip
+        # environment when Blackex runs in an isolated venv (which has no pip
         # module at all). The fallback tip must route through PM instead.
         from pm import install_hint
 
@@ -47,28 +47,28 @@ class TestCreatePairing:
         mock_resp.json.return_value = {
             "pairing_id": "abcdefghijklmnop",
             "poll_token": "secret-token",
-            "suggested_username": "hermes_abcdefghijklmnop_bot",
-            "deep_link": "https://t.me/newbot/HermesSetupBot/hermes_abcdefghijklmnop_bot?name=Hermes+Agent",
-            "qr_payload": "https://t.me/newbot/HermesSetupBot/hermes_abcdefghijklmnop_bot?name=Hermes+Agent",
+            "suggested_username": "blackex_abcdefghijklmnop_bot",
+            "deep_link": "https://t.me/newbot/BlackexSetupBot/blackex_abcdefghijklmnop_bot?name=Blackex+Agent",
+            "qr_payload": "https://t.me/newbot/BlackexSetupBot/blackex_abcdefghijklmnop_bot?name=Blackex+Agent",
             "expires_at": "2026-05-18T00:00:00.000Z",
         }
 
         with patch(
-            "hermes_cli.telegram_managed_bot.httpx.post", return_value=mock_resp
+            "blackex_cli.telegram_managed_bot.httpx.post", return_value=mock_resp
         ) as post:
-            pairing = create_pairing("https://api.example.com", bot_name="Hermes Agent")
+            pairing = create_pairing("https://api.example.com", bot_name="Blackex Agent")
 
         assert pairing == TelegramPairing(
             pairing_id="abcdefghijklmnop",
             poll_token="secret-token",
-            suggested_username="hermes_abcdefghijklmnop_bot",
-            deep_link="https://t.me/newbot/HermesSetupBot/hermes_abcdefghijklmnop_bot?name=Hermes+Agent",
-            qr_payload="https://t.me/newbot/HermesSetupBot/hermes_abcdefghijklmnop_bot?name=Hermes+Agent",
+            suggested_username="blackex_abcdefghijklmnop_bot",
+            deep_link="https://t.me/newbot/BlackexSetupBot/blackex_abcdefghijklmnop_bot?name=Blackex+Agent",
+            qr_payload="https://t.me/newbot/BlackexSetupBot/blackex_abcdefghijklmnop_bot?name=Blackex+Agent",
             expires_at="2026-05-18T00:00:00.000Z",
         )
         post.assert_called_once_with(
             "https://api.example.com/v1/telegram/pairings",
-            json={"bot_name": "Hermes Agent"},
+            json={"bot_name": "Blackex Agent"},
             timeout=10.0,
         )
 
@@ -76,7 +76,7 @@ class TestCreatePairing:
         mock_resp = MagicMock()
         mock_resp.status_code = 500
         with patch(
-            "hermes_cli.telegram_managed_bot.httpx.post", return_value=mock_resp
+            "blackex_cli.telegram_managed_bot.httpx.post", return_value=mock_resp
         ):
             assert create_pairing("https://api.example.com") is None
 
@@ -86,7 +86,7 @@ class TestCreatePairing:
         mock_resp = MagicMock()
         mock_resp.status_code = 500
         with patch(
-            "hermes_cli.telegram_managed_bot.httpx.post", return_value=mock_resp
+            "blackex_cli.telegram_managed_bot.httpx.post", return_value=mock_resp
         ) as post:
             create_pairing()
         assert post.call_args.args[0] == "https://worker.example/v1/telegram/pairings"
@@ -97,25 +97,25 @@ class TestPollForToken:
         return TelegramPairing(
             pairing_id="abcdefghijklmnop",
             poll_token="secret-token",
-            suggested_username="hermes_abcdefghijklmnop_bot",
-            deep_link="https://t.me/newbot/HermesSetupBot/hermes_abcdefghijklmnop_bot",
-            qr_payload="https://t.me/newbot/HermesSetupBot/hermes_abcdefghijklmnop_bot",
+            suggested_username="blackex_abcdefghijklmnop_bot",
+            deep_link="https://t.me/newbot/BlackexSetupBot/blackex_abcdefghijklmnop_bot",
+            qr_payload="https://t.me/newbot/BlackexSetupBot/blackex_abcdefghijklmnop_bot",
         )
 
     def test_immediate_success(self):
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.json.return_value = {
-            "bot_username": "hermes_abcdefghijklmnop_bot",
+            "bot_username": "blackex_abcdefghijklmnop_bot",
             "owner_user_id": 42,
             "status": "ready",
             "token": VALID_TOKEN,
         }
 
         with patch(
-            "hermes_cli.telegram_managed_bot.httpx.get", return_value=mock_resp
+            "blackex_cli.telegram_managed_bot.httpx.get", return_value=mock_resp
         ) as get:
-            with patch("hermes_cli.telegram_managed_bot.time.sleep"):
+            with patch("blackex_cli.telegram_managed_bot.time.sleep"):
                 result = poll_for_setup_result(
                     "https://api.example.com", self.pairing(), timeout=5
                 )
@@ -150,8 +150,8 @@ class TestPollForToken:
                 return not_ready
             return ready
 
-        with patch("hermes_cli.telegram_managed_bot.httpx.get", side_effect=fake_get):
-            with patch("hermes_cli.telegram_managed_bot.time.sleep"):
+        with patch("blackex_cli.telegram_managed_bot.httpx.get", side_effect=fake_get):
+            with patch("blackex_cli.telegram_managed_bot.time.sleep"):
                 result = poll_for_setup_result(
                     "https://api.example.com", self.pairing(), timeout=30
                 )
@@ -160,19 +160,19 @@ class TestPollForToken:
 
 class TestSetupTelegramAuto:
     def test_setup_result_passes_profile_name_for_profile_home(self, monkeypatch, tmp_path):
-        from hermes_cli import setup
+        from blackex_cli import setup
 
         seen = {}
-        profile_home = tmp_path / ".hermes" / "profiles" / "oracle"
+        profile_home = tmp_path / ".blackex" / "profiles" / "oracle"
         profile_home.mkdir(parents=True)
 
-        monkeypatch.setattr(setup, "get_hermes_home", lambda: profile_home)
+        monkeypatch.setattr(setup, "get_blackex_home", lambda: profile_home)
 
         def fake_auto_setup_telegram_bot_result(*, profile_name=None):
             seen["profile_name"] = profile_name
 
         monkeypatch.setattr(
-            "hermes_cli.telegram_managed_bot.auto_setup_telegram_bot_result",
+            "blackex_cli.telegram_managed_bot.auto_setup_telegram_bot_result",
             fake_auto_setup_telegram_bot_result,
         )
 
@@ -180,11 +180,11 @@ class TestSetupTelegramAuto:
         assert seen["profile_name"] == "oracle"
 
     def test_profile_name_from_home_path_handles_windows_separators(self):
-        from hermes_cli.setup_platforms import _profile_name_from_hermes_home
+        from blackex_cli.setup_platforms import _profile_name_from_blackex_home
 
         assert (
-            _profile_name_from_hermes_home(
-                PureWindowsPath(r"C:\Users\test\AppData\Local\hermes\profiles\oracle")
+            _profile_name_from_blackex_home(
+                PureWindowsPath(r"C:\Users\test\AppData\Local\blackex\profiles\oracle")
             )
             == "oracle"
         )

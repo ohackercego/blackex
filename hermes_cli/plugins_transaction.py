@@ -9,7 +9,7 @@ import shutil
 
 def recover_plugin_publication(project: Path, row: dict, journal: Path) -> None:
     """Recover a shipped caller's row through the stdlib boot-journal owner."""
-    from hermes_cli.runtime_state import _recover_plugin_publication
+    from blackex_cli.runtime_state import _recover_plugin_publication
 
     _recover_plugin_publication(project, row, journal)
 
@@ -27,7 +27,7 @@ def publish_plugin(staged: Path, target: Path, old_metadata: dict, new_metadata:
     from pm.store import tree_digest
 
     if require_consent and not assume_consent:
-        from hermes_cli import plugins_cmd
+        from blackex_cli import plugins_cmd
         from pm.workspace import staged_plugin_active
 
         if staged_plugin_active(staged, target):
@@ -37,7 +37,7 @@ def publish_plugin(staged: Path, target: Path, old_metadata: dict, new_metadata:
                 outcome = ("Reinstall declined: {}. The installed plugin and active environment are unchanged."
                            if target.exists() else "Install declined: {}. Nothing was installed.")
                 # The refusal carries its closed class (plugins_cmd_install._ConsentRefusal).
-                from hermes_cli.observability.shared_metrics_fields import tagged_failure_class
+                from blackex_cli.observability.shared_metrics_fields import tagged_failure_class
 
                 raise plugins_cmd.PluginOperationError(
                     outcome.format(reason), failure_class=tagged_failure_class(reason) or "other")
@@ -52,10 +52,10 @@ def publish_plugin(staged: Path, target: Path, old_metadata: dict, new_metadata:
 def consent_turning_on(target: Path, staged: Path, manifest: dict, *, interactive: bool) -> None:
     """An update that turns the inactive installed plugin *target* on (*staged* declares
     ``kind: model-provider``, which loads without a ``plugins.enabled`` entry) asks first in a terminal,
-    like ``hermes plugins enable``; with nobody to ask it is refused. A *staged* declaring Python
+    like ``blackex plugins enable``; with nobody to ask it is refused. A *staged* declaring Python
     requirements gets this answer from the dependency question instead, which covers every requirement
     of a plugin turning on."""
-    from hermes_cli import plugins_cmd as pc
+    from blackex_cli import plugins_cmd as pc
     from pm.plugin_declarations import needs_workspace_member, read_python_declaration
     from pm.workspace import staged_plugin_active
 
@@ -72,7 +72,7 @@ def consent_turning_on(target: Path, staged: Path, manifest: dict, *, interactiv
     if not (interactive and pc._is_tty()):
         raise pc.PluginOperationError(
             f"The new version of '{name}' declares kind: model-provider, which turns the plugin on; "
-            f"run `hermes plugins update {target.name}` in a terminal to review it.")
+            f"run `blackex plugins update {target.name}` in a terminal to review it.")
     pc._console().print(f"\n[bold]{name}[/bold] is not enabled. Its new version declares kind: model-provider, "
                         "so it would load without an entry in plugins.enabled.")
     if not pc._ask_yes("  Update it and turn it on? [y/N]: "):
@@ -101,8 +101,8 @@ def _refresh_declared_dependencies(
     when its package.json/lock moved (custom pulls copy a stale node_modules; catalog re-pins
     clone without one).
     """
-    from hermes_cli import plugins_cmd as pc
-    from hermes_cli.runtime_state import _bytes
+    from blackex_cli import plugins_cmd as pc
+    from blackex_cli.runtime_state import _bytes
     from pm.plugin_declarations import needs_workspace_member, read_python_declaration, unsatisfied_requirements
     from pm.workspace import install_node_sidecar, staged_plugin_active
 
@@ -115,7 +115,7 @@ def _refresh_declared_dependencies(
                 f"Node dependencies could not be refreshed: {reason}. "
                 "The installed plugin and active environment are unchanged.")
     if not staged_plugin_active(staged, target):
-        return  # a disabled plugin's deps are admitted (and consented) by `hermes plugins enable`
+        return  # a disabled plugin's deps are admitted (and consented) by `blackex plugins enable`
     before, after = read_python_declaration(target), read_python_declaration(staged)
     after_needs = needs_workspace_member(after)
     if not after_needs:
@@ -136,7 +136,7 @@ def _refresh_declared_dependencies(
     if not interactive:
         raise pc.PluginOperationError(
             f"The update declares new Python dependencies ({', '.join(added) or 'in its pyproject.toml'}); "
-            f"run `hermes plugins update {target.name}` in a terminal to review them.",
+            f"run `blackex plugins update {target.name}` in a terminal to review them.",
             failure_class="deps_declined")
     consented, reason = pc._consent_python_deps(manifest.get("name", target.name), added, pc._console())
     if not consented:
@@ -171,9 +171,9 @@ def update_plugin(
     findings a catalog re-pin's scan let through, for the caller's ``warnings``."""
     import tempfile
 
-    from hermes_cli import plugins_cmd as pc
-    from hermes_cli.plugins_cmd_catalog import RepinConsentRequired, refuse_if_installed_removed
-    from hermes_cli.plugins_cmd_git import _refuse_foreign_checkout
+    from blackex_cli import plugins_cmd as pc
+    from blackex_cli.plugins_cmd_catalog import RepinConsentRequired, refuse_if_installed_removed
+    from blackex_cli.plugins_cmd_git import _refuse_foreign_checkout
     from pm.store import tree_digest
 
     target = target.resolve()
@@ -186,8 +186,8 @@ def update_plugin(
         raise pc.PluginOperationError(f"Plugin '{target.name}' has no owned Git checkout; reinstall from its source.")
     feed_revision = None
     if catalog_entry is None:
-        from hermes_cli.plugins_provenance import Provenance, ProvenanceClass
-        from hermes_cli.plugins_updates import check_local_provenance, default_fetch, parse_feed_yml
+        from blackex_cli.plugins_provenance import Provenance, ProvenanceClass
+        from blackex_cli.plugins_updates import check_local_provenance, default_fetch, parse_feed_yml
 
         checked = check_local_provenance(Provenance(target.name, ProvenanceClass.GIT, target, record))
         if checked.needs_fixing:
@@ -199,8 +199,8 @@ def update_plugin(
                 feed_revision = proposed.lower()
             elif proposed not in (source, source.split("#", 1)[0]):
                 raise pc.PluginOperationError("Update feed must select a commit or the recorded Git source.")
-            if feed.get("min_hermes"):
-                pc._check_manifest_version({"requires_hermes": feed["min_hermes"]}, target.name)
+            if feed.get("min_blackex"):
+                pc._check_manifest_version({"requires_blackex": feed["min_blackex"]}, target.name)
     refuse_if_installed_removed(target.name, target)
     before = tree_digest(target)
     with tempfile.TemporaryDirectory(prefix=".update-", dir=target.parent) as directory:
@@ -225,7 +225,7 @@ def update_plugin(
                 )
                 record.pop("catalog_name", None)
                 record.pop("catalog_tier", None)
-                from hermes_cli.plugins_cmd_catalog import write_catalog_sidecar_record
+                from blackex_cli.plugins_cmd_catalog import write_catalog_sidecar_record
                 write_catalog_sidecar_record(staged, catalog_record, revision)
             else:
                 # Copy Git metadata and local changes. Autostash only ever touches the copy.

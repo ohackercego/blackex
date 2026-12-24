@@ -6,13 +6,13 @@ from agent import anthropic_credentials as ac
 
 
 def _enable_claude_code(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text("model:\n  provider: anthropic\n", encoding="utf-8")
     for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr("agent.credential_sources.adopt_claude_code_login_enabled", lambda: True)
     monkeypatch.setattr("agent.credential_pool.seeding.adopt_claude_code_login_enabled", lambda: True)
-    monkeypatch.setattr(ac, "read_hermes_oauth_credentials", lambda: None)
+    monkeypatch.setattr(ac, "read_blackex_oauth_credentials", lambda: None)
 
 
 def test_claude_code_owner_matches_identical_token_pair_with_one_sided_metadata():
@@ -130,7 +130,7 @@ def test_peer_pool_retries_replacement_after_transient_keychain_read_failure(mon
 def test_fallback_provider_auth_failure_not_rewritten_as_claude_code_refusal():
     """F2: when agent.provider switched to a fallback, a turn auth failure omitting result['provider'] keeps its failure_reason."""
     from gateway.run_turn_runner import _apply_claude_code_refusal_if_applicable
-    from hermes_cli.auth_constants import CLAUDE_CODE_REFRESH_BLOCKED
+    from blackex_cli.auth_constants import CLAUDE_CODE_REFRESH_BLOCKED
 
     class _FallbackAgent:
         provider = "openrouter"

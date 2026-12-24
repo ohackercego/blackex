@@ -25,7 +25,7 @@ _GIT_USR_BIN = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git"
 
 
 def _system32_account() -> tuple[str, str]:
-    from hermes_cli.gateway_windows import _schtasks_encoding
+    from blackex_cli.gateway_windows import _schtasks_encoding
     whoami = Path(os.environ["SystemRoot"]) / "System32" / "whoami.exe"
     out = subprocess.run([str(whoami), "/USER", "/FO", "CSV", "/NH"], stdin=subprocess.DEVNULL,
                          capture_output=True, timeout=10, check=True).stdout
@@ -35,8 +35,8 @@ def _system32_account() -> tuple[str, str]:
 
 @pytest.mark.parametrize("shadow", ["cwd", "path"])
 def test_task_discovery_verifies_the_owner_when_git_whoami_shadows_system32(shadow, tmp_path, monkeypatch):
-    from hermes_cli import gateway_runtime_service as service
-    from hermes_cli.gateway_windows import _build_gateway_vbs_script, _build_scheduled_task_xml
+    from blackex_cli import gateway_runtime_service as service
+    from blackex_cli.gateway_windows import _build_gateway_vbs_script, _build_scheduled_task_xml
 
     gnu = _GIT_USR_BIN / "whoami.exe"
     assert gnu.is_file(), f"runner has no Git for Windows GNU whoami at {gnu}"
@@ -46,11 +46,11 @@ def test_task_discovery_verifies_the_owner_when_git_whoami_shadows_system32(shad
 
     home = tmp_path / "profile"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     script = home / "gateway.vbs"
     script.write_text(_build_gateway_vbs_script(sys.executable, str(home), str(home), ""), encoding="utf-8", newline="")
     _account, sid = _system32_account()
-    name = "Hermes_Gateway" + ("_" + suffix if (suffix := service.service_suffix(home)) else "")
+    name = "Blackex_Gateway" + ("_" + suffix if (suffix := service.service_suffix(home)) else "")
     xml = _build_scheduled_task_xml(name, script, sid)
     row = f'"\\{name}","N/A","Ready"'
     peer = tmp_path / "schtasks_peer.py"

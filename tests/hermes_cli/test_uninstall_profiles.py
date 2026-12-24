@@ -7,23 +7,23 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import gui_uninstall, uninstall
+from blackex_cli import gui_uninstall, uninstall
 
 
 @pytest.fixture
 def profile_install(tmp_path, monkeypatch):
     """An isolated default home with two named profiles; no removal may escape ``tmp_path``."""
     user_home = tmp_path / "user"
-    hermes_home = user_home / ".hermes"
+    blackex_home = user_home / ".blackex"
     project_root = tmp_path / "checkout"
     (project_root / ".git").mkdir(parents=True)
-    (hermes_home / "sessions").mkdir(parents=True)
-    (hermes_home / "config.yaml").write_text("model: {}\n", encoding="utf-8")
-    (hermes_home / "sessions" / "default.json").write_text("default", encoding="utf-8")
+    (blackex_home / "sessions").mkdir(parents=True)
+    (blackex_home / "config.yaml").write_text("model: {}\n", encoding="utf-8")
+    (blackex_home / "sessions" / "default.json").write_text("default", encoding="utf-8")
 
     profiles = []
     for name in ("work", "personal"):
-        profile_home = hermes_home / "profiles" / name
+        profile_home = blackex_home / "profiles" / name
         witness = profile_home / "nested" / "keep.txt"
         witness.parent.mkdir(parents=True)
         witness.write_text(f"{name} data", encoding="utf-8")
@@ -33,14 +33,14 @@ def profile_install(tmp_path, monkeypatch):
         profiles.append(SimpleNamespace(name=name, path=profile_home, alias_path=alias, gateway_running=False))
 
     monkeypatch.setattr(Path, "home", lambda: user_home)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.setattr(uninstall, "get_project_root", lambda: project_root)
     monkeypatch.setattr(uninstall, "_discover_named_profiles", lambda: profiles)
     monkeypatch.setattr(uninstall, "uninstall_gateway_service", lambda: True)
     for name in (
         "remove_path_from_shell_configs", "remove_wrapper_script", "remove_node_symlinks",
         "remove_legacy_runtime_trees", "remove_desktop_app_leftovers", "remove_dashboard_launchd_jobs",
-        "_macos_cache_leftover_dirs", "remove_path_from_windows_registry", "remove_hermes_env_vars_windows",
+        "_macos_cache_leftover_dirs", "remove_path_from_windows_registry", "remove_blackex_env_vars_windows",
         "remove_windows_bin_launchers", "remove_portable_tooling_windows",
     ):
         monkeypatch.setattr(uninstall, name, lambda *args, **kwargs: [])
@@ -48,7 +48,7 @@ def profile_install(tmp_path, monkeypatch):
     monkeypatch.setattr(gui_uninstall, "desktop_userdata_dir", lambda: tmp_path / "desktop-userdata")
     service_calls = []
     monkeypatch.setattr(uninstall.subprocess, "run", lambda command, **kwargs: service_calls.append(command))
-    return SimpleNamespace(home=hermes_home, project=project_root, profiles=profiles, service_calls=service_calls)
+    return SimpleNamespace(home=blackex_home, project=project_root, profiles=profiles, service_calls=service_calls)
 
 
 @pytest.mark.parametrize("noninteractive", [False, True], ids=["explicit-decline", "yes-full"])
@@ -115,7 +115,7 @@ def test_full_uninstall_keeping_profiles_removes_a_stale_gateway_socket(profile_
 
 @pytest.mark.platforms("windows")
 def test_rmtree_step_removes_read_only_git_objects(tmp_path):
-    """install.ps1 puts the git checkout, whose objects are read-only, inside HERMES_HOME."""
+    """install.ps1 puts the git checkout, whose objects are read-only, inside BLACKEX_HOME."""
     target = tmp_path / "home"
     obj = target / ".git" / "objects" / "pack"
     obj.parent.mkdir(parents=True)

@@ -1,6 +1,6 @@
 """Custom-provider resolution: ``providers:`` / ``custom_providers:`` lookup, identity recovery,
 custom credential pools, and the named-custom runtime builder. Extracted from
-:mod:`hermes_cli.runtime_provider`; origin-internal collaborators
+:mod:`blackex_cli.runtime_provider`; origin-internal collaborators
 (``load_config``, ``_get_model_config``, ``load_pool``, ``has_usable_secret``, …) are looked up on
 the origin module AT CALL TIME via :func:`_rp` so ``monkeypatch.setattr(runtime_provider, name, …)``
 keeps working for moved bodies."""
@@ -11,20 +11,20 @@ import logging
 import os
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from hermes_cli.providers import custom_provider_aliases, custom_provider_slug, normalize_provider
+from blackex_cli.providers import custom_provider_aliases, custom_provider_slug, normalize_provider
 from agent.custom_entry_pool import (bare_custom_key_owner, bare_custom_withheld, custom_entry_for_endpoint,
                                      entry_declares_credential, entry_scoped_pool)
 from agent.secret_scope import get_secret_str
 from utils import base_url_hostname
 
-logger = logging.getLogger("hermes_cli.runtime_provider")
+logger = logging.getLogger("blackex_cli.runtime_provider")
 
 _LLAMACPP_ALIASES = ("llamacpp", "llama.cpp", "llama-cpp")
 
 
 def _rp():
-    """Origin module, late-bound so test patches on ``hermes_cli.runtime_provider.*`` apply."""
-    import hermes_cli.runtime_provider as origin
+    """Origin module, late-bound so test patches on ``blackex_cli.runtime_provider.*`` apply."""
+    import blackex_cli.runtime_provider as origin
     return origin
 
 
@@ -38,7 +38,7 @@ def _normalize_base_url_for_match(value) -> str:
 
 def _route_key(value) -> str:
     """An endpoint compared for identity: scheme and host fold case, the path does not."""
-    from hermes_cli.route_identity import normalize_route_base_url
+    from blackex_cli.route_identity import normalize_route_base_url
     return normalize_route_base_url(_clean(value))
 
 
@@ -114,7 +114,7 @@ def main_endpoint_probe_selection(model_cfg: Any, base_url: str) -> Optional[str
         return None
     if _clean(model_cfg.get("provider")).lower() == "azure-foundry" and _clean(model_cfg.get("auth_mode")).lower() == "entra_id":
         return ""
-    from hermes_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli.config_backend import ConfigBackendUnavailable
     try:
         return _main_endpoint_probe_key(_rp(), model_cfg, base_url)
     except ConfigBackendUnavailable:  # a SystemExit on purpose; an optional probe goes keyless instead
@@ -264,7 +264,7 @@ def builtin_name_user_entry(name: str, providers: Any) -> Optional[str]:
     """Config key of the enabled ``providers:`` entry a bare built-in ``name`` routes to, else None.
     The one predicate the switch, the dashboard save and doctor read, so validation and the next
     turn agree: the entry wins when it declares its own base_url (#151775)."""
-    from hermes_cli.config import is_provider_enabled
+    from blackex_cli.config import is_provider_enabled
     wanted = _normalize_custom_provider_name(str(name or ""))
     if not wanted or wanted == "auto" or not isinstance(providers, dict) or not _shadowed_by_builtin(wanted):
         return None
@@ -284,7 +284,7 @@ def _match_new_style_provider(
     requested_norm: str, providers: dict[str, Any], *, resolve_credentials: bool = True,
 ) -> Optional[tuple[dict[str, Any], Any]]:
     """Scan ``providers:`` (new-style, keyed) for ``requested_norm``; ``(entry, config key)``."""
-    from hermes_cli.config import is_provider_enabled
+    from blackex_cli.config import is_provider_enabled
     rp = _rp()
     for ep_name, entry in providers.items():
         # ``providers.<name>.enabled: false`` entries stay in config but are invisible here.
@@ -355,7 +355,7 @@ def _get_named_custom_provider(
 
 def unique_custom_pick(config: dict, slug: str, url: str | None, model: str) -> bool:
     """A picker label is not an identity. Require one config path, even before display grouping."""
-    from hermes_cli.config_providers import _normalize_custom_provider_entry, is_provider_enabled
+    from blackex_cli.config_providers import _normalize_custom_provider_entry, is_provider_enabled
 
     found = _select_named_custom_provider(slug, config=config, resolve_credentials=False)
     if not found or not url or _route_key(found[0]["base_url"]) != _route_key(url):
@@ -424,7 +424,7 @@ def _select_named_custom_provider(
     if isinstance(config.get("custom_providers"), dict):
         logger.warning("custom_providers in config.yaml is a dict, not a list. "
                        "Each entry must be prefixed with '-' in YAML. "
-                       "Run 'hermes doctor' for details.")
+                       "Run 'blackex doctor' for details.")
         return None
     custom_providers = rp.get_compatible_custom_providers(config)
     found = _match_legacy_custom_provider(requested_norm, custom_providers) if custom_providers else None
@@ -434,7 +434,7 @@ def _select_named_custom_provider(
 def _compatible_entry_path(config: dict[str, Any], entry: dict[str, Any]) -> Optional[tuple]:
     """Where a ``get_compatible_custom_providers`` entry lives in *config*. The view keeps the first
     of identical legacy entries, so the first raw entry normalizing to it is its source."""
-    from hermes_cli.config_providers import _normalize_custom_provider_entry
+    from blackex_cli.config_providers import _normalize_custom_provider_entry
     providers = config.get("providers")
     key = entry.get("provider_key")
     if key and isinstance(providers, dict):
@@ -480,7 +480,7 @@ def _matching_custom_identities(matches: Callable[[dict[str, Any]], bool],
 
     Separate from :func:`_find_custom_identity` because some signals (a model id) can select more
     than one entry, and the caller has to know that rather than take the first."""
-    from hermes_cli.config import is_provider_enabled
+    from blackex_cli.config import is_provider_enabled
     rp = _rp()
     try:
         config = rp.load_config() if config is None else config
@@ -598,7 +598,7 @@ def _endpoint_identity(base_url: str) -> Optional[str]:
         return identity
     # The managed server has no custom-provider config entry. Recover its menu key
     # from the ownership-checked endpoint, never from a model name or a fixed port.
-    from hermes_cli.local_runtime.endpoint import _state_endpoint
+    from blackex_cli.local_runtime.endpoint import _state_endpoint
     endpoint = _state_endpoint()
     if endpoint and _route_key(base_url) == _route_key(endpoint["base_url"]):
         return "llamacpp"
@@ -642,7 +642,7 @@ def canonical_custom_identity(*, base_url: Optional[str] = None, config_provider
         except Exception:
             candidate = ""
     if not candidate:
-        candidate = os.environ.get("HERMES_INFERENCE_PROVIDER", "").strip()
+        candidate = os.environ.get("BLACKEX_INFERENCE_PROVIDER", "").strip()
     candidate_norm = _normalize_custom_provider_name(candidate)
     # A bare/non-routable candidate cannot heal a bare custom override.
     if not candidate_norm or candidate_norm in {"custom", "auto", "openrouter"}:
@@ -701,7 +701,7 @@ def is_routable_provider(provider: Optional[str]) -> bool:
     if name.lower() == "custom":
         return False
     try:
-        from hermes_cli.providers import resolve_provider_full
+        from blackex_cli.providers import resolve_provider_full
         rp = _rp()
         config = rp.load_config()
         return resolve_provider_full(name, config.get("providers"), rp.get_compatible_custom_providers(config)) is not None
@@ -745,7 +745,7 @@ def owned_config_url_credential(
     # A built-in's own endpoint is not a custom entry's to own. A picker-pinned session carries that
     # canonical URL explicitly; a ``providers:`` row that merely points at the same host must not
     # take the built-in route's credential (its Console key then goes out as an OAuth bearer).
-    from hermes_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth import PROVIDER_REGISTRY
     builtin = PROVIDER_REGISTRY.get(str(provider).strip().lower())
     if builtin and _clean(builtin.inference_base_url).rstrip("/") == cfg_url:
         return False, ""
@@ -758,8 +758,8 @@ def owned_config_url_credential(
 
 def declared_endpoint_key(provider: str, base_url: str, config: dict[str, Any]) -> str | None:
     """No declaration returns None. Ambiguous or unusable declarations veto automatic reads."""
-    from hermes_cli.config_providers import get_compatible_custom_providers
-    from hermes_cli.providers import _is_static_canonical
+    from blackex_cli.config_providers import get_compatible_custom_providers
+    from blackex_cli.providers import _is_static_canonical
 
     def destination(url: str) -> str:
         if provider == "openai-codex":
@@ -789,8 +789,8 @@ def declared_endpoint_key(provider: str, base_url: str, config: dict[str, Any]) 
 
 
 def _declared_usage_key(entry: dict[str, Any], name: str) -> str:
-    from hermes_cli.config_providers import provider_declaration_current, provider_declaration_source
-    from hermes_cli.runtime_provider_backends import current_env_binding
+    from blackex_cli.config_providers import provider_declaration_current, provider_declaration_source
+    from blackex_cli.runtime_provider_backends import current_env_binding
 
     source = provider_declaration_source(entry)
     if source is None:
@@ -922,7 +922,7 @@ def _resolve_llamacpp_runtime(requested_provider: str, explicit_api_key: Optiona
     rp = _rp()
     config = {}
     try:
-        from hermes_cli.local_runtime.endpoint import resolve_llamacpp_endpoint
+        from blackex_cli.local_runtime.endpoint import resolve_llamacpp_endpoint
         config = rp.load_config() or {}
         endpoint = resolve_llamacpp_endpoint(config=config)
     except Exception:
@@ -932,7 +932,7 @@ def _resolve_llamacpp_runtime(requested_provider: str, explicit_api_key: Optiona
                            (explicit_api_key or "").strip() or endpoint["api_key"] or "no-key-required", source="local-runtime",
                            requested_provider=requested_provider)
     if (config.get("local_runtime") or {}).get("enabled"):
-        from hermes_cli.local_runtime.binaries import missing_engine_hint
+        from blackex_cli.local_runtime.binaries import missing_engine_hint
 
         try:
             hint = missing_engine_hint(config)
@@ -945,8 +945,8 @@ def _resolve_llamacpp_runtime(requested_provider: str, explicit_api_key: Optiona
                                            "model with /model.", retryable=True)
     # Every chat surface (messaging, TUI, Webapp) shows this sentence, so it names both places a
     # user can start the server and no Desktop-only pane; the Desktop client links its pane itself.
-    raise LocalRuntimeUnavailableError("The local model server is turned off. Start it from the Hermes "
-                                       "desktop app or `hermes model` → Local models, or switch to "
+    raise LocalRuntimeUnavailableError("The local model server is turned off. Start it from the Blackex "
+                                       "desktop app or `blackex model` → Local models, or switch to "
                                        "another model with /model.")
 
 
@@ -1015,7 +1015,7 @@ def _opencode_family_for_custom(requested_provider: str, base_url: str) -> Optio
     # opencode.ai) serve models behind different API surfaces per model — a static api_mode 503s for
     # /v1/responses-only models like grok-4.5 (#85589). Re-derive api_mode from the effective model and
     # normalize the /v1 suffix, exactly like the built-in opencode-zen/go paths do.
-    from hermes_cli.models import opencode_provider_family
+    from blackex_cli.models import opencode_provider_family
     family = opencode_provider_family(requested_provider)
     if family is not None:
         return family
@@ -1059,7 +1059,7 @@ def _resolve_named_custom_runtime(*, requested_provider: str, explicit_api_key: 
     if not base_url:
         return None
     explicit_key = (explicit_api_key or "").strip()
-    # The credential pool is the profile's auth store (``hermes auth add``), not config: a frozen
+    # The credential pool is the profile's auth store (``blackex auth add``), not config: a frozen
     # config snapshot still owes a pooled ``providers:`` entry its keys, or the turn ships the
     # ``no-key-required`` placeholder to a host that wants one (C11 pool rows). An explicit launch
     # key is the operator's credential for this route and wins over the pool (R2-M1). An entry
@@ -1089,7 +1089,7 @@ def _resolve_named_custom_runtime(*, requested_provider: str, explicit_api_key: 
     # api_mode from the model and normalize /v1 like the built-in paths.
     family = _opencode_family_for_custom(requested_provider, base_url)
     if family is not None and not custom_provider.get("api_mode"):
-        from hermes_cli.models import normalize_opencode_base_url, opencode_model_api_mode
+        from blackex_cli.models import normalize_opencode_base_url, opencode_model_api_mode
         effective_model = str(target_model or custom_provider.get("model") or rp._get_model_config().get("default") or "").strip()
         if effective_model:
             result["api_mode"] = opencode_model_api_mode(family, effective_model)

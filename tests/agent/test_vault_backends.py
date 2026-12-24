@@ -60,7 +60,7 @@ def fake_bw(tmp_path, monkeypatch):
     exe.write_text(_FAKE_BW, encoding="utf-8")
     exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
     log = tmp_path / "bw.log"  # the backend runs bw with an allowlisted env, so the fake logs beside itself
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     unlock_mod.lock()
     yield exe, log
     unlock_mod.lock()
@@ -78,7 +78,7 @@ def test_locked_manager_is_reported_not_prompted_when_headless(fake_bw, monkeypa
     from tools.browser_vault_tool import browser_vault_fill, browser_vault_list
 
     patcher, backend = _enabled(exe)
-    monkeypatch.setenv("HERMES_CRON_SESSION", "1")  # headless: nobody can answer a prompt
+    monkeypatch.setenv("BLACKEX_CRON_SESSION", "1")  # headless: nobody can answer a prompt
     unlock_mod.set_unlock_prompt_callback(lambda *_: "correct horse")  # even a wired prompt must not fire
     try:
         with patcher, patch("agent.vault_backends.enabled_backends", return_value=[backend]):
@@ -135,11 +135,11 @@ def test_unlock_uses_vendor_passwordenv_contract_then_fill_routes_by_prefix(fake
     assert len(unlock_calls) == 1 and unlock_calls[0]["pw"] == "correct horse" and unlock_calls[0]["stdin"] == ""
     assert all("correct horse" not in " ".join(c["argv"]) for c in calls), "master password must never be argv"
     assert all(c["BW_SESSION"] == "SESSION-TOKEN-123" for c in calls if c["argv"][0] != "unlock")
-    assert "HERMES_BW_MASTER" not in os.environ, "master password env var is child-only"
+    assert "BLACKEX_BW_MASTER" not in os.environ, "master password env var is child-only"
 
-    # Tokens are profile-scoped: another HERMES_HOME sees the manager locked and cannot lock ours.
+    # Tokens are profile-scoped: another BLACKEX_HOME sees the manager locked and cannot lock ours.
     other = str(exe.parent / "other-profile")
-    with patch.dict(os.environ, {"HERMES_HOME": other}):
+    with patch.dict(os.environ, {"BLACKEX_HOME": other}):
         assert not backend.is_unlocked()
         unlock_mod.lock("bitwarden")
     assert backend.is_unlocked()
@@ -172,8 +172,8 @@ def test_lock_during_unlock_wins_and_only_the_owning_session_release_drops_a_tok
 
 
 @pytest.mark.parametrize("sealed", [True, False])
-def test_npm_installed_bw_uses_hermes_node_in_place(tmp_path, monkeypatch, sealed):
-    """Only the writable Hermes node can successfully run the npm wrapper in this fixture."""
+def test_npm_installed_bw_uses_blackex_node_in_place(tmp_path, monkeypatch, sealed):
+    """Only the writable Blackex node can successfully run the npm wrapper in this fixture."""
     store, writable, user, npm = (tmp_path / name for name in ("WindowsApps", "writable", "user", "npm"))
     for directory, name, script in (
         (store, "node", "#!/bin/sh\necho 'Access is denied.' >&2\nexit 1\n"),
@@ -184,7 +184,7 @@ def test_npm_installed_bw_uses_hermes_node_in_place(tmp_path, monkeypatch, seale
         directory.mkdir()
         (directory / name).write_text(script, encoding="utf-8")
         (directory / name).chmod(0o755)
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     monkeypatch.setattr("pm.install._store_path_dirs", lambda: [str(store)])
     monkeypatch.setattr("pm.user_facing.applies", lambda: sealed)
     monkeypatch.setattr("pm.user_facing._sealed_dirs", lambda name: [str(store)] if name == "node" else [])

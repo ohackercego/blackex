@@ -19,15 +19,15 @@ from .helpers import (
 
 
 def test_a_transfer_and_its_undo_are_recorded_so_a_second_undo_is_refused(homes, monkeypatch):
-    """The home's import record (``hermes_cli.import_record``) holds the transfer's real undo point,
+    """The home's import record (``blackex_cli.import_record``) holds the transfer's real undo point,
     survives the undo's replace semantics, and then knows that undo point was replaced."""
     from argparse import Namespace
 
-    from hermes_cli.import_record import read_record, run_recorded_import, undo_superseded
+    from blackex_cli.import_record import read_record, run_recorded_import, undo_superseded
 
     src, dst, tmp = homes
     archive = _backup(monkeypatch, src, tmp / "src.zip")
-    monkeypatch.setenv("HERMES_HOME", str(dst))
+    monkeypatch.setenv("BLACKEX_HOME", str(dst))
 
     assert run_recorded_import(Namespace(zipfile=str(archive), force=True, keep_host=True)) is None
     undo = _undo_point(dst)
@@ -64,10 +64,10 @@ def test_transfer_then_undo_returns_the_agent_byte_for_byte(homes, monkeypatch):
 def test_undo_removes_the_profile_the_transfer_brought_only_after_releasing_its_lock(homes, monkeypatch):
     """Removing a home whose gateway.lock the import still holds fails on Windows and frees the
     lock on POSIX: the undo tombstones it under the reservation, then deletes it like
-    ``hermes profile delete`` once the reservation is released."""
-    from hermes_cli import profiles
+    ``blackex profile delete`` once the reservation is released."""
+    from blackex_cli import profiles
     from gateway.runtime_ownership import held_by_this_process
-    from hermes_constants import named_profile_is_deleted
+    from blackex_constants import named_profile_is_deleted
     src, dst, tmp = homes
     _write(src, "profiles/writer/config.yaml", "display:\n  skin: ares\n")
     _import(monkeypatch, dst, _backup(monkeypatch, src, tmp / "src.zip"), keep_host=True)
@@ -113,7 +113,7 @@ def test_undo_point_holds_the_memory_provider_files_outside_the_home(homes, monk
 @pytest.mark.parametrize("active", [False, True], ids=["provider-installed", "provider-active"])
 def test_keep_host_leaves_the_proxy_token_out_of_its_undo_point_where_a_provider_declares_the_home(
         homes, monkeypatch, install_memory_provider, active):
-    """A provider declaring the folder that holds the Hermes home does not carry a ``_external/``
+    """A provider declaring the folder that holds the Blackex home does not carry a ``_external/``
     proxy-token member into the plan: the live token is neither replaced nor copied into the undo point,
     also when the provider is the active one, whose declared files every full backup collects."""
     src, dst, tmp = homes
@@ -196,7 +196,7 @@ def test_an_undo_that_may_finish_on_a_second_run_asks_for_the_undo_again_not_the
     so undoing reinstalls it and leaves that provider's files outside the home for a second undo run.
     The text both Cloud clients show for that failed undo must not send the user back to the transfer
     the undo reverses; running the undo again finishes it."""
-    from hermes_cli.cloud_agents.transfer import failure_text
+    from blackex_cli.cloud_agents.transfer import failure_text
     src, dst, tmp = homes
     install_memory_provider(dst, "host-state", name="hostprov")
     with (dst / "config.yaml").open("a") as config:
@@ -221,8 +221,8 @@ def test_a_keep_host_import_that_restarted_its_gateway_does_not_say_the_gateway_
     also when the import installed a memory provider plugin and asks for a second run. Its closing
     lines must not claim the gateway was left stopped; the second run pauses it again and finishes."""
     from gateway import control_socket
-    from hermes_cli.backup_keep_host import policy as keep_host
-    from hermes_cli import profiles_remove, service_manager
+    from blackex_cli.backup_keep_host import policy as keep_host
+    from blackex_cli import profiles_remove, service_manager
     src, dst, tmp = homes
     started = []
 
@@ -324,7 +324,7 @@ def test_keep_host_leaves_out_external_files_no_installed_provider_declares(home
 def test_a_retry_after_a_failed_restore_keeps_the_first_undo_point(homes, monkeypatch, capsys):
     """A restore that wrote files and failed names its undo point; the retry reuses it instead of
     backing up the half-restored agent, and the refusal message is never claimed."""
-    from hermes_cli import backup
+    from blackex_cli import backup
     src, dst, tmp = homes
     _write(src, "profiles/first/SOUL.md", "first")
     archive = _backup(monkeypatch, src, tmp / "src.zip")
@@ -358,7 +358,7 @@ def test_undo_keeps_an_independent_profile_matching_the_sanitized_transfer(homes
     """A pending receipt proves only what this import was about to publish. When the import stops
     before its .env lands, a profile created afterwards whose .env equals the form the gateway's
     sanitizer would have produced is still someone else's: Undo keeps it and reports it."""
-    from hermes_cli import backup_restore
+    from blackex_cli import backup_restore
 
     src, dst, tmp = homes
     profile = dst / "profiles/new"

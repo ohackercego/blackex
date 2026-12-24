@@ -1,7 +1,7 @@
 """Z.AI endpoint auto-detection.
 
-Re-exported from ``hermes_cli/auth.py`` (patch targets unchanged); origin helpers are imported
-lazily per function so ``hermes_cli.auth.<helper>`` patches still intercept and no cycle forms.
+Re-exported from ``blackex_cli/auth.py`` (patch targets unchanged); origin helpers are imported
+lazily per function so ``blackex_cli.auth.<helper>`` patches still intercept and no cycle forms.
 """
 
 from __future__ import annotations
@@ -11,10 +11,10 @@ import hashlib
 import threading
 import time
 from typing import Dict, Optional
-from hermes_cli.auth_constants import httpx
-from hermes_constants import get_hermes_home
+from blackex_cli.auth_constants import httpx
+from blackex_constants import get_blackex_home
 
-logger = logging.getLogger("hermes_cli.auth")
+logger = logging.getLogger("blackex_cli.auth")
 
 # In-process negative cache for Z.AI endpoint detection, keyed by key hash: a failed probe is not
 # retried for this long (a success persists to auth.json instead).
@@ -123,7 +123,7 @@ def detect_zai_endpoint(api_key: str, timeout: float = 8.0) -> Optional[dict[str
 
 def _zai_cached_endpoint(key_hash: str, default_url: str) -> tuple[str | None, str]:
     """The endpoint to use without probing (or None), and the fallback if a probe fails."""
-    from hermes_cli.auth import _load_auth_store, _load_provider_state
+    from blackex_cli.auth import _load_auth_store, _load_provider_state
 
     state = _load_provider_state(_load_auth_store(), "zai") or {}
     cached = state.get("detected_endpoint")
@@ -155,7 +155,7 @@ def detect_cached_zai_base_url(api_key: str, default_url: str) -> str:
     endpoint, fallback = _zai_cached_endpoint(key_hash, default_url)
     if endpoint is not None:
         return endpoint
-    flight = f"{get_hermes_home()}\0{key_hash}"  # each profile persists to its own auth.json
+    flight = f"{get_blackex_home()}\0{key_hash}"  # each profile persists to its own auth.json
     with _zai_probe_locks_guard:
         lock = _zai_probe_locks.setdefault(flight, threading.Lock())
     with lock:
@@ -167,7 +167,7 @@ def detect_cached_zai_base_url(api_key: str, default_url: str) -> str:
 
 
 def _zai_probe_and_persist(api_key: str, key_hash: str, flight: str, fallback: str) -> str:
-    from hermes_cli.auth import _auth_store_lock, _load_auth_store, _load_provider_state, _save_auth_store, _store_provider_state, detect_zai_endpoint
+    from blackex_cli.auth import _auth_store_lock, _load_auth_store, _load_provider_state, _save_auth_store, _store_provider_state, detect_zai_endpoint
 
     # Probe — may take up to ~8s per endpoint.
     detected = detect_zai_endpoint(api_key)

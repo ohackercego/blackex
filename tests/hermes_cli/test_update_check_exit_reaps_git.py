@@ -1,6 +1,6 @@
 """The passive update check's remote git dies with the CLI that started it.
 
-``hermes chat`` starts ``check_for_updates`` in a daemon thread at startup; on an official
+``blackex chat`` starts ``check_for_updates`` in a daemon thread at startup; on an official
 checkout it resolves the stable release and verifies the tag with ``git ls-remote --tags origin``,
 which forks ``git remote-https``. A ``/exit`` while that lookup waits on GitHub abandoned the
 thread, and the git process and its helper reparented to init and kept running (the 0.23.2
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli._subprocess_compat import pid_exists_stdlib
+from blackex_cli._subprocess_compat import pid_exists_stdlib
 from tests.waiting import wait_until
 
 pytestmark = [
@@ -34,7 +34,7 @@ SHA = "a" * 40
 
 _CHILD = textwrap.dedent('''
     import sys, threading
-    from hermes_cli import source_releases
+    from blackex_cli import source_releases
 
     fake_git, cwd, marker = sys.argv[1:4]
     answers = {
@@ -50,7 +50,7 @@ _CHILD = textwrap.dedent('''
     # waiting on them (its group handed to the owner-death supervisor): the marker lands from the
     # fake git before the spawning thread registers, so exiting on the marker alone races that.
     import pathlib
-    from hermes_cli import process_identity
+    from blackex_cli import process_identity
     from tests.waiting import wait_until
     pids = wait_until(lambda: (lambda p: len(p) >= 2 and p)(pathlib.Path(marker).read_text().split()),
                       timeout=30, what="the fake git and its helper to start")
@@ -74,9 +74,9 @@ def test_exit_during_the_stable_tag_lookup_leaves_no_git_behind(tmp_path):
         wait
     """))
     fake_git.chmod(0o755)
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     home.mkdir()
-    env = {**os.environ, "HERMES_HOME": str(home), "PYTHONPATH": str(REPO)}
+    env = {**os.environ, "BLACKEX_HOME": str(home), "PYTHONPATH": str(REPO)}
     pids: list[int] = []
     try:
         child = subprocess.run([sys.executable, "-c", _CHILD, str(fake_git), str(tmp_path), str(marker)],

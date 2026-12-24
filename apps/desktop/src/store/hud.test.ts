@@ -3,19 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $activeGatewayProfile } from '@/store/profile'
 import { $sessions } from '@/store/session'
-import type { SessionInfo } from '@/types/hermes'
+import type { SessionInfo } from '@/types/blackex'
 
 import { $hudActive, $hudSession, openHud } from './hud'
 
-const desktopWindow = window as unknown as { hermesDesktop?: Window['hermesDesktop'] }
-const initialHermesDesktop = desktopWindow.hermesDesktop
+const desktopWindow = window as unknown as { blackexDesktop?: Window['blackexDesktop'] }
+const initialBlackexDesktop = desktopWindow.blackexDesktop
 
 const open = vi.fn().mockResolvedValue({ ok: true })
 
 function installBridge() {
-  desktopWindow.hermesDesktop = {
+  desktopWindow.blackexDesktop = {
     hud: { open }
-  } as unknown as Window['hermesDesktop']
+  } as unknown as Window['blackexDesktop']
 }
 
 function session(overrides: Partial<SessionInfo>): SessionInfo {
@@ -32,10 +32,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  if (initialHermesDesktop) {
-    desktopWindow.hermesDesktop = initialHermesDesktop
+  if (initialBlackexDesktop) {
+    desktopWindow.blackexDesktop = initialBlackexDesktop
   } else {
-    delete desktopWindow.hermesDesktop
+    delete desktopWindow.blackexDesktop
   }
 })
 

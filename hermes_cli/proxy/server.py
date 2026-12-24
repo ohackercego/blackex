@@ -24,8 +24,8 @@ except ImportError:
     web = None  # type: ignore[assignment]
     AIOHTTP_AVAILABLE = False
 
-from hermes_cli.proxy.adapters.base import UpstreamAdapter, UpstreamCredential
-from hermes_cli.proxy.sse_done import DONE_SSE_FRAME, SseDoneTracker, content_type_is_sse
+from blackex_cli.proxy.adapters.base import UpstreamAdapter, UpstreamCredential
+from blackex_cli.proxy.sse_done import DONE_SSE_FRAME, SseDoneTracker, content_type_is_sse
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,7 @@ MAX_REQUEST_BYTES = 10_000_000
 
 # Lets the operator pin the caller token (from .env) over the published one; it is the
 # proxy's own token, never the upstream credential, and is never forwarded upstream.
-PROXY_TOKEN_ENV = "HERMES_PROXY_TOKEN"
+PROXY_TOKEN_ENV = "BLACKEX_PROXY_TOKEN"
 
 
 class PublicationError(RuntimeError):
@@ -78,7 +78,7 @@ def _request_is_authorized(authorization: str, proxy_token: str) -> bool:
 
 def _require_aiohttp() -> None:
     if not AIOHTTP_AVAILABLE:
-        raise RuntimeError("aiohttp is required for `hermes proxy`. Run `hermes setup` to install it.")
+        raise RuntimeError("aiohttp is required for `blackex proxy`. Run `blackex setup` to install it.")
 
 
 def _json_error(status: int, message: str, code: str = "proxy_error") -> web.Response:

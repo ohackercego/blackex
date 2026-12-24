@@ -1,4 +1,4 @@
-import { SLASH_COMMAND_RE } from '@hermes/shared'
+import { SLASH_COMMAND_RE } from '@blackex/shared'
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { usePaneVisible } from '@/components/pane-shell/pane-visibility'
@@ -795,7 +795,7 @@ export function useComposerSubmit({
   // chat, other words, a lost connection or a question that opened meanwhile (the words would answer it)
   // drop it; the draft itself stays. No deps: the draft lives in refs, and every render without a held
   // Enter returns at once.
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     const held = heldEnterRef.current
 

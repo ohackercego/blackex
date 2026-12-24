@@ -6,9 +6,9 @@ only the closed ``ROUTE_CLASSES`` value leaves. ``welcome`` = the Nous free-tier
 ``portal`` = the Nous Portal inference host, ``other`` = any other endpoint, ``unknown`` = no usable
 endpoint (and every row recorded before this field existed).
 
-Attempt rows (``hermes.model_attempt.count``) score each physical provider attempt against the
+Attempt rows (``blackex.model_attempt.count``) score each physical provider attempt against the
 route it was sent on, so a fallback recovery no longer credits the origin route's errors to the
-final route. The logical row (``hermes.model_route.count``) stays one per call.
+final route. The logical row (``blackex.model_route.count``) stays one per call.
 
 Constants only at module scope: the contract imports them, so this module must not import the
 contract at import time (the functions import it lazily).
@@ -18,10 +18,10 @@ from __future__ import annotations
 
 from typing import Any
 
-MODEL_ATTEMPT_METRIC = "hermes.model_attempt.count"
-MODEL_ATTEMPT_MARK = "hermes.model_attempt"
+MODEL_ATTEMPT_METRIC = "blackex.model_attempt.count"
+MODEL_ATTEMPT_MARK = "blackex.model_attempt"
 ROUTE_CLASSES = frozenset({"other", "portal", "unknown", "welcome"})
-# shipped = a provider Hermes ships; custom = a user-named endpoint/provider; local = a loopback or
+# shipped = a provider Blackex ships; custom = a user-named endpoint/provider; local = a loopback or
 # local-server route; unresolved = no provider resolved (empty, ``auto``, unreadable).
 PROVIDER_KINDS = frozenset({"custom", "local", "shipped", "unresolved"})
 
@@ -43,7 +43,7 @@ def _host(base_url: Any) -> str:
 def _portal_hosts() -> frozenset[str]:
     hosts = {"inference-api.nousresearch.com"}
     try:
-        from hermes_cli.auth_constants import DEFAULT_NOUS_INFERENCE_URL
+        from blackex_cli.auth_constants import DEFAULT_NOUS_INFERENCE_URL
 
         hosts.add(_host(DEFAULT_NOUS_INFERENCE_URL))
     except ImportError:
@@ -57,7 +57,7 @@ def route_class(base_url: Any) -> str:
     if not host:
         return "unknown"
     try:
-        from hermes_cli.anon_auth import welcome_hosts
+        from blackex_cli.anon_auth import welcome_hosts
 
         if host in welcome_hosts():
             return "welcome"
@@ -87,7 +87,7 @@ def provider_kind(raw_provider: Any, base_url: Any, exported_provider: str) -> s
 
 
 def model_call_fields(kwargs: dict[str, Any]) -> dict[str, str]:
-    """Return the terminal model identity and provider route known to Hermes."""
+    """Return the terminal model identity and provider route known to Blackex."""
     from ..shared_metrics_catalog import model_metric_name, provider_metric_name
     from ..shared_metrics_contract import MODEL_IDENTIFIER_MAX_LENGTH
 

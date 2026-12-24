@@ -71,7 +71,7 @@ def crash_turn_max_age() -> int:
     """Oldest crash-left turn marker recovery still re-arms (older ones are cleared, never
     resumed); the stuck-loop counter uses the same bound so it counts only turns that replay."""
     try:
-        timeout = float(os.environ.get("HERMES_AGENT_TIMEOUT") or 1800)
+        timeout = float(os.environ.get("BLACKEX_AGENT_TIMEOUT") or 1800)
     except ValueError:
         timeout = 1800.0
     return max(60 * 60, int(max(1.0, timeout) * 2))
@@ -93,7 +93,7 @@ def chat_owned(config: dict) -> bool:
 
 def auto_continue_freshness_window() -> float:
     """Resume-scheduler freshness window; stale automation never discards the transcript."""
-    raw = os.environ.get("HERMES_AUTO_CONTINUE_FRESHNESS")
+    raw = os.environ.get("BLACKEX_AUTO_CONTINUE_FRESHNESS")
     try:
         return float(raw) if raw else float(_AUTO_CONTINUE_FRESHNESS_SECS_DEFAULT)
     except (TypeError, ValueError):

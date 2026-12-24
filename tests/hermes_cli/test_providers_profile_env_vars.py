@@ -1,5 +1,5 @@
 """A plugin provider profile keeps its own credential and endpoint env vars when models.dev lists the
-same id under different names: the catalog entry adds names, it never retires Hermes's.
+same id under different names: the catalog entry adds names, it never retires Blackex's.
 """
 
 import pytest
@@ -9,7 +9,7 @@ from agent.models_dev import ProviderInfo
 
 @pytest.mark.parametrize("provider", ["deepinfra", "meta-ai"])
 def test_models_dev_entry_adds_names_but_never_drops_the_profiles(monkeypatch, provider):
-    import hermes_cli.providers as providers_mod
+    import blackex_cli.providers as providers_mod
 
     profile = providers_mod._plugin_profile_pdef(provider)
     assert profile is not None and profile.api_key_env_vars and profile.base_url_env_var

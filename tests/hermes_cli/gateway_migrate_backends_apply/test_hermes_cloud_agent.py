@@ -1,7 +1,7 @@
-"""The backend migration never moves an agent Hermes Cloud runs.
+"""The backend migration never moves an agent Blackex Cloud runs.
 
-The Cloud Portal talks to the agent's own ``hermes dashboard`` and stamps every agent it runs with
-``HERMES_HOSTING=nous_cloud``. The plan every entry point builds (``--apply`` in all its forms, the dry run,
+The Cloud Portal talks to the agent's own ``blackex dashboard`` and stamps every agent it runs with
+``BLACKEX_HOSTING=nous_cloud``. The plan every entry point builds (``--apply`` in all its forms, the dry run,
 the dashboard's routes, the update's dry run) lists the backend it found as one that is not moved here, with
 one sentence and no step to follow by hand. ``--restore`` and ``--status`` do not build that plan.
 """
@@ -12,20 +12,20 @@ import json
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli.gateway_migrate_backends import BackendItem
-from hermes_cli.gateway_migrate_backends_plan import BackendPlan, format_plan
-from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost, _args, _files
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli.gateway_migrate_backends import BackendItem
+from blackex_cli.gateway_migrate_backends_plan import BackendPlan, format_plan
+from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost, _args, _files
 
-SENTENCE = "This agent is run by Hermes Cloud, whose Portal uses its dashboard, so it is not moved to the gateway here."
+SENTENCE = "This agent is run by Blackex Cloud, whose Portal uses its dashboard, so it is not moved to the gateway here."
 
 
 class ImageHost(FakeHost):
     """Inside the Docker image: the dashboard is an s6 slot, which the plan moves by hand."""
 
     def backends(self):
-        return [BackendItem(supervisor="s6", unit="dashboard", running=True, pid=4747, hermes_home=str(self.home),
-                            this_home=True, argv=["hermes", "dashboard", "--host", "0.0.0.0", "--port", "9119"])]
+        return [BackendItem(supervisor="s6", unit="dashboard", running=True, pid=4747, blackex_home=str(self.home),
+                            this_home=True, argv=["blackex", "dashboard", "--host", "0.0.0.0", "--port", "9119"])]
 
 
 def _run(host, capsys, **kw):
@@ -36,8 +36,8 @@ def _run(host, capsys, **kw):
 @pytest.mark.parametrize("stamp", ["nous_cloud", " NOUS_CLOUD "])
 @pytest.mark.parametrize("flags", [{}, {"yes": True}, {"force_interrupt": True}, {"dry_run": True},
                                    {"dry_run": True, "force_interrupt": True}, {"detached_run": True}])
-def test_no_form_of_apply_moves_a_hermes_cloud_agent(home, capsys, monkeypatch, stamp, flags):
-    monkeypatch.setenv("HERMES_HOSTING", stamp)
+def test_no_form_of_apply_moves_a_blackex_cloud_agent(home, capsys, monkeypatch, stamp, flags):
+    monkeypatch.setenv("BLACKEX_HOSTING", stamp)
     host = FakeHost(home)
     before = _files(home)
     code, out = _run(host, capsys, **flags)
@@ -51,7 +51,7 @@ def test_no_form_of_apply_moves_a_hermes_cloud_agent(home, capsys, monkeypatch, 
 
 
 def test_the_json_plan_carries_the_sentence_and_no_step(home, capsys, monkeypatch):
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
     code, out = _run(FakeHost(home), capsys, dry_run=True, json=True)
     plan = json.loads(out)["plan"]
     assert code == engine.EXIT_UNSUPPORTED
@@ -61,7 +61,7 @@ def test_the_json_plan_carries_the_sentence_and_no_step(home, capsys, monkeypatc
 
 
 def test_a_refused_background_run_says_why_in_status(home, monkeypatch):
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
     assert engine.cmd_apply(FakeHost(home), _args(detached_run=True)) == engine.EXIT_UNSUPPORTED
     status = engine.status_payload(FakeHost(home))
     assert SENTENCE in status["message"] and status["manual_steps"] == []
@@ -69,20 +69,20 @@ def test_a_refused_background_run_says_why_in_status(home, monkeypatch):
 
 def test_in_the_image_the_sentence_replaces_the_container_steps(home, capsys, monkeypatch):
     code, plain = _run(ImageHost(home), capsys, dry_run=True)
-    assert code == engine.EXIT_UNSUPPORTED and "HERMES_DASHBOARD=1" in plain  # an image nobody stamped: by hand
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    assert code == engine.EXIT_UNSUPPORTED and "BLACKEX_DASHBOARD=1" in plain  # an image nobody stamped: by hand
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
     code, out = _run(ImageHost(home), capsys, dry_run=True)
     assert code == engine.EXIT_UNSUPPORTED and SENTENCE in " ".join(out.split())
-    assert "HERMES_DASHBOARD" not in out and "s6 slot declared" not in out and "Steps" not in out, out
+    assert "BLACKEX_DASHBOARD" not in out and "s6 slot declared" not in out and "Steps" not in out, out
 
 
 @pytest.mark.parametrize("stamp", ["self_hosted", "", None, "nous_cloud_staging"])
 def test_any_other_install_plans_exactly_as_before(home, capsys, monkeypatch, stamp):
-    monkeypatch.delenv("HERMES_HOSTING", raising=False)
+    monkeypatch.delenv("BLACKEX_HOSTING", raising=False)
     _code, reference = _run(FakeHost(home), capsys, dry_run=True, json=True)
     _code, reference_text = _run(FakeHost(home), capsys, dry_run=True)
     if stamp is not None:
-        monkeypatch.setenv("HERMES_HOSTING", stamp)
+        monkeypatch.setenv("BLACKEX_HOSTING", stamp)
     code, out = _run(FakeHost(home), capsys, dry_run=True, json=True)
     assert code == engine.EXIT_OK and out == reference and SENTENCE not in out
     assert _run(FakeHost(home), capsys, dry_run=True)[1] == reference_text
@@ -90,8 +90,8 @@ def test_any_other_install_plans_exactly_as_before(home, capsys, monkeypatch, st
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK and "old_stop" in host.calls
 
 
-def test_a_home_with_no_old_backend_says_nothing_about_hermes_cloud(home, capsys, monkeypatch):
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+def test_a_home_with_no_old_backend_says_nothing_about_blackex_cloud(home, capsys, monkeypatch):
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
     monkeypatch.setattr(FakeHost, "backends", lambda self: [])
     code, out = _run(FakeHost(home), capsys, dry_run=True)
     assert code == engine.EXIT_OK and "nothing to migrate" in out and SENTENCE not in out
@@ -101,7 +101,7 @@ def test_a_move_made_before_the_stamp_is_still_undone_and_reported(home, capsys,
     host = FakeHost(home)
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK  # moved while it was an ordinary install
     capsys.readouterr()
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
     assert engine.print_status(FakeHost(home), True) == engine.EXIT_OK
     assert json.loads(capsys.readouterr().out)["state"] == "done"
     restoring = FakeHost(home)
@@ -111,14 +111,14 @@ def test_a_move_made_before_the_stamp_is_still_undone_and_reported(home, capsys,
 
 
 def test_format_plan_prints_the_steps_heading_only_with_steps(home):
-    item = BackendItem(supervisor="systemd", unit="hermes-dashboard.service", running=True, pid=1234,
-                       hermes_home=str(home), this_home=True)
+    item = BackendItem(supervisor="systemd", unit="blackex-dashboard.service", running=True, pid=1234,
+                       blackex_home=str(home), this_home=True)
     withheld_plan = BackendPlan(home=str(home), unsupported=[(item, "Manual migration withheld.", [])])
     withheld_out = "\n".join(format_plan(withheld_plan, dry_run=True))
     assert "Manual migration withheld." in withheld_out
     assert "Steps" not in withheld_out, withheld_out
 
-    manual_plan = BackendPlan(home=str(home), unsupported=[(item, "Move by hand.", ["hermes gateway restart"])])
+    manual_plan = BackendPlan(home=str(home), unsupported=[(item, "Move by hand.", ["blackex gateway restart"])])
     manual_out = "\n".join(format_plan(manual_plan, dry_run=True))
     assert "Steps, in this order (one command per line):" in manual_out
-    assert "      hermes gateway restart" in manual_out
+    assert "      blackex gateway restart" in manual_out

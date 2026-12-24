@@ -1,4 +1,4 @@
-import { stripAnsi } from '@hermes/shared/ansi'
+import { stripAnsi } from '@blackex/shared/ansi'
 
 import { type ToolTitleKey, translateNow } from '@/i18n'
 import { connectorOutcomeUnknown } from '@/lib/connector-tools'

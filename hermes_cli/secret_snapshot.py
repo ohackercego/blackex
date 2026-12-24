@@ -6,7 +6,7 @@ which layer that was. ``agent.secret_scope.build_profile_secret_scope`` and
 ``tui_gateway.launch_profile_policy.launch_secret_scope`` return a snapshot's ``as_env()``.
 
 The layers are read raw, the walk picks each name's winner, and a ``${VAR}`` in a value a dotenv layer won
-then resolves as ``load_hermes_dotenv`` resolves it (against the process env, or the caller's template env,
+then resolves as ``load_blackex_dotenv`` resolves it (against the process env, or the caller's template env,
 for the process's own profile; process-global names only for another; a templated name the managed file sets
 but the managed layer left out takes the managed file's result). Only the process's own profile gets the
 allow-all grant.
@@ -26,7 +26,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Callable, Collection, Mapping, Optional
 
-from hermes_cli import profile_env, profiles_run_elsewhere
+from blackex_cli import profile_env, profiles_run_elsewhere
 
 
 class Layer(str, enum.Enum):
@@ -49,7 +49,7 @@ class Layer(str, enum.Enum):
     SECRET_SOURCES = "secret_sources"
     """The names a secret source applied over the ``.env`` (``override_existing`` on, not in
     ``preserve_existing``) where its two records agree (``get_secret_source_record``), as
-    ``load_hermes_dotenv`` / ``hydrate_profile_secret_sources`` recorded them."""
+    ``load_blackex_dotenv`` / ``hydrate_profile_secret_sources`` recorded them."""
     MANAGED_DOTENV = "managed_dotenv"
     """The administrator-managed ``.env``: policy beats a user's own value, as in the launch process."""
 
@@ -76,18 +76,18 @@ class ProfileSecretSnapshot:
         return dict(self.values)
 
 
-def build_profile_secret_snapshot(hermes_home: Path, *, process_home: Optional[bool] = None,
+def build_profile_secret_snapshot(blackex_home: Path, *, process_home: Optional[bool] = None,
                                   template_env: Optional[dict[str, str]] = None,
                                   launch_env: Optional[Mapping[str, str]] = None) -> ProfileSecretSnapshot:
-    """*hermes_home*'s secrets, ``PROFILE_SECRET_PRECEDENCE`` applied in order.
+    """*blackex_home*'s secrets, ``PROFILE_SECRET_PRECEDENCE`` applied in order.
 
-    *process_home* says whether *hermes_home* is this process's own profile, for a caller that decided it by
+    *process_home* says whether *blackex_home* is this process's own profile, for a caller that decided it by
     another rule (the plugin host's launcher, by the key remembered for the process's own path); by default it
     is ``profile_env.is_process_home``. *template_env* is what the process's own profile's ``.env`` templates
     resolve against in place of the live process env (``env_loader.dotenv_lookup_from``); a process-global key
     keeps the live env's value. *launch_env* is ``Layer.LAUNCH_ENV`` as given (process-global names already
     dropped); only ``launch_secret_scope`` passes it."""
-    home = Path(hermes_home)
+    home = Path(blackex_home)
     layers = _layers(home, process_home=process_home, launch_env=launch_env)
     return _walk(home, layers, process_home=process_home, template_env=template_env)
 
@@ -102,7 +102,7 @@ def _walk(home: Path, layers: Mapping[Layer, Mapping[str, str]], *, process_home
             provenance[name] = layer
     _expand_winning_templates(home, values, provenance, layers=layers,
                               process_home=process_home, template_env=template_env)
-    from hermes_cli.env_loader import cleaned_credential
+    from blackex_cli.env_loader import cleaned_credential
 
     # A source fills a name the .env leaves empty as well as one it lacks: the load treats both as unset, once
     # it cleans the value. The values stay as written: only the readers clean them (``prefer_profile_value``).
@@ -113,7 +113,7 @@ def _walk(home: Path, layers: Mapping[Layer, Mapping[str, str]], *, process_home
 
 
 def current_profile_secret_snapshot() -> ProfileSecretSnapshot:
-    """The snapshot of the profile this code runs for: the active secret scope's home, else ``get_hermes_home()``.
+    """The snapshot of the profile this code runs for: the active secret scope's home, else ``get_blackex_home()``.
     Empty in a frozen-policy worker, whose installed scope is its only source. Under multiplexing with no scope
     bound, only that home's own ``.env`` as written, as the readers read it before: no profile is named, so no
     source or managed value is lent. A home not the process's own sets no process-global name (the process's, as
@@ -121,9 +121,9 @@ def current_profile_secret_snapshot() -> ProfileSecretSnapshot:
     as the load applies them over the user's. Built on every call, from the files as they are."""
     from agent.safe_worker_policy import worker_config_snapshot
     from agent.secret_scope import current_secret_scope, current_secret_scope_home, is_multiplex_active
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    home = Path(current_secret_scope_home() or get_hermes_home())
+    home = Path(current_secret_scope_home() or get_blackex_home())
     if worker_config_snapshot() is not None:
         return ProfileSecretSnapshot(home, {}, {})
     if is_multiplex_active() and current_secret_scope() is None:
@@ -139,7 +139,7 @@ def prefer_profile_value(name: str, values: Mapping[str, str],
     """*name* from a profile's snapshot *values*, cleaned as the load leaves ``os.environ`` (a credential's
     copy-paste non-ASCII stripped), else *fallback* (the scope-aware environ read); a blank value counts as unset.
     An unresolved ``op://`` reference yields to a set fallback (``op run`` resolves only into the process env)."""
-    from hermes_cli.env_loader import cleaned_credential
+    from blackex_cli.env_loader import cleaned_credential
 
     value = cleaned_credential(name, values.get(name) or "")
     if value.lstrip().startswith("op://"):
@@ -153,8 +153,8 @@ def _layers(home: Path, *, process_home: Optional[bool], launch_env: Optional[Ma
     layer keeps its process-global names only if in *process_globals*: a scope's ``.env`` (whatever the file
     says), the readers' both files for the process's own home (as the load applies them) and neither for another."""
     from gateway.config_loader import bridged_allow_all_users
-    from hermes_cli.managed_scope import load_managed_env  # fail-open: {} when no managed scope
-    from hermes_constants import is_launch_only_env_key
+    from blackex_cli.managed_scope import load_managed_env  # fail-open: {} when no managed scope
+    from blackex_constants import is_launch_only_env_key
 
     def dotenv_layer(layer: Layer, values: Mapping[str, str]) -> dict[str, str]:
         # Launch-only keys are never profile secrets (#135200): direct scope.get readers (platform_gate_env
@@ -166,7 +166,7 @@ def _layers(home: Path, *, process_home: Optional[bool], launch_env: Optional[Ma
     dotenv = dotenv_layer(Layer.PROFILE_DOTENV, profile_env.load_env_file(home / ".env"))
     managed = dotenv_layer(Layer.MANAGED_DOTENV, load_managed_env())
     try:
-        from hermes_cli.env_loader import get_secret_source_record
+        from blackex_cli.env_loader import get_secret_source_record
         sources, overrides = get_secret_source_record(home)
     except Exception:  # health: allow BLE001 -- moved as is from build_profile_secret_scope: a scope builds without sources
         sources, overrides = {}, frozenset()
@@ -199,7 +199,7 @@ def _expand_winning_templates(home: Path, values: dict[str, str], provenance: Ma
                               layers: Mapping[Layer, Mapping[str, str]], process_home: Optional[bool],
                               template_env: Optional[dict[str, str]]) -> None:
     """Resolve ``${VAR}`` / ``${VAR:-default}`` in each value a dotenv layer won, in place, with
-    ``load_hermes_dotenv``'s own resolver, so the scope and ``os.environ`` agree on what a file says:
+    ``load_blackex_dotenv``'s own resolver, so the scope and ``os.environ`` agree on what a file says:
     ``TELEGRAM_HOME_CHANNEL=${TELEGRAM_USER_ID}`` otherwise reached cron delivery as the literal template
     (#137080). A value another layer won (a secret source's) is used as given.
 
@@ -209,7 +209,7 @@ def _expand_winning_templates(home: Path, values: dict[str, str], provenance: Ma
     templated = [k for k, v in values.items() if provenance[k] in _DOTENV_LAYERS and "${" in v]
     if not templated:
         return
-    from hermes_cli.env_loader import resolve_home_dotenv_layers
+    from blackex_cli.env_loader import resolve_home_dotenv_layers
     owned = _owns(home, process_home)
     # A process-global key is read from os.environ, where the dotenv load expanded it against the live env: with
     # a template env it keeps that expansion, and a later line naming it sees it.

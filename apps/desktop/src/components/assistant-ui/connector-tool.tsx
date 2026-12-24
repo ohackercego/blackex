@@ -1,5 +1,5 @@
 import type { ToolCallMessagePartProps } from '@assistant-ui/react'
-import type { ConnectionTargetState, ConnectorsConnectResult } from '@hermes/shared'
+import type { ConnectionTargetState, ConnectorsConnectResult } from '@blackex/shared'
 import { useStore } from '@nanostores/react'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router'
@@ -40,7 +40,7 @@ import {
 import { requestGatewayForAgent } from '@/store/gateway'
 import { notifyError } from '@/store/notifications'
 
-/** The browser leg of a connection came back through `hermes://connections/done`. Show the session
+/** The browser leg of a connection came back through `blackex://connections/done`. Show the session
  *  that opened the operation and tell its backend to read the account now instead of at its next
  *  tick. Nothing in the link is trusted to move a row: the op id only names which card to show, and
  *  the backend reads the account itself. An operation this window holds no card for, or one that
@@ -288,7 +288,7 @@ export function useConnectorFocusHandoff(
 
   // The ref holds what the last frame said, for comparison only: nothing renders from it, so it
   // cannot lag a render the way a mirrored atom would.
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref
   useEffect(() => {
     const previous = seen.current
     seen.current = new Map(targets.map(target => [target.name, target.state]))
@@ -415,8 +415,8 @@ export function ConnectorOffer({ owner, request }: ConnectorOfferProps) {
                   disabled: phase.verb === 'open' && target.connectUrl === null,
                   label: phase.verb === 'open' ? copy.connect : copy.retry,
                   onClick: () => {
-                    if (phase.verb === 'open' && target.connectUrl && window.hermesDesktop?.openExternal) {
-                      void window.hermesDesktop.openExternal(target.connectUrl)
+                    if (phase.verb === 'open' && target.connectUrl && window.blackexDesktop?.openExternal) {
+                      void window.blackexDesktop.openExternal(target.connectUrl)
                       setOpened(current => new Set(current).add(target.name))
                     }
 
@@ -459,7 +459,7 @@ export function ConnectorOffer({ owner, request }: ConnectorOfferProps) {
   )
 }
 
-/** One line per account Hermes named and connected; Rename opens that account's editor on the Connectors tab. */
+/** One line per account Blackex named and connected; Rename opens that account's editor on the Connectors tab. */
 function NamedAccountNotices({ owner, targets }: { owner: ConnectionOwner; targets: readonly ConnectionTarget[] }) {
   const named = targets.filter(target => target.state === 'connected' && target.alias)
 

@@ -5,9 +5,9 @@ from dataclasses import replace
 import httpx
 import pytest
 
-from hermes_cli.auth_constants import DEFAULT_NOUS_PORTAL_URL
-from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
-from tests.hermes_cli.test_webapp_gated_sign_out import WEBAPP, _sign_in_with_oauth, gated as gated  # noqa: PLC0414
+from blackex_cli.auth_constants import DEFAULT_NOUS_PORTAL_URL
+from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
+from tests.blackex_cli.test_webapp_gated_sign_out import WEBAPP, _sign_in_with_oauth, gated as gated  # noqa: PLC0414
 
 PATH = "/api/webapp/experiments/evaluate"
 BODY = {"experiments": ["webapp-smoke-v1", "offer"]}
@@ -22,7 +22,7 @@ class _NousViewer(StubAuthProvider):
 
 @pytest.fixture
 def viewer(gated, monkeypatch):
-    from hermes_cli.dashboard_auth import register_provider
+    from blackex_cli.dashboard_auth import register_provider
 
     browser = gated.browser()
     browser.headers["Origin"] = WEBAPP
@@ -37,15 +37,15 @@ def viewer(gated, monkeypatch):
         return replace(session, provider="nous", issuer=DEFAULT_NOUS_PORTAL_URL)
 
     monkeypatch.setattr(StubAuthProvider, "verify_session", signed_in)
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
     return browser, tokens
 
 
 @pytest.mark.parametrize("cloud", [True, False])
 def test_forwards_only_viewer_and_requested_variants(viewer, monkeypatch, cloud):
     if not cloud:
-        monkeypatch.delenv("HERMES_HOSTING", raising=False)
-        monkeypatch.delenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", raising=False)
+        monkeypatch.delenv("BLACKEX_HOSTING", raising=False)
+        monkeypatch.delenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", raising=False)
     browser, tokens = viewer
     calls = []
 
@@ -98,7 +98,7 @@ def test_no_foreign_session_or_caller_supplied_identity(gated, monkeypatch):
         pytest.fail("must not contact Portal")
 
     monkeypatch.setattr(httpx.AsyncClient, "send", unexpected)
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
     browser = gated.browser()
     browser.headers["Origin"] = WEBAPP
     assert browser.post(PATH, json=BODY).status_code == 401
@@ -118,9 +118,9 @@ def test_no_foreign_session_or_caller_supplied_identity(gated, monkeypatch):
 
 @pytest.fixture
 def device(monkeypatch):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
-    state = {"client_id": "hermes-cli", "access_token": "device-test", "portal_base_url": DEFAULT_NOUS_PORTAL_URL}
+    state = {"client_id": "blackex-cli", "access_token": "device-test", "portal_base_url": DEFAULT_NOUS_PORTAL_URL}
     monkeypatch.setattr(auth, "get_provider_auth_state", lambda provider: state)
     monkeypatch.setattr(auth, "resolve_nous_access_token", lambda **kw: "device-test")
     calls = []
@@ -135,8 +135,8 @@ def device(monkeypatch):
 
 def test_native_and_cli_use_device_not_gateway(monkeypatch, device):
     import asyncio
-    from hermes_cli.experiments import evaluate_experiments
-    from tests.hermes_cli.native_gateway_client import native_desktop_client
+    from blackex_cli.experiments import evaluate_experiments
+    from tests.blackex_cli.native_gateway_client import native_desktop_client
 
     _, calls = device
     response = native_desktop_client(monkeypatch).post(PATH, json={"experiments": ["offer"]})
@@ -150,11 +150,11 @@ def test_native_and_cli_use_device_not_gateway(monkeypatch, device):
         assert req.headers["authorization"] == "Bearer device-test"
 
 
-@pytest.mark.parametrize("change", [{"client_id": "hermes-cli-vps"}, {"auth_method": "anonymous"},
+@pytest.mark.parametrize("change", [{"client_id": "blackex-cli-vps"}, {"auth_method": "anonymous"},
                                     {"portal_base_url": "https://other.example"}, {"access_token": "changed"}])
 def test_no_guest_machine_foreign_or_stale_device_token(device, change):
     import asyncio
-    from hermes_cli.experiments import evaluate_experiments
+    from blackex_cli.experiments import evaluate_experiments
 
     state, calls = device
     state.update(change)

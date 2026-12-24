@@ -191,7 +191,7 @@ it('targets only the requesting sender, even for the same login and URL', async 
   const a = forWindow(first).capture(url)
   const b = forWindow(other).capture(url)
   await forWindow(first).logout(url, deps)
-  expect(first.send).toHaveBeenCalledWith('hermes:remote-logout', a.id)
+  expect(first.send).toHaveBeenCalledWith('blackex:remote-logout', a.id)
   expect(other.send).not.toHaveBeenCalled()
   expect(b.ended).toBe(false)
   expect(a.ended).toBe(true)

@@ -62,8 +62,8 @@ class TestServedJsAssetContentType:
         from fastapi import FastAPI
         from starlette.testclient import TestClient
 
-        import hermes_cli.web_server as ws
-        import hermes_cli.web_server_dashboard as wsd  # imports pin the MIME map
+        import blackex_cli.web_server as ws
+        import blackex_cli.web_server_dashboard as wsd  # imports pin the MIME map
 
         dist = tmp_path / "web_dist"
         (dist / "assets").mkdir(parents=True)
@@ -81,11 +81,11 @@ class TestServedJsAssetContentType:
         # that by re-applying the startup normalization NOW, as import of
         # ``web_server_dashboard`` did at process start (and keeps the test
         # meaningful even when an earlier test already imported the module).
-        from hermes_cli.web_asset_mime_types import normalize_web_asset_mime_types
+        from blackex_cli.web_asset_mime_types import normalize_web_asset_mime_types
 
         normalize_web_asset_mime_types()
         monkeypatch.setattr(ws, "WEB_DIST", dist)
-        monkeypatch.delenv("HERMES_SERVE_HEADLESS", raising=False)
+        monkeypatch.delenv("BLACKEX_SERVE_HEADLESS", raising=False)
         app = FastAPI()
         wsd.mount_spa(app)
         return TestClient(app)

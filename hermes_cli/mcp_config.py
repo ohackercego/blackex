@@ -1,4 +1,4 @@
-"""MCP Server Management CLI — ``hermes mcp`` subcommand."""
+"""MCP Server Management CLI — ``blackex mcp`` subcommand."""
 
 import asyncio
 import contextlib
@@ -10,21 +10,21 @@ import sys
 import time
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from hermes_cli.config import (
+from blackex_cli.config import (
     cfg_get,
     load_config,
     save_config,
     get_env_value,
     save_env_value,
-    get_hermes_home,
+    get_blackex_home,
 )
-from hermes_cli.colors import Colors, color
-from hermes_constants import display_hermes_home
-from hermes_cli.mcp_security import validate_mcp_server_entry
+from blackex_cli.colors import Colors, color
+from blackex_constants import display_blackex_home
+from blackex_cli.mcp_security import validate_mcp_server_entry
 from tools.mcp.transport import _ENV_VAR_PATTERN
 from tools.mcp.models import _env_ref_name, mcp_server_enabled
 from tools.mcp.errors import liveness_for
-from hermes_cli.plugins import discover_plugins
+from blackex_cli.plugins import discover_plugins
 
 logger = logging.getLogger(__name__)
 
@@ -215,7 +215,7 @@ def record_mcp_install(source: str, name: Optional[str], outcome: str, *, failur
     A failed one names its ``failure_class`` or passes the raised ``error`` (classified by its type).
     ``origin`` is who asked: the CLI/dashboard/TUI add forms are a user's; the agent's connectors
     tool passes ``agent``."""
-    from hermes_cli.observability.shared_metrics_events import record_extension_install
+    from blackex_cli.observability.shared_metrics_events import record_extension_install
 
     record_extension_install(kind="mcp_server", source=source, name=name, outcome=outcome,
                              failure_class=failure_class, error=error, origin=origin)
@@ -400,7 +400,7 @@ def _resolve_mcp_server_config(config: dict) -> dict:
     Mirrors ``_load_mcp_config()`` in ``tools/mcp/client.py``; without it the discovery probe sent
     literal placeholders in header templates and auth-requiring servers returned 401.
 
-    Mirrors ``_load_mcp_config()`` in ``tools/mcp/client.py``: load ``~/.hermes/.env`` into ``os.environ`` and
+    Mirrors ``_load_mcp_config()`` in ``tools/mcp/client.py``: load ``~/.blackex/.env`` into ``os.environ`` and
     recursively interpolate any ``${VAR}`` placeholders. The CLI builds header templates like
     ``Authorization: Bearer ${MCP_X_API_KEY}`` but the probe path never resolved them, so the discovery
     probe sent the literal placeholder and auth-requiring servers (e.g. n8n) returned 401 — while runtime
@@ -411,8 +411,8 @@ def _resolve_mcp_server_config(config: dict) -> dict:
 
     if current_secret_scope() is None:
         try:
-            from hermes_cli.env_loader import load_hermes_dotenv
-            load_hermes_dotenv()
+            from blackex_cli.env_loader import load_blackex_dotenv
+            load_blackex_dotenv()
         except Exception:  # pragma: no cover — defensive
             pass
     return _interpolate_env_vars(config)
@@ -436,7 +436,7 @@ def _probe_single_server(
     Returns ``(tool_name, description)`` tuples; raises on connection failure. ``details`` is an
     out-param filled with ``schema_chars``/``prompts``/``resources`` so the return shape stays stable.
     """
-    from hermes_cli.profiles_run_elsewhere import require_home_runs_here
+    from blackex_cli.profiles_run_elsewhere import require_home_runs_here
     require_home_runs_here()
     issues = validate_mcp_server_entry(name, config)
     if issues:
@@ -603,7 +603,7 @@ def server_configs_with_sources(
     servers = {name: dict(cfg) for name, cfg in config_servers.items() if isinstance(cfg, dict)}
     plugins: dict[str, str | None] = {name: None for name in servers}
     try:
-        from hermes_cli.plugins import get_plugin_manager
+        from blackex_cli.plugins import get_plugin_manager
         from tools.mcp.transport import _filter_suspicious_mcp_servers
 
         discover_plugins()
@@ -632,9 +632,9 @@ def save_mcp_server_tools_filter(
     Config-owned servers update ``mcp_servers.<name>.tools``; plugin-provided servers store overrides
     under ``plugins.mcp_tools.<name>`` without writing into ``mcp_servers``.
     """
-    from hermes_cli import config as config_mod
-    from hermes_cli import managed_scope
-    from hermes_cli.plugins_state import _locked_plugin_state
+    from blackex_cli import config as config_mod
+    from blackex_cli import managed_scope
+    from blackex_cli.plugins_state import _locked_plugin_state
 
     raw_filter: dict[str, Any] = {}
     if include is not None:
@@ -710,9 +710,9 @@ def save_mcp_server_tools_filter(
 
 def save_mcp_server_enabled(name: str, enabled: bool) -> bool:
     """Persist enabled/disabled state for either a config or plugin-provided MCP server."""
-    from hermes_cli import config as config_mod
-    from hermes_cli import managed_scope
-    from hermes_cli.plugins_state import _locked_plugin_state
+    from blackex_cli import config as config_mod
+    from blackex_cli import managed_scope
+    from blackex_cli.plugins_state import _locked_plugin_state
     from tools.mcp.models import write_mcp_server_enabled
 
     servers, plugins = server_configs_with_sources(_get_mcp_servers())
@@ -772,12 +772,12 @@ def probe_or_live_mcp_server(name: str, cfg: dict, *, refresh: bool = False) -> 
     OAuth so anonymous endpoints cannot pass as authenticated.
     """
     from agent.secret_scope import is_multiplex_active
-    from hermes_constants import get_process_hermes_home, hermes_home_key
+    from blackex_constants import get_process_blackex_home, blackex_home_key
     from tools.mcp.schema import get_live_mcp_server_tools
 
     needs_oauth_token = cfg.get("auth") == "oauth"
     if not refresh:
-        include_runtime = is_multiplex_active() or hermes_home_key() == hermes_home_key(get_process_hermes_home())
+        include_runtime = is_multiplex_active() or blackex_home_key() == blackex_home_key(get_process_blackex_home())
         live = get_live_mcp_server_tools(name, include_runtime=include_runtime)
         if live is not None:
             token_present = _oauth_tokens_present(name) if needs_oauth_token else True
@@ -830,8 +830,8 @@ def probe_or_live_mcp_server(name: str, cfg: dict, *, refresh: bool = False) -> 
 def _oauth_tokens_present(name: str) -> bool:
     """True if an OAuth token file exists for ``name`` (a clean probe alone is not proof of auth)."""
     try:
-        from tools.mcp.auth import HermesTokenStorage
-        return HermesTokenStorage(name).has_cached_tokens()
+        from tools.mcp.auth import BlackexTokenStorage
+        return BlackexTokenStorage(name).has_cached_tokens()
     except Exception as exc:  # pragma: no cover — defensive
         logger.debug("Could not check OAuth tokens for '%s': %s", name, exc)
         return True
@@ -846,8 +846,8 @@ def _oauth_tokens_saved(name: str, server_url: str) -> bool:
     reach this check; their transport surfaces the ``OSError`` as a transient failure instead.
     """
     try:
-        from tools.mcp.auth import HermesTokenStorage
-        return HermesTokenStorage(name, server_url=server_url).has_cached_tokens()
+        from tools.mcp.auth import BlackexTokenStorage
+        return BlackexTokenStorage(name, server_url=server_url).has_cached_tokens()
     except (ImportError, OSError) as exc:
         logger.debug("Could not check OAuth tokens for '%s': %s", name, exc)
         return False
@@ -893,11 +893,11 @@ def _configure_http_auth(
             _success(f"{env_key}: already configured")
             server_config["headers"] = _bearer_auth_headers(name)
         else:
-            from hermes_cli.cli_output import prompt
+            from blackex_cli.cli_output import prompt
             api_key = prompt("API key / Bearer token", default="", password=True)
             if api_key:
                 server_config["headers"] = _save_bearer_auth_token(name, api_key)
-                _success(f"Saved to {display_hermes_home()}/.env as {env_key}")
+                _success(f"Saved to {display_blackex_home()}/.env as {env_key}")
     return True
 
 
@@ -921,7 +921,7 @@ def _choose_tools(name: str, tools: list[tuple[str, str]], server_config: dict[s
         return None
     if choice not in {"s", "select"}:
         return len(tools)
-    from hermes_cli.curses_ui import curses_checklist
+    from blackex_cli.curses_ui import curses_checklist
 
     labels = [f"{t[0]}  —  {t[1]}" for t in tools]
     chosen = curses_checklist(f"Select tools for '{name}'", labels, set(range(len(tools))))
@@ -934,10 +934,10 @@ def _choose_tools(name: str, tools: list[tuple[str, str]], server_config: dict[s
 
 
 def _add_probe_timeout(server_config: dict) -> Optional[float]:
-    """Connect bound for the probe ``hermes mcp add`` runs; None keeps the server's connect_timeout.
+    """Connect bound for the probe ``blackex mcp add`` runs; None keeps the server's connect_timeout.
 
     An OAuth server's first connect IS the browser sign-in: the probe waits on the callback while the user
-    reads and approves the consent page. It gets the ``hermes mcp login`` window (login_connect_timeout:
+    reads and approves the consent page. It gets the ``blackex mcp login`` window (login_connect_timeout:
     oauth.timeout + exchange headroom), not the 30 s connect_timeout default, which closed the loopback
     listener under people still on the consent page — the provider's redirect then hit
     ERR_CONNECTION_REFUSED, the code was lost, and "Save config anyway?" defaulted to No (#49759).
@@ -969,7 +969,7 @@ def _resolve_add_target(args) -> tuple[Optional[str], Optional[str], list[str]]:
 
 def cmd_mcp_add(args):
     """Add a new MCP server with discovery-first tool selection."""
-    from hermes_cli.profiles_run_elsewhere import exit_if_profile_runs_elsewhere
+    from blackex_cli.profiles_run_elsewhere import exit_if_profile_runs_elsewhere
     exit_if_profile_runs_elsewhere("mcp add")
     name = args.name
     url, command, cmd_args = _resolve_add_target(args)
@@ -991,9 +991,9 @@ def cmd_mcp_add(args):
     if not url and not command:
         _error("Must specify --url <endpoint>, --command <cmd>, or --preset <name>")
         _info("Examples:")
-        _info('  hermes mcp add ink --url "https://mcp.ml.ink/mcp"')
-        _info('  hermes mcp add github --command npx --args @modelcontextprotocol/server-github')
-        _info('  hermes mcp add myserver --preset mypreset')
+        _info('  blackex mcp add ink --url "https://mcp.ml.ink/mcp"')
+        _info('  blackex mcp add github --command npx --args @modelcontextprotocol/server-github')
+        _info('  blackex mcp add myserver --preset mypreset')
         return
 
     fresh = name not in _get_mcp_servers()
@@ -1036,7 +1036,7 @@ def cmd_mcp_add(args):
             saved = _save_mcp_server(name, server_config)
             if saved:
                 _success(f"Saved '{name}' to config (disabled)")
-                _info("Fix the issue, then: hermes mcp test " + name)
+                _info("Fix the issue, then: blackex mcp test " + name)
         _record(saved, probe_failure_class(exc))
         return
 
@@ -1058,7 +1058,7 @@ def cmd_mcp_add(args):
     if saved:
         print()
         _success(
-            f"Saved '{name}' to {display_hermes_home()}/config.yaml ({tool_count}/{len(tools)} tools enabled)"
+            f"Saved '{name}' to {display_blackex_home()}/config.yaml ({tool_count}/{len(tools)} tools enabled)"
         )
         _info("Open sessions reconcile MCP server changes automatically.")
 
@@ -1080,8 +1080,8 @@ def cmd_mcp_remove(args):
     except Exception:
         pass
     # Only a removal that also wiped the sign-in may drop its server tie: a re-added entry starts unbound.
-    from tools.mcp.auth import HermesTokenStorage
-    HermesTokenStorage(name).forget_configured_client()
+    from tools.mcp.auth import BlackexTokenStorage
+    BlackexTokenStorage(name).forget_configured_client()
 
 
 def cmd_mcp_list(args=None):
@@ -1109,8 +1109,8 @@ def cmd_mcp_list(args=None):
         _info("No MCP servers configured.")
         print()
         _info("Add one with:")
-        _info('  hermes mcp add <name> --url <endpoint>')
-        _info('  hermes mcp add <name> --command <cmd> --args <args...>')
+        _info('  blackex mcp add <name> --url <endpoint>')
+        _info('  blackex mcp add <name> --command <cmd> --args <args...>')
         print()
         return
 
@@ -1151,7 +1151,7 @@ def cmd_mcp_list(args=None):
         status = color("✓ enabled", Colors.GREEN) if enabled else color("✗ disabled", Colors.DIM)
         if not enabled and mcp_server_enabled({k: v for k, v in cfg.items() if k != "disabled"}):
             escaped = str(name).replace(".", "\\.")
-            status += color(f" (legacy `disabled` key; `hermes config set mcp_servers.{escaped}.enabled true` "
+            status += color(f" (legacy `disabled` key; `blackex config set mcp_servers.{escaped}.enabled true` "
                             "clears it)", Colors.DIM)
         print(f"  {name:<16} {transport:<30} {tools_str:<12} {status}")
     print()
@@ -1168,7 +1168,7 @@ def probe_failure_class(exc: BaseException) -> str:
     """Extension-install class for a failed MCP probe, from the exception TYPE (the same tests
     :func:`_probe_failure_next_step` uses), never its message. Never raises: an exception whose own
     attribute hooks raise reads ``connect_failed`` instead of replacing the user's error."""
-    from hermes_cli.observability.shared_metrics_fields import tagged_failure_class
+    from blackex_cli.observability.shared_metrics_fields import tagged_failure_class
 
     if tagged := tagged_failure_class(exc):
         return tagged
@@ -1195,13 +1195,13 @@ def _probe_failure_next_step(name: str, exc: BaseException) -> str:
     from tools.mcp.errors import NodeAbiMismatchError
     root = _unwrap_exception_group(exc)
     if _is_auth_error(root) or getattr(getattr(root, "response", None), "status_code", None) in (401, 403):
-        return f"The server rejected the sign-in. Run: hermes mcp login {name}"
+        return f"The server rejected the sign-in. Run: blackex mcp login {name}"
     if isinstance(root, NodeAbiMismatchError):
-        return f"After rebuilding it under Hermes's Node as above, run: hermes mcp test {name}"
+        return f"After rebuilding it under Blackex's Node as above, run: blackex mcp test {name}"
     if "missing executable" in _format_connect_error(exc):
-        return (f"Install that command, or set mcp_servers.{name}.command in {display_hermes_home()}/config.yaml "
+        return (f"Install that command, or set mcp_servers.{name}.command in {display_blackex_home()}/config.yaml "
                 "to its full path.")
-    return f"Check the server is running and the URL/command in its config, then run: hermes mcp test {name}"
+    return f"Check the server is running and the URL/command in its config, then run: blackex mcp test {name}"
 
 
 def cmd_mcp_test(args):
@@ -1269,8 +1269,8 @@ def _reauth_oauth_server(
     Browser login clears cached state and re-probes. Device login replaces state only after
     approval. Both verify a token landed. Shared by ``login`` and ``reauth``.
     """
-    from hermes_cli.profiles_run_elsewhere import run_elsewhere_for_home
-    if (elsewhere := run_elsewhere_for_home(get_hermes_home())) is not None:
+    from blackex_cli.profiles_run_elsewhere import run_elsewhere_for_home
+    if (elsewhere := run_elsewhere_for_home(get_blackex_home())) is not None:
         _error(elsewhere.message())
         return False
     url = server_config.get("url")
@@ -1281,11 +1281,11 @@ def _reauth_oauth_server(
     if server_config.get("auth") != "oauth":
         if server_config.get("headers") or server_config.get("auth"):
             _error(f"Server '{name}' is not configured for OAuth (auth={server_config.get('auth')})")
-            _info("Use `hermes mcp remove` + `hermes mcp add` to reconfigure auth.")
+            _info("Use `blackex mcp remove` + `blackex mcp add` to reconfigure auth.")
             return False
         if _app_published_token(name):
             _error(f"Server '{name}' gets its access token from its app at connect time — not an OAuth server")
-            _info("Restart the app (or reconnect it in Hermes) to refresh that token.")
+            _info("Restart the app (or reconnect it in Blackex) to refresh that token.")
             return False
         adopt_oauth = True
         server_config = {**server_config, "auth": "oauth"}
@@ -1303,9 +1303,9 @@ def _reauth_oauth_server(
             # metadata stays. A fresh discovery still overwrites it, but when the metadata document
             # cannot be re-fetched (WAF-fronted split-host servers) it is the only thing that keeps
             # the announced authorize URL off the SDK's `{mcp-origin}/authorize` guess (#115329).
-            from tools.mcp.auth import HermesTokenStorage
+            from tools.mcp.auth import BlackexTokenStorage
             get_manager().evict(name)
-            HermesTokenStorage(name).remove(keep_metadata=True)
+            BlackexTokenStorage(name).remove(keep_metadata=True)
     except Exception as exc:
         _warning(f"Could not clear existing OAuth state: {exc}")
 
@@ -1340,14 +1340,14 @@ def _reauth_oauth_server(
             ):
                 print(color(f"    {line}", Colors.DIM))
             print()
-            _info("Then re-run `hermes mcp login " + name + "`.")
+            _info("Then re-run `blackex mcp login " + name + "`.")
             return False
         if tools:
             _success(f"Authenticated — {len(tools)} tool(s) available")
         else:
             _success("Authenticated (server reported no tools)")
         if adopt_oauth and persist_config and _save_mcp_server(name, server_config):
-            _success(f"Saved auth: oauth for '{name}' in {display_hermes_home()}/config.yaml")
+            _success(f"Saved auth: oauth for '{name}' in {display_blackex_home()}/config.yaml")
         return True
     except Exception as exc:
         try:
@@ -1403,7 +1403,7 @@ def cmd_mcp_reauth(args):
         return
     if not name:
         _error("Specify a server name, or use --all to re-auth every OAuth server.")
-        _info("Usage: hermes mcp reauth <name>   |   hermes mcp reauth --all")
+        _info("Usage: blackex mcp reauth <name>   |   blackex mcp reauth --all")
         return
     cfg = _lookup_server(name, servers)
     if cfg is not None:
@@ -1445,7 +1445,7 @@ def cmd_mcp_configure(args):
     """Reconfigure which tools are enabled for an existing MCP server."""
     import sys as _sys
     if not _sys.stdin.isatty():
-        print("Error: 'hermes mcp configure' requires an interactive terminal.", file=_sys.stderr)
+        print("Error: 'blackex mcp configure' requires an interactive terminal.", file=_sys.stderr)
         _sys.exit(1)
     name = args.name
     cfg = _lookup_server(name, _get_mcp_servers(), "Available")
@@ -1483,7 +1483,7 @@ def cmd_mcp_configure(args):
     _info(f"Currently {len(pre_selected)}/{total} tools enabled for '{name}'.")
     print()
 
-    from hermes_cli.curses_ui import curses_checklist
+    from blackex_cli.curses_ui import curses_checklist
 
     labels = [f"{t[0]}  —  {t[1]}" for t in all_tools]
     chosen = curses_checklist(f"Select tools for '{name}'", labels, pre_selected)
@@ -1564,7 +1564,7 @@ def cmd_mcp_get(args):
 
 def cmd_mcp_logout(args):
     """Clear stored OAuth tokens for one or all MCP servers without modifying config.yaml."""
-    from hermes_cli.profiles_run_elsewhere import exit_if_profile_runs_elsewhere
+    from blackex_cli.profiles_run_elsewhere import exit_if_profile_runs_elsewhere
     from tools.mcp.auth import remove_oauth_tokens
 
     exit_if_profile_runs_elsewhere("mcp logout")
@@ -1608,16 +1608,16 @@ def cmd_mcp_disable(args):
 
 
 _MCP_USAGE = (
-    "hermes mcp                                    Open interactive MCP server picker",
-    "hermes mcp add <name> <url>                   Add an HTTP server (--auth oauth for OAuth)",
-    "hermes mcp add <name> -- <cmd> [args...]      Add a stdio server",
-    "hermes mcp list [--json]                      List configured servers",
-    "hermes mcp get <name> [--json] [--probe]      Inspect or probe a server",
-    "hermes mcp enable|disable <name>              Enable or disable a server (config or plugin)",
-    "hermes mcp remove <name>                      Remove a server",
-    "hermes mcp login <name> | --all               Authenticate OAuth server(s)",
-    "hermes mcp logout <name> | --all              Clear stored OAuth tokens",
-    "hermes mcp configure <name>                   Toggle tools",
+    "blackex mcp                                    Open interactive MCP server picker",
+    "blackex mcp add <name> <url>                   Add an HTTP server (--auth oauth for OAuth)",
+    "blackex mcp add <name> -- <cmd> [args...]      Add a stdio server",
+    "blackex mcp list [--json]                      List configured servers",
+    "blackex mcp get <name> [--json] [--probe]      Inspect or probe a server",
+    "blackex mcp enable|disable <name>              Enable or disable a server (config or plugin)",
+    "blackex mcp remove <name>                      Remove a server",
+    "blackex mcp login <name> | --all               Authenticate OAuth server(s)",
+    "blackex mcp logout <name> | --all              Clear stored OAuth tokens",
+    "blackex mcp configure <name>                   Toggle tools",
 )
 
 
@@ -1629,7 +1629,7 @@ def _print_mcp_usage():
 
 
 def mcp_command(args):
-    """Main dispatcher for ``hermes mcp`` subcommands."""
+    """Main dispatcher for ``blackex mcp`` subcommands."""
     action = getattr(args, "mcp_action", None)
     if action == "login" and getattr(args, "all", False):
         return cmd_mcp_reauth(args)
@@ -1642,7 +1642,7 @@ def mcp_command(args):
     if handler:
         return handler(args)
     if sys.stdin.isatty() and sys.stdout.isatty():
-        from hermes_cli.mcp_picker import run_mcp_picker
+        from blackex_cli.mcp_picker import run_mcp_picker
 
         return run_mcp_picker()
     cmd_mcp_list(args)

@@ -1,4 +1,4 @@
-"""`hermes sessions repair --check-only` must fail (non-zero) when the store is unhealthy.
+"""`blackex sessions repair --check-only` must fail (non-zero) when the store is unhealthy.
 
 Automation gates on the exit status; printing the reason and exiting 0 read as "healthy"
 (#63386, PR #103321).
@@ -6,7 +6,7 @@ Automation gates on the exit status; printing the reason and exiting 0 read as "
 import argparse
 from pathlib import Path
 
-from hermes_cli import sessions_cmd
+from blackex_cli import sessions_cmd
 from persistence_assembly import open_persistence, profile_scope
 
 
@@ -14,7 +14,7 @@ def test_check_only_exit_status_tracks_probe_verdict(tmp_path, monkeypatch):
     db_path = tmp_path / "state.db"
     with open_persistence(profile_scope(home=tmp_path)) as store:
         store.ready()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     args = argparse.Namespace(check_only=True, no_backup=False)
 
     assert not sessions_cmd._cmd_repair(args)

@@ -4,18 +4,18 @@ from types import SimpleNamespace
 import pytest
 
 import cli
-from hermes_cli.auth import AuthError, CODEX_RATE_LIMITED_CODE
-from hermes_cli.cli_agent_setup_mixin import CLIAgentSetupMixin
+from blackex_cli.auth import AuthError, CODEX_RATE_LIMITED_CODE
+from blackex_cli.cli_agent_setup_mixin import CLIAgentSetupMixin
 
 
 @pytest.mark.parametrize("quiet", [False, True])
 @pytest.mark.parametrize("worker", [False, True])
 @pytest.mark.parametrize("kind,worker_exit", [("revoked", 78), ("quota", 75), ("unknown", 1)])
 def test_credential_resolution_exit(monkeypatch, quiet, worker, kind, worker_exit):
-    monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
-    monkeypatch.delenv("HERMES_KANBAN_GOAL_MODE", raising=False)
+    monkeypatch.delenv("BLACKEX_KANBAN_TASK", raising=False)
+    monkeypatch.delenv("BLACKEX_KANBAN_GOAL_MODE", raising=False)
     if worker:
-        monkeypatch.setenv("HERMES_KANBAN_TASK", "t_fixture")
+        monkeypatch.setenv("BLACKEX_KANBAN_TASK", "t_fixture")
     errors = {
         "revoked": AuthError("fixture revoked", provider="openai-codex", code="invalid_grant", relogin_required=True),
         "quota": AuthError("fixture quota", provider="openai-codex", code=CODEX_RATE_LIMITED_CODE),
@@ -23,7 +23,7 @@ def test_credential_resolution_exit(monkeypatch, quiet, worker, kind, worker_exi
     }
     def resolve(**kwargs):
         raise errors[kind]
-    monkeypatch.setattr("hermes_cli.runtime_provider.resolve_runtime_provider", resolve)
+    monkeypatch.setattr("blackex_cli.runtime_provider.resolve_runtime_provider", resolve)
     shell = CLIAgentSetupMixin.__new__(CLIAgentSetupMixin)
     shell.model = "fixture"
     shell.requested_provider = "openai-codex"
@@ -36,7 +36,7 @@ def test_credential_resolution_exit(monkeypatch, quiet, worker, kind, worker_exi
     shell._show_security_advisories = lambda: None
     shell._print_exit_summary = lambda **k: None
     shell.console = SimpleNamespace(print=lambda *a, **k: None)
-    from hermes_cli.cli_chat_turn_mixin import CLIChatTurnMixin
+    from blackex_cli.cli_chat_turn_mixin import CLIChatTurnMixin
     shell._secret_capture_callback = lambda *a, **k: None
     shell.chat = CLIChatTurnMixin.chat.__get__(shell)
     monkeypatch.setattr(cli, "_should_seed_interactive", lambda *a, **k: False)
@@ -54,6 +54,6 @@ def test_credential_resolution_exit(monkeypatch, quiet, worker, kind, worker_exi
     ({"failed": True, "failure_reason": "unknown"}, 1),
 ])
 def test_turn_result_takes_precedence_over_startup_flags(monkeypatch, result, expected):
-    monkeypatch.setenv("HERMES_KANBAN_TASK", "t_fixture")
+    monkeypatch.setenv("BLACKEX_KANBAN_TASK", "t_fixture")
     assert cli._single_query_exit_code(
         result, credentials_terminal=True, credentials_rate_limited=True) == expected

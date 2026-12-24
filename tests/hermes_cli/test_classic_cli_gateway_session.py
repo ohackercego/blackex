@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.gateway_agent import GatewayAgent
-from hermes_cli.gateway_client import GatewayClientError
-from hermes_cli.gateway_connection import GatewayConnection
+from blackex_cli.gateway_agent import GatewayAgent
+from blackex_cli.gateway_client import GatewayClientError
+from blackex_cli.gateway_connection import GatewayConnection
 
 SID = "local-abc"
 LOST = {"admission_id": "adm-lost", "status": "unknown", "execution_generation": 4, "text": "first ask"}
@@ -105,11 +105,11 @@ def test_a_prompt_behind_a_lost_turn_shows_the_discard_banner_and_discard_lets_i
     assert refused["failed"] and "/discard adm-lost" in refused["error"]
     assert "prompt.submit" not in client.methods()  # never queued behind the lost turn
 
-    from cli import HermesCLI
-    monkeypatch.setattr("hermes_cli.gateway_side.connection_for", lambda cli: conn)
-    method, _ = HermesCLI._slash_handler("discard") or (None, None)
+    from cli import BlackexCLI
+    monkeypatch.setattr("blackex_cli.gateway_side.connection_for", lambda cli: conn)
+    method, _ = BlackexCLI._slash_handler("discard") or (None, None)
     assert method is not None
-    getattr(HermesCLI, method)(SimpleNamespace(session_id=SID), "/discard adm-lost")
+    getattr(BlackexCLI, method)(SimpleNamespace(session_id=SID), "/discard adm-lost")
     assert ("prompt.resolve_unknown", {"session_id": SID, "admission_id": "adm-lost",
                                        "execution_generation": 4}) in client.calls
     assert run_bounded(agent, "second ask")["final_response"] == "ok"
@@ -117,14 +117,14 @@ def test_a_prompt_behind_a_lost_turn_shows_the_discard_banner_and_discard_lets_i
 
 def test_a_bare_discard_prints_usage_and_calls_nothing(gateway, monkeypatch):
     conn, client = gateway
-    from cli import HermesCLI
+    from cli import BlackexCLI
     printed = []
     monkeypatch.setattr("cli._cprint", printed.append)
-    monkeypatch.setattr("hermes_cli.gateway_side.connection_for", lambda cli: conn)
+    monkeypatch.setattr("blackex_cli.gateway_side.connection_for", lambda cli: conn)
     calls = len(client.calls)
-    entry = HermesCLI._slash_handler("discard")
+    entry = BlackexCLI._slash_handler("discard")
     assert entry is not None
-    getattr(HermesCLI, entry[0])(SimpleNamespace(session_id=SID), "/discard")
+    getattr(BlackexCLI, entry[0])(SimpleNamespace(session_id=SID), "/discard")
     assert printed == ["  Usage: /discard <admission_id>"]
     assert len(client.calls) == calls
 
@@ -132,7 +132,7 @@ def test_a_bare_discard_prints_usage_and_calls_nothing(gateway, monkeypatch):
 def test_a_batched_schedule_card_sends_back_only_the_kept_jobs(gateway, monkeypatch):
     """The classic CLI answers through the gateway: the card's jobs reach the panel and the kept ones
     ride back as ``include``, or Allow on a batched card would save every job."""
-    from hermes_cli.cli_approval_kinds import JobsChoice
+    from blackex_cli.cli_approval_kinds import JobsChoice
     from tools import terminal_tool
     conn, client = gateway
     seen = {}

@@ -1,30 +1,30 @@
-"""``hermes fallback`` subcommand parser."""
+"""``blackex fallback`` subcommand parser."""
 
 from __future__ import annotations
 
 
 def _cmd_fallback(args):
-    from hermes_cli.fallback_cmd import cmd_fallback
+    from blackex_cli.fallback_cmd import cmd_fallback
 
     return cmd_fallback(args)
 
 
 def build_fallback_parser(subparsers) -> None:
     """Attach the ``fallback`` subcommand to ``subparsers``."""
-    from hermes_cli.subcommands._shared import add_json_flag
+    from blackex_cli.subcommands._shared import add_json_flag
 
     fallback_parser = subparsers.add_parser(
         "fallback", help="Manage fallback providers (tried when the primary model fails)",
         description="Manage the fallback provider chain.  Fallback providers are tried "
             "in order when the primary model fails with rate-limit, overload, or "
             "connection errors.  See: "
-            "https://hermes-agent.nousresearch.com/docs/user-guide/features/fallback-providers")
+            "https://blackex.nousresearch.com/docs/user-guide/features/fallback-providers")
     fallback_subparsers = fallback_parser.add_subparsers(dest="fallback_command")
     fallback_subparsers.add_parser(
         "list", aliases=["ls"], help="Show the current fallback chain (default when no subcommand)")
     fallback_subparsers.add_parser(
         "add",
-        help="Pick a provider + model (same picker as `hermes model`) and append to the chain")
+        help="Pick a provider + model (same picker as `blackex model`) and append to the chain")
     fallback_subparsers.add_parser(
         "remove", aliases=["rm"], help="Pick an entry to delete from the chain")
     fallback_subparsers.add_parser("clear", help="Remove all fallback entries")

@@ -20,7 +20,7 @@ from typing import Any, Optional
 from agent.compression_marker import elide
 from agent.subagents.effect_fence import refusal as fenced_refusal
 from approval.tool_policy import tool_policy_block
-from hermes_cli import middleware
+from blackex_cli import middleware
 from session_rules.tool_call_entries import LEGACY_TOOL_ALIASES as _LEGACY_TOOL_ALIASES, normalize_tool_call_entries
 from tools import context as tool_context, schemas
 from tools.arg_coercion import coerce_tool_args
@@ -101,7 +101,7 @@ def _emit_on_tool_start_hook(
 ) -> None:
     """Emit the non-blocking ``on_tool_start`` observer hook right after authorization (fail-open)."""
     try:
-        from hermes_cli.lifecycle import has_hook, invoke_hook  # health: allow PLC0415 -- keep hermes_cli.lifecycle lazy, matching _emit_post_tool_call_hook
+        from blackex_cli.lifecycle import has_hook, invoke_hook  # health: allow PLC0415 -- keep blackex_cli.lifecycle lazy, matching _emit_post_tool_call_hook
         if not has_hook("on_tool_start"):
             return
         invoke_hook(
@@ -126,7 +126,7 @@ def _emit_post_tool_call_hook(
     if _post_tool_call_hook_suppressed.get():
         return
     try:
-        from hermes_cli.lifecycle import has_hook, invoke_hook
+        from blackex_cli.lifecycle import has_hook, invoke_hook
         if not has_hook("post_tool_call"):
             return
         if status is None:
@@ -272,7 +272,7 @@ def _pre_dispatch_guards(function_name: str, function_args: dict[str, Any], skip
     if not skip_pre_tool_call_hook:
         block_message: Optional[str] = None
         try:
-            from hermes_cli.plugins import _dispatch_pre_tool_call_hooks
+            from blackex_cli.plugins import _dispatch_pre_tool_call_hooks
             block_message, modified_args = _dispatch_pre_tool_call_hooks(
                 function_name, function_args, middleware_trace=list(middleware_trace), **ids.hook_kwargs(),
             )
@@ -496,7 +496,7 @@ def _apply_transform_tool_result_hook(function_name: str, function_args: dict[st
     first string return wins. Gated on has_hook so the no-listener path is cheap.
     """
     try:
-        from hermes_cli.lifecycle import has_hook, invoke_hook
+        from blackex_cli.lifecycle import has_hook, invoke_hook
         if has_hook("transform_tool_result"):
             status, error_type, error_message = _tool_result_observer_fields(function_name, result)
             hook_results = invoke_hook("transform_tool_result", tool_name=function_name, args=function_args,

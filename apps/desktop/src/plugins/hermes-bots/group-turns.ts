@@ -6,7 +6,7 @@
  * Room-level sequencing lives in group-rounds.ts, which drives these.
  */
 
-import { APPROVAL_RESPOND_TIMEOUT_MS, host, randomUuid } from '@hermes/plugin-sdk'
+import { APPROVAL_RESPOND_TIMEOUT_MS, host, randomUuid } from '@blackex/plugin-sdk'
 
 import { noteBotAttention } from './data'
 import { groupFailureReason, recordGroupActivity } from './group-activity'
@@ -64,7 +64,7 @@ interface GroupTurnTranscriptMessage {
 }
 
 /** What a finished turn left behind: the member's reply, or the notice of the
- *  `failed_turn` row Hermes closed it with (the member never answered), or
+ *  `failed_turn` row Blackex closed it with (the member never answered), or
  *  null when no assistant row landed. */
 type GroupTurnPick = { failedNotice: string } | null | string
 
@@ -543,7 +543,7 @@ interface GatewayErrorLike {
   message?: unknown
 }
 
-/** "This session does not exist" from either backend: 4007 from a `hermes serve`
+/** "This session does not exist" from either backend: 4007 from a `blackex serve`
  *  socket, a 4001 refusal whose reason is `not_found` from the gateway that owns
  *  local sessions (gateway/session_controls.py). Only this answer may lead to
  *  minting a fresh member session; every other failure fails closed. The
@@ -969,9 +969,9 @@ async function stageGroupTurnAttachments(member: GroupMember, runtime: string, i
   // receives the actual payload with the prompt — the same attach RPCs the
   // 1:1 chat uses (they also work cross-connection, where the member's
   // gateway can't see this machine's files). On canonical gateways (including
-  // relayed `hermes serve`), `image.attach_bytes` only writes bytes to the
+  // relayed `blackex serve`), `image.attach_bytes` only writes bytes to the
   // profile image cache and returns `{ attached: true, path, mime }` for
-  // `prompt.submit`'s `attachments` field; legacy `hermes serve` queues onto
+  // `prompt.submit`'s `attachments` field; legacy `blackex serve` queues onto
   // the session directly and omits `mime`. PDFs and other files materialize in
   // the session workspace via file.attach so file tools can read them;
   // pdf.attach only rasterizes pages and needs pdftoppm, so a swallowed miss

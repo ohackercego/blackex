@@ -1,6 +1,6 @@
 """Live-catalog and credential guards for ``detect_provider_for_model``.
 
-Split out of ``hermes_cli.models``. The detection ladder there consults static catalogs, then the
+Split out of ``blackex_cli.models``. The detection ladder there consults static catalogs, then the
 OpenRouter catalog, and its answer used to be applied blindly. Two guards close the class of
 "put the user on a provider they never selected":
 
@@ -25,10 +25,10 @@ def current_provider_catalog_match(model_name: str, current_provider: str) -> Op
     """Return the current provider's own spelling of *model_name* when its live (disk-cached)
     catalog serves it — exact id, or the bare part after ``vendor/`` — else ``None``.
 
-    Goes through :func:`hermes_cli.models.cached_provider_model_ids` (1h TTL, stale-while-
+    Goes through :func:`blackex_cli.models.cached_provider_model_ids` (1h TTL, stale-while-
     revalidate) so a model switch does not block on a cold ``/v1/models`` round-trip in the
     common case; a fetch failure yields an empty catalog and the ladder continues unchanged."""
-    from hermes_cli.models import cached_provider_model_ids, normalize_provider
+    from blackex_cli.models import cached_provider_model_ids, normalize_provider
 
     provider = (current_provider or "").strip().lower()
     if provider in _SKIP or provider.startswith("custom:") or normalize_provider(provider) in _SKIP:
@@ -53,7 +53,7 @@ def current_provider_owns_vendor(model_name: str, current_provider: str) -> bool
     the answer is "stay and let the vendor accept or reject it", never "a reseller lists it, so
     switch there". Aggregators, custom endpoints and multi-vendor resellers (nvidia, alibaba, ...)
     have no single native vendor and are skipped."""
-    from hermes_cli.model_normalize import detect_vendor
+    from blackex_cli.model_normalize import detect_vendor
 
     vendor = detect_vendor(model_name or "")
     return bool(vendor) and native_vendor(current_provider) == vendor
@@ -62,7 +62,7 @@ def current_provider_owns_vendor(model_name: str, current_provider: str) -> bool
 def native_first(providers: list[str], model_name: str) -> list[str]:
     """*providers* (ladder order) with the model vendor's first-party home moved ahead of
     resellers relisting the same id: ``deepseek-flash`` → ``deepseek`` before MiniMax/DashScope."""
-    from hermes_cli.model_normalize import detect_vendor
+    from blackex_cli.model_normalize import detect_vendor
 
     vendor = detect_vendor(model_name or "")
     return sorted(providers, key=lambda p: not vendor or native_vendor(p) != vendor)
@@ -74,8 +74,8 @@ def owned_models(provider: str) -> list[str]:
     families). Listing checks (pickers, "is this id offered here") keep the full catalog.
     Owned = the catalog minus the provider's declared relistings (``_RELISTED_MODELS``); the key
     is used as given, exactly like ``static_catalog``."""
-    from hermes_cli.models import static_catalog
-    from hermes_cli.models_catalog_static import _RELISTED_MODELS
+    from blackex_cli.models import static_catalog
+    from blackex_cli.models_catalog_static import _RELISTED_MODELS
 
     relisted = _RELISTED_MODELS.get(provider, frozenset())
     return [mid for mid in static_catalog(provider) if mid.lower() not in relisted]
@@ -86,8 +86,8 @@ def native_vendor(provider: str) -> Optional[str]:
     (``owned_models``) classifies to that vendor. ``None`` for aggregators, custom endpoints
     and multi-vendor resellers. An id the classifier cannot place (Bedrock
     ``us.anthropic.claude-…``) is evidence the provider is NOT single-vendor."""
-    from hermes_cli.model_normalize import detect_vendor
-    from hermes_cli.models import _AGGREGATOR_PROVIDERS, normalize_provider
+    from blackex_cli.model_normalize import detect_vendor
+    from blackex_cli.models import _AGGREGATOR_PROVIDERS, normalize_provider
 
     provider = (provider or "").strip().lower()
     if provider in _SKIP or provider.startswith("custom:"):
@@ -103,8 +103,8 @@ def provider_has_credentials(provider: str) -> bool:
     """Whether *provider* can be switched to without the user typing a key: env/.env key, auth
     store login, or a usable credential-pool entry. ``custom``/``custom:*`` targets only come out
     of the ladder when the user declared them in config, so they count as authenticated."""
-    from hermes_cli.auth import get_auth_status, has_usable_secret
-    from hermes_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.auth import get_auth_status, has_usable_secret
+    from blackex_cli.config import get_env_value_prefer_dotenv
 
     pid = (provider or "").strip().lower()
     if not pid:

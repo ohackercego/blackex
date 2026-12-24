@@ -320,10 +320,10 @@ async def _patch_archived(runner, authority, session_id, archived):
     from aiohttp.test_utils import TestClient, TestServer
     from gateway.config import PlatformConfig
     from gateway.platforms.api_server import APIServerAdapter
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     adapter = APIServerAdapter(PlatformConfig(enabled=True))
     adapter.gateway_runner = runner
-    adapter._home_stores[str(get_hermes_home())] = authority.persistence
+    adapter._home_stores[str(get_blackex_home())] = authority.persistence
     app = web.Application()
     app.router.add_patch('/api/sessions/{session_id}', adapter._handle_patch_session)
     async with TestClient(TestServer(app)) as client:

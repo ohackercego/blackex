@@ -1,6 +1,6 @@
 """A profile .op.env that exists but cannot be opened, as a sandbox launcher leaves it.
 
-``load_hermes_dotenv`` treats it like a profile .env in that state: while managed scope pins
+``load_blackex_dotenv`` treats it like a profile .env in that state: while managed scope pins
 ``terminal.backend`` the file loads as absent, with one warning, and without the pin the read error
 still stops the load. Besides a stand-in for the refused open, the states are real ones: a file this
 user is denied, a file another handle holds without sharing (Windows), and a directory under the
@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import managed_scope
-from hermes_cli.env_loader import load_hermes_dotenv
+from blackex_cli import managed_scope
+from blackex_cli.env_loader import load_blackex_dotenv
 
 TOKEN = "OP_SERVICE_ACCOUNT_TOKEN"
 
@@ -36,7 +36,7 @@ def _no_process_token(monkeypatch):
 def managed_dir(tmp_path, monkeypatch):
     md = tmp_path / "managed"
     md.mkdir()
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(md))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(md))
     managed_scope.invalidate_managed_cache()
     yield md
     managed_scope.invalidate_managed_cache()
@@ -50,7 +50,7 @@ def pinned(managed_dir):
 
 
 def _profile(tmp_path: Path) -> tuple[Path, Path]:
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
     op_env = home / ".op.env"
     op_env.write_text(f"{TOKEN}=from-file\n", encoding="utf-8")
@@ -113,9 +113,9 @@ def _replaced_by_a_directory(path: Path):
 
 
 def _loads_as_absent(home: Path, op_env: Path, caplog) -> None:
-    with caplog.at_level(logging.WARNING, logger="hermes_cli.env_loader"):
+    with caplog.at_level(logging.WARNING, logger="blackex_cli.env_loader"):
         for _ in range(3):  # gateways reload the env files every turn
-            assert load_hermes_dotenv(hermes_home=home) == []
+            assert load_blackex_dotenv(blackex_home=home) == []
     assert TOKEN not in os.environ
     warnings = [r for r in caplog.records if str(op_env) in r.getMessage()]
     assert [r.levelno for r in warnings] == [logging.WARNING]
@@ -134,8 +134,8 @@ def test_unreadable_op_env_gets_the_warning_an_unreadable_env_gets(tmp_path, mon
     env_file.write_text("LAB_OP_ENV_FIRST=from-file\n", encoding="utf-8")
     _refuse_opens(monkeypatch, env_file, op_env)
 
-    with caplog.at_level(logging.WARNING, logger="hermes_cli.env_loader"):
-        assert load_hermes_dotenv(hermes_home=home) == []
+    with caplog.at_level(logging.WARNING, logger="blackex_cli.env_loader"):
+        assert load_blackex_dotenv(blackex_home=home) == []
 
     messages = {name: [r.getMessage().replace(str(home / name), "<file>") for r in caplog.records
                        if str(home / name) in r.getMessage()] for name in (".env", ".op.env")}
@@ -153,7 +153,7 @@ def test_unreadable_op_env_raises_without_a_pinned_backend(tmp_path, monkeypatch
     _refuse_opens(monkeypatch, op_env)
 
     with pytest.raises(PermissionError):
-        load_hermes_dotenv(hermes_home=home)
+        load_blackex_dotenv(blackex_home=home)
 
 
 def test_readable_op_env_still_only_fills_gaps(tmp_path, monkeypatch, pinned):
@@ -163,7 +163,7 @@ def test_readable_op_env_still_only_fills_gaps(tmp_path, monkeypatch, pinned):
                       encoding="utf-8")
     monkeypatch.setenv("LAB_OP_ENV_SECOND", "from-process")
 
-    assert load_hermes_dotenv(hermes_home=home) == [home / ".env"]
+    assert load_blackex_dotenv(blackex_home=home) == [home / ".env"]
 
     assert os.environ["LAB_OP_ENV_FIRST"] == "from-env"
     assert os.environ["LAB_OP_ENV_SECOND"] == "from-process"
@@ -188,7 +188,7 @@ def test_op_env_windows_cannot_open_raises_without_a_pinned_backend(tmp_path, ma
     home, op_env = _profile(tmp_path)
 
     with state(op_env), pytest.raises(PermissionError):
-        load_hermes_dotenv(hermes_home=home)
+        load_blackex_dotenv(blackex_home=home)
 
 
 _ROOT = pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads a mode-000 file")
@@ -209,7 +209,7 @@ def test_op_env_without_read_permission_raises_without_a_pinned_backend(tmp_path
     home, op_env = _profile(tmp_path)
 
     with _denied(op_env), pytest.raises(PermissionError):
-        load_hermes_dotenv(hermes_home=home)
+        load_blackex_dotenv(blackex_home=home)
 
 
 @pytest.mark.platforms("posix")
@@ -221,4 +221,4 @@ def test_a_directory_under_either_name_stops_the_load_on_posix(tmp_path, pinned,
     (home / name).mkdir()
 
     with pytest.raises(IsADirectoryError):
-        load_hermes_dotenv(hermes_home=home)
+        load_blackex_dotenv(blackex_home=home)

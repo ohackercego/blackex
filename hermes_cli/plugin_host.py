@@ -2,24 +2,24 @@
 
 With ``plugins.isolation: host`` the loader hands a general Python plugin to :class:`PluginHost`
 instead of importing it. The host process imports it and runs ``register(ctx)``; every ``ctx`` call
-arrives here and is replayed on the plugin's real :class:`~hermes_cli.plugins.PluginContext`, with
+arrives here and is replayed on the plugin's real :class:`~blackex_cli.plugins.PluginContext`, with
 the plugin's callables and provider objects swapped for proxies that call back into the host. From
-then on the rest of Hermes sees ordinary registrations — the registry, hook dispatch, the ledger,
-unload and ``hermes plugins list`` do not know the plugin lives elsewhere, and neither does the
+then on the rest of Blackex sees ordinary registrations — the registry, hook dispatch, the ledger,
+unload and ``blackex plugins list`` do not know the plugin lives elsewhere, and neither does the
 plugin: its code is unchanged and never learns which process or tenant it serves.
 
-Requests the host makes while Hermes is waiting on it (a tool handler calling ``ctx.dispatch_tool``)
+Requests the host makes while Blackex is waiting on it (a tool handler calling ``ctx.dispatch_tool``)
 run in the caller's context — same profile home, secret scope and session — via the wire's
 ``origin`` field; spontaneous ones (a ``spawn_task`` loop) run bound to this profile's home.
 
 When the host dies every proxy raises :class:`PluginHostUnavailable`: tool calls return an error,
-hooks fail like any raising callback, and Hermes itself keeps running. A fresh host is then started
+hooks fail like any raising callback, and Blackex itself keeps running. A fresh host is then started
 and its plugins reloaded (bounded restarts; a plugin that killed the host while loading stays out).
 """
 
 from __future__ import annotations
 
-from hermes_cli.skill_catalog.provider import SkillCatalogProvider
+from blackex_cli.skill_catalog.provider import SkillCatalogProvider
 
 import asyncio
 import contextlib
@@ -40,23 +40,23 @@ import weakref
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, Optional
 
-from hermes_cli.middleware import SdkMiddleware
-from hermes_cli.plugin_host_wire import (
+from blackex_cli.middleware import SdkMiddleware
+from blackex_cli.plugin_host_wire import (
     Channel, HostCallableReleased, Opaque, PluginHostUnavailable, PluginHostUnsupported, declared_return,
     decode, encode, is_async_callable, restore, restore_callback_arguments, signature_from,
 )
-from hermes_cli.plugin_sdk.delivery import event_delivered, on_event_delivered
-from hermes_cli._startup_fast import project_root_str
-from hermes_cli.plugin_sdk.adapters import DISPOSED_ERROR
-from hermes_cli.plugins_loader import PluginHomeMoved, _plugin_home_scope
+from blackex_cli.plugin_sdk.delivery import event_delivered, on_event_delivered
+from blackex_cli._startup_fast import project_root_str
+from blackex_cli.plugin_sdk.adapters import DISPOSED_ERROR
+from blackex_cli.plugins_loader import PluginHomeMoved, _plugin_home_scope
 
 if TYPE_CHECKING:
-    from hermes_cli.plugin_sdk.services import ModelHost
-    from hermes_cli.plugins_manifest import PluginManifest
+    from blackex_cli.plugin_sdk.services import ModelHost
+    from blackex_cli.plugins_manifest import PluginManifest
 
-logger = logging.getLogger("hermes_cli.plugins")
+logger = logging.getLogger("blackex_cli.plugins")
 
-_HOST_MODULE = "hermes_cli.plugin_host_child"
+_HOST_MODULE = "blackex_cli.plugin_host_child"
 _START_TIMEOUT_SECS = 30.0
 _SHUTDOWN_GRACE_SECS = 3.0
 _ABANDON_ACK_SECS = 1.0
@@ -78,7 +78,7 @@ def _hosted_ambient_credentials(home: Path, own: Optional[bool] = None,
     *own* and *template_env* are ``build_profile_secret_scope``'s *process_home* and *template_env*."""
     from agent.runtime_scope import bind_state, scope_for_profile
     from agent.secret_scope import build_profile_secret_scope, get_secret
-    from hermes_cli.plugin_host_profiles import is_hosted_profile
+    from blackex_cli.plugin_host_profiles import is_hosted_profile
     from providers import list_providers
     names = {name for p in list_providers() if p.ambient_credentials and is_hosted_profile(p) for name in p.env_vars}
     if not names:
@@ -90,7 +90,7 @@ def _hosted_ambient_credentials(home: Path, own: Optional[bool] = None,
 
 
 class PluginHost:
-    """One host process for one :class:`~hermes_cli.plugins.PluginManager` (one profile home)."""
+    """One host process for one :class:`~blackex_cli.plugins.PluginManager` (one profile home)."""
 
     def __init__(self, manager: Any):
         self._manager = manager
@@ -106,7 +106,7 @@ class PluginHost:
         self._load_ids = itertools.count(1)
         # Contexts whose ``unload`` is still running in the host: their cleanup may use them until it returns.
         self._retiring: dict[tuple[str, int], Any] = {}
-        from hermes_cli.plugin_sdk.dashboard import HostedDashboards
+        from blackex_cli.plugin_sdk.dashboard import HostedDashboards
         self._dashboards = HostedDashboards(manager, self._contexts, self._loads)
         self._handles: dict[int, Any] = {}
         self._handle_ids = itertools.count(1)
@@ -117,7 +117,7 @@ class PluginHost:
         self._host_callables: dict[int, Any] = {}
         self._host_callable_ids = itertools.count(1)
         self._base_context = self._build_base_context()
-        from hermes_cli.plugin_isolation import home_moved_refusal
+        from blackex_cli.plugin_isolation import home_moved_refusal
         # Built through the name, so kept only if it still leads here after the build (as a start's last check).
         self._context_stale = home_moved_refusal(self._home) is not None
         self._loading: Optional[str] = None
@@ -160,10 +160,10 @@ class PluginHost:
         context = contextvars.Context()
 
         def bind() -> None:
-            from hermes_cli.plugin_sdk.backends import host_start_secrets, no_caller
-            from hermes_constants import set_hermes_home_override
+            from blackex_cli.plugin_sdk.backends import host_start_secrets, no_caller
+            from blackex_constants import set_blackex_home_override
             no_caller.set(True)
-            set_hermes_home_override(self._home)
+            set_blackex_home_override(self._home)
             from agent.secret_scope import is_multiplex_active, set_secret_scope
             from tui_gateway.launch_profile_policy import owner_secret_scope
             if is_multiplex_active():  # the launch profile keeps its env-only keys; any other has its files only
@@ -177,17 +177,17 @@ class PluginHost:
 
     def _launcher(self, own: bool) -> tuple[list, Optional[dict[str, str]]]:
         """The host's launcher, and the env its ``.env`` templates resolved against (``launcher_for``)."""
-        from hermes_cli.plugin_isolation import launcher_for
+        from blackex_cli.plugin_isolation import launcher_for
         # For the home this start took (``_home``), not ``owner_home`` read again nor the caller's binding, either
         # of which can name a link renamed since. Not in the host's context either: its secret scope is the one
         # built with the host, not the files as they are at this start.
         return launcher_for(self._home, own)
 
     def _env(self, own: bool, templates: Optional[dict[str, str]], launcher: list) -> dict[str, str]:
-        from hermes_cli.plugin_isolation import home_moved_refusal, lending_launcher
+        from blackex_cli.plugin_isolation import home_moved_refusal, lending_launcher
         # Building the env reads the provider registry (the child-env builder's blocklist, at its first import or
         # the registry's first read) and scans the home's provider plugins for ambient credentials; either imports
-        # them, in Hermes for an in-process home: not through a moved name.
+        # them, in Blackex for an in-process home: not through a moved name.
         if (moved := home_moved_refusal(self._home)) is not None:
             raise PluginHomeMoved(moved)
 
@@ -213,8 +213,8 @@ class PluginHost:
         inherited = env.get("PYTHONPATH")
         entries = [os.path.abspath(p or os.curdir) for p in inherited.split(os.pathsep)] if inherited else []
         env["PYTHONPATH"] = os.pathsep.join([repo_root, *entries])
-        env.setdefault("HERMES_PLUGIN_HOST_LOG_LEVEL", "WARNING")
-        from hermes_cli.plugin_isolation import HOST_PROCESS_ENV
+        env.setdefault("BLACKEX_PLUGIN_HOST_LOG_LEVEL", "WARNING")
+        from blackex_cli.plugin_isolation import HOST_PROCESS_ENV
         env[HOST_PROCESS_ENV] = "1"
         return env
 
@@ -232,11 +232,11 @@ class PluginHost:
                 except BaseException:
                     self._home = previous  # so the next start builds the context for the new home again
                     raise
-            from hermes_cli.plugin_isolation import home_moved_refusal, is_launch_home
+            from blackex_cli.plugin_isolation import home_moved_refusal, is_launch_home
             own = is_launch_home(self._home)  # one answer for the launcher and the child's env
             launcher, templates = self._launcher(own)  # the launcher's .env, resolved once for the child's env too
             # -P: the host starts in the profile home, which ``-m`` would otherwise put first on sys.path, so a
-            # ``hermes_cli/`` package there (a home a plugin's backend writes) would run instead of ours.
+            # ``blackex_cli/`` package there (a home a plugin's backend writes) would run instead of ours.
             argv = [*launcher, sys.executable, "-P", "-m", _HOST_MODULE]
             env = self._env(own, templates, launcher)
             # Every read above went through the name: if it was repointed meanwhile, they read another directory.
@@ -271,7 +271,7 @@ class PluginHost:
                 code = proc.wait(timeout=0.5)  # the pipe closes a moment before the exit status lands
             except subprocess.TimeoutExpired:
                 pass
-        return (f"the plugin host for this profile exited (code {code}); Hermes restarts it and reloads "
+        return (f"the plugin host for this profile exited (code {code}); Blackex restarts it and reloads "
                 f"its plugins automatically" if code is not None else "the plugin host is not running")
 
     def _on_channel_close(self, generation: int, reason: str) -> None:
@@ -330,7 +330,7 @@ class PluginHost:
             except subprocess.TimeoutExpired:
                 # The host ignored EOF. ``proc`` may be only its launcher (a Windows venv python.exe, a
                 # ``plugins.host.launcher`` wrapper): killing that alone would leave the interpreter running.
-                from hermes_cli._subprocess_compat import kill_process_tree  # the rare path pays the import
+                from blackex_cli._subprocess_compat import kill_process_tree  # the rare path pays the import
                 kill_process_tree(proc)
                 try:
                     proc.wait(timeout=_SHUTDOWN_GRACE_SECS)
@@ -340,7 +340,7 @@ class PluginHost:
     # -- loading ------------------------------------------------------------------------------------
     def load(self, manifest: Any, ctx: Any, *, module_name: Optional[str], entrypoint: bool) -> str:
         """Import ``manifest``'s plugin in the host and replay its registrations onto ``ctx``."""
-        from hermes_cli.plugins import PluginContext, manifest_key
+        from blackex_cli.plugins import PluginContext, manifest_key
         plugin_key = manifest_key(manifest)
         # Claimed before ensure_started() can block on a host start, so a load abandoned at its deadline there
         # cannot take the key back from a newer load of this plugin when it resumes (see the except branch).
@@ -452,14 +452,14 @@ class PluginHost:
         if ctx is not None:
             self._contexts[plugin_key] = ctx
         elif capture in {"register_computer_use_provider", "register_context_engine"}:
-            from hermes_cli.plugin_sdk import category_context
+            from blackex_cli.plugin_sdk import category_context
 
             owner = category_context(plugin_dir, self._manager)
             if owner is None:
                 self._contexts.pop(plugin_key, None)
             else:
                 self._contexts[plugin_key] = owner
-        from hermes_cli.plugins import PluginContext
+        from blackex_cli.plugins import PluginContext
         params = {
             # One load per key until it unloads: a fresh instance of the same plugin is not a reload.
             "plugin_key": plugin_key, "load": self._loads.setdefault(plugin_key, next(self._load_ids)),
@@ -489,7 +489,7 @@ class PluginHost:
         package's as its proxy loaded (None: it had no valid one), so a later edit on disk never moves a held
         profile to other settings, logins or data."""
         from agent.secret_scope import get_secret
-        from hermes_cli.plugin_sdk.services import ModelSecrets, ProfileModelHost
+        from blackex_cli.plugin_sdk.services import ModelSecrets, ProfileModelHost
 
         def loaded() -> PluginManifest:
             if manifest is None:
@@ -531,7 +531,7 @@ class PluginHost:
         ``TimeoutError`` when no answer comes within ``timeout`` seconds (the host is left running).
         ``revision``: the code revision the dashboard mounted; the host re-imports the API when it
         loaded another one (the plugin was updated)."""
-        from hermes_cli.plugin_isolation import refuse_moved_plugin_dir
+        from blackex_cli.plugin_isolation import refuse_moved_plugin_dir
         self.ensure_started()
         self._dashboards.serve(plugin_name, dashboard_dir)
         # The request waited in its profile's queue, and the host may have just started or have releases to flush
@@ -548,7 +548,7 @@ class PluginHost:
         import (the host keeps serving the version it had). The dashboard validates an update with
         this before it sends ``revision`` with requests and reports the update as live. ``promote``: it
         did, so the version the host had is replaced now rather than at the next request."""
-        from hermes_cli.plugin_isolation import refuse_moved_plugin_dir
+        from blackex_cli.plugin_isolation import refuse_moved_plugin_dir
         self.ensure_started()
         self._dashboards.serve(plugin_name, dashboard_dir)
         self._call("asgi_load", {"plugin": plugin_name, "dashboard_dir": dashboard_dir, "api_file": api_file,
@@ -676,7 +676,7 @@ class PluginHost:
         context = (caller or self._base_context).copy()
         if caller is not None and not caller:
             # A fresh thread's context is empty: it needs the base's home binding, but a caller is waiting.
-            from hermes_cli.plugin_sdk.backends import no_caller
+            from blackex_cli.plugin_sdk.backends import no_caller
             context.run(no_caller.set, False)
         sender = channel.thread_of(origin) if channel is not None else None
         if sender is not None:
@@ -759,7 +759,7 @@ class PluginHost:
         return ctx, load == self._loads.get(plugin_key), False
 
     def _serve_ctx(self, params: dict[str, Any]) -> Any:
-        from hermes_cli.plugin_isolation import (
+        from blackex_cli.plugin_isolation import (
             HOST_OBJECT_BASES, HOST_SKIPPED_CTX_METHODS, HOST_UNSUPPORTED_CTX_METHODS, HOST_UNSUPPORTED_HOOKS,
         )
         ctx, live, retiring = self._plugin_ctx(params)
@@ -777,7 +777,7 @@ class PluginHost:
         args = decode(params.get("args") or [], resolve)
         kwargs = decode(params.get("kwargs") or {}, resolve)
         if method == "register_skill_catalog":
-            from hermes_cli.skill_catalog.identity import Descriptor
+            from blackex_cli.skill_catalog.identity import Descriptor
             tagged, = args
             descriptor = Descriptor.from_wire(tagged["catalog_descriptor"])
             provider = tagged["object_ref"]
@@ -805,7 +805,7 @@ class PluginHost:
 
         Sent as the plugin whose code made the call (``plugin``, in its load ``load``); False, as before
         this was forwarded, unless that load is the plugin's current one and ``plugin_id`` is its own."""
-        from hermes_cli.plugin_events import emit_plugin_session_event
+        from blackex_cli.plugin_events import emit_plugin_session_event
         plugin = str(params.get("plugin") or "")
         ctx = self._contexts.get(plugin)
         if ctx is None or getattr(ctx, "plugin_id", None) != params.get("plugin_id") \
@@ -818,7 +818,7 @@ class PluginHost:
                                              str(params.get("event")), params.get("payload"))
 
     def _serve_facade(self, params: dict[str, Any]) -> Any:
-        from hermes_cli.plugin_isolation import HOST_REMOTE_FACADES
+        from blackex_cli.plugin_isolation import HOST_REMOTE_FACADES
         ctx, live, retiring = self._plugin_ctx(params)
         # A ctx kept from an earlier load must not read or write the current load's state. Refused, not
         # answered with None: the plugin would take a dropped write for a saved one.
@@ -841,7 +841,7 @@ class PluginHost:
             return self._encode_for_host(result)
 
     def _encode_for_host(self, value: Any) -> Any:
-        from hermes_cli.plugins_ledger import PluginRegistration
+        from blackex_cli.plugins_ledger import PluginRegistration
 
         def refs(obj: Any) -> Optional[dict]:
             if isinstance(obj, PluginRegistration):
@@ -890,13 +890,13 @@ class PluginHost:
         proxy.__qualname__ = str(ref.get("qualname") or proxy.__name__)
         # Tool override policy and hook attribution key on the defining module.
         proxy.__module__ = str(ref.get("module") or __name__)
-        proxy.__hermes_plugin_host_ref__ = ref_id  # type: ignore[attr-defined]
+        proxy.__blackex_plugin_host_ref__ = ref_id  # type: ignore[attr-defined]
         return proxy
 
     def _object_proxy(self, ref: dict[str, Any], base: type,
                       reload: Optional[Callable[[], dict[str, Any]]] = None) -> Any:
         """An instance of ``base`` whose methods and public attributes live in the host. Attributes
-        Hermes assigns go to the plugin's object when they can cross; live handles stay local."""
+        Blackex assigns go to the plugin's object when they can cross; live handles stay local."""
         host = self
         slot = _ObjectSlot(self, ref, reload)
         live: set[str] = set(ref.get("live") or ())
@@ -926,7 +926,7 @@ class PluginHost:
             object.__setattr__(self_, name, value)
 
         namespace.update(__getattribute__=__getattribute__, __getattr__=__getattr__, __setattr__=__setattr__,
-                         __module__=__name__, __hermes_plugin_host_ref__=slot,
+                         __module__=__name__, __blackex_plugin_host_ref__=slot,
                          __repr__=lambda self_: f"<plugin-host {ref.get('type')} #{slot.ref}>")
         cls = type(f"Hosted{ref.get('type') or base.__name__}", (base,), namespace)
         cls.__abstractmethods__ = frozenset()
@@ -1015,7 +1015,7 @@ def is_hosted_object(obj: Any) -> bool:
     """``obj`` is a proxy for a plugin object whose code runs in the plugin host (``plugins.isolation:
     host``): its methods run there and anything they return that is not plain data arrives as an
     :class:`Opaque` placeholder."""
-    return "__hermes_plugin_host_ref__" in vars(type(obj))
+    return "__blackex_plugin_host_ref__" in vars(type(obj))
 
 
 def _run_on_gateway_loop(coro: Any) -> Any:
@@ -1059,7 +1059,7 @@ def _method_proxy(host: PluginHost, slot: _ObjectSlot, name: str, meta: dict[str
 
 def _host_object_base(hint: Any) -> Optional[type]:
     """``hint`` when it is a provider ABC a hosted object may stand in for (``HOST_OBJECT_BASES``)."""
-    from hermes_cli.plugin_isolation import loaded_host_bases
+    from blackex_cli.plugin_isolation import loaded_host_bases
     if hint is not None and "agent.terminal_env_provider" in sys.modules:
         from agent.terminal_env_provider import HostSandbox, TerminalEnvironment
         if hint is TerminalEnvironment:
@@ -1075,7 +1075,7 @@ def _import_ref(ref: str) -> type:
 
 
 def _pump_stderr(proc: subprocess.Popen, label: str) -> None:
-    """Plugin output and host logs go to the Hermes log, tagged with the host's profile."""
+    """Plugin output and host logs go to the Blackex log, tagged with the host's profile."""
     stream = proc.stderr
     if stream is None:
         return

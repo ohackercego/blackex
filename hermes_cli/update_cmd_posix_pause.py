@@ -1,4 +1,4 @@
-"""Pre-swap gateway pause for ``hermes update`` on Linux and macOS.
+"""Pre-swap gateway pause for ``blackex update`` on Linux and macOS.
 
 Windows pauses its gateways before the fetch (``update_cmd_windows``) because they lock venv
 files. On POSIX nothing is locked, but a gateway that keeps running while git rewrites the tree
@@ -11,7 +11,7 @@ are prepared and the launch files rewritten, before the product builds
 The set rides the Windows pause contract: one token in ``update_pause_record`` (identity = pid
 + start time; supervisor unit, or argv + home for bare processes), written before the first stop,
 resumed by ``_resume_windows_gateways_after_update`` (which dispatches here on
-``platform == "posix"``), adopted by the next ``hermes update`` and resumed by the next launch
+``platform == "posix"``), adopted by the next ``blackex update`` and resumed by the next launch
 when this process dies.
 
 * every gateway is drained first: the control socket's ``pause-for-update`` runs the same
@@ -19,7 +19,7 @@ when this process dies.
   in-flight ones finish within ``agent.restart_after_turn_timeout``, then exit), waited for within
   that restart's budget. The request is recorded before it is sent, and carries no planned-stop
   marker (the gateway's marker watcher would take the immediate stop path instead).
-* systemd ``hermes-gateway*`` units and launchd ``ai.hermes.gateway*`` jobs are then stopped and
+* systemd ``blackex-gateway*`` units and launchd ``ai.blackex.gateway*`` jobs are then stopped and
   later started through their supervisor, so it cannot respawn them on old code mid-update; one
   that does not take the drain gets its supervisor's stop at once. One still doing live work when
   the wait runs out is never stopped: it keeps its pending restart and the update runs unpaused.
@@ -106,7 +106,7 @@ def arm_pause(*, no_gateway_restart: bool, force: bool = False) -> dict | None:
         bucket.clear()
     if sys.platform == "win32" or no_gateway_restart:
         return None
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
     token = _empty_token()
     try:
         adopted, claims = pause_record.adopt_orphans()
@@ -116,7 +116,7 @@ def arm_pause(*, no_gateway_restart: bool, force: bool = False) -> dict | None:
     except Exception as exc:  # health: allow BLE001 -- an unreadable record must not block the update; recovery retries it
         print(f"  ⚠ Could not adopt gateways an earlier update paused: {exc}")
     if force:
-        token["force"] = True  # ``hermes update --force``: stop at once, no drain (update_cmd_force_stop)
+        token["force"] = True  # ``blackex update --force``: stop at once, no drain (update_cmd_force_stop)
     _RUN = token
     return token
 
@@ -129,7 +129,7 @@ def gateways_paused() -> bool:
 # --------------------------------------------------------------------------- discovery
 
 def _unit_cgroup(scope_cmd: list, unit: str) -> str | None:
-    from hermes_cli.update_cmd_fleet import _systemctl
+    from blackex_cli.update_cmd_fleet import _systemctl
     with suppress(OSError, subprocess.TimeoutExpired):
         result = _systemctl(scope_cmd + ["show", unit, "--property=ControlGroup", "--value"], timeout=10)
         if result.returncode == 0 and result.stdout.strip():
@@ -162,9 +162,9 @@ def _note_discovered(entry: dict) -> dict:
 
 
 def _discover_systemd() -> list[dict]:
-    """Active ``hermes-gateway*`` units of this install, one per live MainPID."""
-    from hermes_cli.gateway import _ensure_user_systemd_env, supports_systemd_services
-    from hermes_cli.update_cmd_fleet import (
+    """Active ``blackex-gateway*`` units of this install, one per live MainPID."""
+    from blackex_cli.gateway import _ensure_user_systemd_env, supports_systemd_services
+    from blackex_cli.update_cmd_fleet import (
         _for_each_systemd_gateway_unit, _systemd_gateway_unit_listings, _systemd_unit_owned_home,
         _unit_main_pid,
     )
@@ -179,7 +179,7 @@ def _discover_systemd() -> list[dict]:
         _for_each_systemd_gateway_unit(listing.stdout, process_unit=names.append,
                                        on_unit_timeout=lambda name, exc: None)
         for name in names:
-            if not name.startswith("hermes-gateway"):
+            if not name.startswith("blackex-gateway"):
                 continue  # serve/dashboard units are not gateways: the post-commit restart owns them
             pid = _unit_main_pid(scope_cmd, name)
             if pid <= 0 or pid in seen_pids or (unit_home := _systemd_unit_owned_home(scope_cmd, name)) is None:
@@ -193,14 +193,14 @@ def _discover_systemd() -> list[dict]:
 
 
 def _discover_launchd() -> list[dict]:
-    """Loaded ``ai.hermes.gateway*`` jobs of this install with a live process (macOS)."""
+    """Loaded ``ai.blackex.gateway*`` jobs of this install with a live process (macOS)."""
     if sys.platform != "darwin":
         return []
-    from hermes_cli.gateway import (
+    from blackex_cli.gateway import (
         _locate_launchd_gateway_service, get_launchd_plist_path, launchd_gateway_labels_for_install,
         legacy_launchd_labels_for_install,
     )
-    from hermes_cli.update_fleet_scope import launchd_label_skip_notice
+    from blackex_cli.update_fleet_scope import launchd_label_skip_notice
     derived = launchd_gateway_labels_for_install()
     jobs = []
     for label in derived + legacy_launchd_labels_for_install(exclude=set(derived)):
@@ -218,14 +218,14 @@ def _discover_launchd() -> list[dict]:
 
 
 def _home_of(pid: int) -> str | None:
-    """The Hermes home *pid* serves from launch identity or birth-verified witnesses, never sticky profile."""
-    from gateway.status import _GATEWAY_KIND, _pid_from_record, _read_pid_record, _same_hermes_home, get_process_start_time
+    """The Blackex home *pid* serves from launch identity or birth-verified witnesses, never sticky profile."""
+    from gateway.status import _GATEWAY_KIND, _pid_from_record, _read_pid_record, _same_blackex_home, get_process_start_time
     from gateway.webapp_listener import has_isolated_owner_marker
-    from hermes_cli.dashboard_procs import _hermes_home_for_pid
-    from hermes_cli.update_fleet_scope import _ledger_gateway_home, update_scope_homes
+    from blackex_cli.dashboard_procs import _blackex_home_for_pid
+    from blackex_cli.update_fleet_scope import _ledger_gateway_home, update_scope_homes
 
     with suppress(Exception):
-        if home := _hermes_home_for_pid(pid, require_launch_identity=True):
+        if home := _blackex_home_for_pid(pid, require_launch_identity=True):
             return str(home)
     if home := _ledger_gateway_home(pid):
         return str(home)
@@ -235,10 +235,10 @@ def _home_of(pid: int) -> str | None:
     for scoped in sorted(update_scope_homes(), key=str):
         with suppress(Exception):
             record = _read_pid_record(scoped / "gateway.pid") or {}
-            recorded_home = record.get("hermes_home")
+            recorded_home = record.get("blackex_home")
             if (record.get("kind") == _GATEWAY_KIND and _pid_from_record(record) == pid
                     and record.get("start_time") == ct
-                    and isinstance(recorded_home, str) and _same_hermes_home(recorded_home, scoped)):
+                    and isinstance(recorded_home, str) and _same_blackex_home(recorded_home, scoped)):
                 return str(scoped)
         if has_isolated_owner_marker(scoped, pid):
             return str(scoped)
@@ -246,9 +246,9 @@ def _home_of(pid: int) -> str | None:
 
 
 def _supervisor_markers(pid: int) -> str | None:
-    """Why *pid* answers to a supervisor other than a hermes unit/job (it would respawn it on old
+    """Why *pid* answers to a supervisor other than a blackex unit/job (it would respawn it on old
     code), or ``None``."""
-    from hermes_cli.gateway import _capture_gateway_argv
+    from blackex_cli.gateway import _capture_gateway_argv
     if "--external-supervisor" in (_capture_gateway_argv(pid) or []):
         return "--external-supervisor"
     try:
@@ -256,7 +256,7 @@ def _supervisor_markers(pid: int) -> str | None:
         env = psutil.Process(pid).environ()
     except Exception:  # health: allow BLE001 -- unreadable environment: no marker proven
         return None
-    if env.get("HERMES_S6_SUPERVISED_CHILD"):
+    if env.get("BLACKEX_S6_SUPERVISED_CHILD"):
         return "s6"
     if unit := _respawning_service(pid):
         return f"systemd unit {unit}"
@@ -274,7 +274,7 @@ def _respawning_service(pid: int) -> str | None:
     MainPID or its direct child (a non-exec wrapper that exits with it). The inherited
     INVOCATION_ID is no evidence: a terminal tab's shell carries one (its .scope is never
     respawned), and so does anything deep under a CI runner's service."""
-    from hermes_cli.update_cmd_fleet import _systemctl, _unit_main_pid
+    from blackex_cli.update_cmd_fleet import _systemctl, _unit_main_pid
     cgroup = _pid_cgroup(pid) or ""
     leaf = cgroup.rsplit("/", 1)[-1]
     if not leaf.endswith(".service"):
@@ -291,8 +291,8 @@ def _respawning_service(pid: int) -> str | None:
 def _discover_bare(service_pids: set[int]) -> tuple[list[dict], list[str]]:
     """``(bare gateways, notices)``: this install's ``gateway run`` processes outside any unit."""
     from gateway.status import get_process_start_time
-    from hermes_cli.gateway import _capture_gateway_argv, _get_service_pids, find_gateway_pids
-    from hermes_cli.update_cmd_fleet import _scoped_manual_gateway_pids
+    from blackex_cli.gateway import _capture_gateway_argv, _get_service_pids, find_gateway_pids
+    from blackex_cli.update_cmd_fleet import _scoped_manual_gateway_pids
     known_services = {int(pid) for pid in service_pids}
     all_services = {int(pid) for pid in _get_service_pids(all_profiles=True)}
     exclude = known_services | all_services
@@ -308,7 +308,7 @@ def _discover_bare(service_pids: set[int]) -> tuple[list[dict], list[str]]:
         argv, home = _capture_gateway_argv(pid), _home_of(pid)
         if marker or not argv or not home:
             why = f"supervised by {marker}" if marker else "its command line could not be read" if not argv \
-                else "its Hermes home could not be proved"
+                else "its Blackex home could not be proved"
             notices.append(f"  ↷ gateway PID {pid} keeps running until after the update ({why})")
             if home:
                 bare.append(_note_discovered({"pid": pid, "home": str(home), "unpausable": True}))
@@ -350,8 +350,8 @@ def _escape_cgroup(unit: dict) -> bool:
     bus = "--user" if unit["scope"] == "user" else "--system"
     cmd = ["busctl", bus, "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
            "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))",
-           f"hermes-update-{os.getpid()}.scope", "fail", "2", "PIDs", "au", str(len(pids)), *map(str, pids),
-           "Description", "s", f"hermes update (outside {unit['unit']} while it is paused)", "0"]
+           f"blackex-update-{os.getpid()}.scope", "fail", "2", "PIDs", "au", str(len(pids)), *map(str, pids),
+           "Description", "s", f"blackex update (outside {unit['unit']} while it is paused)", "0"]
     with suppress(OSError, subprocess.SubprocessError):
         subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                    stdin=subprocess.DEVNULL, timeout=15, check=False)
@@ -364,7 +364,7 @@ def _escape_cgroup(unit: dict) -> bool:
 
 def _left_running(units: list[dict], jobs: list[dict]) -> tuple[list[dict], list[dict], list[str]]:
     """Drop the runtimes whose stop would kill this updater; name each one."""
-    from hermes_cli.gateway import _is_pid_ancestor_of_current_process
+    from blackex_cli.gateway import _is_pid_ancestor_of_current_process
     keep_units, keep_jobs, notices = [], [], []
     for unit in units:
         if _manage_cmd(unit["scope"]) is None:
@@ -388,12 +388,12 @@ def _left_running(units: list[dict], jobs: list[dict]) -> tuple[list[dict], list
 # --------------------------------------------------------------------------- stop / start
 
 def _manage_cmd(scope: str) -> list | None:
-    from hermes_cli.update_cmd_fleet import _needs_sudo, _sudo_noninteractive_ok
+    from blackex_cli.update_cmd_fleet import _needs_sudo, _sudo_noninteractive_ok
     cmd = ["systemctl", "--user"] if scope == "user" else ["systemctl"]
     cmd = cmd + ["--no-ask-password"]
     if scope == "system" and _needs_sudo(scope):
         sudo = ["sudo", "-n", *cmd]
-        return sudo if _sudo_noninteractive_ok(cmd + ["show", "-p", "Id", "hermes-gateway"]) else None
+        return sudo if _sudo_noninteractive_ok(cmd + ["show", "-p", "Id", "blackex-gateway"]) else None
     return cmd
 
 
@@ -407,8 +407,8 @@ def _stop_unit(unit: dict) -> None:
     ignores SIGTERM keeps it in ``deactivating`` for up to twice TimeoutStopSec), it keeps the
     supervisor from respawning the gateway, and a rollback ``start`` would only queue behind it
     and boot the gateway seconds before the checkout moves."""
-    from hermes_cli.update_cmd_fleet import _unit_main_pid
-    from hermes_cli.update_cmd_fleet_unit_budget import UNIT_JOB_STILL_RUNNING, run_unit_job
+    from blackex_cli.update_cmd_fleet import _unit_main_pid
+    from blackex_cli.update_cmd_fleet_unit_budget import UNIT_JOB_STILL_RUNNING, run_unit_job
     cmd = _manage_cmd(unit["scope"])
     if cmd is None:
         raise PauseRefused(f"no privilege to stop system unit {unit['unit']}")
@@ -423,17 +423,17 @@ def _stop_unit(unit: dict) -> None:
 def unit_stop_pending(unit: dict) -> bool:
     """A systemd unit whose stop has not settled (``deactivating``, or a job still queued): a start
     now would queue behind it. Unreadable counts as pending; a launchd job is never held here."""
-    from hermes_cli.update_cmd_fleet_unit_budget import _settled, unit_job_state
+    from blackex_cli.update_cmd_fleet_unit_budget import _settled, unit_job_state
     return unit.get("kind") == "systemd" and not _settled(unit_job_state(_scope_cmd(unit), unit["unit"]))
 
 
 def _start_unit(unit: dict) -> int:
     """Start *unit* through systemd; the new MainPID (raises when it does not come up). The unit
     gets the definition repair the restart it replaces ran first (``_restart_one_systemd_gateway_unit``)."""
-    from hermes_cli.update_cmd_fleet import (
+    from blackex_cli.update_cmd_fleet import (
         _repair_unit_without_fatal_exit_park, _systemctl, _unit_main_pid, _wait_for_service_active,
     )
-    from hermes_cli.update_cmd_fleet_unit_budget import run_unit_job
+    from blackex_cli.update_cmd_fleet_unit_budget import run_unit_job
     cmd = _manage_cmd(unit["scope"])
     if cmd is None:
         raise RuntimeError(f"no privilege to start system unit {unit['unit']}")
@@ -449,8 +449,8 @@ def _start_unit(unit: dict) -> int:
 def _stop_job(job: dict, *, drained: bool = False) -> None:
     """Boot *job* out of launchd. *drained*: its gateway already exited through the drain; the
     bootout only keeps KeepAlive from serving the update."""
-    from hermes_cli.gateway import _locate_launchd_gateway_service
-    from hermes_cli.update_cmd_windows import _write_update_planned_stop_marker
+    from blackex_cli.gateway import _locate_launchd_gateway_service
+    from blackex_cli.update_cmd_windows import _write_update_planned_stop_marker
     if not drained and job.get("home"):
         _write_update_planned_stop_marker(Path(job["home"]), job["pid"])
     result = subprocess.run(["launchctl", "bootout", f"{job['domain']}/{job['label']}"],
@@ -465,7 +465,7 @@ def _stop_job(job: dict, *, drained: bool = False) -> None:
 def _start_job(job: dict) -> None:
     """Load and start *job*. The invoking profile's plist is regenerated first, as the restart it
     replaces does (``launchd_restart``); that refresh also loads it."""
-    from hermes_cli.gateway import (
+    from blackex_cli.gateway import (
         _launchctl_bootstrap, _wait_for_launchd_service_pid, get_launchd_label, refresh_launchd_plist_if_needed,
     )
     if not (job["label"] == get_launchd_label() and refresh_launchd_plist_if_needed()):
@@ -501,7 +501,7 @@ def _isolated_owner(entry: dict) -> bool:
     """Use the running mode even after a config edit, and the recorded/configured mode while starting or offline."""
     from gateway.control_socket import identify_gateway
     from gateway.webapp_listener import has_isolated_owner_marker, webapp_settings
-    from hermes_cli.config_backend import config_exists
+    from blackex_cli.config_backend import config_exists
 
     if not entry.get("home"):
         return False
@@ -552,7 +552,7 @@ def _ask_to_drain(entry: dict) -> bool:
 
 def _stop_at_once(entry: dict) -> None:
     """The stop for a gateway that did not take the drain: its supervisor's, else marker + SIGTERM."""
-    from hermes_cli.update_cmd_windows import _write_update_planned_stop_marker
+    from blackex_cli.update_cmd_windows import _write_update_planned_stop_marker
     if entry.get("kind") == "systemd":
         _stop_unit(entry)
     elif entry.get("kind") == "launchd":
@@ -565,7 +565,7 @@ def _stop_at_once(entry: dict) -> None:
 
 def _drain_budget() -> float:
     """The post-update restart's wait for a drained gateway (after-turn wait + stop drain + headroom)."""
-    from hermes_cli.update_cmd_fleet import _gateway_drain_budget
+    from blackex_cli.update_cmd_fleet import _gateway_drain_budget
     return _gateway_drain_budget()
 
 
@@ -611,10 +611,10 @@ def _stop_gateways(token: dict, entries: list[dict]) -> None:
     ``RestartSec=5`` and launchd immediately, still on the old tree. Past the budget a survivor still
     doing live work is left running with its restart pending (``_leave_running``) and the pause rolls
     back: the budget bounds this wait, never the gateway's work."""
-    from hermes_cli import update_pause_record as pause_record
-    from hermes_cli.update_cmd_drain_report import drain_progress_reporter
+    from blackex_cli import update_pause_record as pause_record
+    from blackex_cli.update_cmd_drain_report import drain_progress_reporter
     if token.get("force"):
-        from hermes_cli.update_cmd_force_stop import force_stop_gateways
+        from blackex_cli.update_cmd_force_stop import force_stop_gateways
         return force_stop_gateways(token, entries)
     budget, waiting, drained = _drain_budget(), [], set()
     owned_pauses, adopted_restarts, pre_stopping = set(), set(), set()
@@ -643,7 +643,7 @@ def _stop_gateways(token: dict, entries: list[dict]) -> None:
                 waiting.append(entry)  # a SIGTERMed bare gateway is waited for like a drained one
     if not waiting:
         return
-    from hermes_cli.update_cancel_gate import is_cancel_requested, record_pause_targets
+    from blackex_cli.update_cancel_gate import is_cancel_requested, record_pause_targets
     record_pause_targets(
         [
             {"home": str(e["home"]), "pid": int(e["pid"])}
@@ -684,8 +684,8 @@ def _leave_running(token: dict, entries: list[dict]) -> None:
     new tree (a live process is not live work only when its loop is provably wedged: that one gets the
     bounded escalation). They leave the token, so the rollback neither restarts nor replays a second
     copy beside them; the pause then rolls back and the update continues unpaused."""
-    from hermes_cli.gateway import GATEWAY_LOOP_WEDGED, _escalate_wedged_gateway, probe_gateway_loop_liveness
-    from hermes_cli.update_cmd_drain_report import report_restart_left_pending
+    from blackex_cli.gateway import GATEWAY_LOOP_WEDGED, _escalate_wedged_gateway, probe_gateway_loop_liveness
+    from blackex_cli.update_cmd_drain_report import report_restart_left_pending
     for entry in entries:
         home = Path(entry["home"]) if entry.get("home") else None
         if probe_gateway_loop_liveness(entry["pid"], home=home) == GATEWAY_LOOP_WEDGED:
@@ -744,11 +744,11 @@ def _replay_env(home: str) -> dict:
     own secrets and none of the launcher's (``served_profile_child_env``)."""
     if (prepared := _REPLAY_ENVS.get(home)) is not None:
         return dict(prepared)
-    from hermes_constants import get_default_hermes_root, get_routing_process_hermes_home
+    from blackex_constants import get_default_blackex_root, get_routing_process_blackex_home
     from terminal_backends.local import build_subprocess_env, gateway_child_env
     target = Path(home).resolve()
-    if target != get_default_hermes_root().resolve() and target == get_routing_process_hermes_home().resolve():
-        return build_subprocess_env(scrub_secrets=False, inherit_profile_home=False, extra={"HERMES_HOME": home})
+    if target != get_default_blackex_root().resolve() and target == get_routing_process_blackex_home().resolve():
+        return build_subprocess_env(scrub_secrets=False, inherit_profile_home=False, extra={"BLACKEX_HOME": home})
     return gateway_child_env(home)
 
 
@@ -756,9 +756,9 @@ def _bare_replay_env(home: str) -> dict:
     """The replayed gateway's env: no supervisor marker of the updater's (an ``/update`` sent to a
     launchd/systemd gateway carries them), or the replay believes the service launched it and skips
     the supervised-gateway guard (#73480). Its profile pin rides on."""
-    from hermes_cli.gateway_runtime_start import strip_supervisor_markers
+    from blackex_cli.gateway_runtime_start import strip_supervisor_markers
     env = strip_supervisor_markers(_replay_env(home))
-    for leaked in ("HERMES_UPDATE_PAUSED", "_HERMES_GATEWAY"):
+    for leaked in ("BLACKEX_UPDATE_PAUSED", "_BLACKEX_GATEWAY"):
         env.pop(leaked, None)
     return env
 
@@ -859,7 +859,7 @@ def _restore_dropped_identities(token: dict, prior: dict, attempt: list[dict]) -
 
 def rollback_cancelled_pause(token: dict | None = None) -> None:
     """Resume gateways whose stop could not be cancelled (once exited) and sync/discharge pause debt."""
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
     active = token if token is not None else _RUN
     if active is None:
         return
@@ -945,7 +945,7 @@ def _has_isolated(entries: list[dict]) -> bool:
 
 def _split_live_isolated(token: dict, *, mutate: bool = True) -> dict[str, list[dict]]:
     """Use ``pause_record.split_draining`` to hold live isolated owners out of exit replay."""
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
 
     units = token.get("posix_units") or []
     unmapped = token.get("unmapped") or []
@@ -1006,7 +1006,7 @@ def _pause_targets(force: bool) -> tuple[list[dict], list[dict], list[str]]:
 
 
 def _rollback_guarded_pause(token: dict) -> None:
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
     try:
         rollback_cancelled_pause(token)
     finally:
@@ -1027,7 +1027,7 @@ def _adopted_live_isolated(token: dict) -> list[dict]:
 def _reconcile_adopted_isolated(token: dict, adopted_live: list[dict], candidates: list[dict]) -> list[dict]:
     if not adopted_live:
         return []
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
 
     identities = token.get("identities") or {}
     adopted_cts = {e["pid"]: identities.get(str(e["pid"])) for e in adopted_live}
@@ -1075,7 +1075,7 @@ def _append_unadopted(existing: list[dict], candidates: list[dict], adopted_ids:
 def _token_root(token: dict) -> Path:
     if raw := token.get("target_root"):
         return Path(raw)
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
     return pause_record.install_root()
 
 
@@ -1083,7 +1083,7 @@ def _snapshot_pre_update_runtime(token: dict, root: Path | None = None) -> None:
     if not isinstance(token, dict) or token.get("pre_update_runtime") is not None:
         return
     with suppress(Exception):
-        from hermes_cli.update_listener_switch import capture_runtime_fingerprint
+        from blackex_cli.update_listener_switch import capture_runtime_fingerprint
         token["pre_update_runtime"] = capture_runtime_fingerprint(root if root is not None else _token_root(token))
 
 
@@ -1111,10 +1111,10 @@ def _defer_listener_only_isolated(
     pre_runtime = token.get("pre_update_runtime")
     if pre_runtime is None:
         with suppress(Exception):
-            from hermes_cli.update_listener_switch import capture_runtime_fingerprint
+            from blackex_cli.update_listener_switch import capture_runtime_fingerprint
             pre_runtime = capture_runtime_fingerprint(root)
     from gateway.status import get_process_start_time
-    from hermes_cli.update_listener_switch import probe_listener_owner_eligible
+    from blackex_cli.update_listener_switch import probe_listener_owner_eligible
 
     kept: list[dict] = []
     for entry in isolated:
@@ -1165,7 +1165,7 @@ def _discover_for_pause(
 
 
 def _recover_failed_stop(token: dict, exc: Exception, *, guarded: bool) -> str | None:
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
     if guarded:
         _rollback_guarded_pause(token)
         return f"Checkout unchanged: {exc}. Retry the update once all gateways are idle."
@@ -1187,15 +1187,15 @@ def _recover_failed_stop(token: dict, exc: Exception, *, guarded: bool) -> str |
 
 
 def _pause(token: dict, *, listener_only: bool = False) -> str | None:
-    from hermes_cli import update_pause_record as pause_record
-    from hermes_cli.update_cancel_gate import is_cancel_requested
+    from blackex_cli import update_pause_record as pause_record
+    from blackex_cli.update_cancel_gate import is_cancel_requested
     if is_cancel_requested():
         print("  ✕ Update cancelled before modifying files.")
         return "Update cancelled before modifying files"
     # An adopted set an earlier ``--force`` left mid-stop: its unit reads MainPID 0, so discovery
     # skips it, and the swap plus the resume would start it behind that unfinished stop job.
     if held := [u for u in token.get("posix_units") or [] if u.get("stop_unsettled") and unit_stop_pending(u)]:
-        return _abort_unsettled(token, f"{_names(held)} is still stopping from an earlier `hermes update --force`")
+        return _abort_unsettled(token, f"{_names(held)} is still stopping from an earlier `blackex update --force`")
     supervised, bare, notices, adopted_live, refusal = _discover_for_pause(token, listener_only=listener_only)
     if refusal is not None:
         return refusal
@@ -1206,7 +1206,7 @@ def _pause(token: dict, *, listener_only: bool = False) -> str | None:
             token["resume_needed"] = True
         return None
     from gateway.status import get_process_start_time
-    from hermes_cli.update_cmd_windows import _planned_stop_marker_path
+    from blackex_cli.update_cmd_windows import _planned_stop_marker_path
     before = copy.deepcopy(token)  # what this attempt may add; a failed record puts it back
     attempt = supervised + bare
     guarded = any(entry.get("_isolated_owner") for entry in [*attempt, *adopted_live])
@@ -1270,7 +1270,7 @@ def _abort_unsettled(token: dict, why: str) -> str:
     queue behind that stop (or race the gateway still exiting) and the swap would follow, so neither
     runs: this process restarts nothing; the durable record stays owed for the next launch's
     recovery, which holds an entry until its process has exited and its unit's stop has settled."""
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
     token["resume_needed"] = False  # no exit resume in this process (it would start behind the stop)
     for unit in token.get("posix_units") or []:
         if unit.get("kind") == "systemd":
@@ -1278,8 +1278,8 @@ def _abort_unsettled(token: dict, why: str) -> str:
     token["resume_deferred"] = why  # ``sync`` keeps the record owed for the next launch
     pause_record.sync(token)
     return (f"--force could not finish stopping the gateways: {why}. The update stopped before "
-            "changing the checkout; the stopped gateways restart at the next `hermes` command once "
-            "their stop has completed, then run `hermes update --force` again")
+            "changing the checkout; the stopped gateways restart at the next `blackex` command once "
+            "their stop has completed, then run `blackex update --force` again")
 
 
 # --------------------------------------------------------------------------- resume
@@ -1287,7 +1287,7 @@ def _abort_unsettled(token: dict, why: str) -> str:
 def _restore_live_isolated(token: dict, draining: dict[str, list[dict]]) -> None:
     if not draining["posix_units"] and not draining["unmapped"]:
         return
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
 
     token["posix_units"] = [*(token.get("posix_units") or []), *draining["posix_units"]]
     token["unmapped"] = [*(token.get("unmapped") or []), *draining["unmapped"]]
@@ -1346,7 +1346,7 @@ def _record_kept_live_isolated(token: dict, entry: dict) -> None:
 def _report_unswitched_isolated_listeners(token: dict, entries: list[dict], *, reason: str) -> None:
     if not entries:
         return
-    from hermes_cli.update_listener_switch import format_listener_switch_status, make_deferred_listener_result
+    from blackex_cli.update_listener_switch import format_listener_switch_status, make_deferred_listener_result
     stream = sys.stderr if token.get("recovery") else sys.stdout
     seen: set[tuple] = set()
     results = token.setdefault("listener_switch_results", [])
@@ -1367,7 +1367,7 @@ def _handle_post_swap_isolated_listeners(token: dict, entries: list[dict]) -> No
     token.pop("swap_committed", None)
     if not entries:
         return
-    from hermes_cli.update_listener_switch import format_listener_switch_status, switch_isolated_listener_after_update
+    from blackex_cli.update_listener_switch import format_listener_switch_status, switch_isolated_listener_after_update
     root = _token_root(token)
     pre_runtime = token.get("pre_update_runtime")
     seen: set[tuple] = set()

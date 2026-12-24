@@ -1,7 +1,7 @@
 """Classic CLI: a plugin slash command registered with ``busy_policy="dispatch"`` typed while the
 agent runs is dispatched at once, off the UI thread, instead of waiting in ``_pending_input`` for
 the turn to end; a command registered without it still waits. Real plugin discovery from a temp
-``HERMES_HOME``; the CLI is off the gateway (no session store), so its own registry decides."""
+``BLACKEX_HOME``; the CLI is off the gateway (no session store), so its own registry decides."""
 
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-import hermes_cli.plugins as plugins_mod
-from hermes_cli.gateway_connection import CallStopped
+import blackex_cli.plugins as plugins_mod
+from blackex_cli.gateway_connection import CallStopped
 from tests.waiting import wait_until
 
 _BODY = (
@@ -27,20 +27,20 @@ _BODY = (
 
 @pytest.fixture
 def sidecar(monkeypatch):
-    plugin_dir = Path(os.environ["HERMES_HOME"]) / "plugins" / "sidecar"
+    plugin_dir = Path(os.environ["BLACKEX_HOME"]) / "plugins" / "sidecar"
     plugin_dir.mkdir(parents=True)
     (plugin_dir / "plugin.yaml").write_text(yaml.safe_dump({"name": "sidecar"}), encoding="utf-8")
     (plugin_dir / "__init__.py").write_text(_BODY, encoding="utf-8")
-    (Path(os.environ["HERMES_HOME"]) / "config.yaml").write_text(
+    (Path(os.environ["BLACKEX_HOME"]) / "config.yaml").write_text(
         yaml.safe_dump({"plugins": {"enabled": ["sidecar"]}}), encoding="utf-8")
     monkeypatch.setattr(plugins_mod, "_plugin_manager", plugins_mod.PluginManager())
     plugins_mod.discover_plugins(force=True)
 
 
 def test_busy_enter_dispatches_only_the_opted_in_plugin_command_beside_the_turn(sidecar):
-    from cli import HermesCLI
+    from cli import BlackexCLI
 
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli._agent_running, cli.config = True, {}
     ran: list = []
     done = threading.Event()
@@ -50,16 +50,16 @@ def test_busy_enter_dispatches_only_the_opted_in_plugin_command_beside_the_turn(
 
     assert cli._tui_enter_inline_command(event, "/side-look where is the cap", has_images=False) is True
     assert done.wait(5)
-    assert ran == [("/side-look where is the cap", "hermes-plugin-command")]  # never the UI thread
+    assert ran == [("/side-look where is the cap", "blackex-plugin-command")]  # never the UI thread
     assert cli._tui_enter_inline_command(event, "/later x", has_images=False) is False  # queued as on main
 
 
 def test_a_quick_command_shadowing_a_dispatch_plugin_command_waits_for_the_turn(sidecar):
     """Idle dispatch runs the quick command named ``side-look`` (quick_commands precede plugins), so
     mid-turn the quick command owns the name too and is queued, never dispatched beside the turn."""
-    from cli import HermesCLI
+    from cli import BlackexCLI
 
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli._agent_running = True
     cli.config = {"quick_commands": {"Side-Look": {"type": "exec", "command": "echo quick"}}}
     cli.process_command = lambda text: pytest.fail(f"dispatched mid-turn: {text}")
@@ -99,11 +99,11 @@ class _CommandConn:
 def test_ctrl_c_stops_the_command_still_running_after_an_earlier_one_finished(monkeypatch):
     """Two mid-turn plugin commands, each on its own thread: A starts, B starts, A finishes first. Ctrl+C
     then stops waiting for B (the newest live wait) and never interrupts the turn."""
-    from cli import HermesCLI
-    from hermes_cli import gateway_plugin_commands
+    from cli import BlackexCLI
+    from blackex_cli import gateway_plugin_commands
     interrupts: list = []
-    monkeypatch.setattr("hermes_cli.cli_tui_mixin.request_hard_interrupt", interrupts.append)
-    cli = HermesCLI.__new__(HermesCLI)
+    monkeypatch.setattr("blackex_cli.cli_tui_mixin.request_hard_interrupt", interrupts.append)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id, cli._agent_running, cli.agent = "s1", True, object()
     cli._voice_lock, cli._voice_recording, cli._voice_recorder = threading.Lock(), False, None
     cli._slash_confirm_state = cli._model_picker_state = cli._command_palette_state = None

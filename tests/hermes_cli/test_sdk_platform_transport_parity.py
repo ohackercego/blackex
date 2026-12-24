@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from cron import scheduler_delivery
 from agent.delegation_context import delegated_child_context
 from agent.secret_scope import set_multiplex_active
@@ -30,19 +30,19 @@ from gateway.run import GatewayRunner, _profile_runtime_scope
 from gateway.run_turn_final_reconcile import edit_preview_to_final
 from gateway.session import SessionSource
 from gateway.stream_consumer import GatewayStreamConsumer, StreamConsumerConfig
-from hermes_cli import plugins
-from hermes_cli.gateway_migrate import platform_serves_profile_prefix
-from hermes_cli.web_routers.messaging import _env_value_rules, _validate_messaging_env_value
-from hermes_constants import get_hermes_home
-from hermes_sdk.platform import Platform as Declaration
-from hermes_sdk.platform import PlatformDashboard, SendPolicy
+from blackex_cli import plugins
+from blackex_cli.gateway_migrate import platform_serves_profile_prefix
+from blackex_cli.web_routers.messaging import _env_value_rules, _validate_messaging_env_value
+from blackex_constants import get_blackex_home
+from blackex_sdk.platform import Platform as Declaration
+from blackex_sdk.platform import PlatformDashboard, SendPolicy
 from persistence_assembly import profile_scope
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 _FERRY = """
 import json, os
-from hermes_sdk import Plugin
-from hermes_sdk.platform import (
+from blackex_sdk import Plugin
+from blackex_sdk.platform import (
     ChatInfo, Platform, PlatformDashboard, PlatformTraits, Receipt, SendPolicy,
 )
 
@@ -285,7 +285,7 @@ def test_callbacks_from_a_foreign_context_read_the_owning_profile(ferry, tmp_pat
         adapter = _adapter({"group_policy": "allowlist"})
 
         async def handle(event) -> None:
-            routed.append((event.source.chat_id, get_hermes_home() == work, get_scoped_secret("FERRY_CHATS")))
+            routed.append((event.source.chat_id, get_blackex_home() == work, get_scoped_secret("FERRY_CHATS")))
 
         monkeypatch.setattr(adapter, "handle_message", handle)
         return adapter
@@ -621,8 +621,8 @@ def test_edit_and_delete_are_separate_abilities(ferry):
 
 
 def test_the_sender_comes_from_the_bound_session_and_not_the_environment(ferry, monkeypatch):
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "stale")
-    monkeypatch.setenv("HERMES_SESSION_ID", "stale-id")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "stale")
+    monkeypatch.setenv("BLACKEX_SESSION_ID", "stale-id")
     entry = platform_registry.get("ferry")
 
     def sent() -> list:
@@ -760,7 +760,7 @@ def test_voice_notes_reach_an_opus_platform_as_opus(ferry, transcoded, tmp_path)
 
 
 def test_the_opus_copy_outlives_a_transport_that_took_the_message_over(transcoded, tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     replies = [Receipt(False, final=False), RuntimeError("socket lost")]
 
     async def send(message: Outbound, settings: PlatformSettings) -> Receipt:

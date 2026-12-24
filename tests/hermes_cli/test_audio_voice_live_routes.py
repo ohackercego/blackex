@@ -23,14 +23,14 @@ _VENDOR_KEYS = ("OPENAI_API_KEY", "VOICE_TOOLS_OPENAI_KEY", "XAI_API_KEY", "GEMI
 
 @pytest.fixture
 def two_profiles(tmp_path, monkeypatch):
-    root = tmp_path / "hermes_home"
+    root = tmp_path / "blackex_home"
     b = root / "profiles" / "b"
     b.mkdir(parents=True)
     (root / ".env").write_text(f"OPENAI_API_KEY={DEFAULT_OPENAI}\n", encoding="utf-8")
     (b / ".env").write_text(f"XAI_API_KEY={B_XAI}\n", encoding="utf-8")
     (root / "config.yaml").write_text("voice:\n  voice_chat_mode: auto\n", encoding="utf-8")
     (b / "config.yaml").write_text("voice:\n  voice_chat_mode: auto\n  greeting: false\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     for name in _VENDOR_KEYS:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", DEFAULT_OPENAI)  # the server process loaded its own .env
@@ -43,7 +43,7 @@ def two_profiles(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(two_profiles):
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
     c = TestClient(app)
     c.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
     return c
@@ -103,13 +103,13 @@ def test_session_route_rejects_an_unknown_engine(client):
 
 def test_release_route_runs_under_the_talked_to_profile(client, two_profiles, monkeypatch):
     """Hang-up releases a Nous-managed GPT-Live session with the talked-to profile's Nous login."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from speech.voice import live_engines
 
     calls = []
 
     def release(engine, release_id):
-        calls.append((engine, release_id, get_hermes_home()))
+        calls.append((engine, release_id, get_blackex_home()))
         return {"outcome": "confirmed", "usage": {"seconds": 12}}
 
     monkeypatch.setattr(live_engines, "release_live_session", release)

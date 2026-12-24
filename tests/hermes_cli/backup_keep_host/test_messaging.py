@@ -14,7 +14,7 @@ def test_a_bot_switched_off_by_the_transfer_comes_back_on_from_the_messaging_pag
     """Every spelling of ``enabled`` the gateway reads: after ``--messaging-off`` the Messaging page's
     switch (``platforms.<id>.enabled``) alone turns the bot back on."""
     from gateway.config import Platform, load_gateway_config
-    from hermes_cli.web_server_messaging import _write_platform_enabled
+    from blackex_cli.web_server_messaging import _write_platform_enabled
     src, dst, tmp = homes
     _write(src, "config.yaml", spelling)
     _write(src, ".env", "TELEGRAM_BOT_TOKEN=SRC-TG\n")
@@ -87,7 +87,7 @@ def test_transfer_token_only_root_arrives_off(homes, monkeypatch, empty_config):
 @pytest.mark.parametrize("with_config", [False, True])
 def test_transfer_legacy_bot_arrives_off(homes, monkeypatch, with_config):
     from gateway.config import Platform, load_gateway_config
-    from hermes_cli.web_server_messaging import _write_platform_enabled
+    from blackex_cli.web_server_messaging import _write_platform_enabled
 
     src, dst, tmp = homes
     (src / ".env").unlink()
@@ -101,7 +101,7 @@ def test_transfer_legacy_bot_arrives_off(homes, monkeypatch, with_config):
     bot = load_gateway_config().platforms[Platform.TELEGRAM]
     assert bot.token == "legacy"
     with monkeypatch.context() as profile:
-        profile.setenv("HERMES_HOME", str(dst / "profiles/work"))
+        profile.setenv("BLACKEX_HOME", str(dst / "profiles/work"))
         work = load_gateway_config().platforms[Platform.TELEGRAM]
         assert work.token == "work"
         assert not work.enabled
@@ -113,7 +113,7 @@ def test_transfer_legacy_bot_arrives_off(homes, monkeypatch, with_config):
 @pytest.mark.parametrize("discord", [True, False])
 def test_legacy_null_extra_keeps_transferred_bots_off(homes, monkeypatch, discord):
     from gateway.config import Platform, load_gateway_config
-    from hermes_cli.web_server_messaging import _write_platform_enabled
+    from blackex_cli.web_server_messaging import _write_platform_enabled
 
     src, dst, tmp = homes
     _write(src, "config.yaml", "display: {skin: ares}\n")
@@ -132,9 +132,9 @@ def test_legacy_null_extra_keeps_transferred_bots_off(homes, monkeypatch, discor
 
 def test_bot_env_switch_uses_merged_env(homes, monkeypatch, capsys):
     src, dst, tmp = homes
-    _write(dst, ".env", "HERMES_BOT_ENABLED=true\nHERMES_TELEGRAM_TOKEN=\n")
-    _write(src, ".env", "HERMES_BOT_ENABLED=false\nWHATSAPP_ENABLED=${HERMES_BOT_ENABLED}\n"
-                        "HERMES_TELEGRAM_TOKEN=source\nTELEGRAM_BOT_TOKEN=${HERMES_TELEGRAM_TOKEN}\n")
+    _write(dst, ".env", "BLACKEX_BOT_ENABLED=true\nBLACKEX_TELEGRAM_TOKEN=\n")
+    _write(src, ".env", "BLACKEX_BOT_ENABLED=false\nWHATSAPP_ENABLED=${BLACKEX_BOT_ENABLED}\n"
+                        "BLACKEX_TELEGRAM_TOKEN=source\nTELEGRAM_BOT_TOKEN=${BLACKEX_TELEGRAM_TOKEN}\n")
     _write(src, "config.yaml", "display: {skin: ares}\n")
     _import(monkeypatch, dst, _backup(monkeypatch, src, tmp / "src.zip"), keep_host=True, messaging_off=True)
     assert "Messaging switched off: WhatsApp\n" in capsys.readouterr().out
@@ -145,8 +145,8 @@ def test_bot_env_switch_uses_merged_env(homes, monkeypatch, capsys):
 
 def test_transfer_profile_plugin_bot_arrives_off(homes, monkeypatch):
     from gateway.config import Platform, load_gateway_config
-    from hermes_cli.dotenv_parser import load_dotenv_dict
-    from hermes_cli.profile_channels import platform_ids
+    from blackex_cli.dotenv_parser import load_dotenv_dict
+    from blackex_cli.profile_channels import platform_ids
 
     src, dst, tmp = homes
     work = src / "profiles/work"
@@ -154,15 +154,15 @@ def test_transfer_profile_plugin_bot_arrives_off(homes, monkeypatch):
     _write(work, "plugins/workchat/__init__.py",
            "def register(ctx):\n"
            "    ctx.register_platform('workchat', 'Work Chat', lambda cfg: object(), lambda: True)\n")
-    _write(dst, "profiles/work/.env", "HERMES_BOT_ENABLED=false\n")
-    _write(work, ".env", "HERMES_BOT_ENABLED=true\nBOT_ENABLED=${HERMES_BOT_ENABLED}\n")
+    _write(dst, "profiles/work/.env", "BLACKEX_BOT_ENABLED=false\n")
+    _write(work, ".env", "BLACKEX_BOT_ENABLED=true\nBOT_ENABLED=${BLACKEX_BOT_ENABLED}\n")
     monkeypatch.setenv("BOT_ENABLED", "false")
     _write(work, "config.yaml", "plugins: {enabled: [workchat]}\n"
            "platforms: {workchat: {enabled: '${env:BOT_ENABLED}', token: work-token}}\n")
     _import(monkeypatch, dst, _backup(monkeypatch, src, tmp / "src.zip"), keep_host=True, messaging_off=True)
 
     assert "workchat" not in platform_ids()
-    monkeypatch.setenv("HERMES_HOME", str(dst / "profiles/work"))
+    monkeypatch.setenv("BLACKEX_HOME", str(dst / "profiles/work"))
     profile_env = load_dotenv_dict(dst / "profiles/work/.env", lookup_env={})
     assert profile_env["BOT_ENABLED"] == "true"
     monkeypatch.setenv("BOT_ENABLED", profile_env["BOT_ENABLED"])
@@ -176,7 +176,7 @@ def test_a_declared_profile_plugin_bot_enabled_by_its_shorthand_block_arrives_of
     """A later block wins in the gateway's merge: a ``<id>: {enabled: true}`` block beside the
     ``platforms`` entry must lose its flag, or it outvotes the off switch the transfer writes."""
     from gateway.config import Platform, load_gateway_config
-    from hermes_cli.config import write_platform_config_field
+    from blackex_cli.config import write_platform_config_field
 
     src, dst, tmp = homes
     work = src / "profiles/work"
@@ -188,7 +188,7 @@ def test_a_declared_profile_plugin_bot_enabled_by_its_shorthand_block_arrives_of
            "workchat: {enabled: true}\nplatforms: {workchat: {token: work-token}}\n")
     _import(monkeypatch, dst, _backup(monkeypatch, src, tmp / "src.zip"), keep_host=True, messaging_off=True)
 
-    monkeypatch.setenv("HERMES_HOME", str(dst / "profiles/work"))
+    monkeypatch.setenv("BLACKEX_HOME", str(dst / "profiles/work"))
     assert not load_gateway_config().platforms[Platform("workchat")].enabled
     write_platform_config_field("workchat", "enabled", True)
     assert load_gateway_config().platforms[Platform("workchat")].enabled
@@ -209,7 +209,7 @@ def test_a_token_bot_a_legacy_gateway_json_disables_still_arrives_off(homes, mon
 
 
 def test_a_platform_id_that_names_a_config_section_is_not_switched_off(homes, monkeypatch):
-    """Only the platform namespaces declare unregistered bots; an id that is also a Hermes config
+    """Only the platform namespaces declare unregistered bots; an id that is also a Blackex config
     section keeps that section exactly as it is."""
     src, dst, tmp = homes
     _write(src, "profiles/work/config.yaml", "compression: {enabled: false}\n"
@@ -228,7 +228,7 @@ def test_an_inbound_endpoint_spelled_in_capitals_stays_on(homes, monkeypatch):
     _write(src, "profiles/work/config.yaml", "platforms: {API_SERVER: {enabled: true}}\n")
     _import(monkeypatch, dst, _backup(monkeypatch, src, tmp / "src.zip"), keep_host=True, messaging_off=True)
 
-    monkeypatch.setenv("HERMES_HOME", str(dst / "profiles/work"))
+    monkeypatch.setenv("BLACKEX_HOME", str(dst / "profiles/work"))
     assert load_gateway_config().platforms[Platform("api_server")].enabled
 
 
@@ -241,7 +241,7 @@ def test_a_bot_spelled_in_capitals_arrives_off_with_its_settings(homes, monkeypa
     _write(src, "profiles/work/config.yaml", "platforms: {Telegram: {enabled: true, token: work-token}}\n")
     _import(monkeypatch, dst, _backup(monkeypatch, src, tmp / "src.zip"), keep_host=True, messaging_off=True)
 
-    monkeypatch.setenv("HERMES_HOME", str(dst / "profiles/work"))
+    monkeypatch.setenv("BLACKEX_HOME", str(dst / "profiles/work"))
     bot = load_gateway_config().platforms[Platform("telegram")]
     assert not bot.enabled
     assert bot.token == "work-token"

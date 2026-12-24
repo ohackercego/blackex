@@ -7,11 +7,11 @@ import copy
 import os
 import threading
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli import config as cfg
-from hermes_cli.config_migrations import (
+from blackex_cli import config as cfg
+from blackex_cli.config_migrations import (
     MIGRATIONS,
     BoundMigrationEffect,
     ClearEnv,
@@ -34,7 +34,7 @@ def test_plan_migrations_is_pure_and_isolated_from_active_home(tmp_path, monkeyp
     """plan_migrations() never mutates input, never reads/writes the active home, and emits plain Effect data."""
     home = tmp_path / "live-home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / ".env").write_text("AGENT_BROWSER_HEADED=true\n", encoding="utf-8")
 
     raw = {
@@ -62,7 +62,7 @@ def test_plan_migrations_is_pure_and_isolated_from_active_home(tmp_path, monkeyp
 
 def test_plan_migrations_inputs_target_ver_config_only_and_refusals(tmp_path, monkeypatch):
     """Explicit MigrationInputs drive v52/v54 purely; target_ver caps steps; config_only & refusals match live."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "nonexistent-home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "nonexistent-home"))
     latest = MIGRATIONS[-1][0]
 
     seeded_yaml = 'prompt_caching:\n  cache_ttl: "5m"  # use "1h" for long sessions with pauses between turns\n'
@@ -105,7 +105,7 @@ def test_legacy_run_migrations_binding_and_apply_effects(tmp_path, monkeypatch, 
     """Legacy `for e in effects: e()` keeps results binding; finish_migration_effects runs typed & callable."""
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / "SOUL.md").write_text("# Me\n\n## Messaging other agents\nold\n", encoding="utf-8")
 
     legacy_results: dict[str, list[str]] = {"env_added": [], "config_added": [], "warnings": []}
@@ -138,13 +138,13 @@ def test_legacy_run_migrations_binding_and_apply_effects(tmp_path, monkeypatch, 
 def test_migrate_config_serializes_with_path_write_lock_and_skips_missing_config(tmp_path, monkeypatch):
     empty_home = tmp_path / "empty-home"
     empty_home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(empty_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(empty_home))
     cfg.migrate_config(interactive=False, quiet=True)
     assert not (empty_home / "config.yaml.lock").exists()
 
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     config_path = home / "config.yaml"
     latest = MIGRATIONS[-1][0]
     config_path.write_text(f"_config_version: {latest - 1}\n", encoding="utf-8")
@@ -180,7 +180,7 @@ def test_migrate_config_serializes_with_path_write_lock_and_skips_missing_config
 def test_readonly_home_with_effects_acquires_config_lock_before_commit_read(tmp_path, monkeypatch, quiet):
     home = tmp_path / "ro-home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / "config.yaml").write_text("_config_version: 30\n", encoding="utf-8")
     (home / ".env").write_text("TERMINAL_VERCEL_RUNTIME=node24\n", encoding="utf-8")
 
@@ -212,7 +212,7 @@ def test_readonly_home_with_effects_acquires_config_lock_before_commit_read(tmp_
 def test_readonly_home_with_print_notice_only_stays_fail_closed(tmp_path, monkeypatch):
     home = tmp_path / "ro-notice-only"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / "config.yaml").write_text(f"_config_version: {MIGRATIONS[-1][0]}\nsecurity:\n  tirith_enabled: true\n", encoding="utf-8")
     os.chmod(home, 0o555)
     try:

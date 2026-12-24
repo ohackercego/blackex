@@ -1,4 +1,4 @@
-"""Structured drain/wait helpers for dashboard-initiated ``hermes update`` runs.
+"""Structured drain/wait helpers for dashboard-initiated ``blackex update`` runs.
 
 Keeps ``web_routers/actions.py`` compact while enriching active work units with
 navigable session metadata, deduplicating repeated 30-second drain heartbeats,
@@ -16,12 +16,12 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from hermes_constants import get_default_hermes_root, get_hermes_home
+from blackex_constants import get_default_blackex_root, get_blackex_home
 from persistence.core.errors import PersistenceError
 from persistence.core.keys import profile_from_session_key_namespace
 from persistence_assembly import open_persistence_reader
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 
 _WAITING_REMAINING_RE = re.compile(r"^\s*⏳\s+still waiting for idle\s+—\s+(\d+)s left\b")
 _WAITING_BUDGET_RE = re.compile(r"^\s*⏳\s+Waiting up to (\d+)s for in-flight turns\b")
@@ -46,9 +46,9 @@ _POST_PAUSE_LINE_RES = (
     re.compile(r"^\s*→ Building the Webapp renderer\b"),
 )
 _SESSION_ROUTE_RE = re.compile(r"^agent:([^:]+):([^:]+):([^:]+)(?::(.+))?$")
-_UPDATE_START_PREFIX = "=== hermes-update started "
-_UPDATE_START_RE = re.compile(r"^=== hermes-update started \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?: ([A-Za-z0-9_-]{8,128}))? ===$")
-_UPDATE_CANCELLED_RE = re.compile(r"^=== hermes-update cancelled \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?: ([A-Za-z0-9_-]{8,128}))? ===$")
+_UPDATE_START_PREFIX = "=== blackex-update started "
+_UPDATE_START_RE = re.compile(r"^=== blackex-update started \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?: ([A-Za-z0-9_-]{8,128}))? ===$")
+_UPDATE_CANCELLED_RE = re.compile(r"^=== blackex-update cancelled \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?: ([A-Za-z0-9_-]{8,128}))? ===$")
 
 
 def parse_session_route(session_key: Optional[str]) -> tuple[Optional[str], Optional[str], Optional[str]]:
@@ -79,14 +79,14 @@ def _profile_name_from_home(home: Optional[Any], root_home: Path) -> Optional[st
 
 
 def _profile_home_for_name(profile: Optional[str], root_home: Path) -> Path:
-    """Resolve *profile*'s home under *root_home* without hardcoding ``~/.hermes``."""
+    """Resolve *profile*'s home under *root_home* without hardcoding ``~/.blackex``."""
     if not profile or profile == "default":
         return root_home
     candidate = root_home / "profiles" / profile
     if candidate.is_dir():
         return candidate
     with contextlib.suppress(Exception):
-        from hermes_cli.profiles import get_profile_dir
+        from blackex_cli.profiles import get_profile_dir
         resolved = get_profile_dir(profile)
         if resolved.is_dir():
             return resolved
@@ -118,17 +118,17 @@ def _cron_title(job_id: Optional[str], home: Path) -> Optional[str]:
     if not job_id:
         return None
     with contextlib.suppress(Exception):
-        from hermes_cli.update_cmd_drain_report import _cron_job_name
+        from blackex_cli.update_cmd_drain_report import _cron_job_name
         return _cron_job_name(str(job_id), home)
     return None
 
 
 def _candidate_gateway_homes() -> list[Path]:
     """Install-scoped gateway homes: root, active profile, and named profiles under ``root/profiles``."""
-    from hermes_constants import named_profile_has_identity
+    from blackex_constants import named_profile_has_identity
 
-    current = get_hermes_home()
-    root = get_default_hermes_root(home=current)
+    current = get_blackex_home()
+    root = get_default_blackex_root(home=current)
     homes: list[Path] = []
     candidates: list[Path] = [root, current]
     profiles_dir = root / "profiles"
@@ -319,7 +319,7 @@ def _enrich_unit(unit: dict[str, Any], root_home: Path) -> dict[str, Any]:
 def collect_update_active_work() -> list[dict[str, Any]]:
     """Enriched active work units across the served gateway(s) for pre-flight and drain views."""
     homes = _candidate_gateway_homes()
-    root_home = homes[0] if homes else get_default_hermes_root(home=get_hermes_home())
+    root_home = homes[0] if homes else get_default_blackex_root(home=get_blackex_home())
     raw_units = _raw_active_work_units(homes, root_home)
     deduped: list[dict[str, Any]] = []
     seen_keys: set[tuple[Any, ...]] = set()
@@ -338,7 +338,7 @@ def collect_update_active_work() -> list[dict[str, Any]]:
 
 
 def _current_run_lines(lines: list[str]) -> list[str]:
-    """Slice *lines* from the latest ``=== hermes-update started`` header onward."""
+    """Slice *lines* from the latest ``=== blackex-update started`` header onward."""
     last_start = -1
     for idx, line in enumerate(lines):
         if line.startswith(_UPDATE_START_PREFIX):
@@ -386,11 +386,11 @@ def detect_update_wait_state(
     action_id: Optional[str] = None,
     log_dir: Optional[Path] = None,
 ) -> dict[str, Any]:
-    """Classify whether an in-flight ``hermes-update`` is waiting on active work, cancelling, or safe to cancel."""
+    """Classify whether an in-flight ``blackex-update`` is waiting on active work, cancelling, or safe to cancel."""
     if not running:
         return {"waiting_for_idle": False, "can_cancel": False, "cancelling": False, "wait_remaining_s": None}
 
-    from hermes_cli.update_cancel_gate import read_gate_state
+    from blackex_cli.update_cancel_gate import read_gate_state
 
     gate_state = read_gate_state(action_id, log_dir=log_dir) if action_id else None
     if gate_state == "cancel":
@@ -438,7 +438,7 @@ def detect_update_wait_state(
 def _verified_pause_targets(action_id: Optional[str]) -> list[tuple[Path, bool]]:
     """Return (home, wait-only) for this action's targets whose live PID still matches."""
     from gateway.control_socket import identify_gateway
-    from hermes_cli.update_cancel_gate import read_pause_targets
+    from blackex_cli.update_cancel_gate import read_pause_targets
 
     verified: list[tuple[Path, bool]] = []
     for target in read_pause_targets(action_id):
@@ -456,7 +456,7 @@ _ACTION_CONTROL_LOCK = threading.Lock()
 
 def claim_action_cancel(action_id: str) -> bool:
     """Serialize cancel-gate claim against concurrent Force escalation and persist cancel record immediately."""
-    from hermes_cli.update_cancel_gate import record_cancelled_action, request_cancel
+    from blackex_cli.update_cancel_gate import record_cancelled_action, request_cancel
 
     with _ACTION_CONTROL_LOCK:
         won = request_cancel(action_id)
@@ -475,7 +475,7 @@ def escalate_running_update_force(action_id: Optional[str] = None) -> bool:
     RPC times out with its callback already queued on the gateway event loop.
     """
     from gateway.control_socket import pause_gateway_for_update
-    from hermes_cli.update_cancel_gate import claim_force
+    from blackex_cli.update_cancel_gate import claim_force
 
     with _ACTION_CONTROL_LOCK:
         targets = _verified_pause_targets(action_id)
@@ -520,7 +520,7 @@ def _current_run_has_cancel_log(lines: list[str], *, action_id: Optional[str] = 
     cancelled = False
     for raw in run_lines:
         stripped = raw.strip()
-        if stripped.startswith("=== hermes-update completed ") and allow_untagged:
+        if stripped.startswith("=== blackex-update completed ") and allow_untagged:
             return False
         m = _UPDATE_CANCELLED_RE.match(stripped)
         if m:
@@ -553,7 +553,7 @@ def resolve_update_cancel_status(
     3. Otherwise (no positive exit proof yet — including a post-restart detached rollback where a
        replacement update has since spawned) keep ``(True, False)`` until exit is verified.
     """
-    from hermes_cli.update_cancel_gate import (
+    from blackex_cli.update_cancel_gate import (
         read_cancelled_action_state,
         read_gate_state,
         record_cancelled_action,
@@ -607,4 +607,4 @@ def append_cancel_log(log_path: Path, action_id: Optional[str] = None) -> None:
     with contextlib.suppress(OSError):
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with open(log_path, "ab", buffering=0) as log_file:
-            log_file.write(f"\n=== hermes-update cancelled {time.strftime('%Y-%m-%d %H:%M:%S')}{suffix} ===\n".encode())
+            log_file.write(f"\n=== blackex-update cancelled {time.strftime('%Y-%m-%d %H:%M:%S')}{suffix} ===\n".encode())

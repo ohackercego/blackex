@@ -17,9 +17,9 @@ def test_uv_cache_dir_seeds_from_payload(monkeypatch, tmp_path):
     (payload / "uv-cache" / "wheels-v5").mkdir(parents=True)
     (payload / "uv-cache" / "wheels-v5" / "some.pkg").write_text("x", encoding="utf-8")
 
-    import hermes_constants
+    import blackex_constants
 
-    monkeypatch.setattr(hermes_constants, "get_default_hermes_root", lambda: home)
+    monkeypatch.setattr(blackex_constants, "get_default_blackex_root", lambda: home)
     import pm.paths as paths_mod
 
     monkeypatch.setattr(paths_mod, "store_root", lambda: payload / "tools")
@@ -40,13 +40,13 @@ def test_bundle_uses_shipped_environment_until_an_extension_is_committed(monkeyp
     from pm import paths
 
     home = tmp_path / "home"
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     payload = tmp_path / "payload"
-    core = payload / "hermes-agent"
+    core = payload / "blackex"
     core.mkdir(parents=True)
     shipped = payload / "venv"
     shipped.mkdir()
-    (payload / "manifest.json").write_text(json.dumps({"repo": "hermes-agent", "venv": "venv"}))
+    (payload / "manifest.json").write_text(json.dumps({"repo": "blackex", "venv": "venv"}))
     monkeypatch.setattr(paths, "repo_root", lambda: core)
 
     assert pkgs.Venv().venv_dir() == shipped

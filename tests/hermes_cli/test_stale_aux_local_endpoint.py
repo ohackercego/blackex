@@ -3,7 +3,7 @@
 import pytest
 
 from agent.model_metadata import is_local_endpoint
-from hermes_cli.web_server_config import _stale_aux_pins
+from blackex_cli.web_server_config import _stale_aux_pins
 
 
 def test_local_endpoint_pins_are_excluded_from_stale_aux_report():
@@ -12,7 +12,7 @@ def test_local_endpoint_pins_are_excluded_from_stale_aux_report():
         "vision": {"provider": "openai", "model": "llama3.2-vision:11b", "base_url": "http://192.168.1.10:11434/v1"},
         "compression": {"provider": "openai", "model": "gpt-4o-mini", "base_url": "https://api.example.com/v1"},
         "curator": {"provider": "openai", "model": "gpt-4o-mini"},
-        # "main" follows the main provider by definition (#97310); Moonshot's Hermes guide ships it.
+        # "main" follows the main provider by definition (#97310); Moonshot's Blackex guide ships it.
         "review": {"provider": "main", "model": "kimi-k3"},
     }}
     stale = _stale_aux_pins(cfg, "ollama-cloud")

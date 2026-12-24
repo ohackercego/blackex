@@ -54,13 +54,13 @@ afterEach(() => {
 
 test('the redesign wording is on until the user rolls the shell back, and follows a later change', () => {
   expect(adoptShellPreference(null)).toBe(true)
-  expect(shellMessages.oauthWindowTitle()).toBe('Sign in to Hermes')
+  expect(shellMessages.oauthWindowTitle()).toBe('Sign in to Blackex')
 
   expect(adoptShellPreference(CLASSIC)).toBe(false)
-  expect(shellMessages.oauthWindowTitle()).toBe('Sign in to Hermes gateway')
+  expect(shellMessages.oauthWindowTitle()).toBe('Sign in to Blackex gateway')
 
   expect(adoptShellPreference(REDESIGN)).toBe(true)
-  expect(shellMessages.oauthWindowTitle()).toBe('Sign in to Hermes')
+  expect(shellMessages.oauthWindowTitle()).toBe('Sign in to Blackex')
 })
 
 describe('classic keeps the main-branch wording', () => {
@@ -70,7 +70,7 @@ describe('classic keeps the main-branch wording', () => {
     const expired = 'Your remote gateway session has expired. Open Settings → Gateway and click "Sign in" again.'
 
     const unsigned =
-      'Remote Hermes gateway uses OAuth, but you are not signed in. ' +
+      'Remote Blackex gateway uses OAuth, but you are not signed in. ' +
       'Open Settings → Gateway and click "Sign in", or switch back to Local.'
 
     expect(makeReauthRequiredError().message).toBe(expired)
@@ -91,7 +91,7 @@ describe('the redesign points at Settings → Machines', () => {
       'Your remote gateway session has expired. Open Settings → Machines and click "Sign in" again.'
     )
     expect(oauthTicketFailureAuthMessage(false)).toBe(
-      'The remote Hermes machine uses OAuth, but you are not signed in. ' +
+      'The remote Blackex machine uses OAuth, but you are not signed in. ' +
         'Open Settings → Machines and click "Sign in", or switch back to Local.'
     )
     expect(cloudDownMessage()).toContain('or switch to Local mode in Settings → Machines. ')
@@ -102,11 +102,11 @@ describe('the redesign points at Settings → Machines', () => {
     adoptShellPreference(REDESIGN)
 
     expect(shellMessages.remoteTokenMissing()).toBe(
-      'A remote Hermes machine is selected, but no session token is saved. ' +
+      'A remote Blackex machine is selected, but no session token is saved. ' +
         'Open Settings → Machines and save a token, or switch back to Local.'
     )
-    expect(shellMessages.oauthWindowTitle()).toBe('Sign in to Hermes')
-    expect(shellMessages.cloudNotSignedIn()).toContain('Open Settings → Machines, choose Hermes Cloud')
+    expect(shellMessages.oauthWindowTitle()).toBe('Sign in to Blackex')
+    expect(shellMessages.cloudNotSignedIn()).toContain('Open Settings → Machines, choose Blackex Cloud')
   })
 
   test('with no classic noun in any message, beyond a sign-in session', () => {

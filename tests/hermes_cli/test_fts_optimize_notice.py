@@ -8,8 +8,8 @@ import pytest
 
 def test_update_notice_offers_v1_trigram_tool_calls_rebuild(tmp_path, monkeypatch, capsys):
     """A deployed v1 trigram projection still receives the opt-in notice."""
-    from hermes_cli import update_cmd
-    import hermes_constants
+    from blackex_cli import update_cmd
+    import blackex_constants
 
     db_path = tmp_path / "state.db"
     db_path.touch()
@@ -22,7 +22,7 @@ def test_update_notice_offers_v1_trigram_tool_calls_rebuild(tmp_path, monkeypatc
         """
     )
 
-    monkeypatch.setattr(hermes_constants, "get_hermes_home", lambda: tmp_path)
+    monkeypatch.setattr(blackex_constants, "get_blackex_home", lambda: tmp_path)
     # Report a large state.db without patching Path.stat globally: a
     # 1-arg lambda on the class breaks pathlib.exists(follow_symlinks=...)
     # for every caller in the process (pytest's own teardown included).
@@ -37,7 +37,7 @@ def test_update_notice_offers_v1_trigram_tool_calls_rebuild(tmp_path, monkeypatc
 
     update_cmd._print_fts_optimize_available_notice()
 
-    assert "hermes sessions optimize-storage" in capsys.readouterr().out
+    assert "blackex sessions optimize-storage" in capsys.readouterr().out
     conn.close()
 
 
@@ -49,7 +49,7 @@ def test_doctor_collects_structural_fts_upgrade_status(
     tmp_path, monkeypatch, base_layout, trigram_layout, marker, large,
 ):
     """Real read-only collection must ignore forged or lagging version markers."""
-    from hermes_cli import doctor_state
+    from blackex_cli import doctor_state
     from persistence.sqlite._state.dbfile import collect_state_db_stats
     from tests.fixtures.storage_holder import fts_vtable_sql
 
@@ -81,14 +81,14 @@ def test_doctor_collects_structural_fts_upgrade_status(
     # Exercise the size gate without allocating a GiB database or forging collected stats.
     monkeypatch.setattr(doctor_state, "STATE_DB_SIZE_WARN_BYTES", 0 if large else stats["logical_size_bytes"])
     rows = doctor_state._render_state_db_stats(stats)
-    offered = any("hermes sessions optimize-storage" in detail for _, _, detail in rows)
+    offered = any("blackex sessions optimize-storage" in detail for _, _, detail in rows)
     assert offered is (large and needed)
     assert db_path.read_bytes() == before
 
 
 @pytest.mark.parametrize("progress, pending", [(0, True), (10, False)])
 def test_doctor_collects_pending_rebuild_with_settled_layout(tmp_path, monkeypatch, progress, pending):
-    from hermes_cli import doctor_state
+    from blackex_cli import doctor_state
     from persistence.sqlite._state.dbfile import collect_state_db_stats
     from tests.fixtures.storage_holder import fts_vtable_sql
 
@@ -106,4 +106,4 @@ def test_doctor_collects_pending_rebuild_with_settled_layout(tmp_path, monkeypat
     assert stats["fts_rebuild_pending"] is pending
     monkeypatch.setattr(doctor_state, "STATE_DB_SIZE_WARN_BYTES", 0)
     rows = doctor_state._render_state_db_stats(stats)
-    assert any("hermes sessions optimize-storage" in detail for _, _, detail in rows) is pending
+    assert any("blackex sessions optimize-storage" in detail for _, _, detail in rows) is pending

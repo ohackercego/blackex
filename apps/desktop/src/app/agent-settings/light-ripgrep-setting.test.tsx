@@ -27,7 +27,7 @@ it('discloses device scope and never toggles execution while cancelling, retryin
     .mockResolvedValueOnce(answer('failed'))
     .mockResolvedValueOnce(answer('installed'))
     .mockResolvedValueOnce(answer('missing'))
-  vi.stubGlobal('hermesDesktop', { userDevice: { authorize, ripgrep, setMode }, remoteOnlyBackend: true })
+  vi.stubGlobal('blackexDesktop', { userDevice: { authorize, ripgrep, setMode }, remoteOnlyBackend: true })
   render(<LightRipgrepSetting />)
   const button = (name: string) => screen.findByRole('button', { name })
   const install = await button('Install')

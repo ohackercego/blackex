@@ -6,10 +6,10 @@ import logging
 import types
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli import fallback_config
-from hermes_cli.fallback_config import get_fallback_chain
+from blackex_cli import fallback_config
+from blackex_cli.fallback_config import get_fallback_chain
 
 _SECRET = "sk-dropped-secret-" + "x" * 24
 _PASSWORD = "hunter2passwordvalue"
@@ -27,16 +27,16 @@ def _reset_warned():
 
 
 def test_dropped_entries_warn_once_per_value_and_profile_redacted_and_blank_declares_nothing(caplog, tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "default"))
-    with caplog.at_level(logging.WARNING, logger="hermes_cli.fallback_config"):
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "default"))
+    with caplog.at_level(logging.WARNING, logger="blackex_cli.fallback_config"):
         for declared in ([_MISSING_PROVIDER], [_MISSING_MODEL], [_STRING_ENTRY]):
             assert get_fallback_chain({"fallback_providers": declared}) == []
             assert get_fallback_chain({"fallback_providers": declared}) == []  # deduped
         for blank in ({}, "", [{}], None):
             assert get_fallback_chain({"fallback_providers": blank, "fallback_model": blank}) == []
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / "other"))  # same entry, another profile: its own warning
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "other"))  # same entry, another profile: its own warning
         assert get_fallback_chain({"fallback_providers": [_MISSING_PROVIDER]}) == []
-    messages = [r.getMessage() for r in caplog.records if r.name == "hermes_cli.fallback_config"]
+    messages = [r.getMessage() for r in caplog.records if r.name == "blackex_cli.fallback_config"]
     assert len(messages) == 4, messages
     joined = "\n".join(messages)
     assert "missing 'provider'" in joined and "missing 'model'" in joined and "{provider, model}" in joined
@@ -44,11 +44,11 @@ def test_dropped_entries_warn_once_per_value_and_profile_redacted_and_blank_decl
 
 
 def test_fallback_list_and_check_name_dropped_entries_beside_usable_ones(tmp_path, monkeypatch, capsys):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli import fallback_check as fc
-    from hermes_cli.fallback_cmd import cmd_fallback_list
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli import fallback_check as fc
+    from blackex_cli.fallback_cmd import cmd_fallback_list
 
     (home / "config.yaml").write_text(yaml.safe_dump({}), encoding="utf-8")
     cmd_fallback_list(types.SimpleNamespace())

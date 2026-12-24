@@ -11,7 +11,7 @@ import {
   scanSkillHub,
   uninstallSkillFromHub,
   updateSkillsFromHub
-} from '@/hermes'
+} from '@/blackex'
 import { translateNow } from '@/i18n'
 import { queryClient } from '@/lib/query-client'
 import { invalidateSlashCompletions } from '@/lib/slash-completion-cache'
@@ -207,13 +207,13 @@ export function closeHubLog(): void {
   $hubActiveLog.set(null)
 }
 
-// `hermes skills install` exits non-zero when the security scan gate refuses,
+// `blackex skills install` exits non-zero when the security scan gate refuses,
 // and its printed tail is the only signal the Desktop gets, so parse it into a
 // structured failure the toast can explain (tools-runtime-21). `--force` has
 // no Desktop route, so the remedy offered is reading the scan, not overriding
-// it. Two CLI shapes exist (`hermes_cli/skills_hub.py::_scan_block_message`):
+// it. Two CLI shapes exist (`blackex_cli/skills_hub.py::_scan_block_message`):
 //   current: "Not installed: the security scan found 2 high-risk pattern(s) in
-//            'org/skill' (listed above). Hermes never installs unverified
+//            'org/skill' (listed above). Blackex never installs unverified
 //            skills with high-risk findings, even with --force. ..."
 //            (the "never installs unverified" sentence only appears for a
 //            non-official source; otherwise it says "Re-run with --force").
@@ -251,7 +251,7 @@ export function parseInstallBlocked(lines: readonly string[]): { findings: numbe
 const ATTEMPT_STAMP_RE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ===$/
 
 /** Index just past the header of the newest attempt, or 0 when the log tail holds none. The gateway
- *  appends every run of an action to one log (`_spawn_hermes_action`), so its tail can open with
+ *  appends every run of an action to one log (`_spawn_blackex_action`), so its tail can open with
  *  earlier attempts. Skill text in the log can wrap into a copy of the header, but never after an
  *  empty line; the gateway always writes one first. When in doubt, keep more: never hide a finding. */
 function newestAttemptStart(lines: readonly string[], action: string): number {

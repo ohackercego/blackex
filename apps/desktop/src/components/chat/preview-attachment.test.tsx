@@ -33,7 +33,7 @@ vi.mock('@/store/preview', async importOriginal => ({
   openPreview
 }))
 
-const previousDesktop = window.hermesDesktop
+const previousDesktop = window.blackexDesktop
 
 function fileTarget(path: string, previewKind = 'text') {
   return {
@@ -50,7 +50,7 @@ function mountDesktopStub(normalizePreviewTarget: (target: string, baseDir?: str
   const openDir = vi.fn(async () => ({ ok: true }))
   const revealPath = vi.fn(async () => true)
 
-  window.hermesDesktop = {
+  window.blackexDesktop = {
     normalizePreviewTarget: vi.fn(normalizePreviewTarget),
     openDir,
     revealPath
@@ -71,7 +71,7 @@ describe('PreviewAttachment local target classification (#101683)', () => {
 
   afterEach(() => {
     cleanup()
-    window.hermesDesktop = previousDesktop
+    window.blackexDesktop = previousDesktop
   })
 
   it('opens a Windows file:///C:/... directory link natively with no Download or preview action', async () => {
@@ -140,7 +140,7 @@ describe('PreviewAttachment local target classification (#101683)', () => {
     const target = fileTarget('//nas/share/reports', 'directory')
     const { openDir } = mountDesktopStub(() => target)
     render(<PreviewAttachment target="file://nas/share/reports" />)
-    expect(window.hermesDesktop?.normalizePreviewTarget).not.toHaveBeenCalled()
+    expect(window.blackexDesktop?.normalizePreviewTarget).not.toHaveBeenCalled()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Open preview' }))
     })

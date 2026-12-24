@@ -48,7 +48,7 @@ describe('isLoopbackUrl', () => {
     'http://127.0.0.1.evil.test/',
     'https://evil.test/?next=http://127.0.0.1:46039/',
     'http://192.168.1.10:8080/',
-    'http://hermes-webapp.test:46039/',
+    'http://blackex-webapp.test:46039/',
     'ws://127.0.0.1:46039/api/ws',
     'about:blank',
     'file:///tmp/index.html',

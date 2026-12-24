@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { ProfileInfo } from '@/types/hermes'
+import type { ProfileInfo } from '@/types/blackex'
 
 vi.mock('@/app/chat/session-view', async () => {
   const { atom } = await import('nanostores')
@@ -26,7 +26,7 @@ vi.mock('@/components/pane-shell/tree/store', async () => {
   }
 })
 vi.mock('@/contrib/events', () => ({ onGatewayEvent: vi.fn() }))
-vi.mock('@/hermes', () => ({ deleteProfile: vi.fn(), getLogs: vi.fn(), getStatus: vi.fn(), hermesApi: vi.fn() }))
+vi.mock('@/blackex', () => ({ deleteProfile: vi.fn(), getLogs: vi.fn(), getStatus: vi.fn(), blackexApi: vi.fn() }))
 vi.mock('@/store/notifications', () => ({ notify: vi.fn(), notifyError: vi.fn() }))
 vi.mock('@/store/system-actions', () => ({ runGatewayRestart: vi.fn() }))
 vi.mock('@/store/session', async () => {
@@ -154,7 +154,7 @@ vi.mock('@/store/gateway', async () => {
 const { HYDRATION_SYNC_BADGE_TIMEOUT_MS, host } = await import('./index')
 
 const { openSession: openSessionCore } = await import('@/app/open-session')
-const { deleteProfile, hermesApi } = await import('@/hermes')
+const { deleteProfile, blackexApi } = await import('@/blackex')
 
 const {
   activeGatewayConnectionId,
@@ -226,7 +226,7 @@ afterEach(() => {
   setMockAtom($messages, [])
   $profiles.set([profile('cached-only')])
   setWorkspaceScope('sessions')
-  delete (window as unknown as { hermesDesktop?: unknown }).hermesDesktop
+  delete (window as unknown as { blackexDesktop?: unknown }).blackexDesktop
 })
 
 describe('connection-aware plugin host APIs', () => {
@@ -250,7 +250,7 @@ describe('connection-aware plugin host APIs', () => {
     // badge whose click hot-loops against the deletion guard (#88769).
     expect(refreshProfiles).toHaveBeenCalled()
     // A leftover Bot Mode tile would restore on relaunch and dial the deleted
-    // profile's backend, re-creating its HERMES_HOME (#94235).
+    // profile's backend, re-creating its BLACKEX_HOME (#94235).
     expect(dropTilesForProfile).toHaveBeenCalledWith('worker', undefined)
   })
 
@@ -278,7 +278,7 @@ describe('connection-aware plugin host APIs', () => {
     ])
 
     vi.mocked(refreshProfiles).mockResolvedValueOnce([profile('desktop-primary'), profile('remote-worker')])
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = { getProfileRoutes }
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = { getProfileRoutes }
 
     const routes = await host.profileRoutes()
 
@@ -302,7 +302,7 @@ describe('connection-aware plugin host APIs', () => {
 
     $profiles.set([profile('cached-worker')])
     vi.mocked(refreshProfiles).mockRejectedValueOnce(new Error('profile backend unavailable'))
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = { getProfileRoutes }
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = { getProfileRoutes }
 
     await expect(host.profileRoutes()).resolves.toEqual([
       { connectionId: 'connection-cached', mode: 'remote', profile: 'cached-worker', targetProfile: 'cached-worker' }
@@ -314,7 +314,7 @@ describe('connection-aware plugin host APIs', () => {
     const route = { connectionId: 'source-a', mode: 'remote', profile: 'worker', targetProfile: 'backend-worker' }
     const getProfileRoutes = vi.fn(async () => [route])
     $profiles.set([profile('worker')])
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = { getProfileRoutes }
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = { getProfileRoutes }
 
     await expect(host.profileRoutes('source-a')).resolves.toEqual([route])
     expect(refreshProfiles).not.toHaveBeenCalled()
@@ -329,7 +329,7 @@ describe('connection-aware plugin host APIs', () => {
       targetProfile: 'backend-worker'
     }
 
-    vi.mocked(hermesApi)
+    vi.mocked(blackexApi)
       .mockResolvedValueOnce({ sessions: [{ id: 'bot-chat', profile: 'backend-worker', title: 'Bot Chat' }] })
       .mockResolvedValueOnce({ exists: true, runtime_revision: 31, runtime_generation: 5 })
       .mockResolvedValueOnce({ ok: true, hidden: true })
@@ -341,18 +341,18 @@ describe('connection-aware plugin host APIs', () => {
       host.setPersistedSessionHidden(route, { sessionId: 'bot-chat', profile: 'backend-worker', hidden: true })
     ).resolves.toMatchObject({ ok: true, hidden: true })
 
-    expect(hermesApi).toHaveBeenNthCalledWith(
+    expect(blackexApi).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
         connectionId: 'source-a',
         path: expect.stringContaining('/api/profiles/sessions?')
       })
     )
-    expect(hermesApi).toHaveBeenNthCalledWith(2, {
+    expect(blackexApi).toHaveBeenNthCalledWith(2, {
       connectionId: 'source-a',
       path: '/api/sessions/bot-chat/mutation-snapshot?profile=backend-worker'
     })
-    expect(hermesApi).toHaveBeenNthCalledWith(3, {
+    expect(blackexApi).toHaveBeenNthCalledWith(3, {
       connectionId: 'source-a',
       path: '/api/sessions/bot-chat',
       method: 'PATCH',
@@ -364,19 +364,19 @@ describe('connection-aware plugin host APIs', () => {
         request_id: expect.any(String)
       }
     })
-    expect(vi.mocked(hermesApi).mock.calls.every(([request]) => !('profile' in request))).toBe(true)
+    expect(vi.mocked(blackexApi).mock.calls.every(([request]) => !('profile' in request))).toBe(true)
     expect(requestGatewayForAgent).not.toHaveBeenCalled()
     expect(requestGatewayForProfile).not.toHaveBeenCalled()
   })
 
   it('keeps an unrouted persisted-session edit on the window primary instead of pinning it to this device', async () => {
-    vi.mocked(hermesApi)
+    vi.mocked(blackexApi)
       .mockResolvedValueOnce({ exists: true, runtime_revision: 2, runtime_generation: 1 })
       .mockResolvedValueOnce({ ok: true, hidden: true })
 
     await host.setPersistedSessionHidden(null, { sessionId: 'remote-chat', profile: 'default', hidden: true })
 
-    expect(vi.mocked(hermesApi).mock.calls.map(([request]) => request.connectionId)).toEqual([null, null])
+    expect(vi.mocked(blackexApi).mock.calls.map(([request]) => request.connectionId)).toEqual([null, null])
   })
 
   it('forwards an explicit timeout so long-running methods outlive the generic deadline', async () => {
@@ -536,7 +536,7 @@ describe('connection-aware plugin host APIs', () => {
   })
 
   it('rejects a profile-only request when the current registry makes it ambiguous', async () => {
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = {
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = {
       getAgentRoster: vi.fn(async () => ({
         agents: [
           { connectionId: 'source-a', profile: 'research' },
@@ -554,7 +554,7 @@ describe('connection-aware plugin host APIs', () => {
   })
 
   it('keeps profile-only compatibility when sole-local enumeration fails', async () => {
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = {
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = {
       getAgentRoster: vi.fn(async () => ({
         agents: [],
         sources: [{ connectionId: 'local', kind: 'local', label: 'This device' }]
@@ -569,7 +569,7 @@ describe('connection-aware plugin host APIs', () => {
   })
 
   it('rejects profile-only routing when another source is undialed', async () => {
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = {
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = {
       getAgentRoster: vi.fn(async () => ({
         agents: [{ connectionId: 'local', profile: 'research' }],
         sources: [
@@ -776,7 +776,7 @@ describe('profile-aware plugin session opens', () => {
   })
 
   it('revalidates an exact route before the one allowed hydration retry', async () => {
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = {
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = {
       getProfileRoutes: vi.fn(async () => [])
     }
 

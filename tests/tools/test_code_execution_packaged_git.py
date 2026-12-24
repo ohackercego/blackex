@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from agent.session_client_env import client_env_scope
-from hermes_cli.boot_bootstrap import _git_binary
+from blackex_cli.boot_bootstrap import _git_binary
 from pm import install, paths, registry
 from pm.lock import Facts, Lockfile
 from pm.packages import Git
@@ -23,7 +23,7 @@ project_python = _child_env_fixtures.project_python
 def packaged_git(child_env, monkeypatch):
     # A real store and copy on this host. The package path is data, not an OS override.
     programs = child_env.resolve() / "Program Files"
-    store = programs / "WindowsApps/Hermes_1.0.0.0_x64__publisher/payload/tools"
+    store = programs / "WindowsApps/Blackex_1.0.0.0_x64__publisher/payload/tools"
     writable = child_env / "writable"
     monkeypatch.setattr(paths, "writable_store_root", lambda: writable)
     monkeypatch.setattr(install, "lazy_installs_allowed", lambda: True)
@@ -54,7 +54,7 @@ def packaged_git(child_env, monkeypatch):
     # Unwind these overrides before child_env restores the outer process environment.
     with monkeypatch.context() as env:
         env.setenv("ProgramFiles", str(programs))
-        env.setenv("HERMES_RUNTIME_DIR", str(store))
+        env.setenv("BLACKEX_RUNTIME_DIR", str(store))
         env.setenv("PATH", install.store_first_path(""))
         yield entry, writable / entry.name
 
@@ -65,7 +65,7 @@ def test_terminal_git_and_ssh_resolve_outside_the_package(child_env, monkeypatch
     ssh first for every program the terminal starts (#161495)."""
     import shutil
 
-    from hermes_platform.resolver.windows_package import package_full_name
+    from blackex_platform.resolver.windows_package import package_full_name
     from pm import user_facing
     from terminal_backends import local
 
@@ -83,13 +83,13 @@ def test_terminal_git_and_ssh_resolve_outside_the_package(child_env, monkeypatch
     monkeypatch.setattr(package, "verify", lambda entry, target: "")
     # The same sealed payload twice: first outside every installed-package root (a non-Store bundle),
     # then with ProgramFiles naming its WindowsApps root, so package_full_name finds the package.
-    store = child_env / "WindowsApps/Hermes_1.0.0.0_x64__publisher/payload/tools"
+    store = child_env / "WindowsApps/Blackex_1.0.0.0_x64__publisher/payload/tools"
     shipped = store / package.store_entry("test", target)
     shutil.copytree(system_git, shipped, ignore=shutil.ignore_patterns("doc", "man", "locale", "info", "*.html"))
     (store.parent / "manifest.json").write_text("{}", encoding="utf-8")
     Facts(store / "facts.json").record("git", "test", shipped.name, package.env(shipped, target), store,
                                        target=target, artifacts=[artifact], digest=tree_digest(shipped))
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(store))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(store))
     monkeypatch.setenv("PATH", install.store_first_path(os.environ["PATH"]))
 
     def resolved():
@@ -104,8 +104,8 @@ def test_terminal_git_and_ssh_resolve_outside_the_package(child_env, monkeypatch
     assert user_facing.applies() and package_full_name(str(store), os.environ) is None
     assert all(p.is_relative_to(shipped.resolve()) for p in resolved())  # unchanged outside a package
 
-    monkeypatch.setenv("ProgramFiles", str(child_env))  # spelled as HERMES_RUNTIME_DIR is
-    assert package_full_name(str(store), os.environ) == "Hermes_1.0.0.0_x64__publisher"
+    monkeypatch.setenv("ProgramFiles", str(child_env))  # spelled as BLACKEX_RUNTIME_DIR is
+    assert package_full_name(str(store), os.environ) == "Blackex_1.0.0.0_x64__publisher"
     found = resolved()
     assert not [p for p in found if p.is_relative_to(shipped.resolve())], found
     assert all(p.is_relative_to((child_env / "writable").resolve()) for p in found), found
@@ -159,7 +159,7 @@ def test_only_inherited_msix_git_dirs_move_in_place(packaged_git, monkeypatch, t
 
 @pytest.mark.platforms("any")
 def test_verify_phases_run_with_the_git_copy_inside_a_package(packaged_git, monkeypatch, tmp_path):
-    """``hermes verify`` ran recipe commands on Hermes's own PATH, packaged tools first (#161495)."""
+    """``blackex verify`` ran recipe commands on Blackex's own PATH, packaged tools first (#161495)."""
     from agent.verify import runner
     from pm import user_facing
 

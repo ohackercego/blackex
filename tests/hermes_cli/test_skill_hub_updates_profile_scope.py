@@ -10,14 +10,14 @@ pytest.importorskip("fastapi")
 
 
 @pytest.fixture
-def client(monkeypatch, _isolate_hermes_home):
+def client(monkeypatch, _isolate_blackex_home):
     from starlette.testclient import TestClient
 
-    import hermes_state
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
-    from hermes_constants import get_hermes_home
+    import blackex_state
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_constants import get_blackex_home
 
-    monkeypatch.setitem(hermes_state.__dict__, "DEFAULT_DB_PATH", get_hermes_home() / "state.db")
+    monkeypatch.setitem(blackex_state.__dict__, "DEFAULT_DB_PATH", get_blackex_home() / "state.db")
     with TestClient(app, headers={_SESSION_HEADER_NAME: _SESSION_TOKEN}) as client:
         yield client
 
@@ -57,9 +57,9 @@ def test_a_slow_update_check_does_not_block_a_skills_request(client, monkeypatch
 
 def test_update_requests_share_fetch_after_first_caller_cancels(client, monkeypatch, tmp_path):
     import httpx
-    from hermes_cli import profiles
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import profiles
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     from tests.waiting import async_wait_until
     from tools.skills_hub_models import SkillBundle
 
@@ -95,7 +95,7 @@ def test_update_requests_share_fetch_after_first_caller_cancels(client, monkeypa
             transport=httpx.ASGITransport(app=app), base_url="http://testserver",
             headers={_SESSION_HEADER_NAME: _SESSION_TOKEN},
         ) as http:
-            token = set_hermes_home_override(homes["alpha"])
+            token = set_blackex_home_override(homes["alpha"])
             first = asyncio.create_task(http.get("/api/skills/hub/updates", params={"profile": "current"}))
             second = None
             other = None
@@ -120,7 +120,7 @@ def test_update_requests_share_fetch_after_first_caller_cancels(client, monkeypa
 
                 await async_wait_until(lambda: tasks_in_route() == 1, timeout=10)
                 assert not second.done()
-                reset_hermes_home_override(token)
+                reset_blackex_home_override(token)
                 token = None
                 other = asyncio.create_task(http.get("/api/skills/hub/updates", params={"profile": "beta"}))
                 await async_wait_until(lambda: tasks_in_route() == 2, timeout=10)
@@ -133,7 +133,7 @@ def test_update_requests_share_fetch_after_first_caller_cancels(client, monkeypa
                 assert calls.count("alpha") == calls.count("beta") == 1
             finally:
                 if token is not None:
-                    reset_hermes_home_override(token)
+                    reset_blackex_home_override(token)
                 release.set()
                 if other is not None and not other.done():
                     other.cancel()

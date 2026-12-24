@@ -2,7 +2,7 @@
 
 A pass can take seconds to minutes (the idle scan of a large tree, the ``rmtree`` of a multi-GB
 entry). Inline, it held every process start; on a daemon thread it died with every short-lived
-``hermes`` command, the hourly stamp already spent. A detached child outlives the command that
+``blackex`` command, the hourly stamp already spent. A detached child outlives the command that
 launched it, so each due pass runs to the end, with the same rules as an inline one.
 """
 from __future__ import annotations
@@ -14,19 +14,19 @@ import subprocess
 import sys
 from pathlib import Path
 
-import hermes_constants_scratch as rules
+import blackex_constants_scratch as rules
 
 logger = logging.getLogger(__name__)
 
 # ``-I``: neither the launcher's cwd (a project ``utils/`` would shadow ours) nor PYTHON* env vars
 # decide what the child imports; it gets the launcher's own ``sys.path`` (repo root, PM/venv
-# site-packages), not ``hermes_bootstrap``, whose boot hook would schedule another prune.
+# site-packages), not ``blackex_bootstrap``, whose boot hook would schedule another prune.
 _CHILD = ("import sys; sys.path[:] = sys.argv[3:]; "
-          "import hermes_constants_scratch_detach as d; d.run(*sys.argv[1:3])")
+          "import blackex_constants_scratch_detach as d; d.run(*sys.argv[1:3])")
 
 # Fork in a fresh interpreter; the launcher reaps only the intermediate, not the long prune.
 _TRAMPOLINE = "import os, sys\nif os.fork():\n    os._exit(0)\nos.execv(sys.argv[1], sys.argv[1:])"
-# The intermediate is gone in about 20 ms. This bounds what a start of Hermes can lose to it.
+# The intermediate is gone in about 20 ms. This bounds what a start of Blackex can lose to it.
 _INTERMEDIATE_WAIT_SECONDS = 2.0
 
 
@@ -50,9 +50,9 @@ def spawn_prune(scratch: Path, *, running_service: bool = False) -> None:
     if sys.pycache_prefix:  # a sealed payload must never get __pycache__ writes
         argv += ["-X", f"pycache_prefix={sys.pycache_prefix}"]
     argv += ["-c", _CHILD, os.fspath(scratch), _encode_lineage(rules.lineage_with_start_times()), *sys.path]
-    from hermes_cli._subprocess_compat import popen_detached
-    # v0.23.6 processes cache hermes_cli._subprocess_compat at boot before reap_in_background existed.
-    reap = getattr(importlib.import_module("hermes_cli._subprocess_compat"), "reap_in_background", None)
+    from blackex_cli._subprocess_compat import popen_detached
+    # v0.23.6 processes cache blackex_cli._subprocess_compat at boot before reap_in_background existed.
+    reap = getattr(importlib.import_module("blackex_cli._subprocess_compat"), "reap_in_background", None)
 
     # As PID 1 there is no init above this process to hand the pass to, so it takes the service path.
     hand_to_init = sys.platform != "win32" and not running_service and os.getpid() != 1
@@ -92,7 +92,7 @@ def run(scratch: str, lineage: str) -> None:
     """Child entry: one prune of *scratch*, sparing the launcher's ancestry. Any failure is one
     line in ``scratch-prune.log``; nothing is raised (no one reads this process's stderr)."""
     try:
-        from hermes_constants import prune_scratch_dir
+        from blackex_constants import prune_scratch_dir
 
         rules._launcher_lineage = None if lineage == "-" else frozenset(
             (int(pid), float(started)) for pid, started in (item.split(":") for item in lineage.split(",")))

@@ -6,9 +6,9 @@ import pytest
 
 import storage_space
 import storage_user_copy
-from hermes_cli.cli_chat_error_copy import agent_init_failure_message
-from hermes_cli.disk_full import survives_full_disk
-from hermes_cli.gateway_client import DISCONNECTED, GatewayClientError, GatewayRPCError, GatewayUnavailableError
+from blackex_cli.cli_chat_error_copy import agent_init_failure_message
+from blackex_cli.disk_full import survives_full_disk
+from blackex_cli.gateway_client import DISCONNECTED, GatewayClientError, GatewayRPCError, GatewayUnavailableError
 
 
 def test_a_session_the_gateway_could_not_store_for_lack_of_space_is_not_a_model_connection_failure():
@@ -61,7 +61,7 @@ def test_a_command_starting_on_a_full_disk_gives_back_the_reserve_and_says_so_on
     it before doing anything else, then runs in the room it gave back."""
     root = tmp_path / "root"
     root.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     storage_space.ensure_reserve(1)
     monkeypatch.setattr(storage_space, "no_space_at", lambda _root: True)
     seen = []

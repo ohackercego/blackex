@@ -1,11 +1,11 @@
-"""Hermes Cloud transfer: carry a backup from one dashboard to another over JSON, then restore it,
+"""Blackex Cloud transfer: carry a backup from one dashboard to another over JSON, then restore it,
 or add a computer's agents (profiles) beside the cloud machine's own (the ``/api/ops/transfer/pack``
 and ``/api/ops/transfer/profiles`` routes at the end).
 
 A client with JSON-only transport (the Desktop's OAuth connections, the Webapp's relayed ones)
 reads a backup off the source in base64 slices and appends each slice to an upload on the
 receiving agent, holding one slice at a time. The receiving side restores the finished upload
-with ``hermes import --keep-host`` (``hermes_cli.backup_keep_host``).
+with ``blackex import --keep-host`` (``blackex_cli.backup_keep_host``).
 
 Every request body is bounded before it is buffered (:func:`_bounded_json`): FastAPI would otherwise
 read a JSON body of any size into memory before a model sees it.
@@ -27,13 +27,13 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 
-from hermes_cli.web_routers._common import destructive_profile
+from blackex_cli.web_routers._common import destructive_profile
 
 router = APIRouter()
 _log = logging.getLogger(__name__)
 
 CHUNK_MAX = 8 * 1024 * 1024
-# A whole Hermes home (state.db, media) can be many GB; the managed-file upload cap is 100 MB.
+# A whole Blackex home (state.db, media) can be many GB; the managed-file upload cap is 100 MB.
 TRANSFER_MAX_BYTES = 32 * 1024 ** 3
 # One chunk in base64 plus the JSON around it.
 _BODY_MAX = CHUNK_MAX * 4 // 3 + 4096
@@ -43,7 +43,7 @@ _UPLOAD_STALE_SECONDS = 3600
 
 
 def _backups(profile: Optional[str]) -> Path:
-    from hermes_cli.web_routers.ops import _dashboard_backup_dir
+    from blackex_cli.web_routers.ops import _dashboard_backup_dir
     return _dashboard_backup_dir(profile)
 
 
@@ -88,7 +88,7 @@ def _read_chunk(target: Path, offset: int, length: int) -> dict[str, Any]:
 async def read_dashboard_backup_chunk(archive: str, offset: int = 0, length: int = CHUNK_MAX,
                                       profile: Optional[str] = None):
     """One base64 slice of a backup this dashboard wrote."""
-    from hermes_cli.web_routers.ops import _dashboard_backup_path
+    from blackex_cli.web_routers.ops import _dashboard_backup_path
     if offset < 0 or not 0 < length <= CHUNK_MAX:
         raise HTTPException(status_code=400, detail="offset/length out of range")
     target = _dashboard_backup_path(archive, profile)
@@ -144,7 +144,7 @@ async def append_transfer_chunk(request: Request, profile: Optional[str] = None)
     create = not upload_id
     if create:
         # The restore at the end would refuse; refuse before a many-GB upload instead.
-        from hermes_cli.web_routers.ops import refuse_without_config_file
+        from blackex_cli.web_routers.ops import refuse_without_config_file
         refuse_without_config_file("Receiving a transfer")
         if offset:
             raise HTTPException(status_code=400, detail="A new upload starts at offset 0")
@@ -160,10 +160,10 @@ async def append_transfer_chunk(request: Request, profile: Optional[str] = None)
 
 @router.post("/api/ops/transfer/restore")
 async def restore_transfer(request: Request, profile: Optional[str] = None):
-    """Restore a finished transfer upload with ``hermes import --keep-host --messaging-off
+    """Restore a finished transfer upload with ``blackex import --keep-host --messaging-off
     --routines-paused``: the agent's bots arrive switched off and its scheduled jobs paused, so the
     computer it came from keeps answering and stays the only one running each routine."""
-    from hermes_cli.web_routers.ops import _spawn_import
+    from blackex_cli.web_routers.ops import _spawn_import
     profile = destructive_profile(profile, "POST /api/ops/transfer/restore")
     body = await _bounded_json(request)
     path, size = _upload_path(profile, str(body.get("upload_id") or "")), body.get("size")
@@ -205,16 +205,16 @@ _RUN_UPLOADS: dict[str, str] = {}
 def _machine_home() -> Path:
     """The default home: its import record is the reservation a replace takes, and agents added
     beside the machine's own are published machine-wide, whatever ``?profile=`` a request names."""
-    from hermes_cli.web_routers.import_ops import profile_home
+    from blackex_cli.web_routers.import_ops import profile_home
     return profile_home("default")
 
 
 @router.post("/api/ops/transfer/pack")
 async def pack_transfer_profiles(request: Request, profile: Optional[str] = None):
-    """This computer's agents *profiles* packed for a cloud machine (``hermes_cli.profile_transfer``),
+    """This computer's agents *profiles* packed for a cloud machine (``blackex_cli.profile_transfer``),
     written to this dashboard's backups folder; a client reads it with ``/api/ops/backup/chunk``
     and drops it with ``/api/ops/transfer/pack/discard``. Nothing in the profiles changes."""
-    from hermes_cli.profile_transfer import pack_profiles
+    from blackex_cli.profile_transfer import pack_profiles
     body = await _bounded_json(request)
     names = body.get("profiles")
     if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
@@ -233,7 +233,7 @@ async def pack_transfer_profiles(request: Request, profile: Optional[str] = None
 @router.post("/api/ops/transfer/pack/discard")
 async def discard_transfer_pack(request: Request, profile: Optional[str] = None):
     """Delete a pack once it was sent: it holds the agents' API keys."""
-    from hermes_cli.web_routers.ops import _dashboard_backup_path
+    from blackex_cli.web_routers.ops import _dashboard_backup_path
     body = await _bounded_json(request)
     target = _dashboard_backup_path(str(body.get("archive") or ""), profile)
     if not target.name.startswith(_PACK_PREFIX):
@@ -253,15 +253,15 @@ def _prune_packs(current: Path) -> None:
 async def list_receivable_names(profile: Optional[str] = None):
     """The names a new agent here cannot take (``default`` and everything under ``profiles/``), and
     this machine's host name as a slug (a sender suggests ``<agent>-<host>`` for a name taken there)."""
-    from hermes_cli.profile_transfer import host_slug
-    from hermes_cli.profile_transfer_receive import machine_profile_names
+    from blackex_cli.profile_transfer import host_slug
+    from blackex_cli.profile_transfer_receive import machine_profile_names
     return {"names": await asyncio.to_thread(machine_profile_names), "host": host_slug()}
 
 
 def _wanted(raw: Any) -> list[tuple[str, str]]:
     """``[(archive_root, canonical name)]`` from a request, refused (400) when a name is invalid,
     ``default``, or used twice."""
-    from hermes_cli.profile_transfer import valid_name
+    from blackex_cli.profile_transfer import valid_name
     if not isinstance(raw, list) or not raw:
         raise HTTPException(status_code=400, detail="profiles must be a non-empty list")
     wanted: list[tuple[str, str]] = []
@@ -277,8 +277,8 @@ def _wanted(raw: Any) -> list[tuple[str, str]]:
 
 
 def _run_receive(home: Path, action_id: str, path: Path, wanted: list[tuple[str, str]]) -> None:
-    from hermes_cli import import_record
-    from hermes_cli.profile_transfer_receive import Received, receive_profiles
+    from blackex_cli import import_record
+    from blackex_cli.profile_transfer_receive import Received, receive_profiles
     lines = _PROFILE_LINES.setdefault(action_id, [])
     result, code = Received(), 1  # one result for the whole run: what was added survives a later error
     try:
@@ -296,13 +296,13 @@ def _run_receive(home: Path, action_id: str, path: Path, wanted: list[tuple[str,
 @router.post("/api/ops/transfer/profiles")
 async def receive_transfer_profiles(request: Request, profile: Optional[str] = None):
     """Add the agents of a finished transfer upload beside this machine's own, each as a new profile
-    under the name the client chose (``hermes_cli.profile_transfer_receive``). It runs in this
+    under the name the client chose (``blackex_cli.profile_transfer_receive``). It runs in this
     dashboard, holding the one-import-at-a-time reservation (``import_ops``); a repeated
     ``request_key`` answers with the run it started. Poll ``/api/ops/transfer/profiles/status``."""
     import contextvars
 
-    from hermes_cli import import_record
-    from hermes_cli.web_routers import import_ops
+    from blackex_cli import import_record
+    from blackex_cli.web_routers import import_ops
     profile = destructive_profile(profile, "POST /api/ops/transfer/profiles")
     body = await _bounded_json(request)
     path, size = _upload_path(profile, str(body.get("upload_id") or "")), body.get("size")
@@ -332,7 +332,7 @@ async def receive_transfer_profiles(request: Request, profile: Optional[str] = N
 
 
 def _profiles_entry(home: Path, action_id: str):
-    from hermes_cli import import_record
+    from blackex_cli import import_record
     entry = import_record.find(home, action_id)
     if entry is None or entry.kind != _PROFILES_KIND:
         raise HTTPException(status_code=404, detail={"code": "unknown_action",
@@ -351,9 +351,9 @@ async def transfer_profiles_status(action_id: str, profile: Optional[str] = None
 async def undo_transfer_profiles(request: Request, profile: Optional[str] = None):
     """Remove exactly the agents the transfer *action_id* created, nothing else; refused while any
     import runs here. Agents an earlier undo removed count as removed."""
-    from hermes_cli import import_record
-    from hermes_cli.profile_transfer_receive import remove_profiles
-    from hermes_cli.web_routers import import_ops
+    from blackex_cli import import_record
+    from blackex_cli.profile_transfer_receive import remove_profiles
+    from blackex_cli.web_routers import import_ops
     profile = destructive_profile(profile, "POST /api/ops/transfer/profiles/undo")
     body = await _bounded_json(request)
     home, action_id = _machine_home(), str(body.get("action_id") or "")

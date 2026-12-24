@@ -11,12 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import plugins as plugins_mod
-from hermes_cli.agent_plugins import PLUGIN_SCHEMA_V1
-from hermes_cli.plugin_events import DashboardServices
-from hermes_cli.plugin_host import PluginHost
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-from tests.hermes_cli import test_plugin_api_consent_gate as consent_gate
+from blackex_cli import plugins as plugins_mod
+from blackex_cli.agent_plugins import PLUGIN_SCHEMA_V1
+from blackex_cli.plugin_events import DashboardServices
+from blackex_cli.plugin_host import PluginHost
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
+from tests.blackex_cli import test_plugin_api_consent_gate as consent_gate
 from tests.waiting import wait_until
 
 daemon = consent_gate.daemon  # the multiplexed daemon stand-in fixture
@@ -124,7 +124,7 @@ def _panel(plugins: Path, *, portable: bool = False, body: str = "def register(c
     if portable:
         (root / "plugin.json").write_text(json.dumps({
             "$schema": PLUGIN_SCHEMA_V1, "name": NAME,
-            "extensions": {"com.nousresearch.hermes": {"config_schema": _PORTABLE_SCHEMA}}}))
+            "extensions": {"com.nousresearch.blackex": {"config_schema": _PORTABLE_SCHEMA}}}))
     else:
         (root / "plugin.yaml").write_text(f"name: {NAME}\nversion: '1.0'\nrequires_env: [{KEY}]\n")
         (root / "__init__.py").write_text(body)
@@ -140,13 +140,13 @@ def _configure(home: Path, *, enabled=(NAME,), disabled=(), isolation="in_proces
 
 
 def _discover(home: Path, *, force: bool = False):
-    token = set_hermes_home_override(home)
+    token = set_blackex_home_override(home)
     try:
         manager = plugins_mod.get_plugin_manager()
         manager.discover_and_load(force=force)
         return manager
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 @pytest.fixture
@@ -321,7 +321,7 @@ def test_disabling_ends_captured_services_in_that_profile_only(panel, tmp_path, 
 @pytest.fixture
 def reconciles(monkeypatch):
     asked: list = []
-    monkeypatch.setattr("hermes_cli.gateway_platform_live.reconcile_running_plugin_platforms",
+    monkeypatch.setattr("blackex_cli.gateway_platform_live.reconcile_running_plugin_platforms",
                         lambda *args, **_: asked.append(args))
     return asked
 
@@ -334,7 +334,7 @@ def _rewrite_api(home: Path, extra: str) -> None:
 @pytest.mark.parametrize("portable", [False, True])
 def test_work_of_a_replaced_hosted_api_gets_no_services_at_all(served, tmp_path, reconciles, portable):
     """Without a plugin reload or another request: the remount alone retires the old code."""
-    from hermes_cli.web_server_plugin_remount import remount_updated_plugin_apis
+    from blackex_cli.web_server_plugin_remount import remount_updated_plugin_apis
     _panel(served.launch / "plugins", portable=portable)
     _configure(served.launch, isolation="host")
     before, after = tmp_path / "before", tmp_path / "after"
@@ -365,7 +365,7 @@ def test_a_secondary_profile_rolled_back_to_its_previous_api_has_services(served
 
 def _dashboard(served, home: Path):
     """The object a route holds, with *home*'s request bound: what a handler sees past the route's own gate."""
-    from hermes_cli.plugin_sdk.dashboard import LocalDashboard
+    from blackex_cli.plugin_sdk.dashboard import LocalDashboard
     return DashboardServices(NAME, LocalDashboard(NAME, home / "plugins" / NAME / "dashboard"))
 
 
@@ -373,7 +373,7 @@ def _dashboard(served, home: Path):
 @pytest.mark.parametrize("lists", [{"enabled": ()}, {"disabled": (NAME,)}])
 @pytest.mark.parametrize("discovered", [False, True])
 def test_an_inactive_plugin_raises_instead_of_borrowing_another_profile(served, portable, lists, discovered):
-    from hermes_cli.web_server_profiles import _config_profile_scope
+    from blackex_cli.web_server_profiles import _config_profile_scope
     for home in (served.launch, served.beta):
         _panel(home / "plugins", portable=portable)
     _configure(served.launch)
@@ -392,7 +392,7 @@ def test_an_inactive_plugin_raises_instead_of_borrowing_another_profile(served, 
 
 
 def test_a_plugin_that_failed_to_load_has_no_services(served):
-    from hermes_cli.web_server_profiles import _config_profile_scope
+    from blackex_cli.web_server_profiles import _config_profile_scope
     _panel(served.launch / "plugins", body="raise ValueError('broken')\n")
     _configure(served.launch)
     _discover(served.launch)
@@ -410,7 +410,7 @@ def test_services_outside_a_request_are_refused_not_the_launch_profiles(served):
 
 
 def test_disabling_ends_captured_services_of_a_plugin_not_loaded_here(served):
-    from hermes_cli.web_server_profiles import _config_profile_scope
+    from blackex_cli.web_server_profiles import _config_profile_scope
     _panel(served.launch / "plugins")
     _configure(served.launch)
     with _config_profile_scope(None):
@@ -462,9 +462,9 @@ def test_a_portable_package_uses_only_the_secrets_its_schema_declares(served, is
 @pytest.mark.parametrize("required_first", [True, False])
 def test_a_secret_two_fields_share_is_claimed_when_either_requires_it(served, monkeypatch, required_first):
     """One required field is enough to keep another plugin, which lists the name as optional, from changing it."""
-    from hermes_cli.plugin_sdk.dashboard import _with_declared_env
-    from hermes_cli.plugins_context import PluginContext
-    from hermes_cli.plugins_settings.fields import portable_secret_env
+    from blackex_cli.plugin_sdk.dashboard import _with_declared_env
+    from blackex_cli.plugins_context import PluginContext
+    from blackex_cli.plugins_settings.fields import portable_secret_env
     fields = [("token", {"type": "secret", "required": True}), ("old_token", {"type": "secret", "env": "PANEL_TOKEN"})]
     monkeypatch.setitem(globals(), "_PORTABLE_SCHEMA", dict(fields if required_first else reversed(fields)))
     _panel(served.launch / "plugins", portable=True)
@@ -487,7 +487,7 @@ def test_a_secret_two_fields_share_is_claimed_when_either_requires_it(served, mo
     assert served.get("secret", name="PANEL_TOKEN") == {"value": "new"}
 
 
-def test_a_host_serves_services_only_to_routers_hermes_sent_it(served):
+def test_a_host_serves_services_only_to_routers_blackex_sent_it(served):
     _panel(served.launch / "plugins")
     _configure(served.launch, isolation="host")
     host = plugins_mod.get_plugin_manager()._plugin_host()
@@ -512,7 +512,7 @@ def test_reconcile_asks_the_gateway_for_this_plugin_in_the_requesting_profile(pa
         asked.append((profile, Path(home), plugin_key))
         answered.set()  # answers None, as when no gateway runs: nothing to do, and no error
 
-    monkeypatch.setattr("hermes_cli.gateway_platform_live.reconcile_running_plugin_platforms", ask)
+    monkeypatch.setattr("blackex_cli.gateway_platform_live.reconcile_running_plugin_platforms", ask)
     for beta, home in ((False, panel.launch), (True, panel.beta)):
         for route in ("reconcile", "areconcile"):
             answered.clear()
@@ -526,7 +526,7 @@ def test_reconcile_asks_the_gateway_for_this_plugin_in_the_requesting_profile(pa
 def test_reconcile_does_not_hold_the_event_loop_the_gateway_answers_on(served, monkeypatch):
     """An ``async def`` route on the gateway's own loop: waiting there would keep the gateway from answering."""
     import asyncio
-    from hermes_cli.web_server_profiles import _config_profile_scope
+    from blackex_cli.web_server_profiles import _config_profile_scope
     _panel(served.launch / "plugins")
     _configure(served.launch)
     release, asked = threading.Event(), threading.Event()
@@ -535,7 +535,7 @@ def test_reconcile_does_not_hold_the_event_loop_the_gateway_answers_on(served, m
         asked.set()
         release.wait(10)
 
-    monkeypatch.setattr("hermes_cli.gateway_platform_live.reconcile_running_plugin_platforms", ask)
+    monkeypatch.setattr("blackex_cli.gateway_platform_live.reconcile_running_plugin_platforms", ask)
 
     async def route():
         with _config_profile_scope(None):
@@ -555,4 +555,4 @@ def test_the_legacy_router_export_still_mounts(served):
         "from fastapi import APIRouter\nrouter = APIRouter()\n@router.get('/old')\ndef old():\n    return 'ok'\n")
     _configure(served.launch)
     assert served.get("old") == "ok"
-    assert f"hermes_dashboard_plugin_{NAME}" in sys.modules
+    assert f"blackex_dashboard_plugin_{NAME}" in sys.modules

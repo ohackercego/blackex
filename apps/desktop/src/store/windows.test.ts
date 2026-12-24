@@ -19,8 +19,8 @@ import {
   windowConnectionOverride
 } from './windows'
 
-const desktopWindow = window as unknown as { hermesDesktop?: Window['hermesDesktop'] }
-const initialHermesDesktop = desktopWindow.hermesDesktop
+const desktopWindow = window as unknown as { blackexDesktop?: Window['blackexDesktop'] }
+const initialBlackexDesktop = desktopWindow.blackexDesktop
 
 const notifyError = vi.fn()
 
@@ -29,15 +29,15 @@ vi.mock('./notifications', () => ({
 }))
 
 function installBridge(
-  openSessionWindow?: Window['hermesDesktop']['openSessionWindow'],
-  openWindow?: Window['hermesDesktop']['openWindow'],
-  openBrowserWindow?: Window['hermesDesktop']['openBrowserWindow']
+  openSessionWindow?: Window['blackexDesktop']['openSessionWindow'],
+  openWindow?: Window['blackexDesktop']['openWindow'],
+  openBrowserWindow?: Window['blackexDesktop']['openBrowserWindow']
 ) {
-  desktopWindow.hermesDesktop = {
+  desktopWindow.blackexDesktop = {
     ...(openSessionWindow ? { openSessionWindow } : {}),
     ...(openWindow ? { openWindow } : {}),
     ...(openBrowserWindow ? { openBrowserWindow } : {})
-  } as unknown as Window['hermesDesktop']
+  } as unknown as Window['blackexDesktop']
 }
 
 beforeEach(() => {
@@ -45,10 +45,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  if (initialHermesDesktop) {
-    desktopWindow.hermesDesktop = initialHermesDesktop
+  if (initialBlackexDesktop) {
+    desktopWindow.blackexDesktop = initialBlackexDesktop
   } else {
-    delete desktopWindow.hermesDesktop
+    delete desktopWindow.blackexDesktop
   }
 })
 
@@ -82,7 +82,7 @@ describe('openSessionInNewWindow', () => {
   })
 
   it('no-ops gracefully when the bridge is absent (web fallback)', async () => {
-    delete desktopWindow.hermesDesktop
+    delete desktopWindow.blackexDesktop
 
     await openSessionInNewWindow('s1')
 
@@ -130,7 +130,7 @@ describe('openSessionInNewWindow', () => {
 
 describe('openNewWindow', () => {
   it('no-ops gracefully when the bridge is absent (web fallback)', async () => {
-    delete desktopWindow.hermesDesktop
+    delete desktopWindow.blackexDesktop
 
     await openNewWindow()
 
@@ -157,7 +157,7 @@ describe('openBrowserInNewWindow', () => {
   })
 
   it('returns false when the bridge is absent', async () => {
-    delete desktopWindow.hermesDesktop
+    delete desktopWindow.blackexDesktop
 
     expect(canOpenBrowserWindow()).toBe(false)
     expect(await openBrowserInNewWindow('tab-1')).toBe(false)
@@ -192,7 +192,7 @@ describe('openBrowserInNewWindow', () => {
 describe('openSessionInTerminal', () => {
   it('hands a session to the bridge, and is a no-op without one or without a session id', async () => {
     const open = vi.fn().mockResolvedValue({ ok: true })
-    desktopWindow.hermesDesktop = { openSessionInTerminal: open } as unknown as Window['hermesDesktop']
+    desktopWindow.blackexDesktop = { openSessionInTerminal: open } as unknown as Window['blackexDesktop']
 
     expect(canOpenSessionInTerminal()).toBe(true)
     await openSessionInTerminal('', { cwd: '/work' })
@@ -200,7 +200,7 @@ describe('openSessionInTerminal', () => {
     await openSessionInTerminal('s1', { cwd: '/work', profile: 'work' })
     expect(open).toHaveBeenCalledWith('s1', { cwd: '/work', profile: 'work' })
 
-    delete desktopWindow.hermesDesktop
+    delete desktopWindow.blackexDesktop
 
     expect(canOpenSessionInTerminal()).toBe(false)
     await openSessionInTerminal('s1')
@@ -232,7 +232,7 @@ describe('secondaryWindowOwnerRoute', () => {
 
     try {
       // Native Electron keeps the prior connectionId: null argument when no owner resolved.
-      delete document.documentElement.dataset.hermesDesktopHost
+      delete document.documentElement.dataset.blackexDesktopHost
       await openSessionInNewWindow('orphan-mini-child', { watch: true })
       expect(open).toHaveBeenLastCalledWith('orphan-mini-child', {
         connectionId: null,
@@ -241,7 +241,7 @@ describe('secondaryWindowOwnerRoute', () => {
       })
 
       // Browser Webapp falls back to the non-local ambient connectionId so relayed watch pop-outs keep their gateway.
-      document.documentElement.dataset.hermesDesktopHost = 'browser'
+      document.documentElement.dataset.blackexDesktopHost = 'browser'
       await openSessionInNewWindow('orphan-mini-child', { watch: true })
       expect(open).toHaveBeenLastCalledWith('orphan-mini-child', {
         connectionId: 'mini',
@@ -249,7 +249,7 @@ describe('secondaryWindowOwnerRoute', () => {
         watch: true
       })
     } finally {
-      delete document.documentElement.dataset.hermesDesktopHost
+      delete document.documentElement.dataset.blackexDesktopHost
       $connection.set(null)
     }
   })
@@ -262,7 +262,7 @@ describe('reloadWithoutLaunchRoute', () => {
     const location = { href, search: new URL(href).search, reload: vi.fn(), replace: vi.fn() }
     const setActiveConnectionRoute = vi.fn()
     vi.stubGlobal('location', location)
-    desktopWindow.hermesDesktop = { setActiveConnectionRoute } as unknown as Window['hermesDesktop']
+    desktopWindow.blackexDesktop = { setActiveConnectionRoute } as unknown as Window['blackexDesktop']
     go()
     expect(setActiveConnectionRoute).toHaveBeenCalledExactlyOnceWith(route)
 
@@ -271,7 +271,7 @@ describe('reloadWithoutLaunchRoute', () => {
 
   it('marks a Light main window restarted so a removed saved default is skipped', () => {
     const location = restart('file:///app/index.html#/', () => {
-      Object.assign(window.hermesDesktop, { remoteOnlyBackend: true })
+      Object.assign(window.blackexDesktop, { remoteOnlyBackend: true })
       reloadWithoutLaunchRoute()
     })
     expect(String(location.replace.mock.calls[0]?.[0])).toBe('file:///app/index.html?restarted=1#/')
@@ -283,7 +283,7 @@ describe('reloadWithoutLaunchRoute', () => {
     ['Light peer', 'file:///app/index.html?peer=1#/', true]
   ])('keeps a plain reload for a %s window with no launch route', (_label, href, remoteOnlyBackend) => {
     const location = restart(href, () => {
-      Object.assign(window.hermesDesktop, { remoteOnlyBackend })
+      Object.assign(window.blackexDesktop, { remoteOnlyBackend })
       reloadWithoutLaunchRoute()
     })
     expect(location.reload).toHaveBeenCalledOnce()

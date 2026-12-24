@@ -2,7 +2,7 @@
 
 A unified package keeps its agent half in ``<home>/plugins/<name>/`` (the default home and every
 profile). Its desktop half is loaded from ``<root>/desktop-plugins/<name>/``, with a
-``.hermes-package.json`` marker that pairs it back to the agent row. Native Desktop does this copy
+``.blackex-package.json`` marker that pairs it back to the agent row. Native Desktop does this copy
 in Electron (``reconcileUnifiedDesktopHalves`` in ``apps/desktop/electron/desktop-plugins-root.ts``),
 so a host that Desktop only reaches over SSH never gets it. The Webapp serves that host's folder,
 so its routes (``web_routers/desktop_plugins.py``) run this pass at the same points Electron does:
@@ -29,14 +29,14 @@ from pathlib import Path
 from typing import Literal, NamedTuple
 
 from pm.filesystem import is_junction
-from hermes_cli.plugins_manifest import package_manifest_version
+from blackex_cli.plugins_manifest import package_manifest_version
 from utils import rmtree_readonly
 
 logger = logging.getLogger(__name__)
 
-PACKAGE_MARKER = ".hermes-package.json"
+PACKAGE_MARKER = ".blackex-package.json"
 #: A standalone plugin's catalog entry, written by the installer (Electron's ``INSTALL_ORIGIN``).
-INSTALL_ORIGIN = ".hermes-origin.json"
+INSTALL_ORIGIN = ".blackex-origin.json"
 #: The whole published folder; the loader reads at most a 16 MB ``plugin.js`` from it.
 TREE_MAX_BYTES = 64 * 1024 * 1024
 #: Folders a root-layout half never publishes (Electron's ``ROOT_LAYOUT_SKIP`` matches).
@@ -58,7 +58,7 @@ def _is_link(path: Path) -> bool:
 
 def _list_dirs(folder: Path, *, follow_links: bool = False) -> list[str]:
     """Folder names in *folder*. A package root follows links to folders (``ln -s ~/src/pkg
-    ~/.hermes/plugins/`` is how a package is developed in place), the app root does not."""
+    ~/.blackex/plugins/`` is how a package is developed in place), the app root does not."""
     try:
         entries = list(os.scandir(folder))
     except OSError:
@@ -76,7 +76,7 @@ def _list_dirs(folder: Path, *, follow_links: bool = False) -> list[str]:
 def _package_origin(package_dir: Path) -> dict:
     """Where the package came from (catalog sidecar first, then the git remote), for "Install here"."""
     try:
-        sidecar = json.loads((package_dir / ".hermes-catalog.json").read_text(encoding="utf-8-sig"))
+        sidecar = json.loads((package_dir / ".blackex-catalog.json").read_text(encoding="utf-8-sig"))
         if sidecar.get("repo"):
             origin = {"catalogName": sidecar.get("catalog_name"), "repo": sidecar["repo"], "sha": sidecar.get("sha")}
             return {key: value for key, value in origin.items() if value is not None}
@@ -91,7 +91,7 @@ def _package_origin(package_dir: Path) -> dict:
 
 def _package_version(package_dir: Path) -> dict:
     """The version the package's manifest declares, read by the same parser as its agent row
-    (:func:`~hermes_cli.plugins_manifest.package_manifest_version`), so the app can say which version its
+    (:func:`~blackex_cli.plugins_manifest.package_manifest_version`), so the app can say which version its
     one copy runs and never reports a difference the two readers made up."""
     version = package_manifest_version(package_dir)
     return {"version": version} if version else {}
@@ -440,14 +440,14 @@ def _source_gone(name: str, entry: Path) -> bool:
     return False
 
 
-def _package_profile(hermes_root: Path, package_dir: Path) -> str:
+def _package_profile(blackex_root: Path, package_dir: Path) -> str:
     """The agent a package under ``<home>/plugins/<name>`` belongs to (``default`` for the root home)."""
     home = package_dir.parent.parent
-    return "default" if home == hermes_root else home.name
+    return "default" if home == blackex_root else home.name
 
 
-def _homes(hermes_root: Path) -> list[Path]:
-    return [hermes_root, *(hermes_root / "profiles" / name for name in _list_dirs(hermes_root / "profiles"))]
+def _homes(blackex_root: Path) -> list[Path]:
+    return [blackex_root, *(blackex_root / "profiles" / name for name in _list_dirs(blackex_root / "profiles"))]
 
 
 def _followed_packages(homes: list[Path], app_root: Path) -> list[tuple[str, Path]]:
@@ -470,14 +470,14 @@ def _followed_packages(homes: list[Path], app_root: Path) -> list[tuple[str, Pat
     return followed
 
 
-def adopt_desktop_half(hermes_root: Path, app_root: Path, profile: str, name: str) -> dict:
+def adopt_desktop_half(blackex_root: Path, app_root: Path, profile: str, name: str) -> dict:
     """Make the app's one copy of package *name* the desktop half from *profile*'s installed package: the
     user's explicit "Use vX in the app", through the same copy and marker as :func:`materialize_desktop_half`.
     Raises :class:`ValueError` for a profile or package this host does not have."""
-    home = hermes_root if profile == "default" else hermes_root / "profiles" / profile
+    home = blackex_root if profile == "default" else blackex_root / "profiles" / profile
     if not all(part and Path(part).name == part and part not in {".", ".."} for part in (name, profile)):
         raise ValueError(f"Not a plugin package: {profile}/{name}")
-    if home not in _homes(hermes_root):
+    if home not in _homes(blackex_root):
         raise ValueError(f"No local agent named {profile}")
     package_dir = home / "plugins" / name
     if desktop_source(package_dir) is None:
@@ -487,14 +487,14 @@ def adopt_desktop_half(hermes_root: Path, app_root: Path, profile: str, name: st
     return {"published": [str(published)] if published is not None else [], "refused": []}
 
 
-def reconcile_desktop_halves(hermes_root: Path, app_root: Path) -> list[str]:
+def reconcile_desktop_halves(blackex_root: Path, app_root: Path) -> list[str]:
     """Materialize every local home's desktop halves into *app_root*, one copy per name: a copy keeps
     following the package it was taken from, and a name with no copy yet takes the first home that has it
     (the default home first). Drops copies whose package is gone. Returns the folders it wrote or removed."""
-    return reconcile_desktop_halves_report(hermes_root, app_root)["touched"]
+    return reconcile_desktop_halves_report(blackex_root, app_root)["touched"]
 
 
-def reconcile_desktop_halves_report(hermes_root: Path, app_root: Path) -> dict:
+def reconcile_desktop_halves_report(blackex_root: Path, app_root: Path) -> dict:
     """:func:`reconcile_desktop_halves`, also naming each package whose desktop half it refused or could not
     read (``refused``: ``{"name", "reason"}``), as Electron's ``reconcileDesktopPluginsReport`` does. A refused
     half leaves its name to a later home's half, and is not reported once that half is published, except
@@ -505,7 +505,7 @@ def reconcile_desktop_halves_report(hermes_root: Path, app_root: Path) -> dict:
         refused: list[dict[str, str]] = []
         seen: set[str] = set()
         held: set[str] = set()
-        homes = _homes(hermes_root)
+        homes = _homes(blackex_root)
         followed = _followed_packages(homes, app_root)
         candidates = followed + [
             (name, home / "plugins" / name) for home in homes for name in _list_dirs(home / "plugins", follow_links=True)
@@ -521,7 +521,7 @@ def reconcile_desktop_halves_report(hermes_root: Path, app_root: Path) -> dict:
             except OSError as exc:
                 # One unreadable or refused package must not stop every other half from loading.
                 logger.warning("desktop-plugins: skipping package %s: %s", name, exc)
-                refused.append({"name": name, "reason": str(exc), "profile": _package_profile(hermes_root, package_dir)})
+                refused.append({"name": name, "reason": str(exc), "profile": _package_profile(blackex_root, package_dir)})
                 if (name, package_dir) in followed:
                     held.add(name)
                 continue

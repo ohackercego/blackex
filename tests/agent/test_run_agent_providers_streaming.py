@@ -517,7 +517,7 @@ class TestStreamingApiCall:
         agent.stream_delta_callback.assert_not_called()
 
     def test_empty_usage_receipt_booked_before_stream_reopen(self, agent, monkeypatch):
-        monkeypatch.setenv("HERMES_STREAM_RETRIES", "1")
+        monkeypatch.setenv("BLACKEX_STREAM_RETRIES", "1")
         trailer = SimpleNamespace(model="test/model", choices=[], usage=SimpleNamespace(
             prompt_tokens=11, completion_tokens=2, total_tokens=13))
         seen = []
@@ -554,7 +554,7 @@ class TestStreamingApiCall:
         from openai._models import construct_type
         from openai.types.chat.chat_completion_chunk import ChatCompletionChunk
         from agent.usage_pricing import normalize_usage
-        monkeypatch.setenv("HERMES_STREAM_RETRIES", "1")
+        monkeypatch.setenv("BLACKEX_STREAM_RETRIES", "1")
         answer = [_make_chunk(content="Hi"), _make_chunk(finish_reason="stop")]
         chunks = ([] if finish == "retry" else answer[:1] + [_make_chunk(finish_reason=finish)]) + [construct_type(
             type_=ChatCompletionChunk, value=dict(id="c", created=1, object="chat.completion.chunk", model="test/model",
@@ -582,7 +582,7 @@ class TestStreamingApiCall:
         from openai._models import construct_type
         from openai.types.chat.chat_completion_chunk import ChatCompletionChunk
         import agent.turn_usage as tu
-        monkeypatch.setenv("HERMES_STREAM_RETRIES", "1")
+        monkeypatch.setenv("BLACKEX_STREAM_RETRIES", "1")
         agent.platform, agent._stream_5xx_probe_ts, seen = platform, None, []
         usage = lambda p, c: dict(prompt_tokens=p, completion_tokens=c, total_tokens=p + c)
         trailer = construct_type(type_=ChatCompletionChunk, value=dict(id="c", created=1, object="chat.completion.chunk",
@@ -879,7 +879,7 @@ class TestStreamingApiCall:
         # (id=PARTIAL_STREAM_STUB_ID, tool_calls=None so it can't execute,
         # finish_reason=length so the loop's continuation machinery fires with
         # chunking guidance) rather than stamping a normal 'length' truncation.
-        from hermes_constants import PARTIAL_STREAM_STUB_ID
+        from blackex_constants import PARTIAL_STREAM_STUB_ID
         chunks = [
             _make_chunk(tool_calls=[_make_tc_delta(0, "call_1", "write_file", '{"path":"x.txt","content":"hel')]),
         ]
@@ -916,7 +916,7 @@ class TestStreamingApiCall:
         # Cut after the first digit of "timeout": 600. Every string is closed, so the
         # prefix repairs to valid JSON that carries timeout=6. Without a finish_reason
         # nothing says the model was done: retry, never run what happened to arrive.
-        from hermes_constants import PARTIAL_STREAM_STUB_ID
+        from blackex_constants import PARTIAL_STREAM_STUB_ID
         raw = '{"command": "make deploy", "timeout": 6'
         chunks = [_make_chunk(tool_calls=[_make_tc_delta(0, "call_1", "terminal", raw)])]
         if finish_reason:

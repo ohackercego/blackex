@@ -87,7 +87,7 @@ const BASE_WAKE = {
   listening: false,
   notice: '',
   pending: false,
-  phrase: 'hey hermes',
+  phrase: 'hey blackex',
   unheard: [], unsaved: '', unsavedIf: ''
 }
 
@@ -175,7 +175,7 @@ describe('VoiceEngineRows missing key navigation (HADESK-87)', () => {
       const item = screen.getByText(text).closest('[role="menuitem"]')
       expect(item?.getAttribute('aria-disabled')).not.toBe('true')
       fireEvent.click(item!)
-      const url = new URL($routeRequest.get()!.path, 'app://hermes')
+      const url = new URL($routeRequest.get()!.path, 'app://blackex')
 
       return [url.pathname, url.searchParams.get('tab'), url.searchParams.get('pview'), url.searchParams.get('key')]
     }

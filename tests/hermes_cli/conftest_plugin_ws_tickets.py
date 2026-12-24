@@ -11,11 +11,11 @@ import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from tests.hermes_cli.test_webapp_socket_tickets import _SESSION, serve_webapp
+from tests.blackex_cli.test_webapp_socket_tickets import _SESSION, serve_webapp
 from tests.loopback_ports import listen_port as _free_port
 
-_PLUGIN_PROTO = "hermes-plugin-v1"
-_PLUGIN_TICKET_PREFIX = "hermes-plugin-ticket."
+_PLUGIN_PROTO = "blackex-plugin-v1"
+_PLUGIN_TICKET_PREFIX = "blackex-plugin-ticket."
 
 _PROBE_API = '''
 from pathlib import Path
@@ -34,15 +34,15 @@ async def ping():
 async def events(ws: WebSocket):
     with Path(__file__).with_name("ENTERED").open("a") as entered:
         entered.write("x")
-    from hermes_cli.web_server_chat import _ws_auth_ok
+    from blackex_cli.web_server_chat import _ws_auth_ok
     if not _ws_auth_ok(ws):
         await ws.close(code=1008)
         return
     await ws.accept()
     from agent.secret_scope import get_secret
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     await ws.send_json({
-        "home": str(get_hermes_home()),
+        "home": str(get_blackex_home()),
         "secret": get_secret("PLG_TICKET_SENTINEL"),
         "seen_protocols": ws.headers.get("sec-websocket-protocol", ""),
         "scope_subprotocols": list(ws.scope.get("subprotocols") or []),
@@ -105,13 +105,13 @@ def _write_probe_plugin(bundled_root: Path, name: str) -> Path:
 def plugin_webapp_context(tmp_path, monkeypatch):
     """Loopback Webapp with two bundled probe plugins (``probe`` and ``other``) and two profiles
     (launch ``default`` and secondary ``beta``), mounted via the real ``_mount_plugin_api_routes``."""
-    from hermes_cli import plugins as plugins_mod
-    from hermes_cli import web_server
-    from hermes_cli.dashboard_auth.ws_tickets import _reset_for_tests
+    from blackex_cli import plugins as plugins_mod
+    from blackex_cli import web_server
+    from blackex_cli.dashboard_auth.ws_tickets import _reset_for_tests
 
     _reset_for_tests()
     served = serve_webapp(tmp_path, monkeypatch)
-    launch = tmp_path / ".hermes"
+    launch = tmp_path / ".blackex"
     beta = launch / "profiles" / "beta"
     beta.mkdir(parents=True)
     (launch / ".env").write_text("PLG_TICKET_SENTINEL=launch-secret\n", encoding="utf-8")
@@ -142,6 +142,6 @@ def plugin_webapp_context(tmp_path, monkeypatch):
     finally:
         web_server.app.router.routes[:] = routes_before
         web_server._dashboard_plugins_cache = cache_before
-        for mod_name in ("hermes_dashboard_plugin_probe", "hermes_dashboard_plugin_other"):
+        for mod_name in ("blackex_dashboard_plugin_probe", "blackex_dashboard_plugin_other"):
             sys.modules.pop(mod_name, None)
         _reset_for_tests()

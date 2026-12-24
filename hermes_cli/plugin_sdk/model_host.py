@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from hermes_cli.plugins_manifest import PluginManifest
+    from blackex_cli.plugins_manifest import PluginManifest
 
 CLI_LOGIN_DIRS = "cli-logins"
 
@@ -14,7 +14,7 @@ def model_manifest(directory: Path, installed: Path | None = None) -> "PluginMan
     """*directory*'s manifest. A package its parent plugin lists under ``provides_model_providers`` is keyed
     ``<plugin>/<dir>``, as provider discovery labels it: its own ``name`` may be another plugin's.
     *installed*: where the package is installed, when *directory* is a copy of it."""
-    from hermes_cli.plugins_manifest import companion_providers, parse_manifest_file
+    from blackex_cli.plugins_manifest import companion_providers, parse_manifest_file
     from pm.plugin_declarations import native_manifest_file, read_native_manifest
     from .manifest import _manifest
 
@@ -34,19 +34,19 @@ class ModelSecrets:
         self._read = read
 
     def get(self, name: str) -> str | None:
-        from hermes_cli.plugins_manifest import require_declared_env
+        from blackex_cli.plugins_manifest import require_declared_env
 
         require_declared_env(self._manifest, name)
         return self._read(name)
 
     def location(self) -> str:
-        from hermes_constants import display_hermes_home
+        from blackex_constants import display_blackex_home
 
-        return f"{display_hermes_home()}/.env"
+        return f"{display_blackex_home()}/.env"
 
 
 class ModelHost(Protocol):
-    """Facts a model package reads from the Hermes process serving its call."""
+    """Facts a model package reads from the Blackex process serving its call."""
 
     def login_dir(self) -> Path: ...
 
@@ -64,17 +64,17 @@ class ProfileModelHost:
         self._manifest = manifest
 
     def login_dir(self) -> Path:
-        from hermes_cli.plugins_state import _plugin_data_namespace
-        from hermes_constants import get_hermes_home
+        from blackex_cli.plugins_state import _plugin_data_namespace
+        from blackex_constants import get_blackex_home
 
         key = self._manifest.key  # the package's own name, unless scoped to the plugin that ships it
         folder = _plugin_data_namespace(key, "") if "/" in key or "\\" in key else key
-        return get_hermes_home() / CLI_LOGIN_DIRS / folder
+        return get_blackex_home() / CLI_LOGIN_DIRS / folder
 
     def cli_prefix(self) -> str:
-        from hermes_constants import profile_cli_selector
+        from blackex_constants import profile_cli_selector
 
-        return f"hermes {profile_cli_selector()}".rstrip()
+        return f"blackex {profile_cli_selector()}".rstrip()
 
     def owner_setting(self, key: str) -> tuple[object, ...]:
         return owner_setting(self._manifest.key, key)
@@ -89,11 +89,11 @@ def owner_setting(package: str, key: str) -> tuple[object, ...]:
     A served profile's own config never counts. An owner config that cannot be read raises PermissionError.
     """
     import copy
-    from hermes_cli.config_store import ConfigLayer, ConfigStore, OnReadError
-    from hermes_cli.plugins_state import _nested_plugin_value, _plugin_settings_entry
-    from hermes_constants import get_default_hermes_root, get_routing_process_hermes_home, hermes_home_key
+    from blackex_cli.config_store import ConfigLayer, ConfigStore, OnReadError
+    from blackex_cli.plugins_state import _nested_plugin_value, _plugin_settings_entry
+    from blackex_constants import get_default_blackex_root, get_routing_process_blackex_home, blackex_home_key
 
-    homes = {hermes_home_key(home): home for home in (get_routing_process_hermes_home(), get_default_hermes_root())}
+    homes = {blackex_home_key(home): home for home in (get_routing_process_blackex_home(), get_default_blackex_root())}
     unset = object()
     values: list[object] = []
     for home in homes.values():
@@ -109,25 +109,25 @@ def owner_setting(package: str, key: str) -> tuple[object, ...]:
 
 
 def process_env(keep: Sequence[str], manifest: "PluginManifest | None") -> dict[str, str]:
-    """The serving profile's environment for a child process, scrubbed by Hermes' spawn policy.
+    """The serving profile's environment for a child process, scrubbed by Blackex' spawn policy.
 
-    Each name in *keep* carries the serving profile's own value. A name Hermes never passes to a child is
+    Each name in *keep* carries the serving profile's own value. A name Blackex never passes to a child is
     refused; each additional name needs a declaration in *manifest*.
     """
     from agent.secret_scope import get_secret
-    from hermes_cli.plugins_manifest import require_declared_env
+    from blackex_cli.plugins_manifest import require_declared_env
     from terminal_backends.local import _scrub_credentials, served_profile_child_env
 
     names = tuple(dict.fromkeys(keep))
     sealed = set(names) - _scrub_credentials(dict.fromkeys(names, ""), inherit_credentials=True).keys()
     if sealed:
-        raise ValueError(f"Hermes never passes {', '.join(sorted(sealed))} to a child process")
+        raise ValueError(f"Blackex never passes {', '.join(sorted(sealed))} to a child process")
     for name in names:
         if manifest is None:
             raise ValueError(f"Declare {name} in requires_env or optional_env to keep it")
         require_declared_env(manifest, name)
     base = served_profile_child_env(inherit_credentials=False)
-    runtime = ("PATH", "HOME", "HERMES_HOME", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP", "TERM",
+    runtime = ("PATH", "HOME", "BLACKEX_HOME", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP", "TERM",
                "USERPROFILE", "SYSTEMROOT", "SystemRoot", "APPDATA", "LOCALAPPDATA", "PATHEXT", "COMSPEC")
     env = {key: base[key] for key in runtime if key in base}
     for name in names:

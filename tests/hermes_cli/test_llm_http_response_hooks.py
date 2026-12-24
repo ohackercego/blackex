@@ -9,12 +9,12 @@ from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import httpx
 import pytest
 
 from agent.served_model import install_llm_response_hook
-from hermes_cli import plugins
+from blackex_cli import plugins
 
 
 _PLUGIN = '''
@@ -45,7 +45,7 @@ def plugin_home(tmp_path, monkeypatch):
     (home / "config.yaml").write_text(yaml.safe_dump({"plugins": {"enabled": ["observer"]}}), encoding="utf-8")
     bundled = tmp_path / "bundled"
     bundled.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(plugins, "get_bundled_plugins_dir", lambda: bundled)
     monkeypatch.setattr(plugins, "_plugin_manager", None)
     monkeypatch.setattr(plugins, "_plugin_managers_by_home", {})
@@ -159,7 +159,7 @@ def test_bedrock_clone_retains_response_observation(plugin_home):
 @pytest.mark.platforms("any")
 @pytest.mark.parametrize("keyword_hook", [False, True])
 def test_plugin_host_refuses_response_header_access(plugin_home, keyword_hook):
-    from hermes_cli.plugin_isolation_audit import audit_plugin_dir
+    from blackex_cli.plugin_isolation_audit import audit_plugin_dir
 
     home, manager = plugin_home
     if keyword_hook:

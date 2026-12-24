@@ -1,4 +1,4 @@
-"""Model packages read host facts and start CLIs with Hermes' scrubbed environment, in both loaders."""
+"""Model packages read host facts and start CLIs with Blackex' scrubbed environment, in both loaders."""
 
 import os
 from pathlib import Path
@@ -6,17 +6,17 @@ from typing import Unpack
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import providers
 from agent.runtime_scope import bind_state, scope_for_profile
-from hermes_cli import plugins
+from blackex_cli import plugins
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 _FACTS = """
 import os
-from hermes_sdk import Plugin
-from hermes_sdk.providers import ProviderProfile
+from blackex_sdk import Plugin
+from blackex_sdk.providers import ProviderProfile
 
 plugin = Plugin()
 
@@ -49,8 +49,8 @@ plugin.model_provider(build)
 """
 
 _CLIS = """
-from hermes_sdk import Plugin
-from hermes_sdk.models import ExternalProcess, ModelProvider
+from blackex_sdk import Plugin
+from blackex_sdk.models import ExternalProcess, ModelProvider
 
 
 class Client:
@@ -75,7 +75,7 @@ def _isolate(home: Path, value: bool) -> None:
 
 
 @pytest.mark.parametrize("mode", ["in_process", "host"])
-def test_model_package_reads_owner_facts_and_starts_clis_without_hermes_secrets(
+def test_model_package_reads_owner_facts_and_starts_clis_without_blackex_secrets(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str,
 ) -> None:
     home = _home_with_plugins(tmp_path, monkeypatch, {"sample-facts": _FACTS, "sample-clis": _CLIS}, isolation=mode)
@@ -102,7 +102,7 @@ def test_model_package_reads_owner_facts_and_starts_clis_without_hermes_secrets(
                 reply = facts.build_extra_body()
             assert (reply["pid"] != os.getpid()) == (mode == "host")
             assert Path(reply["login_dir"]) == home / "cli-logins" / "sample-facts"
-            assert reply["cli"] == "hermes"
+            assert reply["cli"] == "blackex"
             assert reply["owner"] == [True]
             assert reply["env"] == {"ANTHROPIC_BASE_URL": "https://own.invalid", "OPENAI_API_KEY": None, "GITHUB_TOKEN": None}
             assert "declare OPENAI_API_KEY" in reply["undeclared"]
@@ -113,7 +113,7 @@ def test_model_package_reads_owner_facts_and_starts_clis_without_hermes_secrets(
                 assert cli is not None
                 with bind_state(scope_for_profile(home), secrets=own, terminal=False):
                     env = vars(cli.create_client())["env"]
-                    assert (env["ANTHROPIC_BASE_URL"], env["HERMES_HOME"]) == ("https://own.invalid", str(home))
+                    assert (env["ANTHROPIC_BASE_URL"], env["BLACKEX_HOME"]) == ("https://own.invalid", str(home))
                     assert not {"OPENAI_API_KEY", "GITHUB_TOKEN"} & env.keys()
                     undeclared = providers.get_provider_profile("cli-undeclared")
                     assert undeclared is not None
@@ -122,7 +122,7 @@ def test_model_package_reads_owner_facts_and_starts_clis_without_hermes_secrets(
                 with bind_state(scope_for_profile(served), secrets={}, terminal=False):
                     other = facts.build_extra_body()
                 assert Path(other["login_dir"]) == served / "cli-logins" / "sample-facts"
-                assert other["cli"] == "hermes -p work"
+                assert other["cli"] == "blackex -p work"
                 assert other["owner"] == [True]
                 assert other["env"]["ANTHROPIC_BASE_URL"] is None
             else:
@@ -130,7 +130,7 @@ def test_model_package_reads_owner_facts_and_starts_clis_without_hermes_secrets(
 
             (home / "active_profile").write_text("work")
             with bind_state(scope_for_profile(home), secrets=own, terminal=False):
-                assert facts.build_extra_body()["cli"] == "hermes -p default"
+                assert facts.build_extra_body()["cli"] == "blackex -p default"
 
             (home / "config.yaml").write_text("plugins: [unclosed\n")
             with bind_state(scope_for_profile(home), secrets=own, terminal=False):
@@ -143,7 +143,7 @@ def test_model_package_reads_owner_facts_and_starts_clis_without_hermes_secrets(
 
 
 def test_native_registration_keeps_no_credential(monkeypatch: pytest.MonkeyPatch) -> None:
-    from hermes_sdk.models import ClientOptions, ExternalProcess, ModelProvider, ProcessClient
+    from blackex_sdk.models import ClientOptions, ExternalProcess, ModelProvider, ProcessClient
 
     def client(**options: Unpack[ClientOptions]) -> ProcessClient:
         raise AssertionError(f"started with {sorted(options.get('env', {}))}")

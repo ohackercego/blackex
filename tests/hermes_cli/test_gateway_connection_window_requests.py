@@ -5,8 +5,8 @@ import queue
 
 import pytest
 
-from hermes_cli.gateway_connection import GatewayConnection
-from tests.hermes_cli.test_gateway_connection_reconnect import Gateway
+from blackex_cli.gateway_connection import GatewayConnection
+from tests.blackex_cli.test_gateway_connection_reconnect import Gateway
 from tests.waiting import wait_until
 
 

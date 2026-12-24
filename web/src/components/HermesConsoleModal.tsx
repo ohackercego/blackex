@@ -55,7 +55,7 @@ type ConsoleFrame =
 
 type ConnectionState = "connecting" | "ready" | "running" | "closed" | "error";
 
-interface HermesConsoleModalProps {
+interface BlackexConsoleModalProps {
   open: boolean;
   onClose: () => void;
 }
@@ -103,14 +103,14 @@ function isPrintable(data: string): boolean {
   return data >= " " || data === "\t";
 }
 
-export function HermesConsoleModal({ open, onClose }: HermesConsoleModalProps) {
+export function BlackexConsoleModal({ open, onClose }: BlackexConsoleModalProps) {
   const modalRef = useModalBehavior({ open, onClose });
   const hostRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<XtermTerminal | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const lineRef = useRef("");
-  const promptRef = useRef("hermes> ");
-  const inputPromptRef = useRef("hermes> ");
+  const promptRef = useRef("blackex> ");
+  const inputPromptRef = useRef("blackex> ");
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef<number | null>(null);
   const activeCommandRef = useRef(false);
@@ -281,7 +281,7 @@ export function HermesConsoleModal({ open, onClose }: HermesConsoleModalProps) {
       if (!term) return;
 
       if (frame.type === "ready") {
-        const nextPrompt = frame.prompt || "hermes> ";
+        const nextPrompt = frame.prompt || "blackex> ";
         promptRef.current = nextPrompt;
         inputPromptRef.current = nextPrompt;
         hasReadyFrameRef.current = true;
@@ -403,7 +403,7 @@ export function HermesConsoleModal({ open, onClose }: HermesConsoleModalProps) {
     setConnectionState("connecting");
     setConsoleProfile(profile || "current");
     hasReadyFrameRef.current = false;
-    writeLine(term, "\x1b[2mConnecting to Hermes Console...\x1b[0m");
+    writeLine(term, "\x1b[2mConnecting to Blackex Console...\x1b[0m");
 
     void (async () => {
       try {
@@ -444,7 +444,7 @@ export function HermesConsoleModal({ open, onClose }: HermesConsoleModalProps) {
           console.warn(`[console] websocket closed code=${ev.code}${ev.reason ? ` reason=${ev.reason}` : ""}`);
           const message =
             ev.code === 1006 && !hasReadyFrameRef.current
-              ? "Console could not connect to the dashboard server. Check that `hermes dashboard` is running, then click Reconnect."
+              ? "Console could not connect to the dashboard server. Check that `blackex dashboard` is running, then click Reconnect."
               : ev.code === 1000
                 ? "Console closed."
                 : "Console disconnected from the dashboard server. Click Reconnect to try again.";
@@ -456,7 +456,7 @@ export function HermesConsoleModal({ open, onClose }: HermesConsoleModalProps) {
         console.warn(`[console] connect failed: ${errorMessage(err)}`);
         writeLine(
           term,
-          "\x1b[31mConsole could not connect to the dashboard server. Check that `hermes dashboard` is running, then click Reconnect.\x1b[0m",
+          "\x1b[31mConsole could not connect to the dashboard server. Check that `blackex dashboard` is running, then click Reconnect.\x1b[0m",
         );
       }
     })();
@@ -506,7 +506,7 @@ export function HermesConsoleModal({ open, onClose }: HermesConsoleModalProps) {
       onClick={(event) => event.target === event.currentTarget && onClose()}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="hermes-console-title"
+      aria-labelledby="blackex-console-title"
     >
       <div
         className={cn(
@@ -520,10 +520,10 @@ export function HermesConsoleModal({ open, onClose }: HermesConsoleModalProps) {
           </div>
           <div className="min-w-0 flex-1">
             <h2
-              id="hermes-console-title"
+              id="blackex-console-title"
               className="font-mondwest text-display text-base tracking-wider"
             >
-              Hermes Console
+              Blackex Console
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <Badge tone={statusTone}>{connectionState}</Badge>

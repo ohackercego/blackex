@@ -47,8 +47,8 @@ jobs:
         uses: ./.github/actions/setup-pm
         with:
           # Desktop checks also run Python payload and icon build helpers, and
-          # the electron contracts drive real hermes_cli/pm code through
-          # HERMES_PYTHON, which needs the application dependencies.
+          # the electron contracts drive real blackex_cli/pm code through
+          # BLACKEX_PYTHON, which needs the application dependencies.
           toolchain: all
           extras: '[]'
           test-environment: 'true'
@@ -166,7 +166,7 @@ jobs:
           fi
 
       # Typechecks are incremental (scripts/build/run-tsrs.mjs `withIncremental`): the checker's
-      # build info for each project lives under node_modules/.cache/hermes-tsbuildinfo (web's
+      # build info for each project lives under node_modules/.cache/blackex-tsbuildinfo (web's
       # `-b` build under web/node_modules/.tmp). Restoring the newest one main saved lets a run
       # re-check only the files that differ from it; the checker hashes every input, so a stale
       # file costs time, never a verdict. One key per shard: each shard typechecks its own set.
@@ -177,7 +177,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: &tsbuildinfo |
-            node_modules/.cache/hermes-tsbuildinfo
+            node_modules/.cache/blackex-tsbuildinfo
             web/node_modules/.tmp
           key: tsbuildinfo-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |

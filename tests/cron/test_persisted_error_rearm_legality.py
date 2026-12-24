@@ -24,15 +24,15 @@ import cron.jobs as J
 
 @pytest.fixture
 def cron_store(tmp_path, monkeypatch):
-    hermes_home = tmp_path / ".hermes"
-    (hermes_home / "cron").mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    monkeypatch.setattr(J, "HERMES_DIR", hermes_home)
-    monkeypatch.setattr(J, "CRON_DIR", hermes_home / "cron")
-    monkeypatch.setattr(J, "JOBS_FILE", hermes_home / "cron" / "jobs.json")
-    monkeypatch.setattr(J, "OUTPUT_DIR", hermes_home / "cron" / "output")
+    blackex_home = tmp_path / ".blackex"
+    (blackex_home / "cron").mkdir(parents=True)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    monkeypatch.setattr(J, "BLACKEX_DIR", blackex_home)
+    monkeypatch.setattr(J, "CRON_DIR", blackex_home / "cron")
+    monkeypatch.setattr(J, "JOBS_FILE", blackex_home / "cron" / "jobs.json")
+    monkeypatch.setattr(J, "OUTPUT_DIR", blackex_home / "cron" / "output")
     J._cron_cadence_cache.clear()
-    return hermes_home
+    return blackex_home
 
 
 def _wedge(job_id: str, *, next_run_at: datetime, last_run_at: datetime) -> None:
@@ -60,7 +60,7 @@ class TestCronRearmRespectsScheduleLegality:
             next_run_at=datetime(2026, 8, 26, 9, 0, tzinfo=UTC),
             last_run_at=datetime(2026, 8, 21, 9, 0, tzinfo=UTC),
         )
-        with mock.patch.object(J, "_hermes_now", lambda: now):
+        with mock.patch.object(J, "_blackex_now", lambda: now):
             due = J.get_due_jobs()
         assert due == [], "Saturday must not fire a weekday-only job"
         rearmed = J.get_job(job["id"])
@@ -80,6 +80,6 @@ class TestCronRearmRespectsScheduleLegality:
             next_run_at=legal_next,
             last_run_at=now - timedelta(hours=27),
         )
-        with mock.patch.object(J, "_hermes_now", lambda: now):
+        with mock.patch.object(J, "_blackex_now", lambda: now):
             J.get_due_jobs()
         assert datetime.fromisoformat(J.get_job(job["id"])["next_run_at"]) == legal_next

@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 
-import { renderSync } from '@hermes/ink'
+import { renderSync } from '@blackex/ink'
 import React from 'react'
 import stripAnsi from 'strip-ansi'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'

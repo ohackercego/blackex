@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 from agent.tool_executor import _run_agent_tool_execution_middleware
-from hermes_cli import middleware, plugins
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
-from tests.hermes_cli.test_plugins_tool_start_and_attribution import _make_stub_agent
+from blackex_cli import middleware, plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.test_plugins_tool_start_and_attribution import _make_stub_agent
 from tools.calls import handle_function_call
 
 _TARGET = """
@@ -24,8 +24,8 @@ def register(ctx):
         handler=lambda args, **kw: json.dumps(args))
 """
 _SDK = """
-from hermes_sdk import Plugin, middleware, tool
-from hermes_sdk.hooks import ModifyArgs
+from blackex_sdk import Plugin, middleware, tool
+from blackex_sdk.hooks import ModifyArgs
 plugin = Plugin()
 seen = []
 """
@@ -354,7 +354,7 @@ def register(ctx):
     ctx.register_hook("pre_tool_call", lambda **kw: {"action": "block", "message": "vetoed"})
 """
 _SDK_VETO_HOOK = _SDK + """
-from hermes_sdk.hooks import ToolBlock
+from blackex_sdk.hooks import ToolBlock
 
 @plugin.on(tool.before_call)
 def veto(ctx, event): return ToolBlock("vetoed")

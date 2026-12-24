@@ -31,7 +31,7 @@ function Field({ stacked, title, description, children }: FieldProps): ReactElem
 interface RemoteSetupFieldsProps {
   setup: RemoteSetup
   disabled?: boolean
-  /** Pins only the URL input: an env-owned remote (HERMES_DESKTOP_REMOTE_URL) still signs in here. */
+  /** Pins only the URL input: an env-owned remote (BLACKEX_DESKTOP_REMOTE_URL) still signs in here. */
   urlDisabled?: boolean
   urlOnly?: boolean
   welcomeUrlLabel?: string
@@ -50,7 +50,7 @@ function GatewayUrlField({
   const copy = firstRun ? t.install : t.settings.gateway
   const title = welcomeUrlLabel ?? (registry ? t.settings.connections.urlTitle : copy.remoteUrlTitle)
   const placeholder = welcomeUrlLabel
-    ? 'https://gateway.example.com/hermes'
+    ? 'https://gateway.example.com/blackex'
     : registry
       ? 'http://homelab.lan:9119'
       : t.install.remoteUrlPlaceholder

@@ -6,12 +6,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from hermes_cli.slack_cli import _build_full_manifest, slack_manifest_command
-from hermes_cli.subcommands.slack import build_slack_parser
+from blackex_cli.slack_cli import _build_full_manifest, slack_manifest_command
+from blackex_cli.subcommands.slack import build_slack_parser
 
 
 def _parse_slack_args(argv):
-    """Build the real `hermes slack` parser and parse argv against it."""
+    """Build the real `blackex slack` parser and parse argv against it."""
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(dest="command")
     build_slack_parser(subparsers, cmd_slack=lambda _args: 0)
@@ -24,7 +24,7 @@ def _run_console_entrypoint(*argv: str) -> subprocess.CompletedProcess[str]:
         [
             sys.executable,
             "-c",
-            "from hermes_cli.main import main; raise SystemExit(main())",
+            "from blackex_cli.main import main; raise SystemExit(main())",
             *argv,
         ],
         cwd=Path(__file__).resolve().parents[2],
@@ -81,7 +81,7 @@ class TestSlackManifestArgparse:
     def test_long_description_file_reports_tilde_expansion_errors(
         self, monkeypatch, capsys
     ):
-        source = "~hermes-user-that-does-not-exist-20260716/AGENTS.md"
+        source = "~blackex-user-that-does-not-exist-20260716/AGENTS.md"
 
         def fail_expanduser(_path):
             raise RuntimeError("home directory unavailable")
@@ -100,7 +100,7 @@ class TestSlackManifestArgparse:
 
 
 class TestSlackFullManifest:
-    """Generated full Slack app manifest used by `hermes slack manifest`."""
+    """Generated full Slack app manifest used by `blackex slack manifest`."""
 
 
 
@@ -108,7 +108,7 @@ class TestSlackFullManifest:
 
 
     def test_assistant_features_remain_enabled(self):
-        manifest = _build_full_manifest("Hermes", "Your Hermes agent on Slack")
+        manifest = _build_full_manifest("Blackex", "Your Blackex agent on Slack")
 
         assert "assistant_view" in manifest["features"]
         assert "agent_view" not in manifest["features"]
@@ -122,7 +122,7 @@ class TestSlackFullManifest:
     def test_no_assistant_preserves_core_surface(self):
         """Dropping assistant mode must NOT strip the regular messaging surface."""
         manifest = _build_full_manifest(
-            "Hermes", "Your Hermes agent on Slack", include_assistant=False
+            "Blackex", "Your Blackex agent on Slack", include_assistant=False
         )
 
         # Flat DM still needs the Messages tab writable.

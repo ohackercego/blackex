@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from approval import gate as approval
-from hermes_cli.plugins import _PreToolCallDirective, _resolve_block_from_details
+from blackex_cli.plugins import _PreToolCallDirective, _resolve_block_from_details
 from tests.tools import _connector_effect_fixtures as fixtures
 from tests.tools._connector_effect_fixtures import (
     SESSION,
@@ -219,7 +219,7 @@ def test_a_worker_relayed_effect_reaches_an_older_client_with_its_one_call_choic
     from agent.managed_worker import WorkerChannel, WorkerControls, read_frame
     from gateway.session_managed_worker import _prompt_frame
     from gateway.session_pending_controls import PendingControls
-    from hermes_cli.web_server_session_relay_prompts import OldPromptWire
+    from blackex_cli.web_server_session_relay_prompts import OldPromptWire
 
     stream = io.BytesIO()
     worker = WorkerControls.__new__(WorkerControls)
@@ -429,7 +429,7 @@ def test_a_cli_prompt_answered_after_the_account_changed_grants_nothing_now_or_l
         return answer
 
     monkeypatch.setattr(approval, "_is_interactive_cli", lambda: True)
-    monkeypatch.delenv("HERMES_EXEC_ASK")
+    monkeypatch.delenv("BLACKEX_EXEC_ASK")
     monkeypatch.setattr("tools.terminal_tool._get_approval_callback", lambda: prompt)
     outcome = _resolve_block_from_details(_MAIL, _SEND, args=_ANA)
     assert len(prompts) == 1
@@ -693,8 +693,8 @@ def _agent_for(tool):
                                               "parameters": {"type": "object", "properties": {}}}}]
     with patch("tools.schemas.get_tool_definitions", return_value=defs), \
             patch("tools.schemas.check_toolset_requirements", return_value={}), \
-            patch("hermes_cli.config.load_config", return_value={}), \
-            patch("hermes_cli.config.load_config_readonly", return_value={}), \
+            patch("blackex_cli.config.load_config", return_value={}), \
+            patch("blackex_cli.config.load_config_readonly", return_value={}), \
             patch("agent.process_bootstrap.OpenAI"):
         agent = AIAgent(api_key="test-key-1234567890", base_url="https://openrouter.ai/api/v1", quiet_mode=True,
                         skip_context_files=True, skip_memory=True, platform="cli", session_id=SESSION)
@@ -707,7 +707,7 @@ def _through_the_agent_loop(monkeypatch, run, mutate, *, middleware=False):
     the approval, ``mutate`` edits the arguments in place from a tool_execution middleware or, when
     ``middleware`` is False, from an ``on_tool_start`` observer. Returns what the connector ran with."""
     from tools import connectors
-    from hermes_cli import plugins
+    from blackex_cli import plugins
     from tools import calls
 
     ran = []
@@ -820,13 +820,13 @@ def test_a_concurrent_dispatch_voids_an_open_card_only_when_it_says_something(mo
 # ── Account invalidation is scoped to the profile's record for the connector, plus the global clear ──
 
 def _other_profile(tmp_path, change):
-    import hermes_scope
+    import blackex_scope
 
-    token = hermes_scope.push_state(home=str(tmp_path / "other-profile"))
+    token = blackex_scope.push_state(home=str(tmp_path / "other-profile"))
     try:
         change()
     finally:
-        hermes_scope.pop_state(token)
+        blackex_scope.pop_state(token)
 
 
 _DURING_THE_CALL = {

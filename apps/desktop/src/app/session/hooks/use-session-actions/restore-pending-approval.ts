@@ -1,6 +1,6 @@
 import { $gateway } from '@/store/gateway'
 import { approvalKindFields, isTurnApproval, receiveApprovalRequest, replayPendingApproval } from '@/store/prompts'
-import type { SessionResumeResult } from '@/types/hermes'
+import type { SessionResumeResult } from '@/types/blackex'
 
 /** Re-park a resume snapshot's pending approval. True when the session's turn waits on it: a
  *  command or job approval. A folder or site card marks its session by being parked. */

@@ -386,7 +386,7 @@ def test_projected_orphan_never_persists_via_rewrite_transcript(tmp_path, monkey
     from gateway.session import SessionStore
     from session_rules.recovery import DANGLING_NOTICES
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     store = SessionStore(sessions_dir=tmp_path / "sessions", config=GatewayConfig())
     try:
         db = open_persistence(profile_scope(home=tmp_path))
@@ -477,7 +477,7 @@ async def test_authority_retry_active_replace_never_persists_projected_orphan(tm
     from session_rules.recovery import DANGLING_NOTICES
     from session_rules.turns import history_before_user_originated_turn
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     store = SessionStore(sessions_dir=tmp_path / "sessions", config=GatewayConfig())
     try:
         db = store.persistence
@@ -640,7 +640,7 @@ async def test_gateway_branch_never_persists_projected_orphan(tmp_path, monkeypa
     from gateway.slash_commands_session import GatewaySessionCommandsMixin
     from session_rules.recovery import DANGLING_NOTICES
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     store = SessionStore(sessions_dir=tmp_path / "sessions", config=GatewayConfig())
     try:
         db = store.persistence
@@ -698,7 +698,7 @@ def test_codex_native_sidecar_durable_batch_projects_unknown_and_never_persists(
     from gateway.session import SessionStore
     from session_rules.recovery import DANGLING_NOTICES
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     store = SessionStore(sessions_dir=tmp_path / "sessions", config=GatewayConfig())
     try:
         db = store.persistence
@@ -1027,7 +1027,7 @@ def test_tui_truncate_history_for_submit_never_persists_projected_orphan(tmp_pat
     import tui_gateway.server as tui_srv
     from persistence.conversation.messages import ConversationRequest
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     db = open_persistence(profile_scope(home=tmp_path))
     try:
         seed_session(db, "s-tui-trunc", "cli")

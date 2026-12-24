@@ -21,9 +21,9 @@ from agent.terminal_env_provider import (
     TerminalEnvironment,
 )
 from gateway.status import get_process_start_time
-from hermes_cli.plugin_host_wire import restore
-from hermes_cli.plugin_isolation import HOST_PROCESS_ENV
-from hermes_cli.process_identity import own_process_groups, release_process_groups
+from blackex_cli.plugin_host_wire import restore
+from blackex_cli.plugin_isolation import HOST_PROCESS_ENV
+from blackex_cli.process_identity import own_process_groups, release_process_groups
 from terminal_backends.environment import BaseEnvironment, EnvironmentConnectionError
 from terminal_backends.environment_foreground import _finish_graceful_pending, _quiet_kill, _quiet_start_graceful
 from terminal_backends.environment_output import _popen_bash
@@ -302,23 +302,23 @@ class PrefixedShell(_GuardedServices, HostEnvShell):
         prefix = kill_prefix if stdin_data is None else self.exec_prefix(interactive=True)
         if prefix is None or kill_prefix is None:
             raise EnvironmentConnectionError("The terminal sandbox is not running")
-        pidfile = f"{self._scratch.rstrip('/')}/.hermes-exec-{uuid.uuid4().hex}.pid"
+        pidfile = f"{self._scratch.rstrip('/')}/.blackex-exec-{uuid.uuid4().hex}.pid"
         argv = [*prefix, *bash_argv(record_exec_group(cmd_string, pidfile), login)]
         client_env = _make_run_env(self.env)
         scoped = bound_client_env() is not None
         if scoped or not self._client_env_scoped:
             self._client_env, self._client_env_scoped = client_env, scoped
         self._foreground.refuse_if_closing()  # exec_prefix may have outlasted the cleanup's wait
-        # A new session: a prefix that execs in place would otherwise share Hermes' process group,
+        # A new session: a prefix that execs in place would otherwise share Blackex' process group,
         # which is the group exec_group_kill_script signals.
         proc = _popen_bash(argv, stdin_data, env=client_env,
                            start_new_session=True)  # detached-spawn: ok — owned via own_process_groups right below
         if not _IS_WINDOWS:
             own_process_groups([proc.pid])
-            proc._hermes_pgid = proc.pid  # ty: ignore[unresolved-attribute]  # kill metadata, not a pipe
-            proc._hermes_pgid_start = get_process_start_time(proc.pid)  # ty: ignore[unresolved-attribute]
-        proc._hermes_exec_pidfile = pidfile  # ty: ignore[unresolved-attribute]
-        proc._hermes_teardown = self._teardown = _Teardown(kill_prefix, client_env)  # ty: ignore[unresolved-attribute]
+            proc._blackex_pgid = proc.pid  # ty: ignore[unresolved-attribute]  # kill metadata, not a pipe
+            proc._blackex_pgid_start = get_process_start_time(proc.pid)  # ty: ignore[unresolved-attribute]
+        proc._blackex_exec_pidfile = pidfile  # ty: ignore[unresolved-attribute]
+        proc._blackex_teardown = self._teardown = _Teardown(kill_prefix, client_env)  # ty: ignore[unresolved-attribute]
         return proc
 
     def _spawn_long_lived(self, argv: list[str], child_env: dict | None) -> subprocess.Popen:
@@ -331,14 +331,14 @@ class PrefixedShell(_GuardedServices, HostEnvShell):
             teardown = _Teardown(prefix, self.client_env())
             self._foreground.refuse_if_closing()
             proc = spawn(self, argv, child_env)
-            proc._hermes_teardown = teardown  # ty: ignore[unresolved-attribute]
+            proc._blackex_teardown = teardown  # ty: ignore[unresolved-attribute]
             return proc
 
         return self._foreground.start(start, self._reap_long_lived, track=False)
 
     def _stop_remote_service(self, proc: subprocess.Popen, scope: Any) -> None:
         """Through the stored prefix: ``execute`` would ask the plugin, and is refused once cleanup began."""
-        teardown, pidfile = getattr(proc, "_hermes_teardown", None), getattr(proc, "_hermes_remote_pidfile", None)
+        teardown, pidfile = getattr(proc, "_blackex_teardown", None), getattr(proc, "_blackex_remote_pidfile", None)
         if teardown is None or pidfile is None:
             return
         stopper = teardown.launch(self._service_stop_script(pidfile), "shell-service-stop")
@@ -348,7 +348,7 @@ class PrefixedShell(_GuardedServices, HostEnvShell):
             logger.warning("long-lived service stop command failed for %s", pidfile)
 
     def _wait_for_process(self, proc: ProcessHandle, *args: Any, **kwargs: Any) -> dict:
-        """What a finished command left running in the sandbox is no longer Hermes' to kill."""
+        """What a finished command left running in the sandbox is no longer Blackex' to kill."""
         try:
             return super()._wait_for_process(proc, *args, **kwargs)
         finally:
@@ -357,7 +357,7 @@ class PrefixedShell(_GuardedServices, HostEnvShell):
 
     def _kill_in_sandbox(self, proc: ProcessHandle) -> None:
         """Start killing the command inside the sandbox: ending only its local client can leave it running."""
-        teardown, pidfile = getattr(proc, "_hermes_teardown", None), getattr(proc, "_hermes_exec_pidfile", None)
+        teardown, pidfile = getattr(proc, "_blackex_teardown", None), getattr(proc, "_blackex_exec_pidfile", None)
         if teardown is None or pidfile is None:
             return
         killer = teardown.launch(exec_group_kill_script(pidfile), "shell-exec-kill")
@@ -413,7 +413,7 @@ class PrefixedShell(_GuardedServices, HostEnvShell):
 
 @dataclass(frozen=True, slots=True)
 class SandboxOpening:
-    """``HostSandbox.open`` inside the plugin host: Hermes starts the shell around the hosted sandbox."""
+    """``HostSandbox.open`` inside the plugin host: Blackex starts the shell around the hosted sandbox."""
 
     sandbox: HostSandbox
     cwd: str
@@ -422,7 +422,7 @@ class SandboxOpening:
     persistent: bool
 
     def execute(self, *args: object, **kwargs: object) -> dict[str, object]:
-        raise RuntimeError("This shell starts in Hermes: return the opened environment from create_environment")
+        raise RuntimeError("This shell starts in Blackex: return the opened environment from create_environment")
 
     def get_temp_dir(self) -> str:
         return self.scratch
@@ -443,7 +443,7 @@ class ShellOpening:
     sudo_probe: bool
 
     def execute(self, *args: object, **kwargs: object) -> dict[str, object]:
-        raise RuntimeError("This shell starts in Hermes: return the opened environment from create_environment")
+        raise RuntimeError("This shell starts in Blackex: return the opened environment from create_environment")
 
     def get_temp_dir(self) -> str:
         return self.scratch
@@ -478,7 +478,7 @@ def open_transport(backend: ScriptBackend, cwd: str, timeout: int, scratch: str,
 
 
 def leave_plugin_host(env: object) -> SandboxOpening | ShellOpening:
-    """In the plugin host: the environment a provider created, as it crosses to Hermes. Any other environment
+    """In the plugin host: the environment a provider created, as it crosses to Blackex. Any other environment
     is cleaned up here and refused, so a sandbox it started does not outlive the refusal."""
     if isinstance(env, (SandboxOpening, ShellOpening)):
         return env
@@ -493,7 +493,7 @@ def leave_plugin_host(env: object) -> SandboxOpening | ShellOpening:
 
 
 def hosted_shell(opened: object) -> SandboxedShell | PrefixedShell:
-    """The shell Hermes runs for a hosted provider's opened sandbox, the sandbox calls going to the host."""
+    """The shell Blackex runs for a hosted provider's opened sandbox, the sandbox calls going to the host."""
     opening = restore(opened, SandboxOpening | ShellOpening)
     if isinstance(opening, ShellOpening) and isinstance(opening.backend, HostSandbox):
         return PrefixedShell(cast(_CarriedShell, opening.backend), opening.cwd, opening.timeout, opening.scratch,

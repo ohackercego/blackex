@@ -1,11 +1,11 @@
 """The cloud agent's authority over its imports, for the routes that start one or ask about one.
 
-``hermes import`` replaces the whole agent, so two at once, or a client's retry of one whose reply
+``blackex import`` replaces the whole agent, so two at once, or a client's retry of one whose reply
 it lost, would replace it twice. The routes that start one (``/api/ops/import``,
 ``/api/ops/import-upload``, ``/api/ops/transfer/restore``) go through :func:`start_import`:
 
 - one import at a time: while one runs, from this dashboard or (per the home's import record,
-  ``hermes_cli.import_record``) from a dashboard that has since restarted or from the CLI, another
+  ``blackex_cli.import_record``) from a dashboard that has since restarted or from the CLI, another
   is refused with 409 ``import_running`` and the running one's ``action_id``;
 - every import gets an ``action_id``. With a ``request_key`` the id is derived from the profile and
   the key, so a request repeated after a lost reply answers with the import it already started
@@ -26,24 +26,24 @@ from typing import Any, Optional
 
 from fastapi import HTTPException
 
-from hermes_cli import import_record
-from hermes_constants import get_hermes_home
-from hermes_cli.web_deps import LateState, late
-from hermes_cli.web_routers._common import http_failure
+from blackex_cli import import_record
+from blackex_constants import get_blackex_home
+from blackex_cli.web_deps import LateState, late
+from blackex_cli.web_routers._common import http_failure
 
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
-_profile_cli_args = late("_profile_cli_args", "hermes_cli.web_server_profiles")
-_spawn_hermes_action = late("_spawn_hermes_action", "hermes_cli.web_server_gateway")
-_ACTION_IDS = LateState("_ACTION_IDS", "hermes_cli.web_server_gateway")
-_ACTION_PROCS = LateState("_ACTION_PROCS", "hermes_cli.web_server_gateway")
-_ACTION_RESULTS = LateState("_ACTION_RESULTS", "hermes_cli.web_server_gateway")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
+_profile_cli_args = late("_profile_cli_args", "blackex_cli.web_server_profiles")
+_spawn_blackex_action = late("_spawn_blackex_action", "blackex_cli.web_server_gateway")
+_ACTION_IDS = LateState("_ACTION_IDS", "blackex_cli.web_server_gateway")
+_ACTION_PROCS = LateState("_ACTION_PROCS", "blackex_cli.web_server_gateway")
+_ACTION_RESULTS = LateState("_ACTION_RESULTS", "blackex_cli.web_server_gateway")
 
 REQUEST_KEY_MAX = 128
 
 
 def profile_home(profile: Optional[str]) -> Path:
     with _config_profile_scope(profile):
-        return get_hermes_home()
+        return get_blackex_home()
 
 
 def _action_id(profile: Optional[str], request_key: Optional[str]) -> str:
@@ -86,7 +86,7 @@ def _refuse_while_running(home: Path) -> None:
 
 def start_import(args: list[str], profile: Optional[str], request_key: Optional[str], *,
                  undo_archive: Optional[str] = None) -> dict:
-    """Spawn ``hermes <args>`` (an import) under the rules above."""
+    """Spawn ``blackex <args>`` (an import) under the rules above."""
     if request_key is not None and not 0 < len(request_key) <= REQUEST_KEY_MAX:
         raise HTTPException(status_code=400, detail=f"request_key must be 1 to {REQUEST_KEY_MAX} characters")
     home = profile_home(profile)
@@ -97,8 +97,8 @@ def start_import(args: list[str], profile: Optional[str], request_key: Optional[
         if undo_archive is not None:
             refuse_superseded_undo(undo_archive, profile)
         _refuse_while_running(home)
-        proc = _spawn_hermes_action(_profile_cli_args(profile) + args, "import",
-                                    env_overrides={"HERMES_ACTION_ID": action_id})
+        proc = _spawn_blackex_action(_profile_cli_args(profile) + args, "import",
+                                    env_overrides={"BLACKEX_ACTION_ID": action_id})
         import_record.register_child(home, action_id, proc.pid, "--keep-host" in args)
     return {"ok": True, "pid": proc.pid, "name": "import", "action_id": action_id}
 

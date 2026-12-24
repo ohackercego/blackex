@@ -71,8 +71,8 @@ export class CanaryAwareMacUpdater extends electronUpdater.MacUpdater {
 export interface MacClientDeps extends Omit<MacStrategyDeps, 'updater' | 'prepareInstall'> {
   light: boolean
   feedBaseUrl: string
-  /** Target `HERMES_HOME` checked before installing a bundled macOS ZIP (fails closed if missing). */
-  hermesHome?: string
+  /** Target `BLACKEX_HOME` checked before installing a bundled macOS ZIP (fails closed if missing). */
+  blackexHome?: string
   /** Override for `process.resourcesPath` when resolving the running payload (tests). */
   resourcesPath?: string
   /** Override for baked `INSTALL_STAMP` when resolving the running payload (tests). */
@@ -153,8 +153,8 @@ export function createMacStrategy(
     (deps.light
       ? undefined
       : async (files: readonly string[]) => {
-          if (!deps.hermesHome) {
-            return unverifiedStateCompat('HERMES_HOME is unavailable for macOS saved-state compatibility check')
+          if (!deps.blackexHome) {
+            return unverifiedStateCompat('BLACKEX_HOME is unavailable for macOS saved-state compatibility check')
           }
 
           if (files.length !== 1) {
@@ -169,7 +169,7 @@ export function createMacStrategy(
           return checkMacZipArchiveStateCompat({
             archivePath: files[0],
             payload,
-            hermesHome: deps.hermesHome
+            blackexHome: deps.blackexHome
           })
         })
 
@@ -177,7 +177,7 @@ export function createMacStrategy(
     ...deps,
     verifyStateCompat,
     updater,
-    // .../Hermes.app/Contents/MacOS/Hermes -> .../Hermes.app
+    // .../Blackex.app/Contents/MacOS/Blackex -> .../Blackex.app
     bundlePath: path.resolve(process.execPath, '..', '..', '..'),
     prepareInstall: () => prepareMacInstall(nativeUpdater)
   })

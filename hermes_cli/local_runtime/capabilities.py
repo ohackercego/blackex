@@ -13,7 +13,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-from hermes_cli.local_runtime.endpoint import LLAMACPP_ALIASES as _LLAMACPP_ALIASES
+from blackex_cli.local_runtime.endpoint import LLAMACPP_ALIASES as _LLAMACPP_ALIASES
 
 # Image formats the managed server's decoder actually handles. llama.cpp decodes with stb_image:
 # PNG/JPEG/GIF/BMP yes, WebP NO — and a WebP part fails SILENTLY (no HTTP error, no log line; the
@@ -31,7 +31,7 @@ def is_managed_provider(provider: str, base_url: str = "") -> bool:
     if p != "custom" or not base_url:
         return False
     with suppress(Exception):
-        from hermes_cli.local_runtime.growth import is_managed_endpoint
+        from blackex_cli.local_runtime.growth import is_managed_endpoint
 
         return is_managed_endpoint(base_url)
     return False
@@ -39,7 +39,7 @@ def is_managed_provider(provider: str, base_url: str = "") -> bool:
 
 def _managed_entry(provider: str, base_url: str, model_id: str):
     """The catalog entry of a model this route serves from the managed server, else None."""
-    from hermes_cli.local_runtime.catalog import entry_for_model
+    from blackex_cli.local_runtime.catalog import entry_for_model
 
     entry = entry_for_model(model_id) if model_id else None
     return entry if entry is not None and is_managed_provider(provider, base_url) else None
@@ -64,7 +64,7 @@ def _props_modalities(model_id: str) -> bool | None:
     """Ask the running server whether this loaded child sees images. None when the server is down,
     the model isn't loaded, or the build doesn't report modalities."""
     with suppress(Exception):
-        from hermes_cli.local_runtime.endpoint import child_query, managed_get_json, managed_root
+        from blackex_cli.local_runtime.endpoint import child_query, managed_get_json, managed_root
 
         ep = managed_root()
         if ep is None:
@@ -82,8 +82,8 @@ def managed_model_supports_vision(model_id: str) -> bool | None:
         return None
 
     with suppress(Exception):
-        from hermes_cli.local_runtime.bootstrap import assets_dir, staged_model_ids
-        from hermes_cli.local_runtime.catalog import entry_for_model
+        from blackex_cli.local_runtime.bootstrap import assets_dir, staged_model_ids
+        from blackex_cli.local_runtime.catalog import entry_for_model
 
         # Only answer for models actually staged with us.
         if model_id not in staged_model_ids():
@@ -97,7 +97,7 @@ def managed_model_supports_vision(model_id: str) -> bool | None:
         entry = entry_for_model(model_id)
         if entry is None:
             # A sideloaded model sees when a projector is declared for it or lies beside it.
-            from hermes_cli.local_runtime.sideload import companions_for_model_id
+            from blackex_cli.local_runtime.sideload import companions_for_model_id
 
             return True if "mmproj" in companions_for_model_id(model_id) else None
         return (entry.mmproj is not None

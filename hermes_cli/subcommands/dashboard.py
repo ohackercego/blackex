@@ -1,4 +1,4 @@
-"""``hermes dashboard`` / ``hermes serve`` subcommand parsers.
+"""``blackex dashboard`` / ``blackex serve`` subcommand parsers.
 
 ``dashboard`` is the browser web UI; ``serve`` is the same gateway, headless —
 what the desktop app and remote backends run. ``serve`` also skips the web UI
@@ -18,19 +18,19 @@ from typing import Callable
 #: starts for itself) and in --help. The one place to change their wording; the docs and the dashboard's banner
 #: say the same.
 DASHBOARD_DEPRECATION = (
-    "`hermes dashboard` is deprecated: the gateway's Webapp (`hermes webapp`) and Hermes Desktop replace it. "
-    "See what a move would do with `hermes gateway migrate --backends`.")
+    "`blackex dashboard` is deprecated: the gateway's Webapp (`blackex webapp`) and Blackex Desktop replace it. "
+    "See what a move would do with `blackex gateway migrate --backends`.")
 SERVE_DEPRECATION = (
-    "`hermes serve` is deprecated as a way to host chats: the gateway is the supported backend for Hermes "
+    "`blackex serve` is deprecated as a way to host chats: the gateway is the supported backend for Blackex "
     "Desktop, the Webapp and the mobile apps.")
 
 
 def print_deprecation_notice(*, headless: bool, isolated: bool) -> None:
     """One line on a terminal's stderr, called once the ready sentinel is out (so a program reading the merged
     output still sees the sentinel first, and a refusal prints nothing new). A backend an app starts for itself
-    (``--isolated``, ``HERMES_DESKTOP`` set) gets no line. Never raises."""
+    (``--isolated``, ``BLACKEX_DESKTOP`` set) gets no line. Never raises."""
     with contextlib.suppress(Exception):
-        if not isolated and not os.environ.get("HERMES_DESKTOP") and sys.stderr.isatty():
+        if not isolated and not os.environ.get("BLACKEX_DESKTOP") and sys.stderr.isatty():
             print(f"⚠ {SERVE_DEPRECATION if headless else DASHBOARD_DEPRECATION}", file=sys.stderr, flush=True)
 
 
@@ -59,12 +59,12 @@ def _add_server_runtime_args(parser) -> None:
     # Internal: set by the unified-launch re-exec to preselect the launching profile.
     parser.add_argument("--open-profile", dest="open_profile", default="", help=argparse.SUPPRESS)
     # Lifecycle flags win over the start-a-server flags (they exit first). No service
-    # manager / PID file: they scan the process table for `hermes dashboard|serve`
-    # cmdlines and SIGTERM them — the same path `hermes update` uses.
+    # manager / PID file: they scan the process table for `blackex dashboard|serve`
+    # cmdlines and SIGTERM them — the same path `blackex update` uses.
     parser.add_argument(
-        "--stop", action="store_true", help="Stop all running Hermes web server processes and exit")
+        "--stop", action="store_true", help="Stop all running Blackex web server processes and exit")
     parser.add_argument(
-        "--status", action="store_true", help="List running Hermes web server processes and exit")
+        "--status", action="store_true", help="List running Blackex web server processes and exit")
 
 
 def _configure_serve_parser(parser, *, cmd_dashboard: Callable) -> None:
@@ -86,8 +86,8 @@ def build_serve_parser(
 ) -> argparse.ArgumentParser:
     """Build the standalone parser used by the lean ``serve`` dispatch path."""
     parser = argparse.ArgumentParser(
-        prog="hermes serve",
-        description="Run the Hermes backend server - the JSON-RPC/WebSocket gateway the "
+        prog="blackex serve",
+        description="Run the Blackex backend server - the JSON-RPC/WebSocket gateway the "
             "desktop app and remote clients connect to. Headless: it never opens "
             "a browser UI.",
         epilog=SERVE_DEPRECATION, add_help=add_help, exit_on_error=exit_on_error)
@@ -98,7 +98,7 @@ def build_serve_parser(
 def _cmd_dashboard_password(args):
     import sys
 
-    from hermes_cli.dashboard_password import cmd_dashboard_password
+    from blackex_cli.dashboard_password import cmd_dashboard_password
     sys.exit(cmd_dashboard_password(args))
 
 
@@ -107,7 +107,7 @@ def build_dashboard_parser(
     """Attach ``dashboard`` (browser UI) and ``serve`` (headless backend the desktop spawns)."""
     dashboard_parser = subparsers.add_parser(
         "dashboard", help="Start the web UI dashboard (deprecated)",
-        description="Launch the Hermes Agent web dashboard for managing config, API keys, and sessions",
+        description="Launch the Blackex Agent web dashboard for managing config, API keys, and sessions",
         epilog=DASHBOARD_DEPRECATION,
     )
     _add_server_runtime_args(dashboard_parser)
@@ -116,7 +116,7 @@ def build_dashboard_parser(
     # Set by a supervisor that restarts the dashboard when it exits (the container's s6 run script):
     # the dashboard may then retire itself, between sessions, to load a newer dependency generation.
     dashboard_parser.add_argument("--external-supervisor", action="store_true", help=argparse.SUPPRESS)
-    # Compat shim: desktop shells <= 0.15.x spawn `hermes dashboard --no-open --tui ...`;
+    # Compat shim: desktop shells <= 0.15.x spawn `blackex dashboard --no-open --tui ...`;
     # `--tui` was removed (embedded chat always on). Accept + ignore so an old app with a
     # new CLI doesn't die on "unrecognized arguments". Drop once the app floor is > 0.16.0.
     dashboard_parser.add_argument("--tui", action="store_true", help=argparse.SUPPRESS)
@@ -127,34 +127,34 @@ def build_dashboard_parser(
     # surfaces that merely share this server.
     serve_parser = subparsers.add_parser(
         "serve",
-        help="Start the Hermes backend server (headless; powers the desktop app and remote backends)",
-        description="Run the Hermes backend server — the JSON-RPC/WebSocket gateway the "
+        help="Start the Blackex backend server (headless; powers the desktop app and remote backends)",
+        description="Run the Blackex backend server — the JSON-RPC/WebSocket gateway the "
             "desktop app and remote clients connect to. Headless: it never opens "
             "a browser UI.",
         epilog=SERVE_DEPRECATION)
     _configure_serve_parser(serve_parser, cmd_dashboard=cmd_dashboard)
 
-    # `register` is nested so bare `hermes dashboard` keeps launching the server.
+    # `register` is nested so bare `blackex dashboard` keeps launching the server.
     dashboard_subparsers = dashboard_parser.add_subparsers(dest="dashboard_subcommand")
     dashboard_register_parser = dashboard_subparsers.add_parser(
         "register",
         help="Register a self-hosted dashboard with Nous Portal (writes the OAuth client ID to .env)",
         description="Register this install as a self-hosted dashboard with your Nous "
             "Portal account. Creates an OAuth client, writes "
-            "HERMES_DASHBOARD_OAUTH_CLIENT_ID into ~/.hermes/.env, and prints "
-            "how to engage the login gate. Requires being logged in (hermes setup).")
+            "BLACKEX_DASHBOARD_OAUTH_CLIENT_ID into ~/.blackex/.env, and prints "
+            "how to engage the login gate. Requires being logged in (blackex setup).")
     dashboard_register_parser.add_argument(
         "--name", default=None,
         help="Human-readable label for the dashboard (default: an auto-generated name)")
     dashboard_register_parser.add_argument(
         "--redirect-uri", dest="redirect_uri", default=None,
         help="Optional public HTTPS OAuth redirect URI for the dashboard, e.g. "
-            "https://hermes.example.com/auth/callback. Omit for localhost-only use.")
+            "https://blackex.example.com/auth/callback. Omit for localhost-only use.")
     dashboard_register_parser.add_argument(
         "--portal-url", dest="portal_url", default=None,
         help="Override the Nous Portal base URL for registration (default: the "
             "portal you logged into). The access token must be valid at this "
-            "portal. Also settable via HERMES_DASHBOARD_PORTAL_URL. Mainly for "
+            "portal. Also settable via BLACKEX_DASHBOARD_PORTAL_URL. Mainly for "
             "testing against a staging/preview portal.")
     dashboard_register_parser.set_defaults(func=cmd_dashboard_register)
 
@@ -162,7 +162,7 @@ def build_dashboard_parser(
         "password",
         help="Set or change the dashboard username and password (also the gateway Webapp's sign-in)",
         description="Set or change the username and password the dashboard sign-in asks for, on "
-            "hermes dashboard / hermes serve and on the gateway's Webapp. Stores only a password hash "
+            "blackex dashboard / blackex serve and on the gateway's Webapp. Stores only a password hash "
             "(config.yaml, dashboard.basic_auth) and creates the signing secret when missing. Reads the "
             "password from a hidden prompt, or from standard input with --password-stdin; never from "
             "the command line. A running gateway or backend must be restarted to use it.")

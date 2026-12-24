@@ -1,9 +1,9 @@
 """SQLite-safe restore and archive-member publish plumbing for backups.
 
-Owns the restore side of ``hermes_cli.backup``: the page-copy SQLite restore
+Owns the restore side of ``blackex_cli.backup``: the page-copy SQLite restore
 (``_safe_restore_db`` plus the foreign-holder scan) and the zip-member publish
-helpers used by ``hermes import`` and ``/backup snapshot restore``.  Backup
-*creation* (``run_backup``, full-zip writing) stays in ``hermes_cli.backup``,
+helpers used by ``blackex import`` and ``/backup snapshot restore``.  Backup
+*creation* (``run_backup``, full-zip writing) stays in ``blackex_cli.backup``,
 which composes these helpers.
 """
 
@@ -26,20 +26,20 @@ from typing import Any, Callable, List, Optional, Tuple
 
 # Stale-module bridge: this module binds ``utils.mkstemp_beside`` at import time, so a fresh
 # import in a post-pull updater process (pre-handoff purge keeps root modules cached) dies
-# unless the stale ``utils`` is dropped first. See hermes_cli.stale_modules.
-from hermes_cli.stale_modules import drop_stale_root_modules
+# unless the stale ``utils`` is dropped first. See blackex_cli.stale_modules.
+from blackex_cli.stale_modules import drop_stale_root_modules
 
 drop_stale_root_modules()
 
 from agent.redact_approval_display import sanitize_command_for_display
-from hermes_cli.archive_safe import normalize_archive_parts
-from hermes_cli.home_data_layout import external_lands_on_proxy_token
-from hermes_cli.import_record import protected_destination
-from hermes_constants import get_default_hermes_root, get_hermes_home, profile_name_for_home
+from blackex_cli.archive_safe import normalize_archive_parts
+from blackex_cli.home_data_layout import external_lands_on_proxy_token
+from blackex_cli.import_record import protected_destination
+from blackex_constants import get_default_blackex_root, get_blackex_home, profile_name_for_home
 from persistence.core.admin import AdminUnsupported
 from persistence_assembly import open_store_admin
 from sqlite_support import read_only_db_uri
-from hermes_cli.config_backend import drop_other_access, nixos_manages_config_mode
+from blackex_cli.config_backend import drop_other_access, nixos_manages_config_mode
 from utils import (
     atomic_replace, mkstemp_beside, preserve_file_mode, preserve_file_owner, restore_file_mode,
     restore_file_owner,
@@ -165,8 +165,8 @@ def _restore_auth_json(src: Path, dst: Path) -> bool:
         }
 
     try:
-        from hermes_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
-        from hermes_cli.auth_oauth_grants import (
+        from blackex_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
+        from blackex_cli.auth_oauth_grants import (
             merge_snapshot_auth_preserving_live_single_use_grants,
         )
 
@@ -212,7 +212,7 @@ def _safe_restore_db(src: Path, dst: Path) -> bool:
         return not isinstance(admin, AdminUnsupported) and admin.restore_from(
             src, before_publish=_before_store_publish.get())
     from gateway.runtime_ownership import OwnershipConflict, exclusive_maintenance
-    from hermes_cli.backup import verify_sqlite_integrity
+    from blackex_cli.backup import verify_sqlite_integrity
 
     # backup() copies pages without validating their contents; its fallback
     # copies bytes even when SQLite rejected the source. Neither may touch the
@@ -268,7 +268,7 @@ def _restore_db_pages(src: Path, dst: Path) -> bool:
     Callers go through ``_safe_restore_db``, which validates *src* and holds
     the maintenance reservation around this publication.
     """
-    from hermes_cli.sqlite_safe_read import connect_tracked
+    from blackex_cli.sqlite_safe_read import connect_tracked
 
     dst_conn: Optional[sqlite3.Connection] = None
     try:
@@ -306,7 +306,7 @@ def _restore_db_pages(src: Path, dst: Path) -> bool:
                 logger.debug("Closing %s before the fallback restore failed: %s", dst, close_exc)
         # Fallback: unlink+move (the old approach).  This still works for
         # the common case where no other process holds the DB open.
-        from hermes_cli.sqlite_safe_read import (
+        from blackex_cli.sqlite_safe_read import (
             LiveConnectionError,
             offline_file_access,
         )
@@ -348,8 +348,8 @@ def _restore_db_pages(src: Path, dst: Path) -> bool:
             # lock across the whole swap so no new connection can appear
             # mid-replace.
             with offline_file_access(dst, what="unlink+move restore of"):
-                from hermes_cli.backup import verify_sqlite_integrity
-                from hermes_cli.backup_sqlite import _safe_copy_db
+                from blackex_cli.backup import verify_sqlite_integrity
+                from blackex_cli.backup_sqlite import _safe_copy_db
 
                 tmp = dst.parent / f".{dst.name}.snap_restore"
                 tmp.unlink(missing_ok=True)
@@ -378,7 +378,7 @@ def _restore_db_pages(src: Path, dst: Path) -> bool:
         except LiveConnectionError as exc2:
             logger.error(
                 "Refusing unlink+move restore of %s: %s Close the in-process "
-                "database handles (or restart Hermes) and retry.",
+                "database handles (or restart Blackex) and retry.",
                 dst, exc2,
             )
             return False
@@ -415,7 +415,7 @@ def _restore_snapshot_entry(rel: str, src: Path, dst: Path) -> bool:
             shutil.copy2(src, dst)
             if dst.name == "config.yaml":  # the snapshot copy carries the mode it was taken with
                 drop_other_access(dst)
-            elif dst.name == ".env":  # secrets file: owner-only, as `hermes import` leaves it
+            elif dst.name == ".env":  # secrets file: owner-only, as `blackex import` leaves it
                 os.chmod(dst, 0o600)
         return True
     except (OSError, PermissionError) as exc:
@@ -424,7 +424,7 @@ def _restore_snapshot_entry(rel: str, src: Path, dst: Path) -> bool:
 
 
 def _validate_backup_zip(zf: zipfile.ZipFile) -> tuple[bool, str]:
-    """Check that a zip looks like a Hermes backup.
+    """Check that a zip looks like a Blackex backup.
 
     Returns (ok, reason).
     """
@@ -432,7 +432,7 @@ def _validate_backup_zip(zf: zipfile.ZipFile) -> tuple[bool, str]:
     if not names:
         return False, "zip archive is empty"
 
-    # Look for telltale files that a hermes home would have
+    # Look for telltale files that a blackex home would have
     markers = {"config.yaml", ".env", "state.db"}
     found = set()
     for n in names:
@@ -443,7 +443,7 @@ def _validate_backup_zip(zf: zipfile.ZipFile) -> tuple[bool, str]:
 
     if not found:
         return False, (
-            "zip does not appear to be a Hermes backup "
+            "zip does not appear to be a Blackex backup "
             "(no config.yaml, .env, or state databases found)"
         )
 
@@ -453,7 +453,7 @@ def _validate_backup_zip(zf: zipfile.ZipFile) -> tuple[bool, str]:
 def _detect_prefix(zf: zipfile.ZipFile) -> str:
     """Detect if the zip has a common directory prefix wrapping all entries.
 
-    Some tools zip as `.hermes/config.yaml` instead of `config.yaml`.
+    Some tools zip as `.blackex/config.yaml` instead of `config.yaml`.
     Returns the prefix to strip (empty string if none).
     """
     names = [n for n in zf.namelist() if not n.endswith("/")]
@@ -467,8 +467,8 @@ def _detect_prefix(zf: zipfile.ZipFile) -> str:
     first_parts = {p[0] for p in parts_list if len(p) > 1}
     if len(first_parts) == 1:
         prefix = first_parts.pop()
-        # Only strip if it looks like a hermes dir name
-        if prefix in {".hermes", "hermes"}:
+        # Only strip if it looks like a blackex dir name
+        if prefix in {".blackex", "blackex"}:
             return prefix + "/"
 
     return ""
@@ -495,26 +495,26 @@ def display_text(text: str) -> str:
 
 
 def _profile_reproduces(home: Path) -> bool:
-    """Whether a profile name alone reaches ``home`` from a shell that sets no ``HERMES_HOME``: its
+    """Whether a profile name alone reaches ``home`` from a shell that sets no ``BLACKEX_HOME``: its
     root is the platform default (``home=""`` asks for the root without that variable)."""
-    return get_default_hermes_root(home=home).resolve() == get_default_hermes_root(home="").resolve()
+    return get_default_blackex_root(home=home).resolve() == get_default_blackex_root(home="").resolve()
 
 
 def rerun_lines(args: Any, archive: Path) -> list[str]:
     """How to run this import again: a POSIX command naming the home it restored into by profile
     (``default`` too, so a saved profile choice cannot redirect it), its flags, and the archive by
     absolute path after ``--``. On Windows, for a home a profile name alone does not reach (under a
-    root ``HERMES_HOME`` set), or when an operand would not show as typed, the instruction and the
+    root ``BLACKEX_HOME`` set), or when an operand would not show as typed, the instruction and the
     archive path instead."""
-    from hermes_platform.host.facts import os_family
-    home = get_hermes_home()
+    from blackex_platform.host.facts import os_family
+    home = get_blackex_home()
     profile = profile_name_for_home(home) if _profile_reproduces(home) else None
     flags = [flag for attr, flag in (("keep_host", "--keep-host"), ("messaging_off", "--messaging-off"),
                                      ("routines_paused", "--routines-paused")) if getattr(args, attr, False)]
-    argv = ["hermes", "-p", profile or "", "import", "--force", *flags, "--", str(archive)]
+    argv = ["blackex", "-p", profile or "", "import", "--force", *flags, "--", str(archive)]
     if profile and os_family() != "win32" and all(display_text(arg) == arg for arg in argv):
         return [shlex.join(argv)]
-    return ["the same `hermes import` command again, adding --force; the archive:", display_text(str(archive))]
+    return ["the same `blackex import` command again, adding --force; the archive:", display_text(str(archive))]
 
 
 @dataclass(frozen=True)
@@ -525,7 +525,7 @@ class ExternalRestoreRoots:
 
     home: Path
     roots: frozenset[Path]  # resolved, under ``home``
-    hermes_root: Path  # the Hermes home the import restores into; its installation's proxy tokens are never written
+    blackex_root: Path  # the Blackex home the import restores into; its installation's proxy tokens are never written
     installed: frozenset[str] = frozenset()  # the memory providers installed when the import started
 
     def target(self, rel: str) -> Path:
@@ -536,7 +536,7 @@ class ExternalRestoreRoots:
             lexical = self.home.joinpath(*normalize_archive_parts(rel))
             target = lexical.parent.resolve() / lexical.name
             inside = target.resolve().is_relative_to(self.home)
-            token = inside and external_lands_on_proxy_token(target, self.hermes_root)
+            token = inside and external_lands_on_proxy_token(target, self.blackex_root)
         except OSError as exc:  # a folder that cannot be resolved: reported with its own error
             raise ValueError(str(exc)) from exc
         except (RuntimeError, ValueError) as exc:
@@ -545,7 +545,7 @@ class ExternalRestoreRoots:
             raise ValueError("path traversal blocked")
         if token:
             raise _LocalState("a profile's proxy token is never restored")
-        if protected_destination(target) and target.is_relative_to(self.hermes_root.resolve()):
+        if protected_destination(target) and target.is_relative_to(self.blackex_root.resolve()):
             raise _LocalState("local import state is never restored")
         if not any(target.is_relative_to(root) for root in self.roots):
             raise _Undeclared("no installed memory provider declares this path; "
@@ -683,7 +683,7 @@ def external_restore_roots(has_external: bool) -> ExternalRestoreRoots:
             roots |= _declared_roots(provider.backup_paths(), home) if provider else set()
         except Exception as exc:  # one broken plugin must not block the rest of the restore
             logger.warning("backup_paths() of memory provider %r is not used: %s", name, exc, exc_info=True)
-    return ExternalRestoreRoots(home, frozenset(roots), get_hermes_home(), frozenset(names))
+    return ExternalRestoreRoots(home, frozenset(roots), get_blackex_home(), frozenset(names))
 
 
 def _default_new_file_mode() -> Optional[int]:
@@ -722,7 +722,7 @@ def _extract_member_atomically(
     ``open(target, "wb")`` truncates the user's existing file to zero *before*
     any replacement bytes exist.  A Ctrl-C, an ENOSPC, a corrupt member, or a
     crash between the truncate and the write therefore leaves that file empty
-    with nothing behind it — during ``hermes import``, which is the
+    with nothing behind it — during ``blackex import``, which is the
     disaster-recovery path a user reaches for *because* they already lost
     something.  Staging into the target's own directory and publishing with a
     rename means the target only ever moves from its old contents to the
@@ -741,7 +741,7 @@ def _extract_member_atomically(
     Permission bits *and* ownership are carried across the replace so routing
     through mkstemp does not change the file the caller would otherwise have
     produced.  ``os.replace`` swaps in a temp file owned by the *writing* user,
-    so without the chown a ``sudo hermes import`` would silently re-own every
+    so without the chown a ``sudo blackex import`` would silently re-own every
     restored file to root — on the disaster-recovery path, and on exactly the
     Docker/NAS installs ``utils.restore_file_owner`` documents.  Both concerns
     delegate to the shared ``utils`` helpers rather than being re-derived here.
@@ -819,9 +819,9 @@ def _restored_file_metadata(
     # ``preserve_file_mode`` returns ``stat.S_IMODE``, i.e. all twelve
     # bits, and the content replacing this file comes from the archive.
     # Carrying the elevated bits across would let archive-controlled bytes
-    # take over an existing setuid/setgid file, so ``hermes import`` would
+    # take over an existing setuid/setgid file, so ``blackex import`` would
     # hand whoever produced the zip the identity that file runs as.  Nothing
-    # constrains that to Hermes' own state either: the ``_external/`` branch
+    # constrains that to Blackex' own state either: the ``_external/`` branch
     # of ``run_import`` publishes members under ``$HOME`` (provider paths).  The
     # sticky bit is kept — it is inert on a regular file.
     return owner, mode & ~(stat.S_ISUID | stat.S_ISGID)
@@ -841,7 +841,7 @@ def _count_session_rows(path: Path) -> Optional[tuple[int, int]]:
     """Return ``(sessions, messages)`` stored in the session database *path*.
 
     Read-only and best effort.  ``None`` means "unknown" — a missing file, a
-    database that is not a Hermes session store, or one that cannot be read.
+    database that is not a Blackex session store, or one that cannot be read.
     Callers must never read ``None`` as "zero rows": acting on an unreadable
     database would mask the very loss this count exists to surface.  Same
     contract as :func:`_count_cron_jobs`.
@@ -928,7 +928,7 @@ def _import_db_member_exclusive(
     describes the database that was just unlinked.  Nothing fails, so nothing
     is reported — the sessions simply are not there afterwards (issue #100960).
 
-    ``hermes import`` is the disaster-recovery path, so that failure mode lands
+    ``blackex import`` is the disaster-recovery path, so that failure mode lands
     on users who have already lost something once.  Route the member through
     the same ``_safe_restore_db`` page copy that ``/backup snapshot restore`` has used
     since #65942: the live inode is preserved, every open connection converges
@@ -972,7 +972,7 @@ def _import_db_member_exclusive(
             dst.flush()
             os.fsync(dst.fileno())
         if not _safe_restore_db(Path(tmp_name), target):
-            from hermes_cli.backup import verify_sqlite_integrity
+            from blackex_cli.backup import verify_sqlite_integrity
 
             # Re-check only on failure so the user gets the real cause; the
             # detailed integrity message was already logged by _safe_restore_db.

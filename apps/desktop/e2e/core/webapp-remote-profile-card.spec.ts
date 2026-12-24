@@ -45,7 +45,7 @@ const nonce = Math.random()
   .replace(/[^a-z0-9]/g, 'x')
   .padEnd(4, 'q')
 
-const PYTHON = process.env.HERMES_E2E_PYTHON || 'python3'
+const PYTHON = process.env.BLACKEX_E2E_PYTHON || 'python3'
 
 function freePort(host: string): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -107,9 +107,9 @@ function seedLocalChats(sandbox: CoreSandbox, count: number): void {
 import os, sqlite3
 from pathlib import Path
 from gateway.owner_identity import host_owner_subject
-from hermes_state import SessionDB
+from blackex_state import SessionDB
 
-home = Path(os.environ["HERMES_HOME"])
+home = Path(os.environ["BLACKEX_HOME"])
 count = int(os.environ["SEED_COUNT"])
 owner = host_owner_subject()
 SessionDB(home / "state.db").close()
@@ -141,7 +141,7 @@ finally:
 }
 
 function seedRemoteOnlyProfile(sandbox: CoreSandbox, profileName: string, modelUrl: string, marker: string): void {
-  const profileDir = path.join(sandbox.hermesHome, 'profiles', profileName)
+  const profileDir = path.join(sandbox.blackexHome, 'profiles', profileName)
   fs.mkdirSync(profileDir, { recursive: true })
   writeProviderHome(profileDir, modelUrl)
 
@@ -149,7 +149,7 @@ function seedRemoteOnlyProfile(sandbox: CoreSandbox, profileName: string, modelU
 import os, sqlite3
 from pathlib import Path
 from gateway.owner_identity import host_owner_subject
-from hermes_state import SessionDB
+from blackex_state import SessionDB
 
 profile_dir = Path(os.environ["PROFILE_DIR"])
 marker = os.environ["MARKER"]
@@ -193,7 +193,7 @@ async function startGateway(
 ): Promise<Gateway> {
   const model = await startScriptedProvider()
   const sandbox = createCoreSandbox(label)
-  writeProviderHome(sandbox.hermesHome, model.url)
+  writeProviderHome(sandbox.blackexHome, model.url)
   seed?.(sandbox, model.url)
 
   const port = await freePort('127.0.0.1')
@@ -213,8 +213,8 @@ async function startGateway(
       `dashboard:\n  basic_auth:\n    username: owner\n    password_hash: '${hash}'\n    secret: '${secret}'\n`
   }
 
-  fs.appendFileSync(path.join(sandbox.hermesHome, 'config.yaml'), config)
-  const started = run(sandbox, ['-m', 'hermes_cli.main', 'webapp', '--no-open', '--skip-build'])
+  fs.appendFileSync(path.join(sandbox.blackexHome, 'config.yaml'), config)
+  const started = run(sandbox, ['-m', 'blackex_cli.main', 'webapp', '--no-open', '--skip-build'])
   expect(started.code, started.output).toBe(0)
 
   return { forwarder: host === '127.0.0.1' ? null : await forward(host, port), host, model, origin, sandbox }
@@ -249,7 +249,7 @@ test('remote-only profile card shows unpinned chats at rest while This device is
     })
     gateways.push(mini)
 
-    const miniToken = fs.readFileSync(path.join(mini.sandbox.hermesHome, 'webapp', 'session-token'), 'utf8').trim()
+    const miniToken = fs.readFileSync(path.join(mini.sandbox.blackexHome, 'webapp', 'session-token'), 'utf8').trim()
     expect(miniToken.length).toBeGreaterThan(20)
 
     browser = await launchCoreChromium()
@@ -308,7 +308,7 @@ test('remote-only profile card shows unpinned chats at rest while This device is
     // Switch active conversation back to Hub ("This device") before restoring Mini's archived
     // `agent-a` chat from Settings -> Sessions so we prove the restore PATCH + mutation-snapshot
     // route to Mini's relay even while "This device" is active.
-    const hubAgentGroup = page.getByRole('group', { name: 'Hermes · This device' })
+    const hubAgentGroup = page.getByRole('group', { name: 'Blackex · This device' })
     await hubAgentGroup.getByRole('button', { name: /Hub Local Chat #055/ }).first().click()
     await expect(page.getByText('local reply 055').first()).toBeVisible({ timeout: 60_000 })
 

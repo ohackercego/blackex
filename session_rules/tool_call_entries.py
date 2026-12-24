@@ -1,7 +1,7 @@
 """The ``tool_call`` bridge vocabulary: reserved names, legacy tool aliases, and the envelope parser.
 
 A module of its own, not part of ``session_rules.recovery``: a v1.0.8 gateway or kanban worker still
-running when ``hermes update`` replaces the files keeps its old ``recovery`` in memory, then loads
+running when ``blackex update`` replaces the files keeps its old ``recovery`` in memory, then loads
 ``tools.calls`` from the new files on its next tool call. Names added to ``recovery`` are missing there
 and the ImportError kills the live turn; a module that release never had is read fresh from disk.
 """

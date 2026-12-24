@@ -1,13 +1,13 @@
-"""Host operations for ``hermes gateway migrate --backends --apply/--restore``.
+"""Host operations for ``blackex gateway migrate --backends --apply/--restore``.
 
-The plan (:mod:`hermes_cli.gateway_migrate_backends_plan`) and the engine
-(:mod:`hermes_cli.gateway_migrate_backends_apply`) reach the machine only through :class:`SystemHost`:
+The plan (:mod:`blackex_cli.gateway_migrate_backends_plan`) and the engine
+(:mod:`blackex_cli.gateway_migrate_backends_apply`) reach the machine only through :class:`SystemHost`:
 reads of the old backend (``collect_backends``, ``systemctl show``, ``/proc``, a launchd plist), the
 home's config and ``.env``, the gateway's user service, lingering, the Webapp bundle and
 lightweight health and interactive-provider reads on the old address; and the changes the engine makes (config/``.env`` writes, the gateway service, the
 old backend's supervisor, a detached run). This module owns no decisions.
 
-Process identity comes from Hermes' own detection (``gateway_migrate_backends.collect_backends``,
+Process identity comes from Blackex' own detection (``gateway_migrate_backends.collect_backends``,
 ``gateway.status``, ``dashboard_procs``), never from text matching on ``ps`` output.
 """
 
@@ -29,8 +29,8 @@ import urllib.request
 from pathlib import Path
 from typing import Literal, Optional
 
-from hermes_cli import gateway_migrate_backends_timeouts as _timeouts
-from hermes_cli.profile_env import load_env_file
+from blackex_cli import gateway_migrate_backends_timeouts as _timeouts
+from blackex_cli.profile_env import load_env_file
 
 _ENV_FILE_ENTRY = re.compile(r"(\S+) \(ignore_errors=(yes|no)\)")
 logger = logging.getLogger(__name__)
@@ -39,7 +39,7 @@ _SHOW_PROPS = ("MainPID", "ActiveState", "UnitFileState", "FragmentPath", "ExecS
                "Environment", "EnvironmentFiles", "User")
 _TIMEOUT = 30
 #: The transient unit a ``--detach`` run is (``<prefix><seconds>.service``): what it starts dies with it.
-DETACHED_UNIT_PREFIX = "hermes-backend-migration-"
+DETACHED_UNIT_PREFIX = "blackex-backend-migration-"
 HEALTH_TIMEOUT = 3  # seconds for the by-hand plan's one GET /api/health
 
 
@@ -50,7 +50,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def _systemctl(scope: str, args: list[str], *, timeout: int = _TIMEOUT) -> subprocess.CompletedProcess:
     """``systemctl [--user] <args>`` through the gateway's own wrapper (user bus env included)."""
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     return gw._run_systemctl(args, system=scope != "user", check=False, timeout=timeout,
                              capture_output=True, text=True, encoding="utf-8", errors="replace")
 
@@ -111,22 +111,22 @@ def unit_text_environment(text: str) -> tuple[dict[str, str], Optional[str]]:
 
 
 def _future_gateway_environment(kind: str) -> tuple[dict[str, str], Optional[str]]:
-    """The environment of the gateway service ``hermes gateway install`` would write for this home, and why it
+    """The environment of the gateway service ``blackex gateway install`` would write for this home, and why it
     cannot be told: a systemd user unit gets the user manager's environment, then the ``Environment=`` lines
-    of :func:`hermes_cli.gateway.generate_systemd_unit`; a LaunchAgent the ``EnvironmentVariables`` of
-    :func:`hermes_cli.gateway_launchd.generate_launchd_plist`."""
-    service = "the gateway service `hermes gateway install` would write"
+    of :func:`blackex_cli.gateway.generate_systemd_unit`; a LaunchAgent the ``EnvironmentVariables`` of
+    :func:`blackex_cli.gateway_launchd.generate_launchd_plist`."""
+    service = "the gateway service `blackex gateway install` would write"
     if kind == "launchd":
         import plistlib
         from xml.parsers.expat import ExpatError
 
-        from hermes_cli.gateway_launchd import generate_launchd_plist
+        from blackex_cli.gateway_launchd import generate_launchd_plist
         try:
             env = plistlib.loads(generate_launchd_plist().encode("utf-8")).get("EnvironmentVariables")
         except (OSError, ValueError, RuntimeError, ExpatError) as exc:  # the generator's reads, or a bad plist
             return {}, f"{service} cannot be generated here ({type(exc).__name__})"
         return {str(k): str(v) for k, v in (env or {}).items()}, None
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     manager = _systemctl("user", ["show-environment"])
     if manager.returncode != 0:
         return {}, f"systemctl --user show-environment failed, so the environment of {service} is unknown"
@@ -166,7 +166,7 @@ def _manager_env_tokens(stdout: str | None) -> dict[str, str]:
     """``systemctl show-environment`` decoded the way the identity check reads it, so a ``$'...'``
     value (systemd's quoting for a space or quote) is its real value (#142207). A dump that reader
     refuses keeps the old literal reading: this is a report, not a binding check."""
-    from hermes_cli.gateway_runtime_service_identity import Unverified, manager_environment_pairs
+    from blackex_cli.gateway_runtime_service_identity import Unverified, manager_environment_pairs
     try:
         return manager_environment_pairs(stdout or "")
     except Unverified:
@@ -182,7 +182,7 @@ def _env_tokens(environment: str) -> dict[str, str]:
 
 
 #: Set by the gateway service's own unit (``gateway.generate_systemd_unit``): a legacy unit's values are not carried.
-_GATEWAY_UNIT_ENV = frozenset({"HOME", "USER", "LOGNAME", "PATH", "VIRTUAL_ENV", "HERMES_HOME", "HERMES_SUPERVISED_CHILD"})
+_GATEWAY_UNIT_ENV = frozenset({"HOME", "USER", "LOGNAME", "PATH", "VIRTUAL_ENV", "BLACKEX_HOME", "BLACKEX_SUPERVISED_CHILD"})
 
 
 def _systemd_words(environment: str) -> list[str]:
@@ -206,7 +206,7 @@ def _systemd_words(environment: str) -> list[str]:
     return [*words, word] if word else words
 
 
-_HOME_KEYS = ("HERMES_HOME", "HOME", "HERMES_DATA_DIR_SUFFIX")  # the variables that decide a unit's home
+_HOME_KEYS = ("BLACKEX_HOME", "HOME", "BLACKEX_DATA_DIR_SUFFIX")  # the variables that decide a unit's home
 _HOME_LINE = re.compile(r"^\s*(export\s+)?(" + "|".join(_HOME_KEYS) + r")\s*=(.*)$")
 
 
@@ -240,8 +240,8 @@ def _alive_markers(path, pid: int) -> Optional[int]:
 
 def _unit_file_syntax(path: str) -> Optional[str]:
     """Why *path* cannot be read the way systemd reads it, or None. systemd's EnvironmentFile= rules
-    (systemd.exec(5)) differ from a Hermes ``.env`` for continuation lines, backslashes, quotes and a
-    ``#`` after the value, so a HERMES_HOME written with any of those is not guessed."""
+    (systemd.exec(5)) differ from a Blackex ``.env`` for continuation lines, backslashes, quotes and a
+    ``#`` after the value, so a BLACKEX_HOME written with any of those is not guessed."""
     with contextlib.suppress(OSError, UnicodeDecodeError):
         lines = Path(path).read_text(encoding="utf-8-sig").splitlines()
         if any(line.rstrip().endswith("\\") for line in lines):
@@ -261,7 +261,7 @@ def run_quietly(fn):
     """Call *fn* with everything it prints captured: Python output and its children's (fds 1 and 2).
 
     The captured text is shown only when *fn* fails, before its exception propagates, so a step such
-    as ``hermes gateway install`` cannot fill the migration's output with its own "Next steps"."""
+    as ``blackex gateway install`` cannot fill the migration's output with its own "Next steps"."""
     import io
     import sys
     import tempfile
@@ -293,18 +293,18 @@ def run_quietly(fn):
 
 def profile_args(home) -> list[str]:
     """``["-p", NAME]`` for the profile that owns *home* (``default`` for the root home), [] for a home
-    that is no profile. Every re-launch and printed command carries it: without it a ``hermes`` started
-    with the root home re-reads the sticky ``hermes profile use`` choice and acts on another profile."""
-    from hermes_constants import profile_name_for_home
+    that is no profile. Every re-launch and printed command carries it: without it a ``blackex`` started
+    with the root home re-reads the sticky ``blackex profile use`` choice and acts on another profile."""
+    from blackex_constants import profile_name_for_home
     name = profile_name_for_home(home) if home else None
     return ["-p", name] if name else []
 
 
 def _with_profile(argv: list[str], home: Path) -> list[str]:
-    """*argv* of a ``hermes dashboard``/``serve`` with this home's ``-p NAME`` before the subcommand
-    (unless it names a profile already): replayed without it, a sticky ``hermes profile use`` choice
+    """*argv* of a ``blackex dashboard``/``serve`` with this home's ``-p NAME`` before the subcommand
+    (unless it names a profile already): replayed without it, a sticky ``blackex profile use`` choice
     would start it for another profile."""
-    from hermes_cli._parser import scan_profile_flag
+    from blackex_cli._parser import scan_profile_flag
     extra = profile_args(home)
     if not extra or scan_profile_flag(argv[1:])[0] is not None:
         return argv
@@ -326,7 +326,7 @@ def _staged_copy(path: Path, expect: Optional[str], *, private: bool = False):
     :func:`_publish` renamed it over *path*. A copy a killed run leaves there is behind the folder's guards
     (the Files routes, the agent's file tools, profile export), never loose in the home; the folder is on the
     home's filesystem, so the rename stays one atomic step."""
-    from hermes_cli.gateway_migrate_backends_apply import _backup_folder, write_private_file
+    from blackex_cli.gateway_migrate_backends_apply import _backup_folder, write_private_file
     staged = _backup_folder(path.parent) / f"{path.name.lstrip('.')}.{os.getpid()}.migrate"
     try:
         data: Optional[bytes] = path.read_bytes()
@@ -350,7 +350,7 @@ def _staged_copy(path: Path, expect: Optional[str], *, private: bool = False):
 
 
 #: Windows refuses a rename over a file another process has open without delete sharing (a backend that
-#: `hermes update` just restarted reads config.yaml while it starts): Access is denied for a moment.
+#: `blackex update` just restarted reads config.yaml while it starts): Access is denied for a moment.
 _WINDOWS_REPLACE_TRIES = 10
 
 
@@ -420,7 +420,7 @@ class SystemHost:
     # ------------------------------------------------------------------ discovery
 
     def backends(self):
-        from hermes_cli.gateway_migrate_backends import collect_backends
+        from blackex_cli.gateway_migrate_backends import collect_backends
         items = collect_backends()
         self._mark_respawned_backend(items)
         return items
@@ -433,7 +433,7 @@ class SystemHost:
         Only the process whose pid *and* start time match the manifest's recorded replacement is renamed,
         only when the manifest records this home (a ``profile create --clone-all`` copy names its source),
         and never one the scan found serving another home."""
-        from hermes_cli.gateway_migrate_backends_apply import read_manifest
+        from blackex_cli.gateway_migrate_backends_apply import read_manifest
         try:
             m = read_manifest(self.home) or {}
         except Exception:  # an unreadable manifest is reported by the engine itself
@@ -451,7 +451,7 @@ class SystemHost:
                 item.this_home = True
 
     def os_family(self) -> str:
-        from hermes_platform.host.facts import os_family
+        from blackex_platform.host.facts import os_family
         return os_family()
 
     def username(self) -> str:
@@ -459,7 +459,7 @@ class SystemHost:
         return getpass.getuser()
 
     def same_home(self, path: str) -> bool:
-        from hermes_cli.dashboard_procs import _normalized_home_for_compare
+        from blackex_cli.dashboard_procs import _normalized_home_for_compare
         return _normalized_home_for_compare(path) == _normalized_home_for_compare(str(self.home))
 
     def gateway_owner(self) -> tuple[str, Optional[str]]:
@@ -467,11 +467,11 @@ class SystemHost:
         ``("own", None)`` for the default home, a profile with its own installed service, or a profile
         whose own process hosts the multiplexer; ``("other", description)`` when the live host gateway
         of another home serves it; ``("unknown", None)`` otherwise. Nothing is guessed."""
-        from hermes_constants import profile_name_for_home
+        from blackex_constants import profile_name_for_home
         name = profile_name_for_home(self.home)
         if name in (None, "default"):
             return "own", None
-        from hermes_cli import gateway as gw
+        from blackex_cli import gateway as gw
         try:
             if gw._is_service_installed():
                 return "own", None
@@ -484,16 +484,16 @@ class SystemHost:
             import logging
             logging.getLogger(__name__).debug("gateway ownership could not be read", exc_info=True)
             return "unknown", None
-        from hermes_cli.profiles import profile_is_standalone
+        from blackex_cli.profiles import profile_is_standalone
         return ("own", None) if profile_is_standalone(self.home) else ("unknown", None)
 
     def default_home(self, env: Optional[dict] = None) -> Optional[bool]:
         """Whether this home is the default home of a process with *env* running as the caller: the
-        platform default (``hermes_constants._platform_default_hermes_home``) of *env*'s own ``HOME`` and
-        ``HERMES_DATA_DIR_SUFFIX``, its ``HOME`` defaulting to the account's passwd home, never this
-        shell's HOME or HERMES_HOME root (a unit started by systemd does not inherit them). None when
+        platform default (``blackex_constants._platform_default_blackex_home``) of *env*'s own ``HOME`` and
+        ``BLACKEX_DATA_DIR_SUFFIX``, its ``HOME`` defaulting to the account's passwd home, never this
+        shell's HOME or BLACKEX_HOME root (a unit started by systemd does not inherit them). None when
         *env*'s ``HOME`` is not a plain absolute path, so the default cannot be told."""
-        from hermes_constants import _get_platform_default_hermes_home, _platform_default_hermes_home
+        from blackex_constants import _get_platform_default_blackex_home, _platform_default_blackex_home
         env = env or {}
         account = None
         with contextlib.suppress(ImportError, KeyError):
@@ -503,9 +503,9 @@ class SystemHost:
         if home is not None and (not home.startswith("/") or any(c in home for c in "$~")):
             return None
         if home is None and account is None:
-            return self.same_home(str(_get_platform_default_hermes_home()))
+            return self.same_home(str(_get_platform_default_blackex_home()))
         user_home = Path(home) if home else account
-        return self.same_home(str(_platform_default_hermes_home(env, lambda: user_home)))
+        return self.same_home(str(_platform_default_blackex_home(env, lambda: user_home)))
 
     def unit_props(self, unit: str, scope: str) -> dict[str, str]:
         res = _systemctl(scope, ["show", unit, "--no-pager", *(f"--property={p}" for p in _SHOW_PROPS)])
@@ -537,7 +537,7 @@ class SystemHost:
                 files += [(path, flag == "yes") for path, flag in _ENV_FILE_ENTRY.findall(value)]
         for path, optional in files:
             if any(c in path for c in "*?["):  # systemd expands it; which files it matches is not read here
-                return env, f"its EnvironmentFile={path} is a pattern, so the files that set its HERMES_HOME are unknown"
+                return env, f"its EnvironmentFile={path} is a pattern, so the files that set its BLACKEX_HOME are unknown"
             try:
                 Path(path).read_bytes()
             except FileNotFoundError:
@@ -549,7 +549,7 @@ class SystemHost:
             if unreadable := _unit_file_syntax(path):
                 return env, f"its EnvironmentFile={path} {unreadable}"
             env.update(_dotenv_file(path))
-        from hermes_cli.gateway_runtime_service_identity import apply_unset_environment
+        from blackex_cli.gateway_runtime_service_identity import apply_unset_environment
         try:
             return apply_unset_environment(env, " ".join(unset)), None
         except ValueError:
@@ -560,12 +560,12 @@ class SystemHost:
         return self.unit_environment(unit, scope)[0]
 
     def process_env(self, pid: int) -> Optional[dict[str, str]]:
-        from hermes_cli.dashboard_procs import _pid_environ
+        from blackex_cli.dashboard_procs import _pid_environ
         return _pid_environ(pid)
 
     def process_cwd(self, pid: int) -> Optional[str]:
         """The working directory of *pid* (``/proc`` on Linux, psutil elsewhere: macOS, Windows), else None.
-        A hand-started ``python -m hermes_cli.main`` only finds its package from there."""
+        A hand-started ``python -m blackex_cli.main`` only finds its package from there."""
         with contextlib.suppress(OSError):
             return os.readlink(f"/proc/{pid}/cwd")
         import psutil
@@ -616,13 +616,13 @@ class SystemHost:
 
     def _turn_activity(self, pid: int) -> tuple[Optional[int], list[str]]:
         from tui_gateway import turn_marker
-        from hermes_cli.profiles import profiles_to_serve
-        from hermes_constants import hermes_home_key
+        from blackex_cli.profiles import profiles_to_serve
+        from blackex_constants import blackex_home_key
         try:
             profiles = profiles_to_serve(True, include_standalone=True, include_parked=True)
         except OSError:
             return None, []
-        homes = {hermes_home_key(self.home), *(hermes_home_key(h) for _, h in profiles)}
+        homes = {blackex_home_key(self.home), *(blackex_home_key(h) for _, h in profiles)}
         count, unknown = 0, []
         for h in homes:
             path = turn_marker._marker_path(h)
@@ -636,7 +636,7 @@ class SystemHost:
     # ------------------------------------------------------------------ config / env
 
     def read_config(self) -> dict:
-        from hermes_cli.config import read_user_config_raw
+        from blackex_cli.config import read_user_config_raw
         return read_user_config_raw(self.home / "config.yaml") or {}
 
     def config_problem(self) -> Optional[str]:
@@ -655,7 +655,7 @@ class SystemHost:
 
     def managed_env(self) -> dict[str, str]:
         """The administrator-managed ``.env`` the backend applies last (read only)."""
-        from hermes_cli import managed_scope
+        from blackex_cli import managed_scope
         return dict(managed_scope.load_managed_env() or {})
 
     def dotenv(self) -> dict[str, str]:
@@ -667,7 +667,7 @@ class SystemHost:
         ``load_config``'s merge without its writes (it creates the home layout and backs up config.yaml
         on a cache miss)."""
         import copy
-        from hermes_cli.config import (
+        from blackex_cli.config import (
             DEFAULT_CONFIG, _canonicalize_config, _deep_merge, _expand_env_vars, _merge_managed_overlay,
         )
         merged = _deep_merge(copy.deepcopy(DEFAULT_CONFIG), self.read_config() if user is None else user)
@@ -678,7 +678,7 @@ class SystemHost:
         overlay applied after them, as the gateway applies it."""
         import copy
         from gateway.webapp_listener import webapp_settings
-        from hermes_cli.config import _set_nested
+        from blackex_cli.config import _set_nested
         user = copy.deepcopy(self.read_config())
         for key, value in values.items():
             _set_nested(user, key, value)
@@ -689,8 +689,8 @@ class SystemHost:
         no file): the file is copied to a private file beside it and compared with it first, the change is
         made on that copy, and the copy is renamed over ``config.yaml``: an edit made since the backup is
         never folded in (``FileChangedSinceBackup``)."""
-        from hermes_cli.config import _set_nested, _write_user_config, require_readable_config_before_write
-        from hermes_cli.config_backend import drop_other_access
+        from blackex_cli.config import _set_nested, _write_user_config, require_readable_config_before_write
+        from blackex_cli.config_backend import drop_other_access
         path = self.home / "config.yaml"
         with _staged_copy(path, expect) as staged:
             cfg = require_readable_config_before_write(staged)
@@ -704,7 +704,7 @@ class SystemHost:
         """Write sign-in keys into ``.env``, which is private (0600) before the first secret byte lands;
         returns the exact bytes published. With *expect* it works on a private copy checked against the
         backup first, as :meth:`set_config` does."""
-        from hermes_cli.config import _env_write_lock, require_env_writable, save_env_value
+        from blackex_cli.config import _env_write_lock, require_env_writable, save_env_value
         for key in values:
             require_env_writable(key, "set")
         env = self.home / ".env"
@@ -715,7 +715,7 @@ class SystemHost:
                 save_env_value(key, value)
             os.chmod(env, 0o600)
             return None
-        with _env_write_lock(env), _staged_copy(env, expect, private=True) as staged:  # Hermes' .env writers wait
+        with _env_write_lock(env), _staged_copy(env, expect, private=True) as staged:  # Blackex' .env writers wait
             for key, value in values.items():
                 save_env_value(key, value, env_path=staged)  # it keeps the copy's 0600
             os.chmod(staged, 0o600)  # a .env that did not exist: the writer's new file
@@ -745,8 +745,8 @@ class SystemHost:
     # ------------------------------------------------------------------ webapp bundle
 
     def webapp_dist(self) -> Path:
-        from hermes_cli.config import get_project_root
-        from hermes_cli.webapp import webapp_dist_dir
+        from blackex_cli.config import get_project_root
+        from blackex_cli.webapp import webapp_dist_dir
         return webapp_dist_dir(get_project_root())
 
     def bundle_missing(self) -> Optional[str]:
@@ -757,7 +757,7 @@ class SystemHost:
         """None when ``GET /`` on *host:port* serves this install's Webapp bundle; else why not.
 
         Without sign-in ``/`` must be the bundle's own index.html (it references the build's entry
-        asset), never the "Hermes is unavailable" page. Behind sign-in ``/`` redirects to ``/login``,
+        asset), never the "Blackex is unavailable" page. Behind sign-in ``/`` redirects to ``/login``,
         so the bundle is proven through its entry asset, which the gate serves publicly: it must come
         back byte for byte as built."""
         import hashlib
@@ -781,7 +781,7 @@ class SystemHost:
             finally:
                 conn.close()
 
-        from hermes_cli.url_utils import format_url_host
+        from blackex_cli.url_utils import format_url_host
         where = f"http://{format_url_host(host)}:{port}"
         try:
             code, headers, body = get("/")
@@ -798,14 +798,14 @@ class SystemHost:
         return None
 
     def build_bundle(self) -> None:
-        from hermes_cli.config import get_project_root
-        from hermes_cli.webapp import prepare_webapp_renderer
+        from blackex_cli.config import get_project_root
+        from blackex_cli.webapp import prepare_webapp_renderer
         prepare_webapp_renderer(get_project_root(), explicit=True)
 
     # ------------------------------------------------------------------ gateway service
 
     def gateway_kind(self) -> Optional[str]:
-        from hermes_cli import gateway as gw
+        from blackex_cli import gateway as gw
         if self.os_family() == "win32":
             return "windows"  # a Scheduled Task or Startup-folder login item (gateway_migrate_backends_windows)
         if gw._running_under_s6():
@@ -819,8 +819,8 @@ class SystemHost:
         in memory), and why it cannot be told (None when it can): a systemd user service gets the user
         manager's environment, then its unit's ``Environment=`` and ``EnvironmentFile=``; a LaunchAgent its
         plist's ``EnvironmentVariables``. One not installed yet (a first move installs it) gets what
-        ``hermes gateway install`` would write: :func:`_future_gateway_environment`."""
-        from hermes_cli import gateway as gw
+        ``blackex gateway install`` would write: :func:`_future_gateway_environment`."""
+        from blackex_cli import gateway as gw
         kind = self.gateway_kind()
         if kind == "systemd":
             if not gw.get_systemd_unit_path(system=False).exists():
@@ -835,10 +835,10 @@ class SystemHost:
 
     def gateway_state(self) -> dict:
         from gateway.status import live_gateway_pid_for_home
-        from hermes_cli import gateway as gw
+        from blackex_cli import gateway as gw
         kind = self.gateway_kind()
         if kind == "windows":
-            from hermes_cli.gateway_migrate_backends_windows import gateway_state
+            from blackex_cli.gateway_migrate_backends_windows import gateway_state
             return gateway_state(self.home)
         state = {"kind": kind, "installed": False, "enabled": False, "active": False, "running_pid": None,
                  "unit": None}
@@ -859,36 +859,36 @@ class SystemHost:
         return state
 
     def foreign_gateway_home(self) -> Optional[str]:
-        """The HERMES_HOME pinned by the gateway's unit or LaunchAgent when it belongs to ANOTHER home (two
-        homes can share ``hermes-gateway-NAME``: ``~/.hermes/profiles/NAME`` and ``/srv/x/profiles/NAME``),
+        """The BLACKEX_HOME pinned by the gateway's unit or LaunchAgent when it belongs to ANOTHER home (two
+        homes can share ``blackex-gateway-NAME``: ``~/.blackex/profiles/NAME`` and ``/srv/x/profiles/NAME``),
         else None. Driving it would restart, stop or remove that home's gateway."""
-        from hermes_cli import gateway as gw
-        from hermes_cli import gateway_service_owner as owner
+        from blackex_cli import gateway as gw
+        from blackex_cli import gateway_service_owner as owner
         kind = self.gateway_kind()
         if kind == "systemd":
             return owner.foreign_systemd_unit_home(False)
         if kind == "launchd":
             pinned = owner.pinned_home(gw.get_launchd_plist_path()) if gw.get_launchd_plist_path().exists() else None
-            if pinned and owner._resolve(pinned) != owner._resolve(gw.get_hermes_home()):
+            if pinned and owner._resolve(pinned) != owner._resolve(gw.get_blackex_home()):
                 return pinned
         return None
 
     def legacy_gateway_units(self) -> bool:
-        """Whether a legacy ``hermes.service`` exists: ``hermes gateway install`` would stop, disable and
+        """Whether a legacy ``blackex.service`` exists: ``blackex gateway install`` would stop, disable and
         delete it, which no rollback or --restore could bring back."""
-        from hermes_cli import gateway as gw
-        return self.gateway_kind() == "systemd" and gw.has_legacy_hermes_units()
+        from blackex_cli import gateway as gw
+        return self.gateway_kind() == "systemd" and gw.has_legacy_blackex_units()
 
     # ------------------------------------------------------------------ what the move takes over
 
     def legacy_unit_records(self) -> list[dict]:
-        """The pre-rename ``hermes.service`` gateway units (``gateway._find_legacy_hermes_units``) with their state:
+        """The pre-rename ``blackex.service`` gateway units (``gateway._find_legacy_blackex_units``) with their state:
         ``unit``, ``path``, ``system``, ``enabled`` (``systemctl is-enabled``), ``active``, ``main_pid``."""
-        from hermes_cli import gateway as gw
+        from blackex_cli import gateway as gw
         if self.gateway_kind() != "systemd":
             return []
         found = []
-        for name, path, system in gw._find_legacy_hermes_units():
+        for name, path, system in gw._find_legacy_blackex_units():
             props = self.unit_props(name, "system" if system else "user")
             found.append({"unit": name, "path": str(path), "system": system,
                           "enabled": props.get("UnitFileState") or "", "active": props.get("ActiveState") == "active",
@@ -917,16 +917,16 @@ class SystemHost:
         return lines + [f"EnvironmentFile={'-' if optional else ''}{path.replace('%', '%%')}" for path, optional in files]
 
     def gateway_env_dropin_path(self, name: str) -> str:
-        from hermes_cli import gateway as gw
+        from blackex_cli import gateway as gw
         return str(self.user_unit_dir() / f"{gw.get_service_name()}.service.d" / name)
 
     def remove_legacy_units(self) -> None:
-        """Stop, disable and delete this user's legacy units (``gateway.remove_legacy_hermes_units``)."""
-        from hermes_cli import gateway as gw
+        """Stop, disable and delete this user's legacy units (``gateway.remove_legacy_blackex_units``)."""
+        from blackex_cli import gateway as gw
         units = [u["unit"] for u in self.legacy_unit_records() if not u["system"]]
 
         def remove() -> None:  # raises inside run_quietly, so systemctl's own reason is shown with it
-            gw.remove_legacy_hermes_units(interactive=False)
+            gw.remove_legacy_blackex_units(interactive=False)
             if left := [u["unit"] for u in self.legacy_unit_records() if not u["system"]]:
                 raise RuntimeError(f"could not remove {', '.join(left)}")
         run_quietly(remove)
@@ -934,9 +934,9 @@ class SystemHost:
             _systemctl("user", ["reset-failed", unit])
 
     def write_gateway_env_dropin(self, path: str, lines: list[str]) -> None:
-        from hermes_cli.gateway_migrate_backends_apply import write_private_file
+        from blackex_cli.gateway_migrate_backends_apply import write_private_file
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        header = "# Written by `hermes gateway migrate --backends`: the environment of the legacy unit it replaced.\n"
+        header = "# Written by `blackex gateway migrate --backends`: the environment of the legacy unit it replaced.\n"
         write_private_file(Path(path), (header + "[Service]\n" + "\n".join(lines) + "\n").encode("utf-8"))
         self.daemon_reload("user")
 
@@ -970,8 +970,8 @@ class SystemHost:
         with contextlib.suppress(psutil.Error, OSError):
             process = psutil.Process(pid)
             argv, parent = process.cmdline(), process.ppid()
-        from hermes_cli.main_dashboard import _systemd_owner_for_pid
-        from hermes_cli.update_cmd_posix_pause import _pid_cgroup
+        from blackex_cli.main_dashboard import _systemd_owner_for_pid
+        from blackex_cli.update_cmd_posix_pause import _pid_cgroup
         chats, kinds = self._stray_work(pid)
         owner = _systemd_owner_for_pid(pid)
         units = [part for part in (_pid_cgroup(pid) or "").split("/") if part.endswith(".service")]
@@ -986,7 +986,7 @@ class SystemHost:
         nothing answers or the answer is another process's (the socket's ``identify``, else the record's pid)."""
         from gateway.control_socket import identify_gateway
         from gateway.status import read_runtime_status
-        from hermes_cli.gateway_lifecycle_guards import live_work
+        from blackex_cli.gateway_lifecycle_guards import live_work
         owner = identify_gateway(self.home) or read_runtime_status(self.home / "gateway_state.json") or {}
         work = live_work(self.home) if owner.get("pid") == pid else None
         if work is None:
@@ -1000,8 +1000,8 @@ class SystemHost:
         (``gateway.stop_profile_gateway`` of that pid only: a planned stop, SIGTERM) and wait until it is gone. Returns the pid
         stopped, None when none runs now. Raises, stopping nothing, when another process is this home's gateway
         now or a systemd system unit runs *checked*: the move never checked or may never stop either."""
-        from hermes_cli import gateway as gw
-        from hermes_cli.main_dashboard import _systemd_owner_for_pid
+        from blackex_cli import gateway as gw
+        from blackex_cli.main_dashboard import _systemd_owner_for_pid
         state = self.gateway_state()
         pid = state["running_pid"]
         if not pid:
@@ -1023,19 +1023,19 @@ class SystemHost:
 
     def _refuse_foreign_gateway(self, action: str) -> None:
         """Raise instead of driving another home's same-named gateway unit or LaunchAgent."""
-        from hermes_cli import gateway_service_owner as owner
+        from blackex_cli import gateway_service_owner as owner
         try:
             if self.gateway_kind() == "launchd":
                 run_quietly(lambda: owner.refuse_foreign_launchd_plist(action))
             else:
                 run_quietly(lambda: owner.refuse_foreign_systemd_unit(action, False))
         except SystemExit:
-            raise RuntimeError(f"refusing to {action} the gateway service: it belongs to another Hermes home "
+            raise RuntimeError(f"refusing to {action} the gateway service: it belongs to another Blackex home "
                                f"({self.foreign_gateway_home()})") from None
 
     def gateway_preflight(self) -> Optional[str]:
         """Why the gateway's user service cannot be driven from here, else None."""
-        from hermes_cli import gateway as gw
+        from blackex_cli import gateway as gw
         if self.gateway_kind() != "systemd":
             return None
         try:
@@ -1045,10 +1045,10 @@ class SystemHost:
         return None
 
     def install_gateway(self) -> None:
-        """``hermes gateway install`` for the user (unit + enable + lingering), non-interactive."""
-        from hermes_cli import gateway as gw
+        """``blackex gateway install`` for the user (unit + enable + lingering), non-interactive."""
+        from blackex_cli import gateway as gw
         if self.gateway_kind() == "windows":
-            from hermes_cli.gateway_migrate_backends_windows import install_gateway
+            from blackex_cli.gateway_migrate_backends_windows import install_gateway
             run_quietly(install_gateway)
             return
         if self.gateway_kind() == "launchd":
@@ -1061,15 +1061,15 @@ class SystemHost:
             try:
                 gw.systemd_install(system=False, non_interactive=True)
             except SystemExit as exc:
-                raise RuntimeError(f"hermes gateway install refused (exit {exc.code})") from None
+                raise RuntimeError(f"blackex gateway install refused (exit {exc.code})") from None
         run_quietly(install)  # its own "Next steps" would contradict the migration's; shown on failure
         self._require(_systemctl("user", ["enable", gw.get_service_name()]), "enable the gateway service")
 
     def gateway_verb(self, verb: str) -> None:
         """``start`` / ``restart`` / ``stop`` / ``enable`` / ``disable`` on the gateway's user service."""
-        from hermes_cli import gateway as gw
+        from blackex_cli import gateway as gw
         if self.gateway_kind() == "windows":
-            from hermes_cli.gateway_migrate_backends_windows import gateway_verb
+            from blackex_cli.gateway_migrate_backends_windows import gateway_verb
             run_quietly(lambda: gateway_verb(verb))
             return
         self._refuse_foreign_gateway(verb)
@@ -1084,14 +1084,14 @@ class SystemHost:
         self._require(_systemctl("user", [verb, gw.get_service_name()], timeout=timeout), f"{verb} the gateway service")
 
     def uninstall_gateway(self) -> None:
-        from hermes_cli import gateway as gw
+        from blackex_cli import gateway as gw
         if self.gateway_kind() == "windows":
-            from hermes_cli.gateway_migrate_backends_apply import read_manifest
-            from hermes_cli.gateway_migrate_backends_windows import uninstall_gateway
+            from blackex_cli.gateway_migrate_backends_apply import read_manifest
+            from blackex_cli.gateway_migrate_backends_windows import uninstall_gateway
             before = ((read_manifest(self.home) or {}).get("gateway") or {}).get("launcher_files")
             if not isinstance(before, list):
                 raise RuntimeError("the migration record does not list the gateway's login item files from before "
-                                   "it, so none was removed; remove them with hermes gateway uninstall")
+                                   "it, so none was removed; remove them with blackex gateway uninstall")
             uninstall_gateway(before)
             return
         self._refuse_foreign_gateway("uninstall")
@@ -1123,8 +1123,8 @@ class SystemHost:
 
     def live_manual_backend(self, port: int) -> Optional[dict]:
         """``{"pid", "start_time"}`` of a hand-started old backend of this home that listens on *port*
-        now (found by Hermes' own backend scan and the listener's pid), else None."""
-        from hermes_cli.gateway_migrate_backends_plan import backend_address
+        now (found by Blackex' own backend scan and the listener's pid), else None."""
+        from blackex_cli.gateway_migrate_backends_plan import backend_address
         for item in self.backends():
             address = backend_address(list(item.argv))  # None: not a backend command line
             if (item.running and item.pid and item.supervisor in ("manual", "detached") and item.this_home
@@ -1139,7 +1139,7 @@ class SystemHost:
         return None
 
     def linger(self) -> Optional[bool]:
-        from hermes_cli import gateway as gw
+        from blackex_cli import gateway as gw
         return gw.get_systemd_linger_status()[0]
 
     def set_linger(self, enabled: bool) -> None:
@@ -1156,41 +1156,41 @@ class SystemHost:
     WINDOWS_KINDS = frozenset({"scheduled-task", "startup-folder"})
 
     def windows_caller(self) -> dict:
-        from hermes_cli.gateway_migrate_backends_windows import caller_facts
+        from blackex_cli.gateway_migrate_backends_windows import caller_facts
         return caller_facts()
 
     def windows_process(self, pid: int) -> dict:
-        from hermes_cli.gateway_migrate_backends_windows import process_facts
+        from blackex_cli.gateway_migrate_backends_windows import process_facts
         return process_facts(pid)
 
     def windows_hidden_backend(self) -> Optional[str]:
         """Why a listener this user cannot identify keeps the plan from saying "nothing to migrate", else
-        None: a process inside the Hermes install whose command line is unreadable (elevated or another
+        None: a process inside the Blackex install whose command line is unreadable (elevated or another
         session). Only where the no-wmic scan runs; with wmic the report stays main's."""
-        from hermes_cli import gateway_migrate_backends_windows as w
+        from blackex_cli import gateway_migrate_backends_windows as w
         if not w.wmic_missing():
             return None
         import sys
-        from hermes_constants import get_default_hermes_root
-        own = [str(get_default_hermes_root())]  # under it: Hermes; only the shared Python's folder: unidentified
+        from blackex_constants import get_default_blackex_root
+        own = [str(get_default_blackex_root())]  # under it: Blackex; only the shared Python's folder: unidentified
         return w.hidden_listener_blocker(w.hidden_listeners([*own, str(Path(sys.executable).resolve().parent)], own))
 
     def windows_store_autostart(self) -> Optional[str]:
-        from hermes_cli.gateway_migrate_backends_windows import store_autostart_blocker
+        from blackex_cli.gateway_migrate_backends_windows import store_autostart_blocker
         return store_autostart_blocker(Path(self.home))
 
     def windows_task_writable(self, name: str) -> Optional[bool]:
-        from hermes_cli.gateway_migrate_backends_windows import task_writable
+        from blackex_cli.gateway_migrate_backends_windows import task_writable
         return task_writable(name)
 
     def windows_task_state(self, name: str) -> Optional[str]:
-        from hermes_cli.gateway_migrate_backends_windows import task_state
+        from blackex_cli.gateway_migrate_backends_windows import task_state
         return task_state(name)
 
     def old_stop(self, rec: dict) -> None:
         sup = rec["supervisor"]
         if sup in self.WINDOWS_KINDS or (sup == "manual" and self.os_family() == "win32"):
-            from hermes_cli.gateway_migrate_backends_windows import stop_backend
+            from blackex_cli.gateway_migrate_backends_windows import stop_backend
             stop_backend(self, rec)
             return
         if sup == "systemd":
@@ -1210,7 +1210,7 @@ class SystemHost:
     # is also renamed to *.disabled; restore and rollback undo both.
 
     def launchd_loaded(self, rec: dict) -> bool:
-        from hermes_cli.gateway import _launchd_print_service_pid
+        from blackex_cli.gateway import _launchd_print_service_pid
         return _launchd_print_service_pid(rec["scope"], rec["unit"])[0]
 
     def _stop_manual(self, rec: dict) -> None:
@@ -1264,7 +1264,7 @@ class SystemHost:
 
     def old_disable(self, rec: dict) -> None:
         if rec["supervisor"] in self.WINDOWS_KINDS:
-            from hermes_cli.gateway_migrate_backends_windows import disable_backend
+            from blackex_cli.gateway_migrate_backends_windows import disable_backend
             disable_backend(self, rec)
         elif rec["supervisor"] == "systemd":
             extra = self._enable_args(rec.get("unit_file_state"))
@@ -1278,7 +1278,7 @@ class SystemHost:
 
     def old_enable(self, rec: dict) -> None:
         if rec["supervisor"] in self.WINDOWS_KINDS:
-            from hermes_cli.gateway_migrate_backends_windows import enable_backend
+            from blackex_cli.gateway_migrate_backends_windows import enable_backend
             enable_backend(self, rec)
         elif rec["supervisor"] == "systemd":
             want = rec.get("unit_file_state")
@@ -1301,7 +1301,7 @@ class SystemHost:
         from its recorded raw command line *argv* (``rec["argv"]`` is the redacted one, for display)."""
         sup = rec["supervisor"]
         if sup in self.WINDOWS_KINDS:
-            from hermes_cli.gateway_migrate_backends_windows import start_backend
+            from blackex_cli.gateway_migrate_backends_windows import start_backend
             return start_backend(self, rec, launcher_env, argv)
         if sup == "systemd":
             self._require(_systemctl(rec["scope"], ["start", rec["unit"]], timeout=90), f"start {rec['unit']}")
@@ -1320,7 +1320,7 @@ class SystemHost:
         return self._respawn_manual(rec, launcher_env, argv)
 
     def _respawn_manual(self, rec: dict, launcher_env: Optional[dict], argv: Optional[list[str]]) -> int:
-        from hermes_cli.main_dashboard import _respawnable_command_for_current_install
+        from blackex_cli.main_dashboard import _respawnable_command_for_current_install
         if not argv:
             raise RuntimeError("the old backend's command line was not recorded; start it again by hand")
         command = _respawnable_command_for_current_install(_with_profile(list(argv), self.home))
@@ -1329,7 +1329,7 @@ class SystemHost:
         env = dict(launcher_env)
         log = self.home / "logs" / "backend-migration-respawn.log"
         log.parent.mkdir(parents=True, exist_ok=True)
-        from hermes_cli._subprocess_compat import popen_detached
+        from blackex_cli._subprocess_compat import popen_detached
         with open(log, "ab") as fh:
             # Restores a hand-started backend the migration stopped: a new session on POSIX, and on Windows
             # out of this run's console and job (a scheduled or Desktop parent would take it down with it).
@@ -1341,14 +1341,14 @@ class SystemHost:
     # The old unit stays installed (disabled) after a migration. Started again by hand, the old command
     # sees the gateway on its port and exits 78 (configuration error); this drop-in makes systemd stop
     # there instead of looping under Restart=always.
-    DROPIN_NAME = "hermes-migrated.conf"
-    DROPIN_TEXT = ("# Written by `hermes gateway migrate --backends`: the gateway serves this backend's address now.\n"
+    DROPIN_NAME = "blackex-migrated.conf"
+    DROPIN_TEXT = ("# Written by `blackex gateway migrate --backends`: the gateway serves this backend's address now.\n"
                    "# Started by hand, the old command exits 78 (configuration error) and is not restarted.\n"
-                   "# `hermes gateway migrate --backends --restore` removes this file.\n"
+                   "# `blackex gateway migrate --backends --restore` removes this file.\n"
                    "[Service]\nRestartPreventExitStatus=78\n")
 
     def user_unit_dir(self) -> Path:
-        from hermes_cli.gateway import user_systemd_unit_dir
+        from blackex_cli.gateway import user_systemd_unit_dir
         return user_systemd_unit_dir()
 
     def old_unit_dropin_path(self, rec: dict) -> Optional[str]:
@@ -1376,26 +1376,26 @@ class SystemHost:
         self._require(_systemctl(scope, ["daemon-reload"]), "reload the systemd unit files")
 
     def spawn_detached(self, flags: list[str], log: Path) -> dict:
-        """Run ``hermes <flags>`` outside this process's session and systemd cgroup; returns at once.
+        """Run ``blackex <flags>`` outside this process's session and systemd cgroup; returns at once.
 
         Under a systemd user manager it becomes its own transient unit, so stopping the old backend's
         unit (which may be the caller, e.g. the dashboard's button) cannot take it down; elsewhere it is
         a new session. Output is appended to *log*. Returns ``{"unit": name}`` or ``{"pid": n}``."""
-        from hermes_cli._launchers import runtime_command
-        from hermes_cli.config import get_project_root
+        from blackex_cli._launchers import runtime_command
+        from blackex_cli.config import get_project_root
         argv = runtime_command(get_project_root(), flags, home=self.home)
         log.parent.mkdir(parents=True, exist_ok=True)
-        from hermes_platform.resolver import locate_command
+        from blackex_platform.resolver import locate_command
         from terminal_backends.local import build_subprocess_env
         # The caller's env unscrubbed (the run reads the same credentials), pinned to this home.
         env = build_subprocess_env(scrub_secrets=False, inherit_profile_home=False,
-                                   extra={"HERMES_HOME": str(self.home)})
+                                   extra={"BLACKEX_HOME": str(self.home)})
         unit = f"{DETACHED_UNIT_PREFIX}{int(time.time())}"
         systemd_run = locate_command("systemd-run").command  # a tuple: () when missing, else (path,)
         if systemd_run and self.gateway_kind() == "systemd":
             cmd = [*systemd_run, "--user", "--collect", f"--unit={unit}", "--quiet",
                    f"--property=StandardOutput=append:{log}", f"--property=StandardError=append:{log}",
-                   *(f"--setenv={k}={env[k]}" for k in ("HERMES_HOME", "PATH") if k in env),
+                   *(f"--setenv={k}={env[k]}" for k in ("BLACKEX_HOME", "PATH") if k in env),
                    *argv]
             res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                                  timeout=30, check=False)
@@ -1406,7 +1406,7 @@ class SystemHost:
             # gateway's on restore) would end the run half-way. Refuse instead of starting it there.
             raise RuntimeError(f"cannot start the run outside {inside} (systemd-run is unavailable or failed); "
                                "run the command from a terminal instead")
-        from hermes_cli._subprocess_compat import popen_detached
+        from blackex_cli._subprocess_compat import popen_detached
         with open(log, "ab") as fh:
             # The migration must outlive the caller it may stop: a new session on POSIX; on Windows out of
             # the caller's console and job (the old dashboard's Move button is the process it stops).
@@ -1418,14 +1418,14 @@ class SystemHost:
     def own_unit(self) -> Optional[str]:
         """The systemd service whose cgroup this process is in (not the user manager itself), or None:
         read from ``/proc/self/cgroup``, never inferred from how the process was started."""
-        from hermes_cli.update_cmd_posix_pause import _pid_cgroup
+        from blackex_cli.update_cmd_posix_pause import _pid_cgroup
         units = [part for part in (_pid_cgroup() or "").split("/")
                  if part.endswith(".service") and not part.startswith("user@")]
         return units[-1] if units else None
 
     def old_unit_active(self, rec: dict) -> Optional[bool]:
         if rec["supervisor"] == "launchd":
-            from hermes_cli.gateway import _launchd_print_service_pid
+            from blackex_cli.gateway import _launchd_print_service_pid
             loaded, pid = _launchd_print_service_pid(rec["scope"], rec["unit"])
             return loaded and pid is not None
         if rec["supervisor"] != "systemd":
@@ -1436,8 +1436,8 @@ class SystemHost:
 
     def health_status(self, host: str, port: int) -> Optional[dict]:
         """One GET /api/health with one bounded timeout and no redirect followed: ``{"health": "missing"}``
-        on 401, 403 or 404 (a Hermes older than v2026.7.30), the JSON object on 200, else None."""
-        from hermes_cli.url_utils import format_url_host
+        on 401, 403 or 404 (a Blackex older than v2026.7.30), the JSON object on 200, else None."""
+        from blackex_cli.url_utils import format_url_host
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
         request = urllib.request.Request(f"http://{format_url_host(host)}:{port}/api/health",
                                          headers={"Accept": "application/json"})
@@ -1452,8 +1452,8 @@ class SystemHost:
 
     def http_status(self, host: str, port: int) -> Optional[dict]:
         """Read sign-in state without invoking /api/status's install-ID or stale-record maintenance.
-        ``{"health": "missing"}`` when the backend answers 401, 403 or 404 there (a Hermes older than v2026.7.30)."""
-        from hermes_cli.url_utils import format_url_host
+        ``{"health": "missing"}`` when the backend answers 401, 403 or 404 there (a Blackex older than v2026.7.30)."""
+        from blackex_cli.url_utils import format_url_host
         origin = f"http://{format_url_host(host)}:{port}"
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         def read(path):
@@ -1464,7 +1464,7 @@ class SystemHost:
             try:
                 data = read("/api/health")
             except urllib.error.HTTPError as exc:
-                # Hermes before v2026.7.30 has no /api/health: v2026.7.1-v2026.7.20 401 every /api/* path
+                # Blackex before v2026.7.30 has no /api/health: v2026.7.1-v2026.7.20 401 every /api/* path
                 # outside their public list before routing (signed in or not), older ones 404 it. Since
                 # v2026.7.30 /api/health is in dashboard_auth.public_paths, which both auth gates use.
                 if exc.code in (401, 403, 404):
@@ -1486,7 +1486,7 @@ class SystemHost:
         """The migrated gateway's ``GET /api/status`` JSON on *host:port* (its ``gateway_state``, sign-in
         state and providers), or None when it does not answer 200. Only for the post-move verification:
         the plan's probe of an old backend is :meth:`http_status`, which never calls /api/status."""
-        from hermes_cli.url_utils import format_url_host
+        from blackex_cli.url_utils import format_url_host
         url = f"http://{format_url_host(host)}:{port}/api/status"
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # on-machine: never a proxy
         try:
@@ -1501,7 +1501,7 @@ class SystemHost:
     def nous_redirect(self, host: str, port: int, callback: str) -> tuple[str, str]:
         """Read only the local login redirect. Never follow the authorization URL or persist its state."""
         from urllib.parse import parse_qs, urlsplit
-        from hermes_cli.url_utils import format_url_host
+        from blackex_cli.url_utils import format_url_host
         url = f"http://{format_url_host(host)}:{port}/auth/login?provider=nous"
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
         try:

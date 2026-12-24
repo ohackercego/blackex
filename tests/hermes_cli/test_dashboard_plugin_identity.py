@@ -1,6 +1,6 @@
 """The dashboard turns a plugin on by the same identity the plugin loader uses.
 
-A plugin is installed in a directory (its key, what ``hermes plugins enable`` writes) and names itself
+A plugin is installed in a directory (its key, what ``blackex plugins enable`` writes) and names itself
 in ``plugin.yaml``; its ``dashboard/manifest.json`` carries the dashboard name (route prefix and tab
 id). The dashboard must agree with the loader on which installed plugins are on:
 
@@ -8,7 +8,7 @@ id). The dashboard must agree with the loader on which installed plugins are on:
 - a plugin that is not enabled stays inert even when its dashboard name is another, enabled plugin's
   name, and that other plugin keeps its own dashboard entry.
 
-Driven through the real app and real discovery against a temp HERMES_HOME; each plugin backend
+Driven through the real app and real discovery against a temp BLACKEX_HOME; each plugin backend
 touches an ``IMPORTED`` marker when Python runs it.
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ import sys
 
 import pytest
 
-from hermes_cli import web_server
+from blackex_cli import web_server
 
 _PLUGIN_API = '''
 from pathlib import Path
@@ -54,16 +54,16 @@ def _plugins(home, *, enabled=(), disabled=()):
 
 
 @pytest.fixture
-def dash(_isolate_hermes_home):
+def dash(_isolate_blackex_home):
     """The dashboard app over a temp home; ``start()`` runs the startup discovery and mount."""
     from types import SimpleNamespace
 
     from starlette.testclient import TestClient
 
-    from hermes_cli.web_server_dashboard import _invalidate_plugins_hub_cache, _mount_plugin_api_routes
-    from hermes_constants import get_hermes_home
+    from blackex_cli.web_server_dashboard import _invalidate_plugins_hub_cache, _mount_plugin_api_routes
+    from blackex_constants import get_blackex_home
 
-    home = get_hermes_home()
+    home = get_blackex_home()
     routes, modules = list(web_server.app.router.routes), set(sys.modules)
     owner = {web_server._SESSION_HEADER_NAME: web_server._SESSION_TOKEN}
     client = TestClient(web_server.app)
@@ -95,7 +95,7 @@ def dash(_isolate_hermes_home):
         web_server._dashboard_plugins_cache = None
         _invalidate_plugins_hub_cache()
         for name in set(sys.modules) - modules:
-            if name.startswith("hermes_dashboard_plugin_"):
+            if name.startswith("blackex_dashboard_plugin_"):
                 del sys.modules[name]
 
 
@@ -245,12 +245,12 @@ def test_a_dashboard_name_from_a_same_named_directory_one_category_down_is_not_r
 
 @pytest.fixture
 def profile_process(dash, tmp_path, monkeypatch):
-    """A process launched as profile ``work`` (``HERMES_HOME=<root>/profiles/work``): the dashboard
+    """A process launched as profile ``work`` (``BLACKEX_HOME=<root>/profiles/work``): the dashboard
     scans the profile's own ``plugins/`` and then the root's."""
-    root = tmp_path / "hermes-root"
+    root = tmp_path / "blackex-root"
     profile = root / "profiles" / "work"
     profile.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     return root, profile
 
 
@@ -318,7 +318,7 @@ def test_a_dashboard_name_of_a_bundled_platform_or_backend_plugin_is_not_registe
     dashboard by that name is not registered, and the log says what to change and what stays off."""
     imported = _install(dash.home, "tab-dir", bundled_name, yaml_name="tab-dir")
     _plugins(dash.home, enabled=["tab-dir", bundled_name])
-    with caplog.at_level("WARNING", logger="hermes_cli.web_server"):
+    with caplog.at_level("WARNING", logger="blackex_cli.web_server"):
         dash.start()
 
     assert not imported.exists()
@@ -331,7 +331,7 @@ def test_a_dashboard_name_of_a_bundled_platform_or_backend_plugin_is_not_registe
 def test_a_dashboard_name_that_is_a_portable_plugins_name_is_not_registered(dash):
     """A flat portable plugin is keyed and turned on by its ``plugin.json`` name, so that name is its own
     even when its folder is named otherwise: another plugin's dashboard by that name is not registered."""
-    from hermes_cli.agent_plugins import PLUGIN_SCHEMA_V1
+    from blackex_cli.agent_plugins import PLUGIN_SCHEMA_V1
 
     portable = dash.home / "plugins" / "porty-dir"
     portable.mkdir(parents=True)
@@ -360,26 +360,26 @@ def test_a_plugin_json_the_loader_cannot_read_leaves_other_dashboards_listed(das
 
 
 def test_plugin_enabled_by_its_directory_key_mounts_and_lists(dash):
-    """``hermes plugins enable hermes-mobile`` turns on a plugin whose dashboard calls itself ``mobile``."""
-    imported = _install(dash.home, "hermes-mobile", "mobile", yaml_name="hermes-mobile")
-    _plugins(dash.home, enabled=["hermes-mobile"])
+    """``blackex plugins enable blackex-mobile`` turns on a plugin whose dashboard calls itself ``mobile``."""
+    imported = _install(dash.home, "blackex-mobile", "mobile", yaml_name="blackex-mobile")
+    _plugins(dash.home, enabled=["blackex-mobile"])
     dash.start()
 
     assert imported.exists()
-    assert dash.ping("mobile").json() == {"pong": "hermes-mobile"}
+    assert dash.ping("mobile").json() == {"pong": "blackex-mobile"}
     assert dash.asset("mobile").status_code == 200
     assert "mobile" in dash.listed()
-    assert dash.hub_rows()["hermes-mobile"]["runtime_status"] == "enabled"
+    assert dash.hub_rows()["blackex-mobile"]["runtime_status"] == "enabled"
 
 
 def test_plugin_enabled_by_its_directory_key_hot_mounts(dash):
     """The same plugin installed and enabled after startup mounts on its first request."""
     dash.start()
-    imported = _install(dash.home, "hermes-mobile", "mobile", yaml_name="hermes-mobile")
-    _plugins(dash.home, enabled=["hermes-mobile"])
+    imported = _install(dash.home, "blackex-mobile", "mobile", yaml_name="blackex-mobile")
+    _plugins(dash.home, enabled=["blackex-mobile"])
     assert dash.rescan().status_code == 200
 
-    assert dash.ping("mobile").json() == {"pong": "hermes-mobile"}
+    assert dash.ping("mobile").json() == {"pong": "blackex-mobile"}
     assert imported.exists()
 
 
@@ -434,7 +434,7 @@ def test_disabled_by_dashboard_name_still_wins(dash, directory, dashboard_name):
 
 
 def test_disabled_by_directory_key_wins_over_dashboard_name_enable(dash):
-    """New with this change: ``hermes plugins disable dash-alias`` now also turns off its dashboard."""
+    """New with this change: ``blackex plugins disable dash-alias`` now also turns off its dashboard."""
     imported = _install(dash.home, "dash-alias", "alias-tab")
     _plugins(dash.home, enabled=["alias-tab"], disabled=["dash-alias"])
     dash.start()
@@ -446,12 +446,12 @@ def test_disabled_by_directory_key_wins_over_dashboard_name_enable(dash):
 
 @pytest.fixture
 def project_plugin(dash, tmp_path, monkeypatch):
-    """A project plugin (``./.hermes/plugins/proj-dir``, dashboard name ``proj-tab``) with the
+    """A project plugin (``./.blackex/plugins/proj-dir``, dashboard name ``proj-tab``) with the
     project source turned on."""
     repo = tmp_path / "repo"
-    imported = _install(repo / ".hermes", "proj-dir", "proj-tab")
+    imported = _install(repo / ".blackex", "proj-dir", "proj-tab")
     monkeypatch.chdir(repo)
-    monkeypatch.setenv("HERMES_ENABLE_PROJECT_PLUGINS", "1")
+    monkeypatch.setenv("BLACKEX_ENABLE_PROJECT_PLUGINS", "1")
     return imported
 
 
@@ -466,20 +466,20 @@ def test_disabled_project_plugin_is_not_listed_or_served(dash, project_plugin, d
     assert not project_plugin.exists()
 
 
-@pytest.mark.parametrize("enabled_as", ["hermes-mobile", "mobile"])
+@pytest.mark.parametrize("enabled_as", ["blackex-mobile", "mobile"])
 def test_project_plugin_cannot_take_a_user_plugins_dashboard_name(dash, tmp_path, monkeypatch, enabled_as):
     """A project plugin (opt-in, ships with the CWD) whose directory is a user plugin's dashboard name
     does not displace that plugin: user and bundled entries still outrank the project source."""
-    imported = _install(dash.home, "hermes-mobile", "mobile", yaml_name="hermes-mobile")
+    imported = _install(dash.home, "blackex-mobile", "mobile", yaml_name="blackex-mobile")
     repo = tmp_path / "repo"
-    project_imported = _install(repo / ".hermes", "mobile", "mobile")
+    project_imported = _install(repo / ".blackex", "mobile", "mobile")
     monkeypatch.chdir(repo)
-    monkeypatch.setenv("HERMES_ENABLE_PROJECT_PLUGINS", "1")
+    monkeypatch.setenv("BLACKEX_ENABLE_PROJECT_PLUGINS", "1")
     _plugins(dash.home, enabled=[enabled_as])
     dash.start()
 
     assert imported.exists()
-    assert dash.ping("mobile").json() == {"pong": "hermes-mobile"}
+    assert dash.ping("mobile").json() == {"pong": "blackex-mobile"}
     assert dash.listed()["mobile"]["source"] == "user"
     assert not project_imported.exists()
 

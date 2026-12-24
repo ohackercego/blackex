@@ -1,6 +1,6 @@
 """The config schema-version stamp: raw reads of ``_config_version`` from config.yaml.
 
-Split out of :mod:`hermes_cli.config` (code-health size ratchet); ``hermes_cli.config``
+Split out of :mod:`blackex_cli.config` (code-health size ratchet); ``blackex_cli.config``
 late-imports these and re-exports them, and :mod:`scripts.docker_config_migrate` reads the
 raw stamp directly. ``_coerce_config_version`` stays module-private here.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Optional, Tuple
 
-from hermes_cli.config_defaults import DEFAULT_CONFIG
+from blackex_cli.config_defaults import DEFAULT_CONFIG
 
 
 def _coerce_config_version(value) -> int:
@@ -30,8 +30,8 @@ def read_config_version_stamp(*, raise_on_parse_error: bool = False) -> tuple[Op
     never-stamped current-schema file, not an ancient install — ``migrate_config()`` gives it only
     the legacy-key steps). A missing file, or malformed YAML under a tolerant caller, reads as
     ``latest`` exactly as ``check_config_version()`` always reported it."""
-    from hermes_cli.config import InvalidUserConfigError, _warn_config_parse_failure, get_config_path
-    from hermes_cli.config_backend import config_exists, read_config_doc
+    from blackex_cli.config import InvalidUserConfigError, _warn_config_parse_failure, get_config_path
+    from blackex_cli.config_backend import config_exists, read_config_doc
 
     latest = _coerce_config_version(DEFAULT_CONFIG.get("_config_version", 1)) or 1
     config_path = get_config_path()
@@ -67,9 +67,9 @@ def read_config_version_stamp(*, raise_on_parse_error: bool = False) -> tuple[Op
 def newer_stamp_message(stamp: int) -> str:
     """Why a config stamped *stamp* by a newer build gets no migration."""
     latest = _coerce_config_version(DEFAULT_CONFIG.get("_config_version", 1)) or 1
-    return (f"config.yaml is at version {stamp}, written by a newer Hermes (this build knows up to "
+    return (f"config.yaml is at version {stamp}, written by a newer Blackex (this build knows up to "
             f"{latest}). No migration runs on it, so this build does not rewrite settings the newer one "
-            "wrote. Update Hermes to migrate it.")
+            "wrote. Update Blackex to migrate it.")
 
 
 def check_config_version(*, raise_on_parse_error: bool = False) -> tuple[int, int]:
@@ -99,9 +99,9 @@ def note_first_stamp(
     from agent.safe_worker_policy import worker_config_snapshot
     if worker_config_snapshot() is not None:
         return []  # a frozen worker never reads the profile's files; its owner migrates the home
-    from hermes_cli.config_migrations_browser import adopt_agent_browser_env
-    from hermes_cli.config_migrations import pending_lsp_defaults
-    from hermes_cli.left_core_migration import LEFT_CORE, record_core_use
+    from blackex_cli.config_migrations_browser import adopt_agent_browser_env
+    from blackex_cli.config_migrations import pending_lsp_defaults
+    from blackex_cli.left_core_migration import LEFT_CORE, record_core_use
     # An unrelated save can stamp an old config before post-update runs. Only reset
     # values carried over from disk, not a new choice made by this write.
     lsp = to_write.get("lsp")
@@ -127,7 +127,7 @@ def lsp_reset_pending(config: dict) -> bool:
 
 def _requires_lsp_migration(key: str, value: str) -> bool:
     """Opting out is always safe, even when the upgrade cannot run."""
-    from hermes_cli.config import _coerce_config_set_value
+    from blackex_cli.config import _coerce_config_set_value
 
     if key == "lsp.enabled":
         return _coerce_config_set_value(key, value) is not False
@@ -139,11 +139,11 @@ def _requires_lsp_migration(key: str, value: str) -> bool:
 def _validate_lsp_edit(key: str, value: str, force: bool) -> None:
     """Do not commit a migration for a refused edit. Check again under the normal write lock."""
     from copy import deepcopy
-    from hermes_cli.config import (
+    from blackex_cli.config import (
         _coerce_config_set_value, _exit_invalid, _refuse_container_type_mismatch, _set_nested,
         read_raw_config_readonly,
     )
-    from hermes_cli.config_section_guard import _guard_section_overwrite
+    from blackex_cli.config_section_guard import _guard_section_overwrite
 
     doc = deepcopy(read_raw_config_readonly())
     parsed = _coerce_config_set_value(key, value)
@@ -162,8 +162,8 @@ def edit_for_config_set(path, key: str, value: str, force: bool):
     An absent file already reads as current: stamp it in the setter's first write.
     Existing files must go through the normal ladder so no other step is skipped.
     """
-    from hermes_cli.config import InvalidUserConfigError, migrate_config, user_config_edit
-    from hermes_cli.config_backend import config_exists, supports_file_tooling
+    from blackex_cli.config import InvalidUserConfigError, migrate_config, user_config_edit
+    from blackex_cli.config_backend import config_exists, supports_file_tooling
 
     lsp_choice = supports_file_tooling() and _requires_lsp_migration(key, value)
     if lsp_choice:
@@ -180,7 +180,7 @@ def edit_for_config_set(path, key: str, value: str, force: bool):
             elif "_config_version" not in doc or lsp_reset_pending(doc):
                 raise InvalidUserConfigError(
                     f"Cannot set {key} until config migration reaches version 60. "
-                    "Resolve any migration warnings and run `hermes config migrate` first."
+                    "Resolve any migration warnings and run `blackex config migrate` first."
                 )
         yield doc
 
@@ -190,8 +190,8 @@ def stamp_missing_config() -> bool:
     runs on the home. When its .env still carries AGENT_BROWSER_* settings, create config.yaml with its
     first stamp (:func:`note_first_stamp`) now, before callers trust that shortcut, or the browser those
     settings chose is lost. A home without them stays without a config.yaml. Returns whether one was written."""
-    from hermes_cli.config import _secure_file, atomic_config_write, get_config_path, is_managed
-    from hermes_cli.config_backend import config_exists
+    from blackex_cli.config import _secure_file, atomic_config_write, get_config_path, is_managed
+    from blackex_cli.config_backend import config_exists
     path = get_config_path()
     if config_exists(path) or is_managed():
         return False

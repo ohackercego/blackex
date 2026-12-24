@@ -10,8 +10,8 @@ import threading
 
 import pytest
 
-import hermes_cli.plugins as plugins_mod
-from hermes_cli.plugins import PluginManager
+import blackex_cli.plugins as plugins_mod
+from blackex_cli.plugins import PluginManager
 from tests.waiting import wait_until
 
 

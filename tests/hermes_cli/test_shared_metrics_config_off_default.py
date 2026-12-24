@@ -1,11 +1,11 @@
-"""``hermes.config.off_default``: once a day, the shipped setting paths a profile changed from default.
+"""``blackex.config.off_default``: once a day, the shipped setting paths a profile changed from default.
 
 * Only ``DEFAULT_CONFIG`` key paths leave, never a value: a user-named entry under a shipped empty
-  section (a custom provider) reports as that section's path, keys Hermes does not ship are skipped,
-  and so are bookkeeping keys Hermes writes itself (``onboarding``, ``telemetry``). The contract
+  section (a custom provider) reports as that section's path, keys Blackex does not ship are skipped,
+  and so are bookkeeping keys Blackex writes itself (``onboarding``, ``telemetry``). The contract
   refuses any other ``setting`` string.
 * A value equal to the default (``"yes"`` for ``True``) or a ``${VAR}`` template is not reported; a
-  value Hermes itself once wrote there (an older build's dumped default) reads ``former_default``.
+  value Blackex itself once wrote there (an older build's dumped default) reads ``former_default``.
 * Each row counts at most once per day, and the rows package against the v4 schema.
 """
 from __future__ import annotations
@@ -17,22 +17,22 @@ from pathlib import Path
 
 import pytest
 
-import hermes_yaml
-from hermes_cli import lifecycle
-from hermes_cli.observability import relay_shared_metrics
-from hermes_cli.observability.shared_metrics import store as shared_metrics
-from hermes_cli.observability import shared_metrics_contract as contract
-from hermes_cli.observability.shared_metrics import SharedMetricsStore
-from hermes_cli.observability.shared_metrics_config_off_default import off_default_settings
-from tests.hermes_cli import test_relay_shared_metrics_runtime as runtime_tests
+import blackex_yaml
+from blackex_cli import lifecycle
+from blackex_cli.observability import relay_shared_metrics
+from blackex_cli.observability.shared_metrics import store as shared_metrics
+from blackex_cli.observability import shared_metrics_contract as contract
+from blackex_cli.observability.shared_metrics import SharedMetricsStore
+from blackex_cli.observability.shared_metrics_config_off_default import off_default_settings
+from tests.blackex_cli import test_relay_shared_metrics_runtime as runtime_tests
 
 direct_runtime = runtime_tests.direct_runtime
 
 SCHEMA_PATH = (
-    Path(__file__).resolve().parents[2] / "hermes_cli" / "observability" / "schemas"
-    / "hermes.shared_metrics.v4.schema.json"
+    Path(__file__).resolve().parents[2] / "blackex_cli" / "observability" / "schemas"
+    / "blackex.shared_metrics.v4.schema.json"
 )
-RESOURCE = {"architecture": "x86_64", "hermes_version": "test", "install_method": "git", "os_family": "linux"}
+RESOURCE = {"architecture": "x86_64", "blackex_version": "test", "install_method": "git", "os_family": "linux"}
 CONFIG = {
     "telemetry": {"shared_metrics": {"enabled": True, "send": True}},
     "onboarding": {"seen": {"tips": True}},
@@ -51,7 +51,7 @@ EXPECTED = {
 
 
 def test_the_daily_snapshot_names_only_changed_shipped_settings(direct_runtime, tmp_path, monkeypatch):
-    monkeypatch.setattr("hermes_cli.config.read_raw_config_readonly", lambda: CONFIG)
+    monkeypatch.setattr("blackex_cli.config.read_raw_config_readonly", lambda: CONFIG)
     lifecycle.invoke_hook("pre_llm_call", session_id="s1", task_id="t1", platform="cli")
     relay_shared_metrics.finish_task_run(session_id="s1", task_id="t1", platform="cli", result={"completed": True})
     lifecycle.finalize_session(session_id="s1")
@@ -64,8 +64,8 @@ def test_the_daily_snapshot_names_only_changed_shipped_settings(direct_runtime, 
     for unshipped in ("bob@acme.com", "acme-internal", "providers.acme-internal"):
         assert not contract.counter_dimensions_are_valid(
             contract.CONFIG_OFF_DEFAULT_METRIC, {"origin": "custom", "setting": unshipped})
-    # The unchanged install template is Hermes-written; an explicit empty fallback list (default null) is a choice.
-    template = hermes_yaml.safe_load((Path(__file__).resolve().parents[2] / "cli-config.yaml.example").read_text(
+    # The unchanged install template is Blackex-written; an explicit empty fallback list (default null) is a choice.
+    template = blackex_yaml.safe_load((Path(__file__).resolve().parents[2] / "cli-config.yaml.example").read_text(
         encoding="utf-8-sig"))
     assert {row["origin"] for row in off_default_settings(template)} <= {"former_default"}
     assert off_default_settings({"delegation": {"fallback_providers": []}}) == [

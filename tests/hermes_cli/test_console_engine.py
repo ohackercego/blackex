@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from hermes_cli.console_engine import HermesConsoleEngine, run_console_repl
+from blackex_cli.console_engine import BlackexConsoleEngine, run_console_repl
 
 
 def _track_maintenance(monkeypatch, name, calls, *, raise_on_call=False):
@@ -13,7 +13,7 @@ def _track_maintenance(monkeypatch, name, calls, *, raise_on_call=False):
     from contextlib import contextmanager
     from types import SimpleNamespace
 
-    from hermes_cli import console_engine
+    from blackex_cli import console_engine
 
     real_session_db = console_engine._session_db
 
@@ -34,16 +34,16 @@ def _track_maintenance(monkeypatch, name, calls, *, raise_on_call=False):
     monkeypatch.setattr(console_engine, "_session_db", tracked_session_db)
 
 
-def test_sessions_optimize_accepts_the_force_override_it_advertises(_isolate_hermes_home):
+def test_sessions_optimize_accepts_the_force_override_it_advertises(_isolate_blackex_home):
     """The held-store refusal this command prints points at `sessions optimize --force`; if the
     console rejected the flag, the command could only ever refuse whenever a gateway is running."""
-    result = HermesConsoleEngine().execute("sessions optimize --force", confirmed=True)
+    result = BlackexConsoleEngine().execute("sessions optimize --force", confirmed=True)
 
     assert result.status == "ok", result.output
     assert "Usage:" not in result.output
 
 
-def test_sessions_list_and_stats_use_isolated_session_store(_isolate_hermes_home):
+def test_sessions_list_and_stats_use_isolated_session_store(_isolate_blackex_home):
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_session
 
@@ -52,7 +52,7 @@ def test_sessions_list_and_stats_use_isolated_session_store(_isolate_hermes_home
         seed_session(store, "tool-session", "tool", model="test/model")
         seed_session(store, "hidden-session", "cli", hidden=True)
 
-    engine = HermesConsoleEngine()
+    engine = BlackexConsoleEngine()
     listed = engine.execute("sessions list --limit 10")
     stats = engine.execute("sessions stats")
 
@@ -65,11 +65,11 @@ def test_sessions_list_and_stats_use_isolated_session_store(_isolate_hermes_home
 
 
 def test_sessions_export_rejects_oversized_single_before_touching_output(
-    _isolate_hermes_home,
+    _isolate_blackex_home,
     monkeypatch,
     tmp_path,
 ):
-    from hermes_cli import session_export
+    from blackex_cli import session_export
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -83,7 +83,7 @@ def test_sessions_export_rejects_oversized_single_before_touching_output(
     output = tmp_path / "sessions.jsonl"
     output.write_text("keep me\n", encoding="utf-8")
 
-    result = HermesConsoleEngine().execute(
+    result = BlackexConsoleEngine().execute(
         f"sessions export {output} --session-id too-large",
         confirmed=True,
     )
@@ -97,7 +97,7 @@ def test_sessions_export_rejects_oversized_single_before_touching_output(
 
 
 def test_sessions_export_all_uses_per_session_budget(
-    _isolate_hermes_home,
+    _isolate_blackex_home,
     monkeypatch,
     tmp_path,
 ):
@@ -108,7 +108,7 @@ def test_sessions_export_all_uses_per_session_budget(
     """
     import json
 
-    from hermes_cli import session_export
+    from blackex_cli import session_export
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -122,7 +122,7 @@ def test_sessions_export_all_uses_per_session_budget(
 
     # 3 sessions x 2 messages = 6 total > 3, but each session is under the
     # per-session limit, so the full-DB export succeeds.
-    result = HermesConsoleEngine().execute(
+    result = BlackexConsoleEngine().execute(
         f"sessions export {output}",
         confirmed=True,
     )
@@ -140,11 +140,11 @@ def test_sessions_export_all_uses_per_session_budget(
 
 
 def test_sessions_export_all_rejects_single_oversized_session(
-    _isolate_hermes_home,
+    _isolate_blackex_home,
     monkeypatch,
     tmp_path,
 ):
-    from hermes_cli import session_export
+    from blackex_cli import session_export
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -159,7 +159,7 @@ def test_sessions_export_all_rejects_single_oversized_session(
     _track_maintenance(monkeypatch, "export_all", export_all_calls, raise_on_call=True)
     output = tmp_path / "all-sessions.jsonl"
 
-    result = HermesConsoleEngine().execute(
+    result = BlackexConsoleEngine().execute(
         f"sessions export {output}",
         confirmed=True,
     )
@@ -174,11 +174,11 @@ def test_sessions_export_all_rejects_single_oversized_session(
 
 
 def test_sessions_export_zero_limit_disables_guard(
-    _isolate_hermes_home,
+    _isolate_blackex_home,
     monkeypatch,
     tmp_path,
 ):
-    from hermes_cli import session_export
+    from blackex_cli import session_export
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -189,7 +189,7 @@ def test_sessions_export_zero_limit_disables_guard(
     monkeypatch.setattr(session_export, "resolved_max_export_messages", lambda: 0)
     output = tmp_path / "huge.jsonl"
 
-    result = HermesConsoleEngine().execute(
+    result = BlackexConsoleEngine().execute(
         f"sessions export {output} --session-id huge",
         confirmed=True,
     )
@@ -197,11 +197,11 @@ def test_sessions_export_zero_limit_disables_guard(
     assert output.exists()
 
 
-def test_cron_pause_resume_and_run_require_confirmation(_isolate_hermes_home):
+def test_cron_pause_resume_and_run_require_confirmation(_isolate_blackex_home):
     from cron.jobs import create_job, get_job
 
     job = create_job(prompt="say hello", schedule="every 1h", name="alpha")
-    engine = HermesConsoleEngine()
+    engine = BlackexConsoleEngine()
 
     pending = engine.execute(f"cron pause {job['id']}")
     assert pending.status == "confirm_required"
@@ -227,10 +227,10 @@ def test_cron_pause_resume_and_run_require_confirmation(_isolate_hermes_home):
 
 
 @pytest.mark.parametrize("stored", ["paused", "disabled-only", "enabled-state-paused"])
-def test_cron_run_refuses_paused_or_disabled_job(_isolate_hermes_home, stored):
+def test_cron_run_refuses_paused_or_disabled_job(_isolate_blackex_home, stored):
     """Regression for #156575: console run must preserve an operator's pause."""
     from cron.jobs import create_job, get_job, load_jobs, pause_job, save_jobs, update_job
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     job = create_job(prompt="say hello", schedule="every 1h", name="paused-check")
     if stored == "disabled-only":
@@ -240,10 +240,10 @@ def test_cron_run_refuses_paused_or_disabled_job(_isolate_hermes_home, stored):
     else:  # half-paused record the scheduler's claim gate still refuses
         save_jobs([{**load_jobs()[0], "state": "paused", "paused_reason": "paused by owner"}])
     before = get_job(job["id"])
-    jobs_file = get_hermes_home() / "cron" / "jobs.json"
+    jobs_file = get_blackex_home() / "cron" / "jobs.json"
     before_bytes = jobs_file.read_bytes()
 
-    result = HermesConsoleEngine().execute(f"cron run {job['id']}", confirmed=True)
+    result = BlackexConsoleEngine().execute(f"cron run {job['id']}", confirmed=True)
 
     assert result.status == "error"
     assert result.output == "Job is paused/disabled; resume it before running."
@@ -251,17 +251,17 @@ def test_cron_run_refuses_paused_or_disabled_job(_isolate_hermes_home, stored):
     assert jobs_file.read_bytes() == before_bytes
 
 
-def test_cron_run_surfaces_terminal_refusal_without_mutating_job(_isolate_hermes_home):
+def test_cron_run_surfaces_terminal_refusal_without_mutating_job(_isolate_blackex_home):
     from cron.jobs import create_job, get_job, mark_job_run
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     job = create_job(prompt="done", schedule="in 30m", repeat=1)
     mark_job_run(job["id"], success=True)
     before = get_job(job["id"])
-    jobs_file = get_hermes_home() / "cron" / "jobs.json"
+    jobs_file = get_blackex_home() / "cron" / "jobs.json"
     before_bytes = jobs_file.read_bytes()
 
-    result = HermesConsoleEngine().execute(f"cron run {job['id']}", confirmed=True)
+    result = BlackexConsoleEngine().execute(f"cron run {job['id']}", confirmed=True)
 
     assert result.status == "error"
     assert "terminal" in result.output
@@ -269,7 +269,7 @@ def test_cron_run_surfaces_terminal_refusal_without_mutating_job(_isolate_hermes
     assert jobs_file.read_bytes() == before_bytes
 
 
-def test_repl_runs_non_interactive_lines_without_prompts(_isolate_hermes_home):
+def test_repl_runs_non_interactive_lines_without_prompts(_isolate_blackex_home):
     stdin = io.StringIO("help\nexit\n")
     stdout = io.StringIO()
     stderr = io.StringIO()
@@ -282,13 +282,13 @@ def test_repl_runs_non_interactive_lines_without_prompts(_isolate_hermes_home):
     )
 
     assert code == 0
-    assert "Hermes Console" in stdout.getvalue()
-    assert "hermes>" not in stdout.getvalue()
+    assert "Blackex Console" in stdout.getvalue()
+    assert "blackex>" not in stdout.getvalue()
     assert stderr.getvalue() == ""
 
 
 def test_capture_output_surfaces_string_exit_code_as_command_error():
-    from hermes_cli.console_engine import ConsoleCommandError, _capture_output
+    from blackex_cli.console_engine import ConsoleCommandError, _capture_output
 
     def _boom():
         sys.exit("No credential matching \"nope\".")
@@ -301,8 +301,8 @@ def test_capture_output_surfaces_string_exit_code_as_command_error():
 
 
 
-def test_execute_handler_string_exit_returns_error_not_crash(_isolate_hermes_home):
-    result = HermesConsoleEngine().execute(
+def test_execute_handler_string_exit_returns_error_not_crash(_isolate_blackex_home):
+    result = BlackexConsoleEngine().execute(
         "auth remove openrouter __no_such_credential__", confirmed=True
     )
 
@@ -338,7 +338,7 @@ def _patch_checkpoint_manager(monkeypatch, prune_calls: list) -> None:
 
 
 def test_console_checkpoints_prune_does_not_reprompt_for_orphans(
-    _isolate_hermes_home, monkeypatch
+    _isolate_blackex_home, monkeypatch
 ):
     """`checkpoints prune` is console-mutating, so the nested prompt must be skipped.
 
@@ -357,7 +357,7 @@ def test_console_checkpoints_prune_does_not_reprompt_for_orphans(
 
     monkeypatch.setattr("builtins.input", _unexpected_input)
 
-    result = HermesConsoleEngine().execute("checkpoints prune", confirmed=True)
+    result = BlackexConsoleEngine().execute("checkpoints prune", confirmed=True)
 
     assert result.status == "ok"
     assert len(prune_calls) == 1
@@ -376,9 +376,9 @@ def test_config_set_on_unparseable_yaml_reports_error_not_crash(tmp_path, monkey
     config_path = tmp_path / "config.yaml"
     original = "model:\n  default: keep\nbroken: [unterminated\n"
     config_path.write_text(original, encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
-    result = HermesConsoleEngine().execute(
+    result = BlackexConsoleEngine().execute(
         "config set model.default gpt-4o", confirmed=True
     )
 

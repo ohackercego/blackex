@@ -3,12 +3,12 @@ import time
 
 import pytest
 
-from hermes_cli import gateway, gateway_windows, gateway_windows_store
-from hermes_cli import gateway_runtime_service as service
-from hermes_cli import gateway_runtime_service_identity as identity
-from hermes_cli.gateway_runtime_service_identity import _vbs_identity, launcher_text
-from tests.hermes_cli.gateway_windows_store.packaged import PER_PACKAGE, PYTHON, SHARED, as_unpackaged
-from tests.hermes_cli.test_gateway_windows_dead_launcher import _fake_schtasks
+from blackex_cli import gateway, gateway_windows, gateway_windows_store
+from blackex_cli import gateway_runtime_service as service
+from blackex_cli import gateway_runtime_service_identity as identity
+from blackex_cli.gateway_runtime_service_identity import _vbs_identity, launcher_text
+from tests.blackex_cli.gateway_windows_store.packaged import PER_PACKAGE, PYTHON, SHARED, as_unpackaged
+from tests.blackex_cli.test_gateway_windows_dead_launcher import _fake_schtasks
 
 pytestmark = pytest.mark.platforms("any")
 
@@ -35,11 +35,11 @@ def test_the_repair_replaces_a_launcher_that_runs_python_inside_the_package(brok
 
 def _script_install(store, monkeypatch, tmp_path, python_exists=True):
     """A script install's launcher in the shared home, as its own ``gateway install`` wrote it."""
-    script_python = tmp_path / "hermes-agent" / "venv" / "Scripts" / "python.exe"
+    script_python = tmp_path / "blackex" / "venv" / "Scripts" / "python.exe"
     if python_exists:
         script_python.parent.mkdir(parents=True)
         script_python.write_bytes(b"")
-    name = f"Hermes_Gateway_{service.service_suffix(store.home)}"
+    name = f"Blackex_Gateway_{service.service_suffix(store.home)}"
     cmd = store.home / "gateway-service" / f"{name}.cmd"
     cmd.parent.mkdir(exist_ok=True)
     with monkeypatch.context() as script_install:

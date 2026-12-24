@@ -14,7 +14,7 @@ export interface GatewayServiceRunResult {
   stderr: string
 }
 
-/** Runs one bounded `hermes <args>` client against this machine's Hermes. */
+/** Runs one bounded `blackex <args>` client against this machine's Blackex. */
 export type GatewayServiceRunner = (
   args: string[],
   options: { label: string; timeoutMs: number }
@@ -27,7 +27,7 @@ export interface GatewayServiceBackend {
   shell?: boolean
 }
 
-/** An older `hermes` without `service-status`, or no local Hermes at all: never offer the toggle. */
+/** An older `blackex` without `service-status`, or no local Blackex at all: never offer the toggle. */
 export const UNSUPPORTED_GATEWAY_SERVICE_STATUS: GatewayServiceStatus = Object.freeze({
   available: false,
   backend: null,
@@ -49,9 +49,9 @@ const DISABLE_ARGS = [...PROFILE_ARGS, 'uninstall', '--decline', '--keep-running
 const STATUS_TIMEOUT_MS = 20_000
 const CHANGE_TIMEOUT_MS = 90_000
 
-const HERMES_NOT_INSTALLED = 'Hermes is not installed on this computer'
-// The CLI's answer (exit 2) when it predates `gateway service-status`: Hermes' parser prints
-// "hermes gateway: 'service-status' is not a `hermes gateway` command."; stock argparse wording is kept
+const BLACKEX_NOT_INSTALLED = 'Blackex is not installed on this computer'
+// The CLI's answer (exit 2) when it predates `gateway service-status`: Blackex' parser prints
+// "blackex gateway: 'service-status' is not a `blackex gateway` command."; stock argparse wording is kept
 // for builds older than that parser.
 const OLDER_CLI_STDERR = /'service-status' is not a `[^`]*` command|invalid choice|unrecognized arguments/i
 
@@ -118,7 +118,7 @@ export function gatewayServiceRunner(options: {
     const backend = await options.resolveBackend(args)
 
     if (!backend?.command) {
-      throw new Error(HERMES_NOT_INSTALLED)
+      throw new Error(BLACKEX_NOT_INSTALLED)
     }
 
     return runGatewayEnsure(backend, options.cwd(), options.home, options.parentEnv(), { label, timeoutMs })
@@ -133,7 +133,7 @@ interface Options {
 }
 
 function broadcastToWindows(status: GatewayServiceStatus) {
-  sendToEveryWindow(BrowserWindow.getAllWindows(), 'hermes:gateway-service:changed', status)
+  sendToEveryWindow(BrowserWindow.getAllWindows(), 'blackex:gateway-service:changed', status)
 }
 
 /** This machine's gateway login service. Local only: IPC refuses any window not on the local gateway. */
@@ -141,10 +141,10 @@ export function createGatewayService(options: Options) {
   const broadcast = options.broadcast ?? broadcastToWindows
   let pending: Promise<unknown> = Promise.resolve()
 
-  /** Only a missing local Hermes or a CLI without `service-status` reads as unsupported. Timeouts,
+  /** Only a missing local Blackex or a CLI without `service-status` reads as unsupported. Timeouts,
    *  spawn errors, other exits and malformed output throw, so Settings can offer Retry. */
   async function readStatus(): Promise<GatewayServiceStatus> {
-    const label = 'hermes gateway service-status'
+    const label = 'blackex gateway service-status'
     let result: GatewayServiceRunResult
 
     try {
@@ -152,7 +152,7 @@ export function createGatewayService(options: Options) {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
 
-      if (message === HERMES_NOT_INSTALLED) {
+      if (message === BLACKEX_NOT_INSTALLED) {
         options.log(`[gateway-service] status unavailable: ${message}`)
 
         return { ...UNSUPPORTED_GATEWAY_SERVICE_STATUS }
@@ -195,14 +195,14 @@ export function createGatewayService(options: Options) {
 
   async function apply(enabled: boolean): Promise<GatewayServiceStatus> {
     if (enabled) {
-      await change(ENABLE_ARGS, 'hermes gateway install')
+      await change(ENABLE_ARGS, 'blackex gateway install')
     } else {
       const current = await readStatus()
 
       if (current.installed || current.enabled) {
-        await change(DISABLE_ARGS, 'hermes gateway uninstall --keep-running')
+        await change(DISABLE_ARGS, 'blackex gateway uninstall --keep-running')
       } else {
-        await change(DECLINE_ARGS, 'hermes gateway install --decline')
+        await change(DECLINE_ARGS, 'blackex gateway install --decline')
       }
     }
 
@@ -264,7 +264,7 @@ export function registerLocalGatewayService(options: {
   remoteRouteFor: (profile: string | undefined) => unknown
 }) {
   const run = gatewayServiceRunner({
-    // A bootstrap backend means Hermes is not installed yet; the runner reports that as unsupported.
+    // A bootstrap backend means Blackex is not installed yet; the runner reports that as unsupported.
     resolveBackend: async args => {
       const backend = await options.resolveBackend(args)
 
@@ -291,12 +291,12 @@ export function registerGatewayServiceIpc(service: GatewayService, isLocalSender
     }
   }
 
-  ipcMain.handle('hermes:gateway-service:get', event => {
+  ipcMain.handle('blackex:gateway-service:get', event => {
     assertLocal(event)
 
     return service.get()
   })
-  ipcMain.handle('hermes:gateway-service:set', (event, enabled) => {
+  ipcMain.handle('blackex:gateway-service:set', (event, enabled) => {
     assertLocal(event)
 
     return service.set(enabled === true)

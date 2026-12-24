@@ -1,11 +1,11 @@
-"""``hermes gateway`` and ``hermes proxy`` subcommand parsers."""
+"""``blackex gateway`` and ``blackex proxy`` subcommand parsers."""
 
 from __future__ import annotations
 
 import argparse
 from typing import Callable
 
-from hermes_cli.subcommands._shared import add_accept_hooks_flag
+from blackex_cli.subcommands._shared import add_accept_hooks_flag
 
 
 # `start`/`restart` on a named profile refuse while the default multiplexer serves it (a second gateway
@@ -105,7 +105,7 @@ def _add_gateway_run_parser(gateway_subparsers) -> None:
             "Inside the s6-overlay Docker image, normally `gateway run` is "
             "automatically redirected to the supervised s6 service (so the "
             "gateway gets auto-restart on crash, plus a supervised dashboard "
-            "if HERMES_DASHBOARD is set). Pass --no-supervise to opt out and "
+            "if BLACKEX_DASHBOARD is set). Pass --no-supervise to opt out and "
             "get the historical pre-s6 foreground behavior: the gateway is "
             "the container's main process and the container exits with the "
             "gateway's exit code. No effect outside an s6 container."),
@@ -136,7 +136,7 @@ def build_gateway_parser(
     _add_gateway_run_parser(gateway_subparsers)
     add_accept_hooks_flag(gateway_parser)
 
-    from hermes_cli.gateway_runtime_cli import cmd_gateway_attach, cmd_gateway_ensure
+    from blackex_cli.gateway_runtime_cli import cmd_gateway_attach, cmd_gateway_ensure
     gateway_ensure = gateway_subparsers.add_parser(
         "ensure", json_verb="ensure",
         help="Ensure a local runtime without installing or replacing a service",
@@ -157,17 +157,17 @@ def build_gateway_parser(
                     "is a credential: it is printed for the calling process only, never logged, and "
                     "expires 30 seconds after it is minted.",
         epilog="Exit codes: 0 attached; 2 invalid invocation; otherwise the exit code "
-               "`hermes gateway ensure` gives the same verdict.")
+               "`blackex gateway ensure` gives the same verdict.")
     _flag(gateway_attach, "--json", help="Emit one JSON result (default)")
     attach_mode = gateway_attach.add_mutually_exclusive_group()
     _flag(attach_mode, "--start", help="Start the gateway when none serves this profile")
     _flag(attach_mode, "--recover",
-        help="Discover first; start (or replace an older Hermes's) gateway only when it is not ready")
+        help="Discover first; start (or replace an older Blackex's) gateway only when it is not ready")
     gateway_attach.add_argument("--timeout", default="60",
                                 help="Start deadline in seconds for --start/--recover (default: 60)")
     gateway_attach.set_defaults(func=cmd_gateway_attach)
 
-    from hermes_cli.gateway_runtime_cli import cmd_gateway_service_status
+    from blackex_cli.gateway_runtime_cli import cmd_gateway_service_status
     gateway_service_status = gateway_subparsers.add_parser(
         "service-status", help="Report the login gateway service as one JSON line (read-only)",
         description="Print whether this host can run the gateway as a login service, whether it is "
@@ -175,7 +175,7 @@ def build_gateway_parser(
     _flag(gateway_service_status, "--json", help="Emit one JSON result (default)")
     gateway_service_status.set_defaults(func=cmd_gateway_service_status)
 
-    from hermes_cli.gateway_runtime_tickets import cmd_gateway_tickets
+    from blackex_cli.gateway_runtime_tickets import cmd_gateway_tickets
     gateway_tickets = gateway_subparsers.add_parser(
         "tickets",
         help="Mint single-use HTTP and WebSocket tickets for a client that reaches the gateway over SSH",
@@ -186,10 +186,10 @@ def build_gateway_parser(
                     'single-use ticket, until stdin closes. A line may add "profile": "<name>" for '
                     'another profile the same gateway serves. Purpose "interactive" is the WebSocket\'s '
                     "ticket for every profile that gateway serves. It never starts a gateway: use "
-                    "`hermes gateway attach --start` for that. Tickets are credentials: they are printed "
+                    "`blackex gateway attach --start` for that. Tickets are credentials: they are printed "
                     "for the calling process only and never logged.",
         epilog="Exit codes: 0 probe printed, or --serve ended at stdin EOF; 2 invalid invocation; "
-               "otherwise (--serve with no gateway to use) the exit code `hermes gateway ensure` "
+               "otherwise (--serve with no gateway to use) the exit code `blackex gateway ensure` "
                "gives the same verdict.")
     _flag(gateway_tickets, "--json", help="Emit JSON lines (default)")
     tickets_mode = gateway_tickets.add_mutually_exclusive_group(required=True)
@@ -210,7 +210,7 @@ def build_gateway_parser(
     _flag(gateway_stop, "--all", help="Stop ALL gateway processes across all profiles")
     _flag(gateway_stop, "-y", "--yes", "--interrupt", dest="interrupt", help=_INTERRUPT_HELP.format(verb="stop"))
 
-    from hermes_cli.gateway_windows_startup import cmd_relaunch_decision
+    from blackex_cli.gateway_windows_startup import cmd_relaunch_decision
     relaunch_decision = gateway_subparsers.add_parser(
         "relaunch-decision", help="(internal) the Windows login item asks whether to launch the gateway")
     relaunch_decision.add_argument("script", help="the gateway launcher the login item chains")
@@ -258,7 +258,7 @@ def build_gateway_parser(
     _flag(gateway_install, "--if-missing", dest="if_missing",
         help="Do nothing when a gateway service is already installed")
     _flag(gateway_install, "--force-unit-path", dest="force_unit_path",
-        help="Repoint a service definition that pins another HERMES_HOME at this one")
+        help="Repoint a service definition that pins another BLACKEX_HOME at this one")
     _flag(gateway_install, "--elevated-handoff", dest="elevated_handoff", help=argparse.SUPPRESS)
     _flag(gateway_install, "--decline",
         help="Record that you do not want the gateway service; installs nothing")
@@ -269,7 +269,7 @@ def build_gateway_parser(
         help="After uninstalling, record that you do not want the gateway service")
     _flag(gateway_uninstall, "--keep-running", dest="keep_running",
         help="Only turn off start at login; leave a running gateway running")
-    from hermes_cli.gateway_setup_service import with_service_choice
+    from blackex_cli.gateway_setup_service import with_service_choice
     for service_parser in (gateway_install, gateway_uninstall):
         service_parser.set_defaults(func=with_service_choice(cmd_gateway))
 
@@ -278,10 +278,10 @@ def build_gateway_parser(
     gateway_subparsers.add_parser("setup", help="Configure messaging platforms")
 
     gateway_migrate_legacy = gateway_subparsers.add_parser(
-        "migrate-legacy", help="Remove legacy hermes.service units from pre-rename installs",
-        description="Stop, disable, and remove legacy Hermes gateway unit files "
-            "(e.g. hermes.service) left over from older installs. Profile "
-            "units (hermes-gateway-<profile>.service) and unrelated "
+        "migrate-legacy", help="Remove legacy blackex.service units from pre-rename installs",
+        description="Stop, disable, and remove legacy Blackex gateway unit files "
+            "(e.g. blackex.service) left over from older installs. Profile "
+            "units (blackex-gateway-<profile>.service) and unrelated "
             "third-party services are never touched.")
     _flag(gateway_migrate_legacy, "--dry-run", dest="dry_run",
         help="List what would be removed without doing it")
@@ -319,8 +319,8 @@ def build_gateway_parser(
             "Authenticates as your Nous Portal account (the connector derives the "
             "authoritative tenant from it), mints this gateway's per-gateway secret "
             "and per-tenant delivery key, and writes GATEWAY_RELAY_ID / "
-            "GATEWAY_RELAY_SECRET / GATEWAY_RELAY_DELIVERY_KEY into ~/.hermes/.env. "
-            "Requires being logged in (hermes setup). Not available in managed installs.")
+            "GATEWAY_RELAY_SECRET / GATEWAY_RELAY_DELIVERY_KEY into ~/.blackex/.env. "
+            "Requires being logged in (blackex setup). Not available in managed installs.")
     gateway_enroll.add_argument("--token", default=None,
         help="The single-use enrollment token from the connector (delivered with "
             "your gateway config). Also settable via GATEWAY_RELAY_ENROLL_TOKEN.")
@@ -335,7 +335,7 @@ def build_gateway_parser(
         help="Phase 5 §5.2 wake URL: a reachable URL the connector pokes "
             "(payload-free GET) to wake this gateway when buffered work arrives "
             "while it's idle/suspended, so it reconnects and drains. Persisted as "
-            "GATEWAY_RELAY_WAKE_URL in ~/.hermes/.env and forwarded at provision. "
+            "GATEWAY_RELAY_WAKE_URL in ~/.blackex/.env and forwarded at provision. "
             "Optional — without it the gateway still drains whenever it next "
             "reconnects on its own.")
     gateway_enroll.set_defaults(func=cmd_gateway_enroll)
@@ -346,13 +346,13 @@ def build_gateway_parser(
         "proxy", help="Local OpenAI-compatible proxy to OAuth providers",
         description="Run a local HTTP server that forwards OpenAI-compatible requests "
             "to an OAuth-authenticated provider (e.g. Nous Portal). External "
-            "apps send the API key in <HERMES_HOME>/proxy_token (`hermes proxy start` "
+            "apps send the API key in <BLACKEX_HOME>/proxy_token (`blackex proxy start` "
             "also shows it on a terminal); the proxy attaches your real credentials.")
     proxy_subparsers = proxy_parser.add_subparsers(dest="proxy_command")
 
     proxy_start = proxy_subparsers.add_parser("start", help="Run the proxy in the foreground")
     proxy_start.add_argument("--provider", default="nous",
-        help="Upstream provider: nous or xai (default: nous). See `hermes proxy providers`.")
+        help="Upstream provider: nous or xai (default: nous). See `blackex proxy providers`.")
     proxy_start.add_argument("--host", default=None,
         help="Bind address (default: 127.0.0.1). Use 0.0.0.0 to expose on LAN.")
     proxy_start.add_argument("--port", type=int, default=None, help="Bind port (default: 8645)")

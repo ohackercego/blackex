@@ -7,12 +7,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import web_host_terminal_sessions
-from hermes_cli.pty_session import PtySession
-from hermes_cli.web_host_terminal_sessions import HostOwner, _pump_input, _resize
+from blackex_cli import web_host_terminal_sessions
+from blackex_cli.pty_session import PtySession
+from blackex_cli.web_host_terminal_sessions import HostOwner, _pump_input, _resize
 from tests.waiting import async_wait_until
 
-# Programs that, like Node's stdout 'resize' event (Hermes' TUI redraws on it), report a size only
+# Programs that, like Node's stdout 'resize' event (Blackex' TUI redraws on it), report a size only
 # when the one they read differs from the last, and read it after a busy event loop gets to it.
 _PYTHON_SIZE_WATCHER = """
 import os, signal, time
@@ -74,7 +74,7 @@ async def test_a_resize_back_waits_until_the_program_answered_the_step(tmp_path,
     so the foreground program redraws. Applied back to back, both SIGWINCHes can reach the program
     after the size is back where it was: it sees no change and does not redraw. The step back waits
     until the program has answered the first step, so a real program sees both sizes."""
-    from hermes_cli.pty_bridge import PtyBridge
+    from blackex_cli.pty_bridge import PtyBridge
 
     if watcher == "node":
         node = shutil.which("node")

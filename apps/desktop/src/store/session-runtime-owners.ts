@@ -1,4 +1,4 @@
-import { type GatewayEvent, registryBackendScopeKey } from '@hermes/shared'
+import { type GatewayEvent, registryBackendScopeKey } from '@blackex/shared'
 import { atom } from 'nanostores'
 
 import type { ClientSessionState } from '@/app/types'

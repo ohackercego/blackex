@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from hermes_cli.runtime_provider import frozen_runtime_config, resolve_runtime_provider
+from blackex_cli.runtime_provider import frozen_runtime_config, resolve_runtime_provider
 
 ANTHROPIC_HOST = "https://api.anthropic.com"
 # Concatenated: push protection rejects token-shaped literals (see the Foundry pool tests).
@@ -24,7 +24,7 @@ def _isolate_credentials(tmp_path, monkeypatch):
 def _console_providers():
     return {"anthropic-console": {
         "base_url": ANTHROPIC_HOST,
-        "api_key_env": "HERMES_CUSTOM_ANTHROPIC_CONSOLE_API_KEY",
+        "api_key_env": "BLACKEX_CUSTOM_ANTHROPIC_CONSOLE_API_KEY",
         "api_mode": "anthropic_messages",
     }}
 
@@ -43,12 +43,12 @@ def _write_profile(tmp_path, monkeypatch):
         "version": 1,
         "providers": {},
         "credential_pool": {"anthropic": [{
-            "access_token": OAUTH, "auth_type": "oauth", "source": "manual:hermes_pkce",
+            "access_token": OAUTH, "auth_type": "oauth", "source": "manual:blackex_pkce",
             "base_url": ANTHROPIC_HOST,
         }]},
     }), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_CUSTOM_ANTHROPIC_CONSOLE_API_KEY", CONSOLE)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_CUSTOM_ANTHROPIC_CONSOLE_API_KEY", CONSOLE)
 
 
 def test_pinned_anthropic_route_uses_pool_oauth_not_same_host_custom_key(tmp_path, monkeypatch):
@@ -81,12 +81,12 @@ def test_custom_entry_still_owns_a_noncanonical_anthropic_endpoint(tmp_path, mon
         "model": {"provider": "anthropic", "default": "claude-opus-5-5", "base_url": proxy},
         "auth": {"adopt_external_logins": False},
         "providers": {
-            "proxy": {"base_url": proxy, "api_key_env": "HERMES_PROXY_API_KEY",
+            "proxy": {"base_url": proxy, "api_key_env": "BLACKEX_PROXY_API_KEY",
                       "api_mode": "anthropic_messages"}
         },
     }), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_PROXY_API_KEY", CONSOLE)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_PROXY_API_KEY", CONSOLE)
 
     runtime = resolve_runtime_provider(requested="anthropic", target_model="claude-fable-5-2")
 

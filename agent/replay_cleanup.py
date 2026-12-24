@@ -17,7 +17,7 @@ from session_rules.recovery import DANGLING_NOTICES
 from session_rules.tool_outcomes import is_interrupted_tool_result
 from session_rules.turns import drop_stale_api_content, drop_typed_ask
 from session_rules.voice_transcripts import without_voice_transcript
-from hermes_cli.timefmt import coerce_epoch
+from blackex_cli.timefmt import coerce_epoch
 
 logger = logging.getLogger(__name__)
 

@@ -1,8 +1,8 @@
-import { userDeviceAgentKey } from '@hermes/shared'
+import { userDeviceAgentKey } from '@blackex/shared'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HermesGateway } from '@/api/client'
+import type { BlackexGateway } from '@/api/client'
 import { closeSecondaryGateways, ensureGatewayForAgent, type ScopedServerRequest, setPrimaryGatewayConnection } from '@/store/gateway'
 import { $activeGatewayProfile } from '@/store/profile'
 import { $connection, $gatewayState } from '@/store/session'
@@ -108,7 +108,7 @@ async function flushAsync() {
 describe('the primary socket speaks for the connection it was dialed for', () => {
   const realWs = globalThis.WebSocket
   const requests: ScopedServerRequest[] = []
-  let primary: HermesGateway | null = null
+  let primary: BlackexGateway | null = null
 
   function Harness() {
     useGatewayBoot({
@@ -121,7 +121,7 @@ describe('the primary socket speaks for the connection it was dialed for', () =>
       },
       onConnectionReady: () => undefined,
       onGatewayReady: gateway => void (primary = gateway),
-      refreshHermesConfig: async () => undefined,
+      refreshBlackexConfig: async () => undefined,
       refreshSessions: async () => undefined
     })
 
@@ -138,7 +138,7 @@ describe('the primary socket speaks for the connection it was dialed for', () =>
     $activeGatewayProfile.set('default')
     $connection.set(null)
     $gatewayState.set('idle')
-    ;(window as { hermesDesktop?: unknown }).hermesDesktop = {
+    ;(window as { blackexDesktop?: unknown }).blackexDesktop = {
       getBootProgress: vi.fn(async () => ({ error: null, message: '', phase: 'init', progress: 0, running: true })),
       getConnection: vi.fn(async () => tower),
       getConnectionFor: vi.fn(async () => ({ ...spark, profile: 'work', sharedPrimary: true })),
@@ -162,7 +162,7 @@ describe('the primary socket speaks for the connection it was dialed for', () =>
     cleanup()
     takeGatewaySurvivor()?.gateway.close()
     closeSecondaryGateways()
-    delete (window as { hermesDesktop?: unknown }).hermesDesktop
+    delete (window as { blackexDesktop?: unknown }).blackexDesktop
     globalThis.WebSocket = realWs
     vi.useRealTimers()
   })

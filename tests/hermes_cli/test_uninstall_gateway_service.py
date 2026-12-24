@@ -14,8 +14,8 @@ import platform
 
 import pytest
 
-from hermes_cli import gateway
-from hermes_cli import uninstall
+from blackex_cli import gateway
+from blackex_cli import uninstall
 
 
 @pytest.fixture

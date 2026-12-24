@@ -12,9 +12,9 @@ import pytest
 
 from agent.memory_provider import spawn_context_thread
 from agent.ssl_verify import _stdlib_ssl_context_class
-from hermes_cli.auth_device_flow import LoopbackHTTPServer
-from hermes_cli.auth_loopback_tls import serve_loopback_tls
-from hermes_cli.auth_oauth_pkce_plugin import OAuthPKCEConfig, PKCELoopbackSession
+from blackex_cli.auth_device_flow import LoopbackHTTPServer
+from blackex_cli.auth_loopback_tls import serve_loopback_tls
+from blackex_cli.auth_oauth_pkce_plugin import OAuthPKCEConfig, PKCELoopbackSession
 
 
 def _get(port: int, target: str, context: ssl.SSLContext) -> bytes:
@@ -37,7 +37,7 @@ def test_a_browsers_certificate_warning_leaves_no_traceback(capfd, caplog):
     result = []
     waiter = spawn_context_thread(lambda: result.append(session.wait_for_callback()), name="wait")
     context = _stdlib_ssl_context_class()(ssl.PROTOCOL_TLS_CLIENT)
-    with caplog.at_level(logging.DEBUG, logger="hermes_cli.auth_loopback_tls"):
+    with caplog.at_level(logging.DEBUG, logger="blackex_cli.auth_loopback_tls"):
         waiter.start()
         with pytest.raises(ssl.SSLCertVerificationError):
             _get(port, "/cb", context)

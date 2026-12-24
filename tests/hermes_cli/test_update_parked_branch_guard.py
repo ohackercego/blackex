@@ -1,8 +1,8 @@
-"""Regression tests for the parked-branch guard in ``hermes update``.
+"""Regression tests for the parked-branch guard in ``blackex update``.
 
 Live incident (2026-08-17, Teknium's Linux box): the source checkout was
 parked on a stale feature branch (``claude-code-inspired/local-terminal-
-memory-limit``, days behind main) left there by earlier tooling. ``hermes
+memory-limit``, days behind main) left there by earlier tooling. ``blackex
 update`` autostashed, refreshed lazy backends, synced skills and printed
 "✓ Code updated!" / "✓ Update complete!" — while the checkout stayed on the
 stale branch with none of main's new code. Two sessions burned time on
@@ -27,10 +27,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import main as hermes_main
-from hermes_cli import main_web_build
-from hermes_cli import main_install_repair
-from hermes_cli import update_cmd
+from blackex_cli import main as blackex_main
+from blackex_cli import main_web_build
+from blackex_cli import main_install_repair
+from blackex_cli import update_cmd
 
 
 GIT = ["git"]
@@ -84,9 +84,9 @@ def repo_pair(tmp_path):
 @pytest.fixture(autouse=True)
 def _no_config(monkeypatch):
     """Isolate the guard from the machine's real config.yaml."""
-    import hermes_cli.config as hermes_config
+    import blackex_cli.config as blackex_config
 
-    monkeypatch.setattr(hermes_config, "load_config", dict)
+    monkeypatch.setattr(blackex_config, "load_config", dict)
 
 
 # ---------------------------------------------------------------------------
@@ -145,10 +145,10 @@ def test_equivalent_cherry_picked_commit_is_still_safe(repo_pair):
 def test_config_opt_out_blocks_auto_switch(repo_pair, monkeypatch):
     """updates.auto_switch_parked_branch: false disables auto-switch even
     when the branch is clean and merged."""
-    import hermes_cli.config as hermes_config
+    import blackex_cli.config as blackex_config
 
     monkeypatch.setattr(
-        hermes_config,
+        blackex_config,
         "load_config",
         lambda: {"updates": {"auto_switch_parked_branch": False}},
     )
@@ -287,7 +287,7 @@ def test_parked_branch_guard_skips_cherry_on_a_partial_clone_when_git_ignores_no
     """Git before 2.44 ignores GIT_NO_LAZY_FETCH, so the no-lazy-fetch child alone would still
     fetch without bound there (#124767, git 2.43). A partial clone must not reach cherry at all:
     with the override emptied, as old git effectively sees it, the assessment starts no fetch."""
-    from hermes_cli import update_cmd_git
+    from blackex_cli import update_cmd_git
     monkeypatch.setattr(update_cmd_git, "NO_LAZY_FETCH_ENV", {})
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -321,7 +321,7 @@ def test_branch_head_suffix_empty_on_non_repo(tmp_path):
 def test_print_update_completion_carries_branch_and_sha(
     repo_pair, monkeypatch, capsys
 ):
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo_pair)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo_pair)
     update_cmd._print_update_completion("✓ Update complete!")
     out = capsys.readouterr().out
     short = _git(repo_pair, "rev-parse", "--short", "HEAD").stdout.strip()
@@ -339,25 +339,25 @@ def _patch_update_flow(monkeypatch, repo, run_real_git=True):
     Keeps REAL subprocess.run so the git plumbing runs against the fixture
     repo (the whole point of these regressions).
     """
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
-    monkeypatch.setattr(hermes_main, "_resolve_update_branch", lambda args: "main")
-    monkeypatch.setattr(hermes_main, "_is_windows", lambda: False)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
+    monkeypatch.setattr(blackex_main, "_resolve_update_branch", lambda args: "main")
+    monkeypatch.setattr(blackex_main, "_is_windows", lambda: False)
     monkeypatch.setattr(main_install_repair, "_is_windows", lambda: False)
     monkeypatch.setattr(
-        hermes_main, "_get_origin_url",
-        lambda *a, **k: "https://github.com/NousResearch/hermes-agent.git",
+        blackex_main, "_get_origin_url",
+        lambda *a, **k: "https://github.com/NousResearch/blackex.git",
     )
     monkeypatch.setattr(update_cmd, "_is_fork", lambda *a, **k: False)
     monkeypatch.setattr(update_cmd, "_discard_lockfile_churn", lambda *a, **k: None)
     monkeypatch.setattr(update_cmd, "_discard_lockfile_churn", lambda *a, **k: None)
     monkeypatch.setattr(update_cmd, "_normalize_managed_eol", lambda *a, **k: None)
-    monkeypatch.setattr(hermes_main, "_clear_bytecode_cache", lambda *a, **k: 0)
-    monkeypatch.setattr(hermes_main, "_record_bytecode_fingerprint", lambda *a, **k: None)
+    monkeypatch.setattr(blackex_main, "_clear_bytecode_cache", lambda *a, **k: 0)
+    monkeypatch.setattr(blackex_main, "_record_bytecode_fingerprint", lambda *a, **k: None)
     monkeypatch.setattr(main_web_build, "_record_bytecode_fingerprint", lambda *a, **k: None)
-    monkeypatch.setattr(hermes_main, "_run_pre_update_backup", lambda *a, **k: None)
-    monkeypatch.setattr(hermes_main, "_pause_windows_gateways_for_update", lambda: None)
+    monkeypatch.setattr(blackex_main, "_run_pre_update_backup", lambda *a, **k: None)
+    monkeypatch.setattr(blackex_main, "_pause_windows_gateways_for_update", lambda: None)
     monkeypatch.setattr(
-        hermes_main, "_resume_windows_gateways_after_update", lambda *a, **k: None
+        blackex_main, "_resume_windows_gateways_after_update", lambda *a, **k: None
     )
 
 
@@ -431,7 +431,7 @@ def test_update_skips_and_warns_on_dirty_parked_branch(
     args = SimpleNamespace(branch=None, yes=False, force=False, force_venv=False)
 
     with pytest.raises(SystemExit) as exc_info:
-        hermes_main.cmd_update(args)
+        blackex_main.cmd_update(args)
 
     assert exc_info.value.code == 1
     out = capsys.readouterr().out
@@ -471,7 +471,7 @@ def test_update_switches_unmerged_parked_branch_with_kept_notice(
     args = SimpleNamespace(branch=None, yes=False, force=False, force_venv=False)
 
     with pytest.raises(_StopFlow):
-        hermes_main.cmd_update(args)
+        blackex_main.cmd_update(args)
 
     out = capsys.readouterr().out
     assert "CODE UPDATE SKIPPED" not in out
@@ -498,10 +498,10 @@ def test_update_updates_unmerged_branch_in_place_when_configured(
     origin/<target> instead of switched away from. The running code must
     advance (origin/main's files arrive) AND the local commits must survive,
     with the checkout never moving."""
-    import hermes_cli.config as hermes_config
+    import blackex_cli.config as blackex_config
 
     monkeypatch.setattr(
-        hermes_config,
+        blackex_config,
         "load_config",
         lambda: {"updates": {"parked_branch_strategy": "update_in_place"}},
     )
@@ -522,7 +522,7 @@ def test_update_updates_unmerged_branch_in_place_when_configured(
     args = SimpleNamespace(branch=None, yes=False, force=False, force_venv=False)
 
     with pytest.raises(_StopFlow):
-        hermes_main.cmd_update(args)
+        blackex_main.cmd_update(args)
 
     out = capsys.readouterr().out
     assert "CODE UPDATE SKIPPED" not in out
@@ -550,10 +550,10 @@ def test_switch_branch_flag_overrides_in_place_strategy(
     in its history (#89507 review). The branch tip must be byte-identical
     afterwards, while the checkout ends up on the updated target.
     """
-    import hermes_cli.config as hermes_config
+    import blackex_cli.config as blackex_config
 
     monkeypatch.setattr(
-        hermes_config,
+        blackex_config,
         "load_config",
         lambda: {"updates": {"parked_branch_strategy": "update_in_place"}},
     )
@@ -579,7 +579,7 @@ def test_switch_branch_flag_overrides_in_place_strategy(
     )
 
     with pytest.raises(_StopFlow):
-        hermes_main.cmd_update(args)
+        blackex_main.cmd_update(args)
 
     out = capsys.readouterr().out
     assert "CODE UPDATE SKIPPED" not in out
@@ -616,7 +616,7 @@ def test_update_auto_switches_clean_merged_parked_branch(
     args = SimpleNamespace(branch=None, yes=False, force=False, force_venv=False)
 
     with pytest.raises(_StopFlow):
-        hermes_main.cmd_update(args)
+        blackex_main.cmd_update(args)
 
     out = capsys.readouterr().out
     assert "CODE UPDATE SKIPPED" not in out
@@ -665,7 +665,7 @@ def test_update_up_to_date_path_does_not_repark_merged_branch(tmp_path, monkeypa
     args = SimpleNamespace(branch=None, yes=False, force=False, force_venv=False)
 
     with pytest.raises(_StopFlow):
-        hermes_main.cmd_update(args)
+        blackex_main.cmd_update(args)
 
     # The regression: old code ran `git checkout old-feature` here.
     assert (
@@ -690,7 +690,7 @@ def test_update_on_main_fast_path_unchanged(repo_pair, monkeypatch, capsys):
     args = SimpleNamespace(branch=None, yes=False, force=False, force_venv=False)
 
     with pytest.raises(_StopFlow):
-        hermes_main.cmd_update(args)
+        blackex_main.cmd_update(args)
 
     out = capsys.readouterr().out
     assert "parked on" not in out

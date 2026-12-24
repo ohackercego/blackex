@@ -5,7 +5,7 @@ starts a background re-list when the account was listed more than 60 s ago (wait
 it); ``POST /api/cloud/machines/refresh`` re-lists before answering, through the same single-flight
 re-list (concurrent refreshes of one account share one portal listing). A Nous sign-in completed on this gateway lists
 on its own (:func:`list_in_background`), so its machines appear without the Machines page open. Every successful listing runs
-:func:`hermes_cli.cloud_agents.sync.reconcile`; a failed one keeps the last good machines and changes
+:func:`blackex_cli.cloud_agents.sync.reconcile`; a failed one keeps the last good machines and changes
 no row. The re-list thread runs with the caller's context copied (profile scope bound): it reads
 only the install bearer it was handed and the root connections store.
 
@@ -30,12 +30,12 @@ from dataclasses import replace
 from typing import Any, Optional
 
 from agent.memory_provider import spawn_context_thread
-from hermes_cli import gateway_connections as store
-from hermes_cli.cloud_agents import accounts, portal, state, sync
-from hermes_cli.cloud_agents.accounts import Account
-from hermes_cli.cloud_agents.portal import CloudAgentsError, Session
-from hermes_cli.cloud_agents.self_id import SelfIdentity, own_identity
-from hermes_cli.cloud_agents.state import AccountListing, SCOPE_MESSAGE, SCOPE_REFUSED, SCOPE_REQUIRED
+from blackex_cli import gateway_connections as store
+from blackex_cli.cloud_agents import accounts, portal, state, sync
+from blackex_cli.cloud_agents.accounts import Account
+from blackex_cli.cloud_agents.portal import CloudAgentsError, Session
+from blackex_cli.cloud_agents.self_id import SelfIdentity, own_identity
+from blackex_cli.cloud_agents.state import AccountListing, SCOPE_MESSAGE, SCOPE_REFUSED, SCOPE_REQUIRED
 
 logger = logging.getLogger(__name__)
 
@@ -142,7 +142,7 @@ def start_discovery(name: str) -> None:
         try:
             list_in_background()
         except (OSError, ValueError, RuntimeError) as exc:
-            logger.warning("Hermes Cloud machines were not listed (%s)", type(exc).__name__)
+            logger.warning("Blackex Cloud machines were not listed (%s)", type(exc).__name__)
 
     try:
         spawn_context_thread(discover, name=name).start()
@@ -195,7 +195,7 @@ def _reconcile(app_state: Any) -> None:
     try:
         _discover(app_state)
     except Exception:  # a Cloud refresh never breaks the saved connections it feeds
-        logger.warning("Hermes Cloud machines were not reconciled for the connections read",
+        logger.warning("Blackex Cloud machines were not reconciled for the connections read",
                        exc_info=True)
 
 

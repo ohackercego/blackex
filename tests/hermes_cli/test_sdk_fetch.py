@@ -1,7 +1,7 @@
-"""`services.http`, `services.policy.check_fetch` and `services.secrets.set` run in Hermes for both loaders.
+"""`services.http`, `services.policy.check_fetch` and `services.secrets.set` run in Blackex for both loaders.
 
 DNS and the remote server are answered at their boundaries (`_getaddrinfo`, the httpx transport). The one
-real dial goes to a closed loopback port. Every request and `.env` write runs in Hermes, not the plugin host.
+real dial goes to a closed loopback port. Every request and `.env` write runs in Blackex, not the plugin host.
 """
 
 import json
@@ -11,16 +11,16 @@ import socket
 import httpx
 import pytest
 
-import hermes_yaml as yaml
-from hermes_cli import plugins
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+import blackex_yaml as yaml
+from blackex_cli import plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.calls import handle_function_call
 from utils import url_safety
 
 _SOURCE = """
 import os
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.services import HttpError
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.services import HttpError
 
 plugin = Plugin()
 
@@ -140,7 +140,7 @@ def test_secrets_set_writes_only_declared_names_to_the_plugin_profile(probe, tmp
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / ".env").write_text("PINNED_KEY=admin\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
 
     assert _call("probe_secret", name="PROBE_KEY", value="k-123") == {"pid": pid, "value": "k-123"}
     assert "PROBE_KEY=k-123" in (home / ".env").read_text(encoding="utf-8")

@@ -39,7 +39,7 @@ export class FirstRunSetupResetError extends Error {
   }
 }
 
-// Owns the production startHermes path up to the local process spawn. Keeping
+// Owns the production startBlackex path up to the local process spawn. Keeping
 // the full ordering here makes the first-run remote boundary executable in a
 // test: an already-saved remote wins immediately. Only local-capable builds
 // wait for updates and resolve a runtime. Remote Apply re-reads the saved route.

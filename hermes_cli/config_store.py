@@ -1,4 +1,4 @@
-"""Single layered read/write API for a Hermes profile's ``config.yaml`` (#151791 Steps 5 & 6).
+"""Single layered read/write API for a Blackex profile's ``config.yaml`` (#151791 Steps 5 & 6).
 
 Replaces the scattered top-level read functions (``load_config``, ``load_config_readonly``,
 ``read_raw_config``, ``read_raw_config_readonly``, ``load_user_config_effective``,
@@ -22,11 +22,11 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
-from hermes_cli.config_backend import PathLike
-from hermes_cli.config_read_errors import EmptyConfigRead
+from blackex_cli.config_backend import PathLike
+from blackex_cli.config_read_errors import EmptyConfigRead
 
 if TYPE_CHECKING:
-    from hermes_cli.home_layout import HomeLayout
+    from blackex_cli.home_layout import HomeLayout
 
 _UNSET: Any = object()
 _NO_BACKUPS = ContextVar("config_no_backups", default=False)
@@ -71,10 +71,10 @@ class OnReadError(str, Enum):
 def _merge_user_config_into(
     target_path: Path, path_key: str, config: dict[str, Any], write_backup: bool,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    from hermes_cli import config as _config
-    from hermes_cli.config_backend import read_config_doc
-    from hermes_cli.config_read_errors import _CONFIG_PARSE_FAILURES, section_mapping
-    from hermes_cli.moa_config import apply_user_moa_presets
+    from blackex_cli import config as _config
+    from blackex_cli.config_backend import read_config_doc
+    from blackex_cli.config_read_errors import _CONFIG_PARSE_FAILURES, section_mapping
+    from blackex_cli.moa_config import apply_user_moa_presets
 
     loaded_doc = read_config_doc(target_path)
     if loaded_doc is not None and not isinstance(loaded_doc, dict):
@@ -89,7 +89,7 @@ def _merge_user_config_into(
     config = _config._deep_merge(config, user_config)
     apply_user_moa_presets(config, user_config)
     if write_backup:
-        from hermes_cli.config_backups import backup_config
+        from blackex_cli.config_backups import backup_config
         backup_config(target_path, "good")
     return config, user_config
 
@@ -101,8 +101,8 @@ def _evict_caches(path_key: Optional[str], *, keep_lkg: bool = False) -> None:
     (needed by concurrent ``save_config`` calls to restore ``${VAR}`` templates) and
     ``_LAST_GOOD_USER_RAW`` (in-process last-known-good fallback).
     """
-    from hermes_cli import config as _config
-    from hermes_cli import config_effective, config_read_errors, config_strict_read, managed_scope
+    from blackex_cli import config as _config
+    from blackex_cli import config_effective, config_read_errors, config_strict_read, managed_scope
 
     caches: tuple[dict[str, Any], ...] = (
         _config._RAW_CONFIG_CACHE,
@@ -144,15 +144,15 @@ def _bind_scope_if_available(home: Path):
 
 def _refuse_worker_cross_profile(home: Path) -> None:
     """Refuse cross-profile config access when a managed worker is bound to a different home."""
-    from hermes_constants import hermes_home_key
+    from blackex_constants import blackex_home_key
 
-    if hermes_home_key(home) != hermes_home_key():
+    if blackex_home_key(home) != blackex_home_key():
         raise PermissionError(f"a managed worker cannot access config for another profile: {home}")
 
 
 def invalid_config_key_reason(key: Any) -> Optional[str]:
     """Return a human-readable error if *key* is not a valid dotted config path, else ``None``."""
-    from hermes_cli import config as _config
+    from blackex_cli import config as _config
 
     if not isinstance(key, str) or key != key.strip() or not key.strip():
         return f"Invalid config key: {key!r} (empty or surrounding whitespace)."
@@ -168,8 +168,8 @@ def _validate_patch_keys(
     sets: dict[str, Any], unsets: tuple[str, ...],
 ) -> None:
     """Validate dotted key paths and forbid overlapping set/unset paths in one batch."""
-    from hermes_cli import config as _config
-    from hermes_cli.config_backend import ConfigValueError
+    from blackex_cli import config as _config
+    from blackex_cli.config_backend import ConfigValueError
 
     for key in (*sets, *unsets):
         if reason := invalid_config_key_reason(key):
@@ -187,8 +187,8 @@ def _validate_patch_keys(
 
 def managed_key_refusal(key: str, action: str = "set") -> Optional[str]:
     """Return the canonical administrator-managed refusal message for *key*, or ``None``."""
-    from hermes_cli import config as _config
-    from hermes_cli import managed_scope
+    from blackex_cli import config as _config
+    from blackex_cli import managed_scope
 
     if not managed_scope.is_key_managed(key):
         return None
@@ -209,7 +209,7 @@ def check_key_write_locks(
     Distinct from package-manager ``is_managed()``: runtime key-level writers (CLI slash commands,
     TUI ``config.set``) still persist user settings on NixOS/Homebrew installs.
     """
-    from hermes_cli.config_backend import ConfigLockedError, get_config_backend
+    from blackex_cli.config_backend import ConfigLockedError, get_config_backend
 
     backend = get_config_backend()
     for action, keys in (("set", sets), ("unset", unsets)):
@@ -256,11 +256,11 @@ class ConfigStore:
     """Layered read surface for one profile home's ``config.yaml``.
 
     - :meth:`active` follows the process/context active profile dynamically (honouring
-      ``HERMES_HOME`` overrides, ``--ignore-user-config``, and safe-worker frozen snapshots).
+      ``BLACKEX_HOME`` overrides, ``--ignore-user-config``, and safe-worker frozen snapshots).
     - :meth:`for_home` / :meth:`for_path` bind a specific profile home or file path; expanded
       layers (``EFFECTIVE`` / ``MERGED``) bind that home's profile scope so ``${VAR}`` references
       resolve against the target profile's own ``.env`` rather than the caller's secrets.
-    - :meth:`root` targets the root home (``get_default_hermes_root()``), enforcing the
+    - :meth:`root` targets the root home (``get_default_blackex_root()``), enforcing the
       root-scope secret isolation and managed-worker guard of ``load_root_config()``.
     """
 
@@ -302,7 +302,7 @@ class ConfigStore:
 
     @classmethod
     def root(cls) -> ConfigStore:
-        """The store bound to the root home (``get_default_hermes_root()``)."""
+        """The store bound to the root home (``get_default_blackex_root()``)."""
         return _ROOT_STORE
 
     @property
@@ -311,10 +311,10 @@ class ConfigStore:
         if self._explicit_path is not None:
             return self._explicit_path
         if self._is_root:
-            from hermes_cli.home_layout import HomeLayout
+            from blackex_cli.home_layout import HomeLayout
 
             return HomeLayout.root().config_file
-        from hermes_cli.config import get_config_path
+        from blackex_cli.config import get_config_path
 
         return get_config_path()
 
@@ -326,25 +326,25 @@ class ConfigStore:
     @property
     def layout(self) -> HomeLayout:
         """:class:`HomeLayout` for this store's :attr:`home`."""
-        from hermes_cli.home_layout import HomeLayout
+        from blackex_cli.home_layout import HomeLayout
 
         return HomeLayout.for_home(self.home)
 
     def exists(self) -> bool:
         """Whether this store's user ``config.yaml`` currently exists in the active backend."""
-        from hermes_cli.config_backend import config_exists
+        from blackex_cli.config_backend import config_exists
 
         return config_exists(self.config_path)
 
     def version(self) -> tuple[Any, ...]:
         """Backend cache version for :attr:`config_path` (raises ``FileNotFoundError`` / ``OSError``)."""
-        from hermes_cli.config_backend import config_cache_version
+        from blackex_cli.config_backend import config_cache_version
 
         return config_cache_version(self.config_path)
 
     def version_or_none(self) -> Optional[tuple[Any, ...]]:
         """Backend cache version for :attr:`config_path`, or ``None`` if absent/unreadable."""
-        from hermes_cli.config_backend import config_cache_version_or_none
+        from blackex_cli.config_backend import config_cache_version_or_none
 
         return config_cache_version_or_none(self.config_path)
 
@@ -355,7 +355,7 @@ class ConfigStore:
         than ``version_or_none()`` so the 2-second ``racy_content_digest`` settle window never
         triggers a false :class:`ConfigVersionConflictError`. Returns ``None`` when absent.
         """
-        from hermes_cli.config_backend import config_version_or_none
+        from blackex_cli.config_backend import config_version_or_none
 
         return config_version_or_none(self.config_path)
 
@@ -396,7 +396,7 @@ class ConfigStore:
 
     def read_unbuffered(self) -> dict[str, Any]:
         """Uncached raw user ``config.yaml`` as written (for write-back round-trips)."""
-        from hermes_cli import config as _config
+        from blackex_cli import config as _config
 
         if self._is_root:
             return self._run_root(self._read_unbuffered_inner)
@@ -407,7 +407,7 @@ class ConfigStore:
         return self._read_unbuffered_inner()
 
     def _read_unbuffered_inner(self) -> dict[str, Any]:
-        from hermes_cli import config as _config
+        from blackex_cli import config as _config
 
         snapshot = _config._worker_config_snapshot()
         if snapshot is not None:
@@ -446,21 +446,21 @@ class ConfigStore:
             return
         _validate_patch_keys(sets, unsets)
 
-        from hermes_cli import config as _config
-        from hermes_cli.config_backend import (
+        from blackex_cli import config as _config
+        from blackex_cli.config_backend import (
             CONFIG_MUTATION_LOCK, Changes, ConfigVersionConflictError, ConfigWriteError,
             keeping_read_base, refuse_ignored_write, supports_file_tooling, write_changes,
         )
-        from hermes_cli.config_effective import RootConfigUnavailable
-        from hermes_cli.config_strict_read import require_readable_strict_config
-        from hermes_cli.observability.shared_metrics_disabled import (
+        from blackex_cli.config_effective import RootConfigUnavailable
+        from blackex_cli.config_strict_read import require_readable_strict_config
+        from blackex_cli.observability.shared_metrics_disabled import (
             record_config_saved, snapshot_before_write,
         )
-        from hermes_constants import get_default_hermes_root, hermes_home_key
+        from blackex_constants import get_default_blackex_root, blackex_home_key
 
         if self._is_root:
-            root = get_default_hermes_root()
-            if _config._worker_config_snapshot() is not None and hermes_home_key() != hermes_home_key(root):
+            root = get_default_blackex_root()
+            if _config._worker_config_snapshot() is not None and blackex_home_key() != blackex_home_key(root):
                 raise RootConfigUnavailable(
                     "a managed worker serving a named profile cannot write the root config"
                 )
@@ -471,7 +471,7 @@ class ConfigStore:
 
         target_path = self.config_path
         target_home = self.home
-        same_home = hermes_home_key(target_home) == hermes_home_key()
+        same_home = blackex_home_key(target_home) == blackex_home_key()
         before_metrics: Optional[dict[str, Any]] = None
         after_metrics: Optional[dict[str, Any]] = None
 
@@ -518,13 +518,13 @@ class ConfigStore:
         _evict_caches(None)
 
     def _run_root(self, fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
-        from hermes_cli import config as _config
-        from hermes_cli.config_effective import RootConfigUnavailable
-        from hermes_constants import get_default_hermes_root, hermes_home_key
+        from blackex_cli import config as _config
+        from blackex_cli.config_effective import RootConfigUnavailable
+        from blackex_constants import get_default_blackex_root, blackex_home_key
 
-        root = get_default_hermes_root()
+        root = get_default_blackex_root()
         if _config._worker_config_snapshot() is not None:
-            if hermes_home_key() != hermes_home_key(root):
+            if blackex_home_key() != blackex_home_key(root):
                 raise RootConfigUnavailable(
                     "a managed worker serving a named profile cannot read the root config"
                 )
@@ -543,8 +543,8 @@ class ConfigStore:
         readonly: bool,
         backup: bool,
     ) -> dict[str, Any]:
-        from hermes_cli import config as _config
-        from hermes_constants import hermes_home_key
+        from blackex_cli import config as _config
+        from blackex_constants import blackex_home_key
 
         assert self._explicit_path is not None
         # Explicit-path RAW + RAISE is the pre-write strict disk guard (used by worker 3-way save
@@ -557,7 +557,7 @@ class ConfigStore:
             return handler(_ACTIVE_STORE, readonly=readonly, backup=backup, allow_backup=backup)
 
         same_as_active = (
-            hermes_home_key(self.home) == hermes_home_key()
+            blackex_home_key(self.home) == blackex_home_key()
             and self._explicit_path.name == _config.get_config_path().name
         )
         allow_backup = backup and same_as_active
@@ -569,7 +569,7 @@ class ConfigStore:
     def _read_merged(
         self, *, fail_closed: bool, readonly: bool, backup: bool, allow_backup: bool,
     ) -> dict[str, Any]:
-        from hermes_cli import config as _config
+        from blackex_cli import config as _config
 
         return _config._load_config_impl(
             want_deepcopy=not readonly,
@@ -582,7 +582,7 @@ class ConfigStore:
     def _read_effective(
         self, *, fail_closed: bool, readonly: bool, backup: bool, allow_backup: bool,
     ) -> dict[str, Any]:
-        from hermes_cli.config_effective import load_user_config_effective
+        from blackex_cli.config_effective import load_user_config_effective
 
         return load_user_config_effective(
             config_path=self._explicit_path,
@@ -592,7 +592,7 @@ class ConfigStore:
         )
 
     def _read_raw_empty(self, *, readonly: bool, backup: bool, allow_backup: bool) -> dict[str, Any]:
-        from hermes_cli import config as _config
+        from blackex_cli import config as _config
 
         return _config._read_raw_config_impl(
             want_deepcopy=not readonly,
@@ -600,7 +600,7 @@ class ConfigStore:
         )
 
     def _read_raw_recover(self, *, readonly: bool, backup: bool, allow_backup: bool) -> dict[str, Any]:
-        from hermes_cli.config_effective import load_user_config_raw_last_good
+        from blackex_cli.config_effective import load_user_config_raw_last_good
 
         return load_user_config_raw_last_good(
             config_path=self._explicit_path,
@@ -608,8 +608,8 @@ class ConfigStore:
         )
 
     def _read_raw_raise(self, *, readonly: bool, backup: bool, allow_backup: bool) -> dict[str, Any]:
-        from hermes_cli import config as _config
-        from hermes_cli.config_strict_read import require_readable_strict_config
+        from blackex_cli import config as _config
+        from blackex_cli.config_strict_read import require_readable_strict_config
 
         if self._explicit_path is None:
             snapshot = _config._worker_config_snapshot()

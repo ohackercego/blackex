@@ -1,7 +1,7 @@
 """E2E for the canonical-loader migration (managed-scope/env-expansion drift fix).
 
-Runs a real subprocess with a temp HERMES_HOME whose config.yaml contains a
-``${ENV_VAR}`` reference, plus a managed-scope overlay dir (HERMES_MANAGED_DIR).
+Runs a real subprocess with a temp BLACKEX_HOME whose config.yaml contains a
+``${ENV_VAR}`` reference, plus a managed-scope overlay dir (BLACKEX_MANAGED_DIR).
 
 Asserts the two halves of the contract:
 
@@ -10,9 +10,9 @@ Asserts the two halves of the contract:
   2. A WRITE-BACK site round-trips the raw user file without leaking managed
      values, expanded literals, or merged defaults into it.
 
-Subprocess (not in-process monkeypatching) so module-level ``_hermes_home``
+Subprocess (not in-process monkeypatching) so module-level ``_blackex_home``
 globals, managed-scope caches, and ``_under_pytest`` guards behave like
-production: ``HERMES_MANAGED_DIR`` is set explicitly, which bypasses the
+production: ``BLACKEX_MANAGED_DIR`` is set explicitly, which bypasses the
 pytest suppression in ``get_managed_dir``.
 """
 
@@ -58,7 +58,7 @@ def _run_py(code: str, env_extra: dict[str, str], tmp_path: Path) -> dict:
 def test_behavioral_read_gets_expansion_and_overlay_while_writeback_stays_raw(
     tmp_path,
 ):
-    home = tmp_path / "hermes_home"
+    home = tmp_path / "blackex_home"
     home.mkdir()
     user_yaml = (
         "custom_prompt: 'hello ${E2E_PROMPT_SUFFIX}'\n"
@@ -91,7 +91,7 @@ def test_behavioral_read_gets_expansion_and_overlay_while_writeback_stays_raw(
 
         import os
         from pathlib import Path
-        saved = Path(server._hermes_home, "config.yaml").read_text(encoding="utf-8")
+        saved = Path(server._blackex_home, "config.yaml").read_text(encoding="utf-8")
         Path(os.environ["E2E_OUT_FILE"]).write_text(json.dumps({
             "behavioral_prompt": cfg.get("custom_prompt"),
             "behavioral_effort": (cfg.get("agent") or {}).get("reasoning_effort"),
@@ -104,8 +104,8 @@ def test_behavioral_read_gets_expansion_and_overlay_while_writeback_stays_raw(
     out = _run_py(
         code,
         {
-            "HERMES_HOME": str(home),
-            "HERMES_MANAGED_DIR": str(managed_dir),
+            "BLACKEX_HOME": str(home),
+            "BLACKEX_MANAGED_DIR": str(managed_dir),
             "E2E_PROMPT_SUFFIX": "world",
         },
         tmp_path,

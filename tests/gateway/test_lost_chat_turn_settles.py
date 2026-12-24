@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-STOPPED = 'interrupted before Hermes finished it'
+STOPPED = 'interrupted before Blackex finished it'
 
 
 @asynccontextmanager
@@ -24,12 +24,12 @@ async def _crashed_chat(tmp_path, monkeypatch, chats=('42',), send=None, viewer_
     from gateway.run import GatewayRunner
     from gateway.session_authority import initialize_session_authority
     from gateway.session_ingress_context import native_callback, register_transport_home
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from tests.gateway.test_command_bypass_active_session import _StubAdapter
 
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     monkeypatch.setenv('TELEGRAM_ALLOWED_USERS', '42')
-    monkeypatch.setattr('gateway.run._hermes_home', tmp_path)
+    monkeypatch.setattr('gateway.run._blackex_home', tmp_path)
     runner = GatewayRunner(GatewayConfig(multiplex_profiles=False, sessions_dir=tmp_path / 'sessions'))
     adapter = _StubAdapter(PlatformConfig(enabled=True, token='fixture', typing_indicator=False), Platform.TELEGRAM)
     sent = []
@@ -53,7 +53,7 @@ async def _crashed_chat(tmp_path, monkeypatch, chats=('42',), send=None, viewer_
             admitted, batch = [], ()
             for text in (f'book the flight {chat}', f'and a hotel {chat}'):
                 event = MessageEvent(text=text, source=source, message_id=text)
-                with native_callback(runner, event, get_hermes_home()):
+                with native_callback(runner, event, get_blackex_home()):
                     admitted.append(await dead.admit_native(event))
                 if viewer_batch and len(admitted) == 1:
                     from gateway.session_contract import SessionActor, Submission
@@ -98,7 +98,7 @@ async def test_a_crash_lost_chat_turn_settles_at_boot_tells_the_chat_once_and_it
 
 
 @pytest.mark.asyncio
-async def test_a_chat_turn_lost_while_hermes_keeps_running_is_not_blamed_on_a_restart(tmp_path, monkeypatch):
+async def test_a_chat_turn_lost_while_blackex_keeps_running_is_not_blamed_on_a_restart(tmp_path, monkeypatch):
     """A lost managed worker is fenced ``unknown`` by the owner that is still running. The chat and its
     transcript get the same notice as after a crash, so it may name no restart and must still say to
     check for partial effects before resending."""
@@ -125,7 +125,7 @@ def test_a_stored_lost_turn_notice_is_still_a_failed_turn_after_its_wording_chan
     from agent.turn_failure_copy import (
         FAILED_TURN_DISPLAY_KIND, LOST_CHAT_TURN_NOTICE, untyped_failed_turn_display_kind,
     )
-    stored = ('Hermes restarted before it finished your last message, so that request was stopped and will '
+    stored = ('Blackex restarted before it finished your last message, so that request was stopped and will '
               'not be run again. It may have partly run: check what it did before you send it again. The '
               'conversation is not paused, so your next message runs normally.')
     for text in (stored, LOST_CHAT_TURN_NOTICE):
@@ -195,7 +195,7 @@ async def test_a_message_redelivered_before_recovery_gets_one_notice_and_no_paus
     from gateway.run_runtime import recover_profile_native_sessions
     from gateway.session_ingress import admit_message
     from gateway.session_ingress_context import native_callback
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     async with _crashed_chat(tmp_path, monkeypatch) as (runner, booted, rows, sent):
         chat = rows['42']
         booted._schedule = lambda ref: None
@@ -207,7 +207,7 @@ async def test_a_message_redelivered_before_recovery_gets_one_notice_and_no_paus
                 return False                  # this caller saw no unknown row left to settle
             monkeypatch.setattr(session_unattended_unknown, 'settle_unattended_unknown', lost_the_race)
         again = MessageEvent(text='book the flight 42', source=chat.source, message_id='book the flight 42')
-        with native_callback(runner, again, get_hermes_home()):
+        with native_callback(runner, again, get_blackex_home()):
             reply = await admit_message(booted, again)
         await recover_profile_native_sessions(runner, booted)
         await _notices_sent(booted)
@@ -232,7 +232,7 @@ async def test_a_settled_lost_turn_s_one_notice_is_sent_however_its_caller_ends(
     from gateway.run_runtime import recover_profile_native_sessions, settle_gateway_runtime
     from gateway.session_ingress import admit_message
     from gateway.session_ingress_context import native_callback
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     entered, release, closed = asyncio.Event(), asyncio.Event(), asyncio.Event()
 
     async def slow_send(chat_id, content):
@@ -259,7 +259,7 @@ async def test_a_settled_lost_turn_s_one_notice_is_sent_however_its_caller_ends(
                 return record
             monkeypatch.setattr(repo, 'resolve_unknown', committed_then_cancelled)
             again = MessageEvent(text='book the flight 42', source=chat.source, message_id='book the flight 42')
-            with native_callback(runner, again, get_hermes_home()):
+            with native_callback(runner, again, get_blackex_home()):
                 handler.append(asyncio.create_task(admit_message(booted, again)))
             with contextlib.suppress(asyncio.CancelledError):
                 await handler[0]

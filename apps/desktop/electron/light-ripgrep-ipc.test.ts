@@ -13,14 +13,14 @@ const host = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({
-  app: { getName: () => 'Hermes Light', getPath: () => host.userData },
+  app: { getName: () => 'Blackex Light', getPath: () => host.userData },
   BrowserWindow: { fromWebContents: (webContents: unknown) => ({ webContents }) },
   contextBridge: { exposeInMainWorld: host.expose },
   ipcMain: { handle: host.handle },
   ipcRenderer: {
     invoke: host.invoke,
     on: vi.fn(),
-    sendSync: (channel: string) => (channel === 'hermes:feature-flags' ? { remoteOnlyBackend: host.light } : {})
+    sendSync: (channel: string) => (channel === 'blackex:feature-flags' ? { remoteOnlyBackend: host.light } : {})
   },
   webFrame: {},
   webUtils: {}
@@ -41,7 +41,7 @@ it.each([false, true])(
   async light => {
     host.light = light
     await import('./preload')
-    const device = host.expose.mock.calls.find(([key]) => key === 'hermesDesktop')![1].userDevice
+    const device = host.expose.mock.calls.find(([key]) => key === 'blackexDesktop')![1].userDevice
     expect(host.invoke).not.toHaveBeenCalled()
     if (!light) {
       expect(device.ripgrep).toBeUndefined()
@@ -50,16 +50,16 @@ it.each([false, true])(
     }
     expect(device.ripgrep).toBeTypeOf('function')
     await device.ripgrep('install')
-    expect(host.invoke).toHaveBeenCalledExactlyOnceWith('hermes:light-ripgrep', 'install')
+    expect(host.invoke).toHaveBeenCalledExactlyOnceWith('blackex:light-ripgrep', 'install')
     await device.tools('state')
-    expect(host.invoke).toHaveBeenLastCalledWith('hermes:light-tools', 'state')
+    expect(host.invoke).toHaveBeenLastCalledWith('blackex:light-tools', 'state')
   }
 )
 
 it.each(['bundled', 'bootstrap', 'light'])('only admits app-frame actions on Light (%s)', async payload => {
   const network = vi.fn()
   vi.stubGlobal('fetch', network)
-  vi.stubGlobal('__HERMES_INSTALL_STAMP__', { payload })
+  vi.stubGlobal('__BLACKEX_INSTALL_STAMP__', { payload })
   host.userData = mkdtempSync(path.join(tmpdir(), 'light-ipc-'))
   const { registerLightRipgrepIpc } = await import('./light-ripgrep-ipc')
   registerLightRipgrepIpc()
@@ -70,7 +70,7 @@ it.each(['bundled', 'bootstrap', 'light'])('only admits app-frame actions on Lig
   const [channel, run] = host.handle.mock.calls[0]
   const sender = { mainFrame: {} }
   const event = { sender, senderFrame: sender.mainFrame }
-  expect(channel).toBe('hermes:light-ripgrep')
+  expect(channel).toBe('blackex:light-ripgrep')
   await run(event, 'state')
   expect(() => run({ sender, senderFrame: {} }, 'install')).toThrow()
   expect(() => run(event, { action: 'install', url: 'https://example.invalid' })).toThrow()

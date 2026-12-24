@@ -7,12 +7,12 @@ schema serves, so plugin providers must be there on the first request, and
 
 import pytest
 
-import hermes_cli.config as _cfg_mod
-import hermes_cli.web_server_config as _web_server_config
+import blackex_cli.config as _cfg_mod
+import blackex_cli.web_server_config as _web_server_config
 from agent import transcription_registry, tts_registry
 from agent.transcription_provider import TranscriptionProvider
 from agent.tts_provider import TTSProvider
-from hermes_cli import plugins
+from blackex_cli import plugins
 
 
 class _FakeTTSProvider(TTSProvider):

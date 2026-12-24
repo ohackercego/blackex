@@ -1,4 +1,4 @@
-"""`hermes plugins doctor` and the caller's ``plugins.isolation``.
+"""`blackex plugins doctor` and the caller's ``plugins.isolation``.
 
 Doctor imports the plugin under a temporary home with outbound socket connects blocked. Under
 ``plugins.isolation: host`` it reports that the registration check needs the plugin's code in this
@@ -13,21 +13,21 @@ import tempfile
 import textwrap
 from pathlib import Path
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import psutil
 import pytest
 
-from hermes_cli.plugins_cmd import cmd_plugin_doctor
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_cli.plugins_cmd import cmd_plugin_doctor
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
 _CANARY = "doctor-canary-7f3a"
 
 _SOURCE = textwrap.dedent("""
     import os, socket
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     with open({marker!r}, "a", encoding="utf-8") as _f:
-        _f.write(f"{{os.getpid()}} {{get_hermes_home()}}\\n")
-    _config = get_hermes_home() / "config.yaml"
+        _f.write(f"{{os.getpid()}} {{get_blackex_home()}}\\n")
+    _config = get_blackex_home() / "config.yaml"
     if _config.exists():
         with open({marker!r} + ".config", "a", encoding="utf-8") as _f:
             _f.write(_config.read_text(encoding="utf-8"))
@@ -54,10 +54,10 @@ _TOOL = _SOURCE + textwrap.dedent("""
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setenv("HOME", str(tmp_path / "os-home"))
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("DOCTOR_TEST_CANARY", _CANARY)
     return home
 
@@ -167,11 +167,11 @@ def test_doctor_does_not_run_a_plugin_under_a_bound_profile_home(home, tmp_path,
     secondary.mkdir(parents=True)
     _config(secondary, "in_process")
     directory, marker = _plugin(tmp_path, "tool")
-    token = set_hermes_home_override(str(secondary))
+    token = set_blackex_home_override(str(secondary))
     try:
         cmd_plugin_doctor(str(directory))
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
     out = capsys.readouterr().out
     assert "ERROR" in out
     assert all(Path(ran_home) != secondary for _, ran_home in _ran(marker)), \
@@ -189,7 +189,7 @@ def test_doctor_still_checks_the_plugin_under_in_process_isolation(home, tmp_pat
 
 def test_doctor_still_checks_a_bundled_plugin_under_host_isolation(home, tmp_path, monkeypatch, capsys):
     directory, marker = _plugin(tmp_path, "tool")
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(directory.parent))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(directory.parent))
     _config(home, "host")
     cmd_plugin_doctor(str(directory))
     out = capsys.readouterr().out

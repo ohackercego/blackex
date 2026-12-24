@@ -8,9 +8,9 @@
  * `setPluginCtx`, and every reader goes through `getPluginCtx()`.
  */
 
-import { atom, type PluginContext } from '@hermes/plugin-sdk'
+import { atom, type PluginContext } from '@blackex/plugin-sdk'
 
-export const ID = 'hermes-bots'
+export const ID = 'blackex-bots'
 
 /** Captured in register() so components can reach plugin storage. */
 let pluginCtx: PluginContext | null = null
@@ -55,14 +55,14 @@ export function isRelayedBrowserSecondaryWindow(): boolean {
   }
 
   const globals = window as Window & {
-    __HERMES_AUTH_REQUIRED__?: boolean
-    __HERMES_UI_SURFACE__?: string
-    hermesDesktop?: unknown
+    __BLACKEX_AUTH_REQUIRED__?: boolean
+    __BLACKEX_UI_SURFACE__?: string
+    blackexDesktop?: unknown
   }
 
   const isBrowserHost =
-    document.documentElement?.dataset?.hermesDesktopHost === 'browser' ||
-    (!globals.hermesDesktop && (globals.__HERMES_AUTH_REQUIRED__ === true || globals.__HERMES_UI_SURFACE__ === 'webapp'))
+    document.documentElement?.dataset?.blackexDesktopHost === 'browser' ||
+    (!globals.blackexDesktop && (globals.__BLACKEX_AUTH_REQUIRED__ === true || globals.__BLACKEX_UI_SURFACE__ === 'webapp'))
 
   if (!isBrowserHost) {
     return false

@@ -128,7 +128,7 @@ def test_a_schedule_approval_shows_the_job_not_a_command(monkeypatch):
             return SendResult(success=True)
     _notify(dict(_SCHEDULE), _Failing())
     for text in (prompt.text, sent[0]):
-        assert "Hermes wants to schedule a job" in text and _SCHEDULE["description"] in text
+        assert "Blackex wants to schedule a job" in text and _SCHEDULE["description"] in text
         assert "<cronjob_manage>" not in text and "Why it was flagged" not in text
         assert f"```\n{_SCHEDULE['description']}\n```" in text  # model-written: fenced like a command
         assert "the job will NOT be created" in text
@@ -147,7 +147,7 @@ def test_an_edit_approval_asks_to_change_the_job_with_allow_and_deny_only(monkey
             "allow_session": False, "allow_permanent": False}
     _notify(edit, card)
     (prompt,) = card.prompts
-    assert "Hermes wants to change a scheduled job" in prompt.text and edit["description"] in prompt.text
+    assert "Blackex wants to change a scheduled job" in prompt.text and edit["description"] in prompt.text
     assert "the job will NOT be changed" in prompt.text and "<cronjob_manage>" not in prompt.text
     assert "Why it was flagged" not in prompt.text
     assert [choice for _label, choice, _ in prompt.actions] == ["once", "deny"]
@@ -251,13 +251,13 @@ def test_a_card_listing_several_jobs_speaks_of_them_in_the_plural(monkeypatch):
     _notify(dict(batch), _Failing())
     (prompt,) = card.prompts
     for text in (prompt.text, sent[0]):
-        assert "Hermes wants to schedule these jobs" in text and "schedule a job" not in text
+        assert "Blackex wants to schedule these jobs" in text and "schedule a job" not in text
         assert "the jobs will NOT be created" in text
     assert "Reply `/approve` to create them" in sent[0]
     assert [choice for _label, choice, _ in prompt.actions] == ["once", "session", "always", "deny"]
     one = _Buttons()
     _notify({**batch, "jobs": batch["jobs"][:1]}, one)
-    assert "Hermes wants to schedule a job" in one.prompts[0].text
+    assert "Blackex wants to schedule a job" in one.prompts[0].text
 
 
 @pytest.mark.parametrize("lang", sorted(p.stem for p in (Path(__file__).parents[2] / "locales").glob("*.yaml")

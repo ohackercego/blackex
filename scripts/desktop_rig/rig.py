@@ -15,7 +15,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 from pm.environments import install_key, installs_root
 from scripts.desktop_rig import paths, procs, seed, trees
 from utils.files import atomic_json_write
@@ -189,15 +189,15 @@ def _start_provider(run: Run) -> None:
 
 def _spawn_machine(run: Run, leg: dict, machine: dict, python: str) -> procs.ProcRecord:
     """One leg's copy of a machine: a backend trusts a single dev-renderer origin
-    (``HERMES_DESKTOP_DEV_SERVER``), so every leg dials machines of its own; that also keeps
+    (``BLACKEX_DESKTOP_DEV_SERVER``), so every leg dials machines of its own; that also keeps
     one leg's clicks (update checks, chats) out of the other leg's evidence."""
     dirs = seed.home_dirs(run.dir / "legs" / leg["name"] / "machines" / machine["id"])
     seed.seed_home(dirs, run.state["provider_port"])
-    env = {**seed.isolated_env(dirs, get_hermes_home() / "tools"), "PYTHONPATH": machine["tree"],
-           "HERMES_DASHBOARD_SESSION_TOKEN": machine["token"], "HERMES_DESKTOP_DEV_SERVER": leg["dev_server"]}
+    env = {**seed.isolated_env(dirs, get_blackex_home() / "tools"), "PYTHONPATH": machine["tree"],
+           "BLACKEX_DASHBOARD_SESSION_TOKEN": machine["token"], "BLACKEX_DESKTOP_DEV_SERVER": leg["dev_server"]}
     tree, name = Path(machine["tree"]), f"{leg['name']}-{machine['id']}"
-    run.spawn(f"{name}-gateway", [python, "-m", "hermes_cli.main", "gateway", "run", "--force"], env=env, cwd=tree)
-    return run.spawn(f"{name}-serve", [python, "-m", "hermes_cli.main", "serve", "--isolated", "--skip-build",
+    run.spawn(f"{name}-gateway", [python, "-m", "blackex_cli.main", "gateway", "run", "--force"], env=env, cwd=tree)
+    return run.spawn(f"{name}-serve", [python, "-m", "blackex_cli.main", "serve", "--isolated", "--skip-build",
                                        "--host", "127.0.0.1", "--port", str(machine["port"])], env=env, cwd=tree)
 
 
@@ -213,16 +213,16 @@ def _electron_env(run: Run, leg: dict, node_env: dict) -> dict:
     dirs = seed.home_dirs(root)
     seed.seed_home(dirs, run.state["provider_port"])
     seed.seed_app_user_data(root / "ud", leg["machines"], WINDOW)
-    seed.link_install_record(dirs["hermes_home"], Path(leg["tree"]))
+    seed.link_install_record(dirs["blackex_home"], Path(leg["tree"]))
     sock = paths.socket_dir(run.id) / leg["name"]
     sock.mkdir(parents=True, exist_ok=True)
     (root / "tmp").mkdir(exist_ok=True)
-    return {**seed.isolated_env(dirs, get_hermes_home() / "tools"), "PATH": node_env["PATH"],
-            "TMPDIR": str(sock), "HERMES_DESKTOP_TMPDIR": str(root / "tmp"),
-            "HERMES_DESKTOP_USER_DATA_DIR": str(root / "ud"), "HERMES_DESKTOP_IGNORE_EXISTING": "1",
-            "HERMES_DESKTOP_APP_NAME": f"HermesRig-{run.id}-{leg['name']}",
-            "HERMES_DESKTOP_HERMES_ROOT": leg["tree"], "HERMES_DESKTOP_PYTHON": leg["python"],
-            "HERMES_DESKTOP_DEV_SERVER": leg["dev_server"], "HERMES_DESKTOP_CDP_PORT": str(leg["cdp_port"])}
+    return {**seed.isolated_env(dirs, get_blackex_home() / "tools"), "PATH": node_env["PATH"],
+            "TMPDIR": str(sock), "BLACKEX_DESKTOP_TMPDIR": str(root / "tmp"),
+            "BLACKEX_DESKTOP_USER_DATA_DIR": str(root / "ud"), "BLACKEX_DESKTOP_IGNORE_EXISTING": "1",
+            "BLACKEX_DESKTOP_APP_NAME": f"BlackexRig-{run.id}-{leg['name']}",
+            "BLACKEX_DESKTOP_BLACKEX_ROOT": leg["tree"], "BLACKEX_DESKTOP_PYTHON": leg["python"],
+            "BLACKEX_DESKTOP_DEV_SERVER": leg["dev_server"], "BLACKEX_DESKTOP_CDP_PORT": str(leg["cdp_port"])}
 
 
 def _start_leg(run: Run, leg: dict, node_env: dict) -> None:

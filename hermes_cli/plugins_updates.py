@@ -25,7 +25,7 @@ from typing import Any, Callable, Optional
 
 from packaging.version import InvalidVersion, Version
 
-from hermes_cli.plugins_provenance import (
+from blackex_cli.plugins_provenance import (
     Provenance,
     ProvenanceClass,
     plugins_provenance,
@@ -52,7 +52,7 @@ class CheckResult:
     latest: Optional[str] = None
     update_available: Optional[bool] = None   # None = unknown/uncheckable
     needs_fixing: Optional[str] = None        # mismatch reason when set
-    min_hermes: Optional[str] = None          # feed floor / catalog requires_hermes, if any
+    min_blackex: Optional[str] = None          # feed floor / catalog requires_blackex, if any
     reason: str = ""
 
     def to_json(self) -> dict:
@@ -63,14 +63,14 @@ class CheckResult:
             "latest": self.latest,
             "update_available": self.update_available,
             "needs_fixing": self.needs_fixing,
-            "min_hermes": self.min_hermes,
+            "min_blackex": self.min_blackex,
             "reason": self.reason,
         }
 
 
 def _read_manifest_field(plugin_dir: Path, key: str) -> Optional[str]:
     """One field from the installed plugin.yaml (claims, not provenance)."""
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
 
     manifest = plugin_dir / "plugin.yaml"
     if not manifest.is_file():
@@ -90,9 +90,9 @@ def _self_cloned_next_step(path: Path) -> str:
     from pm.filesystem import is_junction
 
     if path.is_symlink() or is_junction(path):
-        # `adopt` refuses a link on purpose: Hermes never updates or deletes files outside its plugins dir.
+        # `adopt` refuses a link on purpose: Blackex never updates or deletes files outside its plugins dir.
         return f"linked to {os.path.realpath(path)}; pull updates in that checkout"
-    return "self-cloned; run `hermes plugins adopt` first"
+    return "self-cloned; run `blackex plugins adopt` first"
 
 
 def check_local_provenance(prov: Provenance) -> CheckResult:
@@ -127,29 +127,29 @@ def check_local_provenance(prov: Provenance) -> CheckResult:
         # threat class as a swap; never adopt silently
         result.needs_fixing = (
             f"manifest declares update_url {claimed!r} but no url was saved "
-            "at install; run `hermes plugins trust-update-url` after review"
+            "at install; run `blackex plugins trust-update-url` after review"
         )
         return result
     if saved is not None and claimed != saved:
         result.needs_fixing = (
             f"update_url mismatch: saved {saved!r}, manifest declares "
-            f"{claimed!r}; run `hermes plugins trust-update-url` after review"
+            f"{claimed!r}; run `blackex plugins trust-update-url` after review"
         )
         return result
 
     return result
 
 
-def held_for_newer_hermes(result: CheckResult) -> Optional[str]:
-    """``needs Hermes <spec>; this is <version>`` when the update's ``min_hermes`` (a feed floor or the
-    catalog entry's ``requires_hermes``) rejects the running Hermes, else ``None``. The update path refuses
-    such an update, so listings name it as waiting on a Hermes update instead of offering it."""
-    if not result.min_hermes:
+def held_for_newer_blackex(result: CheckResult) -> Optional[str]:
+    """``needs Blackex <spec>; this is <version>`` when the update's ``min_blackex`` (a feed floor or the
+    catalog entry's ``requires_blackex``) rejects the running Blackex, else ``None``. The update path refuses
+    such an update, so listings name it as waiting on a Blackex update instead of offering it."""
+    if not result.min_blackex:
         return None
-    from hermes_cli.plugins_manifest import requires_hermes_error, running_hermes_version
-    if not requires_hermes_error({"requires_hermes": result.min_hermes}):
+    from blackex_cli.plugins_manifest import requires_blackex_error, running_blackex_version
+    if not requires_blackex_error({"requires_blackex": result.min_blackex}):
         return None
-    return f"needs Hermes {result.min_hermes}; this is {running_hermes_version()}"
+    return f"needs Blackex {result.min_blackex}; this is {running_blackex_version()}"
 
 
 def check_provenanced(
@@ -162,10 +162,10 @@ def check_provenanced(
     row = prov.row or {}
     catalog_value = row.get("catalog")
     catalog: dict = catalog_value if isinstance(catalog_value, dict) else {}
-    from hermes_cli.plugins_cmd_catalog import recorded_catalog_name
+    from blackex_cli.plugins_cmd_catalog import recorded_catalog_name
     catalog_name = recorded_catalog_name(prov.name, row)
     if catalog_name:
-        from hermes_cli.plugin_catalog import find_removed, get_live_catalog_entry
+        from blackex_cli.plugin_catalog import find_removed, get_live_catalog_entry
 
         result = CheckResult(name=prov.name, klass="catalog", current=row.get("revision"))
         removed = None if row.get("allow_removed") is True else (
@@ -181,9 +181,9 @@ def check_provenanced(
             return result
         result.latest = entry.sha
         result.update_available = result.current != entry.sha
-        result.min_hermes = entry.requires_hermes or None
+        result.min_blackex = entry.requires_blackex or None
         if result.update_available:
-            from hermes_cli.plugins_cmd_catalog import stale_catalog_pin
+            from blackex_cli.plugins_cmd_catalog import stale_catalog_pin
             stale = stale_catalog_pin(prov.path, entry)
             if stale:  # never offer (or auto-apply) a pin that may be older than the install
                 result.update_available, result.reason = None, stale
@@ -207,7 +207,7 @@ def check_provenanced(
             result.reason = f"feed unparseable: {exc}"
             return result
         result.latest = feed.get("version")
-        result.min_hermes = feed.get("min_hermes")
+        result.min_blackex = feed.get("min_blackex")
         # Like-for-like identity only (audit C17): a feed that ships a full
         # git SHA compares SHA vs recorded revision; otherwise the feed's
         # semantic version compares against the installed manifest's
@@ -265,8 +265,8 @@ def check_provenanced(
 
 def parse_feed_yml(text: str) -> dict:
     """The electron-updater-derived feed shape: version, released,
-    min_hermes, artifacts{git,bundle,bundle_sha256}, notes_url."""
-    import hermes_yaml as yaml
+    min_blackex, artifacts{git,bundle,bundle_sha256}, notes_url."""
+    import blackex_yaml as yaml
 
     try:
         data = yaml.safe_load(text)
@@ -278,7 +278,7 @@ def parse_feed_yml(text: str) -> dict:
     if not isinstance(version, str) or not version.strip():
         raise ValueError("feed missing 'version'")
     out: dict[str, Any] = {"version": version.strip()}
-    for key in ("min_hermes", "notes_url"):
+    for key in ("min_blackex", "notes_url"):
         value = data.get(key)
         if isinstance(value, str) and value.strip():
             out[key] = value.strip()
@@ -315,7 +315,7 @@ def check_pip_plugins(
     recorded, nothing to drift."""
     if entry_points is None:
         entry_points = list(
-            importlib.metadata.entry_points().select(group="hermes_agent.plugins")
+            importlib.metadata.entry_points().select(group="blackex_agent.plugins")
         )
     results: list[CheckResult] = []
     for ep in entry_points:
@@ -391,7 +391,7 @@ def https_update_url(url: object) -> str:
 def default_fetch(url: str) -> str:
     """The real feed fetcher: url -> text (raises on failure).
 
-    ONE implementation shared by the manual ``hermes plugins
+    ONE implementation shared by the manual ``blackex plugins
     check-updates`` and the cadence tick — callers never re-derive it.
     """
     import urllib.request
@@ -417,7 +417,7 @@ def default_ls_remote(source: str) -> str:
     imports plugins_cmd (which lazily imports this module) — no import
     cycle at module load.
     """
-    from hermes_cli.plugins_cmd import _resolve_git_executable, _run_plugin_git
+    from blackex_cli.plugins_cmd import _resolve_git_executable, _run_plugin_git
 
     # Through the plugin git runner, like clone and pull: no terminal and no ambient credential
     # helper (PM's PortableGit names a GUI chooser there, which outlives the timeout below), and a
@@ -429,7 +429,7 @@ def default_ls_remote(source: str) -> str:
     # Not from Path.cwd(): the repository holding the process cwd could rewrite *source* with its
     # url.<base>.insteadOf. An empty directory as cwd and a git dir that does not exist load no
     # repository config at all.
-    with tempfile.TemporaryDirectory(prefix="hermes-ls-remote-") as empty:
+    with tempfile.TemporaryDirectory(prefix="blackex-ls-remote-") as empty:
         proc = _run_plugin_git(git, Path(empty), f"--git-dir={Path(empty) / 'none'}", "ls-remote", source, "HEAD",
                                timeout=30, auth_url=source)
     if proc.returncode != 0:
@@ -459,7 +459,7 @@ def run_checks(
         fetch = default_fetch
     if ls_remote is None:
         ls_remote = default_ls_remote
-    from hermes_cli.plugins_cmd_catalog import same_source_snapshot
+    from blackex_cli.plugins_cmd_catalog import same_source_snapshot
     with same_source_snapshot():  # one catalog read for every pinned repo-link row
         results = [
             check_provenanced(p, fetch=fetch, ls_remote=ls_remote)

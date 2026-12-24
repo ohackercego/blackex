@@ -1,4 +1,4 @@
-"""Model-provider clients that declare ``acreate``: synchronous Hermes calls reach ``create``, awaited ones ``acreate``."""
+"""Model-provider clients that declare ``acreate``: synchronous Blackex calls reach ``create``, awaited ones ``acreate``."""
 
 import asyncio
 import os
@@ -7,15 +7,15 @@ from typing import Any
 import pytest
 
 import providers
-from hermes_cli import plugins
+from blackex_cli import plugins
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.test_sdk_lifecycle import _forget_mirror, _model_package
+from tests.blackex_cli.test_sdk_lifecycle import _forget_mirror, _model_package
 
 _CALLS = """
 import asyncio, os, sys
 from types import SimpleNamespace
-from hermes_sdk import Plugin
-from hermes_sdk.models import AsyncCompletions, Completions, ExternalProcess, ModelProvider
+from blackex_sdk import Plugin
+from blackex_sdk.models import AsyncCompletions, Completions, ExternalProcess, ModelProvider
 
 plugin = Plugin()
 
@@ -66,7 +66,7 @@ def provider(name, completions, **flags):
 
 selecting: AsyncCompletions = Selecting()
 plugin.model_provider(provider("sdk-calls", selecting))
-plugin.model_provider(provider("sdk-legacy", Legacy(), HERMES_SKIP_ASYNC_WRAP=True))
+plugin.model_provider(provider("sdk-legacy", Legacy(), BLACKEX_SKIP_ASYNC_WRAP=True))
 plugin.model_provider(provider("sdk-sync-acreate", SyncAcreate()))
 """
 
@@ -103,7 +103,7 @@ def _called(provider: str, *, stream: bool) -> str:
 
 
 @pytest.mark.parametrize("mode", ["in_process", "host"])
-def test_hermes_selects_create_or_acreate_by_how_it_calls(tmp_path, monkeypatch, mode):
+def test_blackex_selects_create_or_acreate_by_how_it_calls(tmp_path, monkeypatch, mode):
     from agent.auxiliary_client import shutdown_cached_clients
 
     _model_package(tmp_path, monkeypatch, mode, _CALLS)

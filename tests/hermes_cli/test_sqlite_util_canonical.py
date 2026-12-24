@@ -1,4 +1,4 @@
-"""Invariants for the canonical SQLite connect/transaction layer (``hermes_cli/sqlite_util.py``).
+"""Invariants for the canonical SQLite connect/transaction layer (``blackex_cli/sqlite_util.py``).
 
 Every small store used to carry its own connect + PRAGMA + ``with conn:`` stack, so the #69567 fd-leak
 fix and the WAL fallback rules had to be re-pasted per module (and at least one copy missed each).
@@ -11,7 +11,7 @@ import sqlite3
 
 import pytest
 
-from hermes_cli import sqlite_util
+from blackex_cli import sqlite_util
 
 
 def test_transaction_closes_the_connection_even_when_the_body_raises(tmp_path):
@@ -67,7 +67,7 @@ _STORE_OPENERS = (
     ("cron.incidents", "_connect"),
     ("cron.notepad", "_connect"),
     ("cron.delivery_queue", "_connect"),
-    ("hermes_cli.projects_db", "connect"),
+    ("blackex_cli.projects_db", "connect"),
 )
 
 
@@ -75,7 +75,7 @@ _STORE_OPENERS = (
 def test_every_store_opens_through_the_canonical_open_db(monkeypatch, tmp_path, module_name, attr):
     import importlib
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     module = importlib.import_module(module_name)
     for name in ("EXECUTIONS_FILE", "NOTEPAD_FILE", "DELIVERY_DB"):
         if hasattr(module, name):
@@ -98,7 +98,7 @@ def test_every_store_opens_through_the_canonical_open_db(monkeypatch, tmp_path, 
         monkeypatch.setattr(module, "open_db", spy)
     opener = getattr(module, attr)
     args = ()
-    if module_name == "hermes_cli.projects_db":
+    if module_name == "blackex_cli.projects_db":
         args = (tmp_path / "projects.db",)
     conn = opener(*args)
     try:
@@ -111,7 +111,7 @@ def test_every_store_opens_through_the_canonical_open_db(monkeypatch, tmp_path, 
 def test_plugin_db_wal_goes_through_the_shared_fallback(monkeypatch, tmp_path):
     """A raw ``PRAGMA journal_mode=WAL`` bypasses the network-FS fallback and the WAL-reset-bug gate;
     plugin databases must obey the same rules as every core store."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     import sqlite_support
     from plugins import plugin_storage
 

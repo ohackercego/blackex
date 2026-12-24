@@ -5,7 +5,7 @@ import asyncio
 import acp
 import pytest
 
-from hermes_cli.gateway_client import GatewayClientError
+from blackex_cli.gateway_client import GatewayClientError
 from tests.acp_adapter import test_retained_identity_retirement as base
 from tests.acp_adapter.test_retained_identity_retirement import _acp, _settled
 from tests.waiting import async_wait_until
@@ -431,7 +431,7 @@ async def test_stop_falls_back_cleanly_against_older_owner_rejecting_input_ids(
 ):
     """Against an older owner that rejects ``input_ids`` with ``invalid_params``, Stop falls back
     to cancelling owned admissions via ``admission_id`` and per-input deferred cancellation."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
 
     monkeypatch.chdir(tmp_path)
     agent = await _acp(owner)
@@ -557,7 +557,7 @@ async def test_older_owner_fallback_cancels_prompt_acked_before_invalid_params(
     """Against an older owner where ``prompt.submit`` gets acked BEFORE ``prompt.cancel(input_ids=...)``
     returns ``invalid_params``, the fallback cancels that exact acked admission via ``admission_id``
     instead of using the stale pre-ack snapshot."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
 
     monkeypatch.chdir(tmp_path)
     agent = await _acp(owner)
@@ -620,7 +620,7 @@ async def test_older_owner_fallback_scopes_deferred_cancel_to_stopped_input_id(
     """Against an older owner where prompt A is still in flight when Stop gets ``invalid_params``,
     deferred cancellation is scoped to A's ``input_id`` so a newer prompt B submitted after Stop
     executes normally while A is cancelled upon ack."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
 
     monkeypatch.chdir(tmp_path)
     agent = await _acp(owner)
@@ -685,7 +685,7 @@ async def test_older_owner_fallback_cancels_queued_before_started_when_running_a
     acked, when A's ack lands right before ``prompt.cancel(input_ids=...)`` returns ``invalid_params``,
     the fallback classifies resolved admissions by ``prompt.receipt`` and withdraws queued B BEFORE
     interrupting running A so B never executes."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
 
     monkeypatch.chdir(tmp_path)
     agent = await _acp(owner)
@@ -752,7 +752,7 @@ async def test_older_owner_fallback_defers_late_running_ack_until_queued_withdra
     are queued and acked, if A's ack lands AFTER ``invalid_params`` while the fallback is
     classifying or withdrawing queued siblings, A's deferred cancel waits until every queued
     sibling is withdrawn so none executes."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
 
     monkeypatch.chdir(tmp_path)
     agent = await _acp(owner)
@@ -831,7 +831,7 @@ async def test_older_owner_fallback_withdraws_late_acked_queued_before_interrupt
     delayed. When B's ack lands during A's ``prompt.receipt`` classification, the fallback
     re-scans newly resolved ``input_ids`` and withdraws queued B BEFORE interrupting A so B never
     executes."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
 
     monkeypatch.chdir(tmp_path)
     agent = await _acp(owner)
@@ -904,7 +904,7 @@ async def test_older_owner_fallback_of_transferred_steer_never_interrupts_receiv
     when another surface owns running turn A, ACP's queued B is steered into A, and ACP queues C,
     Stop/Close withdraws C and fails closed on B's ``stale_generation`` refusal without ever
     escalating to ``session.interrupt`` on A."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
     from tests.gateway.test_prompt_queued_transfer import BufferedAgent
 
     monkeypatch.chdir(tmp_path)

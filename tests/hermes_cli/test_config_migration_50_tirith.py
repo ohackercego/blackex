@@ -1,13 +1,13 @@
-"""Config v50: the bundled tirith scanner left Hermes."""
+"""Config v50: the bundled tirith scanner left Blackex."""
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
 
 class TestRetiredTirithKeys:
     def test_v50_drops_tirith_keys_and_enables_nothing(self, tmp_path, monkeypatch):
         """The scanner left core: its keys are dropped, sibling security settings survive, and no
         plugin is enabled in its place."""
-        from hermes_cli.config import DEFAULT_CONFIG
+        from blackex_cli.config import DEFAULT_CONFIG
         from tests.migration_helpers import run_migrations
 
         config_path = tmp_path / "config.yaml"
@@ -15,7 +15,7 @@ class TestRetiredTirithKeys:
             "_config_version": 49,
             "security": {"redact_secrets": True, "tirith_enabled": True, "tirith_fail_open": False},
         }), encoding="utf-8")
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         run_migrations(49, {"env_added": [], "config_added": [], "warnings": []}, quiet=True)
         raw = yaml.safe_load(config_path.read_text(encoding="utf-8"))
         assert raw["security"] == {"redact_secrets": True}

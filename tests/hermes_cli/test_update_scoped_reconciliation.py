@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-from hermes_cli import process_identity, update_cmd_fleet as fleet, update_inventory, update_receipt
-from hermes_cli.update_inventory import RuntimeRecord, UpdatePlan
-from hermes_constants import get_hermes_home
-import hermes_cli.update_host_obligation as host_obligation
+from blackex_cli import process_identity, update_cmd_fleet as fleet, update_inventory, update_receipt
+from blackex_cli.update_inventory import RuntimeRecord, UpdatePlan
+from blackex_constants import get_blackex_home
+import blackex_cli.update_host_obligation as host_obligation
 
 MANUAL = {"kind": "serve", "profile": "work", "pid": 900, "supervisor": "manual-serve", "restart_via": "respawn-argv", "code_sha": "old", "detail": {"create_time": 1000.0}}
 CURRENT = {"profile": "alpha", "state": "current", "code_sha": "new"}
@@ -44,18 +44,18 @@ CASES = [
 
 
 def seed(monkeypatch, old, marker, live, alive=True):
-    root = get_hermes_home() / "logs" / "update_receipts"
+    root = get_blackex_home() / "logs" / "update_receipts"
     root.mkdir(parents=True, exist_ok=True)
     target = root / "latest.json"
     target.write_text(json.dumps(old))
     monkeypatch.setattr(process_identity, "_pid_alive_matches", lambda *a: alive)
     monkeypatch.setattr(fleet, "_current_checkout_sha", lambda: "new")
-    monkeypatch.setattr("hermes_cli.update_cmd._current_checkout_sha", lambda: "new")
+    monkeypatch.setattr("blackex_cli.update_cmd._current_checkout_sha", lambda: "new")
     monkeypatch.setattr(update_receipt, "collect_fleet_versions", lambda **k: live)
     # Hold the host constant at one that still owes a gateway (the update stopped it and nothing
     # replaced it), so an empty live fleet stays unproven and only the receipt varies. Hosts that run
     # no gateway settle on host evidence: test_gatewayless_host_settles_on_host_evidence.
-    write_gateway_state(get_hermes_home(), "running")
+    write_gateway_state(get_blackex_home(), "running")
     monkeypatch.setattr(update_inventory, "collect_runtime_inventory", UpdatePlan)
     if marker is not None:
         fleet._write_fleet_restart_pending_marker(expected_sha=marker)
@@ -72,7 +72,7 @@ def test_scoped_reconciliation_matrix(monkeypatch, capsys, name, old, marker, li
     before = target.read_bytes()
     assert fleet._pending_fleet_restart_needed() is pending
     fleet._warn_pending_fleet_restart_on_startup()
-    assert ("hermes gateway restart" in capsys.readouterr().err) is pending
+    assert ("blackex gateway restart" in capsys.readouterr().err) is pending
     # Deferred catch-up rides the ordinary completion owner under PM; the marker
     # lifecycle is what the startup warning reflects here.
     assert target.read_bytes() == before
@@ -111,26 +111,26 @@ GATEWAYLESS_CASES = [
 @pytest.mark.parametrize("name,receipt,runtimes,states,checkout,pending", GATEWAYLESS_CASES, ids=[case[0] for case in GATEWAYLESS_CASES])
 def test_gatewayless_host_settles_on_host_evidence(monkeypatch, capsys, name, receipt, runtimes, states, checkout, pending):
     """An inventory-less marker with no live gateway settles on what the host runs now (#118742)."""
-    from hermes_cli.profiles import _get_default_hermes_home, _get_profiles_root
+    from blackex_cli.profiles import _get_default_blackex_home, _get_profiles_root
 
     seed(monkeypatch, receipt, "new", [])
-    (get_hermes_home() / "gateway_state.json").unlink()
+    (get_blackex_home() / "gateway_state.json").unlink()
     for profile, state in states.items():
-        write_gateway_state(_get_default_hermes_home() if profile == "default" else _get_profiles_root() / profile, state)
+        write_gateway_state(_get_default_blackex_home() if profile == "default" else _get_profiles_root() / profile, state)
     monkeypatch.setattr(update_inventory, "collect_runtime_inventory", lambda: UpdatePlan(runtimes=list(runtimes)))
     monkeypatch.setattr(fleet, "_current_checkout_sha", lambda: checkout)
-    monkeypatch.setattr("hermes_cli.update_cmd._current_checkout_sha", lambda: checkout)
-    monkeypatch.setattr("hermes_cli.update_cmd_fleet_checkout.checkout_contains", lambda sha: checkout == "hotfix")
+    monkeypatch.setattr("blackex_cli.update_cmd._current_checkout_sha", lambda: checkout)
+    monkeypatch.setattr("blackex_cli.update_cmd_fleet_checkout.checkout_contains", lambda sha: checkout == "hotfix")
 
     assert fleet._pending_fleet_restart_needed() is pending
     assert host_obligation.host_obligation_path().exists() is pending
     fleet._warn_pending_fleet_restart_on_startup()
-    assert ("hermes gateway restart" in capsys.readouterr().err) is pending
+    assert ("blackex gateway restart" in capsys.readouterr().err) is pending
 
 
 def test_gatewayless_probe_failure_keeps_marker(monkeypatch):
     seed(monkeypatch, {}, "new", [])
-    (get_hermes_home() / "gateway_state.json").unlink()
+    (get_blackex_home() / "gateway_state.json").unlink()
 
     def unavailable():
         raise OSError("process table unreadable")
@@ -155,7 +155,7 @@ def test_legacy_marker_discharges_on_live_fleet_evidence_without_receipt(monkeyp
     marker = host_obligation.host_obligation_path()
     receipt_before = target.read_bytes()
     fleet._warn_pending_fleet_restart_on_startup()
-    assert "hermes gateway restart" not in capsys.readouterr().err
+    assert "blackex gateway restart" not in capsys.readouterr().err
     assert not fleet._pending_fleet_restart_needed()
     assert not marker.exists()
     assert target.read_bytes() == receipt_before
@@ -171,7 +171,7 @@ def test_inventory_less_marker_settles_after_out_of_band_pull(monkeypatch, capsy
     seed(monkeypatch, {}, "old", live)
     marker = host_obligation.host_obligation_path()
     fleet._warn_pending_fleet_restart_on_startup()
-    assert ("hermes gateway restart" in capsys.readouterr().err) is pending
+    assert ("blackex gateway restart" in capsys.readouterr().err) is pending
     assert fleet._pending_fleet_restart_needed() is pending
     assert marker.exists() is pending
 

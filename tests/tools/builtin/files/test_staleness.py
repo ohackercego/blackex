@@ -33,7 +33,7 @@ def _j(raw: str) -> dict:
 def _bind_local(monkeypatch, tmp_path):
     monkeypatch.setenv("TERMINAL_ENV", "local")
     monkeypatch.setenv("TERMINAL_CWD", str(tmp_path))
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
 
 
 class FileLedgerStateMachine(RuleBasedStateMachine):
@@ -385,7 +385,7 @@ def test_kill_switch_and_failed_write_invalidation(tmp_path, monkeypatch):
     assert retry.get("error")
 
     # Kill switch disables staleness refusals without breaking writes.
-    monkeypatch.setenv("HERMES_DISABLE_FILE_STATE_GUARD", "1")
+    monkeypatch.setenv("BLACKEX_DISABLE_FILE_STATE_GUARD", "1")
     ok = _j(write_file_tool(str(target), '{"ok": false}\n', task_id="tf"))
     assert not ok.get("error")
     assert json.loads(target.read_text()) == {"ok": False}

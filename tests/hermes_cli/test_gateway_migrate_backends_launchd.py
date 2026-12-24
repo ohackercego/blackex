@@ -15,19 +15,19 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli.gateway_migrate_backends import BackendItem
-from hermes_cli.gateway_migrate_backends_plan import manual_steps
-from tests.hermes_cli.test_gateway_migrate_backends_apply import _BACKEND_PID, _PASSWORD, FakeHost, _args, _files
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli.gateway_migrate_backends import BackendItem
+from blackex_cli.gateway_migrate_backends_plan import manual_steps
+from tests.blackex_cli.test_gateway_migrate_backends_apply import _BACKEND_PID, _PASSWORD, FakeHost, _args, _files
 
 
 @pytest.fixture(autouse=True)
 def _standard_root(monkeypatch):
-    """The homes here stand for the user's standard Hermes root, so steps say `hermes -p NAME`; the root
+    """The homes here stand for the user's standard Blackex root, so steps say `blackex -p NAME`; the root
     pin for any other root is tested in test_gateway_migrate_backends_root_pin.py."""
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_plan._is_standard_root", lambda root: True)
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_plan._is_standard_root", lambda root: True)
 
-_LABEL = "local.hermes-dashboard"
+_LABEL = "local.blackex-dashboard"
 _DOMAIN = "gui/501"
 
 
@@ -43,7 +43,7 @@ class LaunchdHost(FakeHost):
             return []
         return [BackendItem(supervisor="launchd", running=self.old["active"],
                             pid=_BACKEND_PID if self.old["active"] else None, argv=list(self.argv),
-                            unit=_LABEL, scope=_DOMAIN, unit_path=str(self.plist), hermes_home=None,
+                            unit=_LABEL, scope=_DOMAIN, unit_path=str(self.plist), blackex_home=None,
                             this_home=True if self.old["active"] else None)]
 
     def default_home(self, env=None):
@@ -56,7 +56,7 @@ class LaunchdHost(FakeHost):
         return "launchd"
 
     def gateway_state(self):
-        return {**super().gateway_state(), "kind": "launchd", "unit": "ai.hermes.gateway"}
+        return {**super().gateway_state(), "kind": "launchd", "unit": "ai.blackex.gateway"}
 
     def linger(self):
         return None
@@ -80,9 +80,9 @@ def _env_keys(home):
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    h = tmp_path / "hermes-home"
+    h = tmp_path / "blackex-home"
     h.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(h))
+    monkeypatch.setenv("BLACKEX_HOME", str(h))
     (h / "config.yaml").write_text("model:\n  default: fake-model\n", encoding="utf-8")
     (h / ".env").write_text("OPENAI_API_KEY=***\n", encoding="utf-8")
     os.chmod(h / ".env", 0o600)
@@ -97,9 +97,9 @@ def plist(tmp_path):
     path.parent.mkdir()
     path.write_bytes(plistlib.dumps({
         "Label": _LABEL, "RunAtLoad": True, "KeepAlive": True,
-        "ProgramArguments": ["/Users/u/.local/bin/hermes", "dashboard", "--no-open", "--host", "0.0.0.0"],
-        "EnvironmentVariables": {"HERMES_DASHBOARD_BASIC_AUTH_USERNAME": "spike",
-                                 "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD": _PASSWORD}}))
+        "ProgramArguments": ["/Users/u/.local/bin/blackex", "dashboard", "--no-open", "--host", "0.0.0.0"],
+        "EnvironmentVariables": {"BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME": "spike",
+                                 "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD": _PASSWORD}}))
     return path
 
 
@@ -110,7 +110,7 @@ def test_the_dry_run_names_the_plist_credentials_of_a_loaded_job_that_is_not_run
     assert engine.cmd_apply(host, _args(dry_run=True)) == engine.EXIT_OK
 
     out = capsys.readouterr().out
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in out and _PASSWORD not in out
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in out and _PASSWORD not in out
     assert host.calls == [] and _files(home) == before and not (home / "backend_migration.json").exists()
 
 
@@ -119,7 +119,7 @@ def test_a_loaded_job_that_is_not_running_still_carries_its_plist_credentials(ho
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
 
-    assert {"HERMES_DASHBOARD_BASIC_AUTH_USERNAME", "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD"} <= _env_keys(home)
+    assert {"BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME", "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD"} <= _env_keys(home)
     assert _PASSWORD not in capsys.readouterr().out
 
 
@@ -139,7 +139,7 @@ def test_the_apply_output_names_the_launchd_agent_and_never_lingering(home, plis
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
 
     out = capsys.readouterr().out
-    assert "install the launchd agent (hermes -p default gateway install; it starts at login)" in out
+    assert "install the launchd agent (blackex -p default gateway install; it starts at login)" in out
     assert "launchd agent of this user: like the old backend, it starts when you log in" in out
     assert "inger" not in out
 
@@ -170,9 +170,9 @@ class _TwoJobsHost(LaunchdHost):
     """The moved job, plus a second job for this home that launchd has loaded but is not running now."""
 
     def backends(self):
-        idle = BackendItem(supervisor="launchd", running=False, argv=["/Users/u/.local/bin/hermes", "serve"],
-                           unit="local.hermes-serve", scope=_DOMAIN, unit_path="/Users/u/Library/x.plist",
-                           hermes_home=None, this_home=None)
+        idle = BackendItem(supervisor="launchd", running=False, argv=["/Users/u/.local/bin/blackex", "serve"],
+                           unit="local.blackex-serve", scope=_DOMAIN, unit_path="/Users/u/Library/x.plist",
+                           blackex_home=None, this_home=None)
         return [*super().backends(), idle]
 
 
@@ -181,11 +181,11 @@ def test_a_loaded_idle_launch_agent_for_this_home_is_a_second_owner(home, plist,
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_BLOCKED
 
-    assert host.calls == [] and "local.hermes-serve" in \
+    assert host.calls == [] and "local.blackex-serve" in \
         capsys.readouterr().out
 
 
-_SYSTEM_LABEL = "com.example.hermes-dashboard"
+_SYSTEM_LABEL = "com.example.blackex-dashboard"
 _SYSTEM_PLIST = f"/Library/LaunchDaemons/{_SYSTEM_LABEL}.plist"
 
 
@@ -203,7 +203,7 @@ class SystemLaunchDaemonHost(LaunchdHost):
         return [BackendItem(supervisor="launchd", running=self.old["active"],
                             pid=_BACKEND_PID if self.old["active"] else None, argv=list(self.argv),
                             unit=_SYSTEM_LABEL, scope=self.scope, unit_path=str(self.plist) if self.plist else None,
-                            hermes_home=str(self.home), this_home=True)]
+                            blackex_home=str(self.home), this_home=True)]
 
     def process_env(self, pid):
         return None if self.unreadable_proc_env else super().process_env(pid)
@@ -226,10 +226,10 @@ def test_a_system_launchdaemon_is_exit_6_with_user_steps_and_one_sudo_line(home,
     before_stop = steps[:steps.index(sudo[0])]
     after_stop = steps[steps.index(sudo[0]) + 1:]
     assert not any(" gateway " in s for s in before_stop)
-    assert after_stop[0] == "hermes -p default gateway status"
-    assert after_stop[-1] == "hermes -p default webapp --status"
-    assert not any("sudo hermes" in line or "sudo -E" in line for line in lines)
-    assert any("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in s and _PASSWORD not in s for s in steps)
+    assert after_stop[0] == "blackex -p default gateway status"
+    assert after_stop[-1] == "blackex -p default webapp --status"
+    assert not any("sudo blackex" in line or "sudo -E" in line for line in lines)
+    assert any("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in s and _PASSWORD not in s for s in steps)
     assert _PASSWORD not in out
 
 
@@ -238,15 +238,15 @@ def test_a_system_launchdaemon_reads_plist_env_keys_when_root_process_env_is_unr
     daemon_plist.parent.mkdir()
     daemon_plist.write_bytes(plistlib.dumps({
         "Label": _SYSTEM_LABEL, "RunAtLoad": True, "KeepAlive": True,
-        "ProgramArguments": ["/Users/u/.local/bin/hermes", "dashboard", "--no-open", "--host", "0.0.0.0"],
-        "EnvironmentVariables": {"HERMES_DASHBOARD_BASIC_AUTH_USERNAME": "spike",
-                                 "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD": _PASSWORD}}))
+        "ProgramArguments": ["/Users/u/.local/bin/blackex", "dashboard", "--no-open", "--host", "0.0.0.0"],
+        "EnvironmentVariables": {"BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME": "spike",
+                                 "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD": _PASSWORD}}))
     host = SystemLaunchDaemonHost(home, daemon_plist, unreadable_proc_env=True)
 
     assert engine.cmd_apply(host, _args(dry_run=True)) == engine.EXIT_UNSUPPORTED
 
     out = capsys.readouterr().out
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in out and _PASSWORD not in out
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in out and _PASSWORD not in out
     assert f"sudo launchctl bootout system/{_SYSTEM_LABEL}; sudo launchctl disable system/{_SYSTEM_LABEL}" in out
 
 
@@ -349,7 +349,7 @@ def test_manual_rollback_steps_for_legacy_manifest_failed_at_stop_include_enable
 
 
 def test_manual_rollback_steps_quote_plist_paths_and_labels_with_spaces(home):
-    spaced_plist = "/Library/LaunchDaemons/Hermes Service.plist"
+    spaced_plist = "/Library/LaunchDaemons/Blackex Service.plist"
     m = _system_manifest(home, stopped=True, disabled=True, stop_state="done")
     m["old_backend"]["unit_path"] = spaced_plist
 
@@ -361,12 +361,12 @@ def test_manual_rollback_steps_quote_plist_paths_and_labels_with_spaces(home):
         ["sudo", "launchctl", "enable", f"system/{_SYSTEM_LABEL}"],
         ["sudo", "launchctl", "bootstrap", "system", spaced_plist],
     ]
-    item = BackendItem(supervisor="launchd", running=True, unit="com.example.Hermes Service",
+    item = BackendItem(supervisor="launchd", running=True, unit="com.example.Blackex Service",
                        scope="system", unit_path=spaced_plist)
     stop_line = next(s for s in manual_steps("0.0.0.0", 9119, item) if "launchctl bootout" in s)
     assert [shlex.split(part) for part in stop_line.split(";")] == [
-        ["sudo", "launchctl", "bootout", "system/com.example.Hermes Service"],
-        ["sudo", "launchctl", "disable", "system/com.example.Hermes Service"],
+        ["sudo", "launchctl", "bootout", "system/com.example.Blackex Service"],
+        ["sudo", "launchctl", "disable", "system/com.example.Blackex Service"],
     ]
 
 
@@ -464,7 +464,7 @@ def test_interrupted_old_stop_records_unknown_stop_state_and_safe_manual_steps(h
 
 
 def test_restart_hint_uses_shared_system_launchd_check(plist):
-    from hermes_cli.gateway_migrate_backends_plan import BackendPlan, _restart_hint
+    from blackex_cli.gateway_migrate_backends_plan import BackendPlan, _restart_hint
 
     daemon = BackendPlan(home="/tmp/h", rec={
         "supervisor": "launchd", "unit": _SYSTEM_LABEL,

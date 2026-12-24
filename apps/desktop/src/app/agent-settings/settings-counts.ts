@@ -1,5 +1,5 @@
-import type { CronJob, MessagingPlatformsResponse } from '@/hermes'
-import type { SkillInfo, ToolsetInfo } from '@/types/hermes'
+import type { CronJob, MessagingPlatformsResponse } from '@/blackex'
+import type { SkillInfo, ToolsetInfo } from '@/types/blackex'
 
 import { enabledToolsetSummary } from '../capabilities/toolsets/toolsets-data'
 

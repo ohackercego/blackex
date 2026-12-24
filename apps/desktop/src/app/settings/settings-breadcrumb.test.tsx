@@ -12,14 +12,14 @@ import { $shellChoice } from '@/store/shell-variant'
 import { SettingsView } from './index'
 
 const disposers: Array<() => void> = []
-const originalDesktop = window.hermesDesktop
+const originalDesktop = window.blackexDesktop
 
 beforeEach(() => {
   $profiles.set([])
-  window.hermesDesktop = {
+  window.blackexDesktop = {
     ...originalDesktop,
     api: vi.fn(async () => ({ ok: false, status: 503, error: 'offline' }))
-  } as typeof window.hermesDesktop
+  } as typeof window.blackexDesktop
 })
 
 afterEach(() => {
@@ -27,7 +27,7 @@ afterEach(() => {
   $shellChoice.set(null)
   $profiles.set([])
   disposers.splice(0).forEach(dispose => dispose())
-  window.hermesDesktop = originalDesktop
+  window.blackexDesktop = originalDesktop
 })
 
 function LocationProbe() {

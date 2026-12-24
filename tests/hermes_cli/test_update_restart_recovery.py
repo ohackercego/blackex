@@ -19,8 +19,8 @@ import sys
 import textwrap
 from types import SimpleNamespace
 
-from hermes_cli import update_abort_recovery as abort_recovery
-from hermes_cli import update_cmd
+from blackex_cli import update_abort_recovery as abort_recovery
+from blackex_cli import update_cmd
 
 
 class _Completed:
@@ -85,14 +85,14 @@ def test_abort_recovery_hands_managed_profiles_to_a_fresh_process(monkeypatch):
     assert len(calls) == 1
     argv, kwargs = calls[0]
     assert argv[0] == sys.executable
-    assert argv[1:4] == ["-m", "hermes_cli.update_restart_recovery", "--stdin"]
+    assert argv[1:4] == ["-m", "blackex_cli.update_restart_recovery", "--stdin"]
     payload = json.loads(kwargs["input"])
     assert payload["profiles"] == ["coder", "default"]
     assert payload["supervisors"] == {"coder": "launchd", "default": "systemd"}
     # Serve units travel in the same payload so one fresh child covers both
     # runtime families (#92145).
     assert set(payload["serve_units"]) == {"recover", "skip"}
-    assert kwargs["env"]["HERMES_UPDATE_RESTART_RECOVERY"] == "1"
+    assert kwargs["env"]["BLACKEX_UPDATE_RESTART_RECOVERY"] == "1"
 
 
 def test_abort_recovery_does_not_claim_success_when_fresh_process_fails(monkeypatch):
@@ -238,35 +238,35 @@ def test_abort_recovery_records_serve_runtimes_as_skipped_with_reason(monkeypatc
 
 def test_service_matching_is_exact_for_overlapping_profile_names():
     assert update_cmd._gateway_service_matches_profile(
-        "foo", "hermes-gateway-foo.service"
+        "foo", "blackex-gateway-foo.service"
     )
     assert not update_cmd._gateway_service_matches_profile(
-        "foo", "hermes-gateway-foobar.service"
+        "foo", "blackex-gateway-foobar.service"
     )
     assert update_cmd._gateway_service_matches_profile(
-        "default", "ai.hermes.gateway"
+        "default", "ai.blackex.gateway"
     )
     assert not update_cmd._gateway_service_matches_profile(
-        "default", "ai.hermes.gateway-foo"
+        "default", "ai.blackex.gateway-foo"
     )
     # Scope-qualified identities the restart phase may record.
     assert update_cmd._gateway_service_matches_profile(
-        "default", "gui/501/ai.hermes.gateway"
+        "default", "gui/501/ai.blackex.gateway"
     )
     assert update_cmd._gateway_service_matches_profile(
-        "foo", "user/hermes-gateway-foo.service"
+        "foo", "user/blackex-gateway-foo.service"
     )
 
 
 def test_recovery_child_restarts_each_profile_with_a_fresh_main(monkeypatch):
-    recovery = importlib.import_module("hermes_cli.update_restart_recovery")
+    recovery = importlib.import_module("blackex_cli.update_restart_recovery")
     calls = []
 
     def fake_run(argv, **kwargs):
         calls.append((argv, kwargs))
         return _Completed(0)
 
-    monkeypatch.setenv("_HERMES_GATEWAY", "1")
+    monkeypatch.setenv("_BLACKEX_GATEWAY", "1")
     result = recovery.restart_profiles(["default", "coder"], run=fake_run)
 
     # No supervisor observations were possible → conservative labels only.
@@ -277,17 +277,17 @@ def test_recovery_child_restarts_each_profile_with_a_fresh_main(monkeypatch):
         "covered": {},
     }
     assert [call[0] for call in calls] == [
-        [sys.executable, "-m", "hermes_cli.main", "-p", "coder", "gateway", "restart", "--interrupt", "--detach"],
-        [sys.executable, "-m", "hermes_cli.main", "-p", "default", "gateway", "restart", "--interrupt", "--detach"],
+        [sys.executable, "-m", "blackex_cli.main", "-p", "coder", "gateway", "restart", "--interrupt", "--detach"],
+        [sys.executable, "-m", "blackex_cli.main", "-p", "default", "gateway", "restart", "--interrupt", "--detach"],
     ]
     for _, kwargs in calls:
         assert kwargs["stdin"] is subprocess.DEVNULL
-        assert kwargs["env"]["HERMES_UPDATE_RESTART_RECOVERY"] == "1"
-        assert "_HERMES_GATEWAY" not in kwargs["env"]
+        assert kwargs["env"]["BLACKEX_UPDATE_RESTART_RECOVERY"] == "1"
+        assert "_BLACKEX_GATEWAY" not in kwargs["env"]
 
 
 def test_recovery_child_treats_missing_systemctl_as_unverified(monkeypatch):
-    recovery = importlib.import_module("hermes_cli.update_restart_recovery")
+    recovery = importlib.import_module("blackex_cli.update_restart_recovery")
     monkeypatch.setattr(recovery.shutil, "which", lambda name: None)
 
     result = recovery.restart_profiles(
@@ -305,7 +305,7 @@ def test_recovery_child_treats_missing_systemctl_as_unverified(monkeypatch):
 
 
 def test_recovery_child_reports_failed_profile_without_losing_successes():
-    recovery = importlib.import_module("hermes_cli.update_restart_recovery")
+    recovery = importlib.import_module("blackex_cli.update_restart_recovery")
     outcomes = iter((_Completed(1), _Completed(0)))
 
     result = recovery.restart_profiles(
@@ -321,7 +321,7 @@ def test_recovery_child_reports_failed_profile_without_losing_successes():
 
 
 def test_recovery_payload_rejects_path_like_profile_ids():
-    recovery = importlib.import_module("hermes_cli.update_restart_recovery")
+    recovery = importlib.import_module("blackex_cli.update_restart_recovery")
 
     try:
         recovery._parse_payload(io.StringIO(json.dumps({"profiles": ["../other"]})))
@@ -332,7 +332,7 @@ def test_recovery_payload_rejects_path_like_profile_ids():
 
 
 def test_recovery_payload_rejects_malformed_supervisors_map():
-    recovery = importlib.import_module("hermes_cli.update_restart_recovery")
+    recovery = importlib.import_module("blackex_cli.update_restart_recovery")
 
     try:
         recovery._parse_payload(
@@ -352,7 +352,7 @@ def test_recovery_module_end_to_end_in_a_real_fresh_process(tmp_path):
     """E2E: the whole recovery protocol through a genuinely fresh interpreter.
 
     A ``sitecustomize`` shim in the child's ``PYTHONPATH`` intercepts the
-    grandchild ``hermes_cli.main … gateway restart`` invocations (recording
+    grandchild ``blackex_cli.main … gateway restart`` invocations (recording
     them and returning rc 0) and answers ``systemctl --user is-active`` with
     ``active`` only for the default profile's unit.  Everything else — stdin
     payload parsing, profile ordering, environment scrubbing, verification
@@ -382,13 +382,13 @@ def test_recovery_module_end_to_end_in_a_real_fresh_process(tmp_path):
 
         def _shim_run(argv, *args, **kwargs):
             argv_list = list(argv)
-            if "hermes_cli.main" in argv_list:
+            if "blackex_cli.main" in argv_list:
                 with open(_LEDGER, "a", encoding="utf-8") as fh:
                     fh.write(json.dumps(argv_list) + "\\n")
                 return subprocess.CompletedProcess(argv_list, 0, "", "")
             if argv_list and str(argv_list[0]).endswith("systemctl"):
                 unit = argv_list[-1]
-                if unit == "hermes-gateway.service":
+                if unit == "blackex-gateway.service":
                     return subprocess.CompletedProcess(argv_list, 0, "active\\n", "")
                 return subprocess.CompletedProcess(argv_list, 3, "inactive\\n", "")
             return _real_run(argv, *args, **kwargs)
@@ -403,10 +403,10 @@ def test_recovery_module_end_to_end_in_a_real_fresh_process(tmp_path):
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(tmp_path) + os.pathsep + env.get("PYTHONPATH", "")
-    env["_HERMES_GATEWAY"] = "1"  # must be scrubbed before the grandchild runs
+    env["_BLACKEX_GATEWAY"] = "1"  # must be scrubbed before the grandchild runs
 
     result = subprocess.run(
-        [sys.executable, "-m", "hermes_cli.update_restart_recovery", "--stdin"],
+        [sys.executable, "-m", "blackex_cli.update_restart_recovery", "--stdin"],
         input=json.dumps(
             {
                 "profiles": ["default", "coder"],
@@ -436,12 +436,12 @@ def test_recovery_module_end_to_end_in_a_real_fresh_process(tmp_path):
 
 def test_serve_unit_names_take_their_profile_suffix_from_the_profile_id_owner():
     """Discovery and the skip payload share one unit predicate: a structural family plus a
-    profile-id suffix judged by hermes_constants.PROFILE_ID_RE (state-24, #155595)."""
-    recovery = importlib.import_module("hermes_cli.update_restart_recovery")
+    profile-id suffix judged by blackex_constants.PROFILE_ID_RE (state-24, #155595)."""
+    recovery = importlib.import_module("blackex_cli.update_restart_recovery")
     longest = "a" * 64
 
     def listed(names):
-        result = SimpleNamespace(stdout="".join(f"{name} loaded active running Hermes\n" for name in names))
+        result = SimpleNamespace(stdout="".join(f"{name} loaded active running Blackex\n" for name in names))
         return recovery._listed_serve_units(["systemctl", "--user"], run=lambda *_a, **_k: result)
 
     def skipped(entries):
@@ -449,21 +449,21 @@ def test_serve_unit_names_take_their_profile_suffix_from_the_profile_id_owner():
         return recovery._parse_payload(io.StringIO(json.dumps(payload)))[3]
 
     accepted = [
-        "hermes-serve.service", "hermes-dashboard.service", "hermes-serve-coder.service",
-        "hermes-serve-a_b-c9.service", f"hermes-dashboard-{longest}.service",
+        "blackex-serve.service", "blackex-dashboard.service", "blackex-serve-coder.service",
+        "blackex-serve-a_b-c9.service", f"blackex-dashboard-{longest}.service",
     ]
     rejected = [
-        "hermes-server.service", "hermes-serve-.service", "hermes-serve--x.service",
-        "hermes-serve-Coder.service", f"hermes-serve-{longest}a.service", "hermes-serve-zz.custom.service",
-        "hermes-serve-coder.service.service", "hermes-gateway-coder.service",
-        "hermes-serve-coder.service.old",
+        "blackex-server.service", "blackex-serve-.service", "blackex-serve--x.service",
+        "blackex-serve-Coder.service", f"blackex-serve-{longest}a.service", "blackex-serve-zz.custom.service",
+        "blackex-serve-coder.service.service", "blackex-gateway-coder.service",
+        "blackex-serve-coder.service.old",
     ]
     assert listed(accepted + rejected) == accepted
-    assert skipped([*accepted, *rejected, "hermes-serve-co\nder", "hermes-serve-coder\n"]) == [
+    assert skipped([*accepted, *rejected, "blackex-serve-co\nder", "blackex-serve-coder\n"]) == [
         unit.removesuffix(".service") for unit in accepted
     ]
     assert skipped([
-        {"scope": "user", "unit": "hermes-serve-coder.service"},
-        {"scope": "machine", "unit": "hermes-serve-coder.service"},
-        "system/hermes-dashboard",
-    ]) == ["user/hermes-serve-coder", "system/hermes-dashboard"]
+        {"scope": "user", "unit": "blackex-serve-coder.service"},
+        {"scope": "machine", "unit": "blackex-serve-coder.service"},
+        "system/blackex-dashboard",
+    ]) == ["user/blackex-serve-coder", "system/blackex-dashboard"]

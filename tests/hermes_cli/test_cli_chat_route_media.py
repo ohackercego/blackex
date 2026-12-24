@@ -1,9 +1,9 @@
-"""Classic CLI attachment routing: every attachment kind reaches the model (hermes_cli/cli_chat_turn_mixin.py)."""
+"""Classic CLI attachment routing: every attachment kind reaches the model (blackex_cli/cli_chat_turn_mixin.py)."""
 
 import wave
 from pathlib import Path
 
-from hermes_cli.cli_chat_turn_mixin import CLIChatTurnMixin
+from blackex_cli.cli_chat_turn_mixin import CLIChatTurnMixin
 
 
 class _CLI(CLIChatTurnMixin):
@@ -19,7 +19,7 @@ def test_text_mode_image_beside_native_audio_is_described_not_dropped(tmp_path, 
     image.write_bytes(b"\xff\xd8\xff\xe0 not really a jpeg")
     with wave.open(str(audio), "wb") as w:
         w.setnchannels(1), w.setsampwidth(2), w.setframerate(16_000), w.writeframes(b"\0\0" * 16_000)
-    monkeypatch.setattr("hermes_cli.config.load_config", lambda: {"agent": {"image_input_mode": "text", "audio_input_mode": "native"}})
+    monkeypatch.setattr("blackex_cli.config.load_config", lambda: {"agent": {"image_input_mode": "text", "audio_input_mode": "native"}})
 
     parts = _CLI()._chat_route_images("compare these", [image, audio])
 

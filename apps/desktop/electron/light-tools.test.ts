@@ -17,7 +17,7 @@ import { gzipSync } from 'node:zlib'
 import { zipSync } from 'fflate'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 
-vi.mock('electron', () => ({ app: { getName: () => 'Hermes Light', getPath: () => '/app-data' } }))
+vi.mock('electron', () => ({ app: { getName: () => 'Blackex Light', getPath: () => '/app-data' } }))
 vi.mock('./install-stamp', async importOriginal => ({ ...(await importOriginal<object>()), isLightVariant: () => true }))
 const disk = vi.hoisted(() => ({
   rename: null as (() => Promise<void>) | null,
@@ -299,13 +299,13 @@ it.runIf(process.platform === 'win32')('keeps the tools of an isolated run apart
   onTestFinished(() => void vi.unstubAllEnvs())
   const local = path.join(tmpdir(), 'local')
   vi.stubEnv('LOCALAPPDATA', local)
-  vi.stubEnv('HERMES_DATA_DIR_SUFFIX', '')
-  vi.stubEnv('HERMES_DESKTOP_USER_DATA_DIR', '')
-  expect(lightToolsDir()).toBe(path.join(local, 'Hermes Light', 'light-tools'))
+  vi.stubEnv('BLACKEX_DATA_DIR_SUFFIX', '')
+  vi.stubEnv('BLACKEX_DESKTOP_USER_DATA_DIR', '')
+  expect(lightToolsDir()).toBe(path.join(local, 'Blackex Light', 'light-tools'))
 
-  vi.stubEnv('HERMES_DATA_DIR_SUFFIX', '-rehearsal')
-  expect(lightToolsDir()).toBe(path.join(local, 'Hermes Light-rehearsal', 'light-tools'))
+  vi.stubEnv('BLACKEX_DATA_DIR_SUFFIX', '-rehearsal')
+  expect(lightToolsDir()).toBe(path.join(local, 'Blackex Light-rehearsal', 'light-tools'))
 
-  vi.stubEnv('HERMES_DESKTOP_USER_DATA_DIR', path.join(tmpdir(), 'isolated'))
+  vi.stubEnv('BLACKEX_DESKTOP_USER_DATA_DIR', path.join(tmpdir(), 'isolated'))
   expect(lightToolsDir()).toBe(path.join(tmpdir(), 'isolated', 'light-tools'))
 })

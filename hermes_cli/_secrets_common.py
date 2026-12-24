@@ -1,6 +1,6 @@
-"""Helpers shared by the Bitwarden and 1Password ``hermes secrets`` CLIs.
+"""Helpers shared by the Bitwarden and 1Password ``blackex secrets`` CLIs.
 
-Import-light on purpose: ``hermes_cli.secrets_cli`` must stay free of the Bitwarden backend
+Import-light on purpose: ``blackex_cli.secrets_cli`` must stay free of the Bitwarden backend
 (``cryptography``) at import time, so nothing here touches a secret-source backend.
 """
 
@@ -20,8 +20,8 @@ from rich.markup import escape as _escape_markup
 from rich.panel import Panel
 from rich.table import Table
 
-from hermes_cli.config import load_config, save_config
-from hermes_cli.secret_prompt import masked_secret_prompt
+from blackex_cli.config import load_config, save_config
+from blackex_cli.secret_prompt import masked_secret_prompt
 
 
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
@@ -67,7 +67,7 @@ def _on_this_host(handler: Callable) -> Callable:
     references ``secrets:`` in the profile's config.yaml names, and that backend writes the file."""
     @functools.wraps(handler)
     def run(args):
-        from hermes_cli.profiles_run_elsewhere import exit_if_profile_runs_elsewhere
+        from blackex_cli.profiles_run_elsewhere import exit_if_profile_runs_elsewhere
         exit_if_profile_runs_elsewhere("secrets")
         return handler(args)
     return run
@@ -88,7 +88,7 @@ def require_enabled(console: Console, cfg: dict, product: str, command: str) -> 
     if cfg.get("enabled"):
         return True
     console.print(f"[yellow]{product} integration is disabled.  Run "
-                  f"`hermes secrets {command} setup` first.[/yellow]")
+                  f"`blackex secrets {command} setup` first.[/yellow]")
     return False
 
 
@@ -169,7 +169,7 @@ def rotate_token(
     save(token_env, token)
     clear_caches()
     console.print(f"[green]✓[/green] stored in {env_path()} as {token_env}.  "
-                  "Takes effect on the next Hermes invocation.")
+                  "Takes effect on the next Blackex invocation.")
     if disabled_note:
         console.print(disabled_note)
     return 0

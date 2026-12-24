@@ -8,15 +8,15 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from hermes_cli.plugin_capabilities import plugin_capability_granted
-from hermes_cli.plugins_loader import _plugin_home_scope
-from hermes_cli.plugins_state import _plugin_settings_entry
+from blackex_cli.plugin_capabilities import plugin_capability_granted
+from blackex_cli.plugins_loader import _plugin_home_scope
+from blackex_cli.plugins_state import _plugin_settings_entry
 
 logger = logging.getLogger(__name__)
 
 
 def _core_tool_grants(granted) -> frozenset:
-    """The ``fork_tools`` names that are tools Hermes ships. An MCP server's tool or another
+    """The ``fork_tools`` names that are tools Blackex ships. An MCP server's tool or another
     plugin's tool named there grants nothing: the grant is for core tools only."""
     if not isinstance(granted, list):
         return frozenset()
@@ -27,7 +27,7 @@ def _core_tool_grants(granted) -> frozenset:
 
 
 class PluginCapabilityCtxMixin:
-    """Mixed into :class:`hermes_cli.plugins.PluginContext` (``manifest``, ``_manager``, ``plugin_id``)."""
+    """Mixed into :class:`blackex_cli.plugins.PluginContext` (``manifest``, ``_manager``, ``plugin_id``)."""
 
     # -- capability probing (#64228) -----------------------------------------
     def has_capability(self, capability: str) -> bool:
@@ -101,7 +101,7 @@ class PluginCapabilityCtxMixin:
         if live is None or not live.enabled or self._manager._plugins.get(self.plugin_id) is not live:
             return frozenset()
         try:
-            from hermes_cli.config import load_config
+            from blackex_cli.config import load_config
             with _plugin_home_scope(self._manager.owner_home):
                 granted = (_plugin_settings_entry(load_config() or {}, self.plugin_id) or {}).get("fork_tools")
                 # The tool registry resolves names in the current profile: this one's overlay decides.
@@ -122,20 +122,20 @@ class PluginCapabilityCtxMixin:
     def post_card(self, card: dict, *, session_key: Optional[str] = None, origin=None) -> dict:
         """Post *card* (``text``, ``directive``?, ``id``?) into a conversation of this plugin's
         profile with no model turn; a result dict, never a raise. Needs ``conversation.cards``.
-        Contract: ``hermes_cli/plugin_cards.py`` and the plugin docs' "Posting a card"."""
-        from hermes_cli.plugin_cards import post
+        Contract: ``blackex_cli/plugin_cards.py`` and the plugin docs' "Posting a card"."""
+        from blackex_cli.plugin_cards import post
         return post(self, card, session_key=session_key, origin=origin)
 
     async def apost_card(self, card: dict, *, session_key: Optional[str] = None, origin=None) -> dict:
         """``post_card`` for async code on the gateway loop."""
-        from hermes_cli.plugin_cards import apost
+        from blackex_cli.plugin_cards import apost
         return await apost(self, card, session_key=session_key, origin=origin)
 
     def _granted_in_own_home(self, capability: str) -> bool:
         """Consent read from THIS manager's profile home: plugins call from their own threads,
         where the active profile may be the launch profile's."""
         try:
-            from hermes_cli.config import load_config
+            from blackex_cli.config import load_config
             with _plugin_home_scope(self._manager.owner_home):
                 cfg = load_config() or {}
         except Exception:  # health: allow BLE001 -- fail closed: unreadable consent state never grants

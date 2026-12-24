@@ -2,7 +2,7 @@
 
 On a LAN or own-URL Webapp a browser signs in with the dashboard's sign-in (a password, or an OAuth
 provider) and keeps that login in cookies. Each login on the Webapp is bound to the gateway's browser
-credential, so ``hermes webapp --sign-out``, which replaces that credential, ends every one of them:
+credential, so ``blackex webapp --sign-out``, which replaces that credential, ends every one of them:
 the login's requests get 401 and the sign-in view, the sockets and host terminals it opened close with
 4401, tickets it minted open nothing, and its cookies replayed from anywhere get nothing. The provider
 tokens those cookies hold work only as those cookies: the Webapp's listener refuses them as a bearer
@@ -18,30 +18,30 @@ import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from tests.hermes_cli.test_web_host_terminal_persistence import metadata
-from tests.hermes_cli.test_webapp_sign_out_sockets import _close_code
-from tests.hermes_cli.test_webapp_socket_tickets import _TOKEN, serve_webapp
+from tests.blackex_cli.test_web_host_terminal_persistence import metadata
+from tests.blackex_cli.test_webapp_sign_out_sockets import _close_code
+from tests.blackex_cli.test_webapp_socket_tickets import _TOKEN, serve_webapp
 
-WEBAPP = "http://hermes.lan:9120"
+WEBAPP = "http://blackex.lan:9120"
 USER, PASSWORD = "owner", "throwaway-test-password"
 
 
 @pytest.fixture
 def gated(tmp_path, monkeypatch):
     """The Webapp behind the sign-in gate with a password and an OAuth provider registered."""
-    from hermes_cli import webapp_sign_in
-    from hermes_cli.dashboard_auth import clear_providers, register_provider
-    from hermes_cli.dashboard_auth.routes import _reset_password_rate_limit
-    from hermes_cli.dashboard_auth.ws_tickets import _reset_for_tests
+    from blackex_cli import webapp_sign_in
+    from blackex_cli.dashboard_auth import clear_providers, register_provider
+    from blackex_cli.dashboard_auth.routes import _reset_password_rate_limit
+    from blackex_cli.dashboard_auth.ws_tickets import _reset_for_tests
     from plugins.dashboard_auth.basic import BasicAuthProvider, hash_password
-    from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+    from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
     webapp = serve_webapp(tmp_path, monkeypatch)
     state = webapp.server.app.state
-    monkeypatch.setattr(state, "bound_host", "hermes.lan")
+    monkeypatch.setattr(state, "bound_host", "blackex.lan")
     monkeypatch.setattr(state, "bound_port", 9120, raising=False)
     monkeypatch.setattr(state, "auth_required", True)
-    monkeypatch.setattr(state, "webapp_home", tmp_path / ".hermes", raising=False)
+    monkeypatch.setattr(state, "webapp_home", tmp_path / ".blackex", raising=False)
     _reset_for_tests()
     webapp_sign_in._reset_for_tests()
     _reset_password_rate_limit()
@@ -78,7 +78,7 @@ def sign_out(gated, tmp_path):
     from gateway.control_socket import GatewayControlServer
     from gateway.webapp_listener import register_control_verbs
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     runner = SimpleNamespace(
         session_control_server=GatewayControlServer(home),
         webapp_status={"state": "serving", "url": WEBAPP, "reason": None},
@@ -133,7 +133,7 @@ def test_a_credential_replaced_while_the_gateway_was_down_signs_logins_out(gated
 
 
 def test_signing_out_closes_the_sockets_and_host_terminal_a_login_opened(gated, sign_out):
-    from hermes_cli.dashboard_auth.ws_tickets import mint_ticket
+    from blackex_cli.dashboard_auth.ws_tickets import mint_ticket
 
     browser = gated.browser()
     _sign_in_with_password(browser)
@@ -141,9 +141,9 @@ def test_signing_out_closes_the_sockets_and_host_terminal_a_login_opened(gated, 
     events = browser.post("/api/auth/ws-ticket").json()["ticket"]
     other = mint_ticket(user_id="someone-else", provider="stub")
     with TestClient(gated.host, base_url=WEBAPP) as shells, \
-            shells.websocket_connect(f"ws://hermes.lan:9120/api/host-terminal?ticket={terminal}") as shell, \
-            browser.websocket_connect(f"ws://hermes.lan:9120/api/events?channel=tab-1&ticket={events}") as stream, \
-            browser.websocket_connect(f"ws://hermes.lan:9120/api/events?channel=kept&ticket={other}") as kept:
+            shells.websocket_connect(f"ws://blackex.lan:9120/api/host-terminal?ticket={terminal}") as shell, \
+            browser.websocket_connect(f"ws://blackex.lan:9120/api/events?channel=tab-1&ticket={events}") as stream, \
+            browser.websocket_connect(f"ws://blackex.lan:9120/api/events?channel=kept&ticket={other}") as kept:
         metadata(shell)
         assert _close_code(shell, 0.2) is None and _close_code(stream, 0.2) is None
         result = sign_out()
@@ -161,8 +161,8 @@ def test_tickets_a_login_minted_before_sign_out_open_nothing_after(gated, sign_o
     events = browser.post("/api/auth/ws-ticket").json()["ticket"]
     sign_out()
     with TestClient(gated.host, base_url=WEBAPP) as shells:
-        for client, url in ((shells, f"ws://hermes.lan:9120/api/host-terminal?ticket={terminal}"),
-                            (browser, f"ws://hermes.lan:9120/api/events?channel=tab-1&ticket={events}")):
+        for client, url in ((shells, f"ws://blackex.lan:9120/api/host-terminal?ticket={terminal}"),
+                            (browser, f"ws://blackex.lan:9120/api/events?channel=tab-1&ticket={events}")):
             with pytest.raises(WebSocketDisconnect) as closed:
                 with client.websocket_connect(url) as ws:
                     ws.receive_text()
@@ -174,7 +174,7 @@ def test_the_standalone_dashboard_keeps_its_logins_as_on_main(gated, monkeypatch
     monkeypatch.setattr(gated.server.app.state, "ui_surface", "dashboard")
     browser = gated.browser()
     _sign_in_with_password(browser)
-    assert not any("hermes_webapp_signin" in name for name in browser.cookies.keys())
+    assert not any("blackex_webapp_signin" in name for name in browser.cookies.keys())
     monkeypatch.setattr(gated.server, "_SESSION_TOKEN", "n" * 43)
     assert browser.get("/api/auth/me").status_code == 200
 
@@ -184,7 +184,7 @@ def test_two_gateways_on_one_hostname_keep_their_own_sign_ins(gated, monkeypatch
     the same cookies. Signing in to one leaves the other signed in (here both accept the same account
     tokens, as two gateways sharing a sign-in provider do), and signing one out leaves the other."""
     state = gated.server.app.state
-    gateways = {9120: (tmp_path / ".hermes", _TOKEN), 9121: (tmp_path / "other-home", "o" * 43)}
+    gateways = {9120: (tmp_path / ".blackex", _TOKEN), 9121: (tmp_path / "other-home", "o" * 43)}
     browser = gated.browser()  # one cookie jar for both
 
     def at(port, path):
@@ -192,7 +192,7 @@ def test_two_gateways_on_one_hostname_keep_their_own_sign_ins(gated, monkeypatch
         monkeypatch.setattr(state, "webapp_home", home)
         monkeypatch.setattr(state, "bound_port", port)
         monkeypatch.setattr(gated.server, "_SESSION_TOKEN", token)
-        return f"http://hermes.lan:{port}{path}"
+        return f"http://blackex.lan:{port}{path}"
 
     for port in (9120, 9121):
         signed_in = browser.post(at(port, "/auth/password-login"),
@@ -211,13 +211,13 @@ def test_two_gateways_with_their_own_sign_in_on_one_hostname_keep_their_logins_a
     gateways on one hostname whose sign-in providers differ (two users' or two profiles' gateways, each
     with its own provider secret) keep their own logins in one browser: signing in to one leaves the
     other signed in, and signing out of one in the browser leaves the other."""
-    from hermes_cli.dashboard_auth import clear_providers, register_provider
+    from blackex_cli.dashboard_auth import clear_providers, register_provider
     from plugins.dashboard_auth.basic import BasicAuthProvider, hash_password
 
     state = gated.server.app.state
     providers = {port: BasicAuthProvider(username=USER, password_hash=hash_password(PASSWORD), secret=secret * 32)
                  for port, secret in ((9120, b"1"), (9121, b"2"))}
-    gateways = {9120: (tmp_path / ".hermes", _TOKEN), 9121: (tmp_path / "other-home", "o" * 43)}
+    gateways = {9120: (tmp_path / ".blackex", _TOKEN), 9121: (tmp_path / "other-home", "o" * 43)}
     browser = gated.browser()  # one cookie jar for both
 
     def at(port, path):
@@ -227,7 +227,7 @@ def test_two_gateways_with_their_own_sign_in_on_one_hostname_keep_their_logins_a
         monkeypatch.setattr(gated.server, "_SESSION_TOKEN", token)
         clear_providers()
         register_provider(providers[port])
-        return f"http://hermes.lan:{port}{path}"
+        return f"http://blackex.lan:{port}{path}"
 
     for port in (9120, 9121):
         signed_in = browser.post(at(port, "/auth/password-login"),
@@ -236,7 +236,7 @@ def test_two_gateways_with_their_own_sign_in_on_one_hostname_keep_their_logins_a
     assert browser.get(at(9121, "/api/auth/me")).status_code == 200
     first = browser.get(at(9120, "/api/auth/me"))
     assert first.status_code == 200, f"signing in to the second gateway signed the first out: {first.text}"
-    assert browser.post(at(9121, "/auth/logout"), headers={"Origin": "http://hermes.lan:9121"},
+    assert browser.post(at(9121, "/auth/logout"), headers={"Origin": "http://blackex.lan:9121"},
                         follow_redirects=False).status_code == 302
     _signed_out(browser.get(at(9121, "/api/auth/me")))
     assert browser.get(at(9120, "/api/auth/me")).status_code == 200
@@ -250,14 +250,14 @@ def test_the_webapp_leaves_cookies_named_for_no_gateway_to_the_dashboard(gated, 
     browser = gated.browser()
     _sign_in_with_password(browser)
     names = set(browser.cookies.keys())
-    assert {"hermes_session_at", "hermes_session_rt", "hermes_session_provider"} <= names
+    assert {"blackex_session_at", "blackex_session_rt", "blackex_session_provider"} <= names
     monkeypatch.setattr(gated.server.app.state, "ui_surface", "webapp")
     on_webapp = browser.get("/api/auth/me")
     _signed_out(on_webapp)
-    assert "hermes_session_at=" not in on_webapp.headers.get("set-cookie", "")
+    assert "blackex_session_at=" not in on_webapp.headers.get("set-cookie", "")
     signed_out = browser.post("/auth/logout", headers={"Origin": WEBAPP}, follow_redirects=False)
     assert signed_out.status_code == 302
-    assert "hermes_session_at=" not in signed_out.headers.get("set-cookie", "")
+    assert "blackex_session_at=" not in signed_out.headers.get("set-cookie", "")
     monkeypatch.setattr(gated.server.app.state, "ui_surface", "dashboard")
     assert browser.get("/api/auth/me").status_code == 200
 
@@ -292,7 +292,7 @@ def _tokens(client):
     """The access and refresh token the cookie login on *client* holds, as a copy taken out of the
     browser would present them (the cookie keeps them in quotes)."""
     return tuple(client.cookies.get(_cookie(client, name)).strip('"')
-                 for name in ("hermes_session_at", "hermes_session_rt"))
+                 for name in ("blackex_session_at", "blackex_session_rt"))
 
 
 def _bearer(token):
@@ -321,7 +321,7 @@ def _refused_alone(gated, access, refresh):
 def _restart(gated, monkeypatch, *, token=None):
     """What a new gateway process starts from: nothing in memory but the files in its home, and the
     browser credential stored there (*token* when the CLI replaced it while no gateway ran)."""
-    from hermes_cli import webapp_sign_in
+    from blackex_cli import webapp_sign_in
 
     webapp_sign_in._reset_for_tests()
     if token is not None:
@@ -346,8 +346,8 @@ def test_a_logins_tokens_work_only_as_its_cookies(gated, sign_in):
     assert browser.get("/api/auth/me").status_code == 200
     access, refresh = _tokens(browser)
     _refused_alone(gated, access, refresh)
-    stored = (browser.cookies.get(_cookie(browser, "hermes_session_at")),
-              browser.cookies.get(_cookie(browser, "hermes_session_rt")))
+    stored = (browser.cookies.get(_cookie(browser, "blackex_session_at")),
+              browser.cookies.get(_cookie(browser, "blackex_session_rt")))
     _refused_alone(gated, *stored)
 
 
@@ -357,7 +357,7 @@ def test_a_pair_renewed_before_sign_out_is_refused_after_it(gated, sign_out, clo
     first = _tokens(browser)
     # The gate renews the browser's pair once its access token lapses.
     clock()
-    browser.cookies.delete(_cookie(browser, "hermes_session_at"))
+    browser.cookies.delete(_cookie(browser, "blackex_session_at"))
     assert browser.get("/api/auth/me").status_code == 200
     renewed = _tokens(browser)
     assert renewed[0] != first[0]
@@ -382,8 +382,8 @@ def test_a_credential_replaced_while_the_gateway_was_down_ends_its_logins_tokens
     browser = gated.browser()
     _sign_in_with_password(browser)
     access, refresh = _tokens(browser)
-    # The gateway stops, hermes webapp --sign-out replaces the stored credential, a gateway starts.
-    _restart(gated, monkeypatch, token=browser_session_token(tmp_path / ".hermes", rotate=True))
+    # The gateway stops, blackex webapp --sign-out replaces the stored credential, a gateway starts.
+    _restart(gated, monkeypatch, token=browser_session_token(tmp_path / ".blackex", rotate=True))
     _signed_out(browser.get("/api/auth/me"))
     _refused_alone(gated, access, refresh)
 
@@ -494,7 +494,7 @@ def _gateway_socket_with(gated, access):
     from urllib.parse import quote
 
     try:
-        with gated.browser().websocket_connect(f"ws://hermes.lan:9120/api/ws?token={quote(access)}") as ws:
+        with gated.browser().websocket_connect(f"ws://blackex.lan:9120/api/ws?token={quote(access)}") as ws:
             return _close_code(ws, 0.5)
     except WebSocketDisconnect as closed:
         return closed.code
@@ -511,7 +511,7 @@ def _socket_close_code(client, path, token):
     stays open."""
     joiner = "&" if "?" in path else "?"
     try:
-        with client.websocket_connect(f"ws://hermes.lan:9120{path}{joiner}token={token}") as ws:
+        with client.websocket_connect(f"ws://blackex.lan:9120{path}{joiner}token={token}") as ws:
             return _close_code(ws, 0.5)
     except WebSocketDisconnect as closed:
         return closed.code
@@ -533,7 +533,7 @@ def test_a_native_apps_token_opens_a_socket_that_stays_open_across_sign_out(gate
     """A token the listener gave a native app's sign-in opens a socket as ``?token=``; signing the
     browsers out leaves that socket open and the token working."""
     access, _refresh = _native_app_sign_in(gated)
-    with gated.browser().websocket_connect(f"ws://hermes.lan:9120/api/events?channel=desk&token={access}") as events:
+    with gated.browser().websocket_connect(f"ws://blackex.lan:9120/api/events?channel=desk&token={access}") as events:
         assert _close_code(events, 0.2) is None
         assert sign_out()["connections_closed"] == 0
         assert _close_code(events, 0.5) is None
@@ -542,10 +542,10 @@ def test_a_native_apps_token_opens_a_socket_that_stays_open_across_sign_out(gate
 
 @pytest.mark.platforms("posix")
 def test_the_record_of_native_sign_ins_is_user_only(gated, tmp_path):
-    from hermes_cli.webapp_sign_in import RECORD_PATH
+    from blackex_cli.webapp_sign_in import RECORD_PATH
 
     _native_app_sign_in(gated)
-    record = tmp_path / ".hermes" / RECORD_PATH
+    record = tmp_path / ".blackex" / RECORD_PATH
     assert record.stat().st_mode & 0o777 == 0o600
     assert record.parent.stat().st_mode & 0o777 == 0o700
 
@@ -553,10 +553,10 @@ def test_the_record_of_native_sign_ins_is_user_only(gated, tmp_path):
 def test_native_login_keeps_expiry_and_identity_together(gated, tmp_path):
     import hashlib
 
-    from hermes_cli.webapp_sign_in import RECORD_PATH
+    from blackex_cli.webapp_sign_in import RECORD_PATH
 
     tokens = _native_app_password_sign_in(gated)
-    records = json.loads((tmp_path / ".hermes" / RECORD_PATH).read_text())
+    records = json.loads((tmp_path / ".blackex" / RECORD_PATH).read_text())
     assert set(records) == {hashlib.sha256(token.encode()).hexdigest() for token in tokens}
     access, refresh = records.values()
     assert access[1] and access[1] == refresh[1]
@@ -585,7 +585,7 @@ def test_native_logout_ends_one_login_across_renewal_and_restart(gated, monkeypa
     headers = _bearer(renewed["access_token"])
     ticket = client.post("/api/auth/ws-ticket", headers=headers).json()["ticket"]
     pending = client.post("/api/webapp/socket-ticket?socket=gateway", headers=headers).json()["ticket"]
-    root = "ws://hermes.lan:9120/api"
+    root = "ws://blackex.lan:9120/api"
     with client.websocket_connect(f"{root}/ws?ticket={ticket}") as chat, \
             client.websocket_connect(f"{root}/events?channel=desk&token={first[0]}") as events, \
             client.websocket_connect(f"{root}/events?channel=other&token={other[0]}") as kept:
@@ -609,11 +609,11 @@ def test_legacy_native_renewal_stays_unconfirmed(gated, tmp_path, monkeypatch):
     import hashlib
     import time
 
-    from hermes_cli.webapp_sign_in import RECORD_PATH
+    from blackex_cli.webapp_sign_in import RECORD_PATH
 
     tokens = _native_app_password_sign_in(gated)
     legacy = {hashlib.sha256(t.encode()).hexdigest(): int(time.time()) + 3600 for t in tokens}
-    (tmp_path / ".hermes" / RECORD_PATH).write_text(json.dumps(legacy))
+    (tmp_path / ".blackex" / RECORD_PATH).write_text(json.dumps(legacy))
     _restart(gated, monkeypatch)
     renewed = _renew(gated, tokens[1]).json()
     response = gated.browser().post("/auth/native/logout", json={"token": renewed["access_token"]})
@@ -622,7 +622,7 @@ def test_legacy_native_renewal_stays_unconfirmed(gated, tmp_path, monkeypatch):
 
 
 def test_native_logout_during_renewal(gated, monkeypatch):
-    from hermes_cli.dashboard_auth import routes
+    from blackex_cli.dashboard_auth import routes
 
     tokens = _native_app_password_sign_in(gated, details=True)
     access, refresh = tokens["access_token"], tokens["refresh_token"]
@@ -640,10 +640,10 @@ def test_native_logout_during_renewal(gated, monkeypatch):
 
 
 def test_native_viewer_follows_its_chat_login(gated, monkeypatch):
-    from hermes_cli import web_session_sockets
-    from hermes_cli.dashboard_auth import ws_tickets
-    from hermes_cli.web_routers import display
-    from tests.hermes_cli.test_display_ws_ticket import _viewer_ticket
+    from blackex_cli import web_session_sockets
+    from blackex_cli.dashboard_auth import ws_tickets
+    from blackex_cli.web_routers import display
+    from tests.blackex_cli.test_display_ws_ticket import _viewer_ticket
 
     async def watch(ws, _info):
         while (await ws.receive())["type"] != "websocket.disconnect":
@@ -656,7 +656,7 @@ def test_native_viewer_follows_its_chat_login(gated, monkeypatch):
     ticket = client.post("/api/auth/ws-ticket", headers=_bearer(access)).json()["ticket"]
     binding = web_session_sockets.admitted_with(ws_tickets.consume_ticket(ticket))
     viewer = _viewer_ticket(admitted_with=binding)
-    with client.websocket_connect(f"ws://hermes.lan:9120/api/display/ws?display_ticket={viewer}") as screen:
+    with client.websocket_connect(f"ws://blackex.lan:9120/api/display/ws?display_ticket={viewer}") as screen:
         assert _close_code(screen, 0.2) is None
         assert client.post("/auth/native/logout", json={"login_id": tokens["login_id"], "token": refresh}).json()["revoked"]
         assert _close_code(screen) == 4401
@@ -665,8 +665,8 @@ def test_native_viewer_follows_its_chat_login(gated, monkeypatch):
 def test_native_logout_when_access_outlasts_refresh(gated, monkeypatch, clock):
     import time
 
-    from hermes_cli import webapp_sign_in
-    from hermes_cli.dashboard_auth import get_provider
+    from blackex_cli import webapp_sign_in
+    from blackex_cli.dashboard_auth import get_provider
 
     day = 86400
     monkeypatch.setattr(get_provider("basic"), "_ttl", 60 * day)

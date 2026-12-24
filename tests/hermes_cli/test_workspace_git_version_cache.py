@@ -6,8 +6,8 @@ import types
 
 import pytest
 
-from hermes_cli import _subprocess_compat as sc
-from hermes_platform.resolver import git as git_resolver
+from blackex_cli import _subprocess_compat as sc
+from blackex_platform.resolver import git as git_resolver
 
 
 @pytest.fixture

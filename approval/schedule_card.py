@@ -26,7 +26,7 @@ DISMISSED_BY_INPUT = "the user sent a new message instead of answering"
 
 
 def is_optional_card(data: dict) -> bool:
-    """A card for jobs Hermes suggested (``cron_create``, the key "Allow new jobs" may grant): answering it
+    """A card for jobs Blackex suggested (``cron_create``, the key "Allow new jobs" may grant): answering it
     is optional. A command card, a job that acts outward (its own once-only key) and an edit are required:
     they are never dismissed by new input and never take a typed ``/approve`` meant for another card."""
     return str(data.get("kind") or "") == "schedule" and data.get("pattern_key") == SCHEDULE_PATTERN_KEY

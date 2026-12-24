@@ -7,22 +7,22 @@ from pathlib import Path
 import subprocess
 import sys
 
-from hermes_cli._subprocess_compat import (
+from blackex_cli._subprocess_compat import (
     _WINDOWS_GATEWAY_BREAKAWAY_ENV,
     windows_detach_popen_kwargs,
 )
-from hermes_cli.gateway_launchd_runtime import GatewayJob, start_gateway_job
-from hermes_cli.gateway_runtime_service import RuntimeStartError, remaining
-from hermes_cli._startup_fast import project_root_str
+from blackex_cli.gateway_launchd_runtime import GatewayJob, start_gateway_job
+from blackex_cli.gateway_runtime_service import RuntimeStartError, remaining
+from blackex_cli._startup_fast import project_root_str
 
 
 def _noop_reap_in_background(_proc: subprocess.Popen) -> None:
     """Pre-update fallback: detached child stays unreaped until this process exits/restarts."""
 
 
-# v0.23.6 processes cache hermes_cli._subprocess_compat at boot before reap_in_background existed.
+# v0.23.6 processes cache blackex_cli._subprocess_compat at boot before reap_in_background existed.
 reap_in_background = getattr(
-    importlib.import_module("hermes_cli._subprocess_compat"),
+    importlib.import_module("blackex_cli._subprocess_compat"),
     "reap_in_background",
     _noop_reap_in_background,
 )
@@ -36,9 +36,9 @@ SUPERVISOR_MARKER_ENV = (
     "INVOCATION_ID", "JOURNAL_STREAM",
     # Same for any process below a launchd/--external-supervisor gateway (its agents' tools, scripts they
     # run): the daemon would identify as "launchd", never arm --idle-exit, and outlive every client.
-    # HERMES_S6_SUPERVISED_CHILD stays: without it `gateway run` in an s6 container redirects to s6.
-    "XPC_SERVICE_NAME", "LAUNCHD_SOCKET", "HERMES_LAUNCHD_LABEL",
-    "HERMES_GATEWAY_EXTERNAL_SUPERVISOR", "HERMES_SUPERVISED_CHILD",
+    # BLACKEX_S6_SUPERVISED_CHILD stays: without it `gateway run` in an s6 container redirects to s6.
+    "XPC_SERVICE_NAME", "LAUNCHD_SOCKET", "BLACKEX_LAUNCHD_LABEL",
+    "BLACKEX_GATEWAY_EXTERNAL_SUPERVISOR", "BLACKEX_SUPERVISED_CHILD",
     # systemd's notify socket and watchdog name the unit's main process: the daemon would feed them.
     "NOTIFY_SOCKET", "WATCHDOG_USEC", "WATCHDOG_PID",
 )
@@ -50,23 +50,23 @@ SUPERVISOR_MARKER_ENV = (
 # prefill file, provider request, project plugins) ride each session's ``client_env`` instead
 # (agent.session_client_env); an operator-started gateway keeps its own environment.
 DAEMON_STRIPPED_ENV = (
-    "HERMES_PROFILE", "HERMES_YOLO_MODE", "HERMES_IGNORE_RULES", "HERMES_SAFE_MODE",
-    "HERMES_IGNORE_USER_CONFIG", "HERMES_ACCEPT_HOOKS", "HERMES_SESSION_SOURCE", "TERMINAL_CWD",
-    "HERMES_KANBAN_TASK", "HERMES_KANBAN_WORKSPACE", "HERMES_KANBAN_BRANCH", "HERMES_KANBAN_RUN_ID",
-    "HERMES_KANBAN_CLAIM_LOCK", "HERMES_KANBAN_CLAIM_TTL_SECONDS", "HERMES_KANBAN_GOAL_MODE",
-    "HERMES_KANBAN_GOAL_MAX_TURNS", "HERMES_KANBAN_DB", "HERMES_KANBAN_WORKSPACES_ROOT",
-    "HERMES_KANBAN_BOARD", "HERMES_TENANT", "HERMES_SESSION_SOURCE_EXPLICIT", "HERMES_TURN_AUTHOR",
+    "BLACKEX_PROFILE", "BLACKEX_YOLO_MODE", "BLACKEX_IGNORE_RULES", "BLACKEX_SAFE_MODE",
+    "BLACKEX_IGNORE_USER_CONFIG", "BLACKEX_ACCEPT_HOOKS", "BLACKEX_SESSION_SOURCE", "TERMINAL_CWD",
+    "BLACKEX_KANBAN_TASK", "BLACKEX_KANBAN_WORKSPACE", "BLACKEX_KANBAN_BRANCH", "BLACKEX_KANBAN_RUN_ID",
+    "BLACKEX_KANBAN_CLAIM_LOCK", "BLACKEX_KANBAN_CLAIM_TTL_SECONDS", "BLACKEX_KANBAN_GOAL_MODE",
+    "BLACKEX_KANBAN_GOAL_MAX_TURNS", "BLACKEX_KANBAN_DB", "BLACKEX_KANBAN_WORKSPACES_ROOT",
+    "BLACKEX_KANBAN_BOARD", "BLACKEX_TENANT", "BLACKEX_SESSION_SOURCE_EXPLICIT", "BLACKEX_TURN_AUTHOR",
     # Human-presence/one-shot markers: inherited, every messaging/cron turn would read as attended or -q.
-    "HERMES_INTERACTIVE", "HERMES_GATEWAY_SESSION", "HERMES_SINGLE_QUERY_SESSION",
-    "HERMES_EPHEMERAL_SYSTEM_PROMPT", "HERMES_PREFILL_MESSAGES_FILE", "HERMES_INFERENCE_PROVIDER",
-    "HERMES_ENABLE_PROJECT_PLUGINS", "HERMES_TUI_CLIENT_ENV", "HERMES_SERVE_HEADLESS", *SUPERVISOR_MARKER_ENV,
+    "BLACKEX_INTERACTIVE", "BLACKEX_GATEWAY_SESSION", "BLACKEX_SINGLE_QUERY_SESSION",
+    "BLACKEX_EPHEMERAL_SYSTEM_PROMPT", "BLACKEX_PREFILL_MESSAGES_FILE", "BLACKEX_INFERENCE_PROVIDER",
+    "BLACKEX_ENABLE_PROJECT_PLUGINS", "BLACKEX_TUI_CLIENT_ENV", "BLACKEX_SERVE_HEADLESS", *SUPERVISOR_MARKER_ENV,
 )
 
 
 def strip_supervisor_markers(env: dict) -> dict:
     """Drop :data:`SUPERVISOR_MARKER_ENV` and process-private flags from a detached gateway's env, in place."""
     from terminal_backends.local_env_policy import GATEWAY_PROFILE_PIN_ENV, strip_supervised_process_identity
-    strip_supervised_process_identity(env)  # preserves profile pin; drops HERMES_SERVE_HEADLESS + supervisor identity
+    strip_supervised_process_identity(env)  # preserves profile pin; drops BLACKEX_SERVE_HEADLESS + supervisor identity
     if env.get("INVOCATION_ID"):
         # A `gateway run` under INVOCATION_ID skips the sticky active_profile (_under_gateway_supervisor):
         # without the pin a default respawn (no --profile) would boot the active named profile instead.
@@ -80,8 +80,8 @@ def strip_supervisor_markers(env: dict) -> dict:
 # Installing the task is not offered: registered through the UAC hand-off it can start the gateway
 # elevated too (#152218).
 CLIENT_ELEVATED_REMEDY = (
-    "Hermes is running as administrator, and a gateway it started would run as administrator too, "
-    "which locks every normal Hermes window out of it. Start Hermes from a normal (non-administrator) window")
+    "Blackex is running as administrator, and a gateway it started would run as administrator too, "
+    "which locks every normal Blackex window out of it. Start Blackex from a normal (non-administrator) window")
 
 
 def _daemon_python(root: Path, home: Path) -> str:
@@ -93,13 +93,13 @@ def _daemon_python(root: Path, home: Path) -> str:
     interpreter). get_python_path() falls back to sys.executable when the store records no Python.
 
     The client's own interpreter in the two cases where the bare store Python would exit with
-    nothing to import. A launcher that named an install state (HERMES_INSTALL_STATE_DIR, inherited
+    nothing to import. A launcher that named an install state (BLACKEX_INSTALL_STATE_DIR, inherited
     by the child) chose this interpreter itself: under it bootstrap selects no recorded
     environment. And an install with nothing committed under the daemon's home has no environment
     to select: a checkout that runs on its own environment, on a computer whose tool store records
     a Python.
     """
-    from hermes_cli.gateway import get_python_path
+    from blackex_cli.gateway import get_python_path
     pm_env = importlib.import_module("pm.environments")
     if pm_env.named_install_state_dir() is not None:
         return sys.executable
@@ -109,8 +109,8 @@ def _daemon_python(root: Path, home: Path) -> str:
             venv = committed_under(root, home)
         else:
             # v0.23.6 processes cache pm.environments at boot before committed_venv_under existed.
-            from hermes_constants import get_default_hermes_root
-            state = get_default_hermes_root(home=home) / "installs" / pm_env.install_key(root)
+            from blackex_constants import get_default_blackex_root
+            state = get_default_blackex_root(home=home) / "installs" / pm_env.install_key(root)
             venv = pm_env._read_recorded_venv(state) or pm_env.payload_venv(root)
         if venv is None:
             return sys.executable
@@ -149,7 +149,7 @@ def spawn_unmanaged_gateway(profile_home: Path, *, deadline: float, idle_exit: b
     ``sessions_only``: with ``idle_exit``, the daemon starts no messaging platform and no cron ticker
     (the dashboard's session relay; ``gateway.run_sessions_only``).
     """
-    from hermes_dir_acl import TOKEN_ELEVATION_TYPE_DEFAULT, process_elevation_type, process_is_elevated
+    from blackex_dir_acl import TOKEN_ELEVATION_TYPE_DEFAULT, process_elevation_type, process_is_elevated
     # Only a split (UAC) token has a normal twin to lock out. With none (UAC off, the built-in
     # Administrator) every window of this user is elevated and attaches to this gateway.
     if process_is_elevated() and process_elevation_type() != TOKEN_ELEVATION_TYPE_DEFAULT:
@@ -160,20 +160,20 @@ def spawn_unmanaged_gateway(profile_home: Path, *, deadline: float, idle_exit: b
     # _apply_profile_override follows the sticky active_profile and boots the wrong
     # profile's daemon. A <root>/profiles/<name> home is already trusted as-is.
     selector = [] if home.parent.name == "profiles" else ["--profile", "default"]
-    command = [_daemon_python(root, home), "-m", "hermes_cli.main", *selector, "gateway", "run",
+    command = [_daemon_python(root, home), "-m", "blackex_cli.main", *selector, "gateway", "run",
                *unmanaged_run_flags(idle_exit=idle_exit, sessions_only=sessions_only, force=force)]
-    # The target profile's own secrets, never the launching client's: a `hermes -p work` client's
+    # The target profile's own secrets, never the launching client's: a `blackex -p work` client's
     # dotenv would otherwise become the default daemon's frozen launch env (host_gateway_child_env).
     from terminal_backends.local import gateway_child_env
     env = gateway_child_env(home, base=dict(os.environ))
     if sys.platform == "win32":
-        from hermes_cli.gateway_windows import windowless_gateway_restart_spec
+        from blackex_cli.gateway_windows import windowless_gateway_restart_spec
         command, _, overlay = windowless_gateway_restart_spec(command)
         if not overlay:
             raise RuntimeStartError("windows_interpreter_unavailable")
         env.update(overlay)
         env[_WINDOWS_GATEWAY_BREAKAWAY_ENV] = "1"
-    env.update(HERMES_HOME=str(home), HERMES_GATEWAY_DETACHED="1", PYTHONIOENCODING="utf-8")
+    env.update(BLACKEX_HOME=str(home), BLACKEX_GATEWAY_DETACHED="1", PYTHONIOENCODING="utf-8")
     # Profile selection is the explicit home, not the invoking client's display
     # name. Launch-only approval/context/config flags ride the launching session's frozen
     # policy, not the shared daemon or every later session.

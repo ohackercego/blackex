@@ -1,4 +1,4 @@
-"""Part A: skip PM venv rebuild when Hermes core's base environment already satisfies a plugin."""
+"""Part A: skip PM venv rebuild when Blackex core's base environment already satisfies a plugin."""
 from __future__ import annotations
 
 import json
@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 from pm.plugin_declarations import (
@@ -73,7 +73,7 @@ def _locked_core(tmp_path: Path, deps: list[str], wheels: Path) -> Path:
     return core
 
 
-# ── Pure declaration satisfaction against real Hermes core uv.lock ───────────
+# ── Pure declaration satisfaction against real Blackex core uv.lock ───────────
 
 
 @pytest.mark.parametrize("deps", [
@@ -271,7 +271,7 @@ def test_sealed_payload_intersects_core_lock_with_payload_site_packages(tmp_path
     _fixtures._wheel(wheels, "corepkg", "1.2.0")
     _fixtures._wheel(wheels, "extrapkg", "2.0.0")
     payload = tmp_path / "payload"
-    core = payload / "hermes"
+    core = payload / "blackex"
     core.mkdir(parents=True)
     (core / "pyproject.toml").write_text(
         '[project]\nname = "fake-core"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'
@@ -301,7 +301,7 @@ def test_sealed_payload_intersects_core_lock_with_payload_site_packages(tmp_path
     _make_dist_info(psite, "corepkg", "1.2.0")
     _make_dist_info(psite, "extrapkg", "2.0.0")
     (payload / "manifest.json").write_text(
-        json.dumps({"repo": "hermes", "venv": "venv", "store": "tools", "runtime": {"commands": {"hermes": "bin/hermes"}}}),
+        json.dumps({"repo": "blackex", "venv": "venv", "store": "tools", "runtime": {"commands": {"blackex": "bin/blackex"}}}),
         encoding="utf-8",
     )
 
@@ -320,14 +320,14 @@ def test_sealed_payload_intersects_core_lock_with_payload_site_packages(tmp_path
 
 def test_sealed_payload_counts_core_packages_packed_into_hpkg_archives(tmp_path):
     """A Windows payload packs pure-Python SDKs (openai, ...) into ``<pkg>.hpkg`` archives that
-    ``_hermes_hpkg.pth`` puts on ``sys.path``, so their metadata leaves the loose site-packages."""
+    ``_blackex_hpkg.pth`` puts on ``sys.path``, so their metadata leaves the loose site-packages."""
     from scripts.bundles.hpkg_packages import HPKG_PTH_NAME, pack_site_package_hpkg
 
     wheels = tmp_path / "wheels"
     wheels.mkdir()
     _fixtures._wheel(wheels, "corepkg", "1.2.0")
     payload = tmp_path / "payload"
-    core = payload / "hermes"
+    core = payload / "blackex"
     core.mkdir(parents=True)
     (core / "pyproject.toml").write_text(
         '[project]\nname = "fake-core"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'
@@ -343,7 +343,7 @@ def test_sealed_payload_counts_core_packages_packed_into_hpkg_archives(tmp_path)
     (pvenv / "pyvenv.cfg").write_text(
         f"version = {sys.version_info.major}.{sys.version_info.minor}.0\n", encoding="utf-8")
     (payload / "manifest.json").write_text(
-        json.dumps({"repo": "hermes", "venv": "venv", "store": "tools", "runtime": {"commands": {"hermes": "bin/hermes"}}}),
+        json.dumps({"repo": "blackex", "venv": "venv", "store": "tools", "runtime": {"commands": {"blackex": "bin/blackex"}}}),
         encoding="utf-8",
     )
     from pm.environments import site_packages
@@ -382,7 +382,7 @@ def test_enabling_core_satisfied_plugin_skips_venv_rebuild_and_never_piggybacks_
     Enabling a plugin whose dep is ONLY installed by another plugin still joins the workspace and
     triggers a rebuild so removing the first plugin can never break the second."""
     import importlib
-    from hermes_cli import plugins_admission as admission
+    from blackex_cli import plugins_admission as admission
     from pm.environments import runtime_facts_path, selected_venv
     from pm.install import sync_venv, venv_is_current
     from pm.lock import Facts
@@ -402,8 +402,8 @@ def test_enabling_core_satisfied_plugin_skips_venv_rebuild_and_never_piggybacks_
 
     ensure = importlib.import_module("pm.install")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(tmp_path / "tools"))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(tmp_path / "tools"))
     monkeypatch.setattr(pm.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ws.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ensure, "lazy_installs_allowed", lambda: True)
@@ -493,7 +493,7 @@ def test_incompatible_requires_python_with_core_satisfied_dep_is_still_refused_a
 ):
     """Skipping rebuild for core-satisfied deps must never bypass ``requires-python`` refusal."""
     import importlib
-    from hermes_cli import plugins_admission as admission
+    from blackex_cli import plugins_admission as admission
     import pm.paths
 
     wheels = tmp_path / "wheels"
@@ -507,8 +507,8 @@ def test_incompatible_requires_python_with_core_satisfied_dep_is_still_refused_a
 
     ensure = importlib.import_module("pm.install")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(tmp_path / "tools"))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(tmp_path / "tools"))
     monkeypatch.setattr(pm.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ws.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ensure, "lazy_installs_allowed", lambda: True)
@@ -535,7 +535,7 @@ def test_sealed_bundle_first_launch_default_plugin_skips_uv_and_cache_seed(tmp_p
     """On a sealed bundle with baked store facts and payload_venv, enabling a core-satisfied plugin
     must skip Venv.apply and never touch uv_cache_dir() (zero uv-cache seed copy)."""
     import importlib
-    from hermes_cli import plugins_admission as admission
+    from blackex_cli import plugins_admission as admission
     from pm.environments import site_packages
     from pm.lock import Facts
     from pm.packages import Venv
@@ -548,7 +548,7 @@ def test_sealed_bundle_first_launch_default_plugin_skips_uv_and_cache_seed(tmp_p
     _fixtures._wheel(wheels, "corelib", "50.0.2")
 
     payload = tmp_path / "payload"
-    core = payload / "hermes"
+    core = payload / "blackex"
     core.mkdir(parents=True)
     (core / "pyproject.toml").write_text(
         '[project]\nname = "fake-core"\nversion = "0.1.0"\nrequires-python = ">=3.11"\n'
@@ -575,7 +575,7 @@ def test_sealed_bundle_first_launch_default_plugin_skips_uv_and_cache_seed(tmp_p
     store = payload / "tools"
     store.mkdir()
     (payload / "manifest.json").write_text(
-        json.dumps({"repo": "hermes", "venv": "venv", "store": "tools", "runtime": {"commands": {"hermes": "bin/hermes"}}}),
+        json.dumps({"repo": "blackex", "venv": "venv", "store": "tools", "runtime": {"commands": {"blackex": "bin/blackex"}}}),
         encoding="utf-8",
     )
 
@@ -585,8 +585,8 @@ def test_sealed_bundle_first_launch_default_plugin_skips_uv_and_cache_seed(tmp_p
 
     ensure = importlib.import_module("pm.install")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_RUNTIME_DIR", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_RUNTIME_DIR", raising=False)
     monkeypatch.setattr(pm.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ws.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ensure, "lazy_installs_allowed", lambda: True)
@@ -619,7 +619,7 @@ def test_sealed_bundle_first_launch_default_plugin_skips_uv_and_cache_seed(tmp_p
 
 
 def test_consent_and_update_skip_prompt_for_core_satisfied_deps_while_summary_stays_accurate(tmp_path, monkeypatch):
-    from hermes_cli import plugins_cmd_install, plugins_transaction
+    from blackex_cli import plugins_cmd_install, plugins_transaction
 
     plugin = _write_plugin(
         tmp_path / "sat-plug",
@@ -665,7 +665,7 @@ def test_consent_and_update_skip_prompt_for_core_satisfied_deps_while_summary_st
             'dependencies = ["langfuse==4.15.2"]\n'
         ),
     )
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     with pytest.raises(plugins_cmd.PluginOperationError, match="langfuse==4.15.2"):
         plugins_transaction._refresh_declared_dependencies(
@@ -731,19 +731,19 @@ def test_generation_workspace_never_shadows_canonical_core_root(tmp_path, monkey
 
     monkeypatch.setattr(pm.paths, "repo_root", lambda: gen_ws)
 
-    # 1a. HERMES_INSTALL_ROOT points at the canonical core root.
-    monkeypatch.setenv("HERMES_INSTALL_ROOT", str(real_core))
+    # 1a. BLACKEX_INSTALL_ROOT points at the canonical core root.
+    monkeypatch.setenv("BLACKEX_INSTALL_ROOT", str(real_core))
     assert needs_workspace_member(langfuse_decl) is True
     assert needs_workspace_member(core_decl) is False
 
-    # 1b. No HERMES_INSTALL_ROOT, but state/inputs/.project-root names the canonical core root.
-    monkeypatch.delenv("HERMES_INSTALL_ROOT", raising=False)
+    # 1b. No BLACKEX_INSTALL_ROOT, but state/inputs/.project-root names the canonical core root.
+    monkeypatch.delenv("BLACKEX_INSTALL_ROOT", raising=False)
     (state / "inputs").mkdir(parents=True, exist_ok=True)
     (state / "inputs" / ".project-root").write_text(str(real_core.resolve()), encoding="utf-8")
     assert needs_workspace_member(langfuse_decl) is True
     assert needs_workspace_member(core_decl) is False
 
-    # 1c. Neither HERMES_INSTALL_ROOT nor .project-root: fail conservatively, never trust gen_ws/uv.lock.
+    # 1c. Neither BLACKEX_INSTALL_ROOT nor .project-root: fail conservatively, never trust gen_ws/uv.lock.
     (state / "inputs" / ".project-root").unlink()
     assert needs_workspace_member(langfuse_decl) is True
     assert needs_workspace_member(core_decl) is True
@@ -757,7 +757,7 @@ def test_core_satisfied_plugin_constraints_survive_when_another_plugin_forces_sh
     but when plugin B (unsatisfied ``idna==3.18``) forces a shared solve, BOTH A and B stay in
     ``members`` so uv catches the conflict instead of downgrading ``idna`` and breaking A."""
     import importlib
-    from hermes_cli import plugins_admission as admission
+    from blackex_cli import plugins_admission as admission
     from pm.install import sync_venv
     from pm.publication import candidate_members
     import pm.paths
@@ -791,9 +791,9 @@ def test_core_satisfied_plugin_constraints_survive_when_another_plugin_forces_sh
 
     ensure = importlib.import_module("pm.install")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(tmp_path / "tools"))
-    monkeypatch.delenv("HERMES_INSTALL_ROOT", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(tmp_path / "tools"))
+    monkeypatch.delenv("BLACKEX_INSTALL_ROOT", raising=False)
     monkeypatch.setattr(pm.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ws.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ensure, "lazy_installs_allowed", lambda: True)
@@ -851,8 +851,8 @@ def test_admission_evaluates_markers_against_target_interpreter_not_worker_pytho
     }
     fake_target_py = tmp_path / "managed" / "python3"
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_INSTALL_ROOT", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_INSTALL_ROOT", raising=False)
     monkeypatch.setattr(pm.paths, "repo_root", lambda: REPO_ROOT)
     monkeypatch.setattr(ws.paths, "repo_root", lambda: REPO_ROOT)
     monkeypatch.setattr(packaging.markers, "default_environment", lambda: dict(worker_env))
@@ -908,9 +908,9 @@ def test_eviction_retry_keeps_core_satisfied_enabled_plugin_constraints(tmp_path
 
     ensure = importlib.import_module("pm.install")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(tmp_path / "tools"))
-    monkeypatch.delenv("HERMES_INSTALL_ROOT", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(tmp_path / "tools"))
+    monkeypatch.delenv("BLACKEX_INSTALL_ROOT", raising=False)
     monkeypatch.setattr(pm.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ws.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ensure, "lazy_installs_allowed", lambda: True)
@@ -1005,9 +1005,9 @@ def test_eviction_retry_keeps_statically_rejoining_core_satisfied_plugin_constra
 
     ensure = importlib.import_module("pm.install")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(tmp_path / "tools"))
-    monkeypatch.delenv("HERMES_INSTALL_ROOT", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(tmp_path / "tools"))
+    monkeypatch.delenv("BLACKEX_INSTALL_ROOT", raising=False)
     monkeypatch.setattr(pm.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ws.paths, "repo_root", lambda: core)
     monkeypatch.setattr(ensure, "lazy_installs_allowed", lambda: True)
@@ -1108,7 +1108,7 @@ _QQBOT_SHAPE = (
     '[project.optional-dependencies]\nsilk = ["pilk>=0.2.4,<0.3; extra == \'silk\'"]\n',
     # A marker naming another extra never applies under `silk`.
     '[project.optional-dependencies]\nsilk = ["langfuse==4.15.2; extra == \'other\'"]\n',
-], ids=["extra-no-hermes-sync-selects", "extra-core-same-extra-pins", "extra-marker-core-same-extra-pins",
+], ids=["extra-no-blackex-sync-selects", "extra-core-same-extra-pins", "extra-marker-core-same-extra-pins",
         "extra-marker-names-another-extra"])
 def test_inert_optional_extra_with_core_satisfied_deps_skips_workspace_membership(tmp_path, extras_toml):
     decl = read_python_declaration(_write_plugin(tmp_path / "inert-extra", pyproject=_QQBOT_SHAPE + extras_toml))
@@ -1128,18 +1128,18 @@ def test_inert_optional_extra_with_core_satisfied_deps_skips_workspace_membershi
      "[project.optional-dependencies]"),
     ('[project.optional-dependencies]\nTTS_Premium = ["langfuse==4.15.2; extra == \'tts-premium\'"]\n',
      "[project.optional-dependencies]"),
-    # `hermes-agent[x]` turns on core extra `x`, which only a member's sync installs.
-    ('[project.optional-dependencies]\nsilk = ["hermes-agent[kittentts]"]\n', "[project.optional-dependencies]"),
-    ('[project.optional-dependencies]\nsilk = ["hermes-agent[messaging]"]\n', "[project.optional-dependencies]"),
+    # `blackex[x]` turns on core extra `x`, which only a member's sync installs.
+    ('[project.optional-dependencies]\nsilk = ["blackex[kittentts]"]\n', "[project.optional-dependencies]"),
+    ('[project.optional-dependencies]\nsilk = ["blackex[messaging]"]\n', "[project.optional-dependencies]"),
     # A base self-reference installs a plugin-only extra on every sync.
     ('[project.optional-dependencies]\nplugin-only = ["langfuse==4.15.2"]\n', "[project.optional-dependencies]"),
     ('[dependency-groups]\ndev = ["pytest"]\n', "[dependency-groups]"),
     ('[tool.uv]\ndev-dependencies = ["pytest"]\n', "tool.uv.dev-dependencies"),
     ('[build-system]\nrequires = ["setuptools"]\nbuild-backend = "setuptools.build_meta"\n', "[build-system]"),
     ('[tool.uv]\npackage = true\n', "tool.uv.package = true"),
-], ids=["hermes-extra-new-package", "hermes-extra-outside-core-pin", "extra-marker-new-package",
-        "extra-marker-normalized-name", "core-extra-via-hermes-agent-kittentts",
-        "core-extra-via-hermes-agent-messaging", "self-referenced-extra",
+], ids=["blackex-extra-new-package", "blackex-extra-outside-core-pin", "extra-marker-new-package",
+        "extra-marker-normalized-name", "core-extra-via-blackex-kittentts",
+        "core-extra-via-blackex-messaging", "self-referenced-extra",
         "dependency-groups", "dev-dependencies", "build-system", "uv-package"])
 def test_installing_pyproject_features_still_require_workspace_member(tmp_path, extra_toml, token):
     pyproject = _QQBOT_SHAPE + extra_toml
@@ -1154,18 +1154,18 @@ def test_installing_pyproject_features_still_require_workspace_member(tmp_path, 
 
 
 @pytest.mark.parametrize("dep", [
-    "hermes-agent[messaging]",
-    "hermes-agent",
+    "blackex[messaging]",
+    "blackex",
 ], ids=["core-extra", "bare-core"])
-def test_base_dependency_on_hermes_agent_is_stripped_and_inert(tmp_path, dep):
-    """Base ``hermes-agent`` requirements (even with extras) are stripped by
+def test_base_dependency_on_blackex_agent_is_stripped_and_inert(tmp_path, dep):
+    """Base ``blackex`` requirements (even with extras) are stripped by
     ``applicable_requirements`` before ``_workspace_member`` writes the member, so
     they must not trigger a wasted rebuild. (By contrast, ``optional-dependencies``
-    keeps ``hermes-agent[x]`` intact — covered in
+    keeps ``blackex[x]`` intact — covered in
     ``test_installing_pyproject_features_still_require_workspace_member``.)"""
     pyproject = _QQBOT_SHAPE.replace('"qrcode>=7.4.2,<8"]', f'"qrcode>=7.4.2,<8", "{dep}"]')
     decl = read_python_declaration(_write_plugin(tmp_path / "core-ref", pyproject=pyproject))
-    assert all("hermes-agent" not in req for req in decl.install_requirements)
+    assert all("blackex" not in req for req in decl.install_requirements)
     assert unsatisfied_requirements(decl, project_root=REPO_ROOT) == ()
     assert needs_workspace_member(decl, project_root=REPO_ROOT) is False
 

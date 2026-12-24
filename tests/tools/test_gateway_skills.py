@@ -78,7 +78,7 @@ def _sign_in(home, *, state: dict | None = None, **claims) -> None:
 
 @pytest.fixture()
 def gateway(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     local = tmp_path / "skills" / "gateway" / "notes" / "SKILL.md"
     local.parent.mkdir(parents=True)
     local.write_text("---\nname: notes\ndescription: Keep notes.\n---\nLocal notes body.\n")

@@ -54,7 +54,7 @@ def test_a_forwarded_prompt_accepts_an_answer_past_the_one_mib_default(tmp_path,
     On the unfixed code the socket dies at 1 MiB (``client_disconnect(code=1009)``) and
     ``connect_owner`` raises instead of yielding the client.
     """
-    from hermes_cli import gateway_client
+    from blackex_cli import gateway_client
 
     snapshot = {"session_id": "long-chat", "messages": ["x" * 1024 for _ in range(1400)]}
     payload = json.dumps(snapshot)
@@ -85,7 +85,7 @@ def test_a_relay_admits_a_prompt_on_a_chat_whose_transcript_passes_the_frame_bou
     bound must not ride the reply, or the socket closes with 1009 before ``prompt.submit`` (kvnloo on
     #156055). The owner here answers the way the real one does: the whole transcript unless
     ``omit_messages`` is set."""
-    from hermes_cli import gateway_client
+    from blackex_cli import gateway_client
 
     transcript = ["x" * 1024 * 1024 for _ in range(9)]
     seen = []

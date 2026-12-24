@@ -2,11 +2,11 @@
 
 A platform plugin with new dependencies (Feishu: ``lark-oapi``) is installed into a NEW dependency
 generation: at gateway start (credentials present, plugin missing) or while the gateway runs (Desktop /
-dashboard save, ``hermes plugins install``). Activation is a boot decision, so the gateway that did or saw
-the install kept importing its boot generation: discovery logged "restart Hermes" and the adapter failed
+dashboard save, ``blackex plugins install``). Activation is a boot decision, so the gateway that did or saw
+the install kept importing its boot generation: discovery logged "restart Blackex" and the adapter failed
 with "lark-oapi is not installed" until somebody restarted it. PM already adopts a published generation
 in place when nothing this process imported would change (``pm.environments_adopt``); discovery and the
-platform dependency probe now use it. Real uv, offline wheels, temp HERMES_HOME.
+platform dependency probe now use it. Real uv, offline wheels, temp BLACKEX_HOME.
 """
 from __future__ import annotations
 
@@ -16,19 +16,19 @@ import shutil
 
 import pytest
 
-from tests.hermes_cli.plugin_worker_support import (
+from tests.blackex_cli.plugin_worker_support import (
     boot as boot, isolated_python as isolated_python, plugin_world as plugin_world, publish_plugins)  # noqa: PLC0414 -- the self-alias is load-bearing: it suppresses F811 for the pytest fixture parameter shadowing this import
 
 
 def test_discovery_loads_a_plugin_whose_dependencies_were_published_after_boot(plugin_world, boot, caplog):
-    from hermes_cli import plugins
+    from blackex_cli import plugins
 
     world = plugin_world
     boot(publish_plugins(world, {"base": ["plugin-proof-dep==1.0"]}))
     publish_plugins(world, {"base": ["plugin-proof-dep==1.0"], "adds": ["plugin-proof-other"]})
     plugins._reset_plugin_managers_for_tests()
     try:
-        with caplog.at_level(logging.WARNING, logger="hermes_cli.plugins"):
+        with caplog.at_level(logging.WARNING, logger="blackex_cli.plugins"):
             plugins.discover_plugins(force=True)
         loaded = plugins.get_plugin_manager()._plugins["adds"]
     finally:
@@ -76,10 +76,10 @@ def test_a_process_booted_from_the_installs_own_venv_adopts_the_first_generation
 
 
 def test_memory_setup_imports_a_provider_sdk_its_own_sync_published(plugin_world, boot, monkeypatch):
-    """`hermes memory setup honcho` publishes a generation carrying honcho-ai, then runs the provider's
+    """`blackex memory setup honcho` publishes a generation carrying honcho-ai, then runs the provider's
     wizard in the same process: without adopting it, the wizard found the SDK missing and crashed."""
     import pm
-    from hermes_cli import memory_setup
+    from blackex_cli import memory_setup
 
     world = plugin_world
     boot(publish_plugins(world, {"base": ["plugin-proof-dep==1.0"]}))

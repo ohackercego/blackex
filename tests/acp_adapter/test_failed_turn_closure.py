@@ -93,7 +93,7 @@ def test_failed_turn_boundary_is_idempotent_on_the_durable_tail_and_skips_contex
     from agent.conversation_loop import _close_durable_failed_turn
     from agent.turn_failure_copy import PARTIAL_FAILED_TURN_NOTICE
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     db = open_persistence(profile_scope(home=tmp_path))
     sid = "s1"
     seed_session(db, sid, "acp", model="m")
@@ -134,7 +134,7 @@ def test_failed_turn_boundary_keeps_the_error_card_for_rehydration(tmp_path, mon
 
     from agent.conversation_loop import _close_durable_failed_turn
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     db = open_persistence(profile_scope(home=tmp_path))
     sid = "s1"
     seed_session(db, sid, "acp", model="m")
@@ -168,7 +168,7 @@ def test_failed_turn_after_a_tool_row_is_closed_with_its_error_card(tmp_path, mo
     from agent.conversation_loop import _close_durable_failed_turn
     from agent.turn_failure_copy import FAILED_TURN_DISPLAY_KIND, PARTIAL_FAILED_TURN_NOTICE
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     db = open_persistence(profile_scope(home=tmp_path))
     sid = "s1"
     seed_session(db, sid, "tui", model="m")

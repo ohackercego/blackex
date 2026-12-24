@@ -1,9 +1,9 @@
-"""``hermes dashboard password``: set the dashboard sign-in without the TTY prompt ``hermes dashboard`` offers.
+"""``blackex dashboard password``: set the dashboard sign-in without the TTY prompt ``blackex dashboard`` offers.
 
 The command writes what that prompt writes (``dashboard.basic_auth``: username, an scrypt hash, a signing
 secret when ``config.yaml`` has none; see ``test_dashboard_auth_prompt.py``), reads the password from
 standard input with ``--password-stdin``, never from argv, and never prints or stores it. The same
-credentials then sign in on an old ``hermes serve`` bound to a wildcard address and on the gateway's own
+credentials then sign in on an old ``blackex serve`` bound to a wildcard address and on the gateway's own
 Webapp listener, each started after the change; a listener restarted after a change ends the sign-ins
 made with the old password.
 """
@@ -17,10 +17,10 @@ import threading
 
 import httpx
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
 from plugins.dashboard_auth.basic import _verify_password, hash_password
-from tests.hermes_cli.live_gateway import REPO_ROOT, free_port, home_env, live_gateway, run_cli, write_config
+from tests.blackex_cli.live_gateway import REPO_ROOT, free_port, home_env, live_gateway, run_cli, write_config
 
 pytestmark = pytest.mark.platforms("linux")
 
@@ -40,7 +40,7 @@ def _set_password(env, password=PASSWORD, *extra):
                    stdin=password + "\n")
 
 
-_COMMAND = [sys.executable, "-m", "hermes_cli.main", "dashboard", "password", "--username", USER, "--password-stdin"]
+_COMMAND = [sys.executable, "-m", "blackex_cli.main", "dashboard", "password", "--username", USER, "--password-stdin"]
 
 
 def _set_password_bytes(env, stdin: bytes) -> subprocess.CompletedProcess:
@@ -85,12 +85,12 @@ def test_the_password_is_stored_as_a_hash_with_a_signing_secret_and_never_shown(
     assert _files_holding(home, PASSWORD) == []
     assert stat.S_IMODE((home / "config.yaml").stat().st_mode) == 0o600
     assert "The gateway is running" not in result.stdout  # no gateway in this home
-    assert "A gateway or hermes dashboard / hermes serve started from now on uses it." in result.stdout
+    assert "A gateway or blackex dashboard / blackex serve started from now on uses it." in result.stdout
 
 
 def test_with_the_secret_in_the_environment_a_secret_is_still_written_like_the_prompt_does(tmp_path):
     home, env = _home(tmp_path)
-    env["HERMES_DASHBOARD_BASIC_AUTH_SECRET"] = "an-invented-environment-signing-secret-0123456789"
+    env["BLACKEX_DASHBOARD_BASIC_AUTH_SECRET"] = "an-invented-environment-signing-secret-0123456789"
     assert _set_password(env).returncode == 0
     assert _basic_auth(home)["secret"]
 
@@ -161,14 +161,14 @@ def test_an_overlong_or_undecodable_password_is_refused(tmp_path, stdin, reason)
 def test_a_password_in_dotenv_that_would_override_it_is_removed_and_named(tmp_path):
     home, env = _home(tmp_path)
     dotenv = home / ".env"
-    dotenv.write_text("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=stale-env-value\nOTHER_KEY=kept\n")
+    dotenv.write_text("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=stale-env-value\nOTHER_KEY=kept\n")
     dotenv.chmod(0o600)
     result = _set_password(env)
     assert result.returncode == 0, result.stdout
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in result.stdout
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in result.stdout
     assert "stale-env-value" not in result.stdout
     text = dotenv.read_text()
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" not in text and "OTHER_KEY=kept" in text
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" not in text and "OTHER_KEY=kept" in text
     assert stat.S_IMODE(dotenv.stat().st_mode) == 0o600
     assert "⚠" not in result.stdout  # the .env copy is not the calling environment
 
@@ -177,11 +177,11 @@ def test_a_key_the_administrator_pins_is_refused_before_config_yaml_changes(tmp_
     home, env = _home(tmp_path)
     managed = tmp_path / "managed"
     managed.mkdir()
-    (managed / ".env").write_text("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=pinned-by-admin\n")
+    (managed / ".env").write_text("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=pinned-by-admin\n")
     before = (home / "config.yaml").read_bytes()
-    result = _set_password({**env, "HERMES_MANAGED_DIR": str(managed)})
+    result = _set_password({**env, "BLACKEX_MANAGED_DIR": str(managed)})
     assert result.returncode == 1, result.stdout
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in result.stdout and "nothing was changed" in result.stdout
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in result.stdout and "nothing was changed" in result.stdout
     assert "pinned-by-admin" not in result.stdout
     assert (home / "config.yaml").read_bytes() == before
 
@@ -199,17 +199,17 @@ def test_changing_it_keeps_the_signing_secret(tmp_path):
 def test_password_rotation_preserves_the_username_from_this_homes_dotenv(tmp_path):
     home, env = _home(tmp_path)
     assert _set_password(env).returncode == 0
-    (home / ".env").write_text("HERMES_DASHBOARD_BASIC_AUTH_USERNAME=local-operator\n")
+    (home / ".env").write_text("BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME=local-operator\n")
     result = run_cli(env, "dashboard", "password", "--password-stdin", stdin="new-test-input\n")
     assert result.returncode == 0, result.stdout
     assert _basic_auth(home)["username"] == "local-operator"
     assert _verify_password("new-test-input", _basic_auth(home)["password_hash"])
-    assert "HERMES_DASHBOARD_BASIC_AUTH_USERNAME" not in (home / ".env").read_text()
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME" not in (home / ".env").read_text()
 
 
-@pytest.mark.parametrize("name", ["HERMES_DASHBOARD_BASIC_AUTH_USERNAME", "'HERMES_DASHBOARD_BASIC_AUTH_USERNAME'"])
-@pytest.mark.parametrize("template", ["${HERMES_DASHBOARD_BASIC_AUTH_USERNAME}",
-                                      "${env:HERMES_DASHBOARD_BASIC_AUTH_USERNAME}"])
+@pytest.mark.parametrize("name", ["BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME", "'BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME'"])
+@pytest.mark.parametrize("template", ["${BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME}",
+                                      "${env:BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME}"])
 def test_a_username_template_on_an_override_it_removes_is_refused_before_any_write(tmp_path, template, name):
     """The quoted name is the same variable to python-dotenv (the loader) and is removed the same way."""
     home, env = _home(tmp_path)
@@ -225,19 +225,19 @@ def test_a_username_template_on_an_override_it_removes_is_refused_before_any_wri
 
 def test_a_named_profile_gets_its_own_sign_in(tmp_path):
     _, env = _home(tmp_path)
-    default_root = tmp_path / "user" / ".hermes"
+    default_root = tmp_path / "user" / ".blackex"
     profile = default_root / "profiles" / "work"
     profile.mkdir(parents=True)
     write_config(default_root)
     write_config(profile)
-    env.pop("HERMES_HOME")
+    env.pop("BLACKEX_HOME")
     result = run_cli(env, "-p", "work", "dashboard", "password", "--username", USER, "--password-stdin",
                      stdin=PASSWORD + "\n")
     assert result.returncode == 0, result.stdout
     assert _verify_password(PASSWORD, _basic_auth(profile)["password_hash"])
     assert _basic_auth(default_root) == {}
     assert "This is profile 'work''s own sign-in" in result.stdout
-    assert "set those with hermes -p default dashboard password." in result.stdout  # the shared listeners'
+    assert "set those with blackex -p default dashboard password." in result.stdout  # the shared listeners'
 
 
 def _wait_ready(proc) -> list[str]:
@@ -246,7 +246,7 @@ def _wait_ready(proc) -> list[str]:
     def pump():
         for line in proc.stdout:
             lines.append(line)
-            if "HERMES_BACKEND_READY" in line:
+            if "BLACKEX_BACKEND_READY" in line:
                 hit.set()
 
     threading.Thread(target=pump, daemon=True).start()
@@ -256,7 +256,7 @@ def _wait_ready(proc) -> list[str]:
 
 @contextlib.contextmanager
 def _old_backend(env, port):
-    backend = subprocess.Popen([sys.executable, "-m", "hermes_cli.main", "serve", "--host", "0.0.0.0",
+    backend = subprocess.Popen([sys.executable, "-m", "blackex_cli.main", "serve", "--host", "0.0.0.0",
                                 "--port", str(port)], cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True)
     try:
@@ -300,46 +300,46 @@ def test_an_override_in_the_checkouts_dotenv_is_named_and_refused(tmp_path):
     """The CLI and ``gateway.run`` both load ``<checkout>/.env`` after the home's, so a sign-in key there
     comes back on every restart. Checked in-process against a real file: the shared checkout's own
     ``.env`` would leak into every other test the runner starts."""
-    from hermes_cli.dashboard_password import _checkout_refusal
+    from blackex_cli.dashboard_password import _checkout_refusal
     project_env = tmp_path / ".env"
     assert _checkout_refusal(project_env) is None  # absent
-    project_env.write_text("OTHER_KEY=x\nHERMES_DASHBOARD_BASIC_AUTH_USERNAME=\n")
+    project_env.write_text("OTHER_KEY=x\nBLACKEX_DASHBOARD_BASIC_AUTH_USERNAME=\n")
     assert _checkout_refusal(project_env) is None  # empty values override nothing
-    project_env.write_text("export HERMES_DASHBOARD_BASIC_AUTH_PASSWORD='throwaway-checkout-pw'\n")
+    project_env.write_text("export BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD='throwaway-checkout-pw'\n")
     refusal = _checkout_refusal(project_env)
     assert refusal is not None
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in refusal and str(project_env) in refusal
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in refusal and str(project_env) in refusal
     assert "throwaway-checkout-pw" not in refusal
     assert project_env.read_text().count("throwaway-checkout-pw") == 1  # never edited
 
 
 def test_a_checkout_override_counts_only_when_the_loader_would_supply_it(tmp_path, monkeypatch):
-    """``${VAR}`` in the checkout's ``.env`` is expanded like ``load_hermes_dotenv`` does, against the
+    """``${VAR}`` in the checkout's ``.env`` is expanded like ``load_blackex_dotenv`` does, against the
     environment as it is after the cleanup; an empty result overrides nothing."""
-    from hermes_cli.dashboard_password import _checkout_refusal
+    from blackex_cli.dashboard_password import _checkout_refusal
     monkeypatch.delenv("PR4_UNSET_REF", raising=False)
     project_env = tmp_path / ".env"
-    project_env.write_text("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${PR4_UNSET_REF}\n")
+    project_env.write_text("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${PR4_UNSET_REF}\n")
     assert _checkout_refusal(project_env) is None
     monkeypatch.setenv("PR4_SET_REF", "throwaway-expanded")
-    project_env.write_text("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${PR4_SET_REF}\n")
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in (_checkout_refusal(project_env) or "")
+    project_env.write_text("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${PR4_SET_REF}\n")
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in (_checkout_refusal(project_env) or "")
 
 
 def test_a_checkout_override_follows_the_loaders_precedence(tmp_path, monkeypatch):
     """With the home's own ``.env`` present the checkout layer only fills gaps, so a value the calling
     environment already sets (warned about separately) wins over it; without one the checkout layer
     overrides that value too. A key in the home's ``.env`` the cleanup removes is no gap-filler."""
-    from hermes_cli.dashboard_password import _checkout_refusal
+    from blackex_cli.dashboard_password import _checkout_refusal
     home = tmp_path / "home"
     home.mkdir()
     project_env = tmp_path / ".env"
-    project_env.write_text("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=throwaway-checkout-pw\n")
-    monkeypatch.setenv("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD", "throwaway-inherited")
+    project_env.write_text("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=throwaway-checkout-pw\n")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD", "throwaway-inherited")
     assert _checkout_refusal(project_env, home) is not None  # no home .env: the checkout overrides
-    (home / ".env").write_text("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=throwaway-home\n")
+    (home / ".env").write_text("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=throwaway-home\n")
     assert _checkout_refusal(project_env, home) is None  # fills gaps only; the inherited value is there
-    monkeypatch.delenv("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD")
+    monkeypatch.delenv("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD")
     assert _checkout_refusal(project_env, home) is not None  # the home copy is removed, so a gap
 
 
@@ -354,7 +354,7 @@ def test_a_password_hash_the_administrator_pins_is_refused_before_anything_is_wr
     home, env = _home(tmp_path)
     managed = _managed_dir(tmp_path, {"username": USER, "password_hash": hash_password("throwaway-admin-pinned")})
     before = (home / "config.yaml").read_bytes()
-    result = _set_password({**env, "HERMES_MANAGED_DIR": str(managed)})
+    result = _set_password({**env, "BLACKEX_MANAGED_DIR": str(managed)})
     assert result.returncode == 1, result.stdout
     assert "dashboard.basic_auth.password_hash is managed by your administrator" in result.stdout
     assert "nothing was changed" in result.stdout and "scrypt$" not in result.stdout
@@ -363,7 +363,7 @@ def test_a_password_hash_the_administrator_pins_is_refused_before_anything_is_wr
 
 def test_a_pinned_username_refuses_another_name_and_keeps_its_own(tmp_path):
     home, env = _home(tmp_path)
-    env = {**env, "HERMES_MANAGED_DIR": str(_managed_dir(tmp_path, {"username": "pinned-operator"}))}
+    env = {**env, "BLACKEX_MANAGED_DIR": str(_managed_dir(tmp_path, {"username": "pinned-operator"}))}
     renamed = _set_password(env)  # --username spike-admin
     assert renamed.returncode == 1, renamed.stdout
     assert "dashboard.basic_auth.username is managed by your administrator" in renamed.stdout
@@ -377,7 +377,7 @@ def test_a_pinned_username_refuses_another_name_and_keeps_its_own(tmp_path):
 def test_a_managed_username_template_is_compared_by_its_effective_value(tmp_path):
     home, env = _home(tmp_path)
     (home / ".env").write_text("PR4_TEST_LOGIN=throwaway-login\n")
-    env = {**env, "HERMES_MANAGED_DIR": str(_managed_dir(tmp_path, {"username": "${PR4_TEST_LOGIN}"}))}
+    env = {**env, "BLACKEX_MANAGED_DIR": str(_managed_dir(tmp_path, {"username": "${PR4_TEST_LOGIN}"}))}
     result = run_cli(env, "dashboard", "password", "--password-stdin", stdin=PASSWORD + "\n")
     assert result.returncode == 0, result.stdout
     assert "user 'throwaway-login'" in result.stdout
@@ -386,10 +386,10 @@ def test_a_managed_username_template_is_compared_by_its_effective_value(tmp_path
 
 def test_a_managed_username_template_on_an_override_it_removes_is_refused(tmp_path):
     home, env = _home(tmp_path)
-    (home / ".env").write_text("HERMES_DASHBOARD_BASIC_AUTH_USERNAME=throwaway-login\n")
-    managed = _managed_dir(tmp_path, {"username": "${HERMES_DASHBOARD_BASIC_AUTH_USERNAME}"})
+    (home / ".env").write_text("BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME=throwaway-login\n")
+    managed = _managed_dir(tmp_path, {"username": "${BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME}"})
     before = (home / ".env").read_bytes()
-    result = run_cli({**env, "HERMES_MANAGED_DIR": str(managed)}, "dashboard", "password", "--password-stdin",
+    result = run_cli({**env, "BLACKEX_MANAGED_DIR": str(managed)}, "dashboard", "password", "--password-stdin",
                      stdin=PASSWORD + "\n")
     assert result.returncode == 1, result.stdout
     assert "references an override this command removes" in result.stdout
@@ -398,13 +398,13 @@ def test_a_managed_username_template_on_an_override_it_removes_is_refused(tmp_pa
 
 def test_a_password_the_calling_environment_also_sets_is_named_and_still_wins_where_it_is_set(tmp_path):
     home, env = _home(tmp_path)
-    (home / ".env").write_text("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=throwaway-dotenv-pw\n")
-    inherited = {**env, "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD": "throwaway-inherited-pw"}
+    (home / ".env").write_text("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=throwaway-dotenv-pw\n")
+    inherited = {**env, "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD": "throwaway-inherited-pw"}
     result = _set_password(inherited)
     assert result.returncode == 0, result.stdout
-    assert "⚠ HERMES_DASHBOARD_BASIC_AUTH_PASSWORD is set in the environment this command runs in" in result.stdout
+    assert "⚠ BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD is set in the environment this command runs in" in result.stdout
     assert "throwaway-inherited-pw" not in result.stdout and "throwaway-dotenv-pw" not in result.stdout
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" not in (home / ".env").read_text()
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" not in (home / ".env").read_text()
     port = free_port()
     with _old_backend(inherited, port) as base:  # started from that environment: the inherited value wins
         assert _sign_in(base, "throwaway-inherited-pw") == (200, 200)
@@ -434,7 +434,7 @@ def test_a_profile_password_never_claims_the_shared_gateway_that_serves_the_prof
 
 
 def test_with_a_sticky_profile_every_printed_command_names_its_home(tmp_path):
-    """After ``hermes profile use work`` a bare ``hermes ...`` runs as ``work``: the commands printed for
+    """After ``blackex profile use work`` a bare ``blackex ...`` runs as ``work``: the commands printed for
     the default home's shared gateway must say ``-p default``, or following them rotates ``work`` again."""
     def prepare(home, _env):
         config = json.loads((home / "config.yaml").read_text())
@@ -448,9 +448,9 @@ def test_with_a_sticky_profile_every_printed_command_names_its_home(tmp_path):
         result = gateway.cli("dashboard", "password", "--username", USER, "--password-stdin", stdin=PASSWORD + "\n")
         assert result.returncode == 0, result.stdout
         assert _verify_password(PASSWORD, _basic_auth(gateway.home / "profiles" / "work")["password_hash"])
-        assert "change them with hermes -p default dashboard password." in result.stdout
-        assert "set those with hermes -p default dashboard password." in result.stdout
-        bare = [line for line in result.stdout.splitlines() if " hermes dashboard password" in line]
+        assert "change them with blackex -p default dashboard password." in result.stdout
+        assert "set those with blackex -p default dashboard password." in result.stdout
+        bare = [line for line in result.stdout.splitlines() if " blackex dashboard password" in line]
         assert bare == [], bare
 
 
@@ -464,4 +464,4 @@ def test_the_new_password_signs_in_on_the_gateways_webapp(tmp_path):
         assert _sign_in(base, "wrong-password")[0] == 401
         again = gateway.cli("dashboard", "password", "--username", USER, "--password-stdin", stdin=PASSWORD + "\n")
         assert again.returncode == 0, again.stdout
-        assert "The gateway is running: restart it to use the new sign-in (hermes -p default gateway restart)." in again.stdout
+        assert "The gateway is running: restart it to use the new sign-in (blackex -p default gateway restart)." in again.stdout

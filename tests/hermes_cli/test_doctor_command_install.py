@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from hermes_cli import _launchers, doctor, doctor_platform, env_loader
+from blackex_cli import _launchers, doctor, doctor_platform, env_loader
 from pm import environments
 from pm.environments import install_state_dir, site_packages
 
@@ -21,14 +21,14 @@ def _tree(tmp_path, monkeypatch):
     project = tmp_path / "source"
     project.mkdir()
     (project / ".install_method").write_text("git", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(home / "tools"))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(home / "tools"))
     monkeypatch.delenv("PREFIX", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setattr(doctor, "PROJECT_ROOT", project)
-    monkeypatch.setattr(doctor, "HERMES_HOME", home)
+    monkeypatch.setattr(doctor, "BLACKEX_HOME", home)
     monkeypatch.setattr(doctor, "DOCTOR_CHECKS", ((None, doctor_platform._check_command_installation),))
-    command = tmp_path / ".local" / "bin" / "hermes"
+    command = tmp_path / ".local" / "bin" / "blackex"
     command.parent.mkdir(parents=True)
     monkeypatch.setenv("PATH", str(command.parent))
     return project, home, command
@@ -47,17 +47,17 @@ def _generation(project):
 def _pm_source(project, home):
     root = Path(__file__).resolve().parents[2]
     for relative in (
-        "hermes", "hermes_bootstrap.py", "hermes_constants.py", "hermes_cli/__init__.py",
-        "hermes_agent/__init__.py", "hermes_agent/compat/__init__.py", "hermes_agent/compat/finder.py",
-        "hermes_agent/compat/moves.py",
-        "pm/environments.py", "pm/filesystem.py", "hermes_cli/runtime_state.py",
-        "hermes_cli/_early_recovery.py", "hermes_cli/_parser.py",
-        "hermes_cli/venv_sync.py", "hermes_cli/steward.py", "hermes_cli/stderr_timestamp.py",
+        "blackex", "blackex_bootstrap.py", "blackex_constants.py", "blackex_cli/__init__.py",
+        "blackex_agent/__init__.py", "blackex_agent/compat/__init__.py", "blackex_agent/compat/finder.py",
+        "blackex_agent/compat/moves.py",
+        "pm/environments.py", "pm/filesystem.py", "blackex_cli/runtime_state.py",
+        "blackex_cli/_early_recovery.py", "blackex_cli/_parser.py",
+        "blackex_cli/venv_sync.py", "blackex_cli/steward.py", "blackex_cli/stderr_timestamp.py",
     ):
         target = project / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(root / relative, target)
-    (project / "hermes_cli/main.py").write_text(
+    (project / "blackex_cli/main.py").write_text(
         "def main():\n    import selected_probe\n    print(selected_probe.VALUE)\n    return 0\n",
         encoding="utf-8",
     )
@@ -75,14 +75,14 @@ def test_pm_generation_does_not_require_a_legacy_console_script(tmp_path, monkey
     project, home, command = _tree(tmp_path, monkeypatch)
     selected = _generation(project)
     _pm_source(project, home)
-    assert _launchers.stage_launcher("hermes", project, command.parent) == command
+    assert _launchers.stage_launcher("blackex", project, command.parent) == command
 
     doctor.run_doctor(Namespace(fix=True))
 
     out = capsys.readouterr().out
     assert "All checks passed" in out
     assert not (project / "venv").exists()
-    assert not (selected / "bin" / "hermes").exists()
+    assert not (selected / "bin" / "blackex").exists()
     assert command.is_file() and not command.is_symlink()
 
 
@@ -93,7 +93,7 @@ def test_pm_fix_publishes_a_generation_aware_launcher(tmp_path, monkeypatch, cap
     _pm_source(project, home)
     selected = _generation(project)
     (site_packages(selected) / "selected_probe.py").write_text("VALUE = 'selected'\n", encoding="utf-8")
-    stale = project / "venv" / "bin" / "hermes"
+    stale = project / "venv" / "bin" / "blackex"
     stale.parent.mkdir(parents=True)
     stale.write_text("#!/bin/sh\nexit 99\n", encoding="utf-8")
     stale.chmod(0o755)
@@ -172,12 +172,12 @@ def test_doctor_reports_selected_import_tree_not_interpreter_prefix(tmp_path, mo
 
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("method, remedy", [
-    ("git", "hermes pm repair"), ("nix", "Nix"), ("docker", "docker pull"), ("apt", "pkg upgrade"),
+    ("git", "blackex pm repair"), ("nix", "Nix"), ("docker", "docker pull"), ("apt", "pkg upgrade"),
 ])
 def test_remedies_and_launcher_repairs_respect_install_owner(tmp_path, monkeypatch, capsys, method, remedy):
     project, _home, command = _tree(tmp_path, monkeypatch)
     (project / ".install_method").write_text(method, encoding="utf-8")
-    entry = project / "venv" / "bin" / "hermes"
+    entry = project / "venv" / "bin" / "blackex"
     entry.parent.mkdir(parents=True)
     entry.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     entry.chmod(0o755)
@@ -195,34 +195,34 @@ def test_remedies_and_launcher_repairs_respect_install_owner(tmp_path, monkeypat
         assert command.is_symlink() and command.resolve() == entry
     else:
         assert not command.exists()
-        assert "hermes pm repair" not in out
+        assert "blackex pm repair" not in out
 
 
-def _bundled_tree(tmp_path, monkeypatch, *, app_dir: Path | None = None, cli_name: str = "hermes",
+def _bundled_tree(tmp_path, monkeypatch, *, app_dir: Path | None = None, cli_name: str = "blackex",
                   with_manifest: bool = True, with_runtime_stamp: bool = True, on_path: bool = True):
     home = tmp_path / "data"
     home.mkdir(exist_ok=True)
     user_home = tmp_path / "user"
     user_home.mkdir(exist_ok=True)
-    payload_root = (app_dir or (tmp_path / "Applications" / "Hermes Agent Canary.app" / "Contents" / "Resources")) / "agent-payload"
-    project = payload_root / "hermes-agent"
+    payload_root = (app_dir or (tmp_path / "Applications" / "Blackex Agent Canary.app" / "Contents" / "Resources")) / "agent-payload"
+    project = payload_root / "blackex"
     project.mkdir(parents=True)
-    (project / "hermes").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
-    (project / "hermes").chmod(0o755)
+    (project / "blackex").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    (project / "blackex").chmod(0o755)
     bin_dir = payload_root / "bin"
     bin_dir.mkdir(parents=True)
     launcher = bin_dir / cli_name
     launcher.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
     launcher.chmod(0o755)
-    if cli_name != "hermes":
-        (bin_dir / "hermes").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
-        (bin_dir / "hermes").chmod(0o755)
+    if cli_name != "blackex":
+        (bin_dir / "blackex").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+        (bin_dir / "blackex").chmod(0o755)
     runtime = {
-        "repoDir": "hermes-agent",
+        "repoDir": "blackex",
         "toolsDir": "tools",
         "storePython": "tools/python-fixture/bin/python3",
         "sitePackages": "venv/lib/python3.14/site-packages",
-        "commands": {"hermes": f"bin/{cli_name}"},
+        "commands": {"blackex": f"bin/{cli_name}"},
     }
     stamp = {"payload": "bundled", "distribution": "desktop-app", "updateMechanism": "electron-updater"}
     if with_runtime_stamp:
@@ -230,7 +230,7 @@ def _bundled_tree(tmp_path, monkeypatch, *, app_dir: Path | None = None, cli_nam
     (project / "install-stamp.json").write_text(json.dumps(stamp), encoding="utf-8")
     if with_manifest:
         (payload_root / "manifest.json").write_text(
-            json.dumps({"schema": 1, "repo": "hermes-agent", "venv": "venv", "store": "tools", "runtime": runtime}),
+            json.dumps({"schema": 1, "repo": "blackex", "venv": "venv", "store": "tools", "runtime": runtime}),
             encoding="utf-8",
         )
     interpreter = payload_root / "tools" / "python-fixture" / "bin" / "python3"
@@ -243,14 +243,14 @@ def _bundled_tree(tmp_path, monkeypatch, *, app_dir: Path | None = None, cli_nam
     site_packages(venv_dir).mkdir(parents=True)
     (venv_dir / "pyvenv.cfg").write_text("home = fixture\n", encoding="utf-8")
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(payload_root / "tools"))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(payload_root / "tools"))
     monkeypatch.delenv("PREFIX", raising=False)
     monkeypatch.delenv("ZDOTDIR", raising=False)
     monkeypatch.setenv("SHELL", "/bin/zsh")
     monkeypatch.setattr(Path, "home", lambda: user_home)
     monkeypatch.setattr(doctor, "PROJECT_ROOT", project)
-    monkeypatch.setattr(doctor, "HERMES_HOME", home)
+    monkeypatch.setattr(doctor, "BLACKEX_HOME", home)
     monkeypatch.setattr(doctor, "DOCTOR_CHECKS", ((None, doctor_platform._check_command_installation),))
     link_dir = user_home / ".local" / "bin"
     link_dir.mkdir(parents=True)
@@ -261,7 +261,7 @@ def _bundled_tree(tmp_path, monkeypatch, *, app_dir: Path | None = None, cli_nam
 @pytest.mark.platforms("posix")
 def test_bundled_payload_accepts_bundle_bin_symlink_macos_layout(tmp_path, monkeypatch, capsys):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
 
     rc = doctor.run_doctor(Namespace(fix=False))
 
@@ -270,16 +270,16 @@ def test_bundled_payload_accepts_bundle_bin_symlink_macos_layout(tmp_path, monke
     assert "All checks passed" in out
     assert "points to wrong target" not in out
     assert str(launcher) in out
-    assert "~/.local/bin/hermes → correct target" in out
+    assert "~/.local/bin/blackex → correct target" in out
 
 
 @pytest.mark.platforms("posix")
 def test_bundled_payload_accepts_minimal_stamp_without_manifest(tmp_path, monkeypatch, capsys):
-    app_dir = tmp_path / "local" / "share" / "hermes" / "bundles" / "v0.23.1-abc123"
+    app_dir = tmp_path / "local" / "share" / "blackex" / "bundles" / "v0.23.1-abc123"
     _project, launcher, link_dir = _bundled_tree(
         tmp_path, monkeypatch, app_dir=app_dir, with_manifest=False, with_runtime_stamp=False,
     )
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
 
     rc = doctor.run_doctor(Namespace(fix=False))
 
@@ -287,24 +287,24 @@ def test_bundled_payload_accepts_minimal_stamp_without_manifest(tmp_path, monkey
     assert rc == 0
     assert "All checks passed" in out
     assert "points to wrong target" not in out
-    assert "~/.local/bin/hermes → correct target" in out
+    assert "~/.local/bin/blackex → correct target" in out
 
 
 @pytest.mark.platforms("posix")
 def test_bundled_payload_respects_qualified_canary_command_name(tmp_path, monkeypatch, capsys):
-    _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, cli_name="hermes-canary")
-    other = tmp_path / "stable-hermes"
+    _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, cli_name="blackex-canary")
+    other = tmp_path / "stable-blackex"
     other.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
-    (link_dir / "hermes").symlink_to(other)
-    (link_dir / "hermes-canary").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(other)
+    (link_dir / "blackex-canary").symlink_to(launcher)
 
     rc = doctor.run_doctor(Namespace(fix=False))
 
     out = capsys.readouterr().out
     assert rc == 0
     assert "All checks passed" in out
-    assert "~/.local/bin/hermes-canary → correct target" in out
-    assert (link_dir / "hermes").resolve() == other.resolve()
+    assert "~/.local/bin/blackex-canary → correct target" in out
+    assert (link_dir / "blackex").resolve() == other.resolve()
 
 
 @pytest.mark.platforms("posix")
@@ -312,11 +312,11 @@ def test_bundled_payload_respects_qualified_canary_command_name(tmp_path, monkey
 def test_bundled_payload_fix_symlinks_bundle_trampoline(tmp_path, monkeypatch, capsys, prior):
     bundles = tmp_path / "bundles"
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, app_dir=bundles / "build-2")
-    command = link_dir / "hermes"
+    command = link_dir / "blackex"
     if prior == "dangling_bundle":
-        command.symlink_to(tmp_path / "Old.app" / "Contents" / "Resources" / "agent-payload" / "bin" / "hermes")
+        command.symlink_to(tmp_path / "Old.app" / "Contents" / "Resources" / "agent-payload" / "bin" / "blackex")
     elif prior == "superseded_appimage":
-        old = bundles / "build-1" / "agent-payload" / "bin" / "hermes"
+        old = bundles / "build-1" / "agent-payload" / "bin" / "blackex"
         old.parent.mkdir(parents=True)
         old.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
         command.symlink_to(old)
@@ -333,7 +333,7 @@ def test_bundled_payload_fix_symlinks_bundle_trampoline(tmp_path, monkeypatch, c
 @pytest.mark.platforms("posix")
 def test_bundled_fix_keeps_a_command_published_after_the_check(tmp_path, monkeypatch, capsys):
     _project, _launcher, link_dir = _bundled_tree(tmp_path, monkeypatch)
-    command = link_dir / "hermes"
+    command = link_dir / "blackex"
     other = "#!/bin/sh\necho other installer\n"
     real_symlink = os.symlink
 
@@ -355,11 +355,11 @@ def test_bundled_fix_keeps_a_command_published_after_the_check(tmp_path, monkeyp
 @pytest.mark.parametrize("foreign_kind", ["other_tool", "other_app"])
 def test_bundled_payload_fix_preserves_live_foreign_symlink(tmp_path, monkeypatch, capsys, foreign_kind):
     _project, _launcher, link_dir = _bundled_tree(tmp_path, monkeypatch)
-    command = link_dir / "hermes"
+    command = link_dir / "blackex"
     if foreign_kind == "other_tool":
-        foreign = tmp_path / "other-tool" / "hermes"
+        foreign = tmp_path / "other-tool" / "blackex"
     else:
-        foreign = tmp_path / "Other.app" / "Contents" / "Resources" / "agent-payload" / "bin" / "hermes"
+        foreign = tmp_path / "Other.app" / "Contents" / "Resources" / "agent-payload" / "bin" / "blackex"
     foreign.parent.mkdir(parents=True)
     foreign.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
     command.symlink_to(foreign)
@@ -376,13 +376,13 @@ def test_bundled_payload_fix_preserves_live_foreign_symlink(tmp_path, monkeypatc
 @pytest.mark.platforms("posix")
 def test_command_installation_warns_when_local_bin_missing_from_path(tmp_path, monkeypatch, capsys):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
 
     rc = doctor.run_doctor(Namespace(fix=False))
 
     out = capsys.readouterr().out
     assert rc == 1
-    assert "~/.local/bin/hermes → correct target" in out
+    assert "~/.local/bin/blackex → correct target" in out
     assert "~/.local/bin is not on your PATH" in out
     assert "~/.zprofile" in out
     assert 'export PATH="$HOME/.local/bin:$PATH"' in out
@@ -401,16 +401,16 @@ import pm.install
 pm.install._store_path_dirs = lambda: [sys.argv[2]]
 os.environ["PATH"] = pm.install.store_first_path(os.environ["PATH"])
 print("startup PATH=" + os.environ["PATH"], file=sys.stderr)
-from hermes_cli import doctor, doctor_platform
+from blackex_cli import doctor, doctor_platform
 doctor.PROJECT_ROOT = project
-doctor.HERMES_HOME = Path(os.environ["HERMES_HOME"])
+doctor.BLACKEX_HOME = Path(os.environ["BLACKEX_HOME"])
 doctor.DOCTOR_CHECKS = ((None, doctor_platform._check_command_installation),)
 sys.exit(doctor.run_doctor(Namespace(fix=False)))
 """
 
 
 def _doctor_after_startup(project: Path, inherited: str, tools: Path) -> subprocess.CompletedProcess:
-    """Doctor's command check in a child that boots like `hermes doctor`: real activation first."""
+    """Doctor's command check in a child that boots like `blackex doctor`: real activation first."""
     repo = Path(__file__).resolve().parents[2]
     # The payload venv stands in for the bundle's own dependencies.
     (site_packages(project.parent / "venv") / "test-deps.pth").write_text(
@@ -425,18 +425,18 @@ def _doctor_after_startup(project: Path, inherited: str, tools: Path) -> subproc
 @pytest.mark.parametrize("inherited, rc", [
     ("system", 1),  # startup's own <payload>/bin must not hide the missing ~/.local/bin
     ("payload_bin", 0),  # the user put the bundle's bin dir on PATH themselves
-    ("other_link", 0),  # another PATH dir links to the launcher; the venv's own hermes must not shadow it
+    ("other_link", 0),  # another PATH dir links to the launcher; the venv's own blackex must not shadow it
 ])
 def test_path_check_judges_the_path_doctor_inherited(tmp_path, monkeypatch, inherited, rc):
     project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
-    venv_hermes = project.parent / "venv" / "bin" / "hermes"
-    venv_hermes.parent.mkdir(parents=True)
-    venv_hermes.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
-    venv_hermes.chmod(0o755)
+    (link_dir / "blackex").symlink_to(launcher)
+    venv_blackex = project.parent / "venv" / "bin" / "blackex"
+    venv_blackex.parent.mkdir(parents=True)
+    venv_blackex.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    venv_blackex.chmod(0o755)
     other_bin = tmp_path / "other-bin"
     other_bin.mkdir()
-    (other_bin / "hermes").symlink_to(launcher)
+    (other_bin / "blackex").symlink_to(launcher)
     first = {"system": [], "payload_bin": [str(launcher.parent)], "other_link": [str(other_bin)]}[inherited]
     tools = tmp_path / "store" / "node" / "bin"
     tools.mkdir(parents=True)
@@ -444,7 +444,7 @@ def test_path_check_judges_the_path_doctor_inherited(tmp_path, monkeypatch, inhe
     done = _doctor_after_startup(project, os.pathsep.join([*first, "/usr/bin", "/bin"]), tools)
 
     sep = os.pathsep
-    assert f"startup PATH={tools}{sep}{launcher.parent}{sep}{venv_hermes.parent}{sep}" in done.stderr, done.stderr
+    assert f"startup PATH={tools}{sep}{launcher.parent}{sep}{venv_blackex.parent}{sep}" in done.stderr, done.stderr
     assert done.returncode == rc, done.stdout + done.stderr
     assert ("~/.local/bin is not on your PATH" in done.stdout) == (rc == 1)
 
@@ -452,7 +452,7 @@ def test_path_check_judges_the_path_doctor_inherited(tmp_path, monkeypatch, inhe
 @pytest.mark.platforms("posix")
 def test_path_check_survives_a_path_entry_that_cannot_resolve(tmp_path, monkeypatch, capsys):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
     loop = tmp_path / "loop"
     loop.symlink_to(loop)
     resolve = Path.resolve
@@ -476,7 +476,7 @@ def test_path_check_survives_a_path_entry_that_cannot_resolve(tmp_path, monkeypa
 @pytest.mark.platforms("posix")
 def test_command_installation_path_check_respects_zdotdir_and_configured_rc(tmp_path, monkeypatch, capsys):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
     zdotdir = Path.home() / ".config" / "zsh"
     zdotdir.mkdir(parents=True)
     monkeypatch.setenv("ZDOTDIR", str(zdotdir))
@@ -489,7 +489,7 @@ def test_command_installation_path_check_respects_zdotdir_and_configured_rc(tmp_
     assert f"{zdotdir}/.zprofile" in out_missing
 
     (zdotdir / ".zprofile").write_text(
-        '# Hermes Agent command\n'
+        '# Blackex Agent command\n'
         'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac\n',
         encoding="utf-8",
     )
@@ -509,7 +509,7 @@ def test_command_installation_path_check_respects_zdotdir_and_configured_rc(tmp_
 ], ids=["profile_read", "bash_profile_first", "bash_login_first"])
 def test_bash_path_check_trusts_only_the_login_file_bash_reads(tmp_path, monkeypatch, capsys, others, rc, expected):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
     monkeypatch.setenv("SHELL", "/bin/bash")
     (Path.home() / ".profile").write_text('export PATH="$HOME/.local/bin:$PATH"\n', encoding="utf-8")
     for name in others:
@@ -563,7 +563,7 @@ def test_bash_path_check_trusts_only_the_login_file_bash_reads(tmp_path, monkeyp
 ])
 def test_path_check_needs_a_line_that_puts_local_bin_on_path(tmp_path, monkeypatch, capsys, shell, rc_file, line):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
     monkeypatch.setenv("SHELL", f"/bin/{shell}")
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     (Path.home() / rc_file).parent.mkdir(parents=True, exist_ok=True)
@@ -599,7 +599,7 @@ def test_path_check_needs_a_line_that_puts_local_bin_on_path(tmp_path, monkeypat
 ])
 def test_path_check_counts_a_line_that_puts_local_bin_on_path(tmp_path, monkeypatch, capsys, shell, rc_file, line):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
     monkeypatch.setenv("SHELL", f"/bin/{shell}")
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     (Path.home() / rc_file).parent.mkdir(parents=True, exist_ok=True)
@@ -613,7 +613,7 @@ def test_path_check_counts_a_line_that_puts_local_bin_on_path(tmp_path, monkeypa
 @pytest.mark.platforms("posix")
 def test_fish_path_check_reads_the_config_under_xdg_config_home(tmp_path, monkeypatch, capsys):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
     monkeypatch.setenv("SHELL", "/usr/bin/fish")
     xdg = tmp_path / "xdg"
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg))
@@ -635,7 +635,7 @@ def test_bash_path_check_passes_over_a_login_file_bash_cannot_read(tmp_path, mon
     if os.geteuid() == 0:
         pytest.skip("root reads a file without read permission")
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
     monkeypatch.setenv("SHELL", "/bin/bash")
     (Path.home() / ".profile").write_text('export PATH="$HOME/.local/bin:$PATH"\n', encoding="utf-8")
     (Path.home() / ".bash_profile").write_text("alias ll='ls -l'\n", encoding="utf-8")
@@ -649,7 +649,7 @@ def test_bash_path_check_passes_over_a_login_file_bash_cannot_read(tmp_path, mon
 @pytest.mark.platforms("posix")
 def test_command_installation_path_check_accepts_trailing_slash_or_other_path_symlink(tmp_path, monkeypatch, capsys):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
     monkeypatch.setenv("PATH", f"{link_dir}/:/usr/bin")
 
     rc_slash = doctor.run_doctor(Namespace(fix=False))
@@ -658,7 +658,7 @@ def test_command_installation_path_check_accepts_trailing_slash_or_other_path_sy
 
     alt_bin = tmp_path / "usr-local-bin"
     alt_bin.mkdir()
-    (alt_bin / "hermes").symlink_to(launcher)
+    (alt_bin / "blackex").symlink_to(launcher)
     monkeypatch.setenv("PATH", f"{alt_bin}:/usr/bin")
 
     rc_alt = doctor.run_doctor(Namespace(fix=False))
@@ -667,18 +667,18 @@ def test_command_installation_path_check_accepts_trailing_slash_or_other_path_sy
 
 
 @pytest.mark.platforms("posix")
-def test_path_check_ignores_a_path_only_the_hermes_env_file_sets(tmp_path, monkeypatch, capsys):
+def test_path_check_ignores_a_path_only_the_blackex_env_file_sets(tmp_path, monkeypatch, capsys):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
-    # A process whose startup put nothing in front of PATH, then loaded ~/.hermes/.env as main.py does.
+    (link_dir / "blackex").symlink_to(launcher)
+    # A process whose startup put nothing in front of PATH, then loaded ~/.blackex/.env as main.py does.
     monkeypatch.setattr(environments, "_inherited_path", None)
     monkeypatch.setattr(env_loader, "_DOTENV_PUBLISHED", {})
-    env_file = Path(os.environ["HERMES_HOME"]) / ".env"
+    env_file = Path(os.environ["BLACKEX_HOME"]) / ".env"
     env_file.write_text(f"PATH={link_dir}:${{PATH}}\n", encoding="utf-8")
-    env_loader.load_hermes_dotenv(hermes_home=env_file.parent, load_external_secrets=False)
+    env_loader.load_blackex_dotenv(blackex_home=env_file.parent, load_external_secrets=False)
     assert os.environ["PATH"].split(os.pathsep)[0] == str(link_dir)
 
-    # Hermes's own processes see the .env PATH; a new terminal never reads that file.
+    # Blackex's own processes see the .env PATH; a new terminal never reads that file.
     assert doctor.run_doctor(Namespace(fix=False)) == 1
 
     assert "~/.local/bin is not on your PATH" in capsys.readouterr().out
@@ -687,7 +687,7 @@ def test_path_check_ignores_a_path_only_the_hermes_env_file_sets(tmp_path, monke
 @pytest.mark.platforms("posix")
 def test_path_check_does_not_expand_a_literal_tilde_in_path(tmp_path, monkeypatch, capsys):
     _project, launcher, link_dir = _bundled_tree(tmp_path, monkeypatch, on_path=False)
-    (link_dir / "hermes").symlink_to(launcher)
+    (link_dir / "blackex").symlink_to(launcher)
     # What export PATH="~/.local/bin:$PATH" leaves behind: sh and exec take the ~ literally.
     monkeypatch.setenv("PATH", "~/.local/bin:/usr/bin")
 
@@ -701,7 +701,7 @@ def test_source_checkout_with_sibling_bin_is_not_treated_as_bundled(tmp_path, mo
     project, home, command = _tree(tmp_path, monkeypatch)
     _pm_source(project, home)
     _generation(project)
-    decoy = project.parent / "bin" / "hermes"
+    decoy = project.parent / "bin" / "blackex"
     decoy.parent.mkdir(parents=True)
     decoy.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
     decoy.chmod(0o755)
@@ -719,7 +719,7 @@ def test_source_install_warns_when_local_bin_missing_from_path_even_when_launche
     project, home, command = _tree(tmp_path, monkeypatch)
     _generation(project)
     _pm_source(project, home)
-    assert _launchers.stage_launcher("hermes", project, command.parent) == command
+    assert _launchers.stage_launcher("blackex", project, command.parent) == command
     monkeypatch.setenv("PATH", "/usr/local/bin:/usr/bin:/bin")
     monkeypatch.setenv("SHELL", "/bin/bash")
 
@@ -730,7 +730,7 @@ def test_source_install_warns_when_local_bin_missing_from_path_even_when_launche
     assert "~/.local/bin is not on your PATH" in out
 
     (tmp_path / ".bashrc").write_text(
-        '# Hermes Agent command\n'
+        '# Blackex Agent command\n'
         'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac\n',
         encoding="utf-8",
     )

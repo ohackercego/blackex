@@ -15,7 +15,7 @@ import {
   loadAgentPlugins
 } from '@/store/agent-plugins'
 import { $confirmRequest, settleConfirm } from '@/store/confirm'
-import type { SkillInfo } from '@/types/hermes'
+import type { SkillInfo } from '@/types/blackex'
 
 import { skillsQueryKey } from '../capabilities/skills/skills-data'
 
@@ -255,7 +255,7 @@ describe('PluginsCollection', () => {
 
   it('says when the agent has another version of a package than the app runs, and switches only on request', async () => {
     const adoptDesktopHalf = vi.fn(async () => ({ published: ['/home/u/desktop-plugins/xpanel'], refused: [] }))
-    vi.stubGlobal('hermesDesktop', { ...window.hermesDesktop, adoptDesktopHalf })
+    vi.stubGlobal('blackexDesktop', { ...window.blackexDesktop, adoptDesktopHalf })
     $agentPlugins.set([
       {
         description: '',
@@ -313,7 +313,7 @@ describe('PluginsCollection', () => {
         name: 'Accent Picker',
         status: 'loaded'
       },
-      'hermes-bots': { id: 'hermes-bots', kind: 'bundled', name: 'Bot Mode', status: 'disabled' },
+      'blackex-bots': { id: 'blackex-bots', kind: 'bundled', name: 'Bot Mode', status: 'disabled' },
       kanban: { id: 'kanban', kind: 'bundled', name: 'Kanban', status: 'loaded' }
     })
 

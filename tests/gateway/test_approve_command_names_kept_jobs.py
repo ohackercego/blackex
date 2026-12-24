@@ -161,7 +161,7 @@ def _suggestion_and_command(monkeypatch):
     """A messaging chat's job suggestion left open across turns, and a later turn blocked on a command."""
     from tests.gateway.test_approval_answer_slash_gate import _raise_approval
     runner, suggestion = _job_card(monkeypatch)
-    suggestion.data["pattern_key"] = "cron_create"  # Hermes's own suggestion: an optional card
+    suggestion.data["pattern_key"] = "cron_create"  # Blackex's own suggestion: an optional card
     key = runner._session_key_for_source(_event(ADMIN, "").source)
     return runner, suggestion, _raise_approval(key, "telegram")
 

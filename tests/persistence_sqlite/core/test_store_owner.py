@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-import hermes_constants
-from hermes_constants import get_default_hermes_root
+import blackex_constants
+from blackex_constants import get_default_blackex_root
 from persistence.sqlite.conversation._store.sessions import _own_profile_name
 from persistence_assembly import store_owner_name
 
@@ -16,7 +16,7 @@ def _backend_copy(folder):
 
 
 def test_store_owner_name_matches_the_backend_copy_over_the_profile_tree(tmp_path):
-    root = get_default_hermes_root()
+    root = get_default_blackex_root()
     cases = [
         (root, "default"),
         (root / "profiles" / "alpha", "alpha"),
@@ -31,11 +31,11 @@ def test_store_owner_name_matches_the_backend_copy_over_the_profile_tree(tmp_pat
 
 
 def test_a_failing_root_lookup_answers_none(monkeypatch):
-    folder = get_default_hermes_root()
+    folder = get_default_blackex_root()
 
     def no_root():
         raise RuntimeError("no default root")
 
-    monkeypatch.setattr(hermes_constants, "get_default_hermes_root", no_root)
+    monkeypatch.setattr(blackex_constants, "get_default_blackex_root", no_root)
     # CONTRACT: a failure answers None, never raises.
     assert (store_owner_name(folder), _backend_copy(folder)) == (None, None)

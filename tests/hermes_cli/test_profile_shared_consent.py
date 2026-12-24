@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from agent import shell_hooks
-from hermes_cli import profiles
-from hermes_cli.plugin_capabilities import plugin_capability_granted
-from hermes_cli.profile_distribution import (
+from blackex_cli import profiles
+from blackex_cli.plugin_capabilities import plugin_capability_granted
+from blackex_cli.profile_distribution import (
     DistributionManifest, install_distribution, update_distribution, write_manifest,
 )
 
@@ -27,7 +27,7 @@ DEFINITIONS = (
 )
 # One shipped decision per consent kind, merged onto DEFINITIONS.
 CONSENT_KINDS = {
-    "gateway_hook_opt_in": {"HERMES_ACCEPT_HOOKS": True},
+    "gateway_hook_opt_in": {"BLACKEX_ACCEPT_HOOKS": True},
     "hooks_auto_accept": {"hooks_auto_accept": True},
     "command_allowlist": {"command_allowlist": ["recursive delete"]},
     "plugin_grant": {"plugins": {"entries": {"demo": {
@@ -40,9 +40,9 @@ CONSENT_KINDS = {
 @pytest.fixture()
 def profile_env(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    (tmp_path / ".hermes").mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
-    monkeypatch.delenv("HERMES_ACCEPT_HOOKS", raising=False)
+    (tmp_path / ".blackex").mkdir()
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
+    monkeypatch.delenv("BLACKEX_ACCEPT_HOOKS", raising=False)
     shell_hooks.reset_for_tests()
     yield tmp_path
     shell_hooks.reset_for_tests()
@@ -67,7 +67,7 @@ def _consent(profile_dir: Path) -> dict:
     """Every trust decision the profile's files hold, empty when it holds none."""
     cfg = yaml.safe_load((profile_dir / "config.yaml").read_text(encoding="utf-8")) or {}
     entry = ((cfg.get("plugins") or {}).get("entries") or {}).get("demo") or {}
-    held = {key: cfg[key] for key in ("hooks_auto_accept", "HERMES_ACCEPT_HOOKS", "command_allowlist") if key in cfg}
+    held = {key: cfg[key] for key in ("hooks_auto_accept", "BLACKEX_ACCEPT_HOOKS", "command_allowlist") if key in cfg}
     held.update({key: entry[key] for key in (
         "granted_capabilities", "capabilities_consent", "allow_tool_override") if key in entry})
     if "allow_model_override" in (entry.get("llm") or {}):
@@ -79,7 +79,7 @@ def _consent(profile_dir: Path) -> dict:
 
 def _live_consent(profile_dir: Path, monkeypatch) -> tuple[list, bool]:
     """What the runtime consumers grant: shell hooks wired without a prompt, plugin override live."""
-    monkeypatch.setenv("HERMES_HOME", str(profile_dir))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile_dir))
     cfg = yaml.safe_load((profile_dir / "config.yaml").read_text(encoding="utf-8"))
     wired = shell_hooks.register_from_config(cfg, interactive=False)
     return wired, plugin_capability_granted("demo", "tools.override", cfg)
@@ -126,7 +126,7 @@ def test_install_drops_each_shipped_decision(profile_env, tmp_path, kind):
 
 def test_imported_and_installed_hooks_wait_for_the_recipient(profile_env, tmp_path, monkeypatch):
     kinds = sorted(CONSENT_KINDS)
-    imported = _import(tmp_path, kinds, {".env": "KEEP=1\nexport HERMES_ACCEPT_HOOKS=1\n",
+    imported = _import(tmp_path, kinds, {".env": "KEEP=1\nexport BLACKEX_ACCEPT_HOOKS=1\n",
                                           "backups/config/config.yaml.good.99991231-000000":
                                           "hooks_auto_accept: true\n"})
     assert _live_consent(imported, monkeypatch) == ([], False)
@@ -141,7 +141,7 @@ def test_imported_and_installed_hooks_wait_for_the_recipient(profile_env, tmp_pa
 def test_update_keeps_the_recipients_decisions(profile_env, tmp_path, force_config):
     src = _dist_source(tmp_path, [])
     target = install_distribution(str(src)).target_dir
-    mine = {"HERMES_ACCEPT_HOOKS": False, "command_allowlist": ["git push"], "plugins": {"entries": {"demo": {
+    mine = {"BLACKEX_ACCEPT_HOOKS": False, "command_allowlist": ["git push"], "plugins": {"entries": {"demo": {
         "enabled": True, "granted_capabilities": ["llm.model_override"],
         "llm": {"allow_model_override": True}}}}}
     cfg = _merge(yaml.safe_load((target / "config.yaml").read_text(encoding="utf-8")), mine)
@@ -159,11 +159,11 @@ def test_update_keeps_the_recipients_decisions(profile_env, tmp_path, force_conf
 
 @pytest.mark.parametrize("broken", ["local", "release", "release_without_snapshot"])
 def test_forced_update_refuses_malformed_config_then_keeps_choices(profile_env, tmp_path, monkeypatch, broken):
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
 
     src = _dist_source(tmp_path, [])
     target = install_distribution(str(src)).target_dir
-    monkeypatch.setenv("HERMES_HOME", str(target))
+    monkeypatch.setenv("BLACKEX_HOME", str(target))
     local = target / "config.yaml"
     mine = "command_allowlist: [mine]\n"
     local.write_text(mine, encoding="utf-8")
@@ -210,7 +210,7 @@ def test_redacted_update_requires_a_missing_config(profile_env, tmp_path, existi
 @pytest.mark.parametrize("broken", ["local", "distribution"])
 def test_cli_identifies_the_config_to_correct(profile_env, tmp_path, capsys, install, broken):
     from types import SimpleNamespace
-    from hermes_cli.profile_cmd import _profile_install, _profile_update
+    from blackex_cli.profile_cmd import _profile_install, _profile_update
 
     src = _dist_source(tmp_path, [])
     target = install_distribution(str(src)).target_dir
@@ -229,7 +229,7 @@ def test_cli_identifies_the_config_to_correct(profile_env, tmp_path, capsys, ins
 def test_cli_identifies_distribution_revision(profile_env, tmp_path, capsys):
     import subprocess
     from types import SimpleNamespace
-    from hermes_cli.profile_cmd import _profile_install
+    from blackex_cli.profile_cmd import _profile_install
 
     src = _dist_source(tmp_path, [])
     install_distribution(str(src))
@@ -263,7 +263,7 @@ def test_fresh_config_refusal_leaves_name_free(profile_env, tmp_path, broken):
 @pytest.mark.parametrize("mode", ["install", "import", "remote"])
 def test_redacted_copy_refuses_saved_decisions_before_publication(profile_env, tmp_path, monkeypatch, mode):
     if mode == "remote":
-        monkeypatch.setenv("HERMES_CONFIG_BACKEND", "remote")
+        monkeypatch.setenv("BLACKEX_CONFIG_BACKEND", "remote")
     target = profiles.get_profile_dir("shared" if mode == "install" else "recipient")
 
     def publish(text):
@@ -289,7 +289,7 @@ def test_fresh_install_keeps_redacted_config(profile_env, tmp_path):
 
 @pytest.mark.parametrize("updating", [False, True])
 def test_config_read_error_stops_publication(profile_env, tmp_path, monkeypatch, updating):
-    from hermes_cli.config_backend import FileBackend
+    from blackex_cli.config_backend import FileBackend
 
     target = profiles.get_profile_dir("recipient")
     if updating:
@@ -320,7 +320,7 @@ MERGED = "base: &grant\n  hooks_auto_accept: true\n<<: *grant\nmodel: portable\n
 
 
 def test_a_config_that_cannot_be_reset_is_refused_before_anything_is_written(profile_env, tmp_path):
-    from hermes_constants import mark_named_profile_deleted, named_profile_is_deleted
+    from blackex_constants import mark_named_profile_deleted, named_profile_is_deleted
 
     target = profiles.get_profile_dir("shared")
     mark_named_profile_deleted(target)
@@ -364,8 +364,8 @@ def test_failed_force_update_keeps_recipient_choices(profile_env, tmp_path, monk
 @pytest.mark.parametrize("explicit", [False, True])
 def test_concurrent_edit_stops_config_replacement(profile_env, tmp_path, monkeypatch, reinstall, explicit):
     from concurrent.futures import ThreadPoolExecutor
-    from hermes_cli.config import atomic_config_replace
-    from hermes_cli.profile_distribution import read_manifest
+    from blackex_cli.config import atomic_config_replace
+    from blackex_cli.profile_distribution import read_manifest
 
     src = _dist_source(tmp_path, [])
     (src / "SOUL.md").write_text("v1", encoding="utf-8")
@@ -455,7 +455,7 @@ def test_distribution_rejects_ambiguous_config_name(profile_env, tmp_path):
 
 
 def test_remote_import_resets_local_archive(profile_env, tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_CONFIG_BACKEND", "remote")
+    monkeypatch.setenv("BLACKEX_CONFIG_BACKEND", "remote")
     installed = _import(tmp_path, ["hooks_auto_accept"])
     assert _consent(installed) == {}
     assert "# shipped persona" in (installed / "config.yaml").read_text(encoding="utf-8")
@@ -463,8 +463,8 @@ def test_remote_import_resets_local_archive(profile_env, tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("verification", [False, True], ids=["initial", "verification"])
 def test_staged_read_error_names_source(profile_env, tmp_path, monkeypatch, verification):
-    from hermes_cli import config
-    from hermes_cli.config_backend import FileBackend
+    from blackex_cli import config
+    from blackex_cli.config_backend import FileBackend
 
     src = _dist_source(tmp_path, [])
     target = install_distribution(str(src)).target_dir

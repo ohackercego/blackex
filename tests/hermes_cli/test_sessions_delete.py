@@ -38,7 +38,7 @@ def _use_store(monkeypatch, store):
 
 
 def test_sessions_delete_accepts_unique_id_prefix(monkeypatch, capsys):
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
 
     captured = {}
 
@@ -60,7 +60,7 @@ def test_sessions_delete_accepts_unique_id_prefix(monkeypatch, capsys):
     monkeypatch.setattr(
         sys,
         "argv",
-        ["hermes", "sessions", "delete", "20260315_092437_c9a6", "--yes"],
+        ["blackex", "sessions", "delete", "20260315_092437_c9a6", "--yes"],
     )
 
     main_mod.main()
@@ -77,12 +77,12 @@ def test_sessions_delete_accepts_unique_id_prefix(monkeypatch, capsys):
 def test_sessions_delete_with_unfinished_turn_points_to_discard(tmp_path, monkeypatch, capsys, status):
     """P3: the ledger's session_busy / unknown_execution refusal is a user-facing answer (exit 1
     with what to do), not an uncaught AuthorityRefusal traceback."""
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_read import session_row
     from tests.fixtures.storage_seed import seed_session
 
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     with open_persistence(profile_scope(home=tmp_path)) as store:
         seed_session(store, 's1', 'cli')
         epoch = store.runtime.begin_epoch(instance_id='a')
@@ -90,21 +90,21 @@ def test_sessions_delete_with_unfinished_turn_points_to_discard(tmp_path, monkey
         if status == 'unknown':
             store.admissions.claim(epoch=epoch, session_id='s1')
             store.admissions.recover(epoch=store.runtime.begin_epoch(instance_id='b'))
-    monkeypatch.setattr(sys, 'argv', ['hermes', 'sessions', 'delete', 's1', '--yes'])
+    monkeypatch.setattr(sys, 'argv', ['blackex', 'sessions', 'delete', 's1', '--yes'])
     with pytest.raises(SystemExit) as exited:
         main_mod.main()
     output = capsys.readouterr().out
     assert exited.value.code == 1
-    assert ('hermes sessions discard s1' in output) == (status == 'unknown'), output
+    assert ('blackex sessions discard s1' in output) == (status == 'unknown'), output
     assert 'queued or running turn' in output or status == 'unknown', output
     with open_persistence(profile_scope(home=tmp_path)) as reopened:
         assert session_row(reopened, 's1') is not None
 
 
 def _run_prune(monkeypatch, capsys, argv_tail, candidates=None, skipped_open=0, sub="prune"):
-    """Run `hermes sessions <sub> <argv_tail>` (prune/archive) against a fake store handle, capturing
+    """Run `blackex sessions <sub> <argv_tail>` (prune/archive) against a fake store handle, capturing
     the bounds and criteria passed to list_prune_candidates. Auto-confirms."""
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
     from persistence.conversation.sessions import ArchiveChange
 
     seen = {}
@@ -145,14 +145,14 @@ def _run_prune(monkeypatch, capsys, argv_tail, candidates=None, skipped_open=0, 
 
     _use_store(monkeypatch, _FakeStore(maintenance=FakeMaintenance(), sessions=FakeSessions()))
     monkeypatch.setattr(
-        sys, "argv", ["hermes", "sessions", sub, *argv_tail]
+        sys, "argv", ["blackex", "sessions", sub, *argv_tail]
     )
     monkeypatch.setattr("builtins.input", lambda _prompt="": "y")
     main_mod.main()
     return seen, capsys.readouterr().out
 
 def test_sessions_prune_bare_keeps_90_day_default(monkeypatch, capsys):
-    """A truly bare `hermes sessions prune` keeps the implicit 90-day cutoff."""
+    """A truly bare `blackex sessions prune` keeps the implicit 90-day cutoff."""
     import time as _time
 
     filters, _out = _run_prune(monkeypatch, capsys, [])

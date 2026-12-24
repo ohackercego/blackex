@@ -2,10 +2,10 @@ import type { FirstRunCopy } from './types_first_run'
 
 export const deFirstRun: FirstRunCopy = {
   guide: {
-    title: 'Hermes einrichten',
+    title: 'Blackex einrichten',
     resume: 'Einrichtung fortsetzen',
     upgradeRequired:
-      'Hermes auf diesem Rechner benötigt ein Update für die Einrichtung ohne Sitzung. Führen Sie auf dem Rechner hermes update aus, starten Sie Hermes neu und versuchen Sie es erneut. Ihre Chats bleiben unverändert.',
+      'Blackex auf diesem Rechner benötigt ein Update für die Einrichtung ohne Sitzung. Führen Sie auf dem Rechner blackex update aus, starten Sie Blackex neu und versuchen Sie es erneut. Ihre Chats bleiben unverändert.',
     intro:
       'Ein paar optionale Einstellungen, dann Ihr normaler Chat. Die Einrichtung erstellt niemals eine Unterhaltung.',
     appearance: 'Darstellung',
@@ -61,7 +61,7 @@ export const deFirstRun: FirstRunCopy = {
     notNow: 'Nicht jetzt'
   },
   intro: {
-    greeting: 'Hallo, ich bin Hermes.',
+    greeting: 'Hallo, ich bin Blackex.',
     plan: 'Richten wir alles für Sie ein. Danach machen wir etwas Cooles.'
   },
   rerun: {

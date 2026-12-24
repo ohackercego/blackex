@@ -1,7 +1,7 @@
-"""Tests for hermes_cli.foreign_sessions — Claude Code / Codex CLI import.
+"""Tests for blackex_cli.foreign_sessions — Claude Code / Codex CLI import.
 
 Fixture JSONL is synthesized inline (tmp_path); imports reach a gateway owner over a temp
-state.db, so nothing touches the real HERMES_HOME store.
+state.db, so nothing touches the real BLACKEX_HOME store.
 """
 
 import asyncio
@@ -13,7 +13,7 @@ import pytest
 from tests.gateway.fixtures.storage_handles import close_storage_handles, storage_handle
 from tests.fixtures.storage_read import session_row, transcript_rows
 
-from hermes_cli.foreign_sessions import (
+from blackex_cli.foreign_sessions import (
     _list_sessions,
     gather_foreign_sessions,
     import_foreign_session,
@@ -102,7 +102,7 @@ def _write_codex_fixture(tmp_path, extra_lines=None):
 
 def _route_store(monkeypatch, mutate):
     """Answer the importer's gateway calls with *mutate* (``session.mutate`` params -> receipt)."""
-    from hermes_cli.gateway_client import GatewayClientError
+    from blackex_cli.gateway_client import GatewayClientError
     from persistence.core.errors import AuthorityRefusal
     calls = []
 
@@ -113,7 +113,7 @@ def _route_store(monkeypatch, mutate):
         except (AuthorityRefusal, ValueError) as exc:  # a refusal crosses the wire as a bounded code
             raise GatewayClientError(getattr(exc, "reason", "invalid_params")) from exc
 
-    monkeypatch.setattr("hermes_cli.gateway_session_store.session_store", lambda: SimpleNamespace(call=call))
+    monkeypatch.setattr("blackex_cli.gateway_session_store.session_store", lambda: SimpleNamespace(call=call))
     return calls
 
 
@@ -313,7 +313,7 @@ def test_import_is_written_by_the_gateway_not_this_process(tmp_path, gateway, mo
 
 @pytest.mark.asyncio
 async def test_imported_chat_resumes_writable_as_cli(tmp_path, monkeypatch):
-    """``hermes --resume @claude`` continues the import as an ordinary CLI session, not a read-only mount."""
+    """``blackex --resume @claude`` continues the import as an ordinary CLI session, not a read-only mount."""
     from gateway import run
     from gateway.config import GatewayConfig
     from gateway.session import SessionStore

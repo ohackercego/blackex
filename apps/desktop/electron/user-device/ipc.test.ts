@@ -32,7 +32,7 @@ vi.mock('./executor', () => ({
 }))
 
 vi.mock('electron', () => ({
-  app: { getName: () => 'Hermes Light', getPath: () => electron.userData, getVersion: () => '0.0.0' },
+  app: { getName: () => 'Blackex Light', getPath: () => electron.userData, getVersion: () => '0.0.0' },
   BrowserWindow: { fromWebContents: (webContents: unknown) => ({ webContents }), getAllWindows: () => [] },
   contextBridge: { exposeInMainWorld: electron.exposeInMainWorld },
   ipcRenderer: {
@@ -64,8 +64,8 @@ describe('deviceExecEnv', () => {
         DB_PASSWORD: 'p',
         GITHUB_TOKEN: 'g',
         GOOGLE_APPLICATION_CREDENTIALS: '/c.json',
-        HERMES_DESKTOP_REMOTE_TOKEN: 'r',
-        HERMES_HOME: '/h',
+        BLACKEX_DESKTOP_REMOTE_TOKEN: 'r',
+        BLACKEX_HOME: '/h',
         HF_TOKEN: 'hf',
         HOME: '/home/u',
         LANG: 'en_US.UTF-8',
@@ -99,7 +99,7 @@ const host = (): DescriptorHost => ({
   env: {},
   exists: file => file === '/bin/bash',
   findOnPath: () => null,
-  hermesToolsDirs: [],
+  blackexToolsDirs: [],
   home: '/home/u',
   hostname: 'h',
   platform: 'linux',
@@ -112,7 +112,7 @@ const host = (): DescriptorHost => ({
   version: ''
 })
 
-describe('hermes:user-device:set-mode', () => {
+describe('blackex:user-device:set-mode', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'user-device-ipc-'))
 
   afterAll(() => fs.rmSync(dir, { force: true, recursive: true }))
@@ -122,8 +122,8 @@ describe('hermes:user-device:set-mode', () => {
     // An older build saved a machine-wide `mode` (Off by default): the setting is per agent now, asked first.
     fs.writeFileSync(path.join(dir, USER_DEVICE_SETTINGS_FILE), JSON.stringify({ deviceId: 'device-aaaa-1111', mode: 'off' }))
 
-    const api = registerUserDeviceIpc({ findOnPath: () => null, hermesHome: dir, host, rememberLog: () => undefined })
-    const call = (channel: string, ...args: unknown[]) => electron.handlers.get(`hermes:user-device:${channel}`)!({}, ...args)
+    const api = registerUserDeviceIpc({ findOnPath: () => null, blackexHome: dir, host, rememberLog: () => undefined })
+    const call = (channel: string, ...args: unknown[]) => electron.handlers.get(`blackex:user-device:${channel}`)!({}, ...args)
     const authorize = { device_id: 'device-aaaa-1111', session_id: 's1', summary: 'ls', tool: 'terminal' }
 
     // The settings path is now a directory: writing the file fails.
@@ -159,9 +159,9 @@ describe('an older build\'s saved settings', () => {
     )
 
     const start = () =>
-      registerUserDeviceIpc({ findOnPath: () => null, hermesHome: dir, host, rememberLog: () => undefined })
+      registerUserDeviceIpc({ findOnPath: () => null, blackexHome: dir, host, rememberLog: () => undefined })
     const api = start()
-    const call = (channel: string, ...args: unknown[]) => electron.handlers.get(`hermes:user-device:${channel}`)!({}, ...args)
+    const call = (channel: string, ...args: unknown[]) => electron.handlers.get(`blackex:user-device:${channel}`)!({}, ...args)
     const authorize = (profile: string) =>
       call('authorize', { device_id: 'device-cccc-3333', profile, session_id: 's1', summary: 'ls', tool: 'terminal' }, {
         connectionId: 'spark',
@@ -201,15 +201,15 @@ describe('Lite device consent', () => {
     fs.writeFileSync(path.join(folder, 'cua-driver'), '')
     const api = registerUserDeviceIpc({
       findOnPath: () => null,
-      hermesHome: electron.userData,
+      blackexHome: electron.userData,
       rememberLog: () => undefined
     })
-    const state = () => electron.handlers.get('hermes:user-device:state')!() as UserDeviceState
+    const state = () => electron.handlers.get('blackex:user-device:state')!() as UserDeviceState
     const sender = { mainFrame: {} }
 
     try {
       expect(state().descriptor.computer_use).toBe(true)
-      await electron.handlers.get('hermes:light-tools')!({ sender, senderFrame: sender.mainFrame }, 'remove')
+      await electron.handlers.get('blackex:light-tools')!({ sender, senderFrame: sender.mainFrame }, 'remove')
       expect(state().descriptor.computer_use).toBe(false)
       expect(fs.existsSync(folder)).toBe(false)
     } finally {
@@ -228,12 +228,12 @@ describe('Lite device consent', () => {
     const start = () =>
       registerUserDeviceIpc({
         findOnPath: () => null,
-        hermesHome: electron.userData,
+        blackexHome: electron.userData,
         readConnections: () => [row],
         rememberLog: () => undefined
       })
     const call = (channel: string, ...args: unknown[]) =>
-      electron.handlers.get(`hermes:user-device:${channel}`)!({}, ...args)
+      electron.handlers.get(`blackex:user-device:${channel}`)!({}, ...args)
 
     let api = start()
     call('state')
@@ -258,7 +258,7 @@ describe('Lite device consent', () => {
     electron.userData = path.join(dir, 'repointed')
     electron.light = true
     await import('../preload')
-    const desktop = electron.exposeInMainWorld.mock.calls.find(([name]) => name === 'hermesDesktop')![1]
+    const desktop = electron.exposeInMainWorld.mock.calls.find(([name]) => name === 'blackexDesktop')![1]
     const bridge: UserDeviceBridge = desktop.userDevice
     const agent = { connectionId: 'spark', profile: 'coder' }
     const row = {
@@ -271,7 +271,7 @@ describe('Lite device consent', () => {
     }
     const api = registerUserDeviceIpc({
       findOnPath: () => null,
-      hermesHome: electron.userData,
+      blackexHome: electron.userData,
       host,
       readConnections: () => [row],
       rememberLog: () => undefined
@@ -317,14 +317,14 @@ describe('Lite device consent', () => {
     const start = (portal: ReturnType<typeof createCloudAgentRegistry>) =>
       registerUserDeviceIpc({
         findOnPath: () => null,
-        hermesHome: electron.userData,
+        blackexHome: electron.userData,
         host,
         portal,
         readConnections: () => [row],
         rememberLog: () => undefined
       })
     const call = (channel: string, ...args: unknown[]) =>
-      electron.handlers.get(`hermes:user-device:${channel}`)!({}, ...args)
+      electron.handlers.get(`blackex:user-device:${channel}`)!({}, ...args)
     const enable = () => call('set-mode', agent, 'on', deviceTarget(row))
     const first = createCloudAgentRegistry(disk.io, normalizeRemoteBaseUrl)
 
@@ -381,14 +381,14 @@ describe('Lite device consent', () => {
     const start = () =>
       registerUserDeviceIpc({
         findOnPath: () => null,
-        hermesHome: dir,
+        blackexHome: dir,
         host: () => ({ ...host(), home: dir }),
         readConnections: () => [row],
         rememberLog: () => undefined
       })
     let api = start()
     const call = (channel: string, ...args: unknown[]) =>
-      electron.handlers.get(`hermes:user-device:${channel}`)!({}, ...args)
+      electron.handlers.get(`blackex:user-device:${channel}`)!({}, ...args)
     const {
       descriptor: { device_id }
     } = call('state') as { descriptor: { device_id: string } }
@@ -465,7 +465,7 @@ describe('Lite device consent', () => {
     electron.light = true
     const api = registerUserDeviceIpc({
       findOnPath: () => null,
-      hermesHome: tmp,
+      blackexHome: tmp,
       host: () => ({ ...host(), home: tmp }),
       readConnections: () => {
         if (!readable) {
@@ -479,7 +479,7 @@ describe('Lite device consent', () => {
 
     try {
       const call = (channel: string, ...args: unknown[]) =>
-        electron.handlers.get(`hermes:user-device:${channel}`)!({}, ...args)
+        electron.handlers.get(`blackex:user-device:${channel}`)!({}, ...args)
       const agent = { connectionId: 'spark', profile: 'coder' }
       const {
         descriptor: { device_id }
@@ -543,12 +543,12 @@ describe('a removed connection', () => {
 
     const api = registerUserDeviceIpc({
       findOnPath: () => null,
-      hermesHome: dir,
+      blackexHome: dir,
       host: () => ({ ...host(), home: dir }),
       rememberLog: () => undefined
     })
 
-    const call = (channel: string, ...args: unknown[]) => electron.handlers.get(`hermes:user-device:${channel}`)!({}, ...args)
+    const call = (channel: string, ...args: unknown[]) => electron.handlers.get(`blackex:user-device:${channel}`)!({}, ...args)
     const agent = { connectionId: 'spark', profile: 'coder' }
     const exec = (grant: string, command: string) =>
       call('exec', { command, device_id: DEVICE, exec_id: command, grant, profile: 'coder', session_id: 's1' }, agent)

@@ -1,7 +1,7 @@
 """Informational views and reload flows for the interactive CLI: banner, help, tools, usage,
 insights, MCP/skills reload, bang shell.
 
-Mixin split out of ``cli.py``; bound onto ``HermesCLI`` via the MRO. cli.py-internal symbols are
+Mixin split out of ``cli.py``; bound onto ``BlackexCLI`` via the MRO. cli.py-internal symbols are
 imported LAZILY inside each method — the mixin never imports ``cli`` at module load time (cycle).
 """
 
@@ -16,13 +16,13 @@ import time
 from typing import Any, NamedTuple
 
 from agent.i18n import t
-from hermes_constants import is_termux as _is_termux_environment
+from blackex_constants import is_termux as _is_termux_environment
 from rich.markup import escape as _escape
 from utils import base_url_hostname
 
 from approval.slash_confirm import MCP_RELOAD_GATE, mcp_reload_choice, mcp_reload_opt_out
-from hermes_cli.cli_modal_mixin import _gated_confirm
-from hermes_cli.colors import Colors as _Colors
+from blackex_cli.cli_modal_mixin import _gated_confirm
+from blackex_cli.colors import Colors as _Colors
 
 CONFIG_WATCH_INTERVAL = 5.0  # seconds between config.yaml stat() calls
 
@@ -105,7 +105,7 @@ class BannerPlan(NamedTuple):
 
 def startup_info(cli) -> dict:
     """Before the first agent exists, show the opened session's model without changing launch flags."""
-    from hermes_cli.gateway_tools_notify import gateway_store
+    from blackex_cli.gateway_tools_notify import gateway_store
     store = gateway_store(cli)
     snapshot = (store.current or {}) if store is not None else {}
     if snapshot and snapshot.get("stored_session_id") == cli.session_id and getattr(cli, "agent", None) is None:
@@ -120,7 +120,7 @@ def banner_plan(cli, console) -> BannerPlan:
     """The welcome banner's plan. The compact banner (``banner_kw`` None) is for a narrow terminal,
     ``display.compact``, or a gateway session with no snapshot yet."""
     from agent.context_pin import agent_context_marker
-    from hermes_cli.gateway_tools_notify import gateway_store
+    from blackex_cli.gateway_tools_notify import gateway_store
     store = gateway_store(cli)
     inventory = store.banner_inventory() if store is not None else None
     agent = getattr(cli, "agent", None)
@@ -143,7 +143,7 @@ class CLIInfoMixin:
         """Main's banner from the gateway session's snapshot (the TUI banner's data): the CLI
         enumerates nothing, MCP servers included (the gateway connects them; a local probe would
         run plugin discovery). The canonical id shows as main's 8-character label (display only)."""
-        from hermes_cli.gateway_session_store import session_label
+        from blackex_cli.gateway_session_store import session_label
         build_welcome_banner(
             tools=inventory["tools"], get_toolset_for_tool=inventory["get_toolset_for_tool"],
             availability=inventory["availability"], skills_by_category=inventory["skills_by_category"],
@@ -163,7 +163,7 @@ class CLIInfoMixin:
     def show_banner(self):
         """Display the welcome banner in Claude Code style."""
         from cli import _build_compact_banner, get_tool_definitions, logger
-        from hermes_cli.banner import build_welcome_banner
+        from blackex_cli.banner import build_welcome_banner
         self.console.clear()
         store, gateway_inventory, ctx_len, banner_kw = banner_plan(self, self.console)
         on_gateway = store is not None  # its tools come from the gateway: never enumerated here
@@ -177,7 +177,7 @@ class CLIInfoMixin:
             # (config.yaml + .env + checkout rev + toolsets) is unchanged, skipping the ~0.5-0.9s
             # cold get_tool_definitions walk. The agent's REAL tool list is still computed fresh at
             # first message; a background refresh re-verifies the snapshot so drift self-heals.
-            from hermes_cli.banner import (
+            from blackex_cli.banner import (
                 compute_toolset_availability, load_banner_snapshot, save_banner_snapshot)
             try:
                 snapshot = load_banner_snapshot(self.enabled_toolsets)
@@ -230,7 +230,7 @@ class CLIInfoMixin:
         tool_warnings = (gateway_inventory or {}).get("tool_availability_warnings")
         if isinstance(tool_warnings, list):
             self._print_gateway_tool_warnings(tool_warnings)
-        elif not on_gateway and os.environ.get("HERMES_DEFER_AGENT_STARTUP") != "1":
+        elif not on_gateway and os.environ.get("BLACKEX_DEFER_AGENT_STARTUP") != "1":
             if getattr(self, "_defer_tool_warnings", False):
                 threading.Thread(
                     target=self._show_tool_availability_warnings,
@@ -240,7 +240,7 @@ class CLIInfoMixin:
                 self._show_tool_availability_warnings()
 
         if warning := startup_info(self).get("config_warning"):
-            self._console_print(_escape(warning))  # ty: ignore[missing-attribute]  # HermesCLI supplies the printer
+            self._console_print(_escape(warning))  # ty: ignore[missing-attribute]  # BlackexCLI supplies the printer
 
         # Low context warning — tied to the runtime guard so guidance cannot drift.
         from agent.model_metadata import MINIMUM_CONTEXT_LENGTH
@@ -266,15 +266,15 @@ class CLIInfoMixin:
                 fix = t("cli.banner.fix_config")
             self._console_print(f"[dim]   {fix}[/]")
 
-        from hermes_cli.model_switch import is_nous_hermes_non_agentic
-        if is_nous_hermes_non_agentic(getattr(self, "model", "") or ""):
+        from blackex_cli.model_switch import is_nous_blackex_non_agentic
+        if is_nous_blackex_non_agentic(getattr(self, "model", "") or ""):
             self._console_print()
-            self._console_print(f"[bold yellow]{t('cli.banner.hermes_models_not_agentic')}[/]")
-            self._console_print(f"[dim]   {t('cli.banner.hermes_models_lack_tools')}[/]")
-            self._console_print(f"[dim]   {t('cli.banner.hermes_models_switch_hint')}[/]")
+            self._console_print(f"[bold yellow]{t('cli.banner.blackex_models_not_agentic')}[/]")
+            self._console_print(f"[dim]   {t('cli.banner.blackex_models_lack_tools')}[/]")
+            self._console_print(f"[dim]   {t('cli.banner.blackex_models_switch_hint')}[/]")
 
         # Project-local skills one-liner: trusted → count; untrusted-with-skills → point at
-        # `hermes skills trust`. Never raises.
+        # `blackex skills trust`. Never raises.
         try:
             from agent.skill_utils import (
                 get_project_skills_dirs, get_untrusted_project_skills_root, iter_skill_index_files)
@@ -296,7 +296,7 @@ class CLIInfoMixin:
 
     def _fast_command_available(self) -> bool:
         try:
-            from hermes_cli.models import model_supports_fast_mode
+            from blackex_cli.models import model_supports_fast_mode
         except Exception:
             return False
         agent = getattr(self, "agent", None)
@@ -315,7 +315,7 @@ class CLIInfoMixin:
         from cli import (
             ChatConsole, _BOLD, _DIM, _RST, _accent_hex, _cprint, _session_skill_commands,
             _termux_example_image_path, get_skill_bundles)
-        from hermes_cli.commands import COMMAND_REGISTRY, HELP_SESSION_SUBGROUPS
+        from blackex_cli.commands import COMMAND_REGISTRY, HELP_SESSION_SUBGROUPS
 
         arg = (arg or "").strip()
         skill_commands = _session_skill_commands(self)
@@ -327,7 +327,7 @@ class CLIInfoMixin:
         # /help skills — the full list, kept out of the default view so core commands don't
         # scroll off screen.
         if arg.lower() in ("skills", "skill"):
-            from hermes_cli import gateway_plugin_commands
+            from blackex_cli import gateway_plugin_commands
             if skill_commands:
                 _cprint(f"\n  ⚡ {_BOLD}{t('cli.help.skill_commands')}{_RST} "
                         f"({t('cli.help.n_installed', count=str(len(skill_commands)))}):")
@@ -345,7 +345,7 @@ class CLIInfoMixin:
 
         default_header = t("cli.help.header")
         try:
-            from hermes_cli.skin_engine import get_active_help_header
+            from blackex_cli.skin_engine import get_active_help_header
             header = get_active_help_header(default_header)
         except Exception:
             header = default_header
@@ -444,7 +444,7 @@ class CLIInfoMixin:
 
     def show_tools(self):
         """Display available tools with kawaii ASCII art."""
-        from hermes_cli.gateway_tools import session_tools
+        from blackex_cli.gateway_tools import session_tools
         remote = session_tools()  # the gateway session's catalog (its MCP + plugin tools included)
         if remote is not None:
             tools, get_toolset_for_tool = remote
@@ -485,7 +485,7 @@ class CLIInfoMixin:
 
     def show_toolsets(self):
         """Display available toolsets with kawaii ASCII art."""
-        from hermes_cli.cli_info_lines import toolsets_lines
+        from blackex_cli.cli_info_lines import toolsets_lines
         print("\n".join(toolsets_lines(self.enabled_toolsets)))
 
     def _handle_whoami_command(self):
@@ -517,7 +517,7 @@ class CLIInfoMixin:
         if not getattr(self, "_agent_running", False):
             return False
         try:
-            from hermes_cli.commands import resolve_command
+            from blackex_cli.commands import resolve_command
             cmd = resolve_command(text.split(None, 1)[0].lower().lstrip('/'))
             return bool(cmd and cmd.name in names)
         except Exception:
@@ -544,7 +544,7 @@ class CLIInfoMixin:
         """The ``quick_commands`` entry ``/name`` runs → ``(key, entry)``; the typed spelling first
         (report_now ≠ report-now). Idle dispatch tries it before any plugin command, so a quick command
         owns its name mid-turn too, where it never dispatches beside the turn."""
-        from hermes_cli.commands import registered_command_key
+        from blackex_cli.commands import registered_command_key
         quick = self.config.get("quick_commands", {}) or {}
         key = registered_command_key(quick, name)
         return None if key is None else (key, quick[key])
@@ -559,7 +559,7 @@ class CLIInfoMixin:
         name = text.split(None, 1)[0].lstrip("/").lower()
         if self._quick_command(name) is not None:
             return False
-        from hermes_cli import gateway_plugin_commands
+        from blackex_cli import gateway_plugin_commands
         try:
             return gateway_plugin_commands.runs_mid_turn(self, name)
         except Exception:  # health: allow BLE001 -- an unreadable registry keeps main's queueing
@@ -571,7 +571,7 @@ class CLIInfoMixin:
         clarify panel, which the UI thread must stay free to draw and answer. Several may run at once,
         each holding its own Ctrl+C wait (``gateway_connection.hold_wait``)."""
         from agent.memory_provider import spawn_context_thread
-        spawn_context_thread(self.process_command, args=(text,), name="hermes-plugin-command").start()
+        spawn_context_thread(self.process_command, args=(text,), name="blackex-plugin-command").start()
 
     def handle_bang_shell(self, text: str) -> bool:
         """Run a ``!<command>`` submission. Returns True when it was handled.
@@ -579,11 +579,11 @@ class CLIInfoMixin:
         Dispatched from the input loop BEFORE slash routing and before anything is queued for the
         agent, so a bang command never becomes a turn: nothing touches ``conversation_history``,
         zero tokens, role alternation / prompt caching untouched by construction
-        (tests/hermes_cli/test_bang_shell_mode.py). Returns False when the text is not a bang command or
+        (tests/blackex_cli/test_bang_shell_mode.py). Returns False when the text is not a bang command or
         bang mode is disabled for this context (gateway/cron), so the caller routes normally.
         """
         from cli import _rich_text_from_ansi
-        from hermes_cli.bang_shell import (
+        from blackex_cli.bang_shell import (
             USAGE_HINT, bang_shell_enabled, check_bang_approval, is_bang_command,
             parse_bang_command, resolve_bang_cwd, run_bang_command)
 
@@ -620,7 +620,7 @@ class CLIInfoMixin:
 
     def _cmd_platforms(self, cmd: str) -> None:
         """``/platforms [list]`` shows status; pause/resume act on a running gateway's adapter."""
-        from hermes_cli.cli_info_lines import platforms_verb_notice
+        from blackex_cli.cli_info_lines import platforms_verb_notice
         if notice := platforms_verb_notice(" ".join(cmd.split()[1:])):
             print(f"  {notice}")
             return
@@ -628,16 +628,16 @@ class CLIInfoMixin:
 
     def _show_gateway_status(self):
         """Show status of the gateway and connected messaging platforms."""
-        from hermes_cli.cli_info_lines import platforms_lines
+        from blackex_cli.cli_info_lines import platforms_lines
         print("\n".join(platforms_lines()))
 
     def _print_random_tip(self) -> None:
         """Best-effort discovery tip (startup + /clear); never raises."""
         try:
-            from hermes_cli.tips import get_random_tip
+            from blackex_cli.tips import get_random_tip
             _tip = get_random_tip()
             try:
-                from hermes_cli.skin_engine import get_active_skin
+                from blackex_cli.skin_engine import get_active_skin
                 _tip_color = get_active_skin().get_color("banner_dim", "#B8860B")
             except Exception:
                 _tip_color = "#B8860B"
@@ -685,7 +685,7 @@ class CLIInfoMixin:
             self._focus_saved_tool_progress = None
             self._focus_hidden_lines = 0
             self._focus_last_counted_tool = None
-            from hermes_cli.focus_view import FOCUS_CONFIG_KEY
+            from blackex_cli.focus_view import FOCUS_CONFIG_KEY
             save_config_value(FOCUS_CONFIG_KEY, False)  # reports its own failure and returns False
 
         if self.agent:
@@ -714,8 +714,8 @@ class CLIInfoMixin:
         (``session.account_usage``): this process's provider/base_url pair is not that route once /model or a
         fallback moved the provider (the launch base_url stays). Off the gateway, the CLI's own route."""
         from agent.billing_links import is_nous_inference_route
-        from hermes_cli.gateway_client import GatewayClientError
-        from hermes_cli.gateway_side import connection_for
+        from blackex_cli.gateway_client import GatewayClientError
+        from blackex_cli.gateway_side import connection_for
         if (connection := connection_for(self)) is not None:
             try:
                 view = connection.call("session.account_usage", session_id=self.session_id, timeout=25) or {}
@@ -773,7 +773,7 @@ class CLIInfoMixin:
         """`/context [all]` — 5×20 glyph grid (cell ≈ 1% of the window) plus an estimated
         per-category table; `all` appends per-skill / per-toolset costs. Read-only: same chars/4
         engine as the desktop popover (agent.context_breakdown) — no provider calls, no cache impact."""
-        from hermes_cli.gateway_side import connection_for
+        from blackex_cli.gateway_side import connection_for
         if (connection := connection_for(self)) is not None:
             return self._show_gateway_context_breakdown(connection)
         if not self.agent:
@@ -817,7 +817,7 @@ class CLIInfoMixin:
         (``session.context_breakdown``): the session's prompt, tools and transcript live there."""
         from agent.context_breakdown import render_context_breakdown_lines
         from agent.context_file_sources import render_context_file_lines
-        from hermes_cli.gateway_client import GatewayClientError
+        from blackex_cli.gateway_client import GatewayClientError
         try:
             payload = connection.call("session.context_breakdown", session_id=self.session_id)
         except GatewayClientError as e:
@@ -967,7 +967,7 @@ class CLIInfoMixin:
                 i += 1
 
         from types import SimpleNamespace
-        from hermes_cli.main_agent_cmds import cmd_insights
+        from blackex_cli.main_agent_cmds import cmd_insights
 
         cmd_insights(SimpleNamespace(days=days, source=source))
 
@@ -985,14 +985,14 @@ class CLIInfoMixin:
         cache** (the next message re-sends the full input prefix, expensive on long-context / high-reasoning
         models). See #1474.
         """
-        from hermes_cli.config_backend import config_version_or_none, read_config_doc
+        from blackex_cli.config_backend import config_version_or_none, read_config_doc
 
         now = time.monotonic()
         if now - self._last_config_check < CONFIG_WATCH_INTERVAL:
             return
         self._last_config_check = now
 
-        from hermes_cli.config import get_config_path as _get_config_path
+        from blackex_cli.config import get_config_path as _get_config_path
         cfg_path = _get_config_path()
         sig = config_version_or_none(cfg_path)
         if sig is None:
@@ -1009,7 +1009,7 @@ class CLIInfoMixin:
         # Expand ${VAR} templates so the comparison matches the init snapshot (populated from the
         # deep-merged + expanded config); otherwise any save_config_value() rewrite of an
         # unrelated key would false-positive on "${POWERMEM_API_KEY}" vs its expanded value.
-        from hermes_cli.config import _expand_env_vars
+        from blackex_cli.config import _expand_env_vars
         new_mcp = _expand_env_vars(new_cfg.get("mcp_servers") or {})
         if new_mcp == self._config_mcp_servers:
             return  # some other section was edited
@@ -1064,7 +1064,7 @@ class CLIInfoMixin:
         """``/reload mcp`` on the shared gateway: the gateway owns the MCP servers and the session's
         agent, so it reconciles them with config and refreshes its agents (``reload.mcp``); main's
         "Agent updated" line then counts the tools the gateway session now loads."""
-        from hermes_cli.gateway_client import GatewayClientError
+        from blackex_cli.gateway_client import GatewayClientError
         if not self._command_running:
             print(t("cli.reload_mcp.reloading"))
         try:
@@ -1084,7 +1084,7 @@ class CLIInfoMixin:
     def _reload_mcp(self):
         """Reload MCP servers: disconnect all, re-read config.yaml, reconnect, then refresh the
         agent's tool list so the model sees the updated tools on the next turn."""
-        from hermes_cli.gateway_side import connection_for
+        from blackex_cli.gateway_side import connection_for
         if (connection := connection_for(self)) is not None:
             return self._reload_gateway_mcp(connection)
         try:
@@ -1163,7 +1163,7 @@ class CLIInfoMixin:
             print(f"  {t('gateway.reload_mcp.failed', error=str(e))}")
 
     def _reload_skills(self) -> None:
-        """Reload skills: rescan ~/.hermes/skills/ and queue a note for the next user turn.
+        """Reload skills: rescan ~/.blackex/skills/ and queue a note for the next user turn.
 
         Skills are invoked at runtime (``/skill-name``, ``skills_list``, ``skill_view``), not from
         the system prompt, so this does NOT clear the prompt cache. If anything was added/removed
@@ -1172,13 +1172,13 @@ class CLIInfoMixin:
         conversation_history, so message alternation stays intact.
         """
         try:
-            from hermes_cli.gateway_tools import process_view
+            from blackex_cli.gateway_tools import process_view
             if not self._command_running:
                 print(t("cli.reload_skills.reloading"))
             view = process_view()
             if view is not None:  # the gateway session's rescan (its plugin skills too): nothing is scanned here
                 result = (view.connection.call("skills.reload", session_id=view.session_id) or {}).get("result") or {}
-                from hermes_cli.gateway_plugin_commands import invalidate
+                from blackex_cli.gateway_plugin_commands import invalidate
                 invalidate(self)  # /help, completion and dispatch read the rescanned list
             else:
                 from agent.skill_commands import reload_skills

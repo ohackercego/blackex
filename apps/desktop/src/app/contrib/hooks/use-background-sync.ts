@@ -1,4 +1,4 @@
-import { backendScopeKey, registryBackendScopeKey } from '@hermes/shared'
+import { backendScopeKey, registryBackendScopeKey } from '@blackex/shared'
 import { useStore } from '@nanostores/react'
 import { type MutableRefObject, useCallback, useEffect, useRef } from 'react'
 
@@ -10,7 +10,7 @@ import {
 } from '@/app/session/hooks/use-prompt-actions/utils'
 import { sessionCreatedThisRun } from '@/app/session/hooks/use-session-actions/created-this-run'
 import { preserveLocalPendingTurnMessages } from '@/app/session/hooks/use-session-actions/utils'
-import { getLatestSessionMessages, type ProfileScope } from '@/hermes'
+import { getLatestSessionMessages, type ProfileScope } from '@/blackex'
 import {
   type ChatMessage,
   preserveLocalAssistantErrors,
@@ -1233,7 +1233,7 @@ interface BackgroundSyncParams {
   refreshActiveTranscript: () => Promise<unknown> | unknown
   refreshCronJobs: () => Promise<unknown> | unknown
   refreshCurrentModel: (force?: boolean) => Promise<unknown> | unknown
-  refreshHermesConfig: () => Promise<unknown> | unknown
+  refreshBlackexConfig: () => Promise<unknown> | unknown
   refreshMessagingSessions: () => Promise<unknown> | unknown
   refreshSessions: () => Promise<unknown> | unknown
   requestGateway: GatewayRequester
@@ -1330,7 +1330,7 @@ export function useBackgroundSync({
   refreshActiveTranscript,
   refreshCronJobs,
   refreshCurrentModel,
-  refreshHermesConfig,
+  refreshBlackexConfig,
   refreshMessagingSessions,
   refreshSessions,
   requestGateway,
@@ -1383,7 +1383,7 @@ export function useBackgroundSync({
     [activeSessionId, activeStoredSessionId, refreshActiveTranscript]
   )
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- request obligations updated by synchronous subscriptions, not mirrored atom values
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- request obligations updated by synchronous subscriptions, not mirrored atom values
   useEffect(() => {
     if (gatewayState !== 'open' || !activeSessionId || !activeStoredSessionId) {
       return
@@ -1764,7 +1764,7 @@ export function useBackgroundSync({
     )
   }, [changeEventsAvailable, cronChangeTick, gatewayState, refreshCronJobs])
 
-  // projects.changed (projects.db moved: a CLI `hermes projects create`, another
+  // projects.changed (projects.db moved: a CLI `blackex projects create`, another
   // window's folder picker, a `set_primary` from the workspace settings) refreshes
   // both the projects list and the sidebar tree — the desktop's own mutations
   // refresh optimistically, so this only needs to cover writers in OTHER
@@ -1837,9 +1837,9 @@ export function useBackgroundSync({
   useEffect(() => {
     if (gatewayState === 'open' && !activeSessionId && freshDraftReady) {
       void refreshCurrentModel()
-      void refreshHermesConfig()
+      void refreshBlackexConfig()
     }
-  }, [activeSessionId, freshDraftReady, gatewayState, refreshCurrentModel, refreshHermesConfig])
+  }, [activeSessionId, freshDraftReady, gatewayState, refreshCurrentModel, refreshBlackexConfig])
 
   // A refused mid-turn pick hands new chats back to the default (deferred-pick.ts) while a draft may already
   // be open: repaint that draft's pill with the default it now launches with.

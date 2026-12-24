@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.local_runtime import binaries, catalog, hardware
+from blackex_cli.local_runtime import binaries, catalog, hardware
 
 
 @pytest.mark.platforms("windows")

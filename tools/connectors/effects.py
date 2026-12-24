@@ -36,7 +36,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Iterable, Iterator, Mapping, Optional
 
 from agent.redact import redact_approval_display
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 from tools.connectors.gateway.names import parse_connector_name
 
 SEND = "send"
@@ -303,7 +303,7 @@ _ADAPTERS: dict[str, Callable[[str, str, Mapping[str, Any]], Optional[Effect]]] 
 
 @dataclass(frozen=True)
 class _AccountRecord:
-    """What Hermes knows of one (profile home, connector)'s account: the account the gateway reported
+    """What Blackex knows of one (profile home, connector)'s account: the account the gateway reported
     the last call without a ``connector_alias`` ran under (the account such a call runs as), or None
     once a call reported none or the account was forgotten. Keyed by profile: one gateway serves every
     profile, and each profile signs in its own accounts. Immutable: every change replaces it whole.
@@ -335,7 +335,7 @@ def account_report_order() -> int:
 
 
 def _account_key(connector: str) -> tuple[str, str]:
-    return (str(get_hermes_home()), connector.lower())
+    return (str(get_blackex_home()), connector.lower())
 
 
 def _aliased(arguments: Any) -> bool:
@@ -469,11 +469,11 @@ class ApprovalSnapshot:
     def account_refusal(self) -> Optional[str]:
         """The refusal when the account record the card named changed since it was read, or None.
         Dispatch passes it down as the last check before the call is sent (after files are staged,
-        and again before a literal-name retry), so a change Hermes recorded meanwhile sends nothing."""
+        and again before a literal-name retry), so a change Blackex recorded meanwhile sends nothing."""
         if self.effect.account_current():
             return None
         return (f"BLOCKED: the account '{self.name}' acts as changed after it was approved and before it ran. "
-                "The user approved it as the account Hermes had recorded then, not the current one. "
+                "The user approved it as the account Blackex had recorded then, not the current one. "
                 "Do NOT retry without telling the user.")
 
     def report_refusal(self, account: Any) -> Optional[str]:
@@ -486,7 +486,7 @@ class ApprovalSnapshot:
         if self.effect.account is None or not reported or reported == self.effect.account:
             return None
         return (f"BLOCKED: the gateway reported that '{self.name}' acts as another account than the one it was "
-                "approved for. The user approved it as the account Hermes had recorded then, not the one reported. "
+                "approved for. The user approved it as the account Blackex had recorded then, not the one reported. "
                 "Do NOT retry without telling the user.")
 
 

@@ -13,16 +13,16 @@ import subprocess
 import time
 from pathlib import Path
 
-from hermes_cli.web_routers import sessions as sessions_router
+from blackex_cli.web_routers import sessions as sessions_router
 from persistence.conversation.messages import NewMessage
 from persistence.conversation.sessions import NewSession, SessionId
 from persistence_assembly import open_persistence, profile_scope
 
 
 def test_get_session_detail_returns_unread_last_active_and_preview(tmp_path: Path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     store = open_persistence(profile_scope(home=home))
@@ -57,9 +57,9 @@ def test_get_session_detail_returns_unread_last_active_and_preview(tmp_path: Pat
 
 
 def test_get_session_detail_resolves_linked_worktree_common_repo_root(tmp_path: Path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     main_repo = tmp_path / "main-repo"
@@ -138,9 +138,9 @@ def test_get_session_detail_resolves_linked_worktree_common_repo_root(tmp_path: 
 
 
 def test_get_session_detail_handles_open_recovered_chat_with_untrusted_timestamps(tmp_path: Path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     store = open_persistence(profile_scope(home=home))

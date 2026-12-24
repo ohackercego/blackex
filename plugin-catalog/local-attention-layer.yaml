@@ -7,7 +7,7 @@ description: "Keeps recent messages and a short index in the active context wind
 maintainer: GarageAGI
 tier: community
 category: memory
-requires_hermes: ">=1.0.0"
+requires_blackex: ">=1.0.0"
 docs_url: https://github.com/Mesh-Node/ctx-hop-plugin#readme
 version: "0.4.3"
 image: https://raw.githubusercontent.com/Mesh-Node/ctx-hop-plugin/280787a965c68b51705e4bd3101620993ed15e37/docs/media/banner.png

@@ -1,6 +1,6 @@
 """What one MCP call's failure says: its root cause plus the HTTP rejection recorded behind it.
 
-Separate from ``errors``: a v1.0.8 process that outlives ``hermes update`` keeps ``errors`` in memory and loads
+Separate from ``errors``: a v1.0.8 process that outlives ``blackex update`` keeps ``errors`` in memory and loads
 ``handlers`` from the new files on its first MCP lookup, so names (or parameters) added to ``errors`` would fail it.
 """
 

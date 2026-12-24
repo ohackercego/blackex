@@ -22,8 +22,8 @@ def _clear():
 @pytest.fixture(autouse=True)
 def _interactive_manual(monkeypatch):
     monkeypatch.setattr(approval_context, "_get_approval_mode", lambda: "manual")
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
-    for var in ("HERMES_GATEWAY_SESSION", "HERMES_EXEC_ASK", "HERMES_YOLO_MODE", "HERMES_CRON_SESSION"):
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
+    for var in ("BLACKEX_GATEWAY_SESSION", "BLACKEX_EXEC_ASK", "BLACKEX_YOLO_MODE", "BLACKEX_CRON_SESSION"):
         monkeypatch.delenv(var, raising=False)
     _clear()
     token = set_current_session_key("prov-sess")
@@ -81,7 +81,7 @@ def test_approvals_off_keeps_the_bare_result_for_covered_commands(guard, monkeyp
 def test_withdrawn_always_answer_stops_covering_the_chat_that_gave_it(earlier_answers, monkeypatch):
     """Removing the saved entry reaches the chat that answered 'always' on its next matching
     command; only a separate 'session' answer given in that chat keeps covering it."""
-    from hermes_cli.config import get_config_path
+    from blackex_cli.config import get_config_path
     from tools import terminal_tool
 
     writable = "world/other-writable permissions"
@@ -129,7 +129,7 @@ WRITABLE = "world/other-writable permissions"
 
 
 def _allowlist_file(monkeypatch, text):
-    from hermes_cli.config import get_config_path
+    from blackex_cli.config import get_config_path
     monkeypatch.setattr(approval_module, "_permanent_baseline_by_home", {})
     config = get_config_path()
     config.parent.mkdir(parents=True, exist_ok=True)
@@ -140,7 +140,7 @@ def _allowlist_file(monkeypatch, text):
 
 def test_an_entry_removed_between_the_save_and_the_reread_stops_covering(monkeypatch):
     """The file read after the write decides, not the list the save meant to write."""
-    from hermes_cli import config as cfg
+    from blackex_cli import config as cfg
 
     config = _allowlist_file(monkeypatch, "command_allowlist:\n- old *\n")
     real_save = cfg.save_config
@@ -163,7 +163,7 @@ def test_always_on_a_managed_install_keeps_covering_until_exit(monkeypatch):
     from tools import terminal_tool
 
     config = _allowlist_file(monkeypatch, "command_allowlist:\n- old *\n")
-    monkeypatch.setenv("HERMES_MANAGED", "nixos")
+    monkeypatch.setenv("BLACKEX_MANAGED", "nixos")
     approval_module._persist_choice("prov-sess", "always", [WRITABLE])
     assert "world/other-writable" not in config.read_text(encoding="utf-8")
 
@@ -180,6 +180,6 @@ def test_always_on_a_managed_install_keeps_covering_until_exit(monkeypatch):
 def test_a_legacy_string_allowlist_is_not_split_into_characters_on_save(monkeypatch):
     config = _allowlist_file(monkeypatch, "command_allowlist: '[\"ls *\"]'\n")
     approval_module._persist_choice("prov-sess", "always", [WRITABLE])
-    import hermes_yaml
-    assert sorted(hermes_yaml.safe_load(config.read_text(encoding="utf-8"))["command_allowlist"]) == [
+    import blackex_yaml
+    assert sorted(blackex_yaml.safe_load(config.read_text(encoding="utf-8"))["command_allowlist"]) == [
         "ls *", WRITABLE]

@@ -31,7 +31,7 @@ import pytest
     ],
 )
 def test_lc_ctype_rule(env, platform, expected):
-    from hermes_cli.web_host_terminal import terminal_lc_ctype
+    from blackex_cli.web_host_terminal import terminal_lc_ctype
 
     assert terminal_lc_ctype(env, platform) == expected
 
@@ -40,15 +40,15 @@ def test_lc_ctype_rule(env, platform, expected):
 @pytest.mark.parametrize("lang", ["C.UTF-8", None], ids=["lang-set", "lang-unset"])
 def test_linux_host_shell_env_selects_a_utf8_locale(monkeypatch, lang):
     """The env resolve_argv hands the PTY must pass glibc's setlocale with a UTF-8 codeset."""
-    from hermes_cli.web_host_terminal import resolve_argv
-    from hermes_constants import get_hermes_home
+    from blackex_cli.web_host_terminal import resolve_argv
+    from blackex_constants import get_blackex_home
 
     for key in [k for k in os.environ if k.startswith("LC_") or k in ("LANG", "LANGUAGE")]:
         monkeypatch.delenv(key)
     if lang is not None:
         monkeypatch.setenv("LANG", lang)
 
-    _argv, _cwd, env, _shell = resolve_argv(home=get_hermes_home())
+    _argv, _cwd, env, _shell = resolve_argv(home=get_blackex_home())
     probe = subprocess.run(
         ["locale", "charmap"], env=env, capture_output=True, text=True, timeout=30, check=False,
     )

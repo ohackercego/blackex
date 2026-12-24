@@ -3,7 +3,7 @@
 The Scheduled Task fallback writes a Startup-folder ``.vbs`` that chained the home's launcher once and
 returned. Nothing then restarted a gateway that exited 75 (loop-liveness watchdog, lost host lock), so
 it stayed down until the next logon. The chainer now relaunches 75 under a rolling cap every logon
-shares, gives up when ``hermes gateway stop`` ran, and stays off an install a live update owns.
+shares, gives up when ``blackex gateway stop`` ran, and stays off an install a live update owns.
 
 Both tests drive the production ``_install_startup_entry`` under a temp APPDATA and run the entry it
 wrote with the real wscript.exe, so on origin/main they exercise the old entry.
@@ -16,13 +16,13 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import gateway_windows, update_lock
+from blackex_cli import gateway_windows, update_lock
 from tests.waiting import wait_until
 
 
 def _fast(monkeypatch, delay_ms: int) -> None:
     try:
-        from hermes_cli import gateway_windows_startup as startup
+        from blackex_cli import gateway_windows_startup as startup
     except ImportError:  # origin/main renders its one-shot entry: no pause to shorten
         return
     monkeypatch.setattr(startup, "RESTART_DELAY_MS", delay_ms, raising=False)
@@ -33,9 +33,9 @@ def _install_entry(tmp_path, monkeypatch, exits_75: int, before_exit: str = "") 
     """The production entry for a temp home, chaining a stub launcher that logs each run and quits
     75 for its first ``exits_75`` runs, 0 after (running ``before_exit`` VBS first)."""
     monkeypatch.setenv("APPDATA", str(tmp_path / "AppData" / "Roaming"))
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     script_path = gateway_windows._write_task_script()  # the launchers an install writes, then a stub gateway
     runs = tmp_path / "runs.log"
     q = gateway_windows._quote_vbs_string
@@ -73,7 +73,7 @@ _UNKNOWN_READS = ("absent", "unreadable", "directory", "damaged")
 
 
 def _logon_generation_property(monkeypatch, script: Path, marker: Path, live: str) -> None:
-    """The entry's copy, the first question and the polls, over every shape a read can take: Hermes
+    """The entry's copy, the first question and the polls, over every shape a read can take: Blackex
     stops iff some successful read exceeds an earlier successful one (a stop only increments the
     record); absent, unreadable, directory and damaged reads count for nothing; otherwise it launches."""
     import shutil
@@ -81,7 +81,7 @@ def _logon_generation_property(monkeypatch, script: Path, marker: Path, live: st
     from hypothesis import HealthCheck, given, settings
     from hypothesis import strategies as hs
 
-    from hermes_cli import gateway_windows_startup as st
+    from blackex_cli import gateway_windows_startup as st
 
     record = script.with_suffix(".relaunch-generation")
     real_read = Path.read_bytes
@@ -192,7 +192,7 @@ def test_startup_entry_stays_off_a_stopped_gateway_and_a_live_update(tmp_path, m
     source = tmp_path / "marker.src"
     source.write_text(live, encoding="ascii", newline="")
     q = gateway_windows._quote_vbs_string
-    root_marker = tmp_path / "hermes" / ".hermes-update-in-progress"
+    root_marker = tmp_path / "blackex" / ".blackex-update-in-progress"
     entry, runs = _install_entry(
         tmp_path, monkeypatch, exits_75=0 if case.endswith("update-at-logon") and "stale" not in case else 1,
         before_exit=(f'CreateObject("Scripting.FileSystemObject").CopyFile {q(str(source))}, {q(str(root_marker))}'

@@ -17,14 +17,14 @@ from .services import bind_services
 from .sessions import bind_session
 
 if TYPE_CHECKING:
-    from hermes_cli.plugin_host_child import RemotePluginContext
-    from hermes_cli.plugins_context import PluginContext
-    from hermes_sdk import Plugin, SessionService
-    from hermes_sdk.commands import CliCommand, IdleTask, Rpc, SlashCommand
-    from hermes_sdk.providers import Provider
-    from hermes_sdk.hooks import Event, ModelOutput
-    from hermes_sdk.plugin import Subscription
-    from hermes_sdk.tools import Tool
+    from blackex_cli.plugin_host_child import RemotePluginContext
+    from blackex_cli.plugins_context import PluginContext
+    from blackex_sdk import Plugin, SessionService
+    from blackex_sdk.commands import CliCommand, IdleTask, Rpc, SlashCommand
+    from blackex_sdk.providers import Provider
+    from blackex_sdk.hooks import Event, ModelOutput
+    from blackex_sdk.plugin import Subscription
+    from blackex_sdk.tools import Tool
 
     Registrar = PluginContext | RemotePluginContext
 
@@ -73,7 +73,7 @@ def _once(callback: Callable[[], None]) -> Callable[..., None]:
 
 
 class ProviderRefused(ValueError):
-    """The registrar declined a valid provider: its install source, or a name Hermes already uses."""
+    """The registrar declined a valid provider: its install source, or a name Blackex already uses."""
 
 
 class Activation:
@@ -116,8 +116,8 @@ class Activation:
         )
 
     def tool_handler(self, tool: "Tool") -> Callable[..., str]:
-        from hermes_sdk import ToolCall, ToolError
-        from hermes_sdk.tools import ArgumentError
+        from blackex_sdk import ToolCall, ToolError
+        from blackex_sdk.tools import ArgumentError
         from tools.registry import tool_error
 
         def handle(
@@ -165,8 +165,8 @@ class Activation:
         return available
 
     def hook_handler(self, subscription: "Subscription") -> Callable[..., object]:
-        from hermes_sdk import HookContext
-        from hermes_sdk.hooks import lower
+        from blackex_sdk import HookContext
+        from blackex_sdk.hooks import lower
 
         def apply(event: "Event | ModelOutput | dict[str, object]", session_id: str) -> object:
             hook = subscription.hook
@@ -185,7 +185,7 @@ class Activation:
         return apply
 
     def command_handler(self, command: "SlashCommand") -> Callable[..., object]:
-        from hermes_sdk import CommandContext
+        from blackex_sdk import CommandContext
 
         def invoke(
             raw_args: str,
@@ -230,8 +230,8 @@ class Activation:
     def cli_handler(
         self, command: "CliCommand"
     ) -> Callable[..., tuple[str, int] | None]:
-        from hermes_sdk import CliContext, CliResult
-        from hermes_sdk.commands import CliScalar, CliUI, CliValue
+        from blackex_sdk import CliContext, CliResult
+        from blackex_sdk.commands import CliScalar, CliUI, CliValue
 
         def invoke(
             values: Mapping[str, "CliScalar | list[CliScalar] | None"],
@@ -268,7 +268,7 @@ class Activation:
         return invoke
 
     def rpc_handler(self, rpc: "Rpc") -> Callable[..., object]:
-        from hermes_sdk.commands import RpcContext
+        from blackex_sdk.commands import RpcContext
 
         def invoke(
             params: Mapping[str, object], *, session_id: str | None = None
@@ -278,7 +278,7 @@ class Activation:
         return invoke
 
     def idle_handler(self, task: "IdleTask") -> Callable[[object], str | None]:
-        from hermes_cli.plugins_idle_tasks import IdleTaskRun
+        from blackex_cli.plugins_idle_tasks import IdleTaskRun
 
         def run(state: object) -> str | None:
             return task.callback(self.services, _rebuilt(IdleTaskRun, state))
@@ -286,7 +286,7 @@ class Activation:
         return run
 
     def bind_extensions(self, declaration: "Plugin") -> None:
-        from hermes_sdk.commands import AuxiliaryTask, CliCommand, IdleTask, LocaleDir, Rpc, SlashCommand
+        from blackex_sdk.commands import AuxiliaryTask, CliCommand, IdleTask, LocaleDir, Rpc, SlashCommand
 
         cli: dict[str, list[dict[str, object]]] = {}
         for item in declaration.extensions:
@@ -390,8 +390,8 @@ class Activation:
             raise ProviderRefused(f"Registration refused for provider {getattr(provider, 'name', provider)}")
 
     def _bind_optional_provider(self, provider: "Provider") -> None:
-        """Skip a provider Hermes refuses; a broken declaration (``TypeError``) still fails the load."""
-        from hermes_cli.plugin_host_wire import PluginHostUnsupported
+        """Skip a provider Blackex refuses; a broken declaration (``TypeError``) still fails the load."""
+        from blackex_cli.plugin_host_wire import PluginHostUnsupported
 
         try:
             self.bind_provider(provider)
@@ -403,11 +403,11 @@ class Activation:
         if declaration.model_factories:
             raise ValueError("Model factories require a kind: model-provider package")
         if declaration.surfaces:
-            from hermes_cli.plugin_sdk.surface import bind_surfaces
+            from blackex_cli.plugin_sdk.surface import bind_surfaces
 
             bind_surfaces(self.ctx, declaration, self.services)
         if declaration.platforms or declaration.endpoints:
-            from hermes_cli.plugin_sdk.platform import bind_endpoints, bind_platforms
+            from blackex_cli.plugin_sdk.platform import bind_endpoints, bind_platforms
 
             bind_platforms(self.ctx, declaration, self.services)
             bind_endpoints(self.ctx, declaration, self.services)
@@ -431,7 +431,7 @@ class Activation:
         for provider in declaration.providers:
             (self._bind_optional_provider if id(provider) in optional else self.bind_provider)(provider)
         if declaration.provider_factories or declaration.speech_factories:
-            from hermes_sdk.providers import TTSProvider, TranscriptionProvider, identity
+            from blackex_sdk.providers import TTSProvider, TranscriptionProvider, identity
 
             seen = {identity(provider) for provider in declaration.providers}
             for factory in (*declaration.provider_factories, *declaration.speech_factories):
@@ -466,7 +466,7 @@ class Activation:
             )
 
         if declaration.wrappers:
-            from hermes_cli.middleware import bind_middleware
+            from blackex_cli.middleware import bind_middleware
 
             bind_middleware(self, declaration.wrappers)
 
@@ -485,7 +485,7 @@ class Activation:
                 )
 
     def start(self, declaration: "Plugin") -> None:
-        from hermes_sdk import SetupContext
+        from blackex_sdk import SetupContext
 
         registered: list[Callable[[], object]] = []
         lock, active, want_dispose = threading.Lock(), 0, False

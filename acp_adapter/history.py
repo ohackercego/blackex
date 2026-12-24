@@ -58,9 +58,9 @@ def _history_summary_meta(message: dict[str, Any], text: str) -> dict[str, Any] 
         # Flagged but unclassified (prefix drift): the flag only marks summaries -> standalone.
         kind = "standalone"
     if kind == "standalone":
-        return {"hermes": {"compactionSummary": True}}
+        return {"blackex": {"compactionSummary": True}}
     if kind == "merged":
-        return {"hermes": {"containsCompactionSummary": True}}
+        return {"blackex": {"containsCompactionSummary": True}}
     return None
 
 
@@ -109,7 +109,7 @@ def _content_refused_notice(message: dict[str, Any]) -> str | None:
 
 def _user_history_updates(message: dict[str, Any]):
     """Replay a persisted user row. A retained ``content_refused`` row keeps the user's ask visible
-    (tagged ``hermes.contentRefused`` so a client can grey it) and is followed by the refusal notice
+    (tagged ``blackex.contentRefused`` so a client can grey it) and is followed by the refusal notice
     as an agent message. ``GatewayACPAgent._resume`` passes unarchived rows only, and a refused turn's row
     is archived, so a reopened editor does not get it today. A plain user row replays unchanged."""
     notice = _content_refused_notice(message)
@@ -118,7 +118,7 @@ def _user_history_updates(message: dict[str, Any]):
             yield UserMessageChunk(
                 session_update="user_message_chunk",
                 content=TextContentBlock(type="text", text=text),
-                field_meta={"hermes": {"contentRefused": True}},
+                field_meta={"blackex": {"contentRefused": True}},
             )
         yield acp.update_agent_message_text(notice)
         return

@@ -9,15 +9,15 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.plugin_sdk as facade
+import blackex_cli.plugin_sdk as facade
 from gateway.platform_adapter import ButtonPress, RouteRequest
-from hermes_cli import plugins
-from hermes_cli.plugin_sdk.platform import bind_endpoints
-from hermes_cli.plugin_host_wire import Record, decode, encode
-from hermes_cli.plugin_validate import validate_plugin_dir
-from hermes_sdk import Plugin
-from hermes_sdk.platform import RouteResponse
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import plugins
+from blackex_cli.plugin_sdk.platform import bind_endpoints
+from blackex_cli.plugin_host_wire import Record, decode, encode
+from blackex_cli.plugin_validate import validate_plugin_dir
+from blackex_sdk import Plugin
+from blackex_sdk.platform import RouteResponse
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 _PRESS = ButtonPress("telegram", "7", "42", "yes", message_id="9")
 _REQUEST = RouteRequest("POST", "/files/a", {"name": "a"}, {"__bytes__": "tag"}, b"\x00\xff", "text/plain")
@@ -25,8 +25,8 @@ _REQUEST = RouteRequest("POST", "/files/a", {"name": "a"}, {"__bytes__": "tag"},
 _COPIES = """
 import json, os
 from dataclasses import asdict, replace
-from hermes_sdk import Plugin
-from hermes_sdk.platform import ButtonPress, RouteRequest, RouteResponse
+from blackex_sdk import Plugin
+from blackex_sdk.platform import ButtonPress, RouteRequest, RouteResponse
 
 plugin = Plugin()
 
@@ -105,8 +105,8 @@ def test_plugins_copy_presses_and_requests_in_both_loaders(tmp_path, monkeypatch
 
 
 def test_the_sdk_imports_no_host_module():
-    code = ("import sys, hermes_sdk; "
-            "print([m for m in sys.modules if m.split('.')[0] in ('hermes_cli', 'gateway', 'agent', 'tools')])")
+    code = ("import sys, blackex_sdk; "
+            "print([m for m in sys.modules if m.split('.')[0] in ('blackex_cli', 'gateway', 'agent', 'tools')])")
     root = Path(facade.__file__).parents[2]
     result = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, timeout=60,
                             check=True)
@@ -119,8 +119,8 @@ def test_the_validation_probe_serves_the_real_policy_to_provider_factories(tmp_p
     (package / "plugin.yaml").write_text(
         "name: factory\nversion: 1.0.0\ndescription: d\nauthor: a\nprovides_tools: []\n", encoding="utf-8")
     (package / "__init__.py").write_text("""
-from hermes_sdk import Plugin
-from hermes_sdk.providers import WebSearchProvider
+from blackex_sdk import Plugin
+from blackex_sdk.providers import WebSearchProvider
 
 plugin = Plugin()
 

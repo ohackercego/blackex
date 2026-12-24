@@ -64,8 +64,8 @@ describe('macOS strategy', () => {
   })
 
   it.each([
-    ['App Translocation', '/private/var/folders/x/T/AppTranslocation/1F2E/d/Hermes.app', undefined],
-    ['a mounted disk image', '/Volumes/Hermes/Hermes.app', 'EROFS']
+    ['App Translocation', '/private/var/folders/x/T/AppTranslocation/1F2E/d/Blackex.app', undefined],
+    ['a mounted disk image', '/Volumes/Blackex/Blackex.app', 'EROFS']
   ])('refuses before any download or teardown when run from %s', async (_label, bundlePath, code) => {
     const { deps, events } = fixture()
 
@@ -76,19 +76,19 @@ describe('macOS strategy', () => {
     })
 
     const strategy = new MacStrategy({ ...deps, bundlePath, access })
-    await expect(strategy.apply()).rejects.toThrow('drag Hermes into the Applications folder')
+    await expect(strategy.apply()).rejects.toThrow('drag Blackex into the Applications folder')
     expect(events).toEqual([])
     expect(deps.emitProgress).toHaveBeenCalledWith(expect.objectContaining({ stage: 'error' }))
   })
 
   it('leaves a writable or admin-owned Applications folder to Squirrel', () => {
-    expect(macReadOnlyBundleReason('/Applications/Hermes.app', () => undefined)).toBeNull()
+    expect(macReadOnlyBundleReason('/Applications/Blackex.app', () => undefined)).toBeNull()
 
     const eacces = () => {
       throw Object.assign(new Error('permission denied'), { code: 'EACCES' })
     }
 
-    expect(macReadOnlyBundleReason('/Applications/Hermes.app', eacces)).toBeNull()
+    expect(macReadOnlyBundleReason('/Applications/Blackex.app', eacces)).toBeNull()
   })
 
   it.each(['downloadUpdate', 'prepareInstall'] as const)('keeps backends alive on %s failure', async failure => {
@@ -230,7 +230,7 @@ describe('native signature verification', () => {
     vi.mocked(deps.updater.downloadUpdate).mockImplementationOnce(async () => {
       events.push('download')
 
-      return ['/cache/Hermes-0.29.0-mac.zip']
+      return ['/cache/Blackex-0.29.0-mac.zip']
     })
     const blockedStrategy = new MacStrategy({
       ...deps,
@@ -239,7 +239,7 @@ describe('native signature verification', () => {
         stopClass: 'incompatible_saved_state' as const,
         status: 'incompatible_downgrade',
         reason: 'default (incompatible_downgrade: future_mac_feat)',
-        explanation: { message: 'Hermes kept your install', detail: 'detail' },
+        explanation: { message: 'Blackex kept your install', detail: 'detail' },
         blockedProfiles: []
       }))
     })

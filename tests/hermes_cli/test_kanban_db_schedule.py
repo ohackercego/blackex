@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import kanban_db as kb
-from hermes_cli import kanban_db_connect as kbc
-from hermes_cli import kanban_db_dispatch as kbd
-from hermes_cli import kanban_db_schedule as kbs
+from blackex_cli import kanban_db as kb
+from blackex_cli import kanban_db_connect as kbc
+from blackex_cli import kanban_db_dispatch as kbd
+from blackex_cli import kanban_db_schedule as kbs
 
 PAST = "2000-01-01T00:00:00Z"
 FUTURE = "2999-01-01T00:00:00+00:00"
@@ -21,10 +21,10 @@ FUTURE = "2999-01-01T00:00:00+00:00"
 
 @pytest.fixture
 def kanban_home(tmp_path, monkeypatch):
-    """Isolated HERMES_HOME with an empty kanban DB."""
-    home = tmp_path / ".hermes"
+    """Isolated BLACKEX_HOME with an empty kanban DB."""
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     kb.init_db()
     return home
@@ -239,17 +239,17 @@ def test_upgrade_backfill_reads_the_latest_park_on_text_event_ids(kanban_home):
 
 
 @pytest.mark.platforms("posix")
-def test_naive_deadline_uses_the_configured_hermes_timezone(kanban_home, monkeypatch):
-    """Workers see times in the configured Hermes zone (the one cron uses), so a
+def test_naive_deadline_uses_the_configured_blackex_timezone(kanban_home, monkeypatch):
+    """Workers see times in the configured Blackex zone (the one cron uses), so a
     naive deadline means that zone, not the host's."""
-    import hermes_time
+    import blackex_time
 
     (kanban_home / "config.yaml").write_text("timezone: Asia/Hong_Kong\n", encoding="utf-8")
     with monkeypatch.context() as m:
-        m.delenv("HERMES_TIMEZONE", raising=False)
+        m.delenv("BLACKEX_TIMEZONE", raising=False)
         m.setenv("TZ", "America/Los_Angeles")
         time.tzset()
-        hermes_time.reset_cache()
+        blackex_time.reset_cache()
         try:
             with kbc.connect() as conn:
                 t = kb.create_task(conn, title="wait", assignee="ops")
@@ -259,7 +259,7 @@ def test_naive_deadline_uses_the_configured_hermes_timezone(kanban_home, monkeyp
         finally:
             m.undo()
             time.tzset()
-            hermes_time.reset_cache()
+            blackex_time.reset_cache()
 
 
 def test_interrupted_upgrade_backfill_retries_on_next_open(kanban_home, monkeypatch):

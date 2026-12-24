@@ -1,4 +1,4 @@
-"""``hermes webapp`` says why the Webapp is off.
+"""``blackex webapp`` says why the Webapp is off.
 
 When the ``webapp:`` block asks for the Webapp but is malformed, the command prints the block's own
 problem (an invalid host, port, public URL or a non-boolean ``enabled``), never "Set webapp.enabled:
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import webapp_launcher as launcher
+from blackex_cli import webapp_launcher as launcher
 
 
 def _args(**overrides) -> Namespace:
@@ -23,7 +23,7 @@ def _args(**overrides) -> Namespace:
 def home(monkeypatch, tmp_path):
     root = tmp_path / "root"
     root.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     monkeypatch.setattr(launcher, "_build", lambda args: pytest.fail("built a Webapp that is off"))
     monkeypatch.setattr(launcher, "_ensure", lambda home: pytest.fail("started a gateway for a Webapp that is off"))
     return root
@@ -35,7 +35,7 @@ def _write(home: Path, config: str) -> None:
 
 @pytest.mark.parametrize(("block", "key"), [
     ("webapp:\n  enabled: true\n  port: 70000\n", "webapp.port"),
-    ("webapp:\n  enabled: true\n  host: hermes.example.net\n", "webapp.host"),
+    ("webapp:\n  enabled: true\n  host: blackex.example.net\n", "webapp.host"),
     ("webapp:\n  enabled: 'yes'\n", "webapp.enabled"),
 ])
 def test_the_launcher_prints_why_a_malformed_webapp_block_keeps_it_off(home, capsys, block, key):

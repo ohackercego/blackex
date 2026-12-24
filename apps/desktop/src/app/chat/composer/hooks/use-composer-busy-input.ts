@@ -2,10 +2,10 @@ import { useCallback } from 'react'
 
 import type { GatewayRequester } from '@/app/contrib/types'
 import { useBusyInputMode } from '@/app/session/hooks/use-busy-input-mode'
-import type { HermesGateway } from '@/hermes'
+import type { BlackexGateway } from '@/blackex'
 
 interface ComposerBusyInputOptions {
-  gateway: HermesGateway | null | undefined
+  gateway: BlackexGateway | null | undefined
   sessionId: null | string | undefined
   queueSessionKey: null | string | undefined
 }

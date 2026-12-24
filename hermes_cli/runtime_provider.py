@@ -1,9 +1,9 @@
 """Shared runtime provider resolution for CLI, gateway, cron, and helpers: the resolution ORDER
 (:func:`resolve_runtime_provider`), api_mode / base_url helpers and the pool / OAuth / explicit paths.
-Custom-provider lookup lives in :mod:`hermes_cli.runtime_provider_custom`; Azure Foundry,
+Custom-provider lookup lives in :mod:`blackex_cli.runtime_provider_custom`; Azure Foundry,
 OpenRouter/bare-custom, Bedrock and external-process builders in
-:mod:`hermes_cli.runtime_provider_backends` — both re-exported here so
-``hermes_cli.runtime_provider.<name>`` imports and test patches keep working."""
+:mod:`blackex_cli.runtime_provider_backends` — both re-exported here so
+``blackex_cli.runtime_provider.<name>`` imports and test patches keep working."""
 
 from __future__ import annotations
 
@@ -19,14 +19,14 @@ from typing import Any, Callable, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
-from hermes_cli import auth as auth_mod
+from blackex_cli import auth as auth_mod
 from agent.credential_pool import (  # custom_provider_pool_key_candidates is read via origin by runtime_provider_custom
     AUTH_TYPE_OAUTH, CredentialPool, PooledCredential, _is_manual_source, credential_pool_matches_provider,
     custom_provider_pool_key_candidates, load_pool,
 )
 from agent.secret_scope import get_secret_str
-from hermes_cli.runtime_readiness import runtime_has_credentials
-from hermes_cli.auth import (  # resolve_external_process_provider_credentials is read via origin by runtime_provider_backends
+from blackex_cli.runtime_readiness import runtime_has_credentials
+from blackex_cli.auth import (  # resolve_external_process_provider_credentials is read via origin by runtime_provider_backends
     ACTUAL_LOCAL_NOAUTH_PLACEHOLDER, AuthError, DEFAULT_CODEX_BASE_URL, MODEL_RATE_LIMITED_CODE, DEFAULT_QWEN_BASE_URL, DEFAULT_XAI_OAUTH_BASE_URL,
     PROVIDER_REGISTRY, _agent_key_is_usable, _nous_inference_env_override, _qwen_base_url, format_auth_error, resolve_provider,
     resolve_nous_runtime_credentials, resolve_codex_runtime_credentials, resolve_xai_oauth_runtime_credentials,
@@ -34,13 +34,13 @@ from hermes_cli.auth import (  # resolve_external_process_provider_credentials i
     resolve_external_process_provider_credentials,
     has_usable_secret, is_actual_local_base_url, looks_like_openrouter_key, normalize_actual_base_url,
 )
-from hermes_cli.auth_declared_providers import provider_env_base_url
-from hermes_cli import config as _config_mod
-from hermes_cli import models as _models  # attribute access keeps ``hermes_cli.models.<name>`` patches effective
-from hermes_constants import OPENROUTER_BASE_URL, get_hermes_home
+from blackex_cli.auth_declared_providers import provider_env_base_url
+from blackex_cli import config as _config_mod
+from blackex_cli import models as _models  # attribute access keeps ``blackex_cli.models.<name>`` patches effective
+from blackex_constants import OPENROUTER_BASE_URL, get_blackex_home
 from providers import list_providers
-from hermes_cli.providers import determine_api_mode, get_provider, is_actual_route, is_official_openai_host, nous_api_mode
-from hermes_cli.route_identity import provider_owns_route
+from blackex_cli.providers import determine_api_mode, get_provider, is_actual_route, is_official_openai_host, nous_api_mode
+from blackex_cli.route_identity import provider_owns_route
 from utils import base_url_host_matches, base_url_hostname, base_url_path, env_int, same_base_url_origin
 
 
@@ -80,7 +80,7 @@ def deferred_token_mint():
 
 
 # Late-bound delegates, deliberately NOT module-level from-imports: this module is often imported
-# lazily, so its first import can happen while a test has ``hermes_cli.config.load_config`` patched
+# lazily, so its first import can happen while a test has ``blackex_cli.config.load_config`` patched
 # — a from-import would bind the MagicMock permanently and poison every later caller.
 def load_config():
     frozen = _FROZEN_RUNTIME_CONFIG.get()
@@ -128,7 +128,7 @@ def _config_base_url_trustworthy_for_bare_custom(cfg_base_url: str, cfg_provider
 
 # ── api_mode detection ─────────────────────────────────────────────────────────────────────
 
-# Hosts that only speak one wire protocol. Mirrors host_mandated_api_mode in hermes_cli/providers.py
+# Hosts that only speak one wire protocol. Mirrors host_mandated_api_mode in blackex_cli/providers.py
 # so the runtime resolver stays in lockstep: api.meta.ai — prompt caching only on Responses;
 # api.router.com — /v1/chat/completions is a minimal shim; api.anthropic.com — native Messages.
 _HOST_MANDATED_API_MODES = {
@@ -335,7 +335,7 @@ def _api_key_provider_api_mode(provider: str, model_cfg: dict[str, Any], api_key
     if provider == "xai":
         # Ramp Router: Responses-native host — /v1/chat/completions is only a minimal compatibility shim,
         # while reasoning and caching support live on /v1/responses (docs.router.com/api/endpoint). Mirrors
-        # the host_mandated_api_mode clause in hermes_cli/providers.py so the runtime resolver stays in
+        # the host_mandated_api_mode clause in blackex_cli/providers.py so the runtime resolver stays in
         # lockstep. Exact hostname per #32243.
         return "codex_responses"
     return _configured_or_fallback_api_mode(provider, model_cfg, base_url, effective_model, opencode_by_model=opencode_by_model)
@@ -359,7 +359,7 @@ def _maybe_apply_codex_app_server_runtime(*, provider: str, api_mode: str, model
 # ── base_url / credential helpers ──────────────────────────────────────────────────────────
 
 _ANTHROPIC_DEFAULT_BASE_URL = "https://api.anthropic.com"
-_NO_ANTHROPIC_CREDENTIALS_MSG = ("No Anthropic credentials found. Run 'hermes auth add anthropic' to sign in, "
+_NO_ANTHROPIC_CREDENTIALS_MSG = ("No Anthropic credentials found. Run 'blackex auth add anthropic' to sign in, "
                                  "or set ANTHROPIC_TOKEN / ANTHROPIC_API_KEY.")
 
 
@@ -386,18 +386,18 @@ def _config_base_url_for_provider(model_cfg: dict[str, Any], provider: str) -> s
 
 def pool_row_route_override(provider: str, row_url: Any) -> str:
     """The endpoint a ``provider`` pool row is called at when the profile overrides its canonical URL, else "".
-    openai-codex: ``HERMES_CODEX_BASE_URL``. xai-oauth: explicit ``HERMES_XAI_BASE_URL``/``XAI_BASE_URL``,
+    openai-codex: ``BLACKEX_CODEX_BASE_URL``. xai-oauth: explicit ``BLACKEX_XAI_BASE_URL``/``XAI_BASE_URL``,
     else migrate empty/legacy ``api.x.ai`` rows onto ``model.base_url`` or the Grok proxy default while
     keeping explicit per-credential routes intact. openrouter: while the row keeps the canonical URL, an
     https ``model.base_url`` on OpenRouter's own domain (eu.openrouter.ai): the pool authenticates, config
     routes (#91591)."""
     if provider == "openai-codex":
-        return get_secret_str("HERMES_CODEX_BASE_URL", "").strip().rstrip("/")
+        return get_secret_str("BLACKEX_CODEX_BASE_URL", "").strip().rstrip("/")
     if provider == "xai-oauth":
-        from hermes_cli.auth_constants import DEFAULT_XAI_API_BASE_URL
-        from hermes_cli.auth_xai import _xai_validate_inference_base_url
+        from blackex_cli.auth_constants import DEFAULT_XAI_API_BASE_URL
+        from blackex_cli.auth_xai import _xai_validate_inference_base_url
         override = (
-            get_secret_str("HERMES_XAI_BASE_URL", "").strip().rstrip("/")
+            get_secret_str("BLACKEX_XAI_BASE_URL", "").strip().rstrip("/")
             or get_secret_str("XAI_BASE_URL", "").strip().rstrip("/")
         )
         if override:
@@ -457,10 +457,10 @@ def _is_other_provider_inference_host(provider: str, base_url: str) -> bool:
 
 
 @functools.lru_cache(maxsize=64)
-def _warn_ignored_codex_base_url(hermes_home: str, host: str) -> None:
+def _warn_ignored_codex_base_url(blackex_home: str, host: str) -> None:
     """Once per profile and host: the leftover URL is re-read on every credential resolution."""
     logger.warning("Ignoring model.base_url on %s for provider 'openai-codex': it is another provider's endpoint "
-                   "(left over from a provider switch?). Set HERMES_CODEX_BASE_URL to route Codex through a proxy.", host)
+                   "(left over from a provider switch?). Set BLACKEX_CODEX_BASE_URL to route Codex through a proxy.", host)
 
 
 def _codex_config_base_url(model_cfg: dict[str, Any]) -> str:
@@ -468,7 +468,7 @@ def _codex_config_base_url(model_cfg: dict[str, Any]) -> str:
     inference host: the Codex OAuth bearer then stays on its own endpoint instead of that vendor."""
     cfg_url = _config_base_url_for_provider(model_cfg, "openai-codex")
     if cfg_url and _is_other_provider_inference_host("openai-codex", cfg_url):
-        _warn_ignored_codex_base_url(str(get_hermes_home()), (base_url_hostname(cfg_url) or "").lower())
+        _warn_ignored_codex_base_url(str(get_blackex_home()), (base_url_hostname(cfg_url) or "").lower())
         return ""
     return cfg_url
 
@@ -492,7 +492,7 @@ def _anthropic_cfg_base_url(model_cfg: dict[str, Any]) -> str:
 
 def _anthropic_token_or_raise(*, model: str | None = None) -> str:
     from agent.anthropic_credentials import capture_claude_code_refusal, resolve_anthropic_token
-    from hermes_cli.auth_constants import CLAUDE_CODE_REFRESH_BLOCKED, CLAUDE_CODE_RENEWAL_MESSAGE
+    from blackex_cli.auth_constants import CLAUDE_CODE_REFRESH_BLOCKED, CLAUDE_CODE_RENEWAL_MESSAGE
     with capture_claude_code_refusal() as refused:
         token = resolve_anthropic_token(model=model)
         blocked = refused()
@@ -510,7 +510,7 @@ def _anthropic_token_or_raise(*, model: str | None = None) -> str:
         if model and (reset := _anthropic_model_reset(model)):
             from agent.auxiliary_unavailable import format_local_reset
             raise AuthError(f"Every Anthropic credential is rate-limited for {model} until {format_local_reset(reset)}; "
-                            "other Claude models remain available (see `hermes auth list`).",
+                            "other Claude models remain available (see `blackex auth list`).",
                             provider="anthropic", code=MODEL_RATE_LIMITED_CODE)
         if blocked:
             raise AuthError(CLAUDE_CODE_RENEWAL_MESSAGE, provider="anthropic", code=CLAUDE_CODE_REFRESH_BLOCKED,
@@ -548,9 +548,9 @@ def _anthropic_model_refusal(token: str, model: str) -> str:
     if reset is not None:
         return (f"The Anthropic credential in use is rate-limited for every Claude model (a credential-wide "
                 f"429) until {format_local_reset(reset)}. Wait for the reset, use a different Anthropic "
-                "key or login, or switch provider with `hermes model`.")
+                "key or login, or switch provider with `blackex model`.")
     return (f"Anthropic credentials are rate-limited for {model}; "
-            "other Claude models remain available (see `hermes auth list`).")
+            "other Claude models remain available (see `blackex auth list`).")
 
 
 def _host_derived_api_key(base_url: str) -> str:
@@ -604,11 +604,11 @@ def _nous_entry_key_usable(entry: Any, min_ttl: int) -> bool:
 
 
 def _nous_min_key_ttl() -> int:
-    return max(60, env_int("HERMES_NOUS_MIN_KEY_TTL_SECONDS", 1800))
+    return max(60, env_int("BLACKEX_NOUS_MIN_KEY_TTL_SECONDS", 1800))
 
 
 def _resolve_nous_creds() -> dict[str, Any]:
-    return resolve_nous_runtime_credentials(timeout_seconds=float(get_secret_str("HERMES_NOUS_TIMEOUT_SECONDS", "15")))
+    return resolve_nous_runtime_credentials(timeout_seconds=float(get_secret_str("BLACKEX_NOUS_TIMEOUT_SECONDS", "15")))
 
 
 def _finalize_base_url(provider: str, api_mode: str, base_url: str) -> str:
@@ -618,7 +618,7 @@ def _finalize_base_url(provider: str, api_mode: str, base_url: str) -> str:
     if _models.opencode_provider_family(provider) is not None:
         base_url = _models.normalize_opencode_base_url(provider, api_mode, base_url)
     if provider == "lmstudio":
-        from hermes_cli.auth_declared_providers import resolve_provider_base_url
+        from blackex_cli.auth_declared_providers import resolve_provider_base_url
         base_url = resolve_provider_base_url("lmstudio", "", base_url, base_url, bundled_only=True)
     if provider == "actual":
         base_url = normalize_actual_base_url(base_url)
@@ -675,7 +675,7 @@ def _get_model_config() -> dict[str, Any]:
 
 
 def resolve_requested_provider(requested: Optional[str] = None) -> str:
-    """Provider request from explicit arg, then config, then ``HERMES_INFERENCE_PROVIDER``, else
+    """Provider request from explicit arg, then config, then ``BLACKEX_INFERENCE_PROVIDER``, else
     "auto". Config beats the env so chat uses the endpoint the user last saved, not a stale
     shell/.env override."""
     if requested and requested.strip():
@@ -685,13 +685,13 @@ def resolve_requested_provider(requested: Optional[str] = None) -> str:
         return cfg_provider.strip().lower()
     from agent.session_client_env import bound_client_env
     client = bound_client_env()  # a local session's turn: its client's export, never the daemon's
-    requested = client.get("HERMES_INFERENCE_PROVIDER", "") if client is not None else get_secret_str("HERMES_INFERENCE_PROVIDER", "")
+    requested = client.get("BLACKEX_INFERENCE_PROVIDER", "") if client is not None else get_secret_str("BLACKEX_INFERENCE_PROVIDER", "")
     return requested.strip().lower() or "auto"
 
 
 # ── extracted collaborators (re-exported; see module docstring) ────────────────────────────
 
-from hermes_cli.runtime_provider_custom import (
+from blackex_cli.runtime_provider_custom import (
     _LLAMACPP_ALIASES, _apply_custom_provider_extras, _custom_provider_request_overrides, _filter_capabilities, _find_custom_identity,
     _get_named_custom_provider, _lift_common_custom_fields, _lift_extra_headers,
     _lift_model_capabilities, _normalize_base_url_for_match, _normalize_custom_provider_name, _resolve_named_custom_runtime,
@@ -699,7 +699,7 @@ from hermes_cli.runtime_provider_custom import (
     find_custom_provider_identity,
     find_custom_provider_identity_by_model, has_named_custom_provider, is_routable_provider,
 )
-from hermes_cli.runtime_provider_backends import (
+from blackex_cli.runtime_provider_backends import (
     _is_external_process_provider, _resolve_azure_foundry_runtime, _resolve_bedrock_runtime,
     _resolve_external_process_runtime, _resolve_openrouter_runtime,
 )
@@ -727,9 +727,9 @@ def _pool_entry_mode_and_url(provider, entry, model_cfg, effective_model, base_u
         api_mode, default_url = _POOL_ENTRY_SIMPLE_MODES[provider]
         if provider == "openai-codex":
             # Pool entries retain the canonical ChatGPT URL, but the profile-wide
-            # HERMES_CODEX_BASE_URL override must apply consistently to every
+            # BLACKEX_CODEX_BASE_URL override must apply consistently to every
             # credential source, including pooled OAuth credentials.
-            override_url = get_secret_str("HERMES_CODEX_BASE_URL", "").strip().rstrip("/")
+            override_url = get_secret_str("BLACKEX_CODEX_BASE_URL", "").strip().rstrip("/")
             if override_url:
                 return api_mode, override_url
             # model.base_url is the secondary proxy override (same rule as the generic tail below:
@@ -784,7 +784,7 @@ def _resolve_runtime_from_pool_entry(*, provider: str, entry: PooledCredential, 
 def _owned_url_credential(base_url: str, model_cfg: dict[str, Any], provider: str) -> tuple[bool, Any]:
     """``(declared, key)`` when ``base_url`` came from ``model.base_url`` and a ``providers:`` entry
     that owns it declares its own credential: a built-in env or pool key never goes to that URL."""
-    from hermes_cli.runtime_provider_custom import owned_config_url_credential
+    from blackex_cli.runtime_provider_custom import owned_config_url_credential
     return owned_config_url_credential(base_url, model_cfg, provider)
 
 
@@ -793,7 +793,7 @@ def _openrouter_should_use_pool(requested_provider, model_cfg, explicit_api_key,
     cfg_base_url = str(model_cfg.get("base_url") or "").strip()
     env_base_urls = get_secret_str("OPENAI_BASE_URL", "").strip() or get_secret_str("OPENROUTER_BASE_URL", "").strip()
     # A config base_url under provider: openrouter is a mirror only when it is NOT the canonical
-    # OpenRouter host — `hermes setup` persists https://openrouter.ai/api/v1 for plain installs,
+    # OpenRouter host — `blackex setup` persists https://openrouter.ai/api/v1 for plain installs,
     # and treating that as custom would drop the auth.json pool (empty key).
     cfg_is_mirror = bool(cfg_base_url) and (
         _cfg_provider(model_cfg) in {"auto", "custom"}
@@ -805,7 +805,7 @@ def _openrouter_should_use_pool(requested_provider, model_cfg, explicit_api_key,
 
 def _refresh_nous_pool_entry(pool: CredentialPool, entry: Any, pool_api_key: str):
     """Nous pool entries carry the agent_key (an invoke JWT) which the pool does not refresh on
-    selection (avoids network calls in `hermes auth list`); refresh here before falling back to
+    selection (avoids network calls in `blackex auth list`); refresh here before falling back to
     singleton auth resolution. Returns (entry, pool_api_key) — key "" when still unusable."""
     min_ttl = _nous_min_key_ttl()
     if _nous_entry_key_usable(entry, min_ttl):
@@ -1068,9 +1068,9 @@ class _OAuthRuntimeSpec:
 _OAUTH_RUNTIME_PROVIDERS: dict[str, _OAuthRuntimeSpec] = {
     "nous": _OAuthRuntimeSpec(_resolve_nous_creds, nous_api_mode, "portal", "expires_at",
                               "Auto-detected Nous provider but credentials failed"),
-    "openai-codex": _OAuthRuntimeSpec(lambda: resolve_codex_runtime_credentials(), "codex_responses", "hermes-auth-store",
+    "openai-codex": _OAuthRuntimeSpec(lambda: resolve_codex_runtime_credentials(), "codex_responses", "blackex-auth-store",
                                       "last_refresh", "Auto-detected Codex provider but credentials failed"),
-    "xai-oauth": _OAuthRuntimeSpec(lambda: resolve_xai_oauth_runtime_credentials(), "codex_responses", "hermes-auth-store",
+    "xai-oauth": _OAuthRuntimeSpec(lambda: resolve_xai_oauth_runtime_credentials(), "codex_responses", "blackex-auth-store",
                                    "last_refresh", "Auto-detected xAI OAuth provider but credentials failed", DEFAULT_XAI_OAUTH_BASE_URL),
     "qwen-oauth": _OAuthRuntimeSpec(lambda: resolve_qwen_runtime_credentials(), "chat_completions", "qwen-cli",
                                     "expires_at_ms", "Qwen OAuth credentials failed"),
@@ -1117,7 +1117,7 @@ _NO_AZURE_KEY = ("No Azure Anthropic API key found. Set AZURE_ANTHROPIC_KEY or A
 
 def anthropic_foundry_entry_ok(entry: Any, base_url: str) -> bool:
     """Whether an anthropic pool row may be sent to the Azure Foundry ``base_url``: a key the user
-    added (`hermes auth add anthropic --api-key`) and recorded for that origin. An unrecorded row's
+    added (`blackex auth add anthropic --api-key`) and recorded for that origin. An unrecorded row's
     address is api.anthropic.com (``recorded_address``, #130410). Never an OAuth row, which Foundry
     rejects, nor a seeded env row (ANTHROPIC_API_KEY would outrank the Foundry key_env/api_key)."""
     from agent.anthropic_credentials import _is_oauth_token
@@ -1227,8 +1227,8 @@ def _api_key_provider_runtime(provider, pconfig, requested_provider, model_cfg, 
     # An explicitly selected API-key provider is authoritative: an empty key would defer failure
     # to the first request and make a later fallback look like a silent provider switch.
     if not has_usable_secret(creds.get("api_key")) and not (declared and entry_key):
-        from hermes_cli.runtime_readiness import missing_credentials_suffix
-        from hermes_cli.runtime_provider_missing_key import named_profile_key_hint
+        from blackex_cli.runtime_readiness import missing_credentials_suffix
+        from blackex_cli.runtime_provider_missing_key import named_profile_key_hint
         hint = (f" Set {', '.join(pconfig.api_key_env_vars)}." if pconfig.api_key_env_vars else "") + missing_credentials_suffix(provider)
         hint += named_profile_key_hint(pconfig.api_key_env_vars)
         raise AuthError(f"No usable credentials found for provider '{provider}'.{hint}", provider=provider, code="missing_api_key")
@@ -1300,9 +1300,9 @@ def _resolve_vertex_runtime(requested_provider: str) -> dict[str, Any]:
         token, base_url = get_vertex_config()
     if not token or not base_url:
         raise AuthError("Vertex AI credentials could not be resolved. Vertex uses OAuth2 (not a static API key): provide a "
-                        "service-account JSON via GOOGLE_APPLICATION_CREDENTIALS (or VERTEX_CREDENTIALS_PATH) in ~/.hermes/.env, "
+                        "service-account JSON via GOOGLE_APPLICATION_CREDENTIALS (or VERTEX_CREDENTIALS_PATH) in ~/.blackex/.env, "
                         "or run 'gcloud auth application-default login' for ADC. Set the GCP project/region under vertex: in "
-                        "config.yaml if they aren't embedded in the credentials. Run `hermes setup` to install Vertex support.")
+                        "config.yaml if they aren't embedded in the credentials. Run `blackex setup` to install Vertex support.")
     return _runtime("vertex", "chat_completions", base_url.rstrip("/"), token, source="vertex-oauth", requested_provider=requested_provider)
 
 
@@ -1333,7 +1333,7 @@ def _resolve_requested_shortcuts(requested_provider, explicit_api_key, explicit_
 
 def nous_welcome_selected(model: str, *, auto: bool = False) -> bool:
     """Preview the Nous endpoint without selecting, consuming or refreshing a pool key."""
-    from hermes_cli.anon_auth import free_tier_route, has_free_tier_account, route_is_welcome_host
+    from blackex_cli.anon_auth import free_tier_route, has_free_tier_account, route_is_welcome_host
 
     if auto and not free_tier_route():
         return False
@@ -1409,7 +1409,7 @@ def resolve_runtime_provider(*, requested: Optional[str] = None, explicit_api_ke
     target_model overrides model_cfg["default"] when computing provider-specific api_mode (e.g.
     OpenCode Zen/Go where different models route through different API surfaces)."""
     requested_provider = resolve_requested_provider(requested)
-    from hermes_cli.left_core_migration import recover_for_provider
+    from blackex_cli.left_core_migration import recover_for_provider
     recover_for_provider(requested_provider)  # a provider whose plugin left core: install it before resolving
     _raise_if_provider_disabled(requested_provider)
     # Same alias expansion the auxiliary client applies, so ``provider: openai`` means one thing on
@@ -1431,7 +1431,7 @@ def resolve_runtime_provider(*, requested: Optional[str] = None, explicit_api_ke
         logger.info("model.openai_runtime=codex_app_server overrides the %s runtime (source=%s); its credential/endpoint "
                     "is not used — the app-server authenticates with its own login", runtime.get("provider"), runtime.get("source"))
     runtime["api_mode"] = api_mode
-    from hermes_cli.runtime_provider_missing_key import raise_if_declared_key_missing
+    from blackex_cli.runtime_provider_missing_key import raise_if_declared_key_missing
     raise_if_declared_key_missing(requested_provider, runtime, _get_model_config(), _FROZEN_RUNTIME_CONFIG.get(),
                                   explicit_api_key=explicit_api_key)
     return runtime
@@ -1460,8 +1460,8 @@ def _raise_for_credentialless_bare_custom(requested_provider: str, runtime: dict
 def _require_selected_provider(provider, pconfig, explicit_api_key, explicit_base_url) -> None:
     """No rung resolved the named provider. Only a separately specified endpoint can still serve it."""
     from agent.auxiliary_unavailable import pool_billing_message, pool_cooldown_message
-    from hermes_cli.route_identity import normalize_route_base_url
-    from hermes_cli.runtime_readiness import missing_credentials_suffix
+    from blackex_cli.route_identity import normalize_route_base_url
+    from blackex_cli.runtime_readiness import missing_credentials_suffix
 
     url = normalize_route_base_url(explicit_base_url)
     # /model persists the provider's own endpoint; that alone is not a custom route.
@@ -1470,7 +1470,7 @@ def _require_selected_provider(provider, pconfig, explicit_api_key, explicit_bas
     if cooldown := pool_cooldown_message(provider, rate_limited_only=True):
         raise AuthError(cooldown, provider=provider, code=MODEL_RATE_LIMITED_CODE)
     message = pool_billing_message(provider) or (
-        f"No usable credentials for provider '{provider}'. Run `hermes auth add {provider}` to sign in."
+        f"No usable credentials for provider '{provider}'. Run `blackex auth add {provider}` to sign in."
         f"{missing_credentials_suffix(provider)}")
     raise AuthError(message, provider=provider, code="missing_credentials")
 
@@ -1544,8 +1544,8 @@ def resolve_runtime_with_fallback(config: Optional[dict[str, Any]], *, requested
     re-raised: a fallback entry's failure is not what the operator configured first (#81209). The entry's
     ``model`` is the model the caller must send.
     """
-    from hermes_cli.auth import AuthError, primary_failure_wording
-    from hermes_cli.fallback_config import effective_runtime_provider, fallback_entry_runtime_kwargs, get_fallback_chain
+    from blackex_cli.auth import AuthError, primary_failure_wording
+    from blackex_cli.fallback_config import effective_runtime_provider, fallback_entry_runtime_kwargs, get_fallback_chain
     try:
         primary = resolve_runtime_provider(requested=requested, target_model=target_model,
                                            explicit_base_url=explicit_base_url, explicit_api_key=explicit_api_key)

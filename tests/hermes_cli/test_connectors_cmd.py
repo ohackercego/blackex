@@ -1,4 +1,4 @@
-"""Behaviour contracts for ``hermes connectors``."""
+"""Behaviour contracts for ``blackex connectors``."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import argparse
 
 import pytest
 
-from hermes_cli.connectors_cmd import cmd_connectors
-from hermes_cli.subcommands.connectors import build_connectors_parser
+from blackex_cli.connectors_cmd import cmd_connectors
+from blackex_cli.subcommands.connectors import build_connectors_parser
 
 
 def _parse(*argv: str) -> argparse.Namespace:

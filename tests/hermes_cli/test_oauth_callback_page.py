@@ -1,4 +1,4 @@
-"""Tests for the shared Hermes Agent OAuth callback page renderer and handlers."""
+"""Tests for the shared Blackex Agent OAuth callback page renderer and handlers."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ import threading
 
 import pytest
 
-from hermes_cli.auth import AuthError
-from hermes_cli.auth_device_flow import _bind_loopback_callback_server, _make_loopback_callback_handler
-from hermes_cli.auth_oauth_pkce_plugin import _make_pkce_callback_handler
-from hermes_cli.oauth_callback_page import (
+from blackex_cli.auth import AuthError
+from blackex_cli.auth_device_flow import _bind_loopback_callback_server, _make_loopback_callback_handler
+from blackex_cli.auth_oauth_pkce_plugin import _make_pkce_callback_handler
+from blackex_cli.oauth_callback_page import (
     CALLBACK_SECURITY_HEADERS,
     _load_brand_data_uris,
     render_oauth_callback_page,
@@ -59,7 +59,7 @@ def test_render_oauth_callback_page_escapes_untrusted_inputs_and_normalizes_stat
 
 def test_render_oauth_callback_page_gracefully_omits_mark_when_assets_missing(monkeypatch):
     _load_brand_data_uris.cache_clear()
-    monkeypatch.setattr("hermes_cli.oauth_callback_page._ASSETS_DIR", Path("/nonexistent"))
+    monkeypatch.setattr("blackex_cli.oauth_callback_page._ASSETS_DIR", Path("/nonexistent"))
     try:
         html_text = render_oauth_callback_page(heading="Connected.")
     finally:
@@ -112,7 +112,7 @@ def test_render_provider_callback_page_avoids_claiming_connected_before_exchange
     html_text = render_provider_callback_page("Google AI Ultra plan")
 
     assert "<h1>Authorization received.</h1>" in html_text
-    assert "Return to Hermes Agent to confirm sign-in completed." in html_text
+    assert "Return to Blackex Agent to confirm sign-in completed." in html_text
     assert "connected." not in html_text.lower()
     assert "<span>Google AI Ultra plan</span>" in html_text
 
@@ -139,7 +139,7 @@ def test_connector_loopback_receiver_reflects_provider_error_and_cancellation(
     flow = DashboardOAuthFlow(
         flow_id="flow-1",
         server_name="linear",
-        hermes_home="",
+        blackex_home="",
         redirect_uri="http://127.0.0.1:0/callback",
     )
     flow.expected_state = "valid-state"

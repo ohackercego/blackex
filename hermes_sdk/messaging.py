@@ -74,7 +74,7 @@ class Approval(Event):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ApprovalRequested(Approval):
-    """An approval Hermes is about to request."""
+    """An approval Blackex is about to request."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

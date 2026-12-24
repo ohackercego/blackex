@@ -1,18 +1,18 @@
 name: web-gainflow
-repo: https://github.com/gainflow-ai/hermes-plugin-gainflow
+repo: https://github.com/gainflow-ai/blackex-plugin-gainflow
 sha: e58cbc386186a2a3c8919928ee14011ba654d356
 description: >-
-  Gainflow web search and page extraction (Markdown) backend for Hermes Agent
+  Gainflow web search and page extraction (Markdown) backend for Blackex Agent
   (provides web provider gainflow). Set GAINFLOW_API_KEY (1,000 free credits a
   month). Disclosure: search queries, the URLs you extract and your
-  GAINFLOW_API_KEY go to api.gainflow.ai. Python stdlib plus Hermes's own httpx
+  GAINFLOW_API_KEY go to api.gainflow.ai. Python stdlib plus Blackex's own httpx
   only. No hooks, tools, shell commands, background processes, telemetry or
   reads outside the plugin.
 maintainer: Gainflow
 tier: community
 category: web
-requires_hermes: ">=1.0.0"
-docs_url: https://github.com/gainflow-ai/hermes-plugin-gainflow#readme
+requires_blackex: ">=1.0.0"
+docs_url: https://github.com/gainflow-ai/blackex-plugin-gainflow#readme
 version: "0.1.0"
 platforms: []
 capabilities:

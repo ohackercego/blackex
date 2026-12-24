@@ -2,7 +2,7 @@
 wake deadline at park time; the dispatcher tick (``recompute_ready``) wakes due
 parks.
 
-Split out of ``hermes_cli.kanban_db``; origin-resident helpers are reached
+Split out of ``blackex_cli.kanban_db``; origin-resident helpers are reached
 late-bound via ``_kb`` (import-cycle breaking).
 """
 
@@ -14,7 +14,7 @@ import re
 import sqlite3
 from typing import Any, Optional
 
-from hermes_time import get_timezone
+from blackex_time import get_timezone
 
 # The marker grammar ``kanban_schedule`` documents. Explicit rather than
 # permissive: a near-miss spelling must never turn a timed park into one nobody
@@ -35,7 +35,7 @@ _MARKER_LEAD_PUNCT = "`'\"([<{"
 
 def parse_until_iso(text: str) -> Optional[int]:
     """ISO8601 instant -> epoch seconds. A naive stamp is read in the configured
-    Hermes timezone (the zone workers see times in and cron schedules by), or
+    Blackex timezone (the zone workers see times in and cron schedules by), or
     server-local when none is set. ``None`` on any parse failure (callers
     decide whether that is an error)."""
     try:
@@ -129,7 +129,7 @@ def backfill_scheduled_deadlines(conn: sqlite3.Connection) -> None:
 def wake_due_scheduled(conn: sqlite3.Connection, now: int) -> int:
     """Re-gate every ``scheduled`` park whose deadline has passed; returns the
     count. Runs inside the caller's write txn (``recompute_ready``)."""
-    from hermes_cli import kanban_db as _kb
+    from blackex_cli import kanban_db as _kb
 
     rows = conn.execute(
         "SELECT id, scheduled_until FROM tasks WHERE status = 'scheduled' "
@@ -165,7 +165,7 @@ def schedule_task(
     ``unblock_task`` is the only exit. Raises ``ValueError`` for a non-blank
     ``until`` or a ``SCHEDULED_UNTIL`` marker that does not parse, before any
     write, so the caller learns its park would have had no timer."""
-    from hermes_cli import kanban_db as _kb
+    from blackex_cli import kanban_db as _kb
 
     deadline = resolve_deadline(reason, until)
     with _kb.write_txn(conn):

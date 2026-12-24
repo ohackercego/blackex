@@ -18,8 +18,8 @@ from .helpers import (
     ("SOUL.md", "undo"), ("auth.json", "undo"), ("gateway.json", "undo"),
 ])
 def test_undo_after_identity_replace(homes, monkeypatch, capsys, nested, first, next_step):
-    from hermes_cli import backup_restore
-    from hermes_cli.backup_keep_host import policy
+    from blackex_cli import backup_restore
+    from blackex_cli.backup_keep_host import policy
 
     src, dst, tmp = homes
     if nested:

@@ -1,6 +1,6 @@
 """Tests for the launch-time stale-bytecode sweep (checkout fingerprint guard).
 
-Bug class: the checkout's ``.py`` files change (``hermes update``, manual
+Bug class: the checkout's ``.py`` files change (``blackex update``, manual
 ``git pull``, ZIP update) while ``__pycache__`` retains bytecode compiled
 from the previous revision; the next process to import trusts the stale
 ``.pyc`` and dies with ``cannot import name ...`` (#6207, #60242).
@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import main as hermes_main
-from hermes_cli import main_web_build
+from blackex_cli import main as blackex_main
+from blackex_cli import main_web_build
 
 
 def _make_repo(tmp_path: Path, sha: str = "a" * 40) -> Path:
@@ -29,7 +29,7 @@ def _make_repo(tmp_path: Path, sha: str = "a" * 40) -> Path:
     return repo
 
 
-def _make_pycache(repo: Path, subdir: str = "hermes_cli") -> Path:
+def _make_pycache(repo: Path, subdir: str = "blackex_cli") -> Path:
     cache = repo / subdir / "__pycache__"
     cache.mkdir(parents=True)
     (cache / "main.cpython-311.pyc").write_bytes(b"stale")
@@ -39,13 +39,13 @@ def _make_pycache(repo: Path, subdir: str = "hermes_cli") -> Path:
 def test_sweep_clears_pycache_when_checkout_changed(monkeypatch, tmp_path):
     repo = _make_repo(tmp_path, sha="b" * 40)
     cache = _make_pycache(repo)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
     # Stamp records a different (older) fingerprint.
     (repo / main_web_build._BYTECODE_FINGERPRINT_FILE).write_text(
         "git:refs/heads/main:" + "a" * 40, encoding="utf-8"
     )
 
-    hermes_main._sweep_stale_bytecode_if_checkout_changed()
+    blackex_main._sweep_stale_bytecode_if_checkout_changed()
 
     assert not cache.exists()
     # Stamp updated to the current fingerprint.
@@ -59,11 +59,11 @@ def test_sweep_clears_pycache_when_checkout_changed(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Plugin-update sibling site: __pycache__ under ~/.hermes/plugins/<name>
+# Plugin-update sibling site: __pycache__ under ~/.blackex/plugins/<name>
 # ---------------------------------------------------------------------------
 
 def test_clear_plugin_bytecode_removes_nested_caches(tmp_path):
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     plugin = tmp_path / "myplugin"
     top = plugin / "__pycache__"
@@ -108,8 +108,8 @@ def test_a_package_the_checkout_moved_leaves_no_directory_behind(monkeypatch, tm
     git("rm", "-q", "notes/__init__.py")
     git("commit", "-qm", "move pkg under src")
     git("checkout", "-q", "--detach", flat)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
-    hermes_main._sweep_stale_bytecode_if_checkout_changed()
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
+    blackex_main._sweep_stale_bytecode_if_checkout_changed()
     for cache in ("pkg/__pycache__", "pkg/sub/__pycache__", "notes/__pycache__"):
         (repo / cache).mkdir()
         (repo / cache / "m.cpython-311.pyc").write_bytes(b"stale")
@@ -117,7 +117,7 @@ def test_a_package_the_checkout_moved_leaves_no_directory_behind(monkeypatch, tm
     git("checkout", "-q", "main")
     assert (repo / "pkg" / "sub").is_dir(), "sanity: git leaves the directory while __pycache__ is in it"
 
-    hermes_main._sweep_stale_bytecode_if_checkout_changed()
+    blackex_main._sweep_stale_bytecode_if_checkout_changed()
 
     assert not (repo / "pkg").exists()
     assert (repo / "notes" / "mine.txt").is_file()
@@ -129,7 +129,7 @@ def test_a_sweep_that_cannot_list_dropped_files_keeps_the_old_fingerprint(monkey
     old commit from every later sweep. The old fingerprint stays, so the next launch retries."""
     import subprocess
 
-    from hermes_cli import main_web_build as build
+    from blackex_cli import main_web_build as build
 
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -141,9 +141,9 @@ def test_a_sweep_that_cannot_list_dropped_files_keeps_the_old_fingerprint(monkey
     recorded = f"git:refs/heads/main:{head}"
     (repo / build._BYTECODE_FINGERPRINT_FILE).write_text(recorded, encoding="utf-8")
     (repo / ".git" / "refs" / "heads" / "main").write_text("b" * 40 + "\n", encoding="utf-8")
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
 
-    hermes_main._sweep_stale_bytecode_if_checkout_changed()
+    blackex_main._sweep_stale_bytecode_if_checkout_changed()
 
     assert (repo / build._BYTECODE_FINGERPRINT_FILE).read_text(encoding="utf-8") == recorded
 
@@ -166,15 +166,15 @@ def test_dropped_directory_keeps_exact_filename_bytes(monkeypatch, tmp_path):
     git("config", "user.name", "Test")
     git("add", ".")
     git("commit", "-qm", "before")
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
-    hermes_main._sweep_stale_bytecode_if_checkout_changed()
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
+    blackex_main._sweep_stale_bytecode_if_checkout_changed()
     _make_pycache(repo, dropped.name)
     git("rm", "--", f"{dropped.name}/__init__.py")
     git("commit", "-qm", "drop package")
     unrelated = repo / "old-\ufffd"
     unrelated.mkdir()
 
-    hermes_main._sweep_stale_bytecode_if_checkout_changed()
+    blackex_main._sweep_stale_bytecode_if_checkout_changed()
 
     assert unrelated.is_dir(), "lossy decoding must not target a different directory"
     assert not dropped.exists()
@@ -193,12 +193,12 @@ def test_update_bytecode_sweep_precompiles_runtime_packages_and_skips_tests(monk
     import importlib.util
     import sys
 
-    from hermes_cli import update_cmd_maint
+    from blackex_cli import update_cmd_maint
 
     repo = _make_repo(tmp_path, sha="c" * 40)
     stale_cache = _make_pycache(repo)
-    (repo / "hermes_cli" / "__init__.py").write_text("", encoding="utf-8")
-    mod = repo / "hermes_cli" / "sample.py"
+    (repo / "blackex_cli" / "__init__.py").write_text("", encoding="utf-8")
+    mod = repo / "blackex_cli" / "sample.py"
     mod.write_text("VALUE = 1\n", encoding="utf-8")
     root_mod = repo / "cli.py"
     root_mod.write_text("ENTRY = 2\n", encoding="utf-8")
@@ -211,8 +211,8 @@ def test_update_bytecode_sweep_precompiles_runtime_packages_and_skips_tests(monk
     expected_root_pyc = Path(importlib.util.cache_from_source(str(root_mod)))
     temp_cache = tmp_path / "ephemeral-pycache"
 
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
-    monkeypatch.setattr(hermes_main, "_refresh_bootstrap_cache_scripts", lambda branch: None)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
+    monkeypatch.setattr(blackex_main, "_refresh_bootstrap_cache_scripts", lambda branch: None)
     monkeypatch.setattr(sys, "pycache_prefix", str(temp_cache))
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
     monkeypatch.setenv("PYTHONPYCACHEPREFIX", str(temp_cache))
@@ -234,16 +234,16 @@ def test_update_bytecode_sweep_precompiles_runtime_packages_and_skips_tests(monk
 @pytest.mark.platforms("posix")
 def test_update_bytecode_sweep_best_effort_when_precompile_fails(monkeypatch, tmp_path, capsys):
     """A precompile failure never reverts the fingerprint stamp or records a bytecode_sweep follow-up."""
-    from hermes_cli import update_cmd_maint, update_receipt
+    from blackex_cli import update_cmd_maint, update_receipt
 
     repo = _make_repo(tmp_path, sha="d" * 40)
     stale_cache = _make_pycache(repo)
-    (repo / "hermes_cli" / "__init__.py").write_text("", encoding="utf-8")
-    (repo / "hermes_cli" / "broken.py").write_text("def broken(:\n", encoding="utf-8")
+    (repo / "blackex_cli" / "__init__.py").write_text("", encoding="utf-8")
+    (repo / "blackex_cli" / "broken.py").write_text("def broken(:\n", encoding="utf-8")
 
     followups: list[tuple[str, str]] = []
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
-    monkeypatch.setattr(hermes_main, "_refresh_bootstrap_cache_scripts", lambda branch: None)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
+    monkeypatch.setattr(blackex_main, "_refresh_bootstrap_cache_scripts", lambda branch: None)
     monkeypatch.setattr(update_receipt, "record_followup", lambda step, reason, **kw: followups.append((step, reason)))
 
     update_cmd_maint._sweep_bytecode_after_update("main")

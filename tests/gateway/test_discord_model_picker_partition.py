@@ -126,7 +126,7 @@ def test_nous_free_models_render_across_partitioned_selects():
 
 
 def test_a_multiplier_row_carries_its_chip_as_the_option_description():
-    """Usage-window plans: ``model_labels`` (hermes_cli/model_switch_providers.py) becomes the option's
+    """Usage-window plans: ``model_labels`` (blackex_cli/model_switch_providers.py) becomes the option's
     second line (``15×`` / ``Free``); every other row and every other account has no description."""
     view = ModelPickerView(
         providers=[{

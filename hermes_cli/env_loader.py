@@ -1,4 +1,4 @@
-"""Helpers for loading Hermes .env files consistently across entrypoints."""
+"""Helpers for loading Blackex .env files consistently across entrypoints."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ from pathlib import Path
 
 # Kept at module level on purpose: importing this module must fail when the dotenv install is
 # wiped (#57828) so early recovery provably runs before third-party imports (test_early_recovery).
-# The parser internals live in ``hermes_cli.dotenv_parser`` because gateway tests stub ``sys.modules["dotenv"]``.
+# The parser internals live in ``blackex_cli.dotenv_parser`` because gateway tests stub ``sys.modules["dotenv"]``.
 import dotenv  # dotenv-reader: ok — #57828 early-recovery import sentinel
-from hermes_cli.dotenv_parser import (
+from blackex_cli.dotenv_parser import (
     decode_dotenv_bytes,
     dotenv_assigned,
     dotenv_has_quoted_name as _quoted_name,
@@ -26,12 +26,12 @@ from hermes_cli.dotenv_parser import (
     parse_dotenv_file as _parse_dotenv_file,
     resolve_dotenv_assignments as _resolve_dotenv_assignments,
 )
-from hermes_constants import hermes_home_key, is_launch_only_env_key
-from hermes_cli.left_core_migration import profile_env_names
+from blackex_constants import blackex_home_key, is_launch_only_env_key
+from blackex_cli.left_core_migration import profile_env_names
 from pm.environments import remember_inherited_path
 from utils import atomic_replace, mkstemp_beside
-from hermes_cli.config_env_refs import refs_read_from
-from hermes_cli.profile_env import global_env_snapshot, is_global_env, is_process_home, load_env_file
+from blackex_cli.config_env_refs import refs_read_from
+from blackex_cli.profile_env import global_env_snapshot, is_global_env, is_process_home, load_env_file
 
 logger = logging.getLogger(__name__)
 
@@ -39,14 +39,14 @@ logger = logging.getLogger(__name__)
 # arbitrary user env vars are never silently altered.
 _CREDENTIAL_SUFFIXES = ("_API_KEY", "_TOKEN", "_SECRET", "_KEY")
 
-# Once-per-process guards: load_hermes_dotenv() runs repeatedly (user + project env, gateway hot-reload,
+# Once-per-process guards: load_blackex_dotenv() runs repeatedly (user + project env, gateway hot-reload,
 # lazy imports mid-turn, tests) so warnings/logs fire once per key/path/home.
 _WARNED_KEYS: set[str] = set()          # credential names already given the non-ASCII warning
 _WARNED_UTF32_PATHS: set[str] = set()   # .env paths already given the UTF-32 refuse-to-mangle warning
 _SCOPED_SKIP_LOGGED: set[str] = set()   # routed profile homes whose multiplex dotenv skip was logged
 _WARNED_UNREADABLE_PATHS: set[str] = set()  # unreadable profile .env / .op.env paths already given the warning
 
-# env-var name → source label ("bitwarden", …) for externally injected credentials; setup / `hermes
+# env-var name → source label ("bitwarden", …) for externally injected credentials; setup / `blackex
 # model` tell users WHERE a key came from when .env lacks it.
 _SECRET_SOURCES: dict[str, str] = {}
 # Every env-var name an external source SUPPLIED for some home, whether it was applied or lost to a
@@ -84,7 +84,7 @@ _SKIPPED_SOURCE_VALUES_BY_HOME: dict[str, dict[tuple[str, str], str]] = {}
 # — name → (source name, bridge marker digest). Revoking that source hands the value back to the bridge
 # while it is still the bridged value, or a later YAML tightening would read it as the operator's.
 _RELEASED_BRIDGE_CLAIMS_BY_HOME: dict[str, dict[str, tuple[str, str]]] = {}
-# HERMES_HOME paths already pulled external secrets for: load_hermes_dotenv() runs at import time from
+# BLACKEX_HOME paths already pulled external secrets for: load_blackex_dotenv() runs at import time from
 # several hot modules, so without this the Bitwarden status line prints 3-5x per startup and the config
 # re-parse + ASCII sweep re-run each time (Bitwarden's own cache only saves the network call).
 _APPLIED_HOMES: set[str] = set()
@@ -117,7 +117,7 @@ _DOTENV_PUBLISHED: dict[str, tuple[str | None, str, int]] = {}
 _RELOAD_RECEIPTS: dict[str, bytes] = {}
 _DOTENV_PASSES = itertools.count()
 _DOTENV_LOCK = threading.RLock()
-# The environment this process was launched with, copied by the first ``load_hermes_dotenv()`` (every entry
+# The environment this process was launched with, copied by the first ``load_blackex_dotenv()`` (every entry
 # point runs it before anything else writes ``os.environ``). ``docker -e`` / compose ``env_file`` credentials
 # live only here, never in ``.env``, so ``reload_env()`` must not drop them for their absence (#69738).
 # None until that first load: nothing is known to be launch-supplied, and reload keeps its old removal.
@@ -126,20 +126,20 @@ _DOTENV_LOCK = threading.RLock()
 _LAUNCH_ENVIRON: dict[str, str] | None = None
 
 # Per-process credentials a parent mints and injects into the child's environment (the Desktop shell /
-# a link-style launcher spawns `hermes dashboard` with a fresh HERMES_DASHBOARD_SESSION_TOKEN and keeps
+# a link-style launcher spawns `blackex dashboard` with a fresh BLACKEX_DASHBOARD_SESSION_TOKEN and keeps
 # the same token for its own /api probes). They are never .env configuration, so a persisted value in
-# ~/.hermes/.env must not replace an injected one — the parent would then 401 against its own child
+# ~/.blackex/.env must not replace an injected one — the parent would then 401 against its own child
 # (#115955). A value an earlier dotenv pass published is still reloaded normally.
-_SPAWN_CREDENTIAL_KEYS: frozenset[str] = frozenset({"HERMES_DASHBOARD_SESSION_TOKEN"})
+_SPAWN_CREDENTIAL_KEYS: frozenset[str] = frozenset({"BLACKEX_DASHBOARD_SESSION_TOKEN"})
 
-# Behavioral routing keys a parent Hermes process injects into child env that silently redirect a profile
+# Behavioral routing keys a parent Blackex process injects into child env that silently redirect a profile
 # onto the wrong provider path; these — and ONLY these — are scrubbed at startup when absent from the
 # profile's .env. Credentials are excluded: shell exports are a documented way to supply them, and
 # read-time secret-scope checks (agent/secret_scope.py) own cross-profile credential isolation.
 # Providers that left core keep theirs listed on their ``LEFT_CORE`` row (``profile_env``), read statically:
 # this runs before provider discovery, and with the plugin absent nothing else names them.
 _PROFILE_MANAGED_ENV_KEYS: frozenset[str] = frozenset({
-    "HERMES_ACP_AUTH_METHOD", "HERMES_ACP_AUTO_APPROVE",
+    "BLACKEX_ACP_AUTH_METHOD", "BLACKEX_ACP_AUTO_APPROVE",
 }) | profile_env_names()
 
 
@@ -216,7 +216,7 @@ def has_nonblank_dotenv_value(name: str) -> bool:
     On Windows the name matches case-insensitively: a ``telegram_reactions`` line in ``.env`` and
     ``TELEGRAM_REACTIONS`` are one environment variable there, and two distinct ones elsewhere.
     """
-    from hermes_platform.host.facts import os_family
+    from blackex_platform.host.facts import os_family
 
     fold = str.upper if os_family() == "win32" else str
     with _DOTENV_LOCK:
@@ -248,19 +248,19 @@ def adopt_env_provenance(provenance: dict[str, list[str]]) -> None:
     _MANAGED_DOTENV_KEYS.update(provenance.get("managed", ()))
 
 
-def get_secret_source_values(hermes_home: str | os.PathLike) -> dict[str, str]:
-    """Return the external-secret value snapshot for ``hermes_home``."""
-    return dict(_SECRET_SOURCE_VALUES_BY_HOME.get(hermes_home_key(hermes_home), {}))
+def get_secret_source_values(blackex_home: str | os.PathLike) -> dict[str, str]:
+    """Return the external-secret value snapshot for ``blackex_home``."""
+    return dict(_SECRET_SOURCE_VALUES_BY_HOME.get(blackex_home_key(blackex_home), {}))
 
 
-def get_secret_source_record(hermes_home: str | Path) -> tuple[dict[str, str], frozenset[str]]:
+def get_secret_source_record(blackex_home: str | Path) -> tuple[dict[str, str], frozenset[str]]:
     """The home's source values (``get_secret_source_values``) and the names among them a source applied over the
     ``.env`` (``AppliedVar.authoritative``), read as one pair under the record lock. A name holds authority only
     where both records hold the same value, so a values record replaced without its restore record (as tests
     do) lends no stale value authority."""
     with _SECRET_SOURCE_RECORD_LOCK:
-        values = get_secret_source_values(hermes_home)
-        restore = _SECRET_SOURCE_RESTORE_BY_HOME.get(hermes_home_key(hermes_home), {})
+        values = get_secret_source_values(blackex_home)
+        restore = _SECRET_SOURCE_RESTORE_BY_HOME.get(blackex_home_key(blackex_home), {})
     return values, frozenset(n for n, v in restore.items() if values.get(n) == v)
 
 
@@ -269,7 +269,7 @@ def _applied_over_dotenv(report, values: dict[str, str]) -> dict[str, str]:
     return {n: values[n] for n, a in report.provenance.items() if a.authoritative and n in values}
 
 
-def hydrate_profile_secret_sources(hermes_home: str | os.PathLike) -> dict[str, str]:
+def hydrate_profile_secret_sources(blackex_home: str | os.PathLike) -> dict[str, str]:
     """Resolve one profile's configured sources without mutating ``os.environ``: multiplex gateways route
     turns to profiles that never ran the process-global dotenv path, so resolve against a private mapping
     seeded from that ``.env`` and record the per-home snapshot for ``build_profile_secret_scope()``.
@@ -280,8 +280,8 @@ def hydrate_profile_secret_sources(hermes_home: str | os.PathLike) -> dict[str, 
 
     if worker_config_snapshot() is not None:
         return {}
-    home = Path(hermes_home)
-    home_key = hermes_home_key(home)
+    home = Path(blackex_home)
+    home_key = blackex_home_key(home)
     # Loop-side callers (sender authorization, dashboard handlers) land here on every request. A home
     # already loaded must never wait, and a pull holds only ITS home's lock: one profile's slow vault
     # fetch never stalls another profile's scope (#152902).
@@ -299,17 +299,17 @@ def hydrate_profile_secret_sources(hermes_home: str | os.PathLike) -> dict[str, 
         return {} if result is _STALE else result  # type: ignore[return-value]
 
 
-def secret_sources_ready(hermes_home: str | os.PathLike) -> bool:
-    """Whether a hydrate of *hermes_home* would pull no source now: it is loaded, or its current config has
+def secret_sources_ready(blackex_home: str | os.PathLike) -> bool:
+    """Whether a hydrate of *blackex_home* would pull no source now: it is loaded, or its current config has
     no ``secrets:`` section (read through the signature-cached loader, so one added later is seen at once).
     A section whose sources are all inactive still counts as not ready: activation is each source's own
     rule (``SecretSource.is_enabled``), so preparing it is the safe answer. A gateway check that cannot
     await reads this before binding the profile on the loop (#152902)."""
-    from hermes_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli.config_backend import ConfigBackendUnavailable
 
-    home = Path(hermes_home)
+    home = Path(blackex_home)
     with _SECRET_SOURCE_RECORD_LOCK:
-        if hermes_home_key(home) in _APPLIED_HOMES:
+        if blackex_home_key(home) in _APPLIED_HOMES:
             return True
     try:
         cfg = _load_secrets_config(home)
@@ -362,7 +362,7 @@ def _hydrate_profile_secret_sources(home: Path, home_key: str):
 
         local_env = {name: value for name, value in os.environ.items() if is_global_env(name)}
         local_env.update(load_env_file(home / ".env"))
-        # Mirror load_hermes_dotenv()'s .op.env bootstrap (1Password token lives in gitignored .op.env)
+        # Mirror load_blackex_dotenv()'s .op.env bootstrap (1Password token lives in gitignored .op.env)
         # or cold profiles fail 1Password hydration. .env wins.
         # Without seeding it here a cold profile configured for the supported .op.env flow fails 1Password
         # hydration (sweeper review on #74549). .env values win — never override an existing key.
@@ -370,13 +370,13 @@ def _hydrate_profile_secret_sources(home: Path, home_key: str):
         if op_env.exists():
             for _name, _value in load_env_file(op_env).items():
                 local_env.setdefault(_name, _value)
-        local_env["HERMES_HOME"] = str(home)
+        local_env["BLACKEX_HOME"] = str(home)
         env_before = dict(local_env)
         report = apply_all(cfg, home, environ=local_env)
     except Exception:
         return {}
 
-    from hermes_cli.config_backend import get_config_backend
+    from blackex_cli.config_backend import get_config_backend
 
     # The fetch above ran under this home's lock alone; the process-wide maps are written under the
     # shared lock, held only for this in-memory bookkeeping. The backend is resolved before it: its
@@ -430,14 +430,14 @@ def _record_hydrated_sources(home: Path, home_key: str, report, local_env: dict,
     return dict(values)
 
 
-def reset_secret_source_cache(hermes_home: str | os.PathLike | None = None) -> None:
+def reset_secret_source_cache(blackex_home: str | os.PathLike | None = None) -> None:
     """Forget applied homes so the next load re-pulls (tests, long-running processes after config edits).
 
-    ``hermes_home`` limits the reset to ONE home: a multiplex gateway keeps every profile's snapshot in
+    ``blackex_home`` limits the reset to ONE home: a multiplex gateway keeps every profile's snapshot in
     this process, and a per-fire cron re-pull or a plugin-discovery refresh for one home must not wipe
     a sibling's hydrated snapshot — the sibling's next scope build would run empty until it re-hydrated
     (#102041)."""
-    if hermes_home is None:
+    if blackex_home is None:
         _SECRET_SOURCES.clear()
         _SOURCE_SUPPLIED_NAMES.clear()
         with _SECRET_SOURCE_RECORD_LOCK:
@@ -449,7 +449,7 @@ def reset_secret_source_cache(hermes_home: str | os.PathLike | None = None) -> N
         _SKIPPED_SOURCE_VALUES_BY_HOME.clear()
         _RELEASED_BRIDGE_CLAIMS_BY_HOME.clear()
         return
-    home_key = hermes_home_key(hermes_home)
+    home_key = blackex_home_key(blackex_home)
     with _SECRET_SOURCE_RECORD_LOCK:
         _HOME_GENERATIONS[home_key] = _HOME_GENERATIONS.get(home_key, 0) + 1
         _APPLIED_HOMES.discard(home_key)
@@ -523,7 +523,7 @@ def _sanitize_loaded_credentials() -> None:
             "rich-text editor, or web page that substituted lookalike\n"
             "  Unicode glyphs for ASCII letters. If authentication fails "
             "(e.g. \"API key not valid\"), re-copy the key from the\n"
-            "  provider's dashboard and run `hermes setup` (or edit the "
+            "  provider's dashboard and run `blackex setup` (or edit the "
             ".env file in a plain-text editor).",
             file=sys.stderr,
         )
@@ -619,7 +619,7 @@ def launch_supplied(name: str) -> bool:
     dotenv load; credential cleanup by ``_sanitize_loaded_credentials`` included). A value set or replaced
     since — by a dotenv file, a save, or code — is not. Neither is a name a non-managed dotenv file
     defined (``_LOADED_DOTENV_KEYS``): ``.env`` owns it, even when the launch environment already held the
-    same value, as in the ``hermes --tui`` gateway child, which inherits its parent's loaded ``.env``."""
+    same value, as in the ``blackex --tui`` gateway child, which inherits its parent's loaded ``.env``."""
     with _DOTENV_LOCK:
         if name in _LOADED_DOTENV_KEYS:
             return False
@@ -641,7 +641,7 @@ def environ_before_dotenv_all() -> dict[str, str]:
 
 
 def resolve_project_dotenv(project_env: Path, home: Path, *, removed: frozenset[str] = frozenset()) -> dict[str, str]:
-    """What ``load_hermes_dotenv`` would publish from the checkout's *project_env* in a process started
+    """What ``load_blackex_dotenv`` would publish from the checkout's *project_env* in a process started
     for *home* now, read-only, with the names in *removed* gone from *home*'s ``.env``: the process's own
     environment (this process's dotenv output peeled back), then *home*'s ``.env`` with override, then
     *project_env* with override only when *home* has no ``.env`` (else it fills gaps), ``${VAR}`` expanded
@@ -669,7 +669,7 @@ def resolve_project_dotenv(project_env: Path, home: Path, *, removed: frozenset[
 def resolve_home_dotenv(home: Path, *, include_managed: bool = True, process_home: bool | None = None,
                         lookup_env: dict[str, str] | None = None,
                         live_names: Callable[[str], bool] | None = None) -> dict[str, str]:
-    """What ``load_hermes_dotenv`` would publish from *home*'s dotenv layers, read-only: the layers of
+    """What ``load_blackex_dotenv`` would publish from *home*'s dotenv layers, read-only: the layers of
     :func:`resolve_home_dotenv_layers`, the managed one over the home's."""
     own, managed = resolve_home_dotenv_layers(home, include_managed=include_managed, process_home=process_home,
                                               lookup_env=lookup_env, live_names=live_names)
@@ -682,7 +682,7 @@ def resolve_home_dotenv_layers(home: Path, *, include_managed: bool = True, proc
                                source_fill: Mapping[str, str] | None = None,
                                source_overrides: Mapping[str, str] | None = None,
                                ) -> tuple[dict[str, str], dict[str, str]]:
-    """*home*'s ``.env`` and the administrator-managed ``.env`` as ``load_hermes_dotenv`` would publish them,
+    """*home*'s ``.env`` and the administrator-managed ``.env`` as ``load_blackex_dotenv`` would publish them,
     read-only and each on its own: both with override and ``${VAR}`` expanded by the same rules, the managed
     layer seeing the home's. Before managed expansion, *source_fill* fills missing or empty profile values
     and *source_overrides* replaces existing ones. Neither mapping is returned as file content. The project
@@ -694,14 +694,14 @@ def resolve_home_dotenv_layers(home: Path, *, include_managed: bool = True, proc
     ``${VAR}`` falls back to *lookup_env* when given (*process_home* is then not asked). Otherwise, for this
     process's own home (*process_home*, by default ``is_process_home``) it falls back to the process environment
     with this process's dotenv output peeled back; for any other home only to the process-global names
-    (``is_global_env``) and ``HERMES_HOME=home``, never the launch profile's secrets.
+    (``is_global_env``) and ``BLACKEX_HOME=home``, never the launch profile's secrets.
 
     *live_names* applies only with *lookup_env*: it marks the names that read the process's own environment
     instead. A line naming one sees its live value, set or unset, and one a line assigns takes what the live
-    resolution gives it (what a load published), which later lines then see. ``HERMES_HOME`` then reads *home*
+    resolution gives it (what a load published), which later lines then see. ``BLACKEX_HOME`` then reads *home*
     in the lookup and in the live expansion alike, as the load of *home* saw it: an embedding host mirrors the
     active turn's profile into the live env's."""
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
 
     home = Path(home)
     managed_dir = managed_scope.get_managed_dir() if include_managed else None
@@ -717,7 +717,7 @@ def resolve_home_dotenv_layers(home: Path, *, include_managed: bool = True, proc
                 live_env = _dotenv_lookup_env(None)
             lookup_env = {k: v for k, v in lookup_env.items() if not live_names(k)}
             lookup_env.update((k, v) for k, v in live_env.items() if live_names(k))
-            live_env["HERMES_HOME"] = lookup_env["HERMES_HOME"] = str(home)
+            live_env["BLACKEX_HOME"] = lookup_env["BLACKEX_HOME"] = str(home)
     elif (is_process_home(home) if process_home is None else process_home):
         with _DOTENV_LOCK:
             lookup_env = _dotenv_lookup_env(None)
@@ -764,9 +764,9 @@ def _load_dotenv_with_fallback(
     ``${VAR}`` / ``${VAR:-default}`` / precedence rules — except that ``${VAR}`` resolves against the value
     VAR had before this process's earlier passes published it (see ``_DOTENV_PUBLISHED``).
 
-    ``load_pass`` groups the layered files of one ``load_hermes_dotenv`` call: within a pass a later layer
+    ``load_pass`` groups the layered files of one ``load_blackex_dotenv`` call: within a pass a later layer
     (project, managed) still sees the earlier layer's output, as it always did; only OTHER passes' output
-    is peeled. A bare call (``hermes send``'s direct reload) is its own pass."""
+    is peeled. A bare call (``blackex send``'s direct reload) is its own pass."""
     assignments = _parse_dotenv_file(path)
     with _DOTENV_LOCK:
         if load_pass is None:
@@ -807,7 +807,7 @@ _LAUNCH_ONLY_WARNED: set[tuple[str, str, str]] = set()
 def _warn_launch_only_key(source: str, name: str) -> None:
     """Log a skipped launch-only key once per (profile home, source, name): the gateway reloads
     ``.env`` every turn, and a multiplex process serves several homes that each deserve the warning."""
-    marker = (hermes_home_key(), source, name)
+    marker = (blackex_home_key(), source, name)
     if marker not in _LAUNCH_ONLY_WARNED:
         _LAUNCH_ONLY_WARNED.add(marker)
         logger.warning("%s: ignoring launch-only key %s — only the launch environment may set it",
@@ -818,7 +818,7 @@ def bridge_config_scalars(cfg: dict, target) -> None:
     """Copy top-level ``config.yaml`` scalars into ``target`` (env or scope mapping) where unset.
 
     Launch-only keys are refused like a ``.env`` entry: config.yaml is user-writable, so a
-    ``HERMES_MANAGED_DIR:`` line there must not repoint the managed scope (#135200, #144685)."""
+    ``BLACKEX_MANAGED_DIR:`` line there must not repoint the managed scope (#135200, #144685)."""
     for name, value in cfg.items():
         if not isinstance(value, (str, int, float, bool)) or name in target:
             continue
@@ -836,22 +836,22 @@ def _dotenv_assignments(path: Path) -> list:
 
 
 def _home_runs_elsewhere(home: Path) -> bool:
-    """Whether a plugin runs the profile at *home* elsewhere (``hermes_cli.profiles_run_elsewhere``).
+    """Whether a plugin runs the profile at *home* elsewhere (``blackex_cli.profiles_run_elsewhere``).
 
     That backend writes the home, so no dotenv load on this host takes anything from it: no
-    ``.env``, no ``.op.env``, no ``secrets:`` source. The load at the import of every ``hermes``
+    ``.env``, no ``.op.env``, no ``secrets:`` source. The load at the import of every ``blackex``
     start is one of them, and it runs before any command can refuse. The backend itself is denied
     the marker folder and loads its own files as before. A marker folder that cannot be read counts
     as marked for every home, as it does for running a profile. For a home that is not marked this
     is one path resolve and one listing of a folder that is not there.
     """
-    from hermes_cli.profiles_run_elsewhere import run_elsewhere_for_home
+    from blackex_cli.profiles_run_elsewhere import run_elsewhere_for_home
 
     return run_elsewhere_for_home(home) is not None
 
 
 def load_launch_home_dotenv(home: Path, project_env: Path) -> bool:
-    """:func:`load_hermes_dotenv` for a process's launch home; returns whether a plugin runs that
+    """:func:`load_blackex_dotenv` for a process's launch home; returns whether a plugin runs that
     home's profile elsewhere, asked once for the load and for the caller.
 
     The backend that writes a marked home's ``.env`` writes its ``config.yaml`` too. A caller that
@@ -860,21 +860,21 @@ def load_launch_home_dotenv(home: Path, project_env: Path) -> bool:
     that backend would choose ``LD_PRELOAD`` or a proxy for this process and the programs it starts.
     """
     elsewhere = _home_runs_elsewhere(home)
-    load_hermes_dotenv(hermes_home=home, project_env=project_env, home_elsewhere=elsewhere)
+    load_blackex_dotenv(blackex_home=home, project_env=project_env, home_elsewhere=elsewhere)
     return elsewhere
 
 
 def _bootstrap_env(home: Path | None = None, project_env: Path | None = None, *,
                    home_elsewhere: bool | None = None) -> dict:
-    """The process env as ``load_hermes_dotenv`` leaves it for the names its dotenv layers define:
+    """The process env as ``load_blackex_dotenv`` leaves it for the names its dotenv layers define:
     the home's ``.env`` (override), ``.op.env`` (fills gaps, only without a process
     ``OP_SERVICE_ACCOUNT_TOKEN``), the caller's *project_env* (fills gaps when the home has a
     ``.env``, else overrides) and the managed ``.env`` (override, last); ``${VAR}`` resolved, the
     loader's parser. A home whose profile a plugin runs elsewhere has no layer of its own here
     (*home_elsewhere* is a caller's answer to that; None asks).
     Read-only: nothing is published and no file is rewritten (sanitizing imports
-    hermes_cli.config, whose import-time config read must not run before the backend is decided)."""
-    home = Path(home) if home is not None else _process_hermes_home()
+    blackex_cli.config, whose import-time config read must not run before the backend is decided)."""
+    home = Path(home) if home is not None else _process_blackex_home()
     env = dict(os.environ)
     user_env = home / ".env"
     elsewhere = _home_runs_elsewhere(home) if home_elsewhere is None else home_elsewhere
@@ -884,7 +884,7 @@ def _bootstrap_env(home: Path | None = None, project_env: Path | None = None, *,
     if project_env is not None:
         layers.append((Path(project_env), elsewhere or not user_env.exists()))
     try:
-        from hermes_cli import managed_scope
+        from blackex_cli import managed_scope
 
         managed_dir = managed_scope.get_managed_dir()
     except Exception:  # health: allow BLE001 -- managed scope never blocks startup, as in _apply_managed_env
@@ -904,10 +904,10 @@ def _bootstrap_env(home: Path | None = None, project_env: Path | None = None, *,
 
 
 def selected_config_backend_name(home: Path | None = None) -> str:
-    """The config backend ``load_hermes_dotenv`` selects for *home*, decided without loading or
-    booting anything. For a caller that must decide before Hermes starts (Docker stage2 skips the
+    """The config backend ``load_blackex_dotenv`` selects for *home*, decided without loading or
+    booting anything. For a caller that must decide before Blackex starts (Docker stage2 skips the
     config-file migration in remote mode, D12)."""
-    from hermes_cli.config_backend import BACKEND_ENV
+    from blackex_cli.config_backend import BACKEND_ENV
 
     return (_bootstrap_env(home).get(BACKEND_ENV) or "").strip().lower() or "file"
 
@@ -915,16 +915,16 @@ def selected_config_backend_name(home: Path | None = None) -> str:
 def apply_config_bootstrap_env(backend_names, home: Path | None = None, project_env: Path | None = None, *,
                                home_elsewhere: bool | None = None) -> None:
     """Publish ``backend_names(kind)`` (the selected backend's deployment and credential, D26/D32) from the
-    launch home's ``.env`` and the managed ``.env``, with the values ``load_hermes_dotenv`` gives
+    launch home's ``.env`` and the managed ``.env``, with the values ``load_blackex_dotenv`` gives
     them. Called before the first config read of a process, which can come before
-    ``load_hermes_dotenv`` (``hermes_cli.config`` reads config at import time): the backend is
+    ``load_blackex_dotenv`` (``blackex_cli.config`` reads config at import time): the backend is
     selected and authenticated from the same deployment either way. A file deployment gets only its
     selector (the file backend needs nothing else before boot); values the process env holds and
-    no file defines are left alone; ``load_hermes_dotenv`` later publishes the same values."""
+    no file defines are left alone; ``load_blackex_dotenv`` later publishes the same values."""
     from agent.safe_worker_policy import worker_config_snapshot
-    from hermes_cli.config_backend import BACKEND_ENV
+    from blackex_cli.config_backend import BACKEND_ENV
 
-    # A frozen-policy worker reads no profile dotenv (``load_hermes_dotenv`` returns early there):
+    # A frozen-policy worker reads no profile dotenv (``load_blackex_dotenv`` returns early there):
     # its bootstrap supplied the process env explicitly, so nothing is published from the files.
     if worker_config_snapshot() is not None:
         return
@@ -939,7 +939,7 @@ def apply_config_bootstrap_env(backend_names, home: Path | None = None, project_
 
 def _dotenv_rewrite(raw: bytes) -> str | None:
     """The gateway's UTF-8 replacement text, or None to parse the original bytes instead."""
-    from hermes_cli.config import _sanitize_env_lines
+    from blackex_cli.config import _sanitize_env_lines
 
     # UTF-32 LE shares its prefix with UTF-16 LE. Never rewrite a UTF-32 file.
     if raw.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
@@ -1057,7 +1057,7 @@ def _load_user_dotenv(path: Path, *, load_pass: int, override: bool = True) -> b
     try:
         _load_dotenv_with_fallback(path, override=override, load_pass=load_pass)
     except PermissionError:
-        from hermes_cli import managed_scope
+        from blackex_cli import managed_scope
 
         if managed_scope.pinned_terminal_backend() is None:
             raise
@@ -1068,18 +1068,18 @@ def _load_user_dotenv(path: Path, *, load_pass: int, override: bool = True) -> b
     return True
 
 
-def load_hermes_dotenv(
+def load_blackex_dotenv(
     *,
-    hermes_home: str | os.PathLike | None = None,
+    blackex_home: str | os.PathLike | None = None,
     project_env: str | os.PathLike | None = None,
     load_external_secrets: bool = True,
     home_elsewhere: bool | None = None,
 ) -> list[Path]:
-    """Load Hermes env files: ``~/.hermes/.env`` overrides stale shell exports; project ``.env`` is a dev
+    """Load Blackex env files: ``~/.blackex/.env`` overrides stale shell exports; project ``.env`` is a dev
     fallback that only fills gaps when the user env exists (and overrides shell vars when it does not).
     *home_elsewhere* is a caller's answer to :func:`_home_runs_elsewhere` for the home; None asks."""
     from agent.safe_worker_policy import worker_config_snapshot
-    from hermes_cli.terminal_notify import claim_osc7577_token
+    from blackex_cli.terminal_notify import claim_osc7577_token
 
     # Every entry point loads its env here first: the pane's OSC 7577 token leaves os.environ before a
     # secret source (or anything after it) can start a child that inherits it.
@@ -1091,8 +1091,8 @@ def load_hermes_dotenv(
     _capture_launch_environ()
     # Process home on purpose (never the per-turn override): a startup .env load must not follow a routed
     # profile — see the multiplex guard below.
-    from hermes_constants import get_process_hermes_home
-    home_path = Path(hermes_home) if hermes_home else get_process_hermes_home()
+    from blackex_constants import get_process_blackex_home
+    home_path = Path(blackex_home) if blackex_home else get_process_blackex_home()
 
     # Multiplex gateway: while a routed profile-home override is active, copying that profile's .env
     # into os.environ would expose its credentials to sibling turns and every spawned child. The launch
@@ -1105,18 +1105,18 @@ def load_hermes_dotenv(
     # (``is_multiplex_active()`` is also true, context-locally, for a routed cron fire in the desktop
     # backend — see ``cron.scheduler_provider.routed_profile_fire``.)
     from agent.secret_scope import is_multiplex_active
-    from hermes_constants import get_hermes_home, get_hermes_home_override
+    from blackex_constants import get_blackex_home, get_blackex_home_override
 
-    launch_home = _process_hermes_home().resolve()
-    if (is_multiplex_active() and get_hermes_home_override() is not None
-            and (home_path.resolve() != launch_home or get_hermes_home().resolve() != launch_home)):
-        home_key = hermes_home_key(home_path)
+    launch_home = _process_blackex_home().resolve()
+    if (is_multiplex_active() and get_blackex_home_override() is not None
+            and (home_path.resolve() != launch_home or get_blackex_home().resolve() != launch_home)):
+        home_key = blackex_home_key(home_path)
         if home_key not in _SCOPED_SKIP_LOGGED:
             _SCOPED_SKIP_LOGGED.add(home_key)
             logger.debug("multiplex: skipping process-global dotenv load for routed "
                          "profile home %s (credentials resolve via the profile scope)", home_path)
         if load_external_secrets:
-            from hermes_cli import _early_recovery
+            from blackex_cli import _early_recovery
 
             if not _early_recovery._should_skip_external_secret_sources():
                 hydrate_profile_secret_sources(home_path)
@@ -1127,10 +1127,10 @@ def load_hermes_dotenv(
     project_env_path = Path(project_env) if project_env else None
     load_pass = next(_DOTENV_PASSES)  # one pass: later layers below see the earlier layers' output
 
-    # Before anything below imports hermes_cli.config (the .env sanitizer does), whose import-time
+    # Before anything below imports blackex_cli.config (the .env sanitizer does), whose import-time
     # config read selects and boots the backend: publish the deployment and plane credential from
     # THIS load's layers, the project .env included, with the precedence the loads below give them.
-    from hermes_cli.config_backend import bootstrap_deployment
+    from blackex_cli.config_backend import bootstrap_deployment
 
     # While a plugin runs this profile elsewhere, that backend writes the home: nothing in it is
     # loaded here. Its .env and .op.env count as absent and no secrets: source is resolved. The
@@ -1165,7 +1165,7 @@ def load_hermes_dotenv(
     # once-per-home no-op — so the clobber stuck for the life of the process (#74265). Re-assert only what the
     # source is authoritative for; managed scope, applied last with override=True, still wins on purpose.
     if _SECRET_SOURCE_RESTORE_BY_HOME:
-        for name, value in _SECRET_SOURCE_RESTORE_BY_HOME.get(hermes_home_key(home_path), {}).items():
+        for name, value in _SECRET_SOURCE_RESTORE_BY_HOME.get(blackex_home_key(home_path), {}).items():
             if os.environ.get(name) != value:
                 os.environ[name] = value
 
@@ -1173,7 +1173,7 @@ def load_hermes_dotenv(
     # (``_apply_external_secret_sources`` reads ``secrets:``) — so an unavailable backend stops the
     # process before any reader could fall back to defaults (config-config design §4.4, D11/D32). A
     # remote backend fetches this home's config here, failing closed; the file backend does nothing.
-    from hermes_cli.config_backend import get_config_backend
+    from blackex_cli.config_backend import get_config_backend
 
     # The administrator-managed .env is part of the deployment the backend boots from (it may be
     # where the selector, plane URL or instance id live). The override=True loads above may have
@@ -1187,12 +1187,12 @@ def load_hermes_dotenv(
     # import optional secret-manager libs (Bitwarden → cryptography → _rust.pyd) into the process replacing
     # that env on Windows, and a fresh retry after a deferred dependency install would otherwise make the
     # self-lock preflight exit 2 again.
-    from hermes_cli import _early_recovery
+    from blackex_cli import _early_recovery
 
     # External secret sources are skipped in two updater situations: 1. ``load_external_secrets=False`` —
     # the caller is an ``update`` invocation that must not import optional secret-manager libraries
     # (Bitwarden → cryptography → ``_rust.pyd``) into the process that replaces that same environment on
-    # Windows (#73381, #86735). 2. A fresh ``hermes update`` retry just completed a deferred dependency
+    # Windows (#73381, #86735). 2. A fresh ``blackex update`` retry just completed a deferred dependency
     # install before importing this module. Do not remap native secret-source dependencies in that same
     # updater process or the self-lock preflight will recreate the marker and exit 2 again. Dotenv and
     # managed env still load in both cases; only external source resolution is unnecessary for the updater.
@@ -1201,13 +1201,13 @@ def load_hermes_dotenv(
     _apply_managed_env(load_pass=load_pass)
 
     # config.yaml owns terminal.*, but the override=True loads above let a stale TERMINAL_ENV=docker in
-    # ~/.hermes/.env win on every reload and flip the backend mid-session in long-lived processes.
+    # ~/.blackex/.env win on every reload and flip the backend mid-session in long-lived processes.
     # Re-apply the explicit terminal keys LAST, after the managed overlay, so the merged config lands.
     # config.yaml is the documented source of truth for terminal.* settings, but the dotenv loads above run
-    # with override=True — so a stale TERMINAL_ENV=docker left in ~/.hermes/.env (e.g. written by an older
-    # `hermes setup` before the user switched terminal.backend in config.yaml) silently wins again on every
+    # with override=True — so a stale TERMINAL_ENV=docker left in ~/.blackex/.env (e.g. written by an older
+    # `blackex setup` before the user switched terminal.backend in config.yaml) silently wins again on every
     # reload. Startup launchers bridge config→env once, but long-lived processes (gateway per-turn reload,
-    # cron standalone runs) call load_hermes_dotenv() repeatedly and used to flip the effective backend back
+    # cron standalone runs) call load_blackex_dotenv() repeatedly and used to flip the effective backend back
     # to the stale .env value mid-session (#29186, #67323).
     _reapply_terminal_config_bridge(home_path)
 
@@ -1225,9 +1225,9 @@ def _reapply_terminal_config_bridge(home_path: Path, env: dict[str, str] | None 
     runner = getattr(sys.modules.get("gateway.run"), "_gateway_runner_ref", lambda: None)()
     cwd = None if env is None or runner is not None else env.get("TERMINAL_CWD")
     try:
-        if Path(home_path).resolve() != _process_hermes_home().resolve():
+        if Path(home_path).resolve() != _process_blackex_home().resolve():
             return
-        from hermes_cli.config import apply_terminal_config_to_env
+        from blackex_cli.config import apply_terminal_config_to_env
 
         with refs_read_from(os.environ if env is None else env):
             apply_terminal_config_to_env(env=env)
@@ -1241,7 +1241,7 @@ def _apply_managed_env(*, load_pass: int | None = None) -> None:
     """Apply the managed-scope .env last, with override, so it beats user/shell. Does NOT stop the agent
     from later mutating os.environ (v1 relies on filesystem permissions). Fail-open: never blocks startup."""
     try:
-        from hermes_cli import managed_scope
+        from blackex_cli import managed_scope
 
         managed_dir = managed_scope.get_managed_dir()
     except Exception:
@@ -1263,7 +1263,7 @@ def _revoke_secret_source_writes(home_path: Path, *, keep) -> None:
     replaced since (the profile's ``.env``, the administrator-managed ``.env``, a shell export, a later
     source) is theirs and stays. A revoked name gets back the value it held before the source's first
     write, or is removed when it had none."""
-    home_key = hermes_home_key(home_path)
+    home_key = blackex_home_key(home_path)
     writes = _SECRET_SOURCE_WRITES_BY_HOME.get(home_key)
     claims = _RELEASED_BRIDGE_CLAIMS_BY_HOME.get(home_key)
     # The frozen launch env's copies of this home's writes, revoked by their own record: the
@@ -1327,7 +1327,7 @@ def _refuse_protected_env_from_sources(report, backend=None, environ_before=None
     Exits (the backend is unusable), even when the pre-existing value won.
 
     *backend* is the backend selected BEFORE the sources ran: judging by the backend selected after
-    them would let a source that writes ``HERMES_CONFIG_BACKEND=file`` switch remote mode off and
+    them would let a source that writes ``BLACKEX_CONFIG_BACKEND=file`` switch remote mode off and
     disarm this very check. The selector itself is never a source's to change, under any backend:
     a source's write to it is reverted in *env* (the mapping the sources wrote into; default
     ``os.environ``) to its *environ_before* value before anything else.
@@ -1337,7 +1337,7 @@ def _refuse_protected_env_from_sources(report, backend=None, environ_before=None
     concurrent request — the poller reads the plane URL and credential live from ``os.environ``."""
     if env is None:
         env = os.environ
-    from hermes_cli.config_backend import BACKEND_ENV, ConfigBackendUnavailable, get_config_backend
+    from blackex_cli.config_backend import BACKEND_ENV, ConfigBackendUnavailable, get_config_backend
 
     if backend is None:
         backend = get_config_backend()
@@ -1366,8 +1366,8 @@ def _refuse_protected_env_from_sources(report, backend=None, environ_before=None
         print(f"  Secret sources: ignored {BACKEND_ENV} from a secrets: source (the config backend is "
               "chosen by .env or the process environment only).", file=sys.stderr)
         return
-    outcome = (f"Hermes does not serve profile home {routed_home} with it." if routed_home is not None
-               else "Hermes does not start with it.")
+    outcome = (f"Blackex does not serve profile home {routed_home} with it." if routed_home is not None
+               else "Blackex does not start with it.")
     raise ConfigBackendUnavailable(
         f"A secrets: source supplies {', '.join(clash)}, which the {backend.name!r} config "
         "backend uses to reach its config plane. That credential must come from auth.json or .env, never "
@@ -1386,10 +1386,10 @@ def _publish_staged_env(staged: dict, environ_before: dict) -> None:
 
 def _apply_external_secret_sources(home_path: Path) -> None:
     """Pull secrets from every enabled external source into env — AFTER dotenv (sources need .env bootstrap
-    tokens), BEFORE Hermes reads credentials; failures never block startup. Precedence/conflicts/provenance
+    tokens), BEFORE Blackex reads credentials; failures never block startup. Precedence/conflicts/provenance
     live in ``registry.apply_all``; this wrapper owns the once-per-home guard, the post-apply ASCII sweep,
     the ``_SECRET_SOURCES`` map and status lines."""
-    home_key = hermes_home_key(home_path)
+    home_key = blackex_home_key(home_path)
     if home_key in _APPLIED_HOMES:
         return
 
@@ -1436,7 +1436,7 @@ def _apply_external_secret_sources(home_path: Path) -> None:
     policy = _launch_policy()
     launch_env_captured = policy is not None and policy._launch_env_captured()
     # Latched before the sources run: a source must not be able to re-select the backend (D32).
-    from hermes_cli.config_backend import get_config_backend
+    from blackex_cli.config_backend import get_config_backend
 
     backend_before = get_config_backend()
 
@@ -1622,19 +1622,19 @@ def _remediation_hint(source_name: str, error_kind, secrets_cfg: dict, *, scope:
 
 def _load_secrets_config(home_path: Path) -> dict:
     """Read just the ``secrets:`` section of config.yaml, isolated so a malformed config can't break dotenv."""
-    from hermes_cli.config_backend import config_exists, read_config_doc_readonly
+    from blackex_cli.config_backend import config_exists, read_config_doc_readonly
 
     config_path = home_path / "config.yaml"
     if not config_exists(config_path):
         return {}
     # Prefer the shared raw-config cache: this is the first config.yaml read of a normal startup, so
-    # populating it lets main.py's early bridge and hermes_logging reuse one parse instead of 3-4.
+    # populating it lets main.py's early bridge and blackex_logging reuse one parse instead of 3-4.
     # read_raw_config() reads get_config_path(), which follows a routed task's home override, so it
     # is only this home's config when that path is ours; a routed task asking for the launch home
     # would otherwise get its own profile's secrets: section.
-    if home_path == _process_hermes_home():
+    if home_path == _process_blackex_home():
         try:
-            from hermes_cli.config import get_config_path, read_raw_config
+            from blackex_cli.config import get_config_path, read_raw_config
 
             if get_config_path() == config_path:
                 data = read_raw_config() or {}
@@ -1649,11 +1649,11 @@ def _load_secrets_config(home_path: Path) -> dict:
     return data.get("secrets") or {}
 
 
-def _process_hermes_home() -> Path:
-    """The HERMES_HOME the running process was launched under.
+def _process_blackex_home() -> Path:
+    """The BLACKEX_HOME the running process was launched under.
 
     Must be the *true* process home, ignoring any context-local
-    ``set_hermes_home_override`` a per-request task has installed. Both
+    ``set_blackex_home_override`` a per-request task has installed. Both
     callers depend on that:
 
     * ``_reapply_terminal_config_bridge`` guards "only re-bridge config into
@@ -1669,15 +1669,15 @@ def _process_hermes_home() -> Path:
       (mtime,size)-keyed config cache is safe to reuse; under an override it
       must fall through to an isolated parse of the scoped profile.
 
-    ``hermes_constants.get_routing_process_hermes_home()`` is the override-immune
+    ``blackex_constants.get_routing_process_blackex_home()`` is the override-immune
     resolver built for exactly this; delegate to it. It is also immune to a host
-    that mirrors the served profile into the live ``HERMES_HOME`` env var
-    (``pin_process_hermes_home``): without that, the mirrored profile satisfied
+    that mirrors the served profile into the live ``BLACKEX_HOME`` env var
+    (``pin_process_blackex_home``): without that, the mirrored profile satisfied
     the guard above and bridged ITS ``terminal.*`` into the shared env.
     """
     try:
-        from hermes_constants import get_routing_process_hermes_home
+        from blackex_constants import get_routing_process_blackex_home
 
-        return get_routing_process_hermes_home()
+        return get_routing_process_blackex_home()
     except Exception:
-        return Path.home() / ".hermes"
+        return Path.home() / ".blackex"

@@ -10,7 +10,7 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from hermes_cli import mcp_startup
+from blackex_cli import mcp_startup
 
 
 def _mod(name: str, **attrs) -> ModuleType:
@@ -44,9 +44,9 @@ def test_acp_background_discovery_does_not_block_startup(monkeypatch):
 
     monkeypatch.setitem(
         sys.modules,
-        "hermes_cli.config",
+        "blackex_cli.config",
         _mod(
-            "hermes_cli.config",
+            "blackex_cli.config",
             read_raw_config=lambda: {"mcp_servers": {"slow": {"url": "https://mcp.example.test"}}},
         ),
     )

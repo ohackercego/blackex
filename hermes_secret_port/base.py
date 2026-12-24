@@ -35,7 +35,7 @@ def write_failure(operation: str, key: str) -> SecretWriteFailed:
 
 
 class SecretStore(ABC):
-    """Read the scope from ``hermes_scope.current_scope()`` on every call.
+    """Read the scope from ``blackex_scope.current_scope()`` on every call.
 
     Refuse an unsupported pin before reading, and require ``can_administer``
     before any write. A refusal must not reveal whether the key exists.

@@ -1,7 +1,7 @@
 """Contract tests for the local-models dashboard routes (Rollout 4).
 
 Real FastAPI TestClient against the real router; the runtime pieces
-underneath are exercised against temp HERMES_HOME (autouse fixture). Network
+underneath are exercised against temp BLACKEX_HOME (autouse fixture). Network
 downloads are stubbed at the urllib boundary — never live."""
 
 from __future__ import annotations
@@ -23,9 +23,9 @@ from tests.pm._range_server import dl_server, url as _srv_url
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
-    from hermes_cli import web_server
-    from hermes_cli.local_runtime import catalog
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
+    from blackex_cli import web_server
+    from blackex_cli.local_runtime import catalog
 
     # The first catalog request after start is due a GitHub fetch; tests serve the packaged copy.
     monkeypatch.setattr(catalog, "refresh_catalog_soon", lambda: None)
@@ -36,8 +36,8 @@ def client(tmp_path, monkeypatch):
 
 
 def test_local_models_routes_require_auth(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
-    from hermes_cli import web_server
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
+    from blackex_cli import web_server
 
     unauth = TestClient(web_server.app)
     assert unauth.get("/api/local-models/status").status_code == 401
@@ -66,7 +66,7 @@ def test_status_shape_and_defaults(client):
 @pytest.fixture
 def recovery_profile(client, tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     work = home / "profiles" / "work"
     work.mkdir(parents=True)
     for folder, backend in ((home, "cpu"), (work, "cuda")):
@@ -76,7 +76,7 @@ def recovery_profile(client, tmp_path, monkeypatch):
 
 
 def test_recovery_status_matches_the_selected_engine(client, recovery_profile, monkeypatch):
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     cpu = lm.binaries.Engine("cpu", "b12969", Path("unused"))
     monkeypatch.setattr(lm.binaries, "installed_engine", lambda backend: cpu if backend == "cpu" else None)
@@ -92,8 +92,8 @@ def test_recovery_status_matches_the_selected_engine(client, recovery_profile, m
 
 
 def test_named_catalog_and_setup_use_the_same_engine_budget(client, recovery_profile, monkeypatch):
-    from hermes_cli.local_runtime.estimator import HardwareBudget
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.local_runtime.estimator import HardwareBudget
+    from blackex_cli.web_routers import local_models as lm
 
     def budget(**kwargs):
         size = (64 if lm._runtime_section()["backend"] == "cuda" else 1) << 30
@@ -123,7 +123,7 @@ def test_named_catalog_and_setup_use_the_same_engine_budget(client, recovery_pro
 
 def test_status_renders_degraded_when_config_cannot_be_read(client, monkeypatch):
     """The status pane is garnish: an unreadable/uninitialized config renders defaults, never a 500."""
-    from hermes_cli import config as config_mod
+    from blackex_cli import config as config_mod
 
     def _boom():
         raise FileNotFoundError("profile home is gone")
@@ -136,7 +136,7 @@ def test_status_renders_degraded_when_config_cannot_be_read(client, monkeypatch)
 def test_status_sizes_a_split_model_by_all_its_parts(client):
     """A split's first file can be a metadata stub of a few MB. The row reports the model the user
     has on disk, so a side-loaded split outside the catalog is every part, not part 1."""
-    from hermes_cli.local_runtime.bootstrap import models_dir
+    from blackex_cli.local_runtime.bootstrap import models_dir
 
     _write_fake_gguf(models_dir() / "Side-Split-00001-of-00002.gguf", size=1024)
     _write_fake_gguf(models_dir() / "Side-Split-00002-of-00002.gguf", size=8192)
@@ -149,12 +149,12 @@ def test_status_tracks_preset_spill_and_restored_window(client, tmp_path, monkey
     from dataclasses import replace
     from types import SimpleNamespace
 
-    from hermes_cli.local_runtime import bootstrap, presets
-    from hermes_cli.local_runtime.binaries import runtimes_root
-    from hermes_cli.local_runtime.context_policy import FLOOR, RUNTIME_OVERHEAD_BYTES, ub_logits_bytes
-    from hermes_cli.local_runtime.estimator import HardwareBudget, LayerKind, ModelProfile, ctx_bytes
-    from hermes_cli.local_runtime.growth import save_window_override
-    from hermes_cli.web_routers import local_models
+    from blackex_cli.local_runtime import bootstrap, presets
+    from blackex_cli.local_runtime.binaries import runtimes_root
+    from blackex_cli.local_runtime.context_policy import FLOOR, RUNTIME_OVERHEAD_BYTES, ub_logits_bytes
+    from blackex_cli.local_runtime.estimator import HardwareBudget, LayerKind, ModelProfile, ctx_bytes
+    from blackex_cli.local_runtime.growth import save_window_override
+    from blackex_cli.web_routers import local_models
 
     # Dense spill has no override-tensor flag: status must use the recorded decision.
     profile = ModelProfile("status-mtp", 16 << 30, 0, 262144,
@@ -214,8 +214,8 @@ def test_hardware_plain_facts(client):
 
 def test_hardware_on_the_cpu_engine_reads_like_a_machine_without_a_gpu(client, monkeypatch):
     """The CPU engine's budget is system RAM, so the card's memory reading must not be set against it."""
-    from hermes_cli.local_runtime import hardware
-    from hermes_cli.local_runtime.estimator import HardwareBudget
+    from blackex_cli.local_runtime import hardware
+    from blackex_cli.local_runtime.estimator import HardwareBudget
 
     gib = 1 << 30
     budget = HardwareBudget(usable_vram_bytes=51 * gib, total_device_bytes=64 * gib, ram_available_bytes=0,
@@ -255,9 +255,9 @@ def test_catalog_prices_every_entry_for_this_machine(client):
     ("vulkan", "qwen3.6-35b-a3b"), ("cpu", "qwen3.6-35b-a3b"),
 ])
 def test_calibrated_catalog_and_quickstart_respect_backend(client, monkeypatch, backend, expected):
-    from hermes_cli.local_runtime import binaries, bootstrap, catalog, hardware
-    from hermes_cli.local_runtime.estimator import HardwareBudget
-    from hermes_cli.web_routers import local_models
+    from blackex_cli.local_runtime import binaries, bootstrap, catalog, hardware
+    from blackex_cli.local_runtime.estimator import HardwareBudget
+    from blackex_cli.web_routers import local_models
 
     budget = HardwareBudget(int(48 * (1 << 30) * .8), 48 << 30, 0, uma=True,
                             gpu_name="NVIDIA RTX Spark N1X (5120-core Blackwell RTX GPU)", platform="win32")
@@ -287,9 +287,9 @@ def test_quickstart_falls_back_past_entries_that_are_never_recommended(monkeypat
     Nemotron 3.5 Bolt is an option only, so the fallback refuses rather than download it."""
     from fastapi import HTTPException
 
-    from hermes_cli.local_runtime import catalog
-    from hermes_cli.local_runtime.estimator import HardwareBudget
-    from hermes_cli.web_routers import local_models
+    from blackex_cli.local_runtime import catalog
+    from blackex_cli.local_runtime.estimator import HardwareBudget
+    from blackex_cli.web_routers import local_models
 
     budget = HardwareBudget(44 << 30, 48 << 30, 64 << 30, uma=False)
     bolt = catalog.catalog_by_id()["nemotron-3.5-bolt-74b-a9b"]
@@ -311,14 +311,14 @@ def test_quickstart_falls_back_past_entries_that_are_never_recommended(monkeypat
 def test_catalog_never_hides_unaffordable_models(client, monkeypatch):
     """Unaffordable entries stay visible with a plain reason — hiding them
     is how users conclude the feature is broken."""
-    from hermes_cli.local_runtime.estimator import HardwareBudget
+    from blackex_cli.local_runtime.estimator import HardwareBudget
 
     tiny = HardwareBudget(usable_vram_bytes=1 << 30, total_device_bytes=1 << 30,
                           ram_available_bytes=1 << 30)
-    monkeypatch.setattr("hermes_cli.local_runtime.hardware.probe_budget",
+    monkeypatch.setattr("blackex_cli.local_runtime.hardware.probe_budget",
                         lambda **kw: tiny)
     data = client.get("/api/local-models/catalog").json()
-    from hermes_cli.local_runtime.catalog import CATALOG
+    from blackex_cli.local_runtime.catalog import CATALOG
 
     assert len(data["models"]) == len(CATALOG)
     refused = [m for m in data["models"] if not m["fits"]]
@@ -380,7 +380,7 @@ class _FakeRangeOpener:
 
 @pytest.mark.parametrize("pause", [False, True])
 def test_catalog_download_restarts_the_selected_engine(client, recovery_profile, monkeypatch, pause):
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     _pin_budget(monkeypatch)
     events = []
@@ -416,7 +416,7 @@ def test_catalog_download_restarts_the_selected_engine(client, recovery_profile,
 def test_catalog_download_preserves_running_server_when_engine_is_missing(
     client, recovery_profile, monkeypatch, query, installed
 ):
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     _pin_budget(monkeypatch)
     engine = lm.binaries.Engine(installed, "b12969", Path("unused"))
@@ -442,7 +442,7 @@ def test_catalog_download_preserves_running_server_when_engine_is_missing(
 def test_browsed_download_and_sideload_preserve_running_server_for_missing_profile_engine(
     client, recovery_profile, tmp_path, monkeypatch, pause
 ):
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     cpu = lm.binaries.Engine("cpu", "b12969", Path("unused"))
     monkeypatch.setattr(lm.binaries, "installed_engine", lambda backend="auto": cpu if backend == "cpu" else None)
@@ -499,7 +499,7 @@ def _seed_state_server(lm, monkeypatch, events: list[str], *preset_models: str) 
 
     monkeypatch.setattr(lm.bootstrap, "_SUPERVISOR", None)
     monkeypatch.setattr(lm, "_state_endpoint", lambda: state["endpoint"])
-    monkeypatch.setattr("hermes_cli.local_runtime.endpoint._state_endpoint", lambda: state["endpoint"])
+    monkeypatch.setattr("blackex_cli.local_runtime.endpoint._state_endpoint", lambda: state["endpoint"])
     monkeypatch.setattr(lm.bootstrap, "_stop_state_server", stop_state)
     monkeypatch.setattr(lm.bootstrap, "refresh_local_runtime", lambda: events.append("refresh"))
     return state
@@ -517,7 +517,7 @@ def _seed_state_server(lm, monkeypatch, events: list[str], *preset_models: str) 
 def test_activate_unknown_model_does_not_stop_server_when_profile_engine_is_missing(
     client, recovery_profile, monkeypatch, via_state, stale, profile, installed
 ):
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     target_dir = recovery_profile if profile == "work" else recovery_profile.parent.parent
     backend = "cuda" if profile == "work" else "cpu"
@@ -531,7 +531,7 @@ def test_activate_unknown_model_does_not_stop_server_when_profile_engine_is_miss
     monkeypatch.setattr(lm.binaries, "installed_engine", lambda b="auto": engine if engine and b == installed else None)
     assigned = []
     monkeypatch.setattr(
-        "hermes_cli.web_server_config._apply_model_assignment_sync",
+        "blackex_cli.web_server_config._apply_model_assignment_sync",
         lambda *args: assigned.append(args[2]) or {"ok": True},
     )
     events: list[str] = []
@@ -576,7 +576,7 @@ def test_activate_unknown_model_does_not_stop_server_when_profile_engine_is_miss
 def test_start_server_preserves_stale_state_server_when_engine_is_missing(
     client, recovery_profile, monkeypatch, profile, installed
 ):
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     target_dir = recovery_profile if profile == "work" else recovery_profile.parent.parent
     backend = "cuda" if profile == "work" else "cpu"
@@ -603,7 +603,7 @@ def test_start_server_preserves_stale_state_server_when_engine_is_missing(
 def test_start_server_replaces_stale_state_server_when_engine_is_installed(
     client, recovery_profile, monkeypatch
 ):
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     for name in ("known-model", "unknown-model"):
         _write_fake_gguf(lm.bootstrap.models_dir() / f"{name}.gguf")
@@ -626,7 +626,7 @@ def test_start_server_replaces_stale_state_server_when_engine_is_installed(
         def stop(self):
             pass
 
-    monkeypatch.setattr("hermes_cli.local_runtime.supervisor.LlamaServerSupervisor", _AbortStart)
+    monkeypatch.setattr("blackex_cli.local_runtime.supervisor.LlamaServerSupervisor", _AbortStart)
     response = client.post("/api/local-models/server?profile=work", json={"action": "start"})
     assert response.status_code == 502
     assert events == ["stop_state", "boot"]
@@ -636,7 +636,7 @@ def test_stop_during_catalog_refresh_leaves_the_shared_server_off(client, recove
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
 
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
     from pm.filesystem import lock_path
 
     # Pause the restart until Stop has either finished or queued behind the refresh.
@@ -689,8 +689,8 @@ def test_download_short_of_server_length_errors_and_cleans_up(client, monkeypatc
     fewer bytes than the server promised means a dropped connection, so
     the job errors and nothing is staged."""
 
-    from hermes_cli.web_routers import local_models as lm
-    from hermes_cli.local_runtime.bootstrap import models_dir
+    from blackex_cli.web_routers import local_models as lm
+    from blackex_cli.local_runtime.bootstrap import models_dir
     requests = []
     class Truncated(_FakeRangeOpener):
         def open(self, req, timeout=None):
@@ -705,15 +705,15 @@ def test_download_short_of_server_length_errors_and_cleans_up(client, monkeypatc
     # Pin a generous budget: variant selection prices against the machine
     # running the test, and a GPU-less CI runner honestly refuses every
     # build (409) — this test is about the download path, not selection.
-    from hermes_cli.local_runtime.estimator import HardwareBudget
+    from blackex_cli.local_runtime.estimator import HardwareBudget
 
     budget = HardwareBudget(usable_vram_bytes=64 << 30,
                             total_device_bytes=64 << 30,
                             ram_available_bytes=64 << 30)
-    monkeypatch.setattr("hermes_cli.local_runtime.hardware.probe_budget",
+    monkeypatch.setattr("blackex_cli.local_runtime.hardware.probe_budget",
                         lambda **kw: budget)
 
-    from hermes_cli.local_runtime.catalog import CATALOG
+    from blackex_cli.local_runtime.catalog import CATALOG
 
     entry_id = CATALOG[0].id
     r = client.post("/api/local-models/download", json={"model_id": entry_id})
@@ -737,18 +737,18 @@ def test_download_short_of_server_length_errors_and_cleans_up(client, monkeypatc
 
 
 def test_download_already_downloaded_short_circuits(client, monkeypatch):
-    from hermes_cli.local_runtime.bootstrap import models_dir
-    from hermes_cli.local_runtime.catalog import CATALOG, select_variant
-    from hermes_cli.local_runtime.estimator import HardwareBudget
+    from blackex_cli.local_runtime.bootstrap import models_dir
+    from blackex_cli.local_runtime.catalog import CATALOG, select_variant
+    from blackex_cli.local_runtime.estimator import HardwareBudget
 
     # Pin the budget so the selected variant is deterministic in the test.
     budget = HardwareBudget(usable_vram_bytes=64 << 30, total_device_bytes=64 << 30,
                             ram_available_bytes=64 << 30)
-    monkeypatch.setattr("hermes_cli.local_runtime.hardware.probe_budget",
+    monkeypatch.setattr("blackex_cli.local_runtime.hardware.probe_budget",
                         lambda **kw: budget)
     choice = select_variant(CATALOG[0], budget)
     assert choice is not None
-    from hermes_cli.web_routers.local_models import _download_plan
+    from blackex_cli.web_routers.local_models import _download_plan
 
     for _, dest, _ in _download_plan(CATALOG[0], choice.variant):
         _write_fake_gguf(dest)
@@ -758,7 +758,7 @@ def test_download_already_downloaded_short_circuits(client, monkeypatch):
 
 
 def test_delete_model(client):
-    from hermes_cli.local_runtime.bootstrap import models_dir
+    from blackex_cli.local_runtime.bootstrap import models_dir
 
     _write_fake_gguf(models_dir() / "Doomed.gguf")
     assert client.delete("/api/local-models/models/Doomed").status_code == 200
@@ -769,7 +769,7 @@ def test_delete_model(client):
 def test_delete_model_still_stops_server_when_engine_is_missing(client, monkeypatch):
     from threading import Event
 
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     _write_fake_gguf(lm.bootstrap.models_dir() / "Doomed.gguf")
     stopped = Event()
@@ -801,7 +801,7 @@ def test_runtime_install_rejects_impossible_combo(client, monkeypatch):
 
 def test_missing_engine_guides_activation_and_start_without_installing(client, monkeypatch):
     import pm
-    from hermes_cli.local_runtime import binaries, bootstrap
+    from blackex_cli.local_runtime import binaries, bootstrap
 
     _write_fake_gguf(bootstrap.models_dir() / "mine.gguf")
     installs = []
@@ -820,7 +820,7 @@ def test_missing_engine_guides_activation_and_start_without_installing(client, m
 
 
 def test_server_controls_only_toggle_recovered_profile(client, recovery_profile, monkeypatch):
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     starts = []
     monkeypatch.setattr(lm.bootstrap, "get_supervisor", lambda: None)
@@ -839,9 +839,9 @@ def test_server_controls_only_toggle_recovered_profile(client, recovery_profile,
 
 @pytest.mark.parametrize("action", ["stop", "start"])
 def test_managed_recovery_profile_refuses_server_actions(client, recovery_profile, monkeypatch, action):
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
     (recovery_profile / ".managed").write_text("nixos", encoding="utf-8")
     calls = []
     monkeypatch.setitem(lm._SERVER_ACTIONS, action, lambda: calls.append(action))
@@ -862,11 +862,11 @@ def test_eject_without_supervisor_is_not_a_500(client, monkeypatch):
     status route, so eject raised NameError -> 500 for every adopted-
     server session."""
     monkeypatch.setattr(
-        "hermes_cli.local_runtime.bootstrap.get_supervisor", lambda: None)
+        "blackex_cli.local_runtime.bootstrap.get_supervisor", lambda: None)
     # No running server either: the route must answer 409 (no server),
     # never a NameError 500.
     monkeypatch.setattr(
-        "hermes_cli.web_routers.local_models._state_endpoint", lambda: None)
+        "blackex_cli.web_routers.local_models._state_endpoint", lambda: None)
     r = client.post("/api/local-models/eject", json={"model_id": "anything"})
     assert r.status_code == 409, (r.status_code, r.text)
 
@@ -883,19 +883,19 @@ def test_download_tolerates_stale_catalog_size(client, monkeypatch):
     monkeypatch.setattr(
         "pm.downloader._OPENER", _FakeRangeOpener(body))
 
-    from hermes_cli.local_runtime.estimator import HardwareBudget
+    from blackex_cli.local_runtime.estimator import HardwareBudget
 
     budget = HardwareBudget(usable_vram_bytes=64 << 30,
                             total_device_bytes=64 << 30,
                             ram_available_bytes=64 << 30)
-    monkeypatch.setattr("hermes_cli.local_runtime.hardware.probe_budget",
+    monkeypatch.setattr("blackex_cli.local_runtime.hardware.probe_budget",
                         lambda **kw: budget)
     # Keep the post-download server bounce out of this unit.
     monkeypatch.setattr(
-        "hermes_cli.local_runtime.bootstrap.refresh_local_runtime",
+        "blackex_cli.local_runtime.bootstrap.refresh_local_runtime",
         lambda: False)
 
-    from hermes_cli.local_runtime.catalog import CATALOG
+    from blackex_cli.local_runtime.catalog import CATALOG
 
     # Catalog size for this entry is in the tens of GB — wildly stale
     # versus our 48-byte body. The download must still land.
@@ -934,19 +934,19 @@ def test_download_survives_a_held_finished_file(client, monkeypatch):
 
     monkeypatch.setattr(os, "replace", held_at_first)
 
-    from hermes_cli.local_runtime.estimator import HardwareBudget
+    from blackex_cli.local_runtime.estimator import HardwareBudget
 
     budget = HardwareBudget(usable_vram_bytes=64 << 30,
                             total_device_bytes=64 << 30,
                             ram_available_bytes=64 << 30)
-    monkeypatch.setattr("hermes_cli.local_runtime.hardware.probe_budget",
+    monkeypatch.setattr("blackex_cli.local_runtime.hardware.probe_budget",
                         lambda **kw: budget)
     monkeypatch.setattr(
-        "hermes_cli.local_runtime.bootstrap.refresh_local_runtime",
+        "blackex_cli.local_runtime.bootstrap.refresh_local_runtime",
         lambda: False)
 
-    from hermes_cli.local_runtime.bootstrap import models_dir
-    from hermes_cli.local_runtime.catalog import CATALOG
+    from blackex_cli.local_runtime.bootstrap import models_dir
+    from blackex_cli.local_runtime.catalog import CATALOG
 
     r = client.post("/api/local-models/download", json={"model_id": CATALOG[0].id})
     assert r.status_code == 200
@@ -978,12 +978,12 @@ def test_download_pause_and_resume_unknown_404(client):
 def _pin_budget(monkeypatch):
     """Deterministic variant selection: a generous GPU budget so the
     download path (not selection) is what the test exercises."""
-    from hermes_cli.local_runtime.estimator import HardwareBudget
+    from blackex_cli.local_runtime.estimator import HardwareBudget
 
     budget = HardwareBudget(usable_vram_bytes=64 << 30,
                             total_device_bytes=64 << 30,
                             ram_available_bytes=64 << 30)
-    monkeypatch.setattr("hermes_cli.local_runtime.hardware.probe_budget",
+    monkeypatch.setattr("blackex_cli.local_runtime.hardware.probe_budget",
                         lambda **kw: budget)
 
 
@@ -993,8 +993,8 @@ def _serve_plan(monkeypatch, dl_server, tmp_partials, bodies):
     under a temp dir (never the machine's cache)."""
     from pm import paths as pm_paths
     from tests.pm._range_server import RangeHandler
-    from hermes_cli.local_runtime.bootstrap import models_dir
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.local_runtime.bootstrap import models_dir
+    from blackex_cli.web_routers import local_models as lm
 
     RangeHandler.chunk = 128 * 1024
     RangeHandler.slow_per_chunk = 0.2
@@ -1007,7 +1007,7 @@ def _serve_plan(monkeypatch, dl_server, tmp_partials, bodies):
     monkeypatch.setattr(pm_paths, "partials_root", lambda: Path(tmp_partials))
     monkeypatch.setattr(lm, "_download_plan", lambda entry, variant: plan)
     monkeypatch.setattr(
-        "hermes_cli.local_runtime.bootstrap.refresh_local_runtime",
+        "blackex_cli.local_runtime.bootstrap.refresh_local_runtime",
         lambda: False)
     return plan
 
@@ -1051,9 +1051,9 @@ def test_download_resume_completes_bytes(client, monkeypatch, dl_server,
     stages the exact file the server serves."""
     _pin_budget(monkeypatch)
     from tests.pm._range_server import RangeHandler
-    from hermes_cli.local_runtime.bootstrap import models_dir
-    from hermes_cli.local_runtime.catalog import CATALOG
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.local_runtime.bootstrap import models_dir
+    from blackex_cli.local_runtime.catalog import CATALOG
+    from blackex_cli.web_routers import local_models as lm
 
     _serve_plan(monkeypatch, dl_server, tmp_path / "partials",
                 {"PartA": _BIG_BODY})
@@ -1087,8 +1087,8 @@ def test_repeated_resume_never_spawns_concurrent_writers(
 
     _pin_budget(monkeypatch)
     from tests.pm._range_server import RangeHandler
-    from hermes_cli.local_runtime.catalog import CATALOG
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.local_runtime.catalog import CATALOG
+    from blackex_cli.web_routers import local_models as lm
 
     _serve_plan(monkeypatch, dl_server, tmp_path / "partials",
                 {"PartA": _BIG_BODY})
@@ -1137,13 +1137,13 @@ def test_quickstart_pause_stops_the_sequence(client, monkeypatch, dl_server,
     its resume handle stays registered."""
     _pin_budget(monkeypatch)
     from tests.pm._range_server import RangeHandler
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     _serve_plan(monkeypatch, dl_server, tmp_path / "partials",
                 {"QsPartA": _BIG_BODY, "QsPartB": _BIG_BODY})
-    from hermes_cli.local_runtime.binaries import Engine
+    from blackex_cli.local_runtime.binaries import Engine
 
-    monkeypatch.setattr("hermes_cli.local_runtime.binaries.installed_engine",
+    monkeypatch.setattr("blackex_cli.local_runtime.binaries.installed_engine",
                         lambda *args, **kwargs: Engine("cpu", "b99999", Path("unused")))
     monkeypatch.setattr(lm, "_runtime_target",
                         lambda requested=None: ("b1", "cpu"))
@@ -1155,7 +1155,7 @@ def test_quickstart_pause_stops_the_sequence(client, monkeypatch, dl_server,
         raise RuntimeError("server must not start after a pause")
 
     monkeypatch.setattr(
-        "hermes_cli.local_runtime.bootstrap.ensure_local_runtime", _fail_server)
+        "blackex_cli.local_runtime.bootstrap.ensure_local_runtime", _fail_server)
 
     class _RecordLate:
         def __call__(self, *a, **kw):
@@ -1163,7 +1163,7 @@ def test_quickstart_pause_stops_the_sequence(client, monkeypatch, dl_server,
 
     monkeypatch.setattr(lm.web_deps, "late", _RecordLate())
 
-    from hermes_cli.local_runtime.catalog import CATALOG
+    from blackex_cli.local_runtime.catalog import CATALOG
 
     job_id = client.post("/api/local-models/quickstart",
                          json={"model_id": CATALOG[0].id}).json()["job_id"]
@@ -1173,7 +1173,7 @@ def test_quickstart_pause_stops_the_sequence(client, monkeypatch, dl_server,
     assert status["status"] == "paused", status
     assert calls == {"server": 0, "assign": 0}
     # The second plan file must never have been touched after the pause.
-    from hermes_cli.local_runtime.bootstrap import models_dir
+    from blackex_cli.local_runtime.bootstrap import models_dir
 
     assert not (models_dir() / "QsPartB.gguf").exists()
     assert lm._RUNNING[job_id].get("resume") is not None
@@ -1200,8 +1200,8 @@ def test_quickstart_pause_stops_the_sequence(client, monkeypatch, dl_server,
 
 
 def test_download_failure_releases_resume_handle(client, monkeypatch):
-    from hermes_cli.local_runtime.catalog import CATALOG
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.local_runtime.catalog import CATALOG
+    from blackex_cli.web_routers import local_models as lm
 
     _pin_budget(monkeypatch)
     monkeypatch.setattr(lm, "_download_plan", lambda *args: [])

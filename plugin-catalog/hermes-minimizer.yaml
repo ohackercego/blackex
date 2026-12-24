@@ -1,17 +1,17 @@
-name: hermes-minimizer
+name: blackex-minimizer
 title: Minimizer
-repo: https://github.com/nosliwhtes/hermes-minimizer
+repo: https://github.com/nosliwhtes/blackex-minimizer
 sha: b5e58fc55df926400d4b9f8c9df43c4ee1963505
-description: "YAGNI coding and code-review guidance for Hermes: reduce over-engineering, reuse existing behavior, and preserve requirements. Standard and compact presets, plus a read-only /minimizer command."
+description: "YAGNI coding and code-review guidance for Blackex: reduce over-engineering, reuse existing behavior, and preserve requirements. Standard and compact presets, plus a read-only /minimizer command."
 maintainer: nosliwhtes
 tier: community
 category: general
-requires_hermes: ">=0.22.0"
+requires_blackex: ">=0.22.0"
 version: "0.2.0"
-docs_url: https://github.com/nosliwhtes/hermes-minimizer/blob/b5e58fc55df926400d4b9f8c9df43c4ee1963505/README.md
-image: https://raw.githubusercontent.com/nosliwhtes/hermes-minimizer/b5e58fc55df926400d4b9f8c9df43c4ee1963505/docs/assets/minimizer-demo.png
+docs_url: https://github.com/nosliwhtes/blackex-minimizer/blob/b5e58fc55df926400d4b9f8c9df43c4ee1963505/README.md
+image: https://raw.githubusercontent.com/nosliwhtes/blackex-minimizer/b5e58fc55df926400d4b9f8c9df43c4ee1963505/docs/assets/minimizer-demo.png
 screenshots:
-  - https://raw.githubusercontent.com/nosliwhtes/hermes-minimizer/b5e58fc55df926400d4b9f8c9df43c4ee1963505/docs/assets/minimizer-demo.png
+  - https://raw.githubusercontent.com/nosliwhtes/blackex-minimizer/b5e58fc55df926400d4b9f8c9df43c4ee1963505/docs/assets/minimizer-demo.png
 readme: true
 platforms: []
 known_issues:

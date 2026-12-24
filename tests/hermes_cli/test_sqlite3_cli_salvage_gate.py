@@ -1,5 +1,5 @@
 """#100368 regression: the corruption guidance must not direct a WAL-reset-
-vulnerable sqlite3 CLI at a live Hermes database.
+vulnerable sqlite3 CLI at a live Blackex database.
 
 Field forensics (issue #100368, maintainer round 2 + the isolated reproducer
 in its comments): when a shell with SQLite's WAL-reset opener bug (fixed
@@ -9,9 +9,9 @@ lock has been cancelled, it unlinks the live -wal/-shm pair and splits the
 store into two concurrent generations. Both generations report
 ``integrity_check ok`` while an old-generation acknowledged write is lost.
 
-Hermes' own corruption banners used to instruct exactly that command
-(`sqlite3 ~/.hermes/state.db ".recover"`). The fix routes operators to
-`hermes sessions recover --source ...`, whose lane snapshots the damaged
+Blackex' own corruption banners used to instruct exactly that command
+(`sqlite3 ~/.blackex/state.db ".recover"`). The fix routes operators to
+`blackex sessions recover --source ...`, whose lane snapshots the damaged
 bundle before any shell touches it, and refuses a WAL-reset-vulnerable
 sqlite3 CLI for the page-level salvage lane even on the snapshot.
 """
@@ -31,7 +31,7 @@ from persistence.sqlite.admin._lost_and_found import (
     find_sqlite3_cli_refusal,
 )
 
-LIVE_DB_SALVAGE_COMMAND = 'sqlite3 ~/.hermes/state.db ".recover"'
+LIVE_DB_SALVAGE_COMMAND = 'sqlite3 ~/.blackex/state.db ".recover"'
 
 # ---------------------------------------------------------------------------
 # find_sqlite3_cli refuses unsafe shells and explains why
@@ -140,15 +140,15 @@ class TestGuidanceNeverNamesLiveDb:
             "session_persistence_failed", "corrupt"
         )
         assert LIVE_DB_SALVAGE_COMMAND not in explanation
-        assert "hermes sessions recover --source" in explanation
+        assert "blackex sessions recover --source" in explanation
         assert "--inspect-only" in explanation
         assert "--output recovered-state.db" in explanation
         assert ".recover" in explanation  # the warning still names the hazard
 
     def test_repair_budget_error_names_safe_lane(self, tmp_path: Path):
-        from persistence.sqlite._state import repair as hermes_state  # helper lives in the split-out repair module
+        from persistence.sqlite._state import repair as blackex_state  # helper lives in the split-out repair module
 
-        message = hermes_state._persistent_repair_exhausted_error(
+        message = blackex_state._persistent_repair_exhausted_error(
             tmp_path / "state.db"
         )
         assert "Manual recovery required" in message
@@ -164,7 +164,7 @@ class TestGuidanceNeverNamesLiveDb:
 # The emitted command satisfies the real CLI contract
 # ---------------------------------------------------------------------------
 # The reviewer's blocker on the first iteration of this fix: the banners
-# printed `hermes sessions recover --source <db>` — which cmd_sessions
+# printed `blackex sessions recover --source <db>` — which cmd_sessions
 # rejects with exit 2 ("--output is required unless --inspect-only is
 # used") before any snapshot is taken. These tests dispatch the EXACT argv
 # shapes the banners emit through the real parser + cmd_sessions, so a
@@ -175,12 +175,12 @@ class TestEmittedCommandsSatisfyCliContract:
     """Every `sessions recover` argv the guidance prints must be accepted
     by the real CLI contract — the reviewer's blocker on the first
     iteration of this fix was exactly this: the banners printed
-    `hermes sessions recover --source <db>`, which cmd_sessions rejects
+    `blackex sessions recover --source <db>`, which cmd_sessions rejects
     with exit 2 ("--output is required unless --inspect-only is used")
     before any snapshot is taken.
 
     These tests dispatch the EXACT argv shapes the banners emit through
-    the real `cmd_sessions` (the same function `hermes` main() hands the
+    the real `cmd_sessions` (the same function `blackex` main() hands the
     parsed namespace to), so a guidance string can never again pass a
     source-substring test while the command it prints deterministically
     fails.
@@ -188,9 +188,9 @@ class TestEmittedCommandsSatisfyCliContract:
 
     @staticmethod
     def _namespace(source: Path, **overrides) -> argparse.Namespace:
-        """The namespace hermes main() produces for `sessions recover`.
+        """The namespace blackex main() produces for `sessions recover`.
 
-        Mirrors the registrations in hermes_cli/main.py (sessions_recover
+        Mirrors the registrations in blackex_cli/main.py (sessions_recover
         subparser): --source, --output, --inspect-only, --work-dir,
         --chunk-size (default 1000), --allow-partial, --report.
         """
@@ -211,7 +211,7 @@ class TestEmittedCommandsSatisfyCliContract:
         """Guard the test's own premise: the bare `--source <db>` shape the
         v1 banner printed (neither --inspect-only nor --output) is rejected
         with rc 2 by the real dispatcher."""
-        import hermes_cli.sessions_cmd as sc
+        import blackex_cli.sessions_cmd as sc
 
         rc = sc.cmd_sessions(self._namespace(tmp_path / "state.db"))
         assert rc == 2
@@ -220,7 +220,7 @@ class TestEmittedCommandsSatisfyCliContract:
         """`--inspect-only` (stage 1 of the emitted sequence) must pass
         the contract gate and reach actual inspection work (rc 0/1, not
         the gate's 2)."""
-        import hermes_cli.sessions_cmd as sc
+        import blackex_cli.sessions_cmd as sc
 
         source = tmp_path / "state.db"
         conn = sqlite3.connect(str(source))
@@ -238,7 +238,7 @@ class TestEmittedCommandsSatisfyCliContract:
     def test_output_stage_dispatches_past_gate(self, tmp_path):
         """`--output recovered-state.db` (stage 2) must pass the contract
         gate and reach actual recovery work (rc 0/1, not the gate's 2)."""
-        import hermes_cli.sessions_cmd as sc
+        import blackex_cli.sessions_cmd as sc
 
         source = tmp_path / "state.db"
         conn = sqlite3.connect(str(source))

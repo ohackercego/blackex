@@ -2,29 +2,29 @@
 
 The dashboard is ONE machine-level management surface: config, env, MCP,
 model, and chat-PTY endpoints accept an optional ``profile`` so the global
-profile switcher can target any profile's HERMES_HOME. These tests pin:
+profile switcher can target any profile's BLACKEX_HOME. These tests pin:
 reads/writes land in the REQUESTED profile, the dashboard's own profile
-stays untouched, and the chat PTY env is scoped via HERMES_HOME.
+stays untouched, and the chat PTY env is scoped via BLACKEX_HOME.
 """
 import json
 from pathlib import Path
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import gateway.status as _gw_status
-import hermes_cli.config as _cfg_mod
-import hermes_cli.web_server_chat as _web_server_chat
-import hermes_cli.web_server_gateway as _web_server_gateway
-import hermes_cli.web_server_messaging as _web_server_messaging
+import blackex_cli.config as _cfg_mod
+import blackex_cli.web_server_chat as _web_server_chat
+import blackex_cli.web_server_gateway as _web_server_gateway
+import blackex_cli.web_server_messaging as _web_server_messaging
 
 
 @pytest.fixture
-def isolated_profiles(tmp_path, monkeypatch, _isolate_hermes_home):
+def isolated_profiles(tmp_path, monkeypatch, _isolate_blackex_home):
     """Isolated default home + one named profile, each with config + .env."""
-    from hermes_constants import get_hermes_home
-    from hermes_cli import profiles
+    from blackex_constants import get_blackex_home
+    from blackex_cli import profiles
 
-    default_home = get_hermes_home()
+    default_home = get_blackex_home()
     profiles_root = default_home / "profiles"
     worker_home = profiles_root / "worker_beta"
     for home in (default_home, worker_home):
@@ -32,7 +32,7 @@ def isolated_profiles(tmp_path, monkeypatch, _isolate_hermes_home):
         (home / "config.yaml").write_text("{}\n", encoding="utf-8")
     (worker_home / ".env").write_text("", encoding="utf-8")
 
-    monkeypatch.setattr(profiles, "_get_default_hermes_home", lambda: default_home)
+    monkeypatch.setattr(profiles, "_get_default_blackex_home", lambda: default_home)
     monkeypatch.setattr(profiles, "_get_profiles_root", lambda: profiles_root)
     return {"default": default_home, "worker_beta": worker_home}
 
@@ -44,7 +44,7 @@ def client(monkeypatch, isolated_profiles):
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
 
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
     c = TestClient(app)
     c.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -137,7 +137,7 @@ class TestProfileScopedMcp:
     ):
         """An `auth: oauth` server that serves tools/list anonymously must not
         false-green: a successful probe with no token on disk reports needs-auth."""
-        from hermes_cli import mcp_config
+        from blackex_cli import mcp_config
 
         (isolated_profiles["worker_beta"] / "config.yaml").write_text(
             "mcp_servers:\n  oauth-srv:\n    url: http://x/sse\n    auth: oauth\n",
@@ -171,7 +171,7 @@ class TestProfileScopedMcp:
         """The probe's per-tool `schema_chars` (details out-param) surfaces as an
         ADDITIVE per-tool field on the wire; tools without a size stay bare so
         older/partial probes degrade to 'no estimate' in the renderer."""
-        from hermes_cli import mcp_config
+        from blackex_cli import mcp_config
 
         (isolated_profiles["worker_beta"] / "config.yaml").write_text(
             "mcp_servers:\n  sized-srv:\n    url: http://x/mcp\n",
@@ -206,8 +206,8 @@ class TestProfileScopedMcp:
         (Bitwarden/1Password) never has it in the shared process env, so the
         probe used to send the literal placeholder — or the default profile's
         value of the same name — and the server answered 400 (#109901)."""
-        from hermes_cli import env_loader
-        from hermes_cli import mcp_config
+        from blackex_cli import env_loader
+        from blackex_cli import mcp_config
 
         worker_home = isolated_profiles["worker_beta"]
         (worker_home / "config.yaml").write_text(
@@ -219,8 +219,8 @@ class TestProfileScopedMcp:
         # same env name — the probe must not use it.
         monkeypatch.setenv("GITHUB_PERSONAL_ACCESS_TOKEN", "default-profile-token")
 
-        def _worker_sources(hermes_home):
-            if Path(hermes_home).resolve() == worker_home.resolve():
+        def _worker_sources(blackex_home):
+            if Path(blackex_home).resolve() == worker_home.resolve():
                 return {"GITHUB_PERSONAL_ACCESS_TOKEN": "bw-worker-token"}
             return {}
 
@@ -246,7 +246,7 @@ class TestProfileScopedMcp:
     ):
         """Same class for the read endpoint: a ``${VAR}`` in a secondary profile's server
         ``url`` must expand from THAT profile's secret scope, never the dashboard process env."""
-        from hermes_cli import env_loader
+        from blackex_cli import env_loader
 
         worker_home = isolated_profiles["worker_beta"]
         (worker_home / "config.yaml").write_text(
@@ -255,8 +255,8 @@ class TestProfileScopedMcp:
         monkeypatch.setenv("MCP_GH_URL", "http://default-profile/mcp")
         monkeypatch.setattr(
             env_loader, "get_secret_source_values",
-            lambda hermes_home: {"MCP_GH_URL": "http://worker/mcp"}
-            if Path(hermes_home).resolve() == worker_home.resolve() else {},
+            lambda blackex_home: {"MCP_GH_URL": "http://worker/mcp"}
+            if Path(blackex_home).resolve() == worker_home.resolve() else {},
         )
 
         resp = client.get("/api/mcp/servers", params={"profile": "worker_beta"})
@@ -270,12 +270,12 @@ class TestProfileScopedModel:
         """These tests pin WHICH profile the write lands in, not catalog validation: the main
         slot now routes through ``switch_model`` (needs credentials + a listed model), so echo the
         request back as an accepted route."""
-        from hermes_cli.model_switch import ModelSwitchResult
+        from blackex_cli.model_switch import ModelSwitchResult
 
         def _switch(*, raw_input, explicit_provider, **_kw):
             return ModelSwitchResult(success=True, new_model=raw_input, target_provider=explicit_provider)
 
-        monkeypatch.setattr("hermes_cli.model_switch.switch_model", _switch)
+        monkeypatch.setattr("blackex_cli.model_switch.switch_model", _switch)
 
     def test_model_set_main_scoped(self, client, isolated_profiles):
         resp = client.post(
@@ -304,8 +304,8 @@ class TestProfileScopedModel:
         (no providers:, no .env), so validating there rejected every non-env provider and
         create silently returned model_set: false. Validation must see the dashboard home's
         config; the write must still land in the new profile only."""
-        import hermes_cli.profiles as profiles_mod
-        from hermes_constants import get_hermes_home
+        import blackex_cli.profiles as profiles_mod
+        from blackex_constants import get_blackex_home
 
         monkeypatch.setattr(profiles_mod, "create_wrapper_script", lambda name: None)
         (isolated_profiles["default"] / "config.yaml").write_text(
@@ -313,14 +313,14 @@ class TestProfileScopedModel:
         seen: dict = {}
 
         def _switch(*, raw_input, explicit_provider, user_providers, **_kw):
-            from hermes_cli.model_switch import ModelSwitchResult
+            from blackex_cli.model_switch import ModelSwitchResult
             seen["user_providers"] = user_providers
-            seen["home"] = get_hermes_home()
+            seen["home"] = get_blackex_home()
             if explicit_provider not in user_providers:
                 return ModelSwitchResult(success=False, error_message=f"Unknown provider '{explicit_provider}'.")
             return ModelSwitchResult(success=True, new_model=raw_input, target_provider=explicit_provider)
 
-        monkeypatch.setattr("hermes_cli.model_switch.switch_model", _switch)
+        monkeypatch.setattr("blackex_cli.model_switch.switch_model", _switch)
         resp = client.post("/api/profiles", json={"name": "newbie", "provider": "mybox", "model": "qwen3"})
         assert resp.status_code == 200 and resp.json()["model_set"] is True
         assert "mybox" in seen["user_providers"] and seen["home"] == isolated_profiles["default"]
@@ -346,7 +346,7 @@ class TestProfileScopedPostSetup:
         self, client, isolated_profiles, monkeypatch
     ):
         """Post-setup runs in a -p scoped subprocess so hooks that read
-        config / write per-profile state see the same HERMES_HOME the rest
+        config / write per-profile state see the same BLACKEX_HOME the rest
         of the drawer's writes targeted."""
 
         calls = []
@@ -356,11 +356,11 @@ class TestProfileScopedPostSetup:
 
         monkeypatch.setattr(
             _web_server_gateway,
-            "_spawn_hermes_action",
+            "_spawn_blackex_action",
             lambda subcommand, name: calls.append(list(subcommand)) or _FakeProc(),
         )
         monkeypatch.setattr(
-            "hermes_cli.tools_config.valid_post_setup_keys",
+            "blackex_cli.tools_config.valid_post_setup_keys",
             lambda: {"agent_browser"},
         )
         resp = client.post(
@@ -379,15 +379,15 @@ class TestProfileScopedGateway:
     def test_status_reads_requested_profile_home(
         self, client, isolated_profiles, monkeypatch
     ):
-        from hermes_cli import web_server
-        from hermes_constants import get_hermes_home
+        from blackex_cli import web_server
+        from blackex_constants import get_blackex_home
 
         seen_homes = []
 
         def fake_get_running_pid(*args, **kwargs):
             # /api/status?profile= now passes pid_path= explicitly (the TTL
             # cache would otherwise serve another profile's PID) — accept it.
-            seen_homes.append(str(get_hermes_home()))
+            seen_homes.append(str(get_blackex_home()))
 
         monkeypatch.setattr(_cfg_mod, "check_config_version", lambda: (1, 1))
         # get_status probes via the TTL-cached wrapper (PR #53511 salvage);
@@ -404,12 +404,12 @@ class TestProfileScopedGateway:
 
         assert resp.status_code == 200
         assert seen_homes[0] == str(isolated_profiles["worker_beta"])
-        assert resp.json()["hermes_home"] == str(isolated_profiles["worker_beta"])
+        assert resp.json()["blackex_home"] == str(isolated_profiles["worker_beta"])
 
     def test_status_uses_runtime_pid_when_profile_pid_file_is_missing(
         self, client, isolated_profiles, monkeypatch
     ):
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
         worker_home = isolated_profiles["worker_beta"]
         (worker_home / ".env").write_text(
@@ -467,7 +467,7 @@ class TestProfileScopedGateway:
         Non-fatal leftovers (e.g. a platform that connected before the crash)
         are still dropped — only fatals survive.
         """
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
         runtime = {
             "pid": 4242,
@@ -508,7 +508,7 @@ class TestProfileScopedGateway:
         self, client, isolated_profiles, monkeypatch
     ):
         """A durable stop intent takes precedence over an old startup failure."""
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
         runtime = {
             "pid": 4242,
@@ -538,7 +538,7 @@ class TestProfileScopedGateway:
         self, client, isolated_profiles, monkeypatch
     ):
         """A cleanly stopped gateway still reports no platforms (stale-noise rule)."""
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
         runtime = {
             "pid": 4242,
@@ -588,7 +588,7 @@ class TestProfileScopedTelegramOnboarding:
 
         monkeypatch.setattr(
             _web_server_gateway,
-            "_spawn_hermes_action",
+            "_spawn_blackex_action",
             lambda subcommand, name: calls.append((list(subcommand), name)) or _FakeProc(),
         )
         _web_server_gateway._ACTION_PROCS.pop("gateway-restart", None)
@@ -620,18 +620,18 @@ class TestProfileScopedTelegramOnboarding:
 
 
 class TestProfileScopedChatPty:
-    def test_chat_argv_scopes_hermes_home(self, isolated_profiles, monkeypatch):
+    def test_chat_argv_scopes_blackex_home(self, isolated_profiles, monkeypatch):
 
         monkeypatch.setattr(
-            "hermes_cli.main_tui_launch._make_tui_argv",
+            "blackex_cli.main_tui_launch._make_tui_argv",
             lambda root, tui_dev=False: (["cat"], None),
             raising=False,
         )
         _argv, _cwd, env = _web_server_chat._resolve_chat_argv(profile="worker_beta")
         assert env is not None
-        assert env["HERMES_HOME"] == str(isolated_profiles["worker_beta"])
+        assert env["BLACKEX_HOME"] == str(isolated_profiles["worker_beta"])
         # Scoped chat must NOT attach to the dashboard's in-memory gateway.
-        assert "HERMES_TUI_GATEWAY_URL" not in env
+        assert "BLACKEX_TUI_GATEWAY_URL" not in env
 
     def test_chat_argv_bridges_selected_profile_terminal_config(
         self, isolated_profiles, monkeypatch
@@ -654,7 +654,7 @@ class TestProfileScopedChatPty:
         monkeypatch.setenv("TERMINAL_DOCKER_IMAGE", "launch-profile-image")
         monkeypatch.setenv("TERMINAL_SSH_USER", "operator-user")
         monkeypatch.setattr(
-            "hermes_cli.main_tui_launch._make_tui_argv",
+            "blackex_cli.main_tui_launch._make_tui_argv",
             lambda root, tui_dev=False: (["cat"], None),
             raising=False,
         )
@@ -662,7 +662,7 @@ class TestProfileScopedChatPty:
         _argv, _cwd, env = _web_server_chat._resolve_chat_argv(profile="worker_beta")
 
         assert env is not None
-        assert env["HERMES_HOME"] == str(isolated_profiles["worker_beta"])
+        assert env["BLACKEX_HOME"] == str(isolated_profiles["worker_beta"])
         assert env["TERMINAL_ENV"] == "ssh"
         assert env["TERMINAL_SSH_HOST"] == "worker.example.test"
         assert env["TERMINAL_CWD"] == "~"
@@ -680,7 +680,7 @@ class TestProfileScopedChatPty:
         monkeypatch.setenv("TERMINAL_ENV", "docker")
         monkeypatch.setenv("TERMINAL_SSH_USER", "operator-user")
         monkeypatch.setattr(
-            "hermes_cli.main_tui_launch._make_tui_argv",
+            "blackex_cli.main_tui_launch._make_tui_argv",
             lambda root, tui_dev=False: (["cat"], None),
             raising=False,
         )
@@ -707,7 +707,7 @@ class TestProfileScopedChatPty:
         monkeypatch.setenv("TERMINAL_ENV", "docker")
         monkeypatch.setenv("TERMINAL_CWD", "/operator/work")
         monkeypatch.setattr(
-            "hermes_cli.main_tui_launch._make_tui_argv",
+            "blackex_cli.main_tui_launch._make_tui_argv",
             lambda root, tui_dev=False: (["cat"], None),
             raising=False,
         )
@@ -723,8 +723,8 @@ class TestProfileScopedChatPty:
     ):
         import logging
 
-        import hermes_cli.config as config_mod
-        from hermes_cli import web_server
+        import blackex_cli.config as config_mod
+        from blackex_cli import web_server
 
         (isolated_profiles["default"] / "config.yaml").write_text(
             "terminal:\n  backend: docker\n",
@@ -732,7 +732,7 @@ class TestProfileScopedChatPty:
         )
         monkeypatch.setenv("TERMINAL_ENV", "docker")
         monkeypatch.setattr(
-            "hermes_cli.main_tui_launch._make_tui_argv",
+            "blackex_cli.main_tui_launch._make_tui_argv",
             lambda root, tui_dev=False: (["cat"], None),
             raising=False,
         )
@@ -746,7 +746,7 @@ class TestProfileScopedChatPty:
             _argv, _cwd, env = _web_server_chat._resolve_chat_argv(profile="worker_beta")
 
         assert env is not None
-        assert env["HERMES_HOME"] == str(isolated_profiles["worker_beta"])
+        assert env["BLACKEX_HOME"] == str(isolated_profiles["worker_beta"])
         assert "TERMINAL_ENV" not in env
 
 
@@ -769,9 +769,9 @@ class TestProfileScopedAudio:
         seen = {}
 
         def _fake_transcribe(path):
-            from hermes_constants import get_hermes_home
+            from blackex_constants import get_blackex_home
 
-            seen["home"] = str(get_hermes_home())
+            seen["home"] = str(get_blackex_home())
             return {"success": True, "transcript": "hi", "provider": "fake"}
 
         monkeypatch.setattr(voice_mode, "transcribe_recording", _fake_transcribe)

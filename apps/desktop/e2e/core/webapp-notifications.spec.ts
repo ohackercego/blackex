@@ -15,7 +15,7 @@
  * that the tab takes focus (a synthetic click may not focus a window).
  *
  * Needs the Webapp renderer (`npm run build:webapp`) and a Chromium Playwright can launch
- * (`npx playwright install chromium`, or HERMES_E2E_CHROMIUM).
+ * (`npx playwright install chromium`, or BLACKEX_E2E_CHROMIUM).
  */
 
 import * as fs from 'node:fs'
@@ -62,16 +62,16 @@ interface ShownNotification {
 type NotifyDoor = (payload: { kind?: string }) => Promise<boolean>
 
 /**
- * Record what `hermesDesktop.notify`, the door every attention event goes through, answers: a
+ * Record what `blackexDesktop.notify`, the door every attention event goes through, answers: a
  * pass-through spy, so a failure names the outcome (on the unfixed Webapp, the constructor's
  * TypeError) instead of only an empty notification list.
  */
 function recordNotifyOutcomes(page: Page): Promise<void> {
   return page.evaluate(() => {
-    const host = window as unknown as { __notifyOutcomes: string[]; hermesDesktop: { notify: NotifyDoor } }
-    const notify = host.hermesDesktop.notify
+    const host = window as unknown as { __notifyOutcomes: string[]; blackexDesktop: { notify: NotifyDoor } }
+    const notify = host.blackexDesktop.notify
     host.__notifyOutcomes = []
-    host.hermesDesktop.notify = payload =>
+    host.blackexDesktop.notify = payload =>
       notify(payload).then(
         shown => {
           host.__notifyOutcomes.push(`${payload.kind}: ${shown}`)
@@ -115,9 +115,9 @@ test('a Webapp notification shows through its worker where the constructor throw
 
   const provider = await startScriptedProvider()
   const sandbox = createCoreSandbox('webapp-notify')
-  writeProviderHome(sandbox.hermesHome, provider.url, '', 'manual')
+  writeProviderHome(sandbox.blackexHome, provider.url, '', 'manual')
   const port = await freePort()
-  fs.appendFileSync(path.join(sandbox.hermesHome, 'config.yaml'), `\nwebapp:\n  enabled: true\n  port: ${port}\n`)
+  fs.appendFileSync(path.join(sandbox.blackexHome, 'config.yaml'), `\nwebapp:\n  enabled: true\n  port: ${port}\n`)
   const hold = gate()
   const holdReload = gate()
   let browser: Browser | null = null
@@ -130,8 +130,8 @@ test('a Webapp notification shows through its worker where the constructor throw
     const args = ['--disable-blink-features=NotificationConstructor', '--disable-features=NativeNotifications']
 
     browser = await launchCoreChromium(
-      process.env.HERMES_E2E_CHROMIUM
-        ? { args, executablePath: process.env.HERMES_E2E_CHROMIUM }
+      process.env.BLACKEX_E2E_CHROMIUM
+        ? { args, executablePath: process.env.BLACKEX_E2E_CHROMIUM }
         : { args, channel: 'chromium' }
     )
 
@@ -192,7 +192,7 @@ test('a Webapp notification shows through its worker where the constructor throw
     await page.waitForTimeout(4_500)
     hold.open()
 
-    const approvalTag = `hermes:approval:${JSON.stringify(['local', 'default', sessionId])}`
+    const approvalTag = `blackex:approval:${JSON.stringify(['local', 'default', sessionId])}`
 
     // Within 15 s: headless Chromium closes a notification by itself after about 20 s, and a failure
     // should report what was on screen.
@@ -267,7 +267,7 @@ test('a Webapp notification shows through its worker where the constructor throw
     await expect.poll(() => currentSessionId(page)).toBe('')
     holdReload.open()
 
-    const approvalTag2 = `hermes:approval:${JSON.stringify(['local', 'default', sessionId2])}`
+    const approvalTag2 = `blackex:approval:${JSON.stringify(['local', 'default', sessionId2])}`
     await expect
       .poll(async () => (await shownNotifications(page)).filter(shown => shown.tag === approvalTag2), {
         timeout: 15_000,
@@ -287,7 +287,7 @@ test('a Webapp notification shows through its worker where the constructor throw
       navigator.serviceWorker.addEventListener(
         'message',
         event => {
-          if (event.data && typeof event.data === 'object' && event.data.type === 'hermes:tab-query') {
+          if (event.data && typeof event.data === 'object' && event.data.type === 'blackex:tab-query') {
             event.stopImmediatePropagation()
           }
         },
@@ -324,9 +324,9 @@ test('a Webapp notification shows through its worker where the constructor throw
     await expect(page.getByText('Test sent.', { exact: false })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('This system does not support native notifications.')).toHaveCount(0)
     await expect
-      .poll(async () => (await shownNotifications(page)).filter(shown => shown.tag === 'hermes:turnDone:'))
+      .poll(async () => (await shownNotifications(page)).filter(shown => shown.tag === 'blackex:turnDone:'))
       .toEqual([
-        { body: 'Notifications are working.', focusSessionId: undefined, tag: 'hermes:turnDone:', title: 'Hermes' }
+        { body: 'Notifications are working.', focusSessionId: undefined, tag: 'blackex:turnDone:', title: 'Blackex' }
       ])
     expect(await notifyOutcomes(page)).toEqual(['turnDone: true'])
   } finally {

@@ -1,4 +1,4 @@
-"""``hermes chat -Q`` delivers a /steer the turn handed back unplaced (``result["pending_steer"]``).
+"""``blackex chat -Q`` delivers a /steer the turn handed back unplaced (``result["pending_steer"]``).
 
 A quiet one-shot run printed its answer and exited, so a steer the agent returned for "the next
 turn" had no next turn and vanished. It now runs as up to three literal follow-up turns; a steer it
@@ -18,9 +18,9 @@ import cli
 
 @pytest.fixture(autouse=True)
 def _plain_one_shot_env(monkeypatch):
-    monkeypatch.delenv("HERMES_KANBAN_GOAL_MODE", raising=False)
-    monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
-    monkeypatch.delenv("HERMES_TURN_AUTHOR", raising=False)
+    monkeypatch.delenv("BLACKEX_KANBAN_GOAL_MODE", raising=False)
+    monkeypatch.delenv("BLACKEX_KANBAN_TASK", raising=False)
+    monkeypatch.delenv("BLACKEX_TURN_AUTHOR", raising=False)
 
 
 def _run(script, *, buffered=None):
@@ -77,7 +77,7 @@ def test_quiet_run_reports_a_steer_still_buffered_on_the_agent(capsys):
 
 
 def test_kanban_worker_reports_the_steer_without_running_more_turns(monkeypatch, capsys):
-    monkeypatch.setenv("HERMES_KANBAN_TASK", "t_abc")
+    monkeypatch.setenv("BLACKEX_KANBAN_TASK", "t_abc")
     code, seen = _run([_ok("first answer", "also do y")])
     assert seen == ["hello"], "a worker ran a turn its claim may no longer cover"
     assert code == 0

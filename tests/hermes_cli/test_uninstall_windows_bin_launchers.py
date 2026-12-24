@@ -1,10 +1,10 @@
-"""Uninstall must not leave a dangling ``hermes`` command on Windows.
+"""Uninstall must not leave a dangling ``blackex`` command on Windows.
 
 Every uninstall mode deletes the code checkout, but the launcher copies
-staged onto PATH in the managed binary dir (the default Hermes root's
-``bin``) live outside it. A surviving launcher makes ``hermes`` in a new
+staged onto PATH in the managed binary dir (the default Blackex root's
+``bin``) live outside it. A surviving launcher makes ``blackex`` in a new
 terminal resolve and then error on its missing venv target — worse than
-command-not-found. The dir is wholly hermes-owned (pm keeps uv in its own
+command-not-found. The dir is wholly blackex-owned (pm keeps uv in its own
 store entry), so its owning checkout's sweep takes everything in it.
 Unrelated source checkouts must preserve these launchers.
 
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import _launchers, gui_uninstall, uninstall
+from blackex_cli import _launchers, gui_uninstall, uninstall
 
 
 def _write_cmd_launcher(bin_dir: Path, name: str, checkout: Path, python: Path) -> None:
@@ -33,92 +33,92 @@ def _write_cmd_launcher(bin_dir: Path, name: str, checkout: Path, python: Path) 
 
 @pytest.fixture
 def managed_bin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Default-root ``bin`` holding launchers of the managed ``<home>/hermes-agent``."""
-    home = tmp_path / "hermes"
+    """Default-root ``bin`` holding launchers of the managed ``<home>/blackex``."""
+    home = tmp_path / "blackex"
     bin_dir = home / "bin"
     bin_dir.mkdir(parents=True)
     python = home / "tools" / "python.exe"
     python.parent.mkdir()
     python.write_bytes(b"")
-    (bin_dir / "hermes.exe").write_bytes(b"MZ launcher")
-    _write_cmd_launcher(bin_dir, "hermes-acp", home / "hermes-agent", python)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    (bin_dir / "blackex.exe").write_bytes(b"MZ launcher")
+    _write_cmd_launcher(bin_dir, "blackex-acp", home / "blackex", python)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return bin_dir
 
 
-@pytest.mark.parametrize("checkout_name", ["hermes-agent", "renamed-checkout"])
+@pytest.mark.parametrize("checkout_name", ["blackex", "renamed-checkout"])
 def test_removes_the_whole_managed_bin_dir(managed_bin: Path, checkout_name: str):
     removed = uninstall.remove_windows_bin_launchers(
         managed_bin.parent / checkout_name, windows=True
     )
 
-    assert sorted(p.name for p in removed) == ["hermes-acp.cmd", "hermes.exe"]
+    assert sorted(p.name for p in removed) == ["blackex-acp.cmd", "blackex.exe"]
     assert not managed_bin.exists()
 
 
 def test_anchors_on_default_root_not_profile_home(
     managed_bin: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """The launcher dir is per-machine; a profile HERMES_HOME must not
+    """The launcher dir is per-machine; a profile BLACKEX_HOME must not
     redirect the sweep into ``profiles/<name>/bin``."""
     home = managed_bin.parent
-    monkeypatch.setenv("HERMES_HOME", str(home / "profiles" / "work"))
+    monkeypatch.setenv("BLACKEX_HOME", str(home / "profiles" / "work"))
 
     removed = uninstall.remove_windows_bin_launchers(
-        home / "hermes-agent", windows=True
+        home / "blackex", windows=True
     )
 
-    assert sorted(p.name for p in removed) == ["hermes-acp.cmd", "hermes.exe"]
-    assert not (managed_bin / "hermes.exe").exists()
+    assert sorted(p.name for p in removed) == ["blackex-acp.cmd", "blackex.exe"]
+    assert not (managed_bin / "blackex.exe").exists()
 
 
 def test_noop_on_posix(managed_bin: Path):
     assert (
         uninstall.remove_windows_bin_launchers(
-            managed_bin.parent / "hermes-agent", windows=False
+            managed_bin.parent / "blackex", windows=False
         )
         == []
     )
-    assert (managed_bin / "hermes.exe").exists()
+    assert (managed_bin / "blackex.exe").exists()
 
 
 def test_noop_when_no_bin_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     assert (
-        uninstall.remove_windows_bin_launchers(home / "hermes-agent", windows=True)
+        uninstall.remove_windows_bin_launchers(home / "blackex", windows=True)
         == []
     )
 
 
 def test_unrelated_checkout_preserves_managed_bin(managed_bin: Path, tmp_path: Path):
-    (managed_bin.parent / "hermes-agent").mkdir()
+    (managed_bin.parent / "blackex").mkdir()
     assert (
         uninstall.remove_windows_bin_launchers(
-            tmp_path / "src" / "hermes-agent", windows=True
+            tmp_path / "src" / "blackex", windows=True
         )
         == []
     )
-    assert (managed_bin / "hermes.exe").read_bytes() == b"MZ launcher"
-    assert (managed_bin / "hermes-acp.cmd").exists()
+    assert (managed_bin / "blackex.exe").read_bytes() == b"MZ launcher"
+    assert (managed_bin / "blackex-acp.cmd").exists()
 
 
 def test_custom_install_dir_checkout_removes_its_own_launchers(
     managed_bin: Path, tmp_path: Path
 ):
     # install.ps1 -InstallDir publishes <home>\bin for a checkout outside the home.
-    custom = tmp_path / "D" / "dev" / "hermes"
+    custom = tmp_path / "D" / "dev" / "blackex"
     custom.mkdir(parents=True)
     python = managed_bin.parent / "tools" / "python.exe"
     for name in _launchers.WINDOWS_BIN_LAUNCHERS:
         _write_cmd_launcher(managed_bin, name, custom, python)
-    (managed_bin / "hermes.exe").unlink()
+    (managed_bin / "blackex.exe").unlink()
 
     removed = uninstall.remove_windows_bin_launchers(custom, windows=True)
 
-    assert sorted(p.name for p in removed) == ["hermes-acp.cmd", "hermes.cmd"]
+    assert sorted(p.name for p in removed) == ["blackex-acp.cmd", "blackex.cmd"]
     assert not managed_bin.exists()
 
 
@@ -135,7 +135,7 @@ def isolated_uninstall(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     for name in (
         "uninstall_gateway_service",
         "remove_path_from_shell_configs",
-        "remove_hermes_env_vars_windows",
+        "remove_blackex_env_vars_windows",
         "remove_wrapper_script",
     ):
         monkeypatch.setattr(uninstall, name, list)
@@ -170,15 +170,15 @@ def test_uninstall_only_removes_owned_launchers(
     full: bool,
 ):
     home = managed_bin.parent
-    (home / "hermes-agent").mkdir()
-    project_root = home / "hermes-agent" if managed else tmp_path / "src" / "hermes-agent"
+    (home / "blackex").mkdir()
+    project_root = home / "blackex" if managed else tmp_path / "src" / "blackex"
     project_root.mkdir(parents=True, exist_ok=True)
     config = home / "config.yaml"
     config.write_text("model: test\n", encoding="utf-8")
 
     uninstall._perform_uninstall(
         project_root=project_root,
-        hermes_home=home,
+        blackex_home=home,
         full_uninstall=full,
         remove_profiles=False,
         named_profiles=[],

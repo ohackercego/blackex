@@ -1,11 +1,11 @@
-"""Unit tests for hermes_cli.xai_retirement (May 15, 2026 model retirement)."""
+"""Unit tests for blackex_cli.xai_retirement (May 15, 2026 model retirement)."""
 from __future__ import annotations
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli.xai_retirement import (
+from blackex_cli.xai_retirement import (
     RetirementIssue,
     _RETIRED_MODELS,
     _normalize,
@@ -17,7 +17,7 @@ from hermes_cli.xai_retirement import (
 def test_apply_migration_preserves_long_double_quoted_scalar(tmp_path, monkeypatch):
     """Same fold-after-backslash class as #119844: the migration's own emitter must not mutate
     unrelated long quoted values while it rewrites the model key."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     value = "A" * 74 + r"D:\CentBrowserPortable " + "B" * 40
     cfg = tmp_path / "config.yaml"
     cfg.write_text(

@@ -1,6 +1,6 @@
 """Which conversation and profile own a delegated child: its durable owner id and its profile home.
 
-Separate from ``registry``: a v1.0.8 process that outlives ``hermes update`` keeps its old ``registry`` in memory and
+Separate from ``registry``: a v1.0.8 process that outlives ``blackex update`` keeps its old ``registry`` in memory and
 loads ``continuation`` from the new files, so names added to ``registry`` would fail ``delegate_task(action='continue')``.
 """
 

@@ -256,8 +256,8 @@ class TestMSGraphUnboundMeetingPipeline:
         (home / "config.yaml").write_text(plugins, encoding="utf-8")
         managed = tmp_path / "managed"
         managed.mkdir()
-        monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         adapter = _make_adapter(port=0, allowed_source_cidrs=[])
         turns = []
 
@@ -281,7 +281,7 @@ class TestMSGraphUnboundMeetingPipeline:
 
     @pytest.mark.anyio
     async def test_disabling_the_pipeline_on_a_running_listener_restores_agent_turns(self, tmp_path, monkeypatch):
-        """The selection is read per unbound notification, so `hermes plugins disable teams-pipeline` takes effect
+        """The selection is read per unbound notification, so `blackex plugins disable teams-pipeline` takes effect
         without a reconnect."""
         if not AIOHTTP_AVAILABLE:
             pytest.skip("aiohttp not installed")
@@ -290,8 +290,8 @@ class TestMSGraphUnboundMeetingPipeline:
         (home / "config.yaml").write_text("plugins:\n  enabled: [teams-pipeline]\n", encoding="utf-8")
         managed = tmp_path / "managed"
         managed.mkdir()
-        monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         adapter = _make_adapter(port=0, allowed_source_cidrs=[])
         turns = []
 

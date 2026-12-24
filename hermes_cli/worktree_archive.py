@@ -1,4 +1,4 @@
-"""Restorable snapshots of git worktrees: ``refs/hermes/archive/<tree>``.
+"""Restorable snapshots of git worktrees: ``refs/blackex/archive/<tree>``.
 
 A snapshot is two commits built with a TEMPORARY index (the tree's real index and working files
 are only read): ``I`` = the staged state (tree of a copy of the real index, parent ``HEAD``) and
@@ -31,15 +31,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-from hermes_cli._subprocess_compat import WorkspaceGit
+from blackex_cli._subprocess_compat import WorkspaceGit
 
 logger = logging.getLogger(__name__)
 
-ARCHIVE_PREFIX = "refs/hermes/archive/"
-_SUBJECT = "hermes worktree archive: "
+ARCHIVE_PREFIX = "refs/blackex/archive/"
+_SUBJECT = "blackex worktree archive: "
 _IDENTITY = {
-    "GIT_AUTHOR_NAME": "Hermes worktree archive", "GIT_AUTHOR_EMAIL": "hermes-archive@localhost",
-    "GIT_COMMITTER_NAME": "Hermes worktree archive", "GIT_COMMITTER_EMAIL": "hermes-archive@localhost",
+    "GIT_AUTHOR_NAME": "Blackex worktree archive", "GIT_AUTHOR_EMAIL": "blackex-archive@localhost",
+    "GIT_COMMITTER_NAME": "Blackex worktree archive", "GIT_COMMITTER_EMAIL": "blackex-archive@localhost",
 }
 # Raw bytes in, raw bytes out: no line-ending conversion on either side of the round trip.
 _RAW_CONFIG = (("core.autocrlf", "false"), ("core.safecrlf", "false"), ("core.eol", "lf"))
@@ -60,7 +60,7 @@ class Archive:
 
 
 def _env(cwd, index: Optional[str] = None) -> WorkspaceGit:
-    from hermes_cli._subprocess_compat import workspace_git
+    from blackex_cli._subprocess_compat import workspace_git
     guarded = workspace_git(cwd)
     if guarded is None:
         raise ArchiveError("git filter discovery failed")
@@ -227,7 +227,7 @@ def archive_preflight(wt_path, max_untracked_mb: float = 50) -> Optional[tuple[s
     """``(keep-action, reason)`` when archiving and removing *wt_path* would lose something
     (``worktree_retention.removal_blocker``: submodule, embedded repository, per-worktree ref,
     an untracked file over the size cap), else None. Read-only."""
-    from hermes_cli.worktree_retention import KEEP_UNARCHIVABLE, removal_blocker
+    from blackex_cli.worktree_retention import KEEP_UNARCHIVABLE, removal_blocker
     try:
         wt = Path(wt_path)
         skipped = _split_oversized(wt, _untracked(wt, _env(wt)), max_untracked_mb)
@@ -256,7 +256,7 @@ def _create_ref(repo_root: str, name: str, sha: str, env) -> str:
     stamp = time.strftime("%Y%m%dT%H%M%S")
     for ref in (base, f"{base}--{stamp}", *(f"{base}--{stamp}-{i}" for i in range(2, 50))):
         # Empty old value = create only: two racing sweeps never overwrite each other's archive.
-        if _run(["update-ref", "-m", "hermes worktree archive", ref, sha, ""], repo_root, env).returncode == 0:
+        if _run(["update-ref", "-m", "blackex worktree archive", ref, sha, ""], repo_root, env).returncode == 0:
             return ref
     raise ArchiveError(f"could not create an archive ref for {name}")
 
@@ -281,7 +281,7 @@ def snapshot_worktree(repo_root: str, wt_path, *, reason: str, max_untracked_mb:
         raise ArchiveError(f"untracked embedded repository {embedded[0].rstrip('/')} cannot be archived")
     skipped = _split_oversized(wt, untracked, max_untracked_mb)
 
-    token = f"hermes-archive-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+    token = f"blackex-archive-{os.getpid()}-{uuid.uuid4().hex[:8]}"
     tmp_index, pathspec = git_dir / f"{token}.index", git_dir / f"{token}.pathspec"
     try:
         tenv = _env(wt, index=str(tmp_index))
@@ -429,7 +429,7 @@ def restore_archive(repo_root: str, name: str, target=None, *, require_branch: O
     _write_raw(dest, wenv)  # checkout-index still converted per info/attributes
     _ok(["read-tree", f"{index_commit}^{{tree}}"], dest, wenv)
     _run(["update-index", "-q", "--refresh"], dest, wenv)
-    from hermes_cli.worktree_registry import record_worktree_repo
+    from blackex_cli.worktree_registry import record_worktree_repo
     record_worktree_repo(repo_root)
     return {"path": str(dest), "branch": meta.get("branch"), "detached": detached, "head": head,
             "ref": arc.ref, "skipped_untracked": meta.get("skipped_untracked") or []}

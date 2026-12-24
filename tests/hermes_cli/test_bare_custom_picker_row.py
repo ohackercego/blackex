@@ -7,8 +7,8 @@ provider was active, and the unconfigured-canonical fallback substituted a
 misleading 0-model placeholder in its place.
 """
 
-import hermes_cli.providers as providers_mod
-from hermes_cli.model_switch import list_authenticated_providers
+import blackex_cli.providers as providers_mod
+from blackex_cli.model_switch import list_authenticated_providers
 
 
 def test_bare_custom_row_survives_switching_away_from_it(monkeypatch):
@@ -16,17 +16,17 @@ def test_bare_custom_row_survives_switching_away_from_it(monkeypatch):
     vanish from the picker when the session's current provider is a different
     one."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "BLACKEX_OVERLAYS", {})
     monkeypatch.setattr(
-        "hermes_cli.config.load_config",
+        "blackex_cli.config.load_config",
         lambda: {
             "model": {"default": "gpt-4o", "provider": "custom", "base_url": "https://www.ccsub.net/v1"}
         },
     )
     # The config-sourced branch serves the warm cache / falls back to the
     # config default; keep the test hermetic — no live probe.
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", lambda *_a, **_kw: [])
-    monkeypatch.setattr("hermes_cli.models.cached_fetch_api_models", lambda *_a, **_kw: None)
+    monkeypatch.setattr("blackex_cli.models.fetch_api_models", lambda *_a, **_kw: [])
+    monkeypatch.setattr("blackex_cli.models.cached_fetch_api_models", lambda *_a, **_kw: None)
 
     providers = list_authenticated_providers(
         current_provider="xai",
@@ -50,9 +50,9 @@ def test_bare_custom_row_config_fallback_defers_to_matching_named_entry(monkeypa
     """The config-sourced bare row must not duplicate a named custom_providers
     entry that already covers the same base_url (#59702)."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
+    monkeypatch.setattr(providers_mod, "BLACKEX_OVERLAYS", {})
     monkeypatch.setattr(
-        "hermes_cli.config.load_config",
+        "blackex_cli.config.load_config",
         lambda: {
             "model": {"default": "gpt-4o", "provider": "custom", "base_url": "https://www.ccsub.net/v1"}
         },
@@ -75,8 +75,8 @@ def test_bare_custom_row_config_fallback_tolerates_legacy_scalar_model(monkeypat
     """A legacy bare-string ``model:`` config value must not crash the picker
     (the ConfigContext loader already tolerates it)."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr(providers_mod, "HERMES_OVERLAYS", {})
-    monkeypatch.setattr("hermes_cli.config.load_config", lambda: {"model": "gpt-4o"})
+    monkeypatch.setattr(providers_mod, "BLACKEX_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.config.load_config", lambda: {"model": "gpt-4o"})
 
     providers = list_authenticated_providers(
         current_provider="xai",

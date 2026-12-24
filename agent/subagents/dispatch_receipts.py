@@ -9,7 +9,7 @@ The owner is the calling session's compression chain (its root), so a resend sur
 a fork, a subagent or another conversation is its own owner with its own key space.
 
 A tool call id is unique only among the ids its owner can see: providers reuse ids (``call_0`` every turn) and
-Hermes synthesizes content-derived ones when a provider omits them, and ``uniquify_tool_call_ids`` repairs a
+Blackex synthesizes content-derived ones when a provider omits them, and ``uniquify_tool_call_ids`` repairs a
 collision only against the visible history. Once compression, a rewind or resume pruning drops the original call,
 a fresh call can arrive under the same id. :func:`held_request_ids` extends that uniqueness window to the ids this
 owner holds receipts for, so a fresh emission is renamed away from them; a call that still arrives under a held id
@@ -88,8 +88,8 @@ def _record_path(owner: str, request_id: str, *, home: Optional[Path] = None) ->
 def _dir(home: Optional[Path] = None) -> Path:
     if home is not None:
         return home / "subagents" / "dispatch_receipts"
-    from hermes_constants import get_hermes_home
-    return get_hermes_home() / "subagents" / "dispatch_receipts"
+    from blackex_constants import get_blackex_home
+    return get_blackex_home() / "subagents" / "dispatch_receipts"
 
 
 def _read(path: Path) -> Optional[dict[str, Any]]:

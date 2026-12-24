@@ -17,8 +17,8 @@ from __future__ import annotations
 import struct
 from dataclasses import replace
 
-from hermes_cli.local_runtime import catalog, presets
-from hermes_cli.local_runtime.estimator import HardwareBudget, footprint_bytes, kv_dtype_factor
+from blackex_cli.local_runtime import catalog, presets
+from blackex_cli.local_runtime.estimator import HardwareBudget, footprint_bytes, kv_dtype_factor
 
 GIB = 1 << 30
 MIB = 1 << 20
@@ -82,7 +82,7 @@ def test_an_entry_without_a_measurement_pays_the_architectures_window_compute():
 def test_a_downloaded_catalog_model_is_planned_with_its_entrys_measurement(tmp_path, monkeypatch):
     """The file's header names only the architecture, so the preset takes the model's own figure
     from its entry: where the architecture's price spills, the measured one stays on the card."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     gguf = tmp_path / "model.gguf"
     _stage_qwen4exp(gguf)
     measured = _measured_entry()
@@ -98,7 +98,7 @@ def test_a_downloaded_catalog_model_is_planned_with_its_entrys_measurement(tmp_p
 def test_a_downloaded_catalog_model_keeps_the_per_layer_cache_its_entry_measured(tmp_path, monkeypatch):
     """The header gives K and V (2,048 bytes a token for each of the stand-in's two attention
     layers); the entry carries what the engine kept, pooled cells included."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     gguf = tmp_path / "model.gguf"
     _stage_qwen4exp(gguf)
     measured = _measured_entry()

@@ -11,8 +11,8 @@ import builtins
 
 import pytest
 
-from hermes_cli import main
-from hermes_cli.main_dep_hints import smart_app_control_block_message
+from blackex_cli import main
+from blackex_cli.main_dep_hints import smart_app_control_block_message
 
 SAC_ERROR = ImportError(
     "DLL load failed while importing _ssl: "
@@ -45,7 +45,7 @@ def test_dashboard_deps_check_names_the_policy_block(monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "Smart App Control" in output
     assert "embedded Python runtime" in output
-    assert "hermes pm install" not in output  # the repair hint must not appear
+    assert "blackex pm install" not in output  # the repair hint must not appear
 
 
 def test_dashboard_deps_check_keeps_repair_guidance_for_plain_missing_deps(
@@ -56,5 +56,5 @@ def test_dashboard_deps_check_keeps_repair_guidance_for_plain_missing_deps(
         main._require_dashboard_web_deps()
     assert exc.value.code == 1
     output = capsys.readouterr().out
-    assert "hermes pm install" in output
+    assert "blackex pm install" in output
     assert "Smart App Control" not in output

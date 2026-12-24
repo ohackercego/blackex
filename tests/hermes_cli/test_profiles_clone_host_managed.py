@@ -1,28 +1,28 @@
-"""--clone-all leaves the host's own trees at the Hermes root (portal-recovery/, lost+found/) behind."""
+"""--clone-all leaves the host's own trees at the Blackex root (portal-recovery/, lost+found/) behind."""
 import os
 from pathlib import Path
 
 import pytest
 
-import hermes_yaml as yaml
-from hermes_cli.profiles import create_profile
+import blackex_yaml as yaml
+from blackex_cli.profiles import create_profile
 
 
 @pytest.fixture
 def profile_env(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    (tmp_path / ".hermes").mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    (tmp_path / ".blackex").mkdir()
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     return tmp_path
 
 
 @pytest.mark.platforms("posix")
 @pytest.mark.skipif(getattr(os, "geteuid", lambda: 1)() == 0, reason="root bypasses chmod 0o000")
 def test_clone_all_skips_unreadable_host_managed_root_dirs(profile_env):
-    """Hermes Cloud keeps root-owned files under the Hermes root's portal-recovery/ (and a
+    """Blackex Cloud keeps root-owned files under the Blackex root's portal-recovery/ (and a
     volume has a root-only lost+found/). The agent cannot read them, so copying them aborted
     the whole clone. They belong to the host: leave them out, at the root only."""
-    default_home = profile_env / ".hermes"
+    default_home = profile_env / ".blackex"
     (default_home / "config.yaml").write_text("model: test", encoding="utf-8")
     snapshot = default_home / "portal-recovery" / "snapshots" / "last-ready" / "config.yaml"
     snapshot.parent.mkdir(parents=True)
@@ -52,7 +52,7 @@ def test_clone_all_leaves_excluded_root_junctions_behind(profile_env):
     """An excluded root entry that is an NTFS junction (pnpm's node_modules/, a linked
     portal-recovery/) stays out of the clone like a plain dir; a skill junction is still kept."""
     import _winapi
-    default_home = profile_env / ".hermes"
+    default_home = profile_env / ".blackex"
     (default_home / "config.yaml").write_text("model: test", encoding="utf-8")
     external = profile_env / "external"
     for name in ("node_modules", "portal-recovery", "skill-foo"):
@@ -70,8 +70,8 @@ def test_clone_all_leaves_excluded_root_junctions_behind(profile_env):
 
 
 def test_clone_all_from_a_named_profile_keeps_its_portal_recovery_dir(profile_env):
-    """Only the Hermes root's portal-recovery/ is the host's; in a named profile it is user data."""
-    (profile_env / ".hermes" / "config.yaml").write_text("model: test", encoding="utf-8")
+    """Only the Blackex root's portal-recovery/ is the host's; in a named profile it is user data."""
+    (profile_env / ".blackex" / "config.yaml").write_text("model: test", encoding="utf-8")
     source = create_profile("work", no_alias=True)
     (source / "portal-recovery").mkdir()
     (source / "portal-recovery" / "notes.md").write_text("user content", encoding="utf-8")

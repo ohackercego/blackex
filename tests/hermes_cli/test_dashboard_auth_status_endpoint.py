@@ -16,9 +16,9 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from hermes_cli import web_server
-from hermes_cli.dashboard_auth import clear_providers, register_provider
-from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+from blackex_cli import web_server
+from blackex_cli.dashboard_auth import clear_providers, register_provider
+from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
 
 @pytest.fixture
@@ -74,7 +74,7 @@ def test_status_reports_auth_required_in_gated_mode(gated_client):
 # (it is in ``PUBLIC_API_PATHS``), so on a network-exposed bind it must not
 # leak that detail to anonymous callers.
 _HOST_DETAIL_FIELDS = frozenset({
-    "hermes_home", "config_path", "env_path", "gateway_pid",
+    "blackex_home", "config_path", "env_path", "gateway_pid",
     "gateway_health_url",
 })
 
@@ -97,7 +97,7 @@ def test_status_withholds_host_detail_in_gated_mode(gated_client):
 
 
 
-# ``webapp_url`` drives the SPA's "your dashboard is moving" modal: only a hosted (Hermes Cloud)
+# ``webapp_url`` drives the SPA's "your dashboard is moving" modal: only a hosted (Blackex Cloud)
 # agent's signed-in standalone dashboard gets it, never a local one and never the Webapp itself.
 _WEBAPP_URL = "https://otter--app.agents.nousresearch.com"
 
@@ -113,12 +113,12 @@ _READY = {"state": "ready", "url": _WEBAPP_URL}
 
 @pytest.fixture
 def hosted_webapp(monkeypatch):
-    from hermes_cli.web_routers import status
+    from blackex_cli.web_routers import status
     monkeypatch.setattr(status, "_hosted_webapp_move", lambda: _READY)
 
 
 def test_status_names_the_webapp_to_a_signed_in_hosted_dashboard(gated_client, monkeypatch):
-    from hermes_cli.web_routers import status
+    from blackex_cli.web_routers import status
     monkeypatch.setattr(status, "_hosted_webapp_move", lambda: pytest.fail("asked for a signed-out caller"))
     signed_out = gated_client.get("/api/status").json()  # signed out: gateway not queried
     assert "webapp_url" not in signed_out and "webapp_state" not in signed_out
@@ -130,7 +130,7 @@ def test_status_names_the_webapp_to_a_signed_in_hosted_dashboard(gated_client, m
 
 @pytest.mark.parametrize("state", ["starting", "down", "not_available"])
 def test_status_reports_a_webapp_that_is_not_up_without_an_address(gated_client, monkeypatch, state):
-    from hermes_cli.web_routers import status
+    from blackex_cli.web_routers import status
     monkeypatch.setattr(status, "_hosted_webapp_move", lambda: {"state": state, "url": None})
     _login(gated_client)
     body = gated_client.get("/api/status").json()
@@ -160,11 +160,11 @@ def _move(state, url=None):
     return {"state": state, "url": url}
 
 
-# ``layout`` is the hosted ``/opt/data`` home; ``stamp`` is the Portal's ``HERMES_HOSTING``.
+# ``layout`` is the hosted ``/opt/data`` home; ``stamp`` is the Portal's ``BLACKEX_HOSTING``.
 @pytest.mark.parametrize("layout,stamp,access,expected", [
     (True, None, _access(), _move("ready", _WEBAPP_URL)),
     (False, "nous_cloud", _access(), _move("ready", _WEBAPP_URL)),  # stamped, another layout
-    (False, None, _access(), None),  # not Hermes Cloud
+    (False, None, _access(), None),  # not Blackex Cloud
     (False, "self_hosted", _access(), None),
     (True, None, _access("starting"), _move("starting")),  # gateway coming up
     (True, None, _access(served_port=9999), _move("starting")),  # not restarted onto the config yet
@@ -179,20 +179,20 @@ def _move(state, url=None):
     (True, None, _access(public_url=""), None),
 ])
 def test_hosted_webapp_move(monkeypatch, layout, stamp, access, expected):
-    from hermes_cli import web_server_files, webapp_access
-    from hermes_cli.web_routers import status
-    monkeypatch.setattr(web_server_files, "_default_hermes_root_is_opt_data", lambda: layout)
-    monkeypatch.delenv("HERMES_HOSTING", raising=False)
+    from blackex_cli import web_server_files, webapp_access
+    from blackex_cli.web_routers import status
+    monkeypatch.setattr(web_server_files, "_default_blackex_root_is_opt_data", lambda: layout)
+    monkeypatch.delenv("BLACKEX_HOSTING", raising=False)
     if stamp:
-        monkeypatch.setenv("HERMES_HOSTING", stamp)
+        monkeypatch.setenv("BLACKEX_HOSTING", stamp)
     monkeypatch.setattr(webapp_access, "access_status", lambda: access)
     assert status._hosted_webapp_move() == expected
 
 
 def test_local_dashboard_never_asks_the_gateway_about_the_webapp(monkeypatch):
-    from hermes_cli import web_server_files, webapp_access
-    from hermes_cli.web_routers import status
-    monkeypatch.setattr(web_server_files, "_default_hermes_root_is_opt_data", lambda: False)
-    monkeypatch.delenv("HERMES_HOSTING", raising=False)
+    from blackex_cli import web_server_files, webapp_access
+    from blackex_cli.web_routers import status
+    monkeypatch.setattr(web_server_files, "_default_blackex_root_is_opt_data", lambda: False)
+    monkeypatch.delenv("BLACKEX_HOSTING", raising=False)
     monkeypatch.setattr(webapp_access, "access_status", lambda: pytest.fail("queried the gateway"))
     assert status._hosted_webapp_move() is None

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plugin Guard — ``skills_guard`` engine applied to ``hermes plugins install``/``update``.
+"""Plugin Guard — ``skills_guard`` engine applied to ``blackex plugins install``/``update``.
 
 Plugins run in-process but are *expected* to read their own env keys, call provider APIs
 and spawn subprocesses, so: full pattern set on docs/config files (where prompt-injection
@@ -23,8 +23,8 @@ from datetime import datetime, timezone, UTC
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Iterator, List, Optional, Tuple
 
-from hermes_cli.plugins_cmd_git import _pc
-from hermes_cli.plugins_install_scan_context import (
+from blackex_cli.plugins_cmd_git import _pc
+from blackex_cli.plugins_install_scan_context import (
     STEP_DOWN, catalog_cap, is_agent_facing, is_authorized_keys_prose, is_base64_archive_roundtrip,
     is_base64_media, is_benign_lazy_os_import, is_ci_workflow, is_coin_name_only,
     is_disclosed_config_note, is_doc_prose, is_env_dump_in_safety_clause, is_hex_in_char_class,
@@ -37,7 +37,7 @@ from tools.skills_guard import (
     scan_file)
 
 if TYPE_CHECKING:
-    from hermes_cli.plugin_catalog import ReviewedScanFinding
+    from blackex_cli.plugin_catalog import ReviewedScanFinding
 
 PLUGIN_SCANNER_VERSION = "plugin-guard-v17"
 
@@ -80,10 +80,10 @@ CODE_EXEMPT_PATTERN_IDS = {
     "agent_config_mod", "agent_config_contract", "encoded_exfil"}
 
 # Severity remaps: a bundled binary is warn-tier (repos occasionally vendor one); a mere
-# ``~/.hermes/.env`` mention is how READMEs say where keys go (READING it still trips
+# ``~/.blackex/.env`` mention is how READMEs say where keys go (READING it still trips
 # ``read_secrets_file``, critical); ``curl | sh`` in READMEs is caution, not a hard block.
 SEVERITY_REMAP = {
-    "binary_file": "high", "hermes_env_access": "medium", "curl_pipe_shell": "high"}
+    "binary_file": "high", "blackex_env_access": "medium", "curl_pipe_shell": "high"}
 
 # In JS/TS, these text matches cannot distinguish a UI label or DNS lookup
 # template from a write or exfiltration operation. Keep them visible and require
@@ -350,7 +350,7 @@ def _inert_context_cap(f: Finding, rel_path: str, line: str, joined: str, is_cod
     to_medium = (
         is_base64_archive_roundtrip(f, line)      # `tar c… | base64 | base64 -d | tar x`: transport
         or is_coin_name_only(f, line)             # "monero gateway" in a connector index, no miner
-        or is_trusted_installer_pipe(f, line)     # `curl … hermes/ollama/bun install.sh | sh`
+        or is_trusted_installer_pipe(f, line)     # `curl … blackex/ollama/bun install.sh | sh`
         or is_sudo_inert(f, line, rel_path)       # advisory `sudo apt install` hint / "never … sudo"
         or is_env_dump_in_safety_clause(f, line)  # `env`/`printenv` in a "never inspect env" rule
         or is_repo_root_traversal(f, line)        # `../../..` to the repo root, no sensitive leaf
@@ -406,7 +406,7 @@ def _git_in(plugin_dir: Path) -> list[str]:
 
 
 def _tracked_bytecode(plugin_dir: Path) -> set[str]:
-    """``.pyc``/``.pyo`` the checkout tracks. ``hermes plugins validate`` imports the plugin before
+    """``.pyc``/``.pyo`` the checkout tracks. ``blackex plugins validate`` imports the plugin before
     it scans, so an untracked ``__pycache__`` that run wrote is not shipped content; only the index
     says what the pinned commit carries. Not a checkout (or no git) → empty."""
     try:

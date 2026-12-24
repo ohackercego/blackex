@@ -71,7 +71,7 @@ EffortCarrier = Literal[
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ModelRequest(Event):
-    """Editable model fields only. Transport options and clients stay in Hermes.
+    """Editable model fields only. Transport options and clients stay in Blackex.
 
     `base_url` identifies a local model route, without credentials, query or fragment.
     Remote routes have no visible URL.
@@ -140,10 +140,10 @@ class ReplaceRequest(_Trace):
     """Replace the visible model fields while retaining private transport options.
 
     On a local model route, `extra_headers` may add `x-initiator` (`user` or `agent`),
-    `x-hermes-request-id` (this API request ID), `x-<router>-client` (`hermes`) or
+    `x-blackex-request-id` (this API request ID), `x-<router>-client` (`blackex`) or
     `x-<router>-session-id` (this session ID). The plugin's own `x-<namespace>-client`,
     `-session`, `-turn` and `-request-id` tags may replace stale values when the new
-    values match Hermes's current attribution. Other existing headers take precedence.
+    values match Blackex's current attribution. Other existing headers take precedence.
     """
 
     request: Mapping[str, InputJson]
@@ -186,7 +186,7 @@ class Next(Protocol):
 
 
 class DownstreamFailed(Exception):
-    """Execution failed. Hermes retains the original exception, not its wire copy."""
+    """Execution failed. Blackex retains the original exception, not its wire copy."""
 
 
 _Handler_co = TypeVar("_Handler_co", bound=Callable[..., object], covariant=True)

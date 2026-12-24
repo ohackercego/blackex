@@ -1,4 +1,4 @@
-"""``hermes dashboard`` / ``hermes serve`` on the port this home's gateway serves the Webapp on.
+"""``blackex dashboard`` / ``blackex serve`` on the port this home's gateway serves the Webapp on.
 
 A host moved to the gateway keeps the Webapp on the old backend's address; a launcher left behind used to
 print the generic port-in-use hint and exit 75 (EX_TEMPFAIL: try again), although no retry can succeed.
@@ -11,7 +11,7 @@ import socket
 
 import pytest
 
-from tests.hermes_cli.live_gateway import live_gateway
+from tests.blackex_cli.live_gateway import live_gateway
 
 pytestmark = pytest.mark.platforms("linux")
 
@@ -22,7 +22,7 @@ def gateway(tmp_path_factory):
         dist = live.user / "dist"
         dist.mkdir()
         (dist / "index.html").write_text("<!doctype html><title>old dashboard</title>", encoding="utf-8")
-        live.env["HERMES_WEB_DIST"] = str(dist)  # the old dashboard's bundle, so it gets to its bind
+        live.env["BLACKEX_WEB_DIST"] = str(dist)  # the old dashboard's bundle, so it gets to its bind
         yield live
 
 
@@ -30,20 +30,20 @@ def _first_line(out: str) -> str:
     return next(line for line in out.splitlines() if line.strip())
 
 
-@pytest.mark.parametrize("command, name", [(["dashboard", "--no-open"], "hermes dashboard"),
-                                           (["serve"], "hermes serve")])
+@pytest.mark.parametrize("command, name", [(["dashboard", "--no-open"], "blackex dashboard"),
+                                           (["serve"], "blackex serve")])
 def test_the_old_command_on_the_gateways_port_names_the_gateway_and_stops_retrying(gateway, command, name):
     result = gateway.cli(*command, "--port", str(gateway.port))
     out = result.stdout
     assert result.returncode == 78, out
     assert f"BACKEND_PORT_IN_USE port={gateway.port}" in out
     assert out.count("BACKEND_PORT_IN_USE") == 1
-    assert "held by this profile's Hermes gateway" in out
+    assert "held by this profile's Blackex gateway" in out
     assert "serves the Webapp" in out
     assert "not the Web Dashboard's pages" in out
     assert f"`{name}` cannot start on this port while the gateway holds it" in out
-    assert "hermes webapp" in out
-    assert "HERMES_BACKEND_READY" not in out
+    assert "blackex webapp" in out
+    assert "BLACKEX_BACKEND_READY" not in out
 
 
 def test_the_sentinel_is_the_first_line_on_stdout(gateway):
@@ -78,13 +78,13 @@ def test_another_address_on_the_gateways_port_held_by_something_else_keeps_the_o
     with holder:
         # A wildcard bind needs a sign-in before it gets to the port: a throwaway deployment token.
         result = gateway.cli("serve", "--host", host, "--port", str(gateway.port),
-                             extra_env={"HERMES_DASHBOARD_SESSION_TOKEN": secrets.token_urlsafe(24)})
+                             extra_env={"BLACKEX_DASHBOARD_SESSION_TOKEN": secrets.token_urlsafe(24)})
     out = result.stdout
     assert result.returncode == 75, out
     assert out.splitlines() == [
         f"BACKEND_PORT_IN_USE port={gateway.port}",
-        f"  Port {gateway.port} on {host} is already in use — likely another 'hermes serve' / 'hermes dashboard' "
-        "backend or the Hermes gateway. Stop the other process, or pass --port <other> "
+        f"  Port {gateway.port} on {host} is already in use — likely another 'blackex serve' / 'blackex dashboard' "
+        "backend or the Blackex gateway. Stop the other process, or pass --port <other> "
         "(--port 0 picks a free ephemeral port).",
     ], out
 
@@ -97,13 +97,13 @@ def test_only_a_ready_gateway_is_named_as_the_ports_holder(tmp_path, state, drai
     rather than 78, which ``RestartPreventExitStatus=78`` parks for good."""
     import asyncio
 
-    from hermes_cli.web_server_port_holder import gateway_holding_port
-    from tests.hermes_cli.test_gateway_runtime import control_peer
+    from blackex_cli.web_server_port_holder import gateway_holding_port
+    from tests.blackex_cli.test_gateway_runtime import control_peer
 
     home = tmp_path / "profile"
     identity = str(home.resolve())
     payload = {"protocol": 1, "runtime_protocol": 1, "instance_id": "owner", "authority_epoch": 1,
-               "hermes_home": identity, "state": state, "api_origin": "http://127.0.0.1:41817",
+               "blackex_home": identity, "state": state, "api_origin": "http://127.0.0.1:41817",
                "supervisor": "none", "served_profiles": [{"profile_id": identity, "home": identity}],
                "capabilities": ["session-authority-v1"], **({"drain_reason": drain_reason} if drain_reason else {})}
 
@@ -117,14 +117,14 @@ def test_only_a_ready_gateway_is_named_as_the_ports_holder(tmp_path, state, drai
 def test_a_wildcard_request_on_a_loopback_gateway_promises_no_other_device(gateway):
     """The gateway listens on 127.0.0.1 only. ``--host 0.0.0.0`` collides with it (exit 78), but nothing
     on another device can reach that listener, so the hint names the listener and points at
-    ``hermes webapp`` instead of telling the user to come in from another machine."""
+    ``blackex webapp`` instead of telling the user to come in from another machine."""
     result = gateway.cli("serve", "--host", "0.0.0.0", "--port", str(gateway.port),
-                         extra_env={"HERMES_DASHBOARD_SESSION_TOKEN": secrets.token_urlsafe(24)})
+                         extra_env={"BLACKEX_DASHBOARD_SESSION_TOKEN": secrets.token_urlsafe(24)})
     out = result.stdout
     assert result.returncode == 78, out
     assert "another device" not in out, out
     assert f"Gateway listener: http://127.0.0.1:{gateway.port}." in out, out
-    assert "hermes webapp" in out, out
+    assert "blackex webapp" in out, out
 
 
 def test_the_hint_names_the_live_listener_not_a_config_edit_it_has_not_applied(tmp_path):
@@ -132,7 +132,7 @@ def test_the_hint_names_the_live_listener_not_a_config_edit_it_has_not_applied(t
     gateway really serves, read from the gateway itself, not from the home's config."""
     import json
 
-    from tests.hermes_cli.live_gateway import live_gateway as boot
+    from tests.blackex_cli.live_gateway import live_gateway as boot
 
     with boot(tmp_path) as live:
         config = json.loads((live.home / "config.yaml").read_text(encoding="utf-8"))

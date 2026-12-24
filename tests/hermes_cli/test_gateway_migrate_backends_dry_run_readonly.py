@@ -1,7 +1,7 @@
-"""``hermes gateway migrate --backends --apply --dry-run [--json]`` run for real changes nothing on the host.
+"""``blackex gateway migrate --backends --apply --dry-run [--json]`` run for real changes nothing on the host.
 
-A scratch account (``HOME``, a ``HERMES_HOME`` inside it, optionally a hand-written systemd user unit file
-under ``~/.config/systemd/user``) and a real old backend: ``hermes serve`` started by hand in that home. The
+A scratch account (``HOME``, a ``BLACKEX_HOME`` inside it, optionally a hand-written systemd user unit file
+under ``~/.config/systemd/user``) and a real old backend: ``blackex serve`` started by hand in that home. The
 CLI runs as a child process, as a user types it. The snapshot is taken right before the first dry run, once
 the backend is up and has answered ``GET /api/health`` without creating an install ID,
 and main's report has run twice (a fresh
@@ -26,16 +26,16 @@ from pathlib import Path
 import pytest
 
 from gateway.status import get_process_start_time
-from tests.hermes_cli.live_gateway import REPO_ROOT, free_port, home_env, write_config
+from tests.blackex_cli.live_gateway import REPO_ROOT, free_port, home_env, write_config
 from tests.waiting import wait_until
 
 pytestmark = pytest.mark.platforms("linux")  # a scratch POSIX account with a systemd user unit dir
 
 _UNIT = """[Unit]
-Description=Hermes backend (written by hand from the docs)
+Description=Blackex backend (written by hand from the docs)
 
 [Service]
-ExecStart=%h/.local/bin/hermes serve --host 127.0.0.1 --port 9119
+ExecStart=%h/.local/bin/blackex serve --host 127.0.0.1 --port 9119
 Restart=always
 
 [Install]
@@ -47,9 +47,9 @@ WantedBy=default.target
 # SQLite WAL sidecars for ``shared-state.db`` (created and unlinked by the live serve process while
 # reading the shared store; ``shared-state.db`` itself remains strictly compared).
 _NOT_COMPARED = (
-    Path("hermes-home", "source-checks"),
-    Path("hermes-home", "shared-state.db-wal"),
-    Path("hermes-home", "shared-state.db-shm"),
+    Path("blackex-home", "source-checks"),
+    Path("blackex-home", "shared-state.db-wal"),
+    Path("blackex-home", "shared-state.db-shm"),
 )
 
 
@@ -79,7 +79,7 @@ def _snapshot(root: Path) -> dict:
             seen[str(rel)] = ("dir", st.st_mode)
         else:
             content = os.readlink(path) if path.is_symlink() else hashlib.sha256(path.read_bytes()).hexdigest()
-            extra = _sqlite_logical_snapshot(path) if rel == Path("hermes-home", "shared-state.db") else None
+            extra = _sqlite_logical_snapshot(path) if rel == Path("blackex-home", "shared-state.db") else None
             seen[str(rel)] = (st.st_mode, st.st_size, st.st_mtime_ns, content, extra)
     return seen
 
@@ -92,8 +92,8 @@ def _status(port: int) -> dict | None:
         return None
 
 
-def _hermes(env, *argv: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-m", "hermes_cli.main", "gateway", "migrate", "--backends", *argv],
+def _blackex(env, *argv: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, "-m", "blackex_cli.main", "gateway", "migrate", "--backends", *argv],
                           cwd=REPO_ROOT, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                           timeout=180, check=False)
 
@@ -101,26 +101,26 @@ def _hermes(env, *argv: str) -> subprocess.CompletedProcess:
 @pytest.fixture(params=[False, True], ids=["serve-by-hand", "plus-a-user-unit-file"])
 def scratch(tmp_path, request):
     user = tmp_path / "user"
-    # Not the account's default home: a host's own unpinned dashboard unit (one that sets no HERMES_HOME)
+    # Not the account's default home: a host's own unpinned dashboard unit (one that sets no BLACKEX_HOME)
     # counts as a backend of the default home, and this test must see only its own scratch backend.
-    home = user / "hermes-home"
+    home = user / "blackex-home"
     home.mkdir(parents=True, mode=0o700)
     # The old backend the migration is for runs its chats in its own process. Under the default
     # (``dashboard.sessions: gateway``) this serve would start the home's gateway, which keeps writing its
     # own state, log and cron files while the snapshots are compared: none of that is the dry run's doing.
     write_config(home, {"dashboard": {"sessions": "legacy"}})
-    (home / ".env").write_text("HERMES_DASHBOARD_BASIC_AUTH_USERNAME=scratch-user\n", encoding="utf-8")
+    (home / ".env").write_text("BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME=scratch-user\n", encoding="utf-8")
     os.chmod(home / ".env", 0o600)
     if request.param:  # a unit file copied from the docs; systemctl may list it from the scratch config dir
         units = user / ".config" / "systemd" / "user"
         units.mkdir(parents=True)
-        (units / "hermes-dashboard.service").write_text(_UNIT, encoding="utf-8")
+        (units / "blackex-dashboard.service").write_text(_UNIT, encoding="utf-8")
     env = home_env(home, user)
     env["XDG_CONFIG_HOME"] = str(user / ".config")
     port = free_port()
     log_path = tmp_path / "serve.log"
     with log_path.open("w") as log:
-        old = subprocess.Popen([sys.executable, "-m", "hermes_cli.main", "serve", "--host", "127.0.0.1",
+        old = subprocess.Popen([sys.executable, "-m", "blackex_cli.main", "serve", "--host", "127.0.0.1",
                                 "--port", str(port)], cwd=REPO_ROOT, env=env, stdin=subprocess.DEVNULL,
                                stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -135,8 +135,8 @@ def scratch(tmp_path, request):
 
 def _settled(env) -> subprocess.CompletedProcess:
     """Run main's report twice (startup bookkeeping of a fresh home); the second run's result."""
-    _hermes(env)
-    return _hermes(env)
+    _blackex(env)
+    return _blackex(env)
 
 
 def test_the_dry_run_changes_no_file_unit_config_or_process(scratch):
@@ -146,14 +146,14 @@ def test_the_dry_run_changes_no_file_unit_config_or_process(scratch):
     assert f"--port {port}" in report.stdout
     born, answer = get_process_start_time(old.pid), _status(port)
     assert born is not None and answer is not None and answer.get("ok")
-    home = Path(env["HERMES_HOME"])
+    home = Path(env["BLACKEX_HOME"])
     # CLI startup can already have minted install_id. Preserve its observed state, not an assumed one.
     (home / "gateway.pid").write_text('{"pid":0}', encoding="utf-8")
     before = _snapshot(user)
 
-    text = _hermes(env, "--apply", "--dry-run")
-    as_json = _hermes(env, "--apply", "--dry-run", "--json")
-    preview = _hermes(env)
+    text = _blackex(env, "--apply", "--dry-run")
+    as_json = _blackex(env, "--apply", "--dry-run", "--json")
+    preview = _blackex(env)
     # Other processes on this machine can come and go between scans. Compare this home's move.
     assert "Serve/dashboard background services" in preview.stdout
     assert "Backend migration plan (dry run — nothing changed)" in preview.stdout
@@ -180,8 +180,8 @@ def test_status_and_restore_without_a_migration_change_nothing(scratch):
     assert _settled(env).returncode in (0, 3)
     before = _snapshot(user)
 
-    status = _hermes(env, "--status", "--json")
-    restore = _hermes(env, "--restore", "--yes")
+    status = _blackex(env, "--status", "--json")
+    restore = _blackex(env, "--restore", "--yes")
 
     assert status.returncode == 0 and json.loads(status.stdout)["state"] == "none"
     assert restore.returncode == 3 and "Nothing to restore: no migration recorded" in restore.stdout

@@ -5,15 +5,15 @@ import pytest
 
 
 def test_shared_command_refuses_managed_mode_override(tmp_path, monkeypatch):
-    from hermes_cli import managed_scope
-    from hermes_cli.approval_mode import run_approval_mode_command
+    from blackex_cli import managed_scope
+    from blackex_cli.approval_mode import run_approval_mode_command
 
     home = tmp_path / "home"
     managed = tmp_path / "managed"
     home.mkdir()
     managed.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     (managed / "config.yaml").write_text("approvals:\n  mode: manual\n", encoding="utf-8")
     managed_scope.invalidate_managed_cache()
 
@@ -31,14 +31,14 @@ def test_managed_profile_leaves_preapproved_only_without_a_profile_write(tmp_pat
     """A locked profile can enter the chat-local mode, so it must be able to leave it: choosing the mode the
     profile already enforces ends it with no write, while a real change stays refused by the managed scope."""
     from approval import gate, preapproved
-    from hermes_cli import managed_scope
-    from hermes_cli.approval_mode import run_approval_mode_command
+    from blackex_cli import managed_scope
+    from blackex_cli.approval_mode import run_approval_mode_command
 
     home, managed, key = tmp_path / "home", tmp_path / "managed", "test-managed-preapproved"
     home.mkdir()
     managed.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     monkeypatch.setattr(gate, "_YOLO_MODE_FROZEN", False)
     (managed / "config.yaml").write_text("approvals:\n  mode: smart\n", encoding="utf-8")
     managed_scope.invalidate_managed_cache()
@@ -59,7 +59,7 @@ def test_managed_profile_leaves_preapproved_only_without_a_profile_write(tmp_pat
 
 
 def _cli_approvals(session_id, arg):
-    from hermes_cli.cli_commands_mixin import CLICommandsMixin
+    from blackex_cli.cli_commands_mixin import CLICommandsMixin
     CLICommandsMixin._handle_approvals_command(SimpleNamespace(session_id=session_id), f"/approvals {arg}")
 
 
@@ -79,13 +79,13 @@ def test_cli_preapproved_keys_the_mode_to_the_session_or_default(monkeypatch, se
 
 def test_cli_leaves_preapproved_via_manual_when_manual_is_pinned(tmp_path, monkeypatch, capsys):
     from approval import gate, preapproved
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
 
     home, managed, key = tmp_path / "home", tmp_path / "managed", "cli-pinned-manual"
     home.mkdir()
     managed.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     monkeypatch.setattr(gate, "_YOLO_MODE_FROZEN", False)
     (managed / "config.yaml").write_text("approvals:\n  mode: manual\n", encoding="utf-8")
     managed_scope.invalidate_managed_cache()

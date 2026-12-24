@@ -76,7 +76,7 @@ export function useResumeReattach({
   const routeOwnerRef = useRef<SessionProfileRoute | null>(routeOwner ?? null)
   routeOwnerRef.current = routeOwner ?? null
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- edge-detects a manual Retry, not a mirror
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- edge-detects a manual Retry, not a mirror
   useEffect(() => {
     const attempts = attemptsRef.current
 
@@ -184,7 +184,7 @@ export function useResumeStallReattach({
   routeOwnerRef.current = routeOwner ?? null
   const ownerState = useOwnerMachineState(routeOwner)
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- edge-detects a manual Retry, not a mirror
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- edge-detects a manual Retry, not a mirror
   useEffect(() => {
     const attempts = attemptsRef.current
 

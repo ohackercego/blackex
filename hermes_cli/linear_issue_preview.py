@@ -41,12 +41,12 @@ from collections import OrderedDict
 from concurrent.futures import CancelledError, Future, TimeoutError as FuturesTimeoutError
 from typing import Any, Callable, Optional
 
-from hermes_cli.github_pr_preview import body_excerpt
+from blackex_cli.github_pr_preview import body_excerpt
 
 logger = logging.getLogger(__name__)
 
 API_URL = "https://api.linear.app/graphql"
-USER_AGENT = "hermes-agent-linear-preview"
+USER_AGENT = "blackex-linear-preview"
 REQUEST_TIMEOUT_S = 8.0
 # A coalesced lookup waits for its leader: a direct call, then at most one connector execute
 # (60 s with one retry) on the fallback path.
@@ -160,11 +160,11 @@ def validate_issue_ref(workspace: Any, identifier: Any) -> tuple[str, str]:
 
 
 def _scope_id() -> tuple[str, str]:
-    """The requesting profile: its bound secret scope's home and the effective Hermes home."""
+    """The requesting profile: its bound secret scope's home and the effective Blackex home."""
     from agent.secret_scope import current_secret_scope_home
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    return (current_secret_scope_home() or "", str(get_hermes_home()))
+    return (current_secret_scope_home() or "", str(get_blackex_home()))
 
 
 def _api_key() -> Optional[str]:
@@ -195,7 +195,7 @@ def _connector_ready() -> bool:
 # ── upstream budget + rate limits ─────────────────────────────────────────────────────────────────
 
 _budget_lock = threading.Lock()
-# Per budget key (path, scope home, Hermes home): [tokens left, clock of the last refill].
+# Per budget key (path, scope home, Blackex home): [tokens left, clock of the last refill].
 _buckets: dict[tuple[str, ...], list[float]] = {}
 # Per budget key: clock time until which nothing goes upstream.
 _cooldowns: dict[tuple[str, ...], float] = {}
@@ -621,7 +621,7 @@ def _error_for(exc: _UpstreamError) -> tuple[LinearPreviewError, Optional[float]
 # ── cache + coalescing ────────────────────────────────────────────────────────────────────────────
 
 _cache_lock = threading.Lock()
-# Keys: (scope home, Hermes home, workspace, identifier) — see ``_scope_id``.
+# Keys: (scope home, Blackex home, workspace, identifier) — see ``_scope_id``.
 _CacheKey = tuple[str, str, str, str]
 _cache: OrderedDict[_CacheKey, tuple[float, Any]] = OrderedDict()
 _inflight: dict[_CacheKey, Future] = {}

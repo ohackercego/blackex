@@ -2,11 +2,11 @@
 
 import pytest
 
-from hermes_cli.plugin_sdk.admission import declares_sdk, sdk_issues
+from blackex_cli.plugin_sdk.admission import declares_sdk, sdk_issues
 from scripts.ci import catalog_validate_pinned_entries as gate
 
 _REPO = "https://github.com/example/tools"
-_SDK = "from hermes_sdk import Plugin\nplugin = Plugin()\n"
+_SDK = "from blackex_sdk import Plugin\nplugin = Plugin()\n"
 _LEGACY = "def register(ctx): pass\n"
 
 
@@ -23,7 +23,7 @@ def test_companion_model_providers_are_gated_with_their_plugin(tmp_path, capsys,
     plugin = _package(tmp_path / "demo", parent, "name: demo\nprovides_model_providers: [acme]\n")
     companion = _package(plugin / "acme", _LEGACY, "name: acme\nkind: model-provider\n")
 
-    with pytest.raises(gate.EntryRejected, match="public hermes_sdk API"):
+    with pytest.raises(gate.EntryRejected, match="public blackex_sdk API"):
         gate._requires_sdk(plugin, _REPO, "demo", frozenset)
     assert "acme: __init__.py:1" in capsys.readouterr().out
 

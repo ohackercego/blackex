@@ -451,7 +451,7 @@ describe('ensureHealthyPooledRemoteBackendForDispatch', () => {
         if (!options.freshSocket) {
           clock += options.timeoutMs
 
-          throw new Error(`Timed out connecting to Hermes backend after ${options.timeoutMs}ms`)
+          throw new Error(`Timed out connecting to Blackex backend after ${options.timeoutMs}ms`)
         }
 
         confirmTimeoutMs = options.timeoutMs
@@ -495,7 +495,7 @@ describe('ensureHealthyPooledRemoteBackendForDispatch', () => {
     })
 
     const probe = vi.fn(async () => {
-      throw new Error('Timed out connecting to Hermes backend after 10000ms')
+      throw new Error('Timed out connecting to Blackex backend after 10000ms')
     })
 
     await expect(
@@ -587,7 +587,7 @@ describe('ensureHealthyPooledRemoteBackendForDispatch', () => {
             return { ok: true }
           }
 
-          throw new Error(`Timed out connecting to Hermes backend after ${options.timeoutMs}ms`)
+          throw new Error(`Timed out connecting to Blackex backend after ${options.timeoutMs}ms`)
         }
       )
 
@@ -651,7 +651,7 @@ describe('ensureHealthyPooledRemoteBackendForDispatch', () => {
 
       clock += options.timeoutMs
 
-      throw new Error(`Timed out connecting to Hermes backend after ${options.timeoutMs}ms`)
+      throw new Error(`Timed out connecting to Blackex backend after ${options.timeoutMs}ms`)
     })
 
     const dispatch = () =>

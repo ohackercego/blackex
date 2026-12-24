@@ -12,7 +12,7 @@ const finds = (label: string, keywords: string[], query: string): boolean =>
 describe('the ⌘K Connections row', () => {
   it('names the redesign’s top-level Connections page plainly, and typing "Connections" finds it, not Machines', () => {
     const terms = connectionsSearchTerms({
-      capLabel: 'Hermes Market',
+      capLabel: 'Blackex Market',
       classicTitle: 'Connectors',
       portal: true,
       redesignTitle: 'Connections'

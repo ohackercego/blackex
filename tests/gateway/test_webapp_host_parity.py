@@ -119,8 +119,8 @@ SETTINGS = {  # (enabled, host, port, public_url, bind, reason) for "webapp: {en
 
 @pytest.mark.parametrize("host", HOSTS)
 def test_the_settings_dial_address_and_host_check_of_a_host_main_accepts_are_mains(tmp_path, host):
-    from hermes_cli.web_server_boundary import _is_accepted_host, should_require_auth
-    from hermes_cli.webapp_access import _mode
+    from blackex_cli.web_server_boundary import _is_accepted_host, should_require_auth
+    from blackex_cli.webapp_access import _mode
 
     settings = webapp.webapp_settings(_home(tmp_path, f"webapp:\n  enabled: true\n  host: '{host}'\n"))
     assert (settings.enabled, settings.host, settings.port, settings.public_url, settings.bind,
@@ -160,7 +160,7 @@ def test_a_bind_error_gives_mains_reason(monkeypatch, tmp_path, host, error):
     from gateway.control_socket import GatewayControlServer
 
     home = _home(tmp_path, f"webapp:\n  enabled: true\n  host: '{host}'\n")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     async def start(runner, *, host="127.0.0.1", port=0, webapp=None):
         if webapp is not None:

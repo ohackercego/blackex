@@ -26,47 +26,47 @@ const PREVIEW = {
   merged: true,
   number: 164443,
   owner: 'NousResearch',
-  repo: 'hermes-agent',
+  repo: 'blackex',
   state: 'merged',
   title: 'fix(serve): ensure profile gateway on relayed cron Run now',
   updatedAt: '2026-12-05T08:00:44Z',
-  url: 'https://github.com/NousResearch/hermes-agent/pull/164443'
+  url: 'https://github.com/NousResearch/blackex/pull/164443'
 }
 
 describe('parseGithubPrUrl', () => {
   it.each([
-    ['https://github.com/NousResearch/hermes-agent/pull/164443', '', ''],
-    ['https://github.com/NousResearch/hermes-agent/pull/164443/', '', ''],
-    ['https://github.com/NousResearch/hermes-agent/pull/164443/files', 'files', ''],
-    ['https://github.com/NousResearch/hermes-agent/pull/164443/commits', 'commits', ''],
-    ['https://github.com/NousResearch/hermes-agent/pull/164443/checks', 'checks', ''],
-    ['https://github.com/NousResearch/hermes-agent/pull/164443#discussion_r4809715896', '', 'discussion_r4809715896'],
-    ['https://github.com/NousResearch/hermes-agent/pull/164443#pullrequestreview-123', '', 'pullrequestreview-123'],
-    ['https://github.com/NousResearch/hermes-agent/pull/164443/files#issuecomment-9', 'files', 'issuecomment-9'],
-    ['https://www.github.com/NousResearch/hermes-agent/pull/164443?w=1', '', '']
+    ['https://github.com/NousResearch/blackex/pull/164443', '', ''],
+    ['https://github.com/NousResearch/blackex/pull/164443/', '', ''],
+    ['https://github.com/NousResearch/blackex/pull/164443/files', 'files', ''],
+    ['https://github.com/NousResearch/blackex/pull/164443/commits', 'commits', ''],
+    ['https://github.com/NousResearch/blackex/pull/164443/checks', 'checks', ''],
+    ['https://github.com/NousResearch/blackex/pull/164443#discussion_r4809715896', '', 'discussion_r4809715896'],
+    ['https://github.com/NousResearch/blackex/pull/164443#pullrequestreview-123', '', 'pullrequestreview-123'],
+    ['https://github.com/NousResearch/blackex/pull/164443/files#issuecomment-9', 'files', 'issuecomment-9'],
+    ['https://www.github.com/NousResearch/blackex/pull/164443?w=1', '', '']
   ])('parses %s', (href, subpath, fragment) => {
     expect(parseGithubPrUrl(href)).toEqual({
       fragment,
       number: 164443,
       owner: 'NousResearch',
-      repo: 'hermes-agent',
+      repo: 'blackex',
       subpath
     })
   })
 
   it.each([
-    'https://github.com/NousResearch/hermes-agent/issues/1',
-    'https://github.com/NousResearch/hermes-agent/pulls',
-    'https://github.com/NousResearch/hermes-agent/pull/0',
-    'https://github.com/NousResearch/hermes-agent/pull/012',
-    'https://github.com/NousResearch/hermes-agent/pull/abc',
-    'https://github.com/-bad/hermes-agent/pull/1',
-    'https://gist.github.com/NousResearch/hermes-agent/pull/1',
-    'https://github.com.evil.example/NousResearch/hermes-agent/pull/1',
-    'https://user:pw@github.com/NousResearch/hermes-agent/pull/1',
-    'https://github.com:8443/NousResearch/hermes-agent/pull/1',
-    'ftp://github.com/NousResearch/hermes-agent/pull/1',
-    'github.com/NousResearch/hermes-agent/pull/1',
+    'https://github.com/NousResearch/blackex/issues/1',
+    'https://github.com/NousResearch/blackex/pulls',
+    'https://github.com/NousResearch/blackex/pull/0',
+    'https://github.com/NousResearch/blackex/pull/012',
+    'https://github.com/NousResearch/blackex/pull/abc',
+    'https://github.com/-bad/blackex/pull/1',
+    'https://gist.github.com/NousResearch/blackex/pull/1',
+    'https://github.com.evil.example/NousResearch/blackex/pull/1',
+    'https://user:pw@github.com/NousResearch/blackex/pull/1',
+    'https://github.com:8443/NousResearch/blackex/pull/1',
+    'ftp://github.com/NousResearch/blackex/pull/1',
+    'github.com/NousResearch/blackex/pull/1',
     '',
     null
   ])('rejects %s', href => {
@@ -75,12 +75,12 @@ describe('parseGithubPrUrl', () => {
 })
 
 describe('isRestatedPrLabel', () => {
-  const ref = parseGithubPrUrl('https://github.com/NousResearch/hermes-agent/pull/164443')!
+  const ref = parseGithubPrUrl('https://github.com/NousResearch/blackex/pull/164443')!
 
   it.each([
     '',
-    'https://github.com/NousResearch/hermes-agent/pull/164443',
-    'github.com/NousResearch/hermes-agent/pull/164443/files',
+    'https://github.com/NousResearch/blackex/pull/164443',
+    'github.com/NousResearch/blackex/pull/164443/files',
     '#164443',
     'PR #164443',
     'pr#164443'
@@ -93,8 +93,8 @@ describe('isRestatedPrLabel', () => {
     'discussion_r4809715896',
     'my fix',
     'other/repo#164443',
-    'NousResearch/hermes-agent#164443',
-    'nousresearch/Hermes-Agent#164443',
+    'NousResearch/blackex#164443',
+    'nousresearch/Blackex-Agent#164443',
     '#12',
     'PR #1644430'
   ])('keeps %j', label => {
@@ -110,7 +110,7 @@ describe('isRestatedPrLabel', () => {
 })
 
 describe('loadGithubPrPreview', () => {
-  const ref = { number: 164443, owner: 'NousResearch', repo: 'hermes-agent' }
+  const ref = { number: 164443, owner: 'NousResearch', repo: 'blackex' }
   let api: Mock
 
   beforeEach(() => {
@@ -119,14 +119,14 @@ describe('loadGithubPrPreview', () => {
     setApiRequestProfile(null)
     __resetGithubPrPreviewCache()
     api = vi.fn()
-    Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: { api }, writable: true })
+    Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: { api }, writable: true })
   })
 
   afterEach(() => {
     setApiRequestLocalMode(false)
     setApiRequestConnection(null)
     setApiRequestProfile(null)
-    Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: undefined, writable: true })
+    Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: undefined, writable: true })
     vi.useRealTimers()
   })
 
@@ -142,7 +142,7 @@ describe('loadGithubPrPreview', () => {
     expect(await b).toEqual({ data: PREVIEW, status: 'ready' })
     expect(await loadGithubPrPreview(ref)).toEqual({ data: PREVIEW, status: 'ready' })
     expect(api).toHaveBeenCalledTimes(1)
-    expect(api.mock.calls[0][0].path).toBe('/api/git/github-pr?number=164443&owner=NousResearch&repo=hermes-agent')
+    expect(api.mock.calls[0][0].path).toBe('/api/git/github-pr?number=164443&owner=NousResearch&repo=blackex')
     expect(peekGithubPrPreview(ref)).toEqual({ data: PREVIEW, status: 'ready' })
   })
 
@@ -404,7 +404,7 @@ describe('loadGithubPrPreview', () => {
   })
 
   it('does not call anything without a bridge', async () => {
-    Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: undefined, writable: true })
+    Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: undefined, writable: true })
     expect(await loadGithubPrPreview(ref)).toEqual({ retryable: false, status: 'error' })
   })
 })

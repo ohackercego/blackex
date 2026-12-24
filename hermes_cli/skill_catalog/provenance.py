@@ -3,28 +3,28 @@ import json
 from pathlib import Path
 
 from agent.skill_utils import iter_skill_index_files
-from hermes_constants import get_hermes_home
-from hermes_cli.plugins_discovery import (
+from blackex_constants import get_blackex_home
+from blackex_cli.plugins_discovery import (
     collect_directory_manifests, discover_entrypoint_manifests, resolve_manifest_winners)
-from hermes_cli.plugins_manifest import manifest_key
-from hermes_cli.skill_catalog.identity import source_id
-from hermes_cli.skill_catalog.validation import CatalogError, _reference
+from blackex_cli.plugins_manifest import manifest_key
+from blackex_cli.skill_catalog.identity import source_id
+from blackex_cli.skill_catalog.validation import CatalogError, _reference
 
-MARKER = '.hermes-catalog.json'
+MARKER = '.blackex-catalog.json'
 
 
 def _is_catalog_marker(rel_path):
     """Whether any part of ``rel_path`` is the marker name as it lands on disk. The hub strip and every agent
     writer share this one predicate: ``_normalize_bundle_path`` trims the path and drops ``.`` parts, and
     Windows/macOS fold case (Windows also trailing dots and spaces), so each part is judged trimmed and
-    case-folded. Every part is judged, not only the last: ``.hermes-catalog.json/x.md`` lands the marker's
+    case-folded. Every part is judged, not only the last: ``.blackex-catalog.json/x.md`` lands the marker's
     name as a folder. Only a provider's install path writes the marker."""
     parts = [part for part in str(rel_path).strip().replace('\\', '/').split('/') if part not in ('', '.')]
     return any(part.rstrip(' .').casefold() == MARKER for part in parts)
 
 
 def installed_plugins():
-    directories = resolve_manifest_winners(collect_directory_manifests(get_hermes_home()))
+    directories = resolve_manifest_winners(collect_directory_manifests(get_blackex_home()))
     return {**{manifest_key(m): m for m in discover_entrypoint_manifests()}, **directories}
 
 
@@ -33,7 +33,7 @@ def _marker_file(directory):
     publishes together with the marker) and a regular file, or a symlink (followed by ``read_text``; dangling
     or pointing at a directory, it stays an unreadable marker). Anywhere else the name is an ordinary path:
     a directory of that name names no owner, and a file below a skill root (a reference, a plugin tree kept
-    under ``templates/`` with main's own ``.hermes-catalog.json`` sidecar) or at the skills root claims
+    under ``templates/`` with main's own ``.blackex-catalog.json`` sidecar) or at the skills root claims
     nothing, so its skill is an ordinary local skill."""
     marker = directory / MARKER
     if not (directory / 'SKILL.md').is_file():
@@ -41,7 +41,7 @@ def _marker_file(directory):
     # A skill root is a folder with a SKILL.md that is neither the skills root nor inside another skill: a
     # folder holding a SKILL.md below a skill (a plugin tree with its own root SKILL.md kept under
     # ``templates/``, a managed skill copied in) is that skill's content, never a claim on it.
-    root = get_hermes_home() / 'skills'
+    root = get_blackex_home() / 'skills'
     if directory == root or any((parent / 'SKILL.md').is_file() for parent in directory.parents
                                 if parent != root and parent.is_relative_to(root)):
         return None
@@ -74,7 +74,7 @@ def managed(directory):
 
 
 def refuse(*paths, name=None):
-    root = get_hermes_home() / 'skills'
+    root = get_blackex_home() / 'skills'
     targets = [Path(p).resolve() for p in paths]
     if not root.is_dir():
         return
@@ -99,4 +99,4 @@ def refuse(*paths, name=None):
 
 
 def lock_path():
-    return get_hermes_home() / 'skills' / '.locks' / 'catalog.lock'
+    return get_blackex_home() / 'skills' / '.locks' / 'catalog.lock'

@@ -227,8 +227,8 @@ def test_joined_timestamped_notice_and_followup_retains_only_genuine_followup():
         f'Why did you say "{MAX_ITERATIONS_SUMMARY_REQUEST}"? Explain.',
         f"{MAX_ITERATIONS_SUMMARY_REQUEST} — and also rename the project",
         f"{_ISO_TS}deploy log line: please fix the migration",
-        f"{_HUMAN_TS}please rename the project to hermes",
-        f"{_WIN_SPACED_TS}please rename the project to hermes",
+        f"{_HUMAN_TS}please rename the project to blackex",
+        f"{_WIN_SPACED_TS}please rename the project to blackex",
     ],
 )
 def test_genuine_user_text_is_never_classified_synthetic(text):
@@ -512,7 +512,7 @@ def test_source_boundary_survives_edit_and_sqlite_reload(tmp_path, notice_first,
     from agent.agent_runtime_helpers import drop_thinking_only_and_merge_users
     from agent.micro_compaction import MicroCompactionMixin
     from agent.session_persistence import SessionPersistenceMixin, _db_flush_row
-    from hermes_state import SessionDB
+    from blackex_state import SessionDB
 
     notice = {"role": "user", "content": "job_marker", "display_kind": HEARTBEAT_DISPLAY_KIND,
               "display_metadata": notice_presentation()}

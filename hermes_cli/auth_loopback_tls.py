@@ -39,7 +39,7 @@ def serve_loopback_tls(server: HTTPServer) -> None:
     context = _stdlib_ssl_context_class()(ssl.PROTOCOL_TLS_SERVER)
     context.num_tickets = 0  # sent on the first read, they fail loudly when the browser has already left
     certificate, key = _self_signed()
-    with tempfile.TemporaryDirectory(prefix="hermes-oauth-") as folder:  # mode 0700
+    with tempfile.TemporaryDirectory(prefix="blackex-oauth-") as folder:  # mode 0700
         path = Path(folder) / "loopback.pem"
         path.touch(mode=0o600)
         path.write_bytes(key + certificate)

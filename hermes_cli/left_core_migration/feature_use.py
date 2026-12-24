@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from hermes_cli.left_core_migration.homes import (
+from blackex_cli.left_core_migration.homes import (
     _auth_store, _bundled_plugin_selected, _home_env, _plugin_lists, _plugins_listed, _read_config, _toolset_listed,
 )
 
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 def spotify_in_use(home: Path, *, process_env: bool = False) -> bool:
     """What made core's Spotify tools usable for *home*: a login stored in its ``auth.json``
-    (``providers.spotify``, written by ``hermes auth spotify``) or the ``spotify`` toolset selected
+    (``providers.spotify``, written by ``blackex auth spotify``) or the ``spotify`` toolset selected
     for a platform. The tools were opt-in and login-gated, so a client id alone is not use."""
     providers = _auth_store(home).get("providers")
     state = providers.get("spotify") if isinstance(providers, dict) else None
@@ -64,9 +64,9 @@ def teams_pipeline_in_use(home: Path, *, process_env: bool = False) -> bool:
 def singularity_in_use(home: Path, *, process_env: bool = False) -> bool:
     """What made core run its Singularity backend for *home*: ``terminal.backend`` (or the legacy
     ``terminal.env_type``) set to ``singularity`` in its config (managed overlay applied, as the bridge
-    reads it), else ``TERMINAL_ENV=singularity`` from its dotenv layers as ``load_hermes_dotenv`` resolves
+    reads it), else ``TERMINAL_ENV=singularity`` from its dotenv layers as ``load_blackex_dotenv`` resolves
     them (the home's ``.env``, then the administrator-managed ``.env`` with override, ``${VAR}``
-    references expanded: :func:`~hermes_cli.env_loader.resolve_home_dotenv`). config.yaml wins over
+    references expanded: :func:`~blackex_cli.env_loader.resolve_home_dotenv`). config.yaml wins over
     both, as in the bridge. *process_env* (startup) also counts a ``TERMINAL_ENV`` the process received
     from its environment (systemd unit, Docker, shell export), for the launch home only: ``TERMINAL_*``
     is process-global (``get_secret`` never scopes it), so for any other served home it is the launch
@@ -80,17 +80,17 @@ def singularity_in_use(home: Path, *, process_env: bool = False) -> bool:
     terminal = terminal if isinstance(terminal, dict) else {}
     configured = str(terminal.get("backend") or terminal.get("env_type") or "").strip()
     if not configured:
-        from hermes_cli.env_loader import resolve_home_dotenv
+        from blackex_cli.env_loader import resolve_home_dotenv
         configured = resolve_home_dotenv(home).get("TERMINAL_ENV", "").strip()
     if not configured and process_env:
-        from hermes_constants import get_routing_process_hermes_home, hermes_home_key
-        if hermes_home_key(home) == hermes_home_key(get_routing_process_hermes_home()):
+        from blackex_constants import get_routing_process_blackex_home, blackex_home_key
+        if blackex_home_key(home) == blackex_home_key(get_routing_process_blackex_home()):
             configured = os.environ.get("TERMINAL_ENV", "").strip()
     return configured.lower() == "singularity"
 
 
 def agent_imports_in_use(home: Path, *, process_env: bool = False) -> bool:
-    """*home* registered a ``hermes import-agent`` source for ``--sync`` (its ``import-sync.json``,
+    """*home* registered a ``blackex import-agent`` source for ``--sync`` (its ``import-sync.json``,
     which scheduled syncs read). A one-shot import leaves no other trace, and installing the plugin
     for every home would add a command nobody asked for; the old spelling names the install."""
     return (home / "import-sync.json").is_file()

@@ -6,7 +6,7 @@ from acp_adapter import session as acp_session
 
 
 def test_translate_acp_cwd_converts_windows_drive_path_when_wsl(monkeypatch):
-    monkeypatch.setattr("hermes_platform.host.runtime._wsl_detected", True)
+    monkeypatch.setattr("blackex_platform.host.runtime._wsl_detected", True)
 
     assert acp_session._translate_acp_cwd(r"E:\Projects\AI\paperclip") == "/mnt/e/Projects/AI/paperclip"
 
@@ -41,5 +41,5 @@ class TestSymlinkAliasNormalization:
         # that don't exist on this host (e.g. WSL-translated drives) behave
         # exactly as the old normpath comparison did.
         assert acp_session._normalize_cwd_for_compare(
-            "/nonexistent-hermes-test/x/../y"
-        ) == acp_session._normalize_cwd_for_compare("/nonexistent-hermes-test/y")
+            "/nonexistent-blackex-test/x/../y"
+        ) == acp_session._normalize_cwd_for_compare("/nonexistent-blackex-test/y")

@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// Relative, not `@hermes/shared`: the electron bundle is built by esbuild with
+// Relative, not `@blackex/shared`: the electron bundle is built by esbuild with
 // no tsconfig path resolution (see scripts/bundle-electron-main.mjs), so a bare
 // specifier would typecheck and then fail to bundle.
 import {
@@ -25,7 +25,7 @@ const DEFAULT_FETCH_TIMEOUT_MS = 30_000
 const ATTACHMENT_UPLOAD_DEFAULT_MAX_BYTES = 256 * 1024 * 1024
 const TEXT_PREVIEW_SOURCE_MAX_BYTES = 64 * 1024 * 1024
 // Renderer-supplied composer writes (pasted/dropped images, large text pastes)
-// land on disk under userData/HERMES_HOME; cap them like the attach reader so
+// land on disk under userData/BLACKEX_HOME; cap them like the attach reader so
 // one IPC call can't allocate or write unbounded bytes in the main process.
 const COMPOSER_IMAGE_MAX_BYTES = ATTACHMENT_UPLOAD_DEFAULT_MAX_BYTES
 const COMPOSER_PASTE_MAX_BYTES = TEXT_PREVIEW_SOURCE_MAX_BYTES
@@ -37,10 +37,10 @@ function dataUrlReadMaxBytesFromMb(maxMb) {
 const SAFE_ENV_SUFFIXES = new Set(['dist', 'example', 'sample', 'template'])
 const SENSITIVE_EXTENSIONS = new Set(['.kdbx', '.p12', '.pem', '.pfx'])
 
-// Credential stores under a Hermes home or a profile home, relative POSIX paths.
+// Credential stores under a Blackex home or a profile home, relative POSIX paths.
 // Mirrors agent/file_safety.py _CREDENTIAL_FILE_NAMES / _READ_DENIED_DIRS (the
-// canonical read guard) plus hermes_cli/home_data_layout.py SECRET_CACHE_STORES.
-const HERMES_CREDENTIAL_FILES = new Set([
+// canonical read guard) plus blackex_cli/home_data_layout.py SECRET_CACHE_STORES.
+const BLACKEX_CREDENTIAL_FILES = new Set([
   '.env',
   'auth.json',
   'auth.lock',
@@ -57,7 +57,7 @@ const HERMES_CREDENTIAL_FILES = new Set([
   'runtime/photon-sidecar.json'
 ])
 
-const HERMES_CREDENTIAL_DIRS = ['mcp-tokens', 'browser-profile', 'vault', 'webapp']
+const BLACKEX_CREDENTIAL_DIRS = ['mcp-tokens', 'browser-profile', 'vault', 'webapp']
 
 // Owner-only mode for userData files that carry credentials (the encrypted
 // gateway token in connection.json, and the URL/SSH fields alongside it).
@@ -181,8 +181,8 @@ function windowsUserSid(options: SecretFileOptions): string | null {
  * Replace a Windows file's DACL with a protected one: no inherited permissions,
  * full control for the current user, SYSTEM and Administrators only.
  *
- * `icacls` is the same tool the rest of Hermes uses on Windows (see
- * `hermes_dir_acl.py` and `windows-sandbox-fallback.ts`). `/L` keeps a link
+ * `icacls` is the same tool the rest of Blackex uses on Windows (see
+ * `blackex_dir_acl.py` and `windows-sandbox-fallback.ts`). `/L` keeps a link
  * swapped in after the caller's lstat from being followed, `/Q` keeps normal
  * saves quiet, `windowsHide` stops a console flash, and the timeout bounds the
  * synchronous spawn so a wedged ACL service cannot hang the main process.
@@ -343,10 +343,10 @@ function encryptDesktopSecret(value, safeStorageApi, options: { allowPlainText?:
     }
 
     throw new Error(
-      'Secure token storage is unavailable (no OS keyring service was found), so Hermes Desktop cannot save remote gateway tokens. ' +
+      'Secure token storage is unavailable (no OS keyring service was found), so Blackex Desktop cannot save remote gateway tokens. ' +
         'Either enable an OS keyring (e.g. GNOME Keyring or KWallet providing org.freedesktop.secrets) and try again, ' +
         shellMessages.plainTextStoragePrompt() +
-        'or set HERMES_DESKTOP_REMOTE_URL and HERMES_DESKTOP_REMOTE_TOKEN in your environment.'
+        'or set BLACKEX_DESKTOP_REMOTE_URL and BLACKEX_DESKTOP_REMOTE_TOKEN in your environment.'
     )
   }
 
@@ -359,7 +359,7 @@ function encryptDesktopSecret(value, safeStorageApi, options: { allowPlainText?:
     const detail = error instanceof Error && error.message ? ` (${error.message})` : ''
     throw new Error(
       `Failed to encrypt the remote gateway token for secure storage${detail}. ` +
-        'Set HERMES_DESKTOP_REMOTE_URL and HERMES_DESKTOP_REMOTE_TOKEN in your environment as a fallback.'
+        'Set BLACKEX_DESKTOP_REMOTE_URL and BLACKEX_DESKTOP_REMOTE_TOKEN in your environment as a fallback.'
     )
   }
 }
@@ -377,7 +377,7 @@ function encryptDesktopSecret(value, safeStorageApi, options: { allowPlainText?:
 // so the caller (and tests) can distinguish "enabled" from "left untouched".
 // Never throws: a failure here is non-fatal — encryption simply stays
 // unavailable and the user can fall back to the plain-text opt-in or the
-// HERMES_DESKTOP_REMOTE_* env vars.
+// BLACKEX_DESKTOP_REMOTE_* env vars.
 function enableBasicPasswordStoreEncryption({ platform, passwordStoreSwitch, safeStorageApi }: any = {}) {
   if (platform !== 'linux' || passwordStoreSwitch !== 'basic') {
     return false
@@ -449,38 +449,38 @@ function normalizeSensitivePath(filePath) {
     .toLowerCase()
 }
 
-let hermesHomes: string[] = []
+let blackexHomes: string[] = []
 // Store targets only move when a home, profile or store is re-linked, so the
 // realpath sweep runs at most once per window instead of on every preview,
 // media-stream and image read (~17 realpaths per home and profile).
 const RELOCATED_STORES_TTL_MS = 1000
 let relocatedStoresCache: null | { at: number; stores: string[] } = null
 
-/** Register the Hermes home whose credential stores (and every profile's under
+/** Register the Blackex home whose credential stores (and every profile's under
  *  `profiles/<name>/`) preview reads must refuse. Both the given spelling and
  *  its realpath are kept, since callers check the requested and the real path. */
-function setSensitiveHermesHome(hermesHome: null | string | undefined) {
+function setSensitiveBlackexHome(blackexHome: null | string | undefined) {
   relocatedStoresCache = null
 
-  if (!hermesHome) {
-    hermesHomes = []
+  if (!blackexHome) {
+    blackexHomes = []
 
     return
   }
 
-  const homes = [path.resolve(hermesHome)]
-  const real = realpathOrNull(hermesHome)
+  const homes = [path.resolve(blackexHome)]
+  const real = realpathOrNull(blackexHome)
 
   if (real) {
     homes.push(real)
   }
 
-  hermesHomes = [...new Set(homes)]
+  blackexHomes = [...new Set(homes)]
 }
 
-/** The Hermes homes registered with `setSensitiveHermesHome` (given spelling and realpath). */
-function sensitiveHermesHomes(): readonly string[] {
-  return hermesHomes
+/** The Blackex homes registered with `setSensitiveBlackexHome` (given spelling and realpath). */
+function sensitiveBlackexHomes(): readonly string[] {
+  return blackexHomes
 }
 
 function realpathOrNull(filePath: string): null | string {
@@ -502,7 +502,7 @@ function credentialStoreRel(normalized: string, root: string): null | string {
 }
 
 function isCredentialStoreRel(rel: string): boolean {
-  return HERMES_CREDENTIAL_FILES.has(rel) || HERMES_CREDENTIAL_DIRS.some(dir => rel === dir || rel.startsWith(`${dir}/`))
+  return BLACKEX_CREDENTIAL_FILES.has(rel) || BLACKEX_CREDENTIAL_DIRS.some(dir => rel === dir || rel.startsWith(`${dir}/`))
 }
 
 // Where each home's and profile's stores really live: a symlinked profile home,
@@ -518,7 +518,7 @@ function relocatedCredentialStores(): string[] {
 
   const stores: string[] = []
 
-  for (const home of hermesHomes) {
+  for (const home of blackexHomes) {
     let profiles: string[] = []
 
     try {
@@ -528,7 +528,7 @@ function relocatedCredentialStores(): string[] {
     }
 
     for (const base of [home, ...profiles]) {
-      for (const rel of [...HERMES_CREDENTIAL_FILES, ...HERMES_CREDENTIAL_DIRS]) {
+      for (const rel of [...BLACKEX_CREDENTIAL_FILES, ...BLACKEX_CREDENTIAL_DIRS]) {
         const real = realpathOrNull(path.join(base, rel))
 
         if (real) {
@@ -543,10 +543,10 @@ function relocatedCredentialStores(): string[] {
   return stores
 }
 
-function hermesCredentialStoreReason(normalized: string): null | string {
-  const reason = 'Hermes credential stores are blocked.'
+function blackexCredentialStoreReason(normalized: string): null | string {
+  const reason = 'Blackex credential stores are blocked.'
 
-  for (const home of hermesHomes) {
+  for (const home of blackexHomes) {
     const rel = credentialStoreRel(normalized, normalizeSensitivePath(home).replace(/\/+$/, ''))
 
     if (rel !== null && isCredentialStoreRel(rel)) {
@@ -605,7 +605,7 @@ function sensitiveFileBlockReason(filePath) {
     return `${basename} is blocked because it may include auth credentials.`
   }
 
-  return hermesCredentialStoreReason(normalized)
+  return blackexCredentialStoreReason(normalized)
 }
 
 function ipcPathError(code: any, message: string): Error & { code: any } {
@@ -756,14 +756,14 @@ function resolveRequestedPathForIpc(filePath, options: { purpose?: string; baseD
  * Candidate absolute paths to retry when a preview/download target could not
  * be resolved against the agent's working directory. Attachment references
  * stored in chat history are frequently HOME-relative (e.g.
- * "AppData/Local/hermes/attachments/foo.xlsx" on Windows, or
- * ".hermes/attachments/foo.xlsx" elsewhere) rather than relative to cwd
- * (#115609). Pure and DI-testable: takes `home`/`hermesHome` as arguments
+ * "AppData/Local/blackex/attachments/foo.xlsx" on Windows, or
+ * ".blackex/attachments/foo.xlsx" elsewhere) rather than relative to cwd
+ * (#115609). Pure and DI-testable: takes `home`/`blackexHome` as arguments
  * instead of reaching for `app.getPath('home')` / a module-level constant.
  * Returns an empty array for absolute paths, `file:` URLs, and empty input —
  * those already had their one real resolution attempt upstream.
  */
-function homeRelativeAttachmentCandidates(raw, home, hermesHome) {
+function homeRelativeAttachmentCandidates(raw, home, blackexHome) {
   const trimmed = String(raw || '').trim()
 
   if (!trimmed || /^file:/i.test(trimmed) || path.isAbsolute(trimmed)) {
@@ -772,7 +772,7 @@ function homeRelativeAttachmentCandidates(raw, home, hermesHome) {
 
   const normalized = trimmed.replace(/\\/g, '/')
 
-  return [path.join(home, normalized), path.join(hermesHome, 'attachments', path.basename(normalized))]
+  return [path.join(home, normalized), path.join(blackexHome, 'attachments', path.basename(normalized))]
 }
 
 /** Markdown hrefs must percent-encode spaces (`/my%20notes/x.md`), but the
@@ -805,7 +805,7 @@ export function resolvePreviewFilePath(
   target: string,
   base: string,
   home: string,
-  hermesHome: string,
+  blackexHome: string,
   automatic: boolean
 ): string {
   let resolved = resolveRequestedPathForIpc(target, {
@@ -818,13 +818,13 @@ export function resolvePreviewFilePath(
   }
 
   // Attachment references stored in chat history are frequently HOME-relative
-  // (e.g. "AppData/Local/hermes/attachments/foo.xlsx" on Windows, or
-  // ".hermes/attachments/foo.xlsx" elsewhere) rather than relative to the
+  // (e.g. "AppData/Local/blackex/attachments/foo.xlsx" on Windows, or
+  // ".blackex/attachments/foo.xlsx" elsewhere) rather than relative to the
   // agent's working directory. The primary resolution above only tries
   // `base` (the working dir), so such a ref never exists there and the
   // preview/download 404s even though the file is present on disk (#115609).
   if (!fileExists(resolved) && !directoryExists(resolved)) {
-    for (const candidate of homeRelativeAttachmentCandidates(raw, home, hermesHome)) {
+    for (const candidate of homeRelativeAttachmentCandidates(raw, home, blackexHome)) {
       if ((!automatic || !isNetworkShare(candidate)) && fileExists(candidate)) {
         resolved = candidate
 
@@ -1124,8 +1124,8 @@ export {
   SAFE_STORAGE_ENCODING,
   SECRET_FILE_MODE,
   sensitiveFileBlockReason,
-  sensitiveHermesHomes,
-  setSensitiveHermesHome,
+  sensitiveBlackexHomes,
+  setSensitiveBlackexHome,
   TEXT_PREVIEW_SOURCE_MAX_BYTES,
   tightenSecretFileMode,
   writeSecretFileAtomic

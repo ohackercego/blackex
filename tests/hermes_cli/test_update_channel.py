@@ -1,4 +1,4 @@
-"""Per-install update-channel records (hermes_cli/update_channel.py).
+"""Per-install update-channel records (blackex_cli/update_channel.py).
 
 Channel is config, keyed by the install id (sha16 of the canonical
 install-root path — inline helper, to be deduped with
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.update_channel import (
+from blackex_cli.update_channel import (
     CHANNEL_MAIN,
     CHANNEL_CANARY,
     CHANNEL_STABLE,
@@ -43,10 +43,10 @@ def _config_for(root: Path, channel: str) -> dict:
 
 def test_dynamic_channel_parser_and_per_install_round_trip(tmp_path, monkeypatch):
     import argparse
-    import hermes_yaml as yaml
-    from hermes_cli.subcommands.update import build_update_parser
+    import blackex_yaml as yaml
+    from blackex_cli.subcommands.update import build_update_parser
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     parser = argparse.ArgumentParser()
     build_update_parser(parser.add_subparsers(), cmd_update=lambda args: None)
     root = tmp_path / "source"
@@ -142,9 +142,9 @@ class TestResolve:
 
 class TestSetChannel:
     def _home(self, tmp_path, monkeypatch):
-        home = tmp_path / ".hermes"
+        home = tmp_path / ".blackex"
         home.mkdir(exist_ok=True)
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         return home
 
 class TestSetChannelCLI:
@@ -180,7 +180,7 @@ class TestSetChannelCLI:
             return _deny
 
         monkeypatch.setattr(
-            "hermes_cli.update_cmd._cmd_update_impl", _sentinel
+            "blackex_cli.update_cmd._cmd_update_impl", _sentinel
         )
         for name in ("Popen", "run", "call", "check_call", "check_output"):
             monkeypatch.setattr(subprocess, name, _denied(f"subprocess.{name}"))
@@ -189,12 +189,12 @@ class TestSetChannelCLI:
         )
         monkeypatch.setattr(socket.socket, "connect", _denied("socket.connect"))
         # Real root, real filesystem — but a temp one, never the checkout.
-        monkeypatch.setenv("HERMES_INSTALL_ROOT", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_INSTALL_ROOT", str(tmp_path))
 
     def _home(self, tmp_path, monkeypatch):
-        home = tmp_path / ".hermes"
+        home = tmp_path / ".blackex"
         home.mkdir(exist_ok=True)
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         return home
 
     def test_malformed_update_section_refused_not_normalized(self, tmp_path, monkeypatch):
@@ -218,12 +218,12 @@ class TestSetChannelCLI:
     def test_metadata_commands_precede_managed_refusal_and_write_once(
         self, tmp_path, monkeypatch, capsys
     ):
-        import hermes_yaml as yaml
+        import blackex_yaml as yaml
         import utils
-        from hermes_cli import config, main
+        from blackex_cli import config, main
 
         home = self._home(tmp_path, monkeypatch)
-        monkeypatch.setenv("HERMES_MANAGED", "nix")
+        monkeypatch.setenv("BLACKEX_MANAGED", "nix")
         assert config.is_managed()
         root, other = tmp_path, tmp_path / "sibling"
         _stamp(root, "self")
@@ -260,10 +260,10 @@ class TestSetChannelCLI:
         assert not (home / "logs" / "update_receipts").exists()
 
     def test_metadata_refusals_leave_config_unchanged(self, tmp_path, monkeypatch, capsys):
-        from hermes_cli import main
+        from blackex_cli import main
 
         home = self._home(tmp_path, monkeypatch)
-        monkeypatch.setenv("HERMES_MANAGED", "nix")
+        monkeypatch.setenv("BLACKEX_MANAGED", "nix")
         cfg = home / "config.yaml"
         before = b"# retain user comment\nmodel:\n  provider: fixture\n"
         cfg.write_bytes(before)
@@ -291,7 +291,7 @@ class TestSetChannelCLI:
     @pytest.fixture(autouse=True)
     def _no_real_updater(self, monkeypatch, tmp_path):
         """Metadata commands must not enter the code-update pipeline."""
-        from hermes_cli import main, update_cmd
+        from blackex_cli import main, update_cmd
 
         monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
         def unexpected_update(*args, **kwargs):
@@ -299,7 +299,7 @@ class TestSetChannelCLI:
         monkeypatch.setattr(update_cmd, "_cmd_update_impl", unexpected_update)
 
     def test_stable_switch_warns_about_state_without_requiring_a_newer_release(self, tmp_path, monkeypatch, capsys):
-        from hermes_cli.main import cmd_update
+        from blackex_cli.main import cmd_update
 
         self._home(tmp_path, monkeypatch)
         _stamp(tmp_path, "self", "canary.20260818T000000Z-v0.28.0")
@@ -317,8 +317,8 @@ class TestSetChannelCLI:
                                              ('unclaimed', 'unclaimed'), ('healthy', None)])
 def test_doctor_channel_records_are_read_only(tmp_path, monkeypatch, kind, expected):
     from copy import deepcopy
-    home, root = tmp_path / '.hermes', tmp_path / 'install'
-    monkeypatch.setenv('HERMES_HOME', str(home))
+    home, root = tmp_path / '.blackex', tmp_path / 'install'
+    monkeypatch.setenv('BLACKEX_HOME', str(home))
     if kind != 'missing':
         root.mkdir()
     key = '0' * 16 if kind == 'replaced' else install_id(root)
@@ -341,8 +341,8 @@ def test_facts_json_is_the_live_install_marker(tmp_path, monkeypatch):
     ``install.json`` there. A record claimed by a legacy ``install.json``
     alone must still be reported unclaimed; ``facts.json`` must clear it.
     """
-    home, root = tmp_path / '.hermes', tmp_path / 'install'
-    monkeypatch.setenv('HERMES_HOME', str(home))
+    home, root = tmp_path / '.blackex', tmp_path / 'install'
+    monkeypatch.setenv('BLACKEX_HOME', str(home))
     root.mkdir()
     key = install_id(root)
     config = {'update': {'installs': {key: {'path': str(root), 'channel': 'main'}}}}
@@ -362,6 +362,6 @@ def test_facts_json_is_the_live_install_marker(tmp_path, monkeypatch):
     ('0.23.6+commit.20261208T031250Z', '0.23.6_commit.20261208T031250Z'),
 ])
 def test_artifact_version_sanitizes_semver_plus_for_filenames(version, expected):
-    from hermes_cli.update_channel import artifact_version
+    from blackex_cli.update_channel import artifact_version
 
     assert artifact_version(version) == expected

@@ -1,17 +1,17 @@
-"""Tests for --ignore-user-config and --ignore-rules flags on `hermes chat`.
+"""Tests for --ignore-user-config and --ignore-rules flags on `blackex chat`.
 
 Ported from openai/codex#18646 (`feat: add --ignore-user-config and --ignore-rules`).
 Codex's flags fully isolate a run from user-level config and exec-policy .rules
-files. In Hermes the equivalent isolation is:
+files. In Blackex the equivalent isolation is:
 
-* ``--ignore-user-config`` → skip ``~/.hermes/config.yaml`` in ``load_cli_config()``
+* ``--ignore-user-config`` → skip ``~/.blackex/config.yaml`` in ``load_cli_config()``
   (credentials in ``.env`` are still loaded).
 * ``--ignore-rules`` → skip AGENTS.md / SOUL.md / .cursorrules auto-injection
   and persistent memory (maps to ``AIAgent(skip_context_files=True,
   skip_memory=True)``).
 
 Both flags are wired via env vars so they work cleanly across the
-argparse → cmd_chat → cli.main() → HermesCLI → AIAgent call chain.
+argparse → cmd_chat → cli.main() → BlackexCLI → AIAgent call chain.
 """
 
 from __future__ import annotations
@@ -20,11 +20,11 @@ import os
 import textwrap
 
 import pytest
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 
 
 def _default(*keys: str):
-    from hermes_cli.config import DEFAULT_CONFIG, cfg_get
+    from blackex_cli.config import DEFAULT_CONFIG, cfg_get
     return cfg_get(DEFAULT_CONFIG, *keys)
 
 @pytest.fixture(autouse=True)
@@ -36,16 +36,16 @@ def _clean_env(monkeypatch):
     those writes aren't tracked by monkeypatch and won't be undone by it.
     We add explicit cleanup on yield to prevent cross-test pollution.
     """
-    for var in ("HERMES_IGNORE_USER_CONFIG", "HERMES_IGNORE_RULES"):
+    for var in ("BLACKEX_IGNORE_USER_CONFIG", "BLACKEX_IGNORE_RULES"):
         monkeypatch.delenv(var, raising=False)
     yield
-    for var in ("HERMES_IGNORE_USER_CONFIG", "HERMES_IGNORE_RULES"):
+    for var in ("BLACKEX_IGNORE_USER_CONFIG", "BLACKEX_IGNORE_RULES"):
         os.environ.pop(var, None)
 
 class TestIgnoreUserConfigEnvGate:
-    """``load_cli_config()`` must honour ``HERMES_IGNORE_USER_CONFIG=1``.
+    """``load_cli_config()`` must honour ``BLACKEX_IGNORE_USER_CONFIG=1``.
 
-    When the env var is set, user config at ``<hermes_home>/config.yaml`` is
+    When the env var is set, user config at ``<blackex_home>/config.yaml`` is
     skipped even if present — the function returns only the built-in defaults.
     """
 
@@ -62,20 +62,20 @@ class TestIgnoreUserConfigEnvGate:
         (tmp_path / "config.yaml").write_text(config_yaml)
 
     def _reload_cli(self, monkeypatch, tmp_path):
-        """Point HERMES_HOME (and cli._hermes_home) at tmp_path and return a fresh load_cli_config."""
+        """Point BLACKEX_HOME (and cli._blackex_home) at tmp_path and return a fresh load_cli_config."""
         import cli
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-        monkeypatch.setattr(cli, "_hermes_home", tmp_path)
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+        monkeypatch.setattr(cli, "_blackex_home", tmp_path)
         return cli.load_cli_config
 
     def test_user_config_skipped_when_flag_set(self, tmp_path, monkeypatch):
-        """With HERMES_IGNORE_USER_CONFIG=1, user config.yaml is ignored.
+        """With BLACKEX_IGNORE_USER_CONFIG=1, user config.yaml is ignored.
 
         The built-in default ``model.default`` is empty string (no user override),
         and the user's ``agent.system_prompt`` is not seen.
         """
         self._write_user_config(tmp_path, "test-vendor/ignore-user-config-sentinel")
-        monkeypatch.setenv("HERMES_IGNORE_USER_CONFIG", "1")
+        monkeypatch.setenv("BLACKEX_IGNORE_USER_CONFIG", "1")
 
         load_cli_config = self._reload_cli(monkeypatch, tmp_path)
         cfg = load_cli_config()
@@ -91,7 +91,7 @@ class TestIgnoreUserConfigEnvGate:
     def test_flag_ignored_when_set_to_other_value(self, tmp_path, monkeypatch):
         """Only the literal value "1" activates the bypass, matching the yolo pattern."""
         self._write_user_config(tmp_path, "test-vendor/ignore-user-config-sentinel")
-        monkeypatch.setenv("HERMES_IGNORE_USER_CONFIG", "true")  # not "1"
+        monkeypatch.setenv("BLACKEX_IGNORE_USER_CONFIG", "true")  # not "1"
 
         load_cli_config = self._reload_cli(monkeypatch, tmp_path)
         cfg = load_cli_config()
@@ -108,12 +108,12 @@ class TestIgnoreUserConfigEnvGate:
         root.mkdir()
         if flag:
             self._write_user_config(home, "test-vendor/user-sentinel")
-            monkeypatch.setenv("HERMES_IGNORE_USER_CONFIG", "1")
-        package = root / "hermes_cli"
+            monkeypatch.setenv("BLACKEX_IGNORE_USER_CONFIG", "1")
+        package = root / "blackex_cli"
         package.mkdir()
         for where in (root, package):
             (where / "cli-config.yaml").write_text("model:\n  default: test-vendor/project-sentinel\n")
-        monkeypatch.setattr("hermes_cli.config.get_project_root", lambda: root)
+        monkeypatch.setattr("blackex_cli.config.get_project_root", lambda: root)
 
         cfg = self._reload_cli(monkeypatch, home)()
 
@@ -138,13 +138,13 @@ class TestIgnoreUserConfigDelegationDefault:
             "delegate_tool_config._load_config()['max_iterations']]))"
         )
         for ignored in (False, True):
-            env = hermes_child_env(("PATH",), HOME=str(tmp_path), USERPROFILE=str(tmp_path), HERMES_HOME=str(tmp_path),
+            env = blackex_child_env(("PATH",), HOME=str(tmp_path), USERPROFILE=str(tmp_path), BLACKEX_HOME=str(tmp_path),
                                    PYTHONPATH=str(root), PYTHONDONTWRITEBYTECODE="1")
             for name in ("SYSTEMROOT", "WINDIR", "COMSPEC"):
                 if name in os.environ:
                     env[name] = os.environ[name]
             if ignored:
-                env["HERMES_IGNORE_USER_CONFIG"] = "1"
+                env["BLACKEX_IGNORE_USER_CONFIG"] = "1"
             result = subprocess.run([sys.executable, "-B", "-c", script], cwd=root, env=env,
                                     capture_output=True, text=True, check=True, timeout=60)
             expected = _default("delegation", "max_iterations") if ignored else 7
@@ -169,16 +169,16 @@ class TestSharedDefaults:
     """The classic CLI reads shared defaults without changing ignore-config policy."""
 
     def _home(self, tmp_path, monkeypatch, text=""):
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         (tmp_path / "config.yaml").write_text(text)
         import cli
-        monkeypatch.setattr(cli, "_hermes_home", tmp_path)
+        monkeypatch.setattr(cli, "_blackex_home", tmp_path)
         return tmp_path
 
     def test_classic_cli_defaults_are_the_shared_defaults(self, tmp_path, monkeypatch):
-        """An empty config.yaml gives ``hermes chat`` the turn cap and subagent cap that load_config
+        """An empty config.yaml gives ``blackex chat`` the turn cap and subagent cap that load_config
         (gateway, TUI, dashboard) gives: both unlimited."""
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
 
         self._home(tmp_path, monkeypatch)
         import cli
@@ -219,13 +219,13 @@ class TestSharedDefaults:
         overwrite a TERMINAL_* value the launch already set."""
         self._home(tmp_path, monkeypatch, "terminal:\n  backend: docker\n")
         monkeypatch.setenv("TERMINAL_ENV", "ssh")
-        monkeypatch.setenv("HERMES_IGNORE_USER_CONFIG", "1")
+        monkeypatch.setenv("BLACKEX_IGNORE_USER_CONFIG", "1")
         import cli
         cli.load_cli_config()
         assert os.environ["TERMINAL_ENV"] == "ssh"
 
     def test_a_shell_terminal_timeout_survives_a_file_terminal_section(self, tmp_path, monkeypatch):
-        """``hermes chat`` mirrors the file's terminal section to env; a key the file does not set
+        """``blackex chat`` mirrors the file's terminal section to env; a key the file does not set
         must not export a built-in default over the user's TERMINAL_TIMEOUT."""
         self._home(tmp_path, monkeypatch, "terminal:\n  backend: local\n")
         monkeypatch.setenv("TERMINAL_TIMEOUT", "600")
@@ -250,15 +250,15 @@ class TestIgnoreUserConfigInSharedLoaders:
 
     @pytest.fixture
     def home(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         (tmp_path / "config.yaml").write_text(_USER_FILE, encoding="utf-8")
-        monkeypatch.setenv("HERMES_IGNORE_USER_CONFIG", "1")
+        monkeypatch.setenv("BLACKEX_IGNORE_USER_CONFIG", "1")
         return tmp_path
 
     def test_every_loader_skips_the_user_file(self, home):
         from agent.subagents.config import _load_config as delegation_config
-        from hermes_cli.config import load_config, load_config_readonly, read_raw_config
-        from hermes_cli.config_effective import load_user_config_effective
+        from blackex_cli.config import load_config, load_config_readonly, read_raw_config
+        from blackex_cli.config_effective import load_user_config_effective
 
         for loaded in (load_config(), load_config_readonly()):
             assert loaded["delegation"]["max_iterations"] == _default("delegation", "max_iterations")
@@ -270,8 +270,8 @@ class TestIgnoreUserConfigInSharedLoaders:
 
     @pytest.mark.parametrize("write", ["save_config", "atomic_config_replace", "set_config_value"])
     def test_every_config_write_is_refused(self, home, write):
-        from hermes_cli import config as config_mod
-        from hermes_cli.config_backend import ConfigIgnoredError
+        from blackex_cli import config as config_mod
+        from blackex_cli.config_backend import ConfigIgnoredError
 
         cfg = config_mod.load_config()
         cfg["stt"]["enabled"] = True
@@ -282,8 +282,8 @@ class TestIgnoreUserConfigInSharedLoaders:
         assert (home / "config.yaml").read_text(encoding="utf-8") == _USER_FILE
 
     def test_a_provider_switch_is_refused_before_auth_json(self, home):
-        from hermes_cli.auth import _update_config_for_provider
-        from hermes_cli.config_backend import ConfigIgnoredError
+        from blackex_cli.auth import _update_config_for_provider
+        from blackex_cli.config_backend import ConfigIgnoredError
 
         with pytest.raises(ConfigIgnoredError):
             _update_config_for_provider("openrouter", "https://openrouter.ai/api/v1")
@@ -307,8 +307,8 @@ class TestIgnoreUserConfigInSharedLoaders:
         (["sessions", "stats"], True),
     ])
     def test_only_commands_that_leave_config_alone_run(self, home, capsys, argv, runs):
-        from hermes_cli.main import _build_cli_parser
-        from hermes_cli.main_ignored_config import run_command
+        from blackex_cli.main import _build_cli_parser
+        from blackex_cli.main_ignored_config import run_command
 
         parser, _subparsers = _build_cli_parser()
         args = parser.parse_args(argv)
@@ -332,7 +332,7 @@ class TestIgnoreUserConfigInSharedLoaders:
 
     def test_a_classic_approval_toggle_says_it_was_not_changed(self, home, capsys):
         from cli import save_config_value
-        from hermes_cli.write_approval_commands import handle_pending_subcommand
+        from blackex_cli.write_approval_commands import handle_pending_subcommand
 
         out = handle_pending_subcommand("skills", ["approval", "on"],
                                         set_mode_fn=lambda on: save_config_value("skills.write_approval", on))
@@ -340,16 +340,16 @@ class TestIgnoreUserConfigInSharedLoaders:
         assert "--ignore-user-config" in capsys.readouterr().out
 
     def test_serve_skips_its_fast_launch(self, home, monkeypatch):
-        from hermes_cli import main
+        from blackex_cli import main
 
         launched = []
-        monkeypatch.setattr(main.sys, "argv", ["hermes", "serve"])
+        monkeypatch.setattr(main.sys, "argv", ["blackex", "serve"])
         monkeypatch.setattr(main, "cmd_dashboard", launched.append)
         assert main._try_fast_serve_launch() is False
         assert launched == []
 
     def test_migrations_leave_the_ignored_file_alone(self, home):
-        from hermes_cli.config import migrate_config
+        from blackex_cli.config import migrate_config
 
         before = (home / "config.yaml").read_bytes()
         results = migrate_config(interactive=False, quiet=True)
@@ -361,15 +361,15 @@ class TestIgnoreUserConfigInSharedLoaders:
 @pytest.mark.parametrize("limit,label", [(19, "19"), (None, "unlimited")])
 def test_classic_config_renders_the_resolved_budget(capsys, limit, label):
     from datetime import datetime
-    from cli import HermesCLI, _t
-    from hermes_cli.config import resolve_turn_limit
+    from cli import BlackexCLI, _t
+    from blackex_cli.config import resolve_turn_limit
     resolved = resolve_turn_limit(limit)
-    stand_in = HermesCLI.__new__(HermesCLI)
+    stand_in = BlackexCLI.__new__(BlackexCLI)
     stand_in.api_key, stand_in.agent, stand_in.model, stand_in.base_url = None, None, "test/model", "local"
     stand_in._provider_source = None
     stand_in.max_turns, stand_in.enabled_toolsets, stand_in.verbose = resolved, [], False
     stand_in.session_start = datetime(2026, 1, 1)
-    HermesCLI.show_config(stand_in)
+    BlackexCLI.show_config(stand_in)
     output = capsys.readouterr().out
     turn_label = _t("cli.config.label_max_turns")
     row = next(line.strip() for line in output.splitlines() if line.strip().startswith(turn_label + " "))
@@ -379,13 +379,13 @@ def test_classic_config_renders_the_resolved_budget(capsys, limit, label):
 
 
 def test_the_terminal_bridge_leaves_launch_env_alone_when_the_config_is_ignored(tmp_path, monkeypatch):
-    from hermes_cli.config import apply_terminal_config_to_env
+    from blackex_cli.config import apply_terminal_config_to_env
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / "config.yaml").write_text("terminal:\n  backend: docker\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_IGNORE_USER_CONFIG", "1")
+    monkeypatch.setenv("BLACKEX_IGNORE_USER_CONFIG", "1")
 
     env = apply_terminal_config_to_env(env={"TERMINAL_ENV": "ssh"})
 

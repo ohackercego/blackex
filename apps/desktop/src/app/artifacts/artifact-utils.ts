@@ -1,4 +1,4 @@
-import { fileUrlToNativePath } from '@hermes/shared'
+import { fileUrlToNativePath } from '@blackex/shared'
 
 import { mediaTagValues } from '@/lib/chat-messages/parts'
 import {
@@ -11,7 +11,7 @@ import {
   resolveMediaDisplaySrc
 } from '@/lib/media'
 import { notifyError } from '@/store/notifications'
-import type { SessionInfo, SessionMessage, SessionMessagesResponse } from '@/types/hermes'
+import type { SessionInfo, SessionMessage, SessionMessagesResponse } from '@/types/blackex'
 
 export type ArtifactKind = 'image' | 'file' | 'link'
 export type ArtifactFilter = 'all' | ArtifactKind
@@ -823,8 +823,8 @@ export async function openArtifactRecord(
       return
     }
 
-    if (window.hermesDesktop?.openExternal) {
-      await window.hermesDesktop.openExternal(artifact.href)
+    if (window.blackexDesktop?.openExternal) {
+      await window.blackexDesktop.openExternal(artifact.href)
     } else {
       window.open(artifact.href, '_blank', 'noopener,noreferrer')
     }

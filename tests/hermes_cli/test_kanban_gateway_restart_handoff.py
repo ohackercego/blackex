@@ -10,19 +10,19 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import kanban_db as kb
-from hermes_cli import kanban_db_dispatch as kbd
+from blackex_cli import kanban_db as kb
+from blackex_cli import kanban_db_dispatch as kbd
 
 
 @pytest.fixture
 def worker_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, kb.Task]:
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     profile = root / "profiles" / "coder"
     profile.mkdir(parents=True)
     root.joinpath("config.yaml").write_text("{}\n", encoding="utf-8")
     profile.joinpath("config.yaml").write_text("{}\n", encoding="utf-8")
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     workspace = tmp_path / "candidate-worktree"
@@ -80,16 +80,16 @@ def test_managed_gateway_worker_is_spawned_in_restart_safe_scope(
     assert kbd._default_spawn(task, str(workspace)) == 4242
     assert captured_cmd[:4] == ["/usr/bin/systemd-run", "--user", "--scope", "--quiet"]
     unit_index = captured_cmd.index("--unit")
-    assert captured_cmd[unit_index + 1] == "hermes-worker-kanban-t_candidate_restart-run-23"
+    assert captured_cmd[unit_index + 1] == "blackex-worker-kanban-t_candidate_restart-run-23"
     assert "MemoryMax=536870912" in captured_cmd
     separator = captured_cmd.index("--")
-    assert captured_cmd[separator + 1 :] == [sys.executable, "-P", "-m", "hermes_cli.kanban_worker_client"]
+    assert captured_cmd[separator + 1 :] == [sys.executable, "-P", "-m", "blackex_cli.kanban_worker_client"]
     assert task.assignee is not None
-    assert captured_env["HERMES_PROFILE"] == task.assignee
-    assert captured_env["HERMES_HOME"] == str(workspace.parent / ".hermes" / "profiles" / task.assignee)
+    assert captured_env["BLACKEX_PROFILE"] == task.assignee
+    assert captured_env["BLACKEX_HOME"] == str(workspace.parent / ".blackex" / "profiles" / task.assignee)
     assert captured_cwd == str(workspace)
-    assert captured_env["HERMES_KANBAN_TASK"] == task.id
-    assert captured_env["HERMES_KANBAN_RUN_ID"] == "23"
+    assert captured_env["BLACKEX_KANBAN_TASK"] == task.id
+    assert captured_env["BLACKEX_KANBAN_RUN_ID"] == "23"
     assert "ANTHROPIC_API_KEY" not in captured_env
 
 
@@ -143,7 +143,7 @@ def test_standalone_dispatcher_keeps_direct_worker_spawn(
     )
 
     assert kbd._default_spawn(task, str(workspace)) == 4243
-    assert captured_cmd == [sys.executable, "-P", "-m", "hermes_cli.kanban_worker_client"]
+    assert captured_cmd == [sys.executable, "-P", "-m", "blackex_cli.kanban_worker_client"]
 
 
 @pytest.mark.platforms("linux")
@@ -152,7 +152,7 @@ def test_oneshot_unit_dispatcher_scope_wraps_or_warns_never_dooms_silently(
 ) -> None:
     """A dispatcher under any systemd unit that is NOT the supervised gateway (a
     ``Type=oneshot`` dispatch timer, #113612) loses its cgroup at unit exit. With a
-    user bus the worker gets its own ``hermes-worker-*`` scope; without one the
+    user bus the worker gets its own ``blackex-worker-*`` scope; without one the
     spawn still happens (the unit's ``KillMode``/lifetime is unknowable, a
     long-lived sequencer keeps working) but the operator is told exactly why the
     workers may die. A cron caller under the same unit is unchanged."""
@@ -170,24 +170,24 @@ def test_oneshot_unit_dispatcher_scope_wraps_or_warns_never_dooms_silently(
     monkeypatch.setattr(systemd_scope, "_systemd_run_user_scope_available", lambda: True)
     monkeypatch.setattr(
         systemd_scope, "_build_systemd_scope_argv",
-        lambda cmd, unit_suffix: ["systemd-run", "--user", "--scope", "--unit", f"hermes-worker-{unit_suffix}", *cmd],
+        lambda cmd, unit_suffix: ["systemd-run", "--user", "--scope", "--unit", f"blackex-worker-{unit_suffix}", *cmd],
     )
 
     kbd._default_spawn(task, str(workspace))
     assert spawned[-1][:3] == ["systemd-run", "--user", "--scope"]
-    assert f"hermes-worker-kanban-{task.id}-run-{task.current_run_id}" in spawned[-1]
+    assert f"blackex-worker-kanban-{task.id}-run-{task.current_run_id}" in spawned[-1]
 
     monkeypatch.setattr(systemd_scope, "_systemd_run_user_scope_available", lambda: False)
     monkeypatch.setattr(systemd_scope, "_scope_degraded_warned", set())
     with caplog.at_level("WARNING", logger=systemd_scope.logger.name):
         kbd._default_spawn(task, str(workspace))
     # Unwrapped: the bare worker argv (the profile owner executes; this client waits for its receipt).
-    assert spawned[-1] == [sys.executable, "-P", "-m", "hermes_cli.kanban_worker_client"]
+    assert spawned[-1] == [sys.executable, "-P", "-m", "blackex_cli.kanban_worker_client"]
     warned = [r.getMessage() for r in caplog.records if "KILLED when the unit exits" in r.getMessage()]
     assert len(warned) == 1 and "KillMode=process" in warned[0]
 
     cron = systemd_scope.restart_safe_gateway_child_argv(
-        ["hermes", "cron"], unit_suffix="cron-job-1", require_restart_safe_scope=True,
+        ["blackex", "cron"], unit_suffix="cron-job-1", require_restart_safe_scope=True,
     )
     assert cron.mode == "in_process"
 
@@ -207,7 +207,7 @@ def test_real_user_systemd_scope_preserves_worker_context(
     from uuid import uuid4
     # User-manager transient units outlive pytest's temporary directories.
     task = replace(task, id=f"t_candidate_{uuid4().hex}")
-    unit = f"hermes-worker-kanban-{task.id}-run-{task.current_run_id}.scope"
+    unit = f"blackex-worker-kanban-{task.id}-run-{task.current_run_id}.scope"
     # Only this freshly named scope is test-owned; the live-system guard still refuses every other unit.
     request.node.live_system_guard_owned_units = {unit}
     receipt = workspace / "worker-receipt.json"
@@ -216,20 +216,20 @@ def test_real_user_systemd_scope_preserves_worker_context(
         "p = pathlib.Path(sys.argv[1]); t = p.with_suffix('.tmp'); "
         "t.write_text(json.dumps({"
         "'pid': os.getpid(), 'cwd': os.getcwd(), "
-        "'task': os.environ.get('HERMES_KANBAN_TASK'), "
-        "'run': os.environ.get('HERMES_KANBAN_RUN_ID'), "
-        "'claim': os.environ.get('HERMES_KANBAN_CLAIM_LOCK'), "
-        "'board': os.environ.get('HERMES_KANBAN_BOARD'), "
-        "'home': os.environ.get('HERMES_HOME'), "
-        "'profile': os.environ.get('HERMES_PROFILE'), "
-        "'source': os.environ.get('HERMES_SESSION_SOURCE'), "
+        "'task': os.environ.get('BLACKEX_KANBAN_TASK'), "
+        "'run': os.environ.get('BLACKEX_KANBAN_RUN_ID'), "
+        "'claim': os.environ.get('BLACKEX_KANBAN_CLAIM_LOCK'), "
+        "'board': os.environ.get('BLACKEX_KANBAN_BOARD'), "
+        "'home': os.environ.get('BLACKEX_HOME'), "
+        "'profile': os.environ.get('BLACKEX_PROFILE'), "
+        "'source': os.environ.get('BLACKEX_SESSION_SOURCE'), "
         "'terminal_cwd': os.environ.get('TERMINAL_CWD'), "
         "'cgroup': pathlib.Path('/proc/self/cgroup').read_text()})); os.replace(t, p); time.sleep(0.5)"
     )
     # Replace only the worker payload; keep real scope creation and env handoff.
     monkeypatch.setattr(
         kbd, "_worker_argv",
-        lambda task, profile_arg, hermes_home: [sys.executable, "-c", script, str(receipt)],
+        lambda task, profile_arg, blackex_home: [sys.executable, "-c", script, str(receipt)],
     )
     monkeypatch.setenv("INVOCATION_ID", "managed-gateway-test")
     monkeypatch.setattr(systemd_scope, "_is_supervised_gateway_process", lambda: True)
@@ -249,12 +249,12 @@ def test_real_user_systemd_scope_preserves_worker_context(
         assert payload["run"] == "23"
         assert payload["claim"] == task.claim_lock
         assert payload["board"] == kb.get_current_board()
-        assert payload["home"] == str(workspace.parent / '.hermes' / 'profiles' / task.assignee)
+        assert payload["home"] == str(workspace.parent / '.blackex' / 'profiles' / task.assignee)
         assert payload["profile"] == task.assignee
         assert payload["source"] == 'kanban'
         assert payload["terminal_cwd"] == str(workspace)
         assert unit in payload["cgroup"]
-        assert "hermes-gateway.service" not in payload["cgroup"]
+        assert "blackex-gateway.service" not in payload["cgroup"]
         import psutil
         assert psutil.Process(pid).wait(timeout=5) == 0
     finally:

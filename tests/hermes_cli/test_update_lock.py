@@ -1,12 +1,12 @@
-"""Cross-process update mutual exclusion (``hermes_cli.update_lock``).
+"""Cross-process update mutual exclusion (``blackex_cli.update_lock``).
 
-Three surfaces can start an update of one install tree: a terminal ``hermes
+Three surfaces can start an update of one install tree: a terminal ``blackex
 update``, the dashboard's Update button (which spawns that same command
 detached), and the desktop's Update button (Tauri updater → install-mode
 bootstrap on its failure screen). Before the shared lock, two of them could run
 concurrently and rewrite source under a live interpreter — observed in the wild
 as an installer ``git checkout`` rewinding the checkout ~9k commits while a
-dashboard-spawned ``hermes update`` was mid-``npm install``, which then failed
+dashboard-spawned ``blackex update`` was mid-``npm install``, which then failed
 against the rewound tree's manifests.
 
 These exercise the real marker file against a temp home — no mocks — because
@@ -25,8 +25,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import update_lock
-from hermes_cli.update_lock import (
+from blackex_cli import update_lock
+from blackex_cli.update_lock import (
     HANDOFF_PID_ENV,
     UPDATE_MARKER_MAX_AGE_SECONDS,
     UpdateLock,
@@ -40,7 +40,7 @@ from hermes_cli.update_lock import (
 )
 
 # Repo root: the -I -S -B subprocesses insert it on sys.path to import the
-# real hermes_cli without site-packages.
+# real blackex_cli without site-packages.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # A pid no live process owns. os.kill(pid, 0) must report it dead so a crashed
@@ -51,7 +51,7 @@ DEAD_PID = 4294967294
 
 @pytest.fixture
 def marker(tmp_path):
-    return tmp_path / ".hermes-update-in-progress"
+    return tmp_path / ".blackex-update-in-progress"
 
 
 @pytest.fixture
@@ -65,10 +65,10 @@ def other_pid():
 
 @pytest.fixture(autouse=True)
 def _no_runtime_host_above_the_runner(monkeypatch):
-    """Judge hand-offs as if no Hermes gateway/serve/dashboard ran this test process.
+    """Judge hand-offs as if no Blackex gateway/serve/dashboard ran this test process.
 
     A hand-off is refused when such a host sits above us (cli §7 V9), and that walk reads the real
-    process ancestry: run from a terminal that a ``hermes gateway run`` agent opened, every hand-off
+    process ancestry: run from a terminal that a ``blackex gateway run`` agent opened, every hand-off
     test was refused. A test that wants a host above it patches ``_is_runtime_host`` to answer True."""
     monkeypatch.setattr(update_lock, "_is_runtime_host", lambda cmdline: False)
 
@@ -86,14 +86,14 @@ def _claim_v2(marker, pid, started_at=None, ct_offset=0.0):
 def test_marker_path_is_the_profile_tree_root(tmp_path, monkeypatch):
     """The lock must land where the Rust updater, Electron gate and hand-off scripts look.
 
-    They all read the ROOT home; a sticky/`-p` profile re-homes HERMES_HOME to
+    They all read the ROOT home; a sticky/`-p` profile re-homes BLACKEX_HOME to
     ``<root>/profiles/<p>``, and a marker there is invisible to every other owner (V9c).
     """
     root = tmp_path / "root"
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "work"))
-    assert update_marker_path() == root / ".hermes-update-in-progress"
-    monkeypatch.setenv("HERMES_HOME", str(root))
-    assert update_marker_path() == root / ".hermes-update-in-progress"
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "work"))
+    assert update_marker_path() == root / ".blackex-update-in-progress"
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
+    assert update_marker_path() == root / ".blackex-update-in-progress"
 
 
 def test_acquire_writes_pid_and_start_time(marker):
@@ -149,7 +149,7 @@ def test_marker_owned_by_a_zombie_self_heals(marker):
 
     # Keep the child unreaped (a zombie) and wait until the state probe
     # actually reports 'Z' so the assertion can't race the exit.
-    from hermes_cli._early_recovery import _process_state
+    from blackex_cli._early_recovery import _process_state
 
     became_zombie = False
     for _ in range(40):
@@ -207,7 +207,7 @@ def test_one_incarnation_rule_when_our_own_creation_time_is_unreadable(marker, m
     """Degraded (our creation time unreadable): we write no-ct claims, so a no-ct claim naming our
     pid is ours and a ct one is a previous incarnation. The marker reader said so while the
     holder-record reader answered "unprovable" and named the dead incarnation as the holder."""
-    from hermes_cli import update_lock
+    from blackex_cli import update_lock
 
     monkeypatch.setattr(update_lock, "_OWN_CT", {"pid": os.getpid(), "ct": None})
     now = int(time.time())
@@ -272,7 +272,7 @@ def test_v2_marker_whose_pid_was_reused_is_reclaimed(marker, other_pid):
 
 
 def test_delegate_keeps_the_claim_live_after_the_partner_dies(marker, monkeypatch, other_pid):
-    """Rule 6: `hermes update` adopting a hand-off claim names itself on line 4, restores
+    """Rule 6: `blackex update` adopting a hand-off claim names itself on line 4, restores
     lines 1-3 byte-identical on exit, and is what keeps the claim visible if the partner dies."""
     _claim_v2(marker, other_pid)
     base = marker.read_bytes()
@@ -434,7 +434,7 @@ def test_withdrawing_a_torn_claim_never_deletes_a_replacement(marker, monkeypatc
 def test_unreadable_creation_time_gets_the_v1_ceiling(marker, other_pid, monkeypatch):
     """Contract A1: a live pid whose creation time cannot be read (Windows denies it for
     elevated/other-user pids) is live only within the legacy ceiling: it may be a reused pid."""
-    from hermes_cli import update_lock
+    from blackex_cli import update_lock
 
     _claim_v2(marker, other_pid)
     fresh = marker.read_text(encoding="utf-8")
@@ -491,7 +491,7 @@ def test_an_unwritable_marker_location_says_why_the_update_needs_it_and_how_to_f
 _HOLD_CHECKOUT = """
 import sys, time
 sys.path.insert(0, sys.argv[1])
-from hermes_cli.update_lock import UpdateLock
+from blackex_cli.update_lock import UpdateLock
 lock = UpdateLock(path=__import__("pathlib").Path(sys.argv[3]), install_root=sys.argv[2])
 assert lock.acquire()
 print("held", flush=True)
@@ -501,7 +501,7 @@ time.sleep(120)
 
 @pytest.mark.platforms("posix")
 def test_checkout_lock_excludes_an_update_from_another_home(tmp_path):
-    """Two `hermes update` runs on one checkout from different homes exclude each other (V3)."""
+    """Two `blackex update` runs on one checkout from different homes exclude each other (V3)."""
     install = tmp_path / "checkout"
     install.mkdir()
     holder = subprocess.Popen(
@@ -529,7 +529,7 @@ def test_an_unjudgeable_marker_never_admits_a_contender_past_a_held_checkout_loc
     """L5: read_live_update never raises, so a marker it cannot judge (any exception) reads as
     "no live update". That fails open on the marker only: the checkout kernel lock stays the
     guard, so update_in_progress still answers True and a contender's acquire is refused."""
-    from hermes_cli import update_lock
+    from blackex_cli import update_lock
 
     install = tmp_path / "checkout"
     install.mkdir()
@@ -571,7 +571,7 @@ def test_checkout_lock_outlives_its_owner_while_an_inheriting_child_runs(tmp_pat
         child.kill()
         child.wait()
     assert not update_in_progress(install)
-    assert checkout_lock_path(install).name == ".hermes-update.lock"  # no .git: a ZIP install
+    assert checkout_lock_path(install).name == ".blackex-update.lock"  # no .git: a ZIP install
 
 
 def test_git_checkout_lock_lives_in_the_common_git_dir_and_never_dirties_the_tree(tmp_path):
@@ -590,8 +590,8 @@ def test_git_checkout_lock_lives_in_the_common_git_dir_and_never_dirties_the_tre
     linked = tmp_path / "linked"
     git("worktree", "add", "-q", "--detach", str(linked))
     common = Path(os.path.normpath(install / ".git"))
-    assert checkout_lock_path(install) == common / "hermes-update.lock"
-    assert checkout_lock_path(linked) == common / "hermes-update.lock"
+    assert checkout_lock_path(install) == common / "blackex-update.lock"
+    assert checkout_lock_path(linked) == common / "blackex-update.lock"
 
     lock = UpdateLock(path=tmp_path / "marker", install_root=install)
     assert lock.acquire() is True
@@ -613,10 +613,10 @@ def test_unwritable_install_root_refuses(tmp_path):
 
 
 class TestHandoffFromOrchestratingUpdater:
-    """The Tauri updater holds the marker, then spawns ``hermes update``.
+    """The Tauri updater holds the marker, then spawns ``blackex update``.
 
     The regression: the child saw its own parent's live marker and exited 2,
-    so every GUI update failed with "Hermes is still running" and retrying
+    so every GUI update failed with "Blackex is still running" and retrying
     just re-ran the same self-deadlock. The parent names its pid in
     HANDOFF_PID_ENV; a live holder matching it is our own orchestrator.
     """
@@ -682,7 +682,7 @@ class TestHandoffFromOrchestratingUpdater:
 class TestAncestryHandoff:
     """Staged updaters older than the HANDOFF_PID_ENV export never send it.
 
-    ``hermes-setup`` under ``~/.hermes`` is only refreshed by a full installer
+    ``blackex-setup`` under ``~/.blackex`` is only refreshed by a full installer
     run, so an updated checkout (new lock) driven by a pre-handoff staged
     updater (old parent) deadlocks on exit 2 forever unless the child also
     recognizes a live holder that is its own process ancestor.
@@ -694,7 +694,7 @@ class TestAncestryHandoff:
 
     @pytest.fixture(autouse=True)
     def _liveness_pinned_true(self, monkeypatch):
-        monkeypatch.setattr("hermes_cli.update_lock._pid_alive", lambda pid: True)
+        monkeypatch.setattr("blackex_cli.update_lock._pid_alive", lambda pid: True)
 
     def test_marker_owned_by_our_parent_process_is_our_orchestrator(self, marker):
         marker.write_text(f"{os.getppid()}\n{int(time.time())}\n", encoding="utf-8")
@@ -710,13 +710,13 @@ class TestAncestryHandoff:
     def test_grandchild_adopts_orchestrator_marker_without_psutil(self, marker, tmp_path):
         """Regression: the desktop hand-off's grandchild refused its own orchestrator.
 
-        The posix shim (grandparent) holds the marker and spawns ``hermes update``
+        The posix shim (grandparent) holds the marker and spawns ``blackex update``
         (direct child — adopts via getppid). An old-updater update into a PM tree
         then hands off again: ``_old_updater._run_child`` spawns
         ``_update_takeover.py`` as ``python -I -S -B``, where psutil cannot import
         (-S skips site-packages). The psutil-only ancestry walk returned False for
         the two-hops-up shim, and the takeover child refused with exit 2 —
-        "Another Hermes update is already running (PID <the shim itself>)" —
+        "Another Blackex update is already running (PID <the shim itself>)" —
         observed live on a macOS rehearsal install, then again on Windows, where
         the stdlib walk had no /proc and no ps. Marked for every lane: the Windows
         lane only imports files carrying a platforms marker, which is how the
@@ -735,7 +735,7 @@ class TestAncestryHandoff:
             import sys
             from pathlib import Path
             sys.path.insert(0, %(root)r)
-            from hermes_cli.update_lock import UpdateLock
+            from blackex_cli.update_lock import UpdateLock
             lock = UpdateLock(path=Path(%(marker)r))
             if not lock.acquire():
                 print("REFUSED", lock.holder.pid)
@@ -787,7 +787,7 @@ class TestAncestryHandoff:
                 import sys
                 from pathlib import Path
                 sys.path.insert(0, %(root)r)
-                from hermes_cli.update_lock import UpdateLock
+                from blackex_cli.update_lock import UpdateLock
                 lock = UpdateLock(path=Path(%(marker)r))
                 print("ADOPTED" if lock.acquire() else "REFUSED")
                 """
@@ -853,7 +853,7 @@ class TestAncestryUnderUnreadableProcesses:
     """
 
     def test_deeper_ancestor_below_an_unreadable_process_is_found(self, monkeypatch):
-        from hermes_cli.update_lock import _is_ancestor_pid
+        from blackex_cli.update_lock import _is_ancestor_pid
 
         _pin_ancestry(monkeypatch, _chain(2000, 3000, blocked_above=True))
 
@@ -861,14 +861,14 @@ class TestAncestryUnderUnreadableProcesses:
 
     def test_unreadable_process_below_the_match_still_refuses(self, monkeypatch):
         """Failing before a match keeps the conservative refusal."""
-        from hermes_cli.update_lock import _is_ancestor_pid
+        from blackex_cli.update_lock import _is_ancestor_pid
 
         _pin_ancestry(monkeypatch, _chain(blocked_above=True))
 
         assert _is_ancestor_pid(2000) is False
 
     def test_our_own_pid_is_never_an_ancestor(self, monkeypatch):
-        from hermes_cli.update_lock import _is_ancestor_pid
+        from blackex_cli.update_lock import _is_ancestor_pid
 
         _pin_ancestry(monkeypatch, _chain(2000))
 
@@ -876,7 +876,7 @@ class TestAncestryUnderUnreadableProcesses:
 
     def test_walk_is_bounded(self, monkeypatch):
         """A pathological chain terminates instead of spinning."""
-        from hermes_cli.update_lock import _MAX_ANCESTRY_DEPTH, _is_ancestor_pid
+        from blackex_cli.update_lock import _MAX_ANCESTRY_DEPTH, _is_ancestor_pid
 
         _pin_ancestry(monkeypatch, _chain(*range(2000, 2000 + _MAX_ANCESTRY_DEPTH * 2)))
 
@@ -886,7 +886,7 @@ class TestAncestryUnderUnreadableProcesses:
         self, marker, monkeypatch
     ):
         """The reporter's end-to-end symptom: exit 2 on every GUI update."""
-        monkeypatch.setattr("hermes_cli.update_lock._pid_alive", lambda pid: True)
+        monkeypatch.setattr("blackex_cli.update_lock._pid_alive", lambda pid: True)
         _pin_ancestry(monkeypatch, _chain(2000, blocked_above=True))
         marker.write_text(f"2000\n{int(time.time())}\n", encoding="utf-8")
 
@@ -901,7 +901,7 @@ class TestAncestryUnderUnreadableProcesses:
 @pytest.mark.platforms("posix")
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root writes any file")
 def test_unwritable_lock_file_still_locks_the_checkout(tmp_path):
-    """Contract A5: a `sudo hermes update` leaves the lock file root-owned; later updates take the
+    """Contract A5: a `sudo blackex update` leaves the lock file root-owned; later updates take the
     kernel lock on a read-only fd instead of refusing forever, and still exclude each other."""
     root = tmp_path / "install"
     root.mkdir()
@@ -909,13 +909,13 @@ def test_unwritable_lock_file_still_locks_the_checkout(tmp_path):
     lock_file.write_text("0\n0\n")
     lock_file.chmod(0o444)
 
-    first = UpdateLock(path=tmp_path / "a" / ".hermes-update-in-progress", install_root=root)
+    first = UpdateLock(path=tmp_path / "a" / ".blackex-update-in-progress", install_root=root)
     assert first.acquire() is True, first.holder
     second = subprocess.run(
         [sys.executable, "-c",
-         "import sys; from hermes_cli.update_lock import UpdateLock; "
+         "import sys; from blackex_cli.update_lock import UpdateLock; "
          "sys.exit(0 if UpdateLock(path=__import__('pathlib').Path(sys.argv[1]), install_root=sys.argv[2]).acquire() else 3)",
-         str(tmp_path / "b" / ".hermes-update-in-progress"), str(root)],
+         str(tmp_path / "b" / ".blackex-update-in-progress"), str(root)],
         cwd=REPO_ROOT, env={**os.environ, "PYTHONPATH": str(REPO_ROOT)}, stdin=subprocess.DEVNULL, timeout=60,
         check=False,
     )
@@ -933,7 +933,7 @@ def test_read_only_lock_file_is_refused_on_windows(tmp_path):
     lock_file = checkout_lock_path(root)
     lock_file.write_bytes(b"0\n0\n")
     lock_file.chmod(0o444)  # FILE_ATTRIBUTE_READONLY: O_RDWR is denied, the read-only open works
-    marker = tmp_path / "home" / ".hermes-update-in-progress"
+    marker = tmp_path / "home" / ".blackex-update-in-progress"
     try:
         lock = UpdateLock(path=marker, install_root=root)
         assert lock.acquire() is False
@@ -953,7 +953,7 @@ def test_checkout_lock_never_writes_through_a_link_to_a_file_outside_the_install
     outside.write_bytes(b"PRECIOUS USER DATA")
     getattr(os, link)(outside, checkout_lock_path(root))
 
-    lock = UpdateLock(path=tmp_path / "home" / ".hermes-update-in-progress", install_root=root)
+    lock = UpdateLock(path=tmp_path / "home" / ".blackex-update-in-progress", install_root=root)
     assert lock.acquire() is False
     assert lock.holder is not None and lock.holder.reason
     assert outside.read_bytes() == b"PRECIOUS USER DATA"

@@ -5,16 +5,16 @@ import asyncio
 import pytest
 from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
-import hermes_cli.web_routers.cron as _rt_cron
-import hermes_cli.web_server_cron as _web_server_cron
+import blackex_cli.web_routers.cron as _rt_cron
+import blackex_cli.web_server_cron as _web_server_cron
 
 
 @pytest.fixture()
 def isolated_profiles(tmp_path, monkeypatch):
     """Give profile discovery an isolated default home with one named profile."""
-    from hermes_cli import profiles
+    from blackex_cli import profiles
 
-    default_home = tmp_path / ".hermes"
+    default_home = tmp_path / ".blackex"
     profiles_root = default_home / "profiles"
     worker_home = profiles_root / "worker_alpha"
 
@@ -22,7 +22,7 @@ def isolated_profiles(tmp_path, monkeypatch):
         (home / "cron").mkdir(parents=True, exist_ok=True)
         (home / "config.yaml").write_text("model: test-model\n", encoding="utf-8")
 
-    monkeypatch.setattr(profiles, "_get_default_hermes_home", lambda: default_home)
+    monkeypatch.setattr(profiles, "_get_default_blackex_home", lambda: default_home)
     monkeypatch.setattr(profiles, "_get_profiles_root", lambda: profiles_root)
     return {"default": default_home, "worker_alpha": worker_home}
 
@@ -55,7 +55,7 @@ async def test_paused_draft_replay_is_atomic_and_profile_local(isolated_profiles
 
 @pytest.mark.asyncio
 async def test_paused_draft_checks_resolved_route_before_writing(isolated_profiles, monkeypatch):
-    monkeypatch.setattr("hermes_cli.install_identity.get_install_id", lambda: "machine-a")
+    monkeypatch.setattr("blackex_cli.install_identity.get_install_id", lambda: "machine-a")
     app = FastAPI()
     app.include_router(_rt_cron.router)
     path = "/api/cron/jobs/paused/b957cb03-5399-49a9-9419-290c4217afeb"

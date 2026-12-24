@@ -14,8 +14,8 @@ from agent.verification_evidence import (
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
-    monkeypatch.delenv("HERMES_VERIFY_ON_STOP", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
+    monkeypatch.delenv("BLACKEX_VERIFY_ON_STOP", raising=False)
     root = tmp_path / "project"
     root.mkdir()
     (root / "package.json").write_text('{"scripts": {"test": "vitest"}}', encoding="utf-8")
@@ -23,7 +23,7 @@ def project(tmp_path, monkeypatch):
 
 
 def test_disabled_guard_never_touches_the_ledger(project, tmp_path):
-    db = tmp_path / ".hermes" / "verification_evidence.db"
+    db = tmp_path / ".blackex" / "verification_evidence.db"
 
     assert record_terminal_result(command="npm test", cwd=project, session_id="s1", exit_code=0) is None
     assert mark_workspace_edited(session_id="s1", cwd=project, paths=[str(project / "app.ts")]) is None

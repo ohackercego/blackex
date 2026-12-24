@@ -1,7 +1,7 @@
 """Toolsets that are never a user switch (``UNLISTED_TOOLSETS``): the active context engine's tools, which come
 with the engine picked in ``context.engine``, and the Discord adapter's ``discord``/``discord_admin``.
 
-Every list users switch toolsets from leaves them out (``hermes tools`` checklist, ``hermes tools list`` /
+Every list users switch toolsets from leaves them out (``blackex tools`` checklist, ``blackex tools list`` /
 enable / disable, the dashboard/Desktop REST list and toggle), while the real resolver still hands them to the
 sessions that use them."""
 from argparse import Namespace
@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 import pytest
 
-from hermes_cli.config import load_config, save_config
-from hermes_cli.tools_config import _configure_platforms, tools_disable_enable_command
+from blackex_cli.config import load_config, save_config
+from blackex_cli.tools_config import _configure_platforms, tools_disable_enable_command
 from tools.toolsets import _get_platform_tools, resolve_toolset
 
 UNLISTED = {"context_engine", "discord", "discord_admin"}
@@ -41,7 +41,7 @@ def test_the_built_in_engine_and_its_legacy_aliases_add_no_engine_tools(engine):
 
 
 def test_a_discord_session_keeps_the_discord_toolsets_it_opted_into_through_a_checklist_save():
-    config = {"platform_toolsets": {"discord": ["hermes-discord"]}}
+    config = {"platform_toolsets": {"discord": ["blackex-discord"]}}
     assert {"discord", "discord_admin"} <= _enabled(config, "discord")
     assert {"discord", "discord_admin"}.isdisjoint(_enabled(config, "cli"))
 
@@ -51,9 +51,9 @@ def test_a_discord_session_keeps_the_discord_toolsets_it_opted_into_through_a_ch
         offered.extend(labels)
         return set(pre_selected)
 
-    with patch("hermes_cli.curses_ui.curses_checklist", side_effect=checklist), \
-         patch("hermes_cli.tools_config.save_config"), \
-         patch("hermes_cli.tools_config._configure_list"):
+    with patch("blackex_cli.curses_ui.curses_checklist", side_effect=checklist), \
+         patch("blackex_cli.tools_config.save_config"), \
+         patch("blackex_cli.tools_config._configure_list"):
         _configure_platforms(config, ["discord"])
 
     assert offered, "the Discord checklist was not drawn"
@@ -67,9 +67,9 @@ def test_a_discord_session_keeps_the_discord_toolsets_it_opted_into_through_a_ch
 
 @pytest.mark.parametrize("action", ["enable", "disable"])
 @pytest.mark.parametrize("name", sorted(UNLISTED))
-def test_hermes_tools_enable_and_disable_refuse_an_unlisted_toolset(action, name, capsys):
+def test_blackex_tools_enable_and_disable_refuse_an_unlisted_toolset(action, name, capsys):
     platform = "discord" if name.startswith("discord") else "cli"
-    save_config({"context": {"engine": "lcm"}, "platform_toolsets": {"discord": ["hermes-discord"]}})
+    save_config({"context": {"engine": "lcm"}, "platform_toolsets": {"discord": ["blackex-discord"]}})
     before = _enabled(load_config(), platform)
 
     tools_disable_enable_command(Namespace(tools_action=action, names=[name], platform=platform))
@@ -78,7 +78,7 @@ def test_hermes_tools_enable_and_disable_refuse_an_unlisted_toolset(action, name
     assert _enabled(load_config(), platform) == before
 
 
-def test_hermes_tools_list_leaves_out_the_unlisted_toolsets(capsys):
+def test_blackex_tools_list_leaves_out_the_unlisted_toolsets(capsys):
     for platform in ("cli", "discord"):
         tools_disable_enable_command(Namespace(tools_action="list", platform=platform))
     listed = capsys.readouterr().out

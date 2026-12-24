@@ -10,7 +10,7 @@ import json
 from gateway.owner_identity import host_owner_subject
 from gateway.session_contract import SessionActor
 from gateway.session_ingress_media import native_inputs_root
-from hermes_cli import web_server_sessions
+from blackex_cli import web_server_sessions
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_holder import raw_holder
 from tests.fixtures.storage_seed import seed_session
@@ -23,7 +23,7 @@ ADMISSION_SQL = (
 
 
 def test_offline_delete_records_hosted_documents_under_the_native_inputs_root(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     document = str(native_inputs_root() / hashlib.sha256(b"doc").hexdigest() / "doc.txt")
     text = f"shared\n[Shared attachment] file: {document}\n"
     with open_persistence(profile_scope(home=tmp_path)) as store:

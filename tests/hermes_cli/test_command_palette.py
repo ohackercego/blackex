@@ -2,11 +2,11 @@
 
 from types import SimpleNamespace
 
-from cli import HermesCLI
+from cli import BlackexCLI
 
 
 def _bare_cli():
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     return cli
 
 

@@ -10,9 +10,9 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from hermes_cli import web_server
-from hermes_cli.dashboard_auth import clear_providers, register_provider
-from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+from blackex_cli import web_server
+from blackex_cli.dashboard_auth import clear_providers, register_provider
+from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
 WORKER = b"self.addEventListener('notificationclick', () => {})\n"
 
@@ -22,7 +22,7 @@ def gated_webapp(monkeypatch, tmp_path):
     """The gateway's Webapp behind the sign-in gate, serving a renderer dist with the worker."""
     dist = tmp_path / "dist-webapp"
     dist.mkdir()
-    (dist / "index.html").write_text("<!doctype html><title>Hermes</title>", encoding="utf-8")
+    (dist / "index.html").write_text("<!doctype html><title>Blackex</title>", encoding="utf-8")
     (dist / "notification-worker.js").write_bytes(WORKER)
     clear_providers()
     register_provider(StubAuthProvider())
@@ -34,7 +34,7 @@ def gated_webapp(monkeypatch, tmp_path):
     clear_providers()
 
 
-@pytest.mark.parametrize("prefix", [None, "/hermes"])
+@pytest.mark.parametrize("prefix", [None, "/blackex"])
 def test_worker_script_answers_without_a_session(gated_webapp, prefix):
     """Also behind a path-prefix proxy, which strips its prefix before the request arrives."""
     headers = {"X-Forwarded-Prefix": prefix} if prefix else {}
@@ -89,7 +89,7 @@ def test_worker_linked_outside_the_dist_is_a_404(gated_webapp, tmp_path, index_a
 def test_webapp_index_stays_no_store_across_updates(monkeypatch, tmp_path, path):
     """store/new-version.ts polls the Webapp index with cache: no-store to detect rebuilt entries."""
     from fastapi import FastAPI
-    from hermes_cli.web_server_dashboard import mount_spa
+    from blackex_cli.web_server_dashboard import mount_spa
 
     dist = tmp_path / "dist-webapp"
     dist.mkdir()
@@ -103,7 +103,7 @@ def test_webapp_index_stays_no_store_across_updates(monkeypatch, tmp_path, path)
     app.state.auth_required = False
     app.state.web_dist = dist
     monkeypatch.setattr(web_server, "app", app)
-    monkeypatch.delenv("HERMES_SERVE_HEADLESS", raising=False)
+    monkeypatch.delenv("BLACKEX_SERVE_HEADLESS", raising=False)
     mount_spa(app)
     client = TestClient(app)
 

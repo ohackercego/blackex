@@ -6,8 +6,8 @@ Each test asserts the CONTRACT (what happened + the exact command pointer, raw d
 
 import pytest
 
-from hermes_cli.cli_chat_error_copy import chat_error_response
-from hermes_cli.cli_unknown_command import unknown_command_lines
+from blackex_cli.cli_chat_error_copy import chat_error_response
+from blackex_cli.cli_unknown_command import unknown_command_lines
 
 
 class _StatusError(Exception):
@@ -19,11 +19,11 @@ class _StatusError(Exception):
 # ── cli-02: failed model request in the chat panel ──────────────────────────
 
 @pytest.mark.parametrize("exc, pointer, absent", [
-    (_StatusError("HTTP 401: Invalid API key", 401), "hermes model", "HTTP 401"),
+    (_StatusError("HTTP 401: Invalid API key", 401), "blackex model", "HTTP 401"),
     (Exception("Error code: 402 - insufficient credits"), "/model", "402"),
     (Exception("HTTP 404: model not found"), "/model", "HTTP 404"),
     (_StatusError("rate limit exceeded", 429), "/model", "429"),
-    (Exception("Unknown error"), "hermes doctor", "Unknown error"),
+    (Exception("Unknown error"), "blackex doctor", "Unknown error"),
 ])
 def test_chat_error_response_leads_with_plain_copy_and_pointer(exc, pointer, absent):
     text = chat_error_response(exc, provider="openrouter", model="foo/bar")
@@ -38,7 +38,7 @@ def test_chat_error_response_leads_with_plain_copy_and_pointer(exc, pointer, abs
 
 def test_chat_error_response_accepts_plain_string_summary():
     text = chat_error_response("HTTP 401: Invalid API key", provider="nous", model="m")
-    assert "hermes model" in text.splitlines()[0]
+    assert "blackex model" in text.splitlines()[0]
 
 
 def test_chat_error_response_trusts_stamped_provider_verdict_over_reclassifying_text():
@@ -63,17 +63,17 @@ def test_chat_error_response_returns_site_copy_verbatim_instead_of_double_wrappi
 
 
 
-# ── cli-30: hermes sessions with a bad id / unopenable DB ──────────────────
+# ── cli-30: blackex sessions with a bad id / unopenable DB ──────────────────
 
 
 
 def test_sessions_db_open_failure_points_to_repair(monkeypatch, capsys):
-    from hermes_cli import sessions_cmd
-    from hermes_constants import get_hermes_home
+    from blackex_cli import sessions_cmd
+    from blackex_constants import get_blackex_home
 
     # `list` is read-only: a missing store prints "empty" instead; make the file exist so the
     # open failure is the real corrupt-database case this copy is for.
-    db_path = get_hermes_home() / "state.db"
+    db_path = get_blackex_home() / "state.db"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     db_path.write_bytes(b"not a database")
     import argparse
@@ -82,7 +82,7 @@ def test_sessions_db_open_failure_points_to_repair(monkeypatch, capsys):
     code = sessions_cmd.cmd_sessions(args, parser)
     out = capsys.readouterr().out
     assert code == 1
-    assert "hermes sessions repair" in out
+    assert "blackex sessions repair" in out
 
 
 # ── cli-31: unknown slash command ──────────────────────────────────────────

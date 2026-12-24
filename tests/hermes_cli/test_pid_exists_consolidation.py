@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from hermes_cli import _subprocess_compat as compat
-from hermes_cli import auth
+from blackex_cli import _subprocess_compat as compat
+from blackex_cli import auth
 
 
 def test_posix_is_zombie_parses_stat_as_bytes_after_last_paren(monkeypatch):
@@ -18,7 +18,7 @@ def test_posix_is_zombie_parses_stat_as_bytes_after_last_paren(monkeypatch):
         return _reader
 
     # Truncated UTF-8 in comm (first byte of 'é'), spaces, and embedded ')'.
-    monkeypatch.setattr(Path, "read_bytes", _fake_read_bytes(b"123 (hermes-worker-\xc3) S 1 2 3\n"))
+    monkeypatch.setattr(Path, "read_bytes", _fake_read_bytes(b"123 (blackex-worker-\xc3) S 1 2 3\n"))
     assert compat.posix_is_zombie(123) is False
 
     monkeypatch.setattr(Path, "read_bytes", _fake_read_bytes(b"123 (worker Z job) S 1 2 3\n"))

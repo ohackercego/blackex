@@ -4,28 +4,28 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli import config as cfg
-from hermes_cli import managed_scope
-from hermes_cli.config_backend import (
+from blackex_cli import config as cfg
+from blackex_cli import managed_scope
+from blackex_cli.config_backend import (
     ConfigIgnoredError,
     ConfigLockedError,
     ConfigValueError,
     ConfigVersionConflictError,
 )
-from hermes_cli.config_effective import RootConfigUnavailable
-from hermes_cli.config_store import ConfigLayer, ConfigStore
+from blackex_cli.config_effective import RootConfigUnavailable
+from blackex_cli.config_store import ConfigLayer, ConfigStore
 
 
 @pytest.fixture
 def isolated_home(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_IGNORE_USER_CONFIG", raising=False)
-    monkeypatch.delenv("HERMES_MANAGED_DIR", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_IGNORE_USER_CONFIG", raising=False)
+    monkeypatch.delenv("BLACKEX_MANAGED_DIR", raising=False)
     ConfigStore.clear_all_caches()
     yield home
     ConfigStore.clear_all_caches()
@@ -39,12 +39,12 @@ def isolated_home(tmp_path, monkeypatch):
     ("true", None, True),
 ])
 def test_cross_profile_config_modes(isolated_home, monkeypatch, writer, launch, marker, container):
-    import hermes_constants
-    from hermes_cli.config_backend import write_config_key
+    import blackex_constants
+    from blackex_cli.config_backend import write_config_key
 
-    monkeypatch.setenv("HERMES_MANAGED", launch)
+    monkeypatch.setenv("BLACKEX_MANAGED", launch)
     monkeypatch.setattr(cfg, "_container_or_chmod_skipped", lambda: container)
-    monkeypatch.setattr(hermes_constants, "_container_or_chmod_skipped", lambda: container)
+    monkeypatch.setattr(blackex_constants, "_container_or_chmod_skipped", lambda: container)
     if launch:
         (isolated_home / ".managed").write_text(launch)
     target = isolated_home / "profiles" / "shared"
@@ -173,7 +173,7 @@ def test_patch_keys_refuses_managed_keys_atomically(isolated_home, tmp_path, mon
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / "config.yaml").write_text("display:\n  skin: corp\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     managed_scope.invalidate_managed_cache()
 
     config_path = isolated_home / "config.yaml"
@@ -222,10 +222,10 @@ def test_patch_keys_refuses_ignored_and_corrupt_config(isolated_home, monkeypatc
     config_path = isolated_home / "config.yaml"
     config_path.write_text("display:\n  skin: default\n", encoding="utf-8")
 
-    monkeypatch.setenv("HERMES_IGNORE_USER_CONFIG", "1")
+    monkeypatch.setenv("BLACKEX_IGNORE_USER_CONFIG", "1")
     with pytest.raises(ConfigIgnoredError):
         ConfigStore.active().set_key("display.skin", "noir")
-    monkeypatch.delenv("HERMES_IGNORE_USER_CONFIG")
+    monkeypatch.delenv("BLACKEX_IGNORE_USER_CONFIG")
 
     corrupt = "display: [unterminated\n"
     config_path.write_text(corrupt, encoding="utf-8")
@@ -241,8 +241,8 @@ def test_patch_keys_worker_and_root_isolation(tmp_path, monkeypatch):
     named = tmp_path / "named"
     root.mkdir()
     named.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(named))
-    monkeypatch.setattr("hermes_constants.get_default_hermes_root", lambda: root)
+    monkeypatch.setenv("BLACKEX_HOME", str(named))
+    monkeypatch.setattr("blackex_constants.get_default_blackex_root", lambda: root)
     monkeypatch.setattr(safe_worker_policy, "worker_config_snapshot", lambda: {"model": {"default": "frozen"}})
 
     with pytest.raises(RootConfigUnavailable):
@@ -254,7 +254,7 @@ def test_patch_keys_worker_and_root_isolation(tmp_path, monkeypatch):
 def test_migrated_callers_preserve_unrelated_sections_and_comments(isolated_home):
     """write_platform_config_field, plugins_cmd._write_config_value, and webapp_access._write_config
     all edit only their target keys in place without rewriting unrelated config or comments."""
-    from hermes_cli import plugins_cmd, webapp_access
+    from blackex_cli import plugins_cmd, webapp_access
 
     config_path = isolated_home / "config.yaml"
     config_path.write_text(
@@ -341,7 +341,7 @@ def test_patch_keys_expected_version_cas(isolated_home):
 
 def test_patch_keys_expected_version_refused_on_remote_backend(isolated_home, monkeypatch):
     """Non-file backends reject expected_version explicitly instead of silently retrying stale edits."""
-    from hermes_cli import config_backend as cb
+    from blackex_cli import config_backend as cb
 
     monkeypatch.setattr(cb, "supports_file_tooling", lambda: False)
     with pytest.raises(cb.ConfigWriteError) as exc_info:
@@ -353,7 +353,7 @@ def test_patch_keys_preserves_symlink_target(isolated_home, tmp_path):
     """Writing through a symlinked config.yaml updates the target, preserves the symlink and ${VAR}."""
     dotfiles = tmp_path / "dotfiles"
     dotfiles.mkdir()
-    real_cfg = dotfiles / "hermes.yaml"
+    real_cfg = dotfiles / "blackex.yaml"
     real_cfg.write_text("# dotfiles\nmodel:\n  api_key: ${SECRET_KEY}\n", encoding="utf-8")
     link = isolated_home / "config.yaml"
     try:
@@ -367,7 +367,7 @@ def test_patch_keys_preserves_symlink_target(isolated_home, tmp_path):
     assert "# dotfiles" in text
     assert "${SECRET_KEY}" in text
     assert yaml.safe_load(text)["display"]["skin"] == "noir"
-    assert (dotfiles / "hermes.yaml.lock").exists()
+    assert (dotfiles / "blackex.yaml.lock").exists()
 
 
 def test_patch_keys_cross_process_concurrent_writers_never_drop_keys(isolated_home):
@@ -379,14 +379,14 @@ def test_patch_keys_cross_process_concurrent_writers_never_drop_keys(isolated_ho
     config_path = isolated_home / "config.yaml"
     config_path.write_text("seed: true\n", encoding="utf-8")
     script = (
-        "import sys; from hermes_cli.config_store import ConfigStore; "
+        "import sys; from blackex_cli.config_store import ConfigStore; "
         "prefix = sys.argv[1]; s = ConfigStore.active(); "
         "[s.set_key(f'workers.{prefix}.k{i}', i) for i in range(10)]"
     )
     repo_root = str(Path(__file__).resolve().parents[2])
     env = {
         **os.environ,
-        "HERMES_HOME": str(isolated_home),
+        "BLACKEX_HOME": str(isolated_home),
         "PYTHONPATH": repo_root + (os.pathsep + os.environ["PYTHONPATH"] if os.environ.get("PYTHONPATH") else ""),
     }
     p1 = subprocess.Popen([sys.executable, "-c", script, "proc_a"], env=env)

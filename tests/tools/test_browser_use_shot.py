@@ -181,7 +181,7 @@ def test_new_tab_tracks_creation_but_not_reuse_of_a_users_blank_tab(run_exec):
     result, _, _ = run_exec(True, code="""
 import os
 from pathlib import Path
-log = Path(os.environ['HERMES_BROWSER_CREATED_TARGETS_FILE'])
+log = Path(os.environ['BLACKEX_BROWSER_CREATED_TARGETS_FILE'])
 before = log.read_text().splitlines()
 assert new_tab('about:blank#first') == 'T1'
 assert new_tab('about:blank#second') == 'T2'
@@ -197,7 +197,7 @@ def test_implicit_creation_is_attributed_once_to_the_requesting_owner(run_exec, 
 import os
 from pathlib import Path
 import browser_harness.helpers as h
-log = Path(os.environ['HERMES_BROWSER_CREATED_TARGETS_FILE'])
+log = Path(os.environ['BLACKEX_BROWSER_CREATED_TARGETS_FILE'])
 before = log.read_text().splitlines()
 import json
 h.ipc.state_path(h.NAME).write_text(json.dumps(dict([(h.OWNER, dict(current='CLOSED', created=['CLOSED']))])))
@@ -214,7 +214,7 @@ def test_creation_recovered_after_reply_loss_preserves_timeout(run_exec):
 import os
 from pathlib import Path
 import browser_harness.helpers as h
-log = Path(os.environ['HERMES_BROWSER_CREATED_TARGETS_FILE'])
+log = Path(os.environ['BLACKEX_BROWSER_CREATED_TARGETS_FILE'])
 before = log.read_text().splitlines()
 try:
     h._send(dict(meta='new_tab', reuse=False, lose_reply=True))

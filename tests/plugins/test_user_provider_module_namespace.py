@@ -11,9 +11,9 @@ from textwrap import dedent
 
 import pytest
 
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
-_USER_NAMESPACES = ("_hermes_user_cron", "_hermes_user_context_engine", "_hermes_user_computer_use")
+_USER_NAMESPACES = ("_blackex_user_cron", "_blackex_user_context_engine", "_blackex_user_computer_use")
 
 _CRON_SRC = dedent('''
     from cron.scheduler_provider import CronScheduler
@@ -110,11 +110,11 @@ def _profile(root: Path, label: str, plugin: str, src: str) -> Path:
 
 
 def _load_in(home: Path, load, name):
-    token = set_hermes_home_override(str(home))
+    token = set_blackex_home_override(str(home))
     try:
         return load(name)
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 @pytest.mark.parametrize("kind", sorted(_KINDS))
@@ -186,15 +186,15 @@ def test_shared_cache_never_hands_back_a_module_loaded_from_another_dir(tmp_path
         d.mkdir(parents=True)
         (d / "__init__.py").write_text(f"TAG = {label!r}\n")
         dirs.append(d)
-    name = "_hermes_user_cron.cachecheck.dup"
+    name = "_blackex_user_cron.cachecheck.dup"
     log = logging.getLogger("test")
     try:
-        first = load_plugin_module(name, dirs[0], parents=(), logger=log, synthetic_namespace="_hermes_user_cron.cachecheck")
+        first = load_plugin_module(name, dirs[0], parents=(), logger=log, synthetic_namespace="_blackex_user_cron.cachecheck")
         assert first is not None and first.TAG == "one"
         assert load_plugin_module(name, dirs[0], parents=(), logger=log,
-                                  synthetic_namespace="_hermes_user_cron.cachecheck") is first
-        second = load_plugin_module(name, dirs[1], parents=(), logger=log, synthetic_namespace="_hermes_user_cron.cachecheck")
+                                  synthetic_namespace="_blackex_user_cron.cachecheck") is first
+        second = load_plugin_module(name, dirs[1], parents=(), logger=log, synthetic_namespace="_blackex_user_cron.cachecheck")
         assert second is None or second.TAG == "two"
     finally:
-        for m in [m for m in sys.modules if m.startswith("_hermes_user_cron.cachecheck")]:
+        for m in [m for m in sys.modules if m.startswith("_blackex_user_cron.cachecheck")]:
             del sys.modules[m]

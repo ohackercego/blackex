@@ -104,7 +104,7 @@ describe('ChatIdentityChip', () => {
     expect(orb).toBeTruthy()
     expect(orb?.closest('[data-slot="chat-agent-chip-avatar"]')).toBeTruthy()
     expect(chip.hasAttribute('title')).toBe(false)
-    expect(chip.hasAttribute('data-hermes-context-menu-trigger')).toBe(true)
+    expect(chip.hasAttribute('data-blackex-context-menu-trigger')).toBe(true)
     expect(chip.closest('header')).toBeNull()
   })
 

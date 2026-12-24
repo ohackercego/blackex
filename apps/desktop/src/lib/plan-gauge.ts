@@ -1,6 +1,6 @@
-import type { PlanUsage } from '@hermes/shared'
+import type { PlanUsage } from '@blackex/shared'
 
-import type { UsageStats } from '@/types/hermes'
+import type { UsageStats } from '@/types/blackex'
 
 export type PlanGauge = NonNullable<UsageStats['plan_gauge']>
 

@@ -1,8 +1,8 @@
-"""Invariant tests for the plain-language startup messages of the ``hermes`` CLI.
+"""Invariant tests for the plain-language startup messages of the ``blackex`` CLI.
 
 Contracts (not snapshots): a mistyped subcommand names the typo, offers the closest
-match and ``hermes --help`` without dumping the 70-entry choice list; a rejected
-profile name explains the rule; missing optional dependencies point at ``hermes update``.
+match and ``blackex --help`` without dumping the 70-entry choice list; a rejected
+profile name explains the rule; missing optional dependencies point at ``blackex update``.
 """
 
 import io
@@ -11,7 +11,7 @@ from contextlib import redirect_stderr
 
 import pytest
 
-from hermes_cli._parser import build_top_level_parser, scan_profile_flag
+from blackex_cli._parser import build_top_level_parser, scan_profile_flag
 
 def _parse_error(argv: list[str]) -> str:
     parser, subparsers, _chat = build_top_level_parser()
@@ -28,21 +28,21 @@ def _parse_error(argv: list[str]) -> str:
 
 def test_unknown_subcommand_names_typo_suggests_closest_and_hides_choice_list():
     text = _parse_error(["sesions"])
-    assert "'sesions' is not a `hermes` command" in text
+    assert "'sesions' is not a `blackex` command" in text
     assert "Did you mean: sessions" in text
-    assert "hermes --help" in text
+    assert "blackex --help" in text
     assert "choose from" not in text
     assert "invalid choice" not in text
 
 def test_nested_group_typo_names_the_group_and_suggests():
     text = _parse_error(["gateway", "stat"])
-    assert "'stat' is not a `hermes gateway` command" in text
+    assert "'stat' is not a `blackex gateway` command" in text
     assert "Did you mean:" in text and "status" in text
 
 def test_invalid_profile_flag_value_explains_rule_and_exits(monkeypatch):
-    from hermes_cli import main as _main
+    from blackex_cli import main as _main
 
-    monkeypatch.setattr(sys, "argv", ["hermes", "-p", "Work Bot", "status"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "-p", "Work Bot", "status"])
     err = io.StringIO()
     with redirect_stderr(err), pytest.raises(SystemExit) as exc:
         _main._apply_profile_override()
@@ -52,11 +52,11 @@ def test_pytest_style_dash_p_is_still_ignored(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["pytest", "-p", "no:xdist", "tests/"])
     assert scan_profile_flag(sys.argv[1:]) == (None, 0, None)
 
-def test_option_looking_dash_p_value_is_a_silent_skip_even_under_hermes(monkeypatch):
+def test_option_looking_dash_p_value_is_a_silent_skip_even_under_blackex(monkeypatch):
     # `-p no:xdist` reaching us through a differently named runner (tox, nox, python -m) must not exit.
-    monkeypatch.setattr(sys, "argv", ["hermes", "-p", "no:xdist", "tests/"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "-p", "no:xdist", "tests/"])
     assert scan_profile_flag(sys.argv[1:]) == (None, 0, None)
-    monkeypatch.setattr(sys, "argv", ["hermes", "-p", "--flag"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "-p", "--flag"])
     assert scan_profile_flag(sys.argv[1:]) == (None, 0, None)
 
 def test_title_cased_profile_label_is_normalised_not_rejected(monkeypatch):
@@ -64,6 +64,6 @@ def test_title_cased_profile_label_is_normalised_not_rejected(monkeypatch):
     assert scan_profile_flag(["--profile=Work", "status"]) == ("work", 1, 0)
 
 def test_invalid_dash_p_after_a_subcommand_is_left_to_that_subcommand(monkeypatch):
-    # A plugin/subcommand flag such as `hermes kanban serve -p "Work Bot"` is not our profile selector.
-    monkeypatch.setattr(sys, "argv", ["hermes", "kanban", "serve", "-p", "Work Bot"])
+    # A plugin/subcommand flag such as `blackex kanban serve -p "Work Bot"` is not our profile selector.
+    monkeypatch.setattr(sys, "argv", ["blackex", "kanban", "serve", "-p", "Work Bot"])
     assert scan_profile_flag(sys.argv[1:]) == (None, 0, None)

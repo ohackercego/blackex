@@ -9,11 +9,11 @@ Each registered :class:`SectionSchema` subclass is the single declarative owner 
   :attr:`SectionSchema.unknown`, and :attr:`SchemaProblem.found` are frozen).
 - Invalid values never crash readers: each field resolves to its declared fallback (default, or
   ``invalid_value`` for fail-open sections like ``runtime``) and records a :class:`SchemaProblem`
-  surfaced by :func:`hermes_cli.config.validate_config_structure`.
+  surfaced by :func:`blackex_cli.config.validate_config_structure`.
 - Unrecognized keys are preserved with their original keys in ``unknown``.
 
-Pure leaf module: imports stdlib and :mod:`hermes_cli.config_issues` only (never
-``hermes_cli.config``). Sections migrate onto :class:`SectionSchema` incrementally alongside
+Pure leaf module: imports stdlib and :mod:`blackex_cli.config_issues` only (never
+``blackex_cli.config``). Sections migrate onto :class:`SectionSchema` incrementally alongside
 their runtime readers, without a monolithic codegen step.
 """
 
@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, ClassVar, NoReturn, Optional, Self
 
-from hermes_cli.config_issues import ConfigIssue
+from blackex_cli.config_issues import ConfigIssue
 
 _BOOL_WORDS: dict[str, bool] = {
     "true": True,
@@ -452,10 +452,10 @@ class AttachmentsSection(SectionSchema):
     FIELDS = (
         FieldSpec(
             "storage",
-            "hermes-home",
+            "blackex-home",
             FieldKind.STR,
-            choices=frozenset({"hermes-home", "workspace"}),
-            hint="Set attachments.storage to 'hermes-home' or 'workspace'.",
+            choices=frozenset({"blackex-home", "workspace"}),
+            hint="Set attachments.storage to 'blackex-home' or 'workspace'.",
         ),
     )
     storage: str

@@ -1,4 +1,4 @@
-"""Unit and cross-reader parity tests for ``hermes_cli.dotenv_parser`` (CFG-06 / #166432)."""
+"""Unit and cross-reader parity tests for ``blackex_cli.dotenv_parser`` (CFG-06 / #166432)."""
 
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ from pathlib import Path
 from agent.secret_scope import build_profile_secret_scope
 from gateway.config import Platform
 from gateway.run_adapters import GatewayAdapterLifecycleMixin
-from hermes_cli import dotenv_parser, env_loader
-from hermes_cli.gateway_setup_service import _expand_choice_from_dotenv
-from hermes_cli.profile_channels import _env_values, shared_channel_credentials
-from hermes_cli.web_routers.backend_migration import _secret_values
+from blackex_cli import dotenv_parser, env_loader
+from blackex_cli.gateway_setup_service import _expand_choice_from_dotenv
+from blackex_cli.profile_channels import _env_values, shared_channel_credentials
+from blackex_cli.web_routers.backend_migration import _secret_values
 
 
 class TestDotenvParserCore:
@@ -83,16 +83,16 @@ class TestLaunchAndRoutedParity:
         routed_home.mkdir(parents=True)
 
         # Launch profile has secrets in os.environ that must NOT leak into routed_home.
-        monkeypatch.setenv("HERMES_HOME", str(launch_home))
+        monkeypatch.setenv("BLACKEX_HOME", str(launch_home))
         monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "launch-secret-token")
-        monkeypatch.setenv("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD", "launch-dash-pass")
+        monkeypatch.setenv("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD", "launch-dash-pass")
         monkeypatch.setenv("INSTALL_MODE", "launch-mode")
 
         (launch_home / ".env").write_text(
             "TOKEN_BASE=launch-tok\n"
             "TELEGRAM_BOT_TOKEN=${TOKEN_BASE}\n"
             "PASS_BASE=launch-pass-1234\n"
-            "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${PASS_BASE}\n",
+            "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${PASS_BASE}\n",
             encoding="utf-8",
         )
         (routed_home / ".env").write_bytes(
@@ -102,7 +102,7 @@ class TestLaunchAndRoutedParity:
             + b"DISCORD_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}\n"
             + b"ISOLATED=${INSTALL_MODE:-routed-default}\n"
             + b"PASS_BASE=routed-pass-5678\n"
-            + b"HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${PASS_BASE}\n"
+            + b"BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${PASS_BASE}\n"
             + b"OWN_HOME=${HOME}\n"
         )
 
@@ -126,7 +126,7 @@ class TestLaunchAndRoutedParity:
 
         # 4. backend_migration._secret_values expands routed profile's ${PASS_BASE} (including latin-1)
         (routed_home / ".env").write_bytes(
-            b"PASS_BASE=caf\xe9-secret-9999\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${PASS_BASE}\n"
+            b"PASS_BASE=caf\xe9-secret-9999\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${PASS_BASE}\n"
         )
         scrubbed = _secret_values(routed_home)
         assert "caf\xe9-secret-9999" in scrubbed
@@ -153,8 +153,8 @@ class TestLaunchAndRoutedParity:
         managed_dir = tmp_path / "managed"
         launch_home.mkdir()
         managed_dir.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(launch_home))
-        monkeypatch.setattr("hermes_cli.managed_scope.get_managed_dir", lambda: managed_dir)
+        monkeypatch.setenv("BLACKEX_HOME", str(launch_home))
+        monkeypatch.setattr("blackex_cli.managed_scope.get_managed_dir", lambda: managed_dir)
 
         (launch_home / ".env").write_text("TELEGRAM_BOT_TOKEN=user-tok\n", encoding="utf-8")
         (managed_dir / ".env").write_text("TELEGRAM_BOT_TOKEN=managed-tok\n", encoding="utf-8")
@@ -168,12 +168,12 @@ class TestLaunchAndRoutedParity:
         managed_dir = tmp_path / "managed"
         home.mkdir()
         managed_dir.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         monkeypatch.delenv("MY_CHOICE", raising=False)
-        monkeypatch.setattr("hermes_cli.managed_scope.get_managed_dir", lambda: managed_dir)
+        monkeypatch.setattr("blackex_cli.managed_scope.get_managed_dir", lambda: managed_dir)
 
         (managed_dir / ".env").write_text(
-            "MY_CHOICE=decline\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=managed-pass-9999\n",
+            "MY_CHOICE=decline\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=managed-pass-9999\n",
             encoding="utf-8",
         )
         # No home/.env yet: managed-only choice still resolves.
@@ -182,29 +182,29 @@ class TestLaunchAndRoutedParity:
 
         # Home/.env sets a different password that managed/.env overrides: BOTH must be scrubbed.
         (home / ".env").write_text(
-            "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=home-pass-1111\n", encoding="utf-8",
+            "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=home-pass-1111\n", encoding="utf-8",
         )
         scrubbed = _secret_values(home)
         assert "home-pass-1111" in scrubbed
         assert "managed-pass-9999" in scrubbed
 
-    def test_routed_hermes_home_parity_and_runs_elsewhere_managed_layer(self, tmp_path, monkeypatch):
-        """Routed ${HERMES_HOME} resolves to the routed home in both readers; runs_elsewhere skips
+    def test_routed_blackex_home_parity_and_runs_elsewhere_managed_layer(self, tmp_path, monkeypatch):
+        """Routed ${BLACKEX_HOME} resolves to the routed home in both readers; runs_elsewhere skips
         only the foreign home's .env while keeping managed .env for include_managed=True."""
         launch_home = tmp_path / "launch"
         routed_home = launch_home / "profiles" / "sat"
         managed_dir = tmp_path / "managed"
         routed_home.mkdir(parents=True)
         managed_dir.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(launch_home))
-        monkeypatch.setattr("hermes_cli.managed_scope.get_managed_dir", lambda: managed_dir)
+        monkeypatch.setenv("BLACKEX_HOME", str(launch_home))
+        monkeypatch.setattr("blackex_cli.managed_scope.get_managed_dir", lambda: managed_dir)
 
-        (routed_home / ".env").write_text("DATA_DIR=${HERMES_HOME}/data\n", encoding="utf-8")
+        (routed_home / ".env").write_text("DATA_DIR=${BLACKEX_HOME}/data\n", encoding="utf-8")
         assert build_profile_secret_scope(routed_home)["DATA_DIR"] == f"{routed_home}/data"
         assert env_loader.resolve_home_dotenv(routed_home, include_managed=False)["DATA_DIR"] == f"{routed_home}/data"
 
         (managed_dir / ".env").write_text("MANAGED_KEY=admin-val\n", encoding="utf-8")
-        monkeypatch.setattr("hermes_cli.env_loader._home_runs_elsewhere", lambda _h: True)
+        monkeypatch.setattr("blackex_cli.env_loader._home_runs_elsewhere", lambda _h: True)
         assert env_loader.resolve_home_dotenv(routed_home, include_managed=False) == {}
         assert env_loader.resolve_home_dotenv(routed_home) == {"MANAGED_KEY": "admin-val"}
 
@@ -214,8 +214,8 @@ class TestLaunchAndRoutedParity:
         launch_home = tmp_path / "launch"
         routed_home = launch_home / "profiles" / "sat"
         routed_home.mkdir(parents=True)
-        monkeypatch.setenv("HERMES_HOME", str(launch_home))
-        monkeypatch.setattr("hermes_cli.managed_scope.get_managed_dir", lambda: None)
+        monkeypatch.setenv("BLACKEX_HOME", str(launch_home))
+        monkeypatch.setattr("blackex_cli.managed_scope.get_managed_dir", lambda: None)
         monkeypatch.setenv("LAUNCH_ONLY_TOKEN", "launch-secret")
         (routed_home / ".env").write_text("SAT_TOKEN=${LAUNCH_ONLY_TOKEN:-sat-default}\n", encoding="utf-8")
         (launch_home / ".env").write_text("OWN_TOKEN=${LAUNCH_ONLY_TOKEN:-launch-default}\n", encoding="utf-8")
@@ -231,7 +231,7 @@ class TestLaunchAndRoutedParity:
         launch_home = tmp_path / "launch"
         routed_home = launch_home / "profiles" / "sat"
         routed_home.mkdir(parents=True)
-        monkeypatch.setenv("HERMES_HOME", str(launch_home))
+        monkeypatch.setenv("BLACKEX_HOME", str(launch_home))
 
         (routed_home / ".env").write_bytes("TOK_BASE=utf16-tok\nTELEGRAM_BOT_TOKEN=${TOK_BASE}\n".encode("utf-16"))
         assert build_profile_secret_scope(routed_home)["TELEGRAM_BOT_TOKEN"] == "utf16-tok"
@@ -240,7 +240,7 @@ class TestLaunchAndRoutedParity:
     def test_launcher_template_blocker_handles_bare_sign_in_key(self, tmp_path):
         """Regression for Greptile/Argus blocker: bare sign-in keys must not raise KeyError."""
         from types import SimpleNamespace
-        from hermes_cli.gateway_migrate_backends_plan import launcher_template_blocker
+        from blackex_cli.gateway_migrate_backends_plan import launcher_template_blocker
 
         home = tmp_path / "home"
         home.mkdir()
@@ -250,12 +250,12 @@ class TestLaunchAndRoutedParity:
             gateway_environment=lambda: ({"FOO": "new-val"}, None),
         )
         # Bare sign-in key alone: returns None, never KeyError.
-        (home / ".env").write_text("HERMES_DASHBOARD_SESSION_TOKEN\n", encoding="utf-8")
+        (home / ".env").write_text("BLACKEX_DASHBOARD_SESSION_TOKEN\n", encoding="utf-8")
         assert launcher_template_blocker(host, {"FOO": "old-val"}) is None
 
         # Bare FOO followed by sign-in password referencing ${FOO}: blocks when launcher != gateway env.
         (home / ".env").write_text(
-            "FOO\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${FOO:-fallback}\n", encoding="utf-8",
+            "FOO\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${FOO:-fallback}\n", encoding="utf-8",
         )
         msg = launcher_template_blocker(host, {"FOO": "old-val"})
-        assert msg is not None and "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in msg
+        assert msg is not None and "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in msg

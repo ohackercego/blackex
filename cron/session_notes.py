@@ -90,7 +90,7 @@ def remember_undo(job_id: str, session_id: str) -> None:
 
 def note_undo_removal(job_id: str, name: str) -> None:
     """A job removed by its text Undo (``/cron remove <id>``): the chat that saved it hears it next turn,
-    as Desktop's Undo button tells it (``hermes_cli/web_routers/cron.py``)."""
+    as Desktop's Undo button tells it (``blackex_cli/web_routers/cron.py``)."""
     with _jobs_lock():
         path = _undo_path()
         data = _read(path)

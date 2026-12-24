@@ -1,9 +1,9 @@
-"""``hermes sessions`` lists the conversations you resume, not the automation around them.
+"""``blackex sessions`` lists the conversations you resume, not the automation around them.
 
 A cron tick writes a ``local-<sha>`` row every run (most stay empty), and a compacted thread's
 title can live on a middle segment of its lineage (and a root that rotated before its first flush is
 empty while its tip is not). The list must show each human lineage once, as the tip you resume,
-under its title, ranked by its last message; bare ``hermes sessions`` off a terminal prints that
+under its title, ranked by its last message; bare ``blackex sessions`` off a terminal prints that
 same list.
 """
 
@@ -14,7 +14,7 @@ from argparse import Namespace
 
 import pytest
 
-from hermes_cli import sessions_cmd
+from blackex_cli import sessions_cmd
 
 
 @pytest.fixture
@@ -55,7 +55,7 @@ def home(tmp_path, monkeypatch):
     db.execute("UPDATE sessions SET started_at=? WHERE source='cron'", (now - 30,))
     db.commit()
     db.close()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     return tmp_path
 
 

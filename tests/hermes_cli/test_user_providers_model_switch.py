@@ -6,18 +6,18 @@ are exposed in the model picker.
 """
 
 import pytest
-from hermes_cli.model_switch import list_authenticated_providers, switch_model
+from blackex_cli.model_switch import list_authenticated_providers, switch_model
 
 
 @pytest.fixture(autouse=True)
 def _no_live_builtin_provider_probes(monkeypatch):
     """Keep picker tests offline: builtin-provider catalog fetches hit the network."""
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", lambda *_a, **_kw: None)
+    monkeypatch.setattr("blackex_cli.models.fetch_api_models", lambda *_a, **_kw: None)
     monkeypatch.setattr(
-        "hermes_cli.models.cached_provider_model_ids", lambda *_a, **_kw: []
+        "blackex_cli.models.cached_provider_model_ids", lambda *_a, **_kw: []
     )
     monkeypatch.setattr(
-        "hermes_cli.models.provider_model_ids", lambda *_a, **_kw: []
+        "blackex_cli.models.provider_model_ids", lambda *_a, **_kw: []
     )
 
 
@@ -31,7 +31,7 @@ def test_list_authenticated_providers_includes_full_models_list_from_user_provid
     Regression test: previously only default_model was shown in /model picker.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
     
     user_providers = {
         "local-ollama": {
@@ -70,14 +70,14 @@ def test_list_authenticated_providers_includes_full_models_list_from_user_provid
 
 def test_list_authenticated_providers_enumerates_dict_format_models(monkeypatch):
     """providers: dict entries with ``models:`` as a dict keyed by model id
-    (canonical Hermes write format) should surface every key in the picker.
+    (canonical Blackex write format) should surface every key in the picker.
 
     Regression: the ``providers:`` dict path previously only accepted
     list-format ``models:`` and silently dropped dict-format entries,
-    even though Hermes's own writer and downstream readers use dict format.
+    even though Blackex's own writer and downstream readers use dict format.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
 
     user_providers = {
         "local-ollama": {
@@ -121,7 +121,7 @@ def test_list_authenticated_providers_uses_live_models_for_user_provider(monkeyp
     /v1/models endpoint exposed newly added models.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
     monkeypatch.setenv("CRS_TEST_KEY", "sk-test")
 
     calls = []
@@ -130,7 +130,7 @@ def test_list_authenticated_providers_uses_live_models_for_user_provider(monkeyp
         calls.append((api_key, base_url, kwargs))
         return ["old-configured-model", "new-live-model"]
 
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", fake_fetch_api_models)
+    monkeypatch.setattr("blackex_cli.models.fetch_api_models", fake_fetch_api_models)
 
     user_providers = {
         "crs-henkee": {
@@ -175,16 +175,16 @@ def test_list_authenticated_providers_uses_live_models_for_user_provider(monkeyp
 
 
 def test_list_authenticated_providers_accepts_base_url_and_singular_model(monkeypatch):
-    """providers: dict entries written in canonical Hermes shape
+    """providers: dict entries written in canonical Blackex shape
     (``base_url`` + singular ``model``) should resolve the same as the
     legacy ``api`` + ``default_model`` shape.
 
     Regression: section 3 previously only read ``api``/``url`` and
-    ``default_model``, so new-shape entries written by Hermes's own writer
+    ``default_model``, so new-shape entries written by Blackex's own writer
     surfaced with empty ``api_url`` and no default.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
 
     user_providers = {
         "custom": {
@@ -221,8 +221,8 @@ def test_list_authenticated_providers_splits_comma_default_model_chain(monkeypat
     pick; the split ids follow, deduped in order.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", lambda *_a, **_kw: None)
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.models.fetch_api_models", lambda *_a, **_kw: None)
 
     user_providers = {
         "volcengine-agent-plan": {
@@ -263,7 +263,7 @@ def test_list_authenticated_providers_dedupes_when_user_and_custom_overlap(monke
     overlapping entries produced two picker rows for the same provider.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
 
     providers = list_authenticated_providers(
         current_provider="custom",
@@ -303,10 +303,10 @@ def test_list_authenticated_providers_no_duplicate_labels_across_schemas(monkeyp
     identically, bypassing ``seen_slugs`` dedup because the slug shapes differ.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
     # Singular ``model:``-only entries are un-narrowed → section 3 now probes
     # them; stub the probe so the test stays hermetic (endpoints are fake).
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", lambda *a, **k: None)
+    monkeypatch.setattr("blackex_cli.models.fetch_api_models", lambda *a, **k: None)
 
     shared_entries = [
         ("endpoint-a", "http://a.local/v1"),
@@ -363,7 +363,7 @@ def test_list_authenticated_providers_dedup_honors_base_url_env_override(monkeyp
             }
         },
     )
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
 
     custom_providers = [
         {
@@ -401,7 +401,7 @@ def test_list_authenticated_providers_dedup_honors_base_url_env_override(monkeyp
 
 def test_switch_model_resolves_user_provider_credentials(monkeypatch, tmp_path):
     """/model switch should resolve credentials for providers: dict providers."""
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     
     config = {
         "providers": {
@@ -415,11 +415,11 @@ def test_switch_model_resolves_user_provider_credentials(monkeypatch, tmp_path):
     
     config_file = tmp_path / "config.yaml"
     config_file.write_text(yaml.safe_dump(config))
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     
     # Mock validation to pass
     monkeypatch.setattr(
-        "hermes_cli.models_validate.validate_requested_model",
+        "blackex_cli.models_validate.validate_requested_model",
         lambda *a, **k: {"accepted": True, "persist": True, "recognized": True, "message": None}
     )
     
@@ -457,7 +457,7 @@ def test_section3_probes_no_key_endpoint_without_explicit_models(monkeypatch):
     list because section 3 gated probing on ``api_url and api_key``.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
 
     probed = {}
 
@@ -468,7 +468,7 @@ def test_section3_probes_no_key_endpoint_without_explicit_models(monkeypatch):
         probed["kwargs"] = kwargs
         return ["live-model-1", "live-model-2", "live-model-3"]
 
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", _fake_fetch)
+    monkeypatch.setattr("blackex_cli.models.fetch_api_models", _fake_fetch)
 
     user_providers = {
         "local-llamacpp": {
@@ -504,7 +504,7 @@ def test_section3_probes_no_key_endpoint_with_singular_default_model(monkeypatch
     showed a one-line menu for local no-auth endpoints.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
 
     probed = {}
 
@@ -513,7 +513,7 @@ def test_section3_probes_no_key_endpoint_with_singular_default_model(monkeypatch
         probed["api_key"] = api_key
         return ["live-model-1", "live-model-2", "live-model-3"]
 
-    monkeypatch.setattr("hermes_cli.models.fetch_api_models", _fake_fetch)
+    monkeypatch.setattr("blackex_cli.models.fetch_api_models", _fake_fetch)
 
     user_providers = {
         "local-ollama": {
@@ -551,10 +551,10 @@ def test_current_custom_model_is_surfaced_in_builtin_provider_row(monkeypatch):
     current provider's list.
     """
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test")
     monkeypatch.setattr(
-        "hermes_cli.models.fetch_openrouter_models",
+        "blackex_cli.models.fetch_openrouter_models",
         lambda **kw: [("anthropic/claude-opus-4.8", ""), ("openai/gpt-5.5", "")],
     )
 
@@ -576,11 +576,11 @@ def test_current_custom_model_not_leaked_into_other_provider_rows(monkeypatch):
     """The current model is only injected into the CURRENT provider's row,
     never into other providers (which can't serve it)."""
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {})
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {})
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test")
     monkeypatch.setenv("NOUS_API_KEY", "sk-test")
     monkeypatch.setattr(
-        "hermes_cli.models.cached_provider_model_ids",
+        "blackex_cli.models.cached_provider_model_ids",
         lambda slug, **kw: ["curated/one"],
     )
 
@@ -598,21 +598,21 @@ def test_current_custom_model_not_leaked_into_other_provider_rows(monkeypatch):
 
 
 def test_overlay_provider_row_merges_configured_models(monkeypatch):
-    """A ``providers.<overlay>.models`` block extends a Hermes-overlay row (azure-foundry) the way
+    """A ``providers.<overlay>.models`` block extends a Blackex-overlay row (azure-foundry) the way
     it already extends built-in rows; the picker used to show only the live/current id (#27989)."""
-    from hermes_cli.providers import HERMES_OVERLAYS
+    from blackex_cli.providers import BLACKEX_OVERLAYS
 
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
     monkeypatch.setattr("agent.models_dev.PROVIDER_TO_MODELS_DEV", {})
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {"azure-foundry": HERMES_OVERLAYS["azure-foundry"]})
-    monkeypatch.setattr("hermes_cli.models.cached_provider_model_ids", lambda *_a, **_k: ["gpt-5.6-sol", "shared"])
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {"azure-foundry": BLACKEX_OVERLAYS["azure-foundry"]})
+    monkeypatch.setattr("blackex_cli.models.cached_provider_model_ids", lambda *_a, **_k: ["gpt-5.6-sol", "shared"])
     monkeypatch.setenv("AZURE_FOUNDRY_API_KEY", "test-key")
 
     rows = list_authenticated_providers(
         current_provider="azure-foundry", max_models=50,
         user_providers={"azure-foundry": {"models": ["gpt-5.5", "shared", "gpt-4.1-mini"]}})
     row = next(r for r in rows if r["slug"] == "azure-foundry")
-    assert row["source"] == "hermes"
+    assert row["source"] == "blackex"
     assert row["models"] == ["gpt-5.5", "shared", "gpt-4.1-mini", "gpt-5.6-sol"]
     assert row["total_models"] == 4
 
@@ -622,18 +622,18 @@ def test_entra_only_azure_foundry_row_is_listed_without_api_key(monkeypatch, bas
     """``model.auth_mode: entra_id`` mints a per-request bearer, so no ``AZURE_FOUNDRY_API_KEY``
     ever exists; the picker and the prefetch scan must still treat the provider as configured
     once its endpoint is set — and not before (#27989). No token is minted for the listing."""
-    from hermes_cli.model_switch_providers import _collect_authed_provider_slugs
-    from hermes_cli.providers import HERMES_OVERLAYS
+    from blackex_cli.model_switch_providers import _collect_authed_provider_slugs
+    from blackex_cli.providers import BLACKEX_OVERLAYS
 
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
     monkeypatch.setattr("agent.models_dev.PROVIDER_TO_MODELS_DEV", {})
-    monkeypatch.setattr("hermes_cli.providers.HERMES_OVERLAYS", {"azure-foundry": HERMES_OVERLAYS["azure-foundry"]})
-    monkeypatch.setattr("hermes_cli.models.cached_provider_model_ids", lambda *_a, **_k: ["gpt-5.6-sol"])
-    monkeypatch.setattr("hermes_cli.models._get_model_config_dict",
+    monkeypatch.setattr("blackex_cli.providers.BLACKEX_OVERLAYS", {"azure-foundry": BLACKEX_OVERLAYS["azure-foundry"]})
+    monkeypatch.setattr("blackex_cli.models.cached_provider_model_ids", lambda *_a, **_k: ["gpt-5.6-sol"])
+    monkeypatch.setattr("blackex_cli.models._get_model_config_dict",
                         lambda: {"provider": "azure-foundry", "auth_mode": "entra_id", "base_url": base_url})
     monkeypatch.delenv("AZURE_FOUNDRY_API_KEY", raising=False)
     monkeypatch.delenv("AZURE_FOUNDRY_BASE_URL", raising=False)
-    monkeypatch.setattr("hermes_cli.runtime_provider_backends._azure_entra_credentials",
+    monkeypatch.setattr("blackex_cli.runtime_provider_backends._azure_entra_credentials",
                         lambda *_a, **_k: pytest.fail("listing must not mint an Entra token"))
 
     rows = list_authenticated_providers(current_provider="", max_models=50)
@@ -649,9 +649,9 @@ def test_cli_picker_provider_select_reads_the_disk_cached_catalog(monkeypatch):
     import cli as cli_mod
 
     seen = []
-    monkeypatch.setattr("hermes_cli.models.cached_provider_model_ids",
+    monkeypatch.setattr("blackex_cli.models.cached_provider_model_ids",
                         lambda slug, *_a, **_k: seen.append(slug) or ["gpt-5.4"])
-    monkeypatch.setattr("hermes_cli.models.provider_model_ids",
+    monkeypatch.setattr("blackex_cli.models.provider_model_ids",
                         lambda *_a, **_k: pytest.fail("provider select must not run the live probe inline"))
     self_ = SimpleNamespace(
         _model_picker_state={"stage": "provider", "selected": 0,
@@ -659,7 +659,7 @@ def test_cli_picker_provider_select_reads_the_disk_cached_catalog(monkeypatch):
         _invalidate=lambda **_k: None,
         _close_model_picker=lambda: pytest.fail("picker closed"),
     )
-    cli_mod.HermesCLI._handle_model_picker_selection.__get__(self_, SimpleNamespace)(persist_global=True)
+    cli_mod.BlackexCLI._handle_model_picker_selection.__get__(self_, SimpleNamespace)(persist_global=True)
 
     assert seen == ["azure-foundry"]
     assert self_._model_picker_state["stage"] == "model"

@@ -1,9 +1,9 @@
-"""``hermes sessions`` command.
+"""``blackex sessions`` command.
 
 ``cmd_sessions`` routes ``args.sessions_action`` through ``_PRE_DB_HANDLERS`` (repair / recover /
 import — must run without opening the session store, which a malformed schema prevents) and
-``_DB_HANDLERS`` (everything else, sharing one storage interface handle). ``get_hermes_home`` is resolved through
-``hermes_cli.main`` at call time so monkeypatches keep working. Picker: :mod:`hermes_cli.sessions_cmd_browse`.
+``_DB_HANDLERS`` (everything else, sharing one storage interface handle). ``get_blackex_home`` is resolved through
+``blackex_cli.main`` at call time so monkeypatches keep working. Picker: :mod:`blackex_cli.sessions_cmd_browse`.
 """
 
 import json
@@ -14,20 +14,20 @@ import sys
 from functools import partial
 from pathlib import Path
 
-from hermes_cli.cli_output import print_truncated
-from hermes_cli.sessions_cmd_browse import _relative_time, _session_browse_picker
+from blackex_cli.cli_output import print_truncated
+from blackex_cli.sessions_cmd_browse import _relative_time, _session_browse_picker
 from persistence.core.errors import PersistenceError, PermanentStoreError, AuthorityRefusal, SessionWriteGuarded
 from persistence.housekeeping.maintenance import PruneCriteria
 from session_retention import prune_with_cleanup
 
 
-def get_hermes_home():
-    from hermes_cli import main
-    return main.get_hermes_home()
+def get_blackex_home():
+    from blackex_cli import main
+    return main.get_blackex_home()
 
 
 def _sessions_dir() -> Path:
-    return get_hermes_home() / "sessions"
+    return get_blackex_home() / "sessions"
 
 
 def _size_mb(path) -> float:
@@ -49,7 +49,7 @@ def _confirm_prompt(prompt: str) -> bool | None:
     except EOFError:
         print()
         # isatty() alone is True for Windows NUL; the console check keeps `< NUL` unattended (#113977).
-        from hermes_cli.gateway_windows import _stdin_console_mode_ok, _stdin_is_interactive
+        from blackex_cli.gateway_windows import _stdin_console_mode_ok, _stdin_is_interactive
         return False if _stdin_is_interactive(isatty=sys.stdin.isatty(), console_mode_ok=_stdin_console_mode_ok()) else None
 
 
@@ -73,7 +73,7 @@ def _confirm_or_exit_code(prompt: str, *, declined: str = "Cancelled.", unattend
 
 
 def _not_found(session_id) -> int:
-    print(f"No session '{session_id}'. Run: hermes sessions list to find the id.")
+    print(f"No session '{session_id}'. Run: blackex sessions list to find the id.")
     return 1
 
 
@@ -101,7 +101,7 @@ def _delete(store, session_id, **fences) -> bool:
 
 
 def _print_dry_run_preview(candidates, filters) -> None:
-    from hermes_cli.session_filters import describe_filters
+    from blackex_cli.session_filters import describe_filters
     print(f"Would export {len(candidates)} session(s) ({describe_filters(filters)}).")
     for row in candidates[:100]:
         print(f"  {row.session_id}  {row.source or ''}")
@@ -121,8 +121,8 @@ def _any_filter_args(args) -> bool:
 
 
 def _export_dir(output) -> Path:
-    """``--output`` dir for multi-file exports; ``~/.hermes/session-exports`` when empty or ``-``."""
-    return Path(output).expanduser() if output and output != "-" else get_hermes_home() / "session-exports"
+    """``--output`` dir for multi-file exports; ``~/.blackex/session-exports`` when empty or ``-``."""
+    return Path(output).expanduser() if output and output != "-" else get_blackex_home() / "session-exports"
 
 
 def _output_file_in_dir(output, default_name: str):
@@ -153,7 +153,7 @@ def _cmd_repair(args):
     from persistence_assembly import open_store_admin, profile_scope, store_location
     db_path = store_location(profile_scope())
     if db_path is None:
-        print("hermes sessions repair needs a file-backed session store; this profile's store has no file.")
+        print("blackex sessions repair needs a file-backed session store; this profile's store has no file.")
         return
     admin = open_store_admin(db_path, read_only=False) if db_path.exists() else None
     if admin is None or isinstance(admin, AdminUnsupported):
@@ -204,11 +204,11 @@ def _cmd_repair(args):
     print(
         "  Keep state.db and the backup; do not delete them.\n"
         "\n  Next step — offline recovery (never modifies the source):\n"
-        f"    hermes sessions recover --source {source_hint} \\\n"
+        f"    blackex sessions recover --source {source_hint} \\\n"
         "        --inspect-only\n"
         "  If that reports the data is recoverable, rebuild it into\n"
         "  a NEW database (the active one is left untouched):\n"
-        f"    hermes sessions recover --source {source_hint} \\\n"
+        f"    blackex sessions recover --source {source_hint} \\\n"
         "        --output recovered-state.db"
     )
     return 1
@@ -217,7 +217,7 @@ def _cmd_repair(args):
 def _cmd_recover(args):
     """Offline recovery: works on a disposable copy of the source; never touches the active database."""
     import sqlite3
-    from hermes_cli.session_recovery import (
+    from blackex_cli.session_recovery import (
         SessionRecoveryError, inspect_session_database, recover_session_database, write_recovery_report,
     )
     source, output = args.source, getattr(args, "output", None)
@@ -321,7 +321,7 @@ def _print_recovery_verdict(report, output, allow_partial) -> int:
 
 
 def _cmd_import(args):
-    from hermes_cli.foreign_sessions import run_sessions_import
+    from blackex_cli.foreign_sessions import run_sessions_import
     # Explicit path but nothing imported -> non-zero for scripts. Picker cancel (no path) -> exit 0.
     if run_sessions_import(args) is None and getattr(args, "path", None):
         return 1
@@ -353,7 +353,7 @@ def _listing_scope(args) -> dict:
 
 def _surface_reader(store):
     """``--source cli`` also matches a gateway row stored as ``local`` with that created surface."""
-    from hermes_cli.gateway_session_store import SurfaceLabelReader
+    from blackex_cli.gateway_session_store import SurfaceLabelReader
     return SurfaceLabelReader(store)
 
 
@@ -414,7 +414,7 @@ def _cmd_list(args, *, persistence=None):
 # -- export -----------------------------------------------------------------
 
 def _cmd_export(args, *, persistence=None):
-    from hermes_cli.session_filters import build_prune_filters
+    from blackex_cli.session_filters import build_prune_filters
     filters = None
     if _any_filter_args(args):
         try:
@@ -431,10 +431,10 @@ def _cmd_export(args, *, persistence=None):
     def _redact(data):
         if not args.redact or data is None:
             return data
-        from hermes_cli.session_export_md import redact_session_data
+        from blackex_cli.session_export_md import redact_session_data
         return redact_session_data(data)
 
-    from hermes_cli.session_export import (
+    from blackex_cli.session_export import (
         SAVE_TRANSCRIPT_FORMATS, assert_exports_safe, export_projection, to_legacy_export_dict,
     )
     # --only is a transcript view too (md/jsonl of what the user saw); md/qmd without --only go to _export_markdown.
@@ -502,7 +502,7 @@ def _cmd_export(args, *, persistence=None):
 
 def _render_only(args, sessions):
     """--only user-prompts: one prompt record per line (jsonl) or headed sections (md)."""
-    from hermes_cli.session_export import export_record_count, render_sessions_export
+    from blackex_cli.session_export import export_record_count, render_sessions_export
     rendered = render_sessions_export(sessions, fmt="markdown" if args.format == "md" else "jsonl", only=args.only)
     count, noun = export_record_count(sessions, only=args.only)
     return rendered, f"Exported {count} {noun}{'' if count == 1 else 's'} to {args.output}"
@@ -510,7 +510,7 @@ def _render_only(args, sessions):
 
 def _render_html(args, sessions):
     """One self-contained file (single session, or multi-session with sidebar)."""
-    from hermes_cli.session_export_html import generate_html_export, generate_multi_session_html_export
+    from blackex_cli.session_export_html import generate_html_export, generate_multi_session_html_export
     single = len(sessions) == 1
     content = generate_html_export(sessions[0]) if single else generate_multi_session_html_export(sessions)
     return content, f"Exported {len(sessions)} {'session' if single else 'sessions'} to {args.output} (HTML)"
@@ -541,9 +541,9 @@ def _export_flat(kind, args, collect):
     if isinstance(sessions, int):
         return sessions
     if sessions is not None:
-        from hermes_cli.session_export import default_save_filename
+        from blackex_cli.session_export import default_save_filename
         name = (default_save_filename(sessions[0].get("id", ""), args.format) if len(sessions) == 1
-                else f"hermes_sessions.{args.format}")
+                else f"blackex_sessions.{args.format}")
         args.output = _output_file_in_dir(args.output, name)
         _write_output(args.output, *render(args, sessions))
 
@@ -610,8 +610,8 @@ def _export_trace(store, args, filters):
 
 def _export_markdown(store, args, filters, redact):
     """Markdown / QMD export: one file per session plus a manifest entry."""
-    from hermes_cli.session_export import to_legacy_export_dict
-    from hermes_cli.session_export_md import append_manifest_entry, write_session_markdown
+    from blackex_cli.session_export import to_legacy_export_dict
+    from blackex_cli.session_export_md import append_manifest_entry, write_session_markdown
     if args.output == "-":
         print("Markdown/QMD export writes files; stdout (-) is only supported with --format jsonl.")
         return 1
@@ -664,7 +664,7 @@ def _export_markdown(store, args, filters, redact):
 
 def _export_markdown_single(store, args, export_one, output_dir, lineage_is_logical):
     """--session-id markdown export, optionally + verified delete of it and its delegates."""
-    from hermes_cli.session_export_md import verify_export_file
+    from blackex_cli.session_export_md import verify_export_file
     resolved_session_id = store.sessions.resolve_id(args.session_id)
     delete_target_ids = (
         list(store.sessions.delete_targets(resolved_session_id)) if args.delete_after_verified
@@ -736,7 +736,7 @@ def _cmd_delete(args, *, persistence=None):
         # The ledger refuses to delete a session with accepted, unfinished turns; say what to do.
         if exc.reason == 'unknown_execution':
             print(f"Cannot delete session '{resolved_session_id}': a turn was lost across a gateway restart. "
-                  f"Acknowledge it first with: hermes sessions discard {resolved_session_id}")
+                  f"Acknowledge it first with: blackex sessions discard {resolved_session_id}")
         elif exc.reason == 'session_busy':
             print(f"Cannot delete session '{resolved_session_id}': it has a queued or running turn. "
                   "Wait for it to finish (or stop it), then retry.")
@@ -758,7 +758,7 @@ def _prune_never_active_keyed(store, args):
     The population is dominated by escaped test fixtures (#82770), which the hermetic-isolation guard can
     only stop from being *created* — rows already written to a developer's state.db need a sweep to leave.
     """
-    from hermes_cli.session_filters import format_epoch, parse_duration_seconds
+    from blackex_cli.session_filters import format_epoch, parse_duration_seconds
     older_than = getattr(args, "older_than", None)
     days = _NEVER_ACTIVE_DEFAULT_DAYS
     if older_than is not None:
@@ -788,8 +788,8 @@ def _prune_never_active_keyed(store, args):
         return refused
     owner = getattr(args, "owner_endpoint", None)
     if owner is not None:
-        from hermes_cli.gateway_client import GatewayClientError
-        from hermes_cli.sessions_owner import owner_prune, report_owner_failure
+        from blackex_cli.gateway_client import GatewayClientError
+        from blackex_cli.sessions_owner import owner_prune, report_owner_failure
         try:
             result = owner_prune(owner, never_active_days=days)
         except (GatewayClientError, OSError, TimeoutError) as exc:
@@ -822,9 +822,9 @@ def _note_pinned_skipped(store, filters, action):
     suffix = "" if skipped == 1 else "s"
     if action == "prune":
         verb = "deleted"
-        optin = "Pass --include-pinned to delete them anyway, or unpin first with `hermes sessions unpin <id>`."
+        optin = "Pass --include-pinned to delete them anyway, or unpin first with `blackex sessions unpin <id>`."
     else:
-        verb, optin = "archived", "Unpin first with `hermes sessions unpin <id>` to include them."
+        verb, optin = "archived", "Unpin first with `blackex sessions unpin <id>` to include them."
     print(f"Note: {skipped} pinned session{suffix} also match these filters but will NOT be {verb} "
           f"(pin is a keep flag). {optin}")
 
@@ -833,7 +833,7 @@ def _cmd_prune_or_archive(args, action, *, persistence=None):
     prune = action == "prune"
     if prune and getattr(args, "never_active", False):
         return _prune_never_active_keyed(persistence, args)
-    from hermes_cli.session_filters import build_prune_filters, describe_filters, format_epoch
+    from blackex_cli.session_filters import build_prune_filters, describe_filters, format_epoch
     # Bare `prune` keeps the historical "older than 90 days" default. ANY filter — including --source —
     # suppresses the implicit cutoff (`prune --source cron` matches ALL cron sessions); the preview +
     # confirmation below is the safety net.
@@ -871,7 +871,7 @@ def _cmd_prune_or_archive(args, action, *, persistence=None):
                     if (prune or not include_open) else 0)
     if skipped_open and prune:
         print(f"Note: {skipped_open} open session{'' if skipped_open == 1 else 's'} also match these filters but "
-              "will be skipped because prune only deletes ended sessions. Use `hermes sessions delete <id>` "
+              "will be skipped because prune only deletes ended sessions. Use `blackex sessions delete <id>` "
               "to remove one explicitly.")
     elif skipped_open:
         print(f"Note: {skipped_open} matching session{'' if skipped_open == 1 else 's'} still open — "
@@ -904,8 +904,8 @@ def _cmd_prune_or_archive(args, action, *, persistence=None):
         return refused
     if prune and getattr(args, "owner_endpoint", None) is not None:
         # The live gateway owns the store: it deletes, through the housekeeping retirement path.
-        from hermes_cli.gateway_client import GatewayClientError
-        from hermes_cli.sessions_owner import owner_prune, report_owner_failure
+        from blackex_cli.gateway_client import GatewayClientError
+        from blackex_cli.sessions_owner import owner_prune, report_owner_failure
         try:
             print(f"Pruned {owner_prune(args.owner_endpoint, filters=filters)['deleted']} session(s).")
         except (GatewayClientError, OSError, TimeoutError) as exc:
@@ -975,7 +975,7 @@ def _cmd_pinned(args, *, persistence=None):
                           for s in pinned_rows], indent=2))
         return
     if not pinned_rows:
-        print("No pinned sessions. Pin one with: hermes sessions pin <session_id>")
+        print("No pinned sessions. Pin one with: blackex sessions pin <session_id>")
         return
     print(f"{'Title':<32} {'Last Active':<13} {'Src':<9} {'ID'}\n" + "─" * 100)
     for s in pinned_rows:
@@ -1042,7 +1042,7 @@ def _cmd_browse(args, *, persistence=None):
         print("Cancelled.")
         return
     print(f"Resuming session: {selected_id}")
-    from hermes_cli.relaunch import relaunch
+    from blackex_cli.relaunch import relaunch
     relaunch(["--resume", selected_id])  # won't return after execvp
 
 
@@ -1197,10 +1197,10 @@ def _cmd_optimize_storage(args, *, persistence=None):
     print("✓ Search index optimized.")
     _print_size_change(admin, db_path, before_mb, prefix="  ")
     if result.get("vacuum_skipped") == "in_use":
-        print("  (VACUUM skipped: another process is using the database. Re-run `hermes sessions optimize` "
+        print("  (VACUUM skipped: another process is using the database. Re-run `blackex sessions optimize` "
               "with it closed to reclaim freed space.)")
     elif result.get("vacuumed") is False:
-        print("  (VACUUM was skipped or failed — run `hermes sessions optimize` later to reclaim freed space.)")
+        print("  (VACUUM was skipped or failed — run `blackex sessions optimize` later to reclaim freed space.)")
 
 
 def _cmd_repair_routing(args, *, persistence=None):
@@ -1434,22 +1434,22 @@ def _cmd_stats(args, *, persistence=None):
 # -- dispatch -----------------------------------------------------------------
 
 def _cmd_repair_profiles(args):
-    from hermes_cli.sessions_cmd_repair_profiles import cmd_repair_profiles
+    from blackex_cli.sessions_cmd_repair_profiles import cmd_repair_profiles
     return cmd_repair_profiles(args)
 
 
 def _cmd_set_journal_mode(args):
-    from hermes_cli.sessions_cmd_journal_mode import cmd_set_journal_mode
+    from blackex_cli.sessions_cmd_journal_mode import cmd_set_journal_mode
     return cmd_set_journal_mode(args)
 
 
 def _cmd_discard(args):
-    from hermes_cli.sessions_discard import cmd_discard
+    from blackex_cli.sessions_discard import cmd_discard
     return cmd_discard(args)
 
 
 def _cmd_adopt(args):
-    from hermes_cli.sessions_adopt import cmd_adopt
+    from blackex_cli.sessions_adopt import cmd_adopt
     return cmd_adopt(args)
 
 
@@ -1477,7 +1477,7 @@ def _print_empty_store(action: str, args) -> None:
     if action == "stats":
         print("Total sessions: 0\nTotal messages: 0")
     elif action == "pinned":
-        print("[]" if getattr(args, "json", False) else "No pinned sessions. Pin one with: hermes sessions pin <session_id>")
+        print("[]" if getattr(args, "json", False) else "No pinned sessions. Pin one with: blackex sessions pin <session_id>")
     else:
         print("No sessions found.")
 
@@ -1488,13 +1488,13 @@ _HELD_STORE_ACTIONS = frozenset({"optimize", "optimize-storage", "prune"})
 
 
 def cmd_sessions(args, sessions_parser=None):
-    if args.sessions_action is None:  # bare `hermes sessions`: pick one to resume on a terminal, else the list
+    if args.sessions_action is None:  # bare `blackex sessions`: pick one to resume on a terminal, else the list
         args.sessions_action = "browse" if sys.stdin.isatty() and sys.stdout.isatty() else "list"
     action = args.sessions_action
     pre = _PRE_DB_HANDLERS.get(action)
     if pre is not None:
         return pre(args)
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     # Verified deletion is an explicit mutation, not a read-only export.
     deleting_export = (
         action == "export" and getattr(args, "delete_after_verified", False)
@@ -1505,11 +1505,11 @@ def cmd_sessions(args, sessions_parser=None):
     if action == "prune":
         # The always-on gateway owns the store: this process only reads the preview, the owner
         # deletes. No gateway: the local prune below, behind the holder scan, as before.
-        from hermes_cli.sessions_owner import live_owner
+        from blackex_cli.sessions_owner import live_owner
         args.owner_endpoint = live_owner()
         observational = args.owner_endpoint is not None
     # A served-profile process has no single default home: pass the store path explicitly.
-    path = get_hermes_home() / "state.db"
+    path = get_blackex_home() / "state.db"
     from contextlib import ExitStack
 
     from persistence_assembly import open_persistence, open_persistence_reader, profile_scope
@@ -1530,7 +1530,7 @@ def cmd_sessions(args, sessions_parser=None):
             print(disk_full_notice("Your session history cannot be opened until there is room."))
         else:
             print("Could not open your session history database. "
-                  "Run: hermes sessions repair to fix it (a backup is made first).")
+                  "Run: blackex sessions repair to fix it (a backup is made first).")
         print(f"Details: {e}")
         return 1
     try:
@@ -1556,7 +1556,7 @@ def cmd_sessions(args, sessions_parser=None):
             if not observational or not schema_not_built(e):
                 raise
             # A read-only opener skips schema migration, so a store from an older release can lack a column.
-            print(f"Error: session database needs migration — run any writing hermes command first ({e})")
+            print(f"Error: session database needs migration — run any writing blackex command first ({e})")
             return 1
     finally:
         handles.close()

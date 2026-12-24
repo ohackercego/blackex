@@ -21,19 +21,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent import relay_runtime
-from hermes_cli import plugins
-from hermes_cli.observability import relay_shared_metrics
-from hermes_cli.observability.shared_metrics import SharedMetricsStore
-from hermes_cli.plugins import PluginManager
+from blackex_cli import plugins
+from blackex_cli.observability import relay_shared_metrics
+from blackex_cli.observability.shared_metrics import SharedMetricsStore
+from blackex_cli.plugins import PluginManager
 
 # Well under the 60s wait bound the tests set: a prompt return, not a timed-out one.
 _PROMPT = 5.0
-_ROW = ("hermes.process.exit", {"crash_class": "none", "exit_kind": "killed", "process_kind": "gateway"})
+_ROW = ("blackex.process.exit", {"crash_class": "none", "exit_kind": "killed", "process_kind": "gateway"})
 
 
 def _enable(monkeypatch, tmp_path, config: dict[str, Any]) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes-home"))
-    monkeypatch.setattr("hermes_cli.config.read_raw_config_readonly", lambda: config)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex-home"))
+    monkeypatch.setattr("blackex_cli.config.read_raw_config_readonly", lambda: config)
     # A store or delivery that never answers would otherwise end at the timeout and look prompt.
     monkeypatch.setattr(relay_shared_metrics, "_SAVED_WAIT_TIMEOUT", 60.0, raising=False)
     relay_shared_metrics._reset_for_tests()
@@ -129,7 +129,7 @@ def test_disabling_collection_wakes_a_caller_waiting_on_its_marks(real_relay, mo
 
     threading.Thread(target=record, daemon=True).start()
     assert emitted.wait(_PROMPT)
-    monkeypatch.setattr("hermes_cli.config.read_raw_config_readonly", dict)
+    monkeypatch.setattr("blackex_cli.config.read_raw_config_readonly", dict)
     assert relay_shared_metrics.enabled() is False  # the opt-out tears the runtime down
     assert done.wait(_PROMPT), "the waiter outlived collection"
     assert result["saved"] == 0
@@ -157,9 +157,9 @@ def test_shutdown_wakes_waiters_and_does_not_stall_late_marks(real_relay, monkey
 
 
 def test_oauth_start_returns_while_another_session_runs_a_long_tool(real_relay, open_tool_call, monkeypatch):
-    import hermes_cli.web_routers.oauth as routes
-    from hermes_cli.observability import shared_metrics_setup
-    from hermes_cli.web_server import _SESSION_TOKEN, app
+    import blackex_cli.web_routers.oauth as routes
+    from blackex_cli.observability import shared_metrics_setup
+    from blackex_cli.web_server import _SESSION_TOKEN, app
 
     monkeypatch.setattr(shared_metrics_setup, "web_setup_surface", lambda: "desktop")
     started: list[str] = []
@@ -173,7 +173,7 @@ def test_oauth_start_returns_while_another_session_runs_a_long_tool(real_relay, 
     client = TestClient(app)
     try:
         response = _returns_promptly(lambda: client.post(
-            "/api/providers/oauth/openai-codex/start", headers={"X-Hermes-Session-Token": _SESSION_TOKEN},
+            "/api/providers/oauth/openai-codex/start", headers={"X-Blackex-Session-Token": _SESSION_TOKEN},
         ))
     finally:
         with routes._oauth_sessions_lock:
@@ -181,15 +181,15 @@ def test_oauth_start_returns_while_another_session_runs_a_long_tool(real_relay, 
                 routes._oauth_sessions.pop(sid, None)
     assert response.status_code == 200, response.text
     assert response.json()["session_id"] == started[0]
-    [(dimensions, value)] = _stored("hermes.provider_setup.count")
+    [(dimensions, value)] = _stored("blackex.provider_setup.count")
     assert (dimensions["event"], dimensions["surface"], value) == ("started", "desktop", 1)
 
 
 def test_late_mark_after_timeout_is_dropped_so_receipt_retry_counts_once(real_relay, tmp_path, monkeypatch):
     """A mark delivered after its waiter timed out must not persist: retrying the receipt counts once."""
-    from hermes_cli.observability import shared_metrics_install_run as install_run
+    from blackex_cli.observability import shared_metrics_install_run as install_run
 
-    home = Path(tmp_path / "hermes-home")
+    home = Path(tmp_path / "blackex-home")
     now = int(time.time())
     receipt_dir = install_run.pending_installs_dir(home)
     receipt_dir.mkdir(parents=True, exist_ok=True)
@@ -226,10 +226,10 @@ def test_late_mark_after_timeout_is_dropped_so_receipt_retry_counts_once(real_re
     monkeypatch.setattr(relay_shared_metrics, "_SAVED_WAIT_TIMEOUT", 60.0, raising=False)
     orig_event(*delayed[0][0], **delayed[0][1])
     assert _returns_promptly(lambda: relay_shared_metrics.record_process_marks_saved([_ROW])) == 1
-    assert _stored("hermes.install.run") == [], "expired mark must not persist after timeout"
+    assert _stored("blackex.install.run") == [], "expired mark must not persist after timeout"
 
     # Retrying the receipt counts the install once, not twice.
     install_run.report_pending_installs(home)
     assert not receipt.exists()
-    [(dimensions, value)] = _stored("hermes.install.run")
+    [(dimensions, value)] = _stored("blackex.install.run")
     assert (dimensions["installer"], dimensions["outcome"], value) == ("install_sh", "success", 1)

@@ -2,7 +2,7 @@
 
 Two behaviours are covered:
 
-1. ``load_hermes_dotenv()`` auto-loads ``~/.hermes/.op.env`` so the
+1. ``load_blackex_dotenv()`` auto-loads ``~/.blackex/.op.env`` so the
    ``OP_SERVICE_ACCOUNT_TOKEN`` bootstrap token is available to
    ``apply_onepassword_secrets()`` in cron / subprocess / macOS / Docker
    contexts that inherit no shell state (no systemd EnvironmentFile, no
@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from hermes_cli import env_loader
+from blackex_cli import env_loader
 from agent.credential_pool import seeding as credential_pool
 
 
@@ -53,7 +53,7 @@ def _isolate_op_token(monkeypatch):
 
 def test_op_env_autoloads_bootstrap_token_in_cron_context(tmp_path, monkeypatch):
     """A fresh interpreter (no inherited shell state) picks up the token."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     # .env carries user secrets / op:// references but NOT the bootstrap token.
     (home / ".env").write_text("FOO=bar\n", encoding="utf-8")
@@ -64,7 +64,7 @@ def test_op_env_autoloads_bootstrap_token_in_cron_context(tmp_path, monkeypatch)
 
     assert os.environ.get("OP_SERVICE_ACCOUNT_TOKEN") is None
 
-    env_loader.load_hermes_dotenv(hermes_home=home)
+    env_loader.load_blackex_dotenv(blackex_home=home)
 
     assert os.environ["OP_SERVICE_ACCOUNT_TOKEN"] == "test-token"
 
@@ -86,16 +86,16 @@ def _seed_openrouter_token(monkeypatch, dotenv_value, environ_value):
     _get_env_prefer_dotenv('OPENROUTER_API_KEY') and stores the result as the
     pooled credential's access_token.
     """
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    (get_hermes_home() / ".env").write_text(f"OPENROUTER_API_KEY={dotenv_value}\n")
+    (get_blackex_home() / ".env").write_text(f"OPENROUTER_API_KEY={dotenv_value}\n")
     if environ_value is None:
         monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     else:
         monkeypatch.setenv("OPENROUTER_API_KEY", environ_value)
     # Never treat the synthetic source as suppressed.
     monkeypatch.setattr(
-        "hermes_cli.auth.is_source_suppressed", lambda _p, _s: False
+        "blackex_cli.auth.is_source_suppressed", lambda _p, _s: False
     )
 
     entries: list = []

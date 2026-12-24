@@ -43,8 +43,8 @@ def test_an_in_place_revocation_in_one_tick_is_not_served_from_the_pairing_cache
 
 
 def test_a_key_rotated_in_place_in_one_tick_reaches_global_auth_store_readers(coarse_clock, tmp_path, monkeypatch):
-    import hermes_cli.auth as auth_mod
-    path = tmp_path / "global-hermes" / "auth.json"
+    import blackex_cli.auth as auth_mod
+    path = tmp_path / "global-blackex" / "auth.json"
     path.parent.mkdir(parents=True)
     monkeypatch.setattr(auth_mod, "_global_auth_file_path", lambda: path)
     monkeypatch.setattr(auth_mod, "_global_auth_store_cache", None)
@@ -98,7 +98,7 @@ import json, os, sys
 from pathlib import Path
 import utils.files
 utils.files.RACY_MTIME_WINDOW_NS = int(sys.argv[1])
-home = Path(os.environ["HERMES_HOME"])
+home = Path(os.environ["BLACKEX_HOME"])
 (home / "config.yaml").write_text("agent:\n  max_turns: 17\nskills:\n  external_dirs: []\n")
 from agent.safe_worker_policy import _bind_safe_worker_policy
 _bind_safe_worker_policy(safe_mode=True, ignore_user_config=True, config={"agent": {"max_turns": 3}})
@@ -109,7 +109,7 @@ def audit(event, args):
 sys.addaudithook(audit)
 from agent import skill_utils
 import providers
-from hermes_cli import free_tier_bootstrap, model_switch, profiles
+from blackex_cli import free_tier_bootstrap, model_switch, profiles
 calls = {
     "skills": skill_utils.get_external_skills_dirs,
     "named_custom": lambda: providers._has_named_custom_provider("foo", home, "k"),
@@ -129,7 +129,7 @@ print(json.dumps(opens))
 def _worker_config_opens(tmp_path: Path, window_ns: int) -> dict:
     home = tmp_path / f"home-{window_ns}"
     home.mkdir()
-    env = {**os.environ, "HERMES_HOME": str(home)}
+    env = {**os.environ, "BLACKEX_HOME": str(home)}
     root = Path(__file__).resolve().parents[2]
     out = subprocess.run([sys.executable, "-c", _WORKER_PROBE, str(window_ns)], cwd=root, env=env,
                          capture_output=True, text=True, timeout=120, check=True)
@@ -150,7 +150,7 @@ import json, os
 from pathlib import Path
 import utils.files
 utils.files.RACY_MTIME_WINDOW_NS = 10**15
-cfg = Path(os.environ["HERMES_HOME"]) / "config.yaml"
+cfg = Path(os.environ["BLACKEX_HOME"]) / "config.yaml"
 cfg.write_text("agent:\n  max_turns: 17\n")
 def keys():
     return [list(utils.file_cache_version(cfg)), list(utils.file_cache_version(cfg, always_digest=True))]
@@ -158,8 +158,8 @@ unbound = keys()
 from agent.safe_worker_policy import _bind_worker_config
 _bind_worker_config({"agent": {"max_turns": 3}})
 bound = keys()
-from hermes_cli.config_backend import config_cache_version
-from hermes_cli import free_tier_bootstrap
+from blackex_cli.config_backend import config_cache_version
+from blackex_cli import free_tier_bootstrap
 print(json.dumps({"unbound": unbound, "bound": bound, "config_layer": [
     config_cache_version(cfg)[-1], free_tier_bootstrap._config_stamp()[0][-1]]}))
 """
@@ -171,7 +171,7 @@ def test_utils_keys_config_yaml_alike_in_a_frozen_worker_while_the_config_layer_
     home = tmp_path / "home"
     home.mkdir()
     out = subprocess.run([sys.executable, "-c", _SNAPSHOT_KEY_PROBE], cwd=Path(__file__).resolve().parents[2],
-                         env={**os.environ, "HERMES_HOME": str(home)}, capture_output=True, text=True,
+                         env={**os.environ, "BLACKEX_HOME": str(home)}, capture_output=True, text=True,
                          timeout=120, check=True)
     keys = json.loads(out.stdout.strip().splitlines()[-1])
     assert keys["bound"] == keys["unbound"]

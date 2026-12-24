@@ -1,8 +1,8 @@
 """Regression tests for Codex refresh_token self-heal (cross-store rotation).
 
-Hermes keeps its OWN copy of the Codex OAuth token (per profile + top-level),
+Blackex keeps its OWN copy of the Codex OAuth token (per profile + top-level),
 separate from the Codex CLI's ``~/.codex/auth.json``. OAuth refresh_tokens are
-single-use, so when the Codex CLI (or another Hermes process) rotates the shared
+single-use, so when the Codex CLI (or another Blackex process) rotates the shared
 token, the frozen copy's refresh_token goes stale and ``refresh_codex_oauth_pure``
 fails with a relogin-required error. ``_refresh_codex_auth_tokens`` must then
 recover by re-importing the canonical token from ``~/.codex/auth.json`` instead of
@@ -16,9 +16,9 @@ import time
 
 import pytest
 
-from hermes_cli import auth
-from hermes_cli import auth_codex
-from hermes_cli.auth import AuthError, _refresh_codex_auth_tokens, resolve_codex_runtime_credentials
+from blackex_cli import auth
+from blackex_cli import auth_codex
+from blackex_cli.auth import AuthError, _refresh_codex_auth_tokens, resolve_codex_runtime_credentials
 
 STALE = {"access_token": "stale-access", "refresh_token": "stale-refresh"}
 
@@ -51,7 +51,7 @@ def test_self_heals_on_stale_refresh_token(monkeypatch):
 
     assert out["access_token"] == "fresh-access"
     assert out["refresh_token"] == "fresh-refresh"
-    # the recovered token was persisted to the Hermes auth store
+    # the recovered token was persisted to the Blackex auth store
     assert saved["access_token"] == "fresh-access"
 
 
@@ -64,12 +64,12 @@ def test_self_heals_on_stale_refresh_token(monkeypatch):
 
 
 def test_self_heals_missing_singleton_access_token_from_codex_cli(tmp_path, monkeypatch):
-    """Exact cron failure path: Hermes auth has refresh_token but missing access_token."""
-    hermes_home = tmp_path / "hermes"
+    """Exact cron failure path: Blackex auth has refresh_token but missing access_token."""
+    blackex_home = tmp_path / "blackex"
     codex_home = tmp_path / "codex"
-    hermes_home.mkdir()
+    blackex_home.mkdir()
     codex_home.mkdir()
-    (hermes_home / "auth.json").write_text(json.dumps({
+    (blackex_home / "auth.json").write_text(json.dumps({
         "version": 1,
         "providers": {
             "openai-codex": {
@@ -85,14 +85,14 @@ def test_self_heals_missing_singleton_access_token_from_codex_cli(tmp_path, monk
             "refresh_token": "fresh-refresh",
         },
     }))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.setenv("CODEX_HOME", str(codex_home))
 
     resolved = resolve_codex_runtime_credentials()
 
     assert resolved["api_key"] == "fresh-access"
-    assert resolved["source"] == "hermes-auth-store"
-    stored = json.loads((hermes_home / "auth.json").read_text())
+    assert resolved["source"] == "blackex-auth-store"
+    stored = json.loads((blackex_home / "auth.json").read_text())
     tokens = stored["providers"]["openai-codex"]["tokens"]
     assert tokens["access_token"] == "fresh-access"
     assert tokens["refresh_token"] == "fresh-refresh"
@@ -102,19 +102,19 @@ def test_self_heals_missing_singleton_access_token_from_codex_cli(tmp_path, monk
 
 def test_opt_out_never_adopts_codex_cli_login(tmp_path, monkeypatch):
     """``auth.adopt_external_logins: false`` (#113023): the Codex CLI pair is a single-use refresh-token
-    family the user did not hand to Hermes. Both automatic recovery paths must leave it (and Hermes' own
+    family the user did not hand to Blackex. Both automatic recovery paths must leave it (and Blackex' own
     auth.json) untouched and surface the real error instead."""
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     codex_home = tmp_path / "codex"
-    hermes_home.mkdir()
+    blackex_home.mkdir()
     codex_home.mkdir()
-    (hermes_home / "config.yaml").write_text("auth:\n  adopt_external_logins: false\n")
-    hermes_auth = {"version": 1, "providers": {"openai-codex": {
+    (blackex_home / "config.yaml").write_text("auth:\n  adopt_external_logins: false\n")
+    blackex_auth = {"version": 1, "providers": {"openai-codex": {
         "tokens": {"refresh_token": "stale-refresh"}, "auth_mode": "chatgpt"}}}
-    (hermes_home / "auth.json").write_text(json.dumps(hermes_auth))
+    (blackex_home / "auth.json").write_text(json.dumps(blackex_auth))
     (codex_home / "auth.json").write_text(json.dumps({
         "tokens": {"access_token": "fresh-access", "refresh_token": "fresh-refresh"}}))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.setenv("CODEX_HOME", str(codex_home))
 
     with pytest.raises(AuthError) as info:
@@ -124,14 +124,14 @@ def test_opt_out_never_adopts_codex_cli_login(tmp_path, monkeypatch):
     def _rejected(*_a, **_k):
         raise AuthError("bad", provider="openai-codex", code="invalid_grant", relogin_required=True)
 
-    # _refresh_codex_auth_tokens imports it from the hermes_cli.auth facade at call time: patch both, or
+    # _refresh_codex_auth_tokens imports it from the blackex_cli.auth facade at call time: patch both, or
     # the test reaches the real token endpoint and asserts on whatever it answers.
     monkeypatch.setattr(auth, "refresh_codex_oauth_pure", _rejected)
     monkeypatch.setattr(auth_codex, "refresh_codex_oauth_pure", _rejected)
     with pytest.raises(AuthError) as info:
         _refresh_codex_auth_tokens(dict(STALE), 5.0)
     assert info.value.relogin_required  # surfaced, not papered over with the CLI pair
-    assert json.loads((hermes_home / "auth.json").read_text()) == hermes_auth
+    assert json.loads((blackex_home / "auth.json").read_text()) == blackex_auth
 
 
 def _codex_jwt(account_id: str, sub: str = "user-1", user_id: str | None = None) -> str:
@@ -145,27 +145,27 @@ def _codex_jwt(account_id: str, sub: str = "user-1", user_id: str | None = None)
     return f"{_b64({'alg': 'none'})}.{_b64(claims)}.sig"
 
 
-def _seed_homes(tmp_path, monkeypatch, hermes_tokens, cli_tokens):
-    hermes_home, codex_home = tmp_path / "hermes", tmp_path / "codex"
-    hermes_home.mkdir()
+def _seed_homes(tmp_path, monkeypatch, blackex_tokens, cli_tokens):
+    blackex_home, codex_home = tmp_path / "blackex", tmp_path / "codex"
+    blackex_home.mkdir()
     codex_home.mkdir()
-    (hermes_home / "auth.json").write_text(json.dumps({"version": 1, "providers": {"openai-codex": {
-        "tokens": hermes_tokens, "auth_mode": "chatgpt"}}}))
+    (blackex_home / "auth.json").write_text(json.dumps({"version": 1, "providers": {"openai-codex": {
+        "tokens": blackex_tokens, "auth_mode": "chatgpt"}}}))
     (codex_home / "auth.json").write_text(json.dumps({"tokens": cli_tokens}))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.setenv("CODEX_HOME", str(codex_home))
-    return hermes_home / "auth.json"
+    return blackex_home / "auth.json"
 
 
 def test_recovery_refuses_codex_cli_login_from_another_workspace(tmp_path, monkeypatch, caplog):
     """#73667: a Codex Desktop/CLI login into ANOTHER ChatGPT workspace must not silently replace the
-    Hermes credential it is supposed to repair — the store stays byte-identical and the log says why."""
+    Blackex credential it is supposed to repair — the store stays byte-identical and the log says why."""
     personal, team = _codex_jwt("acct-personal"), _codex_jwt("acct-team")
     auth_file = _seed_homes(tmp_path, monkeypatch, {"access_token": personal},
                             {"access_token": team, "refresh_token": "rt-team"})
     before = auth_file.read_bytes()
 
-    with caplog.at_level("WARNING", logger="hermes_cli.auth"), pytest.raises(AuthError) as info:
+    with caplog.at_level("WARNING", logger="blackex_cli.auth"), pytest.raises(AuthError) as info:
         resolve_codex_runtime_credentials(refresh_if_expiring=False)
 
     assert info.value.code == "codex_auth_missing_refresh_token"
@@ -184,7 +184,7 @@ def test_recovery_adopts_same_account_relogin_whose_sub_changed_idp(tmp_path, mo
     auth_file = _seed_homes(tmp_path, monkeypatch, {"access_token": stranded},
                             {"access_token": relogged, "refresh_token": f"rt-{suffix}"})
 
-    with caplog.at_level("WARNING", logger="hermes_cli.auth"):
+    with caplog.at_level("WARNING", logger="blackex_cli.auth"):
         resolved = resolve_codex_runtime_credentials(refresh_if_expiring=False)
 
     # No identity refusal: the CLI pair was adopted into the store and served.
@@ -198,7 +198,7 @@ def test_recovery_adopts_same_account_relogin_whose_sub_changed_idp(tmp_path, mo
 def test_recovery_still_refuses_same_workspace_other_member_via_user_id(tmp_path, monkeypatch, caplog):
     """#73667's protection survives the #144236 change: members of one ChatGPT workspace share
     ``chatgpt_account_id`` but hold distinct ``chatgpt_user_id`` claims, and a coworker's CLI
-    login must still never replace the Hermes credential."""
+    login must still never replace the Blackex credential."""
     suffix = "coworker"
     mine, coworker = (_codex_jwt("acct-team", sub="sub-a", user_id="user-a"),
                       _codex_jwt("acct-team", sub="sub-b", user_id="user-b"))
@@ -206,7 +206,7 @@ def test_recovery_still_refuses_same_workspace_other_member_via_user_id(tmp_path
                             {"access_token": coworker, "refresh_token": f"rt-{suffix}"})
     before = auth_file.read_bytes()
 
-    with caplog.at_level("WARNING", logger="hermes_cli.auth"), pytest.raises(AuthError) as info:
+    with caplog.at_level("WARNING", logger="blackex_cli.auth"), pytest.raises(AuthError) as info:
         resolve_codex_runtime_credentials(refresh_if_expiring=False)
 
     assert info.value.code == "codex_auth_missing_refresh_token"

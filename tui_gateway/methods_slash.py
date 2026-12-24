@@ -49,14 +49,14 @@ def _format_live_review_output(sid: str, session: Optional[dict], arg: str) -> s
         snapshot = list(session.get("history", []))
     snapshot = snapshot or list(getattr(agent, "_session_messages", None) or [])
     # slash.exec runs on the RPC pool, not inside a turn: bind the same session identity a turn binds
-    # (HERMES_UI_SESSION_ID + steer authority), or delegate_task registers the reviewer with no owner
+    # (BLACKEX_UI_SESSION_ID + steer authority), or delegate_task registers the reviewer with no owner
     # and `subagent.list` hides it — the Desktop status stack then shows nothing for /review.
     tokens = _set_session_context(session["session_key"], ui_session_id=sid)
     runtime_token = _current_runtime_session_record.set(session)
     try:
         from agent.review_engine import format_dispatch_note, start_review
         # slash.exec is off-turn (RPC pool). start_review → resolve_runtime_provider
-        # reads HERMES_CODEX_BASE_URL via get_secret; under multiplex that raises
+        # reads BLACKEX_CODEX_BASE_URL via get_secret; under multiplex that raises
         # UnscopedSecretError unless the same runtime scope a turn binds is here
         # (#117544; same wrap as _compress_live_with_feedback / #116611).
         with _session_profile_runtime_scope(session):
@@ -240,7 +240,7 @@ def _format_live_history_output(sid: str, session: dict, arg: str) -> str:
     lines = ["Conversation History", "────────────────────────────────────────"]
     for idx, message in enumerate(messages, start=1):
         role = str(message.get("role") or "unknown")
-        label = {"user": "You", "assistant": "Hermes"}.get(role, role.title())
+        label = {"user": "You", "assistant": "Blackex"}.get(role, role.title())
         text = str(message.get("text") or message.get("context") or "").strip()
         text = f"{text[:400]}..." if len(text) > 400 else text
         lines.append(f"[{label} #{idx}] {text or '(no text)'}")
@@ -331,7 +331,7 @@ def _format_live_tools_output(sid: str, session: dict, arg: str) -> str:
 
 def _format_live_help_output(sid: str, session: dict, arg: str) -> str:
     try:
-        from hermes_cli.commands import COMMANDS_BY_CATEGORY
+        from blackex_cli.commands import COMMANDS_BY_CATEGORY
         lines = ["Available commands:", ""]
         for category, commands in COMMANDS_BY_CATEGORY.items():
             lines.append(f"{category}:")
@@ -375,7 +375,7 @@ def _format_live_reload_output(sid: str, session: dict | None, arg: str) -> str 
 def _format_live_approvals_output(sid: str, session: dict | None, arg: str) -> str:
     """``/approvals`` runs here, against the live session's approval key: the slash worker is another process, so
     a ``preapproved`` it turned on (or ended) would only change the worker's memory, never this session's gate."""
-    from hermes_cli.approval_mode import CHAT_APPROVAL_MODE, run_approval_mode_command
+    from blackex_cli.approval_mode import CHAT_APPROVAL_MODE, run_approval_mode_command
     session = session or {}
     if session and arg.strip().lower() == CHAT_APPROVAL_MODE and _session_uses_compute_host(session):  # ty: ignore[unresolved-reference]  # rebound from server.py
         # An isolated turn runs in the compute host, which never sees this process's chat-local mode.
@@ -508,7 +508,7 @@ def _mirror_approvals(sid, session, agent, arg) -> None:
 def _mirror_personality(sid, session, agent, arg) -> None:
     if arg and agent:
         pname, new_prompt = _validate_personality(arg, _load_cfg())
-        from hermes_cli.personality import persist_personality  # single owner: no surface drift
+        from blackex_cli.personality import persist_personality  # single owner: no surface drift
         persist_personality(pname)
         _apply_personality_to_session(sid, session, new_prompt, pname)
 
@@ -536,7 +536,7 @@ def _mirror_autoprune(sid, session, agent, arg) -> str:
     """An answered low-disk question drops its sticky notice (``later`` too: it re-arms in a week);
     ``status``, a typo or a failed save leave it up."""
     from pathlib import Path
-    from hermes_cli.prune_advisor import answered
+    from blackex_cli.prune_advisor import answered
     home = session.get("profile_home")
     if arg and answered(Path(home) if home else None):
         _emit("notification.clear", sid, {"key": "sessions.auto_prune"})
@@ -589,7 +589,7 @@ def _mirror_slash_side_effects(sid: str, session: dict, command: str) -> str:
     name, arg, agent = parts[0], (parts[1].strip() if len(parts) > 1 else ""), session.get("agent")
     if name == "compact":  # /compact aliases /compress; the compute-host control forwards the raw alias
         name = "compress"
-    from hermes_cli.codex_runtime_switch import runtime_flag_args
+    from blackex_cli.codex_runtime_switch import runtime_flag_args
     if name == "model" and runtime_flag_args(arg) is not None:
         return ""  # `/model --runtime`: a config write the worker made, nothing live to mirror
     if name in _MUTATES_WHILE_RUNNING:

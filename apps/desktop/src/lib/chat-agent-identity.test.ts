@@ -5,7 +5,7 @@ import type { DesktopAgentRoster } from '@/global'
 import { agentNameWithMachine, resolveChatAgent } from './chat-agent-identity'
 
 const LOCAL_DEFAULT = {
-  display_name: 'Hermes',
+  display_name: 'Blackex',
   has_env: false,
   is_default: true,
   model: null,
@@ -23,7 +23,7 @@ const ROSTER: DesktopAgentRoster = {
       connectionLabel: 'Alpha',
       handle: 'default-alpha',
       profile: 'default',
-      profileMetadata: { title: 'Alpha Hermes' }
+      profileMetadata: { title: 'Alpha Blackex' }
     },
     {
       connectionId: 'beta',
@@ -31,7 +31,7 @@ const ROSTER: DesktopAgentRoster = {
       connectionLabel: 'Beta',
       handle: 'default-beta',
       profile: 'default',
-      profileMetadata: { title: 'Beta Hermes' }
+      profileMetadata: { title: 'Beta Blackex' }
     }
   ],
   primaryConnectionId: 'alpha',
@@ -59,7 +59,7 @@ describe('resolveChatAgent', () => {
       sessions: [CHAT]
     })
 
-    expect(agent).toEqual({ connectionId: 'beta', profile: 'default', title: 'Beta Hermes' })
+    expect(agent).toEqual({ connectionId: 'beta', profile: 'default', title: 'Beta Blackex' })
   })
 
   it('keeps the active gateway’s profile label for a local chat', () => {
@@ -71,7 +71,7 @@ describe('resolveChatAgent', () => {
       sessions: [{ id: 'local-chat', message_count: 1, profile: 'default', title: 'Local notes' } as never]
     })
 
-    expect(agent).toEqual({ connectionId: null, profile: 'default', title: 'Hermes' })
+    expect(agent).toEqual({ connectionId: null, profile: 'default', title: 'Blackex' })
   })
 })
 
@@ -90,14 +90,14 @@ describe('agentNameWithMachine', () => {
 
   it('puts the machine after the agent, once', () => {
     // An untitled default agent's display name IS the machine's.
-    expect(nameOf({ display_name: 'Spark', display_name_from_machine: true }, 'Spark')).toBe('Hermes (Spark)')
+    expect(nameOf({ display_name: 'Spark', display_name_from_machine: true }, 'Spark')).toBe('Blackex (Spark)')
     expect(nameOf({ display_name: 'Marco' }, 'Spark')).toBe('Marco (Spark)')
-    expect(nameOf({}, 'Spark', 'beta')).toBe('Beta Hermes (Spark)')
+    expect(nameOf({}, 'Spark', 'beta')).toBe('Beta Blackex (Spark)')
   })
 
   it('prefers the name Bot Mode published, unless that is only the machine', () => {
     expect(nameOf({}, 'Spark', 'beta', 'Research Assistant')).toBe('Research Assistant (Spark)')
-    expect(nameOf({ display_name_from_machine: true }, 'Spark', 'alpha', 'Spark')).toBe('Hermes (Spark)')
+    expect(nameOf({ display_name_from_machine: true }, 'Spark', 'alpha', 'Spark')).toBe('Blackex (Spark)')
   })
 
   it.each(['This device', '127.0.0.1:9119', 'planner'])('leaves out %s, which is no name', label => {

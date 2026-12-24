@@ -1,8 +1,8 @@
 """Status dashboard routes: health, /api/status, system stats, curator, learning graph,
 portal and diagnostics actions.
 
-Extracted from ``hermes_cli.web_server``; app state and helpers are late-bound through
-:mod:`hermes_cli.web_deps` (cycle-safe, monkeypatch-friendly).
+Extracted from ``blackex_cli.web_server``; app state and helpers are late-bound through
+:mod:`blackex_cli.web_deps` (cycle-safe, monkeypatch-friendly).
 """
 
 import concurrent.futures
@@ -14,8 +14,8 @@ import sys
 import threading
 import time
 from fastapi import APIRouter
-from hermes_cli.web_deps import LateState, late
-from hermes_cli.web_server_gateway import _display_system_platform
+from blackex_cli.web_deps import LateState, late
+from blackex_cli.web_server_gateway import _display_system_platform
 from starlette.concurrency import run_in_threadpool
 from fastapi import HTTPException, Request
 from gateway.status import (
@@ -29,48 +29,48 @@ from gateway.status_report.public import (
     project_gateway_platforms as _project_gateway_platforms,
 )
 from gateway.status_served import local_liveness_pid
-from hermes_cli import __release_date__
-from hermes_cli.browser_connect import real_profile_blocker
-from hermes_cli.config import get_config_path, get_env_path, is_managed
-from hermes_cli.config_backend import supports_file_tooling
-from hermes_cli.isolated_scope import isolated_launch_profile, scope_to_launch_profile
-from hermes_cli.version_info import get_version_info
-from hermes_constants import get_process_hermes_home, profile_name_for_home
-from hermes_cli.web_models import UNSETTABLE_CONFIG_BLOCKS, CuratorPause, LearningNodeRef, LearningNodeEdit, DebugShareRequest
-from hermes_cli.web_routers._common import config_scoped_to_thread, destructive_profile, scoped_to_thread
-from hermes_cli.web_routers.status_public import redact_status_for_unverified
+from blackex_cli import __release_date__
+from blackex_cli.browser_connect import real_profile_blocker
+from blackex_cli.config import get_config_path, get_env_path, is_managed
+from blackex_cli.config_backend import supports_file_tooling
+from blackex_cli.isolated_scope import isolated_launch_profile, scope_to_launch_profile
+from blackex_cli.version_info import get_version_info
+from blackex_constants import get_process_blackex_home, profile_name_for_home
+from blackex_cli.web_models import UNSETTABLE_CONFIG_BLOCKS, CuratorPause, LearningNodeRef, LearningNodeEdit, DebugShareRequest
+from blackex_cli.web_routers._common import config_scoped_to_thread, destructive_profile, scoped_to_thread
+from blackex_cli.web_routers.status_public import redact_status_for_unverified
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 router = APIRouter()
 # Mounted separately by web_server so /api/logs keeps its original route-table position.
 logs_router = APIRouter()
 
 # Late-bound so a test's monkeypatch on the owning module wins at call time.
-_collect_profile_gateway_topology_cached = late("_collect_profile_gateway_topology_cached", "hermes_cli.web_server_gateway")
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
-_dashboard_local_update_managed_externally = late("_dashboard_local_update_managed_externally", "hermes_cli.web_server_files")
-_default_hermes_root_is_opt_data = late("_default_hermes_root_is_opt_data", "hermes_cli.web_server_files")
-_load_configured_gateway_platforms = late("_load_configured_gateway_platforms", "hermes_cli.web_server_gateway")
-_probe_gateway_health = late("_probe_gateway_health", "hermes_cli.web_server_gateway")
+_collect_profile_gateway_topology_cached = late("_collect_profile_gateway_topology_cached", "blackex_cli.web_server_gateway")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
+_dashboard_local_update_managed_externally = late("_dashboard_local_update_managed_externally", "blackex_cli.web_server_files")
+_default_blackex_root_is_opt_data = late("_default_blackex_root_is_opt_data", "blackex_cli.web_server_files")
+_load_configured_gateway_platforms = late("_load_configured_gateway_platforms", "blackex_cli.web_server_gateway")
+_probe_gateway_health = late("_probe_gateway_health", "blackex_cli.web_server_gateway")
 _require_token = late("_require_token")
-_resolve_profile_dir = late("_resolve_profile_dir", "hermes_cli.web_server_profiles")
-_resolve_restart_drain_timeout = late("_resolve_restart_drain_timeout", "hermes_cli.web_server_lifecycle")
-_spawn_hermes_action = late("_spawn_hermes_action", "hermes_cli.web_server_gateway")
+_resolve_profile_dir = late("_resolve_profile_dir", "blackex_cli.web_server_profiles")
+_resolve_restart_drain_timeout = late("_resolve_restart_drain_timeout", "blackex_cli.web_server_lifecycle")
+_spawn_blackex_action = late("_spawn_blackex_action", "blackex_cli.web_server_gateway")
 _ssh_runtime_intact = late("_ssh_runtime_intact")
 app = LateState("app")  # the FastAPI instance (app.state.*)
-check_config_version = late("check_config_version", "hermes_cli.config")
-get_hermes_home = late("get_hermes_home", "hermes_cli.config")
-_profile_cli_args = late("_profile_cli_args", "hermes_cli.web_server_profiles")
+check_config_version = late("check_config_version", "blackex_cli.config")
+get_blackex_home = late("get_blackex_home", "blackex_cli.config")
+_profile_cli_args = late("_profile_cli_args", "blackex_cli.web_server_profiles")
 get_install_id = late("get_install_id")
 get_running_pid_cached = late("get_running_pid_cached", "gateway.status")
 get_runtime_status_running_pid = late("get_runtime_status_running_pid", "gateway.status")
 served_profile_runtime = late("served_profile_runtime", "gateway.status_served")
-load_config = late("load_config", "hermes_cli.config")
+load_config = late("load_config", "blackex_cli.config")
 read_runtime_status = late("read_runtime_status", "gateway.status")
-_open_session_db_for_profile = late("_open_session_db_for_profile", "hermes_cli.web_server_sessions")
-_session_db_path_for_profile = late("_session_db_path_for_profile", "hermes_cli.web_server_sessions")
+_open_session_db_for_profile = late("_open_session_db_for_profile", "blackex_cli.web_server_sessions")
+_session_db_path_for_profile = late("_session_db_path_for_profile", "blackex_cli.web_server_sessions")
 
 
 _STATUS_ACTIVE_SESSIONS_TIMEOUT = 0.75
@@ -100,7 +100,7 @@ def _fresh_count(db_path: Path) -> int | None:
 
 def _count_status_active_sessions() -> int:
     """Best-effort status garnish. Opens read-only (via the shared stale-schema heal) so
-    /api/status never routinely writes to state.db while another Hermes process uses it."""
+    /api/status never routinely writes to state.db while another Blackex process uses it."""
     from persistence.conversation.sessions import SessionQuery, SessionWindow
 
     # The heal helper bootstraps a missing store; this garnish must not — on a fresh install
@@ -150,7 +150,7 @@ async def _status_active_sessions() -> int:
 
 @router.get("/api/ssh/ownership")
 async def get_ssh_ownership(request: Request):
-    from hermes_cli.web_server import _SSH_OWNER_NONCE
+    from blackex_cli.web_server import _SSH_OWNER_NONCE
     _require_token(request)
     if not _SSH_OWNER_NONCE:
         raise HTTPException(status_code=404, detail="SSH ownership is not active")
@@ -164,7 +164,7 @@ async def get_health():
 
     ``commit`` is the code this process BOOTED from (``get_version_info`` is cached at
     ``web_server`` import): Desktop refuses to attach to a backend whose commit differs from
-    its checkout, so a serve that outlived ``hermes update`` is never re-adopted.
+    its checkout, so a serve that outlived ``blackex update`` is never re-adopted.
     """
     info = get_version_info()
     return {"ok": True, "version": info.base_version, "displayVersion": info.display_version,
@@ -174,24 +174,24 @@ async def get_health():
 
 @router.get("/api/host/identity")
 async def get_host_identity(request: Request):
-    """Prove to an attaching `hermes serve`/`dashboard` WHO owns this port.
+    """Prove to an attaching `blackex serve`/`dashboard` WHO owns this port.
 
     The host rendezvous record names a (pid, port) owner, but a record cannot say whether that
     owner still holds the port: a graceful-shutdown window or an unrelated listener that
     inherited the port both look identical on disk. The attaching side dials this endpoint with
     the owner's 0600 token and attaches only when pid+role match. ``servesSpa`` is false for
-    headless ``serve``, so a `hermes dashboard` user is never routed to a backend with no UI.
+    headless ``serve``, so a `blackex dashboard` user is never routed to a backend with no UI.
     """
     _require_token(request)
     # ``role`` is the host ROLE this process published (gateway/host_rendezvous.ROLE_SERVE, or
-    # ROLE_DESKTOP_SERVE for a Desktop-owned child), not the launch mode: `hermes serve` and
-    # `hermes dashboard` are one host role that differ in SPA.
+    # ROLE_DESKTOP_SERVE for a Desktop-owned child), not the launch mode: `blackex serve` and
+    # `blackex dashboard` are one host role that differ in SPA.
     return {"ok": True, "protocolVersion": 1, "pid": os.getpid(),
             "role": getattr(app.state, "host_role", None) or "serve",
             "servesSpa": bool(getattr(app.state, "serves_spa", False))}
 
 
-# The idle proof and retirement fence cover a standalone ``hermes serve`` child's ledgers only. On
+# The idle proof and retirement fence cover a standalone ``blackex serve`` child's ledgers only. On
 # the gateway's listener the agent work lives on the runner, which retires through its own idle exit
 # (``gateway/run_idle_exit.py``); there this route never proves idle nor takes the fence.
 _GATEWAY_OWNS_LIFECYCLE = "gateway_owns_lifecycle"
@@ -204,7 +204,7 @@ def _mounted_on_gateway(request: Request) -> bool:
 @router.get("/api/health/idle")
 async def get_health_idle(request: Request):
     """Token-gated diagnostic snapshot; never a retirement permit. None means cannot prove idle."""
-    from hermes_cli.web_server_idle_proof import idle_proof
+    from blackex_cli.web_server_idle_proof import idle_proof
     _require_token(request)
     if _mounted_on_gateway(request):
         return {"ok": True, "idle": False, "reason": _GATEWAY_OWNS_LIFECYCLE}
@@ -213,7 +213,7 @@ async def get_health_idle(request: Request):
 
 @router.post("/api/health/retirement")
 async def post_health_retirement(request: Request):
-    from hermes_cli.backend_retirement import retirement
+    from blackex_cli.backend_retirement import retirement
 
     _require_token(request)
     if _mounted_on_gateway(request):
@@ -237,7 +237,7 @@ async def post_health_retirement(request: Request):
 # endpoint and /api/messaging/platforms can never disagree about whether the gateway is up (they used to:
 # sidebar "running" while the Channels page rendered "The gateway is not running"). When ?profile=<name> was
 # given, scope PID and state reads to that profile's directory — gateway identity files (PID, lock, runtime
-# status) are written to the per-profile home, not the process-level HERMES_HOME (see issue #69143). Plain
+# status) are written to the per-profile home, not the process-level BLACKEX_HOME (see issue #69143). Plain
 # /api/status keeps the exact zero-arg call so its behavior (and cache signature) is unchanged. The
 # module-level probe references are handed to the resolver so the long-standing
 # `monkeypatch.setattr(gateway.status, "get_running_pid_cached", ...)` seam used across the test-suite still
@@ -289,13 +289,13 @@ async def _resolve_gateway_status(profile_dir: Optional[Path], health_url) -> di
     runtime = local_runtime
     if runtime is None and remote_health_body and remote_health_body.get("gateway_state"):
         runtime = remote_health_body
-    # Unscoped, the profile is the process's own home (a pooled ``hermes --profile X serve``).
-    own_home = profile_dir or get_process_hermes_home()
+    # Unscoped, the profile is the process's own home (a pooled ``blackex --profile X serve``).
+    own_home = profile_dir or get_process_blackex_home()
     if liveness.runtime is not None:
         # Served by the multiplexer: its record is this profile's runtime, with the profile's own
         # adapters under ``<profile>:<platform>`` re-keyed to the standalone shape.
         # Fold on the profile NAME, never ``profile_dir.name``: ``?profile=default`` resolves the
-        # root itself, whose basename (``.hermes``) matched nothing and read as a named id (#123088).
+        # root itself, whose basename (``.blackex``) matched nothing and read as a named id (#123088).
         served_name = profile_name_for_home(own_home)
         runtime = {**liveness.runtime,
                    "platforms": profile_platforms_from_multiplexer(liveness.runtime, served_name or "")}
@@ -331,7 +331,7 @@ async def _resolve_gateway_status(profile_dir: Optional[Path], health_url) -> di
         elif gateway_state in {"running", "degraded", "starting"} and runtime_status_is_stale(runtime):
             # Alive PID, but housekeeping stopped re-stamping the heartbeat: the loop or the
             # housekeeping thread wedged while the file still says 'running' (#113372). Same arm
-            # as ``hermes gateway status`` so the sidebar strip and the CLI agree.
+            # as ``blackex gateway status`` so the sidebar strip and the CLI agree.
             gateway_heartbeat_stale_s = runtime_status_heartbeat_age_s(runtime)
         gateway_platforms = _project_gateway_platforms(
             runtime.get("platforms") or {}, configured, gateway_running, gateway_state)
@@ -363,7 +363,7 @@ def _auth_registrations() -> dict[str, Any]:
     ``provider.name``: a provider whose name later reports another provider's must not appear twice
     in one field and under its own key in the other."""
     try:
-        from hermes_cli.dashboard_auth.registry import list_provider_entries
+        from blackex_cli.dashboard_auth.registry import list_provider_entries
         return {entry.name: entry.provider for entry in list_provider_entries()}
     except Exception:  # health: allow BLE001 -- early startup: the registry is not importable yet
         return {}
@@ -383,8 +383,8 @@ def _auth_gate_status(registrations: dict[str, Any]) -> dict[str, Any]:
     auth_flows: list[str] = []
     peer_access = 0
     try:
-        from hermes_cli.dashboard_auth import list_interactive_providers as _list_interactive_providers
-        from hermes_cli.dashboard_auth.peer_pass import peer_access_contract
+        from blackex_cli.dashboard_auth import list_interactive_providers as _list_interactive_providers
+        from blackex_cli.dashboard_auth.peer_pass import peer_access_contract
         auth_providers = list(registrations)
         peer_access = peer_access_contract()
         if auth_required:
@@ -419,7 +419,7 @@ def _loopback_gate_snapshot(request: Optional[Request], registrations: dict[str,
 
     Issuers are keyed like ``auth_providers``, from the same ``_auth_registrations`` snapshot: a
     provider whose name later reports another provider's must not overwrite that provider's issuer."""
-    from hermes_cli.web_server_boundary import is_direct_loopback_request
+    from blackex_cli.web_server_boundary import is_direct_loopback_request
 
     if request is None or not is_direct_loopback_request(request):
         return {}
@@ -435,7 +435,7 @@ def _nous_session_validity() -> str:
     fails, and this is the ONLY signal that surfaces it (local auth-store state, no token
     needed). Best-effort: never let auth classification break the probe."""
     try:
-        from hermes_cli.auth import get_nous_session_validity
+        from blackex_cli.auth import get_nous_session_validity
         return get_nous_session_validity()
     except Exception:
         return "unknown"
@@ -445,7 +445,7 @@ async def _component_health(gateway: dict[str, Any]) -> dict[str, Any]:
     """Component-level health rollup: counts and status enums only (public payload — no
     messages, paths or other detail that could carry secrets). The storage probe reuses the
     gateway readiness state_db check (read-only, 1s-bounded) off-loop."""
-    from hermes_cli.web_server import DASHBOARD_HEALTH
+    from blackex_cli.web_server import DASHBOARD_HEALTH
     gateway_running, gateway_state = gateway["gateway_running"], gateway["gateway_state"]
     gateway_platforms = gateway["gateway_platforms"]
     components: dict[str, Any] = {
@@ -455,7 +455,7 @@ async def _component_health(gateway: dict[str, Any]) -> dict[str, Any]:
         "dashboard": DASHBOARD_HEALTH.snapshot()}
     try:
         from gateway.readiness import _probe_state_db
-        storage_check = await run_in_threadpool(_probe_state_db, get_hermes_home())
+        storage_check = await run_in_threadpool(_probe_state_db, get_blackex_home())
         components["storage"] = {"status": storage_check.get("status", "degraded")}
         # The one reason enum consumers key off; same latch as readiness and the session lists.
         if storage_check.get("detail") == "corrupt":
@@ -503,16 +503,16 @@ def _status_local_reads() -> dict[str, Any]:
     current_ver, latest_ver = check_config_version()
     return {"version": get_version_info().base_version, "config_version": current_ver,
             "latest_config_version": latest_ver,
-            "can_update_hermes": not _dashboard_local_update_managed_externally(),
+            "can_update_blackex": not _dashboard_local_update_managed_externally(),
             "nous_session_valid": _nous_session_validity()}
 
 
-#: What the Portal stamps on every agent it runs (``HERMES_HOSTING``).
+#: What the Portal stamps on every agent it runs (``BLACKEX_HOSTING``).
 _NOUS_CLOUD_HOSTING = "nous_cloud"
 
 
 def _hosted_webapp_move() -> Optional[dict[str, Optional[str]]]:
-    """Where a Hermes Cloud agent's dashboard is moving: the Webapp's ``state`` and, once the
+    """Where a Blackex Cloud agent's dashboard is moving: the Webapp's ``state`` and, once the
     gateway serves it, its public ``url``. None anywhere else.
 
     ``ready`` is the gateway serving the Webapp its config asks for, ``starting`` one still coming
@@ -521,10 +521,10 @@ def _hosted_webapp_move() -> Optional[dict[str, Optional[str]]]:
     stamp, or the hosted ``/opt/data`` layout with the Webapp the Portal seeds: the Docker image
     shares that layout, so there the layout alone says nothing."""
     # health: allow HX002 -- read-only deployment stamp the Portal sets on its agents, not a setting; DigitalOcean agents keep their home outside /opt/data, so nothing else marks them
-    stamped = os.environ.get("HERMES_HOSTING", "").strip() == _NOUS_CLOUD_HOSTING
-    if not stamped and not _default_hermes_root_is_opt_data():
+    stamped = os.environ.get("BLACKEX_HOSTING", "").strip() == _NOUS_CLOUD_HOSTING
+    if not stamped and not _default_blackex_root_is_opt_data():
         return None
-    from hermes_cli import webapp_access
+    from blackex_cli import webapp_access
     access = webapp_access.access_status()
     url = access["public_url"] or None
     if not access["enabled"] or not url:
@@ -553,7 +553,7 @@ def _fts_rebuild_status() -> Optional[dict[str, Any]]:
 #: sign-in shape (the native-app login probe and uptime checks read nothing else), and whether it
 #: takes peer passes, which their issuer asks before it mints one. Profile names,
 #: the install id and host figures wait for sign-in, since a Webapp on a wildcard bind is reachable
-#: by everyone on the network. The standalone dashboard keeps its public body: Hermes Cloud reads
+#: by everyone on the network. The standalone dashboard keeps its public body: Blackex Cloud reads
 #: the profile list there without a session (#60585).
 _WEBAPP_SIGNED_OUT_STATUS_KEYS = frozenset({
     "version", "release_date", "gateway_running", "gateway_state", "overall", "components",
@@ -564,11 +564,11 @@ async def _status_caller_verified(request: Request) -> bool:
     """True when the caller carries a credential the auth gate would accept on a gated route
     (session cookie/bearer, native principal, or the loopback session token). ``/api/status`` is
     public, so the gate never verified one. ``None`` is an in-process caller, not a network one."""
-    from hermes_cli.web_server import _require_token
+    from blackex_cli.web_server import _require_token
     if request is None:
         return True
     if getattr(request.app.state, "auth_required", False) and getattr(request.state, "session", None) is None:
-        from hermes_cli.dashboard_auth.middleware import peek_session
+        from blackex_cli.dashboard_auth.middleware import peek_session
         request.state.session = await run_in_threadpool(peek_session, request)
     try:
         _require_token(request)
@@ -579,7 +579,7 @@ async def _status_caller_verified(request: Request) -> bool:
 
 def _webapp_caller_signed_out(request: Request, verified: bool) -> bool:
     """True when this request reached the gateway's Webapp behind its sign-in gate unverified."""
-    from hermes_cli.web_server_surface import surface
+    from blackex_cli.web_server_surface import surface
     return (not verified and surface(request.app.state) == "webapp"
             and bool(getattr(request.app.state, "auth_required", False)))
 
@@ -594,7 +594,7 @@ async def get_status(profile: Optional[str] = None,
     _profile_scope: this handler awaits the remote health probe, and _profile_scope holds a
     process-wide lock that must never be held across an await.
     """
-    from hermes_cli.web_server import _GATEWAY_HEALTH_URL
+    from blackex_cli.web_server import _GATEWAY_HEALTH_URL
     verified = await _status_caller_verified(request)
     signed_out = _webapp_caller_signed_out(request, verified)
     status_scope = None
@@ -625,7 +625,7 @@ async def get_status(profile: Optional[str] = None,
         # count + liveness via gateway.status. Liveness keys off gateway_running, NEVER
         # gateway_updated_at — a stale heartbeat is reported separately, not treated as death.
         active_agents = parse_active_agents((gateway["runtime"] or {}).get("active_agents", 0))
-        # Off-loop: on a cold Windows install the first import of hermes_cli.gateway blocks
+        # Off-loop: on a cold Windows install the first import of blackex_cli.gateway blocks
         # 15-30s (.pyc compilation + Defender), exceeding the desktop handshake's 15s timeout.
         restart_drain_timeout = await run_in_threadpool(_resolve_restart_drain_timeout)
         auth_registrations = _auth_registrations()
@@ -633,7 +633,7 @@ async def get_status(profile: Optional[str] = None,
 
         status = {
             "version": local["version"], "release_date": __release_date__,
-            # `hermes import --keep-host` and /api/ops/transfer/*: a client checks it before a transfer.
+            # `blackex import --keep-host` and /api/ops/transfer/*: a client checks it before a transfer.
             "import_keep_host": 1,
             # One import at a time, action ids with request keys, per-import status and undo
             # ordering (web_routers/import_ops.py).
@@ -641,7 +641,7 @@ async def get_status(profile: Optional[str] = None,
             # /api/ops/transfer/profiles: a computer's agents added beside this machine's own.
             "profile_import": 1,
             "config_version": local["config_version"], "latest_config_version": local["latest_config_version"],
-            "can_update_hermes": local["can_update_hermes"],
+            "can_update_blackex": local["can_update_blackex"],
             "gateway_running": gateway_running, "gateway_state": gateway_state,
             "gateway_platforms": gateway["gateway_platforms"],
             "gateway_exit_reason": gateway["gateway_exit_reason"],
@@ -691,8 +691,8 @@ async def get_status(profile: Optional[str] = None,
             if backend_kind == "local":
                 status["fs_rename"] = True
             elif backend_kind == "ssh":
-                from hermes_cli.ssh_workspace_fs import probe_ssh_rename_support_nonblocking
-                from hermes_cli.web_routers.files import resolve_ssh_terminal_config
+                from blackex_cli.ssh_workspace_fs import probe_ssh_rename_support_nonblocking
+                from blackex_cli.web_routers.files import resolve_ssh_terminal_config
 
                 ssh_profile_key, ssh_terminal = await run_in_threadpool(
                     resolve_ssh_terminal_config, requested_profile or None
@@ -712,13 +712,13 @@ async def get_status(profile: Optional[str] = None,
         status["components"] = components
         status["overall"] = ("ok" if all(item.get("status") == "ok" for item in components.values())
                              else "degraded")
-        await _advisory_pressure(status, profile_dir if profile_dir else get_hermes_home())
+        await _advisory_pressure(status, profile_dir if profile_dir else get_blackex_home())
 
-        # Profile NAMES and ``gateway_mode`` are low-sensitivity product surface (Hermes Cloud
+        # Profile NAMES and ``gateway_mode`` are low-sensitivity product surface (Blackex Cloud
         # renders the profile list over a gated bind) so they survive the auth gate; the
         # per-gateway ``gateways[]`` carries host ports and stays gated below.
         # An operator's `-p <name> serve --isolated` lists only <name>: a listing choice, not a
-        # boundary (hermes_cli/isolated_scope.py).
+        # boundary (blackex_cli/isolated_scope.py).
         status["profiles"] = scope_to_launch_profile(topology["profiles"])
         status["parked_profiles"] = scope_to_launch_profile(topology.get("parked_profiles", []))
         status["isolated_profile"] = isolated_launch_profile()
@@ -730,16 +730,16 @@ async def get_status(profile: Optional[str] = None,
         # reaches this endpoint — surface them only on a loopback / ``--insecure`` bind.
         if not auth["auth_required"]:
             status.update({
-                "hermes_home": str(get_hermes_home()), "config_path": str(get_config_path()),
+                "blackex_home": str(get_blackex_home()), "config_path": str(get_config_path()),
                 "env_path": str(get_env_path()), "gateway_pid": gateway["gateway_pid"],
                 "gateway_health_url": _GATEWAY_HEALTH_URL, "gateways": topology["gateways"]})
 
-        # The standalone dashboard of a Hermes Cloud agent is being replaced by its Webapp: a
+        # The standalone dashboard of a Blackex Cloud agent is being replaced by its Webapp: a
         # signed-in caller there gets the Webapp's state and, once it serves, the address to move to
         # (the SPA's "dashboard is moving" modal). Never on a loopback bind, and never from the
         # Webapp itself. Asked only for such a caller: it queries the gateway, which the anonymous
         # health probes must not pay for.
-        from hermes_cli.web_server_surface import surface
+        from blackex_cli.web_server_surface import surface
         if (verified and auth["auth_required"] and request is not None
                 and surface(request.app.state) == "dashboard"):
             if move := await run_in_threadpool(_hosted_webapp_move):
@@ -760,7 +760,7 @@ async def get_status(profile: Optional[str] = None,
 @router.get("/api/system/stats")
 def get_system_stats():  # sync: FastAPI runs it on a worker (psutil.cpu_percent blocks 100 ms)
     """Host + process system stats for the System page (stdlib identity; psutil CPU/memory/
-    disk/uptime when available). Non-sensitive: no env values, no paths beyond hermes home."""
+    disk/uptime when available). Non-sensitive: no env values, no paths beyond blackex home."""
     import platform as _platform
 
     info: dict[str, Any] = {
@@ -770,10 +770,10 @@ def get_system_stats():  # sync: FastAPI runs it on a worker (psutil.cpu_percent
         "arch": _platform.machine(), "hostname": _platform.node(),
         "python_version": _platform.python_version(),
         "python_impl": _platform.python_implementation(),
-        "hermes_version": get_version_info().base_version, "cpu_count": os.cpu_count()}
+        "blackex_version": get_version_info().base_version, "cpu_count": os.cpu_count()}
 
     def _disk():
-        du = psutil.disk_usage(str(get_hermes_home()))
+        du = psutil.disk_usage(str(get_blackex_home()))
         info["disk"] = {"total": du.total, "used": du.used, "free": du.free, "percent": du.percent}
 
     def _cpu():
@@ -840,17 +840,17 @@ async def get_curator_status(profile: Optional[str] = None):
 @router.put("/api/curator/paused")
 async def set_curator_paused(body: CuratorPause, profile: Optional[str] = None):
     from agent import curator
-    # ``_state_file()`` is ``get_hermes_home()/skills/.curator_state`` resolved at call
+    # ``_state_file()`` is ``get_blackex_home()/skills/.curator_state`` resolved at call
     # time, so the request's home override is what decides which profile pauses.
     await config_scoped_to_thread(profile, lambda: curator.set_paused(bool(body.paused)))
     return {"ok": True, "paused": bool(body.paused)}
 
 
 def _spawn_action(argv: list, name: str, prefix: str, profile: Optional[str] = None) -> dict:
-    """Spawn a background ``hermes -p <profile> <argv>`` action; a spawn failure is
+    """Spawn a background ``blackex -p <profile> <argv>`` action; a spawn failure is
     ``500 "<prefix>: <exc>"``."""
     try:
-        proc = _spawn_hermes_action(_profile_cli_args(profile) + argv, name)
+        proc = _spawn_blackex_action(_profile_cli_args(profile) + argv, name)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"{prefix}: {exc}")
     return {"ok": True, "pid": proc.pid, "name": name}
@@ -940,7 +940,7 @@ def _get_portal_status_sync():
     cfg = load_config() or {}
     auth: dict[str, Any] = {}
     try:
-        from hermes_cli.auth import get_nous_auth_status_local
+        from blackex_cli.auth import get_nous_auth_status_local
         # Refresh-free snapshot so polling never performs an OAuth refresh.
         auth = get_nous_auth_status_local() or {}
     except Exception:
@@ -948,7 +948,7 @@ def _get_portal_status_sync():
 
     features = []
     try:
-        from hermes_cli.nous_subscription import get_nous_subscription_features
+        from blackex_cli.nous_subscription import get_nous_subscription_features
         feats = get_nous_subscription_features(cfg)
         if feats is not None:
             features = [{"label": getattr(feat, "label", ""), "state": _feature_state(feat)}
@@ -989,13 +989,13 @@ async def run_config_migrate(profile: Optional[str] = None):
 @router.post("/api/ops/debug-share")
 async def run_debug_share_endpoint(body: DebugShareRequest | None = None,
                                    profile: Optional[str] = None):
-    """``hermes debug share --nous`` for the System page: upload the redacted report + full logs
+    """``blackex debug share --nous`` for the System page: upload the redacted report + full logs
     of the scoped profile to Nous-internal storage (never the public paste) and return the
     staff-only view URL / reference id. Refused (400) unless the body carries
     ``nous_consent: true`` from the user confirming the Nous-private notice. Redaction is not
     client-controllable here. Synchronous: the point is the reference the user hands support."""
-    from hermes_cli.debug import share_debug_bundle_to_nous
-    from hermes_cli.debug_redaction import redact_debug_support_text
+    from blackex_cli.debug import share_debug_bundle_to_nous
+    from blackex_cli.debug_redaction import redact_debug_support_text
     req = body or DebugShareRequest()
     if not req.nous_consent:
         raise HTTPException(status_code=400, detail=(
@@ -1022,17 +1022,17 @@ async def get_logs(
     file: str = "agent", lines: int = 100, level: Optional[str] = None,
     component: Optional[str] = None, search: Optional[str] = None,
     profile: Optional[str] = None):
-    from hermes_cli.logs import _read_tail, LOG_FILES
+    from blackex_cli.logs import _read_tail, LOG_FILES
     log_name = LOG_FILES.get(file)
     if not log_name:
         raise HTTPException(status_code=400, detail=f"Unknown log file: {file}")
     with _config_profile_scope(profile):
-        log_path = get_hermes_home() / "logs" / log_name
+        log_path = get_blackex_home() / "logs" / log_name
     if not log_path.exists():
         return {"file": file, "lines": []}
 
     try:
-        from hermes_logging import COMPONENT_PREFIXES
+        from blackex_logging import COMPONENT_PREFIXES
     except ImportError:
         COMPONENT_PREFIXES = {}
     # "ALL"/"all"/empty → no filter (None, not (): _matches_filters treats an empty tuple as

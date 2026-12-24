@@ -1,4 +1,4 @@
-import { randomUuid } from '@hermes/shared'
+import { randomUuid } from '@blackex/shared'
 
 import type { ComposerAttachment } from '@/store/composer'
 import type { SessionOwnerScope } from '@/store/session-request-router'
@@ -7,18 +7,18 @@ import { submissionJournal } from '@/store/submission-journal'
 import type { SubmissionDestination } from './submission-destination'
 import type { SubmitTextOptions } from './utils'
 
-const STORAGE_KEY = 'hermes.desktop.preparedSubmissions.v1'
+const STORAGE_KEY = 'blackex.desktop.preparedSubmissions.v1'
 // One localStorage key per browser journal entry. Every tab of the origin shares this storage with
 // last-writer-wins per KEY, so while the journal was one blob under STORAGE_KEY, two tabs rewriting
 // it at once could drop an entry the other had just written or restore one it had just retired.
 // Writing or retiring an entry now touches only keys of its own.
-export const ENTRY_PREFIX = 'hermes.desktop.preparedSubmissions.v2:'
+export const ENTRY_PREFIX = 'blackex.desktop.preparedSubmissions.v2:'
 // The blob may still hold an earlier build's uncertain sends. They stay adoptable from it, behind
 // any entry under its own key, and the blob is never rewritten: retiring a key also retires the
 // blob's entry there only when that entry carries the retired id, recorded as that id under a
 // marker key of its own. So no tab can undo another's retirement, and a different send that a
 // still-open tab of the earlier build writes under the same key stays visible.
-const LEGACY_RETIRED_PREFIX = 'hermes.desktop.preparedSubmissions.v1.retired:'
+const LEGACY_RETIRED_PREFIX = 'blackex.desktop.preparedSubmissions.v1.retired:'
 
 export interface PreparedSubmission {
   id: string
@@ -40,9 +40,9 @@ export interface PreparedSubmission {
 // last-writer-wins per KEY, so a single blob let one window's read-modify-write drop the tombstone
 // another window had just written for a different entry (and a reload then re-adopted that
 // admitted input). Each retirement now writes only the record it owns.
-const SPENT_PREFIX = 'hermes.desktop.preparedSubmissions.spent.v2:'
+const SPENT_PREFIX = 'blackex.desktop.preparedSubmissions.spent.v2:'
 // The pre-v2 single blob: still honored, drained entry by entry as each tombstone clears.
-const LEGACY_SPENT_KEY = 'hermes.desktop.preparedSubmissions.spent.v1'
+const LEGACY_SPENT_KEY = 'blackex.desktop.preparedSubmissions.spent.v1'
 function readLegacySpent(): Record<string, string> {
   const raw = submissionJournal.read(LEGACY_SPENT_KEY)
   const parsed: unknown = raw ? JSON.parse(raw) : {}
@@ -109,7 +109,7 @@ function writeSpent(key: string, id: string | undefined): void {
 // A journal, not an automatic outbox. Only an explicit retry may reuse an
 // uncertain admission. Read storage each time so a remount cannot lose it.
 async function readJournal(): Promise<Record<string, PreparedSubmission>> {
-  const native = window.hermesDesktop?.preparedSubmissions
+  const native = window.blackexDesktop?.preparedSubmissions
 
   const parsed: unknown = JSON.parse(native
     ? await native.read()
@@ -160,7 +160,7 @@ function clearSpent(key: string): void {
 }
 
 async function retireJournalEntry(key: string, id: string): Promise<void> {
-  const native = window.hermesDesktop?.preparedSubmissions
+  const native = window.blackexDesktop?.preparedSubmissions
 
   if (native) {
     await native.update(key, null)
@@ -319,7 +319,7 @@ export async function preparedSubmissionSlot(intent: string): Promise<string> {
 }
 
 export async function writePreparedSubmission(key: string, entry: PreparedSubmission): Promise<void> {
-  const native = window.hermesDesktop?.preparedSubmissions
+  const native = window.blackexDesktop?.preparedSubmissions
 
   if (native) {
     await native.update(key, JSON.stringify(entry))

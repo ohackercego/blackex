@@ -5,10 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.auth import AuthError
-from hermes_cli import main as hermes_main
-import hermes_cli.main_provider_setup as hermes_cli_main_provider_setup
-from hermes_cli import model_switch
+from blackex_cli.auth import AuthError
+from blackex_cli import main as blackex_main
+import blackex_cli.main_provider_setup as blackex_cli_main_provider_setup
+from blackex_cli import model_switch
 
 
 # ---------------------------------------------------------------------------
@@ -70,10 +70,10 @@ def test_provider_flag_uses_named_custom_default_model(monkeypatch):
             }
         },
     }
-    monkeypatch.setattr("hermes_cli.config.load_config", lambda: config)
-    monkeypatch.setattr("hermes_cli.runtime_provider.load_config", lambda: config)
+    monkeypatch.setattr("blackex_cli.config.load_config", lambda: config)
+    monkeypatch.setattr("blackex_cli.runtime_provider.load_config", lambda: config)
 
-    shell = cli.HermesCLI(provider="gmk-lan", compact=True, max_turns=1)
+    shell = cli.BlackexCLI(provider="gmk-lan", compact=True, max_turns=1)
 
     assert shell.model == "/models/gemma.gguf"
     assert shell.requested_provider == "gmk-lan"
@@ -98,10 +98,10 @@ def test_explicit_model_wins_over_provider_default_model(monkeypatch):
             }
         },
     }
-    monkeypatch.setattr("hermes_cli.config.load_config", lambda: config)
-    monkeypatch.setattr("hermes_cli.runtime_provider.load_config", lambda: config)
+    monkeypatch.setattr("blackex_cli.config.load_config", lambda: config)
+    monkeypatch.setattr("blackex_cli.runtime_provider.load_config", lambda: config)
 
-    shell = cli.HermesCLI(
+    shell = cli.BlackexCLI(
         provider="gmk-lan",
         model="explicit-id",
         compact=True,
@@ -148,7 +148,7 @@ def test_startup_alias_base_url_reaches_runtime_resolution(
         },
     )
 
-    shell = cli.HermesCLI(
+    shell = cli.BlackexCLI(
         model="myalias",
         base_url=explicit_base_url,
         compact=True,
@@ -174,12 +174,12 @@ def test_provider_flag_logs_when_custom_default_model_cannot_resolve(monkeypatch
         raise RuntimeError("catalog unavailable")
 
     monkeypatch.setattr(
-        "hermes_cli.runtime_provider._get_named_custom_provider",
+        "blackex_cli.runtime_provider._get_named_custom_provider",
         _boom,
     )
 
     with caplog.at_level("WARNING"):
-        shell = cli.HermesCLI(provider="gmk-lan", compact=True, max_turns=1)
+        shell = cli.BlackexCLI(provider="gmk-lan", compact=True, max_turns=1)
 
     assert shell.model == "tencent/hy3:free"
     assert any(
@@ -210,12 +210,12 @@ def test_runtime_resolution_failure_is_not_sticky(monkeypatch):
         def __init__(self, *args, **kwargs):
             self.kwargs = kwargs
 
-    monkeypatch.setattr("hermes_cli.runtime_provider.resolve_runtime_provider", _runtime_resolve)
-    monkeypatch.setattr("hermes_cli.runtime_provider.format_runtime_provider_error", lambda exc: str(exc))
-    monkeypatch.setattr("hermes_cli.gateway_agent.GatewayAgent", _DummyAgent)
-    monkeypatch.setattr("hermes_cli.gateway_session_store.session_store", lambda: None)  # no live gateway
+    monkeypatch.setattr("blackex_cli.runtime_provider.resolve_runtime_provider", _runtime_resolve)
+    monkeypatch.setattr("blackex_cli.runtime_provider.format_runtime_provider_error", lambda exc: str(exc))
+    monkeypatch.setattr("blackex_cli.gateway_agent.GatewayAgent", _DummyAgent)
+    monkeypatch.setattr("blackex_cli.gateway_session_store.session_store", lambda: None)  # no live gateway
 
-    shell = cli.HermesCLI(model="gpt-5", compact=True, max_turns=1)
+    shell = cli.BlackexCLI(model="gpt-5", compact=True, max_turns=1)
 
     assert shell._init_agent() is False
     assert shell._init_agent() is True
@@ -224,7 +224,7 @@ def test_runtime_resolution_failure_is_not_sticky(monkeypatch):
 
 
 def test_ensure_runtime_credentials_passes_cli_model_as_target_model(monkeypatch):
-    """`hermes -m mimo-v2.5 --provider opencode-go` must resolve credentials for the model the
+    """`blackex -m mimo-v2.5 --provider opencode-go` must resolve credentials for the model the
     CLI will send: the Zen/Go rungs key off the effective model, and without target_model a
     `*-free` config default decides the api_mode/base_url for an explicit paid model (#112600)."""
     cli = _import_cli()
@@ -240,8 +240,8 @@ def test_ensure_runtime_credentials_passes_cli_model_as_target_model(monkeypatch
             "source": "env",
         }
 
-    monkeypatch.setattr("hermes_cli.runtime_provider.resolve_runtime_provider", _runtime_resolve)
-    shell = cli.HermesCLI(model="mimo-v2.5", provider="opencode-go", compact=True, max_turns=1)
+    monkeypatch.setattr("blackex_cli.runtime_provider.resolve_runtime_provider", _runtime_resolve)
+    shell = cli.BlackexCLI(model="mimo-v2.5", provider="opencode-go", compact=True, max_turns=1)
 
     assert shell._ensure_runtime_credentials() is True
     assert seen["requested"] == "opencode-go"
@@ -254,14 +254,14 @@ def test_fallback_runtime_resolves_the_fallback_entry_model(monkeypatch, tmp_pat
     """The auth-fallback rung must resolve credentials for the ENTRY's model, exactly like the
     primary path does for `-m`: a `*-free` config default must not decide the api_mode/base_url
     a Go-only fallback entry is built with (#112600)."""
-    from hermes_cli.auth import AuthError
-    from hermes_cli.cli_agent_setup_mixin import CLIAgentSetupMixin
+    from blackex_cli.auth import AuthError
+    from blackex_cli.cli_agent_setup_mixin import CLIAgentSetupMixin
 
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
     (home / "config.yaml").write_text(
         "model:\n  default: mimo-v2.5-free\n  provider: opencode\n  base_url: https://opencode.ai/zen/v1\n")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("OPENCODE_GO_API_KEY", "sk-test-go")
     monkeypatch.setattr("cli._cprint", lambda *a, **k: None, raising=False)
 
@@ -275,7 +275,7 @@ def test_fallback_runtime_resolves_the_fallback_entry_model(monkeypatch, tmp_pat
 
 
 def _quota_auth_error():
-    from hermes_cli.auth import CODEX_RATE_LIMITED_CODE, AuthError
+    from blackex_cli.auth import CODEX_RATE_LIMITED_CODE, AuthError
     return AuthError(
         "Codex provider quota exhausted (429); retry after 1839s. Credentials are still valid.",
         provider="openai-codex",
@@ -286,24 +286,24 @@ def _quota_auth_error():
 
 @pytest.mark.parametrize(("exc_factory", "expected", "absent"), [
     (_quota_auth_error, "quota exhausted", "auth failed"),
-    (lambda: __import__("hermes_cli.auth", fromlist=["AuthError"]).AuthError(
+    (lambda: __import__("blackex_cli.auth", fromlist=["AuthError"]).AuthError(
         "no key", provider="openai-codex", code="missing_api_key"), "Primary auth failed", "quota exhausted"),
 ])
 def test_fallback_runtime_labels_quota_outage_and_bad_credentials_distinctly(monkeypatch, tmp_path, exc_factory, expected, absent):
     """A 429 at credential resolution is quota, not bad credentials (#117482); a real
     credential failure keeps the auth-failed wording."""
-    from hermes_cli.cli_agent_setup_mixin import CLIAgentSetupMixin
+    from blackex_cli.cli_agent_setup_mixin import CLIAgentSetupMixin
 
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     printed = []
     monkeypatch.setattr("cli._cprint", printed.append, raising=False)
     monkeypatch.setattr(
-        "hermes_cli.runtime_provider.resolve_runtime_provider",
+        "blackex_cli.runtime_provider.resolve_runtime_provider",
         lambda **kw: {"provider": "custom", "base_url": "http://x/v1", "api_key": "k"},
     )
-    monkeypatch.setattr("hermes_cli.fallback_config.resolve_entry_api_key", lambda entry: "k")
+    monkeypatch.setattr("blackex_cli.fallback_config.resolve_entry_api_key", lambda entry: "k")
 
     shell = CLIAgentSetupMixin.__new__(CLIAgentSetupMixin)
     shell._fallback_model = [{"provider": "custom", "model": "local-model"}]
@@ -317,18 +317,18 @@ def test_fallback_runtime_labels_quota_outage_and_bad_credentials_distinctly(mon
 
 def test_ensure_runtime_credentials_records_quota_vs_bad_key(monkeypatch, tmp_path):
     """Kanban workers need this flag: a quota wall at startup is not a worker failure (#117482)."""
-    from hermes_cli.auth import AuthError
-    from hermes_cli.cli_agent_setup_mixin import CLIAgentSetupMixin
+    from blackex_cli.auth import AuthError
+    from blackex_cli.cli_agent_setup_mixin import CLIAgentSetupMixin
 
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr("cli._cprint", lambda *a, **k: None, raising=False)
 
     def _raise_quota(**kw):
         raise _quota_auth_error()
 
-    monkeypatch.setattr("hermes_cli.runtime_provider.resolve_runtime_provider", _raise_quota)
+    monkeypatch.setattr("blackex_cli.runtime_provider.resolve_runtime_provider", _raise_quota)
 
     quota_shell = CLIAgentSetupMixin.__new__(CLIAgentSetupMixin)
     quota_shell.model = "gpt-x"
@@ -343,7 +343,7 @@ def test_ensure_runtime_credentials_records_quota_vs_bad_key(monkeypatch, tmp_pa
     def _raise_missing(**kw):
         raise AuthError("no key", provider="openai-codex", code="missing_api_key")
 
-    monkeypatch.setattr("hermes_cli.runtime_provider.resolve_runtime_provider", _raise_missing)
+    monkeypatch.setattr("blackex_cli.runtime_provider.resolve_runtime_provider", _raise_missing)
     bad_shell = CLIAgentSetupMixin.__new__(CLIAgentSetupMixin)
     bad_shell.model = "gpt-x"
     bad_shell.requested_provider = "openai-codex"
@@ -368,11 +368,11 @@ def test_ensure_runtime_credentials_records_quota_vs_bad_key(monkeypatch, tmp_pa
 
 
 def test_model_flow_nous_does_not_restore_stale_custom_api_key(tmp_path, monkeypatch):
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
 
-    config_home = tmp_path / "hermes"
+    config_home = tmp_path / "blackex"
     config_home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(config_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(config_home))
 
     config_path = config_home / "config.yaml"
     config_path.write_text(
@@ -394,39 +394,39 @@ def test_model_flow_nous_does_not_restore_stale_custom_api_key(tmp_path, monkeyp
     selected_model = "deepseek/deepseek-v4-flash"
 
     monkeypatch.setattr(
-        "hermes_cli.auth.get_provider_auth_state",
+        "blackex_cli.auth.get_provider_auth_state",
         lambda provider: {
             "access_token": "nous-token",
             "portal_base_url": "https://portal.example.com",
         },
     )
     monkeypatch.setattr(
-        "hermes_cli.auth.resolve_nous_runtime_credentials",
+        "blackex_cli.auth.resolve_nous_runtime_credentials",
         lambda *args, **kwargs: {
             "base_url": "https://inference-api.nousresearch.com/v1",
             "api_key": "nous-key",
         },
     )
     monkeypatch.setattr(
-        "hermes_cli.models.get_curated_nous_model_ids",
+        "blackex_cli.models.get_curated_nous_model_ids",
         lambda: [selected_model],
     )
-    monkeypatch.setattr("hermes_cli.models_pricing.get_pricing_for_provider", lambda provider: {})
-    monkeypatch.setattr("hermes_cli.models.check_nous_free_tier", lambda **kwargs: False)
+    monkeypatch.setattr("blackex_cli.models_pricing.get_pricing_for_provider", lambda provider: {})
+    monkeypatch.setattr("blackex_cli.models.check_nous_free_tier", lambda **kwargs: False)
     monkeypatch.setattr(
-        "hermes_cli.models.union_with_portal_paid_recommendations",
+        "blackex_cli.models.union_with_portal_paid_recommendations",
         lambda model_ids, pricing, portal_url: (model_ids, pricing),
     )
     monkeypatch.setattr(
-        "hermes_cli.auth._prompt_model_selection",
+        "blackex_cli.auth._prompt_model_selection",
         lambda *args, **kwargs: selected_model,
     )
     monkeypatch.setattr(
-        "hermes_cli.nous_subscription.prompt_enable_tool_gateway",
+        "blackex_cli.nous_subscription.prompt_enable_tool_gateway",
         lambda config: None,
     )
 
-    hermes_main._model_flow_nous(stale_config, current_model="glm-5.2")
+    blackex_main._model_flow_nous(stale_config, current_model="glm-5.2")
 
     config = yaml.safe_load(config_path.read_text()) or {}
     model = config.get("model")
@@ -462,15 +462,15 @@ def test_codex_provider_uses_config_model(monkeypatch):
             "source": "env/config",
         }
 
-    monkeypatch.setattr("hermes_cli.runtime_provider.resolve_runtime_provider", _runtime_resolve)
-    monkeypatch.setattr("hermes_cli.runtime_provider.format_runtime_provider_error", lambda exc: str(exc))
+    monkeypatch.setattr("blackex_cli.runtime_provider.resolve_runtime_provider", _runtime_resolve)
+    monkeypatch.setattr("blackex_cli.runtime_provider.format_runtime_provider_error", lambda exc: str(exc))
     # Prevent live API call from overriding the config model
     monkeypatch.setattr(
-        "hermes_cli.codex_models.get_codex_model_ids",
+        "blackex_cli.codex_models.get_codex_model_ids",
         lambda access_token=None: ["gpt-5.2-codex"],
     )
 
-    shell = cli.HermesCLI(compact=True, max_turns=1)
+    shell = cli.BlackexCLI(compact=True, max_turns=1)
 
     assert shell._ensure_runtime_credentials() is True
     assert shell.provider == "openai-codex"
@@ -503,8 +503,8 @@ def test_startup_fallback_re_resolves_reasoning_for_the_fallback_model(monkeypat
         return {"provider": "zai", "api_mode": "chat_completions",
                 "base_url": "https://api.z.ai/api/coding/paas/v4", "api_key": "sk-zai", "source": "env"}
 
-    monkeypatch.setattr("hermes_cli.runtime_provider.resolve_runtime_provider", _runtime_resolve)
-    shell = cli.HermesCLI(compact=True, max_turns=1, reasoning=reasoning_flag)
+    monkeypatch.setattr("blackex_cli.runtime_provider.resolve_runtime_provider", _runtime_resolve)
+    shell = cli.BlackexCLI(compact=True, max_turns=1, reasoning=reasoning_flag)
     assert shell.reasoning_config["effort"] == ("medium" if reasoning_flag is None else reasoning_flag)
 
     assert shell._ensure_runtime_credentials() is True
@@ -513,7 +513,7 @@ def test_startup_fallback_re_resolves_reasoning_for_the_fallback_model(monkeypat
 
 
 def test_custom_entry_model_swap_re_resolves_reasoning(monkeypatch):
-    """`hermes chat --model <custom-provider-name>`: the runtime's explicit `model` replaces the
+    """`blackex chat --model <custom-provider-name>`: the runtime's explicit `model` replaces the
     slug, so the CLI-level reasoning_config must follow to that model's per-model override."""
     cli = _import_cli()
     monkeypatch.setattr(cli, "_cprint", lambda *a, **k: None)
@@ -521,10 +521,10 @@ def test_custom_entry_model_swap_re_resolves_reasoning(monkeypatch):
         **cli.CLI_CONFIG.get("agent", {}), "reasoning_effort": "medium",
         "reasoning_overrides": {"real-model": "high"}})
     monkeypatch.setattr(
-        "hermes_cli.runtime_provider.resolve_runtime_provider",
+        "blackex_cli.runtime_provider.resolve_runtime_provider",
         lambda **kw: {"provider": "custom", "name": "my-lan", "model": "real-model", "api_mode": "chat_completions",
                       "base_url": "http://10.0.0.7:11434/v1", "api_key": "sk-lan", "source": "custom"})
-    shell = cli.HermesCLI(model="my-lan", compact=True, max_turns=1)
+    shell = cli.BlackexCLI(model="my-lan", compact=True, max_turns=1)
     assert shell.reasoning_config["effort"] == "medium"
 
     assert shell._ensure_runtime_credentials() is True
@@ -541,14 +541,14 @@ def test_custom_entry_model_swap_re_resolves_reasoning(monkeypatch):
 
 
 def test_model_flow_custom_saves_verified_v1_base_url(monkeypatch):
-    monkeypatch.setattr("hermes_cli.config.get_env_value", lambda key: "")
+    monkeypatch.setattr("blackex_cli.config.get_env_value", lambda key: "")
     saved_env = {}
-    monkeypatch.setattr("hermes_cli.config.save_env_value", lambda key, value: saved_env.__setitem__(key, value))
-    monkeypatch.setattr("hermes_cli.auth._save_model_choice", lambda model: saved_env.__setitem__("MODEL", model))
-    monkeypatch.setattr("hermes_cli.auth.deactivate_provider", lambda: None)
-    monkeypatch.setattr("hermes_cli.main_provider_setup._save_custom_provider", lambda *args, **kwargs: None)
+    monkeypatch.setattr("blackex_cli.config.save_env_value", lambda key, value: saved_env.__setitem__(key, value))
+    monkeypatch.setattr("blackex_cli.auth._save_model_choice", lambda model: saved_env.__setitem__("MODEL", model))
+    monkeypatch.setattr("blackex_cli.auth.deactivate_provider", lambda: None)
+    monkeypatch.setattr("blackex_cli.main_provider_setup._save_custom_provider", lambda *args, **kwargs: None)
     monkeypatch.setattr(
-        "hermes_cli.models.probe_api_models",
+        "blackex_cli.models.probe_api_models",
         lambda api_key, base_url: {
             "models": ["llm"],
             "probed_url": "http://localhost:8000/v1/models",
@@ -558,20 +558,20 @@ def test_model_flow_custom_saves_verified_v1_base_url(monkeypatch):
         },
     )
     monkeypatch.setattr(
-        "hermes_cli.config.load_config",
+        "blackex_cli.config.load_config",
         lambda: {"model": {"default": "", "provider": "custom", "base_url": ""}},
     )
-    monkeypatch.setattr("hermes_cli.config.save_config", lambda cfg: None)
+    monkeypatch.setattr("blackex_cli.config.save_config", lambda cfg: None)
 
     # After the probe detects a single model ("llm"), the flow asks
     # "Use this model? [Y/n]:" — confirm with Enter, then context length,
     # then display name. The api_mode prompt also runs before model selection.
     answers = iter(["http://localhost:8000", "local-key", "", "", "", "", ""])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
-    monkeypatch.setattr("hermes_cli.secret_prompt.masked_secret_prompt", lambda _prompt="": next(answers))
+    monkeypatch.setattr("blackex_cli.secret_prompt.masked_secret_prompt", lambda _prompt="": next(answers))
 
     caller_cfg = {}
-    hermes_main._model_flow_custom(caller_cfg)
+    blackex_main._model_flow_custom(caller_cfg)
 
     assert caller_cfg["model"]["base_url"] == "http://localhost:8000/v1"
     # OPENAI_BASE_URL is no longer saved to .env — config.yaml is authoritative
@@ -583,11 +583,11 @@ def test_model_flow_custom_persists_selected_api_mode(monkeypatch):
     saved_cfg = {"model": {"default": "", "provider": "custom", "base_url": ""}}
     captured_provider = {}
 
-    monkeypatch.setattr("hermes_cli.config.get_env_value", lambda key: "")
-    monkeypatch.setattr("hermes_cli.auth._save_model_choice", lambda model: None)
-    monkeypatch.setattr("hermes_cli.auth.deactivate_provider", lambda: None)
+    monkeypatch.setattr("blackex_cli.config.get_env_value", lambda key: "")
+    monkeypatch.setattr("blackex_cli.auth._save_model_choice", lambda model: None)
+    monkeypatch.setattr("blackex_cli.auth.deactivate_provider", lambda: None)
     monkeypatch.setattr(
-        "hermes_cli.models.probe_api_models",
+        "blackex_cli.models.probe_api_models",
         lambda api_key, base_url: {
             "models": [],
             "probed_url": f"{base_url.rstrip('/')}/models",
@@ -597,14 +597,14 @@ def test_model_flow_custom_persists_selected_api_mode(monkeypatch):
         },
     )
     saved_env = {}
-    monkeypatch.setattr("hermes_cli.config.load_config", lambda: saved_cfg)
-    monkeypatch.setattr("hermes_cli.config.save_config", lambda cfg: saved_cfg.update(cfg))
+    monkeypatch.setattr("blackex_cli.config.load_config", lambda: saved_cfg)
+    monkeypatch.setattr("blackex_cli.config.save_config", lambda cfg: saved_cfg.update(cfg))
     monkeypatch.setattr(
-        "hermes_cli.config.save_env_value",
+        "blackex_cli.config.save_env_value",
         lambda key, value: saved_env.__setitem__(key, value),
     )
     monkeypatch.setattr(
-        "hermes_cli.main_provider_setup._save_custom_provider",
+        "blackex_cli.main_provider_setup._save_custom_provider",
         lambda base_url, api_key="", model="", context_length=None, name=None, api_mode=None, key_env="": captured_provider.update(
             {
                 "base_url": base_url,
@@ -628,9 +628,9 @@ def test_model_flow_custom_persists_selected_api_mode(monkeypatch):
         ]
     )
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
-    monkeypatch.setattr("hermes_cli.secret_prompt.masked_secret_prompt", lambda _prompt="": "test-key")
+    monkeypatch.setattr("blackex_cli.secret_prompt.masked_secret_prompt", lambda _prompt="": "test-key")
 
-    hermes_main._model_flow_custom({"model": {"provider": "custom"}})
+    blackex_main._model_flow_custom({"model": {"provider": "custom"}})
 
     assert saved_cfg["model"]["provider"] == "custom"
     assert saved_cfg["model"]["base_url"] == "https://codex.example.com/v1"
@@ -644,18 +644,18 @@ def test_model_flow_custom_persists_selected_api_mode(monkeypatch):
 
 
 def test_cmd_model_forwards_nous_login_tls_options(monkeypatch):
-    monkeypatch.setattr(hermes_main, "_require_tty", lambda *a: None)
+    monkeypatch.setattr(blackex_main, "_require_tty", lambda *a: None)
     monkeypatch.setattr(
-        "hermes_cli.config.load_config",
+        "blackex_cli.config.load_config",
         lambda: {"model": {"default": "gpt-5", "provider": "nous"}},
     )
-    monkeypatch.setattr("hermes_cli.config.save_config", lambda cfg: None)
-    monkeypatch.setattr("hermes_cli.config.get_env_value", lambda key: "")
-    monkeypatch.setattr("hermes_cli.config.save_env_value", lambda key, value: None)
-    monkeypatch.setattr("hermes_cli.auth.resolve_provider", lambda requested, **kwargs: "nous")
-    monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda provider_id: None)
-    monkeypatch.setattr(hermes_main, "_prompt_provider_choice", lambda choices, **kwargs: 0)
-    monkeypatch.setattr(hermes_cli_main_provider_setup, "_prompt_provider_choice", lambda choices, **kwargs: 0)
+    monkeypatch.setattr("blackex_cli.config.save_config", lambda cfg: None)
+    monkeypatch.setattr("blackex_cli.config.get_env_value", lambda key: "")
+    monkeypatch.setattr("blackex_cli.config.save_env_value", lambda key, value: None)
+    monkeypatch.setattr("blackex_cli.auth.resolve_provider", lambda requested, **kwargs: "nous")
+    monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda provider_id: None)
+    monkeypatch.setattr(blackex_main, "_prompt_provider_choice", lambda choices, **kwargs: 0)
+    monkeypatch.setattr(blackex_cli_main_provider_setup, "_prompt_provider_choice", lambda choices, **kwargs: 0)
 
     captured = {}
 
@@ -669,13 +669,13 @@ def test_cmd_model_forwards_nous_login_tls_options(monkeypatch):
         captured["ca_bundle"] = login_args.ca_bundle
         captured["insecure"] = login_args.insecure
 
-    monkeypatch.setattr("hermes_cli.auth._login_nous", _fake_login)
+    monkeypatch.setattr("blackex_cli.auth._login_nous", _fake_login)
 
-    hermes_main.cmd_model(
+    blackex_main.cmd_model(
         SimpleNamespace(
             portal_url="https://portal.nousresearch.com",
             inference_url="https://inference.nousresearch.com/v1",
-            client_id="hermes-local",
+            client_id="blackex-local",
             scope="openid profile",
             no_browser=True,
             timeout=7.5,
@@ -687,7 +687,7 @@ def test_cmd_model_forwards_nous_login_tls_options(monkeypatch):
     assert captured == {
         "portal_url": "https://portal.nousresearch.com",
         "inference_url": "https://inference.nousresearch.com/v1",
-        "client_id": "hermes-local",
+        "client_id": "blackex-local",
         "scope": "openid profile",
         "no_browser": True,
         "timeout": 7.5,
@@ -708,19 +708,19 @@ def test_cmd_model_forwards_nous_login_tls_options(monkeypatch):
 
 def test_save_custom_provider_uses_provided_name(monkeypatch, tmp_path):
     """When a display name is passed, it should appear in the saved entry."""
-    import hermes_yaml as yaml
-    from hermes_cli.main_provider_setup import _save_custom_provider
+    import blackex_yaml as yaml
+    from blackex_cli.main_provider_setup import _save_custom_provider
 
     cfg_path = tmp_path / "config.yaml"
     cfg_path.write_text(yaml.safe_dump({}))
 
     monkeypatch.setattr(
-        "hermes_cli.config.load_config", lambda: yaml.safe_load(cfg_path.read_text()) or {},
+        "blackex_cli.config.load_config", lambda: yaml.safe_load(cfg_path.read_text()) or {},
     )
     saved = {}
     def _save(cfg):
         saved.update(cfg)
-    monkeypatch.setattr("hermes_cli.config.save_config", _save)
+    monkeypatch.setattr("blackex_cli.config.save_config", _save)
 
     _save_custom_provider("http://localhost:11434/v1", name="Ollama")
     entries = saved.get("custom_providers", [])
@@ -730,26 +730,26 @@ def test_save_custom_provider_uses_provided_name(monkeypatch, tmp_path):
 
 def test_save_custom_provider_references_the_key_instead_of_inlining_it(monkeypatch, tmp_path):
     """With key_env set the entry must not carry the secret (#69449)."""
-    import hermes_yaml as yaml
-    from hermes_cli.main_provider_setup import _save_custom_provider
+    import blackex_yaml as yaml
+    from blackex_cli.main_provider_setup import _save_custom_provider
 
     cfg_path = tmp_path / "config.yaml"
     cfg_path.write_text(yaml.safe_dump({}))
     monkeypatch.setattr(
-        "hermes_cli.config.load_config", lambda: yaml.safe_load(cfg_path.read_text()) or {},
+        "blackex_cli.config.load_config", lambda: yaml.safe_load(cfg_path.read_text()) or {},
     )
     saved = {}
-    monkeypatch.setattr("hermes_cli.config.save_config", lambda cfg: saved.update(cfg))
+    monkeypatch.setattr("blackex_cli.config.save_config", lambda cfg: saved.update(cfg))
 
     _save_custom_provider(
         "http://localhost:11434/v1",
         api_key="sk-secret",
         name="Ollama",
-        key_env="HERMES_CUSTOM_LOCALHOST_11434_API_KEY",
+        key_env="BLACKEX_CUSTOM_LOCALHOST_11434_API_KEY",
     )
 
     entry = saved["custom_providers"][0]
-    assert entry["key_env"] == "HERMES_CUSTOM_LOCALHOST_11434_API_KEY"
+    assert entry["key_env"] == "BLACKEX_CUSTOM_LOCALHOST_11434_API_KEY"
     assert "api_key" not in entry
     assert "sk-secret" not in yaml.safe_dump(saved)
 
@@ -765,7 +765,7 @@ def test_custom_endpoint_key_env_is_a_valid_posix_name_for_ip_endpoints():
     fixed prefix makes the result valid by construction.
     """
 
-    from hermes_cli.config import _ENV_VAR_NAME_RE, custom_endpoint_key_env
+    from blackex_cli.config import _ENV_VAR_NAME_RE, custom_endpoint_key_env
 
     for identity in ("127.0.0.1_8080", "0.0.0.0", "10.0.0.7:11434", "", "-–-"):
         assert _ENV_VAR_NAME_RE.match(custom_endpoint_key_env(identity)), identity

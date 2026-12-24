@@ -93,7 +93,7 @@ vi.mock('./use-profile-prewarm', () => ({
   useProfilePrewarm: () => ({ cancelPrewarm: vi.fn(), notePointerMove: vi.fn(), startPrewarm: vi.fn() })
 }))
 
-vi.mock('@/hermes', () => ({
+vi.mock('@/blackex', () => ({
   getProfileSoul: vi.fn().mockResolvedValue({ content: '' }),
   updateProfileSoul: vi.fn()
 }))
@@ -175,7 +175,7 @@ describe('ProfileRail sandboxed profiles', () => {
       setProfileBackend: vi.fn()
     }
 
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = bridge
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = bridge
 
     try {
       renderRail()
@@ -187,7 +187,7 @@ describe('ProfileRail sandboxed profiles', () => {
       expect(bridge.clearProfileBackend.mock.calls[0]).toEqual([{ plugin: PLUGIN, profile: 'work' }])
       expect(bridge.confirmClearProfileBackend).not.toHaveBeenCalled()
     } finally {
-      delete (window as unknown as { hermesDesktop?: unknown }).hermesDesktop
+      delete (window as unknown as { blackexDesktop?: unknown }).blackexDesktop
     }
   })
 

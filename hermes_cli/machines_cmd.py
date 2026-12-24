@@ -1,6 +1,6 @@
-"""``hermes machines`` CLI: manage saved machines in the shared gateway-connections registry.
+"""``blackex machines`` CLI: manage saved machines in the shared gateway-connections registry.
 
-Writes ``<root>/gateway-connections.json`` via :mod:`hermes_cli.gateway_connections`, so machines
+Writes ``<root>/gateway-connections.json`` via :mod:`blackex_cli.gateway_connections`, so machines
 added here appear in Desktop and Webapp (Settings -> Machines) and SSH machines with agent access
 enabled are available to the agent via ``device="<id>"``.
 """
@@ -12,13 +12,13 @@ import sys
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
-from hermes_cli import gateway_connections as store
-from hermes_cli.gateway_connections_normalize import (
+from blackex_cli import gateway_connections as store
+from blackex_cli.gateway_connections_normalize import (
     ConnectionStoreError,
     _split_ssh_host,
     label_key,
 )
-from hermes_cli.gateway_connections_ssh_transport import (
+from blackex_cli.gateway_connections_ssh_transport import (
     SshEndpoint,
     SshReachError,
     _SshTimeout,
@@ -34,7 +34,7 @@ from tools.user_device.machines import machine_target
 
 _PROBE_SCRIPT = (
     "uname -s; uname -m; hostname; "
-    "command -v hermes 2>/dev/null || true"
+    "command -v blackex 2>/dev/null || true"
 )
 
 
@@ -115,13 +115,13 @@ def _format_target(entry: dict[str, Any]) -> str:
 
 def _probe_summary(res: dict[str, Any]) -> str:
     if res["ok"]:
-        hermes_note = f"hermes: {res['hermes_path']}" if res["hermes_installed"] else "hermes: not on PATH"
-        return f"{res['os']} {res['arch']} ({res['hostname']}) · {hermes_note}"
+        blackex_note = f"blackex: {res['blackex_path']}" if res["blackex_installed"] else "blackex: not on PATH"
+        return f"{res['os']} {res['arch']} ({res['hostname']}) · {blackex_note}"
     return f"[{res['error_kind']}] {res['error']}"
 
 
 def probe_ssh_machine(entry: dict[str, Any], *, timeout_s: float = 15.0) -> dict[str, Any]:
-    """Non-interactive SSH reachability probe returning OS, arch, hostname, and remote Hermes path."""
+    """Non-interactive SSH reachability probe returning OS, arch, hostname, and remote Blackex path."""
     endpoint = SshEndpoint(
         host=str(entry.get("host") or ""),
         user=str(entry.get("user") or ""),
@@ -148,15 +148,15 @@ def probe_ssh_machine(entry: dict[str, Any], *, timeout_s: float = 15.0) -> dict
     remote_os = lines[0] if len(lines) > 0 else ""
     arch = lines[1] if len(lines) > 1 else ""
     hostname = lines[2] if len(lines) > 2 else ""
-    hermes_path = lines[3] if len(lines) > 3 and lines[3] else None
+    blackex_path = lines[3] if len(lines) > 3 and lines[3] else None
     return {
         **base,
         "ok": True,
         "os": remote_os,
         "arch": arch,
         "hostname": hostname,
-        "hermes_installed": bool(hermes_path),
-        "hermes_path": hermes_path,
+        "blackex_installed": bool(blackex_path),
+        "blackex_path": blackex_path,
     }
 
 
@@ -210,8 +210,8 @@ def _cmd_add(args) -> int:
     }
     if key_path:
         payload["keyPath"] = key_path
-    if args.hermes_path:
-        payload["remoteHermesPath"] = args.hermes_path
+    if args.blackex_path:
+        payload["remoteBlackexPath"] = args.blackex_path
     if args.remote_profile:
         payload["remoteProfile"] = args.remote_profile
     entry, _reg = store.save_connection(payload)
@@ -259,7 +259,7 @@ def _cmd_test(args) -> int:
         entries = [_resolve_entry(args.name)]
         if entries[0]["kind"] != "ssh":
             raise ConnectionStoreError(f'Machine "{entries[0]["label"]}" is {entries[0]["kind"]}; '
-                                       "`hermes machines test` probes SSH machines.")
+                                       "`blackex machines test` probes SSH machines.")
     else:
         entries = [c for c in store.read_registry()["connections"] if c.get("kind") == "ssh"]
         if not entries:
@@ -275,8 +275,8 @@ def _cmd_test(args) -> int:
 
 
 def register_cli(parser) -> None:
-    """Attach ``hermes machines`` subcommands to *parser*."""
-    from hermes_cli.subcommands._shared import add_json_flag
+    """Attach ``blackex machines`` subcommands to *parser*."""
+    from blackex_cli.subcommands._shared import add_json_flag
 
     subs = parser.add_subparsers(dest="machines_action")
 
@@ -288,8 +288,8 @@ def register_cli(parser) -> None:
     p_add.add_argument("target", help="SSH destination (ssh://[user@]host[:port] or [user@]host[:port])")
     p_add.add_argument("--key", default="", help="Path to an SSH private key")
     p_add.add_argument("--port", type=int, default=None, help="SSH port (overrides port in target)")
-    p_add.add_argument("--hermes-path", default="", help="Path to hermes on the remote machine")
-    p_add.add_argument("--remote-profile", dest="remote_profile", default="", help="Remote Hermes profile name")
+    p_add.add_argument("--blackex-path", default="", help="Path to blackex on the remote machine")
+    p_add.add_argument("--remote-profile", dest="remote_profile", default="", help="Remote Blackex profile name")
     p_add.add_argument("--no-agent", action="store_true", help="Save without enabling agent tool access")
     p_add.add_argument("--no-test", action="store_true", help="Skip the SSH reachability probe after saving")
     add_json_flag(p_add, "Output JSON")
@@ -325,7 +325,7 @@ _ACTION_HANDLERS = {
 
 
 def machines_command(args) -> None:
-    """Dispatch ``hermes machines <action>``."""
+    """Dispatch ``blackex machines <action>``."""
     action = getattr(args, "machines_action", None) or "list"
     if not hasattr(args, "json"):
         args.json = False

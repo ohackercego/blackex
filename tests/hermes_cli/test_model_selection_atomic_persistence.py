@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-import hermes_yaml as yaml
-from hermes_cli.model_switch import ModelSwitchResult, persist_model_selection
+import blackex_yaml as yaml
+from blackex_cli.model_switch import ModelSwitchResult, persist_model_selection
 
 
 _SEED = (
@@ -52,7 +52,7 @@ def profile_config(tmp_path, monkeypatch):
     default_home.mkdir()
     default_config = default_home / "config.yaml"
     default_config.write_text("model: default-profile-model\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(default_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(default_home))
     monkeypatch.setenv("OLD_MODEL_KEY", "synthetic-expanded-old-key")
     monkeypatch.setenv("VISION_KEY", "synthetic-expanded-vision-key")
     profile_home = tmp_path / "selected-profile"
@@ -72,7 +72,7 @@ def profile_config(tmp_path, monkeypatch):
     ("true", None, 0o600), ("home-manager", "", 0o660),
 ])
 def test_global_model_save_config_mode(profile_config, monkeypatch, launch, target, expected):
-    monkeypatch.setenv("HERMES_MANAGED", launch)
+    monkeypatch.setenv("BLACKEX_MANAGED", launch)
     if target is not None:
         (profile_config.parent / ".managed").write_text(target)
     profile_config.chmod(0o660)
@@ -126,7 +126,7 @@ def test_failed_route_publication_leaves_original_bytes(profile_config, monkeypa
 
 def test_setting_saved_while_route_is_decided_survives(profile_config, monkeypatch):
     """Another process saving a setting during the (I/O-capable) route decision is not erased."""
-    from hermes_cli import model_switch, route_identity
+    from blackex_cli import model_switch, route_identity
 
     decide = route_identity.should_clear_context_pin
     writer = (
@@ -158,7 +158,7 @@ def test_setting_saved_while_route_is_decided_survives(profile_config, monkeypat
 
 def test_anchored_model_route_reused_later_saves_the_new_route(tmp_path, monkeypatch):
     """``model: &route`` aliased later (``vision: *route``) must not resurrect the old route."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     path = tmp_path / "config.yaml"
     path.write_text(
         "model: &route\n"

@@ -1,7 +1,7 @@
-"""``hermes gateway migrate --backends --apply / --restore / --status``: move this home from the old
-``hermes dashboard`` / ``hermes serve`` backend to the gateway's Webapp on the same address.
+"""``blackex gateway migrate --backends --apply / --restore / --status``: move this home from the old
+``blackex dashboard`` / ``blackex serve`` backend to the gateway's Webapp on the same address.
 
-Shape copied from ``hermes gateway migrate --multiplex`` (``gateway_migrate.py``): plan + preflight that
+Shape copied from ``blackex gateway migrate --multiplex`` (``gateway_migrate.py``): plan + preflight that
 change nothing, a manifest written before the first change, apply, verify, and a compensator that puts
 everything back. The manifest (``backend_migration.json`` in the home) is the single record of the
 host's prior state and of where a run got to (``step``); ``--status`` reads it, ``--restore`` undoes a
@@ -30,18 +30,18 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from hermes_cli.config import atomic_config_replace
-from hermes_cli.gateway_migrate import set_multiplex_flag
-from hermes_cli.gateway_migrate_backends_browser import REGISTRATION, register_sign_in, verify_sign_in
-from hermes_cli.gateway_migrate_backends_plan import (
+from blackex_cli.config import atomic_config_replace
+from blackex_cli.gateway_migrate import set_multiplex_flag
+from blackex_cli.gateway_migrate_backends_browser import REGISTRATION, register_sign_in, verify_sign_in
+from blackex_cli.gateway_migrate_backends_plan import (
     _LEGACY_ENV_DROPIN, _SECRET_KEY, APPLY_STEPS, EXIT_BLOCKED, EXIT_OK, EXIT_UNSUPPORTED, EXIT_USAGE, BackendPlan,
     _forceable, backend_mode, build_plan, format_address, format_plan, is_system_launchd, launchd_manual_rollback_step,
     manual_steps, idle_gateway, provider_names, running_on,
 )
-from hermes_cli.gateway_migrate_backends_detach import (
+from blackex_cli.gateway_migrate_backends_detach import (
     clear_refusal, detach, read_refusal, record_refusal, refusal_status,
 )
-from hermes_cli.gateway_migrate_backends_timeouts import (
+from blackex_cli.gateway_migrate_backends_timeouts import (
     RESTART_HANDOFF_SECONDS, ROLLBACK_VERIFY_SECONDS, VERIFY_SECONDS,
 )
 
@@ -168,7 +168,7 @@ class Run:
 
     def finish(self, state: str, message: str) -> None:
         if self.data.get("registration_retry"):
-            warning = "Warning: could not restore the Nous sign-in callback. Run `hermes webapp register` when online."
+            warning = "Warning: could not restore the Nous sign-in callback. Run `blackex webapp register` when online."
             print(f"⚠ {warning}")
             message += f". {warning}"
         self.data.update(state=state, message=message, finished_at=self.host.now())
@@ -370,7 +370,7 @@ def _written(run: Run, write, values, key: str, name: str, *, nothing_yet: bool)
     """sha256 of the exact bytes *write* published, which it writes only over the bytes backed up. The
     record says "writing" (which no digest equals) until then, so a run killed between the rename and the
     next save is never taken for one that did not write the file."""
-    from hermes_cli.gateway_migrate_backends_host import FileChangedSinceBackup
+    from blackex_cli.gateway_migrate_backends_host import FileChangedSinceBackup
     m, before = run.data, _backup_digest(run.data, key)
     m["files_after_apply"][name] = "writing"
     run.save()
@@ -388,7 +388,7 @@ def _apply_steps(run: Run, plan: BackendPlan, *, force_interrupt: bool) -> float
     run.step("manifest", "done")
     run.step("webapp_bundle")
     if not plan.is_serve and plan.bundle_missing:
-        print("→ Building the Webapp bundle (hermes webapp --build-only)...")
+        print("→ Building the Webapp bundle (blackex webapp --build-only)...")
         host.build_bundle()
         if (reason := host.bundle_missing()) is not None:
             raise StepFailed(f"the Webapp bundle is still missing after the build: {reason}")
@@ -503,7 +503,7 @@ def _turns_now(host, rec: dict) -> Optional[str]:
     """The preflight's turn decision taken again right before the stop, with its reader and its words (a turn
     can start, or the markers become unreadable, during the prompt or the Webapp build), else None."""
     from types import SimpleNamespace
-    from hermes_cli.gateway_migrate_backends_plan import _turns_blocker, _turns_unknown
+    from blackex_cli.gateway_migrate_backends_plan import _turns_blocker, _turns_unknown
     pid, start = rec["pid"], rec.get("start_time")
     turns = host.running_turns(pid, start)
     now = SimpleNamespace(running_turns=turns, turns_unknown=_turns_unknown(host, pid, start) if turns is None else "",
@@ -569,7 +569,7 @@ def _stop_stray_gateway(run: Run, *, consent: bool) -> None:
 
 
 def _replace_legacy_units(run: Run, plan: BackendPlan) -> list[str]:
-    """Remove each legacy ``hermes.service`` the plan replaces (stop, disable, delete), after recording its
+    """Remove each legacy ``blackex.service`` the plan replaces (stop, disable, delete), after recording its
     state and a private copy of its unit file for a rollback or --restore. Returns its ``Environment=`` /
     ``EnvironmentFile=`` lines (in memory only: values may be credentials) for the gateway service."""
     host, m = run.host, run.data
@@ -636,7 +636,7 @@ def apply(host, plan: BackendPlan, *, detached: bool = False, force_interrupt: b
         else:
             print(f"✗ Nothing changed: {missing} (pid {plan.rec.get('pid')}), so a rollback could not start it "
                   f"again as it ran. Check that this user can read the environment and working directory of pid "
-                  f"{plan.rec.get('pid')} (or start it with an absolute `hermes` command), then re-run.")
+                  f"{plan.rec.get('pid')} (or start it with an absolute `blackex` command), then re-run.")
         if detached:
             record_refusal(host, mode="apply", reason=missing, exit_code=EXIT_BLOCKED)
         return EXIT_BLOCKED
@@ -673,9 +673,9 @@ def apply(host, plan: BackendPlan, *, detached: bool = False, force_interrupt: b
     print(f"\n✓ Migrated: the gateway's Webapp now serves {run.data['new_address']} ({gap}).")
     print({"launchd": _LAUNCHD_NOTE, "windows": _WINDOWS_NOTE}.get(run.data["gateway"].get("kind") or "")
           or _linger_note(linger))
-    from hermes_cli.gateway_migrate_backends_plan import hermes_command
+    from blackex_cli.gateway_migrate_backends_plan import blackex_command
     print("  Sign in again once in each browser/app (new cookies). Undo with: "
-          f"{hermes_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --restore")
+          f"{blackex_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --restore")
     return EXIT_OK
 
 
@@ -726,7 +726,7 @@ def _file_digest(path: Path) -> Optional[str]:
 def _register_after_verify(run: Run, callback: str) -> str:
     home, written = Path(run.host.home), run.data["files_after_apply"]
     if not written.get(REGISTRATION) or _file_digest(home / REGISTRATION) != written[REGISTRATION]:
-        return "The Nous registration changed. Check sign-in and run `hermes webapp register`."
+        return "The Nous registration changed. Check sign-in and run `blackex webapp register`."
     written[REGISTRATION] = "writing"
     run.save()
     warning = register_sign_in(home, callback)
@@ -741,7 +741,7 @@ def _backup_digest(m: dict, key: str) -> Optional[str]:
 
 def _put_back(home: Path, m: dict, key: str, name: str) -> None:
     """Restore only untouched files, taking the same .env write lock as apply."""
-    from hermes_cli.config import _env_write_lock
+    from blackex_cli.config import _env_write_lock
     with _env_write_lock(Path(home) / name) if name == ".env" else contextlib.nullcontext():
         _put_back_checked(home, m, key, name)
 
@@ -772,7 +772,7 @@ def _put_back_checked(home: Path, m: dict, key: str, name: str) -> None:
 
 def _restore_registration(home: Path, m: dict, backup: str) -> None:
     """Undo an in-place update before restoring the saved callback (which would suppress the POST)."""
-    from hermes_cli import webapp_access
+    from blackex_cli import webapp_access
     from utils import read_json_or_empty
     prior = read_json_or_empty(backup)
     owner = webapp_access._registration_client(prior)
@@ -813,15 +813,15 @@ def _replayed_multiplex_write(data: bytes) -> Optional[str]:
     """sha256 of *data* after the gateway's ``gateway.multiplex_profiles: true`` write, else None.
 
     The gateway's own writer (``gateway_migrate.set_multiplex_flag``) on a copy in a fresh temporary
-    directory, published with ``atomic_config_replace`` instead of ``_write_user_config`` (no Hermes-home
-    skeleton or metrics side effects): nothing is created in any Hermes home. A copy that cannot be read,
+    directory, published with ``atomic_config_replace`` instead of ``_write_user_config`` (no Blackex-home
+    skeleton or metrics side effects): nothing is created in any Blackex home. A copy that cannot be read,
     parsed or written proves nothing (None)."""
     try:
-        with tempfile.TemporaryDirectory(prefix="hermes-multiplex-replay-") as scratch:
+        with tempfile.TemporaryDirectory(prefix="blackex-multiplex-replay-") as scratch:
             copy = Path(scratch) / "config.yaml"
             copy.write_bytes(data)
             set_multiplex_flag(copy, True, atomic_config_replace)
-            return hashlib.sha256(copy.read_bytes()).hexdigest()  # config-reader: ok — a private scratch copy, no Hermes home's config
+            return hashlib.sha256(copy.read_bytes()).hexdigest()  # config-reader: ok — a private scratch copy, no Blackex home's config
     except (OSError, RuntimeError, ValueError, TypeError):  # a refused read or write, an unwritable copy
         logger.debug("could not replay the gateway's multiplex write", exc_info=True)
         return None
@@ -902,9 +902,9 @@ def _relative_path(word: str) -> bool:
 def _launch_needs_cwd(argv: list) -> Optional[str]:
     """What in *argv* depends on the working directory it was started in, else None: a relative launcher
     path, or after a Python interpreter ``-m`` (module mode imports from it) or a relative script. A word
-    after a non-Python launcher (``hermes -m MODEL``) is that program's own option; after ``-c`` the words
+    after a non-Python launcher (``blackex -m MODEL``) is that program's own option; after ``-c`` the words
     are the inline code's arguments (code that itself uses the working directory is not detected)."""
-    from hermes_cli.gateway_migrate_backends_plan import _PYTHON_EXE, _SHORT_C_CLUSTER
+    from blackex_cli.gateway_migrate_backends_plan import _PYTHON_EXE, _SHORT_C_CLUSTER
     if _relative_path(str(argv[0])):
         return "was started by a relative path"
     if not _PYTHON_EXE.match(Path(str(argv[0])).name):
@@ -985,12 +985,12 @@ def _symlinked(home: Path, m: dict) -> Optional[str]:
 def _respawn_dies_here(host) -> Optional[str]:
     """Why a hand-started backend may not be started again by this run, else None: a ``--detach`` run's
     transient unit stops every process it started when the run ends."""
-    from hermes_cli.gateway_migrate_backends_host import DETACHED_UNIT_PREFIX
-    from hermes_cli.gateway_migrate_backends_plan import hermes_command
+    from blackex_cli.gateway_migrate_backends_host import DETACHED_UNIT_PREFIX
+    from blackex_cli.gateway_migrate_backends_plan import blackex_command
     if not (unit := host.own_unit() or "").startswith(DETACHED_UNIT_PREFIX):
         return None
     return (f"this background run is in {unit}, which stops what it starts when the run ends; start it again "
-            f"from a terminal, without --detach: {hermes_command(host.home, powershell=os.name == 'nt')} "
+            f"from a terminal, without --detach: {blackex_command(host.home, powershell=os.name == 'nt')} "
             f"gateway migrate --backends --restore")
 
 
@@ -1044,7 +1044,7 @@ def _undo(run: Run, errors: list[str]) -> None:
             attempt("disabled the gateway service again", lambda: host.gateway_verb("disable"))
         if m.get("linger") is False and host.linger() is True:
             attempt("turned lingering off again", lambda: host.set_linger(False))
-        if safe[0]:  # a replaced hermes.service comes back only once the gateway service is proven stopped
+        if safe[0]:  # a replaced blackex.service comes back only once the gateway service is proven stopped
             _put_back_legacy(host, m, attempt)
     if _entered(m, "start_gateway") and gw_before["active"] and safe[0]:
         # It runs the restored config again: not on the old backend's address.
@@ -1255,7 +1255,7 @@ def _old_never_stopped(m: dict) -> bool:
     return m.get("kind") == "apply" and not _entered(m, "stop_old_backend")
 
 
-def _manual_close_step(m: dict, hermes: str, raw_home: Optional[str]) -> str:
+def _manual_close_step(m: dict, blackex: str, raw_home: Optional[str]) -> str:
     """Final manual-recovery step telling the operator how to verify recovery and close the manifest."""
     record = str(manifest_path(Path(raw_home))) if raw_home else MANIFEST_NAME
     addr = m.get("old_address") or "its address"
@@ -1269,23 +1269,23 @@ def _manual_close_step(m: dict, hermes: str, raw_home: Optional[str]) -> str:
         # The steps above start the old backend again, and `--restore` would first finish this rollback,
         # which never starts the old backend beside a listener it cannot identify: it would refuse.
         return f"# {when}, move {record} aside to close the failed migration record"
-    return (f"# {when}, run `{hermes} gateway migrate --backends --restore` to verify recovery and close the "
+    return (f"# {when}, run `{blackex} gateway migrate --backends --restore` to verify recovery and close the "
             f"failed migration record (or move {record} aside)")
 
 
 def _manual_rollback_steps(m: dict, *, home: Optional[Path] = None) -> list[str]:
     """The numbered-by-the-caller steps that finish a rollback by hand, from the recorded state. Every
-    ``hermes`` command names this run's profile (``hermes -p NAME``), so it acts on this home."""
-    from hermes_cli.gateway_migrate_backends_plan import hermes_command
+    ``blackex`` command names this run's profile (``blackex -p NAME``), so it acts on this home."""
+    from blackex_cli.gateway_migrate_backends_plan import blackex_command
     rec = m["old_backend"]
     raw_home = m.get("home") or (str(home) if home is not None else None)
-    home_text = raw_home or "the Hermes home"
-    hermes = hermes_command(raw_home, powershell=os.name == 'nt')
-    steps = [f"{hermes} gateway stop", *(_file_step(m, home_text, key, name) for key, name in _restored_files(m))]
+    home_text = raw_home or "the Blackex home"
+    blackex = blackex_command(raw_home, powershell=os.name == 'nt')
+    steps = [f"{blackex} gateway stop", *(_file_step(m, home_text, key, name) for key, name in _restored_files(m))]
     if not m["gateway"]["installed"]:
-        steps.append(f"{hermes} gateway uninstall")
+        steps.append(f"{blackex} gateway uninstall")
     elif m["gateway"]["active"]:
-        steps.append(f"{hermes} gateway start")
+        steps.append(f"{blackex} gateway start")
     steps += _legacy_manual_steps(m)
     if m.get("old_unit_dropin"):
         steps.append(f"rm -f {m['old_unit_dropin']} && systemctl --user daemon-reload")
@@ -1299,13 +1299,13 @@ def _manual_rollback_steps(m: dict, *, home: Optional[Path] = None) -> list[str]
         elif rec["supervisor"] == "launchd":
             steps.append(launchd_manual_rollback_step(m, rec))
         elif os.name == "nt" or rec["supervisor"] in ("scheduled-task", "startup-folder"):
-            from hermes_cli.gateway_migrate_backends_windows import rollback_steps
+            from blackex_cli.gateway_migrate_backends_windows import rollback_steps
             steps += rollback_steps({**m, "home": raw_home})
         else:  # its command line may carry a credential (env NAME=value, a token argument): never printed
             pid = f" (it was pid {rec['pid']})" if rec.get("pid") else ""
             steps.append(f"start the old backend again the way you started it before{pid}, so it serves "
                          f"{m.get('old_address') or 'its address'} again")
-    steps.append(_manual_close_step(m, hermes, raw_home))
+    steps.append(_manual_close_step(m, blackex, raw_home))
     return steps
 
 
@@ -1379,13 +1379,13 @@ def rollback(host, run: Run, *, reason: str, final_state: str = "rolled_back") -
 def _detached_respawn_refused(host, m: Optional[dict]) -> Optional[str]:
     """Why ``--restore --detach`` refuses before starting the background run, else None: under systemd the
     run is a transient unit, and a hand-started backend it started again would be stopped with it."""
-    from hermes_cli.gateway_migrate_backends_plan import hermes_command
+    from blackex_cli.gateway_migrate_backends_plan import blackex_command
     rec = (m or {}).get("old_backend") or {}
     if rec.get("supervisor") != "manual" or not rec.get("was_active") or host.gateway_kind() != "systemd":
         return None
     return (f"the old backend was started by hand, and a background run is a transient systemd unit that stops "
             f"what it starts when the run ends; run it from a terminal, without --detach: "
-            f"{hermes_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --restore")
+            f"{blackex_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --restore")
 
 
 def _windows_caller_refused(host) -> Optional[str]:
@@ -1393,7 +1393,7 @@ def _windows_caller_refused(host) -> Optional[str]:
     from it for the same reason), else None."""
     if host.os_family() != "win32":
         return None
-    from hermes_cli.gateway_migrate_backends_windows import caller_refusal
+    from blackex_cli.gateway_migrate_backends_windows import caller_refusal
     why = caller_refusal(host.windows_caller())
     return why.rstrip(".") if why else None
 
@@ -1544,7 +1544,7 @@ def print_status(host, as_json: bool) -> int:
 def _confirm(question: str, yes: bool) -> bool:
     if yes or not sys.stdin.isatty():
         return True
-    from hermes_cli.setup import prompt_yes_no
+    from blackex_cli.setup import prompt_yes_no
     return prompt_yes_no(question, True)
 
 
@@ -1575,8 +1575,8 @@ def _plan_exit(plan: BackendPlan, *, dry_run: bool, as_json: bool) -> Optional[i
     else:
         print("\n".join(format_plan(plan, dry_run=dry_run)))
         if dry_run and plan.shows_steps:
-            from hermes_cli.gateway_migrate_backends_plan import hermes_command
-            print(f"\nTo migrate: {hermes_command(plan.home, powershell=plan.powershell)} gateway migrate --backends --apply")
+            from blackex_cli.gateway_migrate_backends_plan import blackex_command
+            print(f"\nTo migrate: {blackex_command(plan.home, powershell=plan.powershell)} gateway migrate --backends --apply")
     if plan.nothing_to_do:
         return EXIT_OK
     if dry_run or plan.exit_code() != EXIT_OK:
@@ -1585,9 +1585,9 @@ def _plan_exit(plan: BackendPlan, *, dry_run: bool, as_json: bool) -> Optional[i
 
 
 def _unfinished_dry_run(host, m: dict, as_json: bool) -> int:
-    from hermes_cli.gateway_migrate_backends_plan import hermes_command
+    from blackex_cli.gateway_migrate_backends_plan import blackex_command
     message = (f"An earlier run is unfinished (state {m.get('state')}, step {m.get('step')}); "
-               f"{hermes_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --apply rolls it back first. Nothing changed.")
+               f"{blackex_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --apply rolls it back first. Nothing changed.")
     if as_json:
         print(json.dumps({"applied": False, "dry_run": True, "unfinished_run": True, "message": message,
                           "run": status_payload_from(None, m), "plan": None, "steps": []}, indent=2))
@@ -1648,8 +1648,8 @@ def _plan_changed(host, plan: BackendPlan, expected: str, *, as_json: bool, deta
 def _non_file_config_backend() -> Optional[str]:
     """Why the selected config backend cannot be migrated (its settings live outside config.yaml), else None.
     Read from this process's environment, so a ``--detach`` parent checks it too: its background run does not
-    inherit ``HERMES_CONFIG_BACKEND``."""
-    from hermes_cli.config_backend import _FILE_BACKEND, BACKEND_ENV, get_config_backend
+    inherit ``BLACKEX_CONFIG_BACKEND``."""
+    from blackex_cli.config_backend import _FILE_BACKEND, BACKEND_ENV, get_config_backend
     if (backend := get_config_backend()) is _FILE_BACKEND:
         return None
     return (f"{BACKEND_ENV}={backend.name} keeps the settings outside config.yaml, but the migration backs up, rolls "
@@ -1658,25 +1658,25 @@ def _non_file_config_backend() -> Optional[str]:
 
 
 def _gateway_service_blockers(host, plan: BackendPlan) -> None:
-    """Refusals about the gateway service itself (another home's unit, a legacy ``hermes.service``): they
+    """Refusals about the gateway service itself (another home's unit, a legacy ``blackex.service``): they
     hold for any plan, a manual-only one too."""
-    from hermes_cli.gateway_migrate_backends_plan import hermes_command
+    from blackex_cli.gateway_migrate_backends_plan import blackex_command
     if (other := host.foreign_gateway_home()) is not None:
         unit = (plan.gateway or {}).get("unit") or "the gateway service"
-        plan.blockers.append(f"{unit} belongs to another Hermes home (it runs HERMES_HOME={other}): the move "
+        plan.blockers.append(f"{unit} belongs to another Blackex home (it runs BLACKEX_HOME={other}): the move "
                              f"would restart, stop or remove that home's gateway. Run the migration from that "
                              f"home, or remove its service there first, then run this again. Nothing changed.")
     # An automatic move replaces the legacy units it can (plan._legacy, which blocks on the others).
     if host.legacy_gateway_units() and not (plan.rec and (plan.legacy_units or any("legacy" in b for b in plan.blockers))):
-        plan.blockers.append("A legacy Hermes gateway unit (hermes.service) is installed: installing the gateway "
+        plan.blockers.append("A legacy Blackex gateway unit (blackex.service) is installed: installing the gateway "
                              "would stop, disable and delete it, and a rollback or --restore could not bring it "
-                             f"back. Run `{hermes_command(host.home, powershell=os.name == 'nt')} gateway "
+                             f"back. Run `{blackex_command(host.home, powershell=os.name == 'nt')} gateway "
                              "migrate-legacy` first, then run this again. Nothing changed.")
 
 
 def _owner_blockers(host, plan: BackendPlan, *, force_interrupt: bool = False) -> None:
     """Refusals the apply path adds to the plan before anything changes (shown by the dry run too)."""
-    from hermes_cli.gateway_migrate_backends_plan import _potential_owner, _for_this_home
+    from blackex_cli.gateway_migrate_backends_plan import _potential_owner, _for_this_home
     rec, item = plan.rec, plan.item
     if (non_file := _non_file_config_backend()) is not None:
         plan.blockers.append(non_file)
@@ -1718,7 +1718,7 @@ def _owner_blockers(host, plan: BackendPlan, *, force_interrupt: bool = False) -
     guard = host.old_unit_dropin_path(rec)
     parked = f"{rec['unit_path']}.disabled" if rec["supervisor"] == "launchd" and rec.get("unit_path") else None
     if rec["supervisor"] == "startup-folder" and rec.get("unit_path"):  # checked before the stop, not after it
-        from hermes_cli.gateway_migrate_backends_windows import startup_backup
+        from blackex_cli.gateway_migrate_backends_windows import startup_backup
         parked = str(startup_backup(host.home, rec["unit_path"]))
     for target in (guard, parked):
         if target and os.path.lexists(target):
@@ -1744,7 +1744,7 @@ def _owner_blockers(host, plan: BackendPlan, *, force_interrupt: bool = False) -
 def _managed_webapp_override(host, plan: BackendPlan) -> Optional[str]:
     """Why the managed overlay would undo the move's ``webapp.*`` writes (the gateway applies it after the
     user config), else None: the old backend would be stopped and the move rolled back every time."""
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
     if plan.new_host is None or not isinstance(managed_scope.load_managed_config().get("webapp"), dict):
         return None  # no target (the plan already refuses), or no managed webapp setting
     if not (writes := plan.config_writes()):
@@ -1772,8 +1772,8 @@ def _in_gateway_unit(host, m: Optional[dict]) -> Optional[str]:
 def _refuse_recovery_here(host, m: dict, args, *, as_json: bool, detached: bool) -> Optional[int]:
     """The rollback of an unfinished run is a change too: refuse it where it must not run (exit with
     instructions, nothing changed); None when it may go ahead."""
-    from hermes_cli.gateway_migrate_backends_plan import hermes_command
-    restore = f"{hermes_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --restore"
+    from blackex_cli.gateway_migrate_backends_plan import blackex_command
+    restore = f"{blackex_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --restore"
     if (linked := _symlinked(host.home, m)) is not None:
         reason = f"an earlier run is unfinished and its rollback restores these files, but {linked}"
         code = EXIT_BLOCKED
@@ -1803,10 +1803,10 @@ def _refuse_recovery_here(host, m: dict, args, *, as_json: bool, detached: bool)
 def _already_migrated(host, m: dict, *, as_json: bool, dry_run: bool) -> int:
     """A finished migration is the record of this home: a second ``--apply`` never plans over it (the
     retired unit may still be found, a ``static`` one stays listed) and never replaces its backups."""
-    from hermes_cli.gateway_migrate_backends_plan import hermes_command
+    from blackex_cli.gateway_migrate_backends_plan import blackex_command
     message = (f"Nothing to migrate: already migrated ({m.get('new_address')} is served by the gateway; the old "
                f"backend {(m.get('old_backend') or {}).get('unit') or ''} is retired). To move it back: "
-               f"{hermes_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --restore")
+               f"{blackex_command(host.home, powershell=os.name == 'nt')} gateway migrate --backends --restore")
     if as_json:
         print(json.dumps({"applied": False, "dry_run": dry_run, "nothing_to_do": True, "already_migrated": True,
                           "message": message, "plan": None, "steps": [], "expect_token": None}, indent=2))
@@ -1924,21 +1924,21 @@ def cmd_restore(host, args) -> int:
 
 def cmd_backends(args) -> None:
     """Dispatch for every ``--backends`` mode beyond the read-only report."""
-    from hermes_cli.gateway_migrate_backends_host import SystemHost
-    from hermes_constants import get_hermes_home
+    from blackex_cli.gateway_migrate_backends_host import SystemHost
+    from blackex_constants import get_blackex_home
     if (err := _usage_error(args)) is not None:
         print(f"✗ {err}", file=sys.stderr)
         sys.exit(EXIT_USAGE)
-    host = SystemHost(get_hermes_home())
+    host = SystemHost(get_blackex_home())
     if getattr(args, "status", False):
         sys.exit(print_status(host, bool(getattr(args, "json", False))))
-    from hermes_cli.profiles_run_elsewhere import run_elsewhere_refusal
+    from blackex_cli.profiles_run_elsewhere import run_elsewhere_refusal
     if (elsewhere := run_elsewhere_refusal(host.home)) is not None:
         sys.exit(_refuse_runs_elsewhere(elsewhere, args))
     if not getattr(args, "dry_run", False):
         if (store := _store_symlinked(host.home)) is not None:  # before the run lock is made in the folder
             sys.exit(_refuse_store_symlinked(store, args))
-        from hermes_cli.gateway_migrate_backends_lock import prune_stale_acks
+        from blackex_cli.gateway_migrate_backends_lock import prune_stale_acks
         prune_stale_acks(host.home)
     if (getattr(args, "restore", False) and not getattr(args, "detach", False)
             and not getattr(args, "detached_run", False) and not manifest_path(host.home).exists()):
@@ -1981,7 +1981,7 @@ def _take_run_lock(host, args) -> Optional[int]:
     """Hold this home's run lock before any run that may change it reads its state (see the lock module).
 
     ``--dry-run`` and a ``--detach`` caller take none (the background run takes it and reports back)."""
-    from hermes_cli import gateway_migrate_backends_lock as run_lock
+    from blackex_cli import gateway_migrate_backends_lock as run_lock
     if getattr(args, "dry_run", False) or getattr(args, "detach", False):
         return None
     locked = run_lock.acquire(host.home)

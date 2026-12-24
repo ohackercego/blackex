@@ -45,7 +45,7 @@ afterEach((): void => {
   Reflect.deleteProperty(process, 'resourcesPath')
 })
 
-const IMAGE = '/home/u/Applications/Hermes-0.99.0-linux-arm64.AppImage'
+const IMAGE = '/home/u/Applications/Blackex-0.99.0-linux-arm64.AppImage'
 
 /** The packaged build's resources: electron-builder writes app-update.yml only when the build had a feed. */
 function packagedResources(feedUrl: string | null): void {
@@ -122,10 +122,10 @@ describe('AppImage client wiring', () => {
     expect(() => createAppImageStrategy(deps('http://updates.example'), IMAGE, 'arm64')).toThrow('HTTPS')
   })
 
-  it('fails closed in apply() when hermesHome is missing or download yields != 1 file', async () => {
+  it('fails closed in apply() when blackexHome is missing or download yields != 1 file', async () => {
     packagedResources('https://updates.example/releases/linux/stable/')
     const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appimage-writable-'))
-    const image = path.join(appDir, 'Hermes-0.99.0-linux-arm64.AppImage')
+    const image = path.join(appDir, 'Blackex-0.99.0-linux-arm64.AppImage')
     const info = { version: '0.99.1', files: [], releaseDate: '', path: '', sha512: '' }
     const makeUpdater = (files: string[]) =>
       ({
@@ -142,7 +142,7 @@ describe('AppImage client wiring', () => {
       await expect(strategy.apply()).resolves.toMatchObject({ ok: false, error: 'state_compat_unverified' })
       expect(noHome.beforeInstall).not.toHaveBeenCalled()
 
-      const badCount = { ...deps(), hermesHome: path.join(appDir, '.hermes') }
+      const badCount = { ...deps(), blackexHome: path.join(appDir, '.blackex') }
       await expect(createAppImageStrategy(badCount, image, 'arm64', makeUpdater([])).apply()).resolves.toMatchObject({
         ok: false,
         error: 'state_compat_unverified'
@@ -155,17 +155,17 @@ describe('AppImage client wiring', () => {
 })
 
 describe('relaunchUpdatedAppImage', () => {
-  const mount = '/tmp/.mount_HermesAb12'
+  const mount = '/tmp/.mount_BlackexAb12'
 
   function launch(env: NodeJS.ProcessEnv) {
     const dir: string = fs.mkdtempSync(path.join(os.tmpdir(), 'appimage-relaunch-'))
-    const target: string = path.join(dir, 'Hermes-0.99.1-linux-arm64.AppImage')
+    const target: string = path.join(dir, 'Blackex-0.99.1-linux-arm64.AppImage')
     fs.writeFileSync(target, '#!/bin/sh\n', { mode: 0o755 })
     const spawn = vi.fn() as unknown as RelaunchHost['spawn']
 
     relaunchUpdatedAppImage(target, env, {
-      argv: [`${mount}/hermes`, '--no-sandbox', '--remote-debugging-port=9222', 'hermes://open'],
-      execPath: `${mount}/hermes`,
+      argv: [`${mount}/blackex`, '--no-sandbox', '--remote-debugging-port=9222', 'blackex://open'],
+      execPath: `${mount}/blackex`,
       spawn
     })
 
@@ -178,8 +178,8 @@ describe('relaunchUpdatedAppImage', () => {
       APPDIR: mount,
       PATH: `${mount}/usr/bin:/usr/bin`,
       LD_LIBRARY_PATH: `${mount}/usr/lib`,
-      HERMES_DESKTOP_READY_FD: '5',
-      [APPIMAGE_ROLLBACK_BACKUP_ENV]: '.stale.hermes-rollback-11111111-1111-1111-1111-111111111111',
+      BLACKEX_DESKTOP_READY_FD: '5',
+      [APPIMAGE_ROLLBACK_BACKUP_ENV]: '.stale.blackex-rollback-11111111-1111-1111-1111-111111111111',
       APPIMAGE_SILENT_INSTALL: 'true'
     })
 
@@ -187,11 +187,11 @@ describe('relaunchUpdatedAppImage', () => {
     expect(spawn.mock.calls[0]).toHaveLength(4)
     const [file, args, env] = spawn.mock.calls[0]
     expect(file).toBe(target)
-    expect(args).toEqual(['--no-sandbox', 'hermes://open'])
+    expect(args).toEqual(['--no-sandbox', 'blackex://open'])
     expect(env).toMatchObject({ PATH: '/usr/bin', APPIMAGE_SILENT_INSTALL: 'true' })
     expect(env).not.toHaveProperty('APPDIR')
     expect(env).not.toHaveProperty('LD_LIBRARY_PATH')
-    expect(env).not.toHaveProperty('HERMES_DESKTOP_READY_FD')
+    expect(env).not.toHaveProperty('BLACKEX_DESKTOP_READY_FD')
     expect(env).not.toHaveProperty(APPIMAGE_ROLLBACK_BACKUP_ENV)
     expect(env).not.toHaveProperty('APPIMAGE_EXTRACT_AND_RUN')
   })
@@ -206,11 +206,11 @@ describe('relaunchUpdatedAppImage', () => {
     const spawn = vi.fn() as unknown as RelaunchHost['spawn']
     expect(() =>
       relaunchUpdatedAppImage(
-        '/nonexistent/Hermes.AppImage',
+        '/nonexistent/Blackex.AppImage',
         { APPIMAGE: IMAGE, APPDIR: mount },
         {
           argv: [],
-          execPath: `${mount}/hermes`,
+          execPath: `${mount}/blackex`,
           spawn
         }
       )
@@ -220,7 +220,7 @@ describe('relaunchUpdatedAppImage', () => {
 
   it('forwards rollback options as the 5th spawn argument only when supplied', () => {
     const dir: string = fs.mkdtempSync(path.join(os.tmpdir(), 'appimage-relaunch-rb-'))
-    const target: string = path.join(dir, 'Hermes-0.99.1-linux-arm64.AppImage')
+    const target: string = path.join(dir, 'Blackex-0.99.1-linux-arm64.AppImage')
     fs.writeFileSync(target, '#!/bin/sh\n', { mode: 0o755 })
     const spawn = vi.fn() as unknown as RelaunchHost['spawn']
     const rollback = { backup: path.join(dir, '.bak'), current: IMAGE, removeOnRestore: target }
@@ -229,10 +229,10 @@ describe('relaunchUpdatedAppImage', () => {
       relaunchUpdatedAppImage(
         target,
         { APPIMAGE: IMAGE, APPDIR: mount },
-        { argv: [`${mount}/hermes`], execPath: `${mount}/hermes`, spawn },
+        { argv: [`${mount}/blackex`], execPath: `${mount}/blackex`, spawn },
         rollback
       )
-      expect(spawn).toHaveBeenCalledWith(target, [], expect.any(Object), `${mount}/hermes`, { rollback })
+      expect(spawn).toHaveBeenCalledWith(target, [], expect.any(Object), `${mount}/blackex`, { rollback })
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from hermes_cli.bundle_migration.models import MigrationResult
-from hermes_cli.update_state_compat import (
+from blackex_cli.bundle_migration.models import MigrationResult
+from blackex_cli.update_state_compat import (
     STATE_COMPAT_BLOCKED_EXIT,
     STATE_COMPAT_UNVERIFIED_STOP,
     check_state_compat_for_running_build,

@@ -218,7 +218,7 @@ def extension_install_origin(origin: Any) -> str:
     """Who asked for the install: the caller's *origin*, else the enclosing
     ``shared_metrics.install_origin.install_origin`` block's, else ``unknown``."""
     if origin is None:
-        from hermes_cli.observability.shared_metrics.install_origin import current_install_origin
+        from blackex_cli.observability.shared_metrics.install_origin import current_install_origin
         origin = current_install_origin()
     value = _norm(origin)
     return value if value in contract.EXTENSION_INSTALL_ORIGINS else "unknown"

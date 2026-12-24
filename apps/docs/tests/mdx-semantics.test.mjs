@@ -57,15 +57,15 @@ test('Chinese Markdown links to translated headings on native and fallback pages
     path: 'content/en/developer-guide/codebase-ownership.md',
     value: '[check](/developer-guide/contributing#before-submitting) [commands](/developer-guide/contributing#developer-commands)',
   }, { ...options, ...runtime, format: 'md' });
-  const commands = '[commands](https://hermesagent.com/docs/developer-guide/contributing#developer-commands)';
+  const commands = '[commands](https://blackexagent.com/docs/developer-guide/contributing#developer-commands)';
   assert.equal(fallback._markdown.trim(),
-    `[check](https://hermesagent.com/docs/developer-guide/contributing#before-submitting) ${commands}`);
+    `[check](https://blackexagent.com/docs/developer-guide/contributing#before-submitting) ${commands}`);
   assert.equal(decodeURIComponent(fallback._markdownZh ?? fallback._markdown).trim(),
-    `[check](https://hermesagent.com/docs/zh-Hans/developer-guide/contributing#提交前检查) ${commands}`);
+    `[check](https://blackexagent.com/docs/zh-Hans/developer-guide/contributing#提交前检查) ${commands}`);
 });
 
 test('unrecognized code languages stay readable rather than breaking the page', async () => {
-  const html = await render('```hermes-example-language\nkeep every byte\n```');
+  const html = await render('```blackex-example-language\nkeep every byte\n```');
   assert.match(html, /keep every byte/);
 });
 
@@ -86,13 +86,13 @@ test('a port inside a heading keeps its text and its deep-link anchor', async ()
 test('fence titles with spaces and quoted paths survive the raw re-parse', async () => {
   const spaced = await render('```python title="watch site.py"\nprint("hi")\n```');
   assert.match(spaced, /<pre[^>]*title="watch site\.py"/);
-  const home = await render('```yaml title="~/.hermes/config.yaml"\nai: sound\n```');
-  assert.match(home, /<pre[^>]*title="~\/\.hermes\/config\.yaml"/);
+  const home = await render('```yaml title="~/.blackex/config.yaml"\nai: sound\n```');
+  assert.match(home, /<pre[^>]*title="~\/\.blackex\/config\.yaml"/);
 });
 
 test('MDX-formatted documents keep titled fence labels too', async () => {
-  const html = await renderMdx('```yaml title="~/.hermes/config.yaml"\nai: sound\n```');
-  assert.match(html, /<pre[^>]*title="~\/\.hermes\/config\.yaml"/);
+  const html = await renderMdx('```yaml title="~/.blackex/config.yaml"\nai: sound\n```');
+  assert.match(html, /<pre[^>]*title="~\/\.blackex\/config\.yaml"/);
 });
 
 test('raw HTML, highlighting and fence titles keep coexisting', async () => {

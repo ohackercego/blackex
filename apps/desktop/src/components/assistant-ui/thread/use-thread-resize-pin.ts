@@ -236,7 +236,7 @@ export function useThreadResizePin({
 }: UseThreadResizePinOptions) {
   const foldReader = useRef<() => HTMLElement | null>(() => null)
   const { contentRef, scrollRef, scrollToBottom, state: stickState } = stick
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- DOM-event cache (scroll/ResizeObserver callbacks), not an atom mirror
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- DOM-event cache (scroll/ResizeObserver callbacks), not an atom mirror
   useEffect(() => {
     const el = scrollRef.current
     const content = contentRef.current

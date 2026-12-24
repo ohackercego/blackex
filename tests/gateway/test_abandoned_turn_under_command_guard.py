@@ -12,8 +12,8 @@ from tests.gateway.test_turn_close_inside_run_agent import _drive_until
 
 @pytest.mark.parametrize("bind_during_command", [False, True])
 def test_abandoned_turn_cleans_its_event_under_a_command_guard(bind_during_command, tmp_path):
-    from hermes_constants import get_hermes_home, reset_hermes_home_override, set_hermes_home_override
-    original_home = get_hermes_home()
+    from blackex_constants import get_blackex_home, reset_blackex_home_override, set_blackex_home_override
+    original_home = get_blackex_home()
     adapter, seen, entered = HookRecordingAdapter(), [], []
     fired, released = asyncio.Event(), asyncio.Event()
     event = MessageEvent(text="one", message_type=MessageType.TEXT, source=_source(), message_id="one")
@@ -22,9 +22,9 @@ def test_abandoned_turn_cleans_its_event_under_a_command_guard(bind_during_comma
 
     async def handler(evt):
         if not bind_during_command:
-            adapter._active_sessions[SESSION_KEY]._hermes_run_generation = 7  # ty: ignore[missing-attribute]  # dynamic generation on the session guard
+            adapter._active_sessions[SESSION_KEY]._blackex_run_generation = 7  # ty: ignore[missing-attribute]  # dynamic generation on the session guard
         def callback():
-            seen.append(get_hermes_home())
+            seen.append(get_blackex_home())
             fired.set()
         adapter.register_post_delivery_callback(SESSION_KEY, callback, generation=7)
         evt._gateway_marker_released = released
@@ -38,14 +38,14 @@ def test_abandoned_turn_cleans_its_event_under_a_command_guard(bind_during_comma
         command_guard = asyncio.Event()
         adapter._active_sessions[SESSION_KEY] = command_guard  # /stop installed its own guard
         if bind_during_command:
-            entered[0]._hermes_run_generation = 7
-            command_guard._hermes_run_generation = 7  # ty: ignore[missing-attribute]  # generation bound after /stop
+            entered[0]._blackex_run_generation = 7
+            command_guard._blackex_run_generation = 7  # ty: ignore[missing-attribute]  # generation bound after /stop
         adapter._pending_messages[SESSION_KEY] = pending
-        token = set_hermes_home_override(tmp_path / "other")
+        token = set_blackex_home_override(tmp_path / "other")
         try:
             turn.close()
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
         loop.run_until_complete(asyncio.wait_for(fired.wait(), timeout=5))
         assert released.is_set()
         assert seen == [original_home]

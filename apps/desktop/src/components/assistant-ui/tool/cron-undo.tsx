@@ -57,7 +57,7 @@ function useJobOwner(): null | ResolvedOwner {
   return ambientGatewayOwnsEverySession() ? { connectionId: null, profile: $activeGatewayProfile.get() } : null
 }
 
-/** "Undo" beside a job Hermes saved without a card: removes that job through the job-remove path
+/** "Undo" beside a job Blackex saved without a card: removes that job through the job-remove path
  *  (`DELETE /api/cron/jobs/<id>`) on the gateway and profile that own this row's chat.
  *
  *  The click lives in the mutation cache, not the row: a chat closed and reopened mid-delete, or after
@@ -213,7 +213,7 @@ export function cronUndoJobs(parts: readonly ToolCallLike[]): { jobId: string; n
   return found
 }
 
-/** The Undo controls on the reply itself, below its text: a job Hermes saved without a card can be
+/** The Undo controls on the reply itself, below its text: a job Blackex saved without a card can be
  *  undone without opening the turn's collapsed tool rows. */
 export function CronUndoOnReply({ parts }: { parts: readonly ToolCallLike[] }) {
   const { t } = useI18n()

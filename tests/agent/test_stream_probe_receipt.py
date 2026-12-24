@@ -36,7 +36,7 @@ def _usage(u):
 def test_probe_reply_booked_once(agent, monkeypatch, inline, opening, probe_usage, replay, expect):
     import agent.chat_completion_helpers as h
     import agent.turn_usage as tu
-    monkeypatch.setenv("HERMES_STREAM_RETRIES", "1")
+    monkeypatch.setenv("BLACKEX_STREAM_RETRIES", "1")
     monkeypatch.setattr(h, "should_use_direct_api_call", lambda a: inline)
     agent._stream_5xx_probe_ts = None
     caller, posts, booked_on = threading.current_thread(), [], []
@@ -100,7 +100,7 @@ def test_inline_route_switch_during_receipt_booking_suppresses_retry(agent, monk
     agent.model = "test/model"
     agent.stream_delta_callback = lambda _t: None
     monkeypatch.setattr(h.time, "sleep", lambda _s: None)
-    monkeypatch.setenv("HERMES_STREAM_RETRIES", "1")
+    monkeypatch.setenv("BLACKEX_STREAM_RETRIES", "1")
     attempts = []
 
     def _stream():

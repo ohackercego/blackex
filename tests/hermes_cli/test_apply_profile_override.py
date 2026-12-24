@@ -1,10 +1,10 @@
-"""Regression tests for _apply_profile_override HERMES_HOME guard (issue #22502).
+"""Regression tests for _apply_profile_override BLACKEX_HOME guard (issue #22502).
 
-When HERMES_HOME is set to the hermes root (e.g. systemd hardcodes
-HERMES_HOME=/root/.hermes), _apply_profile_override must still read
-active_profile and update HERMES_HOME to the profile directory.
+When BLACKEX_HOME is set to the blackex root (e.g. systemd hardcodes
+BLACKEX_HOME=/root/.blackex), _apply_profile_override must still read
+active_profile and update BLACKEX_HOME to the profile directory.
 
-When HERMES_HOME is already a profile directory (.../profiles/<name>),
+When BLACKEX_HOME is already a profile directory (.../profiles/<name>),
 _apply_profile_override must trust it and return without re-reading
 active_profile (child-process inheritance contract).
 """
@@ -16,65 +16,65 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 
 
 @pytest.fixture(autouse=True)
 def _platform_home(tmp_path, monkeypatch):
-    monkeypatch.setattr("hermes_constants._get_platform_default_hermes_home", lambda: tmp_path / ".hermes")
+    monkeypatch.setattr("blackex_constants._get_platform_default_blackex_home", lambda: tmp_path / ".blackex")
 
 
 def _run_apply_profile_override(
-    tmp_path, monkeypatch, *, hermes_home: str | None, active_profile: str | None,
+    tmp_path, monkeypatch, *, blackex_home: str | None, active_profile: str | None,
     argv: list[str] | None = None, extra_env: dict[str, str] | None = None,
     create_active_profile: bool = True,
 ):
     """Run _apply_profile_override in isolation.
 
-    Returns the value of os.environ["HERMES_HOME"] after the call,
+    Returns the value of os.environ["BLACKEX_HOME"] after the call,
     or None if unset.
     """
-    hermes_root = tmp_path / ".hermes"
-    hermes_root.mkdir(parents=True, exist_ok=True)
+    blackex_root = tmp_path / ".blackex"
+    blackex_root.mkdir(parents=True, exist_ok=True)
 
     if active_profile is not None:
-        (hermes_root / "active_profile").write_text(active_profile, encoding="utf-8")
+        (blackex_root / "active_profile").write_text(active_profile, encoding="utf-8")
 
     if create_active_profile and active_profile and active_profile != "default":
-        (hermes_root / "profiles" / active_profile).mkdir(parents=True, exist_ok=True)
-        (hermes_root / "profiles" / active_profile / "config.yaml").write_text(
+        (blackex_root / "profiles" / active_profile).mkdir(parents=True, exist_ok=True)
+        (blackex_root / "profiles" / active_profile / "config.yaml").write_text(
             "{}\n", encoding="utf-8")  # identity marker
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    if hermes_home is not None:
-        monkeypatch.setenv("HERMES_HOME", hermes_home)
+    if blackex_home is not None:
+        monkeypatch.setenv("BLACKEX_HOME", blackex_home)
     else:
-        monkeypatch.delenv("HERMES_HOME", raising=False)
+        monkeypatch.delenv("BLACKEX_HOME", raising=False)
 
-    monkeypatch.setattr(sys, "argv", argv or ["hermes", "gateway", "start"])
+    monkeypatch.setattr(sys, "argv", argv or ["blackex", "gateway", "start"])
 
     # Scrub supervisor markers the host environment may carry (systemd-run
     # CI runners export INVOCATION_ID) so each test controls them explicitly.
     for var in (
-        "HERMES_SUPERVISED_CHILD",
-        "HERMES_S6_SUPERVISED_CHILD",
+        "BLACKEX_SUPERVISED_CHILD",
+        "BLACKEX_S6_SUPERVISED_CHILD",
         "INVOCATION_ID",
-        "HERMES_GATEWAY_EXTERNAL_SUPERVISOR",
+        "BLACKEX_GATEWAY_EXTERNAL_SUPERVISOR",
     ):
         monkeypatch.delenv(var, raising=False)
 
     for key, value in (extra_env or {}).items():
         monkeypatch.setenv(key, value)
 
-    from hermes_cli.main import _apply_profile_override
+    from blackex_cli.main import _apply_profile_override
     _apply_profile_override()
 
-    return os.environ.get("HERMES_HOME")
+    return os.environ.get("BLACKEX_HOME")
 
 
 @pytest.mark.parametrize("argv", [
-    ["hermes", "-p", "work", "config", "path"],  # explicit flag
-    ["hermes", "config", "path"],  # sticky active_profile file
+    ["blackex", "-p", "work", "config", "path"],  # explicit flag
+    ["blackex", "config", "path"],  # sticky active_profile file
 ])
 def test_unexpected_profile_lookup_failure_exits_nonzero(
     tmp_path, monkeypatch, capsys, argv,
@@ -82,7 +82,7 @@ def test_unexpected_profile_lookup_failure_exits_nonzero(
     """An unexpected failure resolving a REQUESTED profile must exit non-zero,
     not silently fall back to the default profile (#152716): the fallback
     would read and write the default profile's config, .env and state.db."""
-    import hermes_cli.profiles as profiles_mod
+    import blackex_cli.profiles as profiles_mod
 
     def _broken_lookup(_name):
         raise RuntimeError("boom")
@@ -90,7 +90,7 @@ def test_unexpected_profile_lookup_failure_exits_nonzero(
     monkeypatch.setattr(profiles_mod, "resolve_profile_env", _broken_lookup)
     with pytest.raises(SystemExit) as exc:
         _run_apply_profile_override(
-            tmp_path, monkeypatch, hermes_home=None, active_profile="work", argv=argv,
+            tmp_path, monkeypatch, blackex_home=None, active_profile="work", argv=argv,
         )
     assert exc.value.code == 1
     assert "profile override failed" in capsys.readouterr().err
@@ -102,33 +102,33 @@ def test_broken_profile_lookup_ignored_when_no_profile_requested(
     """With no profile requested, a broken profile lookup must not block
     startup: the silent fallback survives only for the unrequested case
     (#152716)."""
-    import hermes_cli.profiles as profiles_mod
+    import blackex_cli.profiles as profiles_mod
 
     def _broken_lookup(_name):
         raise RuntimeError("boom")
 
     monkeypatch.setattr(profiles_mod, "resolve_profile_env", _broken_lookup)
     result = _run_apply_profile_override(
-        tmp_path, monkeypatch, hermes_home=None, active_profile=None,
-        argv=["hermes", "config", "path"],
+        tmp_path, monkeypatch, blackex_home=None, active_profile=None,
+        argv=["blackex", "config", "path"],
     )
     assert result is None
 
 
 @pytest.mark.parametrize("argv", [
-    ["hermes", "profile", "list"],
-    ["hermes", "profile", "use", "default"],
-    ["hermes", "uninstall"],
-    ["hermes", "uninstall", "--dry-run"],
-    ["hermes", "uninstall", "--help"],
+    ["blackex", "profile", "list"],
+    ["blackex", "profile", "use", "default"],
+    ["blackex", "uninstall"],
+    ["blackex", "uninstall", "--dry-run"],
+    ["blackex", "uninstall", "--help"],
 ])
 @pytest.mark.parametrize("exported_home", [False, True])
 def test_missing_sticky_profile_allows_recovery_commands(
     tmp_path, monkeypatch, capsys, argv, exported_home,
 ):
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     result = _run_apply_profile_override(
-        tmp_path, monkeypatch, hermes_home=str(root) if exported_home else None,
+        tmp_path, monkeypatch, blackex_home=str(root) if exported_home else None,
         active_profile="ray",
         create_active_profile=False, argv=argv,
     )
@@ -136,7 +136,7 @@ def test_missing_sticky_profile_allows_recovery_commands(
     assert result == str(root)
     assert "saved profile 'ray' no longer exists; running this recovery command" in capsys.readouterr().err
     if argv[1:3] == ["profile", "use"]:
-        from hermes_cli.profile_cmd import cmd_profile
+        from blackex_cli.profile_cmd import cmd_profile
 
         cmd_profile(SimpleNamespace(profile_action="use", profile_name="default"))
         assert not (root / "active_profile").exists()
@@ -145,66 +145,66 @@ def test_missing_sticky_profile_allows_recovery_commands(
 
 
 @pytest.mark.parametrize("argv, expect_hint", [
-    (["hermes", "chat"], True),
-    (["hermes", "uninstall", "--data"], True),
-    (["hermes", "uninstall", "--dat", "--yes"], True),
-    (["hermes", "uninstall", "--full", "--yes"], True),
-    (["hermes", "uninstall", "--fu"], True),
-    (["hermes", "uninstall", "--full", "--data"], True),
-    (["hermes", "-p", "ray", "uninstall"], False),  # explicit -p keeps the create hint
+    (["blackex", "chat"], True),
+    (["blackex", "uninstall", "--data"], True),
+    (["blackex", "uninstall", "--dat", "--yes"], True),
+    (["blackex", "uninstall", "--full", "--yes"], True),
+    (["blackex", "uninstall", "--fu"], True),
+    (["blackex", "uninstall", "--full", "--data"], True),
+    (["blackex", "-p", "ray", "uninstall"], False),  # explicit -p keeps the create hint
 ])
 def test_missing_profile_still_blocks_other_or_explicit_commands(
     tmp_path, monkeypatch, capsys, argv, expect_hint,
 ):
     with pytest.raises(SystemExit) as exc:
         _run_apply_profile_override(
-            tmp_path, monkeypatch, hermes_home=str(tmp_path / ".hermes"),
+            tmp_path, monkeypatch, blackex_home=str(tmp_path / ".blackex"),
             active_profile="ray", create_active_profile=False, argv=argv,
         )
     assert exc.value.code == 1
-    assert ("hermes profile use default" in capsys.readouterr().err) is expect_hint
+    assert ("blackex profile use default" in capsys.readouterr().err) is expect_hint
 
 
-class TestApplyProfileOverrideHermesHomeGuard:
+class TestApplyProfileOverrideBlackexHomeGuard:
     """Regression guard for issue #22502.
 
-    Verifies that HERMES_HOME pointing to the hermes root does NOT suppress
-    the active_profile check, while HERMES_HOME already pointing to a
+    Verifies that BLACKEX_HOME pointing to the blackex root does NOT suppress
+    the active_profile check, while BLACKEX_HOME already pointing to a
     profile directory IS trusted as-is.
     """
 
-    def test_hermes_home_at_root_with_active_profile_is_redirected(
+    def test_blackex_home_at_root_with_active_profile_is_redirected(
         self, tmp_path, monkeypatch
     ):
-        """HERMES_HOME=/root/.hermes + active_profile=coder must redirect
-        HERMES_HOME to .../profiles/coder.
+        """BLACKEX_HOME=/root/.blackex + active_profile=coder must redirect
+        BLACKEX_HOME to .../profiles/coder.
 
-        Bug scenario from #22502: systemd sets HERMES_HOME to the hermes root
-        and the user switches to a profile via `hermes profile use`.
+        Bug scenario from #22502: systemd sets BLACKEX_HOME to the blackex root
+        and the user switches to a profile via `blackex profile use`.
         Before the fix, the guard returned early and active_profile was ignored.
         """
-        hermes_root = tmp_path / ".hermes"
-        hermes_root.mkdir(parents=True, exist_ok=True)
+        blackex_root = tmp_path / ".blackex"
+        blackex_root.mkdir(parents=True, exist_ok=True)
 
         result = _run_apply_profile_override(
             tmp_path,
             monkeypatch,
-            hermes_home=str(hermes_root),
+            blackex_home=str(blackex_root),
             active_profile="coder",
         )
 
-        assert result is not None, "HERMES_HOME must be set after profile redirect"
+        assert result is not None, "BLACKEX_HOME must be set after profile redirect"
         assert "profiles" in result, (
-            f"Expected HERMES_HOME to point into profiles/ dir, got: {result!r}"
+            f"Expected BLACKEX_HOME to point into profiles/ dir, got: {result!r}"
         )
         assert result.endswith("coder"), (
-            f"Expected HERMES_HOME to end with 'coder', got: {result!r}"
+            f"Expected BLACKEX_HOME to end with 'coder', got: {result!r}"
         )
 
     @pytest.mark.parametrize("custom_root", [False, True])
     def test_profile_home_spelled_with_dotdot_is_trusted_as_is(self, tmp_path, monkeypatch, custom_root):
         """<root>/profiles/x/../w is the profile w: the root's sticky active_profile does not re-home it."""
-        root = tmp_path / "deployment" if custom_root else tmp_path / ".hermes"
+        root = tmp_path / "deployment" if custom_root else tmp_path / ".blackex"
         for name in ("x", "w", "coder"):
             (root / "profiles" / name).mkdir(parents=True)
             (root / "profiles" / name / "config.yaml").write_text("{}\n", encoding="utf-8")
@@ -213,7 +213,7 @@ class TestApplyProfileOverrideHermesHomeGuard:
         spelled = f"{root}/profiles/x/../w"
 
         result = _run_apply_profile_override(
-            tmp_path, monkeypatch, hermes_home=spelled, active_profile=None, argv=["hermes", "config", "path"],
+            tmp_path, monkeypatch, blackex_home=spelled, active_profile=None, argv=["blackex", "config", "path"],
         )
 
         assert result == spelled
@@ -223,30 +223,30 @@ class TestApplyProfileOverrideHermesHomeGuard:
     def test_sudo_explicit_profile_resolves_invoking_users_profile(self, tmp_path, monkeypatch):
         """sudo elias ... should resolve `-p elias` under SUDO_USER, not root."""
         root_home = tmp_path / "root"
-        user_home = tmp_path / "home" / "hermes"
-        profile_dir = user_home / ".hermes" / "profiles" / "elias"
+        user_home = tmp_path / "home" / "blackex"
+        profile_dir = user_home / ".blackex" / "profiles" / "elias"
         profile_dir.mkdir(parents=True, exist_ok=True)
         (profile_dir / "config.yaml").write_text(
             "{}\n", encoding="utf-8")  # identity marker: a bare dir does not resolve
-        (root_home / ".hermes").mkdir(parents=True, exist_ok=True)
+        (root_home / ".blackex").mkdir(parents=True, exist_ok=True)
 
         monkeypatch.setattr(Path, "home", lambda: root_home)
-        monkeypatch.setenv("SUDO_USER", "hermes")
-        monkeypatch.delenv("HERMES_HOME", raising=False)
+        monkeypatch.setenv("SUDO_USER", "blackex")
+        monkeypatch.delenv("BLACKEX_HOME", raising=False)
         monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
-        monkeypatch.setattr(sys, "argv", ["hermes", "-p", "elias", "gateway", "install", "--system"])
+        monkeypatch.setattr(sys, "argv", ["blackex", "-p", "elias", "gateway", "install", "--system"])
 
         import pwd
 
         monkeypatch.setattr(pwd, "getpwnam", lambda name: SimpleNamespace(pw_dir=str(user_home)))
 
-        from hermes_cli.main import _apply_profile_override, _resolve_sudo_user_profile_env
+        from blackex_cli.main import _apply_profile_override, _resolve_sudo_user_profile_env
         _apply_profile_override()
 
-        assert os.environ.get("HERMES_HOME") == str(profile_dir)
-        assert sys.argv == ["hermes", "gateway", "install", "--system"]
+        assert os.environ.get("BLACKEX_HOME") == str(profile_dir)
+        assert sys.argv == ["blackex", "gateway", "install", "--system"]
         # Same identity gate as ``-p`` without sudo: a marker-less shell is not a profile.
-        (user_home / ".hermes" / "profiles" / "ghost" / "cron").mkdir(parents=True)
+        (user_home / ".blackex" / "profiles" / "ghost" / "cron").mkdir(parents=True)
         assert _resolve_sudo_user_profile_env("ghost") is None
 
 
@@ -256,8 +256,8 @@ class TestSupervisedChildIgnoresStickyProfile:
     """The reserved default gateway s6 slot must not follow active_profile.
 
     Inside the Docker s6 image the ``gateway-default`` service slot runs a
-    bare ``hermes gateway run`` (no ``-p``) to mean "the root HERMES_HOME
-    profile". The run-script exports ``HERMES_S6_SUPERVISED_CHILD=1``.
+    bare ``blackex gateway run`` (no ``-p``) to mean "the root BLACKEX_HOME
+    profile". The run-script exports ``BLACKEX_S6_SUPERVISED_CHILD=1``.
     Without a guard, ``_apply_profile_override`` would read the sticky
     ``active_profile`` file (set by e.g. the dashboard profile switcher) and
     redirect the reserved default gateway into that profile — producing a
@@ -268,14 +268,14 @@ class TestSupervisedChildIgnoresStickyProfile:
     def test_non_supervised_run_still_follows_active_profile(
         self, tmp_path, monkeypatch
     ):
-        """Without the sentinel, a normal `hermes gateway run` still honors
+        """Without the sentinel, a normal `blackex gateway run` still honors
         active_profile — the guard is scoped strictly to supervised children."""
         result = _run_apply_profile_override(
             tmp_path,
             monkeypatch,
-            hermes_home=None,
+            blackex_home=None,
             active_profile="briefer",
-            argv=["hermes", "gateway", "run"],
+            argv=["blackex", "gateway", "run"],
         )
 
         assert result is not None
@@ -285,23 +285,23 @@ class TestSupervisedChildIgnoresStickyProfile:
         """A supervised named-profile slot passes ``-p <name>`` explicitly;
         that must still resolve (the sentinel guard only skips the sticky
         active_profile fallback, never an explicit flag)."""
-        hermes_root = tmp_path / ".hermes"
-        hermes_root.mkdir(parents=True, exist_ok=True)
-        (hermes_root / "active_profile").write_text("briefer", encoding="utf-8")
+        blackex_root = tmp_path / ".blackex"
+        blackex_root.mkdir(parents=True, exist_ok=True)
+        (blackex_root / "active_profile").write_text("briefer", encoding="utf-8")
         for name in ("briefer", "coder"):
-            (hermes_root / "profiles" / name).mkdir(parents=True, exist_ok=True)
-            (hermes_root / "profiles" / name / "config.yaml").write_text(
+            (blackex_root / "profiles" / name).mkdir(parents=True, exist_ok=True)
+            (blackex_root / "profiles" / name / "config.yaml").write_text(
                 "{}\n", encoding="utf-8")  # identity marker
 
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
-        monkeypatch.delenv("HERMES_HOME", raising=False)
-        monkeypatch.setenv("HERMES_S6_SUPERVISED_CHILD", "1")
-        monkeypatch.setattr(sys, "argv", ["hermes", "-p", "coder", "gateway", "run"])
+        monkeypatch.delenv("BLACKEX_HOME", raising=False)
+        monkeypatch.setenv("BLACKEX_S6_SUPERVISED_CHILD", "1")
+        monkeypatch.setattr(sys, "argv", ["blackex", "-p", "coder", "gateway", "run"])
 
-        from hermes_cli.main import _apply_profile_override
+        from blackex_cli.main import _apply_profile_override
         _apply_profile_override()
 
-        result = os.environ.get("HERMES_HOME")
+        result = os.environ.get("BLACKEX_HOME")
         assert result is not None
         assert result.endswith("coder")
 
@@ -311,36 +311,36 @@ class TestGeneralizedSupervisorMarkers:
     """Regression tests for issue #74872.
 
     A systemd/launchd/Scheduled-Task supervised gateway launch pins its
-    profile identity via the unit's HERMES_HOME (root home for the default
+    profile identity via the unit's BLACKEX_HOME (root home for the default
     profile). It must NEVER follow the sticky ``active_profile`` file —
     otherwise the default-profile gateway silently assumes another profile's
     identity (logs + Telegram bot token) and double-polls that profile's
-    token. Markers: HERMES_SUPERVISED_CHILD (generalized, exported by
+    token. Markers: BLACKEX_SUPERVISED_CHILD (generalized, exported by
     generated units), INVOCATION_ID (systemd, gateway commands only), and
-    HERMES_GATEWAY_EXTERNAL_SUPERVISOR (explicit opt-in).
+    BLACKEX_GATEWAY_EXTERNAL_SUPERVISOR (explicit opt-in).
     """
 
     def _root_home(self, tmp_path):
-        hermes_root = tmp_path / ".hermes"
-        hermes_root.mkdir(parents=True, exist_ok=True)
-        return hermes_root
+        blackex_root = tmp_path / ".blackex"
+        blackex_root.mkdir(parents=True, exist_ok=True)
+        return blackex_root
 
     def test_supervised_child_marker_skips_active_profile(
         self, tmp_path, monkeypatch
     ):
-        """HERMES_SUPERVISED_CHILD=1 + root HERMES_HOME must keep the
+        """BLACKEX_SUPERVISED_CHILD=1 + root BLACKEX_HOME must keep the
         default profile's home even when active_profile names another
         profile (the #74872 identity-assumption vector)."""
-        hermes_root = self._root_home(tmp_path)
+        blackex_root = self._root_home(tmp_path)
         result = _run_apply_profile_override(
             tmp_path,
             monkeypatch,
-            hermes_home=str(hermes_root),
+            blackex_home=str(blackex_root),
             active_profile="telegram_nick",
-            argv=["hermes", "gateway", "run"],
-            extra_env={"HERMES_SUPERVISED_CHILD": "1"},
+            argv=["blackex", "gateway", "run"],
+            extra_env={"BLACKEX_SUPERVISED_CHILD": "1"},
         )
-        assert result == str(hermes_root), (
+        assert result == str(blackex_root), (
             f"supervised default gateway was redirected to {result!r}"
         )
 
@@ -349,17 +349,17 @@ class TestGeneralizedSupervisorMarkers:
     ):
         """INVOCATION_ID (systemd service child) must suppress the sticky
         redirect for gateway commands — covers units installed before the
-        HERMES_SUPERVISED_CHILD marker existed."""
-        hermes_root = self._root_home(tmp_path)
+        BLACKEX_SUPERVISED_CHILD marker existed."""
+        blackex_root = self._root_home(tmp_path)
         result = _run_apply_profile_override(
             tmp_path,
             monkeypatch,
-            hermes_home=str(hermes_root),
+            blackex_home=str(blackex_root),
             active_profile="telegram_nick",
-            argv=["hermes", "gateway", "run"],
+            argv=["blackex", "gateway", "run"],
             extra_env={"INVOCATION_ID": "deadbeef" * 4},
         )
-        assert result == str(hermes_root)
+        assert result == str(blackex_root)
 
     def test_invocation_id_does_not_affect_non_gateway_commands(
         self, tmp_path, monkeypatch
@@ -367,13 +367,13 @@ class TestGeneralizedSupervisorMarkers:
         """INVOCATION_ID leaks into every descendant of a systemd-launched
         process (CI runners, user services). Non-gateway commands must keep
         honoring the sticky active_profile."""
-        hermes_root = self._root_home(tmp_path)
+        blackex_root = self._root_home(tmp_path)
         result = _run_apply_profile_override(
             tmp_path,
             monkeypatch,
-            hermes_home=str(hermes_root),
+            blackex_home=str(blackex_root),
             active_profile="coder",
-            argv=["hermes", "chat"],
+            argv=["blackex", "chat"],
             extra_env={"INVOCATION_ID": "deadbeef" * 4},
         )
         assert result is not None
@@ -382,53 +382,53 @@ class TestGeneralizedSupervisorMarkers:
     def test_external_supervisor_marker_skips_active_profile(
         self, tmp_path, monkeypatch
     ):
-        hermes_root = self._root_home(tmp_path)
+        blackex_root = self._root_home(tmp_path)
         result = _run_apply_profile_override(
             tmp_path,
             monkeypatch,
-            hermes_home=str(hermes_root),
+            blackex_home=str(blackex_root),
             active_profile="telegram_nick",
-            argv=["hermes", "gateway", "run"],
-            extra_env={"HERMES_GATEWAY_EXTERNAL_SUPERVISOR": "1"},
+            argv=["blackex", "gateway", "run"],
+            extra_env={"BLACKEX_GATEWAY_EXTERNAL_SUPERVISOR": "1"},
         )
-        assert result == str(hermes_root)
+        assert result == str(blackex_root)
 
     def test_desktop_ssh_serve_child_skips_active_profile(self, tmp_path, monkeypatch):
         """A Desktop-owned `serve --ssh-session-token-file` child names its profile explicitly
         (or none for the root home); the remote host's sticky active_profile must not re-home
         it, or Settings read one profile's config.yaml while the user edits another."""
-        hermes_root = self._root_home(tmp_path)
+        blackex_root = self._root_home(tmp_path)
         result = _run_apply_profile_override(
             tmp_path,
             monkeypatch,
-            hermes_home=str(hermes_root),
+            blackex_home=str(blackex_root),
             active_profile="telegram_nick",
-            argv=["hermes", "serve", "--isolated", "--host", "127.0.0.1", "--port", "0",
+            argv=["blackex", "serve", "--isolated", "--host", "127.0.0.1", "--port", "0",
                   "--ssh-session-token-file", "/tmp/x/y.token"],
         )
-        assert result == str(hermes_root)
+        assert result == str(blackex_root)
 
     def test_generated_systemd_unit_exports_supervised_marker(
         self, tmp_path, monkeypatch
     ):
         """The generated systemd unit must carry the marker so fresh installs
         are protected without relying on the INVOCATION_ID heuristic."""
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
         (tmp_path / "home").mkdir()
-        from hermes_cli.gateway import generate_systemd_unit
+        from blackex_cli.gateway import generate_systemd_unit
 
         unit = generate_systemd_unit()
-        assert 'Environment="HERMES_SUPERVISED_CHILD=1"' in unit
+        assert 'Environment="BLACKEX_SUPERVISED_CHILD=1"' in unit
 
     def test_generated_launchd_plist_exports_supervised_marker(
         self, tmp_path, monkeypatch
     ):
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
         (tmp_path / "home").mkdir()
-        from hermes_cli.gateway import generate_launchd_plist
+        from blackex_cli.gateway import generate_launchd_plist
 
         plist = generate_launchd_plist()
-        assert "<key>HERMES_SUPERVISED_CHILD</key>" in plist
+        assert "<key>BLACKEX_SUPERVISED_CHILD</key>" in plist
 
 
 class TestS6ContainerGatewayRun:
@@ -439,40 +439,40 @@ class TestS6ContainerGatewayRun:
     def test_the_redirected_run_keeps_the_root_home_despite_the_active_profile(
         self, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr("hermes_cli.service_manager._s6_running", lambda: True)
-        root = tmp_path / ".hermes"
+        monkeypatch.setattr("blackex_cli.service_manager._s6_running", lambda: True)
+        root = tmp_path / ".blackex"
         result = _run_apply_profile_override(
-            tmp_path, monkeypatch, hermes_home=str(root), active_profile="coder",
-            argv=["hermes", "gateway", "run"],
+            tmp_path, monkeypatch, blackex_home=str(root), active_profile="coder",
+            argv=["blackex", "gateway", "run"],
         )
         assert result == str(root)
 
     def test_a_foreground_run_and_other_verbs_still_follow_the_active_profile(
         self, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr("hermes_cli.service_manager._s6_running", lambda: True)
-        root = tmp_path / ".hermes"
-        for argv in (["hermes", "gateway", "run", "--no-supervise"], ["hermes", "chat"]):
+        monkeypatch.setattr("blackex_cli.service_manager._s6_running", lambda: True)
+        root = tmp_path / ".blackex"
+        for argv in (["blackex", "gateway", "run", "--no-supervise"], ["blackex", "chat"]):
             result = _run_apply_profile_override(
-                tmp_path, monkeypatch, hermes_home=str(root), active_profile="coder", argv=argv,
+                tmp_path, monkeypatch, blackex_home=str(root), active_profile="coder", argv=argv,
             )
             assert result == str(root / "profiles" / "coder"), argv
 
 
 def test_module_entry_keeps_an_explicit_default_profile_over_the_sticky_one(tmp_path):
-    """`python -m hermes_cli.main --profile default` (how Hermes spawns its own CLI) stays on the root
+    """`python -m blackex_cli.main --profile default` (how Blackex spawns its own CLI) stays on the root
     home while active_profile names another profile: a second import of the module must not re-read
     the stripped argv and fall to the sticky profile."""
     import subprocess
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     (root / "profiles" / "work").mkdir(parents=True)
     (root / "profiles" / "work" / "config.yaml").write_text("{}\n", encoding="utf-8")
     (root / "active_profile").write_text("work\n", encoding="utf-8")
-    env = hermes_child_env(lambda k: not k.startswith("HERMES_"))
-    env.update(HOME=str(tmp_path), USERPROFILE=str(tmp_path), HERMES_HOME=str(root),
+    env = blackex_child_env(lambda k: not k.startswith("BLACKEX_"))
+    env.update(HOME=str(tmp_path), USERPROFILE=str(tmp_path), BLACKEX_HOME=str(root),
                PYTHONPATH=str(Path(__file__).resolve().parents[2]))
 
-    out = subprocess.run([sys.executable, "-m", "hermes_cli.main", "--profile", "default", "config", "path"],
+    out = subprocess.run([sys.executable, "-m", "blackex_cli.main", "--profile", "default", "config", "path"],
                          env=env, capture_output=True, text=True, timeout=120, check=True).stdout
 
     assert Path(out.strip().splitlines()[-1]).resolve() == (root / "config.yaml").resolve()

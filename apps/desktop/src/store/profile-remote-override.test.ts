@@ -13,7 +13,7 @@ import {
 const getConnectionConfig = vi.fn()
 
 beforeEach(() => {
-  Object.defineProperty(window, 'hermesDesktop', {
+  Object.defineProperty(window, 'blackexDesktop', {
     configurable: true,
     value: { getConnectionConfig }
   })
@@ -28,9 +28,9 @@ afterEach(() => {
 
 describe('remoteHostLabel', () => {
   it('keeps a non-default port and drops default ones', () => {
-    expect(remoteHostLabel('https://hermes.example.com:8443/x')).toBe('hermes.example.com:8443')
-    expect(remoteHostLabel('https://hermes.example.com:443')).toBe('hermes.example.com')
-    expect(remoteHostLabel('http://hermes.example.com:80')).toBe('hermes.example.com')
+    expect(remoteHostLabel('https://blackex.example.com:8443/x')).toBe('blackex.example.com:8443')
+    expect(remoteHostLabel('https://blackex.example.com:443')).toBe('blackex.example.com')
+    expect(remoteHostLabel('http://blackex.example.com:80')).toBe('blackex.example.com')
   })
 
   it('returns empty for unparseable input', () => {

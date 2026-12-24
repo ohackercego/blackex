@@ -1,5 +1,5 @@
 /**
- * HERMES_PYTHON for the electron contracts that drive real hermes_cli / pm code
+ * BLACKEX_PYTHON for the electron contracts that drive real blackex_cli / pm code
  * (mac-sign, source-backend, checkout-source). CI exports the PM test
  * environment's interpreter; a developer's plain `pnpm exec vitest` does not, and the
  * PATH python3 lacks the application dependencies. Resolve the checkout's test
@@ -11,22 +11,22 @@ import path from 'node:path'
 const repo = path.resolve(import.meta.dirname, '../..')
 
 export default function setup(): void {
-  if (process.env.HERMES_PYTHON || process.platform === 'win32') {
+  if (process.env.BLACKEX_PYTHON || process.platform === 'win32') {
     return
   }
 
   try {
     const python = execFileSync(
       'bash',
-      [path.join(repo, 'scripts', 'run-in-hermes-env'), 'sh', '-c', 'printf %s "$__HERMES_TEST_PYTHON"'],
+      [path.join(repo, 'scripts', 'run-in-blackex-env'), 'sh', '-c', 'printf %s "$__BLACKEX_TEST_PYTHON"'],
       { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }
     )
 
     if (python) {
-      process.env.HERMES_PYTHON = python
+      process.env.BLACKEX_PYTHON = python
     }
   } catch (error: unknown) {
-    // Electron tests that need no Python still run; only the contracts above fail, naming HERMES_PYTHON.
-    console.warn(`vitest: could not resolve the Hermes test interpreter: ${String(error)}`)
+    // Electron tests that need no Python still run; only the contracts above fail, naming BLACKEX_PYTHON.
+    console.warn(`vitest: could not resolve the Blackex test interpreter: ${String(error)}`)
   }
 }

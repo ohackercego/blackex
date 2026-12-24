@@ -62,7 +62,7 @@ function install(answer: Record<string, unknown>) {
 
     return next
   })
-  Object.defineProperty(window, 'hermesDesktop', {
+  Object.defineProperty(window, 'blackexDesktop', {
     configurable: true,
     value: { api }
   })
@@ -79,7 +79,7 @@ function install(answer: Record<string, unknown>) {
 }
 
 afterEach(() => {
-  Reflect.deleteProperty(window, 'hermesDesktop')
+  Reflect.deleteProperty(window, 'blackexDesktop')
   Reflect.deleteProperty(globalThis, 'RTCPeerConnection')
   Reflect.deleteProperty(window.navigator, 'mediaDevices')
 })

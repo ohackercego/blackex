@@ -1,4 +1,4 @@
-"""Regression: ``hermes doctor --fix`` must not checkpoint the live WAL under a running gateway.
+"""Regression: ``blackex doctor --fix`` must not checkpoint the live WAL under a running gateway.
 
 Checkpoint-lock premise (#40177): a bare ``sqlite3.connect`` runs WAL recovery and
 ``PRAGMA wal_checkpoint(PASSIVE)`` joins the live WAL — that second-writer handling
@@ -12,12 +12,12 @@ import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
 
-from hermes_cli.doctor_report import Finding
-from hermes_cli.doctor_state import _state_db_wal
+from blackex_cli.doctor_report import Finding
+from blackex_cli.doctor_state import _state_db_wal
 
 
 # NOTE: no ``requires_wal`` marker here on purpose. That gate exists for tests
-# that depend on Hermes *choosing* WAL mode (declined on vulnerable SQLite
+# that depend on Blackex *choosing* WAL mode (declined on vulnerable SQLite
 # builds). This test forces WAL explicitly through raw SQL and asserts only on
 # the holder-guard skip, so the probe mechanics work on any build.
 def test_wal_checkpoint_skipped_while_live_writer_holds_db(tmp_path):
@@ -56,12 +56,12 @@ def test_doctor_names_retired_wal_holders_instead_of_healthy_state_db(tmp_path, 
     """After the deleted-WAL guard fires (#110054), doctor must name the PIDs holding the retired
     generation, must not print a healthy state.db line, and must not open the store itself (the
     health probe is another opener) nor checkpoint under --fix."""
-    from hermes_cli import doctor
-    from hermes_cli import doctor_state
+    from blackex_cli import doctor
+    from blackex_cli import doctor_state
 
     db = tmp_path / "state.db"
     db.write_bytes(b"")
-    monkeypatch.setattr(doctor, "HERMES_HOME", tmp_path)
+    monkeypatch.setattr(doctor, "BLACKEX_HOME", tmp_path)
     monkeypatch.setattr(doctor_state, "open_store_admin", lambda path, **_kw: SimpleNamespace(
         deleted_sidecar_holders=lambda: [(4242, f"{path}-wal"), (4242, f"{path}-shm")]))
     probed = []

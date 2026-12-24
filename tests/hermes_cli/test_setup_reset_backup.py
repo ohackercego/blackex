@@ -1,7 +1,7 @@
 """Ordering guarantees for the setup wizard's config.yaml backup (#3522).
 
 The wizard copies ``config.yaml`` into ``backups/config/`` so a user
-can recover values setup overwrote. ``hermes setup --reset`` replaces that same
+can recover values setup overwrote. ``blackex setup --reset`` replaces that same
 file with ``DEFAULT_CONFIG``, so the copy is only useful if it is taken *before*
 the reset runs — and the user has to be told where it landed even when --reset
 exits the wizard early.
@@ -9,7 +9,7 @@ exits the wizard early.
 
 from argparse import Namespace
 
-from hermes_cli.config import (
+from blackex_cli.config import (
     DEFAULT_CONFIG,
     get_config_path,
     load_config,
@@ -60,9 +60,9 @@ class TestResetBackupOrdering:
         advertised as the recovery path captured the defaults that had just been
         written and the user's real config was unrecoverable.
         """
-        from hermes_cli.setup import run_setup_wizard
+        from blackex_cli.setup import run_setup_wizard
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         config_path = _write_user_config(tmp_path)
 
         run_setup_wizard(_make_setup_args(non_interactive=True, reset=True))
@@ -83,9 +83,9 @@ class TestResetBackupOrdering:
         self, tmp_path, monkeypatch, capsys
     ):
         """--reset can exit early, so it must surface the backup path itself."""
-        from hermes_cli.setup import run_setup_wizard
+        from blackex_cli.setup import run_setup_wizard
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         _write_user_config(tmp_path)
 
         run_setup_wizard(_make_setup_args(non_interactive=True, reset=True))

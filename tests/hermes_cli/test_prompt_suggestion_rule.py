@@ -1,7 +1,7 @@
 """The classic CLI's next-prompt suggestion rule: the same cases as the TypeScript composers' rule."""
 from functools import reduce
 
-from hermes_cli.prompt_suggestion import (
+from blackex_cli.prompt_suggestion import (
     EMPTY_PROMPT_SUGGESTION,
     dismiss_prompt_suggestion,
     offered_prompt_suggestion,

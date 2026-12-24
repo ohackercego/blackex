@@ -80,7 +80,7 @@ def test_linked_interpreters_share_the_base_but_still_check_each_head(tmp_path, 
     sibling = tmp_path / "other"
     _git(repo, "worktree", "add", "--detach", str(sibling), base)
     env = {**os.environ, "PATH": str(Path(find_ty_bin()).parent) + os.pathsep + os.environ["PATH"]}
-    cache = repo / ".git" / "hermes-ty-bases"
+    cache = repo / ".git" / "blackex-ty-bases"
     _git(repo, "sparse-checkout", "set", "--cone", "unrelated")
     (repo / "edit.py").write_text("x = 1\n", encoding="utf-8")
     sparse = subprocess.run(
@@ -535,8 +535,8 @@ def test_forwarding_shim_move_preserves_ty_baseline(tmp_path):
     ruff_bin, _ = _make_fake_tools(tmp_path)
 
     repo, _ = _init_repo(tmp_path / "shim")
-    (repo / "hermes_agent/compat").mkdir(parents=True)
-    (repo / "hermes_agent/compat/moves.py").write_text("MOVES: dict[str, str] = {}\n", encoding="utf-8")
+    (repo / "blackex_agent/compat").mkdir(parents=True)
+    (repo / "blackex_agent/compat/moves.py").write_text("MOVES: dict[str, str] = {}\n", encoding="utf-8")
     (repo / "pkg/old_mod.py").write_text(
         "OLD_BAD: int = 'preexisting'\ndef ok() -> int:\n    return 1\n", encoding="utf-8"
     )
@@ -558,7 +558,7 @@ def test_forwarding_shim_move_preserves_ty_baseline(tmp_path):
     (repo / "pkg/old_mod.py").write_text(
         "from pkg.new_mod import *  # noqa: F403\n", encoding="utf-8"
     )
-    (repo / "hermes_agent/compat/moves.py").write_text(
+    (repo / "blackex_agent/compat/moves.py").write_text(
         'MOVES: dict[str, str] = {"pkg.old_mod": "pkg.new_mod"}\n', encoding="utf-8"
     )
     (repo / ".gitattributes").write_text(

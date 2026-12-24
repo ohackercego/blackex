@@ -1,6 +1,6 @@
 """MCP dashboard helpers: create-payload normalisation, env redaction/summary, dashboard-driven MCP OAuth worker.
 
-Wraps the same config layer the CLI uses (hermes_cli.mcp_config); stdio ``env``
+Wraps the same config layer the CLI uses (blackex_cli.mcp_config); stdio ``env``
 secrets are redacted on read.
 """
 
@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Any, Dict, Optional
 
 if TYPE_CHECKING:  # pragma: no cover - annotation only
     from tools.mcp.auth.flows import DashboardOAuthFlow
-from hermes_cli.config import redact_key
-from hermes_cli.web_models import MCPServerCreate
+from blackex_cli.config import redact_key
+from blackex_cli.web_models import MCPServerCreate
 
 
 def normalize_mcp_server_create(body: MCPServerCreate) -> tuple[str, dict[str, Any], Optional[str]]:
@@ -21,8 +21,8 @@ def normalize_mcp_server_create(body: MCPServerCreate) -> tuple[str, dict[str, A
     the shared Bearer helper once inside the intended profile scope. Shared by
     the MCP page and the Profile Builder so both enforce one transport/auth contract.
     """
-    from hermes_cli.mcp_config import _bearer_auth_headers, _strip_bearer_prefix
-    from hermes_cli.mcp_security import validate_mcp_server_entry
+    from blackex_cli.mcp_config import _bearer_auth_headers, _strip_bearer_prefix
+    from blackex_cli.mcp_security import validate_mcp_server_entry
 
     name = (body.name or "").strip()
     if not name:
@@ -120,7 +120,7 @@ def pending_oauth_flow_count() -> int:
 
 
 def _mcp_oauth_transaction(flow) -> threading.Lock:
-    key = (flow.hermes_home, flow.server_name)
+    key = (flow.blackex_home, flow.server_name)
     with _mcp_oauth_transactions_lock:
         return _mcp_oauth_transactions.setdefault(key, threading.Lock())
 
@@ -129,4 +129,4 @@ def _run_dashboard_mcp_oauth(flow, cfg: dict) -> None:
     from tools.connectors.mcp_oauth import run_worker
 
     with _mcp_oauth_transaction(flow):
-        run_worker(flow.hermes_home, flow.server_name, cfg, flow.reconnect_live, flow=flow)
+        run_worker(flow.blackex_home, flow.server_name, cfg, flow.reconnect_live, flow=flow)

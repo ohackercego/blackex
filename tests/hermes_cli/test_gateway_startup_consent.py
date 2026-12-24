@@ -1,4 +1,4 @@
-"""A consented launch reaches main's HermesCLI (``cli.main``) with its scoped options."""
+"""A consented launch reaches main's BlackexCLI (``cli.main``) with its scoped options."""
 import os
 import sys
 import types
@@ -7,8 +7,8 @@ import pytest
 
 
 def test_gateway_launch_honors_interactive_consent_without_policy_environment_mutation(monkeypatch):
-    from hermes_cli import main
-    from tests.hermes_cli.test_cli_startup_model_cost_guard import _chat_args, _set_startup_config
+    from blackex_cli import main
+    from tests.blackex_cli.test_cli_startup_model_cost_guard import _chat_args, _set_startup_config
 
     captured = []
     _set_startup_config(provider='openai-codex', default='gpt-5.5')

@@ -23,15 +23,15 @@ class _Conn:
 
 @pytest.fixture
 def cli(tmp_path, monkeypatch):
-    from hermes_cli.goals import manager as goals
-    from hermes_cli.gateway_session_store import GatewaySessionStore
+    from blackex_cli.goals import manager as goals
+    from blackex_cli.gateway_session_store import GatewaySessionStore
     from persistence_assembly import open_persistence, profile_scope
     store_handle = open_persistence(profile_scope(home=tmp_path))
     monkeypatch.setattr(goals, '_get_session_db', lambda: store_handle)  # the "gateway's" store
     conn = _Conn()
     store = GatewaySessionStore.__new__(GatewaySessionStore)
     store.connection = conn
-    from hermes_cli.cli_loops_mixin import CLILoopsMixin
+    from blackex_cli.cli_loops_mixin import CLILoopsMixin
     obj = CLILoopsMixin.__new__(CLILoopsMixin)
     obj._session_db, obj._gateway_session_open, obj.session_id = store, True, 'sid-1'
     yield SimpleNamespace(cli=obj, conn=conn, db=store_handle)
@@ -57,7 +57,7 @@ def test_no_manager_before_the_gateway_session_is_open(cli):
 
 
 def test_judge_decision_comes_from_the_gateway(cli, monkeypatch):
-    from hermes_cli.goals import manager as goals
+    from blackex_cli.goals import manager as goals
     monkeypatch.setattr(goals, 'judge_goal', lambda *a, **k: ('done', 'the report is written', False, None, False))
     mgr = cli.cli._get_goal_manager()
     mgr.set('write the report')
@@ -69,7 +69,7 @@ def test_judge_decision_comes_from_the_gateway(cli, monkeypatch):
 
 def test_cli_queue_answers_only_the_question_that_was_already_pending(cli, monkeypatch):
     import queue
-    from hermes_cli.goals import manager as goals
+    from blackex_cli.goals import manager as goals
 
     viewer = cli.cli
     viewer._pending_input, viewer._agent_running = queue.Queue(), False
@@ -96,8 +96,8 @@ def test_cli_queue_answers_only_the_question_that_was_already_pending(cli, monke
 
 def test_cli_queued_goal_respects_pause_and_does_not_swallow_matching_user_text(cli, monkeypatch):
     import queue
-    from hermes_cli.goals import manager as goals
-    from hermes_cli.cli_process_notifications import CLIProcessNotificationsMixin
+    from blackex_cli.goals import manager as goals
+    from blackex_cli.cli_process_notifications import CLIProcessNotificationsMixin
 
     viewer = cli.cli
     viewer._pending_input = queue.Queue()
@@ -142,9 +142,9 @@ def test_the_watchdog_fires_a_heartbeat_another_viewer_resumed(cli, monkeypatch)
     """The poller stands down for a CLI running its watchdog, so the watchdog must see a resume made elsewhere."""
     import queue
     import time
-    from hermes_cli import cli_loops_mixin
-    from hermes_cli.gateway_automation import GatewayHeartbeatManager
-    from hermes_cli.heartbeat import load_heartbeat, save_heartbeat
+    from blackex_cli import cli_loops_mixin
+    from blackex_cli.gateway_automation import GatewayHeartbeatManager
+    from blackex_cli.heartbeat import load_heartbeat, save_heartbeat
     from tests.waiting import wait_until
     hb = cli.cli._get_heartbeat_manager()
     hb.set('pulse', 60)
@@ -164,10 +164,10 @@ def test_the_watchdog_fires_a_heartbeat_another_viewer_resumed(cli, monkeypatch)
 
 
 def test_goal_draft_drafts_on_the_gateway(cli, monkeypatch):
-    from hermes_cli.goals import manager as goals
-    from hermes_cli.gateway_automation import dispatch_goal_command
+    from blackex_cli.goals import manager as goals
+    from blackex_cli.gateway_automation import dispatch_goal_command
     drafted = []
-    monkeypatch.setattr('hermes_cli.goals.draft_contract', lambda objective, **k: drafted.append(objective) or None)
+    monkeypatch.setattr('blackex_cli.goals.draft_contract', lambda objective, **k: drafted.append(objective) or None)
     mgr = cli.cli._get_goal_manager()
     lines = []
     result = dispatch_goal_command(mgr, 'draft ship the API', authorize_gate=lambda: None, progress=lines.append)
@@ -181,7 +181,7 @@ def test_goal_draft_drafts_on_the_gateway(cli, monkeypatch):
 def test_resume_and_continue_run_on_the_gateway(cli, command, budget):
     """The classic CLI's /goal resume|continue [N] reach the gateway's manager through the proxy; a bare
     form keeps the goal's own budget."""
-    from hermes_cli.gateway_automation import dispatch_goal_command
+    from blackex_cli.gateway_automation import dispatch_goal_command
     mgr = cli.cli._get_goal_manager()
     budget = budget or mgr.set('ship it').max_turns
     mgr.set('ship it')

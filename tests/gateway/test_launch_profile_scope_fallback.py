@@ -27,7 +27,7 @@ def multiplexing_host(tmp_path, monkeypatch):
     launch = tmp_path / "launch"
     launch.mkdir()
     (launch / ".env").write_text(f"{POISON}=launch-dotenv\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(launch))
+    monkeypatch.setenv("BLACKEX_HOME", str(launch))
     monkeypatch.setattr(secret_scope, "_MULTIPLEX_ACTIVE", False)
     monkeypatch.setattr(launch_profile_policy, "_snapshot", None)
     launch_profile_policy.activate_multi_profile_hosting()
@@ -77,7 +77,7 @@ async def test_named_secondary_with_unresolvable_home_cannot_read_the_launch_sec
     Base resolved the missing home to ``None`` and the handler ran under the LAUNCH profile's
     scope, so an inbound message on profile B's own bot read ``launch-dotenv``.
     """
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
 
     def _gone(_name):
         raise FileNotFoundError("profile deleted mid-run")

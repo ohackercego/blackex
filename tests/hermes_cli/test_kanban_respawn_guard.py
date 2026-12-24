@@ -1,7 +1,7 @@
-"""The respawn guard's ``blocker_auth`` evidence (``hermes_cli.kanban_db_respawn_guard``).
+"""The respawn guard's ``blocker_auth`` evidence (``blackex_cli.kanban_db_respawn_guard``).
 
 A quota/auth ``tasks.last_failure_error`` stamp left by an older run must not park a card a newer
-run superseded (#119070; live write-up shimpeiws/hermes-setup#545), and clearing the stamp stays
+run superseded (#119070; live write-up shimpeiws/blackex-setup#545), and clearing the stamp stays
 the operator's retry. Cooldown order, the ``crashed`` exclusion and the curated pattern live in
 ``test_kanban_db.py``.
 """
@@ -12,17 +12,17 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import kanban_db as kb
-from hermes_cli import kanban_db_connect as kbc
-from hermes_cli import kanban_db_dispatch as kbd
+from blackex_cli import kanban_db as kb
+from blackex_cli import kanban_db_connect as kbc
+from blackex_cli import kanban_db_dispatch as kbd
 
 
 @pytest.fixture
 def kanban_home(tmp_path, monkeypatch):
-    """Isolated HERMES_HOME with an empty kanban DB."""
-    home = tmp_path / ".hermes"
+    """Isolated BLACKEX_HOME with an empty kanban DB."""
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     kb.init_db()
     return home
@@ -48,7 +48,7 @@ def test_respawn_guard_ignores_stale_stamp_after_later_run(kanban_home):
     ``blocked`` (observation timeout) or ``review_requested`` leaves the stale
     quota string behind.
     Judging the stamp instead of the latest run's own ``error`` parked ready
-    cards forever — observed live in shimpeiws/hermes-setup#545 and the same
+    cards forever — observed live in shimpeiws/blackex-setup#545 and the same
     wedge as upstream #119070 in the review lane.
     """
     with kbc.connect() as conn:

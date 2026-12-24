@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import type { HermesConnection } from '@/global'
-import type * as HermesApi from '@/hermes'
-import { deleteProfile } from '@/hermes'
+import type { BlackexConnection } from '@/global'
+import type * as BlackexApi from '@/blackex'
+import { deleteProfile } from '@/blackex'
 import type * as GatewayStore from '@/store/gateway'
 import { activeGatewayConnectionId, retireLocalProfileGateways } from '@/store/gateway'
 import { $activeGatewayProfile } from '@/store/profile'
@@ -12,7 +12,7 @@ import { $sessionTiles, openSessionTile } from '@/store/session-states'
 
 import { DeleteProfileDialog } from './delete-profile-dialog'
 
-vi.mock('@/hermes', async importOriginal => ({ ...(await importOriginal<typeof HermesApi>()), deleteProfile: vi.fn() }))
+vi.mock('@/blackex', async importOriginal => ({ ...(await importOriginal<typeof BlackexApi>()), deleteProfile: vi.fn() }))
 vi.mock('@/store/gateway', async importOriginal => {
   const original = await importOriginal<typeof GatewayStore>()
 
@@ -33,7 +33,7 @@ afterEach(() => {
 })
 
 const local = (profile: string) =>
-  ({ baseUrl: 'http://localhost:8000', connectionId: 'local', mode: 'local', profile }) as HermesConnection
+  ({ baseUrl: 'http://localhost:8000', connectionId: 'local', mode: 'local', profile }) as BlackexConnection
 
 async function confirmDelete(element: React.ReactElement) {
   vi.mocked(deleteProfile).mockResolvedValueOnce({ ok: true, path: '/agent' })
@@ -62,7 +62,7 @@ it('retires no local gateway for an unscoped delete while a remote machine is ac
     connectionId: 'remote',
     mode: 'remote',
     profile: 'doomed'
-  } as HermesConnection)
+  } as BlackexConnection)
   $activeGatewayProfile.set('doomed')
   vi.mocked(activeGatewayConnectionId).mockReturnValueOnce('remote')
 
@@ -110,14 +110,14 @@ it('retires a local owner and moves the window off the agent it deleted', async 
 
 it('deletes only the captured gateway owner when a same-named agent is foreground at completion', async () => {
   const profile = 'delete-owner-regression'
-  const local = { baseUrl: 'http://localhost:8000', connectionId: 'local', mode: 'local', profile } as HermesConnection
+  const local = { baseUrl: 'http://localhost:8000', connectionId: 'local', mode: 'local', profile } as BlackexConnection
 
   const remote = {
     baseUrl: 'https://remote.example',
     connectionId: 'remote',
     mode: 'remote',
     profile
-  } as HermesConnection
+  } as BlackexConnection
 
   setConnection(local)
   $activeGatewayProfile.set(profile)

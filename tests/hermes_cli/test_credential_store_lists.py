@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-# Where earlier releases kept the same stores; Hermes deletes a copy there unread.
+# Where earlier releases kept the same stores; Blackex deletes a copy there unread.
 PREVIOUS_LOCATIONS = (
     "cache/bws_cache.json", "cache/bws_cache.enc.json", "cache/op_cache.json", "runtime/photon-sidecar.json",
 )
@@ -22,9 +22,9 @@ PREVIOUS_LOCATIONS = (
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 
@@ -54,7 +54,7 @@ def test_the_stores_sit_at_the_top_of_the_profile_home(home):
 
 
 def test_the_shared_list_names_both_locations(home):
-    from hermes_cli.home_data_layout import LEGACY_SECRET_CACHE_PATHS, SECRET_CACHE_FILES, SECRET_CACHE_STORES
+    from blackex_cli.home_data_layout import LEGACY_SECRET_CACHE_PATHS, SECRET_CACHE_FILES, SECRET_CACHE_STORES
 
     assert SECRET_CACHE_FILES == _current(home)
     assert LEGACY_SECRET_CACHE_PATHS == PREVIOUS_LOCATIONS
@@ -62,7 +62,7 @@ def test_the_shared_list_names_both_locations(home):
 
 
 def test_profile_credential_paths_list_both_locations(home):
-    from hermes_cli.profiles import PROFILE_CREDENTIAL_PATHS, profile_path_is_private
+    from blackex_cli.profiles import PROFILE_CREDENTIAL_PATHS, profile_path_is_private
 
     for rel in _stores(home):
         assert rel in PROFILE_CREDENTIAL_PATHS, rel
@@ -73,8 +73,8 @@ def test_file_tools_refuse_to_read_or_write_them(home, monkeypatch):
     import agent.file_safety as fs
 
     root = home.parent / "root"
-    monkeypatch.setattr(fs, "_hermes_home_path", lambda: home)
-    monkeypatch.setattr(fs, "_hermes_root_path", lambda: root)
+    monkeypatch.setattr(fs, "_blackex_home_path", lambda: home)
+    monkeypatch.setattr(fs, "_blackex_root_path", lambda: root)
     for base in (home, root):
         for rel in _stores(home):
             path = _touch(base, rel)
@@ -85,8 +85,8 @@ def test_file_tools_refuse_to_read_or_write_them(home, monkeypatch):
 def test_gateway_media_delivery_refuses_them(home, monkeypatch):
     from gateway.platforms import base
 
-    monkeypatch.setattr(base, "_HERMES_HOME", home)
-    monkeypatch.setattr(base, "_HERMES_ROOT", home)
+    monkeypatch.setattr(base, "_BLACKEX_HOME", home)
+    monkeypatch.setattr(base, "_BLACKEX_ROOT", home)
     denied = base._media_delivery_denied_paths()
     for rel in _stores(home):
         path = _touch(home, rel)
@@ -95,14 +95,14 @@ def test_gateway_media_delivery_refuses_them(home, monkeypatch):
 
 
 def test_dashboard_files_api_hides_them(home):
-    from hermes_cli.web_routers.files import _is_sensitive_path
+    from blackex_cli.web_routers.files import _is_sensitive_path
 
     for rel in _stores(home):
         assert _is_sensitive_path(home / rel), rel
 
 
 def test_backups_leave_them_out(home):
-    from hermes_cli.backup import _should_exclude
+    from blackex_cli.backup import _should_exclude
 
     for rel in _current(home):
         assert _should_exclude(Path(rel)), rel

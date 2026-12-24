@@ -85,9 +85,9 @@ class TestReconfigureWritesProvider:
     ):
         """Env vars present and user accepts current value → still writes
         video_gen.provider via the post-env-vars branch."""
-        from hermes_cli import tools_config, tools_config_providers
+        from blackex_cli import tools_config, tools_config_providers
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         video_gen_registry.register_provider(_FakeVideoProvider("xai_fake"))
 
         # Picker prompts replaced — no TTY in tests.
@@ -121,7 +121,7 @@ class TestPluginVideoProvidersRow:
     """Tests for _plugin_video_gen_providers row contents."""
 
     def test_post_setup_propagated_when_declared(self, monkeypatch):
-        from hermes_cli import tools_config
+        from blackex_cli import tools_config
 
         video_gen_registry.register_provider(_FakeVideoProvider(
             "xai_video",
@@ -154,7 +154,7 @@ class TestVideoPluginProviderActive:
         because authentication is handled via xAI Grok OAuth (post_setup
         hook).
         """
-        from hermes_cli import tools_config
+        from blackex_cli import tools_config
 
         monkeypatch.setattr(
             tools_config,

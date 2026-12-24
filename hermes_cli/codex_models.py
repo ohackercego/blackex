@@ -8,14 +8,14 @@ import os
 from pathlib import Path
 from typing import List, Optional
 
-from hermes_cli.route_identity import normalize_route_base_url
+from blackex_cli.route_identity import normalize_route_base_url
 
 logger = logging.getLogger(__name__)
 
 
 # Curated offline fallback (first-run, transient API failure). Only slugs the ChatGPT Codex
 # OAuth backend actually accepts: the public API's "-pro" variants and the retired slugs in
-# hermes_cli/model_retirement.py (gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.3-codex-spark) plus the
+# blackex_cli/model_retirement.py (gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.3-codex-spark) plus the
 # older gpt-5.3-codex / gpt-5.2-codex / gpt-5.1-codex-* return HTTP 400 there ("not supported when
 # using Codex with a ChatGPT account"), so listing them leaked dead picker choices (#52492). If
 # OpenAI re-enables any, live discovery (_fetch_models_from_api) picks them up automatically.
@@ -91,7 +91,7 @@ def _catalog_windows(entries: object) -> dict[str, tuple[object, object]]:
 def codex_model_requires_account_discovery(model: str) -> bool:
     """Whether a Codex model is only advertised after account discovery."""
     from agent.reasoning_effort import is_astra_model, is_gpt62_model, is_gpt63_astra_model
-    from hermes_cli.model_normalize import normalize_model_for_provider
+    from blackex_cli.model_normalize import normalize_model_for_provider
 
     normalized = normalize_model_for_provider(model, "openai-codex")
     return is_astra_model(model) or is_gpt62_model(normalized) or is_gpt63_astra_model(normalized)
@@ -107,8 +107,8 @@ def codex_catalog_credential_identity() -> str:
     principal's key. Opaque non-JWT tokens
     fall back to the token itself (the caller hashes every part before anything is persisted).
     """
-    from hermes_cli.auth import _codex_access_token_is_expiring
-    from hermes_cli.auth_codex import resolve_codex_catalog_credentials
+    from blackex_cli.auth import _codex_access_token_is_expiring
+    from blackex_cli.auth_codex import resolve_codex_catalog_credentials
 
     try:
         # Same credential _codex_catalog lists with, so a quota cooldown keeps the principal's key.
@@ -158,7 +158,7 @@ def _fetch_models_from_api(access_token: str, base_url: Optional[str] = None) ->
     """
     try:
         from agent.model_metadata import _codex_catalog_probe_allowed
-        from hermes_cli.auth_codex import _codex_base_url
+        from blackex_cli.auth_codex import _codex_base_url
         catalog_base = (base_url or "").strip().rstrip("/") or _codex_base_url()
         if not _codex_catalog_probe_allowed(access_token, catalog_base):
             return []
@@ -217,9 +217,9 @@ def get_codex_model_ids(access_token: Optional[str] = None, base_url: Optional[s
         if api_models:  # variants were judged against the catalog's windows; never re-add them here
             return _add_forward_compat_models(api_models)
     # Late: models_catalog_static builds its codex table from this module at import time.
-    from hermes_cli.models_catalog_static import CuratedFallbackModels
+    from blackex_cli.models_catalog_static import CuratedFallbackModels
 
-    from hermes_cli.model_retirement import model_retirement
+    from blackex_cli.model_retirement import model_retirement
 
     # A ~/.codex config.toml or models_cache.json written before a retirement still names the
     # dead slug; only these offline hints are filtered, a live catalog stays authoritative.

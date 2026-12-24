@@ -1,6 +1,6 @@
 """Dashboard build freshness/serialization and checkout bytecode sweep.
 
-Split out of ``hermes_cli/main.py``. Names that still live in main (``PROJECT_ROOT``, ...)
+Split out of ``blackex_cli/main.py``. Names that still live in main (``PROJECT_ROOT``, ...)
 are imported lazily inside the functions that use them (avoids an import cycle).
 """
 
@@ -12,17 +12,17 @@ import sys
 from pathlib import Path
 
 # Log-record parity with the origin module.
-logger = logging.getLogger("hermes_cli.main")
+logger = logging.getLogger("blackex_cli.main")
 
 # Checkout fingerprint the bytecode cache was last validated against. Lives next
-# to the checkout (NOT in HERMES_HOME): __pycache__ is per-checkout state shared
+# to the checkout (NOT in BLACKEX_HOME): __pycache__ is per-checkout state shared
 # by every profile.
 _BYTECODE_FINGERPRINT_FILE = ".bytecode-fingerprint"
 
 
 def _record_bytecode_fingerprint() -> None:
     """Persist the current checkout fingerprint after a bytecode sweep. Never raises."""
-    from hermes_cli.main import PROJECT_ROOT, _read_git_revision_fingerprint
+    from blackex_cli.main import PROJECT_ROOT, _read_git_revision_fingerprint
     try:
         fingerprint = _read_git_revision_fingerprint(PROJECT_ROOT)
         if not fingerprint:
@@ -53,8 +53,8 @@ def _prune_dropped_directories(root: Path, recorded_fingerprint: str) -> int:
     commit is unknown or no longer in the repository. Raises ``OSError`` when git cannot list the
     dropped files, so the caller keeps the old fingerprint and the next sweep retries.
     """
-    from hermes_cli._early_recovery import is_object_id
-    from hermes_cli._subprocess_compat import _git_argv0_unusable, windows_hide_flags
+    from blackex_cli._early_recovery import is_object_id
+    from blackex_cli._subprocess_compat import _git_argv0_unusable, windows_hide_flags
 
     since = recorded_fingerprint.rpartition(":")[2]
     if not is_object_id(since) or _git_argv0_unusable(["git"]):
@@ -92,17 +92,17 @@ def _prune_dropped_directories(root: Path, recorded_fingerprint: str) -> int:
 def _sweep_stale_bytecode_if_checkout_changed() -> None:
     """Clear ``__pycache__`` at launch when the checkout fingerprint changed since the last sweep.
 
-    Update-time clears can't close the stale-bytecode class: ``hermes update`` runs
+    Update-time clears can't close the stale-bytecode class: ``blackex update`` runs
     the PRE-pull updater code and manual pulls never run it. Cheap file reads, no
     git subprocess. Never raises.
 
     The stale-bytecode bug class (issues #6207, #60242; Dhruv's WhatsApp ``cannot import name
     'parse_model_flags_detailed'`` report) has one shared shape: the checkout's ``.py`` files change (git
-    pull inside ``hermes update``, a manual ``git pull``, a ZIP update, a file-sync restore) while
+    pull inside ``blackex update``, a manual ``git pull``, a ZIP update, a file-sync restore) while
     ``__pycache__`` retains bytecode from the previous revision, and a later process trusts the stale
     ``.pyc`` instead of the fresh source.
     """
-    from hermes_cli.main import PROJECT_ROOT, _clear_bytecode_cache, _read_git_revision_fingerprint
+    from blackex_cli.main import PROJECT_ROOT, _clear_bytecode_cache, _read_git_revision_fingerprint
     try:
         fingerprint = _read_git_revision_fingerprint(PROJECT_ROOT)
         if not fingerprint:
@@ -129,20 +129,20 @@ def _web_project_root(web_dir: Path) -> Path:
 
 
 def _web_dist_dir(web_dir: Path) -> Path:
-    """Vite outputs to ``hermes_cli/web_dist/`` (vite.config.ts outDir), NOT ``web/dist/``."""
-    return _web_project_root(web_dir) / "hermes_cli" / "web_dist"
+    """Vite outputs to ``blackex_cli/web_dist/`` (vite.config.ts outDir), NOT ``web/dist/``."""
+    return _web_project_root(web_dir) / "blackex_cli" / "web_dist"
 
 
 def _web_ui_build_needed(web_dir: Path) -> bool:
-    from hermes_cli.source_build import source_product_current
+    from blackex_cli.source_build import source_product_current
 
     return not source_product_current(_web_project_root(web_dir), "web", _web_dist_dir(web_dir))
 
 
 def _write_web_ui_build_stamp(project_root: Path, web_dir: Path) -> None:
     """Historical updater entrypoint; current builders publish their own receipts."""
-    from hermes_cli._old_updater import stop_historical_updater
-    stop_historical_updater("hermes_cli.main_web_build._write_web_ui_build_stamp")
+    from blackex_cli._old_updater import stop_historical_updater
+    stop_historical_updater("blackex_cli.main_web_build._write_web_ui_build_stamp")
 
 
 def _console_print(text: str) -> None:
@@ -158,27 +158,27 @@ def _run_with_idle_timeout(
     cmd: list[str], cwd: Path, *, idle_timeout_seconds: int = 180, indent: str = "    ",
     env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     """Stop an old updater instead of running the retired build path."""
-    from hermes_cli._old_updater import stop_historical_updater
-    stop_historical_updater("hermes_cli.main_web_build._run_with_idle_timeout")
+    from blackex_cli._old_updater import stop_historical_updater
+    stop_historical_updater("blackex_cli.main_web_build._run_with_idle_timeout")
 
 
 def _nixos_build_env() -> dict[str, str] | None:
     """Stop an old updater instead of running the retired build path."""
-    from hermes_cli._old_updater import stop_historical_updater
-    stop_historical_updater("hermes_cli.main_web_build._nixos_build_env")
+    from blackex_cli._old_updater import stop_historical_updater
+    stop_historical_updater("blackex_cli.main_web_build._nixos_build_env")
 
 
 def _run_npm_install_deterministic(
     npm: str, cwd: Path, *, extra_args: tuple[str, ...] = (), capture_output: bool = True,
     env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     """Stop an old updater instead of running the retired build path."""
-    from hermes_cli._old_updater import stop_historical_updater
-    stop_historical_updater("hermes_cli.main_web_build._run_npm_install_deterministic")
+    from blackex_cli._old_updater import stop_historical_updater
+    stop_historical_updater("blackex_cli.main_web_build._run_npm_install_deterministic")
 
 
 def _build_web_ui(web_dir: Path, *, fatal: bool = False) -> bool:
     """Serialize dashboard rebuilds, checking freshness only after acquiring the lock."""
-    from hermes_cli.runtime_state import _lock
+    from blackex_cli.runtime_state import _lock
 
     if not (web_dir / "package.json").exists():
         return True
@@ -193,7 +193,7 @@ def _build_web_ui(web_dir: Path, *, fatal: bool = False) -> bool:
 
 def _do_build_web_ui(web_dir: Path, *, fatal: bool = False) -> bool:
     """Build stale dashboard sources; failure is never reported as a usable build."""
-    from hermes_cli.source_build import build_source_web, prepare_launch_dependencies, source_build_env
+    from blackex_cli.source_build import build_source_web, prepare_launch_dependencies, source_build_env
 
     if not (web_dir / "package.json").exists() or not _web_ui_build_needed(web_dir):
         return True

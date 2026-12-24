@@ -1,7 +1,7 @@
-"""Tests for the ``hermes send`` CLI subcommand.
+"""Tests for the ``blackex send`` CLI subcommand.
 
 Covers the argument parsing / stdin / file / list behavior of
-``hermes_cli.send_cmd``. The underlying ``send_message_tool`` is stubbed so
+``blackex_cli.send_cmd``. The underlying ``send_message_tool`` is stubbed so
 no network I/O or gateway is required.
 """
 
@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from hermes_cli import send_cmd
+from blackex_cli import send_cmd
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -21,7 +21,7 @@ def _parse(argv):
     """Build the top-level parser and return the parsed args for ``argv``."""
     import argparse
 
-    parser = argparse.ArgumentParser(prog="hermes")
+    parser = argparse.ArgumentParser(prog="blackex")
     subparsers = parser.add_subparsers(dest="command")
     send_cmd.register_send_subparser(subparsers)
     return parser.parse_args(["send", *argv])
@@ -59,7 +59,7 @@ def fake_tool(monkeypatch):
 
 @pytest.fixture
 def whatsapp_bridge(monkeypatch):
-    """Route ``hermes send --to whatsapp:...`` through the real plugin standalone sender into a fake
+    """Route ``blackex send --to whatsapp:...`` through the real plugin standalone sender into a fake
     bridge; returns the recorded ``(path, payload)`` posts and a mutable ``supports_mentions`` flag."""
     import asyncio
     from types import SimpleNamespace
@@ -67,7 +67,7 @@ def whatsapp_bridge(monkeypatch):
     import aiohttp
 
     from gateway.config import Platform
-    from hermes_cli.plugins import discover_plugins
+    from blackex_cli.plugins import discover_plugins
     from plugins.platforms.whatsapp.adapter import _bridge_auth_proof
 
     token = "standalone-test-token-0123456789abcdef"
@@ -106,7 +106,7 @@ def whatsapp_bridge(monkeypatch):
 
         def get(self, url, *, timeout, headers=None):
             if url.endswith("/auth-proof"):
-                return BridgeResponse(proof=_bridge_auth_proof(token, headers["X-Hermes-Bridge-Challenge"]))
+                return BridgeResponse(proof=_bridge_auth_proof(token, headers["X-Blackex-Bridge-Challenge"]))
             return BridgeResponse(health=True)
 
         def post(self, url, *, json, timeout, headers=None):
@@ -119,10 +119,10 @@ def whatsapp_bridge(monkeypatch):
         platforms={Platform.WHATSAPP: SimpleNamespace(enabled=True, token=None, extra={"bridge_port": 3000})},
         get_home_channel=lambda _platform: None,
     )
-    monkeypatch.setattr(send_cmd, "_load_hermes_env", lambda: None)
+    monkeypatch.setattr(send_cmd, "_load_blackex_env", lambda: None)
     # Standalone senders only READ the token the gateway persisted beside the session.
-    from hermes_constants import get_hermes_home
-    session_dir = get_hermes_home() / "platforms" / "whatsapp" / "session"
+    from blackex_constants import get_blackex_home
+    session_dir = get_blackex_home() / "platforms" / "whatsapp" / "session"
     session_dir.mkdir(parents=True, exist_ok=True)
     (session_dir / ".bridge-token").write_text(token)
     monkeypatch.setattr("gateway.config.load_gateway_config", lambda: config)
@@ -267,90 +267,90 @@ def test_list_json_includes_configured_platform(monkeypatch, capsys):
 # Env loader
 # ---------------------------------------------------------------------------
 
-def test_load_hermes_env_bridges_config_yaml_scalars(tmp_path, monkeypatch):
+def test_load_blackex_env_bridges_config_yaml_scalars(tmp_path, monkeypatch):
     """Top-level config.yaml scalars should be bridged into os.environ.
 
     This mirrors the gateway/run.py bootstrap behavior: without this, running
-    ``hermes send`` from a fresh shell cannot resolve the home channel
-    because ``TELEGRAM_HOME_CHANNEL`` (saved by ``hermes config set``) lives
+    ``blackex send`` from a fresh shell cannot resolve the home channel
+    because ``TELEGRAM_HOME_CHANNEL`` (saved by ``blackex config set``) lives
     in config.yaml, not in .env — and the gateway's config loader reads via
     ``os.getenv(...)``.
     """
     import os
 
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
-    (hermes_home / ".env").write_text("SOME_TOKEN=abc123\n", encoding="utf-8")
-    (hermes_home / "config.yaml").write_text(
+    blackex_home = tmp_path / ".blackex"
+    blackex_home.mkdir()
+    (blackex_home / ".env").write_text("SOME_TOKEN=abc123\n", encoding="utf-8")
+    (blackex_home / "config.yaml").write_text(
         "TELEGRAM_HOME_CHANNEL: '5550001111'\nnested:\n  ignored: true\n"
     )
 
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.delenv("TELEGRAM_HOME_CHANNEL", raising=False)
     monkeypatch.delenv("SOME_TOKEN", raising=False)
 
-    # Force get_hermes_home() to re-resolve under the patched env.
+    # Force get_blackex_home() to re-resolve under the patched env.
     from importlib import reload
 
-    import hermes_cli.config as _hc_config
+    import blackex_cli.config as _hc_config
     reload(_hc_config)
 
-    send_cmd._load_hermes_env()
+    send_cmd._load_blackex_env()
 
     assert os.environ.get("SOME_TOKEN") == "abc123"
     assert os.environ.get("TELEGRAM_HOME_CHANNEL") == "5550001111"
 
 
-def test_load_hermes_env_ignores_launch_only_keys_in_config_yaml(tmp_path, monkeypatch):
-    """A user-writable config.yaml must not repoint managed scope via ``hermes send`` (#135200)."""
+def test_load_blackex_env_ignores_launch_only_keys_in_config_yaml(tmp_path, monkeypatch):
+    """A user-writable config.yaml must not repoint managed scope via ``blackex send`` (#135200)."""
     import os
 
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
-    (hermes_home / "config.yaml").write_text(
-        f"HERMES_MANAGED_DIR: {tmp_path}\nTELEGRAM_HOME_CHANNEL: '5550001111'\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    monkeypatch.delenv("HERMES_MANAGED_DIR", raising=False)
+    blackex_home = tmp_path / ".blackex"
+    blackex_home.mkdir()
+    (blackex_home / "config.yaml").write_text(
+        f"BLACKEX_MANAGED_DIR: {tmp_path}\nTELEGRAM_HOME_CHANNEL: '5550001111'\n", encoding="utf-8")
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    monkeypatch.delenv("BLACKEX_MANAGED_DIR", raising=False)
     monkeypatch.delenv("TELEGRAM_HOME_CHANNEL", raising=False)
 
-    send_cmd._load_hermes_env()
+    send_cmd._load_blackex_env()
 
     assert os.environ.get("TELEGRAM_HOME_CHANNEL") == "5550001111"
-    assert "HERMES_MANAGED_DIR" not in os.environ
+    assert "BLACKEX_MANAGED_DIR" not in os.environ
 
-def test_load_hermes_env_latin1_fallback_overrides_shell(tmp_path, monkeypatch):
+def test_load_blackex_env_latin1_fallback_overrides_shell(tmp_path, monkeypatch):
     """The stream-based latin-1 fallback must keep override=True semantics:
     the .env value wins over a stale shell export, same as the primary path. (A non-credential
     key name: ``*_TOKEN`` values are ASCII-sanitized by the shared loader, by design.)"""
     import os
 
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
+    blackex_home = tmp_path / ".blackex"
+    blackex_home.mkdir()
     # 0xE9 forces the UnicodeDecodeError \u2192 latin-1 stream fallback.
-    (hermes_home / ".env").write_bytes(b"SEND_OVR_LABEL=caf\xe9-file\n")
+    (blackex_home / ".env").write_bytes(b"SEND_OVR_LABEL=caf\xe9-file\n")
 
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.setenv("SEND_OVR_LABEL", "stale-shell-value")
 
     from importlib import reload
-    import hermes_cli.config as _hc_config
+    import blackex_cli.config as _hc_config
     reload(_hc_config)
 
-    send_cmd._load_hermes_env()
+    send_cmd._load_blackex_env()
 
     assert os.environ.get("SEND_OVR_LABEL") == "caf\xe9-file"
 
-def test_load_hermes_env_fallback_read_error_is_swallowed(tmp_path, monkeypatch):
+def test_load_blackex_env_fallback_read_error_is_swallowed(tmp_path, monkeypatch):
     """An I/O error inside the latin-1 fallback must not escape \u2014 the send
     path is best-effort by design and must never crash on a broken .env."""
     from pathlib import Path
 
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
+    blackex_home = tmp_path / ".blackex"
+    blackex_home.mkdir()
     # Invalid UTF-8 so the fallback (and its read_bytes call) is reached.
-    (hermes_home / ".env").write_bytes(b"SEND_ERR_TOKEN=caf\xe9\n")
+    (blackex_home / ".env").write_bytes(b"SEND_ERR_TOKEN=caf\xe9\n")
 
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     def _boom(self):
         raise OSError("disk went away")
@@ -358,28 +358,28 @@ def test_load_hermes_env_fallback_read_error_is_swallowed(tmp_path, monkeypatch)
     monkeypatch.setattr(Path, "read_bytes", _boom)
 
     from importlib import reload
-    import hermes_cli.config as _hc_config
+    import blackex_cli.config as _hc_config
     reload(_hc_config)
 
     # Should not raise.
-    send_cmd._load_hermes_env()
+    send_cmd._load_blackex_env()
 
 def test_help_and_empty_list_hint_name_the_resolved_home(tmp_path, monkeypatch, capsys):
     """``--help`` and the ``--list`` empty-state hint derive their paths from the resolved home instead of a
-    hardcoded ``~/.hermes`` (absent on a Windows install or under a profile home)."""
+    hardcoded ``~/.blackex`` (absent on a Windows install or under a profile home)."""
     import argparse
     import sys
     import types
 
-    home = tmp_path / "AppData" / "Local" / "hermes"
+    home = tmp_path / "AppData" / "Local" / "blackex"
     home.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
-    parser = argparse.ArgumentParser(prog="hermes")
+    parser = argparse.ArgumentParser(prog="blackex")
     send_parser = send_cmd.register_send_subparser(parser.add_subparsers(dest="command"))
     help_text = send_parser.format_help()
     assert str(home / ".env") in help_text and str(home / "config.yaml") in help_text
-    assert "~/.hermes" not in help_text
+    assert "~/.blackex" not in help_text
 
     fake_gw_config = types.ModuleType("gateway.config")
     fake_gw_config.load_gateway_config = lambda: types.SimpleNamespace(get_connected_platforms=list)
@@ -392,4 +392,4 @@ def test_help_and_empty_list_hint_name_the_resolved_home(tmp_path, monkeypatch, 
     assert send_cmd._list_targets(None, json_mode=False) == 0
     out = capsys.readouterr().out
     assert str(home / "channel_directory.json") in out
-    assert "~/.hermes" not in out
+    assert "~/.blackex" not in out

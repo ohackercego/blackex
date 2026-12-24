@@ -1,6 +1,6 @@
 """``/api/ops/transfer/*``: a backup carried to a cloud agent as JSON chunks, then restored there.
 
-The real routes on a FastAPI app; only the spawned ``hermes import`` is recorded, not run.
+The real routes on a FastAPI app; only the spawned ``blackex import`` is recorded, not run.
 """
 
 import base64
@@ -16,14 +16,14 @@ def client(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from hermes_cli.web_routers import import_ops
-    from hermes_cli.web_routers import transfer
+    from blackex_cli.web_routers import import_ops
+    from blackex_cli.web_routers import transfer
 
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     spawned: list[list[str]] = []
-    monkeypatch.setattr(import_ops, "_spawn_hermes_action",
+    monkeypatch.setattr(import_ops, "_spawn_blackex_action",
                         lambda argv, name, **kw: spawned.append(argv) or SimpleNamespace(pid=1))
     app = FastAPI()
     app.include_router(transfer.router)
@@ -60,7 +60,7 @@ def test_chunks_assemble_the_archive_and_restore_keeps_the_host(client):
 
 def test_a_body_past_one_chunk_is_refused_before_it_is_read(client):
     http, _ = client
-    from hermes_cli.web_routers.transfer import _BODY_MAX
+    from blackex_cli.web_routers.transfer import _BODY_MAX
     response = http.post("/api/ops/transfer/chunk", content=b"x" * (_BODY_MAX + 1),
                          headers={"content-type": "application/json"})
     assert response.status_code == 413
@@ -71,7 +71,7 @@ def test_starting_an_upload_reclaims_abandoned_ones(client):
     import os
     import time
 
-    from hermes_cli.web_routers.transfer import _backups
+    from blackex_cli.web_routers.transfer import _backups
     http, _ = client
     backups = _backups(None)
     backups.mkdir(parents=True, exist_ok=True)

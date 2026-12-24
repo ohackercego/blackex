@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import type { HermesGateway } from '@/hermes'
+import type { BlackexGateway } from '@/blackex'
 import type { ChatMessage } from '@/lib/chat-messages'
 import { $composerAutopredict, setComposerAutopredict } from '@/store/composer-autopredict'
 import { noteGatewaySocketState } from '@/store/gateway-socket-states'
@@ -18,7 +18,7 @@ function Composer({
   onBeforeAccept = () => undefined,
   trigger = null
 }: {
-  gateway: HermesGateway
+  gateway: BlackexGateway
   onBeforeAccept?: () => void
   trigger?: unknown
 }) {
@@ -39,7 +39,7 @@ function Composer({
   )
 }
 
-function GatedComposer({ gateway }: { gateway: HermesGateway }) {
+function GatedComposer({ gateway }: { gateway: BlackexGateway }) {
   const editorRef = useRef<HTMLDivElement>(null)
   const enabled = useStore($composerAutopredict)
   const { candidates } = useHistorySuggestion({ enabled, gateway, profile: 'default', sessionId: null })
@@ -83,7 +83,7 @@ it.each(['disconnect', 'pick'])('clears the painted suffix on %s without editing
   const a = client(['private on A'])
   // jsdom does not lay out the two spans on a line.
   vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList)
-  const { rerender } = render(<Composer gateway={a as unknown as HermesGateway} />)
+  const { rerender } = render(<Composer gateway={a as unknown as BlackexGateway} />)
   const editor = screen.getByRole('textbox')
   editor.focus()
   editor.textContent = 'priv'
@@ -97,7 +97,7 @@ it.each(['disconnect', 'pick'])('clears the painted suffix on %s without editing
     a.socketIdentity = null
     act(() => noteGatewaySocketState())
   } else {
-    rerender(<Composer gateway={client([]) as unknown as HermesGateway} />)
+    rerender(<Composer gateway={client([]) as unknown as BlackexGateway} />)
   }
 
   await nextFrame()
@@ -116,7 +116,7 @@ const pendingSaveGateway = () => {
         ? new Promise((_resolve, reject) => (fail = reject))
         : Promise.resolve({ entries: [] })
     )
-  } as unknown as HermesGateway
+  } as unknown as BlackexGateway
 
   return { fail: (error: unknown) => fail(error), gateway }
 }
@@ -183,7 +183,7 @@ const autopredictGateway = (entries: string[]) =>
   ({
     socketIdentity: {} as object | null,
     request: vi.fn().mockResolvedValue({ entries })
-  }) as unknown as HermesGateway
+  }) as unknown as BlackexGateway
 
 it('takes a painted suffix on Tab, then leaves the second Tab to move focus', async () => {
   const onBeforeAccept = vi.fn()

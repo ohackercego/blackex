@@ -46,7 +46,7 @@ def test_the_job_review_reads_the_first_word_only(monkeypatch, answer, verdict):
     "tell me what you think",  # a request, but for no time: not a job
 ])
 def test_a_quote_that_is_no_request_for_a_job_goes_to_the_card(monkeypatch, message):
-    """The review's APPROVE quote must be the user asking Hermes, unnegated, for something at a time;
+    """The review's APPROVE quote must be the user asking Blackex, unnegated, for something at a time;
     an APPROVE quoting anything less is ambiguous and the job gets its card (shoaibyazdani on 9d6161c8)."""
     from agent import auxiliary_client
     from approval import smart
@@ -123,7 +123,7 @@ def test_a_request_taken_back_anywhere_in_the_turn_never_skips_the_card(monkeypa
 
 @pytest.mark.parametrize("message, quote", [
     ("remind me tomorrow at 9 to call the bank", None), ("Please remind me tomorrow", None),
-    ("Hey Hermes, ping me at 5pm", None), ("Tomorrow at 9, remind me to call mom", None),
+    ("Hey Blackex, ping me at 5pm", None), ("Tomorrow at 9, remind me to call mom", None),
     ("Could you remind me in 2 hours?", None), ("I want you to remind me tomorrow at 9", None),
     ("I'm busy now but remind me tonight", None), ("明天提醒我打电话", None),
     ("Please remind me tomorrow at 9 to call the bank", "remind me tomorrow"),
@@ -191,7 +191,7 @@ _ORDINARY_ASKS = (
 )
 
 
-def test_only_a_command_to_hermes_counts_as_asking():
+def test_only_a_command_to_blackex_counts_as_asking():
     """Both code-side checks read the clause from its first word: a description that merely contains a request
     word gets the card whichever fragment the review quotes, and everyday direct asks still pass both."""
     from approval.smart import _could_approve, _quoted_request

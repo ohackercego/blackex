@@ -4,8 +4,8 @@ import subprocess
 
 import pytest
 
-from hermes_cli import main, main_desktop
-from tests.hermes_cli.test_source_build import source_checkout, source_products, _events
+from blackex_cli import main, main_desktop
+from tests.blackex_cli.test_source_build import source_checkout, source_products, _events
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def desktop_source(source_products, monkeypatch):
 def test_desktop_build_only_prepares_once_and_keeps_fresh_launch_fast(desktop_source):
     root, acquired = desktop_source
     main_desktop.cmd_gui(Namespace(build_only=True))
-    app = root / "apps/desktop/release/linux-unpacked/hermes"
+    app = root / "apps/desktop/release/linux-unpacked/blackex"
     assert app.read_text() == "desktop"
     assert [event["step"] for event in _events(root)] == ["deps", "icons", "desktop"]
     assert acquired == ["pnpm"]
@@ -37,7 +37,7 @@ def test_desktop_build_only_prepares_once_and_keeps_fresh_launch_fast(desktop_so
 @pytest.mark.platforms("linux")
 def test_failed_pack_exits_without_launching_or_replacing_the_app(desktop_source):
     root, acquired = desktop_source
-    app = root / "apps/desktop/release/linux-unpacked/hermes"
+    app = root / "apps/desktop/release/linux-unpacked/blackex"
     app.parent.mkdir(parents=True)
     app.write_text("previous app")
     (root / "fail-desktop").touch()

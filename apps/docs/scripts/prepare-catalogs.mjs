@@ -29,7 +29,7 @@ function extract(input, dir) {
   writeFileSync(join(dir, 'skills-index.json'), JSON.stringify(publicationIndex(index)));
   copyFileSync(join(input, 'plugin-stars.json'), join(dir, 'plugin-stars.json'));
   copyFileSync(join(api, 'model-catalog.json'), join(dir, 'model-catalog.json'));
-  copyFileSync(join(docs, '../../hermes_cli/data/revoked-skills.json'), join(dir, 'revoked-skills.json'));
+  copyFileSync(join(docs, '../../blackex_cli/data/revoked-skills.json'), join(dir, 'revoked-skills.json'));
   for (const script of ['extract-skills.py', 'extract-plugins.py', 'extract-automation-blueprints.py']) {
     execFileSync('python3', [join(import.meta.dirname, script), '--output-dir', dir], { stdio: 'inherit' });
   }

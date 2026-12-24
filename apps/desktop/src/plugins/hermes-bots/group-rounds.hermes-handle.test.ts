@@ -1,8 +1,8 @@
 /**
- * A room holding the default bot and a real (pre-reservation) `hermes`
+ * A room holding the default bot and a real (pre-reservation) `blackex`
  * profile: the stored member descriptors must keep the roster's claim, or
  * every reader that re-derives handles from them (the turn prompt, mention
- * parsing, the next re-persist) tells both bots they are @hermes.
+ * parsing, the next re-persist) tells both bots they are @blackex.
  */
 
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -14,7 +14,7 @@ import { buildGroupChatTurnPrompt } from './group-round-prompt'
 import { parseGroupChatMentions } from './group-rounds'
 import type { RosterRow } from './types'
 
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { atom } = await import('nanostores')
 
   return {
@@ -25,13 +25,13 @@ vi.mock('@hermes/plugin-sdk', async () => {
     useValue: vi.fn()
   }
 })
-vi.mock('./shared', () => ({ getPluginCtx: () => null, ID: 'hermes-bots' }))
+vi.mock('./shared', () => ({ getPluginCtx: () => null, ID: 'blackex-bots' }))
 
 beforeEach(() => $groupChats.set({}))
 
-it('keeps @default and @hermes apart in a room whose live roster rows are gone', () => {
+it('keeps @default and @blackex apart in a room whose live roster rows are gone', () => {
   const live = claimDefaultHandles<RosterRow>(
-    ['default', 'hermes', 'researcher'].map(name => ({ connectionId: 'local', name }))
+    ['default', 'blackex', 'researcher'].map(name => ({ connectionId: 'local', name }))
   )
 
   const stored = durableGroupChatMembers(live)
@@ -39,8 +39,8 @@ it('keeps @default and @hermes apart in a room whose live roster rows are gone',
   const repersisted = durableGroupChatMembers(stored as RosterRow[])
 
   for (const members of [stored, repersisted]) {
-    expect(members.map(member => botMentionTag(member))).toEqual(['default', 'hermes', 'researcher'])
-    expect([...parseGroupChatMentions('@hermes please review', members).mentioned]).toEqual([
+    expect(members.map(member => botMentionTag(member))).toEqual(['default', 'blackex', 'researcher'])
+    expect([...parseGroupChatMentions('@blackex please review', members).mentioned]).toEqual([
       groupMemberKey(members[1])
     ])
     expect([...parseGroupChatMentions('@default please review', members).mentioned]).toEqual([
@@ -50,7 +50,7 @@ it('keeps @default and @hermes apart in a room whose live roster rows are gone',
     const header = (viewer: number) =>
       buildGroupChatTurnPrompt({ groupName: 'g', members, viewer: members[viewer], deltaLines: [] }).split('\n')[0]
 
-    expect(header(0)).toMatch(/You are @default, one participant in a group chat with @hermes \[on local\], @researcher/)
-    expect(header(1)).toMatch(/You are @hermes, one participant in a group chat with @default \[on local\], @researcher/)
+    expect(header(0)).toMatch(/You are @default, one participant in a group chat with @blackex \[on local\], @researcher/)
+    expect(header(1)).toMatch(/You are @blackex, one participant in a group chat with @default \[on local\], @researcher/)
   }
 })

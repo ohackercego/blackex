@@ -8,24 +8,24 @@ import subprocess
 import sys
 from pathlib import Path
 
-from hermes_cli import gateway as gw
-from hermes_cli import gateway_migrate_backends_host as host_module
-from hermes_cli import gateway_migrate_backends_timeouts as timeouts
-from hermes_cli.gateway_migrate_backends_host import SystemHost
+from blackex_cli import gateway as gw
+from blackex_cli import gateway_migrate_backends_host as host_module
+from blackex_cli import gateway_migrate_backends_timeouts as timeouts
+from blackex_cli.gateway_migrate_backends_host import SystemHost
 
 
 def _systemd_host(tmp_path, monkeypatch):
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     home.mkdir()
-    unit = tmp_path / "units" / "hermes-gateway.service"
+    unit = tmp_path / "units" / "blackex-gateway.service"
     unit.parent.mkdir()
     unit.write_text(
-        f"[Service]\nEnvironment=HERMES_HOME={home}\nExecStart=/usr/bin/hermes gateway run\n",
+        f"[Service]\nEnvironment=BLACKEX_HOME={home}\nExecStart=/usr/bin/blackex gateway run\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(gw, "get_systemd_unit_path", lambda system=False: unit)
-    monkeypatch.setattr(gw, "get_service_name", lambda: "hermes-gateway")
+    monkeypatch.setattr(gw, "get_service_name", lambda: "blackex-gateway")
     planned_stops: list[bool] = []
     monkeypatch.setattr(gw, "_mark_planned_stop", lambda: planned_stops.append(True))
 
@@ -51,7 +51,7 @@ def test_gateway_verb_stop_marks_planned_stop_and_covers_handoff_budget(tmp_path
 
     assert planned_stops == [True]
     [(scope, args, timeout)] = calls
-    assert (scope, args) == ("user", ["stop", "hermes-gateway"]) and timeout >= timeouts.RESTART_HANDOFF_SECONDS
+    assert (scope, args) == ("user", ["stop", "blackex-gateway"]) and timeout >= timeouts.RESTART_HANDOFF_SECONDS
 
 
 def test_gateway_verb_timeout_derives_from_shared_budget_constants_with_90s_floor(tmp_path, monkeypatch):
@@ -88,13 +88,13 @@ def test_plan_and_host_do_not_import_apply_engine(tmp_path):
     """Importing plan/host and reading their timeout budgets never pulls in the apply engine."""
     script = (
         "import sys\n"
-        "from hermes_cli.gateway_migrate_backends_plan import BackendPlan\n"
-        "from hermes_cli.gateway_migrate_backends_host import _gateway_verb_timeout\n"
+        "from blackex_cli.gateway_migrate_backends_plan import BackendPlan\n"
+        "from blackex_cli.gateway_migrate_backends_host import _gateway_verb_timeout\n"
         f"plan = BackendPlan(home={str(tmp_path)!r}, new_host='0.0.0.0', new_port=9119)\n"
         "plan.step_titles()\n"
         "for verb in ('restart', 'start', 'stop'):\n"
         "    _gateway_verb_timeout(verb)\n"
-        "assert 'hermes_cli.gateway_migrate_backends_apply' not in sys.modules\n"
+        "assert 'blackex_cli.gateway_migrate_backends_apply' not in sys.modules\n"
     )
     res = subprocess.run(
         [sys.executable, "-c", script],
@@ -112,9 +112,9 @@ def test_plan_and_host_do_not_import_apply_engine(tmp_path):
 def test_plan_host_apply_import_cleanly_in_any_order():
     """Importing plan, host, and apply in every permutation succeeds without an import cycle."""
     modules = (
-        "hermes_cli.gateway_migrate_backends_plan",
-        "hermes_cli.gateway_migrate_backends_host",
-        "hermes_cli.gateway_migrate_backends_apply",
+        "blackex_cli.gateway_migrate_backends_plan",
+        "blackex_cli.gateway_migrate_backends_host",
+        "blackex_cli.gateway_migrate_backends_apply",
     )
     env = _subprocess_env()
     for order in itertools.permutations(modules):

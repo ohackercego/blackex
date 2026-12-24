@@ -22,7 +22,7 @@ function realpathOrNull(target: string): string | null {
 /**
  * The AppImage file this executable runs from, or undefined when it is not one.
  *
- * The AppImage runtime exports APPIMAGE/APPDIR to every descendant: Hermes
+ * The AppImage runtime exports APPIMAGE/APPDIR to every descendant: Blackex
  * started from a terminal or IDE AppImage inherits that app's values, and
  * acting on them would relaunch, or rm -rf on uninstall, the other app.
  * APPIMAGE is ours only when this executable runs from that image's mount:
@@ -125,7 +125,7 @@ export function canRelaunch(
     const reason = executableError(file)
 
     if (reason) {
-      console.error(`[hermes] cannot start ${file} (${reason}); ${instead}`)
+      console.error(`[blackex] cannot start ${file} (${reason}); ${instead}`)
 
       return false
     }
@@ -171,9 +171,9 @@ for f in /proc/self/fd/*; do
 done`
 
 /** Internal relaunch env carrying the rollback backup basename for the replacement AppImage to unlink once ready. */
-export const APPIMAGE_ROLLBACK_BACKUP_ENV = 'HERMES_APPIMAGE_ROLLBACK_BACKUP'
+export const APPIMAGE_ROLLBACK_BACKUP_ENV = 'BLACKEX_APPIMAGE_ROLLBACK_BACKUP'
 
-const ROLLBACK_BACKUP_RE = /^\.(.+)\.hermes-rollback-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const ROLLBACK_BACKUP_RE = /^\.(.+)\.blackex-rollback-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ROLLBACK_REQUESTED_SUFFIX = '.rollback-requested'
 const DEFAULT_ROLLBACK_MAX_POLLS = 1200
 const DEFAULT_ROLLBACK_POLL_INTERVAL_SECONDS = 0.05
@@ -309,12 +309,12 @@ function supervisedRollbackLaunch(rollback: RelaunchRollback): string {
   const removeLine = remove ? `\n    ${pathPrefix} rm -f -- ${remove}` : ''
 
   return [
-    '_hermes_rb() {',
+    '_blackex_rb() {',
     `  if [ -e ${backup} ] || [ -L ${backup} ]; then`,
     `    ${pathPrefix} mv -f -- ${backup} ${current} || return${removeLine}`,
     '  fi',
     '}',
-    '_hermes_rm_marker() {',
+    '_blackex_rm_marker() {',
     `  if [ -f ${marker} ] && [ ! -L ${marker} ]; then`,
     `    ${pathPrefix} rm -f -- ${marker}`,
     '  fi',
@@ -324,7 +324,7 @@ function supervisedRollbackLaunch(rollback: RelaunchRollback): string {
     '_m=0',
     `while [ $_m -lt ${maxPolls} ] || { [ -f ${marker} ] && [ ! -L ${marker} ]; }; do`,
     `  if [ ! -e ${backup} ] && [ ! -L ${backup} ]; then`,
-    '    _hermes_rm_marker',
+    '    _blackex_rm_marker',
     '    exit 0',
     '  fi',
     '  if read -r _st <"/proc/$_child/stat" 2>/dev/null; then',
@@ -340,8 +340,8 @@ function supervisedRollbackLaunch(rollback: RelaunchRollback): string {
     '    _rc=$?',
     // A clean exit can be a self-restart, whose own supervisor now relies on the marker.
     '    [ $_rc -ne 0 ] || exit 0',
-    '    _hermes_rb',
-    '    _hermes_rm_marker',
+    '    _blackex_rb',
+    '    _blackex_rm_marker',
     '    exit $_rc',
     '  fi',
     `  if [ -f ${marker} ] && [ ! -L ${marker} ]; then`,
@@ -351,7 +351,7 @@ function supervisedRollbackLaunch(rollback: RelaunchRollback): string {
     '    _m=$((_m + 1))',
     '  fi',
     'done',
-    '_hermes_rm_marker',
+    '_blackex_rm_marker',
     'exit 0'
   ].join('\n')
 }
@@ -577,7 +577,7 @@ export function spawnRelaunch(
 
   if (shell.fallback) {
     console.warn(
-      `[hermes] relaunching through /bin/sh (${shell.fallback}); file descriptors above 9 may stay open in the new process`
+      `[blackex] relaunching through /bin/sh (${shell.fallback}); file descriptors above 9 may stay open in the new process`
     )
   }
 
@@ -600,7 +600,7 @@ export function spawnRelaunch(
     env: childEnv
   })
 
-  child.on('error', error => console.error(`[hermes] relaunching ${target} failed: ${error.message}`))
+  child.on('error', error => console.error(`[blackex] relaunching ${target} failed: ${error.message}`))
   child.unref()
 
   return child

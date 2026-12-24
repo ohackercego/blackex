@@ -7,7 +7,7 @@ import type { VoiceLiveHandlers } from '@/lib/voice-live'
 import { useVoiceLiveConversation } from './use-voice-live-conversation'
 
 // GPT-Live's transport gives up on a reading the voice never started (voice-live-commentary.ts) and
-// says so (`onSpeechUnheard`): Hermes' finished answer must not be lost with it, nor said twice over.
+// says so (`onSpeechUnheard`): Blackex' finished answer must not be lost with it, nor said twice over.
 
 const transport = vi.hoisted(() => ({
   handOffs: 0,

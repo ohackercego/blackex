@@ -1,6 +1,6 @@
 """Kanban worker runs must not surface as user conversations.
 
-Workers spawn as `hermes chat -q "work kanban task <id>"`, which used to land in
+Workers spawn as `blackex chat -q "work kanban task <id>"`, which used to land in
 state.db as an untitled `cli` row — the desktop sidebar then rendered one entry
 per attempt, labeled with the worker's own prompt.
 """
@@ -17,15 +17,15 @@ from tests.fixtures.storage_seed import seed_messages, seed_session
 
 @pytest.fixture()
 def db(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     with open_persistence(profile_scope(home=tmp_path)) as store:
         yield store
 
 
 def test_worker_spawn_tags_session_source_kanban(monkeypatch, tmp_path):
     """The dispatcher tags the worker's env so its session is a `kanban` row."""
-    from hermes_cli import kanban_db as kb
-    from hermes_cli import kanban_db_dispatch as kbd
+    from blackex_cli import kanban_db as kb
+    from blackex_cli import kanban_db_dispatch as kbd
 
     captured = {}
 
@@ -61,7 +61,7 @@ def test_worker_spawn_tags_session_source_kanban(monkeypatch, tmp_path):
 
     kbd._default_spawn(task, workspace)
 
-    assert captured["env"]["HERMES_SESSION_SOURCE"] == "kanban"
+    assert captured["env"]["BLACKEX_SESSION_SOURCE"] == "kanban"
 
 
 def test_kanban_rows_stay_out_of_the_session_list(db):

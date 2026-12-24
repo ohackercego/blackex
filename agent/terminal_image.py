@@ -76,7 +76,7 @@ def probe_vscode_images() -> bool | None:
 
     Run once before prompt_toolkit owns the tty (the reply is read from stdin). Skipped over SSH,
     where the reply often misses the deadline (the prompt's parser then drops it, see
-    ``hermes_cli.pt_input_extras``). Cached.
+    ``blackex_cli.pt_input_extras``). Cached.
     """
     global _VSCODE_IMAGES
     if _VSCODE_IMAGES is not None or os.environ.get("TERM_PROGRAM", "").lower() != "vscode":
@@ -93,7 +93,7 @@ def probe_vscode_images() -> bool | None:
         return None
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         return None
-    from hermes_cli.cli_typeahead import end_probe
+    from blackex_cli.cli_typeahead import end_probe
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     buf = b""

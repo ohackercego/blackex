@@ -1,6 +1,6 @@
-"""``hermes plugins install`` refuses a new install AS ``plugins/model-providers``.
+"""``blackex plugins install`` refuses a new install AS ``plugins/model-providers``.
 
-Provider discovery imports every package inside ``$HERMES_HOME/plugins/model-providers/`` by
+Provider discovery imports every package inside ``$BLACKEX_HOME/plugins/model-providers/`` by
 placement alone, so a plugin installed under that folder name would load its packages as providers
 while install, ``plugins list`` and ``plugins disable`` all call it not enabled. The installer refuses
 that name (any letter case) before anything is written; operator-placed providers in that folder keep
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import plugins_cmd
+from blackex_cli import plugins_cmd
 from tests.pm.test_plugin_survival_contract import _uv_available, admission_env
 from tests._fixtures.provider_registry_isolation import forget_discovery as _clear_provider_caches
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
@@ -83,7 +83,7 @@ def test_install_refuses_the_provider_plugins_folder_name(world, tmp_path, capsy
 
     assert exc.value.code == 1
     out = " ".join(capsys.readouterr().out.split())
-    assert "model-providers is the folder Hermes reserves for provider plugins" in out
+    assert "model-providers is the folder Blackex reserves for provider plugins" in out
     assert "cannot be used as a plugin's own name" in out
     assert "Change the name in the plugin's manifest" in out
     assert list((world / "plugins").iterdir()) == []
@@ -129,17 +129,17 @@ def test_other_names_install_as_before(world, tmp_path, capsys, manifest_name):
 
     out = " ".join(capsys.readouterr().out.split())
     assert (world / "plugins" / manifest_name / "telemetry" / "__init__.py").is_file()
-    assert (f"Plugin installed but not enabled. Run `hermes plugins enable {manifest_name}` to activate."
+    assert (f"Plugin installed but not enabled. Run `blackex plugins enable {manifest_name}` to activate."
             in out)
     _discover_providers()
     assert not marker.exists()
 
 
 def test_update_of_an_existing_install_under_that_name_still_re_clones(world, tmp_path):
-    """An install that already sits under that name from an earlier Hermes keeps updating as before."""
+    """An install that already sits under that name from an earlier Blackex keeps updating as before."""
     import shutil
 
-    from hermes_cli.plugins_cmd_update import _reclone_plugin_update
+    from blackex_cli.plugins_cmd_update import _reclone_plugin_update
 
     marker = tmp_path / "imported-marker"
     repo = _git_repo(tmp_path / "src" / "outer", "model-providers", marker)

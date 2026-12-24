@@ -2,7 +2,7 @@
 
 ``runs_on`` names the backend; that alone cannot tell the person whether the command acts on the
 agent's tool host or on their own computer, whether that backend is reachable, what it can see on
-disk, or whether it has network. :func:`boundary_facts` answers those from what Hermes actually
+disk, or whether it has network. :func:`boundary_facts` answers those from what Blackex actually
 knows, and labels each fact by how it knows it:
 
 * ``verified``: checked live for this call (the Desktop device route is connected; the local
@@ -12,7 +12,7 @@ knows, and labels each fact by how it knows it:
   the ``-v`` / ``--mount`` binds in ``docker_extra_args``,
   ``docker_network`` / a ``--network`` there, a local or device command having no sandbox limit, a
   remote sandbox that has not been contacted yet).
-* ``unknown``: Hermes has no fact to show (a plugin backend's mounts or network policy, an
+* ``unknown``: Blackex has no fact to show (a plugin backend's mounts or network policy, an
   unreadable terminal configuration, a ``--privileged`` or other ``docker_extra_args`` flag whose
   reach the card cannot list).
 
@@ -120,7 +120,7 @@ def _docker_mounts(config: dict, extra: _ExtraArgs) -> list[str]:
     ``/workspace`` (``container_persistent``, on by default) first, then the automatic read-only
     credential/skills mounts (plus the cache dirs when persistent). Writable and configured mounts
     lead so a display cap on the card can only ever drop automatic read-only ones."""
-    # health: allow PLC0415 -- credential_files pulls in hermes_cli.config and agent; read only for a docker card
+    # health: allow PLC0415 -- credential_files pulls in blackex_cli.config and agent; read only for a docker card
     from terminal_backends.credential_files import readonly_mount_targets
     # health: allow PLC0415 -- terminal_backends.docker costs ~0.7 s to import; read only for a docker card
     from terminal_backends.docker import _container_mount_taken, _free_host_cwd_mount, _volume_spec_parts
@@ -197,7 +197,7 @@ def boundary_facts(env_type: str, config: dict | None = None, *, has_host_access
                      mounts={"scope": "host", "source": "configured"},
                      network={"policy": "unknown", "source": "unknown"})
     else:
-        # Remote sandboxes and plugin backends: Hermes does not read their mounts or egress rules.
+        # Remote sandboxes and plugin backends: Blackex does not read their mounts or egress rules.
         facts.update(availability=pinned or ("configured" if env_type in _REMOTE_SANDBOX else "unknown"),
                      mounts=dict(_UNKNOWN_MOUNTS), network=dict(_UNKNOWN_NETWORK))
     return facts

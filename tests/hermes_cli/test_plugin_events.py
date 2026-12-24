@@ -1,14 +1,14 @@
 """Public event bridge for plugin backends (#116305 item 8, salvage of #116419).
 
 A plugin backend pushes events to its own desktop half through
-``hermes_cli.plugin_events`` instead of importing
+``blackex_cli.plugin_events`` instead of importing
 ``tui_gateway.server._broadcast_global_event``.
 """
 from __future__ import annotations
 
 import pytest
 
-from hermes_cli import plugin_events
+from blackex_cli import plugin_events
 
 
 class _Peer:
@@ -47,7 +47,7 @@ def test_broadcast_reaches_a_registered_client_as_a_namespaced_global_event():
 def test_broadcast_from_a_turn_isolation_child_reaches_the_parent_gateways_clients(monkeypatch):
     """``dashboard.turn_isolation`` runs plugin agent-side code (tools, hooks, slash commands) in the
     compute-host child, where no client is connected: the frame must ride the host pipe to the parent
-    ``hermes serve`` and fan out there instead of dying at ``logger.debug``."""
+    ``blackex serve`` and fan out there instead of dying at ``logger.debug``."""
     import io
     import json
     import os
@@ -56,8 +56,8 @@ def test_broadcast_from_a_turn_isolation_child_reaches_the_parent_gateways_clien
     from tui_gateway import server
     from tui_gateway import compute_host
 
-    monkeypatch.setenv("HERMES_COMPUTE_HOST_HEARTBEAT_SECS", "0")
-    monkeypatch.setenv("HERMES_COMPUTE_HOST_CHILD", "0")
+    monkeypatch.setenv("BLACKEX_COMPUTE_HOST_HEARTBEAT_SECS", "0")
+    monkeypatch.setenv("BLACKEX_COMPUTE_HOST_CHILD", "0")
     child_stdout = io.StringIO()
     stdin_r, stdin_w = os.pipe()
     child = threading.Thread(
@@ -92,7 +92,7 @@ def test_broadcast_from_a_turn_isolation_child_reaches_the_parent_gateways_clien
 
 
 def test_broadcast_without_a_gateway_module_is_a_logged_no_op(monkeypatch, caplog):
-    """A plugin-only process (``hermes plugins validate`` importing the backend) has no
+    """A plugin-only process (``blackex plugins validate`` importing the backend) has no
     ``tui_gateway.server``; the documented "safe from any handler" promise must hold there too."""
     import builtins
     import logging
@@ -105,7 +105,7 @@ def test_broadcast_without_a_gateway_module_is_a_logged_no_op(monkeypatch, caplo
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", _no_gateway)
-    with caplog.at_level(logging.WARNING, logger="hermes_cli.plugin_events"):
+    with caplog.at_level(logging.WARNING, logger="blackex_cli.plugin_events"):
         plugin_events.broadcast_plugin_event("rss-reader", "feed.updated")
     assert "plugin.rss-reader.feed.updated" in caplog.text
 

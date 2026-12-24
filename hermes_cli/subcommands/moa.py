@@ -1,10 +1,10 @@
-"""``hermes moa`` subcommand parser."""
+"""``blackex moa`` subcommand parser."""
 
 from __future__ import annotations
 
 
 def _cmd_moa(args):
-    from hermes_cli.moa_cmd import cmd_moa
+    from blackex_cli.moa_cmd import cmd_moa
 
     return cmd_moa(args)
 

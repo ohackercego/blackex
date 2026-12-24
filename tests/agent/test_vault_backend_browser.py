@@ -58,20 +58,20 @@ def _live_root(tmp_path):
 
 @pytest.fixture
 def real_profile(tmp_path, monkeypatch):
-    """Scratch HERMES_HOME with a seeded snapshot for the 'chrome' default browser and consent on."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
-    copy_dir = tmp_path / ".hermes" / "browser-profile" / "chrome"
+    """Scratch BLACKEX_HOME with a seeded snapshot for the 'chrome' default browser and consent on."""
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
+    copy_dir = tmp_path / ".blackex" / "browser-profile" / "chrome"
     _seed_login_data(copy_dir)
-    (copy_dir / ".hermes-snapshot-complete").write_text("Default")
-    with patch("hermes_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
-         patch("hermes_cli.browser_connect.real_profile_data_dir", return_value=_live_root(tmp_path)), \
-         patch("hermes_cli.browser_connect.real_profile_copy_dir", return_value=str(copy_dir)):
+    (copy_dir / ".blackex-snapshot-complete").write_text("Default")
+    with patch("blackex_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
+         patch("blackex_cli.browser_connect.real_profile_data_dir", return_value=_live_root(tmp_path)), \
+         patch("blackex_cli.browser_connect.real_profile_copy_dir", return_value=str(copy_dir)):
         yield copy_dir
 
 
 @pytest.fixture(autouse=True)
 def _browser_installed(monkeypatch):
-    monkeypatch.setattr("hermes_cli.browser_connect.chromium_executable", lambda browser, system=None: "/usr/bin/x")
+    monkeypatch.setattr("blackex_cli.browser_connect.chromium_executable", lambda browser, system=None: "/usr/bin/x")
 
 
 @pytest.mark.parametrize("refusal", ["uninstalled", "engine"])
@@ -81,7 +81,7 @@ def test_no_logins_are_listed_for_a_browser_every_launch_refuses(real_profile, m
     if refusal == "engine":
         monkeypatch.setattr("browser.lightpanda.using_lightpanda_engine", lambda: True)
     else:
-        monkeypatch.setattr("hermes_cli.browser_connect.chromium_executable", lambda browser, system=None: None)
+        monkeypatch.setattr("blackex_cli.browser_connect.chromium_executable", lambda browser, system=None: None)
     with patch("browser.session_real_profile.real_profile_cdp", return_value=(None, "refused")):
         assert BrowserProfileLoginBackend().list_items() == []
 
@@ -260,12 +260,12 @@ def test_list_prepares_snapshot_when_none_exists(tmp_path, monkeypatch):
     """On a fresh profile with no prior browser session the snapshot does not exist yet; listing must
     drive the real-profile lifecycle (``real_profile_cdp``) to create it, then read it — not silently
     return empty so the user can never select a login to initialise the source."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
-    copy_dir = tmp_path / ".hermes" / "browser-profile" / "chrome"  # does NOT exist yet
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
+    copy_dir = tmp_path / ".blackex" / "browser-profile" / "chrome"  # does NOT exist yet
 
     def prepare_snapshot():
         _seed_login_data(copy_dir)  # the lifecycle call is what materialises the snapshot
-        (copy_dir / ".hermes-snapshot-complete").write_text("Default")
+        (copy_dir / ".blackex-snapshot-complete").write_text("Default")
         return ("ws://x", None)
 
     prepared = {"n": 0}
@@ -274,9 +274,9 @@ def test_list_prepares_snapshot_when_none_exists(tmp_path, monkeypatch):
         prepared["n"] += 1
         return prepare_snapshot()
 
-    with patch("hermes_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
-         patch("hermes_cli.browser_connect.real_profile_data_dir", return_value=_live_root(tmp_path)), \
-         patch("hermes_cli.browser_connect.real_profile_copy_dir", return_value=str(copy_dir)), \
+    with patch("blackex_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
+         patch("blackex_cli.browser_connect.real_profile_data_dir", return_value=_live_root(tmp_path)), \
+         patch("blackex_cli.browser_connect.real_profile_copy_dir", return_value=str(copy_dir)), \
          patch("browser.session_real_profile.real_profile_cdp", side_effect=counted), \
          _set_consent(True):
         b = next(b for b in enabled_backends() if b.name == "browser")
@@ -480,10 +480,10 @@ def test_read_login_metadata_with_hash_in_path(tmp_path):
         "logins under a '#'-containing path were dropped (unescaped sqlite URI)")
 
 
-# ── finding 3 (round 3): a RELATIVE copy dir (HERMES_HOME=./root) must still list, not ValueError ──
+# ── finding 3 (round 3): a RELATIVE copy dir (BLACKEX_HOME=./root) must still list, not ValueError ──
 
 def test_read_login_metadata_with_relative_copy_dir(tmp_path, monkeypatch):
-    """``HERMES_HOME=./root`` (a supported setting) makes ``real_profile_copy_dir()`` relative, so
+    """``BLACKEX_HOME=./root`` (a supported setting) makes ``real_profile_copy_dir()`` relative, so
     the DB path reaches ``read_login_metadata`` relative. ``Path.as_uri()`` raises ValueError on a
     relative path, which escapes the ``sqlite3.Error`` handler and makes listing fail for EVERY
     source once a snapshot exists. Resolving the path to absolute first must let the real logins
@@ -500,7 +500,7 @@ def test_read_login_metadata_with_relative_copy_dir(tmp_path, monkeypatch):
     con.commit()
     con.close()
 
-    # Make the copy dir RELATIVE to cwd, exactly as a relative HERMES_HOME would.
+    # Make the copy dir RELATIVE to cwd, exactly as a relative BLACKEX_HOME would.
     monkeypatch.chdir(tmp_path)
     rel = Path("copy")
     assert not rel.is_absolute()
@@ -514,7 +514,7 @@ def test_read_login_metadata_with_relative_copy_dir(tmp_path, monkeypatch):
 def _write_snapshot(copy_dir: Path, *, source: str, origin: str, username: str) -> None:
     """A completed snapshot dir: Default/Login Data with one row + the done marker naming its source
     profile (what ``snapshot_real_profile`` writes)."""
-    from hermes_cli.browser_connect import _SNAPSHOT_DONE_MARKER
+    from blackex_cli.browser_connect import _SNAPSHOT_DONE_MARKER
     default = copy_dir / "Default"
     default.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(default / "Login Data")
@@ -539,12 +539,12 @@ def test_list_refreshes_when_pin_changed_to_another_profile(tmp_path, monkeypatc
     live_root = tmp_path / "chrome-data"           # the real browser's user-data dir
     (live_root / "Default").mkdir(parents=True)
     (live_root / "Profile 2").mkdir(parents=True)
-    copy_dir = tmp_path / ".hermes" / "browser-profile" / "chrome"
+    copy_dir = tmp_path / ".blackex" / "browser-profile" / "chrome"
     # Existing snapshot was taken from 'Default' and lists alice.
     _write_snapshot(copy_dir, source="Default", origin="https://alice.example/login", username="alice")
 
     # Config pins the source to 'Profile 2' now.
-    monkeypatch.setattr("hermes_cli.browser_connect.real_profile_choice", lambda: (None, "Profile 2"))
+    monkeypatch.setattr("blackex_cli.browser_connect.real_profile_choice", lambda: (None, "Profile 2"))
 
     def refresh():
         # The lifecycle rebuild: re-snapshot from the pinned 'Profile 2' (bob) and re-stamp the marker.
@@ -560,9 +560,9 @@ def test_list_refreshes_when_pin_changed_to_another_profile(tmp_path, monkeypatc
         return refresh()
 
     with patch("agent.vault_backends.base._browser_profile_enabled", return_value=True), \
-         patch("hermes_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
-         patch("hermes_cli.browser_connect.real_profile_copy_dir", return_value=str(copy_dir)), \
-         patch("hermes_cli.browser_connect.real_profile_data_dir", return_value=str(live_root)), \
+         patch("blackex_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
+         patch("blackex_cli.browser_connect.real_profile_copy_dir", return_value=str(copy_dir)), \
+         patch("blackex_cli.browser_connect.real_profile_data_dir", return_value=str(live_root)), \
          patch("browser.session_real_profile.real_profile_cdp", side_effect=counted):
         backend = next(b for b in enabled_backends() if b.name == "browser")
         items = backend.list_items()
@@ -579,16 +579,16 @@ def test_list_does_not_refresh_when_snapshot_source_still_matches(tmp_path, monk
 
     live_root = tmp_path / "chrome-data"
     (live_root / "Default").mkdir(parents=True)
-    copy_dir = tmp_path / ".hermes" / "browser-profile" / "chrome"
+    copy_dir = tmp_path / ".blackex" / "browser-profile" / "chrome"
     _write_snapshot(copy_dir, source="Default", origin="https://alice.example/login", username="alice")
 
-    monkeypatch.setattr("hermes_cli.browser_connect.real_profile_choice", lambda: (None, "Default"))
+    monkeypatch.setattr("blackex_cli.browser_connect.real_profile_choice", lambda: (None, "Default"))
     refreshed = {"n": 0}
 
     with patch("agent.vault_backends.base._browser_profile_enabled", return_value=True), \
-         patch("hermes_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
-         patch("hermes_cli.browser_connect.real_profile_copy_dir", return_value=str(copy_dir)), \
-         patch("hermes_cli.browser_connect.real_profile_data_dir", return_value=str(live_root)), \
+         patch("blackex_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
+         patch("blackex_cli.browser_connect.real_profile_copy_dir", return_value=str(copy_dir)), \
+         patch("blackex_cli.browser_connect.real_profile_data_dir", return_value=str(live_root)), \
          patch("browser.session_real_profile.real_profile_cdp",
                side_effect=lambda: refreshed.__setitem__("n", refreshed["n"] + 1) or ("ws://x", None)):
         backend = next(b for b in enabled_backends() if b.name == "browser")
@@ -621,7 +621,7 @@ def test_list_refreshes_when_pin_changed_and_browser_is_running(tmp_path, monkey
     live_root = tmp_path / "chrome-data"
     (live_root / "Default").mkdir(parents=True)
     (live_root / "Profile 2").mkdir(parents=True)
-    copy_dir = tmp_path / ".hermes" / "browser-profile" / "chrome"
+    copy_dir = tmp_path / ".blackex" / "browser-profile" / "chrome"
     _write_snapshot(copy_dir, source="Default", origin="https://alice.example/login", username="alice")
 
 
@@ -650,9 +650,9 @@ def test_list_refreshes_when_pin_changed_and_browser_is_running(tmp_path, monkey
     monkeypatch.setattr(rpf, "_launch", fake_launch)
 
     with patch("agent.vault_backends.base._browser_profile_enabled", return_value=True), \
-         patch("hermes_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
-         patch("hermes_cli.browser_connect.real_profile_copy_dir", return_value=str(copy_dir)), \
-         patch("hermes_cli.browser_connect.real_profile_data_dir", return_value=str(live_root)):
+         patch("blackex_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
+         patch("blackex_cli.browser_connect.real_profile_copy_dir", return_value=str(copy_dir)), \
+         patch("blackex_cli.browser_connect.real_profile_data_dir", return_value=str(live_root)):
         backend = next(b for b in enabled_backends() if b.name == "browser")
         items = backend.list_items()
 
@@ -663,9 +663,9 @@ def test_list_refreshes_when_pin_changed_and_browser_is_running(tmp_path, monkey
 
 def _backend_on(store: Path, live_root: Path, cdp):
     from agent.vault_backends.browser import BrowserProfileLoginBackend
-    return (patch("hermes_cli.browser_connect.detect_default_chromium", return_value="chrome"),
-            patch("hermes_cli.browser_connect.get_hermes_home", return_value=store.parent),
-            patch("hermes_cli.browser_connect.real_profile_data_dir", return_value=str(live_root)),
+    return (patch("blackex_cli.browser_connect.detect_default_chromium", return_value="chrome"),
+            patch("blackex_cli.browser_connect.get_blackex_home", return_value=store.parent),
+            patch("blackex_cli.browser_connect.real_profile_data_dir", return_value=str(live_root)),
             patch("browser.session_real_profile.real_profile_cdp", side_effect=cdp)), BrowserProfileLoginBackend
 
 
@@ -673,22 +673,22 @@ def test_list_uses_a_matching_copy_under_its_old_name_when_no_browser_can_start(
     live_root, store = tmp_path / "chrome-data", tmp_path / "home" / "browser-profile"
     (live_root / "Profile 2").mkdir(parents=True)
     _write_snapshot(store / "chrome", source="Profile 2", origin="https://bob.example/login", username="bob")
-    monkeypatch.setattr("hermes_cli.browser_connect.real_profile_choice", lambda: (None, "Profile 2"))
+    monkeypatch.setattr("blackex_cli.browser_connect.real_profile_choice", lambda: (None, "Profile 2"))
     patches, backend = _backend_on(store, live_root, lambda: (None, "locked"))
     with patches[0], patches[1], patches[2], patches[3]:
         assert {m.origin for m in backend().list_items()} == {"https://bob.example"}
-        monkeypatch.setattr("hermes_cli.browser_connect._snapshot_source", lambda _m: "Default")
+        monkeypatch.setattr("blackex_cli.browser_connect._snapshot_source", lambda _m: "Default")
         assert backend().list_items() == []
 
 
 def test_list_reads_again_when_the_copy_is_deleted_under_it(tmp_path, monkeypatch):
-    from hermes_cli.browser_connect import delete_real_profile_snapshot
+    from blackex_cli.browser_connect import delete_real_profile_snapshot
     import browser.real_profile_logins as logins
     live_root, store = tmp_path / "chrome-data", tmp_path / "home" / "browser-profile"
     (live_root / "Default").mkdir(parents=True)
     copy = store / "chrome"
     _write_snapshot(copy, source="Default", origin="https://alice.example/login", username="alice")
-    monkeypatch.setattr("hermes_cli.browser_connect.real_profile_choice", lambda: (None, None))
+    monkeypatch.setattr("blackex_cli.browser_connect.real_profile_choice", lambda: (None, None))
     real_read, reads = logins.read_login_metadata, []
 
     def read(copy_dir):
@@ -712,21 +712,21 @@ def test_a_copy_without_its_done_marker_is_nobodys(tmp_path, monkeypatch):
     live_root, store = tmp_path / "chrome-data", tmp_path / "home" / "browser-profile"
     (live_root / "Default").mkdir(parents=True)
     _write_snapshot(store / "chrome@Default", source="Default", origin="https://alice.example/login", username="alice")
-    monkeypatch.setattr("hermes_cli.browser_connect.real_profile_choice", lambda: (None, None))
+    monkeypatch.setattr("blackex_cli.browser_connect.real_profile_choice", lambda: (None, None))
     patches, backend = _backend_on(store, live_root, lambda: (None, "busy"))
     with patches[0], patches[1], patches[2], patches[3]:
         assert backend().list_items()
-        (store / "chrome@Default" / ".hermes-snapshot-complete").unlink()
+        (store / "chrome@Default" / ".blackex-snapshot-complete").unlink()
         assert backend().list_items() == []
 
 
 def test_list_never_returns_a_copy_replaced_while_it_is_checked(tmp_path, monkeypatch):
-    """An older Hermes puts another profile in the shared dir after the source check, before the version is taken."""
+    """An older Blackex puts another profile in the shared dir after the source check, before the version is taken."""
     from agent.vault_backends.browser import BrowserProfileLoginBackend as Backend
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
-    copy_dir = tmp_path / ".hermes" / "browser-profile" / "chrome"
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
+    copy_dir = tmp_path / ".blackex" / "browser-profile" / "chrome"
     _seed_login_data(copy_dir, username="jane@example.com")
-    marker = copy_dir / ".hermes-snapshot-complete"
+    marker = copy_dir / ".blackex-snapshot-complete"
     marker.write_text("Default")
     real_version, replaced = Backend._copy_version, []
 
@@ -739,8 +739,8 @@ def test_list_never_returns_a_copy_replaced_while_it_is_checked(tmp_path, monkey
         return real_version(path)
 
     monkeypatch.setattr(Backend, "_copy_version", staticmethod(replace_first))
-    with patch("hermes_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
-         patch("hermes_cli.browser_connect.real_profile_data_dir", return_value=_live_root(tmp_path)), \
+    with patch("blackex_cli.browser_connect.detect_default_chromium", return_value="chrome"), \
+         patch("blackex_cli.browser_connect.real_profile_data_dir", return_value=_live_root(tmp_path)), \
          patch("browser.session_real_profile.real_profile_cdp", return_value=(None, "cannot start")), \
          _set_consent(True):
         items = Backend().list_items()

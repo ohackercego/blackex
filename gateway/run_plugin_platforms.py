@@ -17,7 +17,7 @@ from gateway.run_platform_reconcile import (
     declared_platform_env, foreign_env_prefixes, load_platform_config_strict, plan_platform_changes,
     publish_runner_owned_settings, requested_profile,
 )
-from hermes_cli.profile_env import invalidate_env_file_cache
+from blackex_cli.profile_env import invalidate_env_file_cache
 
 
 def _owned(plugin_key: str, known: Iterable[Any]) -> set:
@@ -25,7 +25,7 @@ def _owned(plugin_key: str, known: Iterable[Any]) -> set:
     already runs or tried. Reads no configuration. Call inside the profile's scope."""
     from gateway.config import Platform
     from gateway.platform_registry import platform_registry
-    from hermes_cli.plugins import discover_plugins, settled_plugin_registrations
+    from blackex_cli.plugins import discover_plugins, settled_plugin_registrations
     discover_plugins()  # idempotent
     with settled_plugin_registrations():
         names = {p.value for p in known} | platform_registry.registered_names()
@@ -35,10 +35,10 @@ def _owned(plugin_key: str, known: Iterable[Any]) -> set:
 def _env_owner(plugin_key: str, owned: set) -> Callable[[str], bool]:
     """Whether an env name belongs to the *owned* platforms: their prefixes and the names their entries or
     ``plugin_key``'s manifest declare, except one that a longer (or, for a declared name, any) prefix of
-    another platform or of Hermes claims, or, for a manifest's name, another plugin's entry. Call inside the profile's scope."""
+    another platform or of Blackex claims, or, for a manifest's name, another plugin's entry. Call inside the profile's scope."""
     from gateway.platform_registry import platform_registry
-    from hermes_cli.plugins import settled_plugin_registrations
-    from hermes_cli.profile_channels import platform_env_prefixes
+    from blackex_cli.plugins import settled_plugin_registrations
+    from blackex_cli.profile_channels import platform_env_prefixes
     names = {p.value for p in owned}
     mine = {prefix for name in names for prefix in platform_env_prefixes(name)}
     others = foreign_env_prefixes(names)

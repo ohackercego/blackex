@@ -30,7 +30,7 @@ def _answer(body: dict) -> dict:
 
 def _client():
     from starlette.testclient import TestClient
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
     client = TestClient(app)
     client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -55,7 +55,7 @@ def _replacement():
 
     assert _start_gateway_claim_pid_file()
     try:
-        assert "hermes_cli.web_server" not in sys.modules
+        assert "blackex_cli.web_server" not in sys.modules
         answers = {}
         if mode not in ("unpolled", "child-unpolled"):
             client = _client()
@@ -70,7 +70,7 @@ def _replacement():
 
 
 def _replacement_argv(out: Path, mode="poll", port=0) -> list[str]:
-    return ["-c", "from tests.hermes_cli.test_gateway_restart_status_successor import _replacement; _replacement()",
+    return ["-c", "from tests.blackex_cli.test_gateway_restart_status_successor import _replacement; _replacement()",
             str(out), mode, str(port)]
 
 
@@ -104,11 +104,11 @@ class Handover:
 
 @pytest.fixture()
 def home(monkeypatch):
-    from hermes_cli import web_server
-    import hermes_cli.web_server_gateway as gw
-    from hermes_constants import get_hermes_home
+    from blackex_cli import web_server
+    import blackex_cli.web_server_gateway as gw
+    from blackex_constants import get_blackex_home
 
-    home = get_hermes_home().resolve()
+    home = get_blackex_home().resolve()
     monkeypatch.setattr(gw, "_ACTION_LOG_DIR", home / "logs")
     monkeypatch.setattr(web_server, "_LAST_GATEWAY_RESTART", None)
     monkeypatch.setattr(web_server, "GATEWAY_RESTART_COOLDOWN_SECONDS", 0.0)
@@ -133,11 +133,11 @@ def old_gateway(home):
 
 
 def _stub_restart(monkeypatch, home):
-    """The real restart spawn with the ``hermes gateway restart`` argv swapped for a stand-in."""
-    import hermes_cli._launchers as launchers
-    import hermes_cli.web_server_gateway as gw
+    """The real restart spawn with the ``blackex gateway restart`` argv swapped for a stand-in."""
+    import blackex_cli._launchers as launchers
+    import blackex_cli.web_server_gateway as gw
 
-    env = {**os.environ, "HERMES_HOME": str(home)}
+    env = {**os.environ, "BLACKEX_HOME": str(home)}
     monkeypatch.setattr(gw, "_action_targets_system_gateway", lambda _subcommand: False)
     monkeypatch.setattr(gw, "_profile_action_environment", lambda _subcommand, _overrides=None: dict(env))
     child = {"argv": ["-c", "pass"], "env": env}
@@ -147,7 +147,7 @@ def _stub_restart(monkeypatch, home):
 
 @pytest.fixture()
 def restart_child(monkeypatch, home):
-    from hermes_cli import web_server
+    from blackex_cli import web_server
 
     yield _stub_restart(monkeypatch, home)
     recent = web_server._LAST_GATEWAY_RESTART
@@ -163,7 +163,7 @@ def _restart(client) -> int:
 
 
 def _wait_for_child() -> int:
-    from hermes_cli import web_server
+    from blackex_cli import web_server
 
     assert web_server._LAST_GATEWAY_RESTART is not None
     return web_server._LAST_GATEWAY_RESTART[1].wait(timeout=_CHILD_TIMEOUT)
@@ -182,13 +182,13 @@ def _restart_after_update(out: Path):
 
     for name in ("track_restart", "restart_successor_result", "bind_restart_record"):
         vars(restart_notice).pop(name, None)
-    assert "hermes_cli.web_server" not in sys.modules
+    assert "blackex_cli.web_server" not in sys.modules
     assert acquire_gateway_runtime_lock()
     try:
         client = _client()
         assert _status(client) == NEVER_STARTED
         with pytest.MonkeyPatch.context() as patch:
-            _stub_restart(patch, Path(os.environ["HERMES_HOME"]))
+            _stub_restart(patch, Path(os.environ["BLACKEX_HOME"]))
             pid = _restart(client)
             assert _wait_for_child() == 0
             out.write_text(str(pid), encoding="utf-8")
@@ -198,7 +198,7 @@ def _restart_after_update(out: Path):
 
 def test_first_dashboard_import_after_update_can_hand_off_a_restart(tmp_path):
     out = tmp_path / "pid"
-    script = ("from tests.hermes_cli.test_gateway_restart_status_successor import _restart_after_update; "
+    script = ("from tests.blackex_cli.test_gateway_restart_status_successor import _restart_after_update; "
               "from pathlib import Path; import sys; _restart_after_update(Path(sys.argv[1]))")
     subprocess.run([sys.executable, "-c", script, str(out)], check=True, timeout=_CHILD_TIMEOUT,
                    cwd=Path(__file__).resolve().parents[2])
@@ -269,7 +269,7 @@ def test_a_separate_dashboard_keeps_its_in_memory_answer(client, restart_child, 
 
 @pytest.mark.parametrize("polled", [True, False])
 def test_a_failed_restart_is_never_later_certified(client, home, old_gateway, restart_child, tmp_path, polled):
-    from hermes_cli import web_server
+    from blackex_cli import web_server
 
     restart_child["argv"] = ["-c", "raise SystemExit(1)"]
     pid = _restart(client)
@@ -285,7 +285,7 @@ def test_a_failed_restart_is_never_later_certified(client, home, old_gateway, re
 
 
 def test_another_profiles_restart_never_certifies_this_gateway(client, old_gateway, restart_child, tmp_path):
-    restart_child["env"]["HERMES_HOME"] = str(tmp_path / "other")
+    restart_child["env"]["BLACKEX_HOME"] = str(tmp_path / "other")
     _restart(client)
     assert _wait_for_child() == 0
     old_gateway()
@@ -378,7 +378,7 @@ def test_an_unreadable_record_degrades_to_the_base_answer(client, home, old_gate
 
 def test_a_separate_dashboard_never_touches_the_record_at_startup(client, home, old_gateway, restart_child):
     from gateway.action_handoff import bind_restart_record
-    from hermes_cli import web_server_gateway as gw
+    from blackex_cli import web_server_gateway as gw
 
     _restart(client)
     assert _wait_for_child() == 0

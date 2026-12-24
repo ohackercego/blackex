@@ -16,8 +16,8 @@ from fastapi import HTTPException
 from gateway.runtime_ownership import ProfileOwnership
 from gateway.session_authority import LiveSession, SessionAuthority
 from gateway.session_controls import AuthorityConnection
-from hermes_cli.web_models import BulkDeleteSessions, SessionPrune
-from hermes_cli.web_routers import sessions as routes
+from blackex_cli.web_models import BulkDeleteSessions, SessionPrune
+from blackex_cli.web_routers import sessions as routes
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_holder import raw_holder
 from tests.fixtures.storage_read import session_row
@@ -35,7 +35,7 @@ def _ended(handle, sid, days):
 
 @pytest.fixture
 def home(monkeypatch, tmp_path):
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     handle = open_persistence(profile_scope(home=tmp_path))
     epoch = handle.runtime.begin_epoch(instance_id='owner')
     retired = []
@@ -59,7 +59,7 @@ def home(monkeypatch, tmp_path):
         connection = AuthorityConnection(authority, object(), identity, operator=True)
 
         async def rpc(method, _timeout=None, **params):
-            from hermes_cli.gateway_client import rpc_error
+            from blackex_cli.gateway_client import rpc_error
             frame = await connection.dispatch({'id': 1, 'method': method, 'params': params})
             if 'error' in frame:
                 raise rpc_error(frame['error'])
@@ -69,7 +69,7 @@ def home(monkeypatch, tmp_path):
         finally:
             await connection.close()
 
-    from hermes_cli import gateway_client, gateway_runtime
+    from blackex_cli import gateway_client, gateway_runtime
     monkeypatch.setattr(gateway_client, 'connect_gateway', owner_socket)
     state = SimpleNamespace(endpoint=object(), state=None, reason_code=None)  # an endpoint pinned to its own home
     monkeypatch.setattr(gateway_runtime, 'discover_gateway_endpoint',
@@ -181,7 +181,7 @@ async def test_a_starting_or_draining_owner_answers_retryable_503(owned, caplog,
     owned.state.endpoint = None
     owned.state.state = state
     owned.state.reason_code = reason
-    with caplog.at_level('WARNING', logger='hermes_cli.web_server'), pytest.raises(HTTPException) as unavailable:
+    with caplog.at_level('WARNING', logger='blackex_cli.web_server'), pytest.raises(HTTPException) as unavailable:
         await routes.delete_empty_sessions_endpoint(profile=None)
     assert unavailable.value.status_code == 503 and unavailable.value.detail.startswith(expected)
     assert session_row(owned.handle, 'empty') is not None and not owned.calls
@@ -191,19 +191,19 @@ async def test_a_starting_or_draining_owner_answers_retryable_503(owned, caplog,
 
 @pytest.mark.asyncio
 async def test_a_hand_over_logs_a_refusal_only_when_it_is_the_answer(owned, caplog):
-    with caplog.at_level('WARNING', logger='hermes_cli.web_server'):
+    with caplog.at_level('WARNING', logger='blackex_cli.web_server'):
         assert (await routes.delete_empty_sessions_endpoint(profile=None))['deleted'] == 1
     assert not [r for r in caplog.records if 'refused' in r.getMessage()]
     owned.state.endpoint = None
-    with caplog.at_level('WARNING', logger='hermes_cli.web_server'), pytest.raises(HTTPException):
+    with caplog.at_level('WARNING', logger='blackex_cli.web_server'), pytest.raises(HTTPException):
         await routes.delete_empty_sessions_endpoint(profile=None)
     assert [r for r in caplog.records if 'session write refused' in r.getMessage()]
 
 
 @pytest.mark.asyncio
-async def test_a_hermes_cloud_agent_logs_the_refusal_it_answers(owned, monkeypatch, caplog):
-    monkeypatch.setenv('HERMES_HOSTING', 'nous_cloud')
-    with caplog.at_level('WARNING', logger='hermes_cli.web_server'), pytest.raises(HTTPException) as refused:
+async def test_a_blackex_cloud_agent_logs_the_refusal_it_answers(owned, monkeypatch, caplog):
+    monkeypatch.setenv('BLACKEX_HOSTING', 'nous_cloud')
+    with caplog.at_level('WARNING', logger='blackex_cli.web_server'), pytest.raises(HTTPException) as refused:
         await routes.delete_empty_sessions_endpoint(profile=None)
     assert refused.value.status_code == 409 and not owned.calls
     assert [r for r in caplog.records if 'session write refused' in r.getMessage()]
@@ -219,10 +219,10 @@ async def test_with_no_gateway_the_routes_run_locally_and_never_dial(home):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('stamp', ['nous_cloud', ' NOUS_CLOUD '])
-async def test_on_a_hermes_cloud_agent_the_routes_keep_the_refusal_they_always_gave(owned, monkeypatch, stamp):
+async def test_on_a_blackex_cloud_agent_the_routes_keep_the_refusal_they_always_gave(owned, monkeypatch, stamp):
     """The Cloud Portal's dashboard keeps its own sessions, and its maintenance routes answer as before this
     hand-over existed: a gateway that owns the home refuses them (409) and the owner is never asked."""
-    monkeypatch.setenv('HERMES_HOSTING', stamp)
+    monkeypatch.setenv('BLACKEX_HOSTING', stamp)
     for call in (lambda: routes.bulk_delete_sessions_endpoint(BulkDeleteSessions(ids=['picked'], profile=None)),
                  lambda: routes.delete_empty_sessions_endpoint(profile=None),
                  lambda: routes.prune_sessions_endpoint(SessionPrune(older_than_days=90, profile=None))):
@@ -234,16 +234,16 @@ async def test_on_a_hermes_cloud_agent_the_routes_keep_the_refusal_they_always_g
 
 
 @pytest.mark.asyncio
-async def test_a_hermes_cloud_agent_that_chose_the_gateway_hands_over_like_any_other(owned, monkeypatch):
-    from hermes_cli import web_server_session_relay as relay
-    monkeypatch.setenv('HERMES_HOSTING', 'nous_cloud')
+async def test_a_blackex_cloud_agent_that_chose_the_gateway_hands_over_like_any_other(owned, monkeypatch):
+    from blackex_cli import web_server_session_relay as relay
+    monkeypatch.setenv('BLACKEX_HOSTING', 'nous_cloud')
     monkeypatch.setattr(relay, 'sessions_mode', lambda: relay.GATEWAY)  # dashboard.sessions: gateway in its config
     result = await routes.bulk_delete_sessions_endpoint(BulkDeleteSessions(ids=['picked'], profile=None))
     assert result == {'ok': True, 'deleted': 1, 'skipped_active': []} and owned.calls
 
 
 @pytest.mark.asyncio
-async def test_a_hermes_cloud_agent_with_no_gateway_runs_the_routes_locally(home, monkeypatch):
-    monkeypatch.setenv('HERMES_HOSTING', 'nous_cloud')
+async def test_a_blackex_cloud_agent_with_no_gateway_runs_the_routes_locally(home, monkeypatch):
+    monkeypatch.setenv('BLACKEX_HOSTING', 'nous_cloud')
     assert (await routes.bulk_delete_sessions_endpoint(BulkDeleteSessions(ids=['picked'], profile=None)))['deleted'] == 1
     assert not home.calls

@@ -21,7 +21,7 @@ from gateway.session import SessionSource, SessionStore
 from gateway.session_authority import LiveSession, SessionAuthority, initialize_session_authority
 from gateway.session_contract import SessionRef, Submission
 from gateway.session_controls import AuthorityConnection
-from hermes_cli.process_identity import worker_birth
+from blackex_cli.process_identity import worker_birth
 from persistence.core.errors import AuthorityRefusal
 from persistence.workers.executions import DetachedHoldVerdict
 from persistence_assembly import open_persistence, profile_scope
@@ -102,7 +102,7 @@ def test_attach_during_promotion_never_presents_an_unprotected_lost_turn(tmp_pat
             owner=None, detach_socket='/fixture/worker.sock')
         epoch = store.runtime.begin_epoch(instance_id='second')
         with monkeypatch.context() as inspection:
-            inspection.setattr('hermes_cli.process_identity._live_boot_id', lambda: None)
+            inspection.setattr('blackex_cli.process_identity._live_boot_id', lambda: None)
             store.admissions.recover(epoch=epoch)
         workers = store.worker_executions
         read = workers.detached_holds
@@ -136,7 +136,7 @@ async def test_viewer_rechecks_one_held_batch_without_discarding_it(tmp_path, mo
         claim = store.admissions.claim(epoch=first, session_id='s', head=head.admission_id,
                                        batch=(sibling.admission_id,))
         with monkeypatch.context() as inspection:
-            inspection.setattr('hermes_cli.process_identity._live_boot_id', lambda: None)
+            inspection.setattr('blackex_cli.process_identity._live_boot_id', lambda: None)
             store.worker_executions.reserve_for_admission(
                 epoch=first, admission_id=head.admission_id, principal_id='human', profile_id='p',
                 pid=held_worker.pid, birth=worker_birth(psutil.Process(held_worker.pid)), secret='unused-by-this-test',
@@ -195,7 +195,7 @@ async def test_a_worker_found_gone_while_the_drain_holds_its_refusal_still_advan
     when the re-check releases that hold: that wake lands on the running drain, which pauses without
     reading it. The lost turn must still settle and the message queued behind it run, without another
     input or a restart."""
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     store = SessionStore(tmp_path / 'sessions', GatewayConfig())
     executed = []
 
@@ -483,7 +483,7 @@ async def test_a_stop_accepted_while_the_hold_is_written_is_stored_before_it_is_
     """A Stop can land after the loss took its Stop snapshot, while the hold write waits on SQLite.
     It is acknowledged only once that exact hold carries it, also when the owner begins retiring
     meanwhile, so a restart before the worker reattaches still sends the Stop."""
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     sessions = SessionStore(tmp_path / 'sessions', GatewayConfig())
     db = sessions.persistence
     runner = SimpleNamespace(_session_db=db, session_store=sessions, _draining=False, _handle_message=None,

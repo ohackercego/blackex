@@ -8,10 +8,10 @@ import pytest
 
 @pytest.mark.parametrize("legacy", [False, True])
 def test_session_status_does_not_create_database(tmp_path, monkeypatch, capsys, legacy):
-    from hermes_cli import status
+    from blackex_cli import status
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setattr(status, "get_hermes_home", lambda: tmp_path)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setattr(status, "get_blackex_home", lambda: tmp_path)
     if legacy:
         directory = tmp_path / "sessions"
         directory.mkdir()

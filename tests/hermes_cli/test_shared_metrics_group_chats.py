@@ -1,7 +1,7 @@
-"""Group chat counts in the opt-in daily install snapshot (``hermes.install.snapshot``).
+"""Group chat counts in the opt-in daily install snapshot (``blackex.install.snapshot``).
 
 * A gateway keeps the group chats it hosts in its profile's own ``state.db``, so every profile's snapshot
-  counts those; the root profile also counts standalone ones (``hermes serve``) in the root
+  counts those; the root profile also counts standalone ones (``blackex serve``) in the root
   ``shared-state.db`` that were not yet handed to a gateway. Each group chat is counted once.
 * Four bucketed counts, nothing else: group chats that exist (not disbanded), ones with a message posted in
   the last 7 days, ones created in the last 7 days, and ones with a member on another gateway.
@@ -24,25 +24,25 @@ import pytest
 
 from gateway import hosted_rooms
 from gateway.hosted_rooms_gateway_import import handoff_gateway_id
-from hermes_cli import config as hermes_config
-from hermes_cli import lifecycle
-from hermes_cli.config_backend import ConfigBackendUnavailable
-from hermes_cli.observability import relay_shared_metrics
-from hermes_cli.observability import shared_metrics_contract as contract
-from hermes_cli.observability.shared_metrics import SharedMetricsStore
-from hermes_cli.observability.shared_metrics_group_chats import group_chat_snapshot_fields
-from hermes_cli.observability.shared_metrics_snapshot import collect_install_snapshot
+from blackex_cli import config as blackex_config
+from blackex_cli import lifecycle
+from blackex_cli.config_backend import ConfigBackendUnavailable
+from blackex_cli.observability import relay_shared_metrics
+from blackex_cli.observability import shared_metrics_contract as contract
+from blackex_cli.observability.shared_metrics import SharedMetricsStore
+from blackex_cli.observability.shared_metrics_group_chats import group_chat_snapshot_fields
+from blackex_cli.observability.shared_metrics_snapshot import collect_install_snapshot
 from persistence.sqlite.gateway._hosted_rooms_schema import ROOMS_STEP
 from persistence.sqlite.gateway._hosted_store import _connect_shared
-from tests.hermes_cli import test_relay_shared_metrics_runtime as runtime_tests
+from tests.blackex_cli import test_relay_shared_metrics_runtime as runtime_tests
 
 direct_runtime = runtime_tests.direct_runtime  # the Relay runtime fixture the lifecycle test runs on
 
 SCHEMA_PATH = (
-    Path(__file__).resolve().parents[2] / "hermes_cli" / "observability" / "schemas"
-    / "hermes.shared_metrics.v4.schema.json"
+    Path(__file__).resolve().parents[2] / "blackex_cli" / "observability" / "schemas"
+    / "blackex.shared_metrics.v4.schema.json"
 )
-RESOURCE = {"architecture": "x86_64", "hermes_version": "test", "install_method": "git", "os_family": "linux"}
+RESOURCE = {"architecture": "x86_64", "blackex_version": "test", "install_method": "git", "os_family": "linux"}
 FIELDS = (
     "group_chat_count_bucket", "group_chat_active_7d_count_bucket",
     "group_chat_created_7d_count_bucket", "group_chat_peer_count_bucket",
@@ -119,7 +119,7 @@ GATEWAY_COUNTS = {
 
 
 def _seed_standalone_store(path: Path) -> None:
-    """Standalone (``hermes serve``) group chats: two still its own, one already handed to the gateway."""
+    """Standalone (``blackex serve``) group chats: two still its own, one already handed to the gateway."""
     _init_hosted_store(path)
     with contextlib.closing(sqlite3.connect(path)) as conn, conn:
         _room(conn, "standalone-new", created_days_ago=2)
@@ -138,7 +138,7 @@ def _group_chat_fields(snapshot):
 def root_home(tmp_path, monkeypatch):
     home = tmp_path / "root"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 
@@ -148,7 +148,7 @@ def test_a_profile_counts_the_group_chats_its_gateway_hosts(tmp_path, monkeypatc
     profile.mkdir(parents=True)
     _seed_gateway_store(profile / "state.db")
     _seed_standalone_store(root / "shared-state.db")  # the root profile's to count, not this one's
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
 
     snapshot = collect_install_snapshot({})
 
@@ -192,7 +192,7 @@ def test_a_named_profile_reached_through_a_symlink_counts_only_its_own_group_cha
     _seed_standalone_store(root / "shared-state.db")  # the root profile's to count
     alias = tmp_path / "work-link"
     alias.symlink_to(profile)
-    monkeypatch.setenv("HERMES_HOME", str(alias))
+    monkeypatch.setenv("BLACKEX_HOME", str(alias))
 
     assert _group_chat_fields(collect_install_snapshot({})) == dict.fromkeys(FIELDS, "0")
 
@@ -205,7 +205,7 @@ def test_a_named_profile_in_a_symlinked_profiles_folder_counts_only_its_own_grou
     (root / "profiles").symlink_to(elsewhere)
     _seed_standalone_store(root / "shared-state.db")  # the root profile's to count
     _seed_standalone_store(elsewhere / "work" / "shared-state.db")  # a copy a full clone of the root carries
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "work"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "work"))
 
     assert _group_chat_fields(collect_install_snapshot({})) == dict.fromkeys(FIELDS, "0")
 
@@ -326,7 +326,7 @@ def test_a_store_copied_with_its_wal_but_not_its_shm_still_counts_the_wal(root_h
 def test_a_home_path_with_uri_characters_reads_its_own_store(tmp_path, monkeypatch, name):
     home = tmp_path / name
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     _seed_standalone_store(home / "shared-state.db")
     beside = sorted(os.listdir(tmp_path))
 
@@ -349,7 +349,7 @@ def test_a_config_backend_outage_leaves_the_fields_out(root_home, monkeypatch):
     def unavailable(*args, **kwargs):
         raise ConfigBackendUnavailable("config backend down")
 
-    monkeypatch.setattr(hermes_config, "load_config_readonly", unavailable)  # the reader reads it to pick the store
+    monkeypatch.setattr(blackex_config, "load_config_readonly", unavailable)  # the reader reads it to pick the store
 
     assert group_chat_snapshot_fields() == {}
 
@@ -387,7 +387,7 @@ def test_any_failure_reading_group_chats_keeps_the_rest_of_the_snapshot(root_hom
 @pytest.mark.parametrize("room_store", ["readable", "unreadable"])
 def test_an_unreadable_store_still_records_the_rest_of_the_daily_snapshot(tmp_path, room_store):
     # Through the real hook lifecycle, so the subscriber's record-time check is covered too.
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     home.mkdir(parents=True, exist_ok=True)
     if room_store == "unreadable":
         (home / "shared-state.db").write_bytes(b"not a sqlite database" * 64)

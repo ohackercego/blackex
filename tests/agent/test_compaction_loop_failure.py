@@ -26,7 +26,7 @@ def test_repeated_write_failure_survives_loop_guidance(tool):
 
 
 @pytest.mark.parametrize("note", [
-    "[history]", "[hermes note: repeated lookup]", "[1, 2]",
+    "[history]", "[blackex note: repeated lookup]", "[1, 2]",
     "[Tool loop warning: same_tool_failure_warning; count=unknown]",
 ])
 def test_annotated_record_does_not_imply_a_refusal(note):

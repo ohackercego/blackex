@@ -11,7 +11,7 @@ the same durable rewind ``/undo`` uses (``_rewind_to_user_ordinal``). Cancelling
 an empty submit, or submitting something else) leaves the session as it was. Fork reuses
 ``/branch`` and rewinds only the child, so the original session's rows stay active.
 
-Mixin bound FIRST in ``HermesCLI``'s bases so its overrides wrap the TUI handlers via ``super()``.
+Mixin bound FIRST in ``BlackexCLI``'s bases so its overrides wrap the TUI handlers via ``super()``.
 cli.py-internal symbols are imported lazily (import cycle).
 """
 
@@ -53,7 +53,7 @@ class CLIBacktrackMixin:
         and the image is not re-attached (an armed edit sends text only)."""
         from session_rules.turns import user_originated_turn_view, typed_prompt_content
         from agent.image_routing import split_image_notes
-        from hermes_cli.cli_session_mixin import _user_turn_indices
+        from blackex_cli.cli_session_mixin import _user_turn_indices
         history = self.conversation_history or []
         prompts = []
         for index in _user_turn_indices(history):
@@ -84,7 +84,7 @@ class CLIBacktrackMixin:
             self._backtrack_second_escape()
             return
         # The first Esc also hides a painted next-prompt suggestion; a second still opens browse.
-        from hermes_cli import prompt_suggestion
+        from blackex_cli import prompt_suggestion
         prompt_suggestion.dismiss(self)
         self._backtrack_primed = "hint" if self._backtrack_edit is None and self._backtrack_prompts() else "silent"
         self._invalidate(min_interval=0.0)
@@ -125,7 +125,7 @@ class CLIBacktrackMixin:
     # ---- browse --------------------------------------------------------------------------
     def _open_backtrack_picker(self) -> bool:
         from cli import _cprint
-        from hermes_cli.cli_backtrack_browse import transcript_turns
+        from blackex_cli.cli_backtrack_browse import transcript_turns
         self._backtrack_primed = None
         if self._backtrack_state or self._backtrack_blocked():
             return False
@@ -150,8 +150,8 @@ class CLIBacktrackMixin:
         return entries[selected] if 0 <= selected < len(entries) else None
 
     def _get_backtrack_display_fragments(self):
-        from hermes_cli.cli_backtrack_browse import render_pager
-        from hermes_cli.cli_tui_mixin import _PANEL_RESERVED_BELOW
+        from blackex_cli.cli_backtrack_browse import render_pager
+        from blackex_cli.cli_tui_mixin import _PANEL_RESERVED_BELOW
         state = self._backtrack_state
         if not state:
             return []
@@ -353,7 +353,7 @@ class CLIBacktrackMixin:
         from prompt_toolkit.filters import Condition, vi_insert_mode
         from prompt_toolkit.keys import Keys
 
-        from hermes_cli.cli_subagent_monitor import modal_prompt_active
+        from blackex_cli.cli_subagent_monitor import modal_prompt_active
         kb = super()._tui_build_key_bindings()
         picker = Condition(lambda: bool(self._backtrack_state))
         primable = Condition(lambda: not self._backtrack_state and not modal_prompt_active(self)

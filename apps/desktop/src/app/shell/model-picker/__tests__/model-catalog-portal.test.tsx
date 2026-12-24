@@ -20,7 +20,7 @@ import { $localModelsEnabled } from '@/store/local-models-flag'
 import { localModelsKey, localModelsOwner } from '@/store/local-runtime-jobs'
 import { $visibleModels } from '@/store/model-visibility'
 import { $shellChoice } from '@/store/shell-variant'
-import type { LocalRuntimeJob } from '@/types/hermes'
+import type { LocalRuntimeJob } from '@/types/blackex'
 
 import { ModelCatalogMenu, ModelMenuCloseContext, type ModelMenuController } from '../../model-catalog-menu'
 import { resetRecentModels } from '../filter-state'
@@ -34,7 +34,7 @@ beforeAll(() => {
 const getGlobalModelOptions = vi.fn()
 const closeMenu = vi.fn()
 
-vi.mock('@/hermes', () => ({
+vi.mock('@/blackex', () => ({
   getGlobalModelOptions: (...args: unknown[]) => getGlobalModelOptions(...args),
   getLocalModelsJobs: vi.fn(async () => {
     const { localModelsKey, localModelsOwner } = await import('@/store/local-runtime-jobs')
@@ -233,7 +233,7 @@ describe('the portal picker filters the displayed catalog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     fireEvent.focus(screen.getByRole('button', { name: 'About task rankings' }))
 
-    const link = screen.getByRole('link', { name: 'View Hermes Bench (opens in a new tab)' })
+    const link = screen.getByRole('link', { name: 'View Blackex Bench (opens in a new tab)' })
 
     link.focus()
 

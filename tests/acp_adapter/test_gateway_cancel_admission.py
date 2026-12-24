@@ -6,7 +6,7 @@ import pytest
 from acp.schema import TextContentBlock
 
 from acp_adapter.gateway_server import GatewayACPAgent
-from hermes_cli.gateway_client import GatewayClientError
+from blackex_cli.gateway_client import GatewayClientError
 
 
 def agent_with_queued_prompt():
@@ -47,7 +47,7 @@ async def test_cancel_targets_queued_acp_admission_not_the_running_generation():
 
 @pytest.mark.asyncio
 async def test_cancel_fails_closed_on_stale_generation_without_escalating_to_interrupt():
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
 
     agent = agent_with_queued_prompt()
     task = await queued(agent)

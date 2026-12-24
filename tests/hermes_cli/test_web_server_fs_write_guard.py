@@ -10,9 +10,9 @@ import os
 
 import pytest
 
-from hermes_cli import web_server
-from hermes_cli.ssh_workspace_fs import SshWorkspaceFs
-from hermes_cli.web_routers import files as file_routes
+from blackex_cli import web_server
+from blackex_cli.ssh_workspace_fs import SshWorkspaceFs
+from blackex_cli.web_routers import files as file_routes
 
 pytest.importorskip("starlette.testclient")
 from starlette.testclient import TestClient
@@ -70,7 +70,7 @@ def test_write_text_stays_inside_a_locked_files_root(client, tmp_path, monkeypat
     managed.mkdir()
     outside = tmp_path / "elsewhere"
     outside.mkdir()
-    monkeypatch.setenv("HERMES_DASHBOARD_FILES_ROOT", str(managed))
+    monkeypatch.setenv("BLACKEX_DASHBOARD_FILES_ROOT", str(managed))
 
     refused = _save(client, outside / "run.sh", "#!/bin/sh\n")
     saved = _save(client, managed / "notes.md", "kept")
@@ -93,7 +93,7 @@ def test_write_text_never_hands_a_credential_path_to_the_ssh_workspace(client, m
 
         def execute(self, command, **_kwargs):
             sent.append(command)  # the parent directory resolves to itself; the write succeeds
-            return {"returncode": 0, "output": "__HERMES_FS_TARGET__:" + base64.b64encode(b"/srv/app").decode()}
+            return {"returncode": 0, "output": "__BLACKEX_FS_TARGET__:" + base64.b64encode(b"/srv/app").decode()}
 
     monkeypatch.setattr(file_routes, "_fs_backend", lambda profile=None: SshWorkspaceFs(SshMachine()))
 
@@ -120,12 +120,12 @@ def test_write_text_never_hands_a_credential_path_to_the_ssh_workspace(client, m
 
 @pytest.mark.platforms("posix")
 def test_ssh_write_text_judges_the_destination_its_parent_directory_resolves_to(client, tmp_path, monkeypatch):
-    """``mv`` follows a symlinked parent directory, so a save through ``tokens -> .hermes/mcp-tokens``
+    """``mv`` follows a symlinked parent directory, so a save through ``tokens -> .blackex/mcp-tokens``
     is judged (and written) where it lands: refused with the token file untouched, while an
     ordinary save through the same machine still lands."""
     import subprocess
 
-    tokens = tmp_path / "home" / ".hermes" / "mcp-tokens"
+    tokens = tmp_path / "home" / ".blackex" / "mcp-tokens"
     tokens.mkdir(parents=True)
     token = tokens / "github.json"
     token.write_text("token")
@@ -169,12 +169,12 @@ def test_write_text_still_saves_an_ordinary_file(client, tmp_path):
 def test_write_text_judges_a_named_profile_save_by_that_profiles_protected_state(client, tmp_path, monkeypatch):
     """``?profile=work`` saves under work's scope: its ``state.db`` and ``sessions/`` are protected
     exactly as the launch profile's are, not just ``<root>/state.db``."""
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     work = root / "profiles" / "work"
     (work / "sessions").mkdir(parents=True)
     (work / "config.yaml").write_text("{}", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
-    monkeypatch.delenv("HERMES_DASHBOARD_FILES_ROOT", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
+    monkeypatch.delenv("BLACKEX_DASHBOARD_FILES_ROOT", raising=False)
     state_db = work / "state.db"
     state_db.write_text("original")
     transcript = work / "sessions" / "s1.jsonl"

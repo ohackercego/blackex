@@ -5,7 +5,7 @@ every command's mid-run behavior is declared on its CommandDef via
 ``busy_policy`` / ``busy_handler``.
 """
 
-from hermes_cli.commands import is_interrupt_then_dispatch
+from blackex_cli.commands import is_interrupt_then_dispatch
 
 def test_interrupt_then_dispatch_class():
     # The cancel-handoff class (Guard 1, gateway/platforms/base.py) must

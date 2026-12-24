@@ -82,7 +82,7 @@ export function LightWelcome() {
                       <Tip label={t.install.fullDesktopDownload}>
                         <Button
                           className="gap-2 whitespace-normal"
-                          onClick={() => void portal.open('https://hermesagent.com/desktop')}
+                          onClick={() => void portal.open('https://blackexagent.com/desktop')}
                           size="touch"
                           variant="secondary"
                         >

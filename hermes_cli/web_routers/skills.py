@@ -15,31 +15,31 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from hermes_cli.web_read_coalescing import coalesced_read
+from blackex_cli.web_read_coalescing import coalesced_read
 
-from hermes_cli.web_deps import late
-from hermes_cli.web_server_profiles import _hub_action_name, _installed_hub_identifiers
-from hermes_cli.web_models import (
+from blackex_cli.web_deps import late
+from blackex_cli.web_server_profiles import _hub_action_name, _installed_hub_identifiers
+from blackex_cli.web_models import (
     SkillContentUpdate, SkillCreate, SkillInstallRequest, SkillLock, SkillToggle,
     SkillUninstallRequest, SkillsUpdateRequest)
-from hermes_cli.web_routers._common import (
+from blackex_cli.web_routers._common import (
     _profile_scope, config_write_scope, http_failure, log as _log,
     require, scoped_to_thread, spawn_profile_action)
 
-from hermes_cli.skill_catalog.http import CatalogRoute, missing_extension
+from blackex_cli.skill_catalog.http import CatalogRoute, missing_extension
 
 hub_router = APIRouter(route_class=CatalogRoute)
 hub_router.add_api_route('/api/skills/hub/review', missing_extension, methods=['POST'])
 hub_router.add_api_route('/api/skills/hub/confirm', missing_extension, methods=['POST'])
 router = APIRouter(route_class=CatalogRoute)
 
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
-load_config = late("load_config", "hermes_cli.config")
-# Labels per searched hub source id (matches `hermes skills search` provenance); keep in
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
+load_config = late("load_config", "blackex_cli.config")
+# Labels per searched hub source id (matches `blackex skills search` provenance); keep in
 # sync with create_source_router()'s source list.
 _SKILL_HUB_SOURCE_LABELS = {
     "official": "Official catalog",
-    "hermes-index": "Hermes Index",
+    "blackex-index": "Blackex Index",
     "well-known": "Well-Known",
     "url": "Direct URL",
     "github": "GitHub",
@@ -58,7 +58,7 @@ def _hub_sources(profile: Optional[str]):
 
 def _resolve_hub_skill(ident: str, profile: Optional[str]):
     """``(meta, bundle, source)`` for a hub identifier, resolved under ``profile``'s scope."""
-    from hermes_cli.skills_hub import _resolve_source_meta_and_bundle
+    from blackex_cli.skills_hub import _resolve_source_meta_and_bundle
     from tools.skills_hub_search import create_source_router, lookup_sources
 
     with _config_profile_scope(profile):
@@ -184,7 +184,7 @@ async def list_skills_hub_sources(profile: Optional[str] = None):
             # GitHub exposes a rate-limit flag; the index an availability flag.
             if sid == "github":
                 entry["rate_limited"] = _flag(src, "is_rate_limited")
-            if sid == "hermes-index":
+            if sid == "blackex-index":
                 index_available = _flag(src, "is_available")
                 entry["available"] = index_available
                 # Empty-query search on the index returns featured/popular skills.
@@ -211,7 +211,7 @@ async def list_skills_hub_sources(profile: Optional[str] = None):
 async def search_skills_hub(
     q: str = "", source: str = "all", limit: int = 20, profile: Optional[str] = None):
     """Search the skill hub across all configured sources (network-bound); 400 for a registry
-    Hermes does not search."""
+    Blackex does not search."""
     from tools.skills_hub_search import unsearched_source_notice
 
     if notice := unsearched_source_notice(source or "all"):
@@ -320,9 +320,9 @@ async def scan_skill_hub(identifier: str = "", profile: Optional[str] = None):
         from tools.skills_hub_install import discard_quarantine, quarantine_bundle
         from tools.skills_guard import scan_skill, should_allow_install
 
-        from hermes_cli.skills_hub import _scan_source_for_install
+        from blackex_cli.skills_hub import _scan_source_for_install
 
-        # Config scope, not _profile_scope: quarantine + scan resolve through get_hermes_home(),
+        # Config scope, not _profile_scope: quarantine + scan resolve through get_blackex_home(),
         # and holding _SKILLS_PROFILE_LOCK across the fetch would stall every dashboard request.
         with _config_profile_scope(profile):
             meta, bundle, matched_source = _resolve_unrevoked_skill(ident, profile)
@@ -388,7 +388,7 @@ async def scan_skill_hub(identifier: str = "", profile: Optional[str] = None):
 
 @router.get("/api/skills")
 async def get_skills(profile: Optional[str] = None):
-    from hermes_cli.skills_config import get_disabled_skills
+    from blackex_cli.skills_config import get_disabled_skills
     from tools.skill_usage import (
         _external_skill_names, _read_bundled_names, _read_hub_installed_names, activity_count, load_usage,
         locked_skill_names)
@@ -432,8 +432,8 @@ async def get_skills(profile: Optional[str] = None):
             if revoked:
                 row["revoked"] = revoked
             skills.append(row)
-        from hermes_cli.skill_catalog.http import _lookup
-        from hermes_cli.skill_catalog.installed import extend_installed_rows
+        from blackex_cli.skill_catalog.http import _lookup
+        from blackex_cli.skill_catalog.installed import extend_installed_rows
         # Provider work never holds the process-wide skills/profile lock. A managed row first runs
         # the hub routes' scoped plugin lookup, so a cold process loads its consented providers.
         with _config_profile_scope(profile):
@@ -555,7 +555,7 @@ def _resolve_managed_skill(name: str, path: Optional[str]):
 
 @router.put("/api/skills/lock")
 async def lock_skill(body: SkillLock, profile: Optional[str] = None):
-    """Lock/unlock a skill against AGENT edits (same record as ``hermes curator lock``).
+    """Lock/unlock a skill against AGENT edits (same record as ``blackex curator lock``).
     The user's own edits (this dashboard's editor, their editor) stay allowed."""
     from tools import skill_usage
 
@@ -577,7 +577,7 @@ async def lock_skill(body: SkillLock, profile: Optional[str] = None):
 
 @router.put("/api/skills/toggle")
 async def toggle_skill(body: SkillToggle, profile: Optional[str] = None):
-    from hermes_cli.skills_config import get_disabled_skills, save_disabled_skills
+    from blackex_cli.skills_config import get_disabled_skills, save_disabled_skills
 
     def _run():
         with config_write_scope(body.profile or profile):

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.web_routers import update_wait
+from blackex_cli.web_routers import update_wait
 from persistence.conversation.sessions import NewSession
 from persistence.core.identity import SessionId
 from persistence_assembly import open_persistence, profile_scope
@@ -51,7 +51,7 @@ def _identity(item: dict) -> tuple:
 
 @pytest.fixture
 def home(tmp_path: Path) -> Path:
-    return tmp_path / "hermes"
+    return tmp_path / "blackex"
 
 
 def test_unit_with_a_stored_session_id_reads_its_title(monkeypatch, home):

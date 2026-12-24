@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getToolsetModels, searchSkillsHub, testMcpServer } from './hermes'
+import { getToolsetModels, searchSkillsHub, testMcpServer } from './blackex'
 
-describe('Hermes REST parity helpers (hub / mcp / maintenance)', () => {
+describe('Blackex REST parity helpers (hub / mcp / maintenance)', () => {
   let api: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
     api = vi.fn().mockResolvedValue({})
-    Object.defineProperty(window, 'hermesDesktop', {
+    Object.defineProperty(window, 'blackexDesktop', {
       configurable: true,
       value: { api }
     })
@@ -16,7 +16,7 @@ describe('Hermes REST parity helpers (hub / mcp / maintenance)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
-    Reflect.deleteProperty(window, 'hermesDesktop')
+    Reflect.deleteProperty(window, 'blackexDesktop')
   })
 
   it('encodes hub search params', async () => {

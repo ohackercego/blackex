@@ -10,7 +10,7 @@ from typing import Concatenate, Literal, ParamSpec, TypeVar
 
 from agent.secret_scope import current_secret_scope, current_secret_scope_home
 from gateway.platform_adapter import Attachment
-from hermes_constants import get_hermes_home, get_hermes_home_override, hermes_home_key
+from blackex_constants import get_blackex_home, get_blackex_home_override, blackex_home_key
 from tools.context import is_interrupted, require_host_feature
 
 _P = ParamSpec("_P")
@@ -71,19 +71,19 @@ class PluginMedia:
     """Use the same routes and profile policy as the native media tools."""
 
     def __init__(self, home: Path) -> None:
-        self._home, self._owner = home, hermes_home_key(home)
+        self._home, self._owner = home, blackex_home_key(home)
 
     @contextmanager
     def _owner_scope(self) -> Iterator[None]:
         """Run as the owning profile. Refused inside another profile's; a plugin's own thread carries none."""
-        from hermes_cli.plugin_sdk.policy import owner_profile_scope
+        from blackex_cli.plugin_sdk.policy import owner_profile_scope
 
         require_host_feature("media_processing", "Plugin media")
-        bound, current = current_secret_scope_home(), hermes_home_key() == self._owner
-        unbound = get_hermes_home_override() is None and current_secret_scope() is None
-        if not (current or unbound) or (bound is not None and hermes_home_key(bound) != self._owner):
+        bound, current = current_secret_scope_home(), blackex_home_key() == self._owner
+        unbound = get_blackex_home_override() is None and current_secret_scope() is None
+        if not (current or unbound) or (bound is not None and blackex_home_key(bound) != self._owner):
             raise PermissionError("Media belongs to another profile")
-        with owner_profile_scope(get_hermes_home() if current else self._home):
+        with owner_profile_scope(get_blackex_home() if current else self._home):
             yield
 
     @_in_owner_profile
@@ -143,7 +143,7 @@ class PluginMedia:
 
         Return False from the synchronous receiver to stop after that chunk.
         """
-        from hermes_cli.plugin_host_wire import is_async_callable
+        from blackex_cli.plugin_host_wire import is_async_callable
         from speech.synthesis.streaming import resolve_streaming_provider
         from speech.synthesis.text_normalize import prepare_spoken_text
         from tools.tts_tool import _load_tts_config
@@ -224,7 +224,7 @@ class PluginMedia:
 
 
 def _configured_voice(provider: str, settings: dict[str, object]) -> str | None:
-    from hermes_cli.config_defaults import DEFAULT_CONFIG
+    from blackex_cli.config_defaults import DEFAULT_CONFIG
     from speech.command_provider import BUILTIN_TTS_PROVIDERS
     from speech.synthesis.delivery import _section
     from speech.synthesis.plugins import _plugin_voice_kwargs

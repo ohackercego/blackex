@@ -30,7 +30,7 @@ VISIBLE = f"[...document.querySelectorAll('{EDITOR}')].find(e => e.getBoundingCl
 
 
 def _machine_homes(leg) -> list[Path]:
-    return sorted((leg.out_dir.parent / "legs" / leg.name / "machines").glob("*/home/.hermes"))
+    return sorted((leg.out_dir.parent / "legs" / leg.name / "machines").glob("*/home/.blackex"))
 
 
 def _manual_approvals(leg) -> None:

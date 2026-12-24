@@ -9,7 +9,7 @@ const { request, toggleOverviewPane, portalMode } = vi.hoisted(() => ({
   request: vi.fn(),
   toggleOverviewPane: vi.fn()
 }))
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { pluginSdkMock, createGroupGateway } = await import('./group-test-utils')
   const gateway = createGroupGateway()
   const { en } = await import('@/i18n/en')
@@ -34,10 +34,10 @@ vi.mock('@hermes/plugin-sdk', async () => {
 import { $groupOverviews } from './canonical-group-overview'
 import { CanonicalGroupWorkspace } from './canonical-group-workspace'
 
-const originalDesktop = window.hermesDesktop
+const originalDesktop = window.blackexDesktop
 beforeEach(() => {
   portalMode.value = false
-  Object.defineProperty(window, 'hermesDesktop', { configurable: true, writable: true, value: undefined })
+  Object.defineProperty(window, 'blackexDesktop', { configurable: true, writable: true, value: undefined })
 })
 afterEach(() => {
   cleanup()
@@ -45,7 +45,7 @@ afterEach(() => {
   toggleOverviewPane.mockReset()
   $groupOverviews.set({})
   localStorage.clear()
-  window.hermesDesktop = originalDesktop
+  window.blackexDesktop = originalDesktop
 })
 
 it('opens Group chat settings directly from the room title in Classic (!portal)', async () => {
@@ -69,7 +69,7 @@ it('toggles Overview with its paneId in Portal and does not mount a bespoke deta
   portalMode.value = true
   const binding = { connectionId: 'local', profile: 'team', roomId: 'portal-room' }
   const members = [{ member_id: 'ops', profile: 'ops', handle: 'ops', display_name: 'Ops' }]
-  const paneId = 'plugin-workspace:hermes-bots:group:portal-room'
+  const paneId = 'plugin-workspace:blackex-bots:group:portal-room'
 
   request.mockImplementation(async (_route, method) => method === 'groups.state'
     ? { room: { name: 'Release room', members }, context: { purpose: 'Ship the release', notes: '' }, driver_status: {} }

@@ -1,6 +1,6 @@
 """The fail-closed strict config read that guards every config.yaml write.
 
-``hermes_cli.config.require_readable_config_before_write`` resolves the path (or a safe worker's
+``blackex_cli.config.require_readable_config_before_write`` resolves the path (or a safe worker's
 frozen snapshot) and calls :func:`require_readable_strict_config` here. Tool hooks (pre/post/transform) resolve their state directory through the guard on
 every call, and a gateway serving many sessions re-parsed the whole YAML under the GIL each time
 (~31 ms per call on a real profile config, ~9% of GIL-held samples with ~11 concurrent sessions,
@@ -16,8 +16,8 @@ import copy
 from pathlib import Path
 from typing import Any, Optional
 
-from hermes_cli.config_backend import config_cache_version, read_config_doc, versioned_cache_value
-from hermes_cli.config_read_errors import (
+from blackex_cli.config_backend import config_cache_version, read_config_doc, versioned_cache_value
+from blackex_cli.config_read_errors import (
     _FIX_PERMS, _FIX_YAML, _backups_dir_display, _refuse_overwrite, _warn_config_parse_failure)
 
 # path -> (*config_cache_version(config_path), parsed mapping) for the last successful strict

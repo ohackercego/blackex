@@ -23,7 +23,7 @@ from agent.sleep_clock import SleepWatch
 from agent.stream_diag import api_timing_owned_start
 from agent.stream_max_lifetime import StreamLifetime, StreamLifetimeExceeded, resolve_stream_max_lifetime
 from agent.usage_pricing import has_chat_usage_counts
-from hermes_constants import PARTIAL_STREAM_STUB_ID
+from blackex_constants import PARTIAL_STREAM_STUB_ID
 logger = logging.getLogger(__name__)
 
 # Kills of one dispatched attempt whose worker never unwinds before the monitor gives up on it.
@@ -538,7 +538,7 @@ class StreamingWaitMonitor:
     def _resolve_stale_timeout(self) -> None:
         """Set ``_stream_stale_timeout``. Local endpoints (unless a stale timeout is set) get
         long but FINITE patience — 900s / ``agent.local_stream_stale_timeout`` /
-        HERMES_LOCAL_STREAM_STALE_TIMEOUT — an infinite one stalled sessions on a
+        BLACKEX_LOCAL_STREAM_STALE_TIMEOUT — an infinite one stalled sessions on a
         crashed endpoint forever. Cloud values scale with context size and are
         floored for known reasoning models (else BrokenPipeError from the gateway)."""
         # Presence, not value: an explicit 180 is the operator's deadline, not the unset default.

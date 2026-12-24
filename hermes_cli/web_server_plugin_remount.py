@@ -4,8 +4,8 @@ A plugin's ``dashboard/plugin_api.py`` is imported once and its router mounted u
 ``/api/plugins/<name>/``; the module (and the sibling modules it loads itself) then stay in
 ``sys.modules``, so an updated plugin kept serving its old routes until the server restarted.
 
-Every mount records the :func:`hermes_cli.plugins_revision.source_digest` of the plugin's dashboard
-directory. After a plugin change (:func:`hermes_cli.plugins_activation.load_and_go_live`, which every
+Every mount records the :func:`blackex_cli.plugins_revision.source_digest` of the plugin's dashboard
+directory. After a plugin change (:func:`blackex_cli.plugins_activation.load_and_go_live`, which every
 update surface reaches) :func:`remount_updated_plugin_apis` compares each mounted plugin's directory
 with its record and remounts only those that changed, so an untouched plugin keeps its routes and its
 module state. The decision is the launch profile's and goes through ``_mount_one_plugin_api``, so the
@@ -28,11 +28,11 @@ import sys
 from pathlib import Path
 from typing import Any, Optional
 
-from hermes_cli.plugins_revision import source_digest
+from blackex_cli.plugins_revision import source_digest
 
 _log = logging.getLogger(__name__)
 
-_MODULE_PREFIX = "hermes_dashboard_plugin_"
+_MODULE_PREFIX = "blackex_dashboard_plugin_"
 # plugin name -> source digest of its dashboard directory when its API was last mounted.
 _mounted_revisions: dict[str, str] = {}
 
@@ -49,7 +49,7 @@ def mounted_api_revision(name: str) -> str:
 
 def api_module_names(name: str, dashboard_dir: Any) -> list[str]:
     """``sys.modules`` names holding plugin ``name``'s dashboard API: its own module, and every
-    ``hermes_dashboard_plugin_<name>_*`` module loaded from a file inside its dashboard directory (the
+    ``blackex_dashboard_plugin_<name>_*`` module loaded from a file inside its dashboard directory (the
     siblings a ``plugin_api.py`` loads by path). The file check keeps a plugin called ``<name>_x`` out."""
     own = f"{_MODULE_PREFIX}{name}"
     try:
@@ -81,7 +81,7 @@ def _build_routes(plugin: dict, enabled_set: set, disabled_set: set) -> Optional
     is untouched until they exist; None when a gate refuses it or its code does not load. The
     previous modules are back in ``sys.modules`` whenever this returns None."""
     from fastapi import FastAPI
-    from hermes_cli.web_server_dashboard import _mount_one_plugin_api
+    from blackex_cli.web_server_dashboard import _mount_one_plugin_api
     name, dashboard_dir = plugin["name"], plugin["_dir"]
     if not _hosted_update_loads(plugin):
         return None
@@ -115,7 +115,7 @@ def _hosted_update_loads(plugin: dict, *, promote: bool = False) -> bool:
     updated dashboard API (it then serves it; a failure leaves it on the version it had). True without
     asking when the plugin runs in this process. Call after the trust gates passed: it runs the code.
     ``promote``: the new routes are live, so the version it had is over."""
-    from hermes_cli import plugin_isolation
+    from blackex_cli import plugin_isolation
     if plugin.get("source") in ("bundled", "project") or plugin_isolation.isolation_mode() != plugin_isolation.ISOLATION_HOST:
         return True
     name, dashboard_dir = plugin["name"], str(plugin["_dir"])
@@ -131,7 +131,7 @@ def _hosted_update_loads(plugin: dict, *, promote: bool = False) -> bool:
 
 def _remount_one(app: Any, plugin: dict, enabled_set: set, disabled_set: set) -> bool:
     """Swap plugin's live routes for freshly built ones. Caller holds ``_plugin_api_mount_lock``."""
-    from hermes_cli.web_server_dashboard import _plugin_api_hot_mount
+    from blackex_cli.web_server_dashboard import _plugin_api_hot_mount
     name = plugin["name"]
     fresh = _build_routes(plugin, enabled_set, disabled_set)
     if fresh is None:
@@ -157,12 +157,12 @@ def remount_updated_plugin_apis() -> dict[str, list[str]]:
     (the new code did not import or has no router). A plugin the gates refuse now is left alone. Never raises. A no-op in a process that
     does not host the dashboard app. Blocking: rescans the plugin directories and imports plugin code."""
     result: dict[str, list[str]] = {"remounted": [], "failed": []}
-    if "hermes_cli.web_server" not in sys.modules or not _mounted_revisions:
+    if "blackex_cli.web_server" not in sys.modules or not _mounted_revisions:
         return result
     try:
-        from hermes_cli import web_server_dashboard as dashboard
-        from hermes_cli.plugins_cmd import _get_disabled_set, _get_enabled_set
-        from hermes_cli.web_server import _get_dashboard_plugins, app
+        from blackex_cli import web_server_dashboard as dashboard
+        from blackex_cli.plugins_cmd import _get_disabled_set, _get_enabled_set
+        from blackex_cli.web_server import _get_dashboard_plugins, app
         with dashboard._launch_profile_scope(), dashboard._plugin_api_mount_lock:
             enabled_set, disabled_set = _get_enabled_set(), _get_disabled_set()
             for plugin in _get_dashboard_plugins(force_rescan=True):

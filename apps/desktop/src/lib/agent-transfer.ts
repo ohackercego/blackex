@@ -1,11 +1,11 @@
 /**
- * Transfer this agent into a Hermes Cloud agent: `hermes backup` on the source, stream the archive
- * chunk by chunk to the cloud agent, which restores it with `hermes import --keep-host` (it keeps
- * its own Nous Portal sign-in, model and provider, Hermes Cloud tools and scheduler).
+ * Transfer this agent into a Blackex Cloud agent: `blackex backup` on the source, stream the archive
+ * chunk by chunk to the cloud agent, which restores it with `blackex import --keep-host` (it keeps
+ * its own Nous Portal sign-in, model and provider, Blackex Cloud tools and scheduler).
  * Pure async over an injected `request`, so it is tested without Electron. Never opens a dialog.
  */
 
-import type { HermesApiRequest } from '@/global'
+import type { BlackexApiRequest } from '@/global'
 
 /** Which gateway and profile a call acts on. Captured once per flow, so a profile switch
  *  mid-transfer cannot split it across two profiles. */
@@ -15,7 +15,7 @@ export interface TransferEndpoint {
   profile: string
 }
 
-export type TransferRequestFn = <T>(owner: TransferEndpoint, request: HermesApiRequest) => Promise<T>
+export type TransferRequestFn = <T>(owner: TransferEndpoint, request: BlackexApiRequest) => Promise<T>
 
 export interface ActionStatus {
   exit_code: null | number
@@ -23,9 +23,9 @@ export interface ActionStatus {
   running: boolean
   /** A keep-host import's undo point once it has written it; still present if the import fails. */
   undo_archive?: null | string
-  /** The messaging platforms a transfer's restore switched off (`hermes import --messaging-off`). */
+  /** The messaging platforms a transfer's restore switched off (`blackex import --messaging-off`). */
   messaging_off?: string[]
-  /** How many scheduled jobs a transfer's restore brought over paused (`hermes import --routines-paused`). */
+  /** How many scheduled jobs a transfer's restore brought over paused (`blackex import --routines-paused`). */
   routines_paused?: number
   /** Set when the restore finished but the agent's gateway did not start again. */
   gateway_down?: string
@@ -76,7 +76,7 @@ function acceptedImport(error: unknown) {
   throw error
 }
 
-/** A Hermes Cloud agent hosts one profile. */
+/** A Blackex Cloud agent hosts one profile. */
 export const cloudEndpoint = (connectionId: string): TransferEndpoint => ({ connectionId, profile: 'default' })
 
 export const CHUNK_BYTES = 8 * 1024 * 1024
@@ -278,7 +278,7 @@ interface BackupOptions {
   timing?: TransferTiming
 }
 
-/** The line `hermes backup --routines-paused` ends with: how many jobs it paused. */
+/** The line `blackex backup --routines-paused` ends with: how many jobs it paused. */
 const ROUTINES_PAUSED_LINE = 'Routines paused: '
 
 const routinesPausedIn = (lines: string[]): number => {
@@ -308,7 +308,7 @@ async function backupAction(
   return { archive: started.archive, status }
 }
 
-/** `hermes backup` on `owner`; resolves to the archive path on that backend. */
+/** `blackex backup` on `owner`; resolves to the archive path on that backend. */
 export async function runBackup(
   request: TransferRequestFn,
   owner: TransferEndpoint,
@@ -508,7 +508,7 @@ export async function transferAgent(
   })
 
   if (!status?.import_keep_host) {
-    throw new Error('This cloud agent needs a Hermes update before it can receive a transfer.')
+    throw new Error('This cloud agent needs a Blackex update before it can receive a transfer.')
   }
 
   // Its restore writes config.yaml; a cloud agent on remote configuration has none and refuses it.

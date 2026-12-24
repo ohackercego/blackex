@@ -4,22 +4,22 @@ import os
 from argparse import Namespace
 from unittest.mock import patch
 
-from hermes_cli import secrets_cli
-from hermes_cli.config import load_env, save_env_value
+from blackex_cli import secrets_cli
+from blackex_cli.config import load_env, save_env_value
 
 
 def test_save_env_value_drops_only_what_each_value_cannot_hold(tmp_path):
     """#55335: NUL/CR/LF never reach .env or the process, nor an ESC (#40840), and a credential also loses
     TAB and non-ASCII. #159132: any other value (a bare ``_KEY`` path, a name) keeps Unicode and TAB."""
     ssh_path = "C:\\Users\\张三\\.ssh\\id_ed25519"
-    expected = {"OPENAI_API_KEY": "sk-livekeynext", "TERMINAL_SSH_KEY": ssh_path, "HERMES_SIGNAL_NAME": "Jörg",
+    expected = {"OPENAI_API_KEY": "sk-livekeynext", "TERMINAL_SSH_KEY": ssh_path, "BLACKEX_SIGNAL_NAME": "Jörg",
                 "MCP_HEADER_TEMPLATE": "name\tvalue", "SEARXNG_URL": "http://localhost:8888"}
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}, clear=False):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}, clear=False):
         for key in expected:
             os.environ.pop(key, None)
         save_env_value("OPENAI_API_KEY", "sk-\x00live\tkey\x7f\nnextʋ\r")
         save_env_value("TERMINAL_SSH_KEY", ssh_path)
-        save_env_value("HERMES_SIGNAL_NAME", "Jö\x00r\u2028g\x85\u2029")
+        save_env_value("BLACKEX_SIGNAL_NAME", "Jö\x00r\u2028g\x85\u2029")
         save_env_value("MCP_HEADER_TEMPLATE", "name\tvalue")
         save_env_value("SEARXNG_URL", "\x1bhttp://localhost:8888")
 
@@ -33,7 +33,7 @@ def test_bitwarden_token_rotation_publishes_the_saved_value(tmp_path, monkeypatc
     bw_cfg = {"enabled": True, "access_token_env": "BWS_ACCESS_TOKEN", "project_id": "", "server_url": ""}
     monkeypatch.setattr(secrets_cli, "load_config", lambda: {"secrets": {"bitwarden": bw_cfg}})
     monkeypatch.setattr(secrets_cli.bw, "clear_caches", lambda: None)
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}, clear=False):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}, clear=False):
         os.environ.pop("BWS_ACCESS_TOKEN", None)
         assert secrets_cli.cmd_token(Namespace(access_token="0.ab\x7fcd", no_verify=True)) == 0
         assert os.environ["BWS_ACCESS_TOKEN"] == load_env()["BWS_ACCESS_TOKEN"] == "0.abcd"

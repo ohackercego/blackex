@@ -1,9 +1,9 @@
-"""``hermes cloud``: list your Hermes Cloud agents, copy this computer's agents into one, and undo that.
+"""``blackex cloud``: list your Blackex Cloud agents, copy this computer's agents into one, and undo that.
 
 ``transfer`` copies this computer's agents (profiles) into an existing cloud machine (``--agent``)
 or a new one (``--new``), beside the agents already there, as Settings ▸ Backup & Transfer does in
-Desktop (:mod:`hermes_cli.cloud_agents.cli_profiles`). ``--replace`` instead replaces the whole
-cloud agent with this Hermes (:mod:`hermes_cli.cloud_agents.transfer`). With neither ``--agent`` nor
+Desktop (:mod:`blackex_cli.cloud_agents.cli_profiles`). ``--replace`` instead replaces the whole
+cloud agent with this Blackex (:mod:`blackex_cli.cloud_agents.transfer`). With neither ``--agent`` nor
 ``--new`` it asks which. Every portal call uses this install's Nous sign-in; one without the Cloud
 scope is told to sign in again.
 """
@@ -15,21 +15,21 @@ import socket
 import sys
 from typing import Any, Optional
 
-from hermes_cli.cloud_agents import accounts, portal, transfer
-from hermes_cli.cloud_agents.portal import CloudAgentsError
-from hermes_cli.cloud_agents.state import SCOPE_REFUSED
+from blackex_cli.cloud_agents import accounts, portal, transfer
+from blackex_cli.cloud_agents.portal import CloudAgentsError
+from blackex_cli.cloud_agents.state import SCOPE_REFUSED
 
-_SIGN_IN = ("Run `hermes auth add nous` and keep \"Open, create and start your Hermes Cloud machines\" "
+_SIGN_IN = ("Run `blackex auth add nous` and keep \"Open, create and start your Blackex Cloud machines\" "
             "ticked on the Connect screen, then try again.")
 _SIGN_IN_CODES = frozenset({SCOPE_REFUSED, "portal_signin_required", "invalid_grant", "org_access_denied",
                             "org_not_found", "org_selection_required", "exchange_unsupported"})
 _BLOCKED = {
-    "rollout_capacity": "Hermes Cloud is not taking new agents right now. Join the waitlist on Nous Portal.",
+    "rollout_capacity": "Blackex Cloud is not taking new agents right now. Join the waitlist on Nous Portal.",
     "insufficient_balance": "Your team needs at least ${min:g} of credit on Nous Portal to create an agent.",
 }
-_REPLACES = ("This replaces {name} with this Hermes: its memory, persona, skills, conversations, scheduled "
+_REPLACES = ("This replaces {name} with this Blackex: its memory, persona, skills, conversations, scheduled "
              "jobs, agents, settings and API keys become this machine's. {name} keeps its Nous Portal "
-             "sign-in, model and provider, Hermes Cloud tools, dashboard sign-in and scheduler settings, "
+             "sign-in, model and provider, Blackex Cloud tools, dashboard sign-in and scheduler settings, "
              "and takes a backup of itself first, so you can undo it.")
 _NEW_NAME_MAX = 64
 
@@ -68,10 +68,10 @@ def _label(agent: dict[str, Any]) -> str:
 
 def _pick(agents: list[dict[str, Any]], replace: bool) -> Optional[dict[str, Any]]:
     """The agent to replace or copy into, ``{}`` for a new one, None when cancelled."""
-    from hermes_cli.curses_ui import curses_single_select
+    from blackex_cli.curses_ui import curses_single_select
 
-    verb, question = (("Replace", "Move this Hermes into which Hermes Cloud agent?") if replace
-                      else ("Copy into", "Copy your agents into which Hermes Cloud machine?"))
+    verb, question = (("Replace", "Move this Blackex into which Blackex Cloud agent?") if replace
+                      else ("Copy into", "Copy your agents into which Blackex Cloud machine?"))
     labels = [f"{verb} {_label(a)}" for a in agents] + ["Create a new cloud agent"]
     picked = curses_single_select(question, labels)
     if picked is None:
@@ -84,13 +84,13 @@ def _confirm(question: str, args) -> bool:
         return True
     if not sys.stdin.isatty():
         raise transfer.TransferError("Pass --yes to confirm when not running in a terminal.")
-    from hermes_cli.cli_output import prompt_yes_no
+    from blackex_cli.cli_output import prompt_yes_no
 
     return prompt_yes_no(question, default=False)
 
 
 def _default_name() -> str:
-    return (socket.gethostname().split(".")[0] or "hermes")[:_NEW_NAME_MAX]
+    return (socket.gethostname().split(".")[0] or "blackex")[:_NEW_NAME_MAX]
 
 
 def _price(eligible: dict[str, Any]) -> str:
@@ -111,8 +111,8 @@ def _new_agent(args) -> Optional[dict[str, Any]]:
         reason = eligible.get("blockedReason") or ""
         text = _BLOCKED.get(reason, f"Nous Portal cannot create a cloud agent right now ({reason or 'no reason given'}).")
         raise transfer.TransferError(text.format(min=float(eligible.get("minBalanceUsd") or 0)))
-    what = "move this Hermes into it" if getattr(args, "replace", True) else "copy your agents into it"
-    if not _confirm(f"Create a new Hermes Cloud agent named {name} and {what}?{_price(eligible)}", args):
+    what = "move this Blackex into it" if getattr(args, "replace", True) else "copy your agents into it"
+    if not _confirm(f"Create a new Blackex Cloud agent named {name} and {what}?{_price(eligible)}", args):
         return None
     return transfer.create_and_wait(name, _say)
 
@@ -144,28 +144,28 @@ def _target(args) -> Optional[dict[str, Any]]:
 
 def _report(agent: dict[str, Any], result: transfer.TransferResult) -> None:
     print()
-    _say(f"Done: {agent['name']} is now this Hermes.")
+    _say(f"Done: {agent['name']} is now this Blackex.")
     if result.messaging_off:
         _say(f"Messaging bots that came over switched off: {', '.join(result.messaging_off)}. A bot token works "
-             "on one Hermes at a time: switch each off here, then on for the cloud agent on its Messaging page.")
+             "on one Blackex at a time: switch each off here, then on for the cloud agent on its Messaging page.")
     if result.routines_paused:
         _say(f"{result.routines_paused} scheduled job(s) came over paused, so they keep running only here. Pause "
              "each here and resume it on the cloud agent when you are ready.")
     if result.gateway_down:
         _say("The files arrived but the cloud agent's gateway did not start again: restart it from Nous Portal.")
-    _say(f"To undo: hermes cloud undo --agent {agent['id']} --archive {result.undo_archive}")
+    _say(f"To undo: blackex cloud undo --agent {agent['id']} --archive {result.undo_archive}")
 
 
 def _run_transfer(args) -> int:
     args.replace = bool(getattr(args, "replace", False))
     if args.replace and getattr(args, "only", None):
-        raise transfer.TransferError("--only chooses agents to copy; --replace moves this whole Hermes.")
+        raise transfer.TransferError("--only chooses agents to copy; --replace moves this whole Blackex.")
     agent = _target(args)
     if agent is None:
         _say("Nothing was changed.")
         return 1
     if not args.replace:
-        from hermes_cli.cloud_agents import cli_profiles
+        from blackex_cli.cloud_agents import cli_profiles
         return cli_profiles.run(agent, args, _say, _fraction, _confirm)
     dashboard = transfer.dashboard_for(agent)
     try:
@@ -173,7 +173,7 @@ def _run_transfer(args) -> int:
     except transfer.TransferRestoreError as exc:
         _say(f"The restore on {agent['name']} failed: {exc}")
         if exc.undo_archive:
-            _say(f"Put it back with: hermes cloud undo --agent {agent['id']} --archive {exc.undo_archive}")
+            _say(f"Put it back with: blackex cloud undo --agent {agent['id']} --archive {exc.undo_archive}")
         return 1
     _report(agent, result)
     return 0
@@ -188,7 +188,7 @@ def _run_undo(args) -> int:
         _say("Nothing was changed.")
         return 1
     if transfer_id:
-        from hermes_cli.cloud_agents import transfer_profiles
+        from blackex_cli.cloud_agents import transfer_profiles
         done = transfer_profiles.undo(transfer.dashboard_for(agent), transfer_id)
         _say(f"Removed from {agent['name']}: {', '.join(done.get('removed') or []) or 'nothing'}.")
         for failed in done.get("failed") or []:
@@ -202,7 +202,7 @@ def _run_undo(args) -> int:
 def _run_list(_args) -> int:
     agents = _agents()
     if not agents:
-        _say("You have no Hermes Cloud agents. Create one with: hermes cloud transfer --new")
+        _say("You have no Blackex Cloud agents. Create one with: blackex cloud transfer --new")
     for agent in agents:
         _say(_label(agent))
     return 0
@@ -213,7 +213,7 @@ _ACTIONS = {"list": _run_list, "transfer": _run_transfer, "undo": _run_undo}
 
 def cmd_cloud(args) -> int:
     handler = _ACTIONS.get(getattr(args, "cloud_action", None) or "list", _run_list)
-    # The Nous sign-in lives in the default profile's scope; the backup is of the Hermes home this
+    # The Nous sign-in lives in the default profile's scope; the backup is of the Blackex home this
     # command runs for, so it runs in the context from before that scope.
     args.source_context = contextvars.copy_context()
     try:

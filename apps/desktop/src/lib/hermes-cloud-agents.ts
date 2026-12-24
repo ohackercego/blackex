@@ -1,18 +1,18 @@
 /**
- * Hermes Cloud for Settings ▸ Backup & Transfer: the Nous sign-in, the agent list, and a silent
- * sign-in to one agent saved as a gateway connection. All through `window.hermesDesktop.cloud`
+ * Blackex Cloud for Settings ▸ Backup & Transfer: the Nous sign-in, the agent list, and a silent
+ * sign-in to one agent saved as a gateway connection. All through `window.blackexDesktop.cloud`
  * (native: the portal browser session in Electron; Webapp: `lib/browser-cloud.ts`) and
- * `window.hermesDesktop.connections`, so a test rig stubs those bridge methods.
+ * `window.blackexDesktop.connections`, so a test rig stubs those bridge methods.
  */
 
-import { hermesApiAs } from '@/api/client'
+import { blackexApiAs } from '@/api/client'
 import type { DesktopCloudAgent, DesktopCloudDiscoverResult, DesktopCloudStatus } from '@/global'
 import { cloudDashboardKey, runBackup, type TransferEndpoint, type TransferRequestFn } from '@/lib/agent-transfer'
-import { servedByHermesCloud } from '@/lib/hermes-cloud-host'
+import { servedByBlackexCloud } from '@/lib/blackex-cloud-host'
 
 export const PORTAL_AGENTS_URL = 'https://portal.nousresearch.com/agents'
 
-export const transferRequest: TransferRequestFn = (owner, req) => hermesApiAs(owner, req)
+export const transferRequest: TransferRequestFn = (owner, req) => blackexApiAs(owner, req)
 
 export interface BackupResult {
   /** Where the archive sits on the backend that wrote it. */
@@ -22,20 +22,20 @@ export interface BackupResult {
 }
 
 function bridge() {
-  const desktop = typeof window === 'undefined' ? undefined : window.hermesDesktop
+  const desktop = typeof window === 'undefined' ? undefined : window.blackexDesktop
 
   if (!desktop?.api) {
-    throw new Error('Hermes desktop bridge unavailable')
+    throw new Error('Blackex desktop bridge unavailable')
   }
 
   return desktop
 }
 
-/** Transfer is offered everywhere except a Webapp Hermes Cloud itself serves: that tab IS a cloud
+/** Transfer is offered everywhere except a Webapp Blackex Cloud itself serves: that tab IS a cloud
  *  agent. */
-export const transferAvailable = (): boolean => !servedByHermesCloud()
+export const transferAvailable = (): boolean => !servedByBlackexCloud()
 
-/** `hermes backup` of the whole Hermes home on `owner`, then a save of the archive. */
+/** `blackex backup` of the whole Blackex home on `owner`, then a save of the archive. */
 export async function backup(owner: TransferEndpoint, onLine?: (line: string) => void): Promise<BackupResult> {
   const archive = await runBackup(transferRequest, owner, onLine)
   const save = bridge().saveGatewayFile
@@ -75,7 +75,7 @@ export async function connectCloudAgent(agent: DesktopCloudAgent, org?: string):
   const signIn = await desktop.cloud.agentSignIn(url)
 
   if (!signIn.connected) {
-    throw new Error('Sign-in to this agent did not finish. Sign in to Hermes Cloud again.')
+    throw new Error('Sign-in to this agent did not finish. Sign in to Blackex Cloud again.')
   }
 
   if (signIn.connectionId) {

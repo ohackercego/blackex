@@ -14,9 +14,9 @@ import json
 import logging
 from pathlib import Path
 from time import time as _now
-from hermes_dir_acl import make_user_dir
+from blackex_dir_acl import make_user_dir
 
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 from utils import atomic_json_write
 
 logger = logging.getLogger(__name__)
@@ -26,7 +26,7 @@ _warned: set[Path] = set()
 def defer(key: str, job: dict, content: str, home: Path, *, for_failure: bool) -> None:
     """Park one never-admitted output under its delivery id; a later tick hands it to the owner."""
     import time
-    root = get_hermes_home().resolve() / "cron" / "bot_chat_pending"
+    root = get_blackex_home().resolve() / "cron" / "bot_chat_pending"
     make_user_dir(root, parents=True, exist_ok=True, mode=0o700)
     path = root / f"{key}.json"
     if not path.exists():  # an existing record (queued or already transferred) keeps its status
@@ -54,7 +54,7 @@ def _records(root: Path, statuses: tuple[str, ...]) -> list[tuple[Path, dict]]:
 
 def parked_outcome(execution_id: str) -> tuple[str, str | None] | None:
     """An accepted queue row is not a delivery while parked or after a final refusal."""
-    root = get_hermes_home().resolve() / "cron" / "bot_chat_pending"
+    root = get_blackex_home().resolve() / "cron" / "bot_chat_pending"
     failure = None
     for _, record in _records(root, ("queued", "failed", "ambiguous", "claimed")):
         job = record.get("job")
@@ -69,7 +69,7 @@ def parked_outcome(execution_id: str) -> tuple[str, str | None] | None:
 
 def _retry(record: dict, exc: Exception) -> None:
     """Only a definite rejection spends budget. Persist backoff separately."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
 
     if isinstance(exc, GatewayRPCError) and exc.data.get("admitted") is not True:
         reason = str(exc)
@@ -97,7 +97,7 @@ def deferrable_failure(exc: Exception) -> str | None:
     and a ``PreDialError`` never reached it. The door is idempotent per id, so the defer lane's
     later resend admits at most once (#141890). A failure after the dial and every other refusal
     keep the unverified outcome."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
     from bots.failure_reasons import OWNER_STATE_REFUSALS
     from bots.live_delivery import PreDialError
     if isinstance(exc, PreDialError):
@@ -129,7 +129,7 @@ def _dispose(path: Path, record: dict) -> bool:
     """Decide one queued record in place; False leaves it queued for a later tick."""
     from cron.scheduler_delivery import BOT_CHAT_POLICY_PLATFORM, bot_chat_message
     from gateway.warning_notifications import warning_notifications_enabled
-    from hermes_cli.config_effective import load_user_config_effective
+    from blackex_cli.config_effective import load_user_config_effective
     from bots.live_delivery import deliver_to_live_owner, find_canonical_live_owner
 
     if reason := _malformed(record):
@@ -203,7 +203,7 @@ def drain_legacy_pending() -> None:
     Each record is isolated: a malformed one is kept as ``ambiguous`` evidence and an
     unexpected failure leaves only that record queued, so one bad file never stops cron.
     """
-    root = get_hermes_home().resolve() / "cron" / "bot_chat_pending"
+    root = get_blackex_home().resolve() / "cron" / "bot_chat_pending"
     if not root.is_dir():
         return
     for path, record in _records(root, ("queued",)):

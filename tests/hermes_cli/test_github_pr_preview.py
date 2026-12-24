@@ -11,10 +11,10 @@ from concurrent.futures import Future
 import pytest
 
 from agent.secret_scope import reset_secret_scope, set_secret_scope
-from hermes_cli import github_pr_preview as g
-from hermes_cli import web_server
-from hermes_cli.web_routers import git as git_router
-from hermes_platform.resolver import Candidate, Resolution
+from blackex_cli import github_pr_preview as g
+from blackex_cli import web_server
+from blackex_cli.web_routers import git as git_router
+from blackex_platform.resolver import Candidate, Resolution
 
 _REAL_GH_PATH = g._gh_path
 
@@ -31,10 +31,10 @@ def _raw(**over):
         "merged": False,
         "merged_at": None,
         "head": {"ref": "fix/branch"},
-        "base": {"ref": "main", "repo": {"full_name": "NousResearch/hermes-agent", "private": False}},
+        "base": {"ref": "main", "repo": {"full_name": "NousResearch/blackex", "private": False}},
         "user": {"login": "octocat"},
         "body": "## ELI5\n\n<!-- hidden -->When **Run now** is clicked, see [the docs](https://x.y).",
-        "html_url": "https://github.com/NousResearch/hermes-agent/pull/7",
+        "html_url": "https://github.com/NousResearch/blackex/pull/7",
         "additions": 10,
         "deletions": 2,
         "changed_files": 3,
@@ -104,7 +104,7 @@ def test_validate_rejects_non_ascii_digits_with_400(number):
 
 
 def test_validate_accepts_real_refs():
-    assert g.validate_pr_ref("NousResearch", "hermes-agent", "164443") == ("NousResearch", "hermes-agent", 164443)
+    assert g.validate_pr_ref("NousResearch", "blackex", "164443") == ("NousResearch", "blackex", 164443)
     assert g.validate_pr_ref("a-b", "x.y_z", 1) == ("a-b", "x.y_z", 1)
 
 
@@ -129,7 +129,7 @@ def test_state_normalization(over, state):
 
 
 def test_payload_shape_and_excerpt():
-    payload = g.normalize_pr("nousresearch", "hermes-agent", 7, _raw())
+    payload = g.normalize_pr("nousresearch", "blackex", 7, _raw())
     assert payload["owner"] == "NousResearch"  # canonical casing from GitHub
     assert payload["headRef"] == "fix/branch" and payload["baseRef"] == "main"
     assert payload["author"] == "octocat"

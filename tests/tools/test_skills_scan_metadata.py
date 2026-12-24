@@ -3,7 +3,7 @@
 import pytest
 
 from agent import skill_utils
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 from tools import skills_tool
 
 
@@ -34,12 +34,12 @@ def test_catalog_category_roots_are_bounded_and_refresh_between_profiles(tmp_pat
         (home / "config.yaml").write_text(
             f"skills:\n  external_dirs:\n    - {external.as_posix()}\n", encoding="utf-8"
         )
-        token = set_hermes_home_override(home)
+        token = set_blackex_home_override(home)
         calls.clear()
         try:
             found = skills_tool.find_all_skills()
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
         assert {skill["name"]: skill["category"] for skill in found} == {
             f"local-one-{profile}": f"local-{profile}",
             f"local-two-{profile}": f"local-{profile}",

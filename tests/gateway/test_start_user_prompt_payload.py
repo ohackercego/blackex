@@ -19,8 +19,8 @@ def test_start_user_prompt_payload_carries_text_and_attachment_refs_for_mobile_s
             "text": "Look at these two error screenshots",
             "attachments_v1": {
                 "media": [
-                    {"path": "/tmp/hermes/err 1.png", "sha256": "a" * 64, "size": 1200},
-                    {"path": "/tmp/hermes/trace.log", "sha256": "b" * 64, "size": 400},
+                    {"path": "/tmp/blackex/err 1.png", "sha256": "a" * 64, "size": 1200},
+                    {"path": "/tmp/blackex/trace.log", "sha256": "b" * 64, "size": 400},
                 ],
                 "media_types": ["image/png", "text/plain"],
             },
@@ -32,8 +32,8 @@ def test_start_user_prompt_payload_carries_text_and_attachment_refs_for_mobile_s
         "user_submission_id": "sub-mobile-1",
         "user_text": "Look at these two error screenshots",
         "user_attachment_refs": [
-            "@image:`/tmp/hermes/err 1.png`",
-            "@file:/tmp/hermes/trace.log",
+            "@image:`/tmp/blackex/err 1.png`",
+            "@file:/tmp/blackex/trace.log",
         ],
     }
     parsed = MessageStartPayload.model_validate(fields)
@@ -136,16 +136,16 @@ def test_start_user_prompt_payload_defers_quoted_sends_so_hydration_paints_the_q
 def test_tui_start_user_prompt_payload_preserves_audio_and_video_clip_kinds():
     assert tui_start_user_prompt_payload(
         "watch these",
-        ["/tmp/hermes/photo.png", "/tmp/hermes/clip.mp4", "/tmp/hermes/note.ogg"],
+        ["/tmp/blackex/photo.png", "/tmp/blackex/clip.mp4", "/tmp/blackex/note.ogg"],
         None,
         {"submission_id": "s-clips"},
     ) == {
         "user_submission_id": "s-clips",
         "user_text": "watch these",
         "user_attachment_refs": [
-            "@image:/tmp/hermes/photo.png",
-            "@file:/tmp/hermes/clip.mp4",
-            "@file:/tmp/hermes/note.ogg",
+            "@image:/tmp/blackex/photo.png",
+            "@file:/tmp/blackex/clip.mp4",
+            "@file:/tmp/blackex/note.ogg",
         ],
     }
 

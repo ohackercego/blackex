@@ -1,7 +1,7 @@
-"""``hermes plugins remove``: tree + install-metadata removal kept consistent, config bookkeeping, and the
+"""``blackex plugins remove``: tree + install-metadata removal kept consistent, config bookkeeping, and the
 dashboard/TUI remove path.
 
-Sibling of :mod:`hermes_cli.plugins_cmd` (the facade re-exports the names other modules use and is
+Sibling of :mod:`blackex_cli.plugins_cmd` (the facade re-exports the names other modules use and is
 imported late here, never at module level).
 """
 
@@ -13,14 +13,14 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from hermes_cli.plugins_cmd_listing import _literal
+from blackex_cli.plugins_cmd_listing import _literal
 
 logger = logging.getLogger(__name__)
 
 
 def _pc():
     """The facade, read at call time: tests patch ``plugins_cmd.<name>`` and sibling calls must see it."""
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
     return plugins_cmd
 
 
@@ -28,9 +28,9 @@ _PENDING_DELETE_DIR = "plugin-pending-delete"
 
 
 def _pending_delete_root() -> Path:
-    """``<HERMES_HOME>/cache/plugin-pending-delete``: trees a running process still held at removal."""
-    from hermes_constants import get_hermes_home
-    return get_hermes_home() / "cache" / _PENDING_DELETE_DIR
+    """``<BLACKEX_HOME>/cache/plugin-pending-delete``: trees a running process still held at removal."""
+    from blackex_constants import get_blackex_home
+    return get_blackex_home() / "cache" / _PENDING_DELETE_DIR
 
 
 def sweep_pending_plugin_deletes() -> None:
@@ -64,7 +64,7 @@ def _discard_tree(tree: Path) -> None:
     root.mkdir(parents=True, exist_ok=True)
     parked = Path(tempfile.mkdtemp(prefix=f"{tree.name}-", dir=root)) / "plugin"
     try:
-        os.replace(tree, parked)  # same volume (both under HERMES_HOME): a rename, allowed on mapped DLLs
+        os.replace(tree, parked)  # same volume (both under BLACKEX_HOME): a rename, allowed on mapped DLLs
     except OSError:
         # A held directory itself (a process's cwd, an open handle on it) cannot even be renamed. Strip
         # its manifests so the remnant no longer loads, and leave the files to the next start.
@@ -121,14 +121,14 @@ def cmd_remove(name: str, *, force: bool = False) -> None:
     console.print("[red]✗[/red] Plugin", _literal(name, "bold"), "removed from", _literal(plugins_dir))
     if result.get("cleared_memory_provider"):
         console.print("[yellow]memory.provider pointed at this plugin and was reset; "
-                      "run `hermes memory setup` to pick another.[/yellow]")
+                      "run `blackex memory setup` to pick another.[/yellow]")
     console.print()
 
 
 def _marker_folder_names(path) -> set:
     """What a marker may call the plugin at *path* because of where it is installed: the folder's name, the
     link's when it is one, and the catalog entry it was installed as. Reads only."""
-    from hermes_cli.plugins_cmd_catalog import installed_catalog_name
+    from blackex_cli.plugins_cmd_catalog import installed_catalog_name
     folders = (Path(path), Path(path).resolve())
     return {name for folder in folders for name in (folder.name, installed_catalog_name(folder)) if name}
 
@@ -139,8 +139,8 @@ def _marker_names(key: str, entries: list, manifests: list | None = None) -> set
     read from its manifest, without loading it. Wider than ``_plugin_aliases``, whose names are deleted from
     config lists, where another plugin's entry could share a folder, catalog or hidden copy's name.
     Pass *manifests* to reuse one ``collect_directory_manifests`` scan across several keys."""
-    from hermes_cli.plugins_discovery import collect_directory_manifests
-    from hermes_cli.plugins_manifest import manifest_key
+    from blackex_cli.plugins_discovery import collect_directory_manifests
+    from blackex_cli.plugins_manifest import manifest_key
     names = _pc()._plugin_aliases(key, entries)
     for entry in entries:
         if entry[5] == key and entry[3] != "entrypoint":  # an entry point has no folder
@@ -171,8 +171,8 @@ def _goes_with(entry: tuple, path: Path) -> bool:
 
 def _project_keys(manifests: list, removed: Path | None = None) -> set:
     """Keys of the project plugins, which the inventory does not list, but for those that go with the tree at
-    *removed*: in the folder that holds the Hermes home, the project plugins are the user's own."""
-    from hermes_cli.plugins_manifest import manifest_key
+    *removed*: in the folder that holds the Blackex home, the project plugins are the user's own."""
+    from blackex_cli.plugins_manifest import manifest_key
     return {manifest_key(m) for m in manifests if m.source == "project" and m.path
             and not (removed and _deleted_with(Path(m.path), removed))}
 
@@ -190,7 +190,7 @@ def _refuse_remove_while_running(name: str, path: Path, entries: list, manifests
 
 def _toolset_only_of(key: str, remaining: set) -> str | None:
     """Toolset key of the plugin *key*, unless a loaded plugin among the *remaining* keys has tools in it too."""
-    from hermes_cli.plugins import get_plugin_manager
+    from blackex_cli.plugins import get_plugin_manager
     from tools.registry import registry
     toolset = _pc()._saved_list_toolset_key(key)
     if toolset is None:
@@ -210,7 +210,7 @@ def _remove_user_plugin(plugins_dir: Path, name: str, target: Path, *, force: bo
     Config bookkeeping (aliases, toolset) is gathered before the tree disappears. Raises
     ``PluginRunsProfile`` with nothing changed while the plugin runs a profile elsewhere, unless *force*.
     """
-    from hermes_cli.plugins_discovery import collect_directory_manifests
+    from blackex_cli.plugins_discovery import collect_directory_manifests
     link = plugins_dir / name.strip("/")
     manifests = collect_directory_manifests()
     entries = _pc()._discover_all_plugins(for_maintenance=True)
@@ -234,10 +234,10 @@ def _remove_user_plugin(plugins_dir: Path, name: str, target: Path, *, force: bo
     remaining = {e[5] for e in entries if not _goes_with(e, installed) and (e[3] != "bundled" or e[5] != key)}
     remaining |= _project_keys(manifests, installed) - {key}
     aliases = (_pc()._plugin_aliases(key, entries) | {target.name}) - remaining
-    from hermes_cli.agent_plugins import load_agent_plugin
-    from hermes_cli.plugin_oauth import forget_plugin_grants, plugin_key
-    from hermes_cli.plugins import discover_plugins, get_plugin_manager
-    from hermes_cli.plugins_manifest import portable_mcp_server_name
+    from blackex_cli.agent_plugins import load_agent_plugin
+    from blackex_cli.plugin_oauth import forget_plugin_grants, plugin_key
+    from blackex_cli.plugins import discover_plugins, get_plugin_manager
+    from blackex_cli.plugins_manifest import portable_mcp_server_name
     grant_key = plugin_key(target)  # grants are stored by directory key, which the manifest name may not match
     owned_mcp_servers: set[str] = set()
     try:
@@ -261,7 +261,7 @@ def _remove_user_plugin(plugins_dir: Path, name: str, target: Path, *, force: bo
 
 
 def dashboard_remove_user_plugin(name: str, *, force: bool = False) -> dict[str, Any]:
-    """Delete a plugin tree under ``~/.hermes/plugins/`` only; *force* even while it runs a profile elsewhere."""
+    """Delete a plugin tree under ``~/.blackex/plugins/`` only; *force* even while it runs a profile elsewhere."""
     plugins_dir = _pc()._plugins_dir()
     entries = _pc()._discover_all_plugins()
     target = _pc()._user_installed_plugin_dir(name)

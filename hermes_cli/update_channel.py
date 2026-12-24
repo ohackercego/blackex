@@ -5,11 +5,11 @@ Channel storage — per install, never home-global::
     update:
       installs:
         a4f3b2c1d0e9f8a7:                      # install id (sha16 of the
-          path: /home/u/.hermes/hermes-agent   #   canonical install root)
+          path: /home/u/.blackex/blackex   #   canonical install root)
           channel: canary
 
 One config.yaml serves many installs (host + docker gateway + desktop all
-bind-mount one ``~/.hermes``), so a home-global ``update.channel`` key is
+bind-mount one ``~/.blackex``), so a home-global ``update.channel`` key is
 UNSAFE and does not exist: setting canary for a dev checkout must not
 flip the desktop app's feed. The id is sha16 of the canonical
 install-root PATH — the same key that names the ``installs/<sha16>/``
@@ -18,22 +18,22 @@ inlined below until that module lands). Path-derived on purpose: an
 electron-updater update replaces the artifact (new stamp bytes) at the
 same path, and the channel opt-in must survive that.
 
-* Written by ``hermes update --set-channel <x>`` from inside an install
+* Written by ``blackex update --set-channel <x>`` from inside an install
   (it knows its own id — the user never types a sha).
-* Shown by ``hermes update --install-id`` and the desktop About page.
+* Shown by ``blackex update --install-id`` and the desktop About page.
 * Source installs select an R2 channel name, or use an explicit branch override.
   Unconfigured official checkouts track ``stable``; forks and mirrors keep ``main``.
   Bundles derive their channel from their baked identity, never these records.
   ``external`` installs have no configurable channel; the steward owns updates.
 
-Pure-stdlib leaf module (plus hermes-internal imports done lazily): the
+Pure-stdlib leaf module (plus blackex-internal imports done lazily): the
 installers and boot paths read it before the full config machinery loads.
 """
 
 from __future__ import annotations
 
 from pm.environments import install_key, installs_root
-from hermes_cli.release_channels import validate_name
+from blackex_cli.release_channels import validate_name
 from contextlib import contextmanager
 import logging
 import os
@@ -48,17 +48,17 @@ CHANNEL_MAIN = "main"
 CHANNEL_STABLE = "stable"
 CHANNEL_CANARY = "canary"
 
-_DESKTOP_CANARY_DOWNLOADS_URL = "https://hermes-assets.nousresearch.com/releases/canary/index.html"
-_DESKTOP_STORE_CANARY_DOCS_URL = "https://hermesagent.com/docs/getting-started/updating#canary-nightly-builds"
-_DESKTOP_STABLE_DOWNLOADS_URL = "https://hermesagent.com/"
+_DESKTOP_CANARY_DOWNLOADS_URL = "https://blackex-assets.nousresearch.com/releases/canary/index.html"
+_DESKTOP_STORE_CANARY_DOCS_URL = "https://blackexagent.com/docs/getting-started/updating#canary-nightly-builds"
+_DESKTOP_STABLE_DOWNLOADS_URL = "https://blackexagent.com/"
 # Tuple (not set) so malformed non-hashable JSON stamp fields return False instead of TypeError.
 _DESKTOP_PACKAGE_MECHANISMS = ("electron-updater", "app-installer", "microsoft-store")
 _STEWARD_DESKTOP = "desktop-app"
 # Native identity fields that collide with regular Stable (apps/desktop/product-identity.cjs).
 _STABLE_DESKTOP_IDENTITY_MARKERS = (
-    ("appId", "com.nousresearch.hermes-bundled"),
-    ("msixAppIdWithOrg", "NousResearch.HermesBundled"),
-    ("cliName", "hermes"),
+    ("appId", "com.nousresearch.blackex-bundled"),
+    ("msixAppIdWithOrg", "NousResearch.BlackexBundled"),
+    ("cliName", "blackex"),
 )
 
 
@@ -217,28 +217,28 @@ def install_id(project_root: Optional[Path] = None) -> str:
 
 
 def channel_config_path(home: Optional[Path] = None) -> Path:
-    """Root ``config.yaml`` owning ``update.installs`` records for *home*'s Hermes root.
+    """Root ``config.yaml`` owning ``update.installs`` records for *home*'s Blackex root.
 
-    Always forwards an explicit *home* into ``get_default_hermes_root`` so task-local
-    ``_hermes_home_override`` scopes (multiplex gateway / REST) and isolated custom
+    Always forwards an explicit *home* into ``get_default_blackex_root`` so task-local
+    ``_blackex_home_override`` scopes (multiplex gateway / REST) and isolated custom
     ``<root>/profiles/<name>`` trees resolve to their own root instead of ``os.environ``.
     """
-    from hermes_constants import get_default_hermes_root, get_hermes_home
+    from blackex_constants import get_default_blackex_root, get_blackex_home
 
-    effective = Path(home) if home is not None else get_hermes_home()
-    return get_default_hermes_root(home=effective) / "config.yaml"
+    effective = Path(home) if home is not None else get_blackex_home()
+    return get_default_blackex_root(home=effective) / "config.yaml"
 
 
 def read_channel_config(home: Optional[Path] = None) -> dict:
     """Read the root ``config.yaml`` owning per-install update channels (fail-closed)."""
-    from hermes_cli.config import require_readable_config_before_write
+    from blackex_cli.config import require_readable_config_before_write
 
     return require_readable_config_before_write(channel_config_path(home))
 
 
 def _read_stamp(root: Path) -> dict:
     """The install stamp of ``root``, or ``{}`` (tolerant, like steward.py)."""
-    from hermes_cli.steward import read_install_stamp
+    from blackex_cli.steward import read_install_stamp
 
     return read_install_stamp(root)
 
@@ -331,21 +331,21 @@ def _packaged_channel_refusal_hint(stamp: dict) -> str | None:
             return (
                 "Microsoft Store manages updates for this Stable build. "
                 "Canary (nightly preview builds) is a separate app "
-                "(Hermes Agent Canary / hermes-canary) you can install side by side.\n"
+                "(Blackex Agent Canary / blackex-canary) you can install side by side.\n"
                 "Learn more:\n"
                 f"  {_DESKTOP_STORE_CANARY_DOCS_URL}"
             )
         return (
             "Packaged channels are separate side-by-side apps "
-            "(Hermes Agent vs Hermes Agent Canary / hermes-canary).\n"
+            "(Blackex Agent vs Blackex Agent Canary / blackex-canary).\n"
             "To try Canary (nightly preview builds), install it side by side from:\n"
             f"  {_DESKTOP_CANARY_DOWNLOADS_URL}"
         )
     if packaged_channel == CHANNEL_CANARY:
         return (
             "This package follows Canary (nightly preview builds) as a separate side-by-side app "
-            "(Hermes Agent Canary / hermes-canary).\n"
-            "To also use Stable releases, install Hermes Agent side by side on macOS/Windows "
+            "(Blackex Agent Canary / blackex-canary).\n"
+            "To also use Stable releases, install Blackex Agent side by side on macOS/Windows "
             "(or see Linux install options; Stable Linux AppImages are not always published):\n"
             f"  {_DESKTOP_STABLE_DOWNLOADS_URL}"
         )
@@ -353,21 +353,21 @@ def _packaged_channel_refusal_hint(stamp: dict) -> str | None:
     if branding == "separate":
         return (
             f"This package is built for the {packaged_channel} channel as a separate side-by-side app.\n"
-            "To also use Stable releases, install Hermes Agent side by side on macOS/Windows "
+            "To also use Stable releases, install Blackex Agent side by side on macOS/Windows "
             "(or see Linux install options; Stable Linux AppImages are not always published):\n"
             f"  {_DESKTOP_STABLE_DOWNLOADS_URL}"
         )
     if branding == "stable":
         return (
             f"This package is built for the {packaged_channel} channel and shares the Stable "
-            "Hermes Agent app identity.\n"
-            "To switch to regular Stable releases, install Hermes Agent on macOS/Windows "
+            "Blackex Agent app identity.\n"
+            "To switch to regular Stable releases, install Blackex Agent on macOS/Windows "
             "(or see Linux install options):\n"
             f"  {_DESKTOP_STABLE_DOWNLOADS_URL}"
         )
     return (
         f"This package is built for the {packaged_channel} channel.\n"
-        "To use regular Stable releases, install Hermes Agent on macOS/Windows "
+        "To use regular Stable releases, install Blackex Agent on macOS/Windows "
         "(or see Linux install options):\n"
         f"  {_DESKTOP_STABLE_DOWNLOADS_URL}"
     )
@@ -406,8 +406,8 @@ def _tracks_official_origin(root: Path) -> bool:
     Read from the git config file (no git process: the banner and boot paths call this).
     Forks, mirrors and local-path origins publish no official releases.
     """
-    from hermes_cli.source_releases import _GITHUB_ORIGIN, OFFICIAL_REPOSITORY
-    from hermes_cli.update_lock import _git_common_dir
+    from blackex_cli.source_releases import _GITHUB_ORIGIN, OFFICIAL_REPOSITORY
+    from blackex_cli.update_lock import _git_common_dir
 
     common = _git_common_dir(root)
     try:
@@ -460,7 +460,7 @@ def set_install_channel(
     including Microsoft Store, rather than this configuration.
     Raises ``ValueError`` for an invalid channel or an OS-owned install.
     """
-    from hermes_cli.update_contract import COMMIT_BUILD_UPDATE_MESSAGE, is_commit_build
+    from blackex_cli.update_contract import COMMIT_BUILD_UPDATE_MESSAGE, is_commit_build
 
     root = Path(project_root) if project_root is not None else install_root()
     if is_commit_build(root):
@@ -503,7 +503,7 @@ def handle_metadata_args(args, project_root: Path) -> bool:
 @contextmanager
 def _channel_write_lock(config_path: Path):
     """Serialize channel selection and retirement across CLI processes."""
-    from hermes_cli.config import _CONFIG_LOCK
+    from blackex_cli.config import _CONFIG_LOCK
 
     config_path.parent.mkdir(parents=True, exist_ok=True)
     with _CONFIG_LOCK, config_path.with_suffix(".channels.lock").open("a+b") as lock:
@@ -550,15 +550,15 @@ def _write_channel_record_locked(sha16: str, path: str, channel: str,
 
     Persists through the shared comment-preserving atomic writer
     (:func:`utils.atomic_roundtrip_yaml_update` — the same ruamel round-trip
-    path ``hermes config set`` uses), fail-closed via
-    :func:`hermes_cli.config.require_readable_config_before_write`. Malformed
+    path ``blackex config set`` uses), fail-closed via
+    :func:`blackex_cli.config.require_readable_config_before_write`. Malformed
     ``update`` / ``update.installs`` values are refused, never replaced —
     the dotted writer would otherwise turn a scalar into a mapping and
     destroy whatever the user had there.
     """
-    from hermes_cli.config_backend import write_config_key
+    from blackex_cli.config_backend import write_config_key
 
-    from hermes_cli.config import require_readable_config_before_write
+    from blackex_cli.config import require_readable_config_before_write
     existing = require_readable_config_before_write(config_path)
     update_cfg = existing.get("update")
     if update_cfg is not None and not isinstance(update_cfg, dict):

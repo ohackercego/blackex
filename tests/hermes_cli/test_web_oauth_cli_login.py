@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 
 import pytest
 
-import hermes_cli.auth
-import hermes_cli.auth_plugin_providers
+import blackex_cli.auth
+import blackex_cli.auth_plugin_providers
 import providers
 from providers import register_provider
 from providers.base import ProviderProfile
@@ -46,9 +46,9 @@ def cli_app(monkeypatch, tmp_path, request):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from hermes_cli.web_routers import oauth as oauth_router
+    from blackex_cli.web_routers import oauth as oauth_router
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     monkeypatch.setattr(oauth_router, "_require_token", lambda _req: None)
     cli = tmp_path / "fake-cli"
     cli.write_text(f"#!{sys.executable}\n{_CLI}", encoding="utf-8")
@@ -73,8 +73,8 @@ def cli_app(monkeypatch, tmp_path, request):
     register_provider(profile)
     request.addfinalizer(lambda: (
         providers._REGISTRY.pop(name, None),
-        hermes_cli.auth.PROVIDER_REGISTRY.pop(name, None),
-        hermes_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(name),
+        blackex_cli.auth.PROVIDER_REGISTRY.pop(name, None),
+        blackex_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(name),
     ))
     app = FastAPI()
     app.include_router(oauth_router.router)
@@ -118,9 +118,9 @@ def test_added_account_signs_in_through_the_cli_and_joins_the_pool(cli_app):
     done = _wait(client, name, sid, lambda s: s["status"] != "pending")
     assert done["status"] == "approved", done
 
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     login_dir = Path(added[0].api_key)
-    assert login_dir.parent == Path(get_hermes_home()) / "cli-logins" / name
+    assert login_dir.parent == Path(get_blackex_home()) / "cli-logins" / name
     assert (login_dir / "signed-in").read_text() == "good#code"
     assert added[0].keep_profile_login is True
     accounts = client.get(f"/api/providers/oauth/{name}/accounts").json()["accounts"]
@@ -132,9 +132,9 @@ def test_added_account_signs_in_through_the_cli_and_joins_the_pool(cli_app):
 
 @pytest.mark.platforms("posix")
 def test_cancel_while_waiting_for_profile_scope_discards_the_new_account(cli_app, monkeypatch):
-    from hermes_cli.web_routers import oauth_cli_login
-    from hermes_cli.web_server_oauth import _oauth_sessions, _oauth_sessions_lock
-    from hermes_cli.web_server_profiles import _profile_scope
+    from blackex_cli.web_routers import oauth_cli_login
+    from blackex_cli.web_server_oauth import _oauth_sessions, _oauth_sessions_lock
+    from blackex_cli.web_server_profiles import _profile_scope
 
     client, name, added = cli_app
     sid = client.post(f"/api/providers/oauth/{name}/start", json={"account": "new"}).json()["session_id"]
@@ -166,11 +166,11 @@ def test_a_failed_sign_in_reports_the_cli_and_leaves_no_folder(cli_app):
     client.post(f"/api/providers/oauth/{name}/submit", json={"session_id": sid, "code": "fail"})
     done = _wait(client, name, sid, lambda s: s["status"] != "pending")
 
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     assert done["status"] == "error"
     assert done["error_message"] == "Login failed: the server said no."
     assert not added
-    assert list((Path(get_hermes_home()) / "cli-logins" / name).iterdir()) == []
+    assert list((Path(get_blackex_home()) / "cli-logins" / name).iterdir()) == []
 
 
 @pytest.mark.platforms("posix")
@@ -230,8 +230,8 @@ def test_a_cli_provider_reached_over_tcp_from_its_env_var_is_not_missing_its_cli
         base_url_env_var="TEST_CLI_ACP_URL", process_command=str(tmp_path / "not-installed"), login_args=("auth", "login")))
     request.addfinalizer(lambda: (
         providers._REGISTRY.pop(name, None),
-        hermes_cli.auth.PROVIDER_REGISTRY.pop(name, None),
-        hermes_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(name)))
+        blackex_cli.auth.PROVIDER_REGISTRY.pop(name, None),
+        blackex_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(name)))
     monkeypatch.setenv("TEST_CLI_ACP_URL", "acp+tcp://127.0.0.1:7777")
     card = next(p for p in client.get("/api/providers/oauth").json()["providers"] if p["id"] == name)
     assert "cli_missing" not in card
@@ -241,7 +241,7 @@ def test_an_added_account_is_the_row_for_its_folder_when_the_profile_login_joins
     # keep_profile_login: the handler pools the profile's own login (row #1) before the new account. The new
     # account's folder must stay on its own row, so removing the profile login never deletes it.
     from agent.credential_pool import AUTH_TYPE_OAUTH, PooledCredential, load_pool
-    from hermes_cli.web_routers import oauth_cli_login
+    from blackex_cli.web_routers import oauth_cli_login
 
     _client, name, _ = cli_app
     own, fresh = str(tmp_path / "own-login"), str(tmp_path / "fresh-login")
@@ -263,7 +263,7 @@ def test_an_added_account_is_the_row_for_its_folder_when_the_profile_login_joins
 
 
 def test_a_sign_in_url_split_across_reads_is_published_whole(cli_app):
-    from hermes_cli.web_routers import oauth_cli_login
+    from blackex_cli.web_routers import oauth_cli_login
 
     read_fd, write_fd = os.pipe()
 
@@ -286,7 +286,7 @@ def test_a_sign_in_url_split_across_reads_is_published_whole(cli_app):
 
 
 def test_simultaneous_account_starts_each_get_their_own_folder(cli_app):
-    from hermes_cli.web_routers import oauth_cli_login
+    from blackex_cli.web_routers import oauth_cli_login
 
     _client, name, _ = cli_app
     prof = providers.get_provider_profile(name)
@@ -314,7 +314,7 @@ def test_simultaneous_account_starts_each_get_their_own_folder(cli_app):
 
 def test_a_removed_seeded_account_stays_removed(cli_app):
     # A row the provider seeds itself (an env token, an ambient login) comes back on the next pool load unless
-    # its removal suppresses the source, as `hermes auth remove` does.
+    # its removal suppresses the source, as `blackex auth remove` does.
     from agent.credential_pool import load_pool
 
     client, name, _ = cli_app

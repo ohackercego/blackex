@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from hermes_cli.session_export import (
+from blackex_cli.session_export import (
     default_save_filename,
     normalize_save_format,
     render_session_for_save,

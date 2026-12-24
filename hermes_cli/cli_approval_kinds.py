@@ -129,7 +129,7 @@ _APPROVE_CHOICES = frozenset({"once", "session", "always"})
 
 
 def typing_past_suggestion(state, typed: str) -> bool:
-    """The panel is a job suggestion (a schedule card that offers "allow new jobs", which only Hermes's own
+    """The panel is a job suggestion (a schedule card that offers "allow new jobs", which only Blackex's own
     suggestions do) and the person is typing a message: answering it is optional, so the text is theirs.
     Digits go into the message, and Enter dismisses the card (nothing saved) and sends the message as
     usual. Jobs that act outward (once-only) and edits are required: their keys still answer."""

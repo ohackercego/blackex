@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_cli.left_core_migration import google_in_use
-from hermes_cli.left_core_migration.provider_use import _GOOGLE_PROVIDERS
+from blackex_cli.left_core_migration import google_in_use
+from blackex_cli.left_core_migration.provider_use import _GOOGLE_PROVIDERS
 
 
 @pytest.mark.parametrize("alias", _GOOGLE_PROVIDERS)
@@ -103,7 +103,7 @@ def test_custom_loopback_base_url_prevents_gemini_env_key_trigger(tmp_path):
 
 
 def test_google_left_core_row_registered_and_preserves_openai_compat_exclusion(tmp_path):
-    from hermes_cli.left_core_migration import LEFT_CORE, feature_in_use
+    from blackex_cli.left_core_migration import LEFT_CORE, feature_in_use
 
     row = next(f for f in LEFT_CORE if f.plugin == "google")
     assert row.plugin_key == "model-providers/google"
@@ -113,9 +113,9 @@ def test_google_left_core_row_registered_and_preserves_openai_compat_exclusion(t
     from terminal_backends.local_env_policy import _left_core_env
     tier1_secrets = _left_core_env(secrets_only=True)
     for var in (
-        "HERMES_GOOGLE_OAUTH_ACCESS_TOKEN",
-        "HERMES_GOOGLE_OAUTH_REFRESH_TOKEN",
-        "HERMES_GOOGLE_DPOP_PRIVATE_JWK",
+        "BLACKEX_GOOGLE_OAUTH_ACCESS_TOKEN",
+        "BLACKEX_GOOGLE_OAUTH_REFRESH_TOKEN",
+        "BLACKEX_GOOGLE_DPOP_PRIVATE_JWK",
     ):
         assert var in tier1_secrets
 

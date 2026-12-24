@@ -504,7 +504,7 @@ def _origin_until_the_first_execute(wire):
 
 
 def test_a_rejected_single_call_form_then_no_origin_for_the_legacy_send_is_still_an_answered_request(monkeypatch):
-    """The 400 rejecting the single-call form is an answer; the origin then stops resolving, so Hermes
+    """The 400 rejecting the single-call form is an answer; the origin then stops resolving, so Blackex
     refuses the legacy request itself (NO_ORIGIN, no status). That refusal ends a request already
     answered, so it carries the 400 and never keeps the open card's account. The same refusal before any
     request keeps it (``test_a_sibling_refused_on_this_computer_before_any_request_keeps_the_open_card``)."""
@@ -528,7 +528,7 @@ def test_a_rejected_single_call_form_then_no_origin_for_the_legacy_send_is_still
     assert len(wire.executes) == 1 and card.account_current() is False and _recorded() is None
 
 
-# Every status-less refusal Hermes makes on this computer, with the error type its raise site uses. A code
+# Every status-less refusal Blackex makes on this computer, with the error type its raise site uses. A code
 # added to or dropped from ``errors._LOCAL_FAILURES`` fails the first test until its provenance is checked.
 _LOCAL_REFUSALS = {
     "NO_ORIGIN": "GatewayUnavailable", "not_set_up": "GatewayAuthError", "FILE_NOT_ALLOWED": "ToolGatewayError",
@@ -686,7 +686,7 @@ _REFUSED_HERE = {"connectors-unavailable": (_unavailable, "TOOL_NOT_FOUND"),
 
 @pytest.mark.parametrize("refusal", list(_REFUSED_HERE))
 def test_a_sibling_refused_on_this_computer_before_any_request_keeps_the_open_card(monkeypatch, refusal):
-    """Hermes refuses the sibling call itself before any request leaves (connectors unavailable, the app
+    """Blackex refuses the sibling call itself before any request leaves (connectors unavailable, the app
     turned off for this agent, no Nous identity yet, no gateway origin): no answer spoke for the account,
     so the record and the open card naming it stand."""
     wire = _Wire(_sent())

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 
 def _agent(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     from run_agent import AIAgent
     return AIAgent(api_key="k", base_url="https://inference-api.nousresearch.com/v1", provider="nous",
                    api_mode="chat_completions", model="anthropic/claude-fable-5.1", session_id="t", platform="cli",
@@ -123,7 +123,7 @@ def test_partial_stream_stub_settles_once_through_outer_accounting_across_all_pa
     import time
     import httpx
     from agent import turn_response_check as check, turn_usage
-    from hermes_constants import PARTIAL_STREAM_STUB_ID
+    from blackex_constants import PARTIAL_STREAM_STUB_ID
 
     class _StopAtRecovery(Exception):
         pass

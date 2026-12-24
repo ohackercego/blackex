@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from agent import account_usage, account_usage_cache as cache
-from hermes_cli.inventory import _apply_usage
+from blackex_cli.inventory import _apply_usage
 from tui_gateway.methods_complete_helpers import _model_picker_context
 
 NATIVE = "https://openrouter.ai/api/v1"
@@ -19,7 +19,7 @@ A, B = "sk-or-v1-synthetic-A", "sk-or-v1-synthetic-B"
 @pytest.fixture
 def calls(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "profile"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "profile"))
     monkeypatch.setenv("OPENAI_API_KEY", A)
     for name in ("OPENAI_BASE_URL", "OPENROUTER_API_KEY", "OPENROUTER_BASE_URL", "CUSTOM_BASE_URL"):
         monkeypatch.delenv(name, raising=False)
@@ -53,7 +53,7 @@ def bound_mirror(calls, tmp_path, request):
 
 def join():
     for worker in threading.enumerate():
-        if worker.name == "hermes-account-usage-refresh":
+        if worker.name == "blackex-account-usage-refresh":
             worker.join(10)
             assert not worker.is_alive()
 
@@ -140,7 +140,7 @@ def test_codex_and_anthropic_explicit_routes_never_use_an_ambient_login(calls, m
 
 
 def test_portal_plan_requires_same_inference_grant_and_endpoint(calls, monkeypatch):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     state = {"agent_key": A, "inference_base_url": NATIVE}
     monkeypatch.setattr(auth, "get_provider_auth_state", lambda _: state)
@@ -167,7 +167,7 @@ async def test_canonical_session_options_use_retained_route_not_profile(calls, m
     connection = SimpleNamespace(authority=owner, actor=actor)
     ref = SimpleNamespace(session_id="s")
     # Only the real usage worker is allowed to issue the synthetic HTTP requests.
-    monkeypatch.setattr("hermes_cli.inventory._prewarm_pricing_async", lambda *args, **kwargs: None)
+    monkeypatch.setattr("blackex_cli.inventory._prewarm_pricing_async", lambda *args, **kwargs: None)
     for _ in range(2):
         result = await session_config.model_options(connection, ref, {"session_id": "s", "explicit_only": True})
         join()
@@ -187,7 +187,7 @@ async def test_canonical_session_options_use_retained_route_not_profile(calls, m
 # still list every pooled account, each read under its own credential.
 @pytest.mark.parametrize("session", ["proven", "cold", "plugin"])
 def test_retained_session_preserves_multi_account_picker_without_aggregate(calls, tmp_path, monkeypatch, session):
-    from hermes_cli.inventory import session_picker_context
+    from blackex_cli.inventory import session_picker_context
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     home = tmp_path / "profile"
@@ -219,7 +219,7 @@ def test_single_login_usage_survives_chats_that_cannot_claim_it(calls, monkeypat
     """Only the cold chat's own provider row is ambiguous; no other single login loses its reading."""
     from datetime import UTC, datetime
 
-    from hermes_cli.inventory import session_picker_context
+    from blackex_cli.inventory import session_picker_context
 
     reading = account_usage.AccountUsageSnapshot(
         provider=slug, source="test", fetched_at=datetime.now(UTC),
@@ -242,7 +242,7 @@ def test_single_login_usage_survives_chats_that_cannot_claim_it(calls, monkeypat
 
 @pytest.mark.parametrize("chat_provider,allowed", [("openai-codex", True), ("nous", False)])
 def test_cold_chat_hides_the_portal_plan_only_on_its_own_provider(calls, chat_provider, allowed):
-    from hermes_cli.inventory import session_picker_context
+    from blackex_cli.inventory import session_picker_context
 
     policy = SimpleNamespace(provider=chat_provider, base_url=None, model="m")
     assert session_picker_context(None, policy=policy, session_requested=True).allow_nous_plan() is allowed
@@ -315,9 +315,9 @@ def test_declared_mirror_key_is_bound_only_to_its_endpoint(calls, tmp_path, monk
 
 @pytest.mark.parametrize("multi", [False, True])
 def test_restored_codex_pool_uses_resolver_seeded_native_grant(calls, tmp_path, monkeypatch, multi):
-    from hermes_cli.auth import read_credential_pool
-    from hermes_cli.auth_constants import DEFAULT_CODEX_BASE_URL
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.auth import read_credential_pool
+    from blackex_cli.auth_constants import DEFAULT_CODEX_BASE_URL
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     home = tmp_path / "profile"
     home.mkdir(exist_ok=True)
@@ -358,8 +358,8 @@ def test_restored_codex_pool_uses_resolver_seeded_native_grant(calls, tmp_path, 
 
 
 def test_numbered_openrouter_pool_rechecks_its_declared_secret(calls, monkeypatch):
-    from hermes_cli.auth import read_credential_pool
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.auth import read_credential_pool
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     monkeypatch.delenv("OPENAI_API_KEY")
     monkeypatch.setenv("OPENROUTER_API_KEY", A)
@@ -409,7 +409,7 @@ def test_retained_mirror_uses_its_declaration_not_the_new_default(calls, tmp_pat
 ])
 def test_unproven_automatic_row_does_not_authorize_either_destination(calls, tmp_path, override):
     from agent.allowance.route import destination_bound
-    from hermes_cli.auth_constants import DEFAULT_CODEX_BASE_URL
+    from blackex_cli.auth_constants import DEFAULT_CODEX_BASE_URL
 
     home = tmp_path / "profile"
     home.mkdir(exist_ok=True)
@@ -460,7 +460,7 @@ def test_codex_session_requires_one_owner_across_aliases(calls, tmp_path, monkey
 def numbered_grant(calls, tmp_path, monkeypatch):
     import os
 
-    from hermes_cli import env_loader
+    from blackex_cli import env_loader
 
     home = tmp_path / "profile"
     home.mkdir(exist_ok=True)
@@ -481,14 +481,14 @@ def numbered_grant(calls, tmp_path, monkeypatch):
 def test_numbered_env_removal_revokes_warm_and_cold_usage(calls, numbered_grant, initial_load):
     import os
 
-    from hermes_cli import env_loader
-    from hermes_cli.config import reload_env
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli import env_loader
+    from blackex_cli.config import reload_env
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     home, name, path = numbered_grant
     path.write_text(f"{name}={B}\n")
     if initial_load:
-        env_loader.load_hermes_dotenv(hermes_home=home, project_env=home / "absent", load_external_secrets=False)
+        env_loader.load_blackex_dotenv(blackex_home=home, project_env=home / "absent", load_external_secrets=False)
     else:
         reload_env()
     resolve_runtime_provider(requested="openrouter", target_model="openai/gpt-4o")
@@ -521,9 +521,9 @@ def test_frozen_launch_grant_after_rotation_and_removal(calls, numbered_grant, m
     import os
 
     from agent.secret_scope import reset_multiplex_context, set_multiplex_context
-    from hermes_cli import env_loader
-    from hermes_cli.config import reload_env
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli import env_loader
+    from blackex_cli.config import reload_env
+    from blackex_cli.runtime_provider import resolve_runtime_provider
     from tui_gateway import launch_profile_policy as policy
 
     home, name, path = numbered_grant
@@ -536,7 +536,7 @@ def test_frozen_launch_grant_after_rotation_and_removal(calls, numbered_grant, m
     else:
         path.write_text(f"{name}={B}\n")
         if source == "initial":
-            env_loader.load_hermes_dotenv(hermes_home=home, project_env=home / "absent", load_external_secrets=False)
+            env_loader.load_blackex_dotenv(blackex_home=home, project_env=home / "absent", load_external_secrets=False)
         else:
             reload_env()
     resolve_runtime_provider(requested="openrouter", target_model="openai/gpt-4o")
@@ -551,7 +551,7 @@ def test_frozen_launch_grant_after_rotation_and_removal(calls, numbered_grant, m
     rotated = "sk-or-v1-synthetic-C"
     path.write_text(f"{name}={rotated}\n")
     if source == "initial":
-        env_loader.load_hermes_dotenv(hermes_home=home, project_env=home / "absent", load_external_secrets=False)
+        env_loader.load_blackex_dotenv(blackex_home=home, project_env=home / "absent", load_external_secrets=False)
     else:
         reload_env()
     with policy.launch_profile_runtime_scope(home):
@@ -580,8 +580,8 @@ def test_frozen_launch_grant_after_rotation_and_removal(calls, numbered_grant, m
 @pytest.mark.parametrize("shell", [False, True])
 def test_native_env_usage_requires_current_grant(calls, numbered_grant, monkeypatch, request, name, shell):
     from agent.secret_scope import reset_multiplex_context, set_multiplex_context
-    from hermes_cli.config import reload_env
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.config import reload_env
+    from blackex_cli.runtime_provider import resolve_runtime_provider
     from tui_gateway import launch_profile_policy as policy
 
     home, _, path = numbered_grant
@@ -627,7 +627,7 @@ def test_native_env_usage_requires_current_grant(calls, numbered_grant, monkeypa
 
 @pytest.mark.parametrize("field", ["key_env", "api_key_env"])
 def test_declared_mirror_requires_current_env_source(calls, numbered_grant, field):
-    from hermes_cli.config import reload_env
+    from blackex_cli.config import reload_env
 
     home, name, path = numbered_grant
     mirror = {"base_url": MIRROR, field: name}
@@ -648,7 +648,7 @@ def test_declared_mirror_requires_current_env_source(calls, numbered_grant, fiel
 @pytest.mark.parametrize("shape", ["providers", "custom_providers", "camel", "managed"])
 @pytest.mark.parametrize("template", ["${MIRROR_SECRET}", "${env:MIRROR_SECRET}", "prefix-${MIRROR_SECRET}"])
 def test_mirror_revalidates_interpolated_credentials(calls, numbered_grant, monkeypatch, shape, template):
-    from hermes_cli.config import reload_env
+    from blackex_cli.config import reload_env
 
     home, _, path = numbered_grant
     prefix = "prefix-" if template.startswith("prefix-") else ""
@@ -659,7 +659,7 @@ def test_mirror_revalidates_interpolated_credentials(calls, numbered_grant, monk
     if shape == "managed":
         managed = home / "managed"
         managed.mkdir()
-        monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+        monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
         (managed / "config.yaml").write_text(json.dumps({"providers": {"acme": {"api_key": template}}}))
         entry["api_key"] = B  # a shadowed literal must not authorize the expanded value
     (home / "config.yaml").write_text(json.dumps(config))
@@ -678,7 +678,7 @@ def test_mirror_revalidates_interpolated_credentials(calls, numbered_grant, monk
 
 @pytest.mark.parametrize("literal", [False, True])
 def test_mirror_keeps_shell_or_literal_despite_revoked_fallback(calls, numbered_grant, monkeypatch, literal):
-    from hermes_cli.config import reload_env
+    from blackex_cli.config import reload_env
 
     home, name, path = numbered_grant
     monkeypatch.setenv("MIRROR_SHELL", B)

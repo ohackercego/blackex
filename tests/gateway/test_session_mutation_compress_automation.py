@@ -12,7 +12,7 @@ import sqlite3
 import threading
 
 import pytest
-from hermes_cli.goals.manager import NEEDS_USER_PAUSE_PREFIX, GoalState
+from blackex_cli.goals.manager import NEEDS_USER_PAUSE_PREFIX, GoalState
 from session_rules.automation import HeartbeatState, LoopState
 from tests.gateway.fixtures.local_recovery_probe import child_env, daemon, rpc, websocket
 from tests.gateway.test_session_mutation_compress import SummaryModel
@@ -63,7 +63,7 @@ def test_manual_compress_carries_automation_to_the_live_segment(tmp_path, in_pla
         name: {'id': name, 'name': name, 'limit': {'context': 1000000, 'output': 4000}}
         for name in ('original', 'summary')}}}), encoding='utf-8')
     env = child_env()
-    env.update(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home), PYTHONPATH=str(root),
+    env.update(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home), PYTHONPATH=str(root),
                OPENAI_API_KEY='loopback-only', OPENAI_BASE_URL=url, PYTHONUNBUFFERED='1')
     seeded = _automation_rows()
 
@@ -117,7 +117,7 @@ def test_manual_compress_carries_automation_to_the_live_segment(tmp_path, in_pla
 
 def _rotate(parent, child):
     """A manual compress's publication (``compress_in_transaction`` publishes and commits this way)."""
-    from hermes_cli.goals import manager as goals
+    from blackex_cli.goals import manager as goals
     from persistence.sqlite.workers._compression import publish_on_connection
     holder = goals._get_session_db()._store.holder()
     with holder._lock:
@@ -138,13 +138,13 @@ def test_a_judgement_racing_manual_compresses_lands_on_the_continuation(tmp_path
     replaced goal, a paused loop) wins: the stale decision is dropped, never written over it."""
     from itertools import pairwise
     from types import SimpleNamespace
-    import hermes_cli.goals as goals_pkg
+    import blackex_cli.goals as goals_pkg
     from gateway.session_viewer_automation import invoke
-    from hermes_cli.goals import manager as goals
-    from hermes_cli.loops import LoopManager
-    from hermes_state import SessionDB
+    from blackex_cli.goals import manager as goals
+    from blackex_cli.loops import LoopManager
+    from blackex_state import SessionDB
 
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     db = SessionDB(tmp_path / 'state.db')
     chains = {'goal': ['g0', 'g1', 'g2'], 'loop': ['l0', 'l1', 'l2']}
     for first, *_ in chains.values():
@@ -193,8 +193,8 @@ def test_a_judgement_racing_manual_compresses_lands_on_the_continuation(tmp_path
 
 @pytest.mark.parametrize('bad', ['{broken', '[]', 'null'])
 def test_rotation_preserves_unreadable_rows_without_blocking_other_families(tmp_path, monkeypatch, bad):
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
-    from hermes_state import SessionDB
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
+    from blackex_state import SessionDB
 
     with closing(SessionDB(tmp_path / 'state.db')) as db:
         db.create_session('parent', source='cli')
@@ -216,9 +216,9 @@ def test_rotation_preserves_unreadable_rows_without_blocking_other_families(tmp_
 def test_rotation_carry_rolls_back_with_its_publication(tmp_path, monkeypatch):
     """The carry rides the publication's transaction: a receipt write that fails after it leaves
     the rows on the parent, never on a child that does not exist."""
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
-    from hermes_cli.goals import manager as goals
-    from hermes_state import SessionDB
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
+    from blackex_cli.goals import manager as goals
+    from blackex_state import SessionDB
     from persistence.sqlite.workers._compression import publish_on_connection
 
     db = SessionDB(tmp_path / 'state.db')

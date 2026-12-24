@@ -17,13 +17,13 @@ import { resolveDesktopUserData } from './data-paths'
 /** Mirrors product-identity.cjs (see product-identity.d.cts). */
 export type ProductIdentity = typeof devIdentity
 
-declare const __HERMES_PRODUCT_IDENTITY__: ProductIdentity
+declare const __BLACKEX_PRODUCT_IDENTITY__: ProductIdentity
 
 /** The baked identity of this artifact (dev bundles derive it live). */
 export const PRODUCT_IDENTITY: Readonly<ProductIdentity> =
-  typeof __HERMES_PRODUCT_IDENTITY__ === 'undefined'
+  typeof __BLACKEX_PRODUCT_IDENTITY__ === 'undefined'
     ? Object.freeze(nodeCreateRequire(import.meta.url)('../product-identity.cjs') as ProductIdentity)
-    : Object.freeze(__HERMES_PRODUCT_IDENTITY__)
+    : Object.freeze(__BLACKEX_PRODUCT_IDENTITY__)
 
 /** Pin before the first userData lookup and single-instance lock. Electron's
  * later display-name changes must not redirect an installed build's state.
@@ -41,10 +41,10 @@ export function applyDesktopIdentity(
 ): string | null {
   const separate: boolean =
     identity.light || Boolean(identity.token) || identity.appNamePascal !== identity.artifactNamePascal
-  if (separate || env.HERMES_DESKTOP_USER_DATA_DIR || env.HERMES_DATA_DIR_SUFFIX) {
+  if (separate || env.BLACKEX_DESKTOP_USER_DATA_DIR || env.BLACKEX_DATA_DIR_SUFFIX) {
     // An isolated Windows launch can supply userData without a resolvable appData folder.
     const base: string =
-      env.HERMES_DESKTOP_USER_DATA_DIR ||
+      env.BLACKEX_DESKTOP_USER_DATA_DIR ||
       (separate ? path.join(app.getPath('appData'), identity.appNamePascal) : app.getPath('userData'))
     const userData: string = resolveDesktopUserData(base, env)
     mkdirSync(userData, { recursive: true })

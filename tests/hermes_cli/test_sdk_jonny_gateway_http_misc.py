@@ -16,13 +16,13 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from gateway.platform_adapter import RouteResponse
 from gateway.platforms.plugin import ApiRoute, TelegramButtons
-from hermes_cli import plugin_oauth
-from hermes_cli.plugin_host_child import describe_profile
-from hermes_cli.plugin_host_profiles import _profile_proxy
-from hermes_cli.plugin_sdk.cron import HostCron, _Cron
-from hermes_cli.plugin_sdk.http import PluginHttp
-from hermes_cli.plugin_sdk.policy import HostPolicy
-from hermes_sdk.services import HttpError
+from blackex_cli import plugin_oauth
+from blackex_cli.plugin_host_child import describe_profile
+from blackex_cli.plugin_host_profiles import _profile_proxy
+from blackex_cli.plugin_sdk.cron import HostCron, _Cron
+from blackex_cli.plugin_sdk.http import PluginHttp
+from blackex_cli.plugin_sdk.policy import HostPolicy
+from blackex_sdk.services import HttpError
 from providers.base import OMIT_TEMPERATURE, ProviderProfile
 from utils import url_safety
 
@@ -115,7 +115,7 @@ class _Wire(httpx.SyncByteStream):
 
 @pytest.fixture
 def fetch(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(url_safety, "is_safe_url", lambda url: True)
     http = PluginHttp(None, lambda: tmp_path, HostPolicy(lambda: tmp_path),
                       plugin_oauth.PluginOAuth(None, lambda: tmp_path), max_response_bytes=_MIB)
@@ -262,7 +262,7 @@ def test_hosted_profile_keeps_the_fixed_temperature_identity(tmp_path, temperatu
 
 
 def test_a_bare_string_names_one_skill(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     host = HostCron(SimpleNamespace(plugin_id="alpha", current_cron_execution=lambda: None), lambda: tmp_path)
     cron = _Cron(SimpleNamespace(cron=host), lambda: None)
     for jobs in (cron, host):
@@ -281,7 +281,7 @@ def test_a_bare_string_names_one_skill(tmp_path, monkeypatch):
 
 
 def test_malformed_urls_are_refused_not_raised(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text(
         "security:\n  website_blocklist:\n    enabled: true\n    domains: [blocked.example]\n", encoding="utf-8")
     policy = HostPolicy(lambda: tmp_path)

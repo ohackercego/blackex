@@ -1,7 +1,7 @@
 """Picker search aliases for brand-less wire model ids."""
 
-from hermes_cli.curses_ui import _filter_indices
-from hermes_cli.model_search import model_search_text
+from blackex_cli.curses_ui import _filter_indices
+from blackex_cli.model_search import model_search_text
 
 
 def test_filter_indices_surfaces_k3_for_kimi_query():

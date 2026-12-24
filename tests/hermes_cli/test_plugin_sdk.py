@@ -11,15 +11,15 @@ import pytest
 from agent import auxiliary_client
 from agent.runtime_scope import bind_state, scope_for_profile
 from gateway.session_context import clear_session_vars, set_session_vars
-from hermes_cli import plugins
-from hermes_cli.plugin_validate import validate_plugin_dir
+from blackex_cli import plugins
+from blackex_cli.plugin_validate import validate_plugin_dir
 from tools.calls import handle_function_call
 from tools.registry import invalidate_check_fn_cache, registry
 
 
 @pytest.mark.parametrize("child_first", [False, True])
 def test_cli_parent_cannot_take_positionals(child_first):
-    from hermes_sdk import CliArgument, Plugin
+    from blackex_sdk import CliArgument, Plugin
 
     def declare(plugin, child):
         name = "yard show" if child else "yard"
@@ -44,8 +44,8 @@ def test_sdk_tool_visibility_and_dispatch(
     folder.mkdir(parents=True)
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     (home / "config.yaml").write_text(
         f"plugins:\n  enabled: [packing]\n  isolation: {mode}\n"
     )
@@ -56,7 +56,7 @@ def test_sdk_tool_visibility_and_dispatch(
 from pathlib import Path
 from typing import Annotated, Literal, Optional, TYPE_CHECKING
 from pydantic import Field
-from hermes_sdk import Plugin, Services, ToolCall, ToolError, ToolParams
+from blackex_sdk import Plugin, Services, ToolCall, ToolError, ToolParams
 
 if TYPE_CHECKING:
     from typing import Any
@@ -152,7 +152,7 @@ plugin.tool(label_box, available=ready)
                 "notes.a: Input should be a valid integer; got bool True",
             ),
             ({"size": ["xl"]}, "size.0: Input should be 's' or 'm'; got str 'xl'"),
-            ({"ctx": "spoof"}, "ctx: supplied by Hermes"),
+            ({"ctx": "spoof"}, "ctx: supplied by Blackex"),
         ):
             failed = json.loads(
                 handle_function_call("pack_items", {"size": ["m"], **bad})
@@ -188,16 +188,16 @@ def test_setup_is_not_inspection_and_failed_setup_releases_resources(
 ):
     folder = tmp_path / "plugins" / "reporter"
     folder.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     bundled = tmp_path / "empty"
     bundled.mkdir()
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(bundled))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(bundled))
     (folder / "plugin.yaml").write_text(
         "name: reporter\nversion: 1.0.0\ndescription: Reporter\nprovides_tools: [report_total]\n"
     )
     (folder / "__init__.py").write_text("""
 from pathlib import Path
-from hermes_sdk import Plugin, SetupContext
+from blackex_sdk import Plugin, SetupContext
 
 feature = Plugin()
 @feature.tool
@@ -249,10 +249,10 @@ def test_services_follow_the_profile_even_when_session_ids_match(
 ):
     home = tmp_path / "home"
     profiles = {"alpha": home, "bravo": home / "profiles" / "bravo"}
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     bundled = tmp_path / "empty"
     bundled.mkdir()
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(bundled))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(bundled))
 
     def complete(**request):
         assert request["task"] == "label_vision"
@@ -267,7 +267,7 @@ def test_services_follow_the_profile_even_when_session_ids_match(
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / "config.yaml").write_text("tts:\n  provider: example\n")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     monkeypatch.setenv("TERMINAL_ENV", "docker")
     for owner, root in profiles.items():
         folder = root / "plugins" / "labels"
@@ -283,7 +283,7 @@ def test_services_follow_the_profile_even_when_session_ids_match(
         )
         (folder / "__init__.py").write_text("""
 import os
-from hermes_sdk import Plugin, ToolCall, middleware
+from blackex_sdk import Plugin, ToolCall, middleware
 
 plugin = Plugin()
 plugin.auxiliary_task('label_vision', display_name='Read labels', description='Inspect a label', inherit_from='vision')
@@ -319,7 +319,7 @@ def print_label(ctx: ToolCall, text: str, profile: str = "") -> dict:
     assert services.policy.check_navigation('https://example.invalid/é')['url'].endswith('/%C3%A9')
     assert services.redaction.redact_registered('plain') == 'plain'
     path = services.media_dir('audio') / 'preview.wav'
-    assert services.policy.cache_path(str(path)) == '/root/.hermes/cache/generated/audio/preview.wav'
+    assert services.policy.cache_path(str(path)) == '/root/.blackex/cache/generated/audio/preview.wav'
     clean = services.redaction.redact('https://example.invalid/?token=example-marker')
     assert 'example.invalid' in clean and 'example-marker' not in clean
     reply = services.llm.complete(
@@ -395,8 +395,8 @@ def test_provider_profile_import_does_not_trigger_agent_metadata_cycle() -> None
 
     script = (
         "import sys\n"
-        "from hermes_sdk import Plugin\n"
-        "from hermes_sdk.providers import ProviderProfile\n"
+        "from blackex_sdk import Plugin\n"
+        "from blackex_sdk.providers import ProviderProfile\n"
         "assert 'agent.model_metadata' not in sys.modules\n"
         "assert 'agent.memory_provider' not in sys.modules\n"
         "p = Plugin()\n"

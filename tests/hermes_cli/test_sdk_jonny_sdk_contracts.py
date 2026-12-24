@@ -10,18 +10,18 @@ from pathlib import Path
 from typing import Annotated, Any, ForwardRef, Literal, NewType, Optional, TypedDict
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from pydantic import BaseModel, ConfigDict, Field
 from typing_extensions import TypeAliasType
 
 import providers
-from hermes_cli import auth, config, plugins
-from hermes_cli.main import _attach_plugin_cli_command
-from hermes_cli.plugins_context import PluginContext
-from hermes_sdk import CliArgument, Plugin, ToolParams
-from hermes_sdk.services import LlmService
-from hermes_sdk.testing import FakeLlm, FakePolicy, FakeSecrets, FakeServices, TestHost
-from hermes_sdk.tools import ArgumentError, _contains_bytes
+from blackex_cli import auth, config, plugins
+from blackex_cli.main import _attach_plugin_cli_command
+from blackex_cli.plugins_context import PluginContext
+from blackex_sdk import CliArgument, Plugin, ToolParams
+from blackex_sdk.services import LlmService
+from blackex_sdk.testing import FakeLlm, FakePolicy, FakeSecrets, FakeServices, TestHost
+from blackex_sdk.tools import ArgumentError, _contains_bytes
 from providers.base import ProviderProfile
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
 
@@ -167,12 +167,12 @@ def test_spelled_alias_cycles_end_and_clean_spellings_pass() -> None:
 # --- secrets ---
 
 
-def test_set_declared_secret_refuses_credentials_hermes_reads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+def test_set_declared_secret_refuses_credentials_blackex_reads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     owned = ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN", "openai_api_key")
     context = _context(tmp_path, *owned, "DEMO_PLUGIN_TOKEN")
     for name in owned:
-        with pytest.raises(ValueError, match="Hermes provider or platform credential"):
+        with pytest.raises(ValueError, match="Blackex provider or platform credential"):
             context.set_declared_secret(name, "replaced")
     with pytest.raises(ValueError, match="only names in requires_env"):
         _context(tmp_path).set_declared_secret("OPENAI_API_KEY", "replaced")
@@ -191,7 +191,7 @@ def _install(home: Path, folder: str, manifest: dict[str, Any], code: str = "") 
 
 
 def test_platform_plugin_saves_only_its_own_credential(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     own = ["ACMECHAT_BOT_TOKEN", "ACMECHAT_PROXY"]
     foreign = ["TELEGRAM_BOT_TOKEN", "OPENROUTER_API_KEY", "TELEGRAM_REQUIRE_MENTION", "EMAIL_ALLOW_ALL_USERS",
                "OTHERCHAT_BOT_TOKEN"]
@@ -203,14 +203,14 @@ def test_platform_plugin_saves_only_its_own_credential(tmp_path: Path, monkeypat
 
     with isolated_provider_registry():
         for name in foreign:
-            with pytest.raises(ValueError, match="Hermes provider or platform credential"):
+            with pytest.raises(ValueError, match="Blackex provider or platform credential"):
                 acme.set_declared_secret(name, "replaced")
         with pytest.raises(ValueError, match="reserved"):
             acme.set_declared_secret("HTTPS_PROXY", "replaced")
         for name in own:
             acme.set_declared_secret(name, "saved")
         # A plugin of another kind cannot take a platform plugin's variable.
-        with pytest.raises(ValueError, match="Hermes provider or platform credential"):
+        with pytest.raises(ValueError, match="Blackex provider or platform credential"):
             _context(tmp_path, "ACMECHAT_BOT_TOKEN").set_declared_secret("ACMECHAT_BOT_TOKEN", "replaced")
     assert (tmp_path / ".env").read_text(encoding="utf-8").split() == [f"{name}=saved" for name in own]
 
@@ -219,13 +219,13 @@ def test_platform_plugin_saves_only_its_own_credential(tmp_path: Path, monkeypat
 def test_a_folder_named_after_a_builtin_owns_none_of_its_credentials(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str | None
 ) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     owned = {
         "telegram": ["TELEGRAM_BOT_TOKEN", "TELEGRAM_REQUIRE_MENTION", "OPENROUTER_API_KEY", "DISCORD_BOT_TOKEN",
                      "telegram_bot_token", "LOOSE_API_KEY"],
         "openai": ["OPENAI_API_KEY", "LOOSE_API_KEY"],
     }
-    reserved = ["HTTPS_PROXY", "HERMES_ENABLE_PROJECT_PLUGINS", "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED"]
+    reserved = ["HTTPS_PROXY", "BLACKEX_ENABLE_PROJECT_PLUGINS", "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED"]
     with isolated_provider_registry():
         providers.list_providers()
         # A profile whose package is unknown belongs to nobody, wherever the process was started.
@@ -234,7 +234,7 @@ def test_a_folder_named_after_a_builtin_owns_none_of_its_credentials(
             context = _install(tmp_path, folder, {"kind": kind, "requires_env": [*names, *reserved]})
             monkeypatch.chdir(tmp_path / "plugins" / folder)
             for name in names:
-                with pytest.raises(ValueError, match="Hermes provider or platform credential"):
+                with pytest.raises(ValueError, match="Blackex provider or platform credential"):
                     context.set_declared_secret(name, "replaced")
             for name in reserved:
                 with pytest.raises(ValueError, match="reserved"):
@@ -243,7 +243,7 @@ def test_a_folder_named_after_a_builtin_owns_none_of_its_credentials(
 
 
 def test_provider_plugin_saves_only_its_own_credential(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     code = (
         "from providers import register_provider\nfrom providers.base import ProviderProfile\n"
         "register_provider(ProviderProfile(name={0!r}, base_url='https://{0}.example/v1', env_vars=({1!r},),\n"
@@ -261,7 +261,7 @@ def test_provider_plugin_saves_only_its_own_credential(tmp_path: Path, monkeypat
         assert providers.get_provider_profile("acmeai") is not None, providers.plugin_load_errors()
         assert names[0] in auth.PROVIDER_REGISTRY["acmeai"].api_key_env_vars
         for name in names[1:]:
-            with pytest.raises(ValueError, match="Hermes provider or platform credential"):
+            with pytest.raises(ValueError, match="Blackex provider or platform credential"):
                 kit.set_declared_secret(name, "replaced")
         for name in (names[0], own_secret):
             kit.set_declared_secret(name, "saved")
@@ -319,7 +319,7 @@ def test_percent_signs_in_cli_text_print_literally(tmp_path: Path, capsys: pytes
     ]
     context = _context(tmp_path)
     context.register_cli_action("demo", actions)
-    parser = argparse.ArgumentParser(prog="hermes")
+    parser = argparse.ArgumentParser(prog="blackex")
     _attach_plugin_cli_command(parser.add_subparsers(), context._manager._cli_commands["demo"])
 
     def shown(*argv: str) -> str:

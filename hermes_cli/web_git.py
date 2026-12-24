@@ -17,7 +17,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from hermes_cli._subprocess_compat import (
+from blackex_cli._subprocess_compat import (
     FILTER_DISCOVERY_FAILED,
     UPLOAD_PACK_ARGS,
     _git_argv0_unusable,
@@ -675,7 +675,7 @@ def _fetch_tracking_ref(root: str, remote: str, branch: str) -> bool:
     A tag-pinned narrow clone maps only the tag in ``remote.<remote>.fetch``, so a by-name
     fetch writes FETCH_HEAD without creating the tracking ref (#125686).
     """
-    from hermes_cli.update_cmd_check import tracking_refspec
+    from blackex_cli.update_cmd_check import tracking_refspec
 
     # Not the plain _git_write env: the ref update runs the repository's configured hooks, so this
     # follow-on fetch takes the discovered pins and is skipped (best effort) when discovery fails.
@@ -712,7 +712,7 @@ def _ensure_repo(cwd: str) -> None:
     else:
         needs_root = not _ref_exists(cwd, "HEAD", run=_git_write)
     if needs_root:
-        _git_ok(cwd, ["-c", "user.email=hermes@localhost", "-c", "user.name=Hermes",
+        _git_ok(cwd, ["-c", "user.email=blackex@localhost", "-c", "user.name=Blackex",
                       "commit", "--allow-empty", "-m", "Initial commit"])
 
 
@@ -789,13 +789,13 @@ class WorktreeLowDisk(RuntimeError):
     """A fresh checkout refused for lack of free space; ``ignoreDiskSpace`` creates it anyway."""
 
     def __init__(self, shortfall):
-        from hermes_cli.worktree_space import shortfall_summary
+        from blackex_cli.worktree_space import shortfall_summary
         super().__init__(shortfall_summary(shortfall))
         self.shortfall = shortfall
 
 
 def _check_disk_space(root: str, options: dict, ref: str) -> None:
-    from hermes_cli.worktree_space import worktree_space_shortfall
+    from blackex_cli.worktree_space import worktree_space_shortfall
     shortfall = None if options.get("ignoreDiskSpace") else worktree_space_shortfall(root, ref)
     if shortfall is not None:
         raise WorktreeLowDisk(shortfall)
@@ -810,13 +810,13 @@ def worktree_add(cwd: str, options: dict) -> dict:
     if options.get("existingBranch"):
         result = _worktree_for_existing(root, options["existingBranch"], options)
         if result.get("path") != root:  # a new checkout, not a switch of the main tree
-            from hermes_cli.worktree_registry import record_worktree_repo
+            from blackex_cli.worktree_registry import record_worktree_repo
             record_worktree_repo(root)
         return result
 
     _check_disk_space(root, options, str(options.get("base") or "HEAD"))
     slug = _slugify(options.get("name") or f"work-{os.urandom(4).hex()}")
-    branch = _sanitize_branch(options.get("branch") or "") or f"hermes/{slug}"
+    branch = _sanitize_branch(options.get("branch") or "") or f"blackex/{slug}"
     target = _unique_dir(os.path.join(root, ".worktrees", slug))
     args = ["worktree", "add", "-b", branch, target]
     if options.get("base"):
@@ -839,7 +839,7 @@ def worktree_add(cwd: str, options: dict) -> dict:
         if "already exists" not in (err or "").lower():
             raise RuntimeError(err.strip() or "git worktree add failed")
         _git_ok(root, ["worktree", "add", target, branch])
-    from hermes_cli.worktree_registry import record_worktree_repo
+    from blackex_cli.worktree_registry import record_worktree_repo
     record_worktree_repo(root)
     return {"path": target, "branch": branch, "repoRoot": root}
 

@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import gateway_tools_notify, prompt_suggestion
-from hermes_cli.gateway_connection import SessionState
+from blackex_cli import gateway_tools_notify, prompt_suggestion
+from blackex_cli.gateway_connection import SessionState
 from tests.waiting import async_wait_until
 
 SUGGESTED = "run the tests"
@@ -23,10 +23,10 @@ def state():
 
 @pytest.fixture
 def cli(monkeypatch, state):
-    from cli import HermesCLI
+    from cli import BlackexCLI
 
-    monkeypatch.setenv("HERMES_DEFER_AGENT_STARTUP", "1")
-    cli = HermesCLI(model="fixture", provider="openai-compat", api_key="fixture", base_url="http://127.0.0.1:1/v1")
+    monkeypatch.setenv("BLACKEX_DEFER_AGENT_STARTUP", "1")
+    cli = BlackexCLI(model="fixture", provider="openai-compat", api_key="fixture", base_url="http://127.0.0.1:1/v1")
     cli._tui_init_run_state()
     cli.session_id = "sid"
     cli.conversation_history = [{"role": "user", "content": "ALPHA"}, {"role": "assistant", "content": "a1"}]

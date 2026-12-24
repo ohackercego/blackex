@@ -263,7 +263,7 @@ class TestPreflightConsumer:
 class TestCodexAppServerAnchor:
     """The codex_app_server runtime bypasses the conversation loop, so its
     usage recording is the only site that can maintain agent._usage_anchor.
-    Without it, hermes-mode preflight falls back to the rough mirror-transcript
+    Without it, blackex-mode preflight falls back to the rough mirror-transcript
     heuristic, which grows monotonically (native compaction preserves the
     mirror) and fires thread compaction on tiny real threads (#100381)."""
 
@@ -363,7 +363,7 @@ class TestCodexAppServerAnchor:
         from persistence.workers.vocabulary import CONTEXT_ROUTE_MODEL_CONFIG_KEY
         from gateway.session_tui_reads import _idle_lookup
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         url, model = "https://gateway.example/v1", "gpt-6-sol"
         monkeypatch.setattr(model_metadata, "fetch_endpoint_model_metadata", lambda *a, **k: {model: {"id": model}})
         monkeypatch.setattr(model_metadata, "_query_ollama_api_show", lambda *a, **k: None, raising=False)

@@ -22,7 +22,7 @@ import { ChatBar } from './index'
 // `useAgentName` runs exactly once per PortalComposer render, so its call
 // count is the card's own render count — a React.Profiler around the card
 // would also report the placeholder leaf's commits.
-const useAgentName = vi.hoisted(() => vi.fn(() => 'Hermes'))
+const useAgentName = vi.hoisted(() => vi.fn(() => 'Blackex'))
 
 vi.mock('./portal/portal-voice-strip', async importOriginal => ({
   ...(await importOriginal<typeof PortalVoiceStripModule>()),
@@ -179,11 +179,11 @@ describe('portal placeholder rotation', () => {
     const view = render(<PortalComposerHarness onRender={commits} />)
     await act(async () => {})
 
-    expect(placeholderText(view.container)).toBe('Ask Hermes anything')
+    expect(placeholderText(view.container)).toBe('Ask Blackex anything')
     const cardRendersAfterMount = useAgentName.mock.calls.length
 
     act(() => void vi.advanceTimersByTime(9_600))
-    expect(placeholderText(view.container)).toContain('Give Hermes a task')
+    expect(placeholderText(view.container)).toContain('Give Blackex a task')
 
     act(() => void vi.advanceTimersByTime(300))
     expect(view.container.querySelector('.is-leaving')).toBeNull()

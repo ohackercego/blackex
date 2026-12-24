@@ -30,7 +30,7 @@ from gateway.session import (
 from gateway.session_transcript import TranscriptReadError
 from gateway.turn_context import TurnContext
 from gateway.turn_lease import DEFAULT_LEASE_WAIT, TurnLeaseTimeoutError
-from hermes_constants import get_hermes_home_override
+from blackex_constants import get_blackex_home_override
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from utils import base_url_hostname
@@ -65,7 +65,7 @@ def _resolve_policy_agent_runtime(runner, policy, *, fallback=True, record_notic
     runtime, fallback_entry = route_runtime(policy, frozen, model, route_launch_key(authority, policy, frozen),
                                             fallback=fallback)
     if fallback_entry is not None:
-        from hermes_cli.fallback_config import pre_agent_fallback_notice
+        from blackex_cli.fallback_config import pre_agent_fallback_notice
         from agent.primary_auth_fallback import RUNTIME_KEY, set_pending_fallback, set_pending_primary_auth_failure
         set_pending_primary_auth_failure(runtime.get(RUNTIME_KEY))
         notice = pre_agent_fallback_notice(
@@ -80,13 +80,13 @@ def _resolve_policy_agent_runtime(runner, policy, *, fallback=True, record_notic
 
 
 def _default_model_if_unset(model, runtime_kwargs: dict):
-    """Provider resolved but no model.default (`hermes auth add` without `hermes model`): use the
+    """Provider resolved but no model.default (`blackex auth add` without `blackex model`): use the
     provider's first catalog model. Returns *model* unchanged when set or when no default resolves."""
     provider = runtime_kwargs.get("provider")
     if model or not provider:
         return model
     with suppress(Exception):
-        from hermes_cli.models import get_default_model_for_provider
+        from blackex_cli.models import get_default_model_for_provider
         if default := get_default_model_for_provider(provider):
             logger.info("No model configured — defaulting to %s for provider %s", default, provider)
             return default
@@ -124,7 +124,7 @@ _MANAGED_OAUTH_AUTH_TYPES = frozenset({"oauth_external", "oauth_device_code", "o
 
 def _oauth_registry_row(provider: str):
     """Resolve *provider* (or a registered alias) to its canonical ``PROVIDER_REGISTRY`` row."""
-    from hermes_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth import PROVIDER_REGISTRY
     from providers import get_provider_profile
 
     key = str(provider or "").strip().lower()
@@ -140,12 +140,12 @@ def _managed_oauth_env_host(provider: str, base_url_env_var: Optional[str] = Non
     """The profile's documented host override for a managed OAuth provider, read through the
     secret scope like the resolver reads it: the process env holds the launch profile's value."""
     from agent.secret_scope import get_secret_str
-    from hermes_cli.auth_constants import OAUTH_BASE_URL_ENV_VARS
+    from blackex_cli.auth_constants import OAUTH_BASE_URL_ENV_VARS
 
     if provider == "xai-oauth":
-        from hermes_cli.auth_xai import DEFAULT_XAI_OAUTH_BASE_URL, _xai_validate_inference_base_url
+        from blackex_cli.auth_xai import DEFAULT_XAI_OAUTH_BASE_URL, _xai_validate_inference_base_url
 
-        raw = get_secret_str("HERMES_XAI_BASE_URL", "").strip() or get_secret_str("XAI_BASE_URL", "").strip()
+        raw = get_secret_str("BLACKEX_XAI_BASE_URL", "").strip() or get_secret_str("XAI_BASE_URL", "").strip()
         return _xai_validate_inference_base_url(raw, fallback=DEFAULT_XAI_OAUTH_BASE_URL)
     env_var = base_url_env_var or OAUTH_BASE_URL_ENV_VARS.get(provider)
     return get_secret_str(env_var, "").strip() if env_var else ""
@@ -186,7 +186,7 @@ def resolve_override_runtime_kwargs(provider: str, model: Optional[str], base_ur
     order) when it serves the saved endpoint; a bare ``custom`` override at another endpoint (a model
     alias) is resolved for that endpoint, never handed the profile route's key (#161848)."""
     from gateway.run import _resolve_runtime_agent_kwargs_for_provider as resolve
-    from hermes_cli.runtime_provider_custom import _route_key
+    from blackex_cli.runtime_provider_custom import _route_key
     pinnable = str(provider).strip().lower() == "custom" and bool(_route_key(base_url))
     try:
         runtime = resolve(provider, target_model=model or None)
@@ -195,8 +195,8 @@ def resolve_override_runtime_kwargs(provider: str, model: Optional[str], base_ur
             raise
         runtime = {}  # the profile route has no credential; the saved endpoint may still have its own
     if not pinnable:
-        from hermes_cli.local_runtime.endpoint import LLAMACPP_ALIASES
-        from hermes_cli.runtime_provider_missing_key import NO_KEY_PLACEHOLDER
+        from blackex_cli.local_runtime.endpoint import LLAMACPP_ALIASES
+        from blackex_cli.runtime_provider_missing_key import NO_KEY_PLACEHOLDER
         from utils import same_base_url_origin
         resolved = str(runtime.get("base_url") or "")
         if base_url and resolved and str(provider).strip().lower() not in LLAMACPP_ALIASES \
@@ -301,7 +301,7 @@ class GatewayTurnPrepareMixin:
         from gateway.run import (
             _credential_pool_for_provider, _resolve_gateway_model, _resolve_runtime_agent_kwargs,
         )
-        from hermes_cli.runtime_provider import _get_model_config
+        from blackex_cli.runtime_provider import _get_model_config
         from gateway.session_policy import policy_for_source
         # Every exit path starts clean: a stale notice must never attach to another session's next
         # turn (#74349). Set again below only when THIS resolution fell back.
@@ -383,7 +383,7 @@ class GatewayTurnPrepareMixin:
             logger.info("Runtime provider supplied explicit model override: %s -> %s", model, runtime_model)
             model = runtime_model
         if unavailable_override and not notice:
-            from hermes_cli.fallback_config import pre_agent_fallback_notice
+            from blackex_cli.fallback_config import pre_agent_fallback_notice
             notice = pre_agent_fallback_notice(
                 unavailable_override["provider"], unavailable_override.get("model"), runtime_kwargs.get("provider"), model)
         replaced = bool(ch and ch.provider)  # the channel's own provider selected the route, whatever it resolved to
@@ -406,7 +406,7 @@ class GatewayTurnPrepareMixin:
         ``/review``) passes the session's own instead of writing that shared slot."""
         from gateway.run import _deep_merge_request_overrides
         from agent.fast_mode import STATIC_TIERS
-        from hermes_cli.models import resolve_fast_mode_overrides
+        from blackex_cli.models import resolve_fast_mode_overrides
         # Tests bind this method onto bare namespaces, so no class-level tables here.
         runtime = {
             k: runtime_kwargs.get(k) for k in (
@@ -452,7 +452,7 @@ class GatewayTurnPrepareMixin:
         model = getattr(agent, "model", None)
         if not model:
             return
-        from hermes_cli.runtime_provider_custom import session_provider_identity
+        from blackex_cli.runtime_provider_custom import session_provider_identity
         from persistence.conversation.sessions import ReplaceSessionConfig
         # A fallback serves this turn only: the column records it, the session's route stays the primary (#167360).
         pre = getattr(agent, "_pre_agent_fallback", False) is True
@@ -769,7 +769,7 @@ class GatewayTurnPrepareMixin:
         try:
             _lease_token = await _lease_registry.acquire(
                 session_entry.session_id, owner_key=_quick_key, generation=run_generation,
-                timeout=_float_env("HERMES_TURN_LEASE_TIMEOUT", DEFAULT_LEASE_WAIT),
+                timeout=_float_env("BLACKEX_TURN_LEASE_TIMEOUT", DEFAULT_LEASE_WAIT),
             )
         except TurnLeaseTimeoutError:
             # The cleanup finally starts later; restore the tokens here or this exit leaks identity.
@@ -843,8 +843,8 @@ class GatewayTurnPrepareMixin:
                 if (await asyncio.to_thread(_lgc)).get_home_channel(source.platform):  # a full load: off the loop
                     home_env = "set"
         if not home_env:
-            # Slack routes every command through the parent `/hermes`; bare `/sethome` would fail.
-            sethome_cmd = "/hermes sethome" if source.platform == Platform.SLACK else "/sethome"
+            # Slack routes every command through the parent `/blackex`; bare `/sethome` would fail.
+            sethome_cmd = "/blackex sethome" if source.platform == Platform.SLACK else "/sethome"
             await self._deliver_platform_notice(
                 source, t("gateway.notify.no_home_channel", platform=platform_name.title(), sethome_cmd=sethome_cmd),
             )
@@ -859,7 +859,7 @@ class GatewayTurnPrepareMixin:
         persist_user_message = None
         persist_user_timestamp = None
         try:
-            from hermes_time import get_timezone as _get_evt_tz
+            from blackex_time import get_timezone as _get_evt_tz
             from gateway.message_timestamps import (
                 coerce_message_timestamp as _coerce_msg_ts,
                 render_user_content_with_timestamp as _render_msg_ts,
@@ -1012,7 +1012,7 @@ class GatewayTurnPrepareMixin:
         # by the run that registered them. The turn's own event carries it too: a busy follow-up's
         # reply is sent by ``dispatch_shared_busy``'s observer, which holds no session guard and
         # releases the turn's callbacks by this per-turn stamp (``turn_run_generation``).
-        event._hermes_run_generation = run_generation
+        event._blackex_run_generation = run_generation
         self._bind_adapter_run_generation(self._delivery_adapter_for(source), session_key, run_generation)
         # Delivery IDs are only unique in their transport namespace. Keyless turns
         # need their own identity, even when another process writes to this session.

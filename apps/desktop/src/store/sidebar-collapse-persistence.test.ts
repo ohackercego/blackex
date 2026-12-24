@@ -22,7 +22,7 @@ describe('sidebar collapse persistence', () => {
   beforeEach(() => {
     window.localStorage.clear()
     // Pins the classic shell, whose layout keeps the keys asserted here.
-    window.localStorage.setItem('hermes.desktop.agentShell.v1', 'false')
+    window.localStorage.setItem('blackex.desktop.agentShell.v1', 'false')
     vi.resetModules()
   })
 
@@ -56,7 +56,7 @@ describe('sidebar collapse persistence', () => {
     for (const flipped of [false, true]) {
       window.localStorage.clear()
       // Pins the classic shell, whose layout keeps the keys asserted here.
-      window.localStorage.setItem('hermes.desktop.agentShell.v1', 'false')
+      window.localStorage.setItem('blackex.desktop.agentShell.v1', 'false')
       reload()
       const { layout, tree, bind } = await loadStores()
       const { findGroup, group, split } = await import('@/components/pane-shell/tree/model')
@@ -90,7 +90,7 @@ describe('sidebar collapse persistence', () => {
         expect(tree.isStripTabHidden('review')).toBe(true)
         expect(findGroup(tree.$layoutTree.get()!, 'sidebar')).toMatchObject({ active: 'bots', minimized: false })
         expect(findGroup(tree.$layoutTree.get()!, 'other')?.minimized).toBe(true)
-        expect(JSON.parse(window.localStorage.getItem('hermes.desktop.hiddenStripTabs.v1')!)).toEqual(['review'])
+        expect(JSON.parse(window.localStorage.getItem('blackex.desktop.hiddenStripTabs.v1')!)).toEqual(['review'])
         const restored = tree.$layoutTree.get()
         open(true)
         expect(tree.$layoutTree.get()).toBe(restored)
@@ -109,7 +109,7 @@ describe('sidebar collapse persistence', () => {
     for (const flipped of [false, true]) {
       window.localStorage.clear()
       // Pins the classic shell, whose layout keeps the keys asserted here.
-      window.localStorage.setItem('hermes.desktop.agentShell.v1', 'false')
+      window.localStorage.setItem('blackex.desktop.agentShell.v1', 'false')
       reload()
       const s1 = await loadStores()
       const { group, split } = await import('@/components/pane-shell/tree/model')

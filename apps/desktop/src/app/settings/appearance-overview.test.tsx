@@ -19,7 +19,7 @@ import { appearanceSearchEntries } from './appearance-search'
 import { AppearanceAdvancedSettings } from './appearance-settings'
 import { SETTING_IDS, settingElementId } from './settings-manifest'
 
-const STORAGE_KEY = 'hermes.desktop.chat-text-scale.v1'
+const STORAGE_KEY = 'blackex.desktop.chat-text-scale.v1'
 const initialScale = $chatTextScale.get()
 const initialChoice = $shellChoice.get()
 const initialEdgeHoverReveal = $edgeHoverReveal.get()
@@ -75,7 +75,7 @@ describe('Appearance overview edge-hover reveal', () => {
 
     expect($edgeHoverReveal.get()).toBe(false)
     expect(toggle.getAttribute('aria-checked')).toBe('false')
-    expect(localStorage.getItem('hermes.desktop.edgeHoverReveal.v1')).toBe('false')
+    expect(localStorage.getItem('blackex.desktop.edgeHoverReveal.v1')).toBe('false')
   })
 })
 
@@ -92,12 +92,12 @@ describe('Appearance overview composer autopredict', () => {
 
     expect($composerAutopredict.get()).toBe(false)
     expect(toggle.getAttribute('aria-checked')).toBe('false')
-    expect(localStorage.getItem('hermes.desktop.composerAutopredict.v1')).toBe('false')
+    expect(localStorage.getItem('blackex.desktop.composerAutopredict.v1')).toBe('false')
 
     fireEvent.click(toggle)
 
     expect($composerAutopredict.get()).toBe(true)
-    expect(localStorage.getItem('hermes.desktop.composerAutopredict.v1')).toBe('true')
+    expect(localStorage.getItem('blackex.desktop.composerAutopredict.v1')).toBe('true')
   })
 })
 

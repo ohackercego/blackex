@@ -1,20 +1,20 @@
 """Fleet-wide config migration (#91277 Phase 2 — #20438/#54926/#79048 class).
 
-`hermes update` migrated only the active profile's config.yaml; sibling
+`blackex update` migrated only the active profile's config.yaml; sibling
 profiles silently drifted config versions until their gateway hit a config
 the new code couldn't read. `_migrate_sibling_profile_configs()` runs the
 same non-interactive safe migration for every sibling home, scoped via the
-context-local HERMES_HOME override.
+context-local BLACKEX_HOME override.
 
 These tests use REAL config files on disk and the REAL migration pipeline —
 only the profile-root location is pointed at tmp_path.
 """
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from pathlib import Path
 
-from hermes_cli import update_cmd
-from hermes_cli import update_cmd_config
+from blackex_cli import update_cmd
+from blackex_cli import update_cmd_config
 
 
 def _write_profile(root: Path, name: str, version: int) -> Path:
@@ -28,27 +28,27 @@ def _write_profile(root: Path, name: str, version: int) -> Path:
 
 
 def _latest_version() -> int:
-    from hermes_cli.config import DEFAULT_CONFIG
+    from blackex_cli.config import DEFAULT_CONFIG
 
     return int(DEFAULT_CONFIG["_config_version"])
 
 
 def _setup(monkeypatch, tmp_path, active_home: Path, *, default_home: Path | None = None):
-    import hermes_cli.profiles as profiles_mod
+    import blackex_cli.profiles as profiles_mod
 
     monkeypatch.setattr(profiles_mod, "_get_profiles_root", lambda: tmp_path / "profiles")
     # Default lives at the install root, not under profiles/; absent unless a test passes it,
-    # so no test can reach the real ~/.hermes.
+    # so no test can reach the real ~/.blackex.
     missing = tmp_path / "no-such-default-home"
     monkeypatch.setattr(
         profiles_mod,
-        "_get_default_hermes_home",
+        "_get_default_blackex_home",
         lambda: default_home if default_home is not None else missing,
     )
-    import hermes_constants
+    import blackex_constants
 
     monkeypatch.setattr(
-        hermes_constants, "get_process_hermes_home", lambda: active_home
+        blackex_constants, "get_process_blackex_home", lambda: active_home
     )
 
 
@@ -119,15 +119,15 @@ def test_one_broken_profile_does_not_block_others(monkeypatch, tmp_path):
 
 def test_override_is_reset_after_run(monkeypatch, tmp_path):
     """The ContextVar override must not leak past the sweep."""
-    from hermes_constants import get_hermes_home_override
+    from blackex_constants import get_blackex_home_override
 
     active = _write_profile(tmp_path / "profiles", "active", _latest_version())
     _write_profile(tmp_path / "profiles", "research", 12)
     _setup(monkeypatch, tmp_path, active)
 
-    before = get_hermes_home_override()
+    before = get_blackex_home_override()
     update_cmd._migrate_sibling_profile_configs()
-    assert get_hermes_home_override() == before
+    assert get_blackex_home_override() == before
 
 
 def test_named_active_migrates_default_outside_profiles(monkeypatch, tmp_path):
@@ -176,10 +176,10 @@ def test_sibling_step_notices_reach_the_update_output(monkeypatch, tmp_path, cap
     work.mkdir(parents=True)
     (work / "config.yaml").write_text("_config_version: 51\nbrowser:\n  backend: off\n", encoding="utf-8")
     _setup(monkeypatch, tmp_path, active)
-    monkeypatch.setenv("HERMES_HOME", str(active))
+    monkeypatch.setenv("BLACKEX_HOME", str(active))
     monkeypatch.setattr(update_cmd_config, "_restore_snapshot_safety_nets", lambda _sid: None)
-    monkeypatch.setattr("hermes_cli.config.get_missing_env_vars", lambda **_: [])
-    monkeypatch.setattr("hermes_cli.config.get_missing_config_fields", lambda: [{"key": "display.new_option"}])
+    monkeypatch.setattr("blackex_cli.config.get_missing_env_vars", lambda **_: [])
+    monkeypatch.setattr("blackex_cli.config.get_missing_config_fields", lambda: [{"key": "display.new_option"}])
 
     update_cmd_config._check_and_apply_config_migration()
 
@@ -187,6 +187,6 @@ def test_sibling_step_notices_reach_the_update_output(monkeypatch, tmp_path, cap
     profile_line = out.index("Profile 'work': config format updated (v51")
     notice = out.index("removed browser.backend: off")
     assert profile_line < notice
-    assert "`browser` toolset in `hermes tools`" in out[notice:]
+    assert "`browser` toolset in `blackex tools`" in out[notice:]
     assert "display.new_option" not in out[profile_line:]
     assert "backend" not in (yaml.safe_load((work / "config.yaml").read_text()).get("browser") or {})

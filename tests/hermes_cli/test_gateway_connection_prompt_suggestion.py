@@ -2,9 +2,9 @@
 in wire order, and still queues every frame for the turn pump or idle tick that consumes it."""
 import pytest
 
-from hermes_cli.gateway_connection import GatewayConnection, SessionState
-from hermes_cli.prompt_suggestion import offered_prompt_suggestion
-from tests.hermes_cli.test_gateway_connection_reconnect import Gateway
+from blackex_cli.gateway_connection import GatewayConnection, SessionState
+from blackex_cli.prompt_suggestion import offered_prompt_suggestion
+from tests.blackex_cli.test_gateway_connection_reconnect import Gateway
 from tests.waiting import wait_until
 
 

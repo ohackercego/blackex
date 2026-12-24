@@ -36,8 +36,8 @@ class Scripts(HTMLParser):
 
 @pytest.fixture
 def page(monkeypatch, tmp_path):
-    from hermes_cli import web_server as server
-    from hermes_cli.web_server_dashboard import mount_spa
+    from blackex_cli import web_server as server
+    from blackex_cli.web_server_dashboard import mount_spa
 
     (tmp_path / "index.html").write_text(
         '<html><head><script>window.booted = "<&>";</script>'
@@ -50,7 +50,7 @@ def page(monkeypatch, tmp_path):
     app.state.auth_required = False
     app.state.web_dist = tmp_path
     monkeypatch.setattr(server, "app", app)
-    monkeypatch.delenv("HERMES_SERVE_HEADLESS", raising=False)
+    monkeypatch.delenv("BLACKEX_SERVE_HEADLESS", raising=False)
     mount_spa(app)
     return app
 
@@ -59,7 +59,7 @@ def page(monkeypatch, tmp_path):
 @pytest.mark.parametrize("path", ["/", "/index.html", "/chat/session"])
 def test_page_allows_its_scripts_and_chunks_but_locks_privileged_execution(page, origin, path):
     client = TestClient(page, base_url=origin)
-    response = client.get(path, headers={"X-Forwarded-Prefix": "/hermes"})
+    response = client.get(path, headers={"X-Forwarded-Prefix": "/blackex"})
     assert response.status_code == 200
     policy = dict(part.strip().split(" ", 1) for part in response.headers["content-security-policy"].split(";"))
     assert policy["object-src"] == policy["base-uri"] == policy["frame-ancestors"] == "'none'"
@@ -69,8 +69,8 @@ def test_page_allows_its_scripts_and_chunks_but_locks_privileged_execution(page,
     assert "blob:" in scripts  # runtime-loader's local plugin modules (#145072)
     assert not {"'unsafe-inline'", "'unsafe-eval'", "https:", "http:", "*"}.intersection(scripts)
     parsed = Scripts(response.text)
-    assert parsed.external == ["/hermes/assets/app.js"]
-    assert any("__HERMES_BASE_PATH__" in script for script in parsed.inline)
+    assert parsed.external == ["/blackex/assets/app.js"]
+    assert any("__BLACKEX_BASE_PATH__" in script for script in parsed.inline)
     for script in parsed.inline:
         digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
         assert f"'sha256-{digest}'" in scripts
@@ -98,15 +98,15 @@ def test_every_spelling_of_the_entry_document_gets_the_policy(page, tmp_path, pa
     response = TestClient(page).get(path)
     assert response.status_code == 200
     assert "'sha256-" in response.headers["content-security-policy"]
-    assert "__HERMES_BASE_PATH__" in response.text
+    assert "__BLACKEX_BASE_PATH__" in response.text
 
 
 @pytest.mark.parametrize("surface,path,prefix,base", [
     ("webapp", "/webapp/?shell=classic", "", ""),
-    ("webapp", "/webapp/", "/hermes", "/hermes"),
-    ("webapp", "/webapp/chat/session", "/hermes", "/hermes"),
-    ("webapp", "/", "/hermes", "."),
-    ("dashboard", "/webapp/", "/hermes", "."),
+    ("webapp", "/webapp/", "/blackex", "/blackex"),
+    ("webapp", "/webapp/chat/session", "/blackex", "/blackex"),
+    ("webapp", "/", "/blackex", "."),
+    ("dashboard", "/webapp/", "/blackex", "."),
 ])
 def test_nested_webapp_entry_loads_the_bundle_from_the_listener_mount(page, tmp_path, surface, path, prefix, base):
     page.state.ui_surface = surface
@@ -118,7 +118,7 @@ def test_nested_webapp_entry_loads_the_bundle_from_the_listener_mount(page, tmp_
     response = client.get(path, headers={"X-Forwarded-Prefix": prefix})
     assert Scripts(response.text).external == [f"{base}/assets/app.js"]
     assert f'href="{base}/assets/lazy.js"' in response.text
-    assert f'window.__HERMES_BASE_PATH__="{prefix}"' in response.text
+    assert f'window.__BLACKEX_BASE_PATH__="{prefix}"' in response.text
 
 
 def test_dashboard_keeps_its_existing_document_headers(page):

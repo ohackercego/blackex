@@ -27,7 +27,7 @@ def _empty() -> Mapping[str, object]:
 
 @dataclass(frozen=True, slots=True)
 class HomeChat:
-    """The chat where Hermes sends proactive messages for a platform."""
+    """The chat where Blackex sends proactive messages for a platform."""
 
     chat_id: str
     name: str = "Home"
@@ -38,7 +38,7 @@ class HomeChat:
 class PlatformSettings:
     """One platform's own `platforms.<name>` section with its environment values applied. Read-only.
 
-    `extra` holds every key Hermes does not name itself, with lists as tuples. The printed form
+    `extra` holds every key Blackex does not name itself, with lists as tuples. The printed form
     leaves out the credentials and `extra`.
     """
 
@@ -97,7 +97,7 @@ class Inbound:
     allow_gateway_control: bool | None = None
     """`False` keeps the text conversational: it never runs a command or answers a prompt."""
     reply_expected: bool | None = None
-    """`False` when the message was meant for someone else, so Hermes may stay silent."""
+    """`False` when the message was meant for someone else, so Blackex may stay silent."""
     channel_prompt: str | None = None
     """Instructions for this chat. Sent with the turn, never stored in the transcript."""
     reply_to_text: str | None = None
@@ -166,16 +166,16 @@ class Outbound:
 class Receipt:
     """Success means the entire message was delivered, including attachments or buttons.
 
-    Hermes retries a failed send, or repeats it as plain text. It does neither when the receipt says
+    Blackex retries a failed send, or repeats it as plain text. It does neither when the receipt says
     that part of the message is or may be visible (`delivered_ids`, `uncertain`). Delivery recovery
     can still repeat a lost reply later, marked as a possible duplicate.
 
     A failed send or edit that put only the start of the text on screen should name that part in
-    `delivered_text`. A streamed reply then continues right after it. Without `delivered_text`, Hermes
+    `delivered_text`. A streamed reply then continues right after it. Without `delivered_text`, Blackex
     cannot tell where to continue: it treats a new message as shown in full and leaves the rest to
     delivery recovery, and after an edit it sends everything the last successful update did not show.
 
-    A `ResumeTransport` can name a `resume_token` with such a partial failure. Hermes then asks it to
+    A `ResumeTransport` can name a `resume_token` with such a partial failure. Blackex then asks it to
     send the rest instead of giving up on the message.
     """
 
@@ -186,7 +186,7 @@ class Receipt:
     delivered_ids: tuple[str, ...] = ()
     """Every message the platform accepted, in order, when one send became several."""
     final: bool = True
-    """`False` when the transport took over the message and finishes it itself. Hermes counts it as sent."""
+    """`False` when the transport took over the message and finishes it itself. Blackex counts it as sent."""
     uncertain: bool = False
     """Whether the platform may have accepted the message without confirming it."""
     never_sent: bool = False
@@ -194,9 +194,9 @@ class Receipt:
     link_fallback: bool = False
     """Whether a file went out as a link instead of an upload."""
     delivered_text: str | None = None
-    """The start of the text that is certainly visible after a failure, exactly as Hermes passed it."""
+    """The start of the text that is certainly visible after a failure, exactly as Blackex passed it."""
     permanent: bool = False
-    """Whether the platform refused for good, for example a blocked chat. Hermes then neither retries the
+    """Whether the platform refused for good, for example a blocked chat. Blackex then neither retries the
     send, now or later, nor repeats it as plain text. After a refused preview or edit of a streamed reply it
     still sends the whole reply once."""
     resume_token: str | None = None
@@ -224,7 +224,7 @@ class ReportFailure(Protocol):
 
 
 class ReportStatus(Protocol):
-    """Shows the connection's state in `hermes gateway status` without ending the connection."""
+    """Shows the connection's state in `blackex gateway status` without ending the connection."""
 
     async def __call__(self, status: Literal["connected", "retrying"], reason: str | None = None) -> None:
         """Report `retrying` while the transport reconnects by itself, then `connected`."""
@@ -235,7 +235,7 @@ class Authorized(Protocol):
     """Asks whether the gateway's allowlists and pairings admit a sender of this platform."""
 
     async def __call__(self, user_id: str, chat_type: str = "dm", chat_id: str | None = None) -> bool:
-        """`False` also when Hermes cannot tell or the connection has closed."""
+        """`False` also when Blackex cannot tell or the connection has closed."""
         ...
 
 
@@ -257,7 +257,7 @@ class PlatformAdapter(Protocol):
     """The transport a messaging platform plugin implements.
 
     `connect` can also declare the keyword arguments `report_status` (`ReportStatus`), `authorized`
-    (`Authorized`) and `intake_allowed` (`IntakeAllowed`). Hermes passes each one only to a transport
+    (`Authorized`) and `intake_allowed` (`IntakeAllowed`). Blackex passes each one only to a transport
     that names it.
     """
 
@@ -282,8 +282,8 @@ class PlatformAdapter(Protocol):
 class VoiceTransport(PlatformAdapter, Protocol):
     """Plays a reply while it is generated. Chunks are signed 16-bit little-endian PCM.
 
-    `begin_voice` returns a stream id, or None to let Hermes send a whole audio file instead.
-    Hermes calls `end_voice` once per stream and never writes to a stream after that.
+    `begin_voice` returns a stream id, or None to let Blackex send a whole audio file instead.
+    Blackex calls `end_voice` once per stream and never writes to a stream after that.
     """
 
     async def begin_voice(self, chat_id: str, sample_rate: int, channels: int) -> str | None:
@@ -301,7 +301,7 @@ class VoiceTransport(PlatformAdapter, Protocol):
 
 @runtime_checkable
 class EditTransport(PlatformAdapter, Protocol):
-    """Changes messages it sent. Hermes finds this method on the transport."""
+    """Changes messages it sent. Blackex finds this method on the transport."""
 
     async def edit(self, chat_id: str, message_id: str, text: str, *, final: bool) -> Receipt:
         """Replace a message's text. `final` marks the last edit of a streamed reply."""
@@ -310,7 +310,7 @@ class EditTransport(PlatformAdapter, Protocol):
 
 @runtime_checkable
 class DeleteTransport(PlatformAdapter, Protocol):
-    """Removes messages it sent, with or without `EditTransport`. Hermes finds this method on the transport."""
+    """Removes messages it sent, with or without `EditTransport`. Blackex finds this method on the transport."""
 
     async def delete(self, chat_id: str, message_id: str) -> bool:
         """Remove a message. Return whether it is gone."""
@@ -319,30 +319,30 @@ class DeleteTransport(PlatformAdapter, Protocol):
 
 @runtime_checkable
 class ResumeTransport(PlatformAdapter, Protocol):
-    """Finishes a message that was only partly sent. Hermes finds this method on the transport."""
+    """Finishes a message that was only partly sent. Blackex finds this method on the transport."""
 
     async def resume(self, chat_id: str, token: str, *, reply_to: str | None) -> Receipt | None:
         """Send what the failed `Receipt` with this `resume_token` left out.
 
-        The receipt covers only this attempt: Hermes adds its IDs and `delivered_text` to the earlier
+        The receipt covers only this attempt: Blackex adds its IDs and `delivered_text` to the earlier
         ones. To be asked again, fail with a `resume_token`. Return `None` when the rest cannot be sent
-        safely; Hermes then keeps the partial failure, as it does when this raises.
+        safely; Blackex then keeps the partial failure, as it does when this raises.
         """
         ...
 
 
 @runtime_checkable
 class TypingTransport(PlatformAdapter, Protocol):
-    """Shows that Hermes is working. Hermes finds this method on the transport."""
+    """Shows that Blackex is working. Blackex finds this method on the transport."""
 
     async def typing(self, chat_id: str, active: bool, *, thread_id: str | None) -> None:
-        """Show or clear the indicator. Hermes repeats `active=True` every few seconds."""
+        """Show or clear the indicator. Blackex repeats `active=True` every few seconds."""
         ...
 
 
 @runtime_checkable
 class ProcessingTransport(PlatformAdapter, Protocol):
-    """Marks the message Hermes is working on, for example with a reaction."""
+    """Marks the message Blackex is working on, for example with a reaction."""
 
     async def processing_started(self, chat_id: str, message_id: str | None) -> None:
         """A turn began for this message."""

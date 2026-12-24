@@ -53,7 +53,7 @@ import { activateConnectionSkins } from '@/themes/backend-sync'
 
 import { launchTargetUnreachable, servedProfileSet, startupProfileForConnection } from './startup-profile-restore'
 
-const LAST_PROFILE_STORAGE_KEY = 'hermes.desktop.lastProfileByConnection'
+const LAST_PROFILE_STORAGE_KEY = 'blackex.desktop.lastProfileByConnection'
 
 // Every await of a gateway pick is bounded. A wedged spawn, ticket mint,
 // handshake or IPC (the #93454 class) must surface as a failed click — not a
@@ -106,7 +106,7 @@ $lastProfileByConnection.subscribe(value => persistStringRecord(LAST_PROFILE_STO
 $lastProfileByConnection.listen((value, previous) => {
   for (const [connectionId, profile] of Object.entries(value)) {
     if (previous[connectionId] !== profile) {
-      void window.hermesDesktop?.profile?.rememberConnection?.(connectionId, profile)?.catch(() => undefined)
+      void window.blackexDesktop?.profile?.rememberConnection?.(connectionId, profile)?.catch(() => undefined)
     }
   }
 })
@@ -289,7 +289,7 @@ export function setConnectionsRegistry(registry: DesktopConnectionsRegistry): vo
 
 /** Refresh the renderer cache from Electron's local registry. No backend is contacted. */
 export async function refreshConnectionsRegistry(): Promise<DesktopConnectionsRegistry | null> {
-  const bridge = window.hermesDesktop?.connections
+  const bridge = window.blackexDesktop?.connections
 
   if (!bridge) {
     return null
@@ -307,7 +307,7 @@ export async function refreshConnectionsRegistry(): Promise<DesktopConnectionsRe
 }
 
 async function rememberConnection(connectionId: string): Promise<void> {
-  const setLastUsed = window.hermesDesktop?.connections?.setLastUsed
+  const setLastUsed = window.blackexDesktop?.connections?.setLastUsed
 
   if (!setLastUsed) {
     return
@@ -527,7 +527,7 @@ export async function initializeConnectionsRegistry(): Promise<DesktopConnection
   // started before boot reaches the registry.
   const freshSessionRequest = launchFreshSessionRequest
   const userOpenSince = LAUNCH_USER_SESSION_OPEN
-  void window.hermesDesktop?.profile?.importConnections?.($lastProfileByConnection.get())?.catch(() => undefined)
+  void window.blackexDesktop?.profile?.importConnections?.($lastProfileByConnection.get())?.catch(() => undefined)
 
   const [registry, defaultLoaded] = await Promise.all([
     refreshConnectionsRegistry(),
@@ -736,7 +736,7 @@ export async function selectConnection(connectionId: string, options: SelectConn
 
   const targetKey = `${connectionId}::${targetProfile}`
 
-  // The primary local descriptor (startHermes) historically publishes without
+  // The primary local descriptor (startBlackex) historically publishes without
   // a profile of its own; a profile-less descriptor on the source we are
   // landing must not strand the switch — the activation already published the
   // route we asked for, so trust it for the same source instead of comparing

@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from acp_adapter.gateway_server import GatewayACPAgent
-from hermes_cli.gateway_client import GatewayClientError
+from blackex_cli.gateway_client import GatewayClientError
 
 
 def _make_gateway_agent() -> tuple[GatewayACPAgent, list[tuple[str, dict]]]:

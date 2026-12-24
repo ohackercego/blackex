@@ -22,7 +22,7 @@ def _make_bot_profile(root, name, *, managed=True, soul=None):
             textwrap.dedent(
                 """\
                 ui_meta:
-                  hermes-bots:
+                  blackex-bots:
                     shape: cloud
                     color: '#8b5cf6'
                 """
@@ -37,9 +37,9 @@ def _make_bot_profile(root, name, *, managed=True, soul=None):
 def test_roster_excludes_infra_dirs_and_tombstones(tmp_path):
     """The teammate roster applies the same identity predicate as ``profile list``: bare
     infrastructure dirs (``@sessions``, ``@logs``) and deleted profiles are not teammates (#99392)."""
-    from hermes_constants import mark_named_profile_deleted
+    from blackex_constants import mark_named_profile_deleted
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
     for stray in ("sessions", "logs"):
@@ -57,7 +57,7 @@ def test_roster_excludes_dirs_failing_the_profile_id_regex(tmp_path):
     """#116905: a directory carrying an identity marker but named like anything other than a
     profile id (a parked backup, a dotfile staging dir) is not a teammate. ``profile list``
     hides such dirs via ``_PROFILE_ID_RE``; the roster must agree with that predicate."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
     for stray in ("_backup_removed_20260920", ".staging-area"):
@@ -72,48 +72,48 @@ def test_roster_excludes_dirs_failing_the_profile_id_regex(tmp_path):
 
 
 def test_silent_when_no_profile_is_bot_managed(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=False)
     assert bot_mode_probe.get_bot_mode_protocol_section(home) == ""
 
 
 def test_emits_for_default_when_any_profile_is_managed(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
 
     section = bot_mode_probe.get_bot_mode_protocol_section(home)
     assert section.startswith("## Messaging other agents")
-    # default's callable alias is @hermes, never @default
-    assert "@hermes" in section
+    # default's callable alias is @blackex, never @default
+    assert "@blackex" in section
     assert "@default" not in section
     assert "@researcher" in section
     assert "message_agent" in section
 
 
 def test_emits_for_named_profile_with_own_handle(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     profile_dir = _make_bot_profile(home, "coder", managed=True)
 
     section = bot_mode_probe.get_bot_mode_protocol_section(profile_dir)
     assert "@coder" in section
-    # teammate roster excludes self, includes default (as @hermes)
+    # teammate roster excludes self, includes default (as @blackex)
     roster_block = section.split("Your teammates")[1]
-    assert "`@hermes`" in roster_block
+    assert "`@blackex`" in roster_block
     assert "`@coder`" not in roster_block
 
 
 def test_chat_name_follows_own_profile_without_changing_dm_handle(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     bot = _make_bot_profile(home, "helper")
     (home / "profile.yaml").write_text(
-        "display_name: Old\nui_meta: {hermes-bots: {title: Kevin}}\n", encoding="utf-8"
+        "display_name: Old\nui_meta: {blackex-bots: {title: Kevin}}\n", encoding="utf-8"
     )
     (bot / "profile.yaml").write_text('display_name: \'Jo "JJ"\'\n', encoding="utf-8")
 
-    for path, handle, label in [(home, "hermes", '"Kevin"'), (bot, "helper", r'"Jo \"JJ\""')]:
+    for path, handle, label in [(home, "blackex", '"Kevin"'), (bot, "helper", r'"Jo \"JJ\""')]:
         section = bot_mode_probe.get_bot_mode_protocol_section(path)
         identity, roster = section.split("Your teammates", 1)
         assert label in identity and f"`@{handle}`" in identity
@@ -148,7 +148,7 @@ def test_roster_lines_carry_roles(tmp_path):
     """Bots must know WHO to message: the roster carries title/description."""
     import textwrap as _tw
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     d = home / "profiles" / "researcher"
     d.mkdir(parents=True)
@@ -157,7 +157,7 @@ def test_roster_lines_carry_roles(tmp_path):
             """\
             description: Deep research and literature review
             ui_meta:
-              hermes-bots:
+              blackex-bots:
                 title: Research Buddy
             """
         ),
@@ -172,7 +172,7 @@ def test_roster_lines_carry_roles(tmp_path):
 
 def test_soul_legacy_protocol_no_longer_suppresses_live_section(tmp_path):
     """Plugin-era SOUL append is stripped at load time; the live roster is the only copy."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "coder", managed=True)
     (home / "SOUL.md").write_text(
@@ -183,7 +183,7 @@ def test_soul_legacy_protocol_no_longer_suppresses_live_section(tmp_path):
 
 
 def test_deterministic_across_calls(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
     first = bot_mode_probe.get_bot_mode_protocol_section(home)
@@ -195,7 +195,7 @@ def test_deterministic_across_calls(tmp_path):
 
 
 def test_never_raises_on_garbage(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     profiles = home / "profiles" / "bad"
     profiles.mkdir(parents=True)
@@ -211,7 +211,7 @@ def test_never_raises_on_garbage(tmp_path, monkeypatch):
 
 
 def test_fingerprint_changes_when_protocol_version_changes(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
     before = bot_mode_probe.capability_fingerprint(home)
@@ -226,7 +226,7 @@ def test_fingerprint_changes_when_protocol_version_changes(tmp_path, monkeypatch
 
 
 def test_fingerprint_changes_on_each_capability_axis(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
     base = bot_mode_probe.capability_fingerprint(home)
@@ -238,16 +238,16 @@ def test_fingerprint_changes_on_each_capability_axis(tmp_path):
     after_skill = bot_mode_probe.capability_fingerprint(home)
     assert after_skill != base
 
-    # toolset pin changed (the key `hermes tools enable/disable` writes, #124211)
+    # toolset pin changed (the key `blackex tools enable/disable` writes, #124211)
     (home / "config.yaml").write_text(
-        "platform_toolsets:\n  desktop: [hermes-desktop, computer_use]\n", encoding="utf-8"
+        "platform_toolsets:\n  desktop: [blackex-desktop, computer_use]\n", encoding="utf-8"
     )
     after_tools = bot_mode_probe.capability_fingerprint(home)
     assert after_tools != after_skill
 
     # global suppression changed
     (home / "config.yaml").write_text(
-        "platform_toolsets:\n  desktop: [hermes-desktop, computer_use]\n"
+        "platform_toolsets:\n  desktop: [blackex-desktop, computer_use]\n"
         "agent:\n  disabled_toolsets: [computer_use]\n",
         encoding="utf-8",
     )
@@ -256,7 +256,7 @@ def test_fingerprint_changes_on_each_capability_axis(tmp_path):
 
     # MCP server added
     (home / "config.yaml").write_text(
-        "platform_toolsets:\n  desktop: [hermes-desktop, computer_use]\n"
+        "platform_toolsets:\n  desktop: [blackex-desktop, computer_use]\n"
         "agent:\n  disabled_toolsets: [computer_use]\n"
         "mcp_servers:\n  github:\n    preset: github\n",
         encoding="utf-8",
@@ -276,7 +276,7 @@ def test_fingerprint_changes_on_each_capability_axis(tmp_path):
 
 def test_fingerprint_changes_when_model_vision_override_flips(tmp_path):
     """A Bot Chat prompt must rebuild when model.supports_vision flips."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
     config = home / "config.yaml"
@@ -300,7 +300,7 @@ def test_fingerprint_changes_when_model_vision_override_flips(tmp_path):
 
 def test_vision_override_spellings_share_one_fingerprint(tmp_path):
     """YAML boolean tokens that image routing treats as the same override share an epoch."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
     config = home / "config.yaml"
@@ -315,7 +315,7 @@ def test_vision_override_spellings_share_one_fingerprint(tmp_path):
 
 def test_fingerprint_changes_when_model_context_length_override_changes(tmp_path):
     """context_length truncates context files in the rebuilt prompt, so it is part of the epoch."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
     config = home / "config.yaml"
@@ -329,7 +329,7 @@ def test_fingerprint_changes_when_model_context_length_override_changes(tmp_path
 
 
 def test_stored_prompt_staleness(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
 
@@ -351,7 +351,7 @@ def test_stored_prompt_staleness(tmp_path):
 
 
 def test_legacy_bot_chat_upgrade(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
 
@@ -370,7 +370,7 @@ def test_legacy_bot_chat_upgrade(tmp_path):
 
     # unmanaged install → probe silent → never upgrades
     bot_mode_probe._reset_cache_for_tests()
-    home2 = tmp_path / ".hermes2"
+    home2 = tmp_path / ".blackex2"
     home2.mkdir()
     assert not bot_mode_probe.stored_bot_chat_prompt_needs_upgrade(legacy, home2)
 
@@ -379,7 +379,7 @@ def test_legacy_bot_chat_upgrade(tmp_path):
 
 
 def test_peer_paragraph_lists_registered_peers(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
     (home / "config.yaml").write_text(
@@ -400,7 +400,7 @@ def test_peer_paragraph_lists_registered_peers(tmp_path):
 
 
 def test_fingerprint_changes_when_a_peer_is_registered(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
 
@@ -414,7 +414,7 @@ def test_fingerprint_changes_when_a_peer_is_registered(tmp_path):
 
 
 def test_roster_resolves_default_to_root_home_over_stray_directory(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _make_bot_profile(home, "researcher", managed=True)
     # A stray profiles/default/ directory must not shadow the reserved root home.

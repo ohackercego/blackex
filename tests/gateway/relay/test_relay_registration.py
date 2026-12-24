@@ -50,9 +50,9 @@ class TestConfigRegistrationAgreementUnderMultiplexScope:
         from agent import secret_scope as ss
         from gateway.config import Platform, load_gateway_config
 
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        (hermes_home / "config.yaml").write_text(
+        blackex_home = tmp_path / ".blackex"
+        blackex_home.mkdir()
+        (blackex_home / "config.yaml").write_text(
             "gateway:\n"
             "  platforms:\n"
             "    telegram:\n"
@@ -60,7 +60,7 @@ class TestConfigRegistrationAgreementUnderMultiplexScope:
             "      bot_token: '123:abc'\n",
             encoding="utf-8",
         )
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
         monkeypatch.setenv("GATEWAY_RELAY_URL", "wss://deploy.example/relay")
 
         profile_dir = tmp_path / "profile-a"
@@ -97,9 +97,9 @@ class TestConfigRegistrationAgreementUnderMultiplexScope:
         from agent import secret_scope as ss
         from gateway.config import Platform, load_gateway_config
 
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        (hermes_home / "config.yaml").write_text(
+        blackex_home = tmp_path / ".blackex"
+        blackex_home.mkdir()
+        (blackex_home / "config.yaml").write_text(
             "gateway:\n"
             "  platforms:\n"
             "    telegram:\n"
@@ -107,7 +107,7 @@ class TestConfigRegistrationAgreementUnderMultiplexScope:
             "      bot_token: '123:abc'\n",
             encoding="utf-8",
         )
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
         profile_dir = tmp_path / "profile-a"
         profile_dir.mkdir()

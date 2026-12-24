@@ -17,24 +17,24 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.left_core_migration as lcm
-from hermes_cli.left_core_migration import homes as lcm_homes
-from hermes_cli.left_core_migration import locks as lcm_locks
-from hermes_cli.left_core_migration import migrate as lcm_migrate
-from hermes_cli.left_core_migration import rows as lcm_rows
+import blackex_cli.left_core_migration as lcm
+from blackex_cli.left_core_migration import homes as lcm_homes
+from blackex_cli.left_core_migration import locks as lcm_locks
+from blackex_cli.left_core_migration import migrate as lcm_migrate
+from blackex_cli.left_core_migration import rows as lcm_rows
 
 # A stand-in platform row and catalog, shared by the race processes and the in-process tests.
 _STANDIN = textwrap.dedent("""
     import json, os, sys
     from pathlib import Path
     from tests.waiting import wait_until
-    import hermes_cli.left_core_migration as lcm
-    from hermes_cli.left_core_migration import locks as lcm_locks, migrate as lcm_migrate, rows as lcm_rows
-    import hermes_cli.memory_provider_migration as mpm
-    import hermes_cli.plugin_catalog as catalog
-    from hermes_cli import plugins_cmd
+    import blackex_cli.left_core_migration as lcm
+    from blackex_cli.left_core_migration import locks as lcm_locks, migrate as lcm_migrate, rows as lcm_rows
+    import blackex_cli.memory_provider_migration as mpm
+    import blackex_cli.plugin_catalog as catalog
+    from blackex_cli import plugins_cmd
 
-    home, repo, signals = Path(os.environ["HERMES_HOME"]), sys.argv[2], Path(sys.argv[3])
+    home, repo, signals = Path(os.environ["BLACKEX_HOME"]), sys.argv[2], Path(sys.argv[3])
     catalog.fetch_live_catalog = lambda **kwargs: None
     plugins_cmd._scan_on_install_enabled = lambda: False
 
@@ -54,8 +54,8 @@ _STANDIN = textwrap.dedent("""
 """)
 
 _DEFAULT_PASS = _STANDIN + textwrap.dedent("""
-    from hermes_cli import default_plugins
-    from hermes_cli.plugin_catalog import entry_from_mapping
+    from blackex_cli import default_plugins
+    from blackex_cli.plugin_catalog import entry_from_mapping
     entry = entry_from_mapping({"name": "standin", "repo": "https://github.com/NousResearch/standin",
                                 "sha": "a" * 40, "tier": "official", "default": True, "category": "platform"}, "x")
     default_plugins.default_entries = lambda: [entry]
@@ -107,9 +107,9 @@ def test_a_gateway_start_beside_the_default_pass_installs_once_and_reports_no_fa
     signals.mkdir()
     (home / "config.yaml").write_text("_config_version: 1\n", encoding="utf-8")
     repo = _plugin_repo(tmp_path)
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("HERMES_", "PYTHONPATH"))}
-    env.update(HOME=str(tmp_path), HERMES_HOME=str(home), PYTHONPATH=str(Path(lcm.__file__).parents[2]),
-               HERMES_DISABLE_LAZY_INSTALLS="0")  # both passes install for real (from a local repo)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("BLACKEX_", "PYTHONPATH"))}
+    env.update(HOME=str(tmp_path), BLACKEX_HOME=str(home), PYTHONPATH=str(Path(lcm.__file__).parents[2]),
+               BLACKEX_DISABLE_LAZY_INSTALLS="0")  # both passes install for real (from a local repo)
     args = [str(repo), str(signals)]
     default_pass = subprocess.Popen([sys.executable, "-c", _DEFAULT_PASS, "a", *args], env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -130,12 +130,12 @@ def test_a_gateway_start_beside_the_default_pass_installs_once_and_reports_no_fa
 @pytest.fixture
 def standin(tmp_path, monkeypatch):
     """A stand-in platform row whose predicate is its credential in the home's .env; installs place the tree."""
-    import hermes_cli.memory_provider_migration as mpm
-    import hermes_cli.plugin_catalog as catalog
+    import blackex_cli.memory_provider_migration as mpm
+    import blackex_cli.plugin_catalog as catalog
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.delenv("STANDIN_TOKEN", raising=False)
     monkeypatch.setattr(lcm_migrate, "_attempted", set())
     monkeypatch.setattr(lcm_migrate, "_attempted_with", {}, raising=False)
@@ -213,9 +213,9 @@ def test_catalog_platform_credentials_install_a_default_entry_and_point_to_any_o
     """A catalog platform that never shipped in core, its credentials set: a default (official/verified)
     entry is installed at gateway start; a community one gets the command that installs it, never an
     unattended install."""
-    import hermes_cli.plugin_catalog as catalog
-    from hermes_cli import catalog_platforms, default_plugins
-    from hermes_cli.plugin_catalog import entry_from_mapping
+    import blackex_cli.plugin_catalog as catalog
+    from blackex_cli import catalog_platforms, default_plugins
+    from blackex_cli.plugin_catalog import entry_from_mapping
 
     def entry(name, tier, default):
         return entry_from_mapping({"name": name, "repo": "https://github.com/example/x", "sha": "a" * 40,
@@ -226,8 +226,8 @@ def test_catalog_platform_credentials_install_a_default_entry_and_point_to_any_o
     home = tmp_path / "home"
     home.mkdir()
     (home / ".env").write_text("CHATONE_TOKEN=a\nCHATTWO_TOKEN=b\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setattr(catalog, "load_catalog_live", lambda: entries)
     monkeypatch.setattr(default_plugins, "default_entries", lambda: [e for e in entries if e.default])
     monkeypatch.setattr(catalog_platforms, "_attempted", {})
@@ -245,30 +245,30 @@ def test_catalog_platform_credentials_install_a_default_entry_and_point_to_any_o
     assert catalog_platforms.recover_in(home, report=said.append) == ["chatone"]
     assert calls == ["chatone"]
     told = [line for line in said if "chattwo" in line]
-    assert len(told) == 1 and "`hermes plugins install chattwo`" in told[0] and "CHATTWO_TOKEN" in told[0]
+    assert len(told) == 1 and "`blackex plugins install chattwo`" in told[0] and "CHATTWO_TOKEN" in told[0]
     assert not any("chatthree" in line for line in said)
 
 
 def test_a_catalog_platform_whose_credentials_another_platform_serves_is_not_reported(tmp_path, monkeypatch):
-    """The real catalog's community ``hermes-tag`` requires ``FEISHU_APP_ID``/``FEISHU_APP_SECRET``, which the
+    """The real catalog's community ``blackex-tag`` requires ``FEISHU_APP_ID``/``FEISHU_APP_SECRET``, which the
     Feishu platform plugin this home has also requires: those credentials are served, so a working Feishu
-    user is not told on every start that 'hermes-tag' is missing. A platform nothing serves still is."""
-    import hermes_cli.plugin_catalog as catalog
-    from hermes_cli import catalog_platforms
+    user is not told on every start that 'blackex-tag' is missing. A platform nothing serves still is."""
+    import blackex_cli.plugin_catalog as catalog
+    from blackex_cli import catalog_platforms
 
     home = tmp_path / "home"
     home.mkdir()
     (home / ".env").write_text("FEISHU_APP_ID=a\nFEISHU_APP_SECRET=b\nFLUXER_BOT_TOKEN=c\n", encoding="utf-8")
     for name in ("FEISHU_APP_ID", "FEISHU_APP_SECRET", "FLUXER_BOT_TOKEN"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(catalog, "fetch_live_catalog", lambda **kwargs: None)
     names = {entry.name for entry in catalog.load_catalog()}
-    assert {"hermes-tag", "fluxer-platform"} <= names  # the real in-tree catalog file
+    assert {"blackex-tag", "fluxer-platform"} <= names  # the real in-tree catalog file
 
     pending = {entry.name for entry in catalog_platforms.pending_entries(home)}
 
-    assert "hermes-tag" not in pending
+    assert "blackex-tag" not in pending
     assert "fluxer-platform" in pending
 
 
@@ -297,7 +297,7 @@ def test_a_tree_a_refused_enable_left_is_owed_and_the_next_start_enables_it(stan
 _HOLDER = textwrap.dedent("""
     import sys, time
     from pathlib import Path
-    from hermes_cli import default_plugins
+    from blackex_cli import default_plugins
     with default_plugins.installer_lock(5):
         Path(sys.argv[1]).touch()
         time.sleep(120)
@@ -315,8 +315,8 @@ def test_a_gateway_start_waits_one_bounded_budget_for_another_installer(standin,
                                      in_use=lambda h, **_: True) for name in ("standin", "other"))
     monkeypatch.setattr(lcm_rows, "LEFT_CORE", rows)
     monkeypatch.setattr(lcm_locks, "_GATEWAY_START_LOCK_WAIT", 4.0, raising=False)
-    monkeypatch.setattr("hermes_constants.get_default_hermes_root", lambda *a, **k: home)
-    from hermes_cli import default_plugins
+    monkeypatch.setattr("blackex_constants.get_default_blackex_root", lambda *a, **k: home)
+    from blackex_cli import default_plugins
     waits, real_lock = [], default_plugins.installer_lock
 
     def counted_lock(wait):
@@ -324,8 +324,8 @@ def test_a_gateway_start_waits_one_bounded_budget_for_another_installer(standin,
         return real_lock(wait)
     monkeypatch.setattr(default_plugins, "installer_lock", counted_lock)
     held = tmp_path / "held"
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("HERMES_", "PYTHONPATH"))}
-    env.update(HERMES_HOME=str(home), PYTHONPATH=str(Path(lcm.__file__).parents[2]))
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("BLACKEX_", "PYTHONPATH"))}
+    env.update(BLACKEX_HOME=str(home), PYTHONPATH=str(Path(lcm.__file__).parents[2]))
     holder = subprocess.Popen([sys.executable, "-c", _HOLDER, str(held)], env=env)
     try:
         from tests.waiting import wait_until
@@ -343,26 +343,26 @@ def test_a_gateway_start_waits_one_bounded_budget_for_another_installer(standin,
     assert len(waits) == 2 and sum(waits) <= 4.0, f"each row waited its own budget: {waits}"
     assert result == [False] and calls == []
     notices = lcm.claim_kept_notices()
-    assert any("another Hermes process is still installing plugins" in n for n in notices), notices
+    assert any("another Blackex process is still installing plugins" in n for n in notices), notices
 
 
 @pytest.mark.parametrize("gate", ["env", "config"])
 def test_catalog_platforms_makes_no_network_fetch_when_lazy_installs_off(tmp_path, monkeypatch, gate):
     """Gateway start runs ``catalog_platforms.recover_in`` on every profile: when lazy installs are
-    disabled (``HERMES_DISABLE_LAZY_INSTALLS=1`` or ``security.allow_lazy_installs: false``), neither
+    disabled (``BLACKEX_DISABLE_LAZY_INSTALLS=1`` or ``security.allow_lazy_installs: false``), neither
     ``pending_entries`` nor ``recover_in`` may fetch the live catalog over the network."""
-    import hermes_cli.plugin_catalog as catalog
-    from hermes_cli import catalog_platforms
+    import blackex_cli.plugin_catalog as catalog
+    from blackex_cli import catalog_platforms
 
     home = tmp_path / "home"
     home.mkdir()
     (home / ".env").write_text("FLUXER_BOT_TOKEN=tok\n", encoding="utf-8")
     monkeypatch.delenv("FLUXER_BOT_TOKEN", raising=False)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     if gate == "env":
-        monkeypatch.setenv("HERMES_DISABLE_LAZY_INSTALLS", "1")
+        monkeypatch.setenv("BLACKEX_DISABLE_LAZY_INSTALLS", "1")
     else:
-        monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+        monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
         (home / "config.yaml").write_text("security:\n  allow_lazy_installs: false\n", encoding="utf-8")
     catalog_platforms._attempted.clear()
 
@@ -377,7 +377,7 @@ def test_catalog_platforms_makes_no_network_fetch_when_lazy_installs_off(tmp_pat
     notices: list[str] = []
     installed = catalog_platforms.recover_in(home, report=notices.append)
     assert installed == []
-    assert any("fluxer-platform" in msg and "hermes plugins install" in msg for msg in notices), notices
+    assert any("fluxer-platform" in msg and "blackex plugins install" in msg for msg in notices), notices
 
 
 # A real default-plugins pass over one platform default (argv: name, signals dir): its install holds until
@@ -386,10 +386,10 @@ _BACKGROUND_DEFAULT = textwrap.dedent("""
     import sys
     from pathlib import Path
     from tests.waiting import wait_until
-    import hermes_cli.plugin_catalog as catalog
-    from hermes_cli import default_plugins
-    from hermes_cli.left_core_migration import migrate as lcm_migrate
-    from hermes_cli.plugin_catalog import entry_from_mapping
+    import blackex_cli.plugin_catalog as catalog
+    from blackex_cli import default_plugins
+    from blackex_cli.left_core_migration import migrate as lcm_migrate
+    from blackex_cli.plugin_catalog import entry_from_mapping
 
     name, signals = sys.argv[1], Path(sys.argv[2])
     entry = entry_from_mapping({"name": name, "repo": "https://github.com/example/x", "sha": "a" * 40,
@@ -416,9 +416,9 @@ def _start_busy_installer(tmp_path, home, name, *, default_pass):
     from tests.waiting import wait_until
     signals = tmp_path / "signals"
     signals.mkdir()
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("HERMES_", "PYTHONPATH"))}
-    env.update(HOME=str(tmp_path), HERMES_HOME=str(home), PYTHONPATH=str(Path(lcm.__file__).parents[2]),
-               HERMES_DISABLE_LAZY_INSTALLS="0")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("BLACKEX_", "PYTHONPATH"))}
+    env.update(HOME=str(tmp_path), BLACKEX_HOME=str(home), PYTHONPATH=str(Path(lcm.__file__).parents[2]),
+               BLACKEX_DISABLE_LAZY_INSTALLS="0")
     argv = ([sys.executable, "-c", _BACKGROUND_DEFAULT, name, str(signals)] if default_pass
             else [sys.executable, "-c", _HOLDER, str(signals / "installing")])
     holder = subprocess.Popen(argv, env=env)
@@ -434,7 +434,7 @@ def _gateway_start_notices(path, home, monkeypatch) -> list[str]:
     if path == "left_core":
         assert lcm.recover_at_startup(gateway_start=True) == []
         return lcm.claim_kept_notices()
-    from hermes_cli import catalog_platforms
+    from blackex_cli import catalog_platforms
     said: list[str] = []
     assert catalog_platforms.recover_in(home, report=said.append) == []
     return said
@@ -448,9 +448,9 @@ def test_a_start_beside_the_background_default_install_says_it_connects_without_
     running gateway serves each one as it lands. A start whose profile already has that platform's credentials
     waited out the installer lock and then said the platform 'retries at the next gateway start': a restart
     the user did not need. Only an installer that is not installing it keeps that wording."""
-    import hermes_cli.plugin_catalog as catalog
-    from hermes_cli import catalog_platforms, default_plugins
-    from hermes_cli.plugin_catalog import entry_from_mapping
+    import blackex_cli.plugin_catalog as catalog
+    from blackex_cli import catalog_platforms, default_plugins
+    from blackex_cli.plugin_catalog import entry_from_mapping
     home, calls, _ = standin
     name = "standin" if path == "left_core" else "chatone"
     (home / ".env").write_text(f"{name.upper()}_TOKEN=t\n", encoding="utf-8")

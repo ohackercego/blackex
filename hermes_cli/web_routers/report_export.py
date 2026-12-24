@@ -28,10 +28,10 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 
-from hermes_cli._subprocess_compat import windows_hide_flags
-from hermes_cli.web_deps import late
-from hermes_cli.web_models import ReportExportBody
-from hermes_cli.web_routers.files import (
+from blackex_cli._subprocess_compat import windows_hide_flags
+from blackex_cli.web_deps import late
+from blackex_cli.web_models import ReportExportBody
+from blackex_cli.web_routers.files import (
     _FS_TEXT_WRITE_MAX_BYTES,
     _fs_download_path,
     _fs_owned_session,
@@ -45,7 +45,7 @@ from hermes_cli.web_routers.files import (
 
 router = APIRouter()
 
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
 
 FORMATS = ("md", "docx", "pdf")
 _HELPER = ("productivity", "microsoft-office", "scripts", "report_export.py")
@@ -56,8 +56,8 @@ _REMOTE_WORKSPACE = "remote_workspace"
 
 
 def _helper_script() -> Path:
-    from hermes_cli._startup_fast import project_root_str
-    from hermes_constants import get_bundled_skills_dir
+    from blackex_cli._startup_fast import project_root_str
+    from blackex_constants import get_bundled_skills_dir
 
     return get_bundled_skills_dir(Path(project_root_str()) / "skills").joinpath(*_HELPER)
 
@@ -152,7 +152,7 @@ async def export_report(payload: ReportExportBody, profile: Optional[str] = None
         python = documents or Path(sys.executable)
         # The report's directory is not a scratch space: only the final guarded
         # delivery belongs there. Planning reads no image bytes.
-        with tempfile.TemporaryDirectory(prefix=".hermes-export-") as staging:
+        with tempfile.TemporaryDirectory(prefix=".blackex-export-") as staging:
             snapshot = Path(staging) / f"{source.stem}.md"
             snapshot.write_bytes(payload.content.encode("utf-8"))
             args = [str(snapshot), "--base-dir", str(source.parent), "--formats", ",".join(formats), "--fresh"]

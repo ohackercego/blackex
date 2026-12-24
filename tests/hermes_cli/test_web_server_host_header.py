@@ -29,7 +29,7 @@ class TestHostHeaderValidator:
         """0.0.0.0 means operator explicitly opted into all-interfaces
         (requires --insecure). No Host-layer defence is possible — rely
         on operator network controls."""
-        from hermes_cli.web_server import _is_accepted_host
+        from blackex_cli.web_server import _is_accepted_host
 
         for host in ("10.0.0.5", "evil.example", "my-server.corp.net"):
             assert _is_accepted_host(host, "0.0.0.0")
@@ -38,7 +38,7 @@ class TestHostHeaderValidator:
     def test_explicit_non_loopback_bind_requires_exact_match(self):
         """If the operator bound to a specific non-loopback hostname,
         the Host header must match exactly."""
-        from hermes_cli.web_server import _is_accepted_host
+        from blackex_cli.web_server import _is_accepted_host
 
         assert _is_accepted_host("my-server.corp.net", "my-server.corp.net")
         assert _is_accepted_host("my-server.corp.net:9119", "my-server.corp.net")
@@ -50,7 +50,7 @@ class TestHostHeaderValidator:
 
     def test_trusted_public_host_is_exact_match_only(self):
         """A declared proxy host is accepted without weakening rebinding checks."""
-        from hermes_cli.web_server import _is_accepted_host
+        from blackex_cli.web_server import _is_accepted_host
 
         trusted = frozenset({"dashboard.example.test"})
         assert _is_accepted_host(
@@ -63,7 +63,7 @@ class TestHostHeaderValidator:
 
     def test_malformed_host_authorities_fail_closed(self):
         """Ports, IPv6 brackets, and authority syntax must be unambiguous."""
-        from hermes_cli.web_server import _is_accepted_host
+        from blackex_cli.web_server import _is_accepted_host
 
         trusted = frozenset({"dashboard.example.test"})
         for malformed in (
@@ -83,7 +83,7 @@ class TestHostHeaderMiddleware:
 
     def test_rebinding_request_rejected(self):
         from fastapi.testclient import TestClient
-        from hermes_cli.web_server import app
+        from blackex_cli.web_server import app
 
         # Simulate start_server having set the bound_host
         app.state.bound_host = "127.0.0.1"
@@ -105,7 +105,7 @@ class TestHostHeaderMiddleware:
     def test_trusted_public_host_request_accepted(self):
         """A loopback backend may accept its declared reverse-proxy host."""
         from fastapi.testclient import TestClient
-        from hermes_cli.web_server import app
+        from blackex_cli.web_server import app
 
         app.state.bound_host = "127.0.0.1"
         app.state.trusted_public_hosts = frozenset({"dashboard.example.test"})
@@ -127,7 +127,7 @@ class TestWebSocketHostOriginGuard:
         from fastapi.testclient import TestClient
         from starlette.websockets import WebSocketDisconnect
 
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         monkeypatch.setattr(ws.app.state, "bound_host", "127.0.0.1", raising=False)
         monkeypatch.setattr(ws.app.state, "auth_required", False, raising=False)
@@ -151,7 +151,7 @@ class TestWebSocketHostOriginGuard:
     def test_loopback_websocket_host_and_origin_are_accepted(self, monkeypatch):
         from fastapi.testclient import TestClient
 
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         monkeypatch.setattr(ws.app.state, "bound_host", "127.0.0.1", raising=False)
         monkeypatch.setattr(ws.app.state, "bound_port", 9119, raising=False)
@@ -172,7 +172,7 @@ class TestWebSocketHostOriginGuard:
     def test_trusted_public_websocket_host_and_origin_are_accepted(self, monkeypatch):
         from fastapi.testclient import TestClient
 
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         monkeypatch.setattr(ws.app.state, "bound_host", "127.0.0.1", raising=False)
         monkeypatch.setattr(
@@ -199,7 +199,7 @@ class TestWebSocketHostOriginGuard:
         from fastapi.testclient import TestClient
         from starlette.websockets import WebSocketDisconnect
 
-        import hermes_cli.web_server as ws
+        import blackex_cli.web_server as ws
 
         monkeypatch.setattr(ws.app.state, "bound_host", "127.0.0.1", raising=False)
         monkeypatch.setattr(
@@ -237,7 +237,7 @@ _DESKTOP_PORT = 52817  # an ephemeral port, as a packaged Desktop backend binds
     (None, _DESKTOP_PORT, "http://127.0.0.1:4174", False),   # the desktop renderer's preview port
     (None, _DESKTOP_PORT, "http://localhost:9119", False),   # the dashboard default, not bound here
     (None, _DESKTOP_PORT, "http://localhost:3000", False),   # the usual local web app port
-    # `hermes dashboard` on its default port.
+    # `blackex dashboard` on its default port.
     (None, 9119, "http://localhost:9119", True),
     (None, 9119, "http://127.0.0.1:5173", False),
     # Backend spawned by a desktop dev build (hgui slot 1): that renderer, and only that one.
@@ -249,17 +249,17 @@ def test_other_local_ports_can_neither_read_nor_open_a_socket(
     """A loopback page on another port is a different origin. It must get no CORS grant (else it
     reads index.html's session token) and no WebSocket upgrade (else it drives /api/pty with that
     token). Only the bound port and the desktop renderer this backend was spawned for (Electron
-    passes HERMES_DESKTOP_DEV_SERVER down; worktree-ui-dev.md runs slot N's Vite on 5174+N) are
+    passes BLACKEX_DESKTOP_DEV_SERVER down; worktree-ui-dev.md runs slot N's Vite on 5174+N) are
     trusted — no fixed dev port, so a Vite app on 5173/5174 cannot reach a packaged backend."""
     from fastapi.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
 
-    import hermes_cli.web_server as ws
+    import blackex_cli.web_server as ws
 
     if dev_server:
-        monkeypatch.setenv("HERMES_DESKTOP_DEV_SERVER", dev_server)
+        monkeypatch.setenv("BLACKEX_DESKTOP_DEV_SERVER", dev_server)
     else:
-        monkeypatch.delenv("HERMES_DESKTOP_DEV_SERVER", raising=False)
+        monkeypatch.delenv("BLACKEX_DESKTOP_DEV_SERVER", raising=False)
     monkeypatch.setattr(ws.app.state, "bound_host", "127.0.0.1", raising=False)
     monkeypatch.setattr(ws.app.state, "bound_port", bound_port, raising=False)
     monkeypatch.setattr(ws.app.state, "auth_required", False, raising=False)
@@ -286,10 +286,10 @@ def test_other_local_ports_can_neither_read_nor_open_a_socket(
 @pytest.mark.parametrize("origin, trusted", [
     # The dev page's own upgrade. web/vite.config.ts proxies /api (ws: true) with neither
     # changeOrigin nor an Origin rewrite, so this exact pair reaches the backend both when
-    # HERMES_DASHBOARD_URL is the backend (http://127.0.0.1:9119) and when it is a port forward to
+    # BLACKEX_DASHBOARD_URL is the backend (http://127.0.0.1:9119) and when it is a port forward to
     # it (http://127.0.0.1:8000 through ssh -L 8000:localhost:9119).
     ("http://localhost:5173", True),
-    # What an Origin rewrite to HERMES_DASHBOARD_URL produced: the forward's port is not the bound
+    # What an Origin rewrite to BLACKEX_DASHBOARD_URL produced: the forward's port is not the bound
     # one and no longer names the Host, so the dev page lost its sockets through a forward.
     ("http://127.0.0.1:8000", False),
     ("http://127.0.0.1:5173", False),   # same port, different host: not the page the proxy serves
@@ -302,9 +302,9 @@ def test_dashboard_vite_dev_proxy_needs_no_trusted_dev_port(monkeypatch, origin,
     from fastapi.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
 
-    import hermes_cli.web_server as ws
+    import blackex_cli.web_server as ws
 
-    monkeypatch.delenv("HERMES_DESKTOP_DEV_SERVER", raising=False)
+    monkeypatch.delenv("BLACKEX_DESKTOP_DEV_SERVER", raising=False)
     monkeypatch.setattr(ws.app.state, "bound_host", "127.0.0.1", raising=False)
     monkeypatch.setattr(ws.app.state, "bound_port", 9119, raising=False)
     monkeypatch.setattr(ws.app.state, "auth_required", False, raising=False)
@@ -338,9 +338,9 @@ def test_a_port_forwarded_dashboard_page_opens_its_own_sockets(monkeypatch, host
     from fastapi.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
 
-    import hermes_cli.web_server as ws
+    import blackex_cli.web_server as ws
 
-    monkeypatch.delenv("HERMES_DESKTOP_DEV_SERVER", raising=False)
+    monkeypatch.delenv("BLACKEX_DESKTOP_DEV_SERVER", raising=False)
     monkeypatch.setattr(ws.app.state, "bound_host", "127.0.0.1", raising=False)
     monkeypatch.setattr(ws.app.state, "bound_port", 9119, raising=False)
     monkeypatch.setattr(ws.app.state, "auth_required", False, raising=False)
@@ -375,7 +375,7 @@ def test_plugin_websockets_run_the_core_host_origin_gate(monkeypatch, host, orig
     from fastapi.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
 
-    import hermes_cli.web_server as ws
+    import blackex_cli.web_server as ws
 
     assert "/api/plugins/kanban/events" in {getattr(r, "path", "") for r in ws.app.routes}
     monkeypatch.setattr(ws.app.state, "bound_host", "127.0.0.1", raising=False)
@@ -404,8 +404,8 @@ def test_every_mounted_plugin_websocket_gets_the_gate(tmp_path, monkeypatch, pat
     from fastapi.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
 
-    import hermes_cli.web_server as ws
-    import hermes_cli.web_server_dashboard as dashboard
+    import blackex_cli.web_server as ws
+    import blackex_cli.web_server_dashboard as dashboard
 
     api_dir = tmp_path / "wsprobe" / "dashboard"
     api_dir.mkdir(parents=True)
@@ -430,7 +430,7 @@ def test_every_mounted_plugin_websocket_gets_the_gate(tmp_path, monkeypatch, pat
     monkeypatch.setattr(ws, "app", fresh)
     monkeypatch.setattr(ws, "_dashboard_plugins_cache", [{
         "name": "wsprobe", "source": "bundled", "_dir": str(api_dir), "_api_file": "api.py"}])
-    monkeypatch.delitem(sys.modules, "hermes_dashboard_plugin_wsprobe", raising=False)
+    monkeypatch.delitem(sys.modules, "blackex_dashboard_plugin_wsprobe", raising=False)
     dashboard._mount_plugin_api_routes()
     client = TestClient(fresh)
 
@@ -449,7 +449,7 @@ def test_every_mounted_plugin_websocket_gets_the_gate(tmp_path, monkeypatch, pat
 @pytest.mark.parametrize("path", [
     "/",                    # index.html / the headless page: carries the session token
     "/api/files/download",  # the ?token= route: serves files under $HOME
-    "/api/status",          # hermes_home / config_path / env_path
+    "/api/status",          # blackex_home / config_path / env_path
     "/openapi.json",        # the full route map
     "/docs",
     "/redoc",
@@ -460,7 +460,7 @@ def test_token_page_and_route_map_are_not_cors_readable_from_another_local_port(
     still does, so the check is not vacuous."""
     from fastapi.testclient import TestClient
 
-    import hermes_cli.web_server as ws
+    import blackex_cli.web_server as ws
 
     monkeypatch.setattr(ws.app.state, "bound_host", "127.0.0.1", raising=False)
     monkeypatch.setattr(ws.app.state, "bound_port", 9119, raising=False)
@@ -486,7 +486,7 @@ def test_all_interfaces_binds_keep_the_loopback_port_check(bound_host, host, ori
     port check applies there too."""
     import types
 
-    from hermes_cli.web_server_boundary import ws_host_origin_reason
+    from blackex_cli.web_server_boundary import ws_host_origin_reason
 
     state = types.SimpleNamespace(bound_host=bound_host, bound_port=9119, auth_required=True)
     sock = types.SimpleNamespace(headers={"host": host, "origin": origin})
@@ -502,7 +502,7 @@ def test_all_interfaces_binds_keep_the_loopback_port_check(bound_host, host, ori
     ("https://localhost:8443", None, "http://localhost:8443", False),      # another scheme
     ("https://localhost:8443", None, "https://127.0.0.1:8443", False),     # another loopback host
     ("https://localhost:8443", None, "http://localhost:3000", False),
-    # dashboard.public_url does the same for `hermes dashboard` / `hermes serve`.
+    # dashboard.public_url does the same for `blackex dashboard` / `blackex serve`.
     (None, "https://localhost:8443", "https://localhost:8443", True),
     (None, "https://localhost:8443", "http://localhost:3000", False),
     (None, None, "https://localhost:8443", False),                         # nothing configured
@@ -516,10 +516,10 @@ def test_a_loopback_public_url_behind_a_host_rewriting_proxy(
     from fastapi.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
 
-    from hermes_cli.dashboard_auth import prefix
-    import hermes_cli.web_server as ws
+    from blackex_cli.dashboard_auth import prefix
+    import blackex_cli.web_server as ws
 
-    monkeypatch.delenv("HERMES_DESKTOP_DEV_SERVER", raising=False)
+    monkeypatch.delenv("BLACKEX_DESKTOP_DEV_SERVER", raising=False)
     monkeypatch.setattr(prefix, "resolve_public_url", lambda *a, **k: dashboard_url or "")
     for name in ("trusted_public_hosts", "trusted_public_origins", "auth_required"):
         monkeypatch.setattr(ws.app.state, name, None, raising=False)

@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import web_server
-import hermes_cli.web_server_chat as _web_server_chat
-from hermes_cli.dashboard_auth.ws_tickets import _reset_for_tests, mint_ticket
+from blackex_cli import web_server
+import blackex_cli.web_server_chat as _web_server_chat
+from blackex_cli.dashboard_auth.ws_tickets import _reset_for_tests, mint_ticket
 
 
 @pytest.fixture
@@ -30,8 +30,8 @@ def _ws(ticket: str):
 
 def test_display_ticket_is_refused_as_a_gateway_login(gated_state):
     ticket = mint_ticket(user_id="display:v", provider="bot-desktop",
-                         extra={"hermes_home": "/srv/hermes/bot-a", "viewer_id": "v"})
+                         extra={"blackex_home": "/srv/blackex/bot-a", "viewer_id": "v"})
     ws = _ws(ticket)
     reason, _credential = _web_server_chat._ws_auth_reason(ws)
     assert reason == "ticket_invalid"
-    assert not hasattr(ws, "_hermes_auth_identity")
+    assert not hasattr(ws, "_blackex_auth_identity")

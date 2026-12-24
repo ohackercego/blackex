@@ -26,7 +26,7 @@ def test_voice_is_a_canonical_route_with_no_refused_subcommand():
     refusal. voice.toggle is the standalone backend's route only."""
     import sys
     sys.path.insert(0, str(ROOT))
-    from hermes_cli.commands import COMMAND_REGISTRY
+    from blackex_cli.commands import COMMAND_REGISTRY
     spec = importlib.util.spec_from_file_location("gen_gateway_command_parity",
                                                   ROOT / "scripts" / "gen_gateway_command_parity.py")
     gen = importlib.util.module_from_spec(spec)

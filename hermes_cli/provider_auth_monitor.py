@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from hermes_cli.provider_auth_health import (
+from blackex_cli.provider_auth_health import (
     WATCHED_OAUTH_PROVIDERS,
     AuthHealthStatus,
     ProviderAuthHealth,
@@ -54,17 +54,17 @@ _monitor_thread: Optional[threading.Thread] = None
 
 
 def _current_home_path() -> Path:
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    return get_hermes_home().resolve()
+    return get_blackex_home().resolve()
 
 
 def _home_key_and_profile(home: Optional[Path] = None) -> tuple[str, Optional[str]]:
-    from hermes_constants import hermes_home_key, profile_name_for_home
+    from blackex_constants import blackex_home_key, profile_name_for_home
 
     target = home.resolve() if home is not None else _current_home_path()
     prof = profile_name_for_home(target)
-    return hermes_home_key(target), (prof if prof and prof != "default" else None)
+    return blackex_home_key(target), (prof if prof and prof != "default" else None)
 
 
 def _register_watched_home(home: Optional[Path] = None) -> tuple[str, Optional[str]]:
@@ -182,7 +182,7 @@ def _publish_if_changed(
         if _in_running_event_loop():
             from agent.memory_provider import spawn_context_thread
 
-            spawn_context_thread(_drain_notify_queue, name="hermes-auth-notify-drain").start()
+            spawn_context_thread(_drain_notify_queue, name="blackex-auth-notify-drain").start()
         else:
             _drain_notify_queue()
     return True
@@ -386,7 +386,7 @@ def start_provider_auth_monitor() -> bool:
             return False
         stop_event = threading.Event()
         _monitor_stop = stop_event
-        _monitor_thread = spawn_context_thread(_monitor_loop, args=(stop_event,), name="hermes-provider-auth-monitor")
+        _monitor_thread = spawn_context_thread(_monitor_loop, args=(stop_event,), name="blackex-provider-auth-monitor")
         _monitor_thread.start()
         return True
 

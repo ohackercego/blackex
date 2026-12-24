@@ -11,20 +11,20 @@ from typing import Any
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import providers
 from agent.account_usage import AccountUsageSnapshot, AccountUsageWindow
-from hermes_cli import plugins
+from blackex_cli import plugins
 from providers.base import ProviderProfile
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.calls import handle_function_call
 
 _PLUGIN = """
 import asyncio
 import os
 from dataclasses import asdict
-from hermes_sdk import Plugin, ToolCall, hooks
+from blackex_sdk import Plugin, ToolCall, hooks
 
 plugin = Plugin()
 PRICES = []

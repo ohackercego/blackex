@@ -1,4 +1,4 @@
-"""Tests for ``hermes machines`` CLI (add, list, allow, deny, remove, test)."""
+"""Tests for ``blackex machines`` CLI (add, list, allow, deny, remove, test)."""
 from __future__ import annotations
 
 import argparse
@@ -6,10 +6,10 @@ import json
 
 import pytest
 
-from hermes_cli import gateway_connections as store
-from hermes_cli.gateway_connections_normalize import ConnectionStoreError
-from hermes_cli.gateway_connections_ssh_transport import SshResult
-from hermes_cli.machines_cmd import machines_command, parse_ssh_target, probe_ssh_machine, register_cli
+from blackex_cli import gateway_connections as store
+from blackex_cli.gateway_connections_normalize import ConnectionStoreError
+from blackex_cli.gateway_connections_ssh_transport import SshResult
+from blackex_cli.machines_cmd import machines_command, parse_ssh_target, probe_ssh_machine, register_cli
 
 
 def _run_cli(argv: list[str], capsys) -> tuple[int, str, str]:
@@ -47,7 +47,7 @@ def test_parse_ssh_target_handles_url_alias_and_rejects_bad_inputs():
 
 
 def test_machines_add_list_allow_deny_remove_roundtrip(monkeypatch, tmp_path, capsys):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
     rc, out, _ = _run_cli(["add", "Devbox", "ssh://alice@devbox.lan:2222", "--no-test", "--json"], capsys)
     assert rc == 0
@@ -84,7 +84,7 @@ def test_machines_add_list_allow_deny_remove_roundtrip(monkeypatch, tmp_path, ca
 
 
 def test_machines_rejects_reserved_device_id_and_local_removal(monkeypatch, tmp_path, capsys):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
     rc, out, _ = _run_cli(["add", "user", "ssh://devbox.lan", "--no-test", "--json"], capsys)
     assert rc == 1
@@ -98,21 +98,21 @@ def test_machines_rejects_reserved_device_id_and_local_removal(monkeypatch, tmp_
 
 def test_probe_ssh_machine_classifies_success_and_auth_failure(monkeypatch):
     entry = {"id": "devbox", "label": "Devbox", "kind": "ssh", "host": "devbox.lan", "user": "alice"}
-    monkeypatch.setattr("hermes_cli.machines_cmd.resolve_ssh_binary", lambda **_kw: "/usr/bin/ssh")
+    monkeypatch.setattr("blackex_cli.machines_cmd.resolve_ssh_binary", lambda **_kw: "/usr/bin/ssh")
 
     monkeypatch.setattr(
-        "hermes_cli.machines_cmd.run_ssh",
-        lambda *_a, **_kw: SshResult(0, "Linux\nx86_64\ndevbox\n/usr/local/bin/hermes\n", ""),
+        "blackex_cli.machines_cmd.run_ssh",
+        lambda *_a, **_kw: SshResult(0, "Linux\nx86_64\ndevbox\n/usr/local/bin/blackex\n", ""),
     )
     ok = probe_ssh_machine(entry)
     assert ok["ok"] is True
     assert ok["os"] == "Linux"
     assert ok["arch"] == "x86_64"
     assert ok["hostname"] == "devbox"
-    assert ok["hermes_installed"] is True
+    assert ok["blackex_installed"] is True
 
     monkeypatch.setattr(
-        "hermes_cli.machines_cmd.run_ssh",
+        "blackex_cli.machines_cmd.run_ssh",
         lambda *_a, **_kw: SshResult(255, "", "alice@devbox.lan: Permission denied (publickey)."),
     )
     fail = probe_ssh_machine(entry)
@@ -122,11 +122,11 @@ def test_probe_ssh_machine_classifies_success_and_auth_failure(monkeypatch):
 
 
 def test_cli_entrypoint_saves_remote_profile_without_global_profile_collision(monkeypatch, tmp_path, capsys):
-    from hermes_cli import main as cli_main
+    from blackex_cli import main as cli_main
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr("sys.argv", [
-        "hermes", "machines", "add", "Devbox", "ssh://alice@devbox.lan",
+        "blackex", "machines", "add", "Devbox", "ssh://alice@devbox.lan",
         "--remote-profile", "work", "--no-test", "--json",
     ])
     cli_main.main()

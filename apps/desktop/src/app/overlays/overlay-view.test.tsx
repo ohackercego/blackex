@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { $connection } from '@/store/session'
 import { $shellChoice } from '@/store/shell-variant'
 
@@ -24,7 +24,7 @@ const withNativeControls = (nativeOverlayWidth: number) =>
     isFullscreen: false,
     nativeOverlayWidth,
     windowButtonPosition: null
-  } as HermesConnection)
+  } as BlackexConnection)
 
 it('keeps full-page destinations open on background clicks and closes explicitly', () => {
   $shellChoice.set(true)
@@ -138,7 +138,7 @@ it('reserves the renderer-drawn cluster in rem so a page scales with the app fon
     isFullscreen: false,
     nativeOverlayWidth: 144,
     windowButtonPosition: null
-  } as HermesConnection)
+  } as BlackexConnection)
   const { container } = render(<OverlayView onClose={() => undefined}>Settings</OverlayView>)
   const surface = container.querySelector<HTMLElement>('[data-overlay-surface]')!
 
@@ -151,7 +151,7 @@ it('reserves the renderer-drawn cluster in rem so a page scales with the app fon
     isFullscreen: true,
     nativeOverlayWidth: 0,
     windowButtonPosition: null
-  } as HermesConnection)
+  } as BlackexConnection)
   const fullscreen = render(<OverlayView onClose={() => undefined}>Settings</OverlayView>)
   const fullscreenSurface = fullscreen.container.querySelector<HTMLElement>('[data-overlay-surface]')!
 

@@ -1,4 +1,4 @@
-import { backendScopeKey } from '@hermes/shared'
+import { backendScopeKey } from '@blackex/shared'
 import { atom } from 'nanostores'
 
 import { type OwnerScope, type ProfileScope, resolveOwnerNow } from '@/api/client'

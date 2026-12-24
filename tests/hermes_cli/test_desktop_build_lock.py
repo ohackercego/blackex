@@ -11,8 +11,8 @@ from unittest.mock import patch
 
 import pytest
 
-from hermes_cli import main_desktop as cli_desktop
-from hermes_cli.desktop_build_lock import DesktopBuildLock
+from blackex_cli import main_desktop as cli_desktop
+from blackex_cli.desktop_build_lock import DesktopBuildLock
 
 
 @pytest.fixture(autouse=True)
@@ -20,7 +20,7 @@ def _no_real_node_toolchain(monkeypatch):
     """These tests are about the lock, never the build: a real ``source_build_env`` provisions
     the PM runtime and Node over the network and ``prepare_source_dependencies`` runs node, so
     a stalled runner network hung this file at CI's 600 s cap. Reaching either is a test bug."""
-    from hermes_cli import source_build
+    from blackex_cli import source_build
 
     def refuse(*_args, **_kwargs):
         raise AssertionError("test reached the real Node toolchain (network provisioning + npm)")
@@ -45,7 +45,7 @@ def _read_line(proc: subprocess.Popen, timeout: float = 60) -> str:
 
 
 def _checkout(tmp_path: Path) -> Path:
-    root = tmp_path / "hermes-agent"
+    root = tmp_path / "blackex"
     desktop_dir = root / "apps" / "desktop"
     desktop_dir.mkdir(parents=True)
     (desktop_dir / "package.json").write_text("{}", encoding="utf-8")
@@ -58,7 +58,7 @@ def _args(**overrides) -> argparse.Namespace:
         cwd=None,
         fake_boot=False,
         force_build=False,
-        hermes_root=None,
+        blackex_root=None,
         ignore_existing=False,
         local=False,
         skip_build=False,
@@ -90,7 +90,7 @@ def test_desktop_build_lock_excludes_another_process(tmp_path):
     probe = (
         "import sys\n"
         "from pathlib import Path\n"
-        "from hermes_cli.desktop_build_lock import DesktopBuildLock\n"
+        "from blackex_cli.desktop_build_lock import DesktopBuildLock\n"
         "lock = DesktopBuildLock(Path(sys.argv[1]))\n"
         "raise SystemExit(0 if lock.acquire() else 23)\n"
     )
@@ -108,10 +108,10 @@ def test_desktop_build_lock_excludes_another_process(tmp_path):
 
 def test_desktop_build_lock_is_keyed_by_checkout(tmp_path):
     """Two different checkouts must not share one lock: node_modules and release/ are checkout-scoped."""
-    other = tmp_path / "hermes-agent-2"
+    other = tmp_path / "blackex-2"
     other.mkdir()
     first = DesktopBuildLock(tmp_path)
-    probe = ("import sys\nfrom pathlib import Path\nfrom hermes_cli.desktop_build_lock import DesktopBuildLock\n"
+    probe = ("import sys\nfrom pathlib import Path\nfrom blackex_cli.desktop_build_lock import DesktopBuildLock\n"
              "raise SystemExit(0 if DesktopBuildLock(Path(sys.argv[1])).acquire() else 23)\n")
 
     assert first.acquire() is True
@@ -124,12 +124,12 @@ def test_desktop_build_lock_is_keyed_by_checkout(tmp_path):
 
 
 def test_gui_reports_missing_source_before_constructing_build_lock(tmp_path, monkeypatch, capsys):
-    root = tmp_path / "broken-hermes-agent"
-    monkeypatch.setattr("hermes_cli.main.PROJECT_ROOT", root, raising=False)
+    root = tmp_path / "broken-blackex"
+    monkeypatch.setattr("blackex_cli.main.PROJECT_ROOT", root, raising=False)
 
     args = argparse.Namespace()
     with patch(
-        "hermes_cli.desktop_build_lock.DesktopBuildLock",
+        "blackex_cli.desktop_build_lock.DesktopBuildLock",
         side_effect=AssertionError("build lock constructed before source validation"),
     ), pytest.raises(SystemExit) as exc:
         cli_desktop.cmd_gui(args)
@@ -142,13 +142,13 @@ def test_gui_reports_missing_source_before_constructing_build_lock(tmp_path, mon
 
 def test_gui_refuses_contended_build_before_checking_freshness(tmp_path, monkeypatch):
     root = _checkout(tmp_path)
-    monkeypatch.setattr("hermes_cli.main.PROJECT_ROOT", root, raising=False)
+    monkeypatch.setattr("blackex_cli.main.PROJECT_ROOT", root, raising=False)
 
     holder = DesktopBuildLock(root)
     assert holder.acquire() is True
     try:
         with patch(
-            "hermes_cli.main_desktop._desktop_build_needed",
+            "blackex_cli.main_desktop._desktop_build_needed",
             side_effect=AssertionError("freshness check ran without the build lock"),
         ), pytest.raises(SystemExit) as exc:
             cli_desktop.cmd_gui(_args())
@@ -163,18 +163,18 @@ def test_gui_releases_lock_before_packaged_electron_handoff(tmp_path, monkeypatc
     desktop_dir = root / "apps" / "desktop"
 
     if sys.platform == "darwin":
-        executable = desktop_dir / "release" / "mac-arm64" / "Hermes.app" / "Contents" / "MacOS" / "Hermes"
+        executable = desktop_dir / "release" / "mac-arm64" / "Blackex.app" / "Contents" / "MacOS" / "Blackex"
     elif sys.platform == "win32":
-        executable = desktop_dir / "release" / "win-unpacked" / "Hermes.exe"
+        executable = desktop_dir / "release" / "win-unpacked" / "Blackex.exe"
     else:
-        executable = desktop_dir / "release" / "linux-unpacked" / "hermes"
+        executable = desktop_dir / "release" / "linux-unpacked" / "blackex"
     executable.parent.mkdir(parents=True)
     executable.write_text("", encoding="utf-8")
 
-    monkeypatch.setattr("hermes_cli.main.PROJECT_ROOT", root, raising=False)
-    # The lock is checkout-keyed via the profile-common Hermes root; pin it so
+    monkeypatch.setattr("blackex_cli.main.PROJECT_ROOT", root, raising=False)
+    # The lock is checkout-keyed via the profile-common Blackex root; pin it so
     # the holder and the handoff probe agree regardless of the runner's home.
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes-home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex-home"))
     # The fake executable has no Electron sandbox helper; the platform launch
     # fixups are environment-dependent (sudo tty, userns policy), not the test's
     # subject — a Linux CI runner exits 1 in _packaged_desktop_launch_command.
@@ -188,10 +188,10 @@ def test_gui_releases_lock_before_packaged_electron_handoff(tmp_path, monkeypatc
         handoff_probe.release()
         return subprocess.CompletedProcess([], 0)
 
-    with patch("hermes_cli.main_desktop._desktop_launch_env", return_value=({}, [])), \
-         patch("hermes_cli.main_desktop._register_linux_desktop_entry", return_value=None), \
-         patch("hermes_cli.main_desktop.subprocess.run", side_effect=launch_after_lock_release), \
-         patch("hermes_cli.main_desktop._desktop_build_needed", return_value=False), \
+    with patch("blackex_cli.main_desktop._desktop_launch_env", return_value=({}, [])), \
+         patch("blackex_cli.main_desktop._register_linux_desktop_entry", return_value=None), \
+         patch("blackex_cli.main_desktop.subprocess.run", side_effect=launch_after_lock_release), \
+         patch("blackex_cli.main_desktop._desktop_build_needed", return_value=False), \
          pytest.raises(SystemExit) as exc:
         cli_desktop.cmd_gui(_args())
 
@@ -199,21 +199,21 @@ def test_gui_releases_lock_before_packaged_electron_handoff(tmp_path, monkeypatc
 
 
 def test_gui_releases_lock_after_build_failure(tmp_path, monkeypatch, capsys):
-    """A failed build must not deadlock the next `hermes desktop`."""
+    """A failed build must not deadlock the next `blackex desktop`."""
     root = _checkout(tmp_path)
-    monkeypatch.setattr("hermes_cli.main.PROJECT_ROOT", root, raising=False)
+    monkeypatch.setattr("blackex_cli.main.PROJECT_ROOT", root, raising=False)
 
     def failing_build(*_args, **_kwargs):
         raise RuntimeError("tsc missing: ENOTEMPTY node_modules race")
 
     prepared: list[Path] = []
-    monkeypatch.setattr("hermes_cli.source_build.source_build_env", lambda *_a, **_kw: {"PATH": ""})
-    monkeypatch.setattr("hermes_cli.source_build.prepare_source_dependencies",
+    monkeypatch.setattr("blackex_cli.source_build.source_build_env", lambda *_a, **_kw: {"PATH": ""})
+    monkeypatch.setattr("blackex_cli.source_build.prepare_source_dependencies",
                         lambda project_root, *_a, **_kw: prepared.append(project_root))
 
-    with patch("hermes_cli.main_desktop._desktop_launch_env", return_value=({}, [])), \
-         patch("hermes_cli.main_desktop._desktop_build_needed", return_value=True), \
-         patch("hermes_cli.main_desktop.build_prepared_desktop", side_effect=failing_build), \
+    with patch("blackex_cli.main_desktop._desktop_launch_env", return_value=({}, [])), \
+         patch("blackex_cli.main_desktop._desktop_build_needed", return_value=True), \
+         patch("blackex_cli.main_desktop.build_prepared_desktop", side_effect=failing_build), \
          pytest.raises(SystemExit) as exc:
         cli_desktop.cmd_gui(_args(build_only=True))
 
@@ -225,9 +225,9 @@ def test_gui_releases_lock_after_build_failure(tmp_path, monkeypatch, capsys):
 
 
 def test_update_path_waits_for_a_held_lock(tmp_path, monkeypatch, capsys):
-    """`hermes update`'s desktop rebuild queues behind a holder instead of failing the update."""
-    from hermes_cli import source_build as source_build_mod
-    from hermes_cli.main_desktop import _refresh_installed_desktop_apps
+    """`blackex update`'s desktop rebuild queues behind a holder instead of failing the update."""
+    from blackex_cli import source_build as source_build_mod
+    from blackex_cli.main_desktop import _refresh_installed_desktop_apps
 
     root = _checkout(tmp_path)
 
@@ -255,9 +255,9 @@ def test_update_path_waits_for_a_held_lock(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(source_build_mod, "build_source_tui", lambda *_a, **_kw: None, raising=False)
     monkeypatch.setattr(source_build_mod, "build_source_web", lambda *_a, **_kw: None, raising=False)
     monkeypatch.setattr(source_build_mod, "_refresh_installed_desktop_apps", lambda *_a, **_kw: None, raising=False)
-    monkeypatch.setattr("hermes_cli.desktop_build_lock.DesktopBuildLock", _ReleaseOnEnter)
-    monkeypatch.setattr("hermes_cli.main_desktop.build_prepared_desktop", fake_build_prepared_desktop)
-    monkeypatch.setattr("hermes_cli.update_stage.publish_stage", lambda _s: None, raising=False)
+    monkeypatch.setattr("blackex_cli.desktop_build_lock.DesktopBuildLock", _ReleaseOnEnter)
+    monkeypatch.setattr("blackex_cli.main_desktop.build_prepared_desktop", fake_build_prepared_desktop)
+    monkeypatch.setattr("blackex_cli.update_stage.publish_stage", lambda _s: None, raising=False)
 
     source_build_mod.build_update_products(root, desktop=True)
 
@@ -271,7 +271,7 @@ def test_update_path_waits_for_a_held_lock(tmp_path, monkeypatch, capsys):
 _UPDATE_HOLDER = (
     "import sys, time\n"
     "from pathlib import Path\n"
-    "from hermes_cli.update_lock import UpdateLock\n"
+    "from blackex_cli.update_lock import UpdateLock\n"
     "lock = UpdateLock(path=Path(sys.argv[2]), install_root=Path(sys.argv[1]))\n"
     "assert lock.acquire()\n"
     "print('held', flush=True)\n"
@@ -280,7 +280,7 @@ _UPDATE_HOLDER = (
 
 
 def test_a_held_desktop_build_lock_keeps_an_updater_off_the_checkout(tmp_path):
-    """C5: a direct ``hermes desktop`` build holds DesktopBuildLock while npm writes the
+    """C5: a direct ``blackex desktop`` build holds DesktopBuildLock while npm writes the
     checkout; an updater (UpdateLock over the same checkout) must be refused meanwhile."""
     root = _checkout(tmp_path)
     build = DesktopBuildLock(root)
@@ -288,7 +288,7 @@ def test_a_held_desktop_build_lock_keeps_an_updater_off_the_checkout(tmp_path):
     probe = (
         "import sys\n"
         "from pathlib import Path\n"
-        "from hermes_cli.update_lock import UpdateLock\n"
+        "from blackex_cli.update_lock import UpdateLock\n"
         "lock = UpdateLock(path=Path(sys.argv[2]), install_root=Path(sys.argv[1]))\n"
         "raise SystemExit(23 if not lock.acquire() else 0)\n"
     )
@@ -331,7 +331,7 @@ def _desktop_lock_free(root: Path) -> bool:
 def test_the_updates_own_desktop_build_joins_its_checkout_lock(tmp_path):
     """C5 control: the update path takes DesktopBuildLock while already holding the checkout
     lock; it joins it (never waits on itself) and its release leaves the update's hold intact."""
-    from hermes_cli import update_lock
+    from blackex_cli import update_lock
 
     root = _checkout(tmp_path)
     update = update_lock.UpdateLock(path=tmp_path / "marker", install_root=root)
@@ -349,7 +349,7 @@ def test_the_updates_own_desktop_build_joins_its_checkout_lock(tmp_path):
 _CHECKOUT_CONTENDER = (
     "import sys\n"
     "from pathlib import Path\n"
-    "from hermes_cli.update_lock import UpdateLock\n"
+    "from blackex_cli.update_lock import UpdateLock\n"
     "lock = UpdateLock(install_root=Path(sys.argv[1]), checkout_first=False)\n"
     "raise SystemExit(0 if lock.acquire_checkout(Path(sys.argv[1])) else 23)\n"
 )
@@ -364,7 +364,7 @@ def test_a_held_checkout_lock_admits_a_build_only_for_its_own_checkout(tmp_path,
     independent updater of A stays refused), but never treats it as custody of another checkout B:
     that build is refused before it takes B's desktop build lock, so B's updater is never admitted
     alongside an unlocked build."""
-    from hermes_cli import update_lock
+    from blackex_cli import update_lock
 
     a, b = tmp_path / "checkout-a", tmp_path / "checkout-b"
     for root in (a, b):

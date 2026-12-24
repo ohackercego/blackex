@@ -7,9 +7,9 @@ import os
 from pathlib import Path
 import sys
 
-from hermes_cli.bundle_migration._paths import _norm_path_key
-from hermes_cli.bundle_migration.git_safety import assess_downgrade_risk, inspect_git_state
-from hermes_cli.bundle_migration.launchers import (
+from blackex_cli.bundle_migration._paths import _norm_path_key
+from blackex_cli.bundle_migration.git_safety import assess_downgrade_risk, inspect_git_state
+from blackex_cli.bundle_migration.launchers import (
     _candidate_shim_paths,
     _source_root_from_active_gateways,
     _source_root_from_shim,
@@ -23,17 +23,17 @@ from hermes_cli.bundle_migration.launchers import (
     is_repairable_managed_shim,
     is_valid_source_checkout,
 )
-from hermes_cli.bundle_migration.live_cli import recorded_source_backends
-from hermes_cli.bundle_migration.models import GATEWAY_SERVICE_KINDS, SourceInstallInspection, SourceServiceRef
-from hermes_cli.bundle_migration.pending_state import load_pending_reregister_services
-from hermes_cli.bundle_migration.services import (
+from blackex_cli.bundle_migration.live_cli import recorded_source_backends
+from blackex_cli.bundle_migration.models import GATEWAY_SERVICE_KINDS, SourceInstallInspection, SourceServiceRef
+from blackex_cli.bundle_migration.pending_state import load_pending_reregister_services
+from blackex_cli.bundle_migration.services import (
     discover_dangling_source_services,
     discover_source_services_with_foreign,
 )
 
 
 def detect_source_root(
-    hermes_home: Path,
+    blackex_home: Path,
     *,
     running_bundle_root: Path | None = None,
     explicit_source_root: Path | None = None,
@@ -47,23 +47,23 @@ def detect_source_root(
     if explicit_source_root is not None:
         # Never fall back to default/auto-discovered checkouts when the caller named a path explicitly.
         if is_valid_source_checkout(
-            explicit_source_root, hermes_home=hermes_home, running_bundle_root=running_bundle_root
+            explicit_source_root, blackex_home=blackex_home, running_bundle_root=running_bundle_root
         ):
             return explicit_source_root.resolve(), ("explicit",), ()
         return None, (), ()
 
-    default_checkout = hermes_home / "hermes-agent"
+    default_checkout = blackex_home / "blackex"
     if default_checkout.exists():
         candidates.append((default_checkout, "default-root"))
 
-    for shim in _candidate_shim_paths(hermes_home, plat):
-        ref_root, is_dangling = _source_root_from_shim(shim, hermes_home)
+    for shim in _candidate_shim_paths(blackex_home, plat):
+        ref_root, is_dangling = _source_root_from_shim(shim, blackex_home)
         if is_dangling and ref_root is not None:
             dangling_shims.append(shim)
         elif ref_root is not None:
             candidates.append((ref_root, f"cli-shim:{shim}"))
 
-    gw_root, _ = _source_root_from_active_gateways(hermes_home, plat)
+    gw_root, _ = _source_root_from_active_gateways(blackex_home, plat)
     if gw_root is not None:
         candidates.append((gw_root, "active-gateway"))
 
@@ -71,7 +71,7 @@ def detect_source_root(
     via: list[str] = []
     for candidate, reason in candidates:
         if not is_valid_source_checkout(
-            candidate, hermes_home=hermes_home, running_bundle_root=running_bundle_root
+            candidate, blackex_home=blackex_home, running_bundle_root=running_bundle_root
         ):
             continue
         resolved = candidate.resolve()
@@ -90,7 +90,7 @@ def _checkout_update_holders(source_root: Path) -> list[int]:
     if not (source_root / ".git").exists():
         return []
     try:
-        from hermes_cli.update_lock import _lock_holder, checkout_lock_held, checkout_lock_path, holds_checkout_lock
+        from blackex_cli.update_lock import _lock_holder, checkout_lock_held, checkout_lock_path, holds_checkout_lock
 
         if holds_checkout_lock(source_root):
             return []  # this very process holds it (the switch's own custody)
@@ -108,7 +108,7 @@ def _checkout_update_holders(source_root: Path) -> list[int]:
 
 
 def inspect_source_install(
-    hermes_home: Path | None = None,
+    blackex_home: Path | None = None,
     *,
     explicit_source_root: Path | None = None,
     running_bundle_root: Path | None = None,
@@ -120,10 +120,10 @@ def inspect_source_install(
     git_cmd: str | None = None,
 ) -> SourceInstallInspection:
     """Read-only inspection of any managed source install (or dangling source shims) on this machine."""
-    from hermes_cli._startup_fast import project_root_str
-    from hermes_constants import get_default_hermes_root
+    from blackex_cli._startup_fast import project_root_str
+    from blackex_constants import get_default_blackex_root
 
-    home = Path(hermes_home).expanduser().resolve() if hermes_home is not None else get_default_hermes_root().resolve()
+    home = Path(blackex_home).expanduser().resolve() if blackex_home is not None else get_default_blackex_root().resolve()
     bundle_root = (
         Path(running_bundle_root).expanduser().resolve()
         if running_bundle_root is not None
@@ -192,7 +192,7 @@ def inspect_source_install(
             found=False,
             source_root=None,
             detected_via=(),
-            hermes_home=str(home),
+            blackex_home=str(home),
             git=None,
             downgrade_risk=risk,
             running_gateway_pids=dangling_pids,
@@ -208,7 +208,7 @@ def inspect_source_install(
             running_gateway_allowed_roots=dangling_allowed_roots,
         )
 
-    git_state = inspect_git_state(source_root, hermes_home=home, git_cmd=git_cmd)
+    git_state = inspect_git_state(source_root, blackex_home=home, git_cmd=git_cmd)
     risk = assess_downgrade_risk(
         source_root,
         home,
@@ -254,7 +254,7 @@ def inspect_source_install(
         found=True,
         source_root=str(source_root),
         detected_via=detected_via,
-        hermes_home=str(home),
+        blackex_home=str(home),
         git=git_state,
         downgrade_risk=risk,
         running_gateway_pids=running_pids,

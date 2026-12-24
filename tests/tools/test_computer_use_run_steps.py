@@ -59,7 +59,7 @@ _BATCH = {"action": "run_steps", "steps": [{"action": "type", "text": "a"}, {"ac
 
 
 def test_takeover_or_suspected_noop_after_step_one_sends_no_later_input(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     backend, admitted = _Recorder(), lease.assert_agent_may_act()
 
     def fence():  # the handler's real lease fence; the human takes over right after step 1 lands

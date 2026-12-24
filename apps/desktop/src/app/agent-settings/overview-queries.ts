@@ -1,7 +1,7 @@
-import { LOCAL_CONNECTION_ID } from '@hermes/shared'
+import { LOCAL_CONNECTION_ID } from '@blackex/shared'
 
 import { $apiRequestScope, resolveOwnerNow } from '@/api/client'
-import { getHermesConfigRecord, getProfileSoul, getSkills, getToolsets } from '@/hermes'
+import { getBlackexConfigRecord, getProfileSoul, getSkills, getToolsets } from '@/blackex'
 import { queryClient } from '@/lib/query-client'
 import { $activeConnectionId } from '@/store/connections'
 import { $defaultProfileRoute } from '@/store/default-profile'
@@ -11,7 +11,7 @@ import { $portalShell } from '@/store/shell-variant'
 
 import { skillsQueryKey } from '../capabilities/skills/skills-data'
 import { toolsetsQueryKey } from '../capabilities/toolsets/toolsets-data'
-import { hermesConfigKey } from '../hooks/use-config-record'
+import { blackexConfigKey } from '../hooks/use-config-record'
 
 import {
   type AgentRouteOwner,
@@ -84,7 +84,7 @@ export async function prefetchLandingAgentOverview(): Promise<void> {
   const owner = $portalShell.get() ? landingOwner() : null
 
   // A URL override need not have a registry id. Do not warm This device for it.
-  if (!owner || (owner.connectionId === LOCAL_CONNECTION_ID && globalThis.window?.hermesDesktop?.remoteOnlyBackend)) {
+  if (!owner || (owner.connectionId === LOCAL_CONNECTION_ID && globalThis.window?.blackexDesktop?.remoteOnlyBackend)) {
     return
   }
 
@@ -93,8 +93,8 @@ export async function prefetchLandingAgentOverview(): Promise<void> {
       queryClient.prefetchQuery<unknown>({ ...query(owner), staleTime: PREFETCH_STALE_MS })
     ),
     queryClient.prefetchQuery({
-      queryFn: () => getHermesConfigRecord(owner),
-      queryKey: hermesConfigKey(owner),
+      queryFn: () => getBlackexConfigRecord(owner),
+      queryKey: blackexConfigKey(owner),
       staleTime: PREFETCH_STALE_MS
     }),
     queryClient.prefetchQuery({

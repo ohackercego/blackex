@@ -7,19 +7,19 @@ from pathlib import Path
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from agent.i18n import t
-from hermes_cli import plugins
-from hermes_cli.plugins_idle_tasks import iter_state_files, run_plugin_idle_tasks
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import plugins
+from blackex_cli.plugins_idle_tasks import iter_state_files, run_plugin_idle_tasks
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tests.tools.mcp.fixtures import reset_mcp_state, stdio_server_config
 from tools.calls import handle_function_call
 from tools.mcp.manager import discover_mcp_tools
 
 _CATALOG = """
 import os
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.services import IdleTaskRun, Services
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.services import IdleTaskRun, Services
 
 plugin = Plugin()
 plugin.locale_dir("locales")
@@ -92,7 +92,7 @@ def test_catalog_services_and_declarations_reach_the_profile(
             reply = json.loads(handle_function_call("catalog_probe", {}))
             assert (reply["pid"] != os.getpid()) == (mode == "host")
             assert reply["echo"] == [True, "alpha:hi", None, False]
-            from hermes_cli.plugins_loader import _plugin_home_scope
+            from blackex_cli.plugins_loader import _plugin_home_scope
 
             foreign = tmp_path / "other-profile"
             foreign.mkdir()

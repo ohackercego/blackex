@@ -8,7 +8,7 @@ import pm
 from pm import paths
 from pm.lock import Facts, Lockfile
 from pm.store import tree_digest
-from tests.hermes_cli import test_local_download_jobs
+from tests.blackex_cli import test_local_download_jobs
 
 client = test_local_download_jobs.client
 
@@ -18,7 +18,7 @@ def runtime_env(tmp_path, monkeypatch):
     home = tmp_path / "home"
     store = home / "tools"
     lock_path = tmp_path / "lock.json"
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(paths, "store_root", lambda: store)
     monkeypatch.setattr(paths, "lockfile_path", lambda: lock_path)
     lock = Lockfile(lock_path)
@@ -42,7 +42,7 @@ def record_engine(store, version, digest="b" * 64):
 
 
 def test_status_uses_pm_pin_and_ignores_legacy_tag(runtime_env, monkeypatch):
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.web_routers import local_models as lm
 
     store, lock = runtime_env
     section = {"enabled": True, "backend": "cpu", "tag": "b99999"}
@@ -67,8 +67,8 @@ def test_status_uses_pm_pin_and_ignores_legacy_tag(runtime_env, monkeypatch):
 def test_install_after_bundle_upgrade_resumes_only_enabled_staged_models(
     runtime_env, client, tmp_path, monkeypatch, enabled, staged, stop_during_install,
 ):
-    from hermes_cli.local_runtime import bootstrap, supervisor
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli.local_runtime import bootstrap, supervisor
+    from blackex_cli.web_routers import local_models as lm
 
     store, lock = runtime_env
     shipped = tmp_path / "payload" / "tools"
@@ -120,7 +120,7 @@ def test_install_after_bundle_upgrade_resumes_only_enabled_staged_models(
 
 
 def test_boot_uses_previous_pm_engine_without_installing(runtime_env, monkeypatch):
-    from hermes_cli.local_runtime import bootstrap, endpoint, supervisor
+    from blackex_cli.local_runtime import bootstrap, endpoint, supervisor
 
     store, _ = runtime_env
     binary = record_engine(store, "10362")

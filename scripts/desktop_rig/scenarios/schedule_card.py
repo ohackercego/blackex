@@ -15,7 +15,7 @@ import time
 CARD = '[data-slot="tool-approval-card"]'
 EDITOR = '[data-slot="composer-rich-input"]'
 VISIBLE_EDITOR = f"[...document.querySelectorAll('{EDITOR}')].find(e => e.getBoundingClientRect().width > 0)"
-JOBS = """(async () => { const api = await import('/src/hermes.ts');
+JOBS = """(async () => { const api = await import('/src/blackex.ts');
   return (await api.getCronJobs('all')).filter(j => (j.name || '').includes(%s)).map(j => j.name).sort() })()"""
 
 

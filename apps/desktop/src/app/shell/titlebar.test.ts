@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { $touchPointer } from '@/lib/touch-interaction'
 import { $connection } from '@/store/session'
 import { $shellChoice } from '@/store/shell-variant'
@@ -133,22 +133,22 @@ describe('titlebarBandHeight', () => {
     const flag = () => root.hasAttribute('data-window-controls-end')
 
     // macOS lights sit at the start: no trailing controls.
-    $connection.set({ isFullscreen: false, nativeChrome: { end: 0, start: 72, top: 34 } } as HermesConnection)
+    $connection.set({ isFullscreen: false, nativeChrome: { end: 0, start: 72, top: 34 } } as BlackexConnection)
     expect(flag()).toBe(false)
 
     // Windows/Linux/WSLg: the renderer-drawn cluster owns the top-right corner.
-    $connection.set({ isFullscreen: false, nativeChrome: { end: 138, start: 0, top: 34 } } as HermesConnection)
+    $connection.set({ isFullscreen: false, nativeChrome: { end: 138, start: 0, top: 34 } } as BlackexConnection)
     expect(flag()).toBe(true)
 
     // Fallback before nativeChrome arrives.
-    $connection.set({ isFullscreen: false, nativeOverlayWidth: 138 } as HermesConnection)
+    $connection.set({ isFullscreen: false, nativeOverlayWidth: 138 } as BlackexConnection)
     expect(flag()).toBe(true)
 
     // Fullscreen hides the cluster.
-    $connection.set({ isFullscreen: true, nativeChrome: { end: 138, start: 0, top: 34 } } as HermesConnection)
+    $connection.set({ isFullscreen: true, nativeChrome: { end: 138, start: 0, top: 34 } } as BlackexConnection)
     expect(flag()).toBe(false)
 
-    $connection.set({ isFullscreen: false, nativeChrome: { end: 138, start: 0, top: 34 } } as HermesConnection)
+    $connection.set({ isFullscreen: false, nativeChrome: { end: 138, start: 0, top: 34 } } as BlackexConnection)
     stop()
     expect(flag()).toBe(false)
     $connection.set(null)
@@ -162,7 +162,7 @@ describe('titlebarBandHeight', () => {
       customWindowControls: true,
       isFullscreen: false,
       nativeChrome: { end: 144, start: 0, top: 36 }
-    } as HermesConnection)
+    } as BlackexConnection)
 
     expect(root.style.getPropertyValue('--window-controls-right')).toBe(WINDOW_CONTROLS_RESERVE_CSS)
     expect(root.style.getPropertyValue('--window-native-top')).toBe(WINDOW_CONTROLS_TOP_CSS)
@@ -172,7 +172,7 @@ describe('titlebarBandHeight', () => {
       customWindowControls: false,
       isFullscreen: false,
       nativeChrome: { end: 144, start: 0, top: 36 }
-    } as HermesConnection)
+    } as BlackexConnection)
 
     expect(root.style.getPropertyValue('--window-controls-right')).toBe('144px')
     expect(root.style.getPropertyValue('--window-native-top')).toBe('36px')
@@ -192,7 +192,7 @@ describe('titlebarBandHeight', () => {
       customWindowControls: true,
       isFullscreen: false,
       nativeChrome: { end: 144, start: 0, top: 34 },
-    } as HermesConnection)
+    } as BlackexConnection)
 
     expect(reserve()).toBe(WINDOW_CONTROLS_RESERVE_CSS)
     expect(top()).toBe(WINDOW_CONTROLS_TOP_CSS)
@@ -202,7 +202,7 @@ describe('titlebarBandHeight', () => {
       customWindowControls: true,
       isFullscreen: true,
       nativeChrome: { end: 0, start: 0, top: 0 },
-    } as HermesConnection)
+    } as BlackexConnection)
 
     expect(reserve()).toBe('0px')
     expect(top()).toBe('0px')
@@ -212,7 +212,7 @@ describe('titlebarBandHeight', () => {
       customWindowControls: true,
       isFullscreen: false,
       nativeChrome: { end: 144, start: 0, top: 34 },
-    } as HermesConnection)
+    } as BlackexConnection)
 
     expect(reserve()).toBe(WINDOW_CONTROLS_RESERVE_CSS)
     expect(top()).toBe(WINDOW_CONTROLS_TOP_CSS)
@@ -268,11 +268,11 @@ describe('portalBandLeadingInset', () => {
     const start = () => root.style.getPropertyValue('--portal-band-start')
     const stop = installTitlebarBandProperty(root)
 
-    $connection.set({ isFullscreen: false, windowButtonPosition: { x: 23, y: 23 } } as HermesConnection)
+    $connection.set({ isFullscreen: false, windowButtonPosition: { x: 23, y: 23 } } as BlackexConnection)
     expect(start()).toBe('150px')
-    $connection.set({ isFullscreen: true, windowButtonPosition: { x: 23, y: 23 } } as HermesConnection)
+    $connection.set({ isFullscreen: true, windowButtonPosition: { x: 23, y: 23 } } as BlackexConnection)
     expect(start()).toBe(`${PORTAL_RAIL_WIDTH + 20}px`)
-    $connection.set({ isFullscreen: false, windowButtonPosition: null } as HermesConnection)
+    $connection.set({ isFullscreen: false, windowButtonPosition: null } as BlackexConnection)
     expect(start()).toBe(`${PORTAL_RAIL_WIDTH + 20}px`)
     stop()
     $connection.set(null)

@@ -9,9 +9,9 @@ the Portal honors levels a route doesn't advertise, so publishing it would
 invite a picker filter that hides working levels.
 """
 
-import hermes_cli.inventory as inv
-import hermes_cli.models as models_mod
-from hermes_cli import models_reasoning_caps
+import blackex_cli.inventory as inv
+import blackex_cli.models as models_mod
+from blackex_cli import models_reasoning_caps
 
 
 def _patch_catalog(monkeypatch, caps_by_model, *, provider="nous"):
@@ -168,7 +168,7 @@ def test_declared_model_levels_reach_the_picker_from_the_clamp_resolver(monkeypa
 
     monkeypatch.setattr(models_mod, "model_supports_fast_mode", lambda model: False)
     base_url = "http://127.0.0.1:8080/v1"
-    (Path(os.environ["HERMES_HOME"]) / "config.yaml").write_text(
+    (Path(os.environ["BLACKEX_HOME"]) / "config.yaml").write_text(
         "providers:\n  qwen-local:\n"
         f"    base_url: {base_url}\n"
         "    models:\n"

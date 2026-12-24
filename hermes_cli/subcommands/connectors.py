@@ -1,4 +1,4 @@
-"""``hermes connectors`` subcommand parser."""
+"""``blackex connectors`` subcommand parser."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def _json_object(text: str) -> dict:
 
 
 def _cmd_connectors(args):
-    from hermes_cli.connectors_cmd import cmd_connectors
+    from blackex_cli.connectors_cmd import cmd_connectors
 
     return cmd_connectors(args)
 
@@ -26,7 +26,7 @@ def build_connectors_parser(subparsers) -> None:
     """Attach the ``connectors`` subcommand to ``subparsers``."""
     parser = subparsers.add_parser(
         "connectors", help="Manage hosted app connectors and their accounts",
-        description="List, connect, rename and remove the app accounts Hermes uses through Nous Portal, "
+        description="List, connect, rename and remove the app accounts Blackex uses through Nous Portal, "
                     "and choose which apps each agent (profile) may use.")
     actions = parser.add_subparsers(dest="connectors_action")
 

@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import onepassword_secrets_cli as op_cli
-from hermes_cli import secrets_cli as bw_cli
+from blackex_cli import onepassword_secrets_cli as op_cli
+from blackex_cli import secrets_cli as bw_cli
 
 
 def _bw_args() -> argparse.Namespace:
@@ -94,11 +94,11 @@ def test_onepassword_setup_saves_only_a_verified_token(
     monkeypatch, tmp_path, capsys, outcome, rc, message
 ):
     """Through the real save path: only an accepted candidate reaches .env and os.environ."""
-    from hermes_cli.config import get_env_path, load_config
+    from blackex_cli.config import get_env_path, load_config
 
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("OP_SERVICE_ACCOUNT_TOKEN", "working-token")
     monkeypatch.setattr(op_cli, "_op_version", lambda binary: "2.30.0")
     env_file = get_env_path()

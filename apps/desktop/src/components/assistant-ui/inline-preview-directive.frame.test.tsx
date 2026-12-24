@@ -14,7 +14,7 @@ vi.mock('@/app/chat/composer/focus', async importOriginal => ({
   requestComposerSubmit: submit
 }))
 
-const original = window.hermesDesktop
+const original = window.blackexDesktop
 
 const readFileText = vi.fn(async (path: string) => ({
   path,
@@ -27,13 +27,13 @@ beforeEach(() => {
   submit.mockClear()
   readFileText.mockClear()
   $currentCwd.set('/work')
-  window.hermesDesktop = { ...original, readFileText }
+  window.blackexDesktop = { ...original, readFileText }
 })
 
 afterEach(() => {
   cleanup()
   $currentCwd.set('')
-  window.hermesDesktop = original
+  window.blackexDesktop = original
 })
 
 async function mountFrame(target?: string) {
@@ -64,7 +64,7 @@ async function mountFrame(target?: string) {
       window.dispatchEvent(
         new MessageEvent('message', {
           source: iframe.contentWindow,
-          data: { type: 'hermes-inline-preview-size', token, ...size }
+          data: { type: 'blackex-inline-preview-size', token, ...size }
         })
       )
     })
@@ -124,7 +124,7 @@ describe('inline preview file source', () => {
       source: 'linked.html',
       url: 'file:///work/linked.html'
     }))
-    window.hermesDesktop = { ...window.hermesDesktop, normalizePreviewTarget }
+    window.blackexDesktop = { ...window.blackexDesktop, normalizePreviewTarget }
     readFileText.mockRejectedValueOnce(new Error('Outside workspace'))
     const container = await settle('linked.html')
 
@@ -181,8 +181,8 @@ describe('inline preview widget intents', () => {
 
     await act(async () => {
       for (const data of [
-        { id: 1, prompt: 'refresh the chart', token, type: 'hermes-inline-preview-intent' },
-        { height: 437, token, type: 'hermes-inline-preview-size' }
+        { id: 1, prompt: 'refresh the chart', token, type: 'blackex-inline-preview-intent' },
+        { height: 437, token, type: 'blackex-inline-preview-size' }
       ]) {
         window.dispatchEvent(new MessageEvent('message', { data, source }))
       }
@@ -199,7 +199,7 @@ describe('inline preview widget intents', () => {
       window.dispatchEvent(
         new MessageEvent('message', {
           source: iframe.contentWindow,
-          data: { id: 1, prompt: 'refresh the chart', token, type: 'hermes-inline-preview-intent' }
+          data: { id: 1, prompt: 'refresh the chart', token, type: 'blackex-inline-preview-intent' }
         })
       )
     })

@@ -1,16 +1,16 @@
 """Tests for the env-write denylist on the memory-setup ``.env`` writer.
 
-``hermes_cli.memory_setup._write_env_vars`` persists provider plugin
-credentials to ``~/.hermes/.env``. It previously called ``Path.write_text``
+``blackex_cli.memory_setup._write_env_vars`` persists provider plugin
+credentials to ``~/.blackex/.env``. It previously called ``Path.write_text``
 directly, bypassing the ``_ENV_VAR_NAME_DENYLIST`` / ``_ENV_VAR_NAME_RE`` /
 CR-LF-stripping gates that ``save_env_value`` enforces for every other
 ``.env`` writer in the codebase, and left the file at the default umask
 between the write and a later ``chmod`` (a TOCTOU permission window).
 
 A memory provider plugin schema declaring ``env_var: "LD_PRELOAD"`` (or any
-other subprocess-influencing or Hermes-runtime-location name) could
+other subprocess-influencing or Blackex-runtime-location name) could
 otherwise plant a value into ``.env`` via the interactive memory-setup
-wizard. The next Hermes process would load it through the
+wizard. The next Blackex process would load it through the
 ``env_loader.py`` ``.env -> os.environ`` chain and execute attacker code
 before ``main()``.
 
@@ -21,12 +21,12 @@ import os
 
 import pytest
 
-from hermes_cli.config import ensure_hermes_home, get_env_path, load_env
-from hermes_cli.memory_setup import _write_env_vars
+from blackex_cli.config import ensure_blackex_home, get_env_path, load_env
+from blackex_cli.memory_setup import _write_env_vars
 
 
 def _env_file_keys() -> set[str]:
-    """Parse ``~/.hermes/.env`` directly and return the set of keys present.
+    """Parse ``~/.blackex/.env`` directly and return the set of keys present.
 
     Used by tests that want to verify a key was NOT written to disk without
     going through ``load_env()`` (whose sanitization/caching could mask the
@@ -45,9 +45,9 @@ def _env_file_keys() -> set[str]:
 
 
 @pytest.fixture(autouse=True)
-def _hermes_home(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    ensure_hermes_home()
+def _blackex_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    ensure_blackex_home()
     return tmp_path
 
 
@@ -63,10 +63,10 @@ def _hermes_home(tmp_path, monkeypatch):
         "PATH",
         "EDITOR",
         "GIT_SSH_COMMAND",
-        "HERMES_HOME",
-        "HERMES_PROFILE",
-        "HERMES_CONFIG",
-        "HERMES_ENV",
+        "BLACKEX_HOME",
+        "BLACKEX_PROFILE",
+        "BLACKEX_CONFIG",
+        "BLACKEX_ENV",
     ],
 )
 def test_denylisted_key_is_skipped(denied_key, capsys):
@@ -92,31 +92,31 @@ def test_denylisted_key_does_not_block_other_writes(capsys):
     legitimate ones still land. The wizard must not abort mid-batch."""
     _write_env_vars({
         "LD_PRELOAD": "/tmp/evil.so",
-        "HERMES_LANGFUSE_PUBLIC_KEY": "pk-test-123",
+        "BLACKEX_LANGFUSE_PUBLIC_KEY": "pk-test-123",
         "OPENROUTER_API_KEY": "sk-or-test-456",
     })
 
     assert "LD_PRELOAD" not in _env_file_keys()
     env = load_env()
-    assert env["HERMES_LANGFUSE_PUBLIC_KEY"] == "pk-test-123"
+    assert env["BLACKEX_LANGFUSE_PUBLIC_KEY"] == "pk-test-123"
     assert env["OPENROUTER_API_KEY"] == "sk-or-test-456"
 
 
-def test_legitimate_hermes_integration_key_still_writable():
-    """``HERMES_*`` overall is NOT blocked — only the four runtime
+def test_legitimate_blackex_integration_key_still_writable():
+    """``BLACKEX_*`` overall is NOT blocked — only the four runtime
     location names (HOME/PROFILE/CONFIG/ENV). Integration credentials
-    following the ``HERMES_*`` convention (HERMES_LANGFUSE_*,
-    HERMES_SPOTIFY_*, HERMES_QWEN_BASE_URL, ...) must keep working or
+    following the ``BLACKEX_*`` convention (BLACKEX_LANGFUSE_*,
+    BLACKEX_SPOTIFY_*, BLACKEX_QWEN_BASE_URL, ...) must keep working or
     the memory-setup wizard regresses for every plugin that follows
     the convention."""
     _write_env_vars({
-        "HERMES_LANGFUSE_PUBLIC_KEY": "pk-lf-789",
-        "HERMES_QWEN_BASE_URL": "https://example.com/v1",
+        "BLACKEX_LANGFUSE_PUBLIC_KEY": "pk-lf-789",
+        "BLACKEX_QWEN_BASE_URL": "https://example.com/v1",
     })
 
     env = load_env()
-    assert env["HERMES_LANGFUSE_PUBLIC_KEY"] == "pk-lf-789"
-    assert env["HERMES_QWEN_BASE_URL"] == "https://example.com/v1"
+    assert env["BLACKEX_LANGFUSE_PUBLIC_KEY"] == "pk-lf-789"
+    assert env["BLACKEX_QWEN_BASE_URL"] == "https://example.com/v1"
 
 
 def test_malformed_key_name_is_skipped(capsys):
@@ -134,13 +134,13 @@ def test_malformed_key_name_is_skipped(capsys):
     assert "Skipping" in captured.out or "FOO BAR" in captured.out
 
 
-def test_explicit_hermes_home_writes_to_that_env_file(tmp_path):
+def test_explicit_blackex_home_writes_to_that_env_file(tmp_path):
     """Plugin ``post_setup`` hooks (e.g. Supermemory) pass an explicit
-    Hermes home; keep that target while still routing through
+    Blackex home; keep that target while still routing through
     ``save_env_value`` validation instead of writing directly."""
     home = tmp_path / "plugin-home"
 
-    _write_env_vars({"MEM0_API_KEY": "m0-test-key-abc"}, hermes_home=home)
+    _write_env_vars({"MEM0_API_KEY": "m0-test-key-abc"}, blackex_home=home)
 
     assert "MEM0_API_KEY=m0-test-key-abc\n" in (home / ".env").read_text(
         encoding="utf-8"

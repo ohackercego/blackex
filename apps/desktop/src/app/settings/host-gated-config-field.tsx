@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 
-import { getTerminalBackends, type ProfileScope } from '@/hermes'
-import type { TerminalBackendInfo } from '@/types/hermes'
+import { getTerminalBackends, type ProfileScope } from '@/blackex'
+import type { TerminalBackendInfo } from '@/types/blackex'
 
 import { useHostScopedQuery } from '../hooks/use-host-support'
 
@@ -73,7 +73,7 @@ const HOST_GATED_FIELDS: Record<string, ComponentType<HostGatedFieldProps>> = {
   'terminal.backend': TerminalBackendField
 }
 
-/** A config row whose control depends on what the machine running Hermes can do; every other key
+/** A config row whose control depends on what the machine running Blackex can do; every other key
  *  renders the plain ConfigField. */
 export function HostGatedConfigField(props: HostGatedFieldProps) {
   const Field = HOST_GATED_FIELDS[props.schemaKey]

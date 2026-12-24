@@ -1,4 +1,4 @@
-"""Support-upload redaction of bare ``key=value`` secrets (hermes_cli.debug_redaction).
+"""Support-upload redaction of bare ``key=value`` secrets (blackex_cli.debug_redaction).
 
 The System page's Debug share sends full logs to Nous, so a ``password=<v>`` mid-line in a log or in
 the dump must lose its whole value, while ordinary log text that merely contains a secret-ish word
@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from hermes_cli.debug_redaction import redact_debug_support_text
+from blackex_cli.debug_redaction import redact_debug_support_text
 
 V = "4f3c2b1a0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b"
 
@@ -111,16 +111,16 @@ def _planted_log(marker: str) -> str:
 
 
 def test_system_page_share_of_a_secondary_profile_leaks_no_planted_secret(
-        _isolate_hermes_home, monkeypatch):
+        _isolate_blackex_home, monkeypatch):
     from starlette.testclient import TestClient
 
-    import hermes_cli.debug as dbg
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
-    from hermes_constants import get_hermes_home
+    import blackex_cli.debug as dbg
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_constants import get_blackex_home
 
     client = TestClient(app)
     client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
-    work = get_hermes_home() / "profiles" / "work"
+    work = get_blackex_home() / "profiles" / "work"
     (work / "logs").mkdir(parents=True, exist_ok=True)
     for name in ("agent.log", "errors.log", "gateway.log"):
         (work / "logs" / name).write_text(_planted_log(f"WORKPROFILE {name}"))
@@ -134,7 +134,7 @@ def test_system_page_share_of_a_secondary_profile_leaks_no_planted_secret(
     pastes, sent = [], []
     monkeypatch.setattr(dbg, "upload_to_pastebin", lambda c, expiry_days=1: pastes.append(c) or "x")
     monkeypatch.setattr(dbg, "_best_effort_sweep_expired_pastes", lambda: None)
-    monkeypatch.setattr("hermes_cli.diagnostics_upload.share_to_nous",
+    monkeypatch.setattr("blackex_cli.diagnostics_upload.share_to_nous",
                         lambda data: sent.append(data) or {"id": "diag-1"})
 
     r = client.post("/api/ops/debug-share?profile=work", json={"nous_consent": True})

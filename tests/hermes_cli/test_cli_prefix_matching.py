@@ -1,14 +1,14 @@
-"""Tests for slash command prefix matching in HermesCLI.process_command."""
+"""Tests for slash command prefix matching in BlackexCLI.process_command."""
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli import HermesCLI
-from hermes_cli.commands import COMMAND_REGISTRY
+from cli import BlackexCLI
+from blackex_cli.commands import COMMAND_REGISTRY
 
 
 def _make_cli():
-    cli_obj = HermesCLI.__new__(HermesCLI)
+    cli_obj = BlackexCLI.__new__(BlackexCLI)
     cli_obj.config = {}
     cli_obj.console = MagicMock()
     cli_obj.agent = None

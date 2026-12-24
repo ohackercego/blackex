@@ -3,7 +3,7 @@
 Every consumer of these capabilities sits on a per-request hot path that must
 never block on HTTP, so a process whose in-memory cache is cold answers
 "unknown" — and on that answer the Nous profile drops a "thinking off" disable
-rather than risk a 400. A short-lived process (``hermes -p``, a cron job, a
+rather than risk a 400. A short-lived process (``blackex -p``, a cron job, a
 freshly booted gateway) is ALWAYS cold, so without a disk copy that fallback is
 the only behavior those runs ever get and the user keeps paying for reasoning
 they turned off.
@@ -16,9 +16,9 @@ import json
 
 import pytest
 
-import hermes_cli.models as models_mod
-from hermes_cli import models_pricing
-from hermes_cli import models_reasoning_caps
+import blackex_cli.models as models_mod
+from blackex_cli import models_pricing
+from blackex_cli import models_reasoning_caps
 
 
 _CATALOG = json.dumps({

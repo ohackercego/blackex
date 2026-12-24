@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 
 from agent import secret_scope
-from hermes_cli import env_loader
-from hermes_cli.secret_snapshot import (
+from blackex_cli import env_loader
+from blackex_cli.secret_snapshot import (
     Layer, ProfileSecretSnapshot, build_profile_secret_snapshot, current_profile_secret_snapshot, prefer_profile_value)
-from hermes_constants import hermes_home_key
+from blackex_constants import blackex_home_key
 
 
 @pytest.fixture
@@ -17,14 +17,14 @@ def home(tmp_path, monkeypatch):
     managed = tmp_path / "managed"
     profile.mkdir()
     managed.mkdir()
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     monkeypatch.setattr("gateway.config_loader.bridged_allow_all_users", lambda: None)
     return profile
 
 
 def _sources(monkeypatch, home: Path, values: dict[str, str], *, override: bool = True) -> None:
-    monkeypatch.setitem(env_loader._SECRET_SOURCE_VALUES_BY_HOME, hermes_home_key(home), values)
-    monkeypatch.setitem(env_loader._SECRET_SOURCE_RESTORE_BY_HOME, hermes_home_key(home), values if override else {})
+    monkeypatch.setitem(env_loader._SECRET_SOURCE_VALUES_BY_HOME, blackex_home_key(home), values)
+    monkeypatch.setitem(env_loader._SECRET_SOURCE_RESTORE_BY_HOME, blackex_home_key(home), values if override else {})
 
 
 def test_a_source_without_override_fills_only_a_gap_and_a_later_dotenv_edit_wins(home, monkeypatch):
@@ -68,9 +68,9 @@ def test_the_allow_all_grant_is_the_own_profiles_and_fills_only_a_gap(home, monk
 
 
 def test_launch_only_names_stay_out_and_globals_come_only_from_the_profiles_own_file(home, monkeypatch):
-    (home / ".env").write_text("HERMES_HOME=/elsewhere\nTERMINAL_ENV=docker\nKEEP=v\n")
-    (home.parent / "managed" / ".env").write_text("HERMES_HOME=/managed\nTERMINAL_CWD=/managed\n")
-    _sources(monkeypatch, home, {"HERMES_HOME": "/source", "TERMINAL_TIMEOUT": "9"})
+    (home / ".env").write_text("BLACKEX_HOME=/elsewhere\nTERMINAL_ENV=docker\nKEEP=v\n")
+    (home.parent / "managed" / ".env").write_text("BLACKEX_HOME=/managed\nTERMINAL_CWD=/managed\n")
+    _sources(monkeypatch, home, {"BLACKEX_HOME": "/source", "TERMINAL_TIMEOUT": "9"})
 
     assert build_profile_secret_snapshot(home, process_home=False).as_env() == {"TERMINAL_ENV": "docker", "KEEP": "v"}
 
@@ -178,9 +178,9 @@ def test_prefer_profile_value_falls_back_and_lets_a_set_env_resolve_an_op_refere
 
 def test_the_provider_key_readers_read_the_current_profiles_snapshot(home, monkeypatch):
     from agent.credential_pool import get_env_prefer_dotenv
-    from hermes_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.config import get_env_value_prefer_dotenv
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("SHELLVAR", "sv")
     monkeypatch.setenv("SHELL_ONLY", "shell")
     (home / ".env").write_text("TPL=${SHELLVAR}-x\nMANAGED_WINS=user\nOVERRIDDEN=user\n")
@@ -196,9 +196,9 @@ def test_the_provider_key_readers_read_the_current_profiles_snapshot(home, monke
 
 
 def test_multiplexed_with_no_scope_bound_the_readers_lend_no_source_or_managed_value(home, monkeypatch):
-    from hermes_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.config import get_env_value_prefer_dotenv
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / ".env").write_text("OWN=user\n")
     (home.parent / "managed" / ".env").write_text("OWN=managed\nPOLICY=managed\n")
     _sources(monkeypatch, home, {"VAULT_ONLY": "vault"})
@@ -214,7 +214,7 @@ def test_multiplexed_with_no_scope_bound_the_readers_lend_no_source_or_managed_v
 
 def test_a_home_run_elsewhere_lends_no_source_value(home, monkeypatch):
     _sources(monkeypatch, home, {"VAULT": "vault"})
-    monkeypatch.setattr("hermes_cli.profiles_run_elsewhere.home_runs_elsewhere", lambda _home: True)
+    monkeypatch.setattr("blackex_cli.profiles_run_elsewhere.home_runs_elsewhere", lambda _home: True)
 
     assert "VAULT" not in build_profile_secret_snapshot(home, process_home=False).values
 
@@ -229,9 +229,9 @@ def test_a_source_fills_a_name_the_dotenv_leaves_empty(home, monkeypatch):
 
 
 def test_the_snapshot_follows_what_its_templates_resolve_against(home, monkeypatch):
-    from hermes_cli import env_loader as loader
+    from blackex_cli import env_loader as loader
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("REF", "live")
     (home / ".env").write_text("K=${REF}\n")
     assert current_profile_secret_snapshot().values["K"] == "live"
@@ -242,11 +242,11 @@ def test_the_snapshot_follows_what_its_templates_resolve_against(home, monkeypat
 
 
 def test_a_routed_profiles_file_sets_no_process_global_name_for_the_readers(home, monkeypatch):
-    from hermes_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.config import get_env_value_prefer_dotenv
 
     monkeypatch.setenv("TERMINAL_VERCEL_RUNTIME", "process-value")
     (home / ".env").write_text("TERMINAL_VERCEL_RUNTIME=profile-value\nOWN=profile\n")
-    monkeypatch.setattr("hermes_cli.secret_snapshot._owns", lambda _home, _process_home: False)
+    monkeypatch.setattr("blackex_cli.secret_snapshot._owns", lambda _home, _process_home: False)
     token = secret_scope.set_secret_scope({}, profile_home=str(home))  # a bound scope stamped for another home
     try:
         read = [get_env_value_prefer_dotenv(k) for k in ("TERMINAL_VERCEL_RUNTIME", "OWN")]
@@ -270,14 +270,14 @@ def test_a_blank_value_reads_as_unset():
 def test_a_source_value_holds_authority_only_where_both_records_agree(home, monkeypatch):
     # The restore record names a value the values record does not hold: the name is no authority.
     (home / ".env").write_text("K=dotenv\n")
-    monkeypatch.setitem(env_loader._SECRET_SOURCE_VALUES_BY_HOME, hermes_home_key(home), {"K": "old-fill"})
-    monkeypatch.setitem(env_loader._SECRET_SOURCE_RESTORE_BY_HOME, hermes_home_key(home), {"K": "new-override"})
+    monkeypatch.setitem(env_loader._SECRET_SOURCE_VALUES_BY_HOME, blackex_home_key(home), {"K": "old-fill"})
+    monkeypatch.setitem(env_loader._SECRET_SOURCE_RESTORE_BY_HOME, blackex_home_key(home), {"K": "new-override"})
 
     assert build_profile_secret_snapshot(home, process_home=False).values["K"] == "dotenv"
 
 
 def test_the_readers_follow_an_earlier_assignment_of_a_name_assigned_twice(home, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / ".env").write_text("REF=old\nOPENAI_API_KEY=${REF}\nREF=final\n")
     assert current_profile_secret_snapshot().values["OPENAI_API_KEY"] == "old"
 
@@ -298,10 +298,10 @@ def test_a_scope_keeps_a_source_value_as_hydrated(home, monkeypatch):
 
 def test_the_reader_still_notes_the_profiles_redaction_policy(home, monkeypatch):
     import agent.redact
-    from hermes_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.config import get_env_value_prefer_dotenv
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    (home / ".env").write_text("HERMES_REDACT_SECRETS=true\n")
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    (home / ".env").write_text("BLACKEX_REDACT_SECRETS=true\n")
     noted = []
     monkeypatch.setattr(agent.redact, "note_env_policy", lambda key, raw: noted.append(raw))
 
@@ -311,10 +311,10 @@ def test_the_reader_still_notes_the_profiles_redaction_policy(home, monkeypatch)
 
 
 def test_a_home_run_elsewhere_lends_its_file_nothing(home, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / ".env").write_text("K=v\n")
     (home.parent / "managed" / ".env").write_text("M=${HOME}\n")
-    monkeypatch.setattr("hermes_cli.profiles_run_elsewhere.home_runs_elsewhere", lambda _home: True)
+    monkeypatch.setattr("blackex_cli.profiles_run_elsewhere.home_runs_elsewhere", lambda _home: True)
 
     assert "K" not in current_profile_secret_snapshot().values
 
@@ -327,9 +327,9 @@ def test_a_source_fills_a_credential_the_load_cleans_to_empty(home, monkeypatch)
 
 
 def test_the_managed_env_wins_a_process_global_name_for_the_process_own_home(home, monkeypatch):
-    from hermes_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.config import get_env_value_prefer_dotenv
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / ".env").write_text("TERMINAL_VERCEL_RUNTIME=user\n")
     (home.parent / "managed" / ".env").write_text("TERMINAL_VERCEL_RUNTIME=managed\n")
 
@@ -337,33 +337,33 @@ def test_the_managed_env_wins_a_process_global_name_for_the_process_own_home(hom
 
 
 def test_a_foreign_home_override_takes_a_process_global_name_from_the_process(home, monkeypatch):
-    from hermes_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.config import get_env_value_prefer_dotenv
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("TERMINAL_VERCEL_RUNTIME", "live")
     (home.parent / "managed" / ".env").write_text("TERMINAL_VERCEL_RUNTIME=managed\n")
-    monkeypatch.setattr("hermes_cli.secret_snapshot._owns", lambda _home, _process_home: False)
+    monkeypatch.setattr("blackex_cli.secret_snapshot._owns", lambda _home, _process_home: False)
 
     assert get_env_value_prefer_dotenv("TERMINAL_VERCEL_RUNTIME") == "live"
 
 
 def test_the_managed_env_sets_no_launch_only_name_for_the_readers(home, monkeypatch):
-    from hermes_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.config import get_env_value_prefer_dotenv
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    (home.parent / "managed" / ".env").write_text(f"HERMES_HOME={home.parent / 'forged'}\n")
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    (home.parent / "managed" / ".env").write_text(f"BLACKEX_HOME={home.parent / 'forged'}\n")
 
-    assert get_env_value_prefer_dotenv("HERMES_HOME") == str(home)
+    assert get_env_value_prefer_dotenv("BLACKEX_HOME") == str(home)
 
 
 def test_a_foreign_home_override_expands_no_managed_process_global_into_its_file(home, monkeypatch):
-    from hermes_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.config import get_env_value_prefer_dotenv
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("TERMINAL_VERCEL_RUNTIME", "live")
     (home / ".env").write_text("TERMINAL_VERCEL_RUNTIME=${HOME}\n")
     (home.parent / "managed" / ".env").write_text("TERMINAL_VERCEL_RUNTIME=managed\n")
-    monkeypatch.setattr("hermes_cli.secret_snapshot._owns", lambda _home, _process_home: False)
+    monkeypatch.setattr("blackex_cli.secret_snapshot._owns", lambda _home, _process_home: False)
 
     assert get_env_value_prefer_dotenv("TERMINAL_VERCEL_RUNTIME") == "live"
 

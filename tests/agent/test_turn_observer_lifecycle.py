@@ -87,7 +87,7 @@ def test_observed_turn_has_one_correlated_end_across_exit_paths(exit_kind, obser
 
     with (
         patch("agent.conversation_loop._run_conversation_turn", side_effect=turn),
-        patch("hermes_cli.lifecycle.invoke_hook", side_effect=hook),
+        patch("blackex_cli.lifecycle.invoke_hook", side_effect=hook),
         patch("agent.turn_context.export_current_turn_boundary", side_effect=lambda _a, r, _m: r),
         patch("agent.conversation_loop._close_durable_failed_turn"),
     ):
@@ -117,7 +117,7 @@ def test_unobserved_exit_does_not_emit_end_or_mask_failure(persist_disabled):
     agent = SimpleNamespace(_persist_disabled=persist_disabled)
     with (
         patch("agent.conversation_loop._run_conversation_turn", side_effect=ValueError("original")),
-        patch("hermes_cli.lifecycle.invoke_hook") as hook,
+        patch("blackex_cli.lifecycle.invoke_hook") as hook,
         pytest.raises(ValueError, match="original"),
     ):
         run_conversation(agent, "hello")

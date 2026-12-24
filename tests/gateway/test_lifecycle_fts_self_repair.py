@@ -150,7 +150,7 @@ def test_too_little_free_disk_leaves_the_store_as_it_was(tmp_path, monkeypatch):
     assert quick_check(path) == [LEGACY_FINDING]
 
 
-@pytest.mark.parametrize("holder", ["open-file scan failed", "{path} (deleted)", "uninspectable holder: hermes"])
+@pytest.mark.parametrize("holder", ["open-file scan failed", "{path} (deleted)", "uninspectable holder: blackex"])
 def test_a_holder_that_may_keep_an_older_copy_keeps_the_store_as_it_was(tmp_path, monkeypatch, holder):
     path = legacy_store(tmp_path / "state.db")
     damage_legacy_trigram(path)

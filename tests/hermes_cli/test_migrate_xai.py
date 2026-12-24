@@ -1,4 +1,4 @@
-"""Tests for ``hermes migrate xai`` — apply path with ruamel round-trip."""
+"""Tests for ``blackex migrate xai`` — apply path with ruamel round-trip."""
 from __future__ import annotations
 
 import sys
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.xai_retirement import (
+from blackex_cli.xai_retirement import (
     RetirementIssue,
     apply_migration,
     find_retired_xai_refs,
@@ -22,7 +22,7 @@ def trap_config(tmp_path: Path) -> Path:
     """A config.yaml with retired models AND comments to verify round-trip."""
     p = tmp_path / "config.yaml"
     p.write_text(
-        "# Hermes config (sample)\n"
+        "# Blackex config (sample)\n"
         "model:\n"
         "  provider: xai             # the main model\n"
         "  default: grok-4-1-fast-non-reasoning  # retiring May 15\n"
@@ -123,12 +123,12 @@ class TestApplyReplacement:
     def test_main_model_shapes_migrate_where_they_live(self, monkeypatch, raw, env, model_after, raw_after, note):
         """The main model, read through load_config like doctor/startup/migrate, is rewritten at its
         raw location (never over a ``${VAR}``), and runtime then resolves a non-retired model."""
-        from hermes_cli.config import get_hermes_home, load_config
-        from hermes_cli.runtime_provider import _get_model_config
+        from blackex_cli.config import get_blackex_home, load_config
+        from blackex_cli.runtime_provider import _get_model_config
 
         for key, value in env.items():
             monkeypatch.setenv(key, value)
-        path = get_hermes_home() / "config.yaml"
+        path = get_blackex_home() / "config.yaml"
         path.write_text(raw, encoding="utf-8")
         issues = find_retired_xai_refs(load_config())
         assert [i.config_path for i in issues] == ["model" if isinstance(model_after, str) else "model.default"]
@@ -165,10 +165,10 @@ class TestApplyReplacement:
          "auxiliary:\n  vision:\n    model: ${AUX_MODEL}\n"),  # main overwrote the reference
     ])
     def test_non_main_slots_match_main(self, monkeypatch, raw, paths, raw_after):
-        from hermes_cli.config import get_hermes_home, load_config
+        from blackex_cli.config import get_blackex_home, load_config
 
         monkeypatch.setenv("AUX_MODEL", "grok-3")
-        path = get_hermes_home() / "config.yaml"
+        path = get_blackex_home() / "config.yaml"
         path.write_text(raw, encoding="utf-8")
         issues = find_retired_xai_refs(load_config())
         assert [i.config_path for i in issues] == paths
@@ -316,7 +316,7 @@ class TestCrashDurability:
         """A config.yaml symlinked into a dotfiles repo must stay a symlink."""
         real_dir = tmp_path / "dotfiles"
         real_dir.mkdir()
-        real = real_dir / "hermes-config.yaml"
+        real = real_dir / "blackex-config.yaml"
         real.write_text(
             "model:\n"
             "  provider: xai\n"
@@ -355,6 +355,6 @@ class TestCrashDurability:
         apply_migration(trap_config, issues, backup=False)
 
         text = trap_config.read_text(encoding="utf-8")
-        assert "# Hermes config (sample)" in text
+        assert "# Blackex config (sample)" in text
         assert "# the main model" in text
         assert "# not affected" in text

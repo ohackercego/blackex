@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { graftRefreshedTailOntoBackfill } from '@/app/chat/transcript-backfill'
 import { extendRefreshPageToOverlap } from '@/app/chat/transcript-backfill-overlap'
 import { type ChatMessage, chatMessageText, toChatMessages } from '@/lib/chat-messages'
-import type { SessionMessage } from '@/types/hermes'
+import type { SessionMessage } from '@/types/blackex'
 
 const row = (id: number, role: SessionMessage['role'], content: string, extra: Partial<SessionMessage> = {}) =>
   ({ id, role, content, timestamp: 1_000 + id, ...extra }) as SessionMessage

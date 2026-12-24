@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 import { setApiRequestConnection, setApiRequestProfile } from '@/api/client'
 import { NotificationStack } from '@/components/notifications'
-import type { HermesApiRequest } from '@/global'
+import type { BlackexApiRequest } from '@/global'
 import { CloudSignInRequiredError } from '@/lib/browser-transport'
 import { onCloudSignInRefused } from '@/lib/cloud-signin-refusal'
 import { stubResizeObserver } from '@/test/jsdom'
@@ -40,9 +40,9 @@ const NINE_FINDINGS = [
   '--force does not override a dangerous verdict.',
   '',
   'Not installed: the security scan found 9 high-risk pattern(s) in ',
-  "'acme/demo-skill' (listed above). Hermes never installs unverified skills with ",
+  "'acme/demo-skill' (listed above). Blackex never installs unverified skills with ",
   'high-risk findings, even with --force. Review the findings or ask the author to ',
-  'fix them; to read the skill without installing, run `hermes skills inspect ',
+  'fix them; to read the skill without installing, run `blackex skills inspect ',
   'acme/demo-skill`.'
 ]
 
@@ -56,7 +56,7 @@ const TWO_FINDINGS = [
   '--force does not override a dangerous verdict.',
   '',
   'Not installed: the security scan found 2 high-risk pattern(s) in ',
-  "'acme/demo-skill' (listed above). Hermes never installs unverified skills with ",
+  "'acme/demo-skill' (listed above). Blackex never installs unverified skills with ",
   'high-risk findings, even with --force.'
 ]
 
@@ -89,9 +89,9 @@ const RETRIED = {
     'destructive_root_rm, read_secrets_file',
     '',
     'Not installed: the security scan found 3 high-risk pattern(s) in ',
-    "'skills-sh/acme/demo/tool' (listed above). Hermes never installs unverified ",
+    "'skills-sh/acme/demo/tool' (listed above). Blackex never installs unverified ",
     'skills with high-risk findings, even with --force. Review the findings or ask ',
-    'the author to fix them; to read the skill without installing, run `hermes skills',
+    'the author to fix them; to read the skill without installing, run `blackex skills',
     'inspect skills-sh/acme/demo/tool`.',
     '',
     '=== skills-install-skills-sh-acme-demo-tool-8e562dbf started 2026-12-23 13:14:22 ===',
@@ -113,9 +113,9 @@ const RETRIED = {
     'persistence_cron',
     '',
     'Not installed: the security scan found 2 high-risk pattern(s) in ',
-    "'skills-sh/acme/demo/tool' (listed above). Hermes never installs unverified ",
+    "'skills-sh/acme/demo/tool' (listed above). Blackex never installs unverified ",
     'skills with high-risk findings, even with --force. Review the findings or ask ',
-    'the author to fix them; to read the skill without installing, run `hermes skills',
+    'the author to fix them; to read the skill without installing, run `blackex skills',
     'inspect skills-sh/acme/demo/tool`.'
   ]
 }
@@ -149,9 +149,9 @@ const copiedHeader = (folder: string[]) => [
   'rules: aws_dir_access, destructive_root_rm, read_secrets_file',
   '',
   'Not installed: the security scan found 3 high-risk pattern(s) in ',
-  "'skills-sh/acme/xy/a1' (listed above). Hermes never installs unverified skills ",
+  "'skills-sh/acme/xy/a1' (listed above). Blackex never installs unverified skills ",
   'with high-risk findings, even with --force. Review the findings or ask the ',
-  'author to fix them; to read the skill without installing, run `hermes skills ',
+  'author to fix them; to read the skill without installing, run `blackex skills ',
   'inspect skills-sh/acme/xy/a1`.'
 ]
 
@@ -185,9 +185,9 @@ const COPIED_HEADING = {
     'curl_pipe_shell, destructive_root_rm, read_secrets_file, reverse_shell',
     '',
     'Not installed: the security scan found 5 high-risk pattern(s) in ',
-    "'skills-sh/acme/demo/wrap' (listed above). Hermes never installs unverified ",
+    "'skills-sh/acme/demo/wrap' (listed above). Blackex never installs unverified ",
     'skills with high-risk findings, even with --force. Review the findings or ask ',
-    'the author to fix them; to read the skill without installing, run `hermes skills',
+    'the author to fix them; to read the skill without installing, run `blackex skills',
     'inspect skills-sh/acme/demo/wrap`.'
   ]
 }
@@ -203,12 +203,12 @@ const SCAN = {
 let action: string
 let log: string[]
 let scan: PromiseWithResolvers<SkillHubScanResult>
-const requests: HermesApiRequest[] = []
+const requests: BlackexApiRequest[] = []
 
 /** What a request is routed by. */
 const targets = () => requests.map(({ connectionId, path, profile }) => ({ connectionId, path: path.split('?')[0], profile }))
 
-const api = vi.fn(async (request: HermesApiRequest): Promise<unknown> => {
+const api = vi.fn(async (request: BlackexApiRequest): Promise<unknown> => {
   requests.push(request)
 
   if (request.path.startsWith('/api/skills/hub/scan')) {
@@ -237,7 +237,7 @@ beforeEach(() => {
   log = NINE_FINDINGS
   scan = Promise.withResolvers()
   requests.length = 0
-  vi.stubGlobal('hermesDesktop', { api })
+  vi.stubGlobal('blackexDesktop', { api })
   setApiRequestConnection('gw-a')
   setApiRequestProfile('research')
   clearNotifications()

@@ -2,7 +2,7 @@
 
 Covers:
 - agent/skill_utils namespace helpers
-- hermes_cli/plugins register_skill API + registry
+- blackex_cli/plugins register_skill API + registry
 - tools/skills_tool qualified name dispatch in skill_view
 """
 
@@ -53,8 +53,8 @@ class TestIsValidNamespace:
 class TestPluginSkillRegistry:
     @pytest.fixture
     def pm(self, monkeypatch):
-        from hermes_cli import plugins as plugins_mod
-        from hermes_cli.plugins import PluginManager
+        from blackex_cli import plugins as plugins_mod
+        from blackex_cli.plugins import PluginManager
 
         fresh = PluginManager()
         monkeypatch.setattr(plugins_mod, "_plugin_manager", fresh)
@@ -86,8 +86,8 @@ class TestPluginSkillRegistry:
 class TestPluginContextRegisterSkill:
     @pytest.fixture
     def ctx(self, tmp_path, monkeypatch):
-        from hermes_cli import plugins as plugins_mod
-        from hermes_cli.plugins import PluginContext, PluginManager, PluginManifest
+        from blackex_cli import plugins as plugins_mod
+        from blackex_cli.plugins import PluginContext, PluginManager, PluginManifest
 
         pm = PluginManager()
         monkeypatch.setattr(plugins_mod, "_plugin_manager", pm)
@@ -164,8 +164,8 @@ class TestSkillViewQualifiedName:
     @pytest.fixture(autouse=True)
     def _isolate(self, tmp_path, monkeypatch):
         """Fresh plugin manager + empty SKILLS_DIR for each test."""
-        from hermes_cli import plugins as plugins_mod
-        from hermes_cli.plugins import PluginManager
+        from blackex_cli import plugins as plugins_mod
+        from blackex_cli.plugins import PluginManager
 
         self.pm = PluginManager()
         monkeypatch.setattr(plugins_mod, "_plugin_manager", self.pm)
@@ -173,7 +173,7 @@ class TestSkillViewQualifiedName:
         empty = tmp_path / "empty-skills"
         empty.mkdir()
         monkeypatch.setattr("tools.skills_tool.SKILLS_DIR", empty)
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
 
     def _register_skill(self, tmp_path, plugin="superpowers", name="writing-plans", content=None):
         skill_dir = tmp_path / "plugins" / plugin / "skills" / name
@@ -260,7 +260,7 @@ class TestSkillViewQualifiedName:
         tmp_path,
         monkeypatch,
     ):
-        from hermes_cli import lifecycle
+        from blackex_cli import lifecycle
         from tools.skills_tool import _skill_view_with_bump
 
         events = []
@@ -316,7 +316,7 @@ class TestSkillViewQualifiedName:
         assert "not found" in result["error"].lower()
 
     def _make_memory_provider_with_skill(self, tmp_path, name, body="Provider skill body."):
-        plugin_dir = tmp_path / ".hermes" / "plugins" / name
+        plugin_dir = tmp_path / ".blackex" / "plugins" / name
         skill_dir = plugin_dir / "skills" / "maintenance"
         skill_dir.mkdir(parents=True)
         (skill_dir / "SKILL.md").write_text(
@@ -345,7 +345,7 @@ class TestSkillViewQualifiedName:
         self._make_memory_provider_with_skill(tmp_path, "memtest")
         monkeypatch.setattr(
             "plugins.memory._get_user_plugins_dir",
-            lambda: tmp_path / ".hermes" / "plugins",
+            lambda: tmp_path / ".blackex" / "plugins",
         )
         monkeypatch.setattr(
             "plugins.memory._get_active_memory_provider",
@@ -368,7 +368,7 @@ class TestSkillViewQualifiedName:
         self._make_memory_provider_with_skill(tmp_path, "meminactive", "Inactive body.")
         monkeypatch.setattr(
             "plugins.memory._get_user_plugins_dir",
-            lambda: tmp_path / ".hermes" / "plugins",
+            lambda: tmp_path / ".blackex" / "plugins",
         )
         monkeypatch.setattr(
             "plugins.memory._get_active_memory_provider",
@@ -402,15 +402,15 @@ class TestSkillViewPluginGuards:
     def _isolate(self, tmp_path, monkeypatch):
         import sys
 
-        from hermes_cli import plugins as plugins_mod
-        from hermes_cli.plugins import PluginManager
+        from blackex_cli import plugins as plugins_mod
+        from blackex_cli.plugins import PluginManager
 
         self.pm = PluginManager()
         monkeypatch.setattr(plugins_mod, "_plugin_manager", self.pm)
         empty = tmp_path / "empty"
         empty.mkdir()
         monkeypatch.setattr("tools.skills_tool.SKILLS_DIR", empty)
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
         self._platform = sys.platform
 
     def _reg(self, tmp_path, content, plugin="myplugin", name="foo"):
@@ -426,7 +426,7 @@ class TestSkillViewPluginGuards:
         from tools.skills_tool import skill_view
 
         self._reg(tmp_path, "---\nname: foo\n---\nBody.\n")
-        monkeypatch.setattr("hermes_cli.plugins._get_disabled_plugins", lambda: {"myplugin"})
+        monkeypatch.setattr("blackex_cli.plugins._get_disabled_plugins", lambda: {"myplugin"})
 
         result = json.loads(skill_view("myplugin:foo"))
         assert result["success"] is False
@@ -457,15 +457,15 @@ class TestSkillViewPluginGuards:
 class TestBundleContextBanner:
     @pytest.fixture(autouse=True)
     def _isolate(self, tmp_path, monkeypatch):
-        from hermes_cli import plugins as plugins_mod
-        from hermes_cli.plugins import PluginManager
+        from blackex_cli import plugins as plugins_mod
+        from blackex_cli.plugins import PluginManager
 
         self.pm = PluginManager()
         monkeypatch.setattr(plugins_mod, "_plugin_manager", self.pm)
         empty = tmp_path / "empty"
         empty.mkdir()
         monkeypatch.setattr("tools.skills_tool.SKILLS_DIR", empty)
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
 
     def _setup_bundle(self, tmp_path, skills=("foo", "bar", "baz")):
         for name in skills:
@@ -502,10 +502,10 @@ def test_gated_plugin_skills_are_hidden_from_offers_but_still_load(tmp_path, mon
     ``platforms``/``environments``/``requires_apps`` hide them. An explicit ``skill_view`` of a skill
     hidden only for relevance still loads."""
     from agent.prompt_builder import build_skills_system_prompt
-    from hermes_cli import plugins as plugins_mod
+    from blackex_cli import plugins as plugins_mod
     from tools.skills_tool import skill_view, skills_list
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     plugin = home / "plugins" / "demo"
     gates = {"plain": "", "board": "environments: [kanban]\n", "app": "requires_apps: [no-such-app]\n",
              "os": "platforms: [plan9]\n"}
@@ -518,9 +518,9 @@ def test_gated_plugin_skills_are_hidden_from_offers_but_still_load(tmp_path, mon
         "from pathlib import Path\nfrom agent.skill_utils import parse_frontmatter\ndef register(ctx):\n"
         "    for md in (Path(__file__).parent / 'skills').glob('*/SKILL.md'):\n"
         f"        ctx.register_skill(md.parent.name, md{extra_args})\n")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
-    monkeypatch.delenv("HERMES_KANBAN_BOARD", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_KANBAN_TASK", raising=False)
+    monkeypatch.delenv("BLACKEX_KANBAN_BOARD", raising=False)
 
     def offered():
         listed = {s["name"] for s in json.loads(skills_list())["skills"] if s["name"].startswith("demo:")}
@@ -546,15 +546,15 @@ def test_gated_plugin_skills_are_hidden_from_offers_but_still_load(tmp_path, mon
     ("fallback_for_tools: read_file", False),
 ])
 def test_malformed_condition_never_hides_other_skills(tmp_path, monkeypatch, conditions, shown):
-    """A ``metadata.hermes`` condition that is no name or list of names is ignored, and a bare name is one
+    """A ``metadata.blackex`` condition that is no name or list of names is ignored, and a bare name is one
     name. Whatever one SKILL.md says, every other plugin and on-disk skill stays in the prompt, also when
     the on-disk conditions come back from the saved snapshot."""
     from agent import prompt_builder
-    from hermes_cli import plugins as plugins_mod
+    from blackex_cli import plugins as plugins_mod
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     front = "---\nname: {}\ndescription: Demo.\n{}---\nBody.\n"
-    odd = f"metadata:\n  hermes:\n    {conditions}\n"
+    odd = f"metadata:\n  blackex:\n    {conditions}\n"
     for plugin in ("aaa", "odd", "zzz"):
         root = home / "plugins" / plugin
         root.mkdir(parents=True)
@@ -567,8 +567,8 @@ def test_malformed_condition_never_hides_other_skills(tmp_path, monkeypatch, con
         (home / "skills" / name).mkdir(parents=True)
         (home / "skills" / name / "SKILL.md").write_text(front.format(name, extra))
     (home / "config.yaml").write_text("plugins:\n  enabled: [aaa, odd, zzz]\n")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "telegram")
 
     names = ("aaa:s", "odd:s", "zzz:s", "disk-odd", "disk-ok")
     expected = {n for n in names if shown or "odd" not in n}
@@ -591,18 +591,18 @@ def test_malformed_condition_never_hides_other_skills(tmp_path, monkeypatch, con
 def test_skills_list_describes_a_plugin_skill_from_its_file(tmp_path, monkeypatch, args, expected):
     """Without a ``description`` argument ``skills_list`` shows the header's own, at the length on-disk skills
     get; an explicit description or frontmatter still wins."""
-    from hermes_cli import plugins as plugins_mod
+    from blackex_cli import plugins as plugins_mod
     from tools.skills_tool import skills_list
 
-    root = tmp_path / ".hermes" / "plugins" / "demo"
+    root = tmp_path / ".blackex" / "plugins" / "demo"
     root.mkdir(parents=True)
     (root / "SKILL.md").write_text(f"---\nname: s\ndescription: From the file, {'long ' * 30}end.\n---\nBody.\n")
     (root / "plugin.yaml").write_text("name: demo\nversion: 1.0.0\n")
     (root / "__init__.py").write_text(
         "from pathlib import Path\ndef register(ctx):\n"
         f"    ctx.register_skill('s', Path(__file__).parent / 'SKILL.md'{args})\n")
-    (tmp_path / ".hermes" / "config.yaml").write_text("plugins:\n  enabled: [demo]\n")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    (tmp_path / ".blackex" / "config.yaml").write_text("plugins:\n  enabled: [demo]\n")
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     plugins_mod._reset_plugin_managers_for_tests()
     try:
         assert [s["description"] for s in json.loads(skills_list())["skills"] if s["name"] == "demo:s"] == [expected]

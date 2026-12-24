@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import session_recovery
+from blackex_cli import session_recovery
 from persistence.sqlite.admin import _schema_history as session_schema_history
 from persistence.sqlite.admin._lost_and_found import (
     STUB_TITLE_PREFIX,
@@ -26,7 +26,7 @@ from persistence.sqlite.admin._lost_and_found import (
     rebuild_fts_indexes,
     stub_missing_parent_sessions,
 )
-from hermes_cli.session_recovery import (
+from blackex_cli.session_recovery import (
     SessionRecoverySafetyError,
     SessionRecoverySourceError,
     recover_session_database,
@@ -37,7 +37,7 @@ from persistence.conversation.sessions import SessionQuery, SessionWindow
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_seed import seed_messages, seed_session
 
-from tests.hermes_cli.test_session_recovery import (
+from tests.blackex_cli.test_session_recovery import (
     _btree_leaf_pages,
     _make_page_spanning_source,
 )
@@ -697,7 +697,7 @@ def test_fingerprint_error_enumerates_parent_cli_session(
     with pytest.raises(SessionRecoverySafetyError) as excinfo:
         session_recovery.inspect_session_database(source, work_dir=tmp_path)
     message = str(excinfo.value)
-    assert "Stop every Hermes process" in message
+    assert "Stop every Blackex process" in message
     # The gap from #72291: the parent CLI session itself must be enumerated.
     assert "CLI session" in message
     assert "fresh shell" in message

@@ -21,12 +21,12 @@ from tests.waiting import wait_until
 
 
 @pytest.fixture
-def profiles_on_disk(tmp_path, monkeypatch, _isolate_hermes_home):
-    from hermes_cli import profiles
-    from hermes_cli.web_routers import profiles as profiles_routes
-    from hermes_constants import get_hermes_home
+def profiles_on_disk(tmp_path, monkeypatch, _isolate_blackex_home):
+    from blackex_cli import profiles
+    from blackex_cli.web_routers import profiles as profiles_routes
+    from blackex_constants import get_blackex_home
 
-    default_home = get_hermes_home()
+    default_home = get_blackex_home()
     profiles_root = default_home / "profiles"
     worker_home = profiles_root / "worker"
 
@@ -34,7 +34,7 @@ def profiles_on_disk(tmp_path, monkeypatch, _isolate_hermes_home):
         home.mkdir(parents=True, exist_ok=True)
         (home / "config.yaml").write_text("{}\n", encoding="utf-8")
 
-    monkeypatch.setattr(profiles, "_get_default_hermes_home", lambda: default_home)
+    monkeypatch.setattr(profiles, "_get_default_blackex_home", lambda: default_home)
     monkeypatch.setattr(profiles, "_get_profiles_root", lambda: profiles_root)
     monkeypatch.setattr(profiles_routes, "_SIDEBAR_CACHE_TTL_SECONDS", 5.0)
     profiles_routes._sidebar_profile_cache_clear()
@@ -49,7 +49,7 @@ def client(profiles_on_disk):
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
 
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
     http = TestClient(app)
     http.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -78,27 +78,27 @@ def _rename_session(home: Path, session_id: str, title: str) -> None:
 
 
 def _seed_project(home: Path, name: str, folder: Path) -> str:
-    from hermes_cli import projects_db
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import projects_db
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
-    token = set_hermes_home_override(home)
+    token = set_blackex_home_override(home)
     try:
         with projects_db.connect_closing() as conn:
             return projects_db.create_project(conn, name=name, folders=[str(folder)])
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def _rename_project(home: Path, project_id: str, new_name: str) -> None:
-    from hermes_cli import projects_db
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import projects_db
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
-    token = set_hermes_home_override(home)
+    token = set_blackex_home_override(home)
     try:
         with projects_db.connect_closing() as conn:
             projects_db.update_project(conn, project_id, name=new_name)
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 def _recent_ids(payload: dict) -> set[str]:
     return {row["id"] for row in payload["recents"]["sessions"]}
@@ -129,7 +129,7 @@ def _wait_all_in_wrapper(worker_tids: set[int], wrapper: FunctionType) -> None:
 def test_sidebar_sessions_invalidates_immediately_on_branch_and_rename(
     client, profiles_on_disk, monkeypatch
 ):
-    from hermes_cli.web_routers import profiles as profiles_routes
+    from blackex_cli.web_routers import profiles as profiles_routes
 
     default_home = profiles_on_disk["default"]
     _seed_session(default_home, "parent-1", title="parent")
@@ -182,7 +182,7 @@ def test_sidebar_sessions_invalidates_immediately_on_branch_and_rename(
 def test_sidebar_sessions_invalidates_with_live_open_writer(
     client, profiles_on_disk, monkeypatch
 ):
-    from hermes_cli.web_routers import profiles as profiles_routes
+    from blackex_cli.web_routers import profiles as profiles_routes
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -235,7 +235,7 @@ def test_sidebar_sessions_invalidates_with_live_open_writer(
 def test_sidebar_sessions_respects_profile_scope_roster_and_config_changes(
     client, profiles_on_disk, monkeypatch
 ):
-    from hermes_cli.web_routers import profiles as profiles_routes
+    from blackex_cli.web_routers import profiles as profiles_routes
 
     default_home = profiles_on_disk["default"]
     worker_home = profiles_on_disk["worker"]
@@ -320,7 +320,7 @@ def test_sidebar_sessions_respects_profile_scope_roster_and_config_changes(
 def test_sidebar_sessions_invalidates_on_managed_config_toggle(
     client, profiles_on_disk, tmp_path, monkeypatch
 ):
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
 
     worker_home = profiles_on_disk["worker"]
     managed_dir = tmp_path / "managed"
@@ -328,7 +328,7 @@ def test_sidebar_sessions_invalidates_on_managed_config_toggle(
     managed_cfg = managed_dir / "config.yaml"
     managed_cfg.write_text("sessions:\n  show_subagents: false\n", encoding="utf-8")
 
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed_dir))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed_dir))
     managed_scope.invalidate_managed_cache()
 
     _seed_session(worker_home, "worker-managed-parent")
@@ -377,7 +377,7 @@ def test_sidebar_sessions_invalidates_when_storage_corrupt_latch_flips(client, p
 def test_projects_tree_invalidates_immediately_on_projects_and_state_mutations(
     client, profiles_on_disk, tmp_path, monkeypatch
 ):
-    from hermes_cli.web_routers import profiles as profiles_routes
+    from blackex_cli.web_routers import profiles as profiles_routes
 
     default_home = profiles_on_disk["default"]
     worker_home = profiles_on_disk["worker"]
@@ -434,7 +434,7 @@ def test_projects_tree_invalidates_immediately_on_projects_and_state_mutations(
 def test_sidebar_singleflight_coalesces_concurrent_requests_and_catches_mid_flight_writes(
     profiles_on_disk, monkeypatch
 ):
-    from hermes_cli.web_routers import profiles as profiles_routes
+    from blackex_cli.web_routers import profiles as profiles_routes
 
     default_home = profiles_on_disk["default"]
     _seed_session(default_home, "parent-concurrent")
@@ -520,7 +520,7 @@ def test_sidebar_singleflight_coalesces_concurrent_requests_and_catches_mid_flig
 def test_projects_tree_coalesces_concurrent_requests_and_returns_copies(
     profiles_on_disk, tmp_path, monkeypatch
 ):
-    from hermes_cli.web_routers import profiles as profiles_routes
+    from blackex_cli.web_routers import profiles as profiles_routes
 
     default_home = profiles_on_disk["default"]
     repo_dir = tmp_path / "repos" / "concurrent"

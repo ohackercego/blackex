@@ -1,4 +1,4 @@
-"""``hermes approvals test`` — dry-run approval verdict for a command.
+"""``blackex approvals test`` — dry-run approval verdict for a command.
 
 Answers "what would the approval system do with this command?" WITHOUT running it, prompting anyone,
 or persisting anything. It composes the REAL runtime evaluators from ``approval.gate`` in the same
@@ -55,7 +55,7 @@ def _user_deny_detail(pattern: str, even: str) -> str:
     from approval import floors
     if pattern == floors._POLICY_UNVERIFIED_DESCRIPTION:
         return (f"the approvals.deny rules could not be read (config.yaml is unreadable, has a formatting error, or its "
-                f"approvals section is malformed): every command is blocked {even} until it is fixed (`hermes config check`)")
+                f"approvals section is malformed): every command is blocked {even} until it is fixed (`blackex config check`)")
     return f"matches a user-defined approvals.deny rule in config.yaml (blocked {even})"
 
 
@@ -195,7 +195,7 @@ def _coerced_like_runtime(tool_name: str, call_args: dict) -> dict:
 
 
 def _tool_test_command(args) -> int:
-    """``hermes approvals test --tool NAME [--args JSON]``: preview the ``approvals.tools`` decision."""
+    """``blackex approvals test --tool NAME [--args JSON]``: preview the ``approvals.tools`` decision."""
     from approval.tool_policy import explain_tool_call
 
     try:
@@ -223,7 +223,7 @@ def _tool_test_command(args) -> int:
 
 
 def approvals_test_command(args) -> int:
-    """Handle ``hermes approvals test <command...>``. Returns the exit code."""
+    """Handle ``blackex approvals test <command...>``. Returns the exit code."""
     words = list(getattr(args, "command_words", None) or [])
     # argparse REMAINDER keeps a leading "--" separator; it is not part of the command.
     if words and words[0] == "--":
@@ -234,10 +234,10 @@ def approvals_test_command(args) -> int:
             return EXIT_USAGE
         return _tool_test_command(args)
     if getattr(args, "tool_args", None) is not None:
-        print("usage: --args needs --tool NAME (hermes approvals test --tool NAME --args JSON)")
+        print("usage: --args needs --tool NAME (blackex approvals test --tool NAME --args JSON)")
         return EXIT_USAGE
     if not words:
-        print("usage: hermes approvals test [--env-type TYPE] [--json] -- <command...>")
+        print("usage: blackex approvals test [--env-type TYPE] [--json] -- <command...>")
         return EXIT_USAGE
 
     verdict = evaluate_command(" ".join(words), env_type=getattr(args, "env_type", None) or "local")

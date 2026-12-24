@@ -49,7 +49,7 @@ const nonce = Math.random()
 const U = (n: number) => `U${n}-popout${nonce}`
 const A = (n: number) => `A${n}-popout${nonce}`
 
-const PYTHON = process.env.HERMES_E2E_PYTHON || 'python3'
+const PYTHON = process.env.BLACKEX_E2E_PYTHON || 'python3'
 
 function freePort(host: string): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -110,10 +110,10 @@ async function startGateway(
 ): Promise<Gateway> {
   const model = await startScriptedProvider()
   const sandbox = createCoreSandbox(label)
-  writeProviderHome(sandbox.hermesHome, model.url)
+  writeProviderHome(sandbox.blackexHome, model.url)
 
   for (const profile of extraProfiles) {
-    writeProviderHome(path.join(sandbox.hermesHome, 'profiles', profile), model.url)
+    writeProviderHome(path.join(sandbox.blackexHome, 'profiles', profile), model.url)
   }
 
   const port = await freePort('127.0.0.1')
@@ -133,8 +133,8 @@ async function startGateway(
       `dashboard:\n  basic_auth:\n    username: owner\n    password_hash: '${hash}'\n    secret: '${secret}'\n`
   }
 
-  fs.appendFileSync(path.join(sandbox.hermesHome, 'config.yaml'), config)
-  const started = run(sandbox, ['-m', 'hermes_cli.main', 'webapp', '--no-open', '--skip-build'])
+  fs.appendFileSync(path.join(sandbox.blackexHome, 'config.yaml'), config)
+  const started = run(sandbox, ['-m', 'blackex_cli.main', 'webapp', '--no-open', '--skip-build'])
   expect(started.code, started.output).toBe(0)
 
   return { forwarder: host === '127.0.0.1' ? null : await forward(host, port), host, model, origin, sandbox }
@@ -164,7 +164,7 @@ test('popping out a relayed session in Webapp boots directly on the relayed gate
     const mini = await startGateway('popout-mini', '127.0.0.1', null)
     gateways.push(mini)
 
-    const miniToken = fs.readFileSync(path.join(mini.sandbox.hermesHome, 'webapp', 'session-token'), 'utf8').trim()
+    const miniToken = fs.readFileSync(path.join(mini.sandbox.blackexHome, 'webapp', 'session-token'), 'utf8').trim()
     expect(miniToken.length).toBeGreaterThan(20)
 
     browser = await launchCoreChromium()
@@ -201,8 +201,8 @@ test('popping out a relayed session in Webapp boots directly on the relayed gate
 
     // Now start and view a Hub chat in the opener tab so the opener is actively on Hub.
     // Once main holds a chat, the agent "+" stacks a new tab asynchronously (HADESK-437).
-    const hubAgentGroup = page.getByRole('group', { name: 'Hermes · This device' })
-    await hubAgentGroup.getByRole('button', { name: 'New chat with this agent: Hermes' }).click()
+    const hubAgentGroup = page.getByRole('group', { name: 'Blackex · This device' })
+    await hubAgentGroup.getByRole('button', { name: 'New chat with this agent: Blackex' }).click()
     await expect(page.getByRole('tab', { name: 'Untitled chat', selected: true })).toBeVisible({ timeout: 30_000 })
     hub.model.script(U(0), [{ text: [`${A(0)} `, 'answered ', 'on ', 'Hub'] }])
     await send(page, `${U(0)} stay on hub`, 'Enter', hubWs)
@@ -322,7 +322,7 @@ test('remote chat URLs stay portable without stale ?profile= and remote Open in 
     const mini = await startGateway('remote-url-mini', '127.0.0.1', null)
     gateways.push(mini)
 
-    const miniToken = fs.readFileSync(path.join(mini.sandbox.hermesHome, 'webapp', 'session-token'), 'utf8').trim()
+    const miniToken = fs.readFileSync(path.join(mini.sandbox.blackexHome, 'webapp', 'session-token'), 'utf8').trim()
     expect(miniToken.length).toBeGreaterThan(20)
 
     browser = await launchCoreChromium()
@@ -371,7 +371,7 @@ test('remote chat URLs stay portable without stale ?profile= and remote Open in 
     await signIn(freshPage, hub, password)
     await freshPage.addInitScript(() => {
       window.localStorage.setItem(
-        'hermes:webapp:default-profile:/',
+        'blackex:webapp:default-profile:/',
         JSON.stringify({ connectionId: 'local', profile: 'work' })
       )
     })
@@ -412,7 +412,7 @@ test('remote chat URLs stay portable without stale ?profile= and remote Open in 
 
     const peerPage = await peerPromise
     await expect(composer(peerPage)).toBeVisible({ timeout: 120_000 })
-    await expect(peerPage.getByRole('navigation', { name: 'Hermes' })).toBeVisible({ timeout: 30_000 })
+    await expect(peerPage.getByRole('navigation', { name: 'Blackex' })).toBeVisible({ timeout: 30_000 })
     const peerUrl = new URL(peerPage.url())
     expect(peerUrl.searchParams.get('peer')).toBe('1')
     expect(peerUrl.searchParams.get('profileWindow')).toBe('1')

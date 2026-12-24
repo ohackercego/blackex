@@ -13,13 +13,13 @@ import pytest
 from tests.fixtures.gateway_owner import GatewayOwner
 from tests.fixtures.storage_read import conversation
 from tests.fixtures.storage_seed import seed_messages
-from tests.hermes_cli.test_cli_init import _make_cli
+from tests.blackex_cli.test_cli_init import _make_cli
 from agent.checkpoints.manager import CheckpointManager
 
 
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     project = tmp_path / "proj"
     (project / ".git").mkdir(parents=True)
     (project / "app.js").write_text("hello\n")

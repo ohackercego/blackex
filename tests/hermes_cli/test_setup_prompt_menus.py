@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import setup as setup_mod
+from blackex_cli import setup as setup_mod
 
 
 def test_prompt_choice_enter_on_default_is_a_choice_not_a_skip(monkeypatch, capsys):
@@ -14,7 +14,7 @@ def test_prompt_choice_enter_on_default_is_a_choice_not_a_skip(monkeypatch, caps
         lambda question, choices, default=0, description=None: default,
     )
 
-    assert setup_mod.prompt_choice("How do you want to power Hermes?", ["Free", "Key"], 0) == 0
+    assert setup_mod.prompt_choice("How do you want to power Blackex?", ["Free", "Key"], 0) == 0
     assert "Skipped" not in capsys.readouterr().out
 
 
@@ -131,7 +131,7 @@ def test_nested_back_reopens_only_the_immediately_previous_prompt():
 def test_section_specific_model_setup_can_go_back_from_model_to_provider(
     tmp_path, monkeypatch
 ):
-    """``hermes setup model`` must retain nested setup navigation."""
+    """``blackex setup model`` must retain nested setup navigation."""
     shown = []
     attempts = 0
 
@@ -160,7 +160,7 @@ def test_section_specific_model_setup_can_go_back_from_model_to_provider(
                 setup_mod.MenuNavigationEvent.RESOLVE, label
             )
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(setup_mod, "is_interactive_stdin", lambda: True)
     monkeypatch.setattr(
         setup_mod,

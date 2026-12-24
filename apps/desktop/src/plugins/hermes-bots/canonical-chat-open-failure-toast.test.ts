@@ -14,7 +14,7 @@ const { hostMock, pluginCtx } = vi.hoisted(() => ({
   pluginCtx: { current: null as null | { i18n?: { t: (key: string, ...args: unknown[]) => string } } }
 }))
 
-vi.mock('@hermes/plugin-sdk', () => ({
+vi.mock('@blackex/plugin-sdk', () => ({
   BOT_CHAT_SESSION_HYDRATION_TIMEOUT_MS: 15_000,
   host: hostMock,
   usePluginI18n: () => (key: string) => key
@@ -115,7 +115,7 @@ describe('notifyBotOpenFailure', () => {
 
     const failure = await openBotCanonicalChat({ ...BOT, name: 'research' }).catch((error: unknown) => error)
 
-    // The roster calls this profile "Hermes" (a cloned title); the row reads "research".
+    // The roster calls this profile "Blackex" (a cloned title); the row reads "research".
     notifyBotOpenFailure(failure, { ...BOT, name: 'research' }, 'open', { botName: 'research', explain: true })
 
     const toast = lastToast()
@@ -181,7 +181,7 @@ describe('notifyBotOpenFailure', () => {
   it('a redesign agent row refused for version skew says to update, not just "try again"', async () => {
     const { notifyBotOpenFailure } = await load()
     const raw =
-      'invalid params for session.create: request_id: Extra inputs are not permitted — the client and the Hermes backend are out of sync (different versions); run `hermes update` and restart both'
+      'invalid params for session.create: request_id: Extra inputs are not permitted — the client and the Blackex backend are out of sync (different versions); run `blackex update` and restart both'
 
     notifyBotOpenFailure(new Error(raw), BOT, 'open', { botName: 'default', explain: true })
 
@@ -194,7 +194,7 @@ describe('notifyBotOpenFailure', () => {
 
   it("a Cloud machine's refused Nous login adds no toast: the host's Sign in again prompt is the one notice", async () => {
     const { notifyBotOpenFailure } = await load()
-    const refusal = Object.assign(new Error('This sign-in predates Hermes Cloud access.'), {
+    const refusal = Object.assign(new Error('This sign-in predates Blackex Cloud access.'), {
       name: 'CloudSignInRequiredError'
     })
 

@@ -16,10 +16,10 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def existing_store(tmp_path, monkeypatch):
-    # The home comes from HERMES_HOME, not a stand-in for hermes_constants.get_hermes_home:
-    # main() imports modules for the first time here, and each `from hermes_constants import
-    # get_hermes_home` would keep that stand-in, and this test's dead tmp_path, for the process.
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    # The home comes from BLACKEX_HOME, not a stand-in for blackex_constants.get_blackex_home:
+    # main() imports modules for the first time here, and each `from blackex_constants import
+    # get_blackex_home` would keep that stand-in, and this test's dead tmp_path, for the process.
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "state.db").touch()
 
 
@@ -52,7 +52,7 @@ class _FakeSessions:
 
 
 class _FakeDB:
-    """The storage interface handle ``hermes sessions`` opens."""
+    """The storage interface handle ``blackex sessions`` opens."""
 
     def __init__(self, rows=None, known=("20260315_092437_c9a6ff",)):
         self.sessions = _FakeSessions(rows or [], known)
@@ -75,7 +75,7 @@ class _FakeDB:
         self.close()
 
 def _run(monkeypatch, capsys, argv_tail, db):
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
     import persistence_assembly
 
     def open_writer(scope, eager=False):
@@ -88,7 +88,7 @@ def _run(monkeypatch, capsys, argv_tail, db):
 
     monkeypatch.setattr(persistence_assembly, "open_persistence", open_writer)
     monkeypatch.setattr(persistence_assembly, "open_persistence_reader", open_reader)
-    monkeypatch.setattr(sys, "argv", ["hermes", "sessions", *argv_tail])
+    monkeypatch.setattr(sys, "argv", ["blackex", "sessions", *argv_tail])
     try:
         main_mod.main()
         code = 0
@@ -115,7 +115,7 @@ def test_pin_multiple_ids_one_missing(monkeypatch, capsys):
     code, out = _run(monkeypatch, capsys, ["pin", "aaa", "nope", "bbb"], db)
     assert ("aaa111", True) in db.pin_calls
     assert ("bbb222", True) in db.pin_calls
-    assert "No session 'nope'" in out and "hermes sessions list" in out
+    assert "No session 'nope'" in out and "blackex sessions list" in out
     assert code == 1
 
 def test_pinned_lists_only_pinned_rows(monkeypatch, capsys):

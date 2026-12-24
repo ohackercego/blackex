@@ -5,12 +5,12 @@ from unittest.mock import patch, mock_open
 
 import pytest
 
-from hermes_cli import gateway
-import hermes_constants
-from hermes_platform.host import runtime as host_runtime
+from blackex_cli import gateway
+import blackex_constants
+from blackex_platform.host import runtime as host_runtime
 
 # =============================================================================
-# is_wsl() in hermes_constants
+# is_wsl() in blackex_constants
 # =============================================================================
 
 class TestIsWsl:
@@ -26,11 +26,11 @@ class TestIsWsl:
             "(gcc (GCC) 11.2.0) #1 SMP Thu Jan 11 04:09:03 UTC 2024\n"
         )
         with patch("builtins.open", mock_open(read_data=fake_content)):
-            assert hermes_constants.is_wsl() is True
+            assert blackex_constants.is_wsl() is True
 
     def test_no_proc_version(self):
         with patch("builtins.open", side_effect=FileNotFoundError):
-            assert hermes_constants.is_wsl() is False
+            assert blackex_constants.is_wsl() is False
 
 # =============================================================================
 # supports_systemd_services() WSL integration
@@ -58,7 +58,7 @@ class TestGatewayCommandWSLMessages:
 
     @pytest.mark.platforms("linux")
     def test_install_wsl_no_systemd(self, monkeypatch, capsys):
-        """hermes gateway install on WSL without systemd shows guidance.
+        """blackex gateway install on WSL without systemd shows guidance.
 
         Linux-gated: WSL *is* a Linux host, and the guidance branch sits after
         the macOS/Windows arms in ``gateway_command``. Reaching it on another
@@ -81,4 +81,4 @@ class TestGatewayCommandWSLMessages:
 
         out = capsys.readouterr().out
         assert "WSL detected" in out
-        assert "hermes gateway run" in out
+        assert "blackex gateway run" in out

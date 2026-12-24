@@ -244,7 +244,7 @@ class ApprovalRequestParams(ServerRequestParams):
     # backend's name...); ``device`` is the user's own computer, reached through the Desktop app, outside
     # wherever the agent itself runs. Absent on folder/site cards and from older backends.
     runs_on: str | None = None
-    # What Hermes knows about that boundary (approval/boundary.py): tool host vs the user's device,
+    # What Blackex knows about that boundary (approval/boundary.py): tool host vs the user's device,
     # availability, mount scope and network policy, each labelled verified / configured / unknown.
     boundary: ApprovalBoundary | None = None
     # Command approvals: one line naming the policy that asked and what saved choices already cover.
@@ -450,7 +450,7 @@ server_request("theme.pick", params=ThemePickRequestParams, result=ThemePickResu
 
 
 class PluginRequestParams(ServerRequestParams):
-    """``ctx.request_client`` (``hermes_cli/plugin_rpc.py``): a plugin's Python half asking its own
+    """``ctx.request_client`` (``blackex_cli/plugin_rpc.py``): a plugin's Python half asking its own
     desktop half. ``plugin`` is the sender's plugin id (the host routes on it, a plugin can only ask
     its own half); ``payload`` is the plugin's own JSON."""
 

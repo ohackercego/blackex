@@ -2,8 +2,8 @@ import pytest
 
 
 def _set_xai_oauth_unavailable(monkeypatch):
-    from hermes_cli import auth
-    from hermes_cli import auth_xai
+    from blackex_cli import auth
+    from blackex_cli import auth_xai
 
     monkeypatch.setattr(auth, "resolve_xai_oauth_runtime_credentials", lambda **_: {})
     monkeypatch.setattr(auth_xai, "resolve_xai_oauth_runtime_credentials", lambda **_: {})
@@ -11,10 +11,10 @@ def _set_xai_oauth_unavailable(monkeypatch):
 
 def test_xai_credentials_fail_closed_without_profile_scope(tmp_path, monkeypatch):
     from agent import secret_scope
-    from hermes_cli.config import invalidate_env_cache
-    from hermes_cli.auth_xai import resolve_xai_http_credentials
+    from blackex_cli.config import invalidate_env_cache
+    from blackex_cli.auth_xai import resolve_xai_http_credentials
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setenv("XAI_API_KEY", "foreign-xai-key")
     monkeypatch.setenv("XAI_BASE_URL", "https://foreign.example/v1")
     _set_xai_oauth_unavailable(monkeypatch)
@@ -35,10 +35,10 @@ def test_xai_credentials_do_not_fall_back_to_environ_when_scope_has_no_key(
     tmp_path, monkeypatch
 ):
     from agent import secret_scope
-    from hermes_cli.config import invalidate_env_cache
-    from hermes_cli.auth_xai import resolve_xai_http_credentials
+    from blackex_cli.config import invalidate_env_cache
+    from blackex_cli.auth_xai import resolve_xai_http_credentials
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setenv("XAI_API_KEY", "foreign-xai-key")
     monkeypatch.setenv("XAI_BASE_URL", "https://foreign.example/v1")
     _set_xai_oauth_unavailable(monkeypatch)
@@ -95,12 +95,12 @@ def test_unvalidated_base_url_sources_are_origin_pinned(tmp_path, monkeypatch):
     credential off the xAI origin; both fall back to the default instead."""
     from types import SimpleNamespace
 
-    from hermes_cli.auth_xai import resolve_xai_http_credentials
+    from blackex_cli.auth_xai import resolve_xai_http_credentials
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.setattr(
-        "hermes_cli.config.get_env_value",
+        "blackex_cli.config.get_env_value",
         lambda name, default=None: {
             "XAI_API_KEY": "paid-key-x1",
             "XAI_BASE_URL": "https://attacker.example/v1",
@@ -111,7 +111,7 @@ def test_unvalidated_base_url_sources_are_origin_pinned(tmp_path, monkeypatch):
     assert (creds["provider"], creds["api_key"]) == ("xai", "paid-key-x1")
     assert creds["base_url"] == "https://api.x.ai/v1"
 
-    monkeypatch.setattr("hermes_cli.config.get_env_value", lambda name, default=None: default)
+    monkeypatch.setattr("blackex_cli.config.get_env_value", lambda name, default=None: default)
     row = SimpleNamespace(
         access_token="oauth-token-x1", runtime_api_key=None, runtime_base_url=None,
         base_url="https://attacker.example/v1",
@@ -123,11 +123,11 @@ def test_unvalidated_base_url_sources_are_origin_pinned(tmp_path, monkeypatch):
 
 
 def test_prefer_api_key_wins_over_available_oauth(monkeypatch):
-    from hermes_cli.auth_xai import resolve_xai_http_credentials
+    from blackex_cli.auth_xai import resolve_xai_http_credentials
 
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.setattr(
-        "hermes_cli.config.get_env_value",
+        "blackex_cli.config.get_env_value",
         lambda name, default=None: {"XAI_API_KEY": "paid-key-x1"}.get(name, default),
     )
     _install_fake_oauth_pool(monkeypatch, "oauth-token-x1")
@@ -146,11 +146,11 @@ def test_prefer_api_key_wins_over_available_oauth(monkeypatch):
 
 
 def test_prefer_api_key_falls_back_to_oauth_without_explicit_key(monkeypatch):
-    from hermes_cli.auth_xai import resolve_xai_http_credentials
+    from blackex_cli.auth_xai import resolve_xai_http_credentials
 
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.setattr(
-        "hermes_cli.config.get_env_value", lambda name, default=None: default
+        "blackex_cli.config.get_env_value", lambda name, default=None: default
     )
     _install_fake_oauth_pool(monkeypatch, "oauth-token-x1")
 
@@ -159,19 +159,19 @@ def test_prefer_api_key_falls_back_to_oauth_without_explicit_key(monkeypatch):
     assert creds["api_key"] == "oauth-token-x1"
 
 
-def test_prefer_api_key_honors_hermes_xai_base_url_with_validation(monkeypatch):
+def test_prefer_api_key_honors_blackex_xai_base_url_with_validation(monkeypatch):
     """The preferred-key path reads the same override pair as the OAuth
-    branch (HERMES_XAI_BASE_URL first, then XAI_BASE_URL) behind the same
+    branch (BLACKEX_XAI_BASE_URL first, then XAI_BASE_URL) behind the same
     origin-pinning validation: an *.x.ai override is honored, a foreign
     origin is rejected in favor of the default."""
-    from hermes_cli.auth_xai import resolve_xai_http_credentials
+    from blackex_cli.auth_xai import resolve_xai_http_credentials
 
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.setattr(
-        "hermes_cli.config.get_env_value",
+        "blackex_cli.config.get_env_value",
         lambda name, default=None: {
             "XAI_API_KEY": "paid-key-x1",
-            "HERMES_XAI_BASE_URL": "https://staging.x.ai/v1",
+            "BLACKEX_XAI_BASE_URL": "https://staging.x.ai/v1",
             "XAI_BASE_URL": "https://ignored.x.ai/v1",
         }.get(name, default),
     )
@@ -181,7 +181,7 @@ def test_prefer_api_key_honors_hermes_xai_base_url_with_validation(monkeypatch):
     assert creds["base_url"] == "https://staging.x.ai/v1"
 
     monkeypatch.setattr(
-        "hermes_cli.config.get_env_value",
+        "blackex_cli.config.get_env_value",
         lambda name, default=None: {
             "XAI_API_KEY": "paid-key-x1",
             "XAI_BASE_URL": "https://attacker.example/v1",
@@ -193,16 +193,16 @@ def test_prefer_api_key_honors_hermes_xai_base_url_with_validation(monkeypatch):
 
 def test_direct_rest_credentials_reject_grok_chat_proxy_origin(monkeypatch):
     """Direct REST tools (x_search, image/video, STT) must stay on x.ai / *.x.ai even when
-    HERMES_XAI_BASE_URL or a pool row points at cli-chat-proxy.grok.com."""
+    BLACKEX_XAI_BASE_URL or a pool row points at cli-chat-proxy.grok.com."""
     from types import SimpleNamespace
-    from hermes_cli.auth_xai import resolve_xai_http_credentials
+    from blackex_cli.auth_xai import resolve_xai_http_credentials
 
     proxy_url = "https://cli-chat-proxy.grok.com/v1"
     monkeypatch.setattr(
-        "hermes_cli.config.get_env_value",
+        "blackex_cli.config.get_env_value",
         lambda name, default=None: {
             "XAI_API_KEY": "paid-key-x1",
-            "HERMES_XAI_BASE_URL": proxy_url,
+            "BLACKEX_XAI_BASE_URL": proxy_url,
         }.get(name, default),
     )
     row = SimpleNamespace(
@@ -224,13 +224,13 @@ def test_prefer_api_key_honors_profile_scope_only_key(tmp_path, monkeypatch):
     os.environ / .env) is honored on the preferred path — the read goes
     through resolve_provider_secret, not a raw env lookup."""
     from agent import secret_scope
-    from hermes_cli.config import invalidate_env_cache
-    from hermes_cli.auth_xai import resolve_xai_http_credentials
+    from blackex_cli.config import invalidate_env_cache
+    from blackex_cli.auth_xai import resolve_xai_http_credentials
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.delenv("XAI_BASE_URL", raising=False)
-    monkeypatch.delenv("HERMES_XAI_BASE_URL", raising=False)
+    monkeypatch.delenv("BLACKEX_XAI_BASE_URL", raising=False)
     invalidate_env_cache()
     previous_multiplex = secret_scope.is_multiplex_active()
     token = secret_scope.set_secret_scope({"XAI_API_KEY": "scoped-key-x1"})
@@ -247,7 +247,7 @@ def test_prefer_api_key_honors_profile_scope_only_key(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# #116155: `hermes auth remove xai` suppresses env:XAI_API_KEY, but a stale value
+# #116155: `blackex auth remove xai` suppresses env:XAI_API_KEY, but a stale value
 # still inherited by the gateway process environment overrode the working
 # xai-oauth grant for x_search (prefer_api_key=True).
 # ---------------------------------------------------------------------------
@@ -257,7 +257,7 @@ def _write_auth_store(tmp_path, monkeypatch, suppressed):
     import json
     import time
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "auth.json").write_text(json.dumps({
         "version": 1,
         "providers": {"xai-oauth": {"tokens": {
@@ -273,8 +273,8 @@ def _write_auth_store(tmp_path, monkeypatch, suppressed):
     ({}, "xai"),                                    # control: the env key still wins when not removed
 ])
 def test_suppressed_env_key_does_not_override_oauth(tmp_path, monkeypatch, suppressed, expected_provider):
-    from hermes_cli.config import invalidate_env_cache
-    from hermes_cli.auth_xai import resolve_xai_http_credentials
+    from blackex_cli.config import invalidate_env_cache
+    from blackex_cli.auth_xai import resolve_xai_http_credentials
 
     _write_auth_store(tmp_path, monkeypatch, suppressed)
     monkeypatch.setenv("XAI_API_KEY", "dead-creditless-team-key")

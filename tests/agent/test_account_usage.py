@@ -354,9 +354,9 @@ def test_redeem_retries_401_with_forced_refresh(monkeypatch):
 
 def test_redeem_clears_only_the_redeeming_credential_pool_cooldown(tmp_path, monkeypatch):
     """Regression for #138121: a reset restores one account, not every pool account."""
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir()
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     reset_at = time.time() + 6 * 24 * 3600
     frozen = {
         "auth_type": "oauth",
@@ -368,7 +368,7 @@ def test_redeem_clears_only_the_redeeming_credential_pool_cooldown(tmp_path, mon
         "last_error_message": "The usage limit has been reached",
         "last_error_reset_at": reset_at,
     }
-    (hermes_home / "auth.json").write_text(json.dumps({
+    (blackex_home / "auth.json").write_text(json.dumps({
         "version": 1,
         "providers": {},
         "credential_pool": {"openai-codex": [
@@ -393,7 +393,7 @@ def test_redeem_clears_only_the_redeeming_credential_pool_cooldown(tmp_path, mon
     result = account_usage.redeem_codex_reset_credit()
 
     assert result.status == "reset"
-    rows = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8-sig"))["credential_pool"]["openai-codex"]
+    rows = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8-sig"))["credential_pool"]["openai-codex"]
     by_id = {row["id"]: row for row in rows}
     assert by_id["cred-restored"]["last_status"] is None
     assert by_id["cred-restored"]["last_error_reset_at"] is None
@@ -411,7 +411,7 @@ def test_redeem_missing_credentials_reports_unavailable(monkeypatch):
     result = account_usage.redeem_codex_reset_credit()
 
     assert result.status == "unavailable"
-    assert "hermes auth" in result.message
+    assert "blackex auth" in result.message
 
 
 def test_codex_usage_401_retry_refreshes_the_explicit_credential_not_another_account(monkeypatch, codex_usage_payload):
@@ -478,14 +478,14 @@ def _seed_anthropic_pool(tmp_path, monkeypatch, **entry):
 
     from agent import anthropic_credentials
 
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("HOME", str(tmp_path))
     for var in ("ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(var, raising=False)
     (home / "auth.json").write_text(json.dumps({"credential_pool": {"anthropic": [{
-        "id": "owned", "source": "manual:hermes_pkce", "auth_type": "oauth", "access_token": "sk-ant-oat01-stale",
+        "id": "owned", "source": "manual:blackex_pkce", "auth_type": "oauth", "access_token": "sk-ant-oat01-stale",
         "expires_at": int(time.time() * 1000) + 3600000, "priority": 0, **entry,
     }]}}), encoding="utf-8")
     posts = []

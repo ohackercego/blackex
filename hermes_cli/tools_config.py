@@ -1,4 +1,4 @@
-"""Unified tool configuration for Hermes Agent."""
+"""Unified tool configuration for Blackex Agent."""
 
 import json as _json
 import logging
@@ -7,23 +7,23 @@ from pathlib import Path
 from typing import Any, Dict, List, NoReturn, Optional, Set
 
 from speech.transcription.settings import BUILTIN_STT_LABELS as _STT_LABELS
-from hermes_cli.cli_output import print_info as _print_info
-from hermes_cli.colors import Colors, color
-from hermes_cli.config import cfg_get, load_config, save_config, get_env_value
-from hermes_cli.nous_subscription import (
+from blackex_cli.cli_output import print_info as _print_info
+from blackex_cli.colors import Colors, color
+from blackex_cli.config import cfg_get, load_config, save_config, get_env_value
+from blackex_cli.nous_subscription import (
     NousSubscriptionFeatures, apply_nous_managed_defaults, get_nous_subscription_features)
-from hermes_cli.platforms import PLATFORMS as _PLATFORMS_REGISTRY
-from hermes_cli.toolset_scope import (
+from blackex_cli.platforms import PLATFORMS as _PLATFORMS_REGISTRY
+from blackex_cli.toolset_scope import (
     _TOOLSET_PLATFORM_RESTRICTIONS, toolset_allowed_for_platform as _toolset_allowed_for_platform)
-from hermes_cli.toolset_validation import parse_platform_toolsets_value
-# Re-exports: keep ``hermes_cli.tools_config.X`` callers and test patch targets resolving.
-from hermes_cli.tools_config_cua import (
+from blackex_cli.toolset_validation import parse_platform_toolsets_value
+# Re-exports: keep ``blackex_cli.tools_config.X`` callers and test patch targets resolving.
+from blackex_cli.tools_config_cua import (
     _post_setup_no_window_flags, _cua_driver_cmd, _cua_version_summary, _resolved_cua_driver_cmd, _cua_driver_env,
     _cua_driver_contract_status, _cua_driver_install_ready)
-from hermes_cli.tools_config_post_setup import (
+from blackex_cli.tools_config_post_setup import (
     _ensure_browser_use_cli, _run_post_setup, valid_post_setup_keys, run_post_setup_command, _POST_SETUP_INSTALLED,
     _post_setup_already_installed, _module_installed, _POST_SETUP_READY)
-from hermes_cli.tools_config_providers import (
+from blackex_cli.tools_config_providers import (
     _plugin_image_gen_providers, _plugin_video_gen_providers, _plugin_web_search_providers, _plugin_browser_providers,
     _plugin_tts_providers, web_provider_capabilities, _visible_providers, provider_readiness_status,
     _toolset_needs_configuration_prompt, _configure_tool_category, _web_tier_matches, _is_provider_active,
@@ -32,7 +32,7 @@ from hermes_cli.tools_config_providers import (
     _select_plugin_image_gen_provider, _select_plugin_video_gen_provider, STT_MODEL_CATALOG, _configure_stt_model,
     _write_provider_config, apply_provider_selection, _write_web_tier, _configure_provider, _reconfigure_provider,
     _configure_vision_backend, _configure_vision_provider_model, _configure_simple_requirements)
-from hermes_cli.tools_config_mcp import (
+from blackex_cli.tools_config_mcp import (
     _configure_mcp_tools_interactive, _apply_toolset_change, _apply_mcp_change, tools_disable_enable_command)
 from tools.toolsets import (
     CONFIGURABLE_TOOLSETS, PLATFORMS, UNLISTED_TOOLSETS, _DEFAULT_OFF_TOOLSETS, _coerce_platform_toolsets_value,
@@ -46,9 +46,9 @@ def _pip_install(
     args: list[str], *, timeout: int = 300, capture_output: bool = True
 ) -> NoReturn:
     # Shim to suppress old updater work until relaunch, not install or report success.
-    from hermes_cli._old_updater import stop_historical_updater
+    from blackex_cli._old_updater import stop_historical_updater
 
-    stop_historical_updater("hermes_cli.tools_config._pip_install", ImportError)
+    stop_historical_updater("blackex_cli.tools_config._pip_install", ImportError)
 
 
 logger = logging.getLogger(__name__)
@@ -57,12 +57,12 @@ logger = logging.getLogger(__name__)
 def install_cua_driver(*args, **kwargs) -> NoReturn:
     # A running pre-PM updater can still import the vendor installer here.
     # Stop it before any old retry or completion branch can run.
-    from hermes_cli._old_updater import stop_historical_updater
+    from blackex_cli._old_updater import stop_historical_updater
 
-    stop_historical_updater("hermes_cli.tools_config.install_cua_driver", ImportError)
+    stop_historical_updater("blackex_cli.tools_config.install_cua_driver", ImportError)
 
 
-from hermes_cli._startup_fast import project_root_str
+from blackex_cli._startup_fast import project_root_str
 
 PROJECT_ROOT = Path(project_root_str())
 
@@ -77,7 +77,7 @@ def gui_toolset_label(label: str) -> str:
     return text
 
 
-# Config-only capabilities: provider setup in `hermes tools` (TOOL_CATEGORIES) but not model toolsets — zero
+# Config-only capabilities: provider setup in `blackex tools` (TOOL_CATEGORIES) but not model toolsets — zero
 # schemas, own switch (``stt.enabled``), never in ``platform_toolsets`` or the per-platform checklist.
 _CONFIG_ONLY_TOOLSETS = {"stt"}
 
@@ -97,7 +97,7 @@ def _get_effective_configurable_toolsets():
     try:
         projected = _projected_plugin_toolsets()
         if projected is None:
-            from hermes_cli.plugins import discover_plugins, get_plugin_toolsets
+            from blackex_cli.plugins import discover_plugins, get_plugin_toolsets
             discover_plugins()  # idempotent — ensures plugins are loaded
         for entry in projected[0] if projected is not None else get_plugin_toolsets():
             if entry[0] not in seen:
@@ -109,7 +109,7 @@ def _get_effective_configurable_toolsets():
 
 
 def _checklist_toolset_keys(platform: str) -> set[str]:
-    """Toolset keys the ``hermes tools`` checklist offers for ``platform`` (mirrors ``_prompt_toolset_checklist``);
+    """Toolset keys the ``blackex tools`` checklist offers for ``platform`` (mirrors ``_prompt_toolset_checklist``);
     read-time-resolved toolsets (recovered composites, MCP names) are NOT here."""
     return {
         ts_key for ts_key, _, _ in _get_effective_configurable_toolsets()
@@ -250,7 +250,7 @@ TOOL_CATEGORIES: dict[str, dict[str, Any]] = {
     "x_search": {
         "name": "X (Twitter) Search", "setup_title": "Select xAI Credential Source",
         "setup_note": (
-            "Hermes routes X searches through xAI's built-in x_search Responses tool for read-only public X "
+            "Blackex routes X searches through xAI's built-in x_search Responses tool for read-only public X "
             "discovery. Use the xurl skill for authenticated X API reads and account actions. Both credential "
             "sources hit the same https://api.x.ai/v1/responses endpoint — pick whichever you already have. "
             "When unset, XAI_API_KEY is preferred if both are configured (better citation fidelity); "
@@ -275,7 +275,7 @@ TOOL_CATEGORIES: dict[str, dict[str, Any]] = {
         "providers": [
             _row("Local Browser", "★ recommended · free", "Headless Chromium, no API key needed", browser_provider="local",
                  browser_engine="auto", post_setup="chromium"),
-            _row("Lightpanda", "free · local · no Chromium", "Zig headless browser spawned by Hermes, text-only (no screenshots)",
+            _row("Lightpanda", "free · local · no Chromium", "Zig headless browser spawned by Blackex, text-only (no screenshots)",
                  browser_provider="local", browser_engine="lightpanda", post_setup="lightpanda"),
             # Browser Use hosts its own Chromium, so the local-Chromium install and readiness gate must not
             # apply (with "chromium" this row read "needs setup" forever on machines without a local build).
@@ -288,7 +288,7 @@ TOOL_CATEGORIES: dict[str, dict[str, Any]] = {
         "name": "Computer Use (macOS/Windows/Linux)", "icon": "🖱️",
         # Runtime backends ship for macOS, Windows, Linux (X11; Wayland via XWayland). Gaps surface via `computer-use doctor`.
         "platform_gate": ["darwin", "win32", "linux"],
-        # cua-driver reads HOME/TMPDIR from the process env; HERMES_CUA_DRIVER_CMD selects a specific
+        # cua-driver reads HOME/TMPDIR from the process env; BLACKEX_CUA_DRIVER_CMD selects a specific
         # binary (e.g. a local build). There is no version-pin env var.
         "providers": [
             _row("cua-driver (background)", "★ recommended · free · local",
@@ -362,7 +362,7 @@ def toolsets_partially_stripped(config: dict, enabled_toolsets: set[str]) -> dic
     that ``agent.disabled_toolsets`` cuts down without removing (``web`` minus ``web_search`` via ``search``,
     #134593). ``_prune_toolsets_stripped_by_disabled`` keeps such a toolset "enabled" because some of its
     tools survive, so inspection surfaces need this to say which ones did not. The hint offers
-    ``hermes tools enable`` only when that save clears every entry (``_save_platform_tools`` coverage)."""
+    ``blackex tools enable`` only when that save clears every entry (``_save_platform_tools`` coverage)."""
     from agent.skill_utils import parse_config_string_list
     from tools.toolsets import _apply_toolset_selection
     from tools.toolsets import resolve_toolset, validate_toolset
@@ -380,7 +380,7 @@ def toolsets_partially_stripped(config: dict, enabled_toolsets: set[str]) -> dic
         if by:
             entries = sorted(by)
             clears = all(_disabled_entry_tools(e) <= tools for e in entries)
-            hint = (f"run `hermes tools enable {name}` to restore" if clears
+            hint = (f"run `blackex tools enable {name}` to restore" if clears
                     else f"remove {', '.join(entries)} from agent.disabled_toolsets to restore")
             report[name] = (sorted(set().union(*by.values())), entries, hint)
     return report
@@ -394,7 +394,7 @@ def _save_platform_tools(config: dict, platform: str, enabled_toolset_keys: set[
     enabled_toolset_keys = {ts for ts in enabled_toolset_keys if _toolset_allowed_for_platform(ts, platform)}
     plugin_keys = _get_plugin_toolset_keys()
     # Preserve only existing entries that are neither configurable nor platform defaults (i.e. MCP server
-    # names): platform defaults (hermes-cli, ...) resolve to ALL tools and would silently override the user's
+    # names): platform defaults (blackex-cli, ...) resolve to ALL tools and would silently override the user's
     # unchecked selections on the next read. Saving from the picker is consent to clear the "no_mcp" sentinel
     # (no checkbox for it; users who once set it by hand could otherwise never re-enable MCP via the UI).
     drop = _configurable_keys() | plugin_keys | _platform_default_keys() | {"no_mcp"}
@@ -494,8 +494,8 @@ def _toolset_has_keys(
         # Empty ``env_vars`` is not readiness: keyless rows that authenticate (image gen's
         # Codex row, x_search's OAuth row) only count once their auth check passes. Rows
         # that need nothing but an install (Local Browser, Edge TTS) stay configured.
-        from hermes_cli.tools_config_post_setup import _POST_SETUP_AUTH_READY
-        from hermes_cli.tools_config_providers import provider_readiness_status
+        from blackex_cli.tools_config_post_setup import _POST_SETUP_AUTH_READY
+        from blackex_cli.tools_config_providers import provider_readiness_status
 
         for provider in _visible_providers(cat, config, force_fresh=force_fresh, features=features):
             if provider.get("env_vars"):
@@ -513,7 +513,7 @@ def _toolset_has_keys(
 
 def _prompt_choice(question: str, choices: list, default: int = 0) -> int:
     """Single-select menu (arrow keys). Delegates to curses_radiolist."""
-    from hermes_cli.curses_ui import curses_radiolist
+    from blackex_cli.curses_ui import curses_radiolist
     return curses_radiolist(question, choices, selected=default, cancel_returns=default)
 
 
@@ -526,9 +526,9 @@ def _estimate_tool_tokens() -> dict[str, int]:
     """tiktoken (cl100k_base) tokens per tool name from the serialised OpenAI schema; cached per process and
     registry generation, {} if tiktoken/registry unavailable."""
     global _tool_token_cache
-    from hermes_constants import hermes_home_key
+    from blackex_constants import blackex_home_key
 
-    scope = hermes_home_key()
+    scope = blackex_home_key()
     _tool_token_cache = _tool_token_cache or {}
     try:
         import tools.schemas  # loads the tools whose schemas are counted
@@ -555,7 +555,7 @@ def _estimate_tool_tokens() -> dict[str, int]:
 
 def _prompt_toolset_checklist(platform_label: str, enabled: set[str], platform: str = "cli", *, force_fresh: bool = True) -> set[str]:
     """Multi-select checklist of toolsets. Returns set of selected toolset keys."""
-    from hermes_cli.curses_ui import curses_checklist
+    from blackex_cli.curses_ui import curses_checklist
     from tools.toolsets import resolve_toolset
 
     tool_tokens = _estimate_tool_tokens()
@@ -647,7 +647,7 @@ def _shared_metrics_menu_label(config: dict) -> str:
 
 def _configure_shared_metrics_interactive(config: dict) -> None:
     """Toggle shared-metrics collection/sending via the setup wizard prompt (single home for the consent rules)."""
-    from hermes_cli.setup import setup_telemetry
+    from blackex_cli.setup import setup_telemetry
 
     before = _shared_metrics_state(config)
     setup_telemetry(config)
@@ -684,7 +684,7 @@ def _platform_menu_label(config: dict, pkey: str) -> str:
 
 
 def _print_tools_summary(config: dict, enabled_platforms: list[str]) -> None:
-    """``hermes tools --summary``: enabled toolsets per platform, non-interactive."""
+    """``blackex tools --summary``: enabled toolsets per platform, non-interactive."""
     total = len(_get_effective_configurable_toolsets())
     print(color("☤ Tool Summary", Colors.CYAN, Colors.BOLD))
     print()
@@ -783,7 +783,7 @@ def _configure_platforms(config: dict, platform_keys: list[str], *, all_platform
 
 
 def tools_command(args=None, first_install: bool = False, config: dict | None = None):
-    """Entry point for `hermes tools` / `hermes setup tools`. ``first_install`` skips the menu (checklist + key
+    """Entry point for `blackex tools` / `blackex setup tools`. ``first_install`` skips the menu (checklist + key
     prompts); a wizard-passed ``config`` receives platform_toolsets so its final save_config() keeps them."""
     if config is None:
         config = load_config()
@@ -793,10 +793,10 @@ def tools_command(args=None, first_install: bool = False, config: dict | None = 
     if getattr(args, "summary", False):
         _print_tools_summary(config, enabled_platforms)
         return
-    print(color("☤ Hermes Tool Configuration", Colors.CYAN, Colors.BOLD))
+    print(color("☤ Blackex Tool Configuration", Colors.CYAN, Colors.BOLD))
     print(color("  Enable or disable tools per platform.", Colors.DIM))
     print(color("  Tools that need API keys will be configured when enabled.", Colors.DIM))
-    print(color("  Guide: https://hermes-agent.nousresearch.com/docs/user-guide/features/tools", Colors.DIM))
+    print(color("  Guide: https://blackex.nousresearch.com/docs/user-guide/features/tools", Colors.DIM))
     print()
     if first_install:
         _first_install_flow(config, enabled_platforms)
@@ -815,7 +815,7 @@ def tools_command(args=None, first_install: bool = False, config: dict | None = 
     global_idx = _add_row("Configure all platforms (global)", len(platform_keys) > 1)
     reconfig_idx = _add_row("Reconfigure an existing tool's provider or API key")
     metrics_idx = _add_row(_shared_metrics_menu_label(config))
-    from hermes_cli.mcp_config import server_configs_with_sources
+    from blackex_cli.mcp_config import server_configs_with_sources
 
     has_mcp_servers = bool(server_configs_with_sources(config.get("mcp_servers") or {})[0])
     mcp_idx = _add_row("Configure MCP server tools", has_mcp_servers)
@@ -842,7 +842,7 @@ def tools_command(args=None, first_install: bool = False, config: dict | None = 
         print()
 
     print()
-    from hermes_constants import display_hermes_home
-    print(color(f"  Tool configuration saved to {display_hermes_home()}/config.yaml", Colors.DIM))
-    print(color("  Changes take effect on next 'hermes' or gateway restart.", Colors.DIM))
+    from blackex_constants import display_blackex_home
+    print(color(f"  Tool configuration saved to {display_blackex_home()}/config.yaml", Colors.DIM))
+    print(color("  Changes take effect on next 'blackex' or gateway restart.", Colors.DIM))
     print()

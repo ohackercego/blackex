@@ -22,12 +22,12 @@ vi.mock('@/store/connections', () => ({
   refreshConnectionsRegistry: () => Promise.resolve($mockConnectionsRegistry.get())
 }))
 
-const checkHermesUpdate = vi.fn()
-const setHermesUpdateChannel = vi.fn()
-vi.mock('@/hermes', () => ({
-  checkHermesUpdate,
-  setHermesUpdateChannel,
-  updateHermes: vi.fn(),
+const checkBlackexUpdate = vi.fn()
+const setBlackexUpdateChannel = vi.fn()
+vi.mock('@/blackex', () => ({
+  checkBlackexUpdate,
+  setBlackexUpdateChannel,
+  updateBlackex: vi.fn(),
   getActionStatus: vi.fn()
 }))
 vi.mock('@/store/gateway-reconnect', () => ({ reconnectGateway: vi.fn() }))
@@ -66,7 +66,7 @@ describe('desktop version follows the request scope', () => {
   let getVersion: ReturnType<typeof vi.fn>
 
   const info = (appVersion: string): DesktopVersionInfo =>
-    ({ appVersion, electronVersion: '40', nodeVersion: '26', platform: 'linux', hermesRoot: '' }) as DesktopVersionInfo
+    ({ appVersion, electronVersion: '40', nodeVersion: '26', platform: 'linux', blackexRoot: '' }) as DesktopVersionInfo
 
   beforeEach(() => {
     setRemote(false)
@@ -74,7 +74,7 @@ describe('desktop version follows the request scope', () => {
     setApiRequestProfile(null)
     $desktopVersion.set(null)
     getVersion = vi.fn().mockResolvedValue(info('1.0.0'))
-    Object.defineProperty(window, 'hermesDesktop', {
+    Object.defineProperty(window, 'blackexDesktop', {
       configurable: true,
       value: {
         getVersion,
@@ -169,7 +169,7 @@ describe('setBackendUpdateChannel', () => {
     setApiRequestConnection('box-a')
     setRemote(true)
 
-    setHermesUpdateChannel.mockResolvedValueOnce({
+    setBlackexUpdateChannel.mockResolvedValueOnce({
       install_method: 'git',
       current_version: '0.24.0',
       behind: 0,
@@ -178,20 +178,20 @@ describe('setBackendUpdateChannel', () => {
       channel: 'canary',
       branch: null,
       channel_selectable: true,
-      update_command: 'hermes update',
+      update_command: 'blackex update',
       message: "You're on the latest version."
     })
 
     const owner = { connectionId: 'box-a', profile: 'work' }
     const saved = await setBackendUpdateChannel('canary', owner)
-    expect(setHermesUpdateChannel).toHaveBeenCalledWith('canary', owner)
+    expect(setBlackexUpdateChannel).toHaveBeenCalledWith('canary', owner)
     expect(saved.channel).toBe('canary')
     expect(saved.channelSelectable).toBe(true)
     expect($backendUpdateStatus.get()?.channel).toBe('canary')
 
     // Switching remote targets mid-flight must prevent the older host's reply from overwriting the active host.
     let releaseStale!: (value: unknown) => void
-    setHermesUpdateChannel.mockImplementationOnce(() => new Promise(resolve => (releaseStale = resolve)))
+    setBlackexUpdateChannel.mockImplementationOnce(() => new Promise(resolve => (releaseStale = resolve)))
     const inFlight = setBackendUpdateChannel('stable')
     setConnection({
       baseUrl: 'http://box-b:9119',
@@ -215,7 +215,7 @@ describe('setBackendUpdateChannel', () => {
       channel: 'stable',
       branch: null,
       channel_selectable: true,
-      update_command: 'hermes update',
+      update_command: 'blackex update',
       message: "You're on the latest version."
     })
     await inFlight
@@ -224,7 +224,7 @@ describe('setBackendUpdateChannel', () => {
     expect($backendUpdateStatus.get()?.channel).toBeUndefined()
   })
 
-  it('refuses local mode and Hermes Cloud backends without calling the HTTP endpoint', async () => {
+  it('refuses local mode and Blackex Cloud backends without calling the HTTP endpoint', async () => {
     await expect(setBackendUpdateChannel('canary')).rejects.toThrow(/cannot change its update channel/i)
 
     setConnection({
@@ -239,7 +239,7 @@ describe('setBackendUpdateChannel', () => {
       windowButtonPosition: null
     })
     await expect(setBackendUpdateChannel('canary')).rejects.toThrow(/cannot change its update channel/i)
-    expect(setHermesUpdateChannel).not.toHaveBeenCalled()
+    expect(setBlackexUpdateChannel).not.toHaveBeenCalled()
   })
 
   it('prevents an older in-flight backend check from overwriting a newer channel save or clearing checking early', async () => {
@@ -255,14 +255,14 @@ describe('setBackendUpdateChannel', () => {
       channel,
       branch: null,
       channel_selectable: true,
-      update_command: 'hermes update',
+      update_command: 'blackex update',
       message: "You're on the latest version."
     })
 
     // Case 1: earlier GET finishes AFTER POST saves 'stable' -> must NOT overwrite back to 'canary'.
     let releaseOldCheck!: (value: unknown) => void
-    checkHermesUpdate.mockImplementationOnce(() => new Promise(resolve => (releaseOldCheck = resolve)))
-    setHermesUpdateChannel.mockResolvedValueOnce(reply('stable'))
+    checkBlackexUpdate.mockImplementationOnce(() => new Promise(resolve => (releaseOldCheck = resolve)))
+    setBlackexUpdateChannel.mockResolvedValueOnce(reply('stable'))
 
     const oldCheck = checkBackendUpdates()
     expect($backendUpdateChecking.get()).toBe(true)
@@ -282,8 +282,8 @@ describe('setBackendUpdateChannel', () => {
     // and return the post-save channel/availability rather than pre-save cached status.
     let releaseOldCheck2!: (value: unknown) => void
     let releaseSave!: (value: unknown) => void
-    checkHermesUpdate.mockImplementationOnce(() => new Promise(resolve => (releaseOldCheck2 = resolve)))
-    setHermesUpdateChannel.mockImplementationOnce(() => new Promise(resolve => (releaseSave = resolve)))
+    checkBlackexUpdate.mockImplementationOnce(() => new Promise(resolve => (releaseOldCheck2 = resolve)))
+    setBlackexUpdateChannel.mockImplementationOnce(() => new Promise(resolve => (releaseSave = resolve)))
 
     const oldCheck2 = checkBackendUpdates()
     const inFlightSave = setBackendUpdateChannel('canary')
@@ -336,7 +336,7 @@ describe('setBackendUpdateChannel', () => {
         channelSelectable: true
       })
       .mockImplementationOnce(() => new Promise(resolve => (releaseSave = resolve)))
-    Object.defineProperty(window, 'hermesDesktop', {
+    Object.defineProperty(window, 'blackexDesktop', {
       configurable: true,
       value: {
         getVersion: vi.fn().mockResolvedValue({
@@ -344,7 +344,7 @@ describe('setBackendUpdateChannel', () => {
           electronVersion: '40',
           nodeVersion: '26',
           platform: 'linux',
-          hermesRoot: ''
+          blackexRoot: ''
         }),
         updates: { check, setChannel, onProgress: vi.fn(() => () => {}) }
       },
@@ -462,7 +462,7 @@ describe('setBackendUpdateChannel', () => {
     const setChannel4 = vi
       .fn()
       .mockImplementationOnce(() => new Promise((_resolve, reject) => (rejectEverythingSave = reject)))
-    Object.defineProperty(window, 'hermesDesktop', {
+    Object.defineProperty(window, 'blackexDesktop', {
       configurable: true,
       value: {
         getVersion: vi.fn().mockResolvedValue({
@@ -470,7 +470,7 @@ describe('setBackendUpdateChannel', () => {
           electronVersion: '40',
           nodeVersion: '26',
           platform: 'linux',
-          hermesRoot: ''
+          blackexRoot: ''
         }),
         updates: { apply, check: check4, setChannel: setChannel4, onProgress: vi.fn(() => () => {}) }
       },
@@ -513,7 +513,7 @@ describe('setBackendUpdateChannel', () => {
     const setChannel5 = vi
       .fn()
       .mockImplementationOnce(() => new Promise((_resolve, reject) => (rejectPreStartedSave = reject)))
-    Object.defineProperty(window, 'hermesDesktop', {
+    Object.defineProperty(window, 'blackexDesktop', {
       configurable: true,
       value: {
         getVersion: vi.fn().mockResolvedValue({
@@ -521,7 +521,7 @@ describe('setBackendUpdateChannel', () => {
           electronVersion: '40',
           nodeVersion: '26',
           platform: 'linux',
-          hermesRoot: ''
+          blackexRoot: ''
         }),
         updates: { apply: apply5, check: check5, setChannel: setChannel5, onProgress: vi.fn(() => () => {}) }
       },

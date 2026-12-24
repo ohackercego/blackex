@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def _serve_unit_recovery_available() -> bool:
-    """Can a fresh process restart ``hermes-serve*``/``hermes-dashboard*`` units on this host?"""
+    """Can a fresh process restart ``blackex-serve*``/``blackex-dashboard*`` units on this host?"""
     return sys.platform == "linux" and bool(shutil.which("systemctl"))
 
 
@@ -51,7 +51,7 @@ def _surviving_pre_update_serve_runtimes(plan) -> list[dict]:
     if not planned:
         return []
     try:
-        from hermes_cli.process_identity import ledger_entries
+        from blackex_cli.process_identity import ledger_entries
         live: dict[int, float | None] | None = {
             entry["pid"]: _numeric(entry.get("create_time"))
             for entry in ledger_entries()
@@ -84,7 +84,7 @@ def _numeric(value):
 
 def _qualified_serve_skips(skip_units) -> list[dict]:
     """Scope-qualify the units the aborted phase already settled: ``<scope>/<unit>`` because
-    ``hermes-serve.service`` can exist in BOTH the user and system manager (two processes)."""
+    ``blackex-serve.service`` can exist in BOTH the user and system manager (two processes)."""
     rows: list[dict] = []
     for entry in sorted(skip_units or ()):
         scope, sep, unit = str(entry).partition("/")
@@ -98,12 +98,12 @@ def _qualified_serve_skips(skip_units) -> list[dict]:
 def _run_fresh_recovery_process(
     profiles, candidates, *, gateway_mode: bool, recover_serve: bool, skip_units
 ) -> subprocess.CompletedProcess | None:
-    """Spawn ``hermes_cli.update_restart_recovery --stdin`` detached from this process; None when it
+    """Spawn ``blackex_cli.update_restart_recovery --stdin`` detached from this process; None when it
     could not run (no systemd-run in gateway mode, OSError, timeout) — the caller fails closed."""
-    command = [sys.executable, "-m", "hermes_cli.update_restart_recovery", "--stdin"]
+    command = [sys.executable, "-m", "blackex_cli.update_restart_recovery", "--stdin"]
     env = os.environ.copy()
-    env["HERMES_UPDATE_RESTART_RECOVERY"] = "1"
-    for marker in ("_HERMES_GATEWAY", "HERMES_GATEWAY", "HERMES_GATEWAY_MODE"):
+    env["BLACKEX_UPDATE_RESTART_RECOVERY"] = "1"
+    for marker in ("_BLACKEX_GATEWAY", "BLACKEX_GATEWAY", "BLACKEX_GATEWAY_MODE"):
         env.pop(marker, None)
 
     # A gateway-triggered update may run inside the gateway's systemd cgroup: put the recovery in a
@@ -118,7 +118,7 @@ def _run_fresh_recovery_process(
 
     # The child inherits this environ's values but not their provenance: without it, a sibling's restart
     # env keeps every name only a secret source (or a since-removed .env line) supplied (#135792).
-    from hermes_cli.env_loader import env_provenance
+    from blackex_cli.env_loader import env_provenance
     kwargs = {
         "input": json.dumps({
             "profiles": profiles, "supervisors": candidates,
@@ -163,11 +163,11 @@ def _recover_gateway_restart_after_abort(
     supervisor-owned profiles.
 
     ``skip_units`` names the units the aborted phase already settled, as ``<scope>/<unit>``. The scope is
-    part of the identity, not decoration: ``hermes-serve.service`` can exist in both the user and the system
+    part of the identity, not decoration: ``blackex-serve.service`` can exist in both the user and the system
     manager as two different processes, and an unqualified token would let a settled one suppress recovery
     of a stale one (review on #96235).
     """
-    from hermes_cli.update_cmd import _gateway_recovery_partition
+    from blackex_cli.update_cmd import _gateway_recovery_partition
     candidates, skipped = _gateway_recovery_partition(plan, skip_profiles=skip_profiles)
     profiles = sorted(candidates)
     recover_serve = _serve_unit_recovery_available()
@@ -233,7 +233,7 @@ def _recover_gateway_restart_after_abort(
 
 
 def _warn_stale_serve_runtimes(rows) -> None:
-    """Name the serve/dashboard processes still on pre-update code: ``hermes serve`` hosts
+    """Name the serve/dashboard processes still on pre-update code: ``blackex serve`` hosts
     ``tui_gateway.server``, and an un-restarted unit keeps the pre-pull ``sys.modules`` graph so
     every chat turn fails with an ``ImportError`` no gateway row explains."""
     if not rows:
@@ -247,10 +247,10 @@ def _warn_stale_serve_runtimes(rows) -> None:
             f" (profile {row.get('profile') or 'default'}, {row.get('supervisor') or 'unknown'})")
     unit_rows = [row for row in rows if row.get("supervisor") == "systemd"]
     if len(unit_rows) < len(rows):
-        print("    Ask their owner to relaunch `hermes serve` / `hermes dashboard`, or reconnect Desktop for an SSH backend.")
+        print("    Ask their owner to relaunch `blackex serve` / `blackex dashboard`, or reconnect Desktop for an SSH backend.")
     # A unit-managed backend restarts through its own unit and scope — never "ask the owner to
-    # relaunch", and never a hardcoded user-scope hermes-serve (#141021).
-    from hermes_cli.main_dashboard import _format_restart_commands, _systemd_restart_commands
+    # relaunch", and never a hardcoded user-scope blackex-serve (#141021).
+    from blackex_cli.main_dashboard import _format_restart_commands, _systemd_restart_commands
 
     for row in unit_rows:
         commands = _systemd_restart_commands(row.get("systemd_unit") or "<unit>", row.get("systemd_scope"))
@@ -266,7 +266,7 @@ def _owed_stale_serve_rows(rows) -> list[dict]:
     :func:`_warn_stale_serve_runtimes` and recorded in the receipt. See #111494. (The
     fleet-restart-pending marker draws the same boundary for its own inventory, so a supervisor-owned
     serve row no longer keeps that warning armed either.)"""
-    from hermes_cli.update_inventory import CLIENT_OWNED_SERVE_SUPERVISORS
+    from blackex_cli.update_inventory import CLIENT_OWNED_SERVE_SUPERVISORS
 
     return [row for row in (rows or []) if row.get("supervisor") not in CLIENT_OWNED_SERVE_SUPERVISORS]
 

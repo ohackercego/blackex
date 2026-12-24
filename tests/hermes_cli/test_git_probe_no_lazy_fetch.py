@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import source_check
-from hermes_cli._subprocess_compat import bounded_git_probe
+from blackex_cli import source_check
+from blackex_cli._subprocess_compat import bounded_git_probe
 
 _ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 

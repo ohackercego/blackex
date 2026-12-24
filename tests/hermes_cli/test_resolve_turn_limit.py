@@ -1,4 +1,4 @@
-"""Tests for :func:`hermes_cli.config.resolve_turn_limit` and the
+"""Tests for :func:`blackex_cli.config.resolve_turn_limit` and the
 ``TURN_LIMIT_UNLIMITED`` sentinel.
 
 Covers the full spelling table (int, float, numeric string, ``"none"``,
@@ -8,7 +8,7 @@ garbage) and the config→env bridge in the gateway and TUI resolvers.
 import os
 import pytest
 
-from hermes_cli.config import resolve_turn_limit, TURN_LIMIT_UNLIMITED
+from blackex_cli.config import resolve_turn_limit, TURN_LIMIT_UNLIMITED
 
 
 class TestNumericValues:
@@ -81,34 +81,34 @@ class TestGatewayBridgeNullHandling:
     "None", which would resolve to unlimited instead of the default."""
 
     def test_none_value_not_bridged(self, monkeypatch, tmp_path):
-        """YAML ``max_turns: null`` should not set HERMES_MAX_ITERATIONS."""
+        """YAML ``max_turns: null`` should not set BLACKEX_MAX_ITERATIONS."""
         cfg_file = tmp_path / "config.yaml"
         cfg_file.write_text("agent:\n  max_turns: null\n", encoding="utf-8")
-        monkeypatch.setenv("HERMES_MAX_ITERATIONS", "stale-120")
+        monkeypatch.setenv("BLACKEX_MAX_ITERATIONS", "stale-120")
         # Import here to avoid module-level gateway dependency
         from gateway.run import _bridge_max_turns_from_config
         _bridge_max_turns_from_config(tmp_path)
         # The stale env var should be cleared so downstream resolver
         # applies the default rather than using the stale value.
-        assert "HERMES_MAX_ITERATIONS" not in os.environ
+        assert "BLACKEX_MAX_ITERATIONS" not in os.environ
 
     def test_string_none_bridged_correctly(self, monkeypatch, tmp_path):
         """YAML ``max_turns: "none"`` should bridge as the string "none"."""
         cfg_file = tmp_path / "config.yaml"
         cfg_file.write_text('agent:\n  max_turns: "none"\n', encoding="utf-8")
-        monkeypatch.delenv("HERMES_MAX_ITERATIONS", raising=False)
+        monkeypatch.delenv("BLACKEX_MAX_ITERATIONS", raising=False)
         from gateway.run import _bridge_max_turns_from_config
         _bridge_max_turns_from_config(tmp_path)
-        assert os.environ.get("HERMES_MAX_ITERATIONS") == "none"
+        assert os.environ.get("BLACKEX_MAX_ITERATIONS") == "none"
 
     def test_int_bridged_correctly(self, monkeypatch, tmp_path):
         """YAML ``max_turns: 120`` should bridge as "120"."""
         cfg_file = tmp_path / "config.yaml"
         cfg_file.write_text("agent:\n  max_turns: 120\n", encoding="utf-8")
-        monkeypatch.delenv("HERMES_MAX_ITERATIONS", raising=False)
+        monkeypatch.delenv("BLACKEX_MAX_ITERATIONS", raising=False)
         from gateway.run import _bridge_max_turns_from_config
         _bridge_max_turns_from_config(tmp_path)
-        assert os.environ.get("HERMES_MAX_ITERATIONS") == "120"
+        assert os.environ.get("BLACKEX_MAX_ITERATIONS") == "120"
 
 class TestTUIResolver:
     """Verify that _cfg_max_turns in tui_gateway/server.py routes through
@@ -133,7 +133,7 @@ class TestTUIResolver:
 
     def test_env_var_override(self, monkeypatch):
         from tui_gateway.server import _cfg_max_turns
-        monkeypatch.setenv("HERMES_TUI_MAX_TURNS", "none")
+        monkeypatch.setenv("BLACKEX_TUI_MAX_TURNS", "none")
         cfg = {"agent": {"max_turns": 50}}
         assert _cfg_max_turns(cfg, default=25) == TURN_LIMIT_UNLIMITED
 

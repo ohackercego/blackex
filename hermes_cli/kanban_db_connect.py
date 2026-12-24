@@ -1,6 +1,6 @@
 """SQLite connection lifecycle for the Kanban DB: open/configure, cross-process init and dispatch-tick locks, WAL checkpoints, corruption detection + quarantine + repair, additive migrations and the busy-retrying ``write_txn`` boundary.
 
-Split out of ``hermes_cli.kanban_db``; origin-resident helpers are reached
+Split out of ``blackex_cli.kanban_db``; origin-resident helpers are reached
 late-bound via ``_kb`` (import-cycle breaking) so monkeypatching
 ``kanban_db.<name>`` keeps working.
 """
@@ -19,8 +19,8 @@ import time
 from dataclasses import dataclass
 from dataclasses import field
 from agent.deadline import poll_until
-from hermes_cli.kanban_db_schedule import backfill_scheduled_deadlines
-from hermes_cli.sqlite_util import add_column_if_missing as _add_column_if_missing
+from blackex_cli.kanban_db_schedule import backfill_scheduled_deadlines
+from blackex_cli.sqlite_util import add_column_if_missing as _add_column_if_missing
 from pathlib import Path
 from typing import Any
 from typing import Optional
@@ -56,14 +56,14 @@ def _resolve_busy_timeout_ms() -> int:
     shared cross-profile dispatch bus, so worker stampedes are expected; a
     long timeout lets WAL serialize writers instead of surfacing transient
     ``database is locked`` failures."""
-    return _kb._env_int("HERMES_KANBAN_BUSY_TIMEOUT_MS", DEFAULT_BUSY_TIMEOUT_MS, minimum=1)
+    return _kb._env_int("BLACKEX_KANBAN_BUSY_TIMEOUT_MS", DEFAULT_BUSY_TIMEOUT_MS, minimum=1)
 
 
 def _sqlite_connect(path: Path) -> sqlite3.Connection:
     """Open a Kanban SQLite connection via ``connect_tracked``: while registered,
     byte-level probes of the file are refused because an ``open()``/``close()``
     would cancel this process's POSIX advisory locks (see ``sqlite_safe_read``)."""
-    from hermes_cli.sqlite_safe_read import connect_tracked
+    from blackex_cli.sqlite_safe_read import connect_tracked
 
     busy_timeout_ms = _resolve_busy_timeout_ms()
     conn = connect_tracked(
@@ -173,7 +173,7 @@ def _dispatch_tick_lock(db_path: Path):
     gateway's async watcher must never stall; the loser retries next interval.
     Without ``fcntl``/``msvcrt`` it degrades to a no-op (yields ``True``).
 
-    Motivation (issue #35240): a ``hermes gateway run --replace`` / ``gateway restart`` invoked from a shell
+    Motivation (issue #35240): a ``blackex gateway run --replace`` / ``gateway restart`` invoked from a shell
     on a systemd/launchd host can leave an orphan gateway whose dispatcher escapes the service cgroup,
     survives ``systemctl restart``, and becomes a *second* long-lived writer on the same ``kanban.db``. The
     startup guard (``_guard_supervised_gateway_conflict``) blocks the common way an orphan is born, but this
@@ -279,7 +279,7 @@ def _validate_sqlite_header(path: Path) -> None:
     # Byte-level probe: must run BEFORE any connection to this path exists
     # (read_header_bytes_preopen refuses once one is live, because the close()
     # would cancel this process's POSIX locks).
-    from hermes_cli.sqlite_safe_read import read_header_bytes_preopen
+    from blackex_cli.sqlite_safe_read import read_header_bytes_preopen
 
     head = read_header_bytes_preopen(path, length=64)
     if head is None or head.startswith(_SQLITE_HEADER):
@@ -363,7 +363,7 @@ def _backup_corrupt_db(path: Path) -> Optional[Path]:
     # must only run once the board is out of service. Another SessionDB/kanban
     # connection in this process would still be at risk — so REFUSE rather than
     # warn-and-proceed: losing a forensic copy beats corrupting the live DB.
-    from hermes_cli.sqlite_safe_read import has_live_connection
+    from blackex_cli.sqlite_safe_read import has_live_connection
 
     if has_live_connection(resolved):
         _kb._log.error(
@@ -574,7 +574,7 @@ def repair_db(db_path: Optional[Path] = None, *, board: Optional[str] = None) ->
     Same policy as :func:`_guard_existing_db_is_healthy` (quarantine BEFORE
     any mutation; REINDEX under the init flock; anything non-index stays
     corrupt), but returns a :class:`RepairResult` instead of raising so
-    ``hermes kanban repair`` can pick its exit code. ``OperationalError``
+    ``blackex kanban repair`` can pick its exit code. ``OperationalError``
     (locked/busy) still propagates raw: a locked healthy DB must not be
     quarantined."""
     path = db_path if db_path is not None else _kb.kanban_db_path(board=board)
@@ -691,7 +691,7 @@ def _refuse_dead_board_resurrection(path: Path, board: Optional[str]) -> None:
 
     ``board=None`` (or ``default``) is unaffected — except that a None board
     can still *resolve* through the current-board context (``--board`` scope,
-    ``HERMES_KANBAN_BOARD``, the ``current`` file) to a named board dir; an
+    ``BLACKEX_KANBAN_BOARD``, the ``current`` file) to a named board dir; an
     ``archived`` tombstone in that dir gets the same refusal. For any other
     slug whose DB file does not exist yet, opening it would mkdir the board
     directory and leave an empty DB-only stub — exactly how archived boards
@@ -731,7 +731,7 @@ def _refuse_dead_board_resurrection(path: Path, board: Optional[str]) -> None:
     if meta.get("archived"):
         raise ValueError(f"kanban board {slug!r} is archived; refusing to recreate its database")
     if not _kb.board_metadata_path(slug).exists():
-        raise ValueError(f"kanban board {slug!r} does not exist; create it with `hermes kanban boards create {slug}`")
+        raise ValueError(f"kanban board {slug!r} does not exist; create it with `blackex kanban boards create {slug}`")
 
 
 def connect(db_path: Optional[Path] = None, *, board: Optional[str] = None) -> sqlite3.Connection:
@@ -739,7 +739,7 @@ def connect(db_path: Optional[Path] = None, *, board: Optional[str] = None) -> s
     every connection so a re-created file stays robust; the first connection
     per path auto-runs :func:`init_db`, later ones skip via
     ``_INITIALIZED_PATHS``. Path: explicit ``db_path``, else ``board``, else
-    :func:`kanban_db_path` (``HERMES_KANBAN_DB`` -> ``HERMES_KANBAN_BOARD`` ->
+    :func:`kanban_db_path` (``BLACKEX_KANBAN_DB`` -> ``BLACKEX_KANBAN_BOARD`` ->
     ``<root>/kanban/current`` -> ``default``)."""
     path = db_path if db_path is not None else _kb.kanban_db_path(board=board)
     from agent.delegation_context import kanban_path_is_fenced
@@ -758,7 +758,7 @@ def connect(db_path: Optional[Path] = None, *, board: Optional[str] = None) -> s
 
     # Fast path: once THIS process has initialized this path, skip the
     # cross-process init lock. Taking it on every connect let a single stalled
-    # holder (e.g. an external `hermes kanban list` mid-integrity-probe) block
+    # holder (e.g. an external `blackex kanban list` mid-integrity-probe) block
     # the gateway dispatcher's next-tick connect() forever, and steady-state has
     # nothing for it to protect (no schema/migration writes).
     resolved = str(path.resolve())
@@ -842,7 +842,7 @@ def init_db(db_path: Optional[Path] = None, *, board: Optional[str] = None) -> P
 
 
 # Nullable/defaulted columns of the v1 ``tasks`` CREATE TABLE that external
-# harnesses seeding a board with a reduced schema have omitted. Hermes's own
+# harnesses seeding a board with a reduced schema have omitted. Blackex's own
 # DBs always carry them, so this is a no-op there; without it a board that
 # also has ``task_runs`` fails every ``connect()`` inside
 # ``_backfill_legacy_inflight_runs`` ("no such column: claim_lock") — before
@@ -1229,7 +1229,7 @@ def _check_file_length_invariant(conn: sqlite3.Connection) -> None:
     file, silently dropping concurrent writers' (and a running VACUUM's) locks
     and letting other processes write into a database a writer still believed
     it owned (sqlite.org/howtocorrupt.html §2.2)."""
-    from hermes_cli.sqlite_safe_read import file_length_matches_header
+    from blackex_cli.sqlite_safe_read import file_length_matches_header
 
     # In WAL mode a just-committed page can still live in -wal, so the main
     # file legitimately lags its page count; only enforce under a rollback
@@ -1308,7 +1308,7 @@ def write_txn(conn: sqlite3.Connection, *, allow_nested: bool = False):
                 "(savepoint semantics; the inner RELEASE is not durable until "
                 "the outer transaction commits)."
             )
-        savepoint = f"hermes_nested_{secrets.token_hex(8)}"
+        savepoint = f"blackex_nested_{secrets.token_hex(8)}"
         conn.execute(f"SAVEPOINT {savepoint}")
         try:
             yield conn
@@ -1345,4 +1345,4 @@ def write_txn(conn: sqlite3.Connection, *, allow_nested: bool = False):
 
 # Late-bound origin namespace (see module docstring); imported LAST so this
 # module is fully populated before ``kanban_db`` imports from it.
-from hermes_cli import kanban_db as _kb
+from blackex_cli import kanban_db as _kb

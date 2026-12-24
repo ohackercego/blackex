@@ -82,7 +82,7 @@ def parse_trusted_workspaces(value: Any) -> list[str]:
     if (roots := _path_list(value)) is None:
         eventlog.event_log.warning(
             "lsp.trusted_workspaces must be a list of directories, e.g. ['~/code/my-app'] (got %s); only the "
-            "workspaces you launched Hermes or opened a session in are trusted until the key is fixed",
+            "workspaces you launched Blackex or opened a session in are trusted until the key is fixed",
             type(value).__name__)
     return roots or []
 
@@ -105,7 +105,7 @@ class _BackgroundLoop:
     def start(self) -> None:
         if self._thread is not None:
             return
-        self._thread = threading.Thread(target=self._run_forever, name="hermes-lsp-loop", daemon=True)
+        self._thread = threading.Thread(target=self._run_forever, name="blackex-lsp-loop", daemon=True)
         self._thread.start()
         self._ready.wait(timeout=5.0)
 
@@ -204,10 +204,10 @@ class LSPService:
 
     @classmethod
     def create_from_config(cls) -> Optional[LSPService]:
-        """Build a service from ``hermes_cli.config``; ``None`` if config can't load."""
+        """Build a service from ``blackex_cli.config``; ``None`` if config can't load."""
         try:
-            from hermes_cli.config import load_config_readonly
-            from hermes_cli.config_version_stamp import lsp_reset_pending
+            from blackex_cli.config import load_config_readonly
+            from blackex_cli.config_version_stamp import lsp_reset_pending
             cfg = load_config_readonly()
         except Exception as e:
             logger.debug("LSP config load failed: %s", e)
@@ -515,7 +515,7 @@ class LSPService:
         clear_cache()
 
     def get_status(self) -> dict[str, Any]:
-        """Return a snapshot of the service for ``hermes lsp status``."""
+        """Return a snapshot of the service for ``blackex lsp status``."""
         with self._state_lock:
             clients = [
                 {"server_id": c.server_id, "workspace_root": c.workspace_root,

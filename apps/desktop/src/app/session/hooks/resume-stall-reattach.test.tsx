@@ -190,14 +190,14 @@ describe('a chat whose resume stalls on a healthy connection', () => {
     vi.useFakeTimers()
     const previous = window.location.href
     const dataset = window.document.documentElement.dataset
-    const host = dataset.hermesDesktopHost
+    const host = dataset.blackexDesktopHost
     const pin = { connectionId: 'mini', profile: 'dev' }
     const owner = { ...pin, profile: 'research' }
     const search = '?connection=mini&profile=research'
     const resumeSession = vi.fn<Props['resumeSession']>(async () => undefined)
     machineOverride.set('mini', 'open')
     try {
-      dataset.hermesDesktopHost = 'browser'
+      dataset.blackexDesktopHost = 'browser'
       window.history.replaceState(null, '', `/?win=secondary&connectionId=mini&profile=dev#/session-1${search}`)
       requestSessionResume('session-1', owner)
       const props = strandedProps(resumeSession, {
@@ -234,9 +234,9 @@ describe('a chat whose resume stalls on a healthy connection', () => {
       $sessionResumeRequest.set(null)
       window.history.replaceState(null, '', previous)
       if (host === undefined) {
-        delete dataset.hermesDesktopHost
+        delete dataset.blackexDesktopHost
       } else {
-        dataset.hermesDesktopHost = host
+        dataset.blackexDesktopHost = host
       }
     }
   })

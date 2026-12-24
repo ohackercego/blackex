@@ -14,12 +14,12 @@ from contextvars import ContextVar
 from fastapi import HTTPException
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
-from hermes_cli.config import DEFAULT_CONFIG, get_process_hermes_home
-from hermes_cli.web_server_gateway import _ACTION_LOG_FILES
-from hermes_constants import hermes_home_key
+from blackex_cli.config import DEFAULT_CONFIG, get_process_blackex_home
+from blackex_cli.web_server_gateway import _ACTION_LOG_FILES
+from blackex_constants import blackex_home_key
 
 # Same logger the code used before extraction (record parity).
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 
 
 def _safe(callable_: Callable[[], Any], default: Any) -> Any:
@@ -36,15 +36,15 @@ def _is_current_profile(profile: Optional[str]) -> bool:
 
 
 @contextmanager
-def _hermes_home_scope(path) -> Any:
-    """Scope ``load_config``/``save_config`` (anything resolving ``get_hermes_home()`` at call
-    time) to ``path`` for the block via the context-local HERMES_HOME override."""
-    from hermes_constants import set_hermes_home_override, reset_hermes_home_override
-    token = set_hermes_home_override(str(path))
+def _blackex_home_scope(path) -> Any:
+    """Scope ``load_config``/``save_config`` (anything resolving ``get_blackex_home()`` at call
+    time) to ``path`` for the block via the context-local BLACKEX_HOME override."""
+    from blackex_constants import set_blackex_home_override, reset_blackex_home_override
+    token = set_blackex_home_override(str(path))
     try:
         yield
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def serving_profile_name() -> str:
@@ -55,16 +55,16 @@ def serving_profile_name() -> str:
     switcher has resolved: a destructive route now 400s on an unnamed profile as soon as
     the host serves more than one, and "" would otherwise mean "whichever home this
     process launched with" anyway. Naming it is only safe if the name cannot resolve
-    ELSEWHERE, so a custom HERMES_HOME outside ``profiles/`` (``get_active_profile_name()``
+    ELSEWHERE, so a custom BLACKEX_HOME outside ``profiles/`` (``get_active_profile_name()``
     answers ``"custom"``) returns "" and keeps the old unnamed behaviour rather than
     risking a wrong-profile write.
     """
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     try:
         name = (profiles_mod.get_active_profile_name() or "").strip()
         if not name or name == "custom":
             return ""
-        return name if profiles_mod.profile_matches_home(name, get_process_hermes_home()) else ""
+        return name if profiles_mod.profile_matches_home(name, get_process_blackex_home()) else ""
     except Exception:
         return ""
 
@@ -77,7 +77,7 @@ def _is_other_profile(profile: Optional[str]) -> bool:
         target = _resolve_profile_dir(profile.strip())
     except HTTPException:
         return True
-    return target.resolve() != get_process_hermes_home().resolve()
+    return target.resolve() != get_process_blackex_home().resolve()
 
 
 def _approval_mode_of(config: dict[str, Any]) -> str:
@@ -160,7 +160,7 @@ def _fallback_profile_entry(profiles_mod, name: str, home: Path, *, is_default: 
 
 def _fallback_profile_dicts(profiles_mod) -> list[dict[str, Any]]:
     profiles: list[dict[str, Any]] = []
-    default_home = profiles_mod._get_default_hermes_home()
+    default_home = profiles_mod._get_default_blackex_home()
     if default_home.is_dir():
         profiles.append(_fallback_profile_entry(
             profiles_mod, "default", default_home, is_default=True,
@@ -191,7 +191,7 @@ def _fallback_profile_dicts(profiles_mod) -> list[dict[str, Any]]:
 
 def _resolve_profile_dir(name: str) -> Path:
     """Validate ``name`` and resolve to its directory or raise an HTTPException."""
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     try:
         profiles_mod.validate_profile_name(name)
     except ValueError as e:
@@ -233,23 +233,23 @@ async def prepare_requested_profile_secrets(profile: Optional[str]) -> None:
     ``_config_profile_scope`` on the event loop: the request waits for a cold or reloading pull there,
     and ``_PULLED_FOR_REQUEST`` lets the scope skip a redundant on-loop hydrate (#152902).
     Best effort: an unknown name or a failing source leaves the handler to meet it as before."""
-    from hermes_cli.config_backend import ConfigBackendUnavailable
-    from hermes_cli.env_loader import hydrate_profile_secret_sources, secret_sources_ready
+    from blackex_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli.env_loader import hydrate_profile_secret_sources, secret_sources_ready
     if _is_current_profile(profile):
         return
     try:
         profile_dir = _resolve_profile_dir(str(profile).strip())
-        if profile_dir.resolve() == get_process_hermes_home().resolve() or secret_sources_ready(profile_dir):
+        if profile_dir.resolve() == get_process_blackex_home().resolve() or secret_sources_ready(profile_dir):
             return
         await asyncio.to_thread(hydrate_profile_secret_sources, profile_dir)
-        _PULLED_FOR_REQUEST.set(hermes_home_key(profile_dir))  # a failed source is not re-pulled on the loop
+        _PULLED_FOR_REQUEST.set(blackex_home_key(profile_dir))  # a failed source is not re-pulled on the loop
     except (Exception, ConfigBackendUnavailable):  # health: allow BLE001 -- the handler's own scope entry meets it (its 503 included)
         _log.debug("Off-loop secret preparation for profile %r failed", profile, exc_info=True)
 
 
 @contextmanager
 def _config_profile_scope(profile: Optional[str], *, named: bool = False):
-    """Await-safe profile scope: the task-local HERMES_HOME contextvar PLUS the profile's secret
+    """Await-safe profile scope: the task-local BLACKEX_HOME contextvar PLUS the profile's secret
     scope, without the process-wide lock ``_profile_scope`` adds. None/""/"current" = no override.
 
     Home alone left ``get_secret`` on the dashboard process's ``os.environ`` - the DEFAULT
@@ -268,19 +268,19 @@ def _config_profile_scope(profile: Optional[str], *, named: bool = False):
     that alias: there ``current`` is a real profile's name.
     """
     from agent.secret_scope import build_profile_secret_scope, reset_secret_scope, set_secret_scope
-    from hermes_cli.env_loader import hydrate_profile_secret_sources
-    from hermes_constants import get_hermes_home, get_hermes_home_override
+    from blackex_cli.env_loader import hydrate_profile_secret_sources
+    from blackex_constants import get_blackex_home, get_blackex_home_override
     from tui_gateway.launch_profile_policy import activate_multi_profile_hosting, launch_secret_scope
 
-    process_home = get_process_hermes_home()
+    process_home = get_process_blackex_home()
     if not named and _is_current_profile(profile):
-        profile_dir = get_hermes_home() if get_hermes_home_override() else None
+        profile_dir = get_blackex_home() if get_blackex_home_override() else None
     else:
         profile_dir = _resolve_profile_dir(profile.strip())
     scoped = None if profile_dir is None or profile_dir.resolve() == process_home.resolve() else profile_dir
     if scoped is not None:
         activate_multi_profile_hosting()
-        if _PULLED_FOR_REQUEST.get() != hermes_home_key(scoped):  # pulled off-loop by the middleware
+        if _PULLED_FOR_REQUEST.get() != blackex_home_key(scoped):  # pulled off-loop by the middleware
             hydrate_profile_secret_sources(scoped)
         secrets = build_profile_secret_scope(scoped)
     else:
@@ -290,7 +290,7 @@ def _config_profile_scope(profile: Optional[str], *, named: bool = False):
         # concurrent first ``?profile=B`` request flips ``get_secret`` to fail closed mid-request,
         # and an unscoped launch request would then raise ``UnscopedSecretError`` on its next read.
         secrets = launch_secret_scope(process_home)
-    with (_hermes_home_scope(profile_dir) if profile_dir is not None else nullcontext()):
+    with (_blackex_home_scope(profile_dir) if profile_dir is not None else nullcontext()):
         token = set_secret_scope(secrets, profile_home=str(profile_dir or process_home))
         try:
             yield scoped
@@ -321,7 +321,7 @@ def _plugin_terminal_backend_rows() -> list[dict[str, str]]:
     """Picker rows for plugin-registered terminal backends (fail-soft)."""
     rows: list[dict[str, str]] = []
     try:
-        from hermes_cli.plugins import discover_plugins
+        from blackex_cli.plugins import discover_plugins
         discover_plugins()  # idempotent — plugin state may not be loaded yet
     except Exception:
         pass
@@ -395,21 +395,21 @@ def _aux_task_summary(aux_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _profile_cli_args(profile: Optional[str]) -> list[str]:
     """``["-p", <name>]`` for a validated named profile, else ``[]``. Hub actions run in
-    a fresh ``hermes`` subprocess whose ``_apply_profile_override()`` reads ``-p`` from argv —
+    a fresh ``blackex`` subprocess whose ``_apply_profile_override()`` reads ``-p`` from argv —
     the only mechanism that reaches import-time-bound globals like ``skills_hub.SKILLS_DIR``.
     ``default`` is a real named target, not an alias for the dashboard's own profile:
-    selector-less argv would make the child resolve the ambient ``HERMES_HOME`` (the launch
+    selector-less argv would make the child resolve the ambient ``BLACKEX_HOME`` (the launch
     profile under a pooled ``-p X serve``), not the default home."""
     requested = (profile or "").strip()
     if not requested or requested.lower() == "current":
         return []
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
     _resolve_profile_dir(requested)
     return ["-p", profiles_mod.normalize_profile_name(requested)]
 
 
 def _hub_action_name(verb: str, key: str, profile: Optional[str] = None) -> str:
-    """Unique per-skill hub action name (+ registered log file): ``_spawn_hermes_action``
+    """Unique per-skill hub action name (+ registered log file): ``_spawn_blackex_action``
     tracks one process/log per name, so a shared "skills-install" would make concurrent
     row-level actions overwrite each other. Slug (readable) + hash (collision-proof)."""
     slug = re.sub(r"[^a-z0-9]+", "-", key.lower()).strip("-")[:48] or "skill"

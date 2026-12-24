@@ -1,10 +1,10 @@
-"""Windows facts and changes for ``hermes gateway migrate --backends``: find the old backend, name what
+"""Windows facts and changes for ``blackex gateway migrate --backends``: find the old backend, name what
 starts it, move it to the gateway (apply, rollback, ``--restore``), and the steps that move it by hand.
 
-Hermes never starts ``hermes dashboard`` / ``hermes serve`` at sign-in itself, so a Windows user who
+Blackex never starts ``blackex dashboard`` / ``blackex serve`` at sign-in itself, so a Windows user who
 keeps one running made a Task Scheduler task (``At log on``) or put a shortcut/script in the Startup
 folder. The process scan has to work without ``wmic`` (Windows 11 24H2 and later ship without it):
-psutil reads the same command lines. The ``hermes.exe`` launcher runs the real backend as a child with
+psutil reads the same command lines. The ``blackex.exe`` launcher runs the real backend as a child with
 the same arguments; only the child (the one that listens) is the backend.
 
 The engine drives the three shapes the scan names (:func:`drive_kind`): a Task Scheduler task is ended
@@ -19,8 +19,8 @@ elevated or in session 0, a task this user may not change, several matching Star
 
 The gateway side never rewrites a gateway task that is already registered (an old ``.cmd`` task, or one
 an administrator registered, which this user could not put back): it starts the gateway process itself,
-as ``hermes gateway start`` does after its task check. Only a home with no gateway autostart gets one,
-the Startup-folder login item ``hermes gateway install`` writes without administrator rights.
+as ``blackex gateway start`` does after its task check. Only a home with no gateway autostart gets one,
+the Startup-folder login item ``blackex gateway install`` writes without administrator rights.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ _STARTUP_SUFFIXES = (".lnk", ".cmd", ".bat", ".vbs", ".ps1")
 def wmic_missing() -> bool:
     """True on a Windows without ``wmic`` (11 24H2 and later), the only place this module's scan and
     ownership readers are used; where wmic works the report stays exactly main's."""
-    from hermes_platform.resolver import locate_command
+    from blackex_platform.resolver import locate_command
     return not locate_command("wmic").command
 
 
@@ -69,7 +69,7 @@ def process_rows() -> list[tuple[int, str]]:
 def hidden_listeners(roots: list[str], own_roots: Optional[list[str]] = None) -> list[dict]:
     """``{"pid", "exe", "host", "port", "session"}`` for each listening process whose command line this user
     cannot read (it runs as administrator or in another session, so the scan above never lists it) and whose
-    program file is inside one of *roots* (the Hermes install). Such a process may be an old backend: the plan
+    program file is inside one of *roots* (the Blackex install). Such a process may be an old backend: the plan
     names it instead of reporting nothing to migrate."""
     import psutil
     found: dict[int, dict] = {}
@@ -99,10 +99,10 @@ def hidden_listeners(roots: list[str], own_roots: Optional[list[str]] = None) ->
             exe = proc.exe() or ""
         if not exe or not any(ntpath.normcase(exe).startswith(r) for r in norm):
             continue
-        # Hermes only when its program is under this installation's own root, not merely the shared Python.
-        hermes = any(ntpath.normcase(exe).startswith(r) for r in own)
+        # Blackex only when its program is under this installation's own root, not merely the shared Python.
+        blackex = any(ntpath.normcase(exe).startswith(r) for r in own)
         found[c.pid] = {"pid": c.pid, "exe": exe, "host": c.laddr.ip, "port": c.laddr.port,
-                        "session": _session_of(c.pid), "hermes": hermes}
+                        "session": _session_of(c.pid), "blackex": blackex}
     return sorted(found.values(), key=lambda d: (d["port"], d["pid"]))
 
 
@@ -112,14 +112,14 @@ def hidden_listener_blocker(rows: list[dict]) -> Optional[str]:
     r = rows[0]
     where = f"{r['host']}:{r['port']}"
     session = "an unreadable Windows session" if r["session"] is None else f"Windows session {r['session']}"
-    if r.get("hermes"):
-        return (f"A Hermes process (pid {r['pid']}, {r['exe']}, {session}) listens on {where}, but "
+    if r.get("blackex"):
+        return (f"A Blackex process (pid {r['pid']}, {r['exe']}, {session}) listens on {where}, but "
                 f"this user cannot read its command line: it runs as administrator or in another session, so the "
                 f"move cannot tell what it is or stop it. If it is this home's old dashboard or serve, stop it from "
                 f"an administrator window (taskkill /PID {r['pid']} /T /F), start it again from the signed-in "
                 f"desktop without administrator rights, and re-run. Nothing changed.")
     return (f"An unidentified process (pid {r['pid']}, {r['exe']}, {session}) listens on {where}. It runs the "
-            f"Python that Hermes uses, but this user cannot read its command line (it runs as administrator or in "
+            f"Python that Blackex uses, but this user cannot read its command line (it runs as administrator or in "
             f"another session), so the move cannot tell whether it is this home's old dashboard or serve. Find "
             f"out what it is from an administrator window; if it is the old backend, stop it there, start it "
             f"again from the signed-in desktop without administrator rights, and re-run. Nothing changed.")
@@ -133,7 +133,7 @@ def _ppid(pid: int) -> Optional[int]:
 
 
 def drop_launchers(rows: list[tuple[int, str]], ppid_of=_ppid) -> list[tuple[int, str]]:
-    """*rows* without a backend whose own child is a backend too (the ``hermes.exe`` launcher)."""
+    """*rows* without a backend whose own child is a backend too (the ``blackex.exe`` launcher)."""
     pids = {pid for pid, _ in rows}
     parents = {ppid_of(pid) for pid in pids} & pids
     return [(pid, cmd) for pid, cmd in rows if pid not in parents]
@@ -184,34 +184,34 @@ def _schedule_service_pid() -> Optional[int]:
 
 
 def _entry_index(argv: list[str]) -> Optional[int]:
-    """Index of the ``hermes`` / ``hermes.exe`` / ``hermes_cli.main`` entry token, or None."""
+    """Index of the ``blackex`` / ``blackex.exe`` / ``blackex_cli.main`` entry token, or None."""
     for i, token in enumerate(argv):
         low = token.strip("\"'").replace("\\", "/").lower()
-        if low.rsplit("/", 1)[-1] in ("hermes", "hermes.exe") or low.endswith("hermes_cli.main") \
-                or low.endswith("hermes_cli/main.py"):
+        if low.rsplit("/", 1)[-1] in ("blackex", "blackex.exe") or low.endswith("blackex_cli.main") \
+                or low.endswith("blackex_cli/main.py"):
             return i
     return None
 
 
-def _hermes_args(argv: list[str]) -> list[str]:
-    """The arguments after the ``hermes`` / ``hermes.exe`` / ``hermes_cli.main`` entry token."""
+def _blackex_args(argv: list[str]) -> list[str]:
+    """The arguments after the ``blackex`` / ``blackex.exe`` / ``blackex_cli.main`` entry token."""
     i = _entry_index(argv)
     return argv[i + 1:] if i is not None else []
 
 
 def _install(argv: list[str]) -> Optional[str]:
-    """Which install *argv* runs: the entry's full path (``...\\bin\\hermes.exe``), or for
-    ``python -m hermes_cli.main`` the interpreter's. None for a bare name, whose install is not known."""
+    """Which install *argv* runs: the entry's full path (``...\\bin\\blackex.exe``), or for
+    ``python -m blackex_cli.main`` the interpreter's. None for a bare name, whose install is not known."""
     i = _entry_index(argv)
     if i is None:
         return None
-    token = argv[i] if not argv[i].strip("\"'").lower().endswith("hermes_cli.main") else argv[0]
+    token = argv[i] if not argv[i].strip("\"'").lower().endswith("blackex_cli.main") else argv[0]
     path = token.strip("\"'").replace("/", "\\").lower()
     return path if "\\" in path else None
 
 
 def _entry_install(command: list[str]) -> Optional[str]:
-    """:func:`_install`, with a bare ``hermes`` resolved the way the entry's shell resolves it (PATH)."""
+    """:func:`_install`, with a bare ``blackex`` resolved the way the entry's shell resolves it (PATH)."""
     if (install := _install(command)) is not None:
         return install
     i = _entry_index(command)
@@ -223,14 +223,14 @@ def _entry_install(command: list[str]) -> Optional[str]:
 
 def _on_path(name: str) -> Optional[str]:
     """Where PATH resolves the bare command *name* (the shared resolver), else None."""
-    from hermes_platform.resolver import locate_command
+    from blackex_platform.resolver import locate_command
     return next(iter(locate_command(name).command), None)
 
 
-def _runs_hermes(command: list[str]) -> bool:
-    """The command line's program IS the ``hermes`` entry (``hermes.exe ...``), or a Python that runs it with
-    nothing but interpreter options before it (``python -I hermes.exe ...``, ``python -m hermes_cli.main``):
-    a program that only mentions it in its arguments (``cmd /c echo hermes.exe dashboard``) is not."""
+def _runs_blackex(command: list[str]) -> bool:
+    """The command line's program IS the ``blackex`` entry (``blackex.exe ...``), or a Python that runs it with
+    nothing but interpreter options before it (``python -I blackex.exe ...``, ``python -m blackex_cli.main``):
+    a program that only mentions it in its arguments (``cmd /c echo blackex.exe dashboard``) is not."""
     i = _entry_index(command)
     if i == 0:
         return True
@@ -239,9 +239,9 @@ def _runs_hermes(command: list[str]) -> bool:
 
 
 def backend_argv(argv: list[str]) -> list[str]:
-    """*argv* as the ``hermes`` command it runs: a relaunch through an inline launcher (``python -I -I -c
-    <source>``, ``venv_sync.relaunch_command`` after ``hermes update`` changed the interpreter) unwrapped
-    into ``python <hermes.exe> dashboard ...``, so it is matched like the command a sign-in starter runs."""
+    """*argv* as the ``blackex`` command it runs: a relaunch through an inline launcher (``python -I -I -c
+    <source>``, ``venv_sync.relaunch_command`` after ``blackex update`` changed the interpreter) unwrapped
+    into ``python <blackex.exe> dashboard ...``, so it is matched like the command a sign-in starter runs."""
     from gateway.status_inline_source import inline_bootstrap_argv
     with contextlib.suppress(Exception):
         if unwrapped := inline_bootstrap_argv(list(argv)):
@@ -258,11 +258,11 @@ def _profile_of(args: list[str]) -> Optional[str]:
     return None
 
 
-#: The ``hermes dashboard`` / ``hermes serve`` options and sub-actions that print or act and exit (their
-#: parsers: ``hermes_cli/subcommands/dashboard.py``). A command line with one starts no server.
+#: The ``blackex dashboard`` / ``blackex serve`` options and sub-actions that print or act and exit (their
+#: parsers: ``blackex_cli/subcommands/dashboard.py``). A command line with one starts no server.
 _EXITS_WITHOUT_SERVING = ("--status", "--stop", "--help", "-h")
 _ACTIONS_WITHOUT_SERVING = ("register", "password")
-#: Their options that take the next word as a value (and the profile flag, which ``hermes`` reads wherever
+#: Their options that take the next word as a value (and the profile flag, which ``blackex`` reads wherever
 #: it sits): that word is never an option or a sub-action.
 _OPTIONS_WITH_VALUE = ("--port", "--host", "--open-profile", "--ssh-session-token-file", "--ssh-owner-nonce",
                        "--profile", "-p")
@@ -295,7 +295,7 @@ def _abbreviates(option: str, known: tuple) -> bool:
 
 
 def _serves(args: list[str]) -> Optional[bool]:
-    """Whether one ``hermes`` command's own *args* start a ``dashboard`` / ``serve`` server: False when an
+    """Whether one ``blackex`` command's own *args* start a ``dashboard`` / ``serve`` server: False when an
     option or sub-action above makes it print or act and exit, None when they name neither subcommand.
     The value of an option that takes one is skipped."""
     own, skip = [], False
@@ -315,12 +315,12 @@ def _serves(args: list[str]) -> Optional[bool]:
 
 
 def _exits_without_serving(args: list[str]) -> bool:
-    """*args* (what follows the ``hermes`` entry on a command line) make that ``hermes`` command exit
-    without starting a server, and no later command on the line is a ``hermes dashboard`` / ``serve`` that
-    starts one (``hermes dashboard --stop & hermes dashboard``). Only each command's own arguments are
+    """*args* (what follows the ``blackex`` entry on a command line) make that ``blackex`` command exit
+    without starting a server, and no later command on the line is a ``blackex dashboard`` / ``serve`` that
+    starts one (``blackex dashboard --stop & blackex dashboard``). Only each command's own arguments are
     judged: not a comment, a redirection or another program's words."""
     first, *later = _shell_commands([a.strip("\"'") for a in args])
-    return _serves(first) is False and not any(_runs_hermes(c) and _serves(_hermes_args(c)) for c in later)
+    return _serves(first) is False and not any(_runs_blackex(c) and _serves(_blackex_args(c)) for c in later)
 
 
 def _starts_backend(command: list[str], argv: list[str]) -> bool:
@@ -328,27 +328,27 @@ def _starts_backend(command: list[str], argv: list[str]) -> bool:
     arguments, or the same subcommand, profile and listen address (the defaults when it names none), so a
     backend relaunched with its options in another order or another form is still tied to its starter. A
     command that exits without starting a server (``dashboard --status``) starts no backend."""
-    want = _hermes_args(argv)
-    if not _runs_hermes(command) or _exits_without_serving(_hermes_args(command)):
+    want = _blackex_args(argv)
+    if not _runs_blackex(command) or _exits_without_serving(_blackex_args(command)):
         return False
-    if _hermes_args(command) == want:
+    if _blackex_args(command) == want:
         return True
-    from hermes_cli.gateway_migrate_backends_plan import _canonical
-    from hermes_cli.main_dashboard import _parse_dashboard_runtime
+    from blackex_cli.gateway_migrate_backends_plan import _canonical
+    from blackex_cli.main_dashboard import _parse_dashboard_runtime
     mine, theirs = _parse_dashboard_runtime(argv), _parse_dashboard_runtime(command)
     return bool(mine and theirs and mine[2] and mine[0] == theirs[0] and mine[2] == theirs[2]
                 and _canonical(mine[1]) == _canonical(theirs[1])
-                and _profile_of(_hermes_args(command)) == _profile_of(want))
+                and _profile_of(_blackex_args(command)) == _profile_of(want))
 
 
 def tasks_running(xml_text: str, argv: list[str], *, unread: Optional[list[str]] = None) -> list[tuple[str, bool]]:
     """``(task path, enabled)`` of every task in a ``schtasks /Query /XML`` dump whose action runs the
-    backend's own install (the same ``hermes.exe`` or interpreter path) with exactly its arguments. A task
+    backend's own install (the same ``blackex.exe`` or interpreter path) with exactly its arguments. A task
     whose definition does not parse goes to *unread* (when given): it may run the backend too. So does a
     marker when the dump is cut short (no closing ``</Tasks>``, or text that is no complete named task):
     the tasks it does not show may run the backend as well."""
     argv = backend_argv(argv)
-    want, install = _hermes_args(argv), _install(argv)
+    want, install = _blackex_args(argv), _install(argv)
     if not want or install is None:  # a task of another install with the same arguments is not this one's
         return []
     from defusedxml import ElementTree as SafeET  # call-time: an old process's env may predate the dependency
@@ -397,7 +397,7 @@ def _split_windows_args(text: str) -> list[str]:
 def _query_tasks_xml() -> Optional[str]:
     """Every task's definition (``schtasks /Query /XML``), or None when Task Scheduler did not return
     them: a failed query is not a list with no tasks in it."""
-    from hermes_cli.gateway_windows import _exec_schtasks
+    from blackex_cli.gateway_windows import _exec_schtasks
     code, out, _err = _exec_schtasks(["/Query", "/XML"], timeout=30)
     return out if code == 0 and out.strip() else None
 
@@ -459,7 +459,7 @@ def lnk_command(raw: bytes) -> Optional[list[str]]:
 
 def _script_commands(text: str) -> list[list[str]]:
     """The command lines a ``.cmd`` / ``.bat`` / ``.ps1`` / ``.vbs`` script may run: each line, and each
-    double-quoted string in it (``WScript.Shell``'s ``Run "hermes dashboard", 0``)."""
+    double-quoted string in it (``WScript.Shell``'s ``Run "blackex dashboard", 0``)."""
     found = []
     for line in text.splitlines():
         for candidate in (line, *re.findall(r'"([^"]*)"', line)):
@@ -471,15 +471,15 @@ def _script_commands(text: str) -> list[list[str]]:
 def _startup_entry(entry: Path) -> tuple[str, list[list[str]]]:
     """``(text, command lines)`` of a Startup-folder entry: a script decoded as launchers are (UTF-16 with
     a BOM, else UTF-8), a ``.lnk`` by its target and arguments. Raises ``OSError`` / ``ValueError`` when
-    it cannot be read and may start ``hermes`` (its bytes name it): nothing then shows what it starts. One
-    that never names ``hermes`` (an ANSI script, a link to a shell item) is no starter of a backend."""
-    from hermes_cli.gateway_runtime_service_identity import launcher_text, read_definition
+    it cannot be read and may start ``blackex`` (its bytes name it): nothing then shows what it starts. One
+    that never names ``blackex`` (an ANSI script, a link to a shell item) is no starter of a backend."""
+    from blackex_cli.gateway_runtime_service_identity import launcher_text, read_definition
     raw = read_definition(entry)
-    names_hermes = b"hermes" in raw.lower().replace(b"\x00", b"")  # ANSI, UTF-8 and UTF-16 alike
+    names_blackex = b"blackex" in raw.lower().replace(b"\x00", b"")  # ANSI, UTF-8 and UTF-16 alike
     if entry.suffix.lower() == ".lnk":
         command = lnk_command(raw)
         if command is None:
-            if names_hermes:
+            if names_blackex:
                 raise ValueError("it is not a shell link this can read")
             return "", []
         return raw.decode("latin-1") + "\n" + " ".join(command), [command]
@@ -488,7 +488,7 @@ def _startup_entry(entry: Path) -> tuple[str, list[list[str]]]:
         if "\x00" in text:  # UTF-16 with no BOM reads as UTF-8 with NULs in it
             raise ValueError("it is UTF-16 without a byte order mark")
     except ValueError:
-        if names_hermes:
+        if names_blackex:
             raise
         return "", []
     return text, _script_commands(text)
@@ -497,15 +497,15 @@ def _startup_entry(entry: Path) -> tuple[str, list[list[str]]]:
 def startup_entries_running(argv: list[str], dirs: Optional[list[Path]] = None, *,
                             other_installs: Optional[list[Path]] = None,
                             unread: Optional[list[Path]] = None) -> list[Path]:
-    """Startup-folder entries that start THIS installation's ``hermes`` (the same ``hermes.exe`` or
+    """Startup-folder entries that start THIS installation's ``blackex`` (the same ``blackex.exe`` or
     interpreter path as the backend) with exactly the backend's arguments: a ``.lnk`` by its target and
-    arguments, a script by a command line in it. Same rule as for tasks: every argument after the ``hermes``
+    arguments, a script by a command line in it. Same rule as for tasks: every argument after the ``blackex``
     entry token must match, so ``dashboard --port 9200`` is not ``dashboard``. An entry with the same
-    arguments whose program is another installation's, or a bare ``hermes`` whose installation is not known,
+    arguments whose program is another installation's, or a bare ``blackex`` whose installation is not known,
     goes to *other_installs* (when given): it may start this backend, but the move cannot prove it. A
     possible starter (or a Startup folder) that cannot be read goes to *unread* (when given)."""
     argv = backend_argv(argv)
-    want, install = _hermes_args(argv), _install(argv)
+    want, install = _blackex_args(argv), _install(argv)
     if not want:
         return []
     hits: list[Path] = []
@@ -528,7 +528,7 @@ def startup_entries_running(argv: list[str], dirs: Optional[list[Path]] = None, 
                     unread.append(entry)
                 continue
             same = [c for c in commands if _starts_backend(c, argv)]
-            sets_home = "hermes_home" in text.lower()  # its own home: not provably this backend's
+            sets_home = "blackex_home" in text.lower()  # its own home: not provably this backend's
             if install is not None and not sets_home and any(_entry_install(c) == install for c in same):
                 hits.append(entry)
             elif same and other_installs is not None:
@@ -538,10 +538,10 @@ def startup_entries_running(argv: list[str], dirs: Optional[list[Path]] = None, 
 
 def startup_entries_left(argv: list[str], home, dirs: Optional[list[Path]] = None) -> list[Path]:
     """Startup-folder entries that start *argv*'s backend command and may run *home*, although this
-    installation cannot show it owns them (so the move never parks them): one that sets HERMES_HOME to
+    installation cannot show it owns them (so the move never parks them): one that sets BLACKEX_HOME to
     *home* (or a home this cannot read), or sets none and does not clearly run another installation's
-    ``hermes``. An entry clearly for another home or another installation is not listed."""
-    from hermes_cli.gateway_service_owner import _resolve, service_definition_homes
+    ``blackex``. An entry clearly for another home or another installation is not listed."""
+    from blackex_cli.gateway_service_owner import _resolve, service_definition_homes
     others: list[Path] = []
     startup_entries_running(argv, dirs, other_installs=others)
     argv = backend_argv(argv)
@@ -557,7 +557,7 @@ def startup_entries_left(argv: list[str], home, dirs: Optional[list[Path]] = Non
             if mine is None or any(_resolve(h.strip().strip('"')) == mine for h in homes):
                 left.append(entry)
             continue
-        if "hermes_home" in text.lower():  # it sets a home this cannot read
+        if "blackex_home" in text.lower():  # it sets a home this cannot read
             left.append(entry)
             continue
         same = [c for c in commands if _starts_backend(c, argv)]
@@ -586,7 +586,7 @@ def supervisor(pid: int, argv: list[str]) -> tuple[str, Optional[str], Optional[
         return "scheduled-task", (tasks[0][0] if len(tasks) == 1 and not unread else None), beside
     if xml is None or unread:
         return "unknown", None, beside
-    # Started some other way (`hermes update` relaunches a backend it stopped from its argv), but one
+    # Started some other way (`blackex update` relaunches a backend it stopped from its argv), but one
     # enabled task runs exactly this command: that task starts it again at the next sign-in, so it is
     # the supervisor the move must disable.
     enabled = [name for name, on in tasks if on]
@@ -601,14 +601,14 @@ def supervisor(pid: int, argv: list[str]) -> tuple[str, Optional[str], Optional[
     return "manual", None, None
 
 
-def _hermes_command(home: Optional[str]) -> tuple[list[str], str]:
-    """``(lines to run first, how to type hermes)`` for *home*. A home outside the standard root pins
-    ``HERMES_HOME`` on every line, quoted for PowerShell (``$env:HERMES_HOME='…'; hermes -p NAME``)."""
-    from hermes_cli.gateway_migrate_backends_plan import hermes_command
-    hermes = hermes_command(home, powershell=True)
-    if hermes.startswith("$env:"):
-        return ["# these lines set HERMES_HOME for this Hermes root: run them in PowerShell, not Command Prompt"], hermes
-    return [], hermes
+def _blackex_command(home: Optional[str]) -> tuple[list[str], str]:
+    """``(lines to run first, how to type blackex)`` for *home*. A home outside the standard root pins
+    ``BLACKEX_HOME`` on every line, quoted for PowerShell (``$env:BLACKEX_HOME='…'; blackex -p NAME``)."""
+    from blackex_cli.gateway_migrate_backends_plan import blackex_command
+    blackex = blackex_command(home, powershell=True)
+    if blackex.startswith("$env:"):
+        return ["# these lines set BLACKEX_HOME for this Blackex root: run them in PowerShell, not Command Prompt"], blackex
+    return [], blackex
 
 
 def _startup_entry_aside(path: str, home: Optional[str]) -> list[str]:
@@ -627,23 +627,23 @@ def manual_steps(old_host: Optional[str], old_port: Optional[int], item, *, env_
                  public_url=None, headless: bool = False) -> list[str]:
     """One command per line, in order, each valid as typed in PowerShell and in Command Prompt (prose
     lines start with ``#``). The old backend is stopped and kept from starting at sign-in before the
-    gateway is installed, started or restarted (by what ``hermes gateway status`` says), so the gateway
-    can bind the port; ``hermes webapp --status`` checks the result. *public_url*: ``(url, problem)``."""
-    from hermes_cli.gateway_migrate_backends_plan import gateway_tail, public_url_steps
-    env = str(Path(home) / ".env") if home else "the Hermes .env file"
-    first, hermes = _hermes_command(home)
-    steps = [*first, *([] if headless else [f"{hermes} webapp --build-only"]),
-             f"{hermes} config set webapp.enabled true"]
+    gateway is installed, started or restarted (by what ``blackex gateway status`` says), so the gateway
+    can bind the port; ``blackex webapp --status`` checks the result. *public_url*: ``(url, problem)``."""
+    from blackex_cli.gateway_migrate_backends_plan import gateway_tail, public_url_steps
+    env = str(Path(home) / ".env") if home else "the Blackex .env file"
+    first, blackex = _blackex_command(home)
+    steps = [*first, *([] if headless else [f"{blackex} webapp --build-only"]),
+             f"{blackex} config set webapp.enabled true"]
     if old_host is not None and old_port is not None:
-        steps += [f"{hermes} config set webapp.host {old_host}", f"{hermes} config set webapp.port {old_port}"]
+        steps += [f"{blackex} config set webapp.host {old_host}", f"{blackex} config set webapp.port {old_port}"]
     else:
-        steps.append(f"# set the old backend's address: {hermes} config set webapp.host HOST, then webapp.port PORT")
+        steps.append(f"# set the old backend's address: {blackex} config set webapp.host HOST, then webapp.port PORT")
     url, problem = public_url or (None, None)
     if url:  # never on a command line: PowerShell expands $name and $(...) inside double quotes
-        steps.append("# copy the old backend's public URL (dashboard.public_url, or HERMES_DASHBOARD_PUBLIC_URL in "
-                     f"its environment) into webapp.public_url: open config.yaml with {hermes} config edit")
+        steps.append("# copy the old backend's public URL (dashboard.public_url, or BLACKEX_DASHBOARD_PUBLIC_URL in "
+                     f"its environment) into webapp.public_url: open config.yaml with {blackex} config edit")
     elif problem:
-        steps += public_url_steps(hermes, public_url)  # prose only: the refused value is never printed
+        steps += public_url_steps(blackex, public_url)  # prose only: the refused value is never printed
     if env_keys:
         steps.append(f"# copy {', '.join(sorted(env_keys))} from the old backend's environment into {env} "
                      "(values are never printed here)")
@@ -669,7 +669,7 @@ def manual_steps(old_host: Optional[str], old_port: Optional[int], item, *, env_
     if sup in ("scheduled-task", "unknown") and path:  # a Startup-folder entry starts the same command too
         steps += ["# this Startup-folder entry starts the same command at sign-in: move it out of the Startup "
                   "folder too", *_startup_entry_aside(path, home)]
-    return steps + gateway_tail(hermes, windows=True)
+    return steps + gateway_tail(blackex, windows=True)
 
 
 # --------------------------------------------------------------------------- what the engine drives
@@ -749,20 +749,20 @@ def caller_refusal(caller: dict) -> Optional[str]:
     unfinished run): they would run under its token or in its session, else None."""
     if caller.get("elevated"):
         return ("This command runs as administrator: the gateway or old backend it started would run elevated, and "
-                "this user's Hermes apps could not reach it. Run it from a normal (not administrator) PowerShell "
+                "this user's Blackex apps could not reach it. Run it from a normal (not administrator) PowerShell "
                 "window.")
     if caller.get("session") == 0:
         return ("This command runs in session 0 (an SSH login or a service), not in the signed-in Windows session: "
-                "the gateway or old backend it started would be out of reach of this user's Hermes apps. Run it "
+                "the gateway or old backend it started would be out of reach of this user's Blackex apps. Run it "
                 "from the signed-in desktop.")
     return None
 
 
 STORE_BLOCKER = (
-    "This is a Microsoft Store (MSIX) install of Hermes. Windows lets only Hermes itself run the Python inside "
+    "This is a Microsoft Store (MSIX) install of Blackex. Windows lets only Blackex itself run the Python inside "
     "its package folder ({interpreter}), so a sign-in launcher (Task Scheduler or Startup folder) cannot start "
-    "the gateway (#154335): after the next sign-in the old address would answer nothing until Hermes Desktop is "
-    "opened. Keep the old backend for now, or move it with the steps below and start the gateway from Hermes "
+    "the gateway (#154335): after the next sign-in the old address would answer nothing until Blackex Desktop is "
+    "opened. Keep the old backend for now, or move it with the steps below and start the gateway from Blackex "
     "Desktop.")
 
 
@@ -780,9 +780,9 @@ def in_package_folder(path: str) -> bool:
 
 def _launcher_interpreter(home: Path) -> Optional[str]:
     """The interpreter this home's gateway sign-in launcher runs: the installed ``.vbs`` launcher's, else the
-    one ``hermes gateway install`` (and this move) would write into it."""
-    from hermes_cli import gateway_windows as w
-    from hermes_cli.gateway_runtime_service_identity import Unverified, _vbs_identity, launcher_text, read_definition
+    one ``blackex gateway install`` (and this move) would write into it."""
+    from blackex_cli import gateway_windows as w
+    from blackex_cli.gateway_runtime_service_identity import Unverified, _vbs_identity, launcher_text, read_definition
     vbs = Path(home) / "gateway-service" / f"{w._sanitize_filename(w.get_task_name())}.vbs"
     with contextlib.suppress(OSError, ValueError, Unverified):
         _configured, argv = _vbs_identity(launcher_text(read_definition(vbs)))
@@ -815,13 +815,13 @@ def store_autostart_blocker(home: Path) -> Optional[str]:
 
 def caller_facts() -> dict:
     """This process's Windows session and elevation."""
-    from hermes_dir_acl import process_is_elevated
+    from blackex_dir_acl import process_is_elevated
     return {"elevated": process_is_elevated(), "session": _session_of(os.getpid())}
 
 
 def process_facts(pid: int) -> dict:
     """*pid*'s session and elevation (None where they cannot be read)."""
-    from hermes_dir_acl import process_elevation
+    from blackex_dir_acl import process_elevation
     return {"elevated": process_elevation(pid), "session": _session_of(pid)}
 
 
@@ -835,7 +835,7 @@ def _session_of(pid: int) -> Optional[int]:
 
 
 def _schtasks(args: list[str]) -> tuple[int, str, str]:
-    from hermes_cli.gateway_windows import _exec_schtasks
+    from blackex_cli.gateway_windows import _exec_schtasks
     return _exec_schtasks(args, timeout=30)
 
 
@@ -895,7 +895,7 @@ def sddl_grants_write(sddl: str, user_sid: str) -> bool:
 
 
 _TASK_SD = ("$ErrorActionPreference='Stop'; $s = New-Object -ComObject Schedule.Service; $s.Connect(); "
-            "$t = $s.GetFolder('\\').GetTask('\\' + $env:HERMES_MIGRATE_TASK); "
+            "$t = $s.GetFolder('\\').GetTask('\\' + $env:BLACKEX_MIGRATE_TASK); "
             "[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $t.GetSecurityDescriptor(4)")
 
 
@@ -903,9 +903,9 @@ def task_writable(name: str) -> Optional[bool]:
     """Whether this user may disable and enable the task *name*, read from its security descriptor (a task
     an administrator registered for this user grants it read only: it can be ended and run, never
     disabled). None when the descriptor cannot be read. Read-only."""
-    from hermes_cli._subprocess_compat import windows_hide_flags
+    from blackex_cli._subprocess_compat import windows_hide_flags
     from terminal_backends.local import build_subprocess_env
-    env = build_subprocess_env(extra={"HERMES_MIGRATE_TASK": name})  # PowerShell reads no credential
+    env = build_subprocess_env(extra={"BLACKEX_MIGRATE_TASK": name})  # PowerShell reads no credential
     try:
         res = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _TASK_SD], env=env,
                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
@@ -940,7 +940,7 @@ def _protected_pids() -> set[int]:
 
 def terminate_tree(host, pid: int, started) -> None:
     """End *pid* (while it is still the process recorded with *started*), its descendants except this run's
-    own ancestry, and the ``hermes.exe`` launcher waiting on it. A Windows backend has no signal it can
+    own ancestry, and the ``blackex.exe`` launcher waiting on it. A Windows backend has no signal it can
     act on: TerminateProcess is what ``taskkill /F`` does too."""
     import psutil
     protected = _protected_pids()
@@ -953,9 +953,9 @@ def terminate_tree(host, pid: int, started) -> None:
     launcher = None
     with contextlib.suppress(psutil.Error):
         mine, theirs = proc.cmdline(), parent.cmdline() if parent is not None else []
-        if parent is not None and parent.pid not in protected and (parent.name() or "").lower() == "hermes.exe" \
+        if parent is not None and parent.pid not in protected and (parent.name() or "").lower() == "blackex.exe" \
                 and _entry_index(theirs) == 0 and _install(theirs) is not None and _install(theirs) == _install(mine) \
-                and _hermes_args(theirs) == _hermes_args(mine):
+                and _blackex_args(theirs) == _blackex_args(mine):
             launcher = parent  # this installation's own launcher for this backend, never another install's
     if not host.same_process(pid, started):
         return  # gone already, or the pid names another process now: never signal it
@@ -1057,10 +1057,10 @@ def rollback_steps(m: dict) -> list[str]:
 
 
 def _launcher_paths() -> list[Path]:
-    """The files ``hermes gateway install`` writes for this home's Startup-folder login item (no mkdir:
+    """The files ``blackex gateway install`` writes for this home's Startup-folder login item (no mkdir:
     the dry run reads this)."""
-    from hermes_cli import gateway_windows as w
-    script = w._hermes_home() / "gateway-service" / f"{w._sanitize_filename(w.get_task_name())}.cmd"
+    from blackex_cli import gateway_windows as w
+    script = w._blackex_home() / "gateway-service" / f"{w._sanitize_filename(w.get_task_name())}.cmd"
     return [w.get_startup_entry_path(), script, script.with_suffix(".vbs")]
 
 
@@ -1070,8 +1070,8 @@ _TASK_COMMAND = re.compile(r"<Command>\s*\"?([^\"<]+?\.(?:vbs|cmd))\"?\s*</Comma
 def foreign_task(home) -> Optional[str]:
     """Why the profile's registered gateway task is not *home*'s, else None (no task, or its launcher runs
     *home*). The task is named after the profile only, so another installation or custom root can share it:
-    its launcher's ``HERMES_HOME`` must be read and be *home*. One whose home cannot be read is not taken."""
-    from hermes_cli import gateway_windows as w
+    its launcher's ``BLACKEX_HOME`` must be read and be *home*. One whose home cannot be read is not taken."""
+    from blackex_cli import gateway_windows as w
     if not w.is_task_registered():
         return None
     xml = w._query_scheduled_task_xml(w.get_task_name())
@@ -1082,9 +1082,9 @@ def foreign_task(home) -> Optional[str]:
 
 def foreign_startup_entry(home) -> Optional[str]:
     """:func:`foreign_task` for the Startup-folder login item, which is named after the profile only too."""
-    from hermes_cli import gateway_windows as w
-    from hermes_cli.gateway_runtime_service_identity import Unverified, launcher_text, read_definition
-    from hermes_cli.gateway_service_owner import service_definition_homes
+    from blackex_cli import gateway_windows as w
+    from blackex_cli.gateway_runtime_service_identity import Unverified, launcher_text, read_definition
+    from blackex_cli.gateway_service_owner import service_definition_homes
     for entry in (w.get_startup_entry_path(), w._legacy_startup_entry_path()):
         if not entry.exists():
             continue
@@ -1092,7 +1092,7 @@ def foreign_startup_entry(home) -> Optional[str]:
             definition = launcher_text(read_definition(entry))
         except (OSError, ValueError, Unverified):
             return f"{entry} cannot be read, so whose home it runs is unknown"
-        # a legacy .cmd entry sets HERMES_HOME itself; a task's XML is no launcher and names none
+        # a legacy .cmd entry sets BLACKEX_HOME itself; a task's XML is no launcher and names none
         if (why := _foreign_definition(definition, home, homes=service_definition_homes(definition))) is not None:
             return f"{entry} {why}"
     return None
@@ -1101,9 +1101,9 @@ def foreign_startup_entry(home) -> Optional[str]:
 def _foreign_definition(definition: str, home, commands: Iterable[str] = (),
                         homes: Iterable[str] = ()) -> Optional[str]:
     """Why *definition* (a task's XML, a Startup-folder entry) does not run *home*, else None: the launchers it
-    starts (and *commands*) are read for their HERMES_HOME, besides the *homes* it sets itself."""
-    from hermes_cli.gateway_runtime_service_identity import Unverified, launcher_text, read_definition
-    from hermes_cli.gateway_service_owner import _resolve, service_definition_homes, service_definition_launchers
+    starts (and *commands*) are read for their BLACKEX_HOME, besides the *homes* it sets itself."""
+    from blackex_cli.gateway_runtime_service_identity import Unverified, launcher_text, read_definition
+    from blackex_cli.gateway_service_owner import _resolve, service_definition_homes, service_definition_launchers
     launchers = list(dict.fromkeys([*service_definition_launchers(definition), *commands]))
     homes = list(homes)
     for launcher in launchers:
@@ -1112,11 +1112,11 @@ def _foreign_definition(definition: str, home, commands: Iterable[str] = (),
         except (OSError, ValueError, Unverified):
             return f"starts {launcher}, which cannot be read, so whose home it runs is unknown"
     if not homes:
-        return "starts a launcher that names no HERMES_HOME, so whose home it runs is unknown"
+        return "starts a launcher that names no BLACKEX_HOME, so whose home it runs is unknown"
     mine = _resolve(home)
     for other in homes:
         if mine is None or _resolve(other.strip().strip('"')) != mine:
-            return f"runs HERMES_HOME={other.strip()}"
+            return f"runs BLACKEX_HOME={other.strip()}"
     return None
 
 
@@ -1125,7 +1125,7 @@ def gateway_state(home: Path) -> dict:
     whether a gateway of this home runs; ``launcher_files``: which of the login item's files exist now, so
     a rollback removes only the ones the move wrote."""
     from gateway.status import live_gateway_pid_for_home
-    from hermes_cli import gateway_windows as w
+    from blackex_cli import gateway_windows as w
     pid = None
     with contextlib.suppress(Exception):
         pid = live_gateway_pid_for_home(home)
@@ -1142,10 +1142,10 @@ def gateway_state(home: Path) -> dict:
 
 
 def install_gateway() -> None:
-    """The Startup-folder login item ``hermes gateway install`` falls back to without administrator rights
+    """The Startup-folder login item ``blackex gateway install`` falls back to without administrator rights
     (a Scheduled Task needs them, and an unattended run never opens a UAC prompt), written, not started:
     the start step starts the gateway once the old backend is down."""
-    from hermes_cli import gateway_windows as w
+    from blackex_cli import gateway_windows as w
     w._install_startup_entry(w._write_task_script())
 
 
@@ -1158,7 +1158,7 @@ def uninstall_gateway(before: list[str]) -> None:
 
 
 def _start() -> None:
-    from hermes_cli import gateway_windows as w
+    from blackex_cli import gateway_windows as w
     if w._gateway_pids():
         return
     w._spawn_detached()
@@ -1168,14 +1168,14 @@ def _start() -> None:
 
 def gateway_verb(verb: str) -> None:
     """``start`` / ``restart`` / ``stop`` the gateway process. A registered gateway task is never run or
-    re-registered here (``hermes gateway start`` repairs an outdated task first, which needs administrator
+    re-registered here (``blackex gateway start`` repairs an outdated task first, which needs administrator
     rights for one an administrator made): it keeps starting the gateway at sign-in as it is. Enablement is
     the autostart's presence, so ``enable`` / ``disable`` have nothing to do."""
-    from hermes_cli import gateway_windows as w
+    from blackex_cli import gateway_windows as w
     if verb in ("stop", "restart"):
-        if (why := foreign_task(w._hermes_home())) is not None:  # w.stop() ends the task by its name
+        if (why := foreign_task(w._blackex_home())) is not None:  # w.stop() ends the task by its name
             raise RuntimeError(f"refusing to {verb} the gateway: its task {w.get_task_name()} {why} (it may "
-                               f"belong to another Hermes home)")
+                               f"belong to another Blackex home)")
         w.stop()
         if not w._wait_for_gateway_absent(timeout_s=30.0):
             raise RuntimeError("the gateway was still running 30 s after it was asked to stop")

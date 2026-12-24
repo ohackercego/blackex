@@ -20,8 +20,8 @@ _CREATE = {"action": "create", "schedule": "every day at 8am", "repeat": 3, "nam
 def cron_store_env(tmp_path, monkeypatch):
     """The body of each test module's ``cron_store`` fixture: a private cron store, no ask context."""
     from cron import jobs
-    for name in ("HERMES_GATEWAY_SESSION", "HERMES_EXEC_ASK", "HERMES_CRON_SESSION", "HERMES_SESSION_PLATFORM",
-                 "HERMES_SINGLE_QUERY_SESSION", "HERMES_YOLO_MODE"):
+    for name in ("BLACKEX_GATEWAY_SESSION", "BLACKEX_EXEC_ASK", "BLACKEX_CRON_SESSION", "BLACKEX_SESSION_PLATFORM",
+                 "BLACKEX_SINGLE_QUERY_SESSION", "BLACKEX_YOLO_MODE"):
         monkeypatch.delenv(name, raising=False)
     with jobs.use_cron_store(tmp_path):
         yield jobs
@@ -33,22 +33,22 @@ def cron_store_env(tmp_path, monkeypatch):
 
 def _asking(monkeypatch, answer, late=False):
     asked = []
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def callback(command, description, *, kind="command", **_):
         asked.append((kind, description))
         if late:  # the user answers an hour after the card appeared
             from cron import jobs
-            real_now = jobs._hermes_now
-            monkeypatch.setattr(jobs, "_hermes_now", lambda: real_now() + timedelta(hours=1))
+            real_now = jobs._blackex_now
+            monkeypatch.setattr(jobs, "_blackex_now", lambda: real_now() + timedelta(hours=1))
         return answer
     terminal_tool.set_approval_callback(callback)
     return asked
 
 
 def _local(iso):
-    from hermes_time import now as hermes_now
-    return datetime.fromisoformat(iso).astimezone(hermes_now().tzinfo).strftime("%a %b %d %H:%M %Z")
+    from blackex_time import now as blackex_now
+    return datetime.fromisoformat(iso).astimezone(blackex_now().tzinfo).strftime("%a %b %d %H:%M %Z")
 
 
 def _mode_off(monkeypatch):
@@ -59,8 +59,8 @@ def _mode_off(monkeypatch):
 def _api_server_stream(monkeypatch):
     """A streaming /v1/chat/completions turn: the gateway's ask flag plus a registered notifier."""
     from approval import gate as approval
-    monkeypatch.setenv("HERMES_EXEC_ASK", "1")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "api_server")
+    monkeypatch.setenv("BLACKEX_EXEC_ASK", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "api_server")
     monkeypatch.setattr(approval, "_gateway_notify_cb", lambda _k: (lambda *_a: None))
 
 
@@ -70,13 +70,13 @@ def _kanban_worker(monkeypatch):
 
 
 _NO_CARD_CONTEXTS = {
-    "no_ui": lambda mp: mp.delenv("HERMES_INTERACTIVE"),
+    "no_ui": lambda mp: mp.delenv("BLACKEX_INTERACTIVE"),
     "api_server": _api_server_stream, "kanban": _kanban_worker,
 }
 
 
 def _no_card_context(monkeypatch, how):
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
     _NO_CARD_CONTEXTS[how](monkeypatch)
 
 
@@ -96,7 +96,7 @@ class _Kept(str):
 
 def _asking_batch(monkeypatch, answer):
     asked = []
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def callback(command, description, *, kind="command", jobs=None, allow_permanent=True, **_):
         asked.append((kind, description, jobs, allow_permanent))
@@ -124,7 +124,7 @@ def _in_turn(*creates, session="sess-turn"):
 def _replacing(monkeypatch, path, code, answer="once"):
     """A card answered after the script file it showed was replaced."""
     asked = []
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def callback(command, description, *, kind="command", **_):
         asked.append(description)
@@ -137,7 +137,7 @@ def _replacing(monkeypatch, path, code, answer="once"):
 def _answered_after(monkeypatch, change):
     """A card allowed once *change* has run while it waited."""
     asked = []
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def callback(command, description, **_):
         asked.append(description)
@@ -149,9 +149,9 @@ def _answered_after(monkeypatch, change):
 
 def _main_model(name):
     """Make ``model-<name>`` on its own named endpoint the main model, in the profile's real config.yaml."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     endpoints = [{"name": n, "base_url": f"http://{n}.invalid/v1", "api_key": "test-key"} for n in ("one", "two")]
-    (get_hermes_home() / "config.yaml").write_text(json.dumps({
+    (get_blackex_home() / "config.yaml").write_text(json.dumps({
         "model": {"default": f"model-{name}", "provider": f"custom:{name}"}, "custom_providers": endpoints}),
         encoding="utf-8")
 
@@ -171,9 +171,9 @@ def _repoint(link, target):
 
 
 def _script(code="print(1)\n"):
-    from hermes_constants import get_hermes_home
-    (get_hermes_home() / "scripts").mkdir(parents=True, exist_ok=True)
-    path = get_hermes_home() / "scripts" / "check.py"
+    from blackex_constants import get_blackex_home
+    (get_blackex_home() / "scripts").mkdir(parents=True, exist_ok=True)
+    path = get_blackex_home() / "scripts" / "check.py"
     path.write_text(code, encoding="utf-8")
     return path
 
@@ -181,15 +181,15 @@ def _script(code="print(1)\n"):
 def _edit_answered_after(cron_store, monkeypatch, wait, *, ran=False):
     """Edit a job to every 2h with the clock frozen at T0; the card is answered *wait* later."""
     job = _existing_job(cron_store)
-    t0 = cron_store._hermes_now().replace(microsecond=0)
-    monkeypatch.setattr(cron_store, "_hermes_now", lambda: t0)
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    t0 = cron_store._blackex_now().replace(microsecond=0)
+    monkeypatch.setattr(cron_store, "_blackex_now", lambda: t0)
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def answer(*_a, **_k):
         if ran:  # the scheduler finished a run while the card waited
             cron_store.update_job(job["id"], {"last_run_at": (t0 + timedelta(minutes=5)).isoformat(),
                                               "repeat": {"times": 3, "completed": 1}})
-        monkeypatch.setattr(cron_store, "_hermes_now", lambda: t0 + wait)
+        monkeypatch.setattr(cron_store, "_blackex_now", lambda: t0 + wait)
         return "once"
     terminal_tool.set_approval_callback(answer)
     result = json.loads(registry.dispatch("cronjob_manage", {"action": "update", "job_id": job["id"],

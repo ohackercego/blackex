@@ -4,7 +4,7 @@ Enabled exactly when ``browser.use_real_profile`` is on — the same consent tha
 user's real Chrome/Brave profile (cookies AND ``Login Data``) for the agent's browser and that
 PR #150283 used to carry the real-profile cookies into the Desktop in-app browser. This backend
 carries the saved PASSWORDS in the same way: the entries appear in the in-app Browser bar's
-key-button picker alongside the Hermes vault / Bitwarden / 1Password sources and fill password-blind
+key-button picker alongside the Blackex vault / Bitwarden / 1Password sources and fill password-blind
 on click.
 
 There is no decryption code here, and no new consent key. The reads go over CDP against the
@@ -13,7 +13,7 @@ already-running real-profile browser (``browser.real_profile_logins``):
 - ``list_items`` → origin + username only, read from the plaintext columns of the profile's snapshot
   ``Login Data`` (never the encrypted password).
 - ``resolve_password`` → the browser autofills the saved password on the credential's own origin and
-  Hermes reads it back over CDP at fill time (the browser decrypts its OWN store). The value is
+  Blackex reads it back over CDP at fill time (the browser decrypts its OWN store). The value is
   resolved server-side only, never listed, never logged; the fill tool registers it with the
   redaction boundary like every other vault fill.
 
@@ -52,7 +52,7 @@ class BrowserProfileLoginBackend(LoginBackend):
         None for what is unknown or what every launch refuses."""
         from browser.lightpanda import using_lightpanda_engine
         from browser.session_real_profile import _unsupported_reason, running_real_profile
-        from hermes_cli.browser_connect import (
+        from blackex_cli.browser_connect import (
             RealProfileSettingsUnreadable, _resolve_source_profile, chromium_executable, real_profile_choice,
             real_profile_data_dir, resolve_real_profile_browser)
         if using_lightpanda_engine():
@@ -71,13 +71,13 @@ class BrowserProfileLoginBackend(LoginBackend):
         return browser, _resolve_source_profile(src, choice)[0] if src else None
 
     def _browser_label(self) -> str:
-        from hermes_cli.browser_connect import browser_label
+        from blackex_cli.browser_connect import browser_label
         return browser_label(self._identity()[0] or "Chromium")
 
     def _ready_copy(self) -> Optional[str]:
         """The completed copy of the chosen profile, when it holds a ``Login Data``. A copy that is being built or
         deleted has no done marker, so it is never read as anybody's."""
-        from hermes_cli.browser_connect import _snapshot_source, real_profile_copy_dir
+        from blackex_cli.browser_connect import _snapshot_source, real_profile_copy_dir
         browser, source = self._identity()
         if not browser or not source:
             return None
@@ -108,7 +108,7 @@ class BrowserProfileLoginBackend(LoginBackend):
     def _copy_version(copy_dir: str) -> Optional[tuple[int, Optional[str]]]:
         """Changes when the copy is refreshed or replaced; None while it is not complete (its deletion removes the
         marker first)."""
-        from hermes_cli.browser_connect import _SNAPSHOT_DONE_MARKER, _snapshot_source
+        from blackex_cli.browser_connect import _SNAPSHOT_DONE_MARKER, _snapshot_source
         try:
             return os.stat(os.path.join(copy_dir, _SNAPSHOT_DONE_MARKER)).st_mtime_ns, _snapshot_source(copy_dir)
         except OSError:
@@ -123,7 +123,7 @@ class BrowserProfileLoginBackend(LoginBackend):
             if not copy_dir:
                 return []
             version = self._copy_version(copy_dir)
-            # Checked after the version is taken: an older Hermes may put another profile in the dir they share, and
+            # Checked after the version is taken: an older Blackex may put another profile in the dir they share, and
             # a version taken from that one would vouch for it.
             if self._ready_copy() != copy_dir:
                 continue
@@ -206,5 +206,5 @@ class BrowserProfileLoginBackend(LoginBackend):
             raise RuntimeError(
                 "The browser did not autofill a saved password for this login. It may have been "
                 "removed, need a chooser (several accounts on this site), redirect off its origin, or "
-                "be unavailable in this session. Save it to the Hermes vault, or sign in in the browser.")
+                "be unavailable in this session. Save it to the Blackex vault, or sign in in the browser.")
         return password

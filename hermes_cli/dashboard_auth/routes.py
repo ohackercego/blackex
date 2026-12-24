@@ -31,25 +31,25 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from hermes_cli import webapp_sign_in
-from hermes_cli.dashboard_auth import (
+from blackex_cli import webapp_sign_in
+from blackex_cli.dashboard_auth import (
     completed_callbacks, get_provider, list_session_providers, native_flow)
-from hermes_cli.dashboard_auth import prefix as _prefix_mod
-from hermes_cli.dashboard_auth.audit import AuditEvent, audit_log
-from hermes_cli.dashboard_auth.base import (
+from blackex_cli.dashboard_auth import prefix as _prefix_mod
+from blackex_cli.dashboard_auth.audit import AuditEvent, audit_log
+from blackex_cli.dashboard_auth.base import (
     InvalidCodeError, InvalidCredentialsError, ProviderError, Session)
-from hermes_cli.dashboard_auth.cookies import (
+from blackex_cli.dashboard_auth.cookies import (
     clear_pkce_cookie, clear_session_cookies, clear_sso_attempt_cookie, detect_https,
     parse_pkce_payload, read_pkce_cookie, read_session_cookies, set_pkce_cookie,
     set_session_cookies)
-from hermes_cli.dashboard_auth.login_page import (
+from blackex_cli.dashboard_auth.login_page import (
     render_login_html, render_native_provider_choice_html, render_native_sign_in_done_html,
     render_private_launch_html)
-from hermes_cli.dashboard_auth.refresh_singleflight import forget as forget_refresh, refresh_session_coalesced
-from hermes_cli.dashboard_auth.registry import ProviderEntry, list_interactive_entries, list_provider_entries
-from hermes_cli.dashboard_auth.request_utils import (
+from blackex_cli.dashboard_auth.refresh_singleflight import forget as forget_refresh, refresh_session_coalesced
+from blackex_cli.dashboard_auth.registry import ProviderEntry, list_interactive_entries, list_provider_entries
+from blackex_cli.dashboard_auth.request_utils import (
     access_token_max_age, client_ip as _client_ip, is_safe_next_path, is_same_origin_path, keyed_identity)
-from hermes_cli.web_server_surface import private_launch, surface
+from blackex_cli.web_server_surface import private_launch, surface
 
 _log = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ _NO_STORE = {"Cache-Control": "no-store, no-cache, must-revalidate"}
 _NATIVE_EXPIRED_DETAIL = "Native login expired or unknown; restart sign-in."
 _PRIVATE_LAUNCH_LOGIN_DETAIL = (
     "This local loopback Webapp opens through a private launch link, not browser login cookies. "
-    "Run `hermes webapp` on this computer to sign in."
+    "Run `blackex webapp` on this computer to sign in."
 )
 
 
@@ -153,7 +153,7 @@ def _public_host_redirect(request: Request) -> RedirectResponse | None:
 def _provider_pkce_segments(cookie_payload: dict[str, str]) -> dict[str, str]:
     """Parse a provider's flat ``state=…;verifier=…`` PKCE string into a dict — the ONE place
     the flat form is parsed; :func:`set_pkce_cookie` encodes the dict."""
-    flat = cookie_payload.get("hermes_session_pkce", "")
+    flat = cookie_payload.get("blackex_session_pkce", "")
     return dict(seg.split("=", 1) for seg in flat.split(";") if "=" in seg)
 
 
@@ -222,8 +222,8 @@ def _login_success(request: Request, session: Session, provider: str) -> None:
 def _externalize_post_login_target(target: str, prefix: str) -> str:
     """Prepend *prefix* to *target* when behind a reverse proxy.
 
-    When the dashboard is mounted at a sub-path (e.g. ``/hermes``) via
-    ``X-Forwarded-Prefix``, a bare ``/`` landing must become ``/hermes/``
+    When the dashboard is mounted at a sub-path (e.g. ``/blackex``) via
+    ``X-Forwarded-Prefix``, a bare ``/`` landing must become ``/blackex/``
     so the browser stays inside the mount. Paths that already carry the
     prefix are returned unchanged; the native loopback redirect (an
     absolute ``http://127.0.0.1...`` URL) never matches and is untouched.
@@ -251,10 +251,10 @@ def _complete_login(request: Request, provider: str, session: Session, *, broker
     return _externalize_post_login_target(landing, _prefix(request)), False
 
 
-# PKCE cookie fields Hermes owns: the callback dispatches on ``provider`` and trusts ``next`` and
+# PKCE cookie fields Blackex owns: the callback dispatches on ``provider`` and trusts ``next`` and
 # ``broker``. A provider's own segments never supply them, so a provider serialising its own name
 # (which may differ from its registry key) cannot redirect the callback to another registration.
-_HERMES_PKCE_FIELDS = frozenset({"provider", "next", "broker"})
+_BLACKEX_PKCE_FIELDS = frozenset({"provider", "next", "broker"})
 
 
 def _start_upstream_login(request: Request, name: str, p, *, audit_failure: bool, extra_pkce: dict[str, str]):
@@ -270,7 +270,7 @@ def _start_upstream_login(request: Request, name: str, p, *, audit_failure: bool
         raise _http(503, f"Provider unreachable: {e}")
     resp = RedirectResponse(url=ls.redirect_url, status_code=302)
     pkce = {key: value for key, value in _provider_pkce_segments(ls.cookie_payload).items()
-            if key not in _HERMES_PKCE_FIELDS}
+            if key not in _BLACKEX_PKCE_FIELDS}
     pkce["provider"] = name
     pkce.update(extra_pkce)
     _set_pkce(resp, request, pkce)
@@ -679,7 +679,7 @@ async def api_auth_me(request: Request):
     if sess is None:
         if getattr(request.app.state, "auth_required", False):
             raise _http(401, "Unauthorized")
-        from hermes_cli.web_server import _has_valid_session_token
+        from blackex_cli.web_server import _has_valid_session_token
 
         if not _has_valid_session_token(request):
             raise _http(401, "Unauthorized")
@@ -701,9 +701,9 @@ async def api_auth_ws_ticket(request: Request):
     """Mint a 30s single-use ticket for a WS upgrade (browsers cannot set
     ``Authorization`` on the upgrade); one ticket per WS."""
     sess = _require_session(request)
-    from hermes_cli.dashboard_auth.ws_tickets import TTL_SECONDS, mint_ticket
+    from blackex_cli.dashboard_auth.ws_tickets import TTL_SECONDS, mint_ticket
     # On the gateway's Webapp the ticket carries the login's sign-in binding, so the socket it opens
-    # closes at sign-out (``hermes_cli.webapp_sign_in``).
+    # closes at sign-out (``blackex_cli.webapp_sign_in``).
     signed_in = webapp_sign_in.sign_in_of(request)
     ticket = mint_ticket(user_id=sess.user_id, provider=sess.provider, issuer=sess.issuer,
                          extra={"sign_in": signed_in} if signed_in else None)
@@ -742,7 +742,7 @@ class _NativeLogoutBody(BaseModel):
 
 @router.post("/auth/native/logout", name="auth_native_logout")
 async def auth_native_logout(request: Request, body: _NativeLogoutBody):
-    from hermes_cli import web_session_sockets as sockets
+    from blackex_cli import web_session_sockets as sockets
 
     # A running pre-update listener cannot account for its open native sockets.
     if not webapp_sign_in.applies(request) or not hasattr(sockets, "_admission_current"):

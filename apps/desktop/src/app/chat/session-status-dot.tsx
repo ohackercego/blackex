@@ -8,7 +8,7 @@ import { $sessionColorById, sessionColorFor } from '@/store/session-color'
 import { $ownedSessionStatus, $sessionDotStateById, type SessionDotState } from '@/store/session-dot-state'
 import { $botChatScopes, $sessionTiles, sessionTileOwnerRoute } from '@/store/session-states'
 import { $botChatUnreadOwners, $unreadFinishedMarkers, botChatUnreadOwner, ownerUnreadId } from '@/store/session-unread'
-import type { SessionInfo } from '@/types/hermes'
+import type { SessionInfo } from '@/types/blackex'
 
 // A pure lookup table: each state maps to its className, aria-label, and title.
 // No priority resolution here — $sessionDotStateById already picked one.

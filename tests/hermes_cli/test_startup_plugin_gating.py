@@ -1,9 +1,9 @@
 """Guards for CLI startup performance regression.
 
-``hermes_cli.main`` skips eager plugin discovery at argparse-setup time
+``blackex_cli.main`` skips eager plugin discovery at argparse-setup time
 when the invocation is clearly targeting a known built-in subcommand.
-This saves 500-650ms on ``hermes --help``, ``hermes --version``,
-``hermes logs``, etc., by not importing ``google.cloud.pubsub_v1``,
+This saves 500-650ms on ``blackex --help``, ``blackex --version``,
+``blackex logs``, etc., by not importing ``google.cloud.pubsub_v1``,
 ``aiohttp``, ``grpc``, and friends.
 
 Invariants: ``_plugin_cli_discovery_needed()`` classifies flag/positional argv
@@ -16,7 +16,7 @@ from __future__ import annotations
 import sys
 from unittest.mock import patch
 
-from hermes_cli.main import (
+from blackex_cli.main import (
     _resolve_deferred_platform_cli_command,
 )
 
@@ -31,7 +31,7 @@ def test_deferred_platform_loader_registers_cli_command_before_parser_table():
     before argparse builds plugin command subparsers (issue #54678 review).
 
     Existing unit tests mock ``platform_registry.get`` and only assert the
-    helper calls it. This regression exercises the full chain hermes-sweeper
+    helper calls it. This regression exercises the full chain blackex-sweeper
     asked for:
 
     1. a deferred platform loader is pending on a real ``PlatformRegistry``
@@ -41,7 +41,7 @@ def test_deferred_platform_loader_registers_cli_command_before_parser_table():
     4. the registered command is present on the manager, where ``main()`` reads it
     """
     from gateway.platform_registry import PlatformRegistry
-    from hermes_cli.plugins import PluginContext, PluginManager, PluginManifest
+    from blackex_cli.plugins import PluginContext, PluginManager, PluginManifest
 
     mgr = PluginManager()
     manifest = PluginManifest(name="fake-photon-platform")
@@ -49,7 +49,7 @@ def test_deferred_platform_loader_registers_cli_command_before_parser_table():
 
     def _fake_loader():
         # Mirrors what a real platform adapter does on import: register its
-        # top-level hermes <name> CLI command via PluginContext.
+        # top-level blackex <name> CLI command via PluginContext.
         ctx = PluginContext(manifest, mgr)
         ctx.register_cli_command(
             name=command_name,

@@ -82,7 +82,7 @@ def reset(state) -> bool:
 # -- the classic CLI composer -------------------------------------------------------------------------
 
 def _session_state(cli):
-    from hermes_cli.gateway_tools_notify import gateway_store
+    from blackex_cli.gateway_tools_notify import gateway_store
     store, session_id = gateway_store(cli), getattr(cli, "session_id", None)
     if store is None or not session_id:
         return None
@@ -129,7 +129,7 @@ def placeholder(cli, columns: int | None = None) -> str:
     text = painted_suggestion(cli)
     if not text:
         return ""
-    from hermes_cli.cli_render import _cells, _clip_cells
+    from blackex_cli.cli_render import _cells, _clip_cells
     line, tail = " ".join(text.split()), f"  {KEY_HINT}"
     if columns is not None and _cells(line + tail) > columns:
         line = _clip_cells(line, max(columns - _cells(tail), 2))

@@ -6,7 +6,7 @@ description: "Fact-checked genealogy instructions for DNA evidence, record searc
 maintainer: Kinprove
 tier: community
 category: general
-requires_hermes: ">=0.21.5"
+requires_blackex: ">=0.21.5"
 docs_url: https://github.com/Kinprove/genealogy-research-recipes#readme
 version: "4.5.0"
 readme: true

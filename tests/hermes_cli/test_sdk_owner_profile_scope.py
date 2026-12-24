@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from agent.secret_sources import registry as secret_sources
 from agent.secret_sources.base import FetchResult, SecretSource
 from agent.subagents.routes import delegated_profile_scope
@@ -18,11 +18,11 @@ from agent.secret_scope import (
     current_secret_scope, get_secret, reset_secret_scope, set_multiplex_active, set_secret_scope)
 from gateway.config_env import saved_platform_config, saved_platform_settings
 from gateway.platform_adapter import platform_settings
-from hermes_cli import env_loader, plugins
-from hermes_cli.config import reload_env
-from hermes_cli.plugin_media import PluginMedia
-from hermes_cli.plugins_manifest import PluginManifest
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import env_loader, plugins
+from blackex_cli.config import reload_env
+from blackex_cli.plugin_media import PluginMedia
+from blackex_cli.plugins_manifest import PluginManifest
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tests.tools.test_vision_native_fast_path import _TINY_PNG
 from terminal_backends.terminal_scope import terminal_env
 from tools.registry import registry
@@ -44,10 +44,10 @@ def homes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     launch, second = tmp_path / "launch", tmp_path / "second"
     for home in (launch, second):
         home.mkdir()
-        (home / ".env").write_text(f"{KEY}={home.name}-key\nHERMES_LANGUAGE={home.name}-env\n")
+        (home / ".env").write_text(f"{KEY}={home.name}-key\nBLACKEX_LANGUAGE={home.name}-env\n")
         (home / "config.yaml").write_text(yaml.safe_dump({"display": {"language": f"{home.name}-config"}}))
-    monkeypatch.setenv("HERMES_HOME", str(launch))
-    monkeypatch.delenv("HERMES_LANGUAGE", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(launch))
+    monkeypatch.delenv("BLACKEX_LANGUAGE", raising=False)
     monkeypatch.delenv(KEY, raising=False)
     return launch, second
 
@@ -127,11 +127,11 @@ def test_the_language_follows_the_owning_profiles_environment(homes, multiplexed
             for home in homes:
                 policy = _context(home).policy
                 assert _on_a_thread(lambda: policy.host_setting("display.language")) == f"{home.name}-env"
-        with _bound(launch, {"HERMES_LANGUAGE": "borrowed"}):
+        with _bound(launch, {"BLACKEX_LANGUAGE": "borrowed"}):
             assert _context(second).policy.host_setting("display.language") == "second-env"
-        for unset in ("", "HERMES_LANGUAGE=\n"):
+        for unset in ("", "BLACKEX_LANGUAGE=\n"):
             (second / ".env").write_text(unset)
-            with _bound(launch, {"HERMES_LANGUAGE": "borrowed"}):
+            with _bound(launch, {"BLACKEX_LANGUAGE": "borrowed"}):
                 assert _context(second).policy.host_setting("display.language") == "second-config"
     finally:
         set_multiplex_active(False)
@@ -152,7 +152,7 @@ def test_media_runs_as_the_owning_profile_on_a_plugins_own_thread(homes, multipl
 def _exported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Values only the launch profile has: they are in the process environment and in no file."""
     monkeypatch.setenv(KEY, "launch-only")
-    monkeypatch.setenv("HERMES_LANGUAGE", "tr")
+    monkeypatch.setenv("BLACKEX_LANGUAGE", "tr")
 
 
 @pytest.mark.parametrize("own_key", ["second-key", None])
@@ -228,7 +228,7 @@ def test_the_launch_profiles_thread_keeps_a_sandbox_set_only_in_the_environment(
 
 
 class _Vault(SecretSource):
-    """A secret source whose plugin asks for its own token while Hermes waits for the fetch."""
+    """A secret source whose plugin asks for its own token while Blackex waits for the fetch."""
 
     name = "kitvault"
     label = "Kit Vault"
@@ -282,7 +282,7 @@ def test_a_loaded_plugins_thread_reads_its_own_profile_in_both_loaders(tmp_path,
     """As it is now: a key or language changed or removed while the plugin runs reaches its threads too."""
     home = _home_with_plugins(tmp_path, monkeypatch, {"kit": _THREADED}, isolation=mode)
     (home / "plugins/kit/plugin.yaml").write_text(f"name: kit\nversion: '1.0'\noptional_env: [{KEY}]\n")
-    (home / ".env").write_text(f"{KEY}=own\nHERMES_LANGUAGE=tr\n")
+    (home / ".env").write_text(f"{KEY}=own\nBLACKEX_LANGUAGE=tr\n")
     with (home / "config.yaml").open("a") as file:
         file.write("terminal: {backend: docker}\ndisplay: {language: pl}\n")
     monkeypatch.setenv("TERMINAL_ENV", "local")
@@ -300,7 +300,7 @@ def test_a_loaded_plugins_thread_reads_its_own_profile_in_both_loaders(tmp_path,
         manager.discover_and_load(force=True)
         assert not manager.failed_loads()
         answers = [ask()]
-        for env in (f"{KEY}=rotated\nHERMES_LANGUAGE=fr\n", ""):
+        for env in (f"{KEY}=rotated\nBLACKEX_LANGUAGE=fr\n", ""):
             (home / ".env").write_text(env)
             answers.append(ask())
         assert [(key, language) for key, _, language in answers] == [("own", "tr"), ("rotated", "fr"), (None, "pl")]
@@ -313,8 +313,8 @@ def test_a_loaded_plugins_thread_reads_its_own_profile_in_both_loaders(tmp_path,
 
 _PLATFORM = """
 import json, os, threading
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.platform import Platform
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.platform import Platform
 
 plugin = Plugin()
 plugin.platform(Platform(name="kit", label="Kit", available=lambda: True, create=lambda services: None,
@@ -354,7 +354,7 @@ def test_launch_only_settings_reach_only_the_launch_profile_and_setup_has_no_pla
     the language is its config's and it has no home channel."""
     launch_home, second = homes
     monkeypatch.setattr(plugins, "get_bundled_plugins_dir", lambda: launch_home / "no-bundled")
-    for name, value in {KEY: "launch-only", "HERMES_LANGUAGE": "tr", "KIT_HOME": "lobby"}.items():
+    for name, value in {KEY: "launch-only", "BLACKEX_LANGUAGE": "tr", "KIT_HOME": "lobby"}.items():
         monkeypatch.setenv(name, value)
     home, env = (launch_home, "") if launch else (second, f"{KEY}=second-key\n")
     (home / ".env").write_text(env)

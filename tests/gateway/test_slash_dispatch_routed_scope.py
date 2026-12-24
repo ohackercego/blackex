@@ -13,7 +13,7 @@ from gateway.config import GatewayConfig, Platform
 from gateway.platforms.base import MessageEvent, MessageType
 from gateway.run import GatewayRunner, _profile_runtime_scope
 from gateway.session import SessionSource
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 
 
 @pytest.fixture
@@ -22,7 +22,7 @@ def homes(tmp_path, monkeypatch):
     routed = tmp_path / "profiles" / "beta"
     (launch / "pending" / "memory").mkdir(parents=True)
     (routed / "pending" / "memory").mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(launch))
+    monkeypatch.setenv("BLACKEX_HOME", str(launch))
     return launch, routed
 
 
@@ -44,11 +44,11 @@ def _event(text):
 @pytest.mark.asyncio
 async def test_busy_dispatch_binds_the_same_runtime_scope(homes):
     launch, routed = homes
-    from hermes_cli.commands import resolve_command
+    from blackex_cli.commands import resolve_command
     seen = {}
 
     async def _probe(_event):
-        seen["home"] = get_hermes_home()
+        seen["home"] = get_blackex_home()
         return "ok"
 
     runner = _runner(routed)

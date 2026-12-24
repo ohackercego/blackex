@@ -1,9 +1,9 @@
 """``PluginContext``: the ``ctx`` every plugin's ``register(ctx)`` receives.
 
-Import it from :mod:`hermes_cli.plugins` (the public path, re-exported there). Every name the method
-bodies read that ``hermes_cli.plugins`` also binds (functions, classes, constants, ``logger``,
+Import it from :mod:`blackex_cli.plugins` (the public path, re-exported there). Every name the method
+bodies read that ``blackex_cli.plugins`` also binds (functions, classes, constants, ``logger``,
 ``replacement_coordinator``, stdlib modules) is read from that facade at call time (``_facade()``), so
-a patch on ``hermes_cli.plugins.<name>`` reaches ctx methods as it did when the class lived there.
+a patch on ``blackex_cli.plugins.<name>`` reaches ctx methods as it did when the class lived there.
 """
 
 from __future__ import annotations
@@ -16,31 +16,31 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Mapping, Optional, Sequence
 
 from agent.compression_marker import elide
-from hermes_cli.plugins_capability_ctx import PluginCapabilityCtxMixin
-from hermes_cli.plugin_sdk.delivery import SdkCallback
-from hermes_cli.plugins_idle_tasks import PluginIdleTaskCtxMixin
-from hermes_cli.plugins_ledger import PluginRegistration
-from hermes_cli.plugins_load_guard import _ignore_after_abandoned_load, ignore_registrars_after_abandoned_load
-from hermes_cli.plugins_loader import _serialized_replacement
-from hermes_cli.plugins_manifest import PluginManifest
-from hermes_cli.plugins_registrars import has_scoped_provider, register_scoped_provider, scoped_provider_registrar
-from hermes_cli.plugins_state import PluginState
+from blackex_cli.plugins_capability_ctx import PluginCapabilityCtxMixin
+from blackex_cli.plugin_sdk.delivery import SdkCallback
+from blackex_cli.plugins_idle_tasks import PluginIdleTaskCtxMixin
+from blackex_cli.plugins_ledger import PluginRegistration
+from blackex_cli.plugins_load_guard import _ignore_after_abandoned_load, ignore_registrars_after_abandoned_load
+from blackex_cli.plugins_loader import _serialized_replacement
+from blackex_cli.plugins_manifest import PluginManifest
+from blackex_cli.plugins_registrars import has_scoped_provider, register_scoped_provider, scoped_provider_registrar
+from blackex_cli.plugins_state import PluginState
 
 if TYPE_CHECKING:
     from cron.execution_identity import CronExecution
     from gateway.platform_adapter import ButtonPress, PlatformAdapter, PlatformSettings, RouteRequest, RouteResponse
     from gateway.platforms.plugin import ApiRoute, TelegramButtons
-    from hermes_cli.plugin_events import PluginInventory, SubagentEvent
-    from hermes_cli.plugin_media import PluginMedia
-    from hermes_cli.plugin_oauth import PluginOAuth
-    from hermes_cli.plugin_sdk.backends import HostBackends
-    from hermes_cli.plugin_sdk.cron import HostCron
-    from hermes_cli.plugin_sdk.http import PluginHttp
-    from hermes_cli.plugin_sdk.facts import HostModels
-    from hermes_cli.plugin_sdk.services import HostPolicy
-    from hermes_cli.plugin_sdk.sessions import HostSessions
-    from hermes_cli.plugins import PluginManager
-    from hermes_sdk.services import ProcessRole
+    from blackex_cli.plugin_events import PluginInventory, SubagentEvent
+    from blackex_cli.plugin_media import PluginMedia
+    from blackex_cli.plugin_oauth import PluginOAuth
+    from blackex_cli.plugin_sdk.backends import HostBackends
+    from blackex_cli.plugin_sdk.cron import HostCron
+    from blackex_cli.plugin_sdk.http import PluginHttp
+    from blackex_cli.plugin_sdk.facts import HostModels
+    from blackex_cli.plugin_sdk.services import HostPolicy
+    from blackex_cli.plugin_sdk.sessions import HostSessions
+    from blackex_cli.plugins import PluginManager
+    from blackex_sdk.services import ProcessRole
 
 _UNSET = object()
 _PLUGIN_CATEGORY_ROOTS = frozenset({
@@ -49,17 +49,17 @@ _PLUGIN_CATEGORY_ROOTS = frozenset({
     "delegation", "secret_sources", "terminal_env", "model-providers", "config_backends",
 })
 _BLOCKED_SECRET_ENV_VARS = frozenset({
-    "HERMES_HOME", "HERMES_PROFILE", "PATH", "HOME", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP",
+    "BLACKEX_HOME", "BLACKEX_PROFILE", "PATH", "HOME", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP",
     "LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH",
     "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
     "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
-    "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED", "HERMES_ENABLE_PROJECT_PLUGINS",
+    "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED", "BLACKEX_ENABLE_PROJECT_PLUGINS",
 })
 
 
 def _facade():
-    """``hermes_cli.plugins``, late-imported (it imports this module)."""
-    import hermes_cli.plugins as facade
+    """``blackex_cli.plugins``, late-imported (it imports this module)."""
+    import blackex_cli.plugins as facade
     return facade
 
 
@@ -97,25 +97,25 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     @cached_property
     def policy(self) -> HostPolicy:
         """Bind policy checks to the profile owning this plugin."""
-        from hermes_cli.plugin_sdk.services import HostPolicy
+        from blackex_cli.plugin_sdk.services import HostPolicy
         return HostPolicy(lambda: self._manager.owner_home, self)
 
     @cached_property
     def sessions(self) -> HostSessions:
         """Stored sessions of the profile owning this plugin, and the calling session's chat."""
-        from hermes_cli.plugin_sdk.sessions import HostSessions
+        from blackex_cli.plugin_sdk.sessions import HostSessions
         return HostSessions(self, lambda: self._manager.owner_home)
 
     @cached_property
     def cron(self) -> HostCron:
         """Cron jobs this plugin created in the profile owning it."""
-        from hermes_cli.plugin_sdk.cron import HostCron
+        from blackex_cli.plugin_sdk.cron import HostCron
         return HostCron(self, lambda: self._manager.owner_home)
 
     @cached_property
     def models(self) -> HostModels:
         """Model providers, models, account limits and call prices in the profile owning this plugin."""
-        from hermes_cli.plugin_sdk.facts import HostModels
+        from blackex_cli.plugin_sdk.facts import HostModels
         return HostModels(lambda: self._manager.owner_home)
 
     def has_provider(self, family: str, name: str) -> bool:
@@ -145,14 +145,14 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
 
     def secret_location(self) -> str:
         """Display the calling profile's settings location for missing-key guidance."""
-        from hermes_constants import display_hermes_home
-        return f"{display_hermes_home()}/.env"
+        from blackex_constants import display_blackex_home
+        return f"{display_blackex_home()}/.env"
 
     def declared_secret(self, name: str) -> str | None:
         """Resolve only an environment name declared by the loaded package."""
         from agent.secret_scope import get_secret
 
-        from hermes_cli.plugins_manifest import require_declared_env
+        from blackex_cli.plugins_manifest import require_declared_env
 
         require_declared_env(self.manifest, name)
         return get_secret(name)
@@ -160,11 +160,11 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     def _require_own_secret(self, name: str, action: str) -> None:
         """Refuse a ``.env`` change to any name but a declared one this plugin alone owns (``ValueError``).
         Call it in the owner's home scope."""
-        from hermes_cli.config import require_env_writable, validate_env_var_name_for_write
-        from hermes_cli.config_env_routing import is_env_owned_elsewhere
+        from blackex_cli.config import require_env_writable, validate_env_var_name_for_write
+        from blackex_cli.config_env_routing import is_env_owned_elsewhere
 
         if not isinstance(name, str) or name.strip().upper() in _BLOCKED_SECRET_ENV_VARS:
-            raise ValueError(f"{self.plugin_id}: {name!r} is a reserved Hermes/runtime environment variable")
+            raise ValueError(f"{self.plugin_id}: {name!r} is a reserved Blackex/runtime environment variable")
         validate_env_var_name_for_write(name)
         declared = (*self.manifest.requires_env, *self.manifest.optional_env)
         if not any(name == (v.get("name") if isinstance(v, dict) else v) for v in declared):
@@ -172,11 +172,11 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
                              f"{name!r} is not one")
         # Upper-cased: Windows environment names ignore case.
         if is_env_owned_elsewhere(name.strip().upper(), Path(self.manifest.path) if self.manifest.path else None):
-            raise ValueError(f"{self.plugin_id}: {name!r} is a Hermes provider or platform credential; "
-                             "change it with `hermes setup` or `hermes config set`")
+            raise ValueError(f"{self.plugin_id}: {name!r} is a Blackex provider or platform credential; "
+                             "change it with `blackex setup` or `blackex config set`")
         if owner := self._other_plugin_requiring(name):
             raise ValueError(f"{self.plugin_id}: plugin {owner!r} requires {name!r}; "
-                             "change it with `hermes config set`")
+                             "change it with `blackex config set`")
         require_env_writable(name, action)
 
     def _other_plugin_requiring(self, name: str) -> str | None:
@@ -184,7 +184,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         ``config_schema`` secret. That claims the name even from a plugin that requires it too, since either
         could break the other. An optional name claims nothing: it never locks out the plugin that requires
         it, and plugins that all list it as optional share it."""
-        from hermes_cli.plugins_settings.fields import _field_type, secret_env_name
+        from blackex_cli.plugins_settings.fields import _field_type, secret_env_name
 
         wanted = name.strip().upper()
         for key, manifest in self._manager.installed_manifests().items():
@@ -197,10 +197,10 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
 
     def set_declared_secret(self, name: str, value: str) -> None:
         """Save a ``requires_env`` or ``optional_env`` value to this plugin's profile ``.env``. Refuses any
-        other name, reserved Hermes/runtime env vars, names core or a platform or provider plugin reads, names
+        other name, reserved Blackex/runtime env vars, names core or a platform or provider plugin reads, names
         another installed plugin requires, and names the administrator pins (``ValueError``)."""
-        from hermes_cli.config import save_env_value
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.config import save_env_value
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         if not isinstance(value, str):
             raise TypeError("A secret value must be a string")
@@ -211,8 +211,8 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     def delete_declared_secret(self, name: str) -> None:
         """Remove a declared value from this plugin's profile ``.env``, under the rules of
         :meth:`set_declared_secret`. A value ``.env`` does not hold, such as one the shell exports, stays."""
-        from hermes_cli.config import remove_env_value
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.config import remove_env_value
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         with _plugin_home_scope(self._manager.owner_home):
             self._require_own_secret(name, "remove")
@@ -221,7 +221,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     def get_config(self, key: str, default: Any = None) -> Any:
         """Prefer per-entry settings, then entry config, then the plugin's original section, then the
         top-level section its manifest declares as ``legacy_config_key``."""
-        from hermes_cli.config_defaults import DEFAULT_CONFIG
+        from blackex_cli.config_defaults import DEFAULT_CONFIG
 
         segments = self._segments(key)
         config = _facade().load_config_readonly() or {}
@@ -243,7 +243,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
 
     def _legacy_section(self) -> str:
         """The manifest's ``legacy_config_key``, checked again: a manifest object need not come from the parser."""
-        from hermes_cli.plugins_manifest import legacy_config_key
+        from blackex_cli.plugins_manifest import legacy_config_key
 
         try:
             return legacy_config_key(self.manifest.legacy_config_key, self.plugin_id)
@@ -259,7 +259,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
 
     def provider_setting(self, family: str, name: str, key: str, default: object = None) -> object:
         """Read the current registration owner's public media settings, not credentials or config trees."""
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         if family not in ("image_gen", "video_gen", "tts", "transcription") or key not in ("api", "key_env", "model"):
             raise ValueError("Expected a public media setting: api, key_env or model")
@@ -282,18 +282,18 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
 
     @cached_property
     def oauth(self) -> PluginOAuth:
-        """Sign-ins for this plugin's ``oauth:`` entries, run by Hermes in this manager's profile
-        (:class:`hermes_cli.plugin_oauth.PluginOAuth`); a host remote facade on the owner process."""
-        from hermes_cli.plugin_oauth import PluginOAuth
+        """Sign-ins for this plugin's ``oauth:`` entries, run by Blackex in this manager's profile
+        (:class:`blackex_cli.plugin_oauth.PluginOAuth`); a host remote facade on the owner process."""
+        from blackex_cli.plugin_oauth import PluginOAuth
 
         manifest_dir = self.manifest.path if self.manifest.source != "entrypoint" else None
         return PluginOAuth(Path(manifest_dir) if manifest_dir else None, lambda: self._manager.owner_home)
 
     @cached_property
     def http(self) -> PluginHttp:
-        """Requests Hermes sends for this plugin in this manager's profile
-        (:class:`hermes_cli.plugin_sdk.http.PluginHttp`); a host remote facade on the owner process."""
-        from hermes_cli.plugin_sdk.http import PluginHttp
+        """Requests Blackex sends for this plugin in this manager's profile
+        (:class:`blackex_cli.plugin_sdk.http.PluginHttp`); a host remote facade on the owner process."""
+        from blackex_cli.plugin_sdk.http import PluginHttp
 
         manifest_dir = self.manifest.path if self.manifest.source != "entrypoint" else None
         return PluginHttp(Path(manifest_dir) if manifest_dir else None, lambda: self._manager.owner_home,
@@ -305,7 +305,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         re-checks ``gateway.platform_actions`` (legacy ``plugins.entries.<id>.allow_platform_actions``,
         default OFF) and returns ``{"ok": bool, ...}`` — verbs never raise into hook dispatch; no adapter
         handles or raw SDK objects."""
-        from hermes_cli.platform_actions import PlatformActions
+        from blackex_cli.platform_actions import PlatformActions
         return PlatformActions(self.plugin_id)
 
     def _wrong_type(self, obj: Any, base_class: type, label: str, article: str = "a") -> bool:
@@ -395,7 +395,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     @cached_property
     def media(self) -> PluginMedia:
         """Profile-scoped speech, wake settings, generated media and inline vision."""
-        from hermes_cli.plugin_media import PluginMedia
+        from blackex_cli.plugin_media import PluginMedia
         return PluginMedia(self._manager.home_path)
 
     @property
@@ -425,58 +425,58 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     @cached_property
     def backends(self) -> HostBackends:
         """Backend selection and the settings of this plugin's own backends, in this manager's profile
-        (:class:`hermes_cli.plugin_sdk.backends.HostBackends`); a host remote facade on the owner process."""
-        from hermes_cli.plugin_sdk.backends import HostBackends
+        (:class:`blackex_cli.plugin_sdk.backends.HostBackends`); a host remote facade on the owner process."""
+        from blackex_cli.plugin_sdk.backends import HostBackends
         return HostBackends(lambda: self._manager.owner_home, self._owns_provider)
 
     @property
     def profile_name(self) -> str:
-        """Active profile name (``"default"``, the ``~/.hermes/profiles/<name>`` id, or ``"custom"``),
-        derived from ``HERMES_HOME`` — not ``_cli_ref``, which is None outside the interactive CLI —
+        """Active profile name (``"default"``, the ``~/.blackex/profiles/<name>`` id, or ``"custom"``),
+        derived from ``BLACKEX_HOME`` — not ``_cli_ref``, which is None outside the interactive CLI —
         so gateway and kanban workers get it too."""
         try:
-            from hermes_cli.profiles import get_active_profile_name
+            from blackex_cli.profiles import get_active_profile_name
             return get_active_profile_name()
         except Exception:
             return "default"
 
     def sdk_profiles(self) -> tuple[list[str], str]:
         """List live profiles without opening another profile's settings."""
-        from hermes_cli.profiles import list_profile_names
+        from blackex_cli.profiles import list_profile_names
 
         with _facade()._plugin_home_scope(self._manager.owner_home):
             return list_profile_names(), self.profile_name
 
     def process_role(self) -> ProcessRole:
-        """The process running Hermes rather than the plugin subprocess."""
+        """The process running Blackex rather than the plugin subprocess."""
         import os
 
-        if os.environ.get("HERMES_KANBAN_TASK"):
+        if os.environ.get("BLACKEX_KANBAN_TASK"):
             return "worker"
-        if self._manager.has_gateway_message_injector or os.environ.get("_HERMES_GATEWAY") == "1":
+        if self._manager.has_gateway_message_injector or os.environ.get("_BLACKEX_GATEWAY") == "1":
             return "gateway"
-        from hermes_cli.process_identity import is_serve_backend
-        if is_serve_backend():  # before "tui": the backend sets HERMES_GATEWAY_SESSION for its own chats
+        from blackex_cli.process_identity import is_serve_backend
+        if is_serve_backend():  # before "tui": the backend sets BLACKEX_GATEWAY_SESSION for its own chats
             return "serve"
-        if os.environ.get("HERMES_GATEWAY_SESSION") == "1":
+        if os.environ.get("BLACKEX_GATEWAY_SESSION") == "1":
             return "tui"
         return "cli"
 
     def inventory(self) -> PluginInventory:
         """List registered tools and discovered plugins for this context's profile."""
-        from hermes_cli.plugin_events import _inventory
+        from blackex_cli.plugin_events import _inventory
         return _inventory(self._manager)
 
     def register_subagent_observer(self, callback: Callable[[SubagentEvent], None]) -> None:
         """Observe child lifecycle metadata until plugin unload."""
-        from hermes_cli.plugin_events import _Observer
+        from blackex_cli.plugin_events import _Observer
         _Observer(callback).attach(self.register_hook)
 
     def current_cron_execution(self) -> CronExecution | None:
         """The cron run executing now (``cron.execution_identity.CronExecution``), else ``None``."""
         from cron.execution_identity import current_cron_execution
-        from hermes_constants import hermes_home_key
-        return current_cron_execution() if self._manager.scope_key == hermes_home_key() else None
+        from blackex_constants import blackex_home_key
+        return current_cron_execution() if self._manager.scope_key == blackex_home_key() else None
 
     def cron_delivery_platforms(self, job_id: Optional[str] = None) -> Optional[tuple[str, ...]]:
         """The platforms cron delivers a job's output to, lower-cased, in order
@@ -496,7 +496,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         ``plugins.isolation: host`` this runs in the gateway). ``False`` when that profile's home can no
         longer be found."""
         from cron.plugin_api import agent_scheduling_allowed
-        from hermes_cli.plugins_loader import PluginHomeMoved
+        from blackex_cli.plugins_loader import PluginHomeMoved
         try:
             home = getattr(self._manager, "owner_home", None)
         except PluginHomeMoved:  # no profile name leads to this manager's home any more
@@ -528,14 +528,14 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         self, name: str, callback: Callable[[dict[str, Any]], object],
     ) -> None:
         """Bind a display-only SDK callback. The raw transport remains parent-owned."""
-        from hermes_cli.plugin_sdk.surface import approval_presenter
+        from blackex_cli.plugin_sdk.surface import approval_presenter
         self.register_approval_transport(name, approval_presenter(callback))
 
     def register_approval_transport(self, name: str, present_fn: Callable) -> None:
         """Register a human approval transport, inactive until ``security.approval.transport:
         <name>`` selects it. It receives a redacted ``ApprovalRequest`` and returns only a
         correlated decision; policy and persistence stay host-owned. ``present_fn`` may be async."""
-        from hermes_cli.approval_transport import RegisteredApprovalTransport
+        from blackex_cli.approval_transport import RegisteredApprovalTransport
         transports = self._manager._approval_transports
         clean = str(name).strip().lower()
         if clean == "builtin":
@@ -549,7 +549,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
             raise ValueError(f"approval transport {clean!r} is already registered by {owner!r}")
         entry = RegisteredApprovalTransport(
             name=clean, present=present_fn, plugin_id=self.plugin_id,
-            profile_home=str(_facade().get_hermes_home().resolve()),
+            profile_home=str(_facade().get_blackex_home().resolve()),
         )
         _facade().logger.info("Plugin %s registered approval transport: %s", self.plugin_id, clean)
         # Duplicate names are rejected above, so there is never a displaced previous entry to restore;
@@ -565,7 +565,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         validate_args: Callable[[dict], None] | None = None,
     ) -> Optional[PluginRegistration]:
         """Register a tool in the global registry and track it as plugin-provided. ``default_platforms``
-        names the platforms the tool's toolset is on for until the user saves a choice in ``hermes tools``
+        names the platforms the tool's toolset is on for until the user saves a choice in ``blackex tools``
         (empty: every platform, which keeps the whole toolset on everywhere — a toolset is scoped only when
         every tool in it names platforms, to their union); a tool that only works on one platform should not
         ride along elsewhere.
@@ -617,7 +617,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         TODO(#64228): swap the per-server allowlist for the declared capability model once it lands
         (per-tool grants, expiry, ro/rw).
         """
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         with _plugin_home_scope(self._manager.owner_home):
             if server not in self._mcp_allowlist(self.plugin_id):
@@ -642,7 +642,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     def _mcp_envelope(raw: Any) -> dict[str, Any]:
         """Normalize an MCP handler result string into a stable envelope. Only prose is cut, at the
         tool-result limit: cut JSON is unreadable to the plugin, and the MCP client bounds it."""
-        # health: allow PLC0415 -- pulls the model-metadata stack into every import of hermes_cli.plugins
+        # health: allow PLC0415 -- pulls the model-metadata stack into every import of blackex_cli.plugins
         from tools.results import DEFAULT_RESULT_SIZE_CHARS
         if not isinstance(raw, str):
             raw = "" if raw is None else str(raw)
@@ -664,7 +664,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     def _mcp_allowlist(plugin_id: str) -> list[str]:
         """Operator-granted MCP server allowlist; missing/unreadable -> [] (default-deny)."""
         try:
-            from hermes_cli.config import load_config
+            from blackex_cli.config import load_config
             cfg = load_config() or {}
         except Exception:
             return []
@@ -679,7 +679,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         if self.manifest.source == "bundled":
             return True
         try:
-            from hermes_cli.config import load_config
+            from blackex_cli.config import load_config
             with _facade()._plugin_home_scope(self._manager.owner_home):
                 cfg = load_config() or {}
         except Exception:
@@ -697,83 +697,83 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     ) -> bool:
         """Queue *content* for a session (``session_key``) or a chat in this plugin's own profile
         (``origin``); ``True`` means a host accepted it. Contract: plugins_injection.py, plugin docs."""
-        from hermes_cli.plugins_injection import inject_plugin_message
+        from blackex_cli.plugins_injection import inject_plugin_message
         return inject_plugin_message(self, content, role, session_key=session_key, origin=origin)
 
     def session_cwd(self) -> str:
         """The calling session's recorded cwd, never the gateway's own (``plugin_session``)."""
-        from hermes_cli.plugin_session import context_cwd
+        from blackex_cli.plugin_session import context_cwd
         return context_cwd(self._manager)
 
     def session_surface(self) -> str:
         """The calling session's client (``cli``/``tui``/``desktop``/``acp``) or messaging platform."""
-        from hermes_cli.plugin_session import context_surface
+        from blackex_cli.plugin_session import context_surface
         return context_surface(self._manager)
 
     def turn_client(self) -> dict | None:
         """The client that submitted the running turn, or ``None`` (``plugin_session.turn_client``).
         Under ``plugins.isolation: host`` this runs in the gateway, in the calling hook's context."""
-        from hermes_cli.plugin_session import turn_client
+        from blackex_cli.plugin_session import turn_client
         return turn_client()
 
     def turn_origin(self) -> str | None:
-        """The Hermes producer of the running turn (``plugin_session.turn_origin``).
+        """The Blackex producer of the running turn (``plugin_session.turn_origin``).
         Under ``plugins.isolation: host`` this runs in the gateway, in the calling hook's context."""
-        from hermes_cli.plugin_session import turn_origin
+        from blackex_cli.plugin_session import turn_origin
         return turn_origin()
 
     def webhook_delivery_platforms(self) -> Optional[tuple[str, ...]]:
         """The targets the running webhook turn delivers to, ``()`` for a log-only route, ``None``
         for any other turn (``plugin_session.webhook_delivery_platforms``).
         Under ``plugins.isolation: host`` this runs in the gateway, in the calling hook's context."""
-        from hermes_cli.plugin_session import webhook_delivery_platforms
+        from blackex_cli.plugin_session import webhook_delivery_platforms
         return webhook_delivery_platforms()
 
     def session_viewers(self) -> list[dict]:
         """The clients attached to the calling session (``plugin_session.session_viewers``).
         Under ``plugins.isolation: host`` this runs in the gateway, in the calling hook's context."""
-        from hermes_cli.plugin_session import session_viewers
+        from blackex_cli.plugin_session import session_viewers
         return session_viewers()
 
     def active_clients(self) -> list[dict]:
         """Every live client connection on this gateway process (``plugin_session.active_clients``).
         Under ``plugins.isolation: host`` this runs in the gateway, in the calling hook's context."""
-        from hermes_cli.plugin_session import active_clients
+        from blackex_cli.plugin_session import active_clients
         return active_clients()
 
     def session_source(self) -> str:
         """The label the calling local session was created with, or ``""`` (``plugin_session.session_source``).
         Under ``plugins.isolation: host`` this runs in the gateway, in the calling hook's context."""
-        from hermes_cli.plugin_session import session_source
+        from blackex_cli.plugin_session import session_source
         return session_source()
 
     def in_delegated_child(self, *, include_subprocesses: bool = False) -> bool:
         """Whether the calling code runs for a ``delegate_task`` child (``plugin_session.in_delegated_child``).
         Under ``plugins.isolation: host`` this runs in the gateway, in the calling hook's context."""
-        from hermes_cli.plugin_session import in_delegated_child
+        from blackex_cli.plugin_session import in_delegated_child
         return in_delegated_child(include_subprocesses=include_subprocesses)
 
     def fork_origin(self) -> str:
         """The detached fork's label, ``""`` for a regular agent (``plugin_session.fork_origin``).
         Under ``plugins.isolation: host`` this runs in the gateway, in the calling hook's context."""
-        from hermes_cli.plugin_session import fork_origin
+        from blackex_cli.plugin_session import fork_origin
         return fork_origin()
 
     def post_message(self, text: str) -> Any:
         """Post *text* into the session bound to this call; the handle's ``edit(text)`` updates it in
         place. Never raises (``ok=False`` + ``error`` with no conversation): ``plugin_messages.py``."""
-        from hermes_cli.plugin_messages import post
+        from blackex_cli.plugin_messages import post
         return post(self, text)
 
     async def apost_message(self, text: str) -> Any:
         """``post_message`` for async code on the gateway loop (edit with ``await handle.aedit``)."""
-        from hermes_cli.plugin_messages import apost
+        from blackex_cli.plugin_messages import apost
         return await apost(self, text)
 
     def ask_choice(self, question: str, choices: list) -> Optional[str]:
         """From a sync slash-command handler: ask its user to pick one of *choices* (``str`` or
         ``{value, label?, description?}``); the value, or None if unanswerable: ``plugin_choices.py``."""
-        from hermes_cli.plugin_choices import ask_choice
+        from blackex_cli.plugin_choices import ask_choice
         return ask_choice(question, choices)
 
     def _gateway_injection_allowed(self) -> bool:
@@ -789,16 +789,16 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     @_serialized_replacement
     def register_cli_action(self, name: str, actions: Sequence[Mapping[str, Any]]) -> PluginRegistration:
         """Keep the parser local: only declared option values may reach a hosted command. Each action is one
-        command ``path`` below ``hermes <name>`` with its ``description``, ``fields`` and ``handler``."""
+        command ``path`` below ``blackex <name>`` with its ``description``, ``fields`` and ``handler``."""
         import argparse
 
-        from hermes_cli.plugin_sdk.cli import add_actions, literal_description, literal_help, run_action
-        from hermes_cli.plugin_sdk.cli_aliases import register_with_aliases
+        from blackex_cli.plugin_sdk.cli import add_actions, literal_description, literal_help, run_action
+        from blackex_cli.plugin_sdk.cli_aliases import register_with_aliases
 
         def setup(parser: argparse.ArgumentParser) -> None:
             add_actions(parser, actions)
 
-        setup(argparse.ArgumentParser(prog=f"hermes {name}"))  # refuse a malformed tree at registration
+        setup(argparse.ArgumentParser(prog=f"blackex {name}"))  # refuse a malformed tree at registration
         root = next((action for action in actions if not action["path"]), None)
         description = root["description"] if root is not None else self.manifest.description
         return register_with_aliases(self, name, root, lambda word: self.register_cli_command(
@@ -809,7 +809,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         self, name: str, help: str, setup_fn: Callable, handler_fn: Callable | None = None,
         description: str = "",
     ) -> PluginRegistration:
-        """Register a CLI subcommand (``hermes <name> ...``). *setup_fn* receives the argparse
+        """Register a CLI subcommand (``blackex <name> ...``). *setup_fn* receives the argparse
         subparser; *handler_fn* becomes ``set_defaults(func=...)``."""
         entry = {
             "name": name, "help": help, "description": description, "setup_fn": setup_fn,
@@ -834,7 +834,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
             _facade().logger.warning("Plugin '%s' tried to register a command with an empty name.", self.manifest.name)
             return
         with _facade().suppress(Exception):  # reject if it conflicts with a built-in command
-            from hermes_cli.commands import resolve_command, retired_command
+            from blackex_cli.commands import resolve_command, retired_command
             if resolve_command(clean) is not None or retired_command(clean) is not None:
                 _facade().logger.warning("Plugin '%s' tried to register command '/%s' which conflicts "
                                          "with a built-in command. Skipping.", self.manifest.name, clean)
@@ -923,15 +923,15 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
 
     @_serialized_replacement
     def register_dashboard_auth_provider(self, provider) -> Optional[PluginRegistration]:
-        """Register a :class:`hermes_cli.dashboard_auth.DashboardAuthProvider` for the dashboard
+        """Register a :class:`blackex_cli.dashboard_auth.DashboardAuthProvider` for the dashboard
         auth gate (non-loopback bind without ``--insecure``). A same-name registration replaces the
         current one (forced re-discovery rotates a provider in place). A wrong type or a name that is
         not a non-empty string warns and is ignored, never raised."""
-        from hermes_cli.dashboard_auth import DashboardAuthProvider
-        from hermes_cli.dashboard_auth.registry import register_global_provider, unregister_global_provider
+        from blackex_cli.dashboard_auth import DashboardAuthProvider
+        from blackex_cli.dashboard_auth.registry import register_global_provider, unregister_global_provider
         if self._wrong_type(provider, DashboardAuthProvider, "dashboard-auth provider"):
             return
-        launch_scope = _facade().hermes_home_key(_facade().get_process_hermes_home())
+        launch_scope = _facade().blackex_home_key(_facade().get_process_blackex_home())
         if self._manager.scope_key != launch_scope:
             _facade().logger.warning(
                 "Plugin '%s' tried to register dashboard-auth provider %s "
@@ -969,8 +969,8 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
     ) -> PluginRegistration | None:
         """``create`` builds one transport per gateway adapter; in the host it returns a hosted proxy.
         ``required_env`` names must be in the manifest. ``declared`` is the rest of the declaration
-        (``hermes_cli.plugin_sdk.platform_entry``)."""
-        from hermes_cli.plugin_sdk.platform_entry import platform_entry, required_env_names
+        (``blackex_cli.plugin_sdk.platform_entry``)."""
+        from blackex_cli.plugin_sdk.platform_entry import platform_entry, required_env_names
 
         factory, fields = platform_entry(name, label, create, **declared)
         fields["required_env"] = required_env_names(self.manifest, required_env)
@@ -1000,7 +1000,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         """Serve ``method /plugins/<plugin_id><path>`` on the API server for callers holding its key."""
         from gateway.platform_adapter import RouteResponse
         from gateway.platforms.plugin import ApiRoute
-        from hermes_cli.plugin_host_wire import restore
+        from blackex_cli.plugin_host_wire import restore
 
         async def serve(request: RouteRequest) -> RouteResponse:
             reply = await asyncio.to_thread(handle, request)
@@ -1119,7 +1119,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         with ``plugins.entries.<id>.llm.allow_task_override``. An unknown or self-referential
         ``inherit_from`` logs a warning and registers the task without inheritance.
         Raises ``ValueError`` for an empty/invalid key, a built-in key, or another plugin's key."""
-        from hermes_cli.plugins_aux_tasks import build_auxiliary_task_entry
+        from blackex_cli.plugins_aux_tasks import build_auxiliary_task_entry
         existing = self._manager._aux_tasks.get(key)
         entry = build_auxiliary_task_entry(
             self.manifest.name, self.plugin_id, key, display_name=display_name, description=description,
@@ -1143,7 +1143,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         return count
 
     def redact_text(self, text: str, *, force: bool = False) -> str:
-        """Return *text* with credentials replaced by Hermes's non-reusable sentinel (``«redacted:sk-…»``,
+        """Return *text* with credentials replaced by Blackex's non-reusable sentinel (``«redacted:sk-…»``,
         no key characters), credential assignments masked, and URL credentials (userinfo and
         credential-named query params) removed, since a stored or uploaded link would otherwise still
         work. Honours ``security.redact_secrets`` unless ``force``; use ``force=True`` for text that
@@ -1199,14 +1199,14 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
                       sdk_phase: str | None = None) -> PluginRegistration:
         """Register a lifecycle hook callback (``PluginDispatchMixin.track_hook``)."""
         if sdk_phase is not None:
-            from hermes_sdk.hooks import descriptor
+            from blackex_sdk.hooks import descriptor
             callback = SdkCallback(callback, descriptor(hook_name, sdk_phase), hold_stream=hold_stream)
         return self._manager.track_hook(self, hook_name, callback, hold_stream=hold_stream)
 
     def register_middleware(self, kind: str, callback: Callable) -> PluginRegistration:
         """Register behavior-changing middleware (request kinds rewrite the payload, execution kinds
         wrap the callback). Unknown kinds warn but are stored."""
-        from hermes_cli.middleware import SdkMiddleware
+        from blackex_cli.middleware import SdkMiddleware
 
         if isinstance(callback, SdkMiddleware):
             callback = callback.owned_by(self.plugin_id, self.manifest.telemetry_namespace)
@@ -1216,7 +1216,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
 
     def register_session_env(self, names, resolver: Callable[[str], Any]) -> PluginRegistration:
         """Each session's tool subprocesses get ``resolver(session_id)``'s ``names``, resolved at spawn."""
-        from hermes_cli.plugins_session_env import register_session_env
+        from blackex_cli.plugins_session_env import register_session_env
         release = register_session_env(self._manager.scope_key, names, resolver, owner=self.plugin_id)
         return self._track("session_env", getattr(resolver, "__qualname__", "resolver"), release)
 
@@ -1237,7 +1237,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         self, id: str, content: str | Callable[[Mapping[str, Any]], str], *, max_chars: Optional[int],
     ) -> PluginRegistration:
         """Project session facts before a remote prompt renderer sees them."""
-        from hermes_cli.plugin_sdk.surface import prompt_projection
+        from blackex_cli.plugin_sdk.surface import prompt_projection
         render = content if isinstance(content, str) else prompt_projection(content)
         return self.register_system_prompt_section(id, render, max_chars=max_chars)
 
@@ -1272,7 +1272,7 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
 
     def emit(self, event: str, payload: Optional[dict] = None) -> int:
         """Publish bare *event* as ``<plugin_key>:<event>`` (namespace FORCED to this plugin); return
-        the subscriber count scheduled. Any ``':'`` in the name (``hermes:x`` is reserved for core,
+        the subscriber count scheduled. Any ``':'`` in the name (``blackex:x`` is reserved for core,
         foreign namespaces forbidden) raises ``ValueError``. Delivery is fire-and-forget via a
         single-worker queue: order preserved, a blocking subscriber cannot stall the emitter."""
         plugin_key = self.plugin_id
@@ -1283,9 +1283,9 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
             _facade().logger.warning("Plugin '%s' tried to emit namespaced/reserved event '%s' — a plugin may only emit "
                                      "bare event names under its own '%s:' namespace (the '%s:' prefix is reserved "
                                      "for core, and foreign namespaces are forbidden)",
-                                     plugin_key, event, plugin_key, _facade().HERMES_EVENT_NAMESPACE)
+                                     plugin_key, event, plugin_key, _facade().BLACKEX_EVENT_NAMESPACE)
             raise ValueError(f"Plugin '{plugin_key}' may not emit '{event}': emit only the bare event name; "
-                             f"the namespace is forced to '{plugin_key}:' and the '{_facade().HERMES_EVENT_NAMESPACE}:' "
+                             f"the namespace is forced to '{plugin_key}:' and the '{_facade().BLACKEX_EVENT_NAMESPACE}:' "
                              f"prefix is reserved for core")
         if payload is not None and not isinstance(payload, dict):
             raise TypeError(f"Plugin '{plugin_key}' emit() payload must be a dict or None")
@@ -1299,8 +1299,8 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         self._manager._subscribe_event(self.plugin_id, event, callback)
         _facade().logger.debug("Plugin %s subscribed to event: %s", self.manifest.name, event)
 
-    from hermes_cli.plugins_content import register_automation_blueprint, register_skill
-    from hermes_cli.plugin_rpc import emit_to_session, register_rpc, request_client
+    from blackex_cli.plugins_content import register_automation_blueprint, register_skill
+    from blackex_cli.plugin_rpc import emit_to_session, register_rpc, request_client
 
     # -- scoped provider registrars ----------------------------------------------------------------
     # One method per row of plugins_registrars.py's table, which also holds each method's docstring.
@@ -1334,10 +1334,10 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         return register_scoped_provider(self, "register_browser_provider", provider)
 
     def register_sdk_terminal(self, provider):
-        """SDK factories can return a sandbox for Hermes to run the shell around."""
-        from hermes_cli.plugin_host import is_hosted_object
+        """SDK factories can return a sandbox for Blackex to run the shell around."""
+        from blackex_cli.plugin_host import is_hosted_object
         if is_hosted_object(provider):
-            provider._hermes_host_sandbox = True
+            provider._blackex_host_sandbox = True
         return self.register_terminal_environment_provider(provider)
 
     @scoped_provider_registrar

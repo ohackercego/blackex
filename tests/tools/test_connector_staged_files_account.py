@@ -52,7 +52,7 @@ def _local_files(monkeypatch):
     from tools import terminal_tool
 
     monkeypatch.setattr(terminal_tool, "_active_environments", {})
-    for name in ("HERMES_MEDIA_DELIVERY_STRICT", "TERMINAL_ENV", "TERMINAL_DOCKER_VOLUMES", "TERMINAL_CWD"):
+    for name in ("BLACKEX_MEDIA_DELIVERY_STRICT", "TERMINAL_ENV", "TERMINAL_DOCKER_VOLUMES", "TERMINAL_CWD"):
         monkeypatch.delenv(name, raising=False)
 
 

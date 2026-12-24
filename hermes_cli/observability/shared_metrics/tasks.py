@@ -1,10 +1,10 @@
-"""hermes.task_reconciliation.count: task runs a dead process left open.
+"""blackex.task_reconciliation.count: task runs a dead process left open.
 
 A SIGKILL, OOM kill or hard crash ends a process before any task it was running records
-``hermes.task_run.finished``. Each runtime keeps a tiny per-process ledger under its OWN profile's
+``blackex.task_run.finished``. Each runtime keeps a tiny per-process ledger under its OWN profile's
 store dir while (and only while) it has open task runs: ``{pid, start_time, state: running,
 open: {"<execution_surface>|<entrypoint>": n}}``. Graceful exits close their sessions (and so their
-tasks) first, which empties and unlinks the ledger. The next Hermes start in that profile reports a
+tasks) first, which empties and unlinks the ledger. The next Blackex start in that profile reports a
 leftover ledger ONLY on positive proof its owner is dead (the pid is gone, or its start time no longer
 matches: pid reuse), one ``event=interrupted`` row per open task, through the shared claim/settle path
 (rename-claim, delete only after the rows are saved). A live owner, or one whose start time cannot be
@@ -29,7 +29,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-TASK_RECONCILIATION_MARK = TASK_RECONCILIATION_METRIC = "hermes.task_reconciliation.count"
+TASK_RECONCILIATION_MARK = TASK_RECONCILIATION_METRIC = "blackex.task_reconciliation.count"
 TASK_RECONCILIATION_EVENTS = frozenset({"opened", "closed", "interrupted", "unresolved"})
 LEDGER_DIRNAME = "task_ledger"
 #: Bounds on one reporting pass: dead ledgers applied, and directory entries inspected. Live owners'
@@ -272,7 +272,7 @@ def start_ledger_recovery(home: str | Path) -> None:
         return
     from agent.memory_provider import spawn_context_thread
 
-    spawn_context_thread(report_dead_task_ledgers_once, args=(home,), name="hermes-task-ledger-recovery").start()
+    spawn_context_thread(report_dead_task_ledgers_once, args=(home,), name="blackex-task-ledger-recovery").start()
 
 
 def _reset_for_tests() -> None:

@@ -1,11 +1,11 @@
-name: hermes-self-healing-context
-repo: https://github.com/forumevi/hermes-self-healing-context
+name: blackex-self-healing-context
+repo: https://github.com/forumevi/blackex-self-healing-context
 sha: b8ca86d6cc6f5eda445654d7e2cb08289a347cbf
 tier: community
 category: general
 maintainer: forumevi
 version: "2.0.0"
-title: Hermes Self-Healing Context
+title: Blackex Self-Healing Context
 capabilities:
   provides_hooks:
     - on_session_start

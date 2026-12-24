@@ -8,8 +8,8 @@ import pytest
 def managed(tmp_path, monkeypatch):
     md = tmp_path / "managed"
     md.mkdir()
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(md))
-    from hermes_cli import managed_scope
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(md))
+    from blackex_cli import managed_scope
 
     managed_scope.invalidate_managed_cache()
     return md
@@ -17,22 +17,22 @@ def managed(tmp_path, monkeypatch):
 
 def _write(md, body):
     (md / "config.yaml").write_text(textwrap.dedent(body), encoding="utf-8")
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
 
     managed_scope.invalidate_managed_cache()
 
 
 def test_overlay_noop_without_scope(tmp_path, monkeypatch):
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
 
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(tmp_path / "nope"))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(tmp_path / "nope"))
     managed_scope.invalidate_managed_cache()
     src = {"display": {"skin": "user"}}
     assert managed_scope.apply_managed_overlay(src) == {"display": {"skin": "user"}}
 
 
 def test_overlay_preserves_user_siblings(managed):
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
 
     _write(managed, "display:\n  skin: charizard\n")
     out = managed_scope.apply_managed_overlay(

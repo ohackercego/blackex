@@ -21,8 +21,8 @@ import {
   onBrowserZoomSettled,
   Tip,
   useValue
-} from '@hermes/plugin-sdk'
-import type { RpcEvent } from '@hermes/plugin-sdk'
+} from '@blackex/plugin-sdk'
+import type { RpcEvent } from '@blackex/plugin-sdk'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useBots } from './i18n'
@@ -345,7 +345,7 @@ export function BotScreenPane({ bot }: { bot: RosterRow }) {
           closeCode = event.code
         })
         const priorBodyChildren =
-          document.documentElement.dataset.hermesDesktopHost === 'browser' ? new Set(document.body.children) : null
+          document.documentElement.dataset.blackexDesktopHost === 'browser' ? new Set(document.body.children) : null
         const client = new Rfb(canvasHost.current, ws, { shared: true })
         client.scaleViewport = true
         client.resizeSession = false
@@ -515,7 +515,7 @@ export function BotScreenPane({ bot }: { bot: RosterRow }) {
   )
 
   if (state?.unavailable) {
-    // A managed (Hermes Cloud) backend cannot be self-updated: its release is the platform's
+    // A managed (Blackex Cloud) backend cannot be self-updated: its release is the platform's
     // choice, so say Screen has not reached it yet instead of an update instruction (#120852).
     const description = isManagedBackend(bot) ? t.screen.portalUnavailableManaged : t.screen.portalUnavailable
 

@@ -1,4 +1,4 @@
-"""``hermes_cli.import_record``: each home's record of its own imports, written by ``hermes import``."""
+"""``blackex_cli.import_record``: each home's record of its own imports, written by ``blackex import``."""
 
 import json
 import os
@@ -9,22 +9,22 @@ from pathlib import Path
 import pytest
 
 from gateway.status import get_process_start_time
-from hermes_cli import import_record
+from blackex_cli import import_record
 
 ACTION = "a" * 32
 
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_ACTION_ID", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_ACTION_ID", raising=False)
     return home
 
 
 def _recorded(monkeypatch, run, keep_host=True):
-    monkeypatch.setattr("hermes_cli.backup.run_import", run)
+    monkeypatch.setattr("blackex_cli.backup.run_import", run)
     return import_record.run_recorded_import(Namespace(keep_host=keep_host))
 
 
@@ -45,7 +45,7 @@ def test_an_import_is_running_while_it_runs_and_ends_with_its_exit_code_and_undo
 
 
 def test_child_cannot_restore_if_dashboard_died_before_registering_it(home, monkeypatch):
-    monkeypatch.setenv("HERMES_ACTION_ID", ACTION)
+    monkeypatch.setenv("BLACKEX_ACTION_ID", ACTION)
     assert _recorded(monkeypatch, lambda args: pytest.fail("orphan restored")) == 1
     assert not import_record.read_record(home)
 
@@ -135,16 +135,16 @@ def test_only_the_unfinished_undo_can_continue(home):
 
 
 def test_external_provider_cannot_restore_import_state(home, tmp_path):
-    from hermes_cli.backup_restore import ExternalRestoreRoots
+    from blackex_cli.backup_restore import ExternalRestoreRoots
 
     roots = ExternalRestoreRoots(tmp_path, frozenset({home}), home)
-    members = ["_external/hermes/Backups/Imports.json", "_external/hermes/backups/imports.json"]
+    members = ["_external/blackex/Backups/Imports.json", "_external/blackex/backups/imports.json"]
     assert roots.plan(members, "_external/").skipped == set(members)
 
 
 def test_an_import_never_replaces_the_record_of_the_home_it_runs_in(home, tmp_path, monkeypatch):
     """A crafted archive carrying a record (backups/ is never backed up) leaves the live one."""
-    from hermes_cli.backup import run_import
+    from blackex_cli.backup import run_import
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     (home / "config.yaml").write_text("model: {}\n")

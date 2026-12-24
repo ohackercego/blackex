@@ -39,7 +39,7 @@ def test_keep_host_only_merges_the_root_home(homes, monkeypatch):
     arrive whole, while a profile's Nous tokens still never land."""
     src, dst, tmp = homes
     _write(src, "profiles/writer/config.yaml", "model:\n  provider: anthropic\ntts:\n  provider: elevenlabs\n")
-    _write(src, "profiles/writer/.env", "ANTHROPIC_API_KEY=SRC-ANT\nHERMES_MAX_ITERATIONS=200\n")
+    _write(src, "profiles/writer/.env", "ANTHROPIC_API_KEY=SRC-ANT\nBLACKEX_MAX_ITERATIONS=200\n")
     _write(src, "profiles/writer/auth.json", json.dumps({"version": 1, "providers": {
         "nous": {"access_token": "SRC-NOUS-P"}, "anthropic": {"access_token": "SRC-ANT-P"}}}))
     _write(src, "skills/tool/templates/config.yaml", "model: gpt-x\nweb: true\n")
@@ -115,11 +115,11 @@ def test_keep_host_keeps_the_backups_config_comments(homes, monkeypatch):
 
     text = (dst / "config.yaml").read_text()
     assert text.startswith("# my agent\n") and "skin: ares  # dark" in text
-    assert _yaml(dst / "config.yaml")["model"] == {"provider": "nous", "default": "Hermes-4"}
+    assert _yaml(dst / "config.yaml")["model"] == {"provider": "nous", "default": "Blackex-4"}
 
 
-def test_a_transfer_leaves_what_no_backup_carries_when_home_is_the_hermes_home(homes, monkeypatch):
-    """Hermes Cloud runs with HOME set to the Hermes home: the agent's workspace and the container's
+def test_a_transfer_leaves_what_no_backup_carries_when_home_is_the_blackex_home(homes, monkeypatch):
+    """Blackex Cloud runs with HOME set to the Blackex home: the agent's workspace and the container's
     dotfiles sit beside the agent's files, and a backup from another machine never carries them."""
     src, dst, tmp = homes
     monkeypatch.setattr(Path, "home", lambda: dst)
@@ -129,8 +129,8 @@ def test_a_transfer_leaves_what_no_backup_carries_when_home_is_the_hermes_home(h
         _write(dst, rel, text)
     _write(dst, "sessions/cloud.json", "{}\n")
     _write(dst, "skills/cloud-only/.hidden", "x\n")  # only the root's dot-entries are HOME's
-    for hermes_dotfile in (".op.env", ".anthropic_oauth.json"):  # Hermes' own: replaced as usual
-        _write(dst, hermes_dotfile, "stale login\n")
+    for blackex_dotfile in (".op.env", ".anthropic_oauth.json"):  # Blackex' own: replaced as usual
+        _write(dst, blackex_dotfile, "stale login\n")
     _write(src, "plugins/mine/plugin.yaml", "name: mine\n")
 
     _import(monkeypatch, dst, _backup(monkeypatch, src, tmp / "src.zip"), keep_host=True)
@@ -154,7 +154,7 @@ def test_plain_import_is_unchanged(homes, monkeypatch):
 
 def test_a_repeated_host_key_in_the_backup_never_replaces_the_cloud_key():
     """.env loading takes the last assignment: a backup whose first one matches still gets merged."""
-    from hermes_cli.backup_keep_host.messaging import merge_env
+    from blackex_cli.backup_keep_host.messaging import merge_env
     merged = merge_env("API_SERVER_KEY=cloud\nOPENAI_API_KEY=mine\nAPI_SERVER_KEY=laptop\n", "API_SERVER_KEY=cloud\n")
     assert [line for line in merged.splitlines() if line.startswith("API_SERVER_KEY=")][-1] == "API_SERVER_KEY=cloud"
     assert "OPENAI_API_KEY=mine" in merged
@@ -163,11 +163,11 @@ def test_a_repeated_host_key_in_the_backup_never_replaces_the_cloud_key():
 def test_a_gateway_that_does_not_start_again_after_the_restore_reaches_the_action_status(tmp_path, monkeypatch, capsys):
     """The files arrived but the agent's bots and jobs are down: the status says so, not plain success."""
     from gateway import control_socket
-    from hermes_cli.backup_keep_host import policy as keep_host
-    from hermes_cli import profiles_remove
-    from hermes_cli import service_manager
-    from hermes_cli.web_routers.actions import _import_report
-    from hermes_cli.web_server_gateway import _ACTION_LOG_STARTS
+    from blackex_cli.backup_keep_host import policy as keep_host
+    from blackex_cli import profiles_remove
+    from blackex_cli import service_manager
+    from blackex_cli.web_routers.actions import _import_report
+    from blackex_cli.web_server_gateway import _ACTION_LOG_STARTS
 
     class Manager:
         def _run_svc(self, *args):
@@ -244,12 +244,12 @@ def test_keep_host_transfer_succeeds_with_chmod_0000_portal_recovery_on_posix(ho
         host_snapshot.chmod(0o600)
 
 
-def test_full_backup_excludes_portal_recovery_and_lost_and_found_at_the_hermes_root_only(tmp_path, monkeypatch):
-    """Only the Hermes root's portal-recovery/ and lost+found/ belong to the host. Same-named folders
+def test_full_backup_excludes_portal_recovery_and_lost_and_found_at_the_blackex_root_only(tmp_path, monkeypatch):
+    """Only the Blackex root's portal-recovery/ and lost+found/ belong to the host. Same-named folders
     in a skill or a named profile are user data: they stay in backups (and so in undo points)."""
-    from hermes_cli.backup import _write_full_zip_backup
+    from blackex_cli.backup import _write_full_zip_backup
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     _write(home, "config.yaml", "model: test\n")
     _write(home, "portal-recovery/snapshots/last-ready/config.yaml", "root-only\n")
     _write(home, "lost+found/orphan.bin", "orphan\n")
@@ -258,7 +258,7 @@ def test_full_backup_excludes_portal_recovery_and_lost_and_found_at_the_hermes_r
     for rel in kept:
         _write(home, rel, "user content\n")
     _deny_reading(monkeypatch, home / "portal-recovery/snapshots/last-ready/config.yaml")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     out_zip = home / "backups" / "pre-transfer-test.zip"
@@ -272,7 +272,7 @@ def test_full_backup_excludes_portal_recovery_and_lost_and_found_at_the_hermes_r
 
 def test_plain_import_of_an_older_archive_leaves_the_hosts_portal_recovery_alone(homes, monkeypatch):
     """Archives made before the backup exclusion still carry portal-recovery/: a plain import must not
-    write it (on Hermes Cloud the folder is root-owned, so the write fails and the import reports incomplete)."""
+    write it (on Blackex Cloud the folder is root-owned, so the write fails and the import reports incomplete)."""
     src, dst, tmp = homes
     archive = _backup(monkeypatch, src, tmp / "src.zip")
     with zipfile.ZipFile(archive, "a") as zf:
@@ -294,7 +294,7 @@ def test_plain_import_of_an_older_archive_leaves_the_hosts_portal_recovery_alone
     ('X=1\nNOUS_API_KEY=source\n', 'NOUS_API_KEY="first\nsecond"\n', 'X=1\nNOUS_API_KEY="first\n'),
 ])
 def test_multiline_host_merge_keeps_original_line_policy(archive, host, expected):
-    from hermes_cli.backup_keep_host.messaging import merge_env
+    from blackex_cli.backup_keep_host.messaging import merge_env
 
     assert merge_env(archive, host) == expected
 
@@ -313,7 +313,7 @@ def test_host_merge_strips_bom_only_at_offset_zero(homes, monkeypatch, archive, 
 
 
 def test_host_merge_keeps_exported_assignment_after_leading_bom(homes, monkeypatch, capsys):
-    from hermes_cli.dotenv_parser import load_dotenv_dict
+    from blackex_cli.dotenv_parser import load_dotenv_dict
 
     src, dst, tmp = homes
     _write(src, ".env", "OTHER=kept\nNOUS_API_KEY=source\n")

@@ -1,7 +1,7 @@
-"""Gateway platform setup wizard (hermes gateway setup): platform registry/status table, per-platform setup prompts, service offer.
+"""Gateway platform setup wizard (blackex gateway setup): platform registry/status table, per-platform setup prompts, service offer.
 
-Extracted from ``hermes_cli/gateway.py``. Bodies read facade helpers through ``_gw()`` (late
-binding on ``hermes_cli.gateway``) so the seams tests and callers patch on the facade keep
+Extracted from ``blackex_cli/gateway.py``. Bodies read facade helpers through ``_gw()`` (late
+binding on ``blackex_cli.gateway``) so the seams tests and callers patch on the facade keep
 intercepting the moved code.
 """
 from __future__ import annotations
@@ -10,11 +10,11 @@ import shutil
 import subprocess
 import sys
 
-from hermes_cli.gateway_service_owner import separate_service_operations
+from blackex_cli.gateway_service_owner import separate_service_operations
 
 
 def _gw():
-    from hermes_cli import gateway  # late: the facade imports this module
+    from blackex_cli import gateway  # late: the facade imports this module
     return gateway
 
 
@@ -26,7 +26,7 @@ _PLATFORMS = [
         "setup_instructions": [
             "1. In Mattermost: Integrations → Bot Accounts → Add Bot Account",
             "   (System Console → Integrations → Bot Accounts must be enabled)",
-            "2. Give it a username (e.g. hermes) and copy the bot token",
+            "2. Give it a username (e.g. blackex) and copy the bot token",
             "3. Works with any self-hosted Mattermost instance — enter your server URL",
             "4. Find your user ID (the profile dialog does not show it):",
             "   Admins: System Console → User Management → Users → open your user.",
@@ -46,7 +46,7 @@ _PLATFORMS = [
              "help": "Your user ID from step 4 above (26 characters, not your @username)."},
             {"name": "MATTERMOST_HOME_CHANNEL",
              "prompt": "Home channel ID (for cron/notification delivery, or empty to set later with /sethome)",
-             "password": False, "help": "Channel ID where Hermes delivers cron results and notifications."},
+             "password": False, "help": "Channel ID where Blackex delivers cron results and notifications."},
             {"name": "MATTERMOST_REPLY_MODE",
              "prompt": "Reply mode — 'off' for flat messages, 'thread' for threaded replies (default: off)",
              "password": False,
@@ -64,7 +64,7 @@ def _all_platforms(catalog: bool = False) -> list[dict]:
     appends the catalog platforms nothing loaded provides yet (``_catalog_platform``): picking one
     installs it first. Status summaries leave it off: a row that is not installed is no progress."""
     try:
-        from hermes_cli.catalog_platform_listing import refresh_platform_plugins
+        from blackex_cli.catalog_platform_listing import refresh_platform_plugins
         refresh_platform_plugins()  # a plugin installed since the menu last drew (background default install)
     except Exception as e:
         _gw().logger.debug("plugin discovery failed during platform enumeration: %s", e)
@@ -83,7 +83,7 @@ def _all_platforms(catalog: bool = False) -> list[dict]:
             continue
         platforms.append(_registry_row(entry))
     if catalog:
-        from hermes_cli.catalog_platform_listing import available_catalog_platforms
+        from blackex_cli.catalog_platform_listing import available_catalog_platforms
         provided = {name for p in platforms for name in (p["key"], getattr(p.get("_registry_entry"), "plugin_name", ""))}
         platforms += [{"key": row.name, "label": row.title, "emoji": "📦", "token_var": "", "_catalog_platform": row}
                       for row in available_catalog_platforms(provided)]
@@ -117,8 +117,8 @@ def _platform_status(platform: dict) -> str:
                 view = PlatformConfig(enabled=True)
                 if entry.is_connected_reads_config:
                     from gateway.config_env import saved_platform_config, seeded_platform_config
-                    from hermes_constants import get_hermes_home
-                    view = seeded_platform_config(entry, saved_platform_config(get_hermes_home(), entry.name))
+                    from blackex_constants import get_blackex_home
+                    view = seeded_platform_config(entry, saved_platform_config(get_blackex_home(), entry.name))
                 configured = bool(entry.is_connected(view))
             else:
                 configured = bool(entry.check_fn())
@@ -177,7 +177,7 @@ _UNAUTHORIZED_ACCESS_CHOICES = {
         "Keep unknown senders silent"),
     False: (1,
         "Enable open access (anyone can message the bot)",
-        "Use DM pairing (unknown users request access, you approve with 'hermes pairing approve')",
+        "Use DM pairing (unknown users request access, you approve with 'blackex pairing approve')",
         "Politely decline unknown senders (one-time message, then silence)",
         "Skip for now (bot will deny all users until configured)"),
 }
@@ -196,14 +196,14 @@ def _prompt_unauthorized_access(platform_key: str) -> None:
         if is_email:
             _set_platform_unauthorized_dm_behavior("email", "pair")
         _gw().print_success("  DM pairing mode — users will receive a code to request access.")
-        _gw().print_info("  Approve with: hermes pairing approve <platform> <code>")
+        _gw().print_info("  Approve with: blackex pairing approve <platform> <code>")
     elif access_idx == 2:
         _set_platform_unauthorized_dm_behavior(platform_key, "decline")
         _gw().print_success("  Unknown senders get one polite decline, then silence (unauthorized_dm_behavior: decline).")
     elif is_email:
         _gw().print_success("  Unknown email senders will be ignored.")
     else:
-        _gw().print_info("  Skipped — configure later with 'hermes gateway setup'")
+        _gw().print_info("  Skipped — configure later with 'blackex gateway setup'")
 
 
 def _telegram_auto_setup(token_var: str) -> tuple[bool, object]:
@@ -216,7 +216,7 @@ def _telegram_auto_setup(token_var: str) -> tuple[bool, object]:
     if _gw().prompt("  Choice [1/2]", default="1").strip() != "1":
         return False, None
     try:
-        from hermes_cli.telegram_managed_bot import (
+        from blackex_cli.telegram_managed_bot import (
             auto_setup_telegram_bot_result, is_valid_telegram_bot_token,
         )
     except ImportError:
@@ -283,7 +283,7 @@ def _prompt_allowlist_var(var: dict, platform_key: str, auto_owner_user_id) -> s
 
 def _setup_standard_platform(platform: dict):
     """Interactive setup for Telegram, Discord, or Slack."""
-    from hermes_cli.setup_hidden_env import is_setup_hidden_env as _is_setup_hidden_env
+    from blackex_cli.setup_hidden_env import is_setup_hidden_env as _is_setup_hidden_env
     emoji, label, token_var = platform["emoji"], platform["label"], platform["token_var"]
     print_setup_header(f"{emoji} {label}")
 
@@ -347,8 +347,8 @@ def _setup_standard_platform(platform: dict):
 
 
 def _builtin_setup_fn(key: str):
-    """Resolve a built-in platform's setup function; late-bound to dodge the hermes_cli.setup cycle."""
-    from hermes_cli import setup as _s
+    """Resolve a built-in platform's setup function; late-bound to dodge the blackex_cli.setup cycle."""
+    from blackex_cli import setup as _s
     return {
         # telegram/discord/slack/whatsapp/feishu setup_fns come from their plugins.
         "webhooks": _gw().setup_platforms._setup_webhooks,
@@ -378,7 +378,7 @@ def _configure_platform(platform: dict) -> None:
     print_setup_header(f"{platform.get('emoji', '🔌')} {label}")
     required = entry.required_env if entry else []
     if required:
-        _gw().print_info(f"  Set these env vars in ~/.hermes/.env: {', '.join(required)}")
+        _gw().print_info(f"  Set these env vars in ~/.blackex/.env: {', '.join(required)}")
     else:
         _gw().print_info(f"  Configure {label} in config.yaml under gateway.platforms.{platform['key']}")
     if platform.get("install_hint"):
@@ -388,7 +388,7 @@ def _configure_platform(platform: dict) -> None:
 def _install_catalog_pick(row) -> list[dict]:
     """Say what a catalog platform is, install it on a yes and return the setup rows of the platforms
     it registered. Blocked or failed: the reason and the one command to run, and nothing to configure."""
-    from hermes_cli.catalog_platform_listing import BLOCKED_SENTENCES, install_catalog_platform
+    from blackex_cli.catalog_platform_listing import BLOCKED_SENTENCES, install_catalog_platform
     from gateway.platform_registry import platform_registry
     print_setup_header(f"📦 {row.title}")
     _gw().print_info(f"  {row.summary}")
@@ -398,7 +398,7 @@ def _install_catalog_pick(row) -> list[dict]:
         _gw().print_warning(f"  {row.title} is not installed. {BLOCKED_SENTENCES[row.blocked]}")
         _gw().print_info(f"  Install it with: {row.install_command}")
         return []
-    question = f"  {row.title} is a plugin from the Hermes catalog. Install and enable it now?"
+    question = f"  {row.title} is a plugin from the Blackex catalog. Install and enable it now?"
     if not _gw().prompt_yes_no(question, True):
         _gw().print_info(f"  Skipped. Install it later with: {row.install_command}")
         return []
@@ -414,7 +414,7 @@ def _install_catalog_pick(row) -> list[dict]:
         _gw().print_warning(f"  {warning}")
     rows = [_registry_row(entry) for key in result["platforms"] if (entry := platform_registry.get(key)) is not None]
     if not rows:
-        _gw().print_info("  It registered no messaging platform in this process; run 'hermes gateway setup' again.")
+        _gw().print_info("  It registered no messaging platform in this process; run 'blackex gateway setup' again.")
     return rows
 
 
@@ -437,7 +437,7 @@ def _setup_service_action(
             _gw()._service_call(backend, action, None if action == "restart" else system)
         elif action == "restart" and windows:
             _gw().stop_profile_gateway()
-            _gw().print_info("Start manually: hermes gateway")
+            _gw().print_info("Start manually: blackex gateway")
     except _gw().UserSystemdUnavailableError as e:
         _gw().print_error(f"  {failed_label} — user systemd not reachable:")
         _gw()._print_indented(str(e))
@@ -465,16 +465,16 @@ _WIZARD_BACKEND_LABELS = {"systemd": "systemd", "launchd": "launchd", "windows":
 # Post-setup guidance when no service backend applies, keyed by the fallthrough reason.
 _WIZARD_NO_SERVICE_LINES = {
     "wsl": (
-        "  WSL detected but systemd is not running.", "  Run in foreground: hermes gateway run",
-        "  For persistence:   tmux new -s hermes 'hermes gateway run'",
+        "  WSL detected but systemd is not running.", "  Run in foreground: blackex gateway run",
+        "  For persistence:   tmux new -s blackex 'blackex gateway run'",
         "  To enable systemd: add systemd=true to /etc/wsl.conf, then 'wsl --shutdown'",
     ),
     "termux": (
-        "  Termux does not use systemd/launchd services.", "  Run in foreground: hermes gateway run",
-        "  Or start it manually in the background (best effort): nohup hermes gateway run >{home}/logs/gateway.log 2>&1 &",
+        "  Termux does not use systemd/launchd services.", "  Run in foreground: blackex gateway run",
+        "  Or start it manually in the background (best effort): nohup blackex gateway run >{home}/logs/gateway.log 2>&1 &",
     ),
     "unsupported": (
-        "  Service install not supported on this platform.", "  Run in foreground: hermes gateway run",
+        "  Service install not supported on this platform.", "  Run in foreground: blackex gateway run",
     ),
 }
 
@@ -489,7 +489,7 @@ def _wizard_service_status_block() -> None:
         _gw().print_systemd_scope_conflict_warning()
         print()
 
-    if _gw().supports_systemd_services() and _gw().has_legacy_hermes_units():
+    if _gw().supports_systemd_services() and _gw().has_legacy_blackex_units():
         _gw().print_legacy_unit_warning()
         print()
 
@@ -533,10 +533,10 @@ def _wizard_install_service(backend: str) -> None:
     )
     if not (start_now or start_on_login):
         _gw().print_info("  Skipped start and auto-start setup.")
-        _gw().print_info("  You can install later: hermes gateway install")
+        _gw().print_info("  You can install later: blackex gateway install")
         if _gw().supports_systemd_services():
-            _gw().print_info("  Or as a boot-time service: sudo hermes gateway install --system")
-        _gw().print_info("  Or run in foreground:  hermes gateway run")
+            _gw().print_info("  Or as a boot-time service: sudo blackex gateway install --system")
+        _gw().print_info("  Or run in foreground:  blackex gateway run")
         return
     try:
         installed_scope, did_install = None, True
@@ -554,12 +554,12 @@ def _wizard_install_service(backend: str) -> None:
             _gw()._setup_service_action("start", failed_label="Start failed", system=installed_scope == "system")
     except subprocess.CalledProcessError as e:
         _gw().print_error(f"  Install failed: {e}")
-        _gw().print_info("  You can try manually: hermes gateway install")
+        _gw().print_info("  You can try manually: blackex gateway install")
     except SystemExit:
         # The backend installers exit non-zero on a refused write (a unit pinning another home);
         # setup reports it and goes on rather than ending the wizard.
         _gw().print_warning("  Gateway service install did not complete.")
-        _gw().print_info("  You can try manually: hermes gateway install")
+        _gw().print_info("  You can try manually: blackex gateway install")
 
 
 def _wizard_post_setup() -> None:
@@ -584,14 +584,14 @@ def _wizard_post_setup() -> None:
         if _gw().is_wsl():
             reason, home = "wsl", ""
         elif _gw().is_termux():
-            from hermes_constants import display_hermes_home as _dhh
+            from blackex_constants import display_blackex_home as _dhh
             reason, home = "termux", _dhh()
         else:
             reason, home = "unsupported", ""
         _gw()._print_info_lines(*(line.format(home=home) for line in _WIZARD_NO_SERVICE_LINES[reason]))
 
 
-# A system unit's start/install adopts its HERMES_HOME; the platform loop and post-setup checks after
+# A system unit's start/install adopts its BLACKEX_HOME; the platform loop and post-setup checks after
 # it must run for this home, so each service call restores it on return, not at the dispatcher's end.
 @separate_service_operations()
 def gateway_setup():
@@ -616,6 +616,6 @@ def gateway_setup():
         _gw()._wizard_post_setup()
     else:
         print()
-        _gw().print_info("No platforms configured. Run 'hermes gateway setup' when ready.")
+        _gw().print_info("No platforms configured. Run 'blackex gateway setup' when ready.")
 
     print()

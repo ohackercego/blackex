@@ -9,18 +9,18 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, TypeGuard
 
 if TYPE_CHECKING:
-    from hermes_sdk.hooks import Hook
+    from blackex_sdk.hooks import Hook
 
-logger = logging.getLogger("hermes_cli.plugins")
+logger = logging.getLogger("blackex_cli.plugins")
 
 
 class UninspectableEvent(ValueError):
-    """Hermes could not build a hook's event, so the plugin never saw it. The text is the same on every
+    """Blackex could not build a hook's event, so the plugin never saw it. The text is the same on every
     call, because repeated failures are logged once per message."""
 
 
 on_event_delivered: ContextVar[Callable[[], None] | None] = ContextVar("on_event_delivered", default=None)
-"""Called once the plugin has its event. Until then the time spent is Hermes's, not the plugin's."""
+"""Called once the plugin has its event. Until then the time spent is Blackex's, not the plugin's."""
 
 
 def event_delivered() -> None:

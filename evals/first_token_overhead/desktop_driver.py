@@ -1,9 +1,9 @@
-"""Native-Electron Hermes Desktop surface for overhead.py (``run --surface desktop``).
+"""Native-Electron Blackex Desktop surface for overhead.py (``run --surface desktop``).
 
 Self-contained rig, started and torn down (by PID / process group) inside ``drive_desktop``:
 
   private Xvnc display -> worktree Vite renderer (dev React) -> native Electron 44 (arm64 dist unzipped
-  from ~/.cache/electron) with HOME/HERMES_HOME = the run's probe home, so the app's ``gateway ensure``
+  from ~/.cache/electron) with HOME/BLACKEX_HOME = the run's probe home, so the app's ``gateway ensure``
   ATTACHES to the gateway ``overhead.py gateway start`` launched (gateway.pid is checked before and after).
 
 The driver talks raw CDP (sync ``websockets``) to the main page target:
@@ -183,7 +183,7 @@ def free_display(start=150):
 
 def node_bin(tree):
     """The worktree's pinned node (via ./activate in a clean subshell; never exported into ours)."""
-    out = subprocess.run(["bash", "-c", "unset PYTHONPATH VIRTUAL_ENV HERMES_PYTHON __HERMES_ACTIVATED; "
+    out = subprocess.run(["bash", "-c", "unset PYTHONPATH VIRTUAL_ENV BLACKEX_PYTHON __BLACKEX_ACTIVATED; "
                           "source ./activate >/dev/null 2>&1; dirname \"$(command -v node)\""],
                          cwd=tree, capture_output=True, text=True, timeout=120, check=False).stdout.strip().splitlines()
     if not out or not os.path.exists(os.path.join(out[-1], "node")):
@@ -247,7 +247,7 @@ def build_main(tree, nodedir, log, owned_root):
     require_owned(tree, owned_root, "run tsc/bundle")
     desk = Path(tree) / "apps/desktop"
     env = {**os.environ, "PATH": f"{nodedir}:/usr/bin:/bin"}
-    for k in ("PYTHONPATH", "VIRTUAL_ENV", "HERMES_PYTHON", "__HERMES_ACTIVATED"):
+    for k in ("PYTHONPATH", "VIRTUAL_ENV", "BLACKEX_PYTHON", "__BLACKEX_ACTIVATED"):
         env.pop(k, None)
     for cmd in (["./node_modules/.bin/tsc", "--build", "tsconfig.electron.json"],
                 [f"{nodedir}/node", "scripts/bundle-electron-main.mjs", "--dev"]):
@@ -357,29 +357,29 @@ class Rig:
         # the first request after a cold start waits for Vite's dependency optimizer (can take minutes)
         wait_until(lambda: b"/@vite/client" in urllib.request.urlopen(f"http://127.0.0.1:{vite}/", timeout=30).read(),
                    300, step=1, what=f"vite on :{vite} (see vite.log)")
-        # 3. python shim: whatever Desktop spawns with HERMES_DESKTOP_PYTHON (gateway ensure, and a backend if
+        # 3. python shim: whatever Desktop spawns with BLACKEX_DESKTOP_PYTHON (gateway ensure, and a backend if
         #    it ever started one) gets the witness env, because Desktop scrubs PYTHONPATH for its children.
         shim = self.scratch / "pyw"
         shim.write_text("#!/bin/sh\n"
                         f"export PYTHONPATH='{self.tree}:{overhead.WITNESS}'\n"
                         f"export FTO_WITNESS='{p['witness']}' FTO_BODIES='{p['bodies']}'\n"
-                        f"export HERMES_GATEWAY_LOCK_DIR='{p['locks']}' HERMES_RUNTIME_DIR='{p['tools']}'\n"
+                        f"export BLACKEX_GATEWAY_LOCK_DIR='{p['locks']}' BLACKEX_RUNTIME_DIR='{p['tools']}'\n"
                         f"exec '{a.python}' \"$@\"\n")
         shim.chmod(0o755)
         ud = self.scratch / "ud"
         ud.mkdir(exist_ok=True)
-        env = overhead.hermes_env(p, self.tree)
+        env = overhead.blackex_env(p, self.tree)
         env.pop("PYTHONPATH")
         env.update({"DISPLAY": f":{disp}", "XDG_SESSION_TYPE": "x11", "ELECTRON_OVERRIDE_DIST_PATH": str(dist),
-                    "HERMES_DESKTOP_USER_DATA_DIR": str(ud), "HERMES_DESKTOP_IGNORE_EXISTING": "1",
-                    "HERMES_DESKTOP_APP_NAME": f"HermesFTO{os.getpid()}",
-                    "HERMES_DESKTOP_HERMES_ROOT": self.tree, "HERMES_DESKTOP_PYTHON": str(shim),
-                    "HERMES_DESKTOP_DEV_SERVER": f"http://127.0.0.1:{vite}", "HERMES_DESKTOP_CDP_PORT": str(cdp),
+                    "BLACKEX_DESKTOP_USER_DATA_DIR": str(ud), "BLACKEX_DESKTOP_IGNORE_EXISTING": "1",
+                    "BLACKEX_DESKTOP_APP_NAME": f"BlackexFTO{os.getpid()}",
+                    "BLACKEX_DESKTOP_BLACKEX_ROOT": self.tree, "BLACKEX_DESKTOP_PYTHON": str(shim),
+                    "BLACKEX_DESKTOP_DEV_SERVER": f"http://127.0.0.1:{vite}", "BLACKEX_DESKTOP_CDP_PORT": str(cdp),
                     "XDG_RUNTIME_DIR": str(self.scratch / "xdg-run")})
         (self.scratch / "xdg-run").mkdir(mode=0o700, exist_ok=True)
         # Chromium's SingletonSocket lives in TMPDIR and must fit sockaddr_un (108 bytes): the run's tmp is too
         # deep, so Electron gets a short dir directly under the scratch root (removed at teardown).
-        env.update({"TMPDIR": str(self.short_tmp), "HERMES_DESKTOP_TMPDIR": str(p["tmp"])})
+        env.update({"TMPDIR": str(self.short_tmp), "BLACKEX_DESKTOP_TMPDIR": str(p["tmp"])})
         gw_before = self.gateway_pid()
         self.spawn("electron", [str(dist / "electron"), str(desk), "--no-sandbox", "--ozone-platform=x11",
                                 f"--user-data-dir={ud}", "--disable-renderer-backgrounding",
@@ -415,12 +415,12 @@ class Rig:
         # process identity via the canonical token matchers on the FULL command line (AGENTS.md HX003)
         overhead.tree_on_path()
         from gateway.status import looks_like_gateway_runtime_command_line
-        from hermes_cli.update_cmd_windows import _hermes_holder_subcommand
-        hermes_kids = [(k, proc_cmd(k)) for k in kids]
-        hermes_kids = [(k, c, _hermes_holder_subcommand(c)) for k, c in hermes_kids if _hermes_holder_subcommand(c)]
-        backends = [(k, c) for k, c, sub in hermes_kids
+        from blackex_cli.update_cmd_windows import _blackex_holder_subcommand
+        blackex_kids = [(k, proc_cmd(k)) for k in kids]
+        blackex_kids = [(k, c, _blackex_holder_subcommand(c)) for k, c in blackex_kids if _blackex_holder_subcommand(c)]
+        backends = [(k, c) for k, c, sub in blackex_kids
                     if looks_like_gateway_runtime_command_line(c) or sub == "serve"]
-        proof["electron_hermes_descendants"] = [(k, sub, c[:160]) for k, c, sub in hermes_kids]
+        proof["electron_blackex_descendants"] = [(k, sub, c[:160]) for k, c, sub in blackex_kids]
         # socket-level proof: Electron-tree TCP connections whose peer is a port OUR gateway pid listens on
         gw_tree = {ours, *descendants(ours)}
         el_tree = {e.pid, *kids} if e else set()
@@ -648,7 +648,7 @@ def drive_desktop(a, p):
                                                                          indent=1))
         print(json.dumps({"desktop_backend": {k: proof[k] for k in ("overhead_gateway_pid", "home_gateway_pid_file",
                                                                      "gateway_listen_ports", "electron_conns_to_our_gateway",
-                                                                     "attached_to_ours", "electron_hermes_descendants")}}),
+                                                                     "attached_to_ours", "electron_blackex_descendants")}}),
               flush=True)
     finally:
         if c is not None:

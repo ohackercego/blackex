@@ -5,7 +5,7 @@ import inspect
 import re
 from dataclasses import asdict, dataclass
 
-from hermes_cli.skill_catalog.provider import SkillCatalogProvider
+from blackex_cli.skill_catalog.provider import SkillCatalogProvider
 
 _NAME = re.compile(r"[a-z][a-z0-9-]{0,47}", re.ASCII)
 

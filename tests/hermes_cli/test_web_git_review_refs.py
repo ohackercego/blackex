@@ -15,9 +15,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 import plugins.dashboard_auth.basic as basic_plugin
-from hermes_cli import web_server
-from hermes_cli.dashboard_auth import clear_providers, register_provider
-from hermes_cli.dashboard_auth.routes import _reset_password_rate_limit
+from blackex_cli import web_server
+from blackex_cli.dashboard_auth import clear_providers, register_provider
+from blackex_cli.dashboard_auth.routes import _reset_password_rate_limit
 
 MARKER = "MARKER-CONTENT\n"
 
@@ -126,13 +126,13 @@ def test_worktree_add_refuses_option_shaped_base(client, repo):
     assert resp.status_code == 400, resp.text
     assert "Invalid revision" in resp.json()["detail"]
     assert not (repo / ".worktrees").exists()
-    assert "hermes/x" not in _git(repo, "branch", "--list")
+    assert "blackex/x" not in _git(repo, "branch", "--list")
 
 
 @pytest.fixture(params=["dashboard", "webapp"])
 def password_gate(request, monkeypatch):
     """An all-interfaces listener gated by the bundled username/password provider."""
-    monkeypatch.delenv("HERMES_DASHBOARD_PUBLIC_URL", raising=False)
+    monkeypatch.delenv("BLACKEX_DASHBOARD_PUBLIC_URL", raising=False)
     for key, value in (("bound_host", "0.0.0.0"), ("bound_port", 9119), ("auth_required", True),
                        ("trusted_public_hosts", frozenset())):
         monkeypatch.setattr(web_server.app.state, key, value, raising=False)

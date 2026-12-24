@@ -2,7 +2,7 @@
 machine's Webapp read and write.
 
 The file is ``<root>/gateway-connections.json`` beside the machine's UI preferences store (same
-root rule as :func:`hermes_cli.ui_preferences.store_path`: a profile home names its root), mode
+root rule as :func:`blackex_cli.ui_preferences.store_path`: a profile home names its root), mode
 0600. Its document is Electron's v2 connection registry (``apps/desktop/electron/connection-registry.ts``)
 plus a ``revision`` counter and ``importedFrom`` (the Desktop userData directories already merged in,
 so a connection removed here is never re-imported). Writers share the ``<store>.lock`` directory lock,
@@ -36,8 +36,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
-from hermes_cli import ui_preferences
-from hermes_cli.gateway_connections_normalize import (
+from blackex_cli import ui_preferences
+from blackex_cli.gateway_connections_normalize import (
     ConnectionStoreBusy,
     ConnectionStoreError,
     DuplicateConnection,
@@ -321,7 +321,7 @@ def save_connection(payload: dict) -> tuple[dict, dict]:
 
 def mutate_registry(change: Callable[[dict], tuple[dict, Any]]) -> dict:
     """Apply *change* (registry -> ``(registry, extra)``) to EVERY row under the store lock: the
-    Cloud machine sync (``hermes_cli.cloud_agents.sync``) writes its rows through this."""
+    Cloud machine sync (``blackex_cli.cloud_agents.sync``) writes its rows through this."""
     return _mutate(change)[0]
 
 
@@ -464,7 +464,7 @@ def drop_tokens(connection_ids: list[str], root: Optional[Path] = None, *,
         removed = set(connection_ids)
         for key, old in (detached or {}).items():
             saved = doc["tokens"].get(key)
-            if (isinstance(saved, dict) and saved.get("provider") == "hermes-cloud-agent"
+            if (isinstance(saved, dict) and saved.get("provider") == "blackex-cloud-agent"
                     and saved.get("machinePassSource") in (None, old)):
                 removed.add(key)
         if not removed.intersection(doc["tokens"]):
@@ -475,7 +475,7 @@ def drop_tokens(connection_ids: list[str], root: Optional[Path] = None, *,
         _replace(path, doc, corrupt, still_ours)
 
 
-_MACHINE_GENERIC_LABELS = frozenset({"this device", "this computer", "hermes host", "hermes machine", "local", "localhost"})
+_MACHINE_GENERIC_LABELS = frozenset({"this device", "this computer", "blackex host", "blackex machine", "local", "localhost"})
 
 
 def local_machine_display_name(root: Optional[Path] = None) -> str:

@@ -2,7 +2,7 @@
 
 `locate` reads file metadata only. `inspect` may open files and call OS APIs in-process.
 `probe` is fresh, never cached, and the only tier that may open a socket or spawn. The one
-exception is `git.py`'s bounded, cached `xcode-select -p` (see `hermes_platform/AGENTS.md`).
+exception is `git.py`'s bounded, cached `xcode-select -p` (see `blackex_platform/AGENTS.md`).
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol, runtime_checkable
 
-from hermes_platform.resolver.core import LookupContext, Observation, Resolution
+from blackex_platform.resolver.core import LookupContext, Observation, Resolution
 
 
 class Effort(Enum):

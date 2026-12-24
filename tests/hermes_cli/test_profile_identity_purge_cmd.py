@@ -1,6 +1,6 @@
-"""The `hermes profile purge-identity` retry path: dispatched, and honest about failure.
+"""The `blackex profile purge-identity` retry path: dispatched, and honest about failure.
 
-`hermes profile delete` reports a pending identity settlement when it cannot purge and names this
+`blackex profile delete` reports a pending identity settlement when it cannot purge and names this
 command as the retry — so the command must actually reach a handler, and must fail loudly when the
 settlement still cannot be made. Regression for the delete side of #111926.
 """
@@ -10,21 +10,21 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import profile_cmd
+from blackex_cli import profile_cmd
 
 
 @pytest.fixture()
 def profile_env(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    default_home = tmp_path / ".hermes"
+    default_home = tmp_path / ".blackex"
     default_home.mkdir(exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(default_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(default_home))
     return tmp_path
 
 
 def test_every_profile_subcommand_has_a_dispatch_entry():
     """A subcommand that parses but has no entry in the dispatch table silently does nothing."""
-    from hermes_cli.subcommands.profile import build_profile_parser
+    from blackex_cli.subcommands.profile import build_profile_parser
     top = argparse.ArgumentParser()
     subparsers = top.add_subparsers(dest="command")
     build_profile_parser(subparsers, cmd_profile=lambda args: None)
@@ -38,13 +38,13 @@ def test_every_profile_subcommand_has_a_dispatch_entry():
 
 def test_purge_identity_exits_nonzero_when_settlement_stays_pending(
         profile_env, monkeypatch, capsys):
-    monkeypatch.setattr("hermes_cli.profile_identity.purge_profile_identity", lambda name: False)
+    monkeypatch.setattr("blackex_cli.profile_identity.purge_profile_identity", lambda name: False)
 
     with pytest.raises(SystemExit) as exc:
         profile_cmd.cmd_profile(Namespace(profile_action="purge-identity", profile_name="gone"))
 
     assert exc.value.code not in (0, None)
-    assert "hermes profile purge-identity gone" in capsys.readouterr().err
+    assert "blackex profile purge-identity gone" in capsys.readouterr().err
 
 
 def test_purge_identity_refuses_a_same_name_profile_created_after_the_delete(profile_env, capsys):
@@ -57,12 +57,12 @@ def test_purge_identity_refuses_a_same_name_profile_created_after_the_delete(pro
     """
     import json
 
-    from hermes_cli.profiles import create_profile
+    from blackex_cli.profiles import create_profile
     from persistence_assembly import open_persistence, profile_scope
 
     create_profile("gone", no_alias=True)
-    scope = str(profile_env / ".hermes" / "sessions")
-    with open_persistence(profile_scope(home=profile_env / ".hermes")) as store:
+    scope = str(profile_env / ".blackex" / "sessions")
+    with open_persistence(profile_scope(home=profile_env / ".blackex")) as store:
         store.routing.upsert_routing_entry(
             "agent:gone:feishu:dm:chatA",
             json.dumps({"session_key": "agent:gone:feishu:dm:chatA"}), routing_scope=scope)
@@ -71,7 +71,7 @@ def test_purge_identity_refuses_a_same_name_profile_created_after_the_delete(pro
         profile_cmd.cmd_profile(Namespace(profile_action="purge-identity", profile_name="gone"))
 
     assert exc.value.code not in (0, None)
-    with open_persistence(profile_scope(home=profile_env / ".hermes")) as check:
+    with open_persistence(profile_scope(home=profile_env / ".blackex")) as check:
         # The recreated profile still owns its routing key.
         assert set(check.routing.load_routing_entries(routing_scope=scope)) == {
             "agent:gone:feishu:dm:chatA"}

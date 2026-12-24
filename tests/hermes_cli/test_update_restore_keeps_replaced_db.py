@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import update_cmd_maint
-from hermes_cli.backup import _should_exclude
-from hermes_cli.backup_restore import _before_store_publish
+from blackex_cli import update_cmd_maint
+from blackex_cli.backup import _should_exclude
+from blackex_cli.backup_restore import _before_store_publish
 
 _SNAPSHOT_ID = "20260101-pre-update"
 
@@ -63,12 +63,12 @@ def test_auto_restore_keeps_the_replaced_db_and_names_it(tmp_path, capsys):
     assert kept.stat().st_mode & 0o077 == 0
     out = capsys.readouterr().out
     assert str(kept) in out
-    assert "hermes sessions recover" in out
+    assert "blackex sessions recover" in out
 
 
 def test_refused_restore_leaves_no_copy_behind(tmp_path, monkeypatch, capsys):
     home, damaged = _damaged_home_with_old_snapshot(tmp_path)
-    monkeypatch.setattr("hermes_cli.backup_restore._safe_restore_db", lambda src, dst: False)
+    monkeypatch.setattr("blackex_cli.backup_restore._safe_restore_db", lambda src, dst: False)
 
     update_cmd_maint._verify_and_restore_one_state_db(home, label="default home", snapshot_id=_SNAPSHOT_ID)
 
@@ -85,7 +85,7 @@ def test_restore_failing_after_unlink_keeps_the_only_copy(tmp_path, monkeypatch,
         dst.unlink()
         return False
 
-    monkeypatch.setattr("hermes_cli.backup_restore._safe_restore_db", unlink_then_fail)
+    monkeypatch.setattr("blackex_cli.backup_restore._safe_restore_db", unlink_then_fail)
 
     update_cmd_maint._verify_and_restore_one_state_db(home, label="default home", snapshot_id=_SNAPSHOT_ID)
 
@@ -274,7 +274,7 @@ def test_restore_published_but_damaged_says_the_db_was_replaced(tmp_path, monkey
         dst.write_bytes(b"\x00" * 4096)
         return True
 
-    monkeypatch.setattr("hermes_cli.backup_restore._safe_restore_db", publish_bad_bytes)
+    monkeypatch.setattr("blackex_cli.backup_restore._safe_restore_db", publish_bad_bytes)
 
     update_cmd_maint._verify_and_restore_one_state_db(home, label="default home", snapshot_id=_SNAPSHOT_ID)
 
@@ -287,7 +287,7 @@ def test_restore_published_but_damaged_says_the_db_was_replaced(tmp_path, monkey
 def test_no_raw_copy_under_a_live_connection_in_this_process(tmp_path, capsys):
     """Closing a raw copy's handles would cancel this process's POSIX locks on state.db, so a
     live in-process connection refuses the restore before any byte is copied aside."""
-    from hermes_cli.sqlite_safe_read import connect_tracked
+    from blackex_cli.sqlite_safe_read import connect_tracked
 
     home, damaged = _damaged_home_with_old_snapshot(tmp_path)
     held = connect_tracked(home / "state.db", connect_fn=sqlite3.connect)
@@ -351,7 +351,7 @@ conn.rollback()
 def test_restored_db_locked_by_another_process_is_not_called_damaged(tmp_path, monkeypatch, capsys):
     """A process that reopens state.db the moment it is back can hold it locked while the guard
     checks the result: unreadable right now is deferred (#147938), never "missing tables"."""
-    from hermes_cli import backup_restore
+    from blackex_cli import backup_restore
 
     home, _ = _damaged_home_with_old_snapshot(tmp_path)
     real_restore, holders = backup_restore._safe_restore_db, []

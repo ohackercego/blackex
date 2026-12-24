@@ -8,7 +8,7 @@ import os
 import threading
 import time
 from contextlib import contextmanager, nullcontext
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -18,25 +18,25 @@ from starlette.requests import HTTPConnection
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from hermes_cli.config import cfg_get, get_process_hermes_home
+from blackex_cli.config import cfg_get, get_process_blackex_home
 from utils import env_var_enabled
 
 # Serve assets with explicit MIME types: the host's map (on Windows the
 # registry can map .js -> text/plain) must not decide the Content-Type of
 # dashboard bundles (#28987). Runs before any StaticFiles/FileResponse below
 # serves a request, and is idempotent.
-from hermes_cli.web_asset_mime_types import normalize_web_asset_mime_types
+from blackex_cli.web_asset_mime_types import normalize_web_asset_mime_types
 
 normalize_web_asset_mime_types()
 
 # Same logger the code used before extraction (record parity).
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 
 
 def _normalise_prefix(raw: Optional[str]) -> str:
     """Normalise an X-Forwarded-Prefix header value (single source of truth lives in
-    ``hermes_cli.dashboard_auth.prefix`` so gate, OAuth, cookies and SPA mount agree)."""
-    from hermes_cli.dashboard_auth.prefix import normalise_prefix
+    ``blackex_cli.dashboard_auth.prefix`` so gate, OAuth, cookies and SPA mount agree)."""
+    from blackex_cli.dashboard_auth.prefix import normalise_prefix
     return normalise_prefix(raw)
 
 
@@ -47,7 +47,7 @@ def _layer_hex(palette: dict[str, Any], key: str, default: str) -> str:
 
 def _render_active_theme_bootstrap_css() -> str:
     """Critical-CSS ``<style>`` shim for the active *user* theme, so the first paint uses the
-    target palette instead of flashing the bundle's default Hermes Teal until
+    target palette instead of flashing the bundle's default Blackex Teal until
     ``ThemeProvider.applyTheme()`` runs. Built-in themes return "" (the bundle owns them).
 
     Variable names MUST match what the bundle consumes (``layerVars()`` /
@@ -55,7 +55,7 @@ def _render_active_theme_bootstrap_css() -> str:
     references the variables rather than literals so runtime theme switches stay live:
     ``applyTheme()`` writes inline styles on ``documentElement`` which outrank this block.
     """
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
     try:
         active = cfg_get(load_config(), "dashboard", "theme", default="default")
         if not active or not isinstance(active, str):
@@ -73,7 +73,7 @@ def _render_active_theme_bootstrap_css() -> str:
             def _esc(s: str) -> str:  # defensive ``</style>`` escape
                 return str(s).replace("</", "<\\/")
             return (
-                '<style id="hermes-theme-bootstrap">'
+                '<style id="blackex-theme-bootstrap">'
                 ":root{"
                 f"--background-base:{_esc(_layer_hex(palette, 'background', '#0a0a0a'))};"
                 f"--midground-base:{_esc(_layer_hex(palette, 'midground', '#e5e5e5'))};"
@@ -97,8 +97,8 @@ def _render_active_theme_bootstrap_css() -> str:
 _IMMUTABLE_ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
 _NO_STORE = {"Cache-Control": "no-store, no-cache, must-revalidate"}
 _HEADLESS_MSG = (
-    "Headless backend (hermes serve): web UI disabled — use "
-    "`hermes dashboard` for the browser UI."
+    "Headless backend (blackex serve): web UI disabled — use "
+    "`blackex dashboard` for the browser UI."
 )
 
 
@@ -111,27 +111,27 @@ def _bundle_unavailable(request: Request, message: str, status_code: int) -> Res
     if "text/html" not in request.headers.get("accept", ""):
         return JSONResponse({"error": message}, status_code=status_code, headers=_NO_STORE)
     from html import escape
-    from hermes_cli.webapp_page_policy import page_headers
+    from blackex_cli.webapp_page_policy import page_headers
     html = (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        "<title>Hermes is unavailable</title><style>"
+        "<title>Blackex is unavailable</title><style>"
         "body{font-family:system-ui,sans-serif;max-width:36rem;margin:15vh auto;padding:0 1rem;"
         "line-height:1.5;color:#1c1c1c;background:#fafafa}"
         "@media (prefers-color-scheme:dark){body{color:#e8e8e8;background:#141414}}"
-        "</style></head><body><h1>Hermes is unavailable</h1>"
+        "</style></head><body><h1>Blackex is unavailable</h1>"
         f"<p>{escape(message)}</p>"
-        "<p>Ask whoever runs this Hermes host to run that command, then reload this page.</p>"
+        "<p>Ask whoever runs this Blackex host to run that command, then reload this page.</p>"
         "</body></html>"
     )
     return HTMLResponse(html, status_code=status_code, headers=page_headers(request, html, _NO_STORE))
 
 
 def _should_mount_headless(application: FastAPI) -> bool:
-    """Headless mode applies to ``hermes serve``, never to the gateway's Webapp surface (#158262)."""
+    """Headless mode applies to ``blackex serve``, never to the gateway's Webapp surface (#158262)."""
     if getattr(application.state, "ui_surface", None) == "webapp":
         return False
-    return os.environ.get("HERMES_SERVE_HEADLESS") == "1"
+    return os.environ.get("BLACKEX_SERVE_HEADLESS") == "1"
 
 
 def _bundle_css_candidate(dist: Path, filename: str) -> Path | None:
@@ -152,8 +152,8 @@ def mount_spa(application: FastAPI):
 
     No HTML carries the session token on the dashboard or the Webapp: a browser receives it through
     an operator-only launch link (``/webapp/launch``). Behind a path-prefix reverse
-    proxy (``X-Forwarded-Prefix: /hermes``) the served index.html is rewritten so absolute
-    asset URLs and the runtime ``__HERMES_BASE_PATH__`` honour that prefix without a rebuild.
+    proxy (``X-Forwarded-Prefix: /blackex``) the served index.html is rewritten so absolute
+    asset URLs and the runtime ``__BLACKEX_BASE_PATH__`` honour that prefix without a rebuild.
 
     A missing WEB_DIST is deliberately NOT a mount-time terminal state: every route copes
     with a missing dist per-request (404 JSON / ``check_dir=False``), so a long-lived
@@ -162,14 +162,14 @@ def mount_spa(application: FastAPI):
     another renderer (the Webapp's ``dist-webapp``) records it on ``application.state.web_dist``
     later.
     """
-    from hermes_cli.web_server import WEB_DIST, _DASHBOARD_EMBEDDED_CHAT_ENABLED
-    from hermes_cli.web_deps import _server
-    from hermes_cli.web_server_surface import policy
-    from hermes_cli.web_server_static_assets import (
+    from blackex_cli.web_server import WEB_DIST, _DASHBOARD_EMBEDDED_CHAT_ENABLED
+    from blackex_cli.web_deps import _server
+    from blackex_cli.web_server_surface import policy
+    from blackex_cli.web_server_static_assets import (
         NO_STORE_STATIC_FILES, is_static_asset_path, public_font_file,
     )
 
-    # `hermes serve` is the headless backend: it must NEVER serve the browser SPA, even if a
+    # `blackex serve` is the headless backend: it must NEVER serve the browser SPA, even if a
     # dist is lying around, so only the JSON-RPC/WS/API surface is reachable.
     if _should_mount_headless(application):
 
@@ -180,7 +180,7 @@ def mount_spa(application: FastAPI):
             return JSONResponse({"error": _HEADLESS_MSG}, status_code=404)
         return
 
-    # A missing WEB_DIST is deliberately NOT a mount-time terminal state (#82614): a long-lived `hermes
+    # A missing WEB_DIST is deliberately NOT a mount-time terminal state (#82614): a long-lived `blackex
     # dashboard --skip-build` process that survives a `git pull` (or starts before the first build) used to
     # install a permanent no_frontend catch-all here and could never recover — every route answered 404
     # "Frontend not built" until the process was restarted, even after `npm run build` completed. The SPA
@@ -197,21 +197,21 @@ def mount_spa(application: FastAPI):
         Only a surface whose policy allows it (``html_token``, the gateway listener while it does not
         withhold it) gets the session token; the dashboard and the Webapp never do. When the OAuth
         auth gate is active (``app.state.auth_required``) the SPA reads identity from
-        ``/api/auth/me`` over cookie auth; ``__HERMES_AUTH_REQUIRED__`` tells it which scheme to use
+        ``/api/auth/me`` over cookie auth; ``__BLACKEX_AUTH_REQUIRED__`` tells it which scheme to use
         for /api/pty and /api/ws (ticket vs token).
         """
         try:
             html = (web_dist() / "index.html").read_text(encoding="utf-8-sig")
         except OSError:
             # Partial build / wiped dist / permissions: same JSON 404 as a fully-missing dist. The
-            # Webapp's bundle is built by `hermes webapp`, not by the dashboard's web project.
+            # Webapp's bundle is built by `blackex webapp`, not by the dashboard's web project.
             webapp = getattr(application.state, "ui_surface", "dashboard") == "webapp"
-            missing = ("The Webapp is not built. Run: hermes webapp" if webapp
+            missing = ("The Webapp is not built. Run: blackex webapp" if webapp
                        else "Frontend not built. Run: pnpm --dir web run build")
             return _bundle_unavailable(request, missing, 404)
         if getattr(application.state, "ui_surface", "dashboard") == "webapp":
-            # A bundle `hermes update` could not rebuild was built for the code before the update:
-            # refuse it until `hermes webapp` rebuilds it.
+            # A bundle `blackex update` could not rebuild was built for the code before the update:
+            # refuse it until `blackex webapp` rebuilds it.
             from gateway.webapp_listener import bundle_stale_reason
             stale = bundle_stale_reason(web_dist())
             if stale:
@@ -220,14 +220,14 @@ def mount_spa(application: FastAPI):
         gated = bool(getattr(application.state, "auth_required", False))
         # Only a host that records its surface (the gateway's Webapp) names it to the page.
         surface = getattr(application.state, "ui_surface", None)
-        surface_js = "" if surface is None else f"window.__HERMES_UI_SURFACE__={json.dumps(surface)};"
+        surface_js = "" if surface is None else f"window.__BLACKEX_UI_SURFACE__={json.dumps(surface)};"
         # The session token must come from the operator (a launch link), never anonymous HTML: any
         # local account, or a sandbox reaching host loopback, can fetch this page. The
         # gateway-hosted listener (gateway/run_api.py) never publishes it either: local clients
         # use tickets.
         withheld = (gated or bool(getattr(_server().app.state, "withhold_session_token", False))
                     or not policy(application.state).html_token)
-        token_js = "" if withheld else f'window.__HERMES_SESSION_TOKEN__="{_server()._SESSION_TOKEN}";'
+        token_js = "" if withheld else f'window.__BLACKEX_SESSION_TOKEN__="{_server()._SESSION_TOKEN}";'
         # Launcher-preselected profile (``--open-profile``): the SPA's fallback scope when the URL
         # omits ``?profile=`` (#73085). ``</`` escaped so a hostile name cannot close the script tag.
         initial_profile_js = json.dumps(str(getattr(application.state, "initial_profile", "") or "")).replace("</", "<\\/")
@@ -237,16 +237,16 @@ def mount_spa(application: FastAPI):
         # as the host serves more than one, and the switcher shows the same profile it writes. The
         # Webapp reads it as the profile its gateway socket and REST answer for when a request names
         # none, so a tab on any other profile names that profile on every request.
-        from hermes_cli.web_server_profiles import serving_profile_name as _serving_profile_name
+        from blackex_cli.web_server_profiles import serving_profile_name as _serving_profile_name
         serving_profile_js = json.dumps(_serving_profile_name()).replace("</", "<\\/")
         bootstrap_script = (
             f"<script>{token_js}"
-            f"window.__HERMES_DASHBOARD_EMBEDDED_CHAT__={chat_js};"
-            f'window.__HERMES_BASE_PATH__="{prefix}";'
-            f"window.__HERMES_AUTH_REQUIRED__={'true' if gated else 'false'};"
-            f"window.__HERMES_INITIAL_PROFILE__={initial_profile_js};"
+            f"window.__BLACKEX_DASHBOARD_EMBEDDED_CHAT__={chat_js};"
+            f'window.__BLACKEX_BASE_PATH__="{prefix}";'
+            f"window.__BLACKEX_AUTH_REQUIRED__={'true' if gated else 'false'};"
+            f"window.__BLACKEX_INITIAL_PROFILE__={initial_profile_js};"
             f"{surface_js}"
-            f"window.__HERMES_DASHBOARD_PROFILE__={serving_profile_js};"
+            f"window.__BLACKEX_DASHBOARD_PROFILE__={serving_profile_js};"
             f"</script>"
         )
         if prefix:
@@ -263,7 +263,7 @@ def mount_spa(application: FastAPI):
         if theme_bootstrap:
             html = html.replace("</head>", f"{theme_bootstrap}</head>", 1)
         html = html.replace("</head>", f"{bootstrap_script}</head>", 1)
-        from hermes_cli.webapp_page_policy import page_headers
+        from blackex_cli.webapp_page_policy import page_headers
         return HTMLResponse(html, headers=page_headers(request, html, _NO_STORE))
 
     # Built CSS contains absolute ``url(/fonts/...)`` / ``url(/ds-assets/...)`` references that
@@ -309,7 +309,7 @@ def mount_spa(application: FastAPI):
             asset_files[directory] = _ImmutableAssetFiles(directory=directory, check_dir=False)
         await asset_files[directory](scope, receive, send)
 
-    from hermes_cli.webapp_previews import mount_preview_assets
+    from blackex_cli.webapp_previews import mount_preview_assets
     mount_preview_assets(application)
     application.mount("/assets", serve_assets, name="assets")
 
@@ -349,8 +349,8 @@ def mount_spa(application: FastAPI):
 
 # Built-in themes — label + description only; colors live in web/src/themes/presets.ts.
 _BUILTIN_DASHBOARD_THEMES = [
-    {"name": "default",       "label": "Hermes Teal",         "description": "Classic dark teal — the canonical Hermes look"},
-    {"name": "default-large", "label": "Hermes Teal (Large)", "description": "Hermes Teal with bigger fonts and roomier spacing"},
+    {"name": "default",       "label": "Blackex Teal",         "description": "Classic dark teal — the canonical Blackex look"},
+    {"name": "default-large", "label": "Blackex Teal (Large)", "description": "Blackex Teal with bigger fonts and roomier spacing"},
     {"name": "nous-blue",     "label": "Nous Blue",           "description": "Light mode — vivid Nous-blue accents on cream canvas"},
     {"name": "midnight",      "label": "Midnight",            "description": "Deep blue-violet with cool accents"},
     {"name": "ember",     "label": "Ember",          "description": "Warm crimson and bronze — forge vibes"},
@@ -429,7 +429,7 @@ def _normalise_theme_definition(data: dict[str, Any]) -> Optional[dict[str, Any]
     unusable. Accepts the full schema and a loose form (top-level ``colors``, bare hex).
 
     customCSS is clipped but intentionally NOT sanitised — themes are user-authored YAML in
-    ~/.hermes/, the same trust level as config.yaml. Empty asset values are dropped so a
+    ~/.blackex/, the same trust level as config.yaml. Empty asset values are dropped so a
     theme can explicitly clear a slot.
     """
     if not isinstance(data, dict):
@@ -524,10 +524,10 @@ def _normalise_theme_definition(data: dict[str, Any]) -> Optional[dict[str, Any]
 def _discover_user_themes() -> list:
     """Fully-normalised user themes from ``<launch home>/dashboard-themes/*.yaml``.
 
-    Uses the process launch home, not ``get_hermes_home()``, so a transient profile override
-    from embedded chat does not hide themes under the server's own ``HERMES_HOME``.
+    Uses the process launch home, not ``get_blackex_home()``, so a transient profile override
+    from embedded chat does not hide themes under the server's own ``BLACKEX_HOME``.
     """
-    themes_dir = get_process_hermes_home() / "dashboard-themes"
+    themes_dir = get_process_blackex_home() / "dashboard-themes"
     if not themes_dir.is_dir():
         return []
     result = []
@@ -576,28 +576,28 @@ def _dashboard_plugin_search_dirs() -> list[tuple]:
 
     User dashboard plugins are a dashboard-owned asset (like theme YAML): resolved from the
     process launch home so they don't vanish when a request is scoped to another profile.
-    When the process itself is profile-scoped (``HERMES_HOME=<root>/profiles/<name>``) the
-    launch home has no ``plugins/`` — user plugins live in the hermes root — so the default
+    When the process itself is profile-scoped (``BLACKEX_HOME=<root>/profiles/<name>``) the
+    launch home has no ``plugins/`` — user plugins live in the blackex root — so the default
     root is scanned too; profile-local plugins stay authoritative over same-named root ones.
     The project source is gated on shared truthy semantics (``1``/``true``/``yes``/``on``):
     a bare non-empty check let ``=0``/``=false`` silently enable it (GHSA-5qr3-c538-wm9j).
     """
-    from hermes_cli.plugins import get_bundled_plugins_dir
-    from hermes_constants import get_default_hermes_root
+    from blackex_cli.plugins import get_bundled_plugins_dir
+    from blackex_constants import get_default_blackex_root
 
     bundled_root = get_bundled_plugins_dir()
     # User dashboard plugins are a dashboard-owned asset (same category as theme YAML): resolve them from
     # the process launch home so they don't vanish when a request is scoped to another profile via a
-    # context-local HERMES_HOME override (e.g. embedded /chat under --open-profile). #87197: when the
-    # process itself is profile-scoped (``--profile <name>`` sets ``HERMES_HOME=<root>/profiles/<name>``),
+    # context-local BLACKEX_HOME override (e.g. embedded /chat under --open-profile). #87197: when the
+    # process itself is profile-scoped (``--profile <name>`` sets ``BLACKEX_HOME=<root>/profiles/<name>``),
     # the launch home is the profile directory, which has no ``plugins/`` — user plugins are installed in
-    # the hermes root (``~/.hermes/plugins``). Scan the default root as well (``get_default_hermes_root()``
-    # unwraps ``<root>/profiles/<name>`` → ``<root>`` and returns a custom ``HERMES_HOME`` unchanged when it
-    # *is* the root), mirroring how ``hermes_cli.plugins`` resolves plugin install locations. The
+    # the blackex root (``~/.blackex/plugins``). Scan the default root as well (``get_default_blackex_root()``
+    # unwraps ``<root>/profiles/<name>`` → ``<root>`` and returns a custom ``BLACKEX_HOME`` unchanged when it
+    # *is* the root), mirroring how ``blackex_cli.plugins`` resolves plugin install locations. The
     # ``seen_names`` dedupe below keeps profile-local plugins (if any) authoritative over same-named root
     # plugins.
-    user_plugin_roots = [get_process_hermes_home() / "plugins"]
-    root_plugins = get_default_hermes_root() / "plugins"
+    user_plugin_roots = [get_process_blackex_home() / "plugins"]
+    root_plugins = get_default_blackex_root() / "plugins"
     if root_plugins.resolve(strict=False) != user_plugin_roots[0].resolve(strict=False):
         user_plugin_roots.append(root_plugins)
     search_dirs = [(d, "user") for d in user_plugin_roots]
@@ -607,10 +607,10 @@ def _dashboard_plugin_search_dirs() -> list[tuple]:
     # correctly read as "disabled" — silently *enabled* the untrusted project source in the web server.
     # Combined with the absolute-path RCE primitive on the manifest's ``api`` field (now patched below),
     # this turned the opt-in into a sticky always-on switch. Use the shared truthy semantics (``1`` /
-    # ``true`` / ``yes`` / ``on``) so the gate matches ``hermes_cli/plugins.py`` and the documented user
+    # ``true`` / ``yes`` / ``on``) so the gate matches ``blackex_cli/plugins.py`` and the documented user
     # contract.
-    if env_var_enabled("HERMES_ENABLE_PROJECT_PLUGINS"):
-        search_dirs.append((Path.cwd() / ".hermes" / "plugins", "project"))
+    if env_var_enabled("BLACKEX_ENABLE_PROJECT_PLUGINS"):
+        search_dirs.append((Path.cwd() / ".blackex" / "plugins", "project"))
     return search_dirs
 
 
@@ -658,7 +658,7 @@ def _dashboard_plugin_entry(data: dict[str, Any], name: str, dashboard_dir: Path
 def _installed_plugin_dirs(root: Path, prefix: str = "") -> list[tuple[Path, str]]:
     """``(directory, key)`` of every plugin installed under one plugins root, keyed as the plugin
     loader keys it: flat ``<name>``, or ``<category>/<name>`` one level into a manifest-less dir."""
-    from hermes_cli.plugin_identity import is_skipped_plugin_dir
+    from blackex_cli.plugin_identity import is_skipped_plugin_dir
     found: list[tuple[Path, str]] = []
     try:
         children = sorted(p for p in root.iterdir() if p.is_dir() and not is_skipped_plugin_dir(p.name))
@@ -706,7 +706,7 @@ class _PluginNameOwners:
 
 def _portable_plugin_name(plugin_dir: Path, key: str) -> set:
     """The ``plugin.json`` name the loader keys a flat portable plugin by (none beside a ``plugin.yaml``)."""
-    from hermes_cli.agent_plugins import read_agent_plugin_manifest
+    from blackex_cli.agent_plugins import read_agent_plugin_manifest
     try:
         if "/" in key or (plugin_dir / "plugin.yaml").exists() or (plugin_dir / "plugin.yml").exists() \
                 or not (plugin_dir / "plugin.json").exists():
@@ -770,7 +770,7 @@ def _own_spellings(plugin_dir: Path, source: str, spellings: set, owners: _Plugi
 
 def _discover_dashboard_plugins(search_dirs: Optional[list] = None) -> list:
     """Scan ``<plugins root>/*/dashboard/manifest.json`` across user, bundled and (opt-in)
-    project plugin sources — same three sources as ``hermes_cli.plugins`` — or ``search_dirs``.
+    project plugin sources — same three sources as ``blackex_cli.plugins`` — or ``search_dirs``.
 
     Each entry also records the names the plugin answers to (``_spellings``, every name the plugin
     loader accepts for it, and ``_owned``, the ones that turn it on: those no other installed plugin
@@ -821,8 +821,8 @@ def _discover_dashboard_plugins(search_dirs: Optional[list] = None) -> list:
 
 def _warn_if_override(plugin: dict[str, Any]) -> None:
     """A user copy of a bundled dashboard plugin whose API failed: one extra line with its path and the remedy
-    (#125437 R), after the warning above. Hermes never switches copies; nothing is stored."""
-    from hermes_cli.plugins_overrides import warn_if_dashboard_override
+    (#125437 R), after the warning above. Blackex never switches copies; nothing is stored."""
+    from blackex_cli.plugins_overrides import warn_if_dashboard_override
 
     warn_if_dashboard_override(plugin)
 
@@ -878,9 +878,9 @@ def _schedule_check_fn_probe(fn) -> Optional[threading.Thread]:
 
 
 def _plugin_login_command(name: str) -> str:
-    """A plugin that left core with its own login command (``hermes spotify login``), else ``hermes auth <name>``."""
-    from hermes_cli.left_core_migration import LEFT_CORE
-    return next((f"hermes {f.cli} login" for f in LEFT_CORE if f.plugin == name and f.cli), f"hermes auth {name}")
+    """A plugin that left core with its own login command (``blackex spotify login``), else ``blackex auth <name>``."""
+    from blackex_cli.left_core_migration import LEFT_CORE
+    return next((f"blackex {f.cli} login" for f in LEFT_CORE if f.plugin == name and f.cli), f"blackex auth {name}")
 
 
 def _plugin_auth_hint(name: str, provides_tools: list) -> tuple:
@@ -918,12 +918,12 @@ def _merged_plugins_hub(force_refresh: bool = False) -> dict[str, Any]:
     event loop). Only cached availability is consumed and the payload is memoized briefly to
     collapse the dashboard's bursty duplicate fetches.
     """
-    from hermes_cli.web_server_memory import _discover_memory_provider_statuses, _normalize_memory_provider_name
-    from hermes_cli.web_server import _get_dashboard_plugins
-    from hermes_cli.config import get_hermes_home, load_config
-    from hermes_constants import hermes_home_key
+    from blackex_cli.web_server_memory import _discover_memory_provider_statuses, _normalize_memory_provider_name
+    from blackex_cli.web_server import _get_dashboard_plugins
+    from blackex_cli.config import get_blackex_home, load_config
+    from blackex_constants import blackex_home_key
 
-    cache_key = hermes_home_key(get_hermes_home())
+    cache_key = blackex_home_key(get_blackex_home())
     now = time.monotonic()
     if not force_refresh:
         with _plugins_hub_cache_lock:
@@ -932,7 +932,7 @@ def _merged_plugins_hub(force_refresh: bool = False) -> dict[str, Any]:
                 return cached
 
     started_at = time.monotonic()
-    from hermes_cli.plugins_cmd import (
+    from blackex_cli.plugins_cmd import (
         _category_active_names,
         _discover_all_plugins,
         _get_current_context_engine,
@@ -943,15 +943,15 @@ def _merged_plugins_hub(force_refresh: bool = False) -> dict[str, Any]:
         _plugin_status,
         _read_manifest as _read_plugin_manifest_at,
     )
-    from hermes_cli.plugins_cmd_catalog import removed_annotation
-    from hermes_cli.plugin_catalog import resolved_removed_entries
+    from blackex_cli.plugins_cmd_catalog import removed_annotation
+    from blackex_cli.plugin_catalog import resolved_removed_entries
 
     dashboard_list = _get_dashboard_plugins()
     dash_by_name = {str(p["name"]): p for p in dashboard_list}
     disabled_set = _get_disabled_set()
     enabled_set = _get_enabled_set()
     hidden_plugins: list = cfg_get(load_config(), "dashboard", "hidden_plugins", default=[]) or []
-    plugins_root_resolved = (get_hermes_home() / "plugins").resolve()
+    plugins_root_resolved = (get_blackex_home() / "plugins").resolve()
     rows: list[dict[str, Any]] = []
 
     # One kill-list resolution for the whole rebuild: resolving per row costs a live-catalog
@@ -962,7 +962,7 @@ def _merged_plugins_hub(force_refresh: bool = False) -> dict[str, Any]:
     entries = _discover_all_plugins()
     keys = {entry[5] for entry in entries}
     for name, version, description, source, dir_str, key in entries:
-        # Same verdict as `hermes plugins list` / the TUI hub: name+key aliases for the lists, bundled
+        # Same verdict as `blackex plugins list` / the TUI hub: name+key aliases for the lists, bundled
         # backends/platforms/providers and the live memory provider count as enabled without a list
         # entry (#73131, #82898).
         runtime_status = _plugin_status(
@@ -1033,7 +1033,7 @@ def _plugin_api_mount_skip_reason(plugin: dict[str, Any], enabled_set: set, disa
 
     User plugins must be in ``plugins.enabled`` and not ``plugins.disabled`` before their
     Python runs (GHSA-mcfc-hp25-cjv7); bundled plugins are trusted but respect an explicit
-    disable; project plugins (``./.hermes/plugins/``) ship with the CWD and are
+    disable; project plugins (``./.blackex/plugins/``) ship with the CWD and are
     attacker-controlled when opening a malicious repo — never auto-imported (GHSA-5qr3-c538-wm9j).
 
     ``plugins.disabled`` matches every name the plugin declares (``_spellings`` from discovery:
@@ -1056,20 +1056,20 @@ def _launch_profile_scope():
     """Resolve config as the launch profile's, whichever profile the request is scoped to: home and
     secrets switch together, so the launch config's ``${VAR}`` refs (and its last-good copy) never
     expand through another profile's secrets."""
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-    from hermes_cli.web_server_profiles import _config_profile_scope
-    token = set_hermes_home_override(None)
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
+    from blackex_cli.web_server_profiles import _config_profile_scope
+    token = set_blackex_home_override(None)
     try:
         with _config_profile_scope(None):
             yield
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def _plugin_enable_sets_here() -> tuple[set, set]:
     """``(plugins.enabled, plugins.disabled)`` of the active profile scope from one cached read-only
     config read: the gates run on the event loop for every plugin request and upgrade."""
-    from hermes_cli.config import load_config_readonly
+    from blackex_cli.config import load_config_readonly
     try:
         config = load_config_readonly()
     except Exception:  # health: allow BLE001 -- an unreadable config grants no consent (empty sets), as plugins_cmd reads it
@@ -1083,7 +1083,7 @@ def _plugin_consent_withheld(plugin: dict[str, Any]) -> bool:
     """Whether a request must not reach ``plugin``'s backend or assets (#46435, GHSA-mcfc-hp25-cjv7).
 
     ``plugin`` is the active scope's own copy (a secondary profile's plugins are discovered under
-    its home and run in its plugin host, :mod:`hermes_cli.web_server_plugin_profiles`), so the
+    its home and run in its plugin host, :mod:`blackex_cli.web_server_plugin_profiles`), so the
     profile the request acts for decides alone: a native ticket's profile, a ``?profile=``
     selection, else the launch profile (#134889, PLG-3).
     """
@@ -1105,8 +1105,8 @@ async def _plugin_api_request_refused(name: str) -> bool:
     remounted: ``web_server_plugin_remount``). An unknown name
     counts as a user plugin (safe default: refused).
     """
-    from hermes_cli.web_server import _get_dashboard_plugins
-    from hermes_cli.web_server_plugin_profiles import rescanned_plugin, secondary_profile_home
+    from blackex_cli.web_server import _get_dashboard_plugins
+    from blackex_cli.web_server_plugin_profiles import rescanned_plugin, secondary_profile_home
     plugin = next((p for p in _get_dashboard_plugins() if p.get("name") == name), None)
     home = secondary_profile_home()
     if plugin is None and home is not None:  # installed since the last scan (rate-limited per name)
@@ -1116,14 +1116,14 @@ async def _plugin_api_request_refused(name: str) -> bool:
 
 def _webapp_requires_plugin_ticket(ws: WebSocket) -> bool:
     """True when a non-native plugin WS upgrade on the Webapp surface must present a scoped
-    ``hermes-plugin-ticket.`` subprotocol: every web-origin (browser) dial, any dial carrying a
+    ``blackex-plugin-ticket.`` subprotocol: every web-origin (browser) dial, any dial carrying a
     gateway subprotocol ticket, and any query ``?ticket=`` dial unless ``Origin`` is absent in a
     non-browser ``Sec-Fetch-Site`` shape (absent or ``["none"]``, matching
     ``cookie_origin_is_allowed``). Non-browser ``?token=`` clients and absent-Origin native
     clients dialing with unnamed ``/api/auth/ws-ticket`` query tickets fall through to
     ``_ws_auth_ok``, matching ``/api/ws``."""
-    from hermes_cli.web_server_boundary import _gateway_ws_ticket_from_subprotocol
-    from hermes_cli.web_session_sockets import absent_origin_is_native
+    from blackex_cli.web_server_boundary import _gateway_ws_ticket_from_subprotocol
+    from blackex_cli.web_session_sockets import absent_origin_is_native
 
     if any(value.strip().lower().startswith(("http://", "https://")) for value in ws.headers.getlist("origin")):
         return True
@@ -1159,10 +1159,10 @@ class PluginApiWebSocketGate:
         self.app = app
 
     async def __call__(self, scope, receive, send) -> None:
-        from hermes_cli.dashboard_auth.native_http import HEADER
-        from hermes_cli.web_server_boundary import _plugin_ws_ticket_from_subprotocol
-        from hermes_cli.web_server_chat import _ws_request_is_allowed
-        from hermes_cli.web_server_plugin_profiles import plugin_request_scope, refuse_secondary_plugin_socket
+        from blackex_cli.dashboard_auth.native_http import HEADER
+        from blackex_cli.web_server_boundary import _plugin_ws_ticket_from_subprotocol
+        from blackex_cli.web_server_chat import _ws_request_is_allowed
+        from blackex_cli.web_server_plugin_profiles import plugin_request_scope, refuse_secondary_plugin_socket
         name = _plugin_api_name(scope) if scope["type"] == "websocket" else ""
         if not name:
             await self.app(scope, receive, send)
@@ -1199,19 +1199,19 @@ class PluginApiWebSocketGate:
         returned with the principal stamped, or None after closing 4401. A one-use ticket is
         redeemed here only: the route's own ``_ws_auth_ok`` reads the stamp
         (``web_session_sockets.gate_admitted_plugin_ws``)."""
-        from hermes_cli.web_server_chat import _ws_auth_reason, _ws_close_reason
-        from hermes_cli.web_session_sockets import GATE_PRINCIPAL
+        from blackex_cli.web_server_chat import _ws_auth_reason, _ws_close_reason
+        from blackex_cli.web_session_sockets import GATE_PRINCIPAL
         reason, _cred = _ws_auth_reason(ws)
         if reason is not None:
             await send({"type": "websocket.close", "code": 4401, "reason": _ws_close_reason(f"auth: {reason}")})
             return None
-        principal = dict(getattr(ws, "_hermes_auth_identity", None) or {})
+        principal = dict(getattr(ws, "_blackex_auth_identity", None) or {})
         return {**scope, "state": {**(scope.get("state") or {}), GATE_PRINCIPAL: principal}}
 
     async def _handle_plugin_ticket_ws(self, scope, receive, send, ws: WebSocket, name: str) -> None:
-        from hermes_cli.web_server_plugin_profiles import refuse_secondary_plugin_socket
-        from hermes_cli.web_server_profiles import _config_profile_scope, _hermes_home_scope
-        from hermes_cli.web_session_sockets import (
+        from blackex_cli.web_server_plugin_profiles import refuse_secondary_plugin_socket
+        from blackex_cli.web_server_profiles import _config_profile_scope, _blackex_home_scope
+        from blackex_cli.web_session_sockets import (
             admitted_with,
             redeem_plugin_ws_ticket,
             strip_plugin_ticket_scope,
@@ -1235,7 +1235,7 @@ class PluginApiWebSocketGate:
         if (admitted := admitted_with(info)) is not None:
             track(tracked, admitted)
         profile_home = info.get("profile_home")
-        home_ctx = _hermes_home_scope(profile_home) if profile_home else nullcontext()
+        home_ctx = _blackex_home_scope(profile_home) if profile_home else nullcontext()
         with home_ctx, _config_profile_scope(None):
             if not await _plugin_api_request_refused(name):
                 if not await refuse_secondary_plugin_socket(wrapped_scope, receive, wrapped_send, name):
@@ -1246,15 +1246,15 @@ class PluginApiWebSocketGate:
 
 @contextmanager
 def _native_ws_scope(scope):
-    """Yield whether a plugin socket's native grant (``X-Hermes-Gateway-Ticket``) was admitted,
+    """Yield whether a plugin socket's native grant (``X-Blackex-Gateway-Ticket``) was admitted,
     with that grant's home and secret scope bound for the rest of the connection; without the
     header, True and the ambient scope. The grant is redeemed here only: the route's credential
     check reads the principal stamped on the connection, and its scope dependency resolves the
     same profile, so consent, home and ``get_secret`` all follow the grant, as on HTTP
     (``native_profile_scope``).
     """
-    from hermes_cli.dashboard_auth.native_http import HEADER, native_profile_scope, redeem_native_ws
-    from hermes_cli.web_server_profiles import _config_profile_scope
+    from blackex_cli.dashboard_auth.native_http import HEADER, native_profile_scope, redeem_native_ws
+    from blackex_cli.web_server_profiles import _config_profile_scope
     conn = HTTPConnection(scope)
     if HEADER not in conn.headers:
         yield True
@@ -1282,8 +1282,8 @@ async def _plugin_route_secret_scope(conn: HTTPConnection, profile: Optional[str
     a sync yield-dependency's setup and teardown run on different threadpool threads, so the
     scope token would be reset in a foreign context; sync handlers still see the scope because
     ``run_in_threadpool`` copies the request context into the worker."""
-    from hermes_cli.web_server_plugin_profiles import in_process_router_refused
-    from hermes_cli.web_server_profiles import _config_profile_scope, _is_current_profile
+    from blackex_cli.web_server_plugin_profiles import in_process_router_refused
+    from blackex_cli.web_server_profiles import _config_profile_scope, _is_current_profile
     name = _plugin_api_name(conn.scope)
     ticket_bound = getattr(conn.state, "plugin_ws_ticket_principal", None) is not None
     effective_profile = None if ticket_bound else profile
@@ -1301,7 +1301,7 @@ def _mount_hosted_plugin_api(app, plugin: dict, api_file_name: str) -> None:
     """``plugins.isolation: host``: the plugin's router runs in the requesting profile's plugin host;
     this process only forwards each ``/api/plugins/<name>/`` request to it (auth and the profile
     scope still apply here first). Responses are buffered: streaming and websockets need in-process."""
-    from hermes_cli.web_server_plugin_remount import mounted_api_revision, note_api_mounted
+    from blackex_cli.web_server_plugin_remount import mounted_api_revision, note_api_mounted
     name = plugin["name"]
     note_api_mounted(name, plugin["_dir"])  # sent with each request: the host reloads an updated API
 
@@ -1313,10 +1313,10 @@ def _mount_hosted_plugin_api(app, plugin: dict, api_file_name: str) -> None:
         if target is None:
             return JSONResponse({"detail": f"plugin {name!r} is not enabled in this profile"}, status_code=404)
         host, dashboard_dir, api_file = target
-        from hermes_cli.web_server_plugin_profiles import run_hosted_request
+        from blackex_cli.web_server_plugin_profiles import run_hosted_request
         query, headers = request.url.query, [(k, v) for k, v in request.headers.items() if k.lower() != "host"]
         body = await request.body()
-        from hermes_cli.plugin_host_http_auth import admitted_for_sensitive_route
+        from blackex_cli.plugin_host_http_auth import admitted_for_sensitive_route
         authenticated = admitted_for_sensitive_route(request)
         return await run_hosted_request(host.home, name, lambda timeout: host.asgi_request(
             name, dashboard_dir, api_file, request.method, "/" + path, query, headers, body,
@@ -1336,9 +1336,9 @@ def _hosted_plugin_for_request(name: str) -> Optional[tuple]:
     rescanned once when it has no user copy of ``name`` or that copy's manifest files changed since
     the scan (installed again or updated); the enable check reads the requesting profile's lists on
     every request."""
-    from hermes_cli.plugin_isolation import refuse_moved_plugin_dir, requested_plugin_host
-    from hermes_cli.plugins_cmd import _get_disabled_set, _get_enabled_set
-    from hermes_cli.web_server import _get_dashboard_plugins
+    from blackex_cli.plugin_isolation import refuse_moved_plugin_dir, requested_plugin_host
+    from blackex_cli.plugins_cmd import _get_disabled_set, _get_enabled_set
+    from blackex_cli.web_server import _get_dashboard_plugins
 
     def hosted_copy(plugins: list) -> Optional[dict]:
         return next((p for p in plugins if p.get("name") == name and p.get("_api_file")
@@ -1364,7 +1364,7 @@ def _mount_plugin_api_routes():
     ``/api/plugins/<name>/``. See ``_plugin_api_mount_skip_reason`` for the trust gates.
 
     Backend import is restricted to ``bundled`` and ``user`` sources. Project plugins
-    (``./.hermes/plugins/``) ship with the CWD and are therefore attacker-controlled in any threat model
+    (``./.blackex/plugins/``) ship with the CWD and are therefore attacker-controlled in any threat model
     where the user opens a malicious repo; they can extend the dashboard UI via static JS/CSS but their
     Python ``api`` file is never auto-imported by the web server. See GHSA-5qr3-c538-wm9j (#29156).
     Additionally, user plugins must be explicitly enabled via the ``plugins.enabled`` allow-list in
@@ -1372,9 +1372,9 @@ def _mount_plugin_api_routes():
     plugin's Python code would execute at dashboard startup — a code execution vector that bypasses the
     user's intent. (#46435, GHSA-mcfc-hp25-cjv7)
     """
-    from hermes_cli.web_server import _get_dashboard_plugins, app
+    from blackex_cli.web_server import _get_dashboard_plugins, app
     try:
-        from hermes_cli.plugins_cmd import _get_enabled_set, _get_disabled_set
+        from blackex_cli.plugins_cmd import _get_enabled_set, _get_disabled_set
         enabled_set = _get_enabled_set()
         disabled_set = _get_disabled_set()
     except Exception:
@@ -1402,10 +1402,10 @@ def _try_hot_mount_plugin_api(name: str) -> bool:
     """
     if not name or any(c in name for c in "/\\{}") or name == "..":
         return False
-    from hermes_cli.plugins_cmd import _get_disabled_set, _get_enabled_set
-    from hermes_cli.web_server import _get_dashboard_plugins, app
-    from hermes_cli.web_server_plugin_profiles import plugin_api_path, secondary_plugin, secondary_profile_home
-    # A secondary profile reaches this router only for its own bundled copy (Hermes code), and its
+    from blackex_cli.plugins_cmd import _get_disabled_set, _get_enabled_set
+    from blackex_cli.web_server import _get_dashboard_plugins, app
+    from blackex_cli.web_server_plugin_profiles import plugin_api_path, secondary_plugin, secondary_profile_home
+    # A secondary profile reaches this router only for its own bundled copy (Blackex code), and its
     # own lists decide that one (PLG-3).
     secondary, own, requester_sets = secondary_profile_home() is not None, secondary_plugin(name), _plugin_enable_sets_here()
     with _launch_profile_scope(), _plugin_api_mount_lock:
@@ -1453,8 +1453,8 @@ class _PluginApiHotMount:
     """
 
     async def __call__(self, scope, receive, send) -> None:
-        from hermes_cli.web_server import app
-        from hermes_cli.web_server_plugin_profiles import plugin_request_scope
+        from blackex_cli.web_server import app
+        from blackex_cli.web_server_plugin_profiles import plugin_request_scope
         name = str(scope.get("path_params", {}).get("name", ""))
         with plugin_request_scope(scope):  # a ``?profile=`` selection decides its own cold mount (PLG-3)
             mounted = await asyncio.to_thread(_try_hot_mount_plugin_api, name)
@@ -1495,7 +1495,7 @@ def _mount_one_plugin_api(app, plugin: dict[str, Any], enabled_set: set, disable
         _log.debug("Plugin %s: skipping API mount (%s)", plugin.get("name", ""), skip)
         return False
     if plugin.get("source") not in ("bundled", "project"):
-        from hermes_cli.plugin_isolation import ISOLATION_HOST, isolation_mode
+        from blackex_cli.plugin_isolation import ISOLATION_HOST, isolation_mode
         if isolation_mode() == ISOLATION_HOST:
             _mount_hosted_plugin_api(app, plugin, api_file_name)
             return True
@@ -1503,7 +1503,7 @@ def _mount_one_plugin_api(app, plugin: dict[str, Any], enabled_set: set, disable
         _log.warning(
             "Plugin %s: ignoring backend api=%s (project plugins may "
             "not auto-import Python code; move the plugin to "
-            "~/.hermes/plugins/ if you trust it)",
+            "~/.blackex/plugins/ if you trust it)",
             plugin["name"], api_file_name,
         )
         return False
@@ -1524,17 +1524,17 @@ def _mount_one_plugin_api(app, plugin: dict[str, Any], enabled_set: set, disable
         _warn_if_override(plugin)
         return False
     try:
-        from hermes_cli.plugin_isolation import import_user_code
-        from hermes_cli.web_server_plugin_remount import note_api_mounted
+        from blackex_cli.plugin_isolation import import_user_code
+        from blackex_cli.web_server_plugin_remount import note_api_mounted
         note_api_mounted(plugin["name"], dashboard_dir)  # before the import: a later change reads as an update
         # Registered in sys.modules while the body runs so pydantic/FastAPI can resolve
         # string annotations (``from __future__ import annotations``) by module name.
-        mod = import_user_code(api_path, f"hermes_dashboard_plugin_{plugin['name']}")
+        mod = import_user_code(api_path, f"blackex_dashboard_plugin_{plugin['name']}")
         if mod is None:
             _warn_if_override(plugin)
             return False
-        from hermes_cli.plugin_events import dashboard_router
-        from hermes_cli.plugin_sdk.dashboard import LocalDashboard
+        from blackex_cli.plugin_events import dashboard_router
+        from blackex_cli.plugin_sdk.dashboard import LocalDashboard
         router = dashboard_router(mod, plugin["name"], LocalDashboard(plugin["name"], dashboard_dir))
         app.include_router(
             router,

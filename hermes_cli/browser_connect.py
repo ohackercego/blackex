@@ -1,4 +1,4 @@
-"""Shared helpers for attaching Hermes to a local Chromium-family CDP port.
+"""Shared helpers for attaching Blackex to a local Chromium-family CDP port.
 
 Resolves the default Chromium browser + real profile dir, snapshots that profile for the
 ``browser.use_real_profile`` consent path, and discovers/launches a debug browser on a
@@ -29,7 +29,7 @@ from typing import Literal
 
 from agent.deadline import poll_until
 from agent.proxy_bypass import is_loopback_host
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +41,7 @@ DEFAULT_BROWSER_CDP_URL = f"http://127.0.0.1:{DEFAULT_BROWSER_CDP_PORT}"
 class _Browser:
     """Per-browser install/profile locations for one Chromium-family product."""
     key: str
-    label: str                            # human name for pickers (`hermes doctor`, desktop)
+    label: str                            # human name for pickers (`blackex doctor`, desktop)
     mac_app: str
     mac_support: tuple[str, ...]          # under ~/Library/Application Support
     win_bins: tuple[str, ...]             # shutil.which names on Windows
@@ -355,7 +355,7 @@ _REAL_PROFILE_AVAILABLE_TTL_S = 300.0
 _real_profile_available_cache: tuple[float, str | None] | None = None
 
 # Why ``browser.use_real_profile`` cannot work on this machine: no supported, installed stable
-# Chromium is the default browser (a headless host, a Hermes Cloud agent), or it is but has never
+# Chromium is the default browser (a headless host, a Blackex Cloud agent), or it is but has never
 # been launched, so there is no profile directory to snapshot yet.
 RealProfileBlocker = Literal["no_default_browser", "no_profile", "engine"]
 
@@ -395,7 +395,7 @@ def real_profile_blocker() -> RealProfileBlocker | None:
 
 
 # --- Which browser does real-profile browsing drive? ------------------------------------
-# ONE resolver, so the launch path, `hermes browser close-profile` and the desktop picker
+# ONE resolver, so the launch path, `blackex browser close-profile` and the desktop picker
 # can never disagree about the principal. Precedence: an explicit ``browser.real_profile_browser``
 # override, else the OS default. Every rung fails closed with a fixable message rather than
 # falling through to another browser's profile (#95549 wrong-principal invariant).
@@ -447,7 +447,7 @@ def confirmed_real_profile_settings() -> dict | None:
     """The ``browser:`` section as config.yaml itself says it now ({} for an empty one), None when that can't be read.
     Deleting copies goes by this: ordinary reads recover from a broken file, with nothing to go by as an empty config,
     and an earlier read may be out of date."""
-    from hermes_cli.config_effective import load_user_config_effective
+    from blackex_cli.config_effective import load_user_config_effective
     try:
         section = load_user_config_effective(fail_closed=True).get("browser")
     except Exception as e:  # health: allow BLE001 -- whatever the loader raised, the file could not be read
@@ -471,7 +471,7 @@ def resolve_real_profile_browser(system: str | None = None, *,
                                  choice: RealProfileChoice | None = None) -> tuple[str | None, str | None]:
     """``(browser_key, error)`` for real-profile browsing, from ``choice`` (default: the saved settings).
 
-    An explicit ``browser.real_profile_browser`` pin wins over the OS default so a Hermes
+    An explicit ``browser.real_profile_browser`` pin wins over the OS default so a Blackex
     profile can drive Brave while the machine defaults to Chrome (and two profiles on one
     machine can drive different browsers). An unknown key, or a pinned browser missing
     either half of what a launch needs — its profile directory (to snapshot) or its binary
@@ -631,7 +631,7 @@ def list_real_profile_candidates(system: str | None = None) -> dict:
 # --- Real-profile SNAPSHOT launch -------------------------------------------------------
 # Never drive the live default user-data-dir: Chromium ≥136 (Google builds) refuses remote
 # debugging on it, and the user's running browser holds it (SingletonLock). Instead snapshot
-# the real profile into ``~/.hermes/browser-profile/`` and launch the user's real binary on
+# the real profile into ``~/.blackex/browser-profile/`` and launch the user's real binary on
 # the copy — with NO mock-keychain/basic-store switches, so OS-keyring-encrypted cookies
 # decrypt exactly as in the user's own browser.
 
@@ -667,15 +667,15 @@ _AUTH_REFRESH_PROFILE_FILES = (
 
 def _own_copy_dir(browser: str, source_profile: str) -> Path:
     own_name = re.sub(r"[/\\]", "_", source_profile)  # a separator could lead out of the store
-    return get_hermes_home() / "browser-profile" / f"{browser}@{own_name}"
+    return get_blackex_home() / "browser-profile" / f"{browser}@{own_name}"
 
 
 def real_profile_copy_dir(browser: str, source_profile: str) -> str:
-    """The Hermes-owned copy of ``browser``'s ``source_profile``. Named by the profile inside it, never by how it was
+    """The Blackex-owned copy of ``browser``'s ``source_profile``. Named by the profile inside it, never by how it was
     chosen: pinning the last-used profile is no change, and no copy ever turns into another profile's.
 
-    Hermes used to keep one dir per browser. While that one still holds ``source_profile`` it stays in use where it
-    is, with the site data only it has: an older Hermes may still run on it, so it can be neither moved nor rebuilt.
+    Blackex used to keep one dir per browser. While that one still holds ``source_profile`` it stays in use where it
+    is, with the site data only it has: an older Blackex may still run on it, so it can be neither moved nor rebuilt.
     Raises OSError when a done marker can't be read: whose copy that is, is unknown."""
     own = _own_copy_dir(browser, source_profile)
     shared = own.parent / browser
@@ -705,12 +705,12 @@ def _last_used_profile(src: str) -> str:
 def _secure_snapshot(path: str, *, contents: bool = False) -> None:
     """Lock down a snapshot dir (or, with ``contents``, everything INSIDE it) as a secret store.
     It holds the user's Cookies / Login Data, so it gets the same owner-only perms (managed-mode /
-    NixOS group-share carve-out, HERMES_UID/GID) as every Hermes secret dir — via ``_secure_dir``/
+    NixOS group-share carve-out, BLACKEX_UID/GID) as every Blackex secret dir — via ``_secure_dir``/
     ``_secure_file``, not a bespoke chmod. Contents matter too (#96729): ``copy2`` keeps Chrome's
     0644 and sqlite backups land umask-wide, so cookies were world-readable under the
-    ``HERMES_HOME_MODE`` hatch. Best-effort; never blocks a launch."""
+    ``BLACKEX_HOME_MODE`` hatch. Best-effort; never blocks a launch."""
     try:
-        from hermes_cli.config import _secure_dir, _secure_file
+        from blackex_cli.config import _secure_dir, _secure_file
         if not contents:
             _secure_dir(path)
             return
@@ -808,7 +808,7 @@ def _unavailable_auth_dbs_error(browser: str, failed: dict[str, str]) -> str:
     names = ", ".join(failed)
     if all(reason == _AUTH_DB_LOCKED for reason in failed.values()):
         return (f"{browser} is running and holds the profile's {names} with a write lock, so their "
-                "SQLite backup made no progress within five seconds. Hermes does not fall back to a "
+                "SQLite backup made no progress within five seconds. Blackex does not fall back to a "
                 "raw file copy (it could lose committed logins). Fully quit "
                 f"{browser} (including any background instance) and retry, or turn "
                 "browser.use_real_profile off.")
@@ -817,7 +817,7 @@ def _unavailable_auth_dbs_error(browser: str, failed: dict[str, str]) -> str:
             f"Close {browser} and retry, or turn browser.use_real_profile off.")
 
 
-_SNAPSHOT_DONE_MARKER = ".hermes-snapshot-complete"
+_SNAPSHOT_DONE_MARKER = ".blackex-snapshot-complete"
 # Prefix stamped on the "profile is locked" error so the calling layer can recognize the
 # needs-the-browser-closed condition and surface the close-with-approval flow.
 _PROFILE_LOCKED_PREFIX = "[profile-locked] "
@@ -843,7 +843,7 @@ def _browser_setting(key: str):
     """``browser.<key>`` from the effective user config (managed overlay, ``${VAR}`` expanded); None when
     unset/unreadable."""
     try:
-        from hermes_cli.config_effective import load_user_config_effective
+        from blackex_cli.config_effective import load_user_config_effective
         browser_cfg = load_user_config_effective().get("browser", {})
         return browser_cfg.get(key) if isinstance(browser_cfg, dict) else None
     except Exception as e:
@@ -869,11 +869,11 @@ def _resolve_source_profile(src: str, choice: RealProfileChoice | None = None) -
         return None, (
             f"browser.real_profile_pin is set to '{pin}' but that profile directory does not "
             f"exist under {src!r}. Profile directories are named like 'Default' or 'Profile 2' "
-            "— list them with: hermes browser profiles. Fix the pin, or remove it to fall back to the "
+            "— list them with: blackex browser profiles. Fix the pin, or remove it to fall back to the "
             "last-used profile.")
     if profile is None or os.path.isdir(src) and not os.path.isdir(os.path.join(src, profile)):
-        return None, (f"Hermes can't tell which profile was last used under {src!r}. Pick one in Settings → Browser, "
-                      "or set browser.real_profile_pin (list them with: hermes browser profiles).")
+        return None, (f"Blackex can't tell which profile was last used under {src!r}. Pick one in Settings → Browser, "
+                      "or set browser.real_profile_pin (list them with: blackex browser profiles).")
     return profile, None
 
 
@@ -981,14 +981,14 @@ def _locked_profile_error(browser: str) -> str:
     if _real_profile_autoclose():
         msg = (
             f"{browser} is running and has its profile locked, so its login data can't be copied "
-            "yet. Hermes can close it for you (this quits the browser — you'll lose unsaved "
+            "yet. Blackex can close it for you (this quits the browser — you'll lose unsaved "
             "tabs). Ask the user to confirm, then close it and retry; if it's still locked after "
             "that, they must fully quit it (including any background/tray instance).")
     else:
         msg = (
             f"{browser} is running and has its profile locked, so its login data can't be copied. "
             "Fully quit the browser (including any background/tray instance) and retry, or turn "
-            "browser.use_real_profile off. (Enable browser.real_profile_autoclose to let Hermes "
+            "browser.use_real_profile off. (Enable browser.real_profile_autoclose to let Blackex "
             "offer to close it for you.)")
     return _PROFILE_LOCKED_PREFIX + msg
 
@@ -1047,7 +1047,7 @@ def _emptied(copy_dir: str) -> bool:
 
 
 def _unknown_copy_error(exc: OSError) -> str:
-    return (f"Hermes can't tell whose profile a saved copy holds ({exc}). It was left untouched. Retry, or fix the "
+    return (f"Blackex can't tell whose profile a saved copy holds ({exc}). It was left untouched. Retry, or fix the "
             "permissions of that file.")
 
 
@@ -1109,8 +1109,8 @@ def snapshot_real_profile(browser: str, src: str | None = None, choice: RealProf
     except OSError as e:
         return None, _unknown_copy_error(e)
     if holds != source_profile:
-        if os.path.basename(dst) == browser:  # an older Hermes rebuilt the one dir it keeps while this waited for it
-            return None, f"the copy in {dst} was replaced by another Hermes process. Retry."
+        if os.path.basename(dst) == browser:  # an older Blackex rebuilt the one dir it keeps while this waited for it
+            return None, f"the copy in {dst} was replaced by another Blackex process. Retry."
         holds = None
     # Fast lock probe BEFORE any copy: a blocking file op on a Windows-locked cookie DB can
     # hang the launch for minutes. Never trips on POSIX, where a running browser only locks the
@@ -1151,7 +1151,7 @@ def delete_real_profile_snapshot(path: str) -> None:
 
 def cleanup_real_profile_snapshots() -> None:
     """Delete the whole real-profile snapshot store when consent is OFF (idempotent)."""
-    root = str(get_hermes_home() / "browser-profile")
+    root = str(get_blackex_home() / "browser-profile")
     if os.path.isdir(root):
         for path in stale_real_profile_snapshots():
             with contextlib.suppress(OSError):
@@ -1162,14 +1162,14 @@ def cleanup_real_profile_snapshots() -> None:
 
 def stale_real_profile_snapshots(browser: str = "", source_profile: str = "") -> list[str]:
     """Copies of any profile but ``browser``'s ``source_profile``: logins the current choice never uses."""
-    root = get_hermes_home() / "browser-profile"
+    root = get_blackex_home() / "browser-profile"
     if not root.is_dir():
         return []
 
     def current(copy: Path) -> bool:
         if not browser or copy.name != browser:
             return bool(browser) and copy == _own_copy_dir(browser, source_profile)
-        try:  # the one dir an older Hermes keeps: only its marker says whose it is
+        try:  # the one dir an older Blackex keeps: only its marker says whose it is
             return _snapshot_source(str(copy)) == source_profile
         except OSError:
             return True  # may be the current profile's, with data only it has
@@ -1211,19 +1211,19 @@ def get_chrome_debug_candidates(system: str) -> list[str]:
 
 
 def chrome_debug_data_dir() -> str:
-    return str(get_hermes_home() / "chrome-debug")
+    return str(get_blackex_home() / "chrome-debug")
 
 
 def _managed_install() -> bool:
     """True when a package manager (NixOS) owns this install's modes.
 
     Read once per creation so the *creation* mode honours the same carve-out
-    ``hermes_cli.config._secure_dir`` applies to reconciliation. Import is
+    ``blackex_cli.config._secure_dir`` applies to reconciliation. Import is
     local and failure means "not managed": an unimportable config module is
     the single-user source-install case, where 0700 is the right default.
     """
     try:
-        from hermes_cli.config import is_managed
+        from blackex_cli.config import is_managed
 
         return bool(is_managed())
     except Exception:  # pragma: no cover - defensive
@@ -1236,16 +1236,16 @@ def _ensure_chrome_debug_data_dir(data_dir: str) -> None:
     ``chrome-debug`` is a real Chromium profile: Cookies, Login Data, and
     Local Storage live here. Created with a bare ``os.makedirs`` it inherits
     the umask and lands 0755, so every other local account could list and
-    read those stores. ``HERMES_HOME`` is 0700 by default, which contains the
-    damage — but the documented ``HERMES_HOME_MODE=0701`` hatch (so nginx can
+    read those stores. ``BLACKEX_HOME`` is 0700 by default, which contains the
+    damage — but the documented ``BLACKEX_HOME_MODE=0701`` hatch (so nginx can
     traverse to a served subdirectory) makes a 0755 child genuinely
     world-readable.
 
     The mode is passed to ``os.makedirs`` so it is set *at creation* — no
     window where the profile sits world-readable before a follow-up chmod.
-    Policy is then reconciled by ``hermes_cli.config._secure_dir``, the house
+    Policy is then reconciled by ``blackex_cli.config._secure_dir``, the house
     helper, rather than a hand-rolled chmod: it skips managed/NixOS installs,
-    honours ``HERMES_HOME_MODE``, and applies ``HERMES_UID``/``HERMES_GID``
+    honours ``BLACKEX_HOME_MODE``, and applies ``BLACKEX_UID``/``BLACKEX_GID``
     ownership so a root-created dir does not lock out uid-mapped Docker
     workers (#34107).
 
@@ -1256,12 +1256,12 @@ def _ensure_chrome_debug_data_dir(data_dir: str) -> None:
     rules pre-create — it is made lazily at runtime, so a hardcoded 0700 here
     would be the only thing setting its mode and would silently override that
     design. On such a host the gateway and a hostUsers CLI share one
-    ``$HERMES_HOME`` through the hermes group, so a 0700 profile created by
+    ``$BLACKEX_HOME`` through the blackex group, so a 0700 profile created by
     whichever ran first locks the other out of the browser entirely.
     Omitting the explicit mode there lets the inherited setgid + umask decide,
-    matching ``ensure_hermes_home``'s managed branch.
+    matching ``ensure_blackex_home``'s managed branch.
 
-    Reconciling unconditionally also heals a profile an older Hermes left at
+    Reconciling unconditionally also heals a profile an older Blackex left at
     0755, which is the whole point — the exposure is on disk already. It is
     safe against a *running* browser: only group/other bits are dropped, the
     owner keeps ``rwx``, and POSIX checks the mode at ``open()`` rather than
@@ -1276,7 +1276,7 @@ def _ensure_chrome_debug_data_dir(data_dir: str) -> None:
         return
     os.makedirs(data_dir, mode=0o700, exist_ok=True)
     try:
-        from hermes_cli.config import _secure_dir
+        from blackex_cli.config import _secure_dir
 
         _secure_dir(data_dir)
     except Exception as exc:  # pragma: no cover - defensive
@@ -1288,7 +1288,7 @@ def _open_launch_stderr_log(path: str):
 
     Opened with a plain ``open(path, "wb")`` this lands 0644 under a default
     umask — a fixed, guessable name inside the profile dir hardened just
-    above. Under ``HERMES_HOME_MODE=0701`` the directory is traversable but
+    above. Under ``BLACKEX_HOME_MODE=0701`` the directory is traversable but
     unlistable, so a predictable filename is exactly the case that stays
     reachable; the uuid-named files elsewhere in the profile do not.
 
@@ -1299,9 +1299,9 @@ def _open_launch_stderr_log(path: str):
       per-candidate overwrite semantics.
     * **On an already-existing log** ``O_CREAT`` applies ``mode`` only to a
       file it actually creates, so the inode keeps whatever it had. An older
-      Hermes left this file at 0644 on disk, so creation-time hardening alone
+      Blackex left this file at 0644 on disk, so creation-time hardening alone
       would leave every *upgrading* install exposed at the one path in this
-      change with a guessable name. ``hermes_cli.config._secure_file``
+      change with a guessable name. ``blackex_cli.config._secure_file``
       reconciles it, for the same reason ``_ensure_chrome_debug_data_dir``
       delegates to ``_secure_dir``: that helper is the single owner of the
       owner-only file policy — it skips managed/NixOS installs and containers
@@ -1312,8 +1312,8 @@ def _open_launch_stderr_log(path: str):
     The managed/NixOS carve-out applies at creation here too — the same defect
     the profile directory had. This log is created lazily at runtime and is
     not covered by the module's ``systemd.tmpfiles`` rules; the gateway and an
-    interactive ``hostUsers`` CLI share one ``$HERMES_HOME`` at two uids
-    through the hermes group, and a 0600 log created by whichever ran first
+    interactive ``hostUsers`` CLI share one ``$BLACKEX_HOME`` at two uids
+    through the blackex group, and a 0600 log created by whichever ran first
     makes the other's truncating open fail with ``EACCES`` — and because every
     candidate binary reuses this one path, that fails *the whole launch*.
     There the inherited ``UMask = "0007"`` decides, like the merge base's
@@ -1335,7 +1335,7 @@ def _open_launch_stderr_log(path: str):
         handle = os.fdopen(fd, "wb")
     if not managed:
         try:
-            from hermes_cli.config import _secure_file
+            from blackex_cli.config import _secure_file
 
             _secure_file(path)
         except Exception as exc:  # pragma: no cover - defensive
@@ -1432,9 +1432,9 @@ def manual_chrome_debug_command(port: int = DEFAULT_BROWSER_CDP_PORT, system: st
 
 def _detach_kwargs(system: str) -> dict:
     if system != "Windows":
-        # /browser connect launches the USER's debug browser: it must outlive this Hermes (the connection persists in
+        # /browser connect launches the USER's debug browser: it must outlive this Blackex (the connection persists in
         # BROWSER_CDP_URL and a later session re-attaches to it), and it is never ours to stop.
-        return {"start_new_session": True}  # detached-spawn: ok — the user's browser, meant to outlive Hermes
+        return {"start_new_session": True}  # detached-spawn: ok — the user's browser, meant to outlive Blackex
     flags = (getattr(subprocess, "DETACHED_PROCESS", 0)
              | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
     return {"creationflags": flags} if flags else {}

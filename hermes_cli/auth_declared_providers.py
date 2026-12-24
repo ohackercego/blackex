@@ -22,7 +22,7 @@ def default_api_key_base_url(api_key: str, default: str, env_url: str) -> str:
 
 
 def resolve_provider_base_url(provider_id: str, api_key: str, default: str, env_url: str, *, bundled_only: bool = False) -> str:
-    from hermes_cli.auth import _credential_profile
+    from blackex_cli.auth import _credential_profile
     from providers import bundled_profile
 
     profile = _credential_profile(provider_id) if not bundled_only else None
@@ -38,8 +38,8 @@ def resolve_provider_base_url(provider_id: str, api_key: str, default: str, env_
 
 def provider_env_base_url(pconfig: Any) -> str:
     if pconfig.id == "actual":
-        from hermes_cli.config import read_raw_config
-        from hermes_cli.providers import normalize_provider
+        from blackex_cli.config import read_raw_config
+        from blackex_cli.providers import normalize_provider
 
         model = read_raw_config().get("model")
         if isinstance(model, dict) and normalize_provider(str(model.get("provider") or "")) == "actual":
@@ -51,7 +51,7 @@ def provider_env_base_url(pconfig: Any) -> str:
     # Same read as the provider's key (_resolve_api_key_provider_secret): a URL kept only in the
     # profile's .env or secret scope never reaches os.environ, so os.getenv paired the right key
     # with the registry default endpoint (#18757).
-    from hermes_cli.config import get_env_value_prefer_dotenv
+    from blackex_cli.config import get_env_value_prefer_dotenv
     return (get_env_value_prefer_dotenv(pconfig.base_url_env_var) or "").strip()
 
 
@@ -65,9 +65,9 @@ def resolve_declared_api_key_provider(provider_id: str) -> dict[str, Any]:
 
     Raises ``AuthError`` when no enabled entry exists, so an unknown provider still fails.
     """
-    from hermes_cli.auth import AuthError
-    from hermes_cli.config import get_env_value_prefer_dotenv, load_config
-    from hermes_cli.config_providers import find_provider_entry, is_provider_enabled
+    from blackex_cli.auth import AuthError
+    from blackex_cli.config import get_env_value_prefer_dotenv, load_config
+    from blackex_cli.config_providers import find_provider_entry, is_provider_enabled
 
     try:
         config = load_config() or {}
@@ -90,9 +90,9 @@ def resolve_declared_api_key_provider(provider_id: str) -> dict[str, Any]:
     key_cmd = str(entry.get("key_cmd") or "").strip()
     if key_cmd:
         from agent.command_token_source import build_command_token_provider, materialize_probe_api_key
-        from hermes_constants import hermes_home_key
+        from blackex_constants import blackex_home_key
         token_source = _KEY_CMD_SOURCES.setdefault(
-            (hermes_home_key(), key_cmd), build_command_token_provider(key_cmd, str(entry.get("name") or provider_id)))
+            (blackex_home_key(), key_cmd), build_command_token_provider(key_cmd, str(entry.get("name") or provider_id)))
         api_key = materialize_probe_api_key(token_source)
         source = "key_cmd" if api_key else source
     if not api_key:
@@ -114,7 +114,7 @@ def relay_probe_api_key(provider_id: str, relay: str, api_key: str, cred_base_ur
     declared ``providers.<id>`` key belongs to that entry's own base_url, which is where inference
     resolves, so a ``model.base_url`` on another origin (stale or edited) must not receive it.
     """
-    from hermes_cli.auth import is_known_auth_provider
+    from blackex_cli.auth import is_known_auth_provider
     from utils import base_url_origin
 
     if not api_key or is_known_auth_provider(provider_id):
@@ -136,8 +136,8 @@ def custom_catalog_probe_api_key(model_cfg: dict[str, Any], base_url: str, *, mi
     """
     from agent.command_token_source import materialize_probe_api_key
     from agent.secret_scope import get_secret_str
-    from hermes_cli import runtime_provider as rp
-    from hermes_cli.runtime_provider_custom import _owning_entry_credential, main_endpoint_probe_selection
+    from blackex_cli import runtime_provider as rp
+    from blackex_cli.runtime_provider_custom import _owning_entry_credential, main_endpoint_probe_selection
 
     own = main_endpoint_probe_selection(model_cfg, base_url)
     if own is not None:

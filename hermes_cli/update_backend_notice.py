@@ -1,9 +1,9 @@
-"""The paragraph ``hermes update`` prints when this home still runs an old ``hermes dashboard`` /
-``hermes serve`` backend beside (or instead of) the gateway.
+"""The paragraph ``blackex update`` prints when this home still runs an old ``blackex dashboard`` /
+``blackex serve`` backend beside (or instead of) the gateway.
 
 Only an update whose own pre-update inventory (or restart phase) already saw such a backend, other than
 a sibling profile's, looks further, so an update with none starts no process and prints exactly what it
-printed before. The detection is then the report ``hermes gateway migrate --backends`` prints (``gateway_migrate_backends``):
+printed before. The detection is then the report ``blackex gateway migrate --backends`` prints (``gateway_migrate_backends``):
 it only reads (``ps``, ``/proc``, ``systemctl show``), never applies, stops, restarts or prompts. A failed
 detection is logged, never raised: the update's outcome does not depend on it.
 """
@@ -17,9 +17,9 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-#: After the profile-qualified ``hermes`` (``hermes -p NAME``), the way the migration prints its own steps.
+#: After the profile-qualified ``blackex`` (``blackex -p NAME``), the way the migration prints its own steps.
 PLAN_ARGS = "gateway migrate --backends"
-#: Backends Hermes Desktop owns are its own business, never offered for migration.
+#: Backends Blackex Desktop owns are its own business, never offered for migration.
 _DESKTOP_OWNED = frozenset({"desktop-ssh", "desktop-local"})
 #: Overall wall-clock budget for waiting on the post-update old-backend scan; on timeout the notice is skipped.
 _SCAN_TIMEOUT_SECONDS = 5.0
@@ -31,7 +31,7 @@ def _serves_this_home(item, home: Path, host) -> bool:
         # worse than missing one (the planner refuses an `env` launcher that may set the home).
         if item.scope != "user" and not item.this_home:
             return False
-        from hermes_cli.gateway_migrate_backends_plan import _for_this_home
+        from blackex_cli.gateway_migrate_backends_plan import _for_this_home
         try:
             return _for_this_home(item, host)
         except Exception:  # one unit that cannot be read must not hide another backend's notice
@@ -39,22 +39,22 @@ def _serves_this_home(item, home: Path, host) -> bool:
             return False
     if item.this_home is not None:
         return bool(item.this_home)
-    # A user unit that is not running and names no HERMES_HOME would run this user's own default home; a
+    # A user unit that is not running and names no BLACKEX_HOME would run this user's own default home; a
     # system unit's user is not known here.
     if item.running or item.scope != "user":
         return False
-    from hermes_cli.dashboard_procs import _normalized_home_for_compare
-    from hermes_constants import _get_platform_default_hermes_home
+    from blackex_cli.dashboard_procs import _normalized_home_for_compare
+    from blackex_constants import _get_platform_default_blackex_home
     return (_normalized_home_for_compare(str(home))
-            == _normalized_home_for_compare(str(_get_platform_default_hermes_home())))
+            == _normalized_home_for_compare(str(_get_platform_default_blackex_home())))
 
 
 def backends_serving_home(items, home: Path) -> list:
     """The *items* (``collect_backends``) that are an old backend of *home*: none Desktop owns, no stopped
     unit a migration retired, and each judged by :func:`_serves_this_home` (a stopped systemd unit by the
     environment systemd would give it). Only reads."""
-    from hermes_cli.backend_migration_marker import backend_retired_by_migration
-    from hermes_cli.gateway_migrate_backends_host import SystemHost
+    from blackex_cli.backend_migration_marker import backend_retired_by_migration
+    from blackex_cli.gateway_migrate_backends_host import SystemHost
     host = SystemHost(home)
     # A unit a migration stopped but could not make `disabled` (a `static` one) is not a backend left over.
     retired = backend_retired_by_migration(home)
@@ -64,9 +64,9 @@ def backends_serving_home(items, home: Path) -> list:
 
 
 def _describe(item) -> str:
-    from hermes_cli.main_dashboard import _parse_dashboard_runtime
+    from blackex_cli.main_dashboard import _parse_dashboard_runtime
     runtime = _parse_dashboard_runtime(shlex.join(item.argv)) if item.argv else None
-    command = f"hermes {runtime[0]}" if runtime else "hermes dashboard / hermes serve"
+    command = f"blackex {runtime[0]}" if runtime else "blackex dashboard / blackex serve"
     where = []
     if item.unit:
         where.append(f"{item.supervisor} {item.scope + ' ' if item.scope else ''}unit {item.unit}")
@@ -79,10 +79,10 @@ def _describe(item) -> str:
 
 
 def plan_command(home: Path) -> str:
-    """The dry-run command for *home*, typed the way the migration prints its steps (``hermes_command``:
-    ``hermes -p NAME``, with the root pinned when it is not the standard one; PowerShell on Windows)."""
-    from hermes_cli.gateway_migrate_backends_plan import hermes_command
-    return f"{hermes_command(str(home), powershell=os.name == 'nt')} {PLAN_ARGS}"
+    """The dry-run command for *home*, typed the way the migration prints its steps (``blackex_command``:
+    ``blackex -p NAME``, with the root pinned when it is not the standard one; PowerShell on Windows)."""
+    from blackex_cli.gateway_migrate_backends_plan import blackex_command
+    return f"{blackex_command(str(home), powershell=os.name == 'nt')} {PLAN_ARGS}"
 
 
 def _chats_relayed_to_gateway(home: Path) -> bool:
@@ -92,9 +92,9 @@ def _chats_relayed_to_gateway(home: Path) -> bool:
     the loader that adds the same layers without either. A config that cannot be read cleanly (unreadable,
     unparseable, a root that is not a mapping, no config backend) keeps the wording for a backend that
     runs its own chats. Never raises."""
-    from hermes_cli.config_backend import ConfigBackendUnavailable
-    from hermes_cli.config_effective import load_user_config_effective
-    from hermes_cli.web_server_session_relay import GATEWAY, sessions_mode
+    from blackex_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli.config_effective import load_user_config_effective
+    from blackex_cli.web_server_session_relay import GATEWAY, sessions_mode
     try:
         config = load_user_config_effective(Path(home) / "config.yaml", fail_closed=True, backup=False)
         return sessions_mode(lambda: config) == GATEWAY
@@ -106,25 +106,25 @@ def _chats_relayed_to_gateway(home: Path) -> bool:
 def old_backend_notice(home: Path | None = None) -> str | None:
     """The paragraph, or None when no old backend serves *home* (the active home by default) or a plugin
     runs its profile elsewhere."""
-    from hermes_cli.gateway_migrate_backends import collect_backends
-    from hermes_cli.profiles_run_elsewhere import run_elsewhere_for_home
-    from hermes_constants import get_hermes_home
-    home = Path(home) if home is not None else get_hermes_home()
+    from blackex_cli.gateway_migrate_backends import collect_backends
+    from blackex_cli.profiles_run_elsewhere import run_elsewhere_for_home
+    from blackex_constants import get_blackex_home
+    home = Path(home) if home is not None else get_blackex_home()
     if run_elsewhere_for_home(home) is not None:
         return None  # a plugin runs this profile elsewhere: a backend of its home is not one to move
     found = backends_serving_home(collect_backends(), home)
     if not found:
         return None
     what = "; ".join(_describe(item) for item in found)
-    noun = "an old Hermes backend" if len(found) == 1 else f"{len(found)} old Hermes backends"
+    noun = "an old Blackex backend" if len(found) == 1 else f"{len(found)} old Blackex backends"
     if _chats_relayed_to_gateway(home):
         chats = ("Chats from phones and browsers connected to it already run in the gateway: this old backend "
                  "only passes them through, so moving it mainly changes which address serves what.")
     else:
         chats = ("Phones and browsers connected to it use a second copy "
-                 "of Hermes that runs its own chats, apart from the gateway.")
+                 "of Blackex that runs its own chats, apart from the gateway.")
     return (f"Found {noun} for this profile: {what}. {chats} Moving it to the gateway makes its "
-            "address serve the Webapp (the browser version of Hermes Desktop); the Web Dashboard's pages are "
+            "address serve the Webapp (the browser version of Blackex Desktop); the Web Dashboard's pages are "
             "not served at that address. The dry run lists what changes. To see what moving it to the gateway "
             f"would do (this changes nothing): {plan_command(home)}")
 
@@ -132,7 +132,7 @@ def old_backend_notice(home: Path | None = None) -> str | None:
 def _sibling_profiles(plan) -> frozenset[str]:
     """The profiles the update's inventory names that are not this one (empty when this home is not a
     plain profile, so nothing is ruled out on a guess)."""
-    from hermes_cli.profiles import get_active_profile_name
+    from blackex_cli.profiles import get_active_profile_name
     mine = get_active_profile_name()
     if mine == "custom":
         return frozenset()
@@ -143,15 +143,15 @@ def update_saw_old_backend(plan, restart) -> bool:
     """Did this update already meet a serve/dashboard backend no Desktop owns that is not a sibling
     profile's? Reads only what the update collected (its pre-update plan and its restart bookkeeping),
     and never starts a process or opens a connection."""
-    from hermes_cli.update_cmd_fleet import _is_serve_or_dashboard_unit
-    from hermes_cli.update_inventory import (
+    from blackex_cli.update_cmd_fleet import _is_serve_or_dashboard_unit
+    from blackex_cli.update_inventory import (
         _SERVE_KINDS,
         CLIENT_OWNED_SERVE_SUPERVISORS,
         _serve_unit_matches_profile,
     )
     runtimes = [runtime for runtime in getattr(plan, "runtimes", None) or ()
                 if runtime.kind in _SERVE_KINDS and runtime.supervisor not in CLIENT_OWNED_SERVE_SUPERVISORS]
-    # A scope-qualified name (``user/hermes-dashboard``) is the same unit.
+    # A scope-qualified name (``user/blackex-dashboard``) is the same unit.
     units = [name for name in (str(unit).rsplit("/", 1)[-1].removesuffix(".service") for unit in (
         *getattr(restart, "restarted_services", ()), *getattr(restart, "failed_or_stale_units", ())))
         if _is_serve_or_dashboard_unit(f"{name}.service")]
@@ -165,7 +165,7 @@ def update_saw_old_backend(plan, restart) -> bool:
 def _run_with_deadline(fn, timeout: float):
     """Run *fn* on a daemon thread and return its result, or None on timeout or error."""
     from agent.memory_provider import spawn_context_thread
-    from hermes_cli.update_cmd_common import _best_effort
+    from blackex_cli.update_cmd_common import _best_effort
     box: list = []
 
     def _target() -> None:
@@ -184,7 +184,7 @@ def _run_with_deadline(fn, timeout: float):
 def print_old_backend_notice(plan, restart, *, timeout: float = _SCAN_TIMEOUT_SECONDS) -> None:
     """Print :func:`old_backend_notice` after an update that saw an old backend (``plan`` is the update's
     pre-update inventory, ``restart`` its restart outcome). Never raises, prints nothing on timeout or failure."""
-    from hermes_cli.update_cmd_common import _best_effort
+    from blackex_cli.update_cmd_common import _best_effort
     with _best_effort("Old backend notice after update failed: %s"):  # never fails a committed update
         if not update_saw_old_backend(plan, restart):
             return

@@ -1,7 +1,7 @@
-"""Compatibility module for outside plugins that still import ``hermes_state``; removed in v1.3.0.
+"""Compatibility module for outside plugins that still import ``blackex_state``; removed in v1.3.0.
 
 Session storage sits behind the storage interface (``persistence`` and ``persistence_assembly``). This module forwards
-the names the plugin guide lists under "``hermes_state`` deprecated: use the storage interface" to that interface and
+the names the plugin guide lists under "``blackex_state`` deprecated: use the storage interface" to that interface and
 holds no SQL, database connection or state of its own. The first use of any of its names emits one
 ``DeprecationWarning`` per process naming that name's replacement and the removal release. Every other public name
 raises ``AttributeError`` pointing at the guide, so the module's own helpers are underscore names.
@@ -27,10 +27,10 @@ if _typing.TYPE_CHECKING:
 
 _REMOVAL_RELEASE = "v1.3.0"
 _MIGRATION_GUIDE = (
-    "https://hermes-agent.nousresearch.com/docs/developer-guide/plugins#hermes_state-deprecated-use-the-storage-interface"
+    "https://blackex.nousresearch.com/docs/developer-guide/plugins#blackex_state-deprecated-use-the-storage-interface"
 )
 
-_logger = _logging.getLogger("hermes_state")
+_logger = _logging.getLogger("blackex_state")
 _warned = False
 
 # The SQLite backend's writer and read-pool helpers this module carries have no public replacement.
@@ -55,13 +55,13 @@ _REPLACEMENTS = {
     "apply_database_pragmas": "sqlite_support.apply_database_pragmas",
     "storage_state": "persistence_assembly.storage_health(profile_scope()).storage_state()",
     "storage_corrupt_reason": "persistence_assembly.storage_health(profile_scope()).storage_state()",
-    "get_hermes_home": "hermes_constants.get_hermes_home",
-    "mkdir_under_hermes_home": "hermes_constants.mkdir_under_hermes_home",
+    "get_blackex_home": "blackex_constants.get_blackex_home",
+    "mkdir_under_blackex_home": "blackex_constants.mkdir_under_blackex_home",
     "divert_session_transcript_jsonl": "session_rescue.divert_session_transcript_jsonl(..., sessions_dir=...)",
     "format_session_db_unavailable": "storage_user_copy.format_session_db_unavailable",
     "get_last_init_error": "storage_user_copy.get_last_init_error",
     "holder_pid_checkable": "process_identity.holder_pid_checkable",
-    "make_user_dir": "hermes_dir_acl.make_user_dir",
+    "make_user_dir": "blackex_dir_acl.make_user_dir",
     "preflight_db_writability": "sqlite_support.preflight_db_writability",
     "read_only_db_uri": "sqlite_support.read_only_db_uri",
     "resolved_max_export_messages": "storage_limits.resolved_max_export_messages",
@@ -86,12 +86,12 @@ _FORWARDED = {
     "is_malformed_db_error": ("storage_errors", "is_malformed_db_error"),
     "apply_wal_with_fallback": ("sqlite_support", "apply_wal_with_fallback"),
     "apply_database_pragmas": ("sqlite_support", "apply_database_pragmas"),
-    "get_hermes_home": ("hermes_constants", "get_hermes_home"),
-    "mkdir_under_hermes_home": ("hermes_constants", "mkdir_under_hermes_home"),
+    "get_blackex_home": ("blackex_constants", "get_blackex_home"),
+    "mkdir_under_blackex_home": ("blackex_constants", "mkdir_under_blackex_home"),
     "format_session_db_unavailable": ("storage_user_copy", "format_session_db_unavailable"),
     "get_last_init_error": ("storage_user_copy", "get_last_init_error"),
     "holder_pid_checkable": ("process_identity", "holder_pid_checkable"),
-    "make_user_dir": ("hermes_dir_acl", "make_user_dir"),
+    "make_user_dir": ("blackex_dir_acl", "make_user_dir"),
     "preflight_db_writability": ("sqlite_support", "preflight_db_writability"),
     "read_only_db_uri": ("sqlite_support", "read_only_db_uri"),
     "resolved_max_export_messages": ("storage_limits", "resolved_max_export_messages"),
@@ -173,7 +173,7 @@ def _reap_collected_stacks() -> None:
         try:
             stack.close()
         except Exception:  # health: allow BLE001 -- a collected handle has no caller to raise to
-            _logger.debug("Releasing a collected hermes_state.SessionDB's store handle failed", exc_info=True)
+            _logger.debug("Releasing a collected blackex_state.SessionDB's store handle failed", exc_info=True)
         del stack  # never pin a released handle while waiting for the next one
 
 
@@ -211,7 +211,7 @@ class _SessionDB:
         else:
             if db_path is not None and _Path(db_path).name != "state.db":
                 raise ValueError(
-                    f"hermes_state.SessionDB opens a profile's state.db only, not {str(db_path)!r}; open the profile "
+                    f"blackex_state.SessionDB opens a profile's state.db only, not {str(db_path)!r}; open the profile "
                     "folder's store with persistence_assembly.open_persistence(profile_scope(home=...))"
                 )
             self._target = _scope_of(db_path)
@@ -248,10 +248,10 @@ class _SessionDB:
         with self._lock:
             if self._closed:
                 if self.read_only:
-                    raise RuntimeError(f"hermes_state.SessionDB for {self._target} is closed (read-only)")
+                    raise RuntimeError(f"blackex_state.SessionDB for {self._target} is closed (read-only)")
                 if self._store is None:
                     self._refuse_reopen()
-                    _logger.warning("hermes_state.SessionDB for %s was used after close(); reopening its store",
+                    _logger.warning("blackex_state.SessionDB for %s was used after close(); reopening its store",
                                     self._target.profile_dir)
                     self._stack, self._store = self._open()
                 self._closed = False
@@ -265,7 +265,7 @@ class _SessionDB:
 
         if _file_identity(self._target) != self._identity:
             raise StoreReplaced(
-                f"state.db in {self._target.profile_dir} was replaced after this hermes_state.SessionDB closed; "
+                f"state.db in {self._target.profile_dir} was replaced after this blackex_state.SessionDB closed; "
                 "refusing to open the new file through it")
         if storage_health(self._target).storage_state().value == "corrupt":
             raise StoreQuarantined(
@@ -290,7 +290,7 @@ class _SessionDB:
 
     def __getattr__(self, name: "str") -> "Any":
         raise AttributeError(
-            f"hermes_state.SessionDB has no attribute {name!r}: it carries only the methods the plugin guide lists; "
+            f"blackex_state.SessionDB has no attribute {name!r}: it carries only the methods the plugin guide lists; "
             f"use the storage interface instead ({_MIGRATION_GUIDE})"
         )
 
@@ -493,7 +493,7 @@ class _SessionDB:
     @_held
     def export_session(self, session_id: "str", include_compacted: "bool" = False,
                        include_inactive: "bool" = False) -> "Optional[dict[str, Any]]":
-        from hermes_cli.session_export import to_legacy_export_dict
+        from blackex_cli.session_export import to_legacy_export_dict
 
         export = self._store.maintenance.export_session(session_id, include_compacted, include_inactive)
         return None if export is None else to_legacy_export_dict(export)
@@ -501,7 +501,7 @@ class _SessionDB:
     @_held
     def export_all(self, source: "Optional[str]" = None, include_compacted: "bool" = False,
                    include_inactive: "bool" = False) -> "list[dict[str, Any]]":
-        from hermes_cli.session_export import to_legacy_export_dict
+        from blackex_cli.session_export import to_legacy_export_dict
 
         return [to_legacy_export_dict(export)
                 for export in self._store.maintenance.export_all(source, include_compacted, include_inactive)]
@@ -583,12 +583,12 @@ def _storage_corrupt_reason(db_path: "Any") -> "Optional[str]":
 
 
 def _divert_session_transcript_jsonl(session_id: "str", messages: "Any") -> "Optional[Path]":
-    """Append pending messages to ``<HERMES_HOME>/sessions/<id>.jsonl``; the path, or None when there is nothing to
+    """Append pending messages to ``<BLACKEX_HOME>/sessions/<id>.jsonl``; the path, or None when there is nothing to
     write."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from session_rescue import divert_session_transcript_jsonl
 
-    return divert_session_transcript_jsonl(session_id, messages, sessions_dir=get_hermes_home() / "sessions")
+    return divert_session_transcript_jsonl(session_id, messages, sessions_dir=get_blackex_home() / "sessions")
 
 
 _LOCAL = {
@@ -619,7 +619,7 @@ def _first_warning() -> "bool":
 
 
 def _engine_session_db(engine: "Any", db_path: "Path", read_only: "bool") -> "_SessionDB":
-    """The ``SessionDB`` Hermes hands a plugin context engine as ``session_db``. The stand-in's one warning goes to an
+    """The ``SessionDB`` Blackex hands a plugin context engine as ``session_db``. The stand-in's one warning goes to an
     engine with a session hook that cannot take ``persistence``, naming its class."""
     from agent.context_compressor_summary import accepts_keyword_argument
 
@@ -628,9 +628,9 @@ def _engine_session_db(engine: "Any", db_path: "Path", read_only: "bool") -> "_S
     if not all(accepts_keyword_argument(hook, "persistence") for hook in hooks if callable(hook)) and _first_warning():
         _warnings.warn(
             f"context engine {type(engine).__module__}.{type(engine).__qualname__} gets session_db, a "
-            f"hermes_state.SessionDB, which is deprecated and is removed in {_REMOVAL_RELEASE}; accept the "
+            f"blackex_state.SessionDB, which is deprecated and is removed in {_REMOVAL_RELEASE}; accept the "
             "persistence= keyword in its bind_session_state and on_session_start to read through the agent's store "
-            "handle instead (https://hermes-agent.nousresearch.com/docs/developer-guide/context-engine-plugin"
+            "handle instead (https://blackex.nousresearch.com/docs/developer-guide/context-engine-plugin"
             "#session-storage).", DeprecationWarning, stacklevel=3)
     return db
 
@@ -638,13 +638,13 @@ def _engine_session_db(engine: "Any", db_path: "Path", read_only: "bool") -> "_S
 def __getattr__(name: "str") -> "Any":
     if name not in _REPLACEMENTS:
         raise AttributeError(
-            f"module 'hermes_state' has no attribute {name!r}: the old session store was removed and this module "
+            f"module 'blackex_state' has no attribute {name!r}: the old session store was removed and this module "
             f"carries only the names the plugin guide lists ({_MIGRATION_GUIDE})"
         )
     value = _resolve(name)
     if _first_warning():
         _warnings.warn(
-            f"hermes_state.{name} is deprecated and is removed in {_REMOVAL_RELEASE}; use {_REPLACEMENTS[name]} "
+            f"blackex_state.{name} is deprecated and is removed in {_REMOVAL_RELEASE}; use {_REPLACEMENTS[name]} "
             f"instead ({_MIGRATION_GUIDE}).",
             DeprecationWarning, stacklevel=2)
     return value

@@ -5,16 +5,16 @@ from contextlib import suppress
 import logging
 import os
 
-from hermes_cli.cli_commands_session_tools import _pr, _t
-from hermes_cli.gateway_client import GatewayClientError
-from hermes_cli.gateway_profile_lifecycle import ack_confirmed, ack_failure, serve_profile_hot
+from blackex_cli.cli_commands_session_tools import _pr, _t
+from blackex_cli.gateway_client import GatewayClientError
+from blackex_cli.gateway_profile_lifecycle import ack_confirmed, ack_failure, serve_profile_hot
 
 logger = logging.getLogger(__name__)
 
 
 def restore_snapshot_command(cli, parts):
-    from hermes_cli.backup import list_quick_snapshots, quick_snapshot_dir, restore_quick_snapshot
-    from hermes_cli.gateway_tools_notify import gateway_store
+    from blackex_cli.backup import list_quick_snapshots, quick_snapshot_dir, restore_quick_snapshot
+    from blackex_cli.gateway_tools_notify import gateway_store
     if len(parts) < 3:
         print(f"  {_t('snapshot.usage_restore')}")
         snaps = list_quick_snapshots(limit=1)
@@ -35,7 +35,7 @@ def restore_snapshot_command(cli, parts):
     chat = store is not None and getattr(cli, "_gateway_session_open", False)
     # A remote gateway's state is not on this host: its chat restores this host's own snapshot offline,
     # as before, and keeps the remote connection open.
-    gateway = chat and not os.environ.get("HERMES_TUI_GATEWAY_URL", "").strip()
+    gateway = chat and not os.environ.get("BLACKEX_TUI_GATEWAY_URL", "").strip()
     try:
         # An invalid/missing target must not take a working gateway offline.
         if gateway and quick_snapshot_dir(snap_id) is not None:
@@ -63,8 +63,8 @@ def restore_snapshot_command(cli, parts):
 def _pause_owner(home, control_home, identity):
     """Hand the profile off; True when this restore parked a satellite and must serve it again."""
     from gateway.control_socket import pause_gateway_for_update, request_unserve_profile
-    from hermes_cli.data_cleanup_holders import pause_acked
-    from hermes_cli.profiles import parked_marker_path
+    from blackex_cli.data_cleanup_holders import pause_acked
+    from blackex_cli.profiles import parked_marker_path
     satellite = control_home != home
     ours = False
     if satellite:
@@ -87,22 +87,22 @@ def _pause_owner(home, control_home, identity):
         accepted = pause_acked(pause_gateway_for_update(control_home, timeout=8), identity)
     if not accepted:
         # Stopping the host gateway would take down every profile it multiplexes.
-        retry = (f"Park the profile with `hermes -p {home.name} gateway stop` and retry."
+        retry = (f"Park the profile with `blackex -p {home.name} gateway stop` and retry."
                  if satellite else "Stop the gateway and retry.")
         raise GatewayClientError(f"Gateway refused the snapshot maintenance handoff; nothing was restored. {retry}")
     return ours
 
 
 def _restore_gateway_snapshot(cli, store, snap_id):
-    from hermes_cli.backup import restore_quick_snapshot
-    from hermes_cli.data_cleanup_holders import manual_gateway_identity
-    from hermes_cli.gateway_connection import GatewayConnection
-    from hermes_cli.gateway_runtime import control_home_for, discover_gateway_endpoint
-    from hermes_cli.profiles import parked_marker_path
-    from hermes_cli.profiles_remove import wait_profile_unowned
-    from hermes_constants import get_hermes_home
+    from blackex_cli.backup import restore_quick_snapshot
+    from blackex_cli.data_cleanup_holders import manual_gateway_identity
+    from blackex_cli.gateway_connection import GatewayConnection
+    from blackex_cli.gateway_runtime import control_home_for, discover_gateway_endpoint
+    from blackex_cli.profiles import parked_marker_path
+    from blackex_cli.profiles_remove import wait_profile_unowned
+    from blackex_constants import get_blackex_home
     from persistence_assembly import close_stores_under
-    home = get_hermes_home().resolve()
+    home = get_blackex_home().resolve()
     observed = discover_gateway_endpoint(home)
     if observed.state != "ready" or observed.endpoint is None:
         raise GatewayClientError("Local gateway is not ready for snapshot maintenance. Reconnect and retry.")
@@ -147,8 +147,8 @@ def _restore_gateway_snapshot(cli, store, snap_id):
 
 
 def _rejoin_cli(cli, store):
-    from hermes_cli.cli_init_mixin import _ROUTE_FLAGS, _gateway_launch, lease_handed_over
-    from hermes_cli.gateway_tools import bind_session
+    from blackex_cli.cli_init_mixin import _ROUTE_FLAGS, _gateway_launch, lease_handed_over
+    from blackex_cli.gateway_tools import bind_session
     # Same-id restores still replace the connection and invalidate the cached proxies.
     cli.agent = None
     for attr in ("_goal_manager", "_loop_manager", "_heartbeat_manager"):

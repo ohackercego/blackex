@@ -1,4 +1,4 @@
-"""SQLite integrity verification for backups, quick snapshots and restores; ``hermes_cli.backup`` re-exports it.
+"""SQLite integrity verification for backups, quick snapshots and restores; ``blackex_cli.backup`` re-exports it.
 
 A store file is verified by its store admin, any other database here.
 """
@@ -11,9 +11,9 @@ from persistence.core.admin import AdminUnsupported
 from persistence_assembly import open_store_admin
 from sqlite_support import read_only_db_uri
 
-from hermes_cli.backup_restore import _is_store_file
-from hermes_cli.backup_sqlite import _close_quietly
-from hermes_cli.sqlite_safe_read import connect_tracked, read_header_bytes_preopen
+from blackex_cli.backup_restore import _is_store_file
+from blackex_cli.backup_sqlite import _close_quietly
+from blackex_cli.sqlite_safe_read import connect_tracked, read_header_bytes_preopen
 
 
 def _query_ro_sqlite(path: Path, fn):
@@ -33,7 +33,7 @@ def _query_ro_sqlite(path: Path, fn):
 _SQLITE_HEADER = b"SQLite format 3\0"
 
 # Above this size ``PRAGMA integrity_check`` (walks every b-tree page — minutes of pegged CPU on a
-# 30 GB state.db, reading as a hung ``hermes update``) is replaced by the O(1) header+schema probe.
+# 30 GB state.db, reading as a hung ``blackex update``) is replaced by the O(1) header+schema probe.
 # Default ceiling above which ``PRAGMA integrity_check`` is skipped in favour of the (O(1)) header +
 # structural probe. Sessions databases in the tens of GB are normal for heavy users, so the size-unbounded
 # check is never an acceptable default on the update path. See #70553.

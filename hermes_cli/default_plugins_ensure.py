@@ -1,8 +1,8 @@
 """Foreground default-plugins preflight (``ensure``), detached child handoff, and CLI entrypoint.
 
-Split out of :mod:`hermes_cli.default_plugins` so the core installer/policy module and the
+Split out of :mod:`blackex_cli.default_plugins` so the core installer/policy module and the
 bounded preflight/CLI runner each stay focused and compact. Callers continue to import
-``ensure_defaults``, ``main``, and the ``ENSURE_EXIT_*`` constants from ``hermes_cli.default_plugins``.
+``ensure_defaults``, ``main``, and the ``ENSURE_EXIT_*`` constants from ``blackex_cli.default_plugins``.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ _DEPENDENCY_BACKOFF = "desktop-plugin-dependencies"
 def _launch_ensure_child(run_id: str, home: Optional[Path]) -> subprocess.Popen:
     """The detached child an ``ensure`` waits on: it discovers/installs (for *home* only, when given,
     else every home), then writes its outcome under *run_id* to ``cache/default-plugins.result-<run_id>.json``."""
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     args: list[str] = ["_child", "--run-id", run_id]
     if home is not None:
@@ -43,14 +43,14 @@ def _launch_ensure_child(run_id: str, home: Optional[Path]) -> subprocess.Popen:
 
 
 def _result_path(root: Path, run_id: str) -> Path:
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     safe = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(run_id)) or "run"
     return _dp._state(root, f"result-{safe}.json")
 
 
 def _cleanup_stale_results(root: Path, *, max_age: float = _RESULT_MAX_AGE) -> None:
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     cache_dir = _dp._state(root, "result").parent
     cutoff = time.time() - max_age
@@ -66,7 +66,7 @@ def _cleanup_stale_results(root: Path, *, max_age: float = _RESULT_MAX_AGE) -> N
 
 
 def _write_child_result(root: Path, run_id: str, outcome: dict) -> None:
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
     from utils import atomic_write_text
 
     path = _dp._result_path(root, run_id)
@@ -85,7 +85,7 @@ def _write_child_result(root: Path, run_id: str, outcome: dict) -> None:
 def _read_child_result(root: Path, run_id: str) -> Optional[dict]:
     """The result *run_id*'s child wrote, else None (none yet, unreadable, or another run's).
     Unlinks *run_id*'s result file once read so completed runs do not accumulate in cache."""
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     path = _dp._result_path(root, run_id)
     try:
@@ -109,7 +109,7 @@ class _StartReady:
         self.root, self.run_id, self.sent = root, run_id, False
 
     def __call__(self, outcome: dict, background: list[str]) -> None:
-        from hermes_cli import default_plugins as _dp
+        from blackex_cli import default_plugins as _dp
 
         if self.sent or not background:
             return
@@ -128,8 +128,8 @@ def _install_subset_and_record(
     wait: float,
     on_start_ready: Optional[Callable[[dict, list[str]], None]] = None,
 ) -> dict:
-    from hermes_cli import default_plugins as _dp
-    from hermes_cli.memory_provider_migration import _note_failure
+    from blackex_cli import default_plugins as _dp
+    from blackex_cli.memory_provider_migration import _note_failure
 
     outcome = _dp._install_defaults_for_homes(target_homes, say=say, wait=wait, entries=entries,
                                               on_start_ready=on_start_ready)
@@ -143,7 +143,7 @@ def _install_subset_and_record(
 
 def _desktop_dependencies_pending(root: Path, policies: dict[Path, str]) -> bool:
     """A restored home can have every plugin on disk but only the new app's core venv."""
-    from hermes_cli.steward import is_bundled_payload
+    from blackex_cli.steward import is_bundled_payload
     from pm import paths
     from pm.environments import named_install_state_dir
 
@@ -152,7 +152,7 @@ def _desktop_dependencies_pending(root: Path, policies: dict[Path, str]) -> bool
         return False
     if not is_bundled_payload(paths.repo_root()) or named_install_state_dir() is not None:
         return False
-    from hermes_cli.memory_provider_migration import _failed_recently
+    from blackex_cli.memory_provider_migration import _failed_recently
     from pm.install import enabled_extras, venv_is_current
     from pm.plugin_inputs import Members
     from pm.workspace import build_member_dirs
@@ -161,7 +161,7 @@ def _desktop_dependencies_pending(root: Path, policies: dict[Path, str]) -> bool
         return False
     # Discovery parses every profile's config and plugin manifests: skip it on a start whose inputs
     # match the last start that found the environment current, so a settled launch stays cheap.
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     marker = _dp._state(root, "dependencies-current")
     try:
@@ -193,7 +193,7 @@ def _dependency_inputs_signature(policies: dict[Path, str]) -> str:
     every plugin's dependency declarations, nested providers included (a restore rewrites these)."""
     import hashlib
 
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
     from pm import paths
     from pm.environments import runtime_facts_path, selected_venv
 
@@ -217,7 +217,7 @@ def _dependency_inputs_signature(policies: dict[Path, str]) -> str:
 def _sync_desktop_dependencies(root: Path, say: Callable[[str], None]) -> list[str]:
     """Sync the environment; what is still owed. A failure backs off this sync only: default plugin
     installs in the same pass go ahead."""
-    from hermes_cli.memory_provider_migration import _note_failure, _note_success
+    from blackex_cli.memory_provider_migration import _note_failure, _note_success
     from pm.client import sync_venv
 
     # Re-discover under PM's lock. Repair would only replay the old dependency graph.
@@ -240,8 +240,8 @@ def _ensure_child_work(run_id: str, home: Optional[Path], *, say: Callable[[str]
     catalog responses as well as git/uv installs. The waiting ensure is answered early (:class:`_StartReady`)
     once only platform defaults are left: those install here while the start goes on.
     """
-    from hermes_cli import default_plugins as _dp
-    from hermes_cli.memory_provider_migration import _note_failure
+    from blackex_cli import default_plugins as _dp
+    from blackex_cli.memory_provider_migration import _note_failure
     from pm.environments import dependency_home_root
     from pm.plugins_state import dependency_homes
 
@@ -269,7 +269,7 @@ def _ensure_child_work(run_id: str, home: Optional[Path], *, say: Callable[[str]
             _note_failure(root, _dp._BACKOFF)
             if pending:
                 say("  ⚠ Default plugins not installed: the plugin catalog is unreachable (offline?). "
-                    "Hermes retries at a later start.")
+                    "Blackex retries at a later start.")
             outcome = {"installed": [], "owed": ["live catalog", *dependencies_owed, *unreadable_homes, *pending]}
         else:
             # Nothing a start waits for is pending: answer now, before waiting out another installer's lock.
@@ -293,7 +293,7 @@ def _ensure_child_work(run_id: str, home: Optional[Path], *, say: Callable[[str]
 def _run_child(*, run_id: str = "", home: Optional[Path] = None) -> int:
     """The detached child; one that finds another installer running leaves its request to that one. Started
     by an ``ensure`` (with *run_id*), it waits for the lock and reports to that ensure."""
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
     from pm.environments import dependency_home_root
 
     root = Path(dependency_home_root())
@@ -307,7 +307,7 @@ def _run_child(*, run_id: str = "", home: Optional[Path] = None) -> int:
     except TimeoutError:
         return 0
     except Exception:  # health: allow BLE001 -- a detached child has no stderr: log the cause and back off
-        from hermes_cli.memory_provider_migration import _note_failure
+        from blackex_cli.memory_provider_migration import _note_failure
         logger.exception("default plugin install failed")
         _note_failure(root, _dp._BACKOFF)
         return 1
@@ -359,7 +359,7 @@ def _check_ensure_fast_path(
 ) -> Optional[tuple[int, dict]]:
     """Return a settled/owed response immediately when no install or record write is needed (a settled
     answer adds this home's catalog-copy signature to the settled record)."""
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     if pending_before or unreadable_homes:
         return None
@@ -377,7 +377,7 @@ def _check_ensure_fast_path(
 
 
 def _pending_names(homes: list[Path], entries: list) -> list[str]:
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     pending: list[str] = []
     seen: set[str] = set()
@@ -392,7 +392,7 @@ def _pending_names(homes: list[Path], entries: list) -> list[str]:
 
 def _record_settled_home(home: Path, entries: list) -> Optional[str]:
     """Record already-settled defaults for one *home* (never installs); returns ``str(home)`` on error."""
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     try:
         done = _dp._recorded(home)
@@ -423,8 +423,8 @@ def _record_settled_only(
     If a newly discovered or changed home has pending installs once the lock is held, releases the
     lock and returns ``("needs_install", pending)`` so the caller delegates to the detached child.
     """
-    from hermes_cli import default_plugins as _dp
-    from hermes_cli.memory_provider_migration import _note_failure, _note_success
+    from blackex_cli import default_plugins as _dp
+    from blackex_cli.memory_provider_migration import _note_failure, _note_success
     from pm.plugins_state import dependency_homes
 
     wait = max(0.0, deadline - time.monotonic())
@@ -472,24 +472,24 @@ def ensure_defaults(
     say: Optional[Callable[[str], None]] = None,
 ) -> tuple[int, dict]:
     """Ensure every default catalog plugin a start waits for is installed before a service starts (bounded
-    foreground pass); platform defaults (:func:`hermes_cli.default_plugins.start_waits_for`) are left to the
+    foreground pass); platform defaults (:func:`blackex_cli.default_plugins.start_waits_for`) are left to the
     installer child, which installs them after the rest while the service starts.
 
     Checks local state and fresh on-disk cache first (zero network). A cache past its TTL but within
     ``LIVE_CATALOG_MAX_STALE_SECONDS`` whose default set is already settled answers ``nothing-pending`` at
-    once and is refreshed by a background pass (:func:`hermes_cli.default_plugins.refresh_in_background`).
+    once and is refreshed by a background pass (:func:`blackex_cli.default_plugins.refresh_in_background`).
     Whenever the catalog cache is otherwise missing/expired or defaults are pending, launches one detached child (:func:`_launch_ensure_child`)
     so ``timeout`` bounds the entire foreground wait (catalog HTTP fetch + installs) while the child
     survives a deadline and finishes cleanly in the background.
 
     Returns ``(exit_code, payload)`` where ``exit_code`` is:
     - ``0`` (``nothing-pending``, ``installed`` or ``background``: only platform defaults are left, and the
-      child goes on installing them, see :func:`hermes_cli.default_plugins.start_waits_for`)
+      child goes on installing them, see :func:`blackex_cli.default_plugins.start_waits_for`)
     - ``2`` (``owed`` — offline / failed / unreadable home; retried next start)
     - ``3`` (``timeout`` — hard deadline hit; the detached installer child keeps going and finishes)
     - ``4`` (``skipped`` — fetch policy denied for all target homes)
     """
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
     from pm.environments import dependency_home_root
     from pm.plugins_state import dependency_homes
 
@@ -553,7 +553,7 @@ def ensure_defaults(
 
 def _run_installer(root: Path, subset_home: Optional[Path], pending_before: Optional[list[str]],
                    emit: Callable[[str], None], t0: float, budget: float) -> tuple[int, dict]:
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     deadline = t0 + budget
     if time.monotonic() >= deadline:
@@ -596,7 +596,7 @@ def _wait_for_child(child, root: Path, run_id: str, deadline: float, log_tail: _
                     emit: Callable[[str], None]):
     """*run_id*'s result once the child wrote it, None when it exited without one, or ``"timeout"`` at
     the deadline (the child is left running). Relays the child's log lines meanwhile."""
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     while True:
         log_tail.pump(emit)
@@ -643,19 +643,19 @@ class _LogTail:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    """CLI entry point for ``python -m hermes_cli.default_plugins``.
+    """CLI entry point for ``python -m blackex_cli.default_plugins``.
 
     Bare invocation (no args) preserves the detached-child behavior (:func:`_run_child`).
     ``ensure [--timeout SECONDS] [--json]`` runs the bounded foreground preflight.
     ``_child --run-id ID [--home PATH]`` is the internal detached installer spawned by ``ensure``.
     """
-    from hermes_cli import default_plugins as _dp
+    from blackex_cli import default_plugins as _dp
 
     args_list = list(sys.argv[1:] if argv is None else argv)
     if not args_list:
         return _dp._run_child()
 
-    parser = argparse.ArgumentParser(prog="python -m hermes_cli.default_plugins")
+    parser = argparse.ArgumentParser(prog="python -m blackex_cli.default_plugins")
     subparsers = parser.add_subparsers(dest="command", required=True)
     ensure_p = subparsers.add_parser("ensure", help="Install pending default catalog plugins in the foreground")
     ensure_p.add_argument(

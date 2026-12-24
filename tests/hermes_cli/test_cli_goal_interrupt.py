@@ -6,7 +6,7 @@ Covers:
 - Clean response without interrupt still drives the judge + enqueues.
 
 These tests exercise ``_maybe_continue_goal_after_turn`` directly on a
-minimal ``HermesCLI`` stub (pattern used elsewhere in tests/cli).
+minimal ``BlackexCLI`` stub (pattern used elsewhere in tests/cli).
 """
 
 from __future__ import annotations
@@ -23,25 +23,25 @@ import pytest
 # ──────────────────────────────────────────────────────────────────────
 
 @pytest.fixture
-def hermes_home(tmp_path, monkeypatch):
-    """Isolated HERMES_HOME so SessionDB.state_meta writes stay hermetic."""
-    home = tmp_path / ".hermes"
+def blackex_home(tmp_path, monkeypatch):
+    """Isolated BLACKEX_HOME so SessionDB.state_meta writes stay hermetic."""
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
-    # Bust the goal module's DB cache so it re-resolves HERMES_HOME each test.
-    from hermes_cli.goals import manager as goals
+    # Bust the goal module's DB cache so it re-resolves BLACKEX_HOME each test.
+    from blackex_cli.goals import manager as goals
     goals._DB_CACHE.clear()
     yield home
     goals._DB_CACHE.clear()
 
 def _make_cli_with_goal(session_id: str, goal_text: str = "build a thing"):
-    """Build a minimal HermesCLI stub with an active goal wired in."""
-    from cli import HermesCLI
-    from hermes_cli.goals import GoalManager
+    """Build a minimal BlackexCLI stub with an active goal wired in."""
+    from cli import BlackexCLI
+    from blackex_cli.goals import GoalManager
 
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     # State the hook + helpers touch directly.
     cli._pending_input = queue.Queue()
     cli._last_turn_interrupted = False
@@ -63,7 +63,7 @@ def _make_cli_with_goal(session_id: str, goal_text: str = "build a thing"):
 
 class TestInterruptAutoPause:
 
-    def test_interrupted_turn_is_resumable(self, hermes_home):
+    def test_interrupted_turn_is_resumable(self, blackex_home):
         """After auto-pause from Ctrl+C, /goal resume puts it back to active."""
         sid = f"sid-resume-{uuid.uuid4().hex}"
         cli, mgr = _make_cli_with_goal(sid)
@@ -71,7 +71,7 @@ class TestInterruptAutoPause:
         cli.conversation_history = [
             {"role": "assistant", "content": "partial"},
         ]
-        with patch("hermes_cli.goals.manager.judge_goal"):
+        with patch("blackex_cli.goals.manager.judge_goal"):
             cli._maybe_continue_goal_after_turn()
         assert mgr.state.status == "paused"
 
@@ -80,7 +80,7 @@ class TestInterruptAutoPause:
 
 class TestHealthyTurnStillRuns:
     def test_clean_response_enqueues_continuation_when_judge_says_continue(
-        self, hermes_home,
+        self, blackex_home,
     ):
         """Sanity check: the hook still works in the happy path."""
         sid = f"sid-healthy-{uuid.uuid4().hex}"
@@ -93,7 +93,7 @@ class TestHealthyTurnStillRuns:
 
         # Force the judge to say "continue" without touching the network.
         with patch(
-            "hermes_cli.goals.manager.judge_goal",
+            "blackex_cli.goals.manager.judge_goal",
             return_value=("continue", "needs more steps", False, None, False),
         ):
             cli._maybe_continue_goal_after_turn()
@@ -104,7 +104,7 @@ class TestHealthyTurnStillRuns:
         assert "Continuing toward your standing goal" in queued
         assert mgr.state.status == "active"
 
-    def test_clean_response_marks_done_when_judge_says_done(self, hermes_home):
+    def test_clean_response_marks_done_when_judge_says_done(self, blackex_home):
         sid = f"sid-done-{uuid.uuid4().hex}"
         cli, mgr = _make_cli_with_goal(sid)
         cli._last_turn_interrupted = False
@@ -113,7 +113,7 @@ class TestHealthyTurnStillRuns:
         ]
 
         with patch(
-            "hermes_cli.goals.manager.judge_goal",
+            "blackex_cli.goals.manager.judge_goal",
             return_value=("done", "goal satisfied", False, None, False),
         ):
             cli._maybe_continue_goal_after_turn()
@@ -125,12 +125,12 @@ class TestHealthyTurnStillRuns:
 class TestBlockerVerifyTurnEnds:
 
     @pytest.mark.parametrize("ending", ["interrupted", "failed", "empty"])
-    def test_a_verify_turn_that_does_not_report_is_a_failed_check_and_rearms(self, hermes_home, ending):
+    def test_a_verify_turn_that_does_not_report_is_a_failed_check_and_rearms(self, blackex_home, ending):
         """The CLI skips judging an interrupted, failed or empty turn; for a queued blocker verify turn
         that must still settle the check (one failed check, next one scheduled), not leave it pending."""
         sid = f"sid-verify-{uuid.uuid4().hex}"
         cli, mgr = _make_cli_with_goal(sid)
-        with patch("hermes_cli.goals.manager.judge_goal", return_value=("needs_external", "sign in", False, None, False)):
+        with patch("blackex_cli.goals.manager.judge_goal", return_value=("needs_external", "sign in", False, None, False)):
             mgr.evaluate_after_turn("Please sign in.")
         mgr.state.next_blocker_check_at = 1.0
         assert mgr.start_blocker_verify()["should_continue"] is True
@@ -140,10 +140,10 @@ class TestBlockerVerifyTurnEnds:
         cli._last_turn_interrupted = ending == "interrupted"
         cli._last_turn_failed = ending == "failed"
         cli.conversation_history = [{"role": "assistant", "content": "" if ending == "empty" else "partial"}]
-        with patch("hermes_cli.goals.manager.judge_goal") as judge:
+        with patch("blackex_cli.goals.manager.judge_goal") as judge:
             cli._maybe_continue_goal_after_turn(verify_at=mgr.state.next_blocker_check_at)
         judge.assert_not_called()
-        from hermes_cli.goals import GoalManager
+        from blackex_cli.goals import GoalManager
         state = GoalManager(session_id=sid).state
         assert not state.blocker_verify_pending and state.blocker_checks == 1
         assert state.next_blocker_check_at > 0 and state.paused_reason.startswith("waiting on you: ")

@@ -19,7 +19,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from hermes_cli.auth_nous import fetch_nous_models
+from blackex_cli.auth_nous import fetch_nous_models
 
 MODELS = json.dumps({"data": [{"id": "nous/test-model"}]}).encode()
 
@@ -27,7 +27,7 @@ MODELS = json.dumps({"data": [{"id": "nous/test-model"}]}).encode()
 def test_auth_import_without_httpx_for_plugin_publication():
     subprocess.run(
         [sys.executable, "-I", "-c",
-         "import sys; sys.path.insert(0, sys.argv[1]); sys.modules['httpx'] = None; import hermes_cli.auth",
+         "import sys; sys.path.insert(0, sys.argv[1]); sys.modules['httpx'] = None; import blackex_cli.auth",
          str(Path(__file__).resolve().parents[2])],
         check=True,
     )

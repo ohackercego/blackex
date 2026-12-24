@@ -24,7 +24,7 @@ function bridge(...answers: LightToolsState[]) {
   answers.forEach(answer => tools.mockResolvedValueOnce(answer))
   const authorize = vi.fn()
   const setMode = vi.fn()
-  vi.stubGlobal('hermesDesktop', { userDevice: { authorize, setMode, tools }, remoteOnlyBackend: true })
+  vi.stubGlobal('blackexDesktop', { userDevice: { authorize, setMode, tools }, remoteOnlyBackend: true })
   return { authorize, setMode, tools }
 }
 
@@ -54,7 +54,7 @@ it('names what it downloads and how much, and installing never grants access', a
 it('offers nothing while access is off, but what was downloaded can still be removed', async () => {
   bridge(state('missing'))
   const { container, unmount } = render(<LightToolsSetting offer={false} />)
-  await vi.waitFor(() => expect(window.hermesDesktop!.userDevice!.tools).toHaveBeenCalled())
+  await vi.waitFor(() => expect(window.blackexDesktop!.userDevice!.tools).toHaveBeenCalled())
   expect(container.childElementCount).toBe(0)
   unmount()
   bridge(state('installed', { megabytes: 0, tools: ['cua-driver'] }))
@@ -74,7 +74,7 @@ it('offers nothing while access is off, but what was downloaded can still be rem
 it('shows Git being unpacked as soon as access is turned on', async () => {
   bridge(state('missing'), state('installing', { megabytes: 0, tools: ['git'] }))
   const { rerender } = render(<LightToolsSetting offer={false} />)
-  await vi.waitFor(() => expect(window.hermesDesktop!.userDevice!.tools).toHaveBeenCalled())
+  await vi.waitFor(() => expect(window.blackexDesktop!.userDevice!.tools).toHaveBeenCalled())
   rerender(<LightToolsSetting offer />)
   expect(await screen.findByRole('button', { name: 'Cancel' })).toBeTruthy()
   expect(screen.getByText('Git Bash')).toBeTruthy()

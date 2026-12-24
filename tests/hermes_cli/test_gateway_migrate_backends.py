@@ -1,4 +1,4 @@
-"""``hermes gateway migrate --backends``: the serve/dashboard service report (changes no service).
+"""``blackex gateway migrate --backends``: the serve/dashboard service report (changes no service).
 
 A fake host (process table, cgroups, systemctl, launchctl) drives the real detection code. Every
 test also proves the report is read-only: no signal, no file write/rename/delete and no mutating
@@ -19,25 +19,25 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import gateway as gw
-from hermes_cli import gateway_migrate as gm
-from hermes_cli import gateway_migrate_backends as gmb
-from hermes_cli import main_dashboard
+from blackex_cli import gateway as gw
+from blackex_cli import gateway_migrate as gm
+from blackex_cli import gateway_migrate_backends as gmb
+from blackex_cli import main_dashboard
 from tests.waiting import wait_until
 
 
 @pytest.fixture(autouse=True)
 def _standard_root(monkeypatch):
-    """The homes here stand for the user's standard Hermes root, so steps say `hermes -p NAME`; the root
+    """The homes here stand for the user's standard Blackex root, so steps say `blackex -p NAME`; the root
     pin for any other root is tested in test_gateway_migrate_backends_root_pin.py."""
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_plan._is_standard_root", lambda root: True)
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_plan._is_standard_root", lambda root: True)
 
 _READ_ONLY_SYSTEMCTL = {"show", "list-unit-files"}
 _READ_ONLY_LAUNCHCTL = {"print"}
 
 
 def _argv(*tail):
-    return ["/opt/venv/bin/python", "-m", "hermes_cli.main", *tail]
+    return ["/opt/venv/bin/python", "-m", "blackex_cli.main", *tail]
 
 
 class FakeHost:
@@ -113,23 +113,23 @@ def host(monkeypatch, tmp_path):
                         lambda pid: iter([fake.cgroups[pid]] if pid in fake.cgroups else []))
     monkeypatch.setattr(main_dashboard, "_dashboard_cmdline_for_pid",
                         lambda pid: list(fake.procs[pid][1]) if pid in fake.procs else None)
-    monkeypatch.setattr("hermes_cli._startup_fast.is_container_startup_environment", lambda: False)
-    monkeypatch.setattr("hermes_cli.dashboard_procs._pid_environ", lambda pid: None)
+    monkeypatch.setattr("blackex_cli._startup_fast.is_container_startup_environment", lambda: False)
+    monkeypatch.setattr("blackex_cli.dashboard_procs._pid_environ", lambda pid: None)
     monkeypatch.setattr(main_dashboard, "_loaded_launchd_backend_jobs", list)
     # The fake table is the whole table: an empty one must not fall through to this machine's psutil table on
-    # Windows without wmic, where another test's real Hermes-shaped stand-in would be listed.
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_windows.process_rows", list)
-    monkeypatch.delenv("HERMES_DESKTOP_CHILD_PID", raising=False)
+    # Windows without wmic, where another test's real Blackex-shaped stand-in would be listed.
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_windows.process_rows", list)
+    monkeypatch.delenv("BLACKEX_DESKTOP_CHILD_PID", raising=False)
     # On Linux every scan sets the user bus env up from /run/user/<uid>: start without it, never read this
     # machine's runtime dir, and restore both vars afterwards (setenv records them; a bare delenv would not).
     for name in ("XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"):
         monkeypatch.setenv(name, "")
         monkeypatch.delenv(name)
-    monkeypatch.setattr("hermes_cli.gateway._runtime_dir_is_ours", lambda path: False)
-    monkeypatch.setattr("hermes_cli.gateway._path_exists_safe", lambda path: False)
-    home = tmp_path / "hermes-home"
+    monkeypatch.setattr("blackex_cli.gateway._runtime_dir_is_ours", lambda path: False)
+    monkeypatch.setattr("blackex_cli.gateway._path_exists_safe", lambda path: False)
+    home = tmp_path / "blackex-home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     fake.home = home
     yield fake
     fake.assert_read_only()
@@ -162,25 +162,25 @@ def _by_supervisor(items):
 
 def test_systemd_units_by_mainpid_with_scope_path_and_nix_detection(host, no_writes):
     host.proc(4101, _argv("dashboard", "--host", "0.0.0.0", "--port", "9119", "--no-open"),
-              cgroup="/user.slice/user-1000.slice/user@1000.service/app.slice/hermes-web.service")
-    host.unit("user", "hermes-web.service", main_pid=4101, path="/home/u/.config/systemd/user/hermes-web.service")
+              cgroup="/user.slice/user-1000.slice/user@1000.service/app.slice/blackex-web.service")
+    host.unit("user", "blackex-web.service", main_pid=4101, path="/home/u/.config/systemd/user/blackex-web.service")
     host.proc(4102, _argv("serve", "--host", "0.0.0.0", "--port", "9120"),
-              cgroup="/system.slice/hermes-backend.service")
-    host.unit("system", "hermes-backend.service", main_pid=4102,
-              path="/nix/store/abc-unit-hermes-backend.service/hermes-backend.service")
+              cgroup="/system.slice/blackex-backend.service")
+    host.unit("system", "blackex-backend.service", main_pid=4102,
+              path="/nix/store/abc-unit-blackex-backend.service/blackex-backend.service")
 
     items = _by_supervisor(gmb.collect_backends())
 
     web = items["systemd"]
-    assert (web.unit, web.scope, web.pid, web.running) == ("hermes-web.service", "user", 4101, True)
-    assert web.unit_path == "/home/u/.config/systemd/user/hermes-web.service"
+    assert (web.unit, web.scope, web.pid, web.running) == ("blackex-web.service", "user", 4101, True)
+    assert web.unit_path == "/home/u/.config/systemd/user/blackex-web.service"
     assert any("written by hand" in n for n in web.notes)
     nix = items["nix-systemd"]
-    assert (nix.unit, nix.scope) == ("hermes-backend.service", "system")
+    assert (nix.unit, nix.scope) == ("blackex-backend.service", "system")
     assert any("generated by Nix and read-only" in n for n in nix.notes)
-    # `hermes update`'s systemd pass does not match either name; both say so.
-    assert any("hermes-backend.service" in n for n in nix.notes)
-    assert any("hermes-web.service" in n for n in web.notes)
+    # `blackex update`'s systemd pass does not match either name; both say so.
+    assert any("blackex-backend.service" in n for n in nix.notes)
+    assert any("blackex-web.service" in n for n in web.notes)
 
 
 def test_cgroup_without_mainpid_is_not_claimed_by_the_unit(host, no_writes):
@@ -202,7 +202,7 @@ def test_a_rescan_after_a_user_systemctl_call_finds_the_same_systemd_backend(hos
     uid = os.getuid()  # windows-footgun: ok — linux-only test
     env = {k: v for k, v in os.environ.items() if k not in ("XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")}
     monkeypatch.setattr(os, "environ", env)
-    monkeypatch.setattr("hermes_cli.gateway._runtime_dir_is_ours", lambda path: path == f"/run/user/{uid}")
+    monkeypatch.setattr("blackex_cli.gateway._runtime_dir_is_ours", lambda path: path == f"/run/user/{uid}")
     fake_run = host.run
 
     def run_needing_the_user_bus(cmd, *args, **kwargs):
@@ -213,16 +213,16 @@ def test_a_rescan_after_a_user_systemctl_call_finds_the_same_systemd_backend(hos
 
     monkeypatch.setattr(subprocess, "run", run_needing_the_user_bus)
     host.proc(4302, _argv("dashboard", "--port", "9119"), ppid=900,
-              cgroup=f"/user.slice/user-{uid}.slice/user@{uid}.service/app.slice/hermes-dashboard.service")
-    host.unit("user", "hermes-dashboard.service", main_pid=4302,
-              path="/home/u/.config/systemd/user/hermes-dashboard.service")
+              cgroup=f"/user.slice/user-{uid}.slice/user@{uid}.service/app.slice/blackex-dashboard.service")
+    host.unit("user", "blackex-dashboard.service", main_pid=4302,
+              path="/home/u/.config/systemd/user/blackex-dashboard.service")
 
     def scan():
         return [(i.supervisor, i.pid, i.unit, i.scope) for i in gmb.collect_backends()]
 
     first = scan()
     gw._systemctl_cmd()  # what each SystemHost `systemctl --user` step runs first
-    want = [("systemd", 4302, "hermes-dashboard.service", "user")]
+    want = [("systemd", 4302, "blackex-dashboard.service", "user")]
     assert (first, scan()) == (want, want)
 
 
@@ -232,7 +232,7 @@ def test_user_bus_env_preserves_existing_own_runtime_dir_and_absent_bus(host, no
     runtime = tmp_path / "custom-runtime"
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
     monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/custom/bus")
-    monkeypatch.setattr("hermes_cli.gateway._runtime_dir_is_ours", lambda path: path == str(runtime))
+    monkeypatch.setattr("blackex_cli.gateway._runtime_dir_is_ours", lambda path: path == str(runtime))
 
     assert gmb.collect_backends() == []
     assert os.environ["XDG_RUNTIME_DIR"] == str(runtime)
@@ -240,8 +240,8 @@ def test_user_bus_env_preserves_existing_own_runtime_dir_and_absent_bus(host, no
 
     monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
     monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
-    monkeypatch.setattr("hermes_cli.gateway._runtime_dir_is_ours", lambda path: False)
-    monkeypatch.setattr("hermes_cli.gateway._path_exists_safe", lambda path: False)
+    monkeypatch.setattr("blackex_cli.gateway._runtime_dir_is_ours", lambda path: False)
+    monkeypatch.setattr("blackex_cli.gateway._path_exists_safe", lambda path: False)
 
     assert gmb.collect_backends() == []
     assert "XDG_RUNTIME_DIR" not in os.environ
@@ -255,8 +255,8 @@ def test_non_linux_backend_scan_skips_user_systemd_env(host, no_writes, monkeypa
     monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
     monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
     monkeypatch.setattr(main_dashboard, "_launchd_plist_dirs", list)
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_windows.wmic_missing", lambda: False)
-    monkeypatch.setattr("hermes_cli.gateway._ensure_user_systemd_env",
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_windows.wmic_missing", lambda: False)
+    monkeypatch.setattr("blackex_cli.gateway._ensure_user_systemd_env",
                         lambda: pytest.fail(f"_ensure_user_systemd_env called on {family}"))
 
     assert gmb.collect_backends() == []
@@ -265,15 +265,15 @@ def test_non_linux_backend_scan_skips_user_systemd_env(host, no_writes, monkeypa
 
 
 def test_installed_enabled_unit_that_is_not_running_is_reported_once(host, no_writes):
-    host.unit("user", "hermes-dashboard.service", path="/home/u/.config/systemd/user/hermes-dashboard.service",
-              env="HERMES_HOME=/srv/hermes PATH=/usr/bin")
-    host.unit("system", "hermes-serve-old.service", path="/etc/systemd/system/hermes-serve-old.service",
+    host.unit("user", "blackex-dashboard.service", path="/home/u/.config/systemd/user/blackex-dashboard.service",
+              env="BLACKEX_HOME=/srv/blackex PATH=/usr/bin")
+    host.unit("system", "blackex-serve-old.service", path="/etc/systemd/system/blackex-serve-old.service",
               state="disabled")
 
     items = gmb.collect_backends()
 
-    assert [(i.unit, i.running, i.state, i.hermes_home) for i in items] == [
-        ("hermes-dashboard.service", False, "enabled", "/srv/hermes")]
+    assert [(i.unit, i.running, i.state, i.blackex_home) for i in items] == [
+        ("blackex-dashboard.service", False, "enabled", "/srv/blackex")]
 
 
 @pytest.mark.platforms("linux")  # "detached" needs a non-launchd init as ppid 1
@@ -285,9 +285,9 @@ def test_s6_docker_desktop_and_detached_shapes(host, no_writes, monkeypatch):
     host.proc(4309, ["tini", "--"], ppid=4000)
     host.proc(4320, _argv("serve", "--isolated", "--ssh-session-token-file", "/tmp/t", "--port", "0"))
     host.proc(4330, _argv("serve", "--host", "127.0.0.1", "--port", "0"), ppid=4329)
-    host.proc(4329, ["/Applications/Hermes"], ppid=1)
+    host.proc(4329, ["/Applications/Blackex"], ppid=1)
     host.proc(4340, _argv("serve", "--host", "100.64.0.2", "--port", "9119"), ppid=1)
-    host.proc(4350, ["vim", "notes about hermes serve"], ppid=1)  # not a backend
+    host.proc(4350, ["vim", "notes about blackex serve"], ppid=1)  # not a backend
 
     items = {i.pid: i for i in gmb.collect_backends()}
 
@@ -305,7 +305,7 @@ def launch_agents(tmp_path):
     agents = tmp_path / "LaunchAgents"
     agents.mkdir()
     jobs = {"com.me.dash": _argv("dashboard", "--port", "9119"),
-            "org.nix-community.home.hermes-backend": _argv("serve", "--port", "9120")}
+            "org.nix-community.home.blackex-backend": _argv("serve", "--port", "9120")}
     for label, argv in jobs.items():
         with open(agents / f"{label}.plist", "wb") as f:
             plistlib.dump({"Label": label, "ProgramArguments": argv}, f)
@@ -314,13 +314,13 @@ def launch_agents(tmp_path):
 
 def test_launchd_job_with_plist_path_and_nix_store_plist(host, launch_agents, no_writes, monkeypatch):
     agents, jobs = launch_agents
-    nix_plist = str(agents / "org.nix-community.home.hermes-backend.plist")
+    nix_plist = str(agents / "org.nix-community.home.blackex-backend.plist")
     # Home Manager links the plist into the read-only store; stand in for that link target.
     monkeypatch.setattr(gmb, "_nix_managed", lambda p: p == nix_plist)
     monkeypatch.setattr(main_dashboard, "_launchd_plist_dirs", lambda: [("agent", agents)])
     monkeypatch.setattr(main_dashboard, "_loaded_launchd_backend_jobs", lambda: [
         ("gui/501", "com.me.dash", jobs["com.me.dash"], 4401),
-        ("gui/501", "org.nix-community.home.hermes-backend", jobs["org.nix-community.home.hermes-backend"], None)])
+        ("gui/501", "org.nix-community.home.blackex-backend", jobs["org.nix-community.home.blackex-backend"], None)])
     host.proc(4401, jobs["com.me.dash"], ppid=1)
 
     items = {i.unit: i for i in gmb.collect_backends()}
@@ -329,17 +329,17 @@ def test_launchd_job_with_plist_path_and_nix_store_plist(host, launch_agents, no
     assert (dash.supervisor, dash.pid, dash.scope) == ("launchd", 4401, "gui/501")
     assert dash.unit_path == str(agents / "com.me.dash.plist")
     assert any("written by hand" in n for n in dash.notes)
-    nix = items["org.nix-community.home.hermes-backend"]
+    nix = items["org.nix-community.home.blackex-backend"]
     assert (nix.supervisor, nix.running) == ("nix-launchd", False)
 
 
 @pytest.fixture
 def nix_launcher_agent(tmp_path):
     """A Home Manager ``backend.waitFor`` agent: ProgramArguments is the launcher script alone."""
-    label = "org.nix-community.home.hermes-backend"
+    label = "org.nix-community.home.blackex-backend"
     with open(tmp_path / f"{label}.plist", "wb") as f:
-        plistlib.dump({"Label": label, "ProgramArguments": ["/nix/store/abc-hermes-backend-launch"],
-                       "EnvironmentVariables": {"HERMES_HOME": "/Users/u/.hermes"}}, f)
+        plistlib.dump({"Label": label, "ProgramArguments": ["/nix/store/abc-blackex-backend-launch"],
+                       "EnvironmentVariables": {"BLACKEX_HOME": "/Users/u/.blackex"}}, f)
     return tmp_path, label
 
 
@@ -350,15 +350,15 @@ def test_nix_wait_for_launcher_job_is_reported_with_its_plist_home(host, nix_lau
     agents, label = nix_launcher_agent
     monkeypatch.setattr(main_dashboard, "_launchd_plist_dirs", lambda: [("agent", agents)])
     monkeypatch.setattr(gmb, "_nix_managed", lambda p: p == str(agents / f"{label}.plist"))
-    monkeypatch.setattr("hermes_cli.gateway._launchd_print_service_pid",
+    monkeypatch.setattr("blackex_cli.gateway._launchd_print_service_pid",
                         lambda domain, lbl: (lbl == label, live_pid))
-    if live_pid:  # the launcher `exec`s hermes, so launchd's live PID is the backend itself
-        host.proc(live_pid, ["/nix/store/x-hermes/bin/hermes", "serve", "--host", "mac.local"], ppid=1)
+    if live_pid:  # the launcher `exec`s blackex, so launchd's live PID is the backend itself
+        host.proc(live_pid, ["/nix/store/x-blackex/bin/blackex", "serve", "--host", "mac.local"], ppid=1)
 
     (item,) = gmb.collect_backends()
 
-    assert (item.supervisor, item.unit, item.pid, item.hermes_home) == (
-        "nix-launchd", label, live_pid, "/Users/u/.hermes")
+    assert (item.supervisor, item.unit, item.pid, item.blackex_home) == (
+        "nix-launchd", label, live_pid, "/Users/u/.blackex")
 
 
 @pytest.mark.platforms("not macos")
@@ -366,7 +366,7 @@ def test_launchd_plists_are_ignored_off_macos(host, nix_launcher_agent, no_write
     """A leftover LaunchAgents plist on Linux or Windows is never scanned and never queried."""
     agents, _label = nix_launcher_agent
     monkeypatch.setattr(main_dashboard, "_launchd_plist_dirs", lambda: [("agent", agents)])
-    monkeypatch.setattr("hermes_cli.gateway._launchd_print_service_pid",
+    monkeypatch.setattr("blackex_cli.gateway._launchd_print_service_pid",
                         lambda domain, lbl: pytest.fail("launchctl queried off macOS"))
 
     assert gmb.collect_backends() == []
@@ -375,7 +375,7 @@ def test_launchd_plists_are_ignored_off_macos(host, nix_launcher_agent, no_write
 
 @pytest.mark.platforms("macos")
 def test_parent_launchd_is_not_reported_as_detached_on_macos(host, tmp_path, no_writes, monkeypatch):
-    """launchd is every orphan's parent on macOS, and a plist that wraps hermes (``sh -c``) is not matched."""
+    """launchd is every orphan's parent on macOS, and a plist that wraps blackex (``sh -c``) is not matched."""
     monkeypatch.setattr(main_dashboard, "_launchd_plist_dirs", lambda: [("agent", tmp_path)])
     host.proc(4801, _argv("dashboard", "--port", "9119"), ppid=1)
 
@@ -384,10 +384,10 @@ def test_parent_launchd_is_not_reported_as_detached_on_macos(host, tmp_path, no_
     assert item.supervisor == "unknown"
 
 
-def test_home_ownership_is_reported_against_this_hermes_home(host, no_writes, monkeypatch):
+def test_home_ownership_is_reported_against_this_blackex_home(host, no_writes, monkeypatch):
     host.proc(4501, _argv("dashboard", "--port", "9119"), ppid=1)
     host.proc(4502, _argv("serve", "--port", "9120"), ppid=1)
-    monkeypatch.setattr("hermes_cli.dashboard_procs._hermes_home_for_pid",
+    monkeypatch.setattr("blackex_cli.dashboard_procs._blackex_home_for_pid",
                         lambda pid: {4501: str(host.home), 4502: "/other/home"}[pid])
 
     items = {i.pid: i for i in gmb.collect_backends()}
@@ -428,7 +428,7 @@ def _preview_exit_code():
 @pytest.mark.parametrize("mine", [True, False])
 def test_report_plans_only_for_this_homes_backend(host, no_writes, monkeypatch, capsys, mine):
     host.proc(4701, _argv("dashboard", "--port", "9119"), ppid=1)
-    monkeypatch.setattr("hermes_cli.dashboard_procs._hermes_home_for_pid",
+    monkeypatch.setattr("blackex_cli.dashboard_procs._blackex_home_for_pid",
                         lambda pid: str(host.home) if mine else "/other/home")
 
     # Only a backend in this home reaches preflight, where the fake PID fails the health check.
@@ -463,7 +463,7 @@ def test_json_without_backends_is_an_argument_error(host):
 def test_migrate_help_and_machine_compatibility(capsys):
     import argparse
 
-    from hermes_cli.subcommands.gateway import build_gateway_parser
+    from blackex_cli.subcommands.gateway import build_gateway_parser
     parser = argparse.ArgumentParser()
     noop = lambda args: None
     build_gateway_parser(parser.add_subparsers(dest="command"), cmd_gateway=noop, cmd_proxy=noop,
@@ -492,22 +492,22 @@ def test_migrate_help_and_machine_compatibility(capsys):
 
 @pytest.mark.parametrize("supervisor,turns,expected", [("systemd", 1, 3), ("container", 0, 6)])
 def test_human_preview_exits_like_the_dry_run(tmp_path, monkeypatch, supervisor, turns, expected):
-    from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost as ApplyHost
+    from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost as ApplyHost
     host = ApplyHost(tmp_path, supervisor=supervisor)
     host.turns = turns
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_host.SystemHost", lambda home: host)
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_host.SystemHost", lambda home: host)
     assert _preview_exit_code() == expected
 
 
 def test_human_preview_shows_inventory_plan_and_apply_command(tmp_path, monkeypatch, capsys):
-    from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost as ApplyHost
+    from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost as ApplyHost
     host = ApplyHost(tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_host.SystemHost", lambda home: host)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_host.SystemHost", lambda home: host)
     gm.cmd_migrate(SimpleNamespace(backends=True))
     text = capsys.readouterr().out
-    assert "hermes-dashboard.service" in text and "Backend migration plan" in text
-    assert "Steps:" in text and "hermes -p default gateway migrate --backends --apply" in text
+    assert "blackex-dashboard.service" in text and "Backend migration plan" in text
+    assert "Steps:" in text and "blackex -p default gateway migrate --backends --apply" in text
     assert not host.calls and not (tmp_path / "backend_migration.json").exists()
 
 
@@ -529,7 +529,7 @@ for a in "$@"; do printf ' %s' "$a" >> "$SHIM_LOG"; done
 printf '\\n' >> "$SHIM_LOG"
 if [ "$(basename "$0")" = ps ]; then
   case "$*" in
-    "-A -o pid=,command="*) echo "424242 /opt/venv/bin/python -m hermes_cli.main serve --port 9119" ;;
+    "-A -o pid=,command="*) echo "424242 /opt/venv/bin/python -m blackex_cli.main serve --port 9119" ;;
     *ppid=*) echo 1 ;;
   esac
 fi
@@ -539,7 +539,7 @@ _SHIMMED = ("ps", "systemctl", "launchctl", "kill", "pkill", "killall", "docker"
 
 
 def _wait_for_detached_prune(scratch, timeout=60.0):
-    """Wait until the scratch-prune child startup detached (``hermes_constants_scratch_detach``) has
+    """Wait until the scratch-prune child startup detached (``blackex_constants_scratch_detach``) has
     exited. It outlives the command and may still create ``logs/`` under the home, so the trees are
     compared only once it is gone. It is spawned before the command exits, so it is either still in
     the process table (its argv names *scratch*) or already finished; a zombie counts as finished."""
@@ -563,8 +563,8 @@ def _wait_for_detached_prune(scratch, timeout=60.0):
     wait_until(_gone, timeout=timeout, interval=0.05, what="detached scratch prune to exit")
 
 
-def _fresh_hermes(tmp_path, name, *cli):
-    """Run ``python -m hermes_cli.main <cli>`` in a fresh process with its own homes and shimmed tools."""
+def _fresh_blackex(tmp_path, name, *cli):
+    """Run ``python -m blackex_cli.main <cli>`` in a fresh process with its own homes and shimmed tools."""
     root = tmp_path / name
     shims = root / "bin"
     shims.mkdir(parents=True)
@@ -573,21 +573,21 @@ def _fresh_hermes(tmp_path, name, *cli):
         (shims / tool).chmod(0o755)
     log = root / "calls.log"
     log.touch()
-    homes = {"hermes_home": root / "hermes-home", "home": root / "home"}
+    homes = {"blackex_home": root / "blackex-home", "home": root / "home"}
     homes["home"].mkdir()
-    # No inherited temp vars (TMPDIR/TMP/TEMP, HERMES_SCRATCH_DIR): a user-set one makes startup
+    # No inherited temp vars (TMPDIR/TMP/TEMP, BLACKEX_SCRATCH_DIR): a user-set one makes startup
     # skip scratch setup, so both children run the default boot — scratch dir plus its detached prune.
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("HERMES_", "TERMUX_")) and k not in {"TMPDIR", "TMP", "TEMP"}}
-    env.update({"HERMES_HOME": str(homes["hermes_home"]), "HOME": str(homes["home"]), "PYTHONPATH": _REPO,
+           if not k.startswith(("BLACKEX_", "TERMUX_")) and k not in {"TMPDIR", "TMP", "TEMP"}}
+    env.update({"BLACKEX_HOME": str(homes["blackex_home"]), "HOME": str(homes["home"]), "PYTHONPATH": _REPO,
                 "PATH": f"{shims}{os.pathsep}{env.get('PATH', '/usr/bin:/bin')}", "SHIM_LOG": str(log),
                 "PYTHONDONTWRITEBYTECODE": "1",
                 # The suite's no-fetch rule (conftest): without it the boot spawns the detached
                 # default-plugin installer, which fetches the live catalog after the command exits.
-                "HERMES_DISABLE_LAZY_INSTALLS": "1"})
-    proc = subprocess.run([sys.executable, "-m", "hermes_cli.main", *cli], cwd=_REPO, env=env,
+                "BLACKEX_DISABLE_LAZY_INSTALLS": "1"})
+    proc = subprocess.run([sys.executable, "-m", "blackex_cli.main", *cli], cwd=_REPO, env=env,
                           capture_output=True, text=True, timeout=180, check=False)
-    _wait_for_detached_prune(homes["hermes_home"] / "cache" / "scratch")
+    _wait_for_detached_prune(homes["blackex_home"] / "cache" / "scratch")
     trees = {key: sorted(str(p.relative_to(path)) for p in path.rglob("*")) if path.exists() else []
              for key, path in homes.items()}
     return proc, [line.split() for line in log.read_text().splitlines()], trees
@@ -597,8 +597,8 @@ def _fresh_hermes(tmp_path, name, *cli):
 def test_real_entry_point_report_writes_only_what_plain_migrate_dry_run_writes(tmp_path):
     """Through the real entry point, ``--backends`` issues no mutating service/kill command and leaves
     the same files behind as the existing read-only ``gateway migrate --dry-run`` (normal startup)."""
-    base, base_calls, base_trees = _fresh_hermes(tmp_path, "dry-run", "gateway", "migrate", "--dry-run")
-    report, calls, trees = _fresh_hermes(tmp_path, "backends", "gateway", "migrate", "--backends",
+    base, base_calls, base_trees = _fresh_blackex(tmp_path, "dry-run", "gateway", "migrate", "--dry-run")
+    report, calls, trees = _fresh_blackex(tmp_path, "backends", "gateway", "migrate", "--backends",
                                          "--dry-run", "--json")
 
     assert base.returncode == 0, base.stderr
@@ -617,23 +617,23 @@ def test_real_entry_point_report_writes_only_what_plain_migrate_dry_run_writes(t
             assert rest and rest[0] in _READ_ONLY_LAUNCHCTL, call
     assert not any(c[0] in {"kill", "pkill", "killall"} for c in base_calls)
 
-    assert any(p.startswith("cache/scratch") for p in trees["hermes_home"]), trees  # default startup ran
+    assert any(p.startswith("cache/scratch") for p in trees["blackex_home"]), trees  # default startup ran
     assert trees == base_trees
 
 
 def test_the_pointer_names_the_default_profile_for_the_default_home(monkeypatch):
-    """A bare `hermes` would follow a sticky `hermes profile use work` choice to another home."""
-    monkeypatch.setattr("hermes_constants.profile_name_for_home", lambda home: "default")
+    """A bare `blackex` would follow a sticky `blackex profile use work` choice to another home."""
+    monkeypatch.setattr("blackex_constants.profile_name_for_home", lambda home: "default")
     item = gmb.BackendItem(supervisor="manual", running=True, pid=4701, argv=_argv("dashboard"), this_home=True)
 
-    assert gmb.format_report([item])[-1].endswith(": hermes -p default gateway migrate --backends")
+    assert gmb.format_report([item])[-1].endswith(": blackex -p default gateway migrate --backends")
 
 
-# ── a profile a plugin runs elsewhere (hermes_cli.profiles_run_elsewhere) ────────────
+# ── a profile a plugin runs elsewhere (blackex_cli.profiles_run_elsewhere) ────────────
 
 
 def test_human_preview_refuses_a_profile_run_elsewhere_before_recovery(host, capsys):
-    from hermes_cli import profiles_run_elsewhere as pre
+    from blackex_cli import profiles_run_elsewhere as pre
     pre.mark_profile_run_elsewhere("default", "sandbox-plugin", root=host.home)
     (host.home / "backend_migration.json").write_text(json.dumps({
         "state": "failed", "steps": [], "old_backend": {}, "gateway": {}, "backups": {}, "dial": {},
@@ -645,7 +645,7 @@ def test_human_preview_refuses_a_profile_run_elsewhere_before_recovery(host, cap
 
 
 def _elsewhere_line(profile: str) -> str:
-    return (f"Profile '{profile}' runs elsewhere (the 'sandbox-plugin' plugin runs its backend): Hermes does not "
+    return (f"Profile '{profile}' runs elsewhere (the 'sandbox-plugin' plugin runs its backend): Blackex does not "
             "move this backend to the gateway on this host.")
 
 
@@ -656,13 +656,13 @@ def test_a_backend_of_a_profile_a_plugin_runs_elsewhere_is_listed_as_that(host, 
     """The backend a plugin runs for a profile can be a ``serve`` process of this machine, which the scan
     finds like any other. Its row says a plugin runs the profile elsewhere, in the text report and in JSON,
     for this home's profile and for another profile's home."""
-    from hermes_cli import profiles_run_elsewhere as pre
+    from blackex_cli import profiles_run_elsewhere as pre
     backend_home = host.home if profile == "default" else host.home / "profiles" / profile
     backend_home.mkdir(parents=True, exist_ok=True)
     if marked:
         pre.mark_profile_run_elsewhere(profile, "sandbox-plugin", root=host.home)
     host.proc(4801, _argv("serve", "--isolated", "--host", "127.0.0.1", "--port", "47999"), ppid=1)
-    monkeypatch.setattr("hermes_cli.dashboard_procs._hermes_home_for_pid", lambda pid: str(backend_home))
+    monkeypatch.setattr("blackex_cli.dashboard_procs._blackex_home_for_pid", lambda pid: str(backend_home))
 
     (item,) = gmb.collect_backends()
     assert (_elsewhere_line(profile) in item.notes) is marked, item.notes
@@ -679,12 +679,12 @@ def test_a_backend_of_a_profile_a_plugin_runs_elsewhere_is_listed_as_that(host, 
 def test_the_report_points_at_no_dry_run_for_a_profile_a_plugin_runs_elsewhere(tmp_path, monkeypatch, marked):
     """The last line offers the dry run of this home's move. For a profile a plugin runs elsewhere that
     move is blocked, and the backend listed for its home may be the one the plugin runs: no line offers it."""
-    from hermes_cli import profiles_run_elsewhere as pre
-    root = tmp_path / ".hermes"
+    from blackex_cli import profiles_run_elsewhere as pre
+    root = tmp_path / ".blackex"
     profile = root / "profiles" / "work"
     profile.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(profile))
-    monkeypatch.setattr("hermes_constants.get_hermes_home", lambda: profile)
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
+    monkeypatch.setattr("blackex_constants.get_blackex_home", lambda: profile)
     if marked:
         pre.mark_profile_run_elsewhere("work", "sandbox-plugin", root=root)
     item = gmb.BackendItem(supervisor="manual", running=True, pid=4701, argv=_argv("serve"), this_home=True)
@@ -693,14 +693,14 @@ def test_the_report_points_at_no_dry_run_for_a_profile_a_plugin_runs_elsewhere(t
 
     assert pointers == ([] if marked else
                         ["To see what moving it to the gateway would do (changes nothing): "
-                         "hermes -p work gateway migrate --backends"])
+                         "blackex -p work gateway migrate --backends"])
 
 
 def test_the_scan_lists_its_own_process_only_when_that_process_is_a_backend(monkeypatch):
     me = os.getpid()
-    rows = {"dashboard": [(me, "/venv/bin/python -m hermes_cli.main dashboard --no-open --port 9119")],
-            "cli": [(me, "/venv/bin/python -m hermes_cli.main gateway migrate --backends --json")]}
+    rows = {"dashboard": [(me, "/venv/bin/python -m blackex_cli.main dashboard --no-open --port 9119")],
+            "cli": [(me, "/venv/bin/python -m blackex_cli.main gateway migrate --backends --json")]}
     for kind, table in rows.items():
-        monkeypatch.setattr("hermes_cli.dashboard_procs._iter_process_table", lambda table=table: table)
+        monkeypatch.setattr("blackex_cli.dashboard_procs._iter_process_table", lambda table=table: table)
         # A dashboard that scans from its own pages finds itself; the report's own CLI row never matches.
         assert [pid for pid, _cmd in gmb._running_backends()] == ([me] if kind == "dashboard" else [])

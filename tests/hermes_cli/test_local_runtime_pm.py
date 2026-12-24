@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 import pm
-from hermes_cli.local_runtime import binaries
+from blackex_cli.local_runtime import binaries
 from pm import paths
 from pm.lock import Lockfile
 
@@ -27,7 +27,7 @@ def test_auto_backend_uses_only_compatible_pins(target, vendor, expected):
 @pytest.fixture
 def nvidia_driver(monkeypatch):
     """Set what the NVIDIA driver reports, relative to the toolkit of the pinned CUDA build."""
-    from hermes_platform.host import cuda_driver
+    from blackex_platform.host import cuda_driver
 
     package = pm.get_package("llamacpp-cuda")
     major, minor = package.toolkit(Lockfile(paths.lockfile_path()).version("llamacpp-cuda"))
@@ -64,7 +64,7 @@ def test_an_installed_cuda_engine_serves_until_a_build_the_driver_loads_is_insta
 
     installed = {"llamacpp-cuda": InstalledPackage(tmp_path, "1", tmp_path / "llama-server")}
     monkeypatch.setattr(pm, "installed_package", lambda name, **_: installed.get(name))
-    monkeypatch.setattr("hermes_cli.local_runtime.bootstrap._detect_gpu_vendor", lambda: "nvidia")
+    monkeypatch.setattr("blackex_cli.local_runtime.bootstrap._detect_gpu_vendor", lambda: "nvidia")
     nvidia_driver(releases_behind=1, capabilities=[(7, 5)])
 
     assert binaries.installed_engine("auto").backend == "cuda"
@@ -129,7 +129,7 @@ def test_sealed_payload_installs_llamacpp_into_writable_store_on_demand(tmp_path
     payload = tmp_path / "payload"
     shipped = payload / "tools"
     shipped.mkdir(parents=True)
-    (payload / "manifest.json").write_text('{"repo":"hermes-agent","store":"tools","venv":"venv"}', encoding="utf-8")
+    (payload / "manifest.json").write_text('{"repo":"blackex","store":"tools","venv":"venv"}', encoding="utf-8")
     (shipped / "facts.json").write_text('{"schema": 1, "packages": {}}\n', encoding="utf-8")
     shipped_before = sorted(p.relative_to(shipped).as_posix() for p in shipped.rglob("*"))
     facts_before = (shipped / "facts.json").read_bytes()
@@ -159,8 +159,8 @@ def test_sealed_payload_installs_llamacpp_into_writable_store_on_demand(tmp_path
 
         monkeypatch.setattr(Path, "home", lambda: home)
         monkeypatch.setenv("HOME", str(home))
-        monkeypatch.setenv("HERMES_HOME", str(home / ".hermes"))
-        monkeypatch.setenv("HERMES_RUNTIME_DIR", str(shipped))
+        monkeypatch.setenv("BLACKEX_HOME", str(home / ".blackex"))
+        monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(shipped))
         monkeypatch.delenv("TERMUX_VERSION", raising=False)
         monkeypatch.setattr(paths, "lockfile_path", lambda: lock.path)
         monkeypatch.setattr("pm.client.is_runtime", lambda: True)

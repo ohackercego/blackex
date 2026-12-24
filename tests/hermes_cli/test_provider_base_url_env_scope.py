@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 import agent.secret_scope as ss
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
 _PLAN_URL = "https://token-plan-cn.xiaomimimo.com/v1"
 
@@ -26,13 +26,13 @@ def _profile(tmp_path: Path) -> Path:
 
 
 def test_multiplexed_profile_credentials_use_its_scoped_base_url(tmp_path, monkeypatch):
-    from hermes_cli.auth import resolve_api_key_provider_credentials
+    from blackex_cli.auth import resolve_api_key_provider_credentials
 
     monkeypatch.delenv("XIAOMI_API_KEY", raising=False)
     monkeypatch.delenv("XIAOMI_BASE_URL", raising=False)
     home = _profile(tmp_path)
     ss.set_multiplex_active(True)
-    home_token = set_hermes_home_override(str(home))
+    home_token = set_blackex_home_override(str(home))
     try:
         scope_token = ss.set_secret_scope(ss.build_profile_secret_scope(home))
         try:
@@ -40,19 +40,19 @@ def test_multiplexed_profile_credentials_use_its_scoped_base_url(tmp_path, monke
         finally:
             ss.reset_secret_scope(scope_token)
     finally:
-        reset_hermes_home_override(home_token)
+        reset_blackex_home_override(home_token)
         ss.set_multiplex_active(False)
     assert (creds["api_key"], creds["base_url"]) == ("sk-profile-key", _PLAN_URL)
 
 
 def test_runtime_with_explicit_key_uses_dotenv_base_url(tmp_path, monkeypatch):
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     monkeypatch.delenv("XIAOMI_API_KEY", raising=False)
     monkeypatch.delenv("XIAOMI_BASE_URL", raising=False)
-    home_token = set_hermes_home_override(str(_profile(tmp_path)))
+    home_token = set_blackex_home_override(str(_profile(tmp_path)))
     try:
         runtime = resolve_runtime_provider(requested="xiaomi", explicit_api_key="sk-launch-key")
     finally:
-        reset_hermes_home_override(home_token)
+        reset_blackex_home_override(home_token)
     assert (runtime["provider"], runtime["base_url"]) == ("xiaomi", _PLAN_URL)

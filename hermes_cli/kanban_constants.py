@@ -1,13 +1,13 @@
 """Pure data constants shared by ``kanban_parser`` and the Kanban DB stack.
 
-Kept stdlib-only so building the ``hermes kanban`` CLI parser (including
-``hermes --help``) never imports ``kanban_db``, SQLite, ``hermes_cli.config``,
+Kept stdlib-only so building the ``blackex kanban`` CLI parser (including
+``blackex --help``) never imports ``kanban_db``, SQLite, ``blackex_cli.config``,
 or ``tools.toolsets``.
 """
 
 from __future__ import annotations
 
-from hermes_cli.kanban_workflow import DEFAULT_STATUSES as VALID_STATUSES
+from blackex_cli.kanban_workflow import DEFAULT_STATUSES as VALID_STATUSES
 
 VALID_INITIAL_STATUSES = {"running", "blocked"}
 
@@ -15,14 +15,14 @@ VALID_INITIAL_STATUSES = {"running", "blocked"}
 VALID_BLOCK_KINDS = {"dependency", "needs_input", "capability", "transient"}
 
 # Claim window before the next tick reclaims a running task; long workers
-# ``heartbeat_claim`` or raise it via HERMES_KANBAN_CLAIM_TTL_SECONDS.
+# ``heartbeat_claim`` or raise it via BLACKEX_KANBAN_CLAIM_TTL_SECONDS.
 DEFAULT_CLAIM_TTL_SECONDS = 15 * 60
 
 # After this many consecutive non-success attempts on a task/profile the
 # dispatcher parks the task in ``blocked`` with a reason — prevents retry storms.
 DEFAULT_FAILURE_LIMIT = 2
 
-# Canonical sort-order mappings for ``hermes kanban list --sort``.
+# Canonical sort-order mappings for ``blackex kanban list --sort``.
 # Each value is a raw SQL fragment appended after ``ORDER BY``.
 VALID_SORT_ORDERS: dict[str, str] = {
     "created": "created_at ASC, id ASC",

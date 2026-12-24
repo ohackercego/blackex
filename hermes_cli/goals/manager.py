@@ -1,4 +1,4 @@
-"""Persistent session goals — the Ralph loop for Hermes.
+"""Persistent session goals — the Ralph loop for Blackex.
 
 A goal is a free-form objective that stays active across turns; after each turn an auxiliary-model
 judge decides whether it is satisfied. The continuation prompt is a normal user message appended via
@@ -25,10 +25,10 @@ from datetime import datetime, timezone, UTC
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from hermes_cli._subprocess_compat import noninteractive_git_env
-from hermes_cli.goals import rotation
-from hermes_cli.goals.progress import PROGRESS_RULES, _truncate, numbered_report, objective_changed_only, progress_prompt, reconcile, report_excerpt
-from hermes_time import safe_strftime
+from blackex_cli._subprocess_compat import noninteractive_git_env
+from blackex_cli.goals import rotation
+from blackex_cli.goals.progress import PROGRESS_RULES, _truncate, numbered_report, objective_changed_only, progress_prompt, reconcile, report_excerpt
+from blackex_time import safe_strftime
 from session_rules.automation import DEFAULT_MAX_TURNS, goal_round_key
 
 logger = logging.getLogger(__name__)
@@ -478,7 +478,7 @@ def _gate_env(gate: GoalGate):
     if not gate.frozen:
         yield None
         return
-    from hermes_constants import get_scratch_dir
+    from blackex_constants import get_scratch_dir
     from terminal_backends.local import build_subprocess_env
 
     with tempfile.TemporaryDirectory(prefix="goal-gate-pycache-", dir=get_scratch_dir(prune=False)) as cache:
@@ -642,7 +642,7 @@ _DB_BOOTSTRAP_INFLIGHT: dict[str, threading.Event] = {}
 _DB_BOOTSTRAP_LOOP_WAIT_S = 0.25
 
 # The call that STARTS the bootstrap (cold cache) waits this long instead. A fresh state.db init
-# (schema DDL, FTS tables, first hermes_cli.config import) measures ~300ms warm and more on slow
+# (schema DDL, FTS tables, first blackex_cli.config import) measures ~300ms warm and more on slow
 # CI — well past 0.25s, which used to drop the first /goal write ("Goal set" but nothing
 # persisted). Only the kick call pays this one-time stall; later calls keep the short window.
 _DB_BOOTSTRAP_INIT_WAIT_S = 1.5
@@ -666,21 +666,21 @@ def _bootstrap_session_db(home: str, done: threading.Event) -> None:
 
 
 def _get_session_db() -> Optional[Any]:
-    """Cached store handle per HERMES_HOME (profile switches pick the right store); None on any failure.
+    """Cached store handle per BLACKEX_HOME (profile switches pick the right store); None on any failure.
 
     Never opens the store on an event-loop thread: a cache miss there kicks a one-shot background
     bootstrap and waits a bounded grace window (the kick call waits ``_DB_BOOTSTRAP_INIT_WAIT_S`` so a
     healthy cold init completes and the first write isn't dropped).
     """
     try:
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
-        home = str(get_hermes_home())
+        home = str(get_blackex_home())
     except Exception as exc:  # pragma: no cover
         logger.debug("GoalManager: store bootstrap failed (%s)", exc)
         return None
 
-    # ``hermes profile delete`` force-closes every store under the profile home before rmtree; a
+    # ``blackex profile delete`` force-closes every store under the profile home before rmtree; a
     # cached handle opens the store again on its next touch, so a same-name recreate writes a live store.
     cached = _DB_CACHE.get(home)
     if cached is not None:
@@ -875,7 +875,7 @@ def _goal_judge_setting(key: str, default, cast):
     """Resolve ``auxiliary.goal_judge.<key>``; non-positive/garbage falls back to ``default``
     rather than crashing the loop. ``load_config()`` is cached on (mtime, size) so this is cheap."""
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
 
         value = cast((load_config().get("auxiliary") or {}).get("goal_judge", {}).get(key, default))
         if value > 0:
@@ -1192,7 +1192,7 @@ MAX_BLOCKER_CHECKS = len(BLOCKER_RECHECK_DELAYS)
 
 
 _JUDGE_CONFIG_HINT = (
-    "~/.hermes/config.yaml:\n  auxiliary:\n    goal_judge:\n      provider: {provider}\n      model: {model}\n"
+    "~/.blackex/config.yaml:\n  auxiliary:\n    goal_judge:\n      provider: {provider}\n      model: {model}\n"
     "Then /goal resume to continue."
 )
 

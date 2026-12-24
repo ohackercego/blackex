@@ -20,8 +20,8 @@ from tests.waiting import wait_until
 
 @pytest.fixture
 def runner_with_home(tmp_path, monkeypatch):
-    """Create a runner with a writable HERMES_HOME."""
-    monkeypatch.setattr("gateway.run._hermes_home", tmp_path)
+    """Create a runner with a writable BLACKEX_HOME."""
+    monkeypatch.setattr("gateway.run._blackex_home", tmp_path)
     runner, _adapter = make_restart_runner()
     return runner, tmp_path
 
@@ -101,7 +101,7 @@ async def test_a_turn_stuck_at_shutdown_counts_exactly_once(tmp_path, monkeypatc
     from gateway.stuck_loop_counts import read_restart_failure_counts
     from tests.gateway.restart_test_helpers import make_restart_source
 
-    monkeypatch.setattr("gateway.run._hermes_home", tmp_path)
+    monkeypatch.setattr("gateway.run._blackex_home", tmp_path)
     runner, adapter = make_restart_runner()
     runner._restart_drain_timeout = 0.01
     runner.session_store = store = SessionStore(sessions_dir=tmp_path / "sessions", config=GatewayConfig())

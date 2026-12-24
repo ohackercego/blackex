@@ -1,4 +1,4 @@
-import type { HermesSelectPathsOptions, HermesStagedUpload } from '@/global'
+import type { BlackexSelectPathsOptions, BlackexStagedUpload } from '@/global'
 import { translateNow } from '@/i18n'
 import { blobToDataUrl } from '@/lib/base64'
 import { browserApi, type BrowserBootstrap, browserFetch, endpointUrl } from '@/lib/browser-transport'
@@ -9,7 +9,7 @@ const STAGED_UPLOAD_CACHE_LIMIT = 256
 
 /** The largest file the browser stages on the host, and the largest image it can send: sending reads
  *  a staged image back through /api/fs/read-data-url. Mirrors WEBAPP_ATTACHMENT_MAX_BYTES
- *  (hermes_constants.py), the cap on both. */
+ *  (blackex_constants.py), the cap on both. */
 export const BROWSER_UPLOAD_MAX_BYTES = 16 * 1024 * 1024
 
 const IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
@@ -100,7 +100,7 @@ interface StageResponse {
   detail?: unknown
   mime_type?: string
   path?: string
-  staged_upload?: HermesStagedUpload
+  staged_upload?: BlackexStagedUpload
 }
 
 /** A proxy's own error page (nginx's 413, a 502/504) is HTML, not the server's JSON. */
@@ -122,7 +122,7 @@ function uploadFailure(status: number, detail: unknown): string {
     : `File upload failed (${status})`
 }
 
-type OnStaged = (path: string, name: string, staged?: HermesStagedUpload, mediaMime?: string) => void
+type OnStaged = (path: string, name: string, staged?: BlackexStagedUpload, mediaMime?: string) => void
 
 /** A clip goes to /api/chat/media-upload (base64 JSON, as image-upload), not the 16 MiB file route. */
 async function stageBrowserMedia(
@@ -195,7 +195,7 @@ async function stageBrowserFile(
 
 function selectBrowserFiles(
   bootstrap: BrowserBootstrap,
-  options: HermesSelectPathsOptions | undefined,
+  options: BlackexSelectPathsOptions | undefined,
   fallbackProfile: null | string,
   onStaged: OnStaged
 ): Promise<string[]> {
@@ -293,11 +293,11 @@ export function createBrowserUploadsBridge({
   objectUrls,
   previewUrls
 }: BrowserUploadsOptions): Pick<
-  Window['hermesDesktop'],
+  Window['blackexDesktop'],
   'getStagedFileDisplayName' | 'getStagedFileForAttach' | 'getStagedMediaMime' | 'saveImageBuffer' | 'savePastedText' | 'selectPaths' | 'stageFileForAttach'
 > {
   const displayNames = new Map<string, string>()
-  const stagedUploads = new Map<string, HermesStagedUpload>()
+  const stagedUploads = new Map<string, BlackexStagedUpload>()
   const stagedMediaMimes = new Map<string, string>()
 
   const rememberStaged: OnStaged = (path, name, staged, mediaMime) => {

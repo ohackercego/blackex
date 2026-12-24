@@ -6,12 +6,12 @@ import type {
   ProfileSetupCommand,
   ProfileSoul,
   ProfilesResponse
-} from '@/types/hermes'
+} from '@/types/blackex'
 
-import { $apiRequestScope, capabilityScoped, hermesApi, type ProfileScope, STARTUP_REQUEST_TIMEOUT_MS } from './client'
+import { $apiRequestScope, capabilityScoped, blackexApi, type ProfileScope, STARTUP_REQUEST_TIMEOUT_MS } from './client'
 
 export function getProfiles(scope?: ProfileScope): Promise<ProfilesResponse> {
-  return hermesApi<ProfilesResponse>({
+  return blackexApi<ProfilesResponse>({
     ...(scope === undefined ? {} : capabilityScoped(scope)),
     path: '/api/profiles',
     timeoutMs: STARTUP_REQUEST_TIMEOUT_MS
@@ -23,14 +23,14 @@ export function getProfiles(scope?: ProfileScope): Promise<ProfilesResponse> {
  * profile; `gateway_shared_with` here is the set its gateway actually serves.
  */
 export function getConnectionServedProfiles(connectionId: string): Promise<{ gateway_shared_with?: null | string[] }> {
-  return hermesApi<{ gateway_shared_with?: null | string[] }>({
+  return blackexApi<{ gateway_shared_with?: null | string[] }>({
     ...capabilityScoped({ connectionId }),
     path: '/api/status',
     timeoutMs: STARTUP_REQUEST_TIMEOUT_MS
   })
 }
 
-// Matches CREATE_RPC_TIMEOUT (hermes_cli/profile_provision_gateway.py): fresh profile creation
+// Matches CREATE_RPC_TIMEOUT (blackex_cli/profile_provision_gateway.py): fresh profile creation
 // seeds bundled skills (up to 60s) and runs the bounded default-plugins preflight (120s).
 export const PROFILE_CREATE_TIMEOUT_MS = 300_000
 
@@ -38,7 +38,7 @@ export function createProfile(
   body: ProfileCreatePayload,
   scope?: ProfileScope
 ): Promise<{ name: string; ok: boolean; path: string; soul_set?: boolean }> {
-  return hermesApi<{ name: string; ok: boolean; path: string; soul_set?: boolean }>({
+  return blackexApi<{ name: string; ok: boolean; path: string; soul_set?: boolean }>({
     ...(scope === undefined ? {} : capabilityScoped(scope)),
     path: '/api/profiles',
     method: 'POST',
@@ -71,7 +71,7 @@ export async function renameProfile(
 ): Promise<{ name: string; ok: boolean; path: string }> {
   const owner = deviceAgent(name, scope)
   const transfer = transferOwner(owner)
-  const renamed = await hermesApi<{ name: string; ok: boolean; path: string }>({
+  const renamed = await blackexApi<{ name: string; ok: boolean; path: string }>({
     ...profileOwnerScoped(scope),
     path: `/api/profiles/${encodeURIComponent(name)}`,
     method: 'PATCH',
@@ -100,7 +100,7 @@ export async function deleteProfile(name: string, scope?: ProfileScope): Promise
 
   const owner = deviceAgent(normalized, scope)
   const transfer = transferOwner(owner)
-  const deleted = await hermesApi<{ ok: boolean; path: string }>({
+  const deleted = await blackexApi<{ ok: boolean; path: string }>({
     ...profileOwnerScoped(scope),
     path: `/api/profiles/${encodeURIComponent(normalized)}`,
     method: 'DELETE'
@@ -115,14 +115,14 @@ export async function deleteProfile(name: string, scope?: ProfileScope): Promise
 }
 
 export function getProfileSoul(name: string, scope?: ProfileScope): Promise<ProfileSoul> {
-  return hermesApi<ProfileSoul>({
+  return blackexApi<ProfileSoul>({
     ...profileOwnerScoped(scope),
     path: `/api/profiles/${encodeURIComponent(name)}/soul`
   })
 }
 
 export function updateProfileSoul(name: string, content: string, scope?: ProfileScope): Promise<{ ok: boolean }> {
-  return hermesApi<{ ok: boolean }>({
+  return blackexApi<{ ok: boolean }>({
     ...profileOwnerScoped(scope),
     path: `/api/profiles/${encodeURIComponent(name)}/soul`,
     method: 'PUT',
@@ -131,7 +131,7 @@ export function updateProfileSoul(name: string, content: string, scope?: Profile
 }
 
 export function getProfileSetupCommand(name: string): Promise<ProfileSetupCommand> {
-  return hermesApi<ProfileSetupCommand>({
+  return blackexApi<ProfileSetupCommand>({
     path: `/api/profiles/${encodeURIComponent(name)}/setup-command`
   })
 }
@@ -143,7 +143,7 @@ export function exportProfileArchive(
   name: string,
   opts: { extraFiles?: Record<string, string>; output?: string } = {}
 ): Promise<{ archive: string; ok: boolean }> {
-  return hermesApi<{ archive: string; ok: boolean }>({
+  return blackexApi<{ archive: string; ok: boolean }>({
     path: `/api/profiles/${encodeURIComponent(name)}/export`,
     method: 'POST',
     body: { extra_files: opts.extraFiles ?? {}, output: opts.output ?? '' },
@@ -158,7 +158,7 @@ export function importProfileArchive(
   archive: string,
   name?: string
 ): Promise<{ desktop: null | ProfileDesktopOverlay; name: string; ok: boolean; path: string }> {
-  return hermesApi<{ desktop: null | ProfileDesktopOverlay; name: string; ok: boolean; path: string }>({
+  return blackexApi<{ desktop: null | ProfileDesktopOverlay; name: string; ok: boolean; path: string }>({
     path: '/api/profiles/import',
     method: 'POST',
     body: { archive, name: name || null },

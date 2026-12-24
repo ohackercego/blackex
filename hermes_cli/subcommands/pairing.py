@@ -1,4 +1,4 @@
-"""``hermes pairing`` subcommand parser."""
+"""``blackex pairing`` subcommand parser."""
 
 from __future__ import annotations
 

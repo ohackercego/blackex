@@ -1,4 +1,4 @@
-"""``hermes update`` on Windows pauses only its own install's gateways (#124659).
+"""``blackex update`` on Windows pauses only its own install's gateways (#124659).
 
 The host-wide gateway scan sees every install's gateway. Each process below carries the live
 environment a gateway of one install has; ownership is read from it by the same home scope the
@@ -13,12 +13,12 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import main_install_repair
-from hermes_cli import gateway as gateway_mod
-from hermes_cli import gateway_windows
-from hermes_cli import main as cli_main
-from hermes_cli import update_cmd
-from hermes_cli import update_cmd_windows
+from blackex_cli import main_install_repair
+from blackex_cli import gateway as gateway_mod
+from blackex_cli import gateway_windows
+from blackex_cli import main as cli_main
+from blackex_cli import update_cmd
+from blackex_cli import update_cmd_windows
 
 
 @pytest.fixture
@@ -26,14 +26,14 @@ def host_gateways(tmp_path):
     """``{name: pid}`` of one long-lived process per install on the host."""
     other = tmp_path / "other-user"
     installs = {
-        "own": {"HERMES_HOME": os.environ["HERMES_HOME"]},
-        "foreign": {"HERMES_HOME": str(other / ".hermes")},
-        # Another install at its platform default home: no HERMES_HOME in its environment.
+        "own": {"BLACKEX_HOME": os.environ["BLACKEX_HOME"]},
+        "foreign": {"BLACKEX_HOME": str(other / ".blackex")},
+        # Another install at its platform default home: no BLACKEX_HOME in its environment.
         "foreign_default": {"HOME": str(other), "USERPROFILE": str(other),
                             "LOCALAPPDATA": str(other / "AppData" / "Local")},
     }
     base = {k: v for k, v in os.environ.items()
-            if k not in ("HERMES_HOME", "HOME", "USERPROFILE", "LOCALAPPDATA")}
+            if k not in ("BLACKEX_HOME", "HOME", "USERPROFILE", "LOCALAPPDATA")}
     procs = {
         name: subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"],
                                env={**base, **extra}, stdin=subprocess.DEVNULL)

@@ -9,7 +9,7 @@ from typing import Optional
 @dataclass(frozen=True)
 class Session:
     """A verified interactive identity (from ``complete_login`` / ``verify_session``). All fields
-    mandatory; providers without orgs set ``org_id=""``. The tokens are opaque to Hermes."""
+    mandatory; providers without orgs set ``org_id=""``. The tokens are opaque to Blackex."""
     user_id: str
     email: str
     display_name: str
@@ -122,7 +122,7 @@ class DashboardAuthProvider(ABC):
     token stays valid: a replay is then harmless, so ``refresh_singleflight`` caches no success for
     it and every replay reaches ``refresh_session`` and the provider's own revocation check),
     ``single_account`` (True only when the provider itself can never admit more than one account,
-    e.g. one username/password; unset, the startup log, ``hermes doctor`` and Desktop's Web Access
+    e.g. one username/password; unset, the startup log, ``blackex doctor`` and Desktop's Web Access
     pane warn that everyone it admits acts as the owner — see ``dashboard_auth.single_owner``).
     ``issuer_id`` (read-only) is the public identifier of this provider's registration with its
     identity issuer (an OAuth client id), or None; ``/api/status`` reports it to direct local

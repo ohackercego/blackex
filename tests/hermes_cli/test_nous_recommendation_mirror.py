@@ -35,7 +35,7 @@ def server(monkeypatch):
     httpd.daemon_threads = True
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
-    from hermes_cli import models
+    from blackex_cli import models
     monkeypatch.setattr(models, "NOUS_RECOMMENDED_MODELS_MIRROR", f"http://127.0.0.1:{httpd.server_port}/dynamic")
     yield state
     release.set()
@@ -48,7 +48,7 @@ def server(monkeypatch):
     ("https://portal.staging-nousresearch.com/", "portal.staging-nousresearch.com"),
 ])
 def test_recommendations_come_from_the_portal_hosts_mirror(server, portal, host):
-    from hermes_cli.models import fetch_nous_recommended_models
+    from blackex_cli.models import fetch_nous_recommended_models
 
     assert fetch_nous_recommended_models(portal, force_refresh=True) == PAYLOAD
     assert server["seen"] == [f"/dynamic/{host}/api/nous/recommended-models"]
@@ -56,7 +56,7 @@ def test_recommendations_come_from_the_portal_hosts_mirror(server, portal, host)
 
 @pytest.mark.parametrize("mirror_stalls", [False, True], ids=["mirror-404", "mirror-stalls"])
 def test_a_portal_the_mirror_cannot_serve_is_asked_directly(server, monkeypatch, mirror_stalls):
-    from hermes_cli import models
+    from blackex_cli import models
 
     server["mirror_stalls"] = mirror_stalls
     monkeypatch.setattr(models, "is_loopback_host", lambda _host: False)  # treat the local server as remote

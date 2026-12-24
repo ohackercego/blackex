@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import reasoning_persistent as rp
+from blackex_cli import reasoning_persistent as rp
 
 
 @pytest.fixture(autouse=True)
@@ -42,7 +42,7 @@ def test_other_levels_never_refused():
 
 
 def test_picker_rows_follow_the_pick():
-    from hermes_cli.cli_model_switch_mixin import _picker_reasoning_rows
+    from blackex_cli.cli_model_switch_mixin import _picker_reasoning_rows
     astra = SimpleNamespace(target_provider="openai-codex", new_model="gpt-6.3-astra", base_url="", api_mode="")
     other = SimpleNamespace(target_provider="anthropic", new_model="claude-opus-5-5", base_url="", api_mode="")
     assert "persistent" in [v for v, _ in _picker_reasoning_rows(astra)]
@@ -51,7 +51,7 @@ def test_picker_rows_follow_the_pick():
 
 
 def test_setup_main_model_levels():
-    from hermes_cli.main_provider_setup import _main_model_reasoning_efforts
+    from blackex_cli.main_provider_setup import _main_model_reasoning_efforts
     levels = _main_model_reasoning_efforts("claude-opus-5-5", "anthropic") or []
     assert "persistent" not in levels
 

@@ -28,12 +28,12 @@ from pydantic import BaseModel
 
 from starlette.concurrency import run_in_threadpool
 
-from hermes_cli import config as config_mod, web_deps
-from hermes_cli.config_backend import CONFIG_MUTATION_LOCK
-from hermes_cli.web_routers._common import (
+from blackex_cli import config as config_mod, web_deps
+from blackex_cli.config_backend import CONFIG_MUTATION_LOCK
+from blackex_cli.web_routers._common import (
     _config_profile_scope, config_scoped_to_thread, config_write_allowed_or_409,
 )
-from hermes_cli.local_runtime import (
+from blackex_cli.local_runtime import (
     binaries, bootstrap, catalog, context_policy, estimator, growth, hardware, hf_browse,
     load_progress, presets, sideload, supervisor,
 )
@@ -42,8 +42,8 @@ from pm.downloader import Download, DownloadPaused, Source
 from pm.filesystem import lock_path
 from utils import atomic_write_text
 
-from hermes_cli.local_runtime.endpoint import _state_endpoint, child_query
-from hermes_cli.local_runtime.gguf import SPLIT_PART_RE, model_id_from_stem, split_parts
+from blackex_cli.local_runtime.endpoint import _state_endpoint, child_query
+from blackex_cli.local_runtime.gguf import SPLIT_PART_RE, model_id_from_stem, split_parts
 
 logger = logging.getLogger(__name__)
 
@@ -66,8 +66,8 @@ _RATE_MIN_ELAPSED = 0.5  # below this a two-sample slope is noise, not a rate
 _SERVER_START_FAILED = "The local server could not start — check the local runtime logs"
 _RESCAN_ENGINE_MISSING = (
     "The running local server does not list this model yet, and the selected llama.cpp runtime is missing. "
-    "Choose Install runtime in the Hermes desktop app under Local models, or run "
-    "`hermes model` → Local models in a terminal."
+    "Choose Install runtime in the Blackex desktop app under Local models, or run "
+    "`blackex model` → Local models in a terminal."
 )
 
 
@@ -429,7 +429,7 @@ def _ensure_server(job: dict[str, Any], config: dict, model_id: str, *, fail_det
 def _assign_default(job: dict[str, Any], model_id: str) -> None:
     """Make ``model_id`` the main model via the same machinery as /api/model/set."""
     _step(job, "setting-default", "Making it your default")
-    web_deps.late("_apply_model_assignment_sync", "hermes_cli.web_server_config")("main", "llamacpp", model_id, "", "", "")
+    web_deps.late("_apply_model_assignment_sync", "blackex_cli.web_server_config")("main", "llamacpp", model_id, "", "", "")
 
 
 # ── downloads: ranged parallel streams ───────────────────────
@@ -1020,11 +1020,11 @@ def local_models_quickstart(body: QuickstartBody, profile: Optional[str] = None)
 # ── server lifecycle: turn the engine on/off ─────────────────
 def _terminate_state_pid() -> None:
     """Explicit recovery, never raw-PID termination of another live owner."""
-    from hermes_cli.local_runtime.recovery import stop_recorded_orphan
+    from blackex_cli.local_runtime.recovery import stop_recorded_orphan
 
     if not stop_recorded_orphan():
         raise HTTPException(status_code=409, detail=(
-            "Another Hermes process owns this server, or its ownership could not be verified"))
+            "Another Blackex process owns this server, or its ownership could not be verified"))
 
 
 @_server_control()
@@ -1219,7 +1219,7 @@ def _fetch_browsed_companions(job: dict[str, Any], repo: str, model_path: str, m
 @router.post("/api/local-models/sideload")
 async def local_models_sideload(body: SideloadBody, profile: Optional[str] = None):
     """Register a GGUF already on this machine: link it into the managed models dir (copy only when linking is
-    impossible) and bounce the router. The original stays put; delete-from-Hermes removes only our link."""
+    impossible) and bounce the router. The original stays put; delete-from-Blackex removes only our link."""
     src = Path(body.path)
     if not src.is_file() or src.suffix.lower() != ".gguf":
         raise HTTPException(status_code=422, detail="Pick a .gguf model file")

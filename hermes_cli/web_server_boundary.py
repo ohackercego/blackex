@@ -3,8 +3,8 @@ Host validation, the auth-gate decision and the native WebSocket ticket subproto
 
 Import-light on purpose (no FastAPI): ``gateway.run_api`` serves the native session WebSocket
 without importing the dashboard app (about 690 routes, ~0.6 s), and must apply the same
-DNS-rebinding Host check and gate decision. ``hermes_cli.web_server`` and
-``hermes_cli.web_server_chat`` re-export these names, so ``web_server.<name>`` keeps working.
+DNS-rebinding Host check and gate decision. ``blackex_cli.web_server`` and
+``blackex_cli.web_server_chat`` re-export these names, so ``web_server.<name>`` keeps working.
 """
 
 import hmac
@@ -53,7 +53,7 @@ class DashboardAuthRefusal(SystemExit):
 
 
 def is_provisioned_session_token(candidate: str, state=None) -> bool:
-    """True when *candidate* matches a provisioned ``HERMES_DASHBOARD_SESSION_TOKEN`` preserved on
+    """True when *candidate* matches a provisioned ``BLACKEX_DASHBOARD_SESSION_TOKEN`` preserved on
     *state* alongside the Webapp's rotatable browser credential."""
     if not candidate or state is None:
         return False
@@ -62,7 +62,7 @@ def is_provisioned_session_token(candidate: str, state=None) -> bool:
 
 
 def matches_loopback_session_token(candidate: str, session_token: str, state=None) -> bool:
-    """True when *candidate* matches *session_token* or a provisioned ``HERMES_DASHBOARD_SESSION_TOKEN``
+    """True when *candidate* matches *session_token* or a provisioned ``BLACKEX_DASHBOARD_SESSION_TOKEN``
     preserved on *state* alongside the Webapp's rotatable browser credential."""
     if not candidate:
         return False
@@ -73,7 +73,7 @@ def matches_loopback_session_token(candidate: str, session_token: str, state=Non
 
 def loopback_browser_token(request, session_token: str, header_name: str) -> Optional[str]:
     """Return the browser credential *request* presented on the loopback gate, or None when it
-    authenticated with the provisioned ``HERMES_DASHBOARD_SESSION_TOKEN`` (or carried no token).
+    authenticated with the provisioned ``BLACKEX_DASHBOARD_SESSION_TOKEN`` (or carried no token).
 
     Matches ``web_server._has_valid_session_token`` header precedence (dedicated session header
     before ``Authorization: Bearer``). A presented token that matches neither current credential
@@ -99,7 +99,7 @@ def _dashboard_public_hosts() -> frozenset[str]:
     One source of truth for OAuth redirects, Host and WS Origin validation.
     Malformed or unset values fail closed as an empty set.
     """
-    from hermes_cli.dashboard_auth.prefix import resolve_public_url
+    from blackex_cli.dashboard_auth.prefix import resolve_public_url
 
     return public_url_hosts(resolve_public_url())
 
@@ -210,7 +210,7 @@ def is_direct_loopback_request(conn) -> bool:
     client and still passes: plain TCP forwarding (``ssh -L``, ``socat``) adds none to begin with,
     and a proxy can be set to strip them. Gate only values that are safe to leak that way."""
     # A saved but unknown socket peer must not inherit a proxy-rewritten client.
-    peer = (conn.scope["hermes.gateway_socket_peer"] if "hermes.gateway_socket_peer" in conn.scope
+    peer = (conn.scope["blackex.gateway_socket_peer"] if "blackex.gateway_socket_peer" in conn.scope
             else conn.scope.get("client"))
     headers = conn.headers
     hosts = headers.getlist("host")
@@ -224,7 +224,7 @@ def should_require_auth(host: str, allow_public: bool = False) -> bool:
 
     RFC1918 / CGNAT / link-local are deliberately PUBLIC — a hostile LAN device
     is the threat model. ``allow_public`` (legacy ``--insecure``) is accepted for
-    old launch scripts but IGNORED since the June 2026 hermes-0day campaign.
+    old launch scripts but IGNORED since the June 2026 blackex-0day campaign.
     """
     return host not in _LOOPBACK_HOST_VALUES
 
@@ -246,13 +246,13 @@ def _desktop_loopback_auth_exempt(
     per-spawn session token the gate's WS path refuses — Desktop could not boot.
     The public dashboard is a separate non-loopback process that stays gated, so
     this never opens the public surface. Requires ALL of: loopback bind,
-    ``HERMES_DESKTOP=1``, and an operator-minted credential (env token, SSH
+    ``BLACKEX_DESKTOP=1``, and an operator-minted credential (env token, SSH
     session token, or owner nonce).
     """
     return (
         host in _LOOPBACK_HOST_VALUES
-        and os.environ.get("HERMES_DESKTOP") == "1"
-        and bool(os.environ.get("HERMES_DASHBOARD_SESSION_TOKEN") or ssh_session_token or ssh_owner_nonce)
+        and os.environ.get("BLACKEX_DESKTOP") == "1"
+        and bool(os.environ.get("BLACKEX_DASHBOARD_SESSION_TOKEN") or ssh_session_token or ssh_owner_nonce)
     )
 
 
@@ -264,10 +264,10 @@ def listener_auth_required(host: str, trusted_public_hosts: frozenset[str]) -> b
     return should_require_auth(host) or public_hosts_engage_gate(trusted_public_hosts)
 
 
-_GATEWAY_WS_PROTOCOL = "hermes-gateway-v1"
-_GATEWAY_WS_TICKET_PROTOCOL_PREFIX = "hermes-gateway-ticket."
-_PLUGIN_WS_PROTOCOL = "hermes-plugin-v1"
-_PLUGIN_WS_TICKET_PROTOCOL_PREFIX = "hermes-plugin-ticket."
+_GATEWAY_WS_PROTOCOL = "blackex-gateway-v1"
+_GATEWAY_WS_TICKET_PROTOCOL_PREFIX = "blackex-gateway-ticket."
+_PLUGIN_WS_PROTOCOL = "blackex-plugin-v1"
+_PLUGIN_WS_TICKET_PROTOCOL_PREFIX = "blackex-plugin-ticket."
 
 
 def _ws_subprotocol_ticket(ws, base_protocol: str, ticket_prefix: str) -> tuple[str, str]:
@@ -349,7 +349,7 @@ def public_url_origins(public_url: str) -> frozenset[tuple[str, str, int]]:
 
 def _dashboard_public_origins() -> frozenset[tuple[str, str, int]]:
     """:func:`public_url_origins` of ``dashboard.public_url``."""
-    from hermes_cli.dashboard_auth.prefix import resolve_public_url
+    from blackex_cli.dashboard_auth.prefix import resolve_public_url
 
     return public_url_origins(resolve_public_url())
 
@@ -358,7 +358,7 @@ def is_trusted_local_origin(origin: str, state) -> bool:
     """True for a loopback origin on *state*'s bound port, the exact origin of the configured public
     URL (``state.trusted_public_origins``: a proxy at ``https://localhost:8443`` that rewrites Host to
     the backend's), or the desktop dev renderer this backend serves. Electron hands its
-    ``HERMES_DESKTOP_DEV_SERVER`` down to the backend it spawns, and worktree-ui-dev.md's ``hgui``
+    ``BLACKEX_DESKTOP_DEV_SERVER`` down to the backend it spawns, and worktree-ui-dev.md's ``hgui``
     slots run that renderer on 5174+N."""
     loopback = _loopback_origin(origin)
     if loopback is None:
@@ -367,7 +367,7 @@ def is_trusted_local_origin(origin: str, state) -> bool:
         return True
     if loopback in (getattr(state, "trusted_public_origins", None) or frozenset()):
         return True
-    return _loopback_origin(os.environ.get("HERMES_DESKTOP_DEV_SERVER", "")) == loopback
+    return _loopback_origin(os.environ.get("BLACKEX_DESKTOP_DEV_SERVER", "")) == loopback
 
 
 def ws_host_origin_reason(ws, state) -> Optional[str]:

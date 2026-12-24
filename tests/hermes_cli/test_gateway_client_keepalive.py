@@ -11,7 +11,7 @@ from websockets.asyncio.client import connect as websocket_connect
 from websockets.asyncio.server import serve
 from websockets.protocol import State
 
-from hermes_cli import gateway_client, gateway_runtime
+from blackex_cli import gateway_client, gateway_runtime
 from tui_gateway.owner_forward import connect_owner
 
 
@@ -22,8 +22,8 @@ def local_endpoint(origin):
 @pytest.fixture
 def ticket(monkeypatch):
     # Bootstrap/update recovery is outside this transport test and must not inspect the live install.
-    monkeypatch.setattr("hermes_cli._early_recovery.restore_interrupted_pull", lambda root: False)
-    monkeypatch.delenv("HERMES_TUI_GATEWAY_URL", raising=False)
+    monkeypatch.setattr("blackex_cli._early_recovery.restore_interrupted_pull", lambda root: False)
+    monkeypatch.delenv("BLACKEX_TUI_GATEWAY_URL", raising=False)
     monkeypatch.setattr(gateway_client, "_session_ticket", lambda *a, **k: "fixture-ticket")
 
 
@@ -47,7 +47,7 @@ async def test_dial_preserves_remote_defaults_and_disables_only_canonical_local_
     monkeypatch.setattr("websockets.asyncio.client.connect", dial)
     endpoint = local_endpoint(origin)
     if explicit:
-        monkeypatch.setenv("HERMES_TUI_GATEWAY_URL", origin.replace("http", "ws") + "/api/ws")
+        monkeypatch.setenv("BLACKEX_TUI_GATEWAY_URL", origin.replace("http", "ws") + "/api/ws")
     with pytest.raises(gateway_client.GatewayClientError, match="no local fallback"):
         async with gateway_client.connect_gateway(None if explicit else endpoint, max_size=12345):
             pytest.fail("a refused dial cannot yield a client")

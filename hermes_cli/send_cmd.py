@@ -1,4 +1,4 @@
-"""CLI subcommand: ``hermes send`` — pipe text from shell scripts to any configured messaging platform
+"""CLI subcommand: ``blackex send`` — pipe text from shell scripts to any configured messaging platform
 (Telegram, Discord, Slack, Signal, SMS, etc.).
 """
 
@@ -36,17 +36,17 @@ def _read_message_body(positional: Optional[str], file_path: Optional[str]) -> O
             return Path(file_path).read_text(encoding="utf-8-sig")
         except UnicodeDecodeError:
             _fail(
-                f"hermes send: {file_path} is not a text file. --file reads the "
+                f"blackex send: {file_path} is not a text file. --file reads the "
                 "message *body* (logs, reports, markdown).\n"
                 "To send an image/document/audio file as a native attachment, "
                 "reference it with MEDIA: in the message text instead:\n"
-                f'  hermes send --to telegram "MEDIA:{file_path}"\n'
-                f'  hermes send --to telegram "optional caption MEDIA:{file_path}"\n'
+                f'  blackex send --to telegram "MEDIA:{file_path}"\n'
+                f'  blackex send --to telegram "optional caption MEDIA:{file_path}"\n'
                 "Add [[as_document]] to deliver an image as an uncompressed file:\n"
-                f'  hermes send --to telegram "[[as_document]] MEDIA:{file_path}"',
+                f'  blackex send --to telegram "[[as_document]] MEDIA:{file_path}"',
                 _USAGE_EXIT)
         except OSError as exc:
-            _fail(f"hermes send: cannot read {file_path}: {exc}", _USAGE_EXIT)
+            _fail(f"blackex send: cannot read {file_path}: {exc}", _USAGE_EXIT)
 
     # Reading from a TTY would block the user in a half-broken "type your message" state.
     return (sys.stdin.read() or None) if not sys.stdin.isatty() else None
@@ -71,9 +71,9 @@ def _emit_result(result_json: str, *, json_mode: bool, quiet: bool) -> int:
         print(json.dumps(payload, indent=2))
     elif not quiet:
         for warning in payload.get("warnings") or ():  # the cause behind an error, or a partial send
-            print(f"hermes send: warning: {warning}", file=sys.stderr)
+            print(f"blackex send: warning: {warning}", file=sys.stderr)
         if payload.get("error"):
-            print(f"hermes send: {payload['error']}", file=sys.stderr)
+            print(f"blackex send: {payload['error']}", file=sys.stderr)
         elif payload.get("success"):
             print(payload.get("note") or "sent")
         else:
@@ -89,11 +89,11 @@ def _list_targets(platform_filter: Optional[str], *, json_mode: bool) -> int:
     try:
         from gateway.channel_directory import format_directory_for_display, load_directory
     except Exception as exc:
-        return _fail(f"hermes send: failed to load channel directory: {exc}")
+        return _fail(f"blackex send: failed to load channel directory: {exc}")
     try:
         raw = load_directory()
     except Exception as exc:
-        return _fail(f"hermes send: failed to read channel directory: {exc}")
+        return _fail(f"blackex send: failed to read channel directory: {exc}")
     platforms = dict(raw.get("platforms") or {})
 
     # Merge in configured-but-undiscovered platforms (e.g. a fresh SimpleX setup used only for
@@ -111,7 +111,7 @@ def _list_targets(platform_filter: Optional[str], *, json_mode: bool) -> int:
         filtered = {k: v for k, v in platforms.items() if k.lower() == key}
         if not filtered:
             return _fail(
-                f"hermes send: no targets found for platform '{platform_filter}'. "
+                f"blackex send: no targets found for platform '{platform_filter}'. "
                 f"Configured: {', '.join(sorted(platforms)) or '(none)'}")
         platforms = filtered
     if json_mode:
@@ -119,12 +119,12 @@ def _list_targets(platform_filter: Optional[str], *, json_mode: bool) -> int:
         return _SUCCESS_EXIT
     if not platforms:
         print("No messaging platforms configured or no channels discovered yet.")
-        print("Set one up with `hermes gateway setup`, or run the gateway once so")
-        from hermes_constants import get_default_hermes_root, get_hermes_home, hermes_home_key
-        home, root = get_hermes_home(), get_default_hermes_root()
+        print("Set one up with `blackex gateway setup`, or run the gateway once so")
+        from blackex_constants import get_default_blackex_root, get_blackex_home, blackex_home_key
+        home, root = get_blackex_home(), get_default_blackex_root()
         print(f"channel discovery can populate {home / 'channel_directory.json'}.")
         # A gateway started from the default root writes that root's directory, never this profile's.
-        if hermes_home_key(root) != hermes_home_key(home) and (root / "channel_directory.json").exists():
+        if blackex_home_key(root) != blackex_home_key(home) and (root / "channel_directory.json").exists():
             print(f"A gateway running from {root} already has {root / 'channel_directory.json'}; "
                   f"this shell is scoped to profile home {home}, which has none.")
         return _SUCCESS_EXIT
@@ -146,8 +146,8 @@ def _list_targets(platform_filter: Optional[str], *, json_mode: bool) -> int:
     return _SUCCESS_EXIT
 
 
-def _load_hermes_env() -> None:
-    """Populate the credential environment from ``<HERMES_HOME>/.env`` AND bridge top-level ``config.yaml``
+def _load_blackex_env() -> None:
+    """Populate the credential environment from ``<BLACKEX_HOME>/.env`` AND bridge top-level ``config.yaml``
     keys into it so the gateway config loader sees platform credentials and home channels.
 
     The target is ``os.environ`` for the standalone CLI. Inside a multi-profile host (dashboard console
@@ -158,11 +158,11 @@ def _load_hermes_env() -> None:
     the profile's external secret sources over it — so it is authoritative as-is; replaying raw
     ``.env`` over it would let a stale user value beat the secret-manager one for this request.
     """
-    from hermes_cli.config_backend import config_exists
+    from blackex_cli.config_backend import config_exists
     import os
     try:
-        from hermes_cli.config import get_hermes_home
-        home = get_hermes_home()
+        from blackex_cli.config import get_blackex_home
+        home = get_blackex_home()
     except Exception:
         return
     from agent.secret_scope import current_secret_scope, is_multiplex_active
@@ -174,7 +174,7 @@ def _load_hermes_env() -> None:
         env_path = home / ".env"
         if env_path.exists():
             try:
-                from hermes_cli.env_loader import _load_dotenv_with_fallback
+                from blackex_cli.env_loader import _load_dotenv_with_fallback
                 _load_dotenv_with_fallback(env_path, override=True)
             except Exception:
                 pass
@@ -185,11 +185,11 @@ def _load_hermes_env() -> None:
     if not config_exists(config_path):
         return
     try:
-        from hermes_cli.config_effective import load_user_config_effective
+        from blackex_cli.config_effective import load_user_config_effective
         cfg = load_user_config_effective(config_path)
     except Exception:
         return
-    from hermes_cli.env_loader import bridge_config_scalars
+    from blackex_cli.env_loader import bridge_config_scalars
     bridge_config_scalars(cfg, target)
 
 
@@ -197,35 +197,35 @@ def cmd_send(args: argparse.Namespace) -> None:
     """Entry point wired into the top-level argparse dispatcher."""
     # A profile a plugin runs elsewhere sends from that backend: this would load the credentials that
     # backend wrote into the home (its .env and config.yaml) and message a platform with them.
-    from hermes_cli.profiles_run_elsewhere import exit_if_profile_runs_elsewhere
+    from blackex_cli.profiles_run_elsewhere import exit_if_profile_runs_elsewhere
     exit_if_profile_runs_elsewhere("send")
-    _load_hermes_env()  # the downstream gateway config loader reads credentials from os.environ
+    _load_blackex_env()  # the downstream gateway config loader reads credentials from os.environ
     if getattr(args, "list_targets", False):  # --list short-circuits everything else
-        # `hermes send --list telegram` lands "telegram" in the `message` positional.
+        # `blackex send --list telegram` lands "telegram" in the `message` positional.
         exit_code = _list_targets(getattr(args, "message", None), json_mode=getattr(args, "json", False))
         sys.exit(exit_code)
     target = (getattr(args, "to", None) or "").strip()
     if not target:
         _fail(
-            "hermes send: --to PLATFORM[:channel[:thread]] is required\n"
+            "blackex send: --to PLATFORM[:channel[:thread]] is required\n"
             "Examples:\n"
-            "  hermes send --to telegram \"hello\"\n"
-            "  hermes send --to discord:#ops --file report.md\n"
-            "  hermes send --list      # list available targets",
+            "  blackex send --to telegram \"hello\"\n"
+            "  blackex send --to discord:#ops --file report.md\n"
+            "  blackex send --list      # list available targets",
             _USAGE_EXIT)
     mentions = list(getattr(args, "mentions", None) or [])
     if mentions and target.split(":", 1)[0].strip().lower() != "whatsapp":
-        _fail("hermes send: --mention is only supported for WhatsApp targets.", _USAGE_EXIT)
+        _fail("blackex send: --mention is only supported for WhatsApp targets.", _USAGE_EXIT)
     invalid_mentions = _invalid_whatsapp_mentions(mentions)
     if invalid_mentions:
         _fail(
-            "hermes send: invalid --mention value(s): "
+            "blackex send: invalid --mention value(s): "
             f"{', '.join(invalid_mentions)}. Use a phone number or participant JID.",
             _USAGE_EXIT)
     message = _read_message_body(getattr(args, "message", None), getattr(args, "file", None))
     if message is None or not message.strip():
         _fail(
-            "hermes send: no message provided. Pass text as a positional "
+            "blackex send: no message provided. Pass text as a positional "
             "argument, use --file PATH, or pipe data via stdin.",
             _USAGE_EXIT)
 
@@ -234,9 +234,9 @@ def cmd_send(args: argparse.Namespace) -> None:
     if subject:
         message = f"{subject}\n\n{message.lstrip()}"
 
-    # Lazy import keeps `hermes send --help` fast (no tool registry / gateway config stack).
+    # Lazy import keeps `blackex send --help` fast (no tool registry / gateway config stack).
     from gateway.outbound.send import send_message_tool
-    from hermes_cli.left_core_migration import recover_for_platform
+    from blackex_cli.left_core_migration import recover_for_platform
 
     # A platform that left core: its plugin may still be installing in the background on an upgraded home.
     recover_for_platform(target.split(":", 1)[0])
@@ -266,7 +266,7 @@ _SEND_ARGUMENTS = (
         "WhatsApp only: add a native participant mention. Repeat for multiple recipients; "
         "bare phone numbers are normalized to JIDs. Include each matching @<number> near the start of the message text."))),
     (("-l", "--list"), dict(dest="list_targets", action="store_true", default=False,
-                            help="List available targets. Optional positional filter: `hermes send --list telegram`.")),
+                            help="List available targets. Optional positional filter: `blackex send --list telegram`.")),
     (("-q", "--quiet"), dict(action="store_true", default=False, help="Suppress stdout on success (exit code only).")),
     (("--json",), dict(action="store_true", default=False, help="Emit raw JSON result instead of human-readable output.")),
 )
@@ -274,29 +274,29 @@ _SEND_ARGUMENTS = (
 
 def register_send_subparser(subparsers) -> argparse.ArgumentParser:
     """Create the ``send`` subparser and return it."""
-    from hermes_constants import get_hermes_home
-    hermes_home = get_hermes_home()
+    from blackex_constants import get_blackex_home
+    blackex_home = get_blackex_home()
     parser = subparsers.add_parser(
         "send",
         help="Send a message to a configured platform (scripts, cron jobs, CI).",
         description=(
-            "Pipe text from any shell script to any messaging platform Hermes "
+            "Pipe text from any shell script to any messaging platform Blackex "
             "is already configured for. Reuses the gateway's platform "
-            f"credentials ({hermes_home / '.env'} + "
-            f"{hermes_home / 'config.yaml'}) — no LLM, "
+            f"credentials ({blackex_home / '.env'} + "
+            f"{blackex_home / 'config.yaml'}) — no LLM, "
             "no agent loop, no running gateway required for bot-token "
             "platforms like Telegram/Discord/Slack/Signal."
         ),
         epilog=(
             "Examples:\n"
-            "  hermes send --to telegram \"deploy finished\"\n"
-            "  echo \"RAM 92%\" | hermes send --to telegram:-1001234567890\n"
-            "  hermes send --to discord:#ops --file ./report.md\n"
-            "  hermes send --to slack:#eng --subject \"[CI]\" --file build.log\n"
-            "  hermes send --to whatsapp:GROUP@g.us --mention 15551234567 \"@15551234567 hello\"\n"
-            "  hermes send --to telegram \"MEDIA:./chart.png\"   # send a media attachment\n"
-            "  hermes send --list                  # all platforms\n"
-            "  hermes send --list telegram         # filter by platform\n"
+            "  blackex send --to telegram \"deploy finished\"\n"
+            "  echo \"RAM 92%\" | blackex send --to telegram:-1001234567890\n"
+            "  blackex send --to discord:#ops --file ./report.md\n"
+            "  blackex send --to slack:#eng --subject \"[CI]\" --file build.log\n"
+            "  blackex send --to whatsapp:GROUP@g.us --mention 15551234567 \"@15551234567 hello\"\n"
+            "  blackex send --to telegram \"MEDIA:./chart.png\"   # send a media attachment\n"
+            "  blackex send --list                  # all platforms\n"
+            "  blackex send --list telegram         # filter by platform\n"
             "\n"
             "Exit codes: 0 ok, 1 delivery/backend error, 2 usage error."
         ),

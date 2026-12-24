@@ -12,11 +12,11 @@ def test_message_pages_identify_the_serving_profile(tmp_path, monkeypatch, servi
     from tests.fixtures.storage_seed import seed_session
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    default_home = tmp_path / ".hermes"
+    default_home = tmp_path / ".blackex"
     work_home = default_home / "profiles" / "work" if serving_profile else default_home / "custom-home"
     default_home.mkdir(parents=True)
     work_home.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(work_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(work_home))
 
     for home, count in ((default_home, 1), (work_home, 199)):
         with open_persistence(profile_scope(home=home)) as store:
@@ -26,7 +26,7 @@ def test_message_pages_identify_the_serving_profile(tmp_path, monkeypatch, servi
                 for index in range(count)
             ])
 
-    from hermes_cli.web_routers.sessions import manage_router
+    from blackex_cli.web_routers.sessions import manage_router
 
     app = FastAPI()
     app.include_router(manage_router)
@@ -54,10 +54,10 @@ def test_message_pages_type_untyped_failed_turn_rows(tmp_path, monkeypatch):
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_session
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     with open_persistence(profile_scope(home=home)) as store:
         seed_session(store, "s", "desktop")
         store.messages.append_batch("s", [NewMessage.from_live(message) for message in (
@@ -66,10 +66,10 @@ def test_message_pages_type_untyped_failed_turn_rows(tmp_path, monkeypatch):
             {"role": "user", "content": "b"},
             {"role": "assistant", "content": PARTIAL_FAILED_TURN_NOTICE},
             {"role": "user", "content": "c"},
-            {"role": "assistant", "content": f"Quoting Hermes: {FAILED_TURN_NOTICE}"},
+            {"role": "assistant", "content": f"Quoting Blackex: {FAILED_TURN_NOTICE}"},
         )])
 
-    from hermes_cli.web_routers.sessions import manage_router
+    from blackex_cli.web_routers.sessions import manage_router
 
     app = FastAPI()
     app.include_router(manage_router)

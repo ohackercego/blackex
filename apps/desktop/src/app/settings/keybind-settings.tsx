@@ -272,9 +272,9 @@ function useShortcutSearch({
   )
   const gesture = gestureSearchMatches(gestureTargets, needle, isSearching)
   // Both gestures need the desktop bridge; a browser tab has neither, so no empty controls.
-  const showScreenshot = redesign && Boolean(window.hermesDesktop?.screenshot)
-  const classicScreenshot = !redesign && includeScreenshot && Boolean(window.hermesDesktop?.screenshot)
-  const showHud = redesign && Boolean(window.hermesDesktop?.hudModifier)
+  const showScreenshot = redesign && Boolean(window.blackexDesktop?.screenshot)
+  const classicScreenshot = !redesign && includeScreenshot && Boolean(window.blackexDesktop?.screenshot)
+  const showHud = redesign && Boolean(window.blackexDesktop?.hudModifier)
   const redesignScreenshot = showScreenshot && (!isSearching || gesture.screenshot)
   const classicScreenshotMatches = classicScreenshot && (!isSearching || gesture.screenshot)
   const shortcutMatches = matched.primary.length > 0 || matched.actions.length > 0 || matched.readonly.length > 0

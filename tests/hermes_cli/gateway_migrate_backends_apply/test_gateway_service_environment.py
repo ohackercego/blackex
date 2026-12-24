@@ -1,6 +1,6 @@
 """The environment the gateway's service will start with, which the ``.env`` sign-in template check compares
 against the old backend's. A first move installs the gateway's service, so the service the move creates is
-modelled: the user manager's environment plus the ``Environment=`` lines ``hermes gateway install`` writes
+modelled: the user manager's environment plus the ``Environment=`` lines ``blackex gateway install`` writes
 (or the LaunchAgent's ``EnvironmentVariables``). An installed unit's own ``UnsetEnvironment=`` is applied last,
 as systemd does, on the gateway's side and the old backend's. Follow-up to #157403.
 """
@@ -11,18 +11,18 @@ import subprocess
 
 import pytest
 
-from hermes_cli import gateway as gw
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli import gateway_migrate_backends_host as backends_host
-from hermes_cli.gateway_migrate_backends_host import SystemHost
-from tests.hermes_cli.gateway_migrate_backends_apply.test_launcher_templates import (
+from blackex_cli import gateway as gw
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli import gateway_migrate_backends_host as backends_host
+from blackex_cli.gateway_migrate_backends_host import SystemHost
+from tests.blackex_cli.gateway_migrate_backends_apply.test_launcher_templates import (
     TemplateHost,
     _dotenv,
     _template_blockers,
 )
-from tests.hermes_cli.test_gateway_migrate_backends_apply import _plan
+from tests.blackex_cli.test_gateway_migrate_backends_apply import _plan
 
-_TEMPLATE = "HERMES_DASHBOARD_BASIC_AUTH_USERNAME=admin\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${SOMEVAR}\n"
+_TEMPLATE = "BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME=admin\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${SOMEVAR}\n"
 
 
 class FakeSystemctl:
@@ -60,7 +60,7 @@ class FirstMoveHost(TemplateHost):
         return None
 
     def unit_environment(self, unit, scope):
-        if unit == "hermes-dashboard.service":
+        if unit == "blackex-dashboard.service":
             return dict(self.old_env), None
         return SystemHost.unit_environment(self, unit, scope)
 
@@ -83,7 +83,7 @@ def test_a_gateway_unit_not_installed_yet_starts_with_the_manager_and_what_insta
 
     assert why is None
     assert env["SOMEVAR"] == "same"  # the user manager's
-    assert env["HERMES_HOME"] == _installed(home) and env["HERMES_SUPERVISED_CHILD"] == "1"  # the installer's
+    assert env["BLACKEX_HOME"] == _installed(home) and env["BLACKEX_SUPERVISED_CHILD"] == "1"  # the installer's
     assert env["PATH"] != "/usr/bin"  # the unit's Environment=PATH wins over the manager's
 
 
@@ -99,15 +99,15 @@ def test_the_installer_unit_environment_is_read_with_systemd_quoting():
     ("SOMEVAR=same\n", _TEMPLATE, False),  # the manager gives the gateway the old backend's value
     ("SOMEVAR=other\n", _TEMPLATE, True),
     ("", _TEMPLATE, True),
-    # the old unit and the unit `gateway install` writes both set HERMES_HOME to this home
-    ("", "HERMES_DASHBOARD_BASIC_AUTH_USERNAME=admin\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${HERMES_HOME}-pw\n",
+    # the old unit and the unit `gateway install` writes both set BLACKEX_HOME to this home
+    ("", "BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME=admin\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${BLACKEX_HOME}-pw\n",
      False),
 ])
 def test_a_first_move_compares_with_the_service_it_installs(home, capsys, monkeypatch, no_gateway_unit,
                                                            manager, dotenv, refused):
     _dotenv(home, dotenv)
     monkeypatch.setattr(backends_host, "_systemctl", FakeSystemctl(manager))
-    host = FirstMoveHost(home, {"HERMES_HOME": _installed(home), "SOMEVAR": "same"})
+    host = FirstMoveHost(home, {"BLACKEX_HOME": _installed(home), "SOMEVAR": "same"})
 
     code, out = _plan(host, capsys)
 
@@ -119,7 +119,7 @@ def test_a_first_move_refuses_a_template_when_the_manager_environment_cannot_be_
     _dotenv(home, _TEMPLATE)
     monkeypatch.setattr(backends_host, "_systemctl", FakeSystemctl("SOMEVAR=same\n", manager_rc=1))
 
-    code, out = _plan(FirstMoveHost(home, {"HERMES_HOME": _installed(home), "SOMEVAR": "same"}), capsys)
+    code, out = _plan(FirstMoveHost(home, {"BLACKEX_HOME": _installed(home), "SOMEVAR": "same"}), capsys)
 
     assert code == engine.EXIT_BLOCKED
     (blocker,) = _template_blockers(out)
@@ -132,7 +132,7 @@ def test_a_launchagent_not_installed_yet_starts_with_what_install_writes(home, m
 
     env, why = host.gateway_environment()
 
-    assert why is None and env["HERMES_HOME"] == _installed(home) and env["HERMES_SUPERVISED_CHILD"] == "1"
+    assert why is None and env["BLACKEX_HOME"] == _installed(home) and env["BLACKEX_SUPERVISED_CHILD"] == "1"
 
 
 def test_an_installed_gateway_unit_is_still_read_from_systemd(home, monkeypatch, tmp_path):
@@ -167,8 +167,8 @@ class RealUnitsHost(FirstMoveHost):
         return SystemHost.unit_launcher_env(self, unit, scope)
 
     def backends(self):
-        from hermes_cli.gateway_migrate_backends import BackendItem
-        return [BackendItem(supervisor="systemd", running=False, unit="hermes-dashboard.service", scope="user",
+        from blackex_cli.gateway_migrate_backends import BackendItem
+        return [BackendItem(supervisor="systemd", running=False, unit="blackex-dashboard.service", scope="user",
                             state="enabled", argv=list(self.argv))]
 
 
@@ -193,9 +193,9 @@ def _show(env, unset=""):
 def test_unset_environment_is_applied_on_both_sides_before_comparing(home, capsys, monkeypatch, gateway_unit,
                                                                      old, gateway, refused):
     _dotenv(home, _TEMPLATE)
-    old = old.replace("HOME_PIN", f"HERMES_HOME={_installed(home)}")
+    old = old.replace("HOME_PIN", f"BLACKEX_HOME={_installed(home)}")
     monkeypatch.setattr(backends_host, "_systemctl",
-                        FakeSystemctl("", {"hermes-dashboard.service": old, gateway_unit: gateway}))
+                        FakeSystemctl("", {"blackex-dashboard.service": old, gateway_unit: gateway}))
 
     code, out = _plan(RealUnitsHost(home, {}), capsys)
 
@@ -215,8 +215,8 @@ _QUOTED_MANAGER = "\n".join([r"SOMEVAR=$'it\'s two words'", r"GUESTFISH_PS1=$'\\
 def test_a_move_compares_the_managers_systemd_quoted_values_decoded(home, capsys, monkeypatch, request,
                                                                     gateway, refused):
     _dotenv(home, _TEMPLATE)
-    old = _show(f"HERMES_HOME={_installed(home)} \"SOMEVAR=it's two words\"")
-    units = {"hermes-dashboard.service": old}
+    old = _show(f"BLACKEX_HOME={_installed(home)} \"SOMEVAR=it's two words\"")
+    units = {"blackex-dashboard.service": old}
     if gateway is None:
         request.getfixturevalue("no_gateway_unit")
         monkeypatch.setattr(SystemHost, "gateway_kind", lambda self: "systemd")  # a Mac would read a LaunchAgent
@@ -229,11 +229,11 @@ def test_a_move_compares_the_managers_systemd_quoted_values_decoded(home, capsys
     assert (code, bool(_template_blockers(out))) == ((engine.EXIT_BLOCKED, True) if refused else (engine.EXIT_OK, False))
 
 
-def test_a_unit_that_unsets_its_hermes_home_is_not_this_homes(home, capsys, monkeypatch, gateway_unit, tmp_path):
-    """``Environment=HERMES_HOME=<this home>`` with ``UnsetEnvironment=HERMES_HOME`` runs the account's default home."""
-    old = _show(f"HERMES_HOME={_installed(home)} HOME={tmp_path / 'acct'}", "HERMES_HOME")
+def test_a_unit_that_unsets_its_blackex_home_is_not_this_homes(home, capsys, monkeypatch, gateway_unit, tmp_path):
+    """``Environment=BLACKEX_HOME=<this home>`` with ``UnsetEnvironment=BLACKEX_HOME`` runs the account's default home."""
+    old = _show(f"BLACKEX_HOME={_installed(home)} HOME={tmp_path / 'acct'}", "BLACKEX_HOME")
     monkeypatch.setattr(backends_host, "_systemctl",
-                        FakeSystemctl("", {"hermes-dashboard.service": old, gateway_unit: _show("")}))
+                        FakeSystemctl("", {"blackex-dashboard.service": old, gateway_unit: _show("")}))
 
     code, out = _plan(RealUnitsHost(home, {}), capsys)
 
@@ -242,7 +242,7 @@ def test_a_unit_that_unsets_its_hermes_home_is_not_this_homes(home, capsys, monk
 
 @pytest.mark.parametrize("kind", ["systemd", "launchd"])
 def test_a_gateway_service_the_installer_cannot_generate_is_unknown(home, monkeypatch, no_gateway_unit, kind):
-    from hermes_cli import gateway_launchd
+    from blackex_cli import gateway_launchd
 
     def fail():
         raise OSError("unreadable")

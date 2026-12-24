@@ -1,11 +1,11 @@
-"""`hermes memory status` should explain *why* a provider is unavailable.
+"""`blackex memory status` should explain *why* a provider is unavailable.
 
-Regression coverage for NousResearch/hermes-agent#2765: when the selected
+Regression coverage for NousResearch/blackex#2765: when the selected
 provider reports unavailable, status lists the missing env vars and surfaces
 the systemd/gateway ``.env``-inheritance gotcha that most often causes it.
 """
 
-from hermes_cli import memory_setup
+from blackex_cli import memory_setup
 
 
 class _UnavailableProvider:
@@ -31,7 +31,7 @@ def test_status_surfaces_env_inheritance_hint_when_unavailable(monkeypatch, caps
         lambda: [("hindsight", "cloud", _UnavailableProvider())],
     )
     monkeypatch.setattr(
-        "hermes_cli.config.load_config",
+        "blackex_cli.config.load_config",
         lambda: {"memory": {"provider": "hindsight", "hindsight": {}}},
     )
 

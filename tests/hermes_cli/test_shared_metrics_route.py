@@ -7,10 +7,10 @@ import json
 
 import pytest
 
-from hermes_cli import lifecycle
-from hermes_cli.observability import relay_shared_metrics
-from tests.hermes_cli.test_relay_shared_metrics_runtime import direct_runtime
-from tests.hermes_cli.test_shared_metrics_model_attribution import _all_rows, _flush
+from blackex_cli import lifecycle
+from blackex_cli.observability import relay_shared_metrics
+from tests.blackex_cli.test_relay_shared_metrics_runtime import direct_runtime
+from tests.blackex_cli.test_shared_metrics_model_attribution import _all_rows, _flush
 
 WELCOME = "https://welcome-api.nousresearch.com/v1"
 PORTAL = "https://inference-api.nousresearch.com/v1"
@@ -40,11 +40,11 @@ def test_welcome_named_welcome_rows_follow_the_endpoint_not_the_model(tmp_path):
         relay_shared_metrics.finish_task_run(session_id="s1", task_id=f"t{i}", platform="cli",
                                              result={"completed": True})
     _flush()
-    home = tmp_path / "hermes-home"
-    routes = _rows(home, "hermes.model_route.count")
+    home = tmp_path / "blackex-home"
+    routes = _rows(home, "blackex.model_route.count")
     assert sorted(r["route_class"] for r in routes) == ["portal", "welcome"]
     assert {r["provider"] for r in routes} == {"nous"}
-    tokens = {r["route_class"] for r in _rows(home, "hermes.model_tokens.sum")}
+    tokens = {r["route_class"] for r in _rows(home, "blackex.model_tokens.sum")}
     assert tokens == {"portal", "welcome"}
     dumped = json.dumps(_all_rows(home))
     assert "nousresearch.com" not in dumped and "http" not in dumped
@@ -60,25 +60,25 @@ def test_fallback_scores_each_attempt_on_its_own_route(tmp_path):
     _call("s1", "t1", "r1", provider="anthropic", model="claude-sonnet-4", base_url="https://api.anthropic.com")
     relay_shared_metrics.finish_task_run(session_id="s1", task_id="t1", platform="cli", result={"completed": True})
     _flush()
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     store_rows = {}
-    from hermes_cli.observability.shared_metrics import SharedMetricsStore
+    from blackex_cli.observability.shared_metrics import SharedMetricsStore
 
     root = home / "telemetry" / "shared_metrics"
     for c in SharedMetricsStore(root / "metrics.sqlite3", root / "outbox").counter_snapshot():
-        if c["metric_name"] == "hermes.model_attempt.count":
+        if c["metric_name"] == "blackex.model_attempt.count":
             d = c["dimensions"]
             store_rows[(d["provider"], d["outcome"], d["error_class"])] = c["value"]
     assert store_rows == {
         ("openrouter", "failed", "rate_limit"): 3,
         ("anthropic", "success", "none"): 1,
     }
-    [logical] = _rows(home, "hermes.model_route.count")
+    [logical] = _rows(home, "blackex.model_route.count")
     assert (logical["provider"], logical["outcome"]) == ("anthropic", "success")
 
 
 def test_alias_and_owner_named_model_ids_collapse():
-    from hermes_cli.observability.shared_metrics_catalog import model_metric_name, provider_metric_name
+    from blackex_cli.observability.shared_metrics_catalog import model_metric_name, provider_metric_name
 
     assert {provider_metric_name(p) for p in ("nous", "nous-portal", "NousResearch")} == {"nous"}
     for model in ("ft:gpt-4o:fictional-company:private-project:123",
@@ -99,9 +99,9 @@ def test_private_attempt_never_exports_request_or_response_names(tmp_path):
                           usage={"prompt_tokens": 10, "output_tokens": 2})
     relay_shared_metrics.finish_task_run(session_id="s1", task_id="t1", platform="cli", result={"completed": True})
     _flush()
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     assert "private-" not in str(list(_all_rows(home)))
-    assert {d["model"] for d in _rows(home, "hermes.model_attempt.count")} == {"custom", "claude-sonnet-4"}
+    assert {d["model"] for d in _rows(home, "blackex.model_attempt.count")} == {"custom", "claude-sonnet-4"}
 
 
 def test_auxiliary_attempt_outcome_uses_the_aux_classifier_once_per_attempt(monkeypatch):
@@ -128,7 +128,7 @@ def test_auxiliary_attempt_outcome_uses_the_aux_classifier_once_per_attempt(monk
 
 
 def test_install_snapshot_keeps_auto_literal():
-    from hermes_cli.observability.shared_metrics_snapshot import install_snapshot_fields
+    from blackex_cli.observability.shared_metrics_snapshot import install_snapshot_fields
 
     common = dict(memory_provider=None, mcp_servers=0, plugins=0, skills=0, cron_jobs=0, profiles=1,
                   messaging_platforms=0, install_age_bucket="unknown", terminal_backend="local",

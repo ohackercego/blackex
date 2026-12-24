@@ -31,6 +31,6 @@ export function registerLightToolsIpc(host: {
     return null
   }
   const tools = new LightTools({ ...host, pins: lightToolPins(), root })
-  handleLightDownload('hermes:light-tools', action => tools.act(action))
+  handleLightDownload('blackex:light-tools', action => tools.act(action))
   return tools
 }

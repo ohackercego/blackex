@@ -9,7 +9,7 @@ import { useLightDownload } from './use-light-download'
 
 const TOOL_LABEL: Record<LightToolName, string> = { 'cua-driver': 'cua-driver', git: 'Git Bash' }
 
-/** Hermes Light: what this computer still needs before an agent can run commands or use apps on it.
+/** Blackex Light: what this computer still needs before an agent can run commands or use apps on it.
  *  Offered once access is on (*offer*); what was downloaded stays removable after it is turned off. */
 export function LightToolsSetting({ offer }: { offer: boolean }) {
   const act = userDeviceBridge()?.tools

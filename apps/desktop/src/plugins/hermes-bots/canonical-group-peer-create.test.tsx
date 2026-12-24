@@ -1,5 +1,5 @@
-import { host } from '@hermes/plugin-sdk'
-import type * as HermesSdk from '@hermes/plugin-sdk'
+import { host } from '@blackex/plugin-sdk'
+import type * as BlackexSdk from '@blackex/plugin-sdk'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -24,8 +24,8 @@ import { setPluginCtx } from './shared'
 import type { RosterRow } from './types'
 
 const { request, notify } = vi.hoisted(() => ({ request: vi.fn(), notify: vi.fn() }))
-vi.mock('@hermes/plugin-sdk', async importOriginal => (await import('./canonical-group-contract-test-utils'))
-  .localGatewaySdkMock(await importOriginal<typeof HermesSdk>(), request, () => translateBots, { notify }))
+vi.mock('@blackex/plugin-sdk', async importOriginal => (await import('./canonical-group-contract-test-utils'))
+  .localGatewaySdkMock(await importOriginal<typeof BlackexSdk>(), request, () => translateBots, { notify }))
 vi.mock('./group-chat-parts', async importOriginal => ({ ...await importOriginal<typeof GroupChatParts>(), GroupImageControls: () => null }))
 
 const words = CANONICAL_GROUP_LOCALES.en
@@ -50,7 +50,7 @@ const nas: Answer = method => method === 'groups.capabilities'
 const gateways = (local = home(method => method === 'groups.capabilities' ? { ...HOME, room_link: { enabled: false } } : undefined), peer = mini()) => answerGroupRequests(request, { local, mini: peer, nas })
 
 beforeEach(() => {
-  ;(host.state.gateway as ReturnType<typeof HermesSdk.atom<string>>).set('open')
+  ;(host.state.gateway as ReturnType<typeof BlackexSdk.atom<string>>).set('open')
   $canonicalGroupBindings.set({})
   $botMeta.set({})
   $groupChats.set({})
@@ -118,8 +118,8 @@ it('seats a Bot from another connection: the room on this gateway, the invitatio
     ['local', 'groups.create'], ['mini', 'groups.peer.invite'], ['local', 'groups.peer.register']])
   // Two default Bots: the one from Mac Mini joins under a handle and name that say where it runs.
   expect(create.members).toEqual([
-    { member_id: 'default', profile: 'default', handle: 'hermes', target: { kind: 'local', profile: 'default' } },
-    { member_id: 'mac-mini', profile: 'default', handle: 'mac-mini', display_name: 'Hermes · Mac Mini',
+    { member_id: 'default', profile: 'default', handle: 'blackex', target: { kind: 'local', profile: 'default' } },
+    { member_id: 'mac-mini', profile: 'default', handle: 'mac-mini', display_name: 'Blackex · Mac Mini',
       target: { kind: 'peer', peer_id: 'install:3f2a0000000000000000000000000000', installation_id: 'install:3f2a0000000000000000000000000000', profile: 'default',
         capability_digest: MINI.room_link.catalog.catalog_digest } }])
   expect(calls.find(call => call[1] === 'groups.peer.invite')![2]).toEqual({
@@ -145,9 +145,9 @@ it.each([
   gateways(local, peer)
   await createWithMini(await openDialog())
   // The opened group chat's row says why; one notice names who is missing, so a failed seat is never silent.
-  expect(notify.mock.calls).toEqual([[{ kind: 'warning', message: words.createdNotJoined.replace('{names}', 'Hermes · Mac Mini') }]])
+  expect(notify.mock.calls).toEqual([[{ kind: 'warning', message: words.createdNotJoined.replace('{names}', 'Blackex · Mac Mini') }]])
   const [binding] = Object.values($canonicalGroupBindings.get())
-  expect(peerJoinText($peerJoinErrors.get()[peerJoinKey(binding, 'mac-mini')], 'Hermes · Mac Mini', words)).toBe(why.replace('{name}', 'Hermes · Mac Mini'))
+  expect(peerJoinText($peerJoinErrors.get()[peerJoinKey(binding, 'mac-mini')], 'Blackex · Mac Mini', words)).toBe(why.replace('{name}', 'Blackex · Mac Mini'))
   expect(request.mock.calls.some(call => call[1] === 'groups.peer.register')).toBe(registers)
   expect(Object.values($canonicalGroupBindings.get())).toHaveLength(1)
   expect(request.mock.calls.filter(call => call[1] === 'groups.create')).toHaveLength(1)
@@ -217,16 +217,16 @@ it.each([['owner', false], ['lender', false], ['seatable', false], ['owner', tru
 
 const route = { connectionId: 'local', profile: 'default' }
 const pin = () => ({ installationId: 'install:3f2a0000000000000000000000000000', catalogDigest: 'c'.repeat(64), profile: 'default' })
-const peer = (connectionId: string, connectionLabel: string) => ({ name: 'default', handle: 'hermes', connectionId, connectionLabel, remoteSource: true })
+const peer = (connectionId: string, connectionLabel: string) => ({ name: 'default', handle: 'blackex', connectionId, connectionLabel, remoteSource: true })
 
 it('refuses a roster whose Bots would share a handle or id even after naming their computer', () => {
-  const here = { name: 'default', handle: 'hermes', connectionId: 'local' }
+  const here = { name: 'default', handle: 'blackex', connectionId: 'local' }
   const mac = peer('mini', 'Mac Mini')
   expect(canonicalGroupRoster(route, [here, mac])).toEqual({ problem: 'otherConnection' })
-  expect(canonicalGroupRoster(route, [here, { name: 'hermes-mac-mini', connectionId: 'local' }, mac], pin))
+  expect(canonicalGroupRoster(route, [here, { name: 'blackex-mac-mini', connectionId: 'local' }, mac], pin))
     .toEqual({ problem: 'duplicateMember' })
   const seated = canonicalGroupRoster(route, [{ name: 'alpha', connectionId: 'local' }, { ...mac, title: 'Reviewer' }], pin)
-  expect('roster' in seated && seated.roster[1]).toMatchObject({ member_id: 'hermes', handle: 'hermes', display_name: 'Reviewer · Mac Mini' })
+  expect('roster' in seated && seated.roster[1]).toMatchObject({ member_id: 'blackex', handle: 'blackex', display_name: 'Reviewer · Mac Mini' })
 })
 
 it('keeps a peer machine name distinct from a renamed local member id', () => {
@@ -248,7 +248,7 @@ it('disambiguates colliding local friendly or machine handles instead of refusin
   ])
   const sparkRoster = canonicalGroupRoster(route, onSpark)
   expect('roster' in sparkRoster && sparkRoster.roster.map(m => [m.profile, m.handle])).toEqual([
-    ['default', 'hermes'],
+    ['default', 'blackex'],
     ['spark', 'spark']
   ])
 
@@ -279,7 +279,7 @@ it('disambiguates colliding local friendly or machine handles instead of refusin
   ])
 })
 
-it('avoids colliding with a peer hermes handle when disambiguating a local default collision', () => {
+it('avoids colliding with a peer blackex handle when disambiguating a local default collision', () => {
   const mixedRoster = canonicalGroupRoster(
     route,
     [
@@ -294,7 +294,7 @@ it('avoids colliding with a peer hermes handle when disambiguating a local defau
   expect('roster' in mixedRoster && mixedRoster.roster.map(m => [m.profile, m.handle])).toEqual([
     ['default', 'default'],
     ['spark', 'spark'],
-    ['default', 'hermes']
+    ['default', 'blackex']
   ])
 })
 
@@ -451,9 +451,9 @@ it('retries a lost create reply with one immutable intent; changing the name or 
   // #150235: a lost reply says trying again is safe, in the dialog, instead of an error toast.
   expect(screen.getByText(words.createUncertain)).toBeTruthy()
   expect(notify).not.toHaveBeenCalled()
-  await act(async () => { (host.state.gateway as ReturnType<typeof HermesSdk.atom<string>>).set('closed') })
+  await act(async () => { (host.state.gateway as ReturnType<typeof BlackexSdk.atom<string>>).set('closed') })
   expect(screen.getByRole('dialog')).toBeTruthy()
-  await act(async () => { (host.state.gateway as ReturnType<typeof HermesSdk.atom<string>>).set('open') })
+  await act(async () => { (host.state.gateway as ReturnType<typeof BlackexSdk.atom<string>>).set('open') })
   await waitFor(() => expect(dialog.baseElement.querySelector('[data-group-engine="gateway-peer"]')).toBeTruthy())
   expect(name).toHaveProperty('value', 'Team')
   await submit()
@@ -489,7 +489,7 @@ it.each(['owner', 'lender'])('keeps the draft and a working Retry after a failed
   if (failing === 'owner') {
     offline = true
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create group (2)' })) })
-  } else {expect(screen.getByText('Could not check Mac Mini. Make sure Hermes is running there, then retry.')).toBeTruthy()}
+  } else {expect(screen.getByText('Could not check Mac Mini. Make sure Blackex is running there, then retry.')).toBeTruthy()}
 
   expect((screen.getByRole('button', { name: 'Create group (2)' }) as HTMLButtonElement).disabled).toBe(true)
   expect(dialog.baseElement.querySelector('[data-group-engine="desktop"]')).toBeNull()
@@ -505,9 +505,9 @@ it.each(['owner', 'lender'])('keeps the draft and a working Retry after a failed
 
 
 it.each([
-  ['mixed', 'default-this-device', undefined, 'Hermes'],
+  ['mixed', 'default-this-device', undefined, 'Blackex'],
   ['mixed', 'default-this-device', 'Custom name', 'Custom name'],
-  ['mixed', 'hermes', undefined, undefined],
+  ['mixed', 'blackex', undefined, undefined],
   ['local', 'default-this-device', undefined, undefined]
 ])('labels a default bot in a %s group without changing its handle (%s, %s)', (kind, handle, display, expected) => {
   const here = { name: 'default', handle, connectionId: 'local', connectionLabel: 'This device', display_name: display }

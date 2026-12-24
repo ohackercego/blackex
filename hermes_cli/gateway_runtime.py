@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Literal
 from urllib.parse import urlsplit
 
-from hermes_cli.gateway_lock_repair import decided, holding, lock_decision
+from blackex_cli.gateway_lock_repair import decided, holding, lock_decision
 
 if TYPE_CHECKING:
     from gateway.runtime_contract import RuntimeState
@@ -35,7 +35,7 @@ class GatewayEndpoint:
     # default multiplexer's root when the profile is served by it.
     control_home: str | None = None
     # Commit the owner BOOTED from (its ``identify`` ``code_sha``); None when it cannot name one.
-    # A gateway that outlived ``hermes update`` keeps serving old code, so an attaching client
+    # A gateway that outlived ``blackex update`` keeps serving old code, so an attaching client
     # compares this with its own checkout and restarts the owner instead of re-attaching it.
     code_sha: str | None = None
     # The owner was started with ``gateway run --sessions-only`` (the dashboard relay's on-demand
@@ -104,7 +104,7 @@ def _overlay_owner_home(home: Path, *, repair: bool | None = None,
     *home*, taken before the link is followed (``gateway_lock_repair.decided``)."""
     if os.name == "nt":
         return home
-    from hermes_cli.gateway_runtime_discovery import DiscoveryError, _private_node
+    from blackex_cli.gateway_runtime_discovery import DiscoveryError, _private_node
     repair = decided(home, repair)
     lock = home / "gateway.lock"
     try:
@@ -129,7 +129,7 @@ def _checked_lock(lock: Path, repair: bool) -> None:
     Without it only ``_private_node`` runs, which never writes, so a gateway still holding the previous
     release's discovery module (whose ``_private_lock`` always narrows) does not write either. Calls
     use the previous release's signatures."""
-    from hermes_cli.gateway_runtime_discovery import _private_lock, _private_node
+    from blackex_cli.gateway_runtime_discovery import _private_lock, _private_node
     if not repair:
         _private_node(lock, kind="file")
         return
@@ -141,7 +141,7 @@ def _owner_state(home: Path, repair: bool) -> Literal["starting", "absent", "ina
     """``missing_owner_state`` under *repair*. Without it the lock is checked first, read-only: one
     that is not private reads ``inaccessible`` before any discovery module (the previous release's
     always narrows) touches it."""
-    from hermes_cli.gateway_runtime_discovery import DiscoveryError, _private_node, missing_owner_state
+    from blackex_cli.gateway_runtime_discovery import DiscoveryError, _private_node, missing_owner_state
     if not repair and os.name != "nt":
         try:
             _private_node(home / "gateway.lock", kind="file")
@@ -223,7 +223,7 @@ def _starting_multiplexer_root(home: Path, *, repair: bool | None = None) -> Pat
     A ``gateway.standalone: true`` secondary is never served by it, so a reserved (or ready) root
     must not make its client wait out the deadline instead of starting the profile's own owner.
     One uncached config parse plus a lock probe: call it once per ensure iteration."""
-    from hermes_cli.gateway_runtime_multiplex import implied_host_root
+    from blackex_cli.gateway_runtime_multiplex import implied_host_root
     repair = decided(home, repair)  # for the home asked about, not the root
     root = implied_host_root(home)
     return root if root is not None and _owner_state(root, repair) == "starting" else None
@@ -235,9 +235,9 @@ def _standalone_multiplexer_reason(root: Path) -> str | None:
     A held root lock ordinarily means that a named profile should wait for its
     multiplexer.  A host which published a guard refusal is different: it is a
     standalone gateway and can never add the named profile during that boot. Read
-    with the same liveness rules as ``hermes gateway status``'s standalone box.
+    with the same liveness rules as ``blackex gateway status``'s standalone box.
     """
-    from hermes_cli.gateway_multiplex_mode import recorded_standalone_reason
+    from blackex_cli.gateway_multiplex_mode import recorded_standalone_reason
     reason = recorded_standalone_reason(root / "gateway_state.json")
     return reason[:500] if reason else None
 
@@ -256,7 +256,7 @@ def _parked_by_multiplexer(payload: dict, home: Path) -> GatewayDiscovery | None
     parked = payload.get("parked_profiles")
     if not isinstance(parked, dict):
         return None
-    from hermes_cli.profiles import normalize_profile_name
+    from blackex_cli.profiles import normalize_profile_name
     name = normalize_profile_name(home.name)
     reason = next((r for n, r in parked.items() if normalize_profile_name(str(n)) == name), None)
     if reason is None:
@@ -276,8 +276,8 @@ def _served_by_multiplexer(home: Path, *, timeout: float) -> GatewayDiscovery | 
     """A served secondary has no socket of its own: the default multiplexer's control socket
     answers for it, and its ``identify`` lists the home under ``served_profiles``. Only the
     multiplexer's live descriptor proves service; a held ``gateway.lock`` alone does not."""
-    from hermes_cli.gateway_runtime_discovery import DiscoveryError, query_identify
-    from hermes_cli.gateway_runtime_multiplex import multiplexer_root_for
+    from blackex_cli.gateway_runtime_discovery import DiscoveryError, query_identify
+    from blackex_cli.gateway_runtime_multiplex import multiplexer_root_for
     root = multiplexer_root_for(home)
     if root is None:
         return None
@@ -290,7 +290,7 @@ def _served_by_multiplexer(home: Path, *, timeout: float) -> GatewayDiscovery | 
         named = _refused_owner_verdict(exc)
         if named is None:
             return None
-        from hermes_cli.gateway_multiplex_mode import host_serves_named_profile
+        from blackex_cli.gateway_multiplex_mode import host_serves_named_profile
         if host_serves_named_profile(root, home) is False:
             return None
         return named
@@ -376,7 +376,7 @@ def _discover_gateway_endpoint(profile_home: str | Path, *, timeout: float, repa
     A named profile served by the default multiplexer resolves to the multiplexer's endpoint
     with ``profile_id`` = the profile's own home, so clients attach to it with that identity.
     """
-    from hermes_cli.gateway_runtime_discovery import DiscoveryError, query_identify
+    from blackex_cli.gateway_runtime_discovery import DiscoveryError, query_identify
 
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout must be finite and positive")
@@ -403,7 +403,7 @@ def _discover_gateway_endpoint(profile_home: str | Path, *, timeout: float, repa
 
 def _update_fenced(homes) -> bool:
     """True while an update owns the install, judged the way main's launchers and the Desktop
-    judge ``.hermes-update-in-progress``: a live (or still being written) marker, or a dead or
+    judge ``.blackex-update-in-progress``: a live (or still being written) marker, or a dead or
     malformed one while the checkout lock is held (a killed update's tree still runs). A dead
     marker over a free lock is a killed update: it never blocks a launch.
 
@@ -412,7 +412,7 @@ def _update_fenced(homes) -> bool:
     exists but cannot be read is unjudgeable and fences.
     """
     import time
-    from hermes_cli import update_lock
+    from blackex_cli import update_lock
 
     for fence_home in homes:
         path = fence_home / update_lock.MARKER_NAME
@@ -442,26 +442,26 @@ def _fenced_verdict(home: Path, timeout: float) -> GatewayDiscovery:
     return GatewayDiscovery("draining", reason_code="update_paused")
 
 
-_REPLACE_FAILED_DETAIL = "an older Hermes gateway still owns this profile after a stop; run: hermes gateway stop"
+_REPLACE_FAILED_DETAIL = "an older Blackex gateway still owns this profile after a stop; run: blackex gateway stop"
 # ``draining`` reasons after which the owner is going away by itself: its own idle exit, or the
-# older-Hermes owner this call just stopped. Ensure waits it out and starts the current owner.
+# older-Blackex owner this call just stopped. Ensure waits it out and starts the current owner.
 _RETIRING = frozenset({"idle_exit", "replaced"})
 
 
 def run_elsewhere_verdict(home: str | Path) -> GatewayDiscovery | None:
     """``inaccessible``/``profile_runs_elsewhere`` when a plugin runs the profile at *home* elsewhere."""
-    from hermes_cli.profiles_run_elsewhere import run_elsewhere_for_home
+    from blackex_cli.profiles_run_elsewhere import run_elsewhere_for_home
     if (elsewhere := run_elsewhere_for_home(home)) is None:
         return None
     return GatewayDiscovery("inaccessible", reason_code="profile_runs_elsewhere", detail=elsewhere.message()[:500])
 
 
 def _observe_replacing_stale(home: Path, deadline: float, replaced: set[Path] | None) -> GatewayDiscovery:
-    """Discovery, except that a gateway an older Hermes left on this home is stopped once (like
-    ``hermes gateway stop``) and reported as retiring; a refusal keeps ``incompatible`` + its remedy.
+    """Discovery, except that a gateway an older Blackex left on this home is stopped once (like
+    ``blackex gateway stop``) and reported as retiring; a refusal keeps ``incompatible`` + its remedy.
     A profile a plugin runs elsewhere is refused before discovery, so ``ensure`` neither starts it
     nor attaches to a host gateway that has not dropped it yet."""
-    from hermes_cli.gateway_runtime_service import remaining
+    from blackex_cli.gateway_runtime_service import remaining
     if (refused := run_elsewhere_verdict(home)) is not None:
         return refused
     observed = discover_gateway_endpoint(home, timeout=remaining(deadline))
@@ -469,7 +469,7 @@ def _observe_replacing_stale(home: Path, deadline: float, replaced: set[Path] | 
         return observed
     if home in replaced:
         return GatewayDiscovery("incompatible", reason_code="runtime_protocol", detail=_REPLACE_FAILED_DETAIL)
-    from hermes_cli import gateway_runtime_replace as replace
+    from blackex_cli import gateway_runtime_replace as replace
     replaced.add(home)
     refusal = replace.replace_incompatible_owner(home, deadline=deadline)
     if refusal is not None:
@@ -494,7 +494,7 @@ def _upgrade_sessions_only(home: Path, observed: GatewayDiscovery, deadline: flo
         return observed
     if _owner_has_live_work(control_home_for(home, endpoint)):
         return observed
-    from hermes_cli import gateway_runtime_replace as replace
+    from blackex_cli import gateway_runtime_replace as replace
     replaced.add(home)
     if replace.replace_incompatible_owner(home, deadline=deadline) is not None:
         return observed
@@ -503,7 +503,7 @@ def _upgrade_sessions_only(home: Path, observed: GatewayDiscovery, deadline: flo
 
 def _owner_has_live_work(control_home: Path) -> bool:
     """The ``active-work`` answer the lifecycle stop guard refuses on: live units, or no answer (unknown)."""
-    from hermes_cli.gateway_lifecycle_guards import live_work
+    from blackex_cli.gateway_lifecycle_guards import live_work
     work = live_work(control_home)
     return work is None or bool(work.get("active_agents") or work.get("active_work"))
 
@@ -530,13 +530,13 @@ def _ensure_gateway_runtime(profile_home: str | Path, *, timeout: float | None, 
 
     ``timeout`` None: :data:`DEFAULT_ENSURE_TIMEOUT`, extended while the pending start's owner keeps
     burning CPU (a starved host), never past ``gateway_runtime_progress.MAX_ADAPTIVE_TIMEOUT``. An
-    explicit ``timeout`` is a hard deadline (``hermes_cli.gateway_runtime_progress``).
+    explicit ``timeout`` is a hard deadline (``blackex_cli.gateway_runtime_progress``).
 
-    Never installs anything. The one owner it replaces is a gateway an older Hermes left running on
+    Never installs anything. The one owner it replaces is a gateway an older Blackex left running on
     this install's own home (``incompatible``/``runtime_protocol``, the upgrade case): it is stopped
-    the way ``hermes gateway stop`` stops it, once, and the current one started like any absent
-    owner. Another install's or a newer Hermes's gateway stays refused, with the reason in ``detail``
-    (``hermes_cli.gateway_runtime_replace``). A profile a plugin runs elsewhere is never started or
+    the way ``blackex gateway stop`` stops it, once, and the current one started like any absent
+    owner. Another install's or a newer Blackex's gateway stays refused, with the reason in ``detail``
+    (``blackex_cli.gateway_runtime_replace``). A profile a plugin runs elsewhere is never started or
     attached to (``inaccessible``/``profile_runs_elsewhere``, the profile and plugin in ``detail``).
 
     A successful service command or Popen is not session readiness. After an
@@ -546,18 +546,18 @@ def _ensure_gateway_runtime(profile_home: str | Path, *, timeout: float | None, 
     (``idle_exit``); this call waits for it to go and starts the replacement transparently.
     ``sessions_only`` (with ``idle_exit``): a daemon this call starts runs no messaging platform and no
     cron ticker (the dashboard's session relay). Any running owner is attached to unchanged, except
-    that a full-gateway caller (``idle_exit`` and ``sessions_only`` both False: Desktop, ``hermes webapp``)
+    that a full-gateway caller (``idle_exit`` and ``sessions_only`` both False: Desktop, ``blackex webapp``)
     replaces a ready sessions-only owner once, then starts the full gateway like an absent one.
     """
     import time
-    from hermes_cli.gateway_runtime_service import (
+    from blackex_cli.gateway_runtime_service import (
         RuntimeStartError, discover_existing_gateway_service, remaining,
         start_existing_gateway_service,
     )
-    from hermes_constants import get_default_hermes_root, get_process_hermes_home
+    from blackex_constants import get_default_blackex_root, get_process_blackex_home
 
-    from hermes_cli.gateway_launchd_runtime import GatewayJob
-    from hermes_cli.gateway_runtime_progress import StartRunway
+    from blackex_cli.gateway_launchd_runtime import GatewayJob
+    from blackex_cli.gateway_runtime_progress import StartRunway
     runway = StartRunway(timeout, DEFAULT_ENSURE_TIMEOUT)
     deadline = runway.deadline
     home = _overlay_owner_home(Path(_canonical_home(profile_home)), repair=repair)
@@ -574,7 +574,7 @@ def _ensure_gateway_runtime(profile_home: str | Path, *, timeout: float | None, 
     try:
         while True:
             # The install-root marker also covers profiles.
-            if _update_fenced({home, get_process_hermes_home(), get_default_hermes_root()}):
+            if _update_fenced({home, get_process_blackex_home(), get_default_blackex_root()}):
                 return _fenced_verdict(home, remaining(deadline))
             # Sampled before every probe, for the starts this call awaits (``waiting``: one it saw
             # pending, joined or started, multiplexer root included), so a probe that spent its whole
@@ -599,14 +599,14 @@ def _ensure_gateway_runtime(profile_home: str | Path, *, timeout: float | None, 
                 time.sleep(min(0.1, remaining(deadline)))
                 continue
             if observed.state not in {"absent", "starting"}:
-                from hermes_cli.gateway_runtime_service import refresh_ready_owner_launcher
+                from blackex_cli.gateway_runtime_service import refresh_ready_owner_launcher
                 refresh_ready_owner_launcher(home, observed)
                 return observed
             if status is not None and observed.state == "absent":
                 # The one start this invocation requested died without leaving an owner: waiting
                 # out the deadline cannot change that, and this call never launches a second one.
                 # Its own (redacted) output is the answer the user needs, not a pointer to a file.
-                from hermes_cli.gateway_runtime_start import startup_failure_report
+                from blackex_cli.gateway_runtime_start import startup_failure_report
                 return GatewayDiscovery("inaccessible", reason_code="runtime_exited",
                                         detail=startup_failure_report(child_home, child_offset, status, child.pid))
             if observed.state == "starting" and not retiring:
@@ -628,7 +628,7 @@ def _ensure_gateway_runtime(profile_home: str | Path, *, timeout: float | None, 
                 # A named profile the default multiplexer serves has no daemon of its own: start
                 # (or await) the MULTIPLEXER. A per-profile spawn here would become a second owner
                 # that blocks the multiplexer's next all-or-nothing reserve.
-                from hermes_cli.gateway_runtime_multiplex import implied_host_root, multiplexer_serves_home
+                from blackex_cli.gateway_runtime_multiplex import implied_host_root, multiplexer_serves_home
                 target = multiplexer_serves_home(home) or home
                 service = discover_existing_gateway_service(target, deadline=deadline)
                 if service is None and target == home and (host := implied_host_root(home)) is not None:
@@ -644,7 +644,7 @@ def _ensure_gateway_runtime(profile_home: str | Path, *, timeout: float | None, 
                 if service is not None:
                     start_existing_gateway_service(service, deadline=deadline)
                 else:
-                    from hermes_cli.gateway_runtime_start import spawn_unmanaged_gateway, stdio_log_size
+                    from blackex_cli.gateway_runtime_start import spawn_unmanaged_gateway, stdio_log_size
                     child_home, child_offset = target, stdio_log_size(target)
                     child = spawn_unmanaged_gateway(target, deadline=deadline, idle_exit=idle_exit,
                                                     **_spawn_mode(sessions_only))

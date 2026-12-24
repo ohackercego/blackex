@@ -24,10 +24,10 @@ def gateway_session(monkeypatch):
     gate._gateway_notify_cbs.clear()
     gate._session_approved.clear()
     gate.clear_session(SESSION_KEY)
-    for k in ("HERMES_CRON_SESSION", "HERMES_YOLO_MODE", "HERMES_INTERACTIVE"):
+    for k in ("BLACKEX_CRON_SESSION", "BLACKEX_YOLO_MODE", "BLACKEX_INTERACTIVE"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
-    monkeypatch.setenv("HERMES_SESSION_KEY", SESSION_KEY)
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_KEY", SESSION_KEY)
     monkeypatch.setattr(gate, "_YOLO_MODE_FROZEN", False)
     monkeypatch.setattr(approval_context, "_get_approval_config", lambda: {"mode": "manual", "timeout": 1})
     ready = threading.Event()
@@ -60,7 +60,7 @@ def _expire(command):
 
 
 def _saved_rules():
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
     return set(load_config().get("command_allowlist") or [])
 
 
@@ -111,7 +111,7 @@ def _keys_active(keys):
 
 
 def test_failed_write_saves_nothing_and_can_be_retried(gateway_session, monkeypatch):
-    from hermes_cli import config
+    from blackex_cli import config
     prompt, _ = _expire("rm -rf build/")
     keys, request_id = prompt["pattern_keys"], prompt["request_id"]
 
@@ -204,7 +204,7 @@ def test_unidentified_save_allowed_under_the_wildcard_default(gateway_session, m
 
 def test_unidentified_save_refused_while_the_approval_policy_is_unreadable(gateway_session, monkeypatch):
     """An approvals block that could not be read is not an unrestricted one: nothing is saved."""
-    from hermes_cli.config_read_errors import FailedConfigRead
+    from blackex_cli.config_read_errors import FailedConfigRead
     monkeypatch.setattr(expired_rules, "_expired", OrderedDict())
     _record(SESSION_KEY, "unreadable", authority={"approvers": ["*"]})
     monkeypatch.setattr(approval_context, "_get_approval_config",
@@ -277,7 +277,7 @@ def test_record_bounds_fields_and_session_end(gateway_session, monkeypatch):
 
 
 def test_concurrent_saves_from_two_sessions_keep_both_rules(gateway_session, monkeypatch):
-    from hermes_cli import config
+    from blackex_cli import config
     monkeypatch.setattr(expired_rules, "_expired", OrderedDict())
     cfg = config.load_config()
     cfg["command_allowlist"] = ["test"]
@@ -317,7 +317,7 @@ def test_concurrent_saves_from_two_sessions_keep_both_rules(gateway_session, mon
 
 
 def test_already_saved_rule_that_left_the_allowlist_is_saved_again(gateway_session, monkeypatch):
-    from hermes_cli import config
+    from blackex_cli import config
     monkeypatch.setattr(expired_rules, "_expired", OrderedDict())
     _record(SESSION_KEY, "lost")
     assert expired_rules.save_rule(SESSION_KEY, "lost")["status"] == "saved"
@@ -373,7 +373,7 @@ def test_second_save_still_blocked_reports_not_saved(gateway_session, monkeypatc
 def test_write_that_does_not_land_on_disk_activates_nothing(gateway_session, monkeypatch):
     """save_config may return without writing the key (a managed-layer pin such as
     ``command_allowlist: []`` on an install is_managed() does not report): the re-read decides."""
-    from hermes_cli import config
+    from blackex_cli import config
     monkeypatch.setattr(expired_rules, "_expired", OrderedDict())
     _record(SESSION_KEY, "pinned")
     monkeypatch.setattr(config, "save_config", lambda *_a, **_k: None)
@@ -385,7 +385,7 @@ def test_write_that_does_not_land_on_disk_activates_nothing(gateway_session, mon
 def test_write_whose_read_back_fails_activates_nothing(gateway_session, monkeypatch):
     """save_config returns but the effective-config re-read raises: nothing is reported saved, no
     grant governs from memory, and the write is rolled back so the next command check still asks."""
-    from hermes_cli import config
+    from blackex_cli import config
     monkeypatch.setattr(expired_rules, "_expired", OrderedDict())
     _record(SESSION_KEY, "unverified")
     real_load, calls = config.load_config, []
@@ -414,7 +414,7 @@ def test_write_whose_read_back_fails_activates_nothing(gateway_session, monkeypa
 def test_rollback_of_a_config_without_the_key_removes_it(gateway_session, monkeypatch):
     """No ``command_allowlist`` before the save: the rollback deletes the key rather than writing a
     copied absent-marker back as if it were the prior list."""
-    from hermes_cli import config
+    from blackex_cli import config
     monkeypatch.setattr(expired_rules, "_expired", OrderedDict())
     _record(SESSION_KEY, "absent")
     real_load, real_save, calls, saved = config.load_config, config.save_config, [], []
@@ -442,8 +442,8 @@ def test_rollback_of_a_config_without_the_key_removes_it(gateway_session, monkey
 def test_fallback_read_back_is_not_a_verified_write(gateway_session, monkeypatch):
     """The read-back serves a last-known-good fallback (``FailedConfigRead``) that holds the grant:
     that is not the file, so nothing is reported saved and the write is rolled back."""
-    from hermes_cli import config
-    from hermes_cli.config_read_errors import FailedConfigRead
+    from blackex_cli import config
+    from blackex_cli.config_read_errors import FailedConfigRead
     monkeypatch.setattr(expired_rules, "_expired", OrderedDict())
     _record(SESSION_KEY, "fallback")
     real_load, calls = config.load_config, []
@@ -466,7 +466,7 @@ def test_fallback_read_back_is_not_a_verified_write(gateway_session, monkeypatch
 def test_second_save_is_not_blocked_by_a_stalled_write(gateway_session, monkeypatch):
     """A first save stuck inside save_config holds no approval-state lock: the second save of the
     same request returns ``not_saved`` within its wait budget."""
-    from hermes_cli import config
+    from blackex_cli import config
     monkeypatch.setattr(expired_rules, "_expired", OrderedDict())
     monkeypatch.setattr(expired_rules, "_SAVE_WAIT_S", 0.2)
     _record(SESSION_KEY, "stalled")
@@ -529,7 +529,7 @@ def test_stalled_allowlist_read_does_not_block_a_second_save(gateway_session, mo
 
 
 def test_live_always_and_expired_save_keep_both_rules(gateway_session, monkeypatch):
-    from hermes_cli import config
+    from blackex_cli import config
     monkeypatch.setattr(expired_rules, "_expired", OrderedDict())
     key_a, key_b = sorted(expired_rules._known_keys() - {"recursive delete"})[:2]
     expired_rules.record_expired("chat-a", {"request_id": "r", "allow_permanent": True, "rule_proposal": {

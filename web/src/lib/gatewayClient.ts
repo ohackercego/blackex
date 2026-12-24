@@ -15,14 +15,14 @@
 
 import {
   JsonRpcGatewayClient,
-  buildHermesWebSocketUrl,
+  buildBlackexWebSocketUrl,
   isRelayGatewayCloseCode,
   type ConnectionState,
   type GatewayEvent,
   type GatewayEventName,
-} from "@hermes/shared";
+} from "@blackex/shared";
 
-import { HERMES_BASE_PATH, buildWsAuthParam } from "@/lib/api";
+import { BLACKEX_BASE_PATH, buildWsAuthParam } from "@/lib/api";
 import { SESSION_TOKEN_UNAVAILABLE } from "@/lib/chat-sidebar-banner";
 import { maybeReloadForLoopbackWsAuthFailure } from "@/lib/dashboard-auth-reload";
 
@@ -53,14 +53,14 @@ export class GatewayClient extends JsonRpcGatewayClient {
     const authParam = token ? (["token", token] as const) : await buildWsAuthParam();
     if (!authParam[1]) {
       throw new Error(
-        `${SESSION_TOKEN_UNAVAILABLE} — page must be served by the Hermes dashboard server`,
+        `${SESSION_TOKEN_UNAVAILABLE} — page must be served by the Blackex dashboard server`,
       );
     }
 
     await super.connect(
-      buildHermesWebSocketUrl({
+      buildBlackexWebSocketUrl({
         authParam,
-        basePath: HERMES_BASE_PATH,
+        basePath: BLACKEX_BASE_PATH,
         path: "/api/ws",
       }),
     );

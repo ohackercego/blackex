@@ -22,7 +22,7 @@ WHY = '[data-slot="tool-approval-why"]'
 
 
 def _manual_with_rules(leg):
-    config = leg.out_dir.parent / "legs" / leg.name / "home" / ".hermes" / "config.yaml"
+    config = leg.out_dir.parent / "legs" / leg.name / "home" / ".blackex" / "config.yaml"
     text = config.read_text(encoding="utf-8-sig")
     if "\napprovals:" not in text:  # the rig seed sets neither key; JSON strings are valid YAML
         rules = "".join(f"\n  - {json.dumps(rule)}" for rule in RULES)

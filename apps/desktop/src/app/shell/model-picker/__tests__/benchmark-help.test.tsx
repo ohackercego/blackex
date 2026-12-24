@@ -105,11 +105,11 @@ describe('the About task rankings help popover', () => {
     expect(screen.queryByRole('dialog', { name: 'About task rankings' })).toBeNull()
   })
 
-  it('opens on keyboard focus and lets Tab move from ⓘ into View Hermes Bench', () => {
+  it('opens on keyboard focus and lets Tab move from ⓘ into View Blackex Bench', () => {
     const { trigger } = renderHelp()
 
     fireEvent.focus(trigger)
-    const link = screen.getByRole('link', { name: 'View Hermes Bench (opens in a new tab)' })
+    const link = screen.getByRole('link', { name: 'View Blackex Bench (opens in a new tab)' })
 
     expect(link.getAttribute('href')).toBe('https://portal.nousresearch.com/bench')
     expect(link.getAttribute('target')).toBe('_blank')
@@ -128,7 +128,7 @@ describe('the About task rankings help popover', () => {
     fireEvent.focus(trigger)
     expect(screen.getByRole('dialog', { name: 'About task rankings' })).toBeTruthy()
 
-    fireEvent.keyDown(screen.getByRole('link', { name: 'View Hermes Bench (opens in a new tab)' }), { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('link', { name: 'View Blackex Bench (opens in a new tab)' }), { key: 'Escape' })
 
     expect(screen.queryByRole('dialog', { name: 'About task rankings' })).toBeNull()
     expect(trigger.ownerDocument.activeElement).toBe(trigger)

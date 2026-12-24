@@ -1,9 +1,9 @@
 """Invariants for the terminal-backend doctor lines (tools-runtime-30): each failure names the backend in
-plain words and points at `hermes setup terminal`, never at raw TERMINAL_* env vars."""
+plain words and points at `blackex setup terminal`, never at raw TERMINAL_* env vars."""
 
 import pytest
 
-from hermes_cli import doctor_tools
+from blackex_cli import doctor_tools
 
 @pytest.fixture
 def issues():

@@ -4,7 +4,7 @@ import sqlite3
 import pytest
 
 import persistence_assembly
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 from persistence_assembly import open_persistence, open_persistence_reader, profile_scope
 
 
@@ -31,13 +31,13 @@ def failing_opens(monkeypatch):
 
 
 def _seeded_store():
-    path = get_hermes_home() / "state.db"
+    path = get_blackex_home() / "state.db"
     open_persistence(profile_scope(), eager=True).close()
     return path
 
 
 def test_gateway_session_store_reader_carries_an_unopened_handle(connects):
-    from hermes_cli.gateway_session_store import GatewaySessionStore
+    from blackex_cli.gateway_session_store import GatewaySessionStore
 
     path = _seeded_store()
     before = len(connects)
@@ -50,17 +50,17 @@ def test_gateway_session_store_reader_carries_an_unopened_handle(connects):
     reader = store._db()
     assert len(connects) - before == reader_only
     assert reader.persistence is store.persistence
-    assert store.persistence.scope.profile_dir == get_hermes_home().resolve()
+    assert store.persistence.scope.profile_dir == get_blackex_home().resolve()
 
     store.close_reader()
     assert store.persistence is None
 
 
 def test_the_label_reader_reads_nothing_when_its_handle_cannot_open(failing_opens):
-    from hermes_cli.gateway_session_store import GatewaySessionStore
+    from blackex_cli.gateway_session_store import GatewaySessionStore
 
     # The name bound at import is the real open: the store file exists before the patched reader fails.
-    open_persistence(profile_scope(home=get_hermes_home()), eager=True).close()
+    open_persistence(profile_scope(home=get_blackex_home()), eager=True).close()
     store = GatewaySessionStore(connection=object())
     assert store._db() is None and store.persistence is None
     assert store.list_sessions_rich(limit=5) is None

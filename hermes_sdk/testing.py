@@ -1,7 +1,7 @@
-"""Offline in-memory test harness for unit-testing a single ``hermes_sdk`` plugin.
+"""Offline in-memory test harness for unit-testing a single ``blackex_sdk`` plugin.
 
 Runs ``Plugin`` setup, tool validation, hook projection/lowering, and commands
-without importing ``hermes_cli``, touching the user's home directory, or making
+without importing ``blackex_cli``, touching the user's home directory, or making
 network calls. This harness tests a single plugin's contract in isolation: it
 does not simulate cross-plugin hook reducer ordering, async delivery queues,
 ``plugin_host`` subprocess RPC, or manifest admission checks.
@@ -171,11 +171,11 @@ class FakeSettings(_Guarded):
 
 
 _BLOCKED_SECRET_ENV_VARS = frozenset({
-    "HERMES_HOME", "HERMES_PROFILE", "PATH", "HOME", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP",
+    "BLACKEX_HOME", "BLACKEX_PROFILE", "PATH", "HOME", "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP",
     "LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH",
     "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
     "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
-    "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED", "HERMES_ENABLE_PROJECT_PLUGINS",
+    "NODE_EXTRA_CA_CERTS", "NODE_TLS_REJECT_UNAUTHORIZED", "BLACKEX_ENABLE_PROJECT_PLUGINS",
 })
 
 
@@ -217,7 +217,7 @@ class FakeSecrets(_Guarded):
 
     def _require_writable(self, name: str) -> None:
         if not isinstance(name, str) or name.strip().upper() in _BLOCKED_SECRET_ENV_VARS:
-            raise ValueError(f"{name!r} is a reserved Hermes/runtime environment variable")
+            raise ValueError(f"{name!r} is a reserved Blackex/runtime environment variable")
         self.get(name)
 
     def location(self) -> str:
@@ -386,7 +386,7 @@ class FakeEvents(_Guarded):
         """Event names, without the plugin prefix, and payloads, oldest first."""
 
     def emit(self, event: str, payload: Mapping[str, object] | None = None) -> bool:
-        """Record a copy of the event. Raises `ValueError` for an event name Hermes refuses."""
+        """Record a copy of the event. Raises `ValueError` for an event name Blackex refuses."""
         self._check()
         if not isinstance(event, str) or len(event) > 128 or not re.fullmatch(r"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*", event):
             raise ValueError(f"invalid plugin event {event!r}")
@@ -394,7 +394,7 @@ class FakeEvents(_Guarded):
         return True
 
 
-# The host's rules for naming a proxy, repeated here because this module runs without Hermes installed.
+# The host's rules for naming a proxy, repeated here because this module runs without Blackex installed.
 _PROXY_HOST = re.compile(r"[\w.-]+|[0-9a-f:.]+(%[\w.-]+)?")
 _BARE_PROXY = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*)://(\[[^\]]*\]|[^:/@?#\[\]]*)(?::([0-9]{1,5}))?/*")
 
@@ -773,7 +773,7 @@ class _Offline:
 class FakeServices:
     """Local profile and session with disposable storage. Supply external services explicitly.
 
-    Missing network, history, scheduler, inventory and routing operations raise instead of calling Hermes.
+    Missing network, history, scheduler, inventory and routing operations raise instead of calling Blackex.
     Test code can examine the recorded posts, injected turns and model calls after an invocation.
     """
 
@@ -809,7 +809,7 @@ class FakeServices:
         curated_memory: Mapping[CuratedMemory, str] | None = None,
     ) -> None:
         self._disposed = False
-        self._tempdir = TemporaryDirectory(prefix="hermes-sdk-test-")
+        self._tempdir = TemporaryDirectory(prefix="blackex-sdk-test-")
         self._root = Path(self._tempdir.name)
         self._profile_home = self._root if profile_home is None else Path(profile_home)
         self._data_dir = self._root / "data"
@@ -866,7 +866,7 @@ class FakeServices:
 
         def get_cli_prefix() -> str:
             self._check()
-            return "hermes" if profile == "default" else f"hermes -p {profile}"
+            return "blackex" if profile == "default" else f"blackex -p {profile}"
 
         def get_process_role() -> ProcessRole:
             self._check()
@@ -908,7 +908,7 @@ class FakeServices:
     def data_dir(self) -> Path:
         """Temporary plugin-local data directory removed on ``dispose()``.
 
-        Like Hermes, this does not create it: call ``mkdir(parents=True, exist_ok=True)`` before writing.
+        Like Blackex, this does not create it: call ``mkdir(parents=True, exist_ok=True)`` before writing.
         """
         self._check()
         return self._data_dir
@@ -1165,7 +1165,7 @@ class TestHost:
     ) -> list[object]:
         """Deliver ``event`` to matching subscribers and return each lowered result.
 
-        Results are validated and lowered through ``hermes_sdk.hooks.lower`` in
+        Results are validated and lowered through ``blackex_sdk.hooks.lower`` in
         registration order, without applying cross-plugin reducers.
         """
         self._ensure_ready()

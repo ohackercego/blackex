@@ -1,5 +1,5 @@
-import type { ProfilesCreateResult } from '@hermes/plugin-sdk'
-import * as sdk from '@hermes/plugin-sdk'
+import type { ProfilesCreateResult } from '@blackex/plugin-sdk'
+import * as sdk from '@blackex/plugin-sdk'
 import {
   Badge,
   Button,
@@ -30,7 +30,7 @@ import {
   Tip,
   useI18n,
   useValue
-} from '@hermes/plugin-sdk'
+} from '@blackex/plugin-sdk'
 /**
  * The two creation dialogs: New Bot, and the group-chat creation flow the
  * roster's group button opens (plus the per-bot group membership dialog it
@@ -389,10 +389,10 @@ function StagedCapabilities({
   )
 }
 
-/** Mirror of hermes_cli.profiles._RESERVED_NAMES (`default` is the main
+/** Mirror of blackex_cli.profiles._RESERVED_NAMES (`default` is the main
  *  profile, so it reads as taken instead): profiles.create refuses these, so
  *  the form says so while typing rather than in a toast after Create. */
-const RESERVED_PROFILE_NAMES = new Set(['hermes', 'test', 'tmp', 'root', 'sudo'])
+const RESERVED_PROFILE_NAMES = new Set(['blackex', 'test', 'tmp', 'root', 'sudo'])
 
 /** Why the typed name cannot be created, shown under the Name field. */
 function NameNotice({
@@ -578,7 +578,7 @@ function saveCreatedAgentAppearance({
     void requestForTarget('profiles.configure', {
       name: slug,
       ui_meta: {
-        'hermes-bots': look
+        'blackex-bots': look
       }
     }).catch(() => undefined)
 
@@ -1670,7 +1670,7 @@ export function CreateGroupChatDialog({ open, roster, onClose, onCreated, seed }
   }
 
   // Reset per open so a cancelled draft doesn't leak into the next one.
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- Clears a dialog-owned request intent; no reactive state is copied.
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- Clears a dialog-owned request intent; no reactive state is copied.
   useEffect(() => {
     if (open) {
       intent.current = {}

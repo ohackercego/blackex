@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.profile_distribution import install_distribution
-from tests.hermes_cli import test_profile_distribution as _base
+from blackex_cli.profile_distribution import install_distribution
+from tests.blackex_cli import test_profile_distribution as _base
 
 _make_staging_dir = _base._make_staging_dir
 profile_env = _base.profile_env
@@ -34,14 +34,14 @@ def test_force_install_preserves_existing_dir_when_new_copy_fails(
         return original_copytree(src, dst, *args, **kwargs)
 
     monkeypatch.setattr(
-        "hermes_cli.profile_distribution.shutil.copytree", fail_skill_root_copy
+        "blackex_cli.profile_distribution.shutil.copytree", fail_skill_root_copy
     )
 
     with pytest.raises(OSError, match="WinError 145"):
         install_distribution(str(staged), name="target", force=True)
 
     assert skill.read_text() == "old skill\n"
-    assert not list((plan.target_dir / "skills").glob(".*hermes-dist*"))
+    assert not list((plan.target_dir / "skills").glob(".*blackex-dist*"))
 
 
 def test_force_install_restores_existing_dir_when_staged_swap_fails(
@@ -65,12 +65,12 @@ def test_force_install_restores_existing_dir_when_staged_swap_fails(
         install_distribution(str(staged), name="target", force=True)
 
     assert skill.read_text() == "old skill\n"
-    assert not list((plan.target_dir / "skills").glob(".*hermes-dist*"))
+    assert not list((plan.target_dir / "skills").glob(".*blackex-dist*"))
 
 
 def test_force_install_locked_old_tree_is_not_discovered(profile_env, monkeypatch):
     from agent.skill_utils import is_excluded_skill_path, iter_skill_index_files
-    import hermes_cli.profile_distribution as pd
+    import blackex_cli.profile_distribution as pd
 
     staged = _make_staging_dir(profile_env, "src")
     plan = install_distribution(str(staged), name="target")

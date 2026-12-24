@@ -95,8 +95,8 @@ export function useRemoteOAuth(options: RemoteOAuthOptions): RemoteOAuth {
       const identity = oauthLoginIdentity?.()
 
       const result = identity
-        ? await window.hermesDesktop.oauthLoginConnectionConfig(url, identity)
-        : await window.hermesDesktop.oauthLoginConnectionConfig(url)
+        ? await window.blackexDesktop.oauthLoginConnectionConfig(url, identity)
+        : await window.blackexDesktop.oauthLoginConnectionConfig(url)
 
       if (!current()) {
         return
@@ -144,7 +144,7 @@ export function useRemoteOAuth(options: RemoteOAuthOptions): RemoteOAuth {
     setSigningIn(true)
 
     try {
-      const result = await window.hermesDesktop.oauthLogoutConnectionConfig(url)
+      const result = await window.blackexDesktop.oauthLogoutConnectionConfig(url)
       // The signed-out account's chats must not paint on the next launch.
       clearAllSidebarSnapshots()
 

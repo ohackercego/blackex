@@ -15,10 +15,10 @@ import pytest
 
 from gateway.config import Platform
 from gateway.run_turn_runner import _resolution_failure_reply
-from hermes_cli.auth import AuthError, get_active_provider, resolve_provider
+from blackex_cli.auth import AuthError, get_active_provider, resolve_provider
 
 FIX = ("Profile 'eve' has no model provider set. Provider selection is per profile: run "
-       "`hermes -p eve model` or set model.provider in {home}/config.yaml.")
+       "`blackex -p eve model` or set model.provider in {home}/config.yaml.")
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def bare_profile_under_working_root(tmp_path, monkeypatch):
     """Root: an active provider with a pooled key. Profile 'eve': nothing of its own.
 
     Returns the expected fix sentence for this host's rendering of the profile home."""
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     profile = root / "profiles" / "eve"
     profile.mkdir(parents=True)
     (root / "config.yaml").write_text("model:\n  provider: deepseek\n  default: m\n")
@@ -35,10 +35,10 @@ def bare_profile_under_working_root(tmp_path, monkeypatch):
                       "source": "manual", "access_token": "sk-root"}]}}))
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)  # Windows follows USERPROFILE, not HOME
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     monkeypatch.setattr("agent.bedrock_adapter.has_aws_credentials", lambda **_kw: False)
-    from hermes_constants import display_hermes_home
-    home = display_hermes_home()
+    from blackex_constants import display_blackex_home
+    home = display_blackex_home()
     assert "eve" in home and "profiles" in home  # the profile's own home, as the host renders it
     return FIX.format(home=home)
 
@@ -67,9 +67,9 @@ def _wrapped(exc: AuthError) -> RuntimeError:
 
 
 def test_cli_first_run_guard_names_the_profile(bare_profile_under_working_root, capsys, monkeypatch):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
-    monkeypatch.setattr("hermes_cli.setup.is_interactive_stdin", lambda: False)
+    monkeypatch.setattr("blackex_cli.setup.is_interactive_stdin", lambda: False)
     with pytest.raises(SystemExit):
         main_mod._first_run_setup_guard(None)
 

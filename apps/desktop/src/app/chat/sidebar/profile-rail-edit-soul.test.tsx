@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import type { DesktopAgentRoster, DesktopConnectionsRegistry } from '@/global'
-import { getProfileSoul, updateProfileSoul } from '@/hermes'
+import { getProfileSoul, updateProfileSoul } from '@/blackex'
 import { en } from '@/i18n/en'
 import { $connectionsRegistry } from '@/store/connections'
 import { _resetFleetRosterForTests } from '@/store/fleet-roster'
@@ -13,7 +13,7 @@ import { ProfileRail } from './profile-switcher'
 // Right-click → Edit SOUL.md on another gateway's square. A SOUL.md written to the
 // active gateway instead would change a different agent of the same name.
 
-vi.mock('@/hermes', async importOriginal => ({
+vi.mock('@/blackex', async importOriginal => ({
   ...(await importOriginal<object>()),
   getProfileSoul: vi.fn(),
   updateProfileSoul: vi.fn()
@@ -29,7 +29,7 @@ const REMOTE = { connectionId: 'gateway-a', connectionKind: 'remote', connection
 
 const roster: DesktopAgentRoster = {
   agents: [
-    { ...REMOTE, handle: 'hermes-gateway-a', profile: 'default' },
+    { ...REMOTE, handle: 'blackex-gateway-a', profile: 'default' },
     { ...REMOTE, handle: 'scout', profile: 'scout' }
   ],
   sources: [{ connectionId: 'gateway-a', kind: 'remote', label: 'Gateway A', reachable: true }]
@@ -39,11 +39,11 @@ afterEach(() => {
   cleanup()
   _resetFleetRosterForTests()
   $connectionsRegistry.set(null)
-  delete (window as { hermesDesktop?: unknown }).hermesDesktop
+  delete (window as { blackexDesktop?: unknown }).blackexDesktop
 })
 
 it('explains a missing SOUL.md and saves it to the gateway and profile that own the square', async () => {
-  ;(window as { hermesDesktop?: unknown }).hermesDesktop = { getAgentRoster: async () => roster }
+  ;(window as { blackexDesktop?: unknown }).blackexDesktop = { getAgentRoster: async () => roster }
   $connectionsRegistry.set({
     connections: [
       { id: 'local', kind: 'local', label: 'This device' },

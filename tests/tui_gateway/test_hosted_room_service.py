@@ -360,7 +360,7 @@ def test_create_send_drive_publish_and_replay_without_client_transport(tmp_path:
         room_id="room-1",
         name="Release room",
         members=[
-            {"member_id": "default", "profile": "default", "handle": "hermes"},
+            {"member_id": "default", "profile": "default", "handle": "blackex"},
             {"member_id": "ops", "profile": "ops", "handle": "ops"},
         ],
     )
@@ -396,7 +396,7 @@ def test_restart_republishes_terminal_task_before_admitting_more(tmp_path: Path,
         room_id="room-1",
         name="Release room",
         members=[
-            {"member_id": "default", "profile": "default", "handle": "hermes"},
+            {"member_id": "default", "profile": "default", "handle": "blackex"},
             {"member_id": "ops", "profile": "ops", "handle": "ops"},
         ],
     )
@@ -572,7 +572,7 @@ def test_same_thread_followup_migrates_and_delivers_committed_peer_reply(
         room_id="room-1",
         name="Shared context room",
         members=[
-            {"member_id": "default", "profile": "default", "handle": "hermes"},
+            {"member_id": "default", "profile": "default", "handle": "blackex"},
             {"member_id": "ops", "profile": "ops", "handle": "ops"},
         ],
     )
@@ -608,7 +608,7 @@ def test_same_thread_followup_migrates_and_delivers_committed_peer_reply(
     service.send(
         room_id="room-1",
         event_id="user-2",
-        payload={"text": "@hermes continue", "thread_id": "thread-1"},
+        payload={"text": "@blackex continue", "thread_id": "thread-1"},
     )
     _wait_for(lambda: len(service.rpc.prompts) == 2)
     assert service.stop(timeout=5.0)
@@ -616,7 +616,7 @@ def test_same_thread_followup_migrates_and_delivers_committed_peer_reply(
     profile, prompt = service.rpc.prompts[1]
     assert profile == "default"
     assert "@ops: reply from ops" in prompt
-    assert "User (user): @hermes continue" in prompt
+    assert "User (user): @blackex continue" in prompt
 
 
 def test_active_same_thread_followup_waits_for_current_task(tmp_path: Path, store):
@@ -628,7 +628,7 @@ def test_active_same_thread_followup_waits_for_current_task(tmp_path: Path, stor
         room_id="room-1",
         name="Serialized room",
         members=[
-            {"member_id": "default", "profile": "default", "handle": "hermes"},
+            {"member_id": "default", "profile": "default", "handle": "blackex"},
             {"member_id": "ops", "profile": "ops", "handle": "ops"},
         ],
     )
@@ -643,7 +643,7 @@ def test_active_same_thread_followup_waits_for_current_task(tmp_path: Path, stor
     service.send(
         room_id="room-1",
         event_id="user-2",
-        payload={"text": "@hermes follow up", "thread_id": "thread-1"},
+        payload={"text": "@blackex follow up", "thread_id": "thread-1"},
     )
     assert len(service.rpc.prompts) == 1
     service.rpc.release_first.set()
@@ -656,7 +656,7 @@ def test_active_same_thread_followup_waits_for_current_task(tmp_path: Path, stor
         )
     )
     assert service.stop(timeout=5.0)
-    assert "User (user): @hermes follow up" in service.rpc.prompts[1][1]
+    assert "User (user): @blackex follow up" in service.rpc.prompts[1][1]
 
 
 def test_thread_transcript_prunes_committed_message_and_settlement_together(
@@ -670,7 +670,7 @@ def test_thread_transcript_prunes_committed_message_and_settlement_together(
         room_id="room-1",
         name="Bounded room",
         members=[
-            {"member_id": "default", "profile": "default", "handle": "hermes"},
+            {"member_id": "default", "profile": "default", "handle": "blackex"},
             {"member_id": "ops", "profile": "ops", "handle": "ops"},
         ],
     )
@@ -710,7 +710,7 @@ def test_thread_transcript_prunes_committed_message_and_settlement_together(
 
 
 def test_service_derives_room_deadline_from_agent_timeout(tmp_path: Path, monkeypatch, store):
-    monkeypatch.setenv("HERMES_AGENT_TIMEOUT", "90")
+    monkeypatch.setenv("BLACKEX_AGENT_TIMEOUT", "90")
 
     service = HostedRoomService(_server(), store=store, placement="profile")
 
@@ -803,7 +803,7 @@ def test_stop_fence_prevents_the_next_room_member_from_starting(
         room_id="room-1",
         name="Release room",
         members=[
-            {"member_id": "default", "profile": "default", "handle": "hermes"},
+            {"member_id": "default", "profile": "default", "handle": "blackex"},
             {"member_id": "ops", "profile": "ops", "handle": "ops"},
         ],
     )
@@ -848,7 +848,7 @@ def test_acknowledged_stop_refuses_to_disband_while_exact_turn_is_still_running(
         room_id="room-1",
         name="Release room",
         members=[
-            {"member_id": "default", "profile": "default", "handle": "hermes"},
+            {"member_id": "default", "profile": "default", "handle": "blackex"},
             {"member_id": "ops", "profile": "ops", "handle": "ops"},
         ],
     )
@@ -911,7 +911,7 @@ def test_local_pending_approval_requires_exact_task_generation_and_request(
         room_id="room-1",
         name="Release room",
         members=[
-            {"member_id": "default", "profile": "default", "handle": "hermes"},
+            {"member_id": "default", "profile": "default", "handle": "blackex"},
             {"member_id": "ops", "profile": "ops", "handle": "ops"},
         ],
     )

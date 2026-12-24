@@ -108,7 +108,7 @@ def test_receipt_names_the_reply_when_compaction_summarized_the_opening_row(tmp_
 @pytest.mark.asyncio
 async def test_authority_completion_publishes_the_turn_receipt(tmp_path, monkeypatch):
     from gateway import session_finite
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     db = storage_handle(tmp_path)
     seed_session(db, 's', 'test')
     epoch = db.runtime.begin_epoch(instance_id='current')

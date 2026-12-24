@@ -22,19 +22,19 @@ from gateway.platforms.api_server import APIServerAdapter
 from gateway.platforms.base import AudioFormat
 from gateway.platforms.event import MessageEvent
 from gateway.run import _own_policy_open_startup_violation
-from hermes_cli import plugins
-from hermes_cli.plugins_manifest import PluginManifest
-from hermes_sdk import Plugin
-from hermes_sdk.platform import RouteResponse, button_data
+from blackex_cli import plugins
+from blackex_cli.plugins_manifest import PluginManifest
+from blackex_sdk import Plugin
+from blackex_sdk.platform import RouteResponse, button_data
 from plugins.platforms.telegram import adapter as telegram
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 _KEY = "k" * 40
 
 _RELAY = """
 import json, os
-from hermes_sdk import Plugin
-from hermes_sdk.platform import RouteResponse
+from blackex_sdk import Plugin
+from blackex_sdk.platform import RouteResponse
 
 plugin, files = Plugin(), Plugin()
 taps = []
@@ -58,8 +58,8 @@ plugin.include(files)
 
 _WALKIE = """
 import asyncio, os
-from hermes_sdk import Plugin
-from hermes_sdk.platform import ChatInfo, Inbound, Platform, Receipt
+from blackex_sdk import Plugin
+from blackex_sdk.platform import ChatInfo, Inbound, Platform, Receipt
 
 plugin = Plugin()
 

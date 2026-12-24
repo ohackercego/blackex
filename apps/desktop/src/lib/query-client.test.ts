@@ -1,4 +1,4 @@
-import type { ModelOptionsResult } from '@hermes/shared'
+import type { ModelOptionsResult } from '@blackex/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { invalidateProfileScopedQueries, keepWarmNousRow, queryClient, shouldRetryQuery } from './query-client'
@@ -14,8 +14,8 @@ describe('invalidateProfileScopedQueries', () => {
 
   it('invalidates profile-scoped caches and leaves account/global caches intact', () => {
     const profileScoped = [
-      ['hermes-config-record'],
-      ['hermes-config-schema'],
+      ['blackex-config-record'],
+      ['blackex-config-schema'],
       ['skills-list'],
       ['toolsets-list'],
       ['model-options', 'global'],
@@ -149,7 +149,7 @@ describe('shouldRetryQuery', () => {
   })
 
   it('stops immediately on a timeout or abort', () => {
-    const timedOut = new Error('Timed out waiting for Hermes backend after 30000ms')
+    const timedOut = new Error('Timed out waiting for Blackex backend after 30000ms')
     const etimedout = Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' })
     const aborted = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })
     const diskTimeout = Object.assign(new Error('write timed out'), { code: 'ETIMEDOUT' })

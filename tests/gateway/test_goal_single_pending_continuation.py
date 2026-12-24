@@ -20,7 +20,7 @@ import pytest
 
 from tests.gateway.fixtures.local_recovery_probe import Model, child_env, daemon, rpc, websocket
 from tests.gateway.test_goal_continuation_drain import (
-    _DrainProbeAdapter, _slack_thread_source, hermes_home,
+    _DrainProbeAdapter, _slack_thread_source, blackex_home,
 )
 
 CONTINUATION = '[Continuing toward your standing goal]'
@@ -92,7 +92,7 @@ def test_three_rounds_with_an_active_goal_leave_one_continuation(tmp_path):
         'display': {'busy_input_mode': 'queue'},
         'auxiliary': {'title_generation': {'enabled': False}}}))
     env = child_env()
-    env.update(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home), PYTHONPATH=str(root),
+    env.update(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home), PYTHONPATH=str(root),
                OPENAI_API_KEY='loopback-only', OPENAI_BASE_URL=url, PYTHONUNBUFFERED='1')
     out = {}
 
@@ -140,13 +140,13 @@ def test_three_rounds_with_an_active_goal_leave_one_continuation(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.usefixtures("hermes_home")
+@pytest.mark.usefixtures("blackex_home")
 @pytest.mark.parametrize("revert", [False, True])
 async def test_edit_retargets_waiting_wake_and_discards_old_verdict(revert):
     from types import SimpleNamespace
     from gateway.run import GatewayRunner
     from gateway.run_goals import goal_round_key
-    from hermes_cli.goals import GoalManager
+    from blackex_cli.goals import GoalManager
 
     runner = object.__new__(GatewayRunner)
     entry = SimpleNamespace(session_id="edit-queued")
@@ -182,7 +182,7 @@ async def test_edit_retargets_waiting_wake_and_discards_old_verdict(revert):
 
 
 @pytest.mark.asyncio
-@pytest.mark.usefixtures("hermes_home")
+@pytest.mark.usefixtures("blackex_home")
 async def test_messaging_fifo_keeps_one_continuation():
     """The messaging (adapter FIFO) path: three judged rounds while the first continuation still
     waits in the pending slot leave exactly one; at execution it does not run while a delegation
@@ -194,7 +194,7 @@ async def test_messaging_fifo_keeps_one_continuation():
     from gateway.config import GatewayConfig, Platform, PlatformConfig
     from gateway.run import GatewayRunner
     from gateway.session import SessionEntry, build_session_key
-    from hermes_cli.goals import GoalManager
+    from blackex_cli.goals import GoalManager
 
     src = _slack_thread_source()
     key = build_session_key(src)
@@ -209,13 +209,13 @@ async def test_messaging_fifo_keeps_one_continuation():
     adapter = _DrainProbeAdapter()
     runner.adapters = {Platform.SLACK: adapter}
     GoalManager(entry.session_id).set("ship it")
-    with patch("hermes_cli.goals.manager.judge_goal", return_value=("continue", "still needs work", False, None, False)):
+    with patch("blackex_cli.goals.manager.judge_goal", return_value=("continue", "still needs work", False, None, False)):
         for n in (1, 2, 3):
             await runner._post_turn_goal_continuation(session_entry=entry, source=src, final_response=f"round {n}")
     waiting = [adapter._pending_messages.get(key), *(runner._overflow_queue(key) or ())]
     waiting = [event for event in waiting if event is not None]
     assert len(waiting) == 1, [event.text for event in waiting]
     assert waiting[0].text.startswith(CONTINUATION)
-    with patch("hermes_cli.goals.count_active_delegations", return_value=1):
+    with patch("blackex_cli.goals.count_active_delegations", return_value=1):
         assert not runner._goal_still_active_for_session(entry.session_id)
     assert runner._goal_still_active_for_session(entry.session_id)

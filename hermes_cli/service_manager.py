@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
-from hermes_constants import profile_layout_root
+from blackex_constants import profile_layout_root
 
 ServiceManagerKind = Literal["systemd", "launchd", "windows", "s6", "none"]
 
@@ -62,14 +62,14 @@ def detect_service_manager() -> ServiceManagerKind:
     This function does NOT replace ``supports_systemd_services()`` —
     host call sites continue to use that. It exists for new backend-
     agnostic code (profile create/delete hooks, the s6 dispatch path
-    in ``hermes gateway start/stop/restart``).
+    in ``blackex gateway start/stop/restart``).
     """
     # Deferred so importing this module (Protocol type, validate_profile_name) doesn't drag in
     # the whole gateway dependency graph.
-    from hermes_cli.gateway import is_macos, is_windows, supports_systemd_services
+    from blackex_cli.gateway import is_macos, is_windows, supports_systemd_services
     # Gate on _s6_running() alone, NOT is_container(): the latter only detects Docker/Podman/lxc
     # and is False on Fly's Firecracker microVMs even though s6-overlay is PID 1 there — that
-    # made the s6 dispatch inert on Fly, so `hermes gateway start` spawned a foreground gateway
+    # made the s6 dispatch inert on Fly, so `blackex gateway start` spawned a foreground gateway
     # competing with the supervised one.
     if _s6_running():
         return "s6"
@@ -85,15 +85,15 @@ def detect_service_manager() -> ServiceManagerKind:
 def _s6_running() -> bool:
     """True when s6-svscan is PID 1 in this container.
 
-    Must work for the unprivileged hermes user too: ``/proc/1/exe`` is unreadable for other UIDs
+    Must work for the unprivileged blackex user too: ``/proc/1/exe`` is unreadable for other UIDs
     (``resolve()`` silently yields the literal ``exe``), which made runtime registration inert in
     production. Probe the world-readable ``/proc/1/comm`` AND ``/run/s6/basedir`` — either alone
     can false-positive.
 
     The obvious probe — ``Path('/proc/1/exe').resolve()`` — only works as root: for any other UID, the
     symlink at ``/proc/1/exe`` is unreadable and ``resolve()`` silently returns the path unchanged, so the
-    resolved name is the literal ``"exe"`` and detection always fails. Since every Hermes runtime call
-    inside the container drops to hermes via ``s6-setuidgid``, that silent failure made the entire
+    resolved name is the literal ``"exe"`` and detection always fails. Since every Blackex runtime call
+    inside the container drops to blackex via ``s6-setuidgid``, that silent failure made the entire
     service-manager runtime-registration path inert in production (PR #30136 review).
     """
     try:
@@ -104,15 +104,15 @@ def _s6_running() -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Host backends: thin facades over ``hermes_cli.gateway`` (systemd/launchd) and
-# ``hermes_cli.gateway_windows``. The protocol's ``name`` parameter is unused here — host backends
-# operate on the currently active profile (``hermes -p <profile>``); the shape exists for s6 where
+# Host backends: thin facades over ``blackex_cli.gateway`` (systemd/launchd) and
+# ``blackex_cli.gateway_windows``. The protocol's ``name`` parameter is unused here — host backends
+# operate on the currently active profile (``blackex -p <profile>``); the shape exists for s6 where
 # each profile maps to a distinct service directory.
 # ---------------------------------------------------------------------------
 
 
 class _HostServiceManager:
-    """``start``/``stop``/``restart`` resolve to ``<_fn_prefix><op>`` on ``hermes_cli.<_backend>``
+    """``start``/``stop``/``restart`` resolve to ``<_fn_prefix><op>`` on ``blackex_cli.<_backend>``
     at call time (lazy import; tests monkeypatch the submodule or its functions). Runtime
     registration is unsupported on every host backend.
     """
@@ -123,9 +123,9 @@ class _HostServiceManager:
 
     def _backend_module(self):
         import importlib
-        import hermes_cli
-        importlib.import_module(f"hermes_cli.{self._backend}")
-        return getattr(hermes_cli, self._backend)
+        import blackex_cli
+        importlib.import_module(f"blackex_cli.{self._backend}")
+        return getattr(blackex_cli, self._backend)
 
     def _call(self, op: str) -> None:
         getattr(self._backend_module(), f"{self._fn_prefix}{op}")()
@@ -160,7 +160,7 @@ class _HostServiceManager:
 
 
 class SystemdServiceManager(_HostServiceManager):
-    """Wraps the ``systemd_*`` functions in hermes_cli.gateway (host call sites still use those
+    """Wraps the ``systemd_*`` functions in blackex_cli.gateway (host call sites still use those
     directly; this exists for backend-agnostic code such as the profile create/delete hooks)."""
 
     kind: ServiceManagerKind = "systemd"
@@ -173,7 +173,7 @@ class SystemdServiceManager(_HostServiceManager):
 
 
 class LaunchdServiceManager(_HostServiceManager):
-    """Wraps the ``launchd_*`` functions in hermes_cli.gateway."""
+    """Wraps the ``launchd_*`` functions in blackex_cli.gateway."""
 
     kind: ServiceManagerKind = "launchd"
     _backend = "gateway"
@@ -184,7 +184,7 @@ class LaunchdServiceManager(_HostServiceManager):
 
 
 class WindowsServiceManager(_HostServiceManager):
-    """Wraps ``hermes_cli.gateway_windows`` (Scheduled Task / Startup-folder fallback).
+    """Wraps ``blackex_cli.gateway_windows`` (Scheduled Task / Startup-folder fallback).
 
     Not a true init service but the lifecycle protocol is the same. ``install`` takes
     Windows-specific kwargs passed straight through — non-Windows callers must never call it.
@@ -206,7 +206,7 @@ class WindowsServiceManager(_HostServiceManager):
         )
 
     def is_running(self, name: str) -> bool:
-        from hermes_cli.gateway import find_gateway_pids
+        from blackex_cli.gateway import find_gateway_pids
         if not self._backend_module().is_installed():
             return False
         return bool(find_gateway_pids())
@@ -222,16 +222,16 @@ def get_service_manager() -> ServiceManager:
 
 # ---------------------------------------------------------------------------
 # S6ServiceManager (container-only). Per-profile gateways are registered dynamically by
-# `hermes profile create` inside the container. Static services (main-hermes, dashboard) live in
+# `blackex profile create` inside the container. Static services (main-blackex, dashboard) live in
 # /etc/s6-overlay/s6-rc.d/ as part of the image and are NOT managed here.
 # ---------------------------------------------------------------------------
 
 # s6-overlay's root scandir, watched by the PID-1 s6-svscan: every slot in it runs under a root
 # s6-supervise, so it stays root-owned and holds only the image's static s6-rc services.
 S6_STATIC_SCANDIR = Path("/run/service")
-# Per-profile gateway scandir (tmpfs), watched by a nested s6-svscan running as hermes (the
+# Per-profile gateway scandir (tmpfs), watched by a nested s6-svscan running as blackex (the
 # ``profile-gateways`` s6-rc service); writes here trigger supervision on the next rescan.
-S6_DYNAMIC_SCANDIR = Path("/run/hermes-service")
+S6_DYNAMIC_SCANDIR = Path("/run/blackex-service")
 S6_SERVICE_PREFIX = "gateway-"
 
 
@@ -244,12 +244,12 @@ def _profile_dir_for_gateway_service(name: str) -> Path:
     """Resolve ``gateway-<profile>`` to its persistent profile directory.
 
     s6 lifecycle commands may run from any active profile (``gateway stop --all``), so never write
-    the caller's HERMES_HOME blindly: derive the shared profile root and map the suffix to the root
+    the caller's BLACKEX_HOME blindly: derive the shared profile root and map the suffix to the root
     default profile or ``<root>/profiles/<profile>``.
     """
     profile = _profile_from_service(name)
     validate_profile_name(profile)
-    root = profile_layout_root(Path(os.environ.get("HERMES_HOME", "/opt/data")))
+    root = profile_layout_root(Path(os.environ.get("BLACKEX_HOME", "/opt/data")))
     return root if profile == "default" else root / "profiles" / profile
 
 
@@ -281,9 +281,9 @@ def _write_gateway_desired_state(name: str, desired_state: str) -> None:
 def register_unregistered_profile_gateway(mgr: ServiceManager, profile: str) -> bool:
     """Register a ``down`` s6 slot for a profile whose directory exists but was never registered.
 
-    `hermes profile create` can only register a slot when it runs inside the container; created
+    `blackex profile create` can only register a slot when it runs inside the container; created
     from the host against a bind-mounted home, the directory lands where the container reads it
-    but no ``/run/hermes-service/gateway-<name>`` exists, and the boot reconciler only notices on the
+    but no ``/run/blackex-service/gateway-<name>`` exists, and the boot reconciler only notices on the
     next container restart. Returns False without touching anything unless the directory carries
     ``SOUL.md`` — the reconciler's own "real profile" marker — so a mistyped ``-p`` name cannot
     mint a phantom slot. ``start_now=False``: the caller's ordinary ``start`` stays the single
@@ -321,22 +321,22 @@ def s6_service_up(service_dir: Path) -> bool:
     return result.returncode == 0 and result.stdout.split() == ["true"]
 
 
-def _root_hermes_account():
-    """The current (possibly remapped) hermes account when running as root, else None."""
+def _root_blackex_account():
+    """The current (possibly remapped) blackex account when running as root, else None."""
     if not hasattr(os, "geteuid") or os.geteuid() != 0:
         return None
     import pwd
 
     try:
-        return pwd.getpwnam("hermes")
+        return pwd.getpwnam("blackex")
     except KeyError:
-        # Outside the image there may be no hermes account; retain the existing owner.
+        # Outside the image there may be no blackex account; retain the existing owner.
         return None
 
 
-def _chown_hermes(path: Path) -> None:
-    """Root-created slot entries belong to the current, possibly remapped hermes account."""
-    account = _root_hermes_account()
+def _chown_blackex(path: Path) -> None:
+    """Root-created slot entries belong to the current, possibly remapped blackex account."""
+    account = _root_blackex_account()
     if account is not None:
         os.chown(path, account.pw_uid, account.pw_gid, follow_symlinks=False)
 
@@ -359,7 +359,7 @@ def _require_root_controlled(path: Path, *, private: bool) -> os.stat_result:
 def _root_staging_dir(scandir: Path) -> Path:
     """Root-private build area beside ``scandir``, on the same filesystem.
 
-    The gateway scandir is hermes-owned, so anything root builds inside it can be renamed and
+    The gateway scandir is blackex-owned, so anything root builds inside it can be renamed and
     swapped for a symlink mid-build, redirecting root's chmod/chown/writes. Root therefore builds
     slots in ``.<scandir>.staging`` (root, 0700) and publishes them with one atomic rename. Every
     ancestor must be root-controlled, or an unprivileged user could rename the staging dir away.
@@ -379,10 +379,10 @@ def _root_staging_dir(scandir: Path) -> Path:
 
 
 def _seed_supervise_skeleton(svc_dir: Path) -> None:
-    """Pre-create hermes-owned ``supervise/`` and top-level ``event/`` inside a service directory.
+    """Pre-create blackex-owned ``supervise/`` and top-level ``event/`` inside a service directory.
 
     s6-supervise creates ``event/``/``supervise/`` 0700 and the control FIFO 0600. Root
-    registration must seed these for the current hermes account before its unprivileged
+    registration must seed these for the current blackex account before its unprivileged
     supervisor starts. s6 treats EEXIST as success and skips its chown/chmod fix-up, so
     seeding before ``s6-svscanctl -a`` makes s6-supervise inherit our
     ownership. ``log/`` gets the same skeleton (its own supervise instance) or unregister teardown
@@ -390,7 +390,7 @@ def _seed_supervise_skeleton(svc_dir: Path) -> None:
 
     The PR #30136 review surfaced this as a real product gap: the entire S6ServiceManager lifecycle
     (``register/start/stop/unregister _profile_gateway``) was inert in production because every operation is
-    dispatched as the hermes user.
+    dispatched as the blackex user.
     Reference --------- Discussed at length on the skarnet `skaware` mailing list in 2020
     (`<http://skarnet.org/lists/skaware/1424.html>`_); see also just-containers/s6-overlay#130. The
     pre-creation pattern was historically called out as forward-compatibility-fragile, but the EEXIST
@@ -403,7 +403,7 @@ def _seed_supervise_skeleton(svc_dir: Path) -> None:
             return
         path.mkdir(parents=False, exist_ok=False)
         path.chmod(mode)
-        _chown_hermes(path)
+        _chown_blackex(path)
 
     def _seed(root: Path) -> None:
         # Service-root event/ is the s6-svlisten1 subscription dir, distinct from supervise/event/.
@@ -418,7 +418,7 @@ def _seed_supervise_skeleton(svc_dir: Path) -> None:
         if not control.exists():
             os.mkfifo(control, 0o660)
             control.chmod(0o660)
-            _chown_hermes(control)
+            _chown_blackex(control)
 
     _seed(svc_dir)
     log_dir = svc_dir / "log"
@@ -443,7 +443,7 @@ class GatewayNotRegisteredError(S6Error):
         self.profile = profile
         super().__init__(
             f"no such gateway {profile!r}: register it with "
-            f"`hermes profile create {profile}` first, or pass "
+            f"`blackex profile create {profile}` first, or pass "
             "an existing profile name via `-p <name>`",
             service=f"gateway-{profile}",
         )
@@ -474,13 +474,13 @@ class S6ServiceManager:
 
     @staticmethod
     def _s6(cmd: str, *args: str, timeout: float = 5, check: bool = False):
-        """Run an s6 tool against the hermes-owned tree, as hermes when called as root.
+        """Run an s6 tool against the blackex-owned tree, as blackex when called as root.
 
         s6-svc/s6-svscanctl/s6-svwait open FIFOs and fifodirs inside that tree; as root they would
-        follow a hermes-planted symlink and write to or create entries in any root-owned path.
+        follow a blackex-planted symlink and write to or create entries in any root-owned path.
         """
-        if _root_hermes_account() is not None:
-            return _s6_run("s6-setuidgid", "hermes", f"{_S6_BIN_DIR}/{cmd}", *args,
+        if _root_blackex_account() is not None:
+            return _s6_run("s6-setuidgid", "blackex", f"{_S6_BIN_DIR}/{cmd}", *args,
                            timeout=timeout, check=check)
         return _s6_run(cmd, *args, timeout=timeout, check=check)
 
@@ -492,9 +492,9 @@ class S6ServiceManager:
     def _render_run_script(profile: str, extra_env: dict[str, str]) -> str:
         """Run script for a profile-gateway s6 service.
 
-        Sources HERMES_HOME via with-contenv (run time, not baked in), resets ``HOME`` before the
-        privilege drop so root's HOME does not leak, activates the venv, drops to hermes.
-        ``profile == "default"`` emits NO ``-p`` flag: it is the sentinel for the root HERMES_HOME
+        Sources BLACKEX_HOME via with-contenv (run time, not baked in), resets ``HOME`` before the
+        privilege drop so root's HOME does not leak, activates the venv, drops to blackex.
+        ``profile == "default"`` emits NO ``-p`` flag: it is the sentinel for the root BLACKEX_HOME
         profile and ``-p default`` would look up ``profiles/default/``. Port comes from the
         profile's own env (``API_SERVER_PORT``, default 8642); two profiles that both leave it
         unset collide.
@@ -502,11 +502,11 @@ class S6ServiceManager:
         Port selection: the gateway binds the port resolved by ``gateway/config.py`` from the profile's own
         environment — ``API_SERVER_PORT`` (or ``platforms.api_server.extra.port`` in that profile's
         ``config.yaml``), defaulting to 8642. There is no ``[gateway] port`` key and no Python-side
-        allocator: because each supervised profile gateway loads its own ``HERMES_HOME``, two profiles that
+        allocator: because each supervised profile gateway loads its own ``BLACKEX_HOME``, two profiles that
         both leave the port unset will both try to bind 8642 — give each profile a distinct
         ``API_SERVER_PORT`` in its ``.env``. Previously this method took a ``port`` parameter that was
         passed in but never substituted into the rendered script (carried for "API parity" with a
-        deterministic SHA-256 allocator in ``hermes_cli.profiles._allocate_gateway_port``). PR #30136 review
+        deterministic SHA-256 allocator in ``blackex_cli.profiles._allocate_gateway_port``). PR #30136 review
         item I5 retired both the allocator and the parameter because they were dead code through the entire
         stack.
         """
@@ -519,19 +519,19 @@ class S6ServiceManager:
         ]
         # with-contenv restores the image PATH (root-owned dirs only), and the user check and the
         # drop below call their tools by absolute path. A PATH in extra_env is the gateway's PATH
-        # as given; without one the gateway also gets the hermes user's ~/.local/bin, right after
+        # as given; without one the gateway also gets the blackex user's ~/.local/bin, right after
         # the venv bin as the image PATH used to list it. Either way root's PATH stays the image's.
         if "PATH" in extra_env:
-            lines.append(f"hermes_path={shlex.quote(extra_env['PATH'])}")
+            lines.append(f"blackex_path={shlex.quote(extra_env['PATH'])}")
         else:
             lines += [
-                'hermes_path=":$PATH:"',
-                'case "$hermes_path" in *:/opt/data/.local/bin:*) ;;'
-                ' *:/opt/hermes/.venv/bin:*) hermes_path="${hermes_path%%:/opt/hermes/.venv/bin:*}'
-                ':/opt/hermes/.venv/bin:/opt/data/.local/bin:${hermes_path#*:/opt/hermes/.venv/bin:}" ;;'
-                ' *) hermes_path=":/opt/data/.local/bin$hermes_path" ;; esac',
-                'hermes_path="${hermes_path#:}"',
-                'hermes_path="${hermes_path%:}"',
+                'blackex_path=":$PATH:"',
+                'case "$blackex_path" in *:/opt/data/.local/bin:*) ;;'
+                ' *:/opt/blackex/.venv/bin:*) blackex_path="${blackex_path%%:/opt/blackex/.venv/bin:*}'
+                ':/opt/blackex/.venv/bin:/opt/data/.local/bin:${blackex_path#*:/opt/blackex/.venv/bin:}" ;;'
+                ' *) blackex_path=":/opt/data/.local/bin$blackex_path" ;; esac',
+                'blackex_path="${blackex_path#:}"',
+                'blackex_path="${blackex_path%:}"',
             ]
         for k, v in sorted(extra_env.items()):
             if k != "PATH":
@@ -539,12 +539,12 @@ class S6ServiceManager:
         # Supervised-child sentinel: without it the supervised gateway re-entering
         # `_gateway_command_inner` with subcmd == "run" would dispatch `gateway start` → re-exec
         # `gateway run --replace` → `gateway start` … (see the matching guard there).
-        lines.append("export HERMES_S6_SUPERVISED_CHILD=1")
+        lines.append("export BLACKEX_S6_SUPERVISED_CHILD=1")
         # Generalized supervisor marker — same meaning for the profile-redirect guard in
-        # hermes_cli.main._apply_profile_override; kept alongside the s6 one for back-compat.
-        lines.append("export HERMES_SUPERVISED_CHILD=1")
-        # ``--replace`` makes the supervised gateway authoritative for its HERMES_HOME. Without it
-        # a gateway started OUTSIDE s6 (stray ``hermes gateway run``, an agent action, the Open
+        # blackex_cli.main._apply_profile_override; kept alongside the s6 one for back-compat.
+        lines.append("export BLACKEX_SUPERVISED_CHILD=1")
+        # ``--replace`` makes the supervised gateway authoritative for its BLACKEX_HOME. Without it
+        # a gateway started OUTSIDE s6 (stray ``blackex gateway run``, an agent action, the Open
         # WebUI helper) grabs the PID lock first; the slot then hits "Another gateway instance is
         # already running", exits non-zero, and s6 restarts it forever — a log-flooding loop that
         # never binds. ``--replace`` reaps the stale holder (marker + SIGTERM→SIGKILL-with-
@@ -552,12 +552,12 @@ class S6ServiceManager:
         # above prevents the run→start→run recursion. s6 guarantees one supervised instance per
         # slot, so there is no legitimate sibling for ``--replace`` to clobber.
         if profile == "default":
-            gateway_cmd = "hermes gateway run --replace"
+            gateway_cmd = "blackex gateway run --replace"
         else:
-            gateway_cmd = f"hermes -p {shlex.quote(profile)} gateway run --replace"
+            gateway_cmd = f"blackex -p {shlex.quote(profile)} gateway run --replace"
         # Skip the drop when already non-root (setgroups() lacks CAP_SETGID → s6 boot-loop).
-        lines.append(f'[ "$(/usr/bin/id -u)" = 0 ] || {{ PATH="$hermes_path"; exec {gateway_cmd}; }}')
-        lines.append(f'exec /command/s6-setuidgid hermes /usr/bin/env PATH="$hermes_path" {gateway_cmd}')
+        lines.append(f'[ "$(/usr/bin/id -u)" = 0 ] || {{ PATH="$blackex_path"; exec {gateway_cmd}; }}')
+        lines.append(f'exec /command/s6-setuidgid blackex /usr/bin/env PATH="$blackex_path" {gateway_cmd}')
         return "\n".join(lines) + "\n"
 
     @staticmethod
@@ -598,23 +598,23 @@ class S6ServiceManager:
         return (
             f"#!/command/with-contenv sh\n"
             f"# shellcheck shell=sh\n"
-            f': "${{HERMES_HOME:=/opt/data}}"\n'
-            f'log_dir="$HERMES_HOME/logs/gateways/{prof}"\n'
-            # Create the leaf and clear a stale s6-log lock AS HERMES when starting as root. Never
-            # chown/unlink hermes-writable volume paths from this restartable root-context script:
+            f': "${{BLACKEX_HOME:=/opt/data}}"\n'
+            f'log_dir="$BLACKEX_HOME/logs/gateways/{prof}"\n'
+            # Create the leaf and clear a stale s6-log lock AS BLACKEX when starting as root. Never
+            # chown/unlink blackex-writable volume paths from this restartable root-context script:
             # an unprivileged user can race a pathname op through a symlink swap (CWE-59/CWE-367).
-            # Parent logs/gateways is seeded hermes-owned at stage2 boot (test_log_dir_seed.py).
+            # Parent logs/gateways is seeded blackex-owned at stage2 boot (test_log_dir_seed.py).
             # See #45258.
             f'if [ "$(id -u)" = 0 ]; then\n'
-            f'  s6-setuidgid hermes mkdir -p "$log_dir"\n'
-            f'  s6-setuidgid hermes rm -f "$log_dir/lock"\n'
+            f'  s6-setuidgid blackex mkdir -p "$log_dir"\n'
+            f'  s6-setuidgid blackex rm -f "$log_dir/lock"\n'
             f'else\n'
             f'  mkdir -p "$log_dir"\n'
             f'  rm -f "$log_dir/lock"\n'
             f'fi\n'
             # Skip the drop when already non-root (CAP_SETGID).
             f'[ "$(id -u)" = 0 ] || exec s6-log 1 n10 s1000000 T "$log_dir"\n'
-            f'exec s6-setuidgid hermes s6-log 1 n10 s1000000 T "$log_dir"\n'
+            f'exec s6-setuidgid blackex s6-log 1 n10 s1000000 T "$log_dir"\n'
         )
 
     # -- lifecycle ---------------------------------------------------------
@@ -705,10 +705,10 @@ class S6ServiceManager:
         # 0700, and our ``_seed_supervise_skeleton`` would EACCES on ``supervise/event`` — the
         # arm64-only CI flake on test_s6_unregister_removes_service_dir_in_live_container.
         #
-        # Root never builds inside the hermes-owned scandir: hermes could swap the dot dir for a
+        # Root never builds inside the blackex-owned scandir: blackex could swap the dot dir for a
         # symlink mid-build and redirect root's writes, chmods and chowns. Root builds in a
         # root-private staging dir instead and publishes with a single rename.
-        if _root_hermes_account() is not None:
+        if _root_blackex_account() is not None:
             tmp_dir = Path(tempfile.mkdtemp(prefix=f"{svc_dir.name}.",
                                             dir=_root_staging_dir(self.scandir)))
         else:
@@ -727,18 +727,18 @@ class S6ServiceManager:
             _write_script(tmp_dir / "finish", self._render_finish_script())
             (tmp_dir / "log").mkdir()
             _write_script(tmp_dir / "log" / "run", self._render_log_run(profile))
-            # Seed hermes-owned supervise/ BEFORE publishing so the hermes-user s6-svc/s6-svstat/
+            # Seed blackex-owned supervise/ BEFORE publishing so the blackex-user s6-svc/s6-svstat/
             # s6-svwait calls never hit root-owned 0700 dirs (see _seed_supervise_skeleton).
             _seed_supervise_skeleton(tmp_dir)
             # Mirrors container_boot._register_gateway_slot when start=False.
             if not start_now:
                 (tmp_dir / "down").touch()
-            # Publish a fully hermes-owned slot, not just its control skeleton. Explicit
+            # Publish a fully blackex-owned slot, not just its control skeleton. Explicit
             # directory modes keep root's restrictive umask from hiding run/log/run.
             for path in [tmp_dir, *tmp_dir.rglob("*")]:
                 if path.is_dir() and path in (tmp_dir, tmp_dir / "log"):
                     path.chmod(0o755)
-                _chown_hermes(path)
+                _chown_blackex(path)
             # rename(2) never follows a symlink at svc_dir and refuses a non-empty directory.
             os.rename(tmp_dir, svc_dir)
         except Exception:
@@ -756,7 +756,7 @@ class S6ServiceManager:
 
         ``s6-svscanctl -an`` fires BEFORE ``rmtree`` so s6-svscan reaps the supervise child and
         releases its handles on ``supervise/lock``/``status``/``death_tally``; those files are
-        root-owned but the parent ``supervise/`` is hermes-owned (see ``_seed_supervise_skeleton``)
+        root-owned but the parent ``supervise/`` is blackex-owned (see ``_seed_supervise_skeleton``)
         and POSIX only needs write+execute on the parent to remove them.
         """
         svc_dir = self._service_dir(profile)

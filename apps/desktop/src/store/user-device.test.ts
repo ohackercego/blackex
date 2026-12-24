@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { userDeviceAgentKey, type UserDeviceState } from '@hermes/shared'
+import { userDeviceAgentKey, type UserDeviceState } from '@blackex/shared'
 import { expect, it, vi } from 'vitest'
 
 import { $userDevice, deviceDeclaration, registerDeviceDeclarer, setUserDeviceMode } from './user-device'
@@ -19,7 +19,7 @@ it('a revoke from another window outranks a late read or opt-in reply', async ()
     return on
   }
 
-  vi.stubGlobal('hermesDesktop', {
+  vi.stubGlobal('blackexDesktop', {
     userDevice: {
       onChanged: (listener: (state: UserDeviceState) => void) => {
         changed = listener

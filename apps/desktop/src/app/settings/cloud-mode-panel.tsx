@@ -60,8 +60,8 @@ export function handSavedCloudRows(
 }
 
 /**
- * The Machines page's Hermes Cloud view, one implementation for native Desktop and the Webapp:
- * Saved Cloud machines (rows saved by hand), then this Hermes's own Nous account with its machines
+ * The Machines page's Blackex Cloud view, one implementation for native Desktop and the Webapp:
+ * Saved Cloud machines (rows saved by hand), then this Blackex's own Nous account with its machines
  * (status, Use machine, Start, This device), or how to sign in with no account yet.
  */
 export function CloudModePanel({ activeConnectionId, connectingId, connections, onUse, pending }: CloudModePanelProps) {
@@ -70,8 +70,8 @@ export function CloudModePanel({ activeConnectionId, connectingId, connections, 
   const machines = useCloudMachines(bridge)
   const [disconnectTarget, setDisconnectTarget] = useState<CloudDisconnectTarget | null>(null)
   const [disconnectingId, setDisconnectingId] = useState<null | string>(null)
-  const canRemove = Boolean(window.hermesDesktop?.connections?.remove)
-  const light = hostHas('gatewayManagement') && window.hermesDesktop?.remoteOnlyBackend
+  const canRemove = Boolean(window.blackexDesktop?.connections?.remove)
+  const light = hostHas('gatewayManagement') && window.blackexDesktop?.remoteOnlyBackend
 
   const load = useMemo(
     () =>

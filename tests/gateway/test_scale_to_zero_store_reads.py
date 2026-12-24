@@ -33,7 +33,7 @@ def home(tmp_path, monkeypatch):
     root = tmp_path / "install"
     root.mkdir()
     (root / "config.yaml").write_text("", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     return root
 
 
@@ -180,11 +180,11 @@ def test_a_bad_row_after_the_store_opened_is_not_blamed_on_the_provider(home, co
 
 def test_store_probe_converts_config_backend_exit_and_warns_once(home, monkeypatch, caplog):
     # ConfigBackendUnavailable is a SystemExit; the store probe re-raises it as an ordinary error the idle check catches.
-    from hermes_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli.config_backend import ConfigBackendUnavailable
 
     open_persistence(profile_scope(home=home), eager=True).close()
-    monkeypatch.setenv("HERMES_CONFIG_BACKEND", "remote")
-    monkeypatch.delenv("HERMES_CONFIG_INSTANCE_ID", raising=False)
+    monkeypatch.setenv("BLACKEX_CONFIG_BACKEND", "remote")
+    monkeypatch.delenv("BLACKEX_CONFIG_INSTANCE_ID", raising=False)
     with caplog.at_level(logging.WARNING, logger="gateway.scale_to_zero"):
         with pytest.raises(RuntimeError) as error:
             profile_has_durable_work(home, now=time.time())

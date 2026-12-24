@@ -21,10 +21,10 @@ PROXIES = ["https://codex-proxy.example.test/backend-api/codex", "http://127.0.0
 
 
 def _home(monkeypatch, base_url: str) -> Path:
-    home = Path(os.environ["HERMES_HOME"])
+    home = Path(os.environ["BLACKEX_HOME"])
     home.mkdir(parents=True, exist_ok=True)
-    monkeypatch.delenv("HERMES_CODEX_BASE_URL", raising=False)
-    import hermes_yaml as yaml
+    monkeypatch.delenv("BLACKEX_CODEX_BASE_URL", raising=False)
+    import blackex_yaml as yaml
     (home / "config.yaml").write_text(yaml.safe_dump(
         {"model": {"provider": "openai-codex", "default": "gpt-5.5", "base_url": base_url}}))
     return home
@@ -52,8 +52,8 @@ def _write_singleton(home: Path) -> None:
 def _routes(monkeypatch, base_url: str) -> dict:
     """The endpoint each Codex route pairs the credential with for this ``model.base_url``."""
     from agent import auxiliary_client as aux
-    from hermes_cli.auth_codex import resolve_codex_runtime_credentials
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.auth_codex import resolve_codex_runtime_credentials
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     home = _home(monkeypatch, base_url)
     _write_pool(home)
@@ -76,8 +76,8 @@ def test_codex_proxy_in_model_base_url_still_routes(monkeypatch, proxy):
 
 
 def test_setup_written_codex_url_routes_without_a_warning(monkeypatch, caplog):
-    """``hermes model`` writes the Codex URL itself into ``model.base_url``: that is not a leftover."""
-    with caplog.at_level("WARNING", logger="hermes_cli.runtime_provider"):
+    """``blackex model`` writes the Codex URL itself into ``model.base_url``: that is not a leftover."""
+    with caplog.at_level("WARNING", logger="blackex_cli.runtime_provider"):
         assert _routes(monkeypatch, CHATGPT) == {"chat_pool": CHATGPT, "aux_pool": CHATGPT, "singleton": CHATGPT}
     assert "Ignoring model.base_url" not in caplog.text
 
@@ -94,7 +94,7 @@ def _resumed_routes(monkeypatch, saved_url: str) -> dict:
     from tui_gateway.server import _resolve_agent_model_runtime, _stored_session_runtime_overrides
 
     _write_pool(_home(monkeypatch, CHATGPT))
-    stub = object.__new__(cli_mod.HermesCLI)
+    stub = object.__new__(cli_mod.BlackexCLI)
     stub.model, stub.provider, stub.requested_provider = "ambient-model", "openrouter", "openrouter"
     stub.base_url, stub.api_key, stub.api_mode, stub.agent = "https://openrouter.ai/api/v1", "ambient-key", "", None
     stub._console_print = lambda s: None
@@ -171,7 +171,7 @@ def test_profile_endpoint_counts_when_its_hostname_names_the_parent_domain(monke
 
 
 def test_ignored_leftover_url_is_logged_by_host_once(monkeypatch, caplog):
-    with caplog.at_level("WARNING", logger="hermes_cli.runtime_provider"):
+    with caplog.at_level("WARNING", logger="blackex_cli.runtime_provider"):
         _routes(monkeypatch, "https://openrouter.ai/api/v1?k=sentinel-query")
         _routes(monkeypatch, "https://openrouter.ai/api/v1?k=sentinel-query")
     warnings = [r.getMessage() for r in caplog.records if "Ignoring model.base_url" in r.getMessage()]
@@ -180,9 +180,9 @@ def test_ignored_leftover_url_is_logged_by_host_once(monkeypatch, caplog):
 
 @pytest.fixture
 def auth_registry_rows():
-    """Discovering a ``$HERMES_HOME`` profile writes its alias keys into the process-wide auth registry:
+    """Discovering a ``$BLACKEX_HOME`` profile writes its alias keys into the process-wide auth registry:
     put the stored rows back afterwards so no later test in the worker sees them."""
-    from hermes_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth import PROVIDER_REGISTRY
 
     saved = list(dict.items(PROVIDER_REGISTRY))
     yield
@@ -191,10 +191,10 @@ def auth_registry_rows():
 
 
 def test_user_codex_profile_keeps_its_proxy_through_its_aliases(monkeypatch, auth_registry_rows):
-    """A ``$HERMES_HOME`` copy of the bundled openai-codex profile keeps its aliases; the auth registry rows
+    """A ``$BLACKEX_HOME`` copy of the bundled openai-codex profile keeps its aliases; the auth registry rows
     they add are still Codex, so the proxy it points at is not another provider's host."""
     proxy = PROXIES[0]
-    plugin = Path(os.environ["HERMES_HOME"]) / "plugins" / "model-providers" / "openai-codex"
+    plugin = Path(os.environ["BLACKEX_HOME"]) / "plugins" / "model-providers" / "openai-codex"
     plugin.mkdir(parents=True)
     (plugin / "plugin.yaml").write_text("name: openai-codex-provider\nkind: model-provider\nversion: 1.0.0\n")
     (plugin / "__init__.py").write_text(

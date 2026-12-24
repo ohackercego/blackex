@@ -14,13 +14,13 @@ import subprocess
 from contextlib import suppress
 from typing import Dict, List
 
-from hermes_cli._subprocess_compat import (
+from blackex_cli._subprocess_compat import (
     FILTER_DISCOVERY_FAILED,
     harden_git_argv,
     workspace_git,
     selected_git_env,
 )
-from hermes_platform.resolver.git import resolve_usable_git
+from blackex_platform.resolver.git import resolve_usable_git
 from utils.git import run_git
 
 _GIT_TIMEOUT = 15

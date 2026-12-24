@@ -8,9 +8,9 @@
  * with.
  */
 
-import * as sdk from '@hermes/plugin-sdk'
-import { host } from '@hermes/plugin-sdk'
-import type { SessionListRow } from '@hermes/plugin-sdk'
+import * as sdk from '@blackex/plugin-sdk'
+import { host } from '@blackex/plugin-sdk'
+import type { SessionListRow } from '@blackex/plugin-sdk'
 
 import { $botMeta, botMetaKey, botOwner, persistBotMetaSnapshot } from './data'
 import { botsText } from './i18n'
@@ -24,7 +24,7 @@ import type { BotMeta, CanonicalSession, RosterRow } from './types'
 // session titled exactly "Bot Chat" on that bot's profile. The core
 // UNIQUE(title) index makes (profile, "Bot Chat") an exact registry, so every
 // open consults that registry directly — there is nothing to verify, re-pin,
-// grandfather, or recover. Stored-id pins (ui_meta['hermes-bots'].chat) were
+// grandfather, or recover. Stored-id pins (ui_meta['blackex-bots'].chat) were
 // the previous identity and are REMOVED: every lost-chat incident traced to a
 // dangled or stolen pointer that later guards then welded in. Legacy
 // ui_meta.chat keys are simply ignored.
@@ -35,7 +35,7 @@ export const PROFILE_SESSION_LIST_LIMIT = 200
 
 /** The one canonical title. (profile, CANONICAL_CHAT_TITLE) IS the bot's
  *  forever-chat identity — see the header above. Exported for the roster
- *  click path's tile-staleness probe (hermes-agent#90102), which must
+ *  click path's tile-staleness probe (blackex#90102), which must
  *  recognize canonical-titled tabs without restating the literal. */
 export const CANONICAL_CHAT_TITLE = 'Bot Chat'
 
@@ -119,7 +119,7 @@ async function openStoredBotChat(
   { background = false, intent = 'in-place' }: OpenStoredBotChatOptions = {}
 ): Promise<string> {
   if (!storedId || typeof host.openSession !== 'function') {
-    throw new Error('This Hermes Desktop version cannot open stored sessions')
+    throw new Error('This Blackex Desktop version cannot open stored sessions')
   }
 
   const { bot, name, route } = botOwner(owner)
@@ -138,7 +138,7 @@ async function openStoredBotChat(
       : 60_000
 
   // A profile backend that just woke up can lose the hydration-timeout race
-  // even though the session is fine (hermes-agent#89617) — clicking Retry
+  // even though the session is fine (blackex#89617) — clicking Retry
   // succeeds because the backend is warm by then. retryHydrationTimeoutOnce
   // asks the SDK layer to retry that same wait internally, BEFORE it arms the
   // core stranded-session overlay: a plugin-side retry can't do this because
@@ -148,13 +148,13 @@ async function openStoredBotChat(
   // The SDK's surface-health check passes whenever ANY non-empty transcript is
   // painted, including a stale snapshot the session-states cache kept from the
   // previous time this bot was open — which left the pane showing old messages
-  // until an app restart (hermes-agent#93604). A resume is cheap and
+  // until an app restart (blackex#93604). A resume is cheap and
   // idempotent, so on this explicit user navigation we always request one.
   //
   // Compression rotates the tip while tiles stay keyed by segment, and hidden
   // Bot Chats never reach the sidebar listing the lineage guard reads, so the
   // old-segment tile is discarded here or it survives beside the tip
-  // (hermes-agent#120810). Same owner-scoped probe the roster click runs, but
+  // (blackex#120810). Same owner-scoped probe the roster click runs, but
   // discard-only (`[]` fronts nothing): a background refresh must never take
   // the tab strip (#121874), and the openSession below fronts explicit opens.
   const canonicalIds = [...new Set([summary?.id, storedId].filter(Boolean).map(String))]
@@ -281,7 +281,7 @@ function errorAndCause(error: unknown): unknown[] {
 
 // Main names a stopped or failed Cloud machine (its listing's lifecycle; no dial wakes it) in this
 // sentence; an IPC rejection wraps it, so it is matched out of the message.
-const CLOUD_NOT_RUNNING = /This Hermes Cloud machine is [a-z]+\. Start it in Hermes Cloud, then try again\./
+const CLOUD_NOT_RUNNING = /This Blackex Cloud machine is [a-z]+\. Start it in Blackex Cloud, then try again\./
 
 function cloudMachineNotRunningReason(error: unknown): null | string {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
@@ -289,7 +289,7 @@ function cloudMachineNotRunningReason(error: unknown): null | string {
   return message.match(CLOUD_NOT_RUNNING)?.[0] ?? null
 }
 
-/** A Hermes Cloud machine's refused Nous login (the host's `CloudSignInRequiredError`, read by name
+/** A Blackex Cloud machine's refused Nous login (the host's `CloudSignInRequiredError`, read by name
  *  across realms): the host already shows its one Sign in again prompt for it. */
 function isCloudSignInRefusal(error: unknown): boolean {
   return (error as { name?: unknown } | null)?.name === 'CloudSignInRequiredError'
@@ -317,7 +317,7 @@ export function botOpenReason(error: unknown, bot: RosterRow, botName: string, s
   // answers code 4000, which other refusals share, so its own sentence is the only mark. A missing
   // method never reaches here: notifyBotOpenFailure answers that first.
   if (/out of sync \(different versions\)/i.test(text)) {
-    return b.openNeedsUpdateMessage(bot.connectionLabel || bot.connectionId || 'Hermes')
+    return b.openNeedsUpdateMessage(bot.connectionLabel || bot.connectionId || 'Blackex')
   }
 
   // The RPC client's own deadline (`request timed out after Ns: method`) carries no code.
@@ -357,7 +357,7 @@ export function notifyBotOpenFailure(
   const reason = notRunning ?? (explain ? botOpenReason(error, bot, name, step) : null)
 
   if (botModeGatewayNeedsUpdate(error)) {
-    const connectionLabel = bot.connectionLabel || bot.connectionId || 'Hermes'
+    const connectionLabel = bot.connectionLabel || bot.connectionId || 'Blackex'
     host.notify?.({
       kind: 'error',
       title: b.openNeedsUpdateTitle,
@@ -975,7 +975,7 @@ export async function prepareBotSource(bot: RosterRow) {
   if (route && typeof host.requestProfile !== 'function') {
     throw new Error(
       getPluginCtx()?.i18n?.t('bot.remoteConnectionsUnsupported') ??
-        'Update Hermes Desktop to chat with bots on other connections.'
+        'Update Blackex Desktop to chat with bots on other connections.'
     )
   }
 
@@ -1016,7 +1016,7 @@ async function readServerProfileRow(bot: RosterRow) {
   )
 
   const row = (result?.profiles || []).find(profile => profile?.name === backendProfile) || null
-  const server = row?.ui_meta?.['hermes-bots']
+  const server = row?.ui_meta?.['blackex-bots']
 
   if (server && typeof server === 'object') {
     const key = botMetaKey(bot)

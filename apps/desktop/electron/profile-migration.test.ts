@@ -10,7 +10,7 @@
  *   2. stale PID rejection — recycled PID must not pass as a running gateway
  *   3. fallback behavior — single-profile installs and missing files are no-ops
  *   4. remote-boot path — verified by code review (the migration is moved to the
- *      top of startHermes() in main.ts, before primaryProfileKey() is read); the
+ *      top of startBlackex() in main.ts, before primaryProfileKey() is read); the
  *      pure decision logic that the function relies on is covered below.
  */
 
@@ -138,14 +138,14 @@ function baseDeps(overrides: Record<string, unknown> = {}) {
   const fs = makeFs({})
 
   return {
-    legacyActivePath: '/home/u/.hermes/active_profile',
-    hermesHome: '/home/u/.hermes',
-    profilesRoot: '/home/u/.hermes/profiles',
+    legacyActivePath: '/home/u/.blackex/active_profile',
+    blackexHome: '/home/u/.blackex',
+    profilesRoot: '/home/u/.blackex/profiles',
     existsSync: fs.existsSync,
     readFileSync: fs.readFileSync,
     statSync: fs.statSync,
     readdirSync: fs.readdirSync,
-    isHermesProcess: () => true,
+    isBlackexProcess: () => true,
     now: () => NOW,
     writeJson: () => {},
     isValidProfileName,
@@ -205,41 +205,41 @@ test('readLegacyActiveProfile returns null for empty/whitespace content', () => 
 // ---------------------------------------------------------------------------
 
 test('findRunningGatewayProfiles returns [] when no pid files exist', () => {
-  const fs = makeFs({ '/home/u/.hermes/profiles/coder': { dir: true } })
+  const fs = makeFs({ '/home/u/.blackex/profiles/coder': { dir: true } })
   assert.deepEqual(
-    findRunningGatewayProfiles('/home/u/.hermes/profiles', ['coder'], {
+    findRunningGatewayProfiles('/home/u/.blackex/profiles', ['coder'], {
       ...fs,
-      isHermesProcess: () => true
+      isBlackexProcess: () => true
     }),
     []
   )
 })
 
-test('findRunningGatewayProfiles drops stale (non-hermes) recycled PIDs', () => {
-  // Two profiles have pid files, but only coder's pid is a live hermes process.
+test('findRunningGatewayProfiles drops stale (non-blackex) recycled PIDs', () => {
+  // Two profiles have pid files, but only coder's pid is a live blackex process.
   // The recycled PID at 5678 belongs to an unrelated process (e.g. Chrome).
   const fs = makeFs({
-    '/home/u/.hermes/profiles/coder/gateway.pid': { content: '{"pid":1234}' },
-    '/home/u/.hermes/profiles/writer/gateway.pid': { content: '{"pid":5678}' }
+    '/home/u/.blackex/profiles/coder/gateway.pid': { content: '{"pid":1234}' },
+    '/home/u/.blackex/profiles/writer/gateway.pid': { content: '{"pid":5678}' }
   })
 
   const deps = {
     ...fs,
-    isHermesProcess: (pid: number) => pid === 1234
+    isBlackexProcess: (pid: number) => pid === 1234
   }
 
-  assert.deepEqual(findRunningGatewayProfiles('/home/u/.hermes/profiles', ['coder', 'writer'], deps), ['coder'])
+  assert.deepEqual(findRunningGatewayProfiles('/home/u/.blackex/profiles', ['coder', 'writer'], deps), ['coder'])
 })
 
 test('findRunningGatewayProfiles tolerates malformed pid files', () => {
   const fs = makeFs({
-    '/home/u/.hermes/profiles/coder/gateway.pid': { content: '{not json' }
+    '/home/u/.blackex/profiles/coder/gateway.pid': { content: '{not json' }
   })
 
   assert.deepEqual(
-    findRunningGatewayProfiles('/home/u/.hermes/profiles', ['coder'], {
+    findRunningGatewayProfiles('/home/u/.blackex/profiles', ['coder'], {
       ...fs,
-      isHermesProcess: () => true
+      isBlackexProcess: () => true
     }),
     []
   )
@@ -247,15 +247,15 @@ test('findRunningGatewayProfiles tolerates malformed pid files', () => {
 
 test('findRunningGatewayProfiles drops non-integer and non-positive PIDs', () => {
   const fs = makeFs({
-    '/home/u/.hermes/profiles/coder/gateway.pid': { content: '{"pid":-1}' },
-    '/home/u/.hermes/profiles/writer/gateway.pid': { content: '{"pid":1.5}' },
-    '/home/u/.hermes/profiles/extra/gateway.pid': { content: '{"pid":0}' }
+    '/home/u/.blackex/profiles/coder/gateway.pid': { content: '{"pid":-1}' },
+    '/home/u/.blackex/profiles/writer/gateway.pid': { content: '{"pid":1.5}' },
+    '/home/u/.blackex/profiles/extra/gateway.pid': { content: '{"pid":0}' }
   })
 
   assert.deepEqual(
-    findRunningGatewayProfiles('/home/u/.hermes/profiles', ['coder', 'writer', 'extra'], {
+    findRunningGatewayProfiles('/home/u/.blackex/profiles', ['coder', 'writer', 'extra'], {
       ...fs,
-      isHermesProcess: () => true
+      isBlackexProcess: () => true
     }),
     []
   )
@@ -309,9 +309,9 @@ test('listProfileDirs returns [] for missing profiles root', () => {
 
 test('listProfileDirs includes default and any name passing the regex', () => {
   const fs = makeFs({
-    '/home/u/.hermes/profiles/default': { dir: true },
-    '/home/u/.hermes/profiles/coder': { dir: true },
-    '/home/u/.hermes/profiles/writer': { dir: true }
+    '/home/u/.blackex/profiles/default': { dir: true },
+    '/home/u/.blackex/profiles/coder': { dir: true },
+    '/home/u/.blackex/profiles/writer': { dir: true }
   })
 
   assert.deepEqual(listProfileDirs(baseDeps({ ...fs })), ['default', 'coder', 'writer'])
@@ -319,9 +319,9 @@ test('listProfileDirs includes default and any name passing the regex', () => {
 
 test('listProfileDirs skips files (not directories) and invalid names', () => {
   const fs = makeFs({
-    '/home/u/.hermes/profiles/default': { dir: true },
-    '/home/u/.hermes/profiles/some-file.txt': { dir: false },
-    '/home/u/.hermes/profiles/UPPERCASE': { dir: true } // regex rejects
+    '/home/u/.blackex/profiles/default': { dir: true },
+    '/home/u/.blackex/profiles/some-file.txt': { dir: false },
+    '/home/u/.blackex/profiles/UPPERCASE': { dir: true } // regex rejects
   })
 
   assert.deepEqual(listProfileDirs(baseDeps({ ...fs })), ['default'])
@@ -368,11 +368,11 @@ test('decideMigration returns null when no candidate scores and legacy is invali
 test('decideMigration suppresses write when best is default (single-profile fallback)', () => {
   // The whole point of the migration is to migrate AWAY from default when a
   // better candidate exists. If 'default' wins the score, the install is
-  // default-primary and we leave it alone. Default's DB is $HERMES_HOME/state.db,
+  // default-primary and we leave it alone. Default's DB is $BLACKEX_HOME/state.db,
   // not profiles/default/state.db.
   const deps = baseDeps()
 
-  const d = decideMigration(null, [], ['default', 'coder'], deps, p => (p.endsWith('/.hermes/state.db') ? 99 : 50))
+  const d = decideMigration(null, [], ['default', 'coder'], deps, p => (p.endsWith('/.blackex/state.db') ? 99 : 50))
 
   assert.equal(d, null)
 })
@@ -396,9 +396,9 @@ test('migrateActiveProfileIfMissing is a no-op when a user-selected preference f
 
   const fs = makeFs({
     '/cfg/active-profile.json': { content: '{"profile":"coder"}' },
-    '/home/u/.hermes/profiles/coder': { dir: true },
-    '/home/u/.hermes/profiles/writer': { dir: true },
-    '/home/u/.hermes/profiles/writer/state.db': { size: 400 * 1024 * 1024, mtime: NOW - 86_400_000 }
+    '/home/u/.blackex/profiles/coder': { dir: true },
+    '/home/u/.blackex/profiles/writer': { dir: true },
+    '/home/u/.blackex/profiles/writer/state.db': { size: 400 * 1024 * 1024, mtime: NOW - 86_400_000 }
   })
 
   const deps = baseDeps({
@@ -416,9 +416,9 @@ test('migrateActiveProfileIfMissing writes legacy choice with no _migrated flag'
   let written: unknown = null
 
   const fs = makeFs({
-    '/home/u/.hermes/active_profile': { content: 'coder' },
-    '/home/u/.hermes/profiles/coder': { dir: true },
-    '/home/u/.hermes/profiles/writer': { dir: true }
+    '/home/u/.blackex/active_profile': { content: 'coder' },
+    '/home/u/.blackex/profiles/coder': { dir: true },
+    '/home/u/.blackex/profiles/writer': { dir: true }
   })
 
   const deps = baseDeps({
@@ -436,8 +436,8 @@ test('migrateActiveProfileIfMissing writes heuristic choice with _migrated=true'
   let written: unknown = null
 
   const fs = makeFs({
-    '/home/u/.hermes/profiles/coder/state.db': { size: 50 * 1024 * 1024, mtime: NOW - 86_400_000 },
-    '/home/u/.hermes/profiles/writer/state.db': { size: 200 * 1024 * 1024, mtime: NOW - 86_400_000 }
+    '/home/u/.blackex/profiles/coder/state.db': { size: 50 * 1024 * 1024, mtime: NOW - 86_400_000 },
+    '/home/u/.blackex/profiles/writer/state.db': { size: 200 * 1024 * 1024, mtime: NOW - 86_400_000 }
   })
 
   const deps = baseDeps({
@@ -454,11 +454,11 @@ test('migrateActiveProfileIfMissing writes heuristic choice with _migrated=true'
 test('migrateActiveProfileIfMissing is a no-op for single-profile (default-only) installs', () => {
   // No heuristic candidate can beat 'default', so the orchestrator must NOT
   // write a file — preserves legacy launch behavior for the 99% case.
-  // Production default DB is ~/.hermes/state.db, not profiles/default/state.db.
+  // Production default DB is ~/.blackex/state.db, not profiles/default/state.db.
   let written: unknown = null
 
   const fs = makeFs({
-    '/home/u/.hermes/state.db': { size: 10 * 1024 * 1024, mtime: NOW - 86_400_000 }
+    '/home/u/.blackex/state.db': { size: 10 * 1024 * 1024, mtime: NOW - 86_400_000 }
   })
 
   const deps = baseDeps({
@@ -493,13 +493,13 @@ test('migrateActiveProfileIfMissing prefers a single running gateway over heuris
   let written: unknown = null
 
   const fs = makeFs({
-    '/home/u/.hermes/profiles/coder/gateway.pid': { content: '{"pid":42}' },
-    '/home/u/.hermes/profiles/writer/state.db': { size: 500 * 1024 * 1024, mtime: NOW - 86_400_000 }
+    '/home/u/.blackex/profiles/coder/gateway.pid': { content: '{"pid":42}' },
+    '/home/u/.blackex/profiles/writer/state.db': { size: 500 * 1024 * 1024, mtime: NOW - 86_400_000 }
   })
 
   const deps = baseDeps({
     ...fs,
-    isHermesProcess: (pid: number) => pid === 42,
+    isBlackexProcess: (pid: number) => pid === 42,
     writeJson: (_p: string, payload: unknown) => {
       written = payload
     }
@@ -510,25 +510,25 @@ test('migrateActiveProfileIfMissing prefers a single running gateway over heuris
 })
 
 // ---------------------------------------------------------------------------
-// Production layout: default is ~/.hermes, not ~/.hermes/profiles/default
+// Production layout: default is ~/.blackex, not ~/.blackex/profiles/default
 // ---------------------------------------------------------------------------
 
-test('profileStateDbPath puts default at hermesHome, named under profilesRoot', () => {
-  assert.equal(profileStateDbPath('default', '/home/u/.hermes', '/home/u/.hermes/profiles'), '/home/u/.hermes/state.db')
+test('profileStateDbPath puts default at blackexHome, named under profilesRoot', () => {
+  assert.equal(profileStateDbPath('default', '/home/u/.blackex', '/home/u/.blackex/profiles'), '/home/u/.blackex/state.db')
   assert.equal(
-    profileStateDbPath('conduit', '/home/u/.hermes', '/home/u/.hermes/profiles'),
-    '/home/u/.hermes/profiles/conduit/state.db'
+    profileStateDbPath('conduit', '/home/u/.blackex', '/home/u/.blackex/profiles'),
+    '/home/u/.blackex/profiles/conduit/state.db'
   )
 })
 
-test('profileGatewayPidPath puts default at hermesHome', () => {
+test('profileGatewayPidPath puts default at blackexHome', () => {
   assert.equal(
-    profileGatewayPidPath('default', '/home/u/.hermes', '/home/u/.hermes/profiles'),
-    '/home/u/.hermes/gateway.pid'
+    profileGatewayPidPath('default', '/home/u/.blackex', '/home/u/.blackex/profiles'),
+    '/home/u/.blackex/gateway.pid'
   )
   assert.equal(
-    profileGatewayPidPath('coder', '/home/u/.hermes', '/home/u/.hermes/profiles'),
-    '/home/u/.hermes/profiles/coder/gateway.pid'
+    profileGatewayPidPath('coder', '/home/u/.blackex', '/home/u/.blackex/profiles'),
+    '/home/u/.blackex/profiles/coder/gateway.pid'
   )
 })
 
@@ -538,17 +538,17 @@ test('withDefaultCandidate always leads with default and dedupes', () => {
   assert.deepEqual(withDefaultCandidate(['default', 'conduit']), ['default', 'conduit'])
 })
 
-test('findRunningGatewayProfiles sees default gateway.pid at hermesHome', () => {
+test('findRunningGatewayProfiles sees default gateway.pid at blackexHome', () => {
   const fs = makeFs({
-    '/home/u/.hermes/gateway.pid': { content: '{"pid":99}' },
-    '/home/u/.hermes/profiles/coder/gateway.pid': { content: '{"pid":11}' }
+    '/home/u/.blackex/gateway.pid': { content: '{"pid":99}' },
+    '/home/u/.blackex/profiles/coder/gateway.pid': { content: '{"pid":11}' }
   })
 
   assert.deepEqual(
-    findRunningGatewayProfiles('/home/u/.hermes/profiles', ['default', 'coder'], {
+    findRunningGatewayProfiles('/home/u/.blackex/profiles', ['default', 'coder'], {
       ...fs,
-      hermesHome: '/home/u/.hermes',
-      isHermesProcess: pid => pid === 99
+      blackexHome: '/home/u/.blackex',
+      isBlackexProcess: pid => pid === 99
     }),
     ['default']
   )
@@ -556,14 +556,14 @@ test('findRunningGatewayProfiles sees default gateway.pid at hermesHome', () => 
 
 test('migrateActiveProfileIfMissing does not pin a tiny named profile over a large default DB', () => {
   // Regression for #100576: first-boot after update listed only
-  // ~/.hermes/profiles/<name>, never scored ~/.hermes/state.db, and wrote
+  // ~/.blackex/profiles/<name>, never scored ~/.blackex/state.db, and wrote
   // { profile: named, _migrated: true }.
   let written: unknown = null
 
   const fs = makeFs({
-    '/home/u/.hermes/profiles/conduit': { dir: true },
-    '/home/u/.hermes/state.db': { size: 409 * 1024 * 1024, mtime: NOW - 86_400_000 },
-    '/home/u/.hermes/profiles/conduit/state.db': { size: 2 * 1024 * 1024, mtime: NOW - 60_000 }
+    '/home/u/.blackex/profiles/conduit': { dir: true },
+    '/home/u/.blackex/state.db': { size: 409 * 1024 * 1024, mtime: NOW - 86_400_000 },
+    '/home/u/.blackex/profiles/conduit/state.db': { size: 2 * 1024 * 1024, mtime: NOW - 60_000 }
   })
 
   const deps = baseDeps({
@@ -581,9 +581,9 @@ test('migrateActiveProfileIfMissing still pins a named profile that actually bea
   let written: unknown = null
 
   const fs = makeFs({
-    '/home/u/.hermes/profiles/work': { dir: true },
-    '/home/u/.hermes/state.db': { size: 5 * 1024 * 1024, mtime: NOW - 86_400_000 },
-    '/home/u/.hermes/profiles/work/state.db': { size: 200 * 1024 * 1024, mtime: NOW - 86_400_000 }
+    '/home/u/.blackex/profiles/work': { dir: true },
+    '/home/u/.blackex/state.db': { size: 5 * 1024 * 1024, mtime: NOW - 86_400_000 },
+    '/home/u/.blackex/profiles/work/state.db': { size: 200 * 1024 * 1024, mtime: NOW - 86_400_000 }
   })
 
   const deps = baseDeps({
@@ -601,13 +601,13 @@ test('migrateActiveProfileIfMissing does not pin default when only default gatew
   let written: unknown = null
 
   const fs = makeFs({
-    '/home/u/.hermes/gateway.pid': { content: '{"pid":7}' },
-    '/home/u/.hermes/state.db': { size: 10 * 1024 * 1024, mtime: NOW - 86_400_000 }
+    '/home/u/.blackex/gateway.pid': { content: '{"pid":7}' },
+    '/home/u/.blackex/state.db': { size: 10 * 1024 * 1024, mtime: NOW - 86_400_000 }
   })
 
   const deps = baseDeps({
     ...fs,
-    isHermesProcess: (pid: number) => pid === 7,
+    isBlackexProcess: (pid: number) => pid === 7,
     writeJson: (_p: string, payload: unknown) => {
       written = payload
     }
@@ -624,9 +624,9 @@ test('migrateActiveProfileIfMissing repairs a pre-existing heuristic pin when de
 
   const fs = makeFs({
     '/cfg/active-profile.json': { content: '{"profile":"conduit","_migrated":true}' },
-    '/home/u/.hermes/profiles/conduit': { dir: true },
-    '/home/u/.hermes/state.db': { size: 409 * 1024 * 1024, mtime: NOW - 86_400_000 },
-    '/home/u/.hermes/profiles/conduit/state.db': { size: 2 * 1024 * 1024, mtime: NOW - 60_000 }
+    '/home/u/.blackex/profiles/conduit': { dir: true },
+    '/home/u/.blackex/state.db': { size: 409 * 1024 * 1024, mtime: NOW - 86_400_000 },
+    '/home/u/.blackex/profiles/conduit/state.db': { size: 2 * 1024 * 1024, mtime: NOW - 60_000 }
   })
 
   const deps = baseDeps({
@@ -645,9 +645,9 @@ test('migrateActiveProfileIfMissing leaves a still-correct heuristic pin alone',
 
   const fs = makeFs({
     '/cfg/active-profile.json': { content: '{"profile":"work","_migrated":true}' },
-    '/home/u/.hermes/profiles/work': { dir: true },
-    '/home/u/.hermes/state.db': { size: 5 * 1024 * 1024, mtime: NOW - 86_400_000 },
-    '/home/u/.hermes/profiles/work/state.db': { size: 200 * 1024 * 1024, mtime: NOW - 86_400_000 }
+    '/home/u/.blackex/profiles/work': { dir: true },
+    '/home/u/.blackex/state.db': { size: 5 * 1024 * 1024, mtime: NOW - 86_400_000 },
+    '/home/u/.blackex/profiles/work/state.db': { size: 200 * 1024 * 1024, mtime: NOW - 86_400_000 }
   })
 
   const deps = baseDeps({

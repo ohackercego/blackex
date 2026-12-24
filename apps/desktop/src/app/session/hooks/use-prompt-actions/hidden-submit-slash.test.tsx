@@ -6,7 +6,7 @@ import { $connection, setSessions } from '@/store/session'
 import { actRender, Harness, type HarnessHandle, sessionInfo } from './index-test-utils'
 import { clearSingleFlightSessionResumeState } from './single-flight-resume'
 
-vi.mock('@/hermes', () => ({
+vi.mock('@/blackex', () => ({
   getLatestSessionMessages: vi.fn(async () => ({ messages: [], session_id: 'session' })),
   getProfiles: vi.fn(async () => ({ profiles: [] })),
   getSession: vi.fn(),
@@ -20,7 +20,7 @@ vi.mock('@/store/gateway', async importOriginal => ({
   requestGatewayForAgent: vi.fn()
 }))
 
-// A hidden submit is machine text (an inline preview widget's `hermes.send`, a goal kickoff). It is
+// A hidden submit is machine text (an inline preview widget's `blackex.send`, a goal kickoff). It is
 // a user turn for the agent; the user never typed it, so it is never run as a command.
 describe('usePromptActions hidden submit', () => {
   beforeEach(() => {

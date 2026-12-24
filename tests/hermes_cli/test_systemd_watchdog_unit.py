@@ -11,14 +11,14 @@ import pytest
 
 from gateway import config_loader
 from gateway.config import load_gateway_config
-from hermes_cli import gateway as gateway_cli
+from blackex_cli import gateway as gateway_cli
 
 
 
 
 def test_positive_watchdog_config_generates_notify_unit(tmp_path, monkeypatch):
     (tmp_path / "config.yaml").write_text("gateway:\n  systemd_watchdog_seconds: 120\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
     unit = gateway_cli.generate_systemd_unit(system=False)
 
@@ -30,7 +30,7 @@ def test_positive_watchdog_config_generates_notify_unit(tmp_path, monkeypatch):
 def test_watchdog_falls_back_to_legacy_gateway_json(tmp_path, monkeypatch):
     (tmp_path / "config.yaml").write_text("model: {default: x}\n", encoding="utf-8")
     (tmp_path / "gateway.json").write_text(json.dumps({"systemd_watchdog_seconds": 90}), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
     assert "WatchdogSec=90s" in gateway_cli.generate_systemd_unit(system=False)
 
@@ -54,7 +54,7 @@ def test_system_unit_reads_watchdog_from_target_home(tmp_path, monkeypatch, uid_
         "gateway:\n  systemd_watchdog_seconds: 75\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("HERMES_HOME", str(caller_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(caller_home))
     monkeypatch.setattr(
         gateway_cli,
         "_system_service_identity",
@@ -62,7 +62,7 @@ def test_system_unit_reads_watchdog_from_target_home(tmp_path, monkeypatch, uid_
     )
     monkeypatch.setattr(
         gateway_cli,
-        "_hermes_home_for_target_user",
+        "_blackex_home_for_target_user",
         lambda _home: str(target_home),
     )
 
@@ -75,9 +75,9 @@ def test_system_unit_reads_watchdog_from_target_home(tmp_path, monkeypatch, uid_
 def test_system_unit_writes_nothing_into_the_service_users_home(tmp_path, monkeypatch):
     """A system unit reads the service user's config without backing it up through their
     ``backups/config`` (here a symlink to another directory) or creating their home skeleton."""
-    caller_home = tmp_path / "root" / ".hermes"
+    caller_home = tmp_path / "root" / ".blackex"
     account = tmp_path / "account"
-    target_home = account / ".hermes"
+    target_home = account / ".blackex"
     elsewhere = tmp_path / "elsewhere"
     caller_home.mkdir(parents=True)
     (target_home / "backups").mkdir(parents=True)
@@ -87,7 +87,7 @@ def test_system_unit_writes_nothing_into_the_service_users_home(tmp_path, monkey
     os.symlink(elsewhere, target_home / "backups" / "config")
     before = sorted(p.relative_to(account) for p in account.rglob("*"))
     monkeypatch.setenv("HOME", str(caller_home.parent))
-    monkeypatch.setenv("HERMES_HOME", str(caller_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(caller_home))
     monkeypatch.setattr(
         gateway_cli,
         "_system_service_identity",
@@ -141,14 +141,14 @@ def test_unit_watchdog_matches_the_gateway_loader_fallback(tmp_path, monkeypatch
     caller.mkdir()
     (home / "gateway.json").write_text(json.dumps(legacy), encoding="utf-8")
     (home / "config.yaml").write_text(yaml_text, encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(caller))
+    monkeypatch.setenv("BLACKEX_HOME", str(caller))
     monkeypatch.setattr(gateway_cli, "_system_service_identity",
                         lambda _user: ("service", "service", str(tmp_path / "account"), os.geteuid() + 1))
-    monkeypatch.setattr(gateway_cli, "_hermes_home_for_target_user", lambda _home: str(home))
+    monkeypatch.setattr(gateway_cli, "_blackex_home_for_target_user", lambda _home: str(home))
 
     unit = gateway_cli.generate_systemd_unit(system=True, run_as_user="service")
 
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     assert load_gateway_config().systemd_watchdog_seconds == expected
     if expected:
         assert f"WatchdogSec={expected}s" in unit
@@ -166,10 +166,10 @@ def test_another_accounts_unit_reads_the_bridged_settings_without_exporting_them
         "gateway: {systemd_watchdog_seconds: 52}\nrequire_mention: true\nsignal: {require_mention: true}\n", encoding="utf-8")
     for name in ("TELEGRAM_REQUIRE_MENTION", "SIGNAL_REQUIRE_MENTION"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("HERMES_HOME", str(caller))
+    monkeypatch.setenv("BLACKEX_HOME", str(caller))
     monkeypatch.setattr(gateway_cli, "_system_service_identity",
                         lambda _user: ("service", "service", str(tmp_path / "account"), os.geteuid() + 1))
-    monkeypatch.setattr(gateway_cli, "_hermes_home_for_target_user", lambda _home: str(home))
+    monkeypatch.setattr(gateway_cli, "_blackex_home_for_target_user", lambda _home: str(home))
 
     unit = gateway_cli.generate_systemd_unit(system=True, run_as_user="service")
 
@@ -180,7 +180,7 @@ def test_another_accounts_unit_reads_the_bridged_settings_without_exporting_them
 _ADOPTED_HOME_WATCHDOG_READ = r'''
 import json, os, sys
 from pathlib import Path
-from hermes_cli import gateway
+from blackex_cli import gateway
 print(json.dumps(gateway._systemd_watchdog_seconds(Path(sys.argv[1]), os.geteuid() + 1)))
 '''
 
@@ -191,13 +191,13 @@ def test_another_accounts_watchdog_read_writes_nothing_there_in_a_fresh_process(
     In a fresh CLI process nothing the reader imports may read config there: a cold ``gateway.platforms``
     import runs plugin discovery and ``load_config``, which back config.yaml up through ``backups/config`` and
     build the home skeleton as the invoking account. This test's own process has those modules loaded already."""
-    home, elsewhere = tmp_path / "account" / ".hermes", tmp_path / "elsewhere"
+    home, elsewhere = tmp_path / "account" / ".blackex", tmp_path / "elsewhere"
     (home / "backups").mkdir(parents=True)
     elsewhere.mkdir()
     (home / "config.yaml").write_text("gateway: {systemd_watchdog_seconds: 52}\nrequire_mention: true\n", encoding="utf-8")
     os.symlink(elsewhere, home / "backups" / "config")
     before = sorted(p.relative_to(home) for p in home.rglob("*"))
-    env = {**os.environ, "HOME": str(tmp_path), "HERMES_HOME": str(home), "PYTHONPATH": os.getcwd()}
+    env = {**os.environ, "HOME": str(tmp_path), "BLACKEX_HOME": str(home), "PYTHONPATH": os.getcwd()}
 
     done = subprocess.run([sys.executable, "-c", _ADOPTED_HOME_WATCHDOG_READ, str(home)], cwd=os.getcwd(), env=env,
                           text=True, capture_output=True, check=True)
@@ -217,7 +217,7 @@ def test_own_unit_watchdog_follows_the_gateway_where_only_the_loaders_env_bridge
         (tmp_path / "gateway.json").write_text(json.dumps(legacy), encoding="utf-8")
     (tmp_path / "config.yaml").write_text(
         "gateway: {systemd_watchdog_seconds: 52}\nrequire_mention: true\ntelegram: 1\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
     unit = gateway_cli.generate_systemd_unit(system=False)
 
@@ -236,7 +236,7 @@ def test_own_unit_has_no_watchdog_when_a_plugin_step_makes_the_gateway_fall_back
         raise RuntimeError("plugin YAML hook result could not be merged")
 
     (tmp_path / "config.yaml").write_text("gateway: {systemd_watchdog_seconds: 52}\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(config_loader, "apply_plugin_yaml_hooks", plugin_step_fails)
 
     unit = gateway_cli.generate_systemd_unit(system=False)

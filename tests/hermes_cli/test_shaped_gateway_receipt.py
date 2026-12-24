@@ -13,9 +13,9 @@ from gateway.session_authority import initialize_session_authority
 from gateway.session_contract import SessionActor, Submission
 from gateway.session_local import create_local_session
 from gateway.session_results import admission_result, execution_result
-from hermes_cli import plugins
-from tests.fakes.fake_llm_provider import MODEL_ID, Error, FakeLLMServer, Text, write_hermes_home
-from tests.hermes_cli.test_gateway_agent import frame, make_agent
+from blackex_cli import plugins
+from tests.fakes.fake_llm_provider import MODEL_ID, Error, FakeLLMServer, Text, write_blackex_home
+from tests.blackex_cli.test_gateway_agent import frame, make_agent
 
 RAW = "An ordinary streamed answer."
 SUFFIX = "\n\nPlugin appendix."
@@ -23,8 +23,8 @@ SUFFIX = "\n\nPlugin appendix."
 
 async def _classic_receipt(tmp_path, monkeypatch, *, failed=False):
     """Real admission, agent and shaping; only the provider is a loopback fixture."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setattr("gateway.run._hermes_home", tmp_path)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setattr("gateway.run._blackex_home", tmp_path)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-e2e")
     plugins._reset_plugin_managers_for_tests()
     if failed:
@@ -41,7 +41,7 @@ async def _classic_receipt(tmp_path, monkeypatch, *, failed=False):
         monkeypatch.setattr(AIAgent, 'run_conversation', empty_failed_result)
     scripts = [Error(401, message="fixture invalid API key")] * 8 if failed else [Text(RAW, chunk_chars=4)]
     with FakeLLMServer(scripts) as model:
-        write_hermes_home(tmp_path, model.base_url, extra_config=(
+        write_blackex_home(tmp_path, model.base_url, extra_config=(
             "platform_toolsets: {cli: [todo]}\n"
             'tools: {tool_search: {enabled: "off"}}\n'
             "skills: {creation_nudge_interval: 0}\n"
@@ -92,7 +92,7 @@ def _cli_renderer(agent, monkeypatch):
     """Real render/stream handlers, with terminal and unrelated UI effects captured."""
     import cli as cli_mod
 
-    cli = cli_mod.HermesCLI.__new__(cli_mod.HermesCLI)
+    cli = cli_mod.BlackexCLI.__new__(cli_mod.BlackexCLI)
     cli.agent = agent
     cli.provider, cli.model = "custom", MODEL_ID
     cli._voice_continuous, cli._voice_tts = True, False
@@ -114,7 +114,7 @@ def _cli_renderer(agent, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_failed_empty_human_receipt_keeps_cli_error_copy_and_stops_voice(tmp_path, monkeypatch, make_agent):  # health: allow F811 -- pytest injects the imported make_agent fixture by parameter name
-    from hermes_cli.cli_chat_error_copy import chat_error_response
+    from blackex_cli.cli_chat_error_copy import chat_error_response
 
     receipt, frames = await _classic_receipt(tmp_path, monkeypatch, failed=True)
     complete, = [f["payload"] for f in frames if f["type"] == "message.complete"]

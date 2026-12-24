@@ -74,7 +74,7 @@ class SourceServiceRef:
     identifier: str
     path: str | None
     enabled: bool = True
-    hermes_home: str | None = None
+    blackex_home: str | None = None
     source_root: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -90,7 +90,7 @@ class SourceInstallInspection:
     found: bool
     source_root: str | None
     detected_via: tuple[str, ...]
-    hermes_home: str
+    blackex_home: str
     git: SourceGitState | None
     downgrade_risk: DowngradeRisk
     running_gateway_pids: tuple[int, ...]
@@ -106,7 +106,7 @@ class SourceInstallInspection:
     running_gateway_allowed_roots: tuple[tuple[int, tuple[str, ...]], ...] = ()
     # Subset of dangling_shims the stale-launcher repair is authorized to remove; empty means none.
     repairable_shims: tuple[str, ...] = ()
-    # Live `hermes dashboard` / `hermes update` processes started from the checkout (#125437 facet V).
+    # Live `blackex dashboard` / `blackex update` processes started from the checkout (#125437 facet V).
     running_dashboard_pids: tuple[int, ...] = ()
     running_update_pids: tuple[int, ...] = ()
     running_dashboard_start_times: tuple[tuple[int, float], ...] = ()
@@ -116,7 +116,7 @@ class SourceInstallInspection:
             "found": self.found,
             "source_root": self.source_root,
             "detected_via": list(self.detected_via),
-            "hermes_home": self.hermes_home,
+            "blackex_home": self.blackex_home,
             "git": self.git.to_dict() if self.git is not None else None,
             "downgrade_risk": self.downgrade_risk.to_dict(),
             "running_gateway_pids": list(self.running_gateway_pids),

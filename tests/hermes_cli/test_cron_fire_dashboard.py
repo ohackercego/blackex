@@ -1,7 +1,7 @@
 """Tests for the Chronos cron-fire webhook ON THE DASHBOARD APP (web_server).
 
 Regression guard for the relocation bug: the fire webhook MUST live on the
-dashboard FastAPI app (`hermes_cli.web_server.app`) — the agent's public HTTP
+dashboard FastAPI app (`blackex_cli.web_server.app`) — the agent's public HTTP
 surface on hosted deployments — not only on the aiohttp APIServerAdapter (which
 hosted agents don't expose). It must:
   - be a registered route on the dashboard app,
@@ -16,9 +16,9 @@ hosted agents don't expose). It must:
 
 from starlette.testclient import TestClient
 
-from hermes_cli import web_server
-import hermes_cli.config as _cfg_mod
-import hermes_cli.web_server_cron as _web_server_cron
+from blackex_cli import web_server
+import blackex_cli.config as _cfg_mod
+import blackex_cli.web_server_cron as _web_server_cron
 from tests.chronos_fixtures import ROOT_CHRONOS, enter_stale_profile
 
 
@@ -345,7 +345,7 @@ def test_fire_endpoint_multiplex_reads_port_from_default_listener(tmp_path, monk
         encoding="utf-8",
     )
     (worker_home / ".env").write_text("API_SERVER_PORT=8701\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(default_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(default_home))
     monkeypatch.delenv("API_SERVER_PORT", raising=False)
     monkeypatch.delenv("GATEWAY_MULTIPLEX_PROFILES", raising=False)
     monkeypatch.setattr(_web_server_cron, "_cron_default_profile", lambda: "default")

@@ -8,13 +8,13 @@ override is left alone; explicit null → cleared (inherit); a level → set. Ru
 import pytest
 from fastapi import HTTPException
 
-from hermes_cli.web_server_config import _UNSET, _apply_aux_assignment_sync
+from blackex_cli.web_server_config import _UNSET, _apply_aux_assignment_sync
 
 
 @pytest.fixture
 def saved(monkeypatch):
     store: dict = {}
-    monkeypatch.setattr("hermes_cli.config.save_config", lambda cfg: store.update(cfg))
+    monkeypatch.setattr("blackex_cli.config.save_config", lambda cfg: store.update(cfg))
     return store
 
 
@@ -55,7 +55,7 @@ def test_unknown_level_is_rejected_and_reset_clears_overrides(saved):
 def test_voice_chat_effort_defaults_off_and_inherit_is_saved():
     """An unconfigured voice slot runs reasoning off; "Inherit" persists an explicit "" (#156822's
     cache-friendly opt-out) so the shipped default does not come back."""
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
 
     def voice_effort():
         return load_config()["auxiliary"]["voice_chat"]["reasoning_effort"]

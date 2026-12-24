@@ -3,7 +3,7 @@
 Covers issue #43747 (externally-reset variant): Codex 429s persist a
 ``last_error_reset_at`` that can be days in the future, but the upstream
 window can reopen early (banked reset redeemed, plan upgrade, upstream
-reset).  Hermes must detect that and lift the stale local cooldown instead
+reset).  Blackex must detect that and lift the stale local cooldown instead
 of refusing requests until re-auth.
 """
 
@@ -14,9 +14,9 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_cli.auth as auth_mod
-from hermes_cli import auth_codex
-from hermes_cli.auth import (
+import blackex_cli.auth as auth_mod
+from blackex_cli import auth_codex
+from blackex_cli.auth import (
     AuthError,
     _probe_codex_quota_restored,
     resolve_codex_runtime_credentials,
@@ -126,9 +126,9 @@ def test_probe_sends_chatgpt_account_id_from_jwt(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def _write_auth_store(hermes_home, payload):
-    hermes_home.mkdir(parents=True, exist_ok=True)
-    (hermes_home / "auth.json").write_text(json.dumps(payload, indent=2))
+def _write_auth_store(blackex_home, payload):
+    blackex_home.mkdir(parents=True, exist_ok=True)
+    (blackex_home / "auth.json").write_text(json.dumps(payload, indent=2))
 
 
 # ---------------------------------------------------------------------------
@@ -166,9 +166,9 @@ def test_resolver_recovers_when_probe_confirms_reset(tmp_path, monkeypatch):
     """The screenshot bug: pool-only cooldown raises `quota exhausted (429);
     retry after Ns` even though the upstream window already reset.  A positive
     probe must clear the cooldown and return the pool credential."""
-    hermes_home = tmp_path / "hermes"
-    _write_auth_store(hermes_home, _pool_only_rate_limited_store())
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    _write_auth_store(blackex_home, _pool_only_rate_limited_store())
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     monkeypatch.setattr(
         auth_mod, "_probe_codex_quota_restored", lambda token, **kw: True
@@ -181,7 +181,7 @@ def test_resolver_recovers_when_probe_confirms_reset(tmp_path, monkeypatch):
     assert resolved["api_key"] == "tok-quota"
     assert resolved["source"] == "credential_pool"
 
-    store = json.loads((hermes_home / "auth.json").read_text())
+    store = json.loads((blackex_home / "auth.json").read_text())
     entry = store["credential_pool"]["openai-codex"][0]
     assert entry["last_status"] is None
     assert entry["last_error_reset_at"] is None
@@ -196,9 +196,9 @@ def test_resolver_probe_recovery_keeps_other_accounts_benched(tmp_path, monkeypa
     other.update({"id": "cred-still-exhausted", "priority": 1, "access_token": "tok-other",
                   "last_error_reset_at": now + 4 * 24 * 3600})
     store["credential_pool"]["openai-codex"].append(other)
-    hermes_home = tmp_path / "hermes"
-    _write_auth_store(hermes_home, store)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    _write_auth_store(blackex_home, store)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     probed = []
     monkeypatch.setattr(
         auth_codex, "_probe_codex_quota_restored", lambda token, **kw: probed.append(token) or True
@@ -206,7 +206,7 @@ def test_resolver_probe_recovery_keeps_other_accounts_benched(tmp_path, monkeypa
 
     assert resolve_codex_runtime_credentials()["api_key"] == "tok-quota"
 
-    stored = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8-sig"))
+    stored = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8-sig"))
     rows = {row["id"]: row for row in stored["credential_pool"]["openai-codex"]}
     assert probed == ["tok-quota"]
     assert rows["cred-quota"]["last_status"] is None
@@ -232,9 +232,9 @@ def test_resolver_selects_entry_with_expired_millisecond_reset(tmp_path, monkeyp
         }
     )
     store["credential_pool"]["openai-codex"].append(reserve)
-    hermes_home = tmp_path / "hermes"
-    _write_auth_store(hermes_home, store)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    _write_auth_store(blackex_home, store)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.setattr(auth_mod, "_probe_codex_quota_restored", lambda token, **kw: False)
     monkeypatch.setattr(auth_codex, "_probe_codex_quota_restored", lambda token, **kw: False)
 
@@ -261,8 +261,8 @@ def test_pool_probe_not_fired_for_non_quota_exhaustion(tmp_path, monkeypatch):
     entry["last_error_code"] = 401
     entry["last_error_reason"] = "token_expired"
     entry["last_error_message"] = "expired"
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
-    _write_auth_store(tmp_path / "hermes", store)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
+    _write_auth_store(tmp_path / "blackex", store)
 
     from agent.credential_pool import load_pool
 
@@ -336,7 +336,7 @@ def test_unexpired_codex_probe_rejection_rotates_only_once(tmp_path, monkeypatch
     from agent.credential_pool import load_pool
 
     now = time.time()
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     store = _expired_jwt_pool_store(now)
     old, fresh = _jwt({"exp": now + 3600}), _jwt({"exp": now + 7200})
     row = store["credential_pool"]["openai-codex"][0]
@@ -344,13 +344,13 @@ def test_unexpired_codex_probe_rejection_rotates_only_once(tmp_path, monkeypatch
     resolve = resolve_codex_runtime_credentials
     if via_pool == "setup":
         from functools import partial
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
 
         row["source"] = "device_code"
         store["providers"]["openai-codex"] = {"tokens": {"access_token": old, "refresh_token": "rf-old"}}
         resolve = partial(resolve_runtime_provider, requested="openai-codex")
     _write_auth_store(home, store)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     rotations = []
     if retry_status == "refresh-429":
         def throttled(access_token, refresh_token):
@@ -408,9 +408,9 @@ def test_resolver_refreshes_expired_token_before_probe(tmp_path, monkeypatch):
     expired by the time the probe runs: /usage answers 401 -> None -> cooldown kept forever,
     even after a top-up / plan upgrade. Refresh (keeping the cooldown) and probe live."""
     now = time.time()
-    hermes_home = tmp_path / "hermes"
-    _write_auth_store(hermes_home, _expired_jwt_pool_store(now))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    _write_auth_store(blackex_home, _expired_jwt_pool_store(now))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     fresh = _jwt({"exp": now + 3600})
     refresh_calls: list = []
     _fake_refresh(monkeypatch, fresh, refresh_calls)
@@ -421,7 +421,7 @@ def test_resolver_refreshes_expired_token_before_probe(tmp_path, monkeypatch):
     assert refresh_calls == ["rf-old"]
     assert http_calls[0]["headers"]["Authorization"] == f"Bearer {fresh}"
     assert resolved["api_key"] == fresh
-    entry = json.loads((hermes_home / "auth.json").read_text())["credential_pool"]["openai-codex"][0]
+    entry = json.loads((blackex_home / "auth.json").read_text())["credential_pool"]["openai-codex"][0]
     assert entry["refresh_token"] == "rf-new"
     assert entry["last_status"] is None
 
@@ -431,13 +431,13 @@ def test_pool_probe_refresh_keeps_a_grant_rotated_during_the_refresh(tmp_path, m
     """A peer rotated the row after this probe read it: the stale probe must adopt that newer
     single-use grant, and never POST the refresh token the peer already spent."""
     now = time.time()
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     store = _expired_jwt_pool_store(now)
     entry = dict(store["credential_pool"]["openai-codex"][0])
     newer = _jwt({"exp": now + 7200, "n": "other-process"})
     store["credential_pool"]["openai-codex"][0].update({"access_token": newer, "refresh_token": "rf-other"})
-    _write_auth_store(hermes_home, store)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    _write_auth_store(blackex_home, store)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     refresh_calls: list = []
     _fake_refresh(monkeypatch, _jwt({"exp": now + 3600}), refresh_calls)
     calls = _patch_httpx(monkeypatch, _StubResponse(401, {}))
@@ -461,7 +461,7 @@ def test_pool_probe_refresh_keeps_a_grant_rotated_during_the_refresh(tmp_path, m
     with pytest.raises(AuthError):
         resolve_codex_runtime_credentials()
 
-    row = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8-sig"))["credential_pool"]["openai-codex"][0]
+    row = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8-sig"))["credential_pool"]["openai-codex"][0]
     assert refresh_calls == []
     assert (row["access_token"], row["refresh_token"]) == (newer, "rf-other")
     assert [c["headers"]["Authorization"] for c in calls] == [f"Bearer {newer}"]
@@ -476,10 +476,10 @@ def test_borrowed_pool_probe_refresh_survives_the_profile_gaining_its_own_rows(t
 
     now = time.time()
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
-    root, profile = tmp_path / ".hermes", tmp_path / ".hermes" / "profiles" / "coder"
+    root, profile = tmp_path / ".blackex", tmp_path / ".blackex" / "profiles" / "coder"
     _write_auth_store(root, _expired_jwt_pool_store(now))
     _write_auth_store(profile, {"version": 1, "providers": {}, "credential_pool": {}})
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     own_row = dict(_expired_jwt_pool_store(now)["credential_pool"]["openai-codex"][0], id="own", refresh_token="rf-own")
     added = threading.Event()
 
@@ -510,10 +510,10 @@ def test_borrowed_pool_probe_refresh_lands_in_root_and_releases_the_row(tmp_path
     ROOT's row (single-use refresh token) so the scoped cooldown clear finds it by token."""
     now = time.time()
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
-    root, profile = tmp_path / ".hermes", tmp_path / ".hermes" / "profiles" / "coder"
+    root, profile = tmp_path / ".blackex", tmp_path / ".blackex" / "profiles" / "coder"
     _write_auth_store(root, _expired_jwt_pool_store(now))
     _write_auth_store(profile, {"version": 1, "providers": {}, "credential_pool": {"openai-codex": []}})
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     fresh = _jwt({"exp": now + 3600})
     _fake_refresh(monkeypatch, fresh, [])
     _patch_expiry_aware_httpx(monkeypatch, _StubResponse(200, _usage_payload(0.0, 0.0)))
@@ -530,10 +530,10 @@ def test_borrowed_cooling_row_is_not_refreshed_when_root_refuses_new_files(tmp_p
     import tempfile
 
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
-    root, profile = tmp_path / ".hermes", tmp_path / ".hermes" / "profiles" / "coder"
+    root, profile = tmp_path / ".blackex", tmp_path / ".blackex" / "profiles" / "coder"
     _write_auth_store(root, _expired_jwt_pool_store(time.time()))
     _write_auth_store(profile, {"version": 1, "providers": {}, "credential_pool": {}})
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     before, refresh_calls, mkstemp = (root / "auth.json").read_text(), [], tempfile.mkstemp
     _fake_refresh(monkeypatch, "unused", refresh_calls)
 
@@ -555,13 +555,13 @@ def test_pool_selection_refreshes_expired_token_before_probe(tmp_path, monkeypat
     on BOTH sides (pool row + ``providers.openai-codex`` singleton) so the next selection's
     auth-store sync cannot re-adopt the consumed pair and lift the cooldown with it."""
     now = time.time()
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     store = _expired_jwt_pool_store(now)
     stale = store["credential_pool"]["openai-codex"][0]
     store["providers"]["openai-codex"] = {
         "tokens": {"access_token": stale["access_token"], "refresh_token": "rf-old"}}
-    _write_auth_store(hermes_home, store)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    _write_auth_store(blackex_home, store)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     fresh = _jwt({"exp": now + 3600})
     refresh_calls: list = []
     _fake_refresh(monkeypatch, fresh, refresh_calls)
@@ -577,7 +577,7 @@ def test_pool_selection_refreshes_expired_token_before_probe(tmp_path, monkeypat
     assert [c["headers"]["Authorization"] for c in http_calls] == [f"Bearer {fresh}"]
     entry = pool._entries[0]
     assert (entry.access_token, entry.refresh_token, entry.last_status) == (fresh, "rf-new", "exhausted")
-    disk = json.loads((hermes_home / "auth.json").read_text())
+    disk = json.loads((blackex_home / "auth.json").read_text())
     assert disk["credential_pool"]["openai-codex"][0]["refresh_token"] == "rf-new"
     assert disk["providers"]["openai-codex"]["tokens"]["refresh_token"] == "rf-new"
 
@@ -587,11 +587,11 @@ def test_pool_selection_keeps_probe_rotated_tokens_when_quota_restored(tmp_path,
     probe rotated, not on the selection loop's pre-probe copy, or the consumed refresh token
     goes back into the pool and the same select() replays it (``refresh_token_reused``)."""
     now = time.time()
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     store = _expired_jwt_pool_store(now)
     store["credential_pool"]["openai-codex"][0]["source"] = "manual:device_code"  # no singleton re-sync
-    _write_auth_store(hermes_home, store)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    _write_auth_store(blackex_home, store)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     fresh = _jwt({"exp": now + 3600})
     refresh_calls: list = []
     _fake_refresh(monkeypatch, fresh, refresh_calls)
@@ -605,7 +605,7 @@ def test_pool_selection_keeps_probe_rotated_tokens_when_quota_restored(tmp_path,
     assert [c["headers"]["Authorization"] for c in http_calls] == [f"Bearer {fresh}"]
     assert (selected.access_token, selected.refresh_token, selected.last_status) == (fresh, "rf-new", "ok")
     assert pool.entries()[0].refresh_token == "rf-new"  # the pool's own row, not just the returned copy
-    disk = json.loads((hermes_home / "auth.json").read_text())
+    disk = json.loads((blackex_home / "auth.json").read_text())
     assert disk["credential_pool"]["openai-codex"][0]["refresh_token"] == "rf-new"
 
 
@@ -615,20 +615,20 @@ def test_pool_instances_probing_one_cooling_row_spend_its_refresh_token_once(tmp
     row at once. The pre-probe refresh spends a single-use token: it must run under the store lock and re-read
     the row, or every instance POSTs it and OpenAI answers ``refresh_token_reused`` (the login is lost).
 
-    A ``device_code`` row is the ``hermes auth`` singleton: the winner writes the renewed pair there too, and the
+    A ``device_code`` row is the ``blackex auth`` singleton: the winner writes the renewed pair there too, and the
     other instances adopting it must keep the 429 cooldown, not treat a token rotation as a re-login."""
     import threading
 
     now = time.time()
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     store = _expired_jwt_pool_store(now)
     row = store["credential_pool"]["openai-codex"][0]
     row["source"] = source
     if source == "device_code":
         store["providers"]["openai-codex"] = {"auth_mode": "chatgpt", "tokens": {
             "access_token": row["access_token"], "refresh_token": row["refresh_token"]}}
-    _write_auth_store(hermes_home, store)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    _write_auth_store(blackex_home, store)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     spent: list = []
 
     def _slow_refresh(access_token, refresh_token, **kw):
@@ -662,7 +662,7 @@ def test_pool_instances_probing_one_cooling_row_spend_its_refresh_token_once(tmp
     assert not any(thread.is_alive() for thread in threads)
     assert results == [None] * len(pools)  # every selector finished; the 100%-used login stays benched
     assert spent == ["rf-old"]
-    row = json.loads((hermes_home / "auth.json").read_text())["credential_pool"]["openai-codex"][0]
+    row = json.loads((blackex_home / "auth.json").read_text())["credential_pool"]["openai-codex"][0]
     assert (row["refresh_token"], row["last_status"]) == ("rf-1", "exhausted")  # rotated, cooldown kept
 
 
@@ -671,9 +671,9 @@ def test_pool_selection_throttles_failing_pre_probe_refresh(tmp_path, monkeypatc
     down) must not POST to the token endpoint on every selection — at most one attempt per
     probe interval, the same budget the probe itself has (<= 1 network call per 5 min)."""
     now = time.time()
-    hermes_home = tmp_path / "hermes"
-    _write_auth_store(hermes_home, _expired_jwt_pool_store(now))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    _write_auth_store(blackex_home, _expired_jwt_pool_store(now))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     attempts: list = []
 
     def _failing_refresh(access_token, refresh_token, **kw):

@@ -1,4 +1,4 @@
-"""Skills Hub discovery: the centralized Hermes index fetch (cached, revalidated
+"""Skills Hub discovery: the centralized Blackex index fetch (cached, revalidated
 with ``If-None-Match``, stale-fallback), the source router, and parallel/unified
 search across source adapters.
 
@@ -21,7 +21,7 @@ import httpx
 from tools.skills_hub_clawhub import ClawHubSource
 from tools.skills_hub_github import GitHubAuth, GitHubSource, _filter_results_by_provider, _provider_filter_of
 from tools.skills_hub_models import SkillMeta, SkillSource, TRUST_RANK, _dedupe_by_trust, hub
-from tools.skills_hub_official import HermesIndexSource, OptionalSkillSource
+from tools.skills_hub_official import BlackexIndexSource, OptionalSkillSource
 from tools.skills_hub_skillssh import SkillsShSource
 from tools.skills_hub_sources import BrowseShSource, LobeHubSource, UrlSource, WellKnownSkillSource
 from utils import atomic_json_write, atomic_write_bytes, read_json_or_empty
@@ -29,17 +29,17 @@ from utils import atomic_json_write, atomic_write_bytes, read_json_or_empty
 # Log-record parity with the origin module.
 logger = logging.getLogger("tools.skills_hub")
 
-# Tried in order. deploy-site.yml mirrors the docs feed to hermes-assets after each push or
+# Tried in order. deploy-site.yml mirrors the docs feed to blackex-assets after each push or
 # dispatch deploy on main (the scheduled skills-index refresh is a dispatch).
-HERMES_INDEX_URLS = (
-    "https://hermes-assets.nousresearch.com/api/skills-index.json",
-    "https://hermes-agent.nousresearch.com/docs/api/skills-index.json",
+BLACKEX_INDEX_URLS = (
+    "https://blackex-assets.nousresearch.com/api/skills-index.json",
+    "https://blackex.nousresearch.com/docs/api/skills-index.json",
 )
-HERMES_INDEX_TTL = 6 * 3600  # 6 hours
+BLACKEX_INDEX_TTL = 6 * 3600  # 6 hours
 
 
-def _hermes_index_cache_file() -> Path:
-    return hub()._index_cache_dir() / "hermes-index.json"
+def _blackex_index_cache_file() -> Path:
+    return hub()._index_cache_dir() / "blackex-index.json"
 
 
 @dataclass(frozen=True)
@@ -54,7 +54,7 @@ class _Validator:
 def _read_validator(path: Path, body: bytes) -> _Validator | None:
     raw = read_json_or_empty(path.with_suffix(".confirmed.json"))
     url, etag, at = raw.get("url"), raw.get("etag"), raw.get("at")
-    if url not in HERMES_INDEX_URLS or not isinstance(at, (int, float)):
+    if url not in BLACKEX_INDEX_URLS or not isinstance(at, (int, float)):
         return None
     if not isinstance(etag, str) or not etag or etag == "*" or not etag.isascii():
         return None
@@ -69,7 +69,7 @@ def _write_confirmed(path: Path, url: str, etag: str, digest: str) -> None:
             "url": url, "etag": etag, "at": time.time(), "sha256": digest,
         })
     except OSError as exc:
-        logger.debug("Hermes index confirmation write failed: %s", exc)
+        logger.debug("Blackex index confirmation write failed: %s", exc)
 
 
 @dataclass(frozen=True)
@@ -89,7 +89,7 @@ def _read_index(path: Path) -> _DiskCopy | None:
     if not isinstance(data, dict) or "skills" not in data:
         return None
     # A recent download needs neither a sidecar read nor a hash of the whole index.
-    validator = _read_validator(path, body) if time.time() - mtime > HERMES_INDEX_TTL else None
+    validator = _read_validator(path, body) if time.time() - mtime > BLACKEX_INDEX_TTL else None
     return _DiskCopy(data, mtime, validator)
 
 
@@ -106,21 +106,21 @@ class _Unchanged:
     """A 304 to the ETag sent: the cached index is still that URL's current one."""
 
 
-def _load_hermes_index() -> Optional[dict]:
+def _load_blackex_index() -> Optional[dict]:
     """Fetch the centralized skills index (rebuilt daily) from the first of
-    HERMES_INDEX_URLS that answers, cached locally for HERMES_INDEX_TTL. A stale
+    BLACKEX_INDEX_URLS that answers, cached locally for BLACKEX_INDEX_TTL. A stale
     copy is revalidated with the ETag of the URL that served it; when every URL
     fails, serve the stale cache.
     """
-    path = _hermes_index_cache_file()
+    path = _blackex_index_cache_file()
     copy = _read_index(path)
     validator = copy.validator if copy else None
-    if copy and time.time() - (validator.at if validator else copy.mtime) <= HERMES_INDEX_TTL:
+    if copy and time.time() - (validator.at if validator else copy.mtime) <= BLACKEX_INDEX_TTL:
         return copy.body
     cached = copy.body if copy else None
     # Each host issues its own ETags, so a validator goes back only to the URL that issued it.
     etags = {validator.url: validator.etag} if validator else {}
-    outcome = next((o for url in HERMES_INDEX_URLS if (o := _fetch_hermes_index(url, etags.get(url, ""))) is not None), None)
+    outcome = next((o for url in BLACKEX_INDEX_URLS if (o := _fetch_blackex_index(url, etags.get(url, ""))) is not None), None)
     if isinstance(outcome, _Unchanged) and validator:
         _write_confirmed(path, validator.url, validator.etag, validator.sha256)
         return cached
@@ -131,11 +131,11 @@ def _load_hermes_index() -> Optional[dict]:
         atomic_write_bytes(path, body)
         _write_confirmed(path, outcome.url, outcome.etag, hashlib.sha256(body).hexdigest())
     except OSError as exc:
-        logger.debug("Hermes index cache write failed: %s", exc)
+        logger.debug("Blackex index cache write failed: %s", exc)
     return outcome.body
 
 
-def _fetch_hermes_index(url: str, etag: str = "") -> _Changed | _Unchanged | None:
+def _fetch_blackex_index(url: str, etag: str = "") -> _Changed | _Unchanged | None:
     """The index at ``url`` (conditional on ``etag`` when one is given), or None on any failure.
 
     Brotli is deliberately NOT negotiated: the index is tens of MB and httpx's
@@ -145,7 +145,7 @@ def _fetch_hermes_index(url: str, etag: str = "") -> _Changed | _Unchanged | Non
     ignore the header and return Brotli anyway.
     """
     # Split the old 15s fetch allowance so stale search still fits in the 30s fan-out.
-    deadline = time.monotonic() + 15.0 / len(HERMES_INDEX_URLS)
+    deadline = time.monotonic() + 15.0 / len(BLACKEX_INDEX_URLS)
     # A weak ETag (W/"...", which CDN77 sends with gzip) goes back byte for byte.
     conditional = {"If-None-Match": etag} if etag else {}
     for accept_encoding in ("gzip, deflate", "identity"):
@@ -158,7 +158,7 @@ def _fetch_hermes_index(url: str, etag: str = "") -> _Changed | _Unchanged | Non
             if resp.status_code == 304 and etag:
                 return _Unchanged()
             if resp.status_code != 200:
-                logger.debug("Hermes index fetch from %s returned %d", url, resp.status_code)
+                logger.debug("Blackex index fetch from %s returned %d", url, resp.status_code)
                 return None
             data = resp.json()
             if not (isinstance(data, dict) and isinstance(data.get("skills"), list)):
@@ -166,14 +166,14 @@ def _fetch_hermes_index(url: str, etag: str = "") -> _Changed | _Unchanged | Non
             new_etag = resp.headers.get("ETag")
             return _Changed(data, new_etag if isinstance(new_etag, str) else "", url)
         except httpx.DecodingError as e:
-            logger.debug("Hermes index decode failed (%s, Accept-Encoding=%s): %s", url, accept_encoding, e)
+            logger.debug("Blackex index decode failed (%s, Accept-Encoding=%s): %s", url, accept_encoding, e)
         except (httpx.HTTPError, ValueError) as e:  # ValueError: bad JSON or bad UTF-8
-            logger.debug("Hermes index fetch from %s failed: %s", url, e)
+            logger.debug("Blackex index fetch from %s failed: %s", url, e)
             return None
     return None
 
 
-# Registries Hermes never sources skills from: id -> (label, display form). The one place this
+# Registries Blackex never sources skills from: id -> (label, display form). The one place this
 # policy lives: discovery drops them, cached index rows are filtered, and explicit requests are
 # refused through the helpers below. Installed copies stay local and are no longer updated.
 _UNSEARCHED_REGISTRIES = {
@@ -204,7 +204,7 @@ def _unsearched_entry(source: str) -> Optional[tuple[str, str]]:
 
 
 def unsearched_registry(source: str) -> str:
-    """Display name of the registry ``source`` names when Hermes does not search it, else ``""``."""
+    """Display name of the registry ``source`` names when Blackex does not search it, else ``""``."""
     entry = _unsearched_entry(source)
     return entry[0] if entry else ""
 
@@ -214,11 +214,11 @@ def unsearched_source_notice(source: str) -> str:
     entry = _unsearched_entry(source)
     if entry is None:
         return ""
-    return f"Hermes no longer sources skills from {entry[0]}. Existing installed copies are left unchanged."
+    return f"Blackex no longer sources skills from {entry[0]}. Existing installed copies are left unchanged."
 
 
 def source_refusal_notice(identifier: str, source_id: str = "") -> str:
-    """Why Hermes will not source ``identifier`` at all; ``""`` when it may."""
+    """Why Blackex will not source ``identifier`` at all; ``""`` when it may."""
     label = unsearched_registry(source_id)
     text = _trimmed(identifier or "")
     if not label:
@@ -230,7 +230,7 @@ def source_refusal_notice(identifier: str, source_id: str = "") -> str:
                 label = _UNSEARCHED_REGISTRIES[SkillsShSource.SOURCE_ID if host == "skills.sh" else ClawHubSource.SOURCE_ID][0]
         else:
             label = unsearched_registry(registry_from_identifier(text))
-    return f"Hermes no longer sources skills from {label}. Existing installed copies are left unchanged." if label else ""
+    return f"Blackex no longer sources skills from {label}. Existing installed copies are left unchanged." if label else ""
 
 
 def short_name_refusal(meta: SkillMeta) -> str:
@@ -244,7 +244,7 @@ def unsearched_short_name_refusal(query: str, sources: list[SkillSource]) -> str
     if not needle:
         return ""
     for source in sources:
-        if source.source_id() != "hermes-index":
+        if source.source_id() != "blackex-index":
             continue
         for row in source.search(query, limit=20):
             names = {str(row.name).strip().lower(), str(row.identifier).rstrip("/").rsplit("/", 1)[-1].lower()}
@@ -308,7 +308,7 @@ def create_source_router(auth: Optional[GitHubAuth] = None) -> list[SkillSource]
         auth = GitHubAuth()
     return [
         OptionalSkillSource(auth=auth),   # official optional skills (highest priority)
-        HermesIndexSource(auth=auth),     # centralized index (search + resolved install paths)
+        BlackexIndexSource(auth=auth),     # centralized index (search + resolved install paths)
         SkillsShSource(auth=auth),
         WellKnownSkillSource(),
         UrlSource(),                      # direct HTTP(S) URL to a SKILL.md
@@ -326,7 +326,7 @@ def _search_one_source(
     try:
         # These sources mix providers in one catalog. Narrow before their top-N
         # cut so another provider cannot crowd every requested match out.
-        if provider_filter and isinstance(src, (HermesIndexSource, GitHubSource)):
+        if provider_filter and isinstance(src, (BlackexIndexSource, GitHubSource)):
             return src.source_id(), src.search(query, limit=limit, provider_filter=provider_filter)
         return src.source_id(), src.search(query, limit=limit)
     except Exception as e:
@@ -348,7 +348,7 @@ def _select_active_sources(sources: list[SkillSource], source_filter: str) -> li
         return []
     effective = "all" if _provider_filter_of(source_filter) else source_filter
     index_available = effective == "all" and any(
-        src.source_id() == "hermes-index" and getattr(src, "is_available", False) for src in sources
+        src.source_id() == "blackex-index" and getattr(src, "is_available", False) for src in sources
     )
     active: list[SkillSource] = []
     for src in sources:
@@ -374,9 +374,9 @@ def _index_miss_fallback_sources(
     (``--source nvidia``): the fallback registries carry no ``extra.provider``,
     so their results would all be cut and the calls would only burn budget.
     """
-    if not query.strip() or provider_filter or not any(src.source_id() == "hermes-index" for src in active):
+    if not query.strip() or provider_filter or not any(src.source_id() == "blackex-index" for src in active):
         return []
-    if source_counts.get("hermes-index") != 0:
+    if source_counts.get("blackex-index") != 0:
         return []
     return [src for src in sources if src.source_id() in _INDEX_MISS_FALLBACK_IDS and src not in active]
 

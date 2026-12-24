@@ -13,7 +13,7 @@ from hypothesis import given, settings, strategies as st
 
 
 def _agent(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     from run_agent import AIAgent
     from persistence_assembly import open_persistence, profile_scope
 
@@ -440,7 +440,7 @@ def test_run_conversation_keeps_history_when_the_turn_merges_after_a_notice(tmp_
                 restored = [m.as_openai_message() for m in db.messages.read_resume_conversations(engine_sid).model]
                 agent.context_compressor, agent._last_flushed_db_idx = _Tail(shape), len(restored)
                 agent._last_compaction_in_place = False  # run_conversation resets it at every turn start
-                with patch("hermes_cli.plugins.invoke_hook", return_value=[{"context": "PLUGIN-CTX"}]):
+                with patch("blackex_cli.plugins.invoke_hook", return_value=[{"context": "PLUGIN-CTX"}]):
                     ctx = build_turn_context(
                         agent=agent, user_message=ask_now, system_message=None, conversation_history=restored, task_id=None,
                         stream_callback=None, persist_user_message=None, restore_or_build_system_prompt=lambda *a, **k: None,

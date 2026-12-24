@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from hermes_cli.gateway_windows_unelevated import ShellProcess, should_hand_to_shell
+from blackex_cli.gateway_windows_unelevated import ShellProcess, should_hand_to_shell
 from tests.waiting import wait_until
 
 
@@ -29,7 +29,7 @@ def test_only_this_users_filtered_desktop_in_this_session_takes_the_gateway(own_
 # The child reports atomically, then waits for the test to read its parent before it exits.
 _REPORT = """
 import json, os, sys
-from hermes_dir_acl import process_elevation
+from blackex_dir_acl import process_elevation
 from tests.waiting import wait_until
 out, done = sys.argv[1], sys.argv[2]
 print("stdout-159572", flush=True)
@@ -49,8 +49,8 @@ def test_a_child_started_under_a_filtered_parent_runs_on_its_normal_token(tmp_pa
 
     import psutil
 
-    from hermes_cli.gateway_windows_unelevated import spawn_as_child_of
-    from hermes_dir_acl import process_elevation
+    from blackex_cli.gateway_windows_unelevated import spawn_as_child_of
+    from blackex_dir_acl import process_elevation
     from tests.e2e.core.windows_update._tokens import StandardUserProcess, hand_to_user
 
     if not process_elevation():

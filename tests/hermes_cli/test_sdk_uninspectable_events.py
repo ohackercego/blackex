@@ -1,4 +1,4 @@
-"""An SDK plugin that may refuse or rewrite is never skipped because Hermes could not build its event."""
+"""An SDK plugin that may refuse or rewrite is never skipped because Blackex could not build its event."""
 
 import asyncio
 import base64
@@ -14,11 +14,11 @@ from agent.agent_runtime_helpers import invoke_tool
 from agent.bedrock_adapter import build_converse_kwargs
 from agent.tool_executor import _run_agent_tool_execution_middleware
 from agent.turn_context import _collect_pre_llm_call_context
-from hermes_cli import middleware, plugin_host, plugin_host_wire, plugins, plugins_dispatch
-from hermes_sdk import projection
-from hermes_sdk.hooks import Hook
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
-from tests.hermes_cli.test_plugins_tool_start_and_attribution import _make_stub_agent
+from blackex_cli import middleware, plugin_host, plugin_host_wire, plugins, plugins_dispatch
+from blackex_sdk import projection
+from blackex_sdk.hooks import Hook
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.test_plugins_tool_start_and_attribution import _make_stub_agent
 from tests.waiting import wait_until
 from tools.calls import handle_function_call
 from tools.terminal_tool_result import _apply_output_transform_hook
@@ -36,8 +36,8 @@ def register(ctx):
             "label": {"type": "string"}, "extra": {"type": "array"}}}})
 """
 _SDK = """
-from hermes_sdk import Plugin, gateway, middleware as mw, model, tool, turn
-from hermes_sdk.hooks import BlockTurn, Handled, ModifyArgs, ReplaceResult, Skip, ToolBlock
+from blackex_sdk import Plugin, gateway, middleware as mw, model, tool, turn
+from blackex_sdk.hooks import BlockTurn, Handled, ModifyArgs, ReplaceResult, Skip, ToolBlock
 plugin = Plugin()
 """
 _SANITIZE = _SDK + """
@@ -53,8 +53,8 @@ _SCRUB = _SDK + """
 def scrub(ctx, event): return ReplaceResult("scrubbed")
 """
 _TERMINAL = _SDK + """
-from hermes_sdk import terminal
-from hermes_sdk.hooks import ReplaceOutput
+from blackex_sdk import terminal
+from blackex_sdk.hooks import ReplaceOutput
 @plugin.on(terminal.transform_output)
 def scrub(ctx, event): return ReplaceOutput("scrubbed")
 """
@@ -117,7 +117,7 @@ def warnings(caplog):
     caplog.set_level(logging.WARNING)
 
     def matching(text=_TOO_BIG):
-        return [r for r in caplog.records if r.name == "hermes_cli.plugins" and text in r.getMessage()]
+        return [r for r in caplog.records if r.name == "blackex_cli.plugins" and text in r.getMessage()]
 
     return matching
 
@@ -388,7 +388,7 @@ def test_an_event_that_is_never_delivered_is_refused_without_a_back_off(load, wa
         patch.setattr(plugins_dispatch, "_HOOK_CALLBACK_TIMEOUT_SECS", 0.05)
         for turn in ("a", "a", "b", "c", "d"):  # the same turn again, then more turns than workers may pile up
             [message] = _start_turn("hello", turn=turn)
-            assert "plugin 'turn' could not inspect it: Hermes could not deliver the event in time" in message
+            assert "plugin 'turn' could not inspect it: Blackex could not deliver the event in time" in message
         assert len(manager._hook_running_callbacks) == 3
         release.set()
         assert wait_until(lambda: not manager._hook_running_callbacks)
@@ -461,7 +461,7 @@ def check(ctx, event): threading.Event().wait(60)
 def test_gateway_and_observing_hooks_never_block_and_warn_once(load, caplog, monkeypatch, hook, payload):
     manager = load(advisory=_ADVISORY)
     monkeypatch.setattr(projection, "MAX_VALUES", 20)
-    caplog.set_level(logging.WARNING, logger="hermes_cli.plugins")
+    caplog.set_level(logging.WARNING, logger="blackex_cli.plugins")
     for _ in range(2):
         assert manager.invoke_hook(hook, **payload) == []
         assert asyncio.run(manager.ainvoke_hook(hook, **payload)) == []
@@ -528,7 +528,7 @@ _IMAGE, _SEALED = b"\x89PNG\x00\xff", b"\x00sealed\xfe"
 
 
 def _converse():
-    """The request Hermes builds for a chat with an image and replayed redacted reasoning."""
+    """The request Blackex builds for a chat with an image and replayed redacted reasoning."""
     image = "data:image/png;base64," + base64.b64encode(_IMAGE).decode()
     sealed = {"reasoningContent": {"redactedContentBase64": base64.b64encode(_SEALED).decode()}}
     request = build_converse_kwargs(model="anthropic.claude-sonnet-4-5-20250929-v1:0", messages=[
@@ -599,7 +599,7 @@ def test_values_that_are_not_model_blobs_are_still_refused(load, kind, source):
 
 
 def _while_first_is_delivering(monkeypatch, first, second):
-    """Run ``second`` while Hermes is still building the event of ``first``; return both answers."""
+    """Run ``second`` while Blackex is still building the event of ``first``; return both answers."""
     building, release, snapshot, answers = threading.Event(), threading.Event(), Hook.snapshot, []
 
     def slow_once(hook, payload):
@@ -722,7 +722,7 @@ def test_undelivered_terminal_output_and_replies_are_withheld_from_their_callers
         output = _apply_output_transform_hook("cat key", "SECRET", 0, "t", "local")
         reply, transformed, _ = turn_finalizer.apply_llm_output_transform(agent, "SECRET", turn_id="turn")
         release.set()
-    reason = "could not inspect it: Hermes could not deliver the event in time"
+    reason = "could not inspect it: Blackex could not deliver the event in time"
     assert output == f"The output of this command was withheld because plugin 'terminal' {reason}"
     assert (reply, transformed) == (f"This reply was withheld because plugin 'reply' {reason}", True)
 

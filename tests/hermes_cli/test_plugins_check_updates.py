@@ -16,8 +16,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from hermes_cli.plugins_provenance import Provenance, ProvenanceClass
-from hermes_cli.plugins_updates import (
+from blackex_cli.plugins_provenance import Provenance, ProvenanceClass
+from blackex_cli.plugins_updates import (
     CheckResult,
     check_pip_plugins,
     check_provenanced,
@@ -154,7 +154,7 @@ def test_url_mismatch_is_needs_fixing(tmp_path):
 FEED = """\
 version: 1.2.0
 released: 2026-09-03T00:00:00Z
-min_hermes: 0.27.0
+min_blackex: 0.27.0
 artifacts:
   git: https://example/o/r
   bundle: https://example/o/r/plug-1.2.0.zip
@@ -182,7 +182,7 @@ def test_matching_tag_fetches_feed(tmp_path):
     assert fetched == ["https://feed.example/f.yml"]
     assert r.latest == "1.2.0"
     assert r.current == "1.0.0"
-    assert r.min_hermes == "0.27.0"
+    assert r.min_blackex == "0.27.0"
     assert r.update_available is True  # installed 1.0.0 vs feed 1.2.0
 
 
@@ -298,8 +298,8 @@ def test_ls_remote_lifecycle_current_available_applied(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     run, head = _local_repo(repo, "-b", "main")
     sha1 = head()
-    from hermes_cli.plugins_updates import default_ls_remote
-    monkeypatch.setattr('hermes_cli.plugins_cmd._resolve_git_executable', _git_exe)
+    from blackex_cli.plugins_updates import default_ls_remote
+    monkeypatch.setattr('blackex_cli.plugins_cmd._resolve_git_executable', _git_exe)
     ls_remote = default_ls_remote
 
     plug = tmp_path / "plug"
@@ -358,13 +358,13 @@ def test_real_ls_remote_against_bare_repo(tmp_path, monkeypatch):
         [git, "init", "--bare", "-q", str(source)],
         check=True, capture_output=True, env=env,
     )
-    from hermes_cli.plugins_updates import default_ls_remote
-    monkeypatch.setattr('hermes_cli.plugins_cmd._resolve_git_executable', _git_exe)
+    from blackex_cli.plugins_updates import default_ls_remote
+    monkeypatch.setattr('blackex_cli.plugins_cmd._resolve_git_executable', _git_exe)
     assert default_ls_remote(str(source)) == ""
 
 
 def test_ls_remote_ignores_url_rewrites_of_the_repository_holding_the_cwd(tmp_path, monkeypatch):
-    """The cadence probe runs wherever Hermes was started; a ``url.<base>.insteadOf`` in the
+    """The cadence probe runs wherever Blackex was started; a ``url.<base>.insteadOf`` in the
     repository holding that directory must not redirect the recorded source."""
     workspace, decoy, source = tmp_path / "workspace", tmp_path / "decoy", tmp_path / "source"
     run_ws, _ = _local_repo(workspace)
@@ -372,8 +372,8 @@ def test_ls_remote_ignores_url_rewrites_of_the_repository_holding_the_cwd(tmp_pa
     run_src, source_head = _local_repo(source)
     run_src("-c", "user.email=t@e", "-c", "user.name=t", "commit", "--allow-empty", "-qm", "two")
     run_ws("config", f"url.{decoy}.insteadOf", str(source))
-    from hermes_cli.plugins_updates import default_ls_remote
-    monkeypatch.setattr('hermes_cli.plugins_cmd._resolve_git_executable', _git_exe)
+    from blackex_cli.plugins_updates import default_ls_remote
+    monkeypatch.setattr('blackex_cli.plugins_cmd._resolve_git_executable', _git_exe)
     monkeypatch.chdir(workspace)
     assert default_ls_remote(str(source)) == source_head()  # the recorded source, not the decoy
 
@@ -421,7 +421,7 @@ def test_pip_uses_owning_distribution_not_import_root():
     """C17: the dist name comes from the entry point's owning distribution,
     never guessed from the value's first import module."""
     ep = _EP("mnemosyne", "some.module:register", None)
-    ep.dist = _Dist("mnemosyne-hermes")
+    ep.dist = _Dist("mnemosyne-blackex")
     seen = []
 
     rs = check_pip_plugins(
@@ -429,7 +429,7 @@ def test_pip_uses_owning_distribution_not_import_root():
         pypi_latest=lambda d: None,
         entry_points=[ep],
     )
-    assert seen == ["mnemosyne-hermes"]
+    assert seen == ["mnemosyne-blackex"]
     assert rs[0].current == "0.5.0"
 
 
@@ -450,9 +450,9 @@ def test_pip_entry_point_without_distribution_is_unknown_not_guessed():
 
 @pytest.fixture
 def warm_catalog(tmp_path, monkeypatch):
-    from hermes_cli import plugin_catalog as catalog, plugins_cmd, plugins_updates
+    from blackex_cli import plugin_catalog as catalog, plugins_cmd, plugins_updates
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(catalog, "get_catalog_dir", lambda: tmp_path / "empty")
     monkeypatch.setattr(catalog, "_live_fetch_failed_until", 0.0)
     monkeypatch.setattr(plugins_updates, "check_pip_plugins", lambda **kw: [])
@@ -480,7 +480,7 @@ def warm_catalog(tmp_path, monkeypatch):
 @pytest.mark.parametrize("action", ["cli", "desktop", "offline", "direct"])
 def test_explicit_catalog_check(warm_catalog, action, capsys, monkeypatch):
     from argparse import Namespace
-    from hermes_cli import plugin_catalog as catalog, plugins_cmd
+    from blackex_cli import plugin_catalog as catalog, plugins_cmd
 
     plugins, download = warm_catalog
     cache = catalog._live_cache_path()
@@ -513,8 +513,8 @@ def test_explicit_catalog_check(warm_catalog, action, capsys, monkeypatch):
 
 @pytest.mark.parametrize("action", ["single", "all", "desktop_single", "desktop_all"])
 def test_explicit_catalog_update(warm_catalog, action, monkeypatch):
-    from hermes_cli import plugins_cmd
-    from hermes_cli.plugins_cmd_update_all import cmd_update_all
+    from blackex_cli import plugins_cmd
+    from blackex_cli.plugins_cmd_update_all import cmd_update_all
     from tui_gateway import server
 
     _, download = warm_catalog
@@ -541,7 +541,7 @@ def test_explicit_catalog_update(warm_catalog, action, monkeypatch):
 
 
 def test_no_catalog_refresh_for_non_catalog_install(warm_catalog):
-    from hermes_cli import plugin_catalog as catalog, plugins_cmd
+    from blackex_cli import plugin_catalog as catalog, plugins_cmd
 
     plugins, download = warm_catalog
     (plugins / ".install-metadata.json").write_text(json.dumps({"demo": {"pinned": True}}))
@@ -577,7 +577,7 @@ def test_default_fetch_refuses_non_https_feeds_before_any_request(monkeypatch, u
     """Rows saved before the https rule (or hand-edited) still reach the real fetcher from the
     gateway tick; the sink refuses them instead of opening the URL."""
     import urllib.request
-    from hermes_cli.plugins_updates import default_fetch
+    from blackex_cli.plugins_updates import default_fetch
 
     def never(*a, **k):
         raise AssertionError("urlopen must not be reached")
@@ -634,7 +634,7 @@ def feed_redirect_server(monkeypatch):
 
 
 def test_default_fetch_refuses_intermediate_plaintext_redirect(feed_redirect_server):
-    from hermes_cli.plugins_updates import default_fetch
+    from blackex_cli.plugins_updates import default_fetch
 
     base, visited = feed_redirect_server
     with pytest.raises(ValueError, match="https://"):
@@ -643,7 +643,7 @@ def test_default_fetch_refuses_intermediate_plaintext_redirect(feed_redirect_ser
 
 
 def test_default_fetch_follows_https_redirect(feed_redirect_server):
-    from hermes_cli.plugins_updates import default_fetch
+    from blackex_cli.plugins_updates import default_fetch
 
     base, visited = feed_redirect_server
     assert default_fetch(base + "/secure") == "version: 1.2.0\n"

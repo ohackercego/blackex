@@ -15,7 +15,7 @@ from scripts.ci import catalog_validate_pinned_entries as gate
 pytestmark = pytest.mark.platforms("linux")
 
 _REPO = "https://www.github.com/Example/Tools.git/"
-_SDK = "from hermes_sdk import Plugin\nplugin = Plugin()\n"
+_SDK = "from blackex_sdk import Plugin\nplugin = Plugin()\n"
 _LEGACY = _SDK + "def register(ctx): pass\n"
 
 
@@ -37,7 +37,7 @@ def submit(tmp_path, monkeypatch, capfd):
         if argv[:2] == ["git", "archive"]:
             assert "HEAD^1:plugin-catalog" in argv
             return subprocess.CompletedProcess(argv, 0, archive.getvalue())
-        if "hermes" in argv:
+        if "blackex" in argv:
             assert "GH_TOKEN" not in kwargs["env"]
             calls.append(argv)
             # Stop at dependency installation. Never run the submitted code.
@@ -56,7 +56,7 @@ def submit(tmp_path, monkeypatch, capfd):
 
         monkeypatch.setattr(gate, "_checkout_pin", checkout)
         entry = tmp_path / name
-        entry.write_text(f"repo: {repo}\nsha: {'b' * 40}\nsubdir: {subdir}\nrequires_hermes: '{cap}'\n", encoding="utf-8")
+        entry.write_text(f"repo: {repo}\nsha: {'b' * 40}\nsubdir: {subdir}\nrequires_blackex: '{cap}'\n", encoding="utf-8")
         monkeypatch.setenv("CHANGED_FILES", str(entry))
         calls.clear()
         if cap:
@@ -73,21 +73,21 @@ def submit(tmp_path, monkeypatch, capfd):
 def test_renamed_repin_is_legacy_but_a_new_package_at_the_old_path_is_strict(submit):
     (renamed,), renamed_out = submit("renamed.yaml", "one", _LEGACY)
     (migrated,), migrated_out = submit("renamed.yaml", "one", _SDK)
-    (moved,), _ = submit("original.yaml", "One", "import hermes_sdk as sdk\nplugin, group = sdk.Plugin(), sdk.Plugin()\n")
+    (moved,), _ = submit("original.yaml", "One", "import blackex_sdk as sdk\nplugin, group = sdk.Plugin(), sdk.Plugin()\n")
     (repointed,), _ = submit("original.yaml", "one", _SDK, repo="https://github.com/example/other")
     assert "--require-sdk" not in renamed and "--require-sdk" not in migrated
-    assert "::warning::Existing Python plugin is not on hermes_sdk yet" in renamed_out
-    assert "::warning::Existing Python plugin is not on hermes_sdk yet" not in migrated_out
+    assert "::warning::Existing Python plugin is not on blackex_sdk yet" in renamed_out
+    assert "::warning::Existing Python plugin is not on blackex_sdk yet" not in migrated_out
     assert "--require-sdk" in moved and "--require-sdk" in repointed
 
 
 def test_capped_new_native_pin_cannot_hide_legacy_registration_or_private_imports(submit):
-    calls, output = submit("new.yaml", "two", "import hermes_sdk\nplugin = object()\n", cap=">=9999")
-    assert not calls and "hermes_sdk.Plugin()" in output
+    calls, output = submit("new.yaml", "two", "import blackex_sdk\nplugin = object()\n", cap=">=9999")
+    assert not calls and "blackex_sdk.Plugin()" in output
     calls, output = submit("new.yaml", "two", _LEGACY, cap=">=9999")
     assert not calls and "legacy register" in output
-    calls, output = submit("new.yaml", "two", _SDK + "import hermes_cli.plugins_loader\n", cap=">=9999")
-    assert not calls and "hermes_cli.plugins_loader" in output
+    calls, output = submit("new.yaml", "two", _SDK + "import blackex_cli.plugins_loader\n", cap=">=9999")
+    assert not calls and "blackex_cli.plugins_loader" in output
     (cmd,), _ = submit("new.yaml", "two", _SDK, cap=">=9999")
     assert "--json" in cmd and "--require-sdk" not in cmd
 
@@ -104,7 +104,7 @@ def test_grace_period_warns_about_a_new_legacy_plugin_and_still_validates_it(sub
     (warning,) = [line for line in output.splitlines() if line.startswith("::warning title=Python SDK required soon::")]
     page = summary.read_text(encoding="utf-8")
     for text in (warning, page):
-        assert "new.yaml" in text and "sdk-guide.md" in text and "requires_hermes" in text
+        assert "new.yaml" in text and "sdk-guide.md" in text and "requires_blackex" in text
     assert "legacy register" in output and "legacy register" in page
 
     summary.unlink()

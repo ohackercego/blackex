@@ -11,13 +11,13 @@ import types
 
 import pytest
 
-from hermes_cli.nous_account import NousPortalAccountInfo
+from blackex_cli.nous_account import NousPortalAccountInfo
 
 
 def _feature_snapshot(monkeypatch, *, managed: bool = True):
     """Stub the subscription snapshot everywhere the picker/router resolve it."""
-    import hermes_cli.nous_subscription as ns
-    from hermes_cli import tools_config
+    import blackex_cli.nous_subscription as ns
+    from blackex_cli import tools_config
 
     account = NousPortalAccountInfo(
         logged_in=True, source="jwt", fresh=True, paid_service_access=True)
@@ -32,10 +32,10 @@ def _feature_snapshot(monkeypatch, *, managed: bool = True):
 
 
 @pytest.fixture()
-def client(monkeypatch, _isolate_hermes_home):
+def client(monkeypatch, _isolate_blackex_home):
     starlette = pytest.importorskip("starlette.testclient")
     _feature_snapshot(monkeypatch)
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
     test_client = starlette.TestClient(app)
     test_client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -53,7 +53,7 @@ COLLIDING_ROWS = [
 @pytest.mark.parametrize("feature,marker,section,key,vendor", COLLIDING_ROWS)
 def test_explicit_byok_never_matches_the_managed_row(monkeypatch, feature, marker, section, key, vendor):
     """Only ``nous`` (or the legacy ``use_gateway`` shim) is the managed selection."""
-    from hermes_cli.tools_config_providers import _managed_provider_active
+    from blackex_cli.tools_config_providers import _managed_provider_active
 
     _feature_snapshot(monkeypatch)
     row = {"name": "Nous Subscription", marker: vendor, "managed_nous_feature": feature}
@@ -67,7 +67,7 @@ def test_explicit_byok_never_matches_the_managed_row(monkeypatch, feature, marke
 def test_unselected_browser_is_served_by_the_managed_gateway(monkeypatch):
     """A fresh subscriber has no ``browser.cloud_provider``: runtime auto-detects Browser Use through
     the gateway, so the managed row (not a vendor row) is the truthful active pick."""
-    from hermes_cli.tools_config_providers import _managed_provider_active
+    from blackex_cli.tools_config_providers import _managed_provider_active
 
     _feature_snapshot(monkeypatch)
     row = {"name": "Nous Subscription (Browser Use cloud)", "browser_provider": "browser-use",
@@ -77,12 +77,12 @@ def test_unselected_browser_is_served_by_the_managed_gateway(monkeypatch):
     assert _managed_provider_active(row, {"browser": {"cloud_provider": ""}}, "browser", True) is False
 
 
-def test_real_subscription_snapshot_treats_stored_openai_as_byok(monkeypatch, _isolate_hermes_home):
+def test_real_subscription_snapshot_treats_stored_openai_as_byok(monkeypatch, _isolate_blackex_home):
     """With real feature computation, a logged-in subscriber who stored ``openai`` is on direct
     credentials: the managed row stays off and the BYOK row is the only active one."""
-    import hermes_cli.nous_subscription as ns
-    from hermes_cli.tools_config import TOOL_CATEGORIES
-    from hermes_cli.tools_config_providers import _is_provider_active
+    import blackex_cli.nous_subscription as ns
+    from blackex_cli.tools_config import TOOL_CATEGORIES
+    from blackex_cli.tools_config_providers import _is_provider_active
 
     for var in ("OPENAI_API_KEY", "VOICE_TOOLS_OPENAI_KEY"):
         monkeypatch.delenv(var, raising=False)
@@ -109,7 +109,7 @@ def test_selection_survives_reload_under_a_nous_subscription(
         client, toolset, managed_name, byok_name, section, key, vendor):
     """BYOK pick persists its vendor, the managed pick persists ``nous``, and each reload lights
     exactly one of the two colliding rows."""
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
 
     def reload():
         data = client.get(f"/api/tools/toolsets/{toolset}/config").json()
@@ -133,7 +133,7 @@ def test_selection_survives_reload_under_a_nous_subscription(
 def test_byok_pick_clears_the_legacy_gateway_flag(client):
     """A config written by the old managed row (``use_gateway: true``) must stop reading as managed
     the moment the user picks BYOK — otherwise both rows stay lit."""
-    from hermes_cli.config import load_config, save_config
+    from blackex_cli.config import load_config, save_config
 
     config = load_config()
     config.setdefault("tts", {}).update({"provider": "nous", "use_gateway": True})

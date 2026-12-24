@@ -1,4 +1,4 @@
-"""Hermes neither searches nor sources skills.sh or ClawHub; GitHub shorthand still works.
+"""Blackex neither searches nor sources skills.sh or ClawHub; GitHub shorthand still works.
 
 Everything runs through the real entry points and source adapters. Only the HTTP client is replaced,
 so ``web.urls`` is every request the hub code tried to make. All skills here are invented.
@@ -14,7 +14,7 @@ import httpx
 import pytest
 from rich.console import Console
 
-import hermes_cli.skills_hub as cli_hub
+import blackex_cli.skills_hub as cli_hub
 
 REGISTRY_HOSTS = {"skills.sh", "www.skills.sh", "clawhub.ai"}
 LOBEHUB = "chat-agents.lobehub.com"
@@ -97,7 +97,7 @@ class Web:
 
 
 @pytest.fixture
-def web(monkeypatch, public_dns, _isolate_hermes_home):
+def web(monkeypatch, public_dns, _isolate_blackex_home):
     web = Web()
     monkeypatch.setenv("GITHUB_TOKEN", "test-token")  # never ask a real `gh` for one
     monkeypatch.setattr("tools.skills_hub.create_ssrf_safe_client", web.client)
@@ -107,20 +107,20 @@ def web(monkeypatch, public_dns, _isolate_hermes_home):
 
 
 @pytest.fixture
-def dashboard(_isolate_hermes_home):
+def dashboard(_isolate_blackex_home):
     pytest.importorskip("fastapi")
     from starlette.testclient import TestClient
 
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
     return TestClient(app, headers={_SESSION_HEADER_NAME: _SESSION_TOKEN})
 
 
-def _hermes(monkeypatch, *argv) -> int:
-    """`hermes <argv>` through the real entry point; the exit code."""
-    from hermes_cli.main import main
+def _blackex(monkeypatch, *argv) -> int:
+    """`blackex <argv>` through the real entry point; the exit code."""
+    from blackex_cli.main import main
 
-    monkeypatch.setattr(sys, "argv", ["hermes", *argv])
+    monkeypatch.setattr(sys, "argv", ["blackex", *argv])
     try:
         main()
     except SystemExit as exc:
@@ -201,7 +201,7 @@ def test_search_asks_the_other_sources_but_neither_registry(web, dashboard, monk
         web.index = None
 
     def cli(*flags) -> str:
-        assert _hermes(monkeypatch, "skills", "search", "lobe-notes", *flags) == 0
+        assert _blackex(monkeypatch, "skills", "search", "lobe-notes", *flags) == 0
         return capsys.readouterr().out
 
     reply = {
@@ -238,7 +238,7 @@ def test_the_table_alone_keeps_a_registry_out_of_both_passes(web, monkeypatch, i
         monkeypatch.setitem(search._UNSEARCHED_REGISTRIES, "acme-registry", ("Acme", "acme-registry/<slug>"))
     if index == "unavailable":
         web.index = None
-    search.unified_search("nothing-has-this-name", [search.HermesIndexSource(auth=search.GitHubAuth()), AcmeRegistry()])
+    search.unified_search("nothing-has-this-name", [search.BlackexIndexSource(auth=search.GitHubAuth()), AcmeRegistry()])
     assert AcmeRegistry.asked == ([] if unsearched else ["nothing-has-this-name"])
 
 
@@ -246,7 +246,7 @@ def test_the_table_alone_keeps_a_registry_out_of_both_passes(web, monkeypatch, i
 def test_browse_without_an_index_asks_neither_registry(web, monkeypatch, capsys, surface):
     web.index = None
     if surface == "cli":
-        assert _hermes(monkeypatch, "skills", "browse", "--size", "100") == 0
+        assert _blackex(monkeypatch, "skills", "browse", "--size", "100") == 0
     else:
         assert _rpc("browse")["result"]["total"] > 0
     assert LOBEHUB in web.hosts
@@ -263,11 +263,11 @@ def test_naming_an_unsearched_registry_explains_and_sends_nothing(
         return f"no longer sources skills from {label}" in text
 
     for argv in (["search", "notes"], ["browse"]):
-        assert _hermes(monkeypatch, "skills", *argv, "--source", source) == 0
+        assert _blackex(monkeypatch, "skills", *argv, "--source", source) == 0
         assert explains(capsys.readouterr().out), argv
         assert explains(_slash(f"/skills {' '.join(argv)} --source {source}")), argv
 
-    assert _hermes(monkeypatch, "skills", "search", "notes", "--source", source, "--json") == 0
+    assert _blackex(monkeypatch, "skills", "search", "notes", "--source", source, "--json") == 0
     captured = capsys.readouterr()
     assert json.loads(captured.out) == [] and explains(captured.err)
 
@@ -297,8 +297,8 @@ def _look_up(surface, identifier, dashboard, monkeypatch) -> tuple:
         return dashboard.get(f"/api/skills/hub/{surface}", params={"identifier": identifier}).status_code
 
     ask, not_found = {
-        "install": (lambda: _hermes(monkeypatch, "skills", "install", identifier, "--yes"), 1),
-        "inspect": (lambda: _hermes(monkeypatch, "skills", "inspect", identifier), 0),
+        "install": (lambda: _blackex(monkeypatch, "skills", "install", identifier, "--yes"), 1),
+        "inspect": (lambda: _blackex(monkeypatch, "skills", "inspect", identifier), 0),
         "tui-install": (lambda: _rpc("install", identifier).get("error", {}).get("code"), 5031),
         "tui-inspect": (lambda: _rpc("inspect", identifier)["result"], {"info": {}}),
         "preview": (http_status, 404),
@@ -327,7 +327,7 @@ def test_a_stray_slash_does_not_turn_a_short_name_into_an_identifier(web, dashbo
 
 def test_a_short_name_found_elsewhere_is_not_looked_up_on_a_registry(web, monkeypatch):
     # The resolved identifier used to be offered to every adapter in turn, skills.sh before LobeHub.
-    assert _hermes(monkeypatch, "skills", "install", "lobe-notes", "--yes") == 0
+    assert _blackex(monkeypatch, "skills", "install", "lobe-notes", "--yes") == 0
     assert _installed()["lobe-notes"]["source"] == "lobehub"
     assert web.registry_hosts == []
 
@@ -336,10 +336,10 @@ def test_a_clawhub_row_of_the_index_installs_by_the_identifier_it_shows(web, das
     web.index = [CLAWHUB_ROW]
     rows = dashboard.get("/api/skills/hub/search", params={"q": "acme"}).json()["results"]
     assert rows == []
-    assert _hermes(monkeypatch, "skills", "install", "acme-notes", "--yes") == 1
+    assert _blackex(monkeypatch, "skills", "install", "acme-notes", "--yes") == 1
     assert "no longer sources skills" in capsys.readouterr().out
     assert web.registry_hosts == []
-    assert _hermes(monkeypatch, "skills", "install", CLAWHUB_ID, "--yes") == 1
+    assert _blackex(monkeypatch, "skills", "install", CLAWHUB_ID, "--yes") == 1
     assert "no longer sources skills from ClawHub" in capsys.readouterr().out
     assert _installed() == {} and web.registry_hosts == []
 
@@ -354,7 +354,7 @@ def _ask_by_short_name(surface, monkeypatch, capsys) -> str:
         row = _connector_install("acme-notes")
         assert row["state"] == "failed", row
         return row["detail"]
-    assert _hermes(monkeypatch, "skills", surface, "acme-notes", *(["--yes"] if surface == "install" else [])) == (
+    assert _blackex(monkeypatch, "skills", surface, "acme-notes", *(["--yes"] if surface == "install" else [])) == (
         1 if surface == "install" else 0)
     return capsys.readouterr().out
 
@@ -368,7 +368,7 @@ def test_a_short_name_only_a_registry_row_has_is_refused_with_its_identifier(
     told = _ask_by_short_name(surface, monkeypatch, capsys)
     assert "no longer sources skills from" in told
     assert _installed() == {} and web.registry_hosts == []
-    assert _hermes(monkeypatch, "skills", "install", identifier, "--yes") == 1
+    assert _blackex(monkeypatch, "skills", "install", identifier, "--yes") == 1
     assert "no longer sources skills" in capsys.readouterr().out
     assert _installed() == {} and web.registry_hosts == []
 
@@ -383,7 +383,7 @@ def test_a_short_name_github_has_too_resolves_to_github(
         reply = _rpc("install", "acme-notes")
         assert reply.get("result", {}).get("installed"), reply
     elif surface == "install":
-        assert _hermes(monkeypatch, "skills", "install", "acme-notes", "--yes") == 0
+        assert _blackex(monkeypatch, "skills", "install", "acme-notes", "--yes") == 0
     else:
         assert _connector_install("acme-notes")["state"] == "connected"
     assert _installed()["acme-notes"]["source"] == "github"
@@ -440,21 +440,21 @@ def test_a_web_address_is_fetched_but_never_looked_up_on_a_registry(
 @pytest.mark.parametrize("identifier", [
     "acme/skills/acme-notes", "github/acme-kit/acme-notes", "lobehub/acme-kit/acme-notes"])
 def test_plain_github_shorthand_resolves_without_registries(web, monkeypatch, identifier):
-    assert _hermes(monkeypatch, "skills", "install", identifier, "--yes") == 0
+    assert _blackex(monkeypatch, "skills", "install", identifier, "--yes") == 0
     assert _installed()["acme-notes"]["source"] == "github"
     assert web.registry_hosts == []
 
 
 @pytest.mark.parametrize("identifier", ["@acme/acme-notes", "clawhub/acme-notes", "skills-sh/acme/skills/acme-notes"])
 def test_excluded_registry_identifiers_are_refused(web, monkeypatch, capsys, identifier):
-    assert _hermes(monkeypatch, "skills", "install", identifier, "--yes") == 1
+    assert _blackex(monkeypatch, "skills", "install", identifier, "--yes") == 1
     assert "no longer sources skills" in capsys.readouterr().out
     assert _installed() == {} and web.registry_hosts == []
 
 
 def test_an_identifier_of_another_source_is_not_called_a_short_name(web, monkeypatch, capsys):
     web.index = [CLAWHUB_ROW]  # the index matches rows with the source prefix ignored
-    assert _hermes(monkeypatch, "skills", "install", "official/acme-notes", "--yes") == 1
+    assert _blackex(monkeypatch, "skills", "install", "official/acme-notes", "--yes") == 1
     assert "short name" not in capsys.readouterr().out
     assert web.registry_hosts == []
 
@@ -465,7 +465,7 @@ def _import_row(monkeypatch, tmp_path, row: dict) -> int:
     snapshot = tmp_path / "snapshot.json"
     snapshot.write_text(json.dumps({"skills": [row]}), encoding="utf-8")
     monkeypatch.setattr(cli_hub, "_confirm", lambda: True)
-    return _hermes(monkeypatch, "skills", "snapshot", "import", str(snapshot))
+    return _blackex(monkeypatch, "skills", "snapshot", "import", str(snapshot))
 
 
 @pytest.mark.parametrize("source, identifier", [
@@ -492,7 +492,7 @@ def test_any_other_bare_slug_is_imported_as_a_short_name(web, monkeypatch, tmp_p
 
 @pytest.mark.parametrize("identifier", [SKILLS_SH_ID, CLAWHUB_ID, "clawhub/@acme/acme-notes"])
 def test_explicit_installs_from_excluded_registries_are_refused(web, monkeypatch, capsys, identifier):
-    assert _hermes(monkeypatch, "skills", "install", identifier, "--yes") == 1
+    assert _blackex(monkeypatch, "skills", "install", identifier, "--yes") == 1
     assert "no longer sources skills" in capsys.readouterr().out
     assert _installed() == {} and web.hosts == []
 
@@ -509,7 +509,7 @@ def test_check_and_update_leave_excluded_installs_alone_with_a_reason(web, monke
                                  content_hash(folder), "acme-notes", ["SKILL.md"])
     original = (folder / "SKILL.md").read_text(encoding="utf-8")
 
-    assert _hermes(monkeypatch, "skills", "check") == 0
+    assert _blackex(monkeypatch, "skills", "check") == 0
     out = capsys.readouterr().out
     assert "Not checked" in out and "no longer sources skills" in out
     assert _update() == 0

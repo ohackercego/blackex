@@ -1,6 +1,6 @@
 """What the move stops or replaces besides the old backend: a gateway of this home running outside its service
 (a chat window's own, or one started by hand) only with consent (``--force-interrupt``, the dashboard's Move
-confirmation), and a pre-rename ``hermes.service``, replaced with its environment kept and put back by a
+confirmation), and a pre-rename ``blackex.service``, replaced with its environment kept and put back by a
 rollback or ``--restore``."""
 
 from __future__ import annotations
@@ -12,11 +12,11 @@ from subprocess import CompletedProcess
 
 import pytest
 
-from hermes_cli import gateway as gw
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli import gateway_migrate_backends_host as host_mod
-from hermes_cli.gateway_migrate_backends_host import SystemHost
-from tests.hermes_cli.test_gateway_migrate_backends_apply import (
+from blackex_cli import gateway as gw
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli import gateway_migrate_backends_host as host_mod
+from blackex_cli.gateway_migrate_backends_host import SystemHost
+from tests.blackex_cli.test_gateway_migrate_backends_apply import (
     FakeHost,
     _args,
     _config_files,
@@ -84,14 +84,14 @@ def test_a_gateway_started_after_the_check_holds_the_stop_without_consent(home, 
 
 
 def _legacy_host(home, tmp_path, **unit):
-    path = tmp_path / "units" / "hermes.service"
+    path = tmp_path / "units" / "blackex.service"
     path.parent.mkdir()
-    path.write_text("[Service]\nExecStart=/venv/bin/python -m hermes_cli.main gateway run\n", encoding="utf-8")
+    path.write_text("[Service]\nExecStart=/venv/bin/python -m blackex_cli.main gateway run\n", encoding="utf-8")
     host = FakeHost(home)
-    host.legacy_records = [{"unit": "hermes.service", "path": str(path), "system": False, "enabled": "enabled",
+    host.legacy_records = [{"unit": "blackex.service", "path": str(path), "system": False, "enabled": "enabled",
                             "active": True, "main_pid": 7070, **unit}]
     host.legacy_env = ['Environment="TELEGRAM_HOME_CHANNEL=42"', "EnvironmentFile=/home/u/bot.env"]
-    host.unit_environment = lambda unit, scope: ({}, None)  # it pins no HERMES_HOME
+    host.unit_environment = lambda unit, scope: ({}, None)  # it pins no BLACKEX_HOME
     host.default_home = lambda env: True  # ... and its HOME's default home is this one
     return host, path
 
@@ -101,7 +101,7 @@ def test_a_legacy_unit_is_replaced_and_its_environment_kept(home, tmp_path, caps
 
     code, out = _plan(host, capsys)
     assert code == engine.EXIT_OK and out["plan"]["blockers"] == []
-    assert any("Replaces the old hermes.service" in t for t in out["plan"]["takes_over"])
+    assert any("Replaces the old blackex.service" in t for t in out["plan"]["takes_over"])
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
 
@@ -121,10 +121,10 @@ def test_restore_puts_the_legacy_unit_back_and_removes_the_kept_environment(home
 
     assert engine.restore(host, yes=True) == engine.EXIT_OK
 
-    assert "remove_gateway_env_dropin" in host.calls and "restore_legacy_unit:hermes.service" in host.calls
-    assert host.calls.index("restore_legacy_unit:hermes.service") > host.calls.index("uninstall_gateway")
+    assert "remove_gateway_env_dropin" in host.calls and "restore_legacy_unit:blackex.service" in host.calls
+    assert host.calls.index("restore_legacy_unit:blackex.service") > host.calls.index("uninstall_gateway")
     assert not os.path.exists(dropin)
-    assert [u["unit"] for u in host.legacy_records] == ["hermes.service"]
+    assert [u["unit"] for u in host.legacy_records] == ["blackex.service"]
 
 
 def test_a_failed_move_puts_the_legacy_unit_back(home, tmp_path):
@@ -133,8 +133,8 @@ def test_a_failed_move_puts_the_legacy_unit_back(home, tmp_path):
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_ROLLED_BACK
 
-    assert "restore_legacy_unit:hermes.service" in host.calls
-    assert [u["unit"] for u in host.legacy_records] == ["hermes.service"]
+    assert "restore_legacy_unit:blackex.service" in host.calls
+    assert [u["unit"] for u in host.legacy_records] == ["blackex.service"]
 
 
 @pytest.mark.platforms("linux")
@@ -162,8 +162,8 @@ def test_move_rolls_back_when_systemd_cannot_stop_the_legacy_gateway(home, tmp_p
         engine.EXIT_ROLLED_BACK, True, False,
     )
     assert path.read_bytes() == before
-    assert [failed_action, "hermes.service"] in calls
-    assert "restore_legacy_unit:hermes.service" in host.calls
+    assert [failed_action, "blackex.service"] in calls
+    assert "restore_legacy_unit:blackex.service" in host.calls
 
 
 @pytest.mark.parametrize("stray", [{}, {"idle_exit": True, "chats": 0}], ids=["as-installed", "idle-exit-argv"])
@@ -180,8 +180,8 @@ def test_the_legacy_units_own_gateway_is_replaced_not_reported_as_outside_its_se
 
 @pytest.mark.parametrize(("unit", "env", "expected"), [
     ({"system": True}, ({}, None), "legacy system-wide gateway unit"),
-    ({}, ({"HERMES_HOME": "/srv/other"}, None), "it serves another Hermes home (/srv/other)"),
-    ({}, ({}, "an EnvironmentFile cannot be read"), "which Hermes home it serves cannot be told"),
+    ({}, ({"BLACKEX_HOME": "/srv/other"}, None), "it serves another Blackex home (/srv/other)"),
+    ({}, ({}, "an EnvironmentFile cannot be read"), "which Blackex home it serves cannot be told"),
 ])
 def test_a_legacy_unit_it_cannot_replace_blocks(home, tmp_path, capsys, unit, env, expected):
     host, _ = _legacy_host(home, tmp_path, **unit)
@@ -197,13 +197,13 @@ def test_a_legacy_unit_it_cannot_replace_blocks(home, tmp_path, capsys, unit, en
 
 def test_a_run_inside_the_legacy_unit_is_blocked_and_pointed_at_detach(home, tmp_path, capsys):
     host, _ = _legacy_host(home, tmp_path)
-    host.own_unit = lambda: "hermes.service"  # an agent's terminal under the legacy gateway
+    host.own_unit = lambda: "blackex.service"  # an agent's terminal under the legacy gateway
     before = _config_files(home)
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_BLOCKED
 
     out = capsys.readouterr().out
-    assert "runs inside hermes.service, which the move stops and replaces" in out and "--detach" in out
+    assert "runs inside blackex.service, which the move stops and replaces" in out and "--detach" in out
     _nothing_applied(host, home, before)
 
 
@@ -223,9 +223,9 @@ def test_the_legacy_environment_is_what_systemd_resolved_carried_verbatim(home, 
         return type("R", (), {"returncode": 0, "stdout": _SHOW, "stderr": ""})()
     monkeypatch.setattr(host_mod, "_systemctl", systemctl)
 
-    lines = SystemHost(home).legacy_environment_lines("hermes.service")
+    lines = SystemHost(home).legacy_environment_lines("blackex.service")
 
-    assert calls == [("user", ["show", "hermes.service", "--no-pager", "--property=Environment",
+    assert calls == [("user", ["show", "blackex.service", "--no-pager", "--property=Environment",
                                "--property=EnvironmentFiles"])]
     assert lines == ['Environment="A=one two" B=cont "Q=say \\"hi\\"" P=100%% "T=tab\\there" TOKEN=x',
                      "EnvironmentFile=-/home/u/bot.env", "EnvironmentFile=/home/u/100%%/must.env"]
@@ -235,4 +235,4 @@ def test_a_legacy_unit_whose_environment_was_reset_carries_none(home, monkeypatc
     monkeypatch.setattr(host_mod, "_systemctl", lambda scope, args, **kw: type(
         "R", (), {"returncode": 0, "stdout": "Environment=\n", "stderr": ""})())
 
-    assert SystemHost(home).legacy_environment_lines("hermes.service") == []
+    assert SystemHost(home).legacy_environment_lines("blackex.service") == []

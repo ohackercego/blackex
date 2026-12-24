@@ -1,15 +1,15 @@
-"""`hermes status` provider label honors config.yaml model.base_url (#3296)."""
+"""`blackex status` provider label honors config.yaml model.base_url (#3296)."""
 
 from unittest.mock import patch
 
-from hermes_cli.status import _effective_provider_label
+from blackex_cli.status import _effective_provider_label
 
 
 def _label_with(config, env_base_url=""):
-    with patch("hermes_cli.status.resolve_requested_provider", return_value="auto"), \
-         patch("hermes_cli.status.resolve_provider", return_value="openrouter"), \
-         patch("hermes_cli.status.load_config", return_value=config), \
-         patch("hermes_cli.status.get_env_value",
+    with patch("blackex_cli.status.resolve_requested_provider", return_value="auto"), \
+         patch("blackex_cli.status.resolve_provider", return_value="openrouter"), \
+         patch("blackex_cli.status.load_config", return_value=config), \
+         patch("blackex_cli.status.get_env_value",
                side_effect=lambda k: env_base_url if k == "OPENAI_BASE_URL" else ""):
         return _effective_provider_label()
 

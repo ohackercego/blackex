@@ -38,17 +38,17 @@ function readHold(db: DatabaseSync) {
 test('an unverified worker stays paused across reload and owner restart until it can reconnect', async () => {
   test.setTimeout(240_000)
   await withWebapp('worker-hold', async (sandbox, provider, browser) => {
-    const config = path.join(sandbox.hermesHome, 'config.yaml')
+    const config = path.join(sandbox.blackexHome, 'config.yaml')
     const original = fs.readFileSync(config, 'utf8')
     fs.appendFileSync(config, '\ngateway:\n  managed_workers: true\n  detached_workers: true\n')
     const release = gate()
     provider.script('U1-report', [{ text: ['Working ', 'on the report. Done.'], holdAfterFirstChunk: release }])
     webappLaunchLink(sandbox)
-    const db = new DatabaseSync(path.join(sandbox.hermesHome, 'state.db'))
+    const db = new DatabaseSync(path.join(sandbox.blackexHome, 'state.db'))
     try {
       // Only a CLI session using a custom endpoint opts in to managed turns.
-      const cli = spawn(process.env.HERMES_E2E_PYTHON || 'python3', [
-        '-m', 'hermes_cli.main', 'chat', '--in', sandbox.home, '--cli', '--source', 'cli', '--provider', 'custom',
+      const cli = spawn(process.env.BLACKEX_E2E_PYTHON || 'python3', [
+        '-m', 'blackex_cli.main', 'chat', '--in', sandbox.home, '--cli', '--source', 'cli', '--provider', 'custom',
         '--base-url', `${provider.url}/v1`, '--model', 'mock-model', '-Q', '-q', 'U1-report Prepare the report'
       ], { cwd: REPO_ROOT, env: coreAppEnv(sandbox, { OPENAI_API_KEY: 'core-e2e-key' }), stdio: 'ignore' })
       await Promise.race([

@@ -37,7 +37,7 @@ def test_required_references_are_present_and_routed(skill, references):
 
 
 @pytest.mark.parametrize("skill,required,forbidden", [
-    (ACTUAL, ("--provider actual",), ("hermes config set providers.actual.api ", "key_env")),
+    (ACTUAL, ("--provider actual",), ("blackex config set providers.actual.api ", "key_env")),
     # A git worktree isolates file edits, not the filesystem, network or credentials.
     (CLAUDE_CODE, ("it is not a filesystem, network or credential sandbox", "sandbox runtime",
                    "`bypassPermissions` is the same bypass as `--dangerously-skip-permissions`"),

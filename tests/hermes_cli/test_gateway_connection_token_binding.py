@@ -13,14 +13,14 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from hermes_cli import gateway_connections as store
-from hermes_cli import gateway_connections_oauth as oauth
-from hermes_cli import gateway_connections_reach as reach
+from blackex_cli import gateway_connections as store
+from blackex_cli import gateway_connections_oauth as oauth
+from blackex_cli import gateway_connections_reach as reach
 
 
 @pytest.fixture
 def home(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     return tmp_path
 
 
@@ -50,7 +50,7 @@ def _oauth(label: str, url: str, **extra) -> dict:
 
 def test_a_machine_pass_requires_its_original_link_even_if_detach_missed_the_token_file(home):
     saved = _oauth("Hand", "https://hand.example")
-    store.write_tokens(saved["id"], {"accessToken": "old", "provider": "hermes-cloud-agent",
+    store.write_tokens(saved["id"], {"accessToken": "old", "provider": "blackex-cloud-agent",
                                      "machinePassSource": {"accountId": "u:o", "machineId": "m1"}})
     assert store.dial_snapshot(saved["id"])["tokens"] is None
 

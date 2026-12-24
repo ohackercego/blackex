@@ -1,4 +1,4 @@
-"""Slash command registry for the Hermes CLI and gateway.
+"""Slash command registry for the Blackex CLI and gateway.
 
 Every consumer -- CLI help, gateway dispatch, Telegram BotCommands, Slack
 subcommand mapping, autocomplete -- derives from ``COMMAND_REGISTRY``. To add a
@@ -15,7 +15,7 @@ from typing import Optional
 
 from utils import is_truthy_value
 from agent.i18n import t
-from hermes_constants import INDICATOR_STYLES, display_hermes_home
+from blackex_constants import INDICATOR_STYLES, display_blackex_home
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +62,7 @@ class CommandDef:
     # "interrupt_then_dispatch" = interrupt first (/stop, /new, /reset; Guard 1, platforms/base.py).
     busy_policy: str = "reject"
     busy_handler: str | None = None  # key of a special mid-run handler in Guard-2 table
-    # Key in ``hermes_cli.slash_exec.EXECUTORS`` (a string, not a callable: keeps this module
+    # Key in ``blackex_cli.slash_exec.EXECUTORS`` (a string, not a callable: keeps this module
     # import-light for the gateway).
     execute: str | None = None
     argument_mode: str | None = None  # desktop composer: options|text|mixed; None inferred
@@ -127,7 +127,7 @@ COMMAND_REGISTRY: list[CommandDef] = [
     CommandDef("stop", "Interrupt the running turn and stop this session's background subagents and processes",
                "Session",
                busy_policy="interrupt_then_dispatch", busy_handler="stop"),
-    CommandDef("discard", "Drop a turn lost when Hermes restarted so this chat's queue runs again", "Session",
+    CommandDef("discard", "Drop a turn lost when Blackex restarted so this chat's queue runs again", "Session",
                busy_policy="dispatch", desktop="terminal"),
     CommandDef("pause", "Pause new work globally (emergency stop); '/pause off' resumes", "Session",
                args_hint="[reason | off]", busy_policy="dispatch"),
@@ -150,7 +150,7 @@ COMMAND_REGISTRY: list[CommandDef] = [
                busy_policy="dispatch", busy_handler="queue"),
     CommandDef("steer", "Inject a message after the next tool call without interrupting", "Session",
                aliases=("s",), args_hint="<prompt>", busy_policy="dispatch", busy_handler="steer"),
-    CommandDef("goal", "Set a standing goal Hermes works on across turns until achieved", "Session",
+    CommandDef("goal", "Set a standing goal Blackex works on across turns until achieved", "Session",
                args_hint="[text | -- <text> | draft <text> | show | add <criterion> | remove <N|all> | subgoals | gate add <cmd> | pause | resume [N] | continue [N] | clear | status | wait <pid> | unwait]",
                folded_hints=(("goal-add", "add <criterion>"), ("goal-add", "remove <N|all>"), ("goal-add", "subgoals")),
                argument_mode="mixed", busy_policy="dispatch", busy_handler="goal"),
@@ -162,7 +162,7 @@ COMMAND_REGISTRY: list[CommandDef] = [
                args_hint="[interval] <prompt> [--times N] [--forever] [--later] [--until <condition>]"
                          " | status | pause | resume | stop",
                argument_mode="mixed", busy_policy="dispatch", busy_handler="loop"),
-    CommandDef("plan", "Write a markdown implementation plan to .hermes/plans/ without executing anything", "Session",
+    CommandDef("plan", "Write a markdown implementation plan to .blackex/plans/ without executing anything", "Session",
                args_hint="[task]"),
     CommandDef("moa", "Run one prompt through the default Mixture of Agents preset, then restore your model", "Session",
                args_hint="<prompt>", busy_policy="reject", busy_handler="moa"),
@@ -225,9 +225,9 @@ COMMAND_REGISTRY: list[CommandDef] = [
     CommandDef("voice", "Toggle voice mode", "Configuration",
                args_hint="[on|off|tts|status]", subcommands=("on", "off", "tts", "status"),
                desktop="composer-voice"),
-    CommandDef("wake", "Toggle the 'Hey Hermes' wake word listener", "Configuration",
+    CommandDef("wake", "Toggle the 'Hey Blackex' wake word listener", "Configuration",
                cli_only=True, args_hint="[on|off|status]", subcommands=("on", "off", "status")),
-    CommandDef("busy", "Control how messages behave while Hermes is working", "Configuration",
+    CommandDef("busy", "Control how messages behave while Blackex is working", "Configuration",
                args_hint="[queue|steer|interrupt|status]",
                subcommands=("queue", "steer", "interrupt", "status"),
                busy_policy="dispatch", desktop="terminal"),
@@ -323,9 +323,9 @@ COMMAND_REGISTRY: list[CommandDef] = [
                cli_only=True, desktop="terminal"),
     CommandDef("image", "Attach a local image file for your next prompt", "Info",
                cli_only=True, args_hint="<path>", desktop="terminal"),
-    CommandDef("update", "Update Hermes Agent to the latest version", "Info",
+    CommandDef("update", "Update Blackex Agent to the latest version", "Info",
                busy_policy="dispatch", desktop="terminal"),
-    CommandDef("version", "Show Hermes Agent version", "Info", aliases=("v",),
+    CommandDef("version", "Show Blackex Agent version", "Info", aliases=("v",),
                busy_policy="dispatch", execute="version"),
     CommandDef("debug", "Debug report (versions, config keys, error counts; no log text): shows the privacy notice; /debug upload shares links",
                "Info",
@@ -494,7 +494,7 @@ def build_commands() -> dict[str, str]:
 
 
 # ``COMMANDS`` / ``COMMANDS_BY_CATEGORY`` resolve lazily through the module ``__getattr__`` below so
-# every ``from hermes_cli.commands import COMMANDS`` sees the active language.
+# every ``from blackex_cli.commands import COMMANDS`` sees the active language.
 _LAZY_LOCALIZED_TABLES = {"COMMANDS": build_commands, "COMMANDS_BY_CATEGORY": build_commands_by_category}
 
 # Subcommands lookup: "/cmd" -> ["sub1", ...]; explicit ``subcommands`` first (in
@@ -536,7 +536,7 @@ def is_gateway_known_command(name: str | None) -> bool:
 def is_command_on_input(name: str | None) -> bool:
     """True when a typed ``name`` must reach the gateway as a command, never as chat: a gateway
     command or alias, a plugin command, or a retired name (the gateway answers its rename notice).
-    The rule every adapter's input normalizer (``!cmd``, Slack ``/hermes <cmd>``) uses; menus list
+    The rule every adapter's input normalizer (``!cmd``, Slack ``/blackex <cmd>``) uses; menus list
     the registry, never retired names."""
     return is_gateway_known_command(name) or retired_command(name) is not None
 
@@ -578,7 +578,7 @@ def _resolve_config_gates() -> set[str]:
     if not gated:
         return set()
     try:
-        from hermes_cli.config import cfg_get, read_raw_config
+        from blackex_cli.config import cfg_get, read_raw_config
         cfg = read_raw_config()
     except Exception:
         return set()
@@ -635,7 +635,7 @@ def gateway_help_lines(allowed: Optional[Iterable[str]] = None) -> list[str]:
         alias_note = t("slash.shared.alias_note", aliases=", ".join(alias_parts)) if alias_parts else ""
         lines.append(f"`/{cmd.name}{args}` -- {cmd.describe()}{alias_note}")
     # A restricted caller granted a folded form alone sees that form, never its parent's other actions.
-    lines += [f"`{form}` -- {t(f'slash.folded.{key}', home=display_hermes_home())}"
+    lines += [f"`{form}` -- {t(f'slash.folded.{key}', home=display_blackex_home())}"
               for key, form in FOLDED_PERMISSION_FORMS.items()
               if allowed_set is not None and key in allowed_set]
     return lines
@@ -645,7 +645,7 @@ def _iter_plugin_command_entries() -> list[tuple[str, str, str]]:
     """(name, description, args_hint) for ``PluginContext.register_command`` slash commands.
     Lazy so importing this module never forces plugin discovery."""
     try:
-        from hermes_cli.plugins import get_plugin_commands
+        from blackex_cli.plugins import get_plugin_commands
         commands = get_plugin_commands() or {}
     except Exception:
         return []

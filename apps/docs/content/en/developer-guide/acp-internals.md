@@ -6,7 +6,7 @@ description: "How the ACP adapter works: lifecycle, sessions, event bridge, appr
 
 # ACP Internals
 
-`hermes acp` is an async JSON-RPC stdio server that shows an editor the sessions of the profile's gateway daemon. The daemon runs the agent, its tools and its MCP servers; the ACP process never builds an `AIAgent`.
+`blackex acp` is an async JSON-RPC stdio server that shows an editor the sessions of the profile's gateway daemon. The daemon runs the agent, its tools and its MCP servers; the ACP process never builds an `AIAgent`.
 
 Key implementation files:
 
@@ -24,10 +24,10 @@ Key implementation files:
 ## Boot flow
 
 ```text
-hermes acp / hermes-acp / python -m acp_adapter
+blackex acp / blackex-acp / python -m acp_adapter
   -> acp_adapter.entry.main()
   -> parse --version / --check / --setup before server startup
-  -> load ~/.hermes/.env
+  -> load ~/.blackex/.env
   -> configure stderr logging
   -> construct GatewayACPAgent
   -> acp.run_agent(agent, use_unstable_protocol=True)
@@ -82,17 +82,17 @@ calls to the same tool can finish in any order.
 
 Mapping:
 
-- `allow_once` -> Hermes `once`
-- `allow_session` -> Hermes `session`
-- `allow_always` -> Hermes `always`
-- reject options -> Hermes `deny`
+- `allow_once` -> Blackex `once`
+- `allow_session` -> Blackex `session`
+- `allow_always` -> Blackex `always`
+- reject options -> Blackex `deny`
 
 A dismissed card or a lost editor connection is not an answer: the prompt stays open in the gateway,
 where another client can still answer it.
 
 ### Tool rendering helpers
 
-`acp_adapter/tools.py` maps Hermes tools to ACP tool kinds and builds editor-facing content.
+`acp_adapter/tools.py` maps Blackex tools to ACP tool kinds and builds editor-facing content.
 
 Examples:
 
@@ -116,7 +116,7 @@ prompt(..., session_id)
 ```
 
 A turn that ends in a terminal failure (provider refusal, non-retryable error, exhausted
-retries, interrupt before any reply) is closed by the core loop with a Hermes-authored
+retries, interrupt before any reply) is closed by the core loop with a Blackex-authored
 assistant row ("Your request was not processed…" / "This turn did not complete…") so the
 durable transcript never ends on an open `user` row. Without it the next prompt would be
 merged into the failed request and replayed. Context-overflow failures are exempt: their
@@ -145,12 +145,12 @@ keeps running:
 
 ACP does not implement its own auth store.
 
-Instead it reuses Hermes' runtime resolver:
+Instead it reuses Blackex' runtime resolver:
 
 - `acp_adapter/auth.py`
-- `hermes_cli/runtime_provider.py`
+- `blackex_cli/runtime_provider.py`
 
-So ACP advertises and uses the currently configured Hermes provider/credentials. It also always advertises a terminal setup auth method (`hermes-setup`, args `--setup`) so first-run ACP clients can open Hermes' interactive model/provider configuration before starting a normal ACP session.
+So ACP advertises and uses the currently configured Blackex provider/credentials. It also always advertises a terminal setup auth method (`blackex-setup`, args `--setup`) so first-run ACP clients can open Blackex' interactive model/provider configuration before starting a normal ACP session.
 
 ## Working directory binding
 
@@ -166,6 +166,6 @@ The gateway keeps that cwd on the session, so file and terminal tools operate re
 ## Related files
 
 - `tests/acp_adapter/` — ACP test suite
-- `tools/toolsets.py` — `hermes-acp` toolset definition
-- `hermes_cli/main.py` — `hermes acp` CLI subcommand
-- `pyproject.toml` — `[acp]` optional dependency + `hermes-acp` script
+- `tools/toolsets.py` — `blackex-acp` toolset definition
+- `blackex_cli/main.py` — `blackex acp` CLI subcommand
+- `pyproject.toml` — `[acp]` optional dependency + `blackex-acp` script

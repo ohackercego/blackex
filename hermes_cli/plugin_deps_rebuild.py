@@ -25,8 +25,8 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-OWED_MESSAGE = ("Plugins' Python packages were not rebuilt after the app update (%s). Run `hermes pm install`, "
-                "then restart Hermes.")
+OWED_MESSAGE = ("Plugins' Python packages were not rebuilt after the app update (%s). Run `blackex pm install`, "
+                "then restart Blackex.")
 _RETRY_SECONDS = 3600.0
 _RETRY_MAX_SECONDS = 7 * 24 * 3600.0
 
@@ -108,12 +108,12 @@ def step() -> dict:
         return {"ok": True, "owed": True, "skipped": "backoff", "error": record.get("error")}
     if not claim_free():
         return {"ok": True, "owed": True, "skipped": "in-flight"}
-    from hermes_cli._launchers import runtime_command
-    from hermes_cli.default_plugins import _popen_detached
+    from blackex_cli._launchers import runtime_command
+    from blackex_cli.default_plugins import _popen_detached
     from pm.paths import install_root
 
     try:
-        _popen_detached(runtime_command(install_root(), ("--scope", "plugin-deps"), module="hermes_cli.post_update"))
+        _popen_detached(runtime_command(install_root(), ("--scope", "plugin-deps"), module="blackex_cli.post_update"))
     except OSError as exc:  # not started: owed, and retried after the same backoff as a failed rebuild
         return {**_failed(f"could not start the rebuild: {exc}"), "owed": True}
     return {"ok": True, "owed": True, "started": True}
@@ -133,7 +133,7 @@ def rebuild() -> dict:
             return {"ok": True, "skipped": "backoff", "error": record.get("error")}
         if not pm.venv_is_current():
             try:
-                # Not explicit: a deliberate `hermes pm install` holding PM's lock is waited for a bounded time,
+                # Not explicit: a deliberate `blackex pm install` holding PM's lock is waited for a bounded time,
                 # never indefinitely; that refusal is a failure like any other and stays owed.
                 pm.sync_venv(explicit=False)
             except Exception as exc:  # health: allow BLE001 -- a detached child records and reports, never raises
@@ -143,7 +143,7 @@ def rebuild() -> dict:
         _write_record(state="done")
     finally:
         os.close(fd)
-    logger.info("Rebuilt plugins' Python packages for this app version; restart Hermes to load them.")
+    logger.info("Rebuilt plugins' Python packages for this app version; restart Blackex to load them.")
     _reclaim_previous_installs()
     return {"ok": True}
 

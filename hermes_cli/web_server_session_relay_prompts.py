@@ -25,7 +25,7 @@ import json
 import logging
 from typing import Any
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 
 _REQUEST_ID = "relay-prompt-"  # server requests minted here: relay-prompt-<prompt_id>
 _ANSWER_ID = "relay-answer-"  # the gateway respond calls sent for them

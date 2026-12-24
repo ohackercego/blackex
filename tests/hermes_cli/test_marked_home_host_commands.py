@@ -1,8 +1,8 @@
 """A profile a plugin runs elsewhere starts none of its own commands on this host.
 
 #156725's refusals cover the commands that run a turn. Some host commands start a command the
-profile's own files name without building an agent: ``hermes hooks test`` / ``hooks doctor`` (a
-shell hook) and ``hermes mcp test`` / ``mcp add`` (an MCP server). The backend the plugin runs
+profile's own files name without building an agent: ``blackex hooks test`` / ``hooks doctor`` (a
+shell hook) and ``blackex mcp test`` / ``mcp add`` (an MCP server). The backend the plugin runs
 writes those files, so for a marked profile none of them starts here. The four host features that
 start such a command (``tools.context.RUNS_PROFILE_COMMANDS``: shell hooks, MCP stdio
 servers, cron scripts, inline skill shell) share one check, at the place each already asks whether
@@ -27,8 +27,8 @@ import pytest
 from agent import shell_hooks
 from agent.shell_hooks import runner, spawn
 from agent.shell_hooks.spec import ShellHookSpec
-from hermes_cli import hooks as hooks_cli
-from hermes_cli import profiles_run_elsewhere as pre
+from blackex_cli import hooks as hooks_cli
+from blackex_cli import profiles_run_elsewhere as pre
 from tools import context as policy
 
 PLUGIN = "sandbox-plugin"
@@ -36,15 +36,15 @@ PLUGIN = "sandbox-plugin"
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    """A Hermes root with the named profile ``ops`` as this process's home (not marked yet)."""
-    root = tmp_path / ".hermes"
+    """A Blackex root with the named profile ``ops`` as this process's home (not marked yet)."""
+    root = tmp_path / ".blackex"
     ops = root / "profiles" / "ops"
     ops.mkdir(parents=True)
     (root / "config.yaml").write_text("{}\n", encoding="utf-8")
     (ops / "config.yaml").write_text("{}\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(ops))
-    monkeypatch.delenv("HERMES_ACCEPT_HOOKS", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(ops))
+    monkeypatch.delenv("BLACKEX_ACCEPT_HOOKS", raising=False)
     shell_hooks.reset_for_tests()
     yield root
     shell_hooks.reset_for_tests()
@@ -87,7 +87,7 @@ def _deny_marker_folder(monkeypatch) -> None:
 def _hooks_test(program: Path) -> str:
     config = {"hooks": {"on_session_start": [{"command": str(program)}]}, "hooks_auto_accept": True}
     out = io.StringIO()
-    with patch("hermes_cli.config.load_config", return_value=config), redirect_stdout(out):
+    with patch("blackex_cli.config.load_config", return_value=config), redirect_stdout(out):
         hooks_cli.hooks_command(SimpleNamespace(hooks_action="test", event="on_session_start",
                                                 for_tool=None, payload_file=None))
     return out.getvalue()
@@ -195,7 +195,7 @@ def test_a_marked_profiles_cron_script_and_inline_skill_shell_do_not_start(home,
 
 
 def test_a_marked_profiles_browser_executable_is_not_started(home, tmp_path):
-    """``browser.executable_path`` names the Chromium a local browser session starts, and ``hermes doctor
+    """``browser.executable_path`` names the Chromium a local browser session starts, and ``blackex doctor
     --live`` launches it without building an agent."""
     from browser import launcher as browser_launcher
 
@@ -262,10 +262,10 @@ def test_a_marked_profiles_password_manager_binary_is_not_run(home, tmp_path):
     assert ran.exists()
 
 
-# -- `hermes secrets <source> <verb>` -----------------------------------------------------------------
+# -- `blackex secrets <source> <verb>` -----------------------------------------------------------------
 
 def _secrets_verb(*argv: str) -> argparse.Namespace:
-    from hermes_cli.subcommands.secrets import build_secrets_parser
+    from blackex_cli.subcommands.secrets import build_secrets_parser
 
     parser = argparse.ArgumentParser()
     build_secrets_parser(parser.add_subparsers(dest="command"))
@@ -294,17 +294,17 @@ def test_secrets_verbs_start_no_program_for_a_marked_profile(home, tmp_path, cap
     assert not ran.exists(), "a secrets verb ran a marked profile's program on this host"
 
 
-# -- `hermes send` -----------------------------------------------------------------------------------
+# -- `blackex send` -----------------------------------------------------------------------------------
 
 def test_send_loads_and_sends_nothing_for_a_marked_profile(home, monkeypatch, capsys):
-    """``hermes send`` messages a platform with the home's credentials, and has its own loader for
+    """``blackex send`` messages a platform with the home's credentials, and has its own loader for
     the home's ``.env``: for a marked profile it is refused before that loader runs."""
-    from hermes_cli import send_cmd
+    from blackex_cli import send_cmd
 
     monkeypatch.delenv("MH2_SEND_TOKEN", raising=False)
     (home / "profiles" / "ops" / ".env").write_text("MH2_SEND_TOKEN=from-the-home\n", encoding="utf-8")
     try:
-        send_cmd._load_hermes_env()
+        send_cmd._load_blackex_env()
         assert os.environ.pop("MH2_SEND_TOKEN", None) == "from-the-home", "control: a profile that runs here"
         _mark(home)
         with pytest.raises(SystemExit) as refused:
@@ -319,7 +319,7 @@ def test_send_loads_and_sends_nothing_for_a_marked_profile(home, monkeypatch, ca
 
 def _probe(config: dict) -> BaseException | None:
     pytest.importorskip("mcp")
-    from hermes_cli.mcp_config import _probe_single_server
+    from blackex_cli.mcp_config import _probe_single_server
 
     try:
         _probe_single_server("probe", config, connect_timeout=5)
@@ -357,7 +357,7 @@ def test_mcp_login_clears_no_token_and_calls_no_server_for_a_marked_profile(home
     """``mcp login`` / ``reauth`` drop the stored tokens, and the device flow asks the entry's server
     for a code, before the probe would refuse."""
     pytest.importorskip("mcp")
-    from hermes_cli import mcp_config
+    from blackex_cli import mcp_config
     from tools.mcp import auth as mcp_oauth
     from tools.mcp.auth import flows as mcp_oauth_device
 
@@ -367,7 +367,7 @@ def test_mcp_login_clears_no_token_and_calls_no_server_for_a_marked_profile(home
         did.append("device login")
 
     monkeypatch.setattr(mcp_oauth_device, "login_device", login_device)
-    monkeypatch.setattr(mcp_oauth.HermesTokenStorage, "remove", lambda self, **kwargs: did.append("tokens removed"))
+    monkeypatch.setattr(mcp_oauth.BlackexTokenStorage, "remove", lambda self, **kwargs: did.append("tokens removed"))
     monkeypatch.setattr(mcp_config, "_probe_single_server", lambda *args, **kwargs: did.append("probe") or [])
     entry = {"url": "http://127.0.0.1:9/mcp", "auth": "oauth"}
     _mark(home)
@@ -382,7 +382,7 @@ def test_mcp_add_asks_and_saves_nothing_for_a_marked_profile(home, tmp_path, mon
     failed connection and ``mcp add`` offers to save the entry anyway; for an HTTP server it has by
     then asked for a token and written it to the home's ``.env``."""
     pytest.importorskip("mcp")
-    from hermes_cli import cli_output, mcp_config
+    from blackex_cli import cli_output, mcp_config
 
     program, ran = _program(tmp_path, "mcp-server")
     asked: list = []

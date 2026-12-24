@@ -121,13 +121,13 @@ __all__ = [
 
 
 _remote_interrupt: Callable[[], bool] | None = None
-"""Set only in the plugin host process, where the interrupted thread lives in Hermes."""
+"""Set only in the plugin host process, where the interrupted thread lives in Blackex."""
 
 
 def interrupted() -> bool:
     """Whether the user asked the call running on this thread to stop. Poll it in long provider work.
 
-    False outside a call from Hermes, and on a thread the provider started itself.
+    False outside a call from Blackex, and on a thread the provider started itself.
     """
     if _remote_interrupt is not None:
         return _remote_interrupt()

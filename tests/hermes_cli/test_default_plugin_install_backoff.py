@@ -1,4 +1,4 @@
-"""A default plugin install that keeps failing is attempted once per backoff, however many Hermes
+"""A default plugin install that keeps failing is attempted once per backoff, however many Blackex
 processes boot meanwhile.
 
 Real processes against one temp home: the detached coordinator (``install_and_record``) whose install
@@ -18,17 +18,17 @@ import sys
 import textwrap
 from pathlib import Path
 
-from hermes_cli import default_plugins
+from blackex_cli import default_plugins
 from tests.waiting import wait_until
 
 _COORDINATOR = textwrap.dedent("""
     import json, os, sys
     from pathlib import Path
     from tests.waiting import wait_until
-    from hermes_cli.left_core_migration import migrate as lcm_migrate
-    import hermes_cli.plugin_catalog as catalog
-    from hermes_cli import default_plugins
-    from hermes_cli.plugin_catalog import entry_from_mapping
+    from blackex_cli.left_core_migration import migrate as lcm_migrate
+    import blackex_cli.plugin_catalog as catalog
+    from blackex_cli import default_plugins
+    from blackex_cli.plugin_catalog import entry_from_mapping
 
     signals = Path(sys.argv[1])
     entry = entry_from_mapping({"name": "standin", "repo": "https://github.com/NousResearch/standin",
@@ -51,7 +51,7 @@ _COORDINATOR = textwrap.dedent("""
 _BOOT = textwrap.dedent("""
     import json, sys
     from pathlib import Path
-    from hermes_cli import default_plugins
+    from blackex_cli import default_plugins
 
     signals = Path(sys.argv[1])
 
@@ -73,8 +73,8 @@ def test_boots_during_a_failing_pass_never_repeat_it(tmp_path):
     home.mkdir()
     signals.mkdir()
     (home / "config.yaml").write_text("_config_version: 1\n", encoding="utf-8")
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("HERMES_", "PYTHONPATH"))}
-    env.update(HOME=str(tmp_path), HERMES_HOME=str(home), HERMES_DISABLE_LAZY_INSTALLS="0",  # the real boot step
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("BLACKEX_", "PYTHONPATH"))}
+    env.update(HOME=str(tmp_path), BLACKEX_HOME=str(home), BLACKEX_DISABLE_LAZY_INSTALLS="0",  # the real boot step
                PYTHONPATH=str(Path(default_plugins.__file__).parents[1]))
 
     def boot() -> dict:

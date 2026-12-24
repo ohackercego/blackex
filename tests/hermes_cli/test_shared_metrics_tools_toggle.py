@@ -1,13 +1,13 @@
-"""Tests for the `hermes tools` shared-metrics consent toggle.
+"""Tests for the `blackex tools` shared-metrics consent toggle.
 
 AGENTS.md requires outbound telemetry to be reachable from a config gate, the
-setup prompt, AND `hermes tools`. These cover the third surface.
+setup prompt, AND `blackex tools`. These cover the third surface.
 """
 
 from __future__ import annotations
 
 
-from hermes_cli.tools_config import (
+from blackex_cli.tools_config import (
     _configure_shared_metrics_interactive,
     _shared_metrics_menu_label,
     _shared_metrics_state,
@@ -45,13 +45,13 @@ class TestToggle:
         config = _config(enabled=True)
         saved = {}
         monkeypatch.setattr(
-            "hermes_cli.setup.prompt_yes_no", lambda *_a, **_k: True
+            "blackex_cli.setup.prompt_yes_no", lambda *_a, **_k: True
         )
         monkeypatch.setattr(
-            "hermes_cli.setup._record_send_consent_change", lambda **_k: None
+            "blackex_cli.setup._record_send_consent_change", lambda **_k: None
         )
         monkeypatch.setattr(
-            "hermes_cli.tools_config.save_config",
+            "blackex_cli.tools_config.save_config",
             lambda cfg: saved.update({"cfg": cfg}),
         )
         _configure_shared_metrics_interactive(config)
@@ -62,10 +62,10 @@ class TestToggle:
         config = _config(enabled=False, send=False)
         saved = []
         monkeypatch.setattr(
-            "hermes_cli.setup.prompt_yes_no", lambda *_a, **_k: False
+            "blackex_cli.setup.prompt_yes_no", lambda *_a, **_k: False
         )
         monkeypatch.setattr(
-            "hermes_cli.tools_config.save_config", lambda cfg: saved.append(cfg)
+            "blackex_cli.tools_config.save_config", lambda cfg: saved.append(cfg)
         )
         _configure_shared_metrics_interactive(config)
         assert saved == []
@@ -74,10 +74,10 @@ class TestToggle:
         """The toggle must not leave send=true with nothing to send."""
         config = _config(enabled=True, send=True)
         monkeypatch.setattr(
-            "hermes_cli.setup.prompt_yes_no", lambda *_a, **_k: False
+            "blackex_cli.setup.prompt_yes_no", lambda *_a, **_k: False
         )
         monkeypatch.setattr(
-            "hermes_cli.tools_config.save_config", lambda cfg: None
+            "blackex_cli.tools_config.save_config", lambda cfg: None
         )
         _configure_shared_metrics_interactive(config)
         shared = config["telemetry"]["shared_metrics"]

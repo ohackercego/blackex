@@ -45,7 +45,7 @@ import {
 import { createChildLineStream } from './ssh-line-channel'
 
 const ENDPOINT = {
-  profile_id: '/home/me/.hermes',
+  profile_id: '/home/me/.blackex',
   instance_id: 'gw-1',
   authority_epoch: 1,
   runtime_protocol: 1,
@@ -57,7 +57,7 @@ const ENDPOINT = {
 const PROBE = JSON.stringify({ protocol: 1, purposes: ['native-http', 'native-profile-create', 'native-profile-registry', 'interactive'], windows_service_session: false })
 
 function attachReply(payload: object, code = 0) {
-  return `${JSON.stringify(payload)}\n__HERMES_DESKTOP_EXIT=${code}\n`
+  return `${JSON.stringify(payload)}\n__BLACKEX_DESKTOP_EXIT=${code}\n`
 }
 
 // A fake `tickets --serve`: hello naming `instance`, then a ticket per request (recorded).
@@ -122,8 +122,8 @@ afterEach(() => {
 describe('the switch', () => {
   test('is on unless the launch argv opts out', () => {
     expect(sshGatewayAttachEnabled([])).toBe(true)
-    expect(sshGatewayAttachEnabled(['Hermes', '--local'])).toBe(true)
-    expect(sshGatewayAttachEnabled(['Hermes', '--no-ssh-gateway-attach'])).toBe(false)
+    expect(sshGatewayAttachEnabled(['Blackex', '--local'])).toBe(true)
+    expect(sshGatewayAttachEnabled(['Blackex', '--no-ssh-gateway-attach'])).toBe(false)
   })
 })
 
@@ -160,23 +160,23 @@ describe('the version rule (probe)', () => {
 
   test('anything else keeps the private serve path', () => {
     expect(parseTicketsProbe('')).toBeNull()
-    expect(parseTicketsProbe('usage: hermes [-h]')).toBeNull()
+    expect(parseTicketsProbe('usage: blackex [-h]')).toBeNull()
     expect(parseTicketsProbe(JSON.stringify({ protocol: 2, purposes: ['native-http', 'interactive'] }))).toBeNull()
     expect(parseTicketsProbe(JSON.stringify({ protocol: 1, purposes: ['native-http'] }))).toBeNull()
     expect(parseTicketsProbe(JSON.stringify({ protocol: 1 }))).toBeNull()
   })
 
   test('a host whose CLI ran and has no tickets verb probes as null (definite)', async () => {
-    const ssh = fakeSsh(() => "hermes gateway: 'tickets' is not a `hermes gateway` command.\n__HERMES_DESKTOP_EXIT=2\n")
-    expect(await probeSshGateway(ssh, "\"$HOME\"'/.local/bin/hermes'")).toBeNull()
+    const ssh = fakeSsh(() => "blackex gateway: 'tickets' is not a `blackex gateway` command.\n__BLACKEX_DESKTOP_EXIT=2\n")
+    expect(await probeSshGateway(ssh, "\"$HOME\"'/.local/bin/blackex'")).toBeNull()
     expect(ssh.execs).toHaveLength(1)
-    expect(ssh.execs[0]).toContain("\"$HOME\"'/.local/bin/hermes' gateway tickets --probe --json 2>/dev/null")
-    expect(ssh.execs[0]).toMatch(/echo "__HERMES_DESKTOP_EXIT=\$\?"$/)
+    expect(ssh.execs[0]).toContain("\"$HOME\"'/.local/bin/blackex' gateway tickets --probe --json 2>/dev/null")
+    expect(ssh.execs[0]).toMatch(/echo "__BLACKEX_DESKTOP_EXIT=\$\?"$/)
   })
 
   test('a host that ran it and answered without what Desktop needs probes as null (definite)', async () => {
     const answer = JSON.stringify({ protocol: 1, purposes: ['native-http', 'interactive'] })
-    expect(await probeSshGateway(fakeSsh(() => `${answer}\n__HERMES_DESKTOP_EXIT=0\n`), 'hermes')).toBeNull()
+    expect(await probeSshGateway(fakeSsh(() => `${answer}\n__BLACKEX_DESKTOP_EXIT=0\n`), 'blackex')).toBeNull()
   })
 
   test('a timed-out probe is indeterminate: it is retried, never read as an old host', async () => {
@@ -185,10 +185,10 @@ describe('the version rule (probe)', () => {
     const slowOnce = fakeSsh(() => {
       calls += 1
 
-      return calls === 1 ? Object.assign(new Error('SSH timed out'), { kind: 'timeout' }) : `${PROBE}\n__HERMES_DESKTOP_EXIT=0\n`
+      return calls === 1 ? Object.assign(new Error('SSH timed out'), { kind: 'timeout' }) : `${PROBE}\n__BLACKEX_DESKTOP_EXIT=0\n`
     })
 
-    expect((await probeSshGateway(slowOnce, 'hermes'))?.protocol).toBe(1)
+    expect((await probeSshGateway(slowOnce, 'blackex'))?.protocol).toBe(1)
     expect(slowOnce.execs).toHaveLength(2)
   })
 
@@ -197,17 +197,17 @@ describe('the version rule (probe)', () => {
       () => Object.assign(new Error('SSH timed out'), { kind: 'timeout' }),
       () => Object.assign(new Error('Connection closed'), { kind: 'unreachable' }),
       // The remote watchdog killed a hung CLI: a signal exit, not an answer.
-      () => '__HERMES_DESKTOP_EXIT=137\n',
+      () => '__BLACKEX_DESKTOP_EXIT=137\n',
       // The shell never reported an exit status.
       () => ''
     ]) {
       const ssh = fakeSsh(outcome)
-      await expect(probeSshGateway(ssh, 'hermes')).rejects.toMatchObject({ kind: 'gateway-probe-indeterminate' })
+      await expect(probeSshGateway(ssh, 'blackex')).rejects.toMatchObject({ kind: 'gateway-probe-indeterminate' })
       expect(ssh.execs).toHaveLength(PROBE_ATTEMPTS)
     }
   })
 
-  test('the probe budget fits a cold first hermes call after an update', () => {
+  test('the probe budget fits a cold first blackex call after an update', () => {
     // That call has been seen to take about 50-60 s.
     expect(PROBE_TIMEOUT_MS).toBeGreaterThanOrEqual(75_000)
   })
@@ -226,40 +226,40 @@ describe('the version rule (probe)', () => {
   })
 
   test('each attempt is bounded by the same arithmetic the budget check uses', async () => {
-    const ssh = fakeSsh(() => '__HERMES_DESKTOP_EXIT=2\n')
+    const ssh = fakeSsh(() => '__BLACKEX_DESKTOP_EXIT=2\n')
 
-    await probeSshGateway(ssh, 'hermes')
+    await probeSshGateway(ssh, 'blackex')
     expect(ssh.exec.mock.calls.map(call => (call as unknown[])[1])).toEqual([{ timeoutMs: probeAttemptBoundMs(PROBE_TIMEOUT_MS) }])
-    expect(probeCommand('hermes')).toContain(`sleep ${(PROBE_TIMEOUT_MS + PROBE_REMOTE_MARGIN_MS) / 1000} `)
+    expect(probeCommand('blackex')).toContain(`sleep ${(PROBE_TIMEOUT_MS + PROBE_REMOTE_MARGIN_MS) / 1000} `)
   })
 })
 
 describe('attach', () => {
   test('commands: profile pinned as a slug, --start only when asked', () => {
-    expect(attachCommand('hermes', '', true)).toMatch(/^hermes --profile default gateway attach --start --json --timeout \d+ 2>\/dev\/null; echo "__HERMES_DESKTOP_EXIT=\$\?"$/)
-    expect(attachCommand('hermes', 'Work', false)).toMatch(/^hermes --profile work gateway attach --json /)
-    expect(() => attachCommand('hermes', 'bad name;rm', true)).toThrow(/is not a valid profile name/)
-    expect(ticketsServeCommand('hermes', 'work')).toBe('hermes --profile work gateway tickets --serve --json')
+    expect(attachCommand('blackex', '', true)).toMatch(/^blackex --profile default gateway attach --start --json --timeout \d+ 2>\/dev\/null; echo "__BLACKEX_DESKTOP_EXIT=\$\?"$/)
+    expect(attachCommand('blackex', 'Work', false)).toMatch(/^blackex --profile work gateway attach --json /)
+    expect(() => attachCommand('blackex', 'bad name;rm', true)).toThrow(/is not a valid profile name/)
+    expect(ticketsServeCommand('blackex', 'work')).toBe('blackex --profile work gateway tickets --serve --json')
   })
 
   test('the default profile is named explicitly, so a saved active_profile on the host is not followed', () => {
     // connection-config resolves `default` (and an unset profile) to ''; `gateway attach` and
     // `tickets --serve` would otherwise run against the CLI's sticky active profile.
     for (const profile of ['', 'default', 'Default']) {
-      expect(attachCommand('hermes', profile, true), profile).toMatch(/^hermes --profile default gateway attach --start /)
-      expect(ticketsServeCommand('hermes', profile), profile).toBe('hermes --profile default gateway tickets --serve --json')
+      expect(attachCommand('blackex', profile, true), profile).toMatch(/^blackex --profile default gateway attach --start /)
+      expect(ticketsServeCommand('blackex', profile), profile).toBe('blackex --profile default gateway tickets --serve --json')
     }
   })
 
   test('a profile that is not a profile name refuses the connect instead of following the saved active_profile', async () => {
     for (const profile of ['../x', 'my profile', '-p']) {
-      expect(() => attachCommand('hermes', profile, true), profile).toThrow(expect.objectContaining({ kind: 'gateway-attach-refused' }))
-      expect(() => ticketsServeCommand('hermes', profile), profile).toThrow(/is not a valid profile name/)
+      expect(() => attachCommand('blackex', profile, true), profile).toThrow(expect.objectContaining({ kind: 'gateway-attach-refused' }))
+      expect(() => ticketsServeCommand('blackex', profile), profile).toThrow(/is not a valid profile name/)
     }
 
     const ssh = fakeSsh(() => PROBE)
     await expect(
-      connectSshGateway({ ssh, hermes: 'hermes', profile: 'my profile', openForward: async () => 1, cancelForward: async () => undefined })
+      connectSshGateway({ ssh, blackex: 'blackex', profile: 'my profile', openForward: async () => 1, cancelForward: async () => undefined })
     ).rejects.toMatchObject({ kind: 'gateway-attach-refused' })
     // Nothing ran on the host: not the probe, not attach.
     expect(ssh.execs).toEqual([])
@@ -267,16 +267,16 @@ describe('attach', () => {
 
   test('a ready gateway resolves its endpoint, marked as another host\'s', async () => {
     const ssh = fakeSsh(() => attachReply({ state: 'ready', endpoint: ENDPOINT, ticket: 'x', start_context: { windows_service_session: false } }))
-    const { endpoint } = await attachSshGateway(ssh, 'hermes')
+    const { endpoint } = await attachSshGateway(ssh, 'blackex')
     expect(endpoint).toEqual({ ...ENDPOINT, transport: 'ssh' })
   })
 
   test('a restart wait is attachable; a refusal keeps the gateway\'s words', async () => {
     const wait = fakeSsh(() => attachReply({ state: 'draining', reason_code: 'restart_wait', endpoint: ENDPOINT }))
-    expect((await attachSshGateway(wait, 'hermes')).endpoint.instance_id).toBe('gw-1')
+    expect((await attachSshGateway(wait, 'blackex')).endpoint.instance_id).toBe('gw-1')
 
     const refused = fakeSsh(() => attachReply({ state: 'incompatible', reason_code: 'runtime_protocol', message: 'gateway incompatible: runtime_protocol' }, 4))
-    await expect(attachSshGateway(refused, 'hermes')).rejects.toMatchObject({ kind: 'gateway-attach-refused', message: `gateway incompatible: runtime_protocol\n${SSH_GATEWAY_ATTACH_OPT_OUT}` })
+    await expect(attachSshGateway(refused, 'blackex')).rejects.toMatchObject({ kind: 'gateway-attach-refused', message: `gateway incompatible: runtime_protocol\n${SSH_GATEWAY_ATTACH_OPT_OUT}` })
   })
 
   test('an attach failure ends with the opt-out; a service session or a bad profile name does not', async () => {
@@ -284,34 +284,34 @@ describe('attach', () => {
     const failure = (run: () => Promise<unknown>) => run().then(() => null, error => error)
 
     for (const error of [
-      await failure(() => probeSshGateway(fakeSsh(() => '__HERMES_DESKTOP_EXIT=137\n'), 'hermes')),
-      await failure(() => attachSshGateway(fakeSsh(() => attachReply({ state: 'inaccessible', reason_code: 'authorization', message: 'gateway inaccessible: authorization' }, 4)), 'hermes')),
-      await failure(() => attachSshGateway(fakeSsh(() => attachReply({ state: 'starting', reason_code: 'deadline', message: 'gateway starting: deadline' }, 5)), 'hermes')),
-      await failure(() => attachSshGateway(fakeSsh(() => attachReply({ state: 'ready', endpoint: { ...ENDPOINT, api_origin: 'http://10.0.0.1:1' } })), 'hermes'))
+      await failure(() => probeSshGateway(fakeSsh(() => '__BLACKEX_DESKTOP_EXIT=137\n'), 'blackex')),
+      await failure(() => attachSshGateway(fakeSsh(() => attachReply({ state: 'inaccessible', reason_code: 'authorization', message: 'gateway inaccessible: authorization' }, 4)), 'blackex')),
+      await failure(() => attachSshGateway(fakeSsh(() => attachReply({ state: 'starting', reason_code: 'deadline', message: 'gateway starting: deadline' }, 5)), 'blackex')),
+      await failure(() => attachSshGateway(fakeSsh(() => attachReply({ state: 'ready', endpoint: { ...ENDPOINT, api_origin: 'http://10.0.0.1:1' } })), 'blackex'))
     ]) {
       expect(optedOut(error), error?.message).toBe(true)
     }
 
     const service = fakeSsh(() => attachReply({ state: 'absent', reason_code: 'not_running' }, 5))
-    expect(optedOut(await failure(() => attachSshGateway(service, 'hermes', { start: false })))).toBe(false)
-    expect(optedOut(await failure(async () => attachCommand('hermes', 'bad name;rm', true)))).toBe(false)
+    expect(optedOut(await failure(() => attachSshGateway(service, 'blackex', { start: false })))).toBe(false)
+    expect(optedOut(await failure(async () => attachCommand('blackex', 'bad name;rm', true)))).toBe(false)
   })
 
   test('still starting, a dropped command, or no answer are retried as a lost connection', async () => {
-    await expect(attachSshGateway(fakeSsh(() => attachReply({ state: 'starting', reason_code: 'deadline' }, 3)), 'hermes')).rejects.toMatchObject({ kind: 'gateway-attach-retry' })
-    await expect(attachSshGateway(fakeSsh(() => new Error('Connection closed')), 'hermes')).rejects.toMatchObject({ kind: 'gateway-attach-retry' })
-    await expect(attachSshGateway(fakeSsh(() => '__HERMES_DESKTOP_EXIT=1\n'), 'hermes')).rejects.toMatchObject({ kind: 'gateway-attach-retry' })
+    await expect(attachSshGateway(fakeSsh(() => attachReply({ state: 'starting', reason_code: 'deadline' }, 3)), 'blackex')).rejects.toMatchObject({ kind: 'gateway-attach-retry' })
+    await expect(attachSshGateway(fakeSsh(() => new Error('Connection closed')), 'blackex')).rejects.toMatchObject({ kind: 'gateway-attach-retry' })
+    await expect(attachSshGateway(fakeSsh(() => '__BLACKEX_DESKTOP_EXIT=1\n'), 'blackex')).rejects.toMatchObject({ kind: 'gateway-attach-retry' })
   })
 
   test('the Windows service-session rule: attach only; nothing running names the remedy', async () => {
     const ssh = fakeSsh(() => attachReply({ state: 'absent', reason_code: 'no_gateway' }, 7))
-    await expect(attachSshGateway(ssh, 'hermes', { start: false })).rejects.toMatchObject({ kind: 'gateway-not-running', message: SERVICE_SESSION_NOT_RUNNING })
+    await expect(attachSshGateway(ssh, 'blackex', { start: false })).rejects.toMatchObject({ kind: 'gateway-not-running', message: SERVICE_SESSION_NOT_RUNNING })
     expect(ssh.execs[0]).not.toContain('--start')
   })
 
   test('an endpoint that is not a loopback session authority is refused', async () => {
     for (const bad of [{ ...ENDPOINT, api_origin: 'http://10.0.0.5:47001' }, { ...ENDPOINT, capabilities: [] }, { ...ENDPOINT, api_origin: 'http://127.0.0.1:47001/x' }]) {
-      await expect(attachSshGateway(fakeSsh(() => attachReply({ state: 'ready', endpoint: bad })), 'hermes')).rejects.toMatchObject({ kind: 'gateway-attach-protocol' })
+      await expect(attachSshGateway(fakeSsh(() => attachReply({ state: 'ready', endpoint: bad })), 'blackex')).rejects.toMatchObject({ kind: 'gateway-attach-protocol' })
     }
   })
 })
@@ -326,7 +326,7 @@ describe('connectSshGateway', () => {
       cancels,
       deps: {
         ssh,
-        hermes: 'hermes',
+        blackex: 'blackex',
         profile: '',
         openForward: vi.fn(async (remotePort: number, remoteHost: string) => {
           forwards.push([remotePort, remoteHost])
@@ -347,7 +347,7 @@ describe('connectSshGateway', () => {
       const ssh = Object.assign(fakeSsh(() => PROBE), { host: 'slow-hello' })
       const stdout = new PassThrough()
       ssh.openLines.mockImplementationOnce(() => createChildLineStream(Object.assign(new EventEmitter(), { stdout, kill: vi.fn() })))
-      const tickets = createSshGatewayTickets(ssh, 'hermes', { ...ENDPOINT, transport: 'ssh' } as GatewayEndpoint)
+      const tickets = createSshGatewayTickets(ssh, 'blackex', { ...ENDPOINT, transport: 'ssh' } as GatewayEndpoint)
       const failed = expect(tickets.mint('interactive')).rejects.toMatchObject({ kind: 'line-channel-timeout' })
       await vi.advanceTimersByTimeAsync(20_000)
       await failed
@@ -358,7 +358,7 @@ describe('connectSshGateway', () => {
       expect(ssh.execs).toHaveLength(0)
       await expect(tickets.mint('native-http')).rejects.toThrow(/no hello/)
       expect(ssh.openLines).toHaveBeenCalledTimes(1)
-      const sibling = createSshGatewayTickets(ssh, 'hermes', ENDPOINT as GatewayEndpoint, { profile: 'other' })
+      const sibling = createSshGatewayTickets(ssh, 'blackex', ENDPOINT as GatewayEndpoint, { profile: 'other' })
       const grant = sibling.mint('interactive')
       await vi.advanceTimersByTimeAsync(5)
       expect(await grant).toBe('tk-interactive-own')
@@ -423,7 +423,7 @@ describe('connectSshGateway', () => {
   })
 
   test('an old host returns null without attaching or forwarding', async () => {
-    const ssh = fakeSsh(command => (command.includes('--probe') ? '__HERMES_DESKTOP_EXIT=2\n' : 'unexpected'))
+    const ssh = fakeSsh(command => (command.includes('--probe') ? '__BLACKEX_DESKTOP_EXIT=2\n' : 'unexpected'))
     const { deps: d, forwards } = deps(ssh)
     expect(await connectSshGateway(d)).toBeNull()
     expect(ssh.execs).toHaveLength(1)
@@ -444,9 +444,9 @@ describe('connectSshGateway', () => {
     const { deps: d, forwards, cancels } = deps(ssh, { profile: 'work' })
     const gateway = (await connectSshGateway(d))!
 
-    expect(ssh.execs[1]).toMatch(/^hermes --profile work gateway attach --start --json/)
+    expect(ssh.execs[1]).toMatch(/^blackex --profile work gateway attach --start --json/)
     expect(forwards).toEqual([[47001, '127.0.0.1']])
-    expect(ssh.opened).toEqual(['hermes --profile work gateway tickets --serve --json'])
+    expect(ssh.opened).toEqual(['blackex --profile work gateway tickets --serve --json'])
     expect(gateway.baseUrl).toBe('http://127.0.0.1:51000')
     expect(gateway.endpoint.transport).toBe('ssh')
     expect(gateway.started).toBe(true)
@@ -497,7 +497,7 @@ describe('connectSshGateway', () => {
 
       clock.t += ms
 
-      return command.includes('--probe') ? `${PROBE}\n__HERMES_DESKTOP_EXIT=0\n` : attachReply({ state: 'ready', endpoint: ENDPOINT })
+      return command.includes('--probe') ? `${PROBE}\n__BLACKEX_DESKTOP_EXIT=0\n` : attachReply({ state: 'ready', endpoint: ENDPOINT })
     })
 
     return ssh
@@ -590,11 +590,11 @@ describe('the remote branch of the native helpers', () => {
     const mint = register()
     const descriptor = sshGatewayConnectionDescriptor({ baseUrl, endpoint: remote, source: 'registry:x', hostLabel: 'me@box', ownershipId: 'o1' })
 
-    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/config`)).toEqual({ 'X-Hermes-Gateway-Ticket': 'native-http:own' })
-    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/sessions?profile=work`)).toEqual({ 'X-Hermes-Gateway-Ticket': 'native-http:work' })
-    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/sessions?profile=default`)).toEqual({ 'X-Hermes-Gateway-Ticket': 'native-http:default' })
-    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/profiles`, undefined, 'POST')).toEqual({ 'X-Hermes-Gateway-Ticket': 'native-profile-create:own' })
-    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/profiles/work`, undefined, 'DELETE')).toEqual({ 'X-Hermes-Gateway-Ticket': 'native-profile-registry:work' })
+    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/config`)).toEqual({ 'X-Blackex-Gateway-Ticket': 'native-http:own' })
+    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/sessions?profile=work`)).toEqual({ 'X-Blackex-Gateway-Ticket': 'native-http:work' })
+    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/sessions?profile=default`)).toEqual({ 'X-Blackex-Gateway-Ticket': 'native-http:default' })
+    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/profiles`, undefined, 'POST')).toEqual({ 'X-Blackex-Gateway-Ticket': 'native-profile-create:own' })
+    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/profiles/work`, undefined, 'DELETE')).toEqual({ 'X-Blackex-Gateway-Ticket': 'native-profile-registry:work' })
     await expect(nativeGatewayHttpHeaders(descriptor, 'http://127.0.0.1:47001/api/config')).rejects.toThrow('origin mismatch')
     expect(mint).toHaveBeenCalledTimes(5)
   })
@@ -607,9 +607,9 @@ describe('the remote branch of the native helpers', () => {
 
     // The attached home's path names no profile; the host resolves "default" itself, and its own
     // name ("work") back to its own home.
-    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/sessions?profile=default`)).toEqual({ 'X-Hermes-Gateway-Ticket': 'native-http:default' })
-    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/sessions?profile=work`)).toEqual({ 'X-Hermes-Gateway-Ticket': 'native-http:work' })
-    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/config`)).toEqual({ 'X-Hermes-Gateway-Ticket': 'native-http:own' })
+    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/sessions?profile=default`)).toEqual({ 'X-Blackex-Gateway-Ticket': 'native-http:default' })
+    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/sessions?profile=work`)).toEqual({ 'X-Blackex-Gateway-Ticket': 'native-http:work' })
+    expect(await nativeGatewayHttpHeaders(descriptor, `${baseUrl}/api/config`)).toEqual({ 'X-Blackex-Gateway-Ticket': 'native-http:own' })
   })
 
   test('a socket dial mints a host-scoped interactive ticket', async () => {
@@ -692,7 +692,7 @@ describe('the remote branch of the native helpers', () => {
 
   test('createSshGatewayTickets maps a channel failure to a stale-owner error', async () => {
     const ssh = fakeSsh(() => '', 'gw-1')
-    const tickets = createSshGatewayTickets(ssh, 'hermes', remote)
+    const tickets = createSshGatewayTickets(ssh, 'blackex', remote)
     expect(await tickets.mint('native-http')).toBe('tk-native-http-own')
     await tickets.close()
     await expect(tickets.mint('native-http')).rejects.toThrow(/^Gateway ticket channel/)
@@ -707,7 +707,7 @@ describe('detach-only lifecycle', () => {
 
     const gateway = (await connectSshGateway({
       ssh,
-      hermes: 'hermes',
+      blackex: 'blackex',
       openForward: async () => 51000,
       cancelForward: (l, r) => ssh.cancelForward(l, r)
     }))!
@@ -758,7 +758,7 @@ describe('discarding a dead transport', () => {
 
     const endpoint: GatewayEndpoint = { ...ENDPOINT, transport: 'ssh' }
     const baseUrl = 'http://127.0.0.1:51000'
-    const tickets = createSshGatewayTickets(ssh, 'hermes', endpoint)
+    const tickets = createSshGatewayTickets(ssh, 'blackex', endpoint)
     const registered = registerRemoteGatewayTickets(baseUrl, endpoint, tickets)
     const states = new Map<string, any>()
 
@@ -792,7 +792,7 @@ describe('discarding a dead transport', () => {
 
 describe('the connection IPC handlers', () => {
   // ipcRenderer.invoke rejects with a fresh Error built from the message alone.
-  const throughInvoke = (error: unknown) => new Error(`Error invoking remote method 'hermes:connection': ${String(error)}`)
+  const throughInvoke = (error: unknown) => new Error(`Error invoking remote method 'blackex:connection': ${String(error)}`)
 
   test('an attach failure reaches the renderer with its kind and its whole message', async () => {
     const message = `gateway inaccessible: authorization\n${SSH_GATEWAY_ATTACH_OPT_OUT}`
@@ -802,7 +802,7 @@ describe('the connection IPC handlers', () => {
     const rejection = await handler().catch(throughInvoke)
 
     expect(rejection.message).toBe(
-      `Error invoking remote method 'hermes:connection': Error: [ssh-gateway-attach:gateway-attach-refused] ${message}`
+      `Error invoking remote method 'blackex:connection': Error: [ssh-gateway-attach:gateway-attach-refused] ${message}`
     )
   })
 

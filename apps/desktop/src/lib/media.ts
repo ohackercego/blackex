@@ -1,13 +1,13 @@
-import { fileUrlToNativePath, LOCAL_CONNECTION_ID } from '@hermes/shared'
+import { fileUrlToNativePath, LOCAL_CONNECTION_ID } from '@blackex/shared'
 
 import {
   ambientOwnerConnectionId,
   capabilityScoped,
-  hermesApi,
+  blackexApi,
   type OwnerScope,
   sessionFileOwnerScope
 } from '@/api/client'
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { translateNow } from '@/i18n'
 import { desktopFsCacheKey, type DesktopFsSessionScope, isReadFileErrorResult, readDesktopFileDataUrl } from '@/lib/desktop-fs'
 import { hostHas } from '@/lib/host-capabilities'
@@ -224,7 +224,7 @@ export function deferNetworkPreview(target: string): boolean {
   return !localWsl && !localDrive && isBlockedRemoteFileMediaPath(target)
 }
 
-type NativeReadFileDataUrl = NonNullable<NonNullable<typeof window.hermesDesktop>['readFileDataUrl']>
+type NativeReadFileDataUrl = NonNullable<NonNullable<typeof window.blackexDesktop>['readFileDataUrl']>
 
 export type MediaReadIntent = 'automatic' | 'open'
 
@@ -251,7 +251,7 @@ async function readOwnerMediaDataUrl(path: string, via: OwnerScope, sessionId?: 
     sessionId ? `&session_id=${encodeURIComponent(sessionId)}` : ''
   }`
 
-  const result = await hermesApi<string | { dataUrl?: string }>({
+  const result = await blackexApi<string | { dataUrl?: string }>({
     path: `/api/fs/read-data-url?${query}`,
     ...(via.connectionId ? { connectionId: via.connectionId } : {}),
     ...(via.profile ? { profile: via.profile } : {})
@@ -284,7 +284,7 @@ export async function resolveMediaDisplaySrc(
       }
     : owner
   const scopedSessionId = session && sessionId ? sessionId : undefined
-  const nativeReader = window.hermesDesktop?.readFileDataUrl
+  const nativeReader = window.blackexDesktop?.readFileDataUrl
 
   // An explicit local owner is this device, even with a remote foreground.
   // Keep the native reader and its configured size cap; the backend preview
@@ -297,11 +297,11 @@ export async function resolveMediaDisplaySrc(
 
   // A tile can belong to a different gateway than the foreground. Pin both
   // halves at read admission rather than resolving them when the read settles.
-  if (window.hermesDesktop && (via?.connectionId || via?.profile)) {
+  if (window.blackexDesktop && (via?.connectionId || via?.profile)) {
     return readOwnerMediaDataUrl(path, via, scopedSessionId)
   }
 
-  if (window.hermesDesktop && isRemoteGateway()) {
+  if (window.blackexDesktop && isRemoteGateway()) {
     return gatewayMediaDataUrl(path, scopedSessionId ? { sessionId: scopedSessionId } : undefined)
   }
 
@@ -325,7 +325,7 @@ const imageDimensions = new LruCache<string, 'broken' | MediaImageDimensions>(51
 
 export function mediaImageKey(
   path: string,
-  connection: HermesConnection | null,
+  connection: BlackexConnection | null,
   owner?: OwnerScope,
   sessionId?: string
 ): string {
@@ -405,7 +405,7 @@ export async function resolveMediaPlaybackSrc(path: string, owner?: OwnerScope, 
     return path
   }
 
-  if (window.hermesDesktop && ['audio', 'video'].includes(mediaKind(path))) {
+  if (window.blackexDesktop && ['audio', 'video'].includes(mediaKind(path))) {
     // A Docker agent's /workspace is its session's own sandbox. The session id goes only with
     // the profile that owns it; with no known owner the clip names no session.
     const session = sessionId ? sessionFileOwnerScope(sessionId) : null
@@ -420,11 +420,11 @@ export async function resolveMediaPlaybackSrc(path: string, owner?: OwnerScope, 
       ? { ...session, ...(inheritOwnerConnection ? { connectionId: owner?.connectionId } : {}) }
       : owner
 
-    if (window.hermesDesktop.getGatewayFileStreamUrl) {
+    if (window.blackexDesktop.getGatewayFileStreamUrl) {
       const conn = $connection.get()
 
       // A tile keeps its owner's profile for every ticket, renewals included, as its image reads do.
-      return window.hermesDesktop.getGatewayFileStreamUrl({
+      return window.blackexDesktop.getGatewayFileStreamUrl({
         connectionId: via?.connectionId || conn?.connectionId,
         // The gateway OS owns file-URI conversion, including drive letters and UNC hosts.
         path,
@@ -492,7 +492,7 @@ export function mediaGatewayStreamUrl(path: string, owner?: OwnerScope, sessionI
       .filter(Boolean)
       .join('&')
 
-    return `hermes-media://remote/${file}${scope ? `?${scope}` : ''}`
+    return `blackex-media://remote/${file}${scope ? `?${scope}` : ''}`
   }
 
   return mediaExternalUrl(path)
@@ -502,7 +502,7 @@ export function mediaGatewayStreamUrl(path: string, owner?: OwnerScope, sessionI
 // file with Range support. Used for audio/video so playback bypasses the data
 // URL size cap and supports seeking. `path` may be a plain path or `file://…`.
 export function mediaStreamUrl(path: string): string {
-  return `hermes-media://stream/${encodeURIComponent(filePathFromMediaPath(path))}`
+  return `blackex-media://stream/${encodeURIComponent(filePathFromMediaPath(path))}`
 }
 
 export function mediaPathFromMarkdownHref(href?: string): string | null {
@@ -555,7 +555,7 @@ export function isRemoteGateway(): boolean {
 
 // Fetch gateway-local media as a data URL via the authenticated desktop FS
 // bridge. Remote Desktop artifacts can live anywhere the gateway can read
-// (workspace, skills, ~/.hermes/cache, etc.); /api/media is intentionally
+// (workspace, skills, ~/.blackex/cache, etc.); /api/media is intentionally
 // narrower and rejects non-images plus images outside its media roots.
 export async function gatewayMediaDataUrl(path: string, scope?: DesktopFsSessionScope): Promise<string> {
   return readDesktopFileDataUrl(filePathFromMediaPath(path), scope)
@@ -573,7 +573,7 @@ export async function gatewayImageProxyDataUrl(url: string, owner?: OwnerScope):
   }
 
   try {
-    const result = await hermesApi<string | { dataUrl?: string }>({
+    const result = await blackexApi<string | { dataUrl?: string }>({
       path: `/api/media/proxy?url=${encodeURIComponent(url)}`,
       ...(owner?.connectionId ? { connectionId: owner.connectionId } : {}),
       ...(owner?.profile ? { profile: owner.profile } : {})
@@ -617,7 +617,7 @@ export async function downloadGatewayMediaFile(
     throw new Error('Missing gateway file path')
   }
 
-  if (!window.hermesDesktop?.saveGatewayFile) {
+  if (!window.blackexDesktop?.saveGatewayFile) {
     throw new Error('Desktop file download bridge is unavailable')
   }
 
@@ -631,7 +631,7 @@ export async function downloadGatewayMediaFile(
     profile: session?.profile ?? origin.profile ?? conn?.profile
   }
 
-  return window.hermesDesktop.saveGatewayFile({
+  return window.blackexDesktop.saveGatewayFile({
     ...(owner.connectionId ? { connectionId: owner.connectionId } : {}),
     path,
     ...(owner.profile ? { profile: owner.profile } : {}),

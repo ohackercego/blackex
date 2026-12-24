@@ -8,14 +8,14 @@ import type { InstallStamp } from './install-stamp'
 
 // Load the same baked artifact policy in the primary, gate and profile pool.
 async function artifact(payload: InstallStamp['payload'], updateMechanism: InstallStamp['updateMechanism']) {
-  vi.stubGlobal('__HERMES_INSTALL_STAMP__', { payload, updateMechanism })
+  vi.stubGlobal('__BLACKEX_INSTALL_STAMP__', { payload, updateMechanism })
   const { createFirstRunSetupGate } = await import('./first-run-setup-gate')
   const { runPrimaryBackendStartup } = await import('./primary-backend-startup')
   const { createLaunchedProfileHost } = await import('./launched-profile-host')
   const host = createLaunchedProfileHost({
     ensureProfileBackend: vi.fn(),
     fetchJson: vi.fn(),
-    hermesHome: os.tmpdir(),
+    blackexHome: os.tmpdir(),
     isProfileName: () => true,
     primaryProfile: () => 'default',
     readConfig: () => ({}),

@@ -8,8 +8,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from hermes_cli import web_server
-from hermes_cli.web_server_dashboard import mount_spa
+from blackex_cli import web_server
+from blackex_cli.web_server_dashboard import mount_spa
 
 
 @pytest.mark.require_symlinks
@@ -21,7 +21,7 @@ def test_css_rejects_external_link_before_regular_file_check(tmp_path, monkeypat
     link = dist / "assets" / "theme.css"
     link.symlink_to(outside)
     monkeypatch.setattr(web_server, "WEB_DIST", dist)
-    monkeypatch.delenv("HERMES_SERVE_HEADLESS", raising=False)
+    monkeypatch.delenv("BLACKEX_SERVE_HEADLESS", raising=False)
     app = FastAPI()
     mount_spa(app)
     is_file = Path.is_file
@@ -40,7 +40,7 @@ def _mounted_dist(tmp_path, monkeypatch):
     (dist / "assets" / "theme.css").write_text("body{}", encoding="utf-8")
     (tmp_path / "other.css").write_text("secret{}", encoding="utf-8")
     monkeypatch.setattr(web_server, "WEB_DIST", dist)
-    monkeypatch.delenv("HERMES_SERVE_HEADLESS", raising=False)
+    monkeypatch.delenv("BLACKEX_SERVE_HEADLESS", raising=False)
     app = FastAPI()
     mount_spa(app)
     return dist, app

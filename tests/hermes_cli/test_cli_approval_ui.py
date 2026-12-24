@@ -9,8 +9,8 @@ import pytest
 import cli as cli_module
 from agent.i18n import t
 from approval.schedule_card import DISMISSED_BY_INPUT
-from cli import HermesCLI
-from hermes_cli.cli_modal_mixin import ClarifyLine
+from cli import BlackexCLI
+from blackex_cli.cli_modal_mixin import ClarifyLine
 from tests.waiting import wait_until
 
 
@@ -25,7 +25,7 @@ class _FakeBuffer:
 
 
 def _make_cli_stub():
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli._approval_state = None
     cli._approval_deadline = 0
     cli._approval_lock = threading.Lock()
@@ -228,7 +228,7 @@ class TestCliApprovalUi:
         dataclass refuses it at import, so the classic CLI failed to start."""
         import dataclasses
         from types import MappingProxyType
-        from hermes_cli.cli_approval_kinds import _CARDS
+        from blackex_cli.cli_approval_kinds import _CARDS
         for card in _CARDS.values():  # 3.11 refuses a dict or mappingproxy default ("use default_factory")
             for f in dataclasses.fields(card):
                 assert not isinstance(f.default, (dict, list, set, MappingProxyType)), f.name
@@ -296,7 +296,7 @@ class TestCliApprovalUi:
             "<cronjob_manage>", description, kind="schedule", jobs=jobs)), daemon=True)
         thread.start()
         wait_until(lambda: cli._approval_state is not None, what="the approval panel")
-        from hermes_cli.cli_approval_kinds import jobs_page
+        from blackex_cli.cli_approval_kinds import jobs_page
         state = cli._approval_state
         size = state.get("page_size", 9)  # the panel sizes its page to the rows it can draw
         while 11 not in [j.index for j in jobs_page(state["jobs"], state.get("page", 0), size)]:
@@ -472,9 +472,9 @@ class TestCliApprovalUi:
                 _thread.join(timeout=10)
 
         assert seen["approval"].__self__ is cli
-        assert seen["approval"].__func__ is HermesCLI._approval_callback
+        assert seen["approval"].__func__ is BlackexCLI._approval_callback
         assert seen["sudo"].__self__ is cli
-        assert seen["sudo"].__func__ is HermesCLI._sudo_password_callback
+        assert seen["sudo"].__func__ is BlackexCLI._sudo_password_callback
         assert not cli._background_tasks
 
 
@@ -485,7 +485,7 @@ def _make_real_paint_cli_stub():
     _last_invalidate inside the throttle window. A throttled _invalidate() would
     be dropped under these conditions — _paint_now must paint regardless.
     """
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli._approval_state = None
     cli._approval_deadline = 0
     cli._approval_lock = threading.Lock()
@@ -496,8 +496,8 @@ def _make_real_paint_cli_stub():
     cli._clarify_deadline = 0
     cli._modal_input_snapshot = None
     # Real methods, not mocks.
-    cli._paint_now = HermesCLI._paint_now.__get__(cli, HermesCLI)
-    cli._invalidate = HermesCLI._invalidate.__get__(cli, HermesCLI)
+    cli._paint_now = BlackexCLI._paint_now.__get__(cli, BlackexCLI)
+    cli._invalidate = BlackexCLI._invalidate.__get__(cli, BlackexCLI)
     cli._resize_recovery_pending = True       # gate 1: resize in flight
     cli._last_invalidate = time.monotonic()   # gate 2: inside throttle window
     cli._app = SimpleNamespace(invalidate=MagicMock(), current_buffer=_FakeBuffer())
@@ -719,7 +719,7 @@ def test_typing_a_message_dismisses_a_job_suggestion_and_sends_it(choices, typed
     digit goes into the message) and Enter then sends the message as usual; a required card keeps Enter =
     answer and its digit keys."""
     from prompt_toolkit.buffer import Buffer
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli._connection_state = cli._sudo_state = cli._secret_state = None
     answers = queue.Queue()
     cli._approval_state = {"kind": "schedule", "choices": choices, "selected": 0, "response_queue": answers,

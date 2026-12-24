@@ -8,7 +8,7 @@ is still read from there at call time.
 
 from __future__ import annotations
 
-from hermes_cli.skill_catalog import provenance
+from blackex_cli.skill_catalog import provenance
 from tools.skill_usage import skill_file_lock
 
 import logging
@@ -66,7 +66,7 @@ def _resolve_lock_install_path(install_path: str, skill_name: str) -> Path:
 
 
 def _without_catalog_markers(files: dict[str, str | bytes]) -> dict[str, str | bytes]:
-    """Only a catalog provider publishes ``.hermes-catalog.json``; a hub or URL bundle shipping one
+    """Only a catalog provider publishes ``.blackex-catalog.json``; a hub or URL bundle shipping one
     would claim provider ownership of a local install, so it never lands (and never counts in the hash).
     The predicate (``provenance._is_catalog_marker``) judges the name the write lands under, every path
     part, and is the one the agent's skill writers refuse by."""
@@ -124,7 +124,7 @@ def hub_install_lock():
     """One profile's Skills Hub install lock (fetch through lock.json persistence), so a CLI and a
     dashboard install cannot interleave their target rmtree/move. Waits behind the running and queued
     installs; raises ``TimeoutError`` once this waiter has waited ``_INSTALL_LOCK_TIMEOUT_S`` in total."""
-    from hermes_cli.auth import _file_lock
+    from blackex_cli.auth import _file_lock
     from tools.skills_hub import _hub_dir, ensure_hub_dirs
 
     ensure_hub_dirs()
@@ -140,7 +140,7 @@ def _category_skill_dirs(directory: Path) -> list[str]:
     Vendored/cache/progressive-disclosure paths are pruned via
     :func:`is_excluded_skill_path` so a lone ``node_modules`` or
     ``references/pkg/SKILL.md`` does not make the directory a category.
-    Shared with ``hermes_cli.skills_hub._existing_categories``.
+    Shared with ``blackex_cli.skills_hub._existing_categories``.
     """
     return [
         entry.name for entry in directory.iterdir()
@@ -301,7 +301,7 @@ def uninstall_skill(skill_name: str) -> tuple[bool, str]:
         return False, str(exc)
     lock.record_uninstall(skill_name)
     append_audit_log("UNINSTALL", skill_name, entry["source"], entry["trust_level"], "n/a", "user_request")
-    from hermes_cli.observability.shared_metrics_disabled import record_skill_removed
+    from blackex_cli.observability.shared_metrics_disabled import record_skill_removed
     record_skill_removed(skill_name)
     return True, f"Uninstalled '{skill_name}' from {entry['install_path']}"
 

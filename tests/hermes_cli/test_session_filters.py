@@ -1,12 +1,12 @@
-"""Tests for hermes_cli.session_filters — CLI time/filter parsing for
-`hermes sessions prune` / `hermes sessions archive`."""
+"""Tests for blackex_cli.session_filters — CLI time/filter parsing for
+`blackex sessions prune` / `blackex sessions archive`."""
 
 import time
 from argparse import Namespace
 
 import pytest
 
-from hermes_cli.session_filters import (
+from blackex_cli.session_filters import (
     build_prune_filters,
     parse_duration_seconds,
     parse_point_in_time,

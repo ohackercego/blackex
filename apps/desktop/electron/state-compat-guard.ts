@@ -1,9 +1,9 @@
 /**
  * Fail-closed saved-state compatibility (D7b) gate for Desktop bundle activation (HACORE-893).
  *
- * Runs a candidate `hermes update --check-state-compat` binary (or inspects the statically
+ * Runs a candidate `blackex update --check-state-compat` binary (or inspects the statically
  * parsed `state_compat.py` + `_schema_ddl.py` inside a staged AppImage or macOS update ZIP via
- * `hermes_cli.update_state_compat.check_state_compat_for_tree`) and strictly validates the
+ * `blackex_cli.update_state_compat.check_state_compat_for_tree`) and strictly validates the
  * `schema: 1` JSON report. Any transport failure, timeout, signal, non-zero exit, invalid JSON,
  * trailing garbage, unknown schema, or non-compatible profile fails closed.
  */
@@ -42,7 +42,7 @@ const VALID_COMPAT_TARGET_STATES = new Set(['ok', 'pre_state_compat'])
 const TREE_COMPAT_PYTHON = [
   'import json, sys',
   'from pathlib import Path',
-  'from hermes_cli.update_state_compat import STATE_COMPAT_BLOCKED_EXIT, check_state_compat_for_tree',
+  'from blackex_cli.update_state_compat import STATE_COMPAT_BLOCKED_EXIT, check_state_compat_for_tree',
   'report = check_state_compat_for_tree(Path(sys.argv[1]))',
   'print(json.dumps(report.to_dict()))',
   'sys.exit(0 if report.compatible else STATE_COMPAT_BLOCKED_EXIT)'
@@ -51,7 +51,7 @@ const TREE_COMPAT_PYTHON = [
 const MAC_ZIP_COMPAT_PYTHON = `
 import json, os, re, stat, sys, tempfile, zipfile
 from pathlib import Path
-from hermes_cli.update_state_compat import STATE_COMPAT_BLOCKED_EXIT, check_state_compat_for_tree
+from blackex_cli.update_state_compat import STATE_COMPAT_BLOCKED_EXIT, check_state_compat_for_tree
 
 MAX_BYTES = ${MAX_EXTRACTED_FILE_BYTES}
 STAMP_RE = re.compile(r"^([^/]+\\.app)/Contents/Resources/install-stamp\\.json$")
@@ -118,7 +118,7 @@ def main():
             if not repo_dir:
                 fail("archive install-stamp.json has invalid runtime.repoDir")
             prefix = f"{bundle}/Contents/Resources/agent-payload/{repo_dir}/"
-            with tempfile.TemporaryDirectory(prefix="hermes-zip-compat-") as tmp:
+            with tempfile.TemporaryDirectory(prefix="blackex-zip-compat-") as tmp:
                 root = Path(tmp)
                 for rel in ("${STATE_COMPAT_RELPATH}", "${SCHEMA_DDL_RELPATH}"):
                     member = prefix + rel
@@ -189,17 +189,17 @@ export type StateCompatRunner = (
 ) => Promise<StateCompatCommandResult>
 
 export interface CheckStateCompatOptions {
-  /** Candidate CLI executable (e.g. bundled `bin/hermes`, or Python when using `prefixArgs`/`args`). */
+  /** Candidate CLI executable (e.g. bundled `bin/blackex`, or Python when using `prefixArgs`/`args`). */
   command: string
   /** Optional arguments placed before `['update', '--check-state-compat']`. */
   prefixArgs?: readonly string[]
   /** Full argument override (used by internal static tree/archive probes). */
   args?: readonly string[]
-  /** Target `HERMES_HOME` (never mutates `process.env`). */
-  hermesHome: string
+  /** Target `BLACKEX_HOME` (never mutates `process.env`). */
+  blackexHome: string
   /** Base environment to clone (default `process.env`). */
   baseEnv?: NodeJS.ProcessEnv
-  /** Additional env vars merged before forcing `HERMES_HOME`. */
+  /** Additional env vars merged before forcing `BLACKEX_HOME`. */
   extraEnv?: NodeJS.ProcessEnv
   cwd?: string
   /** Bounded subprocess timeout in ms (default `15_000`). */
@@ -214,7 +214,7 @@ export interface CheckBundledPayloadStateCompatOptions {
   resourcesPath?: string
   payloadRoot?: string
   installStamp?: StateCompatStamp
-  hermesHome: string
+  blackexHome: string
   baseEnv?: NodeJS.ProcessEnv
   timeoutMs?: number
   platform?: NodeJS.Platform
@@ -226,7 +226,7 @@ export type TreeProbePayload = Pick<PayloadInfo, 'root' | 'repoDir' | 'sitePacka
 export interface CheckArchiveStateCompatOptions {
   archivePath: string
   payload: TreeProbePayload | null
-  hermesHome: string
+  blackexHome: string
   baseEnv?: NodeJS.ProcessEnv
   timeoutMs?: number
   platform?: NodeJS.Platform
@@ -240,8 +240,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function explanationFor(stopClass: StateCompatStopClass): UpdateStopExplanation {
   return (
     explainUpdateStop(stopClass) ?? {
-      message: 'Hermes kept your install: saved-state compatibility could not be verified',
-      detail: 'Nothing was changed: your previous Hermes install was left active.'
+      message: 'Blackex kept your install: saved-state compatibility could not be verified',
+      detail: 'Nothing was changed: your previous Blackex install was left active.'
     }
   )
 }
@@ -767,8 +767,8 @@ export async function checkStateCompat(options: CheckStateCompatOptions): Promis
     return unverifiedStateCompat('candidate CLI path is missing or invalid')
   }
 
-  if (!options.hermesHome || options.hermesHome.includes('\0')) {
-    return unverifiedStateCompat('HERMES_HOME is missing or invalid')
+  if (!options.blackexHome || options.blackexHome.includes('\0')) {
+    return unverifiedStateCompat('BLACKEX_HOME is missing or invalid')
   }
 
   const timeoutMs =
@@ -779,7 +779,7 @@ export async function checkStateCompat(options: CheckStateCompatOptions): Promis
   const env: NodeJS.ProcessEnv = {
     ...(options.baseEnv ?? process.env),
     ...(options.extraEnv ?? {}),
-    HERMES_HOME: options.hermesHome
+    BLACKEX_HOME: options.blackexHome
   }
   const run = options.run ?? defaultRunStateCompatCommand
 
@@ -803,7 +803,7 @@ export function resolveBundledPayloadSafely(
   resourcesPath: string | undefined,
   installStamp: StateCompatStamp = INSTALL_STAMP
 ): PayloadInfo | null {
-  if (!resourcesPath || installStamp?.payload !== 'bundled' || !installStamp.runtime?.commands?.hermes) {
+  if (!resourcesPath || installStamp?.payload !== 'bundled' || !installStamp.runtime?.commands?.blackex) {
     return null
   }
 
@@ -829,10 +829,10 @@ export async function checkBundledPayloadStateCompat(
 
   return checkStateCompat({
     command: payload.shim,
-    hermesHome: options.hermesHome,
+    blackexHome: options.blackexHome,
     baseEnv: mountFreeEnv(baseEnv, payload.shim),
     extraEnv: {
-      HERMES_RUNTIME_DIR: payload.toolsDir,
+      BLACKEX_RUNTIME_DIR: payload.toolsDir,
       ...payloadPycacheEnv(baseEnv, platform)
     },
     timeoutMs: options.timeoutMs,
@@ -884,7 +884,7 @@ function payloadProbeEnv(payload: TreeProbePayload, baseEnv: NodeJS.ProcessEnv, 
     baseEnv: mountFreeEnv(baseEnv, payload.storePython),
     extraEnv: {
       PYTHONPATH: payloadPythonPath(payload),
-      HERMES_RUNTIME_DIR: payload.toolsDir,
+      BLACKEX_RUNTIME_DIR: payload.toolsDir,
       ...payloadPycacheEnv(baseEnv, platform)
     }
   }
@@ -893,7 +893,7 @@ function payloadProbeEnv(payload: TreeProbePayload, baseEnv: NodeJS.ProcessEnv, 
 export function checkTargetTreeStateCompat(options: {
   targetTree: string
   payload: TreeProbePayload
-  hermesHome: string
+  blackexHome: string
   baseEnv?: NodeJS.ProcessEnv
   timeoutMs?: number
   platform?: NodeJS.Platform
@@ -906,7 +906,7 @@ export function checkTargetTreeStateCompat(options: {
   return checkStateCompat({
     command: options.payload.storePython,
     args: ['-P', '-c', TREE_COMPAT_PYTHON, options.targetTree],
-    hermesHome: options.hermesHome,
+    blackexHome: options.blackexHome,
     baseEnv: cleanEnv,
     extraEnv,
     timeoutMs: options.timeoutMs,
@@ -1015,7 +1015,7 @@ function prepareAppImageScratch(archivePath: string): { appImagePath: string; tm
       return unverifiedStateCompat('candidate AppImage is not a regular file')
     }
 
-    return { appImagePath, tmpDir: fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-compat-appimage-')) }
+    return { appImagePath, tmpDir: fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-compat-appimage-')) }
   } catch (error) {
     const summary = errorSummary(error instanceof Error ? error : new Error(String(error)))
 
@@ -1039,8 +1039,8 @@ export async function checkAppImageArchiveStateCompat(
     return unverifiedStateCompat('candidate AppImage path is missing or invalid')
   }
 
-  if (!options.hermesHome || options.hermesHome.includes('\0')) {
-    return unverifiedStateCompat('HERMES_HOME is missing or invalid')
+  if (!options.blackexHome || options.blackexHome.includes('\0')) {
+    return unverifiedStateCompat('BLACKEX_HOME is missing or invalid')
   }
 
   const prepared = prepareAppImageScratch(options.archivePath)
@@ -1099,7 +1099,7 @@ export async function checkAppImageArchiveStateCompat(
     return await checkTargetTreeStateCompat({
       targetTree,
       payload: options.payload,
-      hermesHome: options.hermesHome,
+      blackexHome: options.blackexHome,
       baseEnv,
       timeoutMs,
       platform: options.platform,
@@ -1131,8 +1131,8 @@ export async function checkMacZipArchiveStateCompat(
     return unverifiedStateCompat('candidate macOS update archive path is missing or invalid')
   }
 
-  if (!options.hermesHome || options.hermesHome.includes('\0')) {
-    return unverifiedStateCompat('HERMES_HOME is missing or invalid')
+  if (!options.blackexHome || options.blackexHome.includes('\0')) {
+    return unverifiedStateCompat('BLACKEX_HOME is missing or invalid')
   }
 
   const zipPath = path.resolve(options.archivePath)
@@ -1143,7 +1143,7 @@ export async function checkMacZipArchiveStateCompat(
   return checkStateCompat({
     command: options.payload.storePython,
     args: ['-P', '-c', MAC_ZIP_COMPAT_PYTHON, zipPath],
-    hermesHome: options.hermesHome,
+    blackexHome: options.blackexHome,
     baseEnv: cleanEnv,
     extraEnv,
     timeoutMs: options.timeoutMs,

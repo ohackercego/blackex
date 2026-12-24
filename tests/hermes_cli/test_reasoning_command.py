@@ -63,7 +63,7 @@ class TestHandleReasoningCommand(unittest.TestCase):
 
 
     def test_a_display_toggle_whose_save_is_refused_does_not_say_saved(self):
-        from hermes_cli.cli_commands_mixin import CLICommandsMixin
+        from blackex_cli.cli_commands_mixin import CLICommandsMixin
 
         stub = self._make_cli()
         stub._current_reasoning_callback = lambda: None
@@ -75,7 +75,7 @@ class TestHandleReasoningCommand(unittest.TestCase):
 
     def test_effort_defaults_to_session_only(self):
         """Plain /reasoning <level> is session-scoped — no config write."""
-        from hermes_cli.cli_commands_mixin import CLICommandsMixin
+        from blackex_cli.cli_commands_mixin import CLICommandsMixin
 
         stub = self._make_cli(reasoning_config={"enabled": True, "effort": "medium"})
         with patch("cli.save_config_value") as save_config, patch("cli._cprint"):
@@ -89,7 +89,7 @@ class TestHandleReasoningCommand(unittest.TestCase):
 
     def test_new_session_clears_session_reasoning_override(self):
         """/new and /clear must not carry a session-only effort override forward."""
-        from cli import CLI_CONFIG, HermesCLI
+        from cli import CLI_CONFIG, BlackexCLI
 
         agent = SimpleNamespace(
             reasoning_config={"enabled": True, "effort": "high"},
@@ -107,7 +107,7 @@ class TestHandleReasoningCommand(unittest.TestCase):
         )
 
         with patch.dict(CLI_CONFIG.setdefault("agent", {}), {"reasoning_effort": "medium"}):
-            HermesCLI.new_session(stub, silent=True)
+            BlackexCLI.new_session(stub, silent=True)
 
         self.assertEqual(stub.reasoning_config, {"enabled": True, "effort": "medium"})
         self.assertEqual(agent.reasoning_config, {"enabled": True, "effort": "medium"})
@@ -116,7 +116,7 @@ class TestHandleReasoningCommand(unittest.TestCase):
     def test_new_session_resets_service_tier_and_model_from_config(self):
         """/new re-derives service tier and model from config.yaml — session
         /fast and /model switches do not carry forward (#48055, #23131)."""
-        from cli import CLI_CONFIG, HermesCLI
+        from cli import CLI_CONFIG, BlackexCLI
 
         agent = SimpleNamespace(
             reasoning_config=None,
@@ -158,9 +158,9 @@ class TestHandleReasoningCommand(unittest.TestCase):
             CLI_CONFIG,
             {"model": {"default": "config-default-model", "provider": "openrouter"}},
         ), patch(
-            "hermes_cli.model_switch.switch_model", return_value=fake_result
+            "blackex_cli.model_switch.switch_model", return_value=fake_result
         ):
-            HermesCLI.new_session(stub, silent=True)
+            BlackexCLI.new_session(stub, silent=True)
 
         # Fast override cleared back to config default (normal → None).
         self.assertIsNone(stub.service_tier)
@@ -195,9 +195,9 @@ class TestHandleReasoningCommand(unittest.TestCase):
 
 class TestReasoningPreviewBuffering(unittest.TestCase):
     def _make_cli(self):
-        from cli import HermesCLI
+        from cli import BlackexCLI
 
-        cli = HermesCLI.__new__(HermesCLI)
+        cli = BlackexCLI.__new__(BlackexCLI)
         cli.verbose = True
         cli._spinner_text = ""
         cli._reasoning_preview_buf = ""
@@ -243,9 +243,9 @@ class TestReasoningPreviewBuffering(unittest.TestCase):
 
 class TestReasoningDisplayModeSelection(unittest.TestCase):
     def _make_cli(self, *, show_reasoning=False, streaming_enabled=False, verbose=False):
-        from cli import HermesCLI
+        from cli import BlackexCLI
 
-        cli = HermesCLI.__new__(HermesCLI)
+        cli = BlackexCLI.__new__(BlackexCLI)
         cli.show_reasoning = show_reasoning
         cli.streaming_enabled = streaming_enabled
         cli.verbose = verbose
@@ -429,8 +429,8 @@ class TestReasoningShownThisTurnFlag(unittest.TestCase):
     was already shown during streaming in a tool-calling loop."""
 
     def _make_cli(self):
-        from cli import HermesCLI
-        cli = HermesCLI.__new__(HermesCLI)
+        from cli import BlackexCLI
+        cli = BlackexCLI.__new__(BlackexCLI)
         cli.show_reasoning = True
         cli.streaming_enabled = True
         cli._stream_box_opened = False

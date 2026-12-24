@@ -86,7 +86,7 @@ function Harness() {
     handleServerRequest: () => false,
     onConnectionReady: () => undefined,
     onGatewayReady: () => undefined,
-    refreshHermesConfig: async () => undefined,
+    refreshBlackexConfig: async () => undefined,
     refreshSessions: async () => undefined
   })
 
@@ -138,14 +138,14 @@ afterEach(() => {
   closeSecondaryGateways()
   vi.useRealTimers()
   ;(globalThis as { WebSocket: unknown }).WebSocket = originalWebSocket
-  delete (window as { hermesDesktop?: unknown }).hermesDesktop
+  delete (window as { blackexDesktop?: unknown }).blackexDesktop
 })
 
 it('waits for a first-run choice across the reminder but still bounds the selected remote dial', async () => {
   const desktop = fakeDesktop(() => new Promise<typeof primaryConn>(() => undefined))
   const choice = { ...(await desktop.getBootProgress()), phase: 'bootstrap.choice', progress: 12 }
   desktop.getBootProgress.mockResolvedValue(choice)
-  ;(window as { hermesDesktop?: unknown }).hermesDesktop = desktop
+  ;(window as { blackexDesktop?: unknown }).blackexDesktop = desktop
 
   render(<Harness />)
   await flushAsync()
@@ -166,7 +166,7 @@ it('waits for a first-run choice across the reminder but still bounds the select
   await act(async () => {
     await vi.advanceTimersByTimeAsync(2)
   })
-  expect($desktopBoot.get().error).toContain('Timed out connecting to Hermes backend')
+  expect($desktopBoot.get().error).toContain('Timed out connecting to Blackex backend')
 })
 
 it('pauses the backend boot connect timer during backend.default-plugins and connects once preflight finishes', async () => {
@@ -174,7 +174,7 @@ it('pauses the backend boot connect timer during backend.default-plugins and con
 
   const desktop = fakeDesktop(() => pending.promise)
 
-  ;(window as { hermesDesktop?: unknown }).hermesDesktop = desktop
+  ;(window as { blackexDesktop?: unknown }).blackexDesktop = desktop
 
   render(<Harness />)
   await flushAsync()
@@ -208,7 +208,7 @@ it('pauses the backend boot connect timer during backend.default-plugins and con
     desktop.emitBootProgress({
       error: null,
       fakeMode: false,
-      message: 'Starting Hermes gateway',
+      message: 'Starting Blackex gateway',
       phase: 'backend.starting',
       progress: 70,
       running: true,
@@ -228,7 +228,7 @@ it('pauses the backend boot connect timer during backend.default-plugins and con
 it('still times out if main wedges after leaving backend.default-plugins', async () => {
   const desktop = fakeDesktop(() => new Promise<typeof primaryConn>(() => undefined))
 
-  ;(window as { hermesDesktop?: unknown }).hermesDesktop = desktop
+  ;(window as { blackexDesktop?: unknown }).blackexDesktop = desktop
 
   render(<Harness />)
   await flushAsync()
@@ -254,7 +254,7 @@ it('still times out if main wedges after leaving backend.default-plugins', async
     desktop.emitBootProgress({
       error: null,
       fakeMode: false,
-      message: 'Starting Hermes gateway',
+      message: 'Starting Blackex gateway',
       phase: 'backend.starting',
       progress: 70,
       running: true,
@@ -265,5 +265,5 @@ it('still times out if main wedges after leaving backend.default-plugins', async
   await act(async () => {
     await vi.advanceTimersByTimeAsync(BACKEND_BOOT_WAIT_TIMEOUT_MS)
   })
-  expect($desktopBoot.get().error).toContain('Timed out connecting to Hermes backend')
+  expect($desktopBoot.get().error).toContain('Timed out connecting to Blackex backend')
 })

@@ -27,8 +27,8 @@ from collections import OrderedDict
 from contextlib import nullcontext
 
 from agent.runtime_scope import bind_profile_scope
-from hermes_cli.config_read_errors import FailedConfigRead
-from hermes_constants import named_profile_is_deleted
+from blackex_cli.config_read_errors import FailedConfigRead
+from blackex_constants import named_profile_is_deleted
 
 # Expired requests kept per session, sessions kept, and for how long a missed card may still be
 # turned into a rule.
@@ -70,8 +70,8 @@ def rule_proposal_field(pattern_keys: list[str], *, allow_permanent: bool, kind:
 
 
 def _home_override():
-    from hermes_constants import get_hermes_home_override
-    return get_hermes_home_override()
+    from blackex_constants import get_blackex_home_override
+    return get_blackex_home_override()
 
 
 def _prune_locked(now: float) -> None:
@@ -92,9 +92,9 @@ def record_expired(session_key: str, data: dict, *, authority: dict | None = Non
     proposal, request_id = data.get("rule_proposal"), data.get("request_id")
     if not session_key or not request_id or not isinstance(proposal, dict):
         return
-    from hermes_constants import hermes_home_key
+    from blackex_constants import blackex_home_key
     now = time.monotonic()
-    record = {"proposal": dict(proposal), "home_override": _home_override(), "home_key": hermes_home_key(),
+    record = {"proposal": dict(proposal), "home_override": _home_override(), "home_key": blackex_home_key(),
               "allow_permanent": data.get("allow_permanent") is True, "authority": dict(authority or {}),
               "expired_at": now, "state": "expired"}
     with _lock:
@@ -250,10 +250,10 @@ def save_rule(session_key: str, request_id: str, *, actor_id=None, admin_ids=(),
 
 def _save_keys(record: dict) -> str:
     from approval import gate
-    from hermes_constants import hermes_home_key
+    from blackex_constants import blackex_home_key
 
     keys = list(record["proposal"].get("pattern_keys") or [])
-    if hermes_home_key() != record["home_key"] or rule_proposal(keys, allow_permanent=record["allow_permanent"]) is None:
+    if blackex_home_key() != record["home_key"] or rule_proposal(keys, allow_permanent=record["allow_permanent"]) is None:
         return "not_allowed"
     if gate.permanently_covers(keys):
         return "already_covered"

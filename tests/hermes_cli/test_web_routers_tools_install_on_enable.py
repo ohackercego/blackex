@@ -3,31 +3,31 @@
 When a toolset is toggled ON via ``PUT /api/tools/toolsets/{name}`` and its
 provider carries a post_setup hook with a registered, UNSATISFIED
 install-state predicate (``_POST_SETUP_INSTALLED`` — today: cua-driver),
-the endpoint spawns the same background ``hermes tools post-setup <key>``
+the endpoint spawns the same background ``blackex tools post-setup <key>``
 action the interactive CLI flow runs. Without this, a GUI toggle "saves"
 but the tool never appears in the schema because its check_fn can't find
 the binary.
 """
 
 import pytest
-import hermes_cli.web_server_gateway as _web_server_gateway
+import blackex_cli.web_server_gateway as _web_server_gateway
 
 
 class TestToggleToolsetInstallOnEnable:
     @pytest.fixture(autouse=True)
-    def _setup(self, monkeypatch, _isolate_hermes_home):
+    def _setup(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
     def _spawn_recorder(self, monkeypatch):
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
         calls = []
 
@@ -38,15 +38,15 @@ class TestToggleToolsetInstallOnEnable:
             calls.append((tuple(subcommand), name))
             return _FakeProc()
 
-        monkeypatch.setattr(_web_server_gateway, "_spawn_hermes_action", _fake_spawn)
+        monkeypatch.setattr(_web_server_gateway, "_spawn_blackex_action", _fake_spawn)
         return calls
 
     def test_enable_computer_use_spawns_cua_install_when_binary_missing(
         self, monkeypatch
     ):
-        from hermes_cli import tools_config
-        from hermes_cli import tools_config_cua
-        from hermes_cli import tools_config_post_setup
+        from blackex_cli import tools_config
+        from blackex_cli import tools_config_cua
+        from blackex_cli import tools_config_post_setup
 
         calls = self._spawn_recorder(monkeypatch)
         # Binary missing → the cua_driver predicate reports unsatisfied.
@@ -72,9 +72,9 @@ class TestToggleToolsetInstallOnEnable:
     def test_enable_computer_use_skips_install_when_binary_present(
         self, monkeypatch
     ):
-        from hermes_cli import tools_config
-        from hermes_cli import tools_config_cua
-        from hermes_cli import tools_config_post_setup
+        from blackex_cli import tools_config
+        from blackex_cli import tools_config_cua
+        from blackex_cli import tools_config_post_setup
 
         calls = self._spawn_recorder(monkeypatch)
         monkeypatch.setattr(
@@ -92,9 +92,9 @@ class TestToggleToolsetInstallOnEnable:
         assert calls == []
 
     def test_disable_never_spawns_install(self, monkeypatch):
-        from hermes_cli import tools_config
-        from hermes_cli import tools_config_cua
-        from hermes_cli import tools_config_post_setup
+        from blackex_cli import tools_config
+        from blackex_cli import tools_config_cua
+        from blackex_cli import tools_config_post_setup
 
         calls = self._spawn_recorder(monkeypatch)
         monkeypatch.setattr(
@@ -112,10 +112,10 @@ class TestToggleToolsetInstallOnEnable:
         assert calls == []
 
     def test_spawn_failure_does_not_fail_the_toggle(self, monkeypatch):
-        from hermes_cli import tools_config
-        from hermes_cli import tools_config_cua
-        from hermes_cli import tools_config_post_setup
-        from hermes_cli import web_server
+        from blackex_cli import tools_config
+        from blackex_cli import tools_config_cua
+        from blackex_cli import tools_config_post_setup
+        from blackex_cli import web_server
 
         monkeypatch.setattr(
             tools_config_cua, "_resolved_cua_driver_cmd", lambda: None
@@ -127,7 +127,7 @@ class TestToggleToolsetInstallOnEnable:
         def _boom(subcommand, name, **kwargs):
             raise RuntimeError("spawn exploded")
 
-        monkeypatch.setattr(_web_server_gateway, "_spawn_hermes_action", _boom)
+        monkeypatch.setattr(_web_server_gateway, "_spawn_blackex_action", _boom)
 
         resp = self.client.put(
             "/api/tools/toolsets/computer_use", json={"enabled": True}

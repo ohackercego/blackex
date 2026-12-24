@@ -1,17 +1,17 @@
 """Repoint generated named-profile CLI wrappers off a source checkout during an accepted switch.
 
-``hermes profile create`` writes ``~/.local/bin/<alias>`` as the exact two-line script
-``#!/bin/sh`` / ``exec <hermes> -p <profile> "$@"`` with ``<hermes>`` frozen to whatever
-``hermes`` resolved to at the time. That can be a checkout launcher or the stable shim
+``blackex profile create`` writes ``~/.local/bin/<alias>`` as the exact two-line script
+``#!/bin/sh`` / ``exec <blackex> -p <profile> "$@"`` with ``<blackex>`` frozen to whatever
+``blackex`` resolved to at the time. That can be a checkout launcher or the stable shim
 itself. If the switch removed that shim, restore the link without rewriting its aliases.
 
-Only a wrapper that has a valid alias filename, is byte-for-byte what Hermes generates, is a
+Only a wrapper that has a valid alias filename, is byte-for-byte what Blackex generates, is a
 regular file (never a symlink), names an existing profile, and execs the inspected checkout's
-own ``hermes`` launcher (``.hermes/bin``, ``venv/bin`` or ``.venv/bin`` directly under the
+own ``blackex`` launcher (``.blackex/bin``, ``venv/bin`` or ``.venv/bin`` directly under the
 source root) is touched. It is rewritten (atomically, in place) to exec the stable per-user
-``~/.local/bin/hermes`` command that Desktop keeps pointed at the current bundle across
-upgrades, never a version-pinned payload path. That happens only when ``~/.local/bin/hermes``
-already is a bundled ``agent-payload/bin/hermes`` link, or is absent and gets linked to the
+``~/.local/bin/blackex`` command that Desktop keeps pointed at the current bundle across
+upgrades, never a version-pinned payload path. That happens only when ``~/.local/bin/blackex``
+already is a bundled ``agent-payload/bin/blackex`` link, or is absent and gets linked to the
 running bundle's launcher here (the shape Desktop manages). A custom script or a link to any
 other install is never replaced, and the wrappers then stay as they are. Edited scripts,
 comments, symlinks, other checkouts, nested worktrees, backup copies and removed aliases are
@@ -27,13 +27,13 @@ import secrets
 import shlex
 import stat
 
-from hermes_cli.bundle_migration._paths import _norm_path_key, _profile_homes
-from hermes_constants import PROFILE_ID_RE
+from blackex_cli.bundle_migration._paths import _norm_path_key, _profile_homes
+from blackex_constants import PROFILE_ID_RE
 
 _WRAPPER_RE = re.compile(r'#!/bin/sh\nexec (?P<exe>[^\n]+) -p (?P<profile>[a-z0-9][a-z0-9_-]{0,63}) "\$@"\n')
 _READ_LIMIT = 4096
-# The checkout launcher layouts a source install exposes as ``hermes`` (see launchers.py).
-_SOURCE_LAUNCHERS = ((".hermes", "bin", "hermes"), ("venv", "bin", "hermes"), (".venv", "bin", "hermes"))
+# The checkout launcher layouts a source install exposes as ``blackex`` (see launchers.py).
+_SOURCE_LAUNCHERS = ((".blackex", "bin", "blackex"), ("venv", "bin", "blackex"), (".venv", "bin", "blackex"))
 
 
 def _render(exe: str, profile: str) -> str:
@@ -41,7 +41,7 @@ def _render(exe: str, profile: str) -> str:
 
 
 def _parse_generated(text: str) -> tuple[str, str] | None:
-    """``(exe, profile)`` when *text* is exactly a Hermes-generated POSIX wrapper, else ``None``."""
+    """``(exe, profile)`` when *text* is exactly a Blackex-generated POSIX wrapper, else ``None``."""
     match = _WRAPPER_RE.fullmatch(text)
     if not match:
         return None
@@ -80,7 +80,7 @@ def _owned_wrapper(
         return None
     exe, profile = parsed
     exe_path = Path(exe)
-    if profile not in profiles or not exe_path.is_absolute() or exe_path.name != "hermes":
+    if profile not in profiles or not exe_path.is_absolute() or exe_path.name != "blackex":
         return None
     # Check the shim before resolving symlinks: an unremoved shim can still point into source.
     if exe_path == target:
@@ -101,7 +101,7 @@ def _is_source_launcher(exe: Path, source_root: Path) -> bool:
     return False
 
 
-def _payload_launcher_shape(path: Path, name: str = "hermes") -> bool:
+def _payload_launcher_shape(path: Path, name: str = "blackex") -> bool:
     """*path* has the absolute ``.../agent-payload/bin/<name>`` shape Desktop links and relinks."""
     return (
         path.is_absolute()
@@ -111,10 +111,10 @@ def _payload_launcher_shape(path: Path, name: str = "hermes") -> bool:
     )
 
 
-def bundled_hermes_command() -> Path | None:
-    """The running bundled payload's executable ``hermes`` launcher, or ``None``."""
+def bundled_blackex_command() -> Path | None:
+    """The running bundled payload's executable ``blackex`` launcher, or ``None``."""
     try:
-        from hermes_cli._startup_fast import project_root_str
+        from blackex_cli._startup_fast import project_root_str
         from pm.environments import payload_command_dir
 
         command_dir = payload_command_dir(Path(project_root_str()))
@@ -122,19 +122,19 @@ def bundled_hermes_command() -> Path | None:
         return None
     if command_dir is None:
         return None
-    command = command_dir / "hermes"
+    command = command_dir / "blackex"
     return command if command.is_file() and os.access(command, os.X_OK) else None
 
 
 def stable_cli_command() -> Path:
     """The per-user command Desktop relinks to the current bundle on every upgrade."""
-    return Path.home() / ".local" / "bin" / "hermes"
+    return Path.home() / ".local" / "bin" / "blackex"
 
 
 def _usable_stable_command(target: Path, bundled_cli: Path, source_root: Path) -> str | None:
-    """Make sure *target* launches a bundled ``hermes``; return why not, else ``None``.
+    """Make sure *target* launches a bundled ``blackex``; return why not, else ``None``.
 
-    An existing bundled ``agent-payload/bin/hermes`` link is used as is. An absent *target* is
+    An existing bundled ``agent-payload/bin/blackex`` link is used as is. An absent *target* is
     linked to *bundled_cli* (exactly the link Desktop provisions, and only when absent: the
     symlink call fails rather than overwrite anything that appeared meanwhile). Anything else,
     such as a custom script or a link to another install, is the user's and is kept.
@@ -154,20 +154,20 @@ def _usable_stable_command(target: Path, bundled_cli: Path, source_root: Path) -
     if os.path.lexists(target):
         if launches_bundle():
             return None
-        return f"{target} does not launch the bundled hermes"
+        return f"{target} does not launch the bundled blackex"
     if not _payload_launcher_shape(bundled_cli) or _inside(bundled_cli, source_root):
-        return f"{bundled_cli} is not a bundled hermes launcher"
+        return f"{bundled_cli} is not a bundled blackex launcher"
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         os.symlink(bundled_cli, target)
     except OSError as exc:
         return f"could not link {target} to {bundled_cli}: {exc}"
-    return None if launches_bundle() else f"{target} does not launch the bundled hermes"
+    return None if launches_bundle() else f"{target} does not launch the bundled blackex"
 
 
 def _replace_atomically(path: Path, expected: str, new_text: str) -> str | None:
     """Swap *path* for *new_text* only if it still holds *expected*; return an error text on failure."""
-    staged = path.with_name(f".{path.name}.hermes-repoint-{os.getpid()}-{secrets.token_hex(4)}")
+    staged = path.with_name(f".{path.name}.blackex-repoint-{os.getpid()}-{secrets.token_hex(4)}")
     try:
         mode = stat.S_IMODE(os.lstat(path).st_mode)
         fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -194,7 +194,7 @@ def _replace_atomically(path: Path, expected: str, new_text: str) -> str | None:
 def repoint_source_profile_wrappers(
     *,
     source_root: Path,
-    hermes_home: Path,
+    blackex_home: Path,
     bundled_cli: Path | None,
     warnings: list[str],
     wrapper_dir: Path | None = None,
@@ -203,13 +203,13 @@ def repoint_source_profile_wrappers(
 ) -> list[str]:
     """Rewrite owned profile wrappers to exec the stable CLI; return the paths rewritten.
 
-    ``bundled_cli`` is the running bundle's ``hermes`` launcher; without it nothing is rewritten.
+    ``bundled_cli`` is the running bundle's ``blackex`` launcher; without it nothing is rewritten.
     The stable command must already be a bundled payload link or be absent (then it is linked to
     ``bundled_cli``); otherwise the wrappers are kept as they are.
     """
     bin_dir = wrapper_dir or (Path.home() / ".local" / "bin")
     target = stable_command or stable_cli_command()
-    profiles = {name for name, _ in _profile_homes(hermes_home) if name != "default"}
+    profiles = {name for name, _ in _profile_homes(blackex_home) if name != "default"}
     if not profiles or not bin_dir.is_dir():
         return []
     try:
@@ -228,7 +228,7 @@ def repoint_source_profile_wrappers(
         warnings.append(
             "Kept profile wrapper(s) "
             + ", ".join(str(e) for e, _ in candidates)
-            + " unchanged: no bundled hermes command is available to point them at."
+            + " unchanged: no bundled blackex command is available to point them at."
         )
         return []
     problem = _usable_stable_command(target, bundled_cli, source_root)

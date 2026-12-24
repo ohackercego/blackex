@@ -15,7 +15,7 @@ from starlette.websockets import WebSocketDisconnect
 
 _API = (
     "from fastapi import APIRouter, WebSocket\n"
-    "from hermes_cli.web_server_chat import _ws_auth_ok\n"
+    "from blackex_cli.web_server_chat import _ws_auth_ok\n"
     "router = APIRouter()\n"
     "@router.websocket('/open')\n"
     "async def open_socket(ws: WebSocket):\n"
@@ -36,9 +36,9 @@ _HEADERS = {"Host": "dash.example:9119"}
 
 @pytest.fixture(params=[None, "webapp"], ids=["dashboard", "webapp"])
 def gated(request, tmp_path, monkeypatch):
-    import hermes_cli.web_server as ws
-    import hermes_cli.web_server_dashboard as dashboard
-    from hermes_cli.dashboard_auth import ws_tickets
+    import blackex_cli.web_server as ws
+    import blackex_cli.web_server_dashboard as dashboard
+    from blackex_cli.dashboard_auth import ws_tickets
 
     api_dir = tmp_path / "signinprobe" / "dashboard"
     api_dir.mkdir(parents=True)
@@ -51,7 +51,7 @@ def gated(request, tmp_path, monkeypatch):
     monkeypatch.setattr(ws, "app", fresh)
     monkeypatch.setattr(ws, "_dashboard_plugins_cache", [{
         "name": "signinprobe", "source": "bundled", "_dir": str(api_dir), "_api_file": "api.py"}])
-    monkeypatch.delitem(sys.modules, "hermes_dashboard_plugin_signinprobe", raising=False)
+    monkeypatch.delitem(sys.modules, "blackex_dashboard_plugin_signinprobe", raising=False)
     dashboard._mount_plugin_api_routes()
     ws_tickets._reset_for_tests()
     yield TestClient(fresh)
@@ -71,7 +71,7 @@ def test_signed_out_plugin_socket_is_refused_before_the_route_runs(gated, path):
 def test_signed_in_plugin_socket_opens_once_per_ticket(gated, path):
     """A login's one-use ticket opens the socket, including a route that runs the core credential
     check again itself (the bundled kanban plugin does); the ticket opens nothing a second time."""
-    from hermes_cli.dashboard_auth.ws_tickets import mint_ticket
+    from blackex_cli.dashboard_auth.ws_tickets import mint_ticket
 
     ticket = mint_ticket(user_id="u-TEST", provider="password")
     url = f"/api/plugins/signinprobe/{path}?ticket={ticket}"

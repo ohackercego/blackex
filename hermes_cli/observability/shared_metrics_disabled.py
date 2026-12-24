@@ -1,4 +1,4 @@
-"""hermes.feature_disabled.count: a user turns off something Hermes ships on, or removes something shipped.
+"""blackex.feature_disabled.count: a user turns off something Blackex ships on, or removes something shipped.
 
 One chokepoint sees every write: ``save_config`` hands over the raw config it replaced and the one it
 wrote, and :func:`config_transitions` diffs only what the user moved away from the shipped default
@@ -7,11 +7,11 @@ booleans. Names are public only when shipped (toolset key, bundled/catalog skill
 plugin, ``DEFAULT_CONFIG`` key path; never a value); anything else reads ``custom``. The store counts
 each (kind, name, event) at most once per day.
 
-The surface is the entry point that is running: ``set_process_surface`` from the ``hermes`` command
+The surface is the entry point that is running: ``set_process_surface`` from the ``blackex`` command
 dispatch (``tools`` / ``config`` / ``skills`` / ``plugins`` / chat slash commands / the web server) and
 the TUI gateway. A process with no surface (setup wizard, updates) records nothing, nor does a write
-Hermes makes itself inside a surfaced process (migrations, under :func:`hermes_applied_write`): those
-are Hermes applying choices, not a user turning something off.
+Blackex makes itself inside a surfaced process (migrations, under :func:`blackex_applied_write`): those
+are Blackex applying choices, not a user turning something off.
 
 ``save_config``'s callers may hold their own write lock (``config_backend.CONFIG_MUTATION_LOCK``), so
 the hook only runs the cheap gate inline; the diff and the record run on a thread bound to the owning
@@ -39,11 +39,11 @@ _COMMAND_SURFACES = {
 _SETTING_KINDS = {"memory": "memory", "curator": "curator", "compression": "compression"}
 _OFF = frozenset({"false", "off", "no", "0", "none", ""})
 _process_surface: str | None = None
-_hermes_write: ContextVar[bool] = ContextVar("hermes_feature_disabled_hermes_write", default=False)
+_blackex_write: ContextVar[bool] = ContextVar("blackex_feature_disabled_blackex_write", default=False)
 
 
 def set_process_surface(command: Any) -> None:
-    """Called once by the ``hermes`` dispatch (``command`` is the subcommand, None for chat) or the
+    """Called once by the ``blackex`` dispatch (``command`` is the subcommand, None for chat) or the
     TUI gateway (``"tui_gateway"``). Unknown commands clear it."""
     global _process_surface
     _process_surface = "tui_gateway" if command == "tui_gateway" else _COMMAND_SURFACES.get(command)
@@ -69,7 +69,7 @@ def current_surface() -> str | None:
 
 @functools.cache
 def _bundled_plugin_names() -> frozenset[str]:
-    from hermes_cli.plugins import get_bundled_plugins_dir
+    from blackex_cli.plugins import get_bundled_plugins_dir
 
     root = get_bundled_plugins_dir()
     try:
@@ -96,7 +96,7 @@ def skill_metric_name(raw: Any) -> str:
 @functools.cache
 def default_on_settings() -> frozenset[str]:
     """Dotted ``DEFAULT_CONFIG`` paths whose shipped value is ``True`` (the closed setting vocabulary)."""
-    from hermes_cli.config import DEFAULT_CONFIG
+    from blackex_cli.config import DEFAULT_CONFIG
 
     from .shared_metrics_contract import FEATURE_DISABLED_NAME_MAX_LENGTH, _metric_identifier
 
@@ -225,33 +225,33 @@ def _emit(transitions: Iterable[tuple[str, str, str]], surface: str) -> None:
 
 
 @contextlib.contextmanager
-def hermes_applied_write() -> Iterator[None]:
-    """Config writes Hermes makes on its own (migrations) record nothing, whatever the surface."""
-    token = _hermes_write.set(True)
+def blackex_applied_write() -> Iterator[None]:
+    """Config writes Blackex makes on its own (migrations) record nothing, whatever the surface."""
+    token = _blackex_write.set(True)
     try:
         yield
     finally:
-        _hermes_write.reset(token)
+        _blackex_write.reset(token)
 
 
 def _record(old: Any, new: Any, surface: str, home: str) -> None:
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
-    token = set_hermes_home_override(home)  # a thread does not inherit the profile binding
+    token = set_blackex_home_override(home)  # a thread does not inherit the profile binding
     try:
         _emit(config_transitions(old, new), surface)
     except Exception:
         logger.debug("Feature-disabled not recorded", exc_info=True)
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def record_config_saved(old_raw: Any, new_config: Any) -> None:
     """``save_config``'s hook, after the write and outside its lock. Never raises."""
-    if _process_surface is None or _hermes_write.get():
+    if _process_surface is None or _blackex_write.get():
         return
     try:
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
         from .relay_shared_metrics import enabled
 
@@ -259,8 +259,8 @@ def record_config_saved(old_raw: Any, new_config: Any) -> None:
             return
         # Not a daemon: a CLI command that exits right after its write still records.
         threading.Thread(
-            target=_record, args=(copy.deepcopy(old_raw), copy.deepcopy(new_config), surface, str(get_hermes_home())),
-            name="hermes-feature-disabled",
+            target=_record, args=(copy.deepcopy(old_raw), copy.deepcopy(new_config), surface, str(get_blackex_home())),
+            name="blackex-feature-disabled",
         ).start()
     except Exception:
         logger.debug("Feature-disabled not recorded", exc_info=True)
@@ -268,14 +268,14 @@ def record_config_saved(old_raw: Any, new_config: Any) -> None:
 
 def snapshot_before_write(config_path: Any) -> dict[str, Any] | None:
     """Best-effort raw snapshot before a direct config write; ``None`` when telemetry is off."""
-    if _process_surface is None or _hermes_write.get():
+    if _process_surface is None or _blackex_write.get():
         return None
     try:
         from .relay_shared_metrics import enabled
 
         if not enabled():
             return None
-        from hermes_cli.config import read_user_config_raw
+        from blackex_cli.config import read_user_config_raw
 
         return read_user_config_raw(config_path)
     except Exception:
@@ -284,7 +284,7 @@ def snapshot_before_write(config_path: Any) -> dict[str, Any] | None:
 
 
 def recording_raw_config_write(config_path: Any, user_config: Any, write) -> None:
-    """``hermes config set/unset`` write the raw file directly (not via ``save_config``): diff the file
+    """``blackex config set/unset`` write the raw file directly (not via ``save_config``): diff the file
     they replace against what they write. The write itself runs unguarded, so its errors are the caller's."""
     before = snapshot_before_write(config_path)
     write(config_path, user_config)

@@ -15,7 +15,7 @@ from tools.toolsets import agent_tool_surface
 @pytest.mark.skipif(not program.available(), reason="requires quickjs-ng")
 def test_program_surface_is_direct_without_changing_mixed_discovery(monkeypatch):
     if driver := shutil.which("cua-driver"):
-        monkeypatch.setenv("HERMES_CUA_DRIVER_CMD", driver)
+        monkeypatch.setenv("BLACKEX_CUA_DRIVER_CMD", driver)
 
     def definitions(toolsets, raw=False):
         return {t["function"]["name"]: t["function"] for t in get_tool_definitions(

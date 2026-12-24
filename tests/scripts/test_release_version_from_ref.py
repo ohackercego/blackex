@@ -118,15 +118,15 @@ def test_a_newer_published_release_outranks_the_protected_head():
         if argv[:4] == ["gh", "api", "--paginate", "--slurp"]:
             return json.dumps([releases])
         assert argv[:2] == ["gh", "api"] and argv[3:] == ["--jq", ".sha"]
-        return {"repos/example/hermes-agent/commits/v0.21.8": "b" * 40,
-                "repos/example/hermes-agent/commits/v0.21.6": "c" * 40}[argv[2]]
+        return {"repos/example/blackex/commits/v0.21.8": "b" * 40,
+                "repos/example/blackex/commits/v0.21.6": "c" * 40}[argv[2]]
 
     assert published_stable_identity(
-        "example/hermes-agent", base_url="https://assets.example", reader_type=Reader, run=run,
+        "example/blackex", base_url="https://assets.example", reader_type=Reader, run=run,
     ) == ("0.21.8", "b" * 40)
     releases[0]["tag_name"] = "v0.21.6"
     assert published_stable_identity(
-        "example/hermes-agent", base_url="https://assets.example", reader_type=Reader, run=run,
+        "example/blackex", base_url="https://assets.example", reader_type=Reader, run=run,
     ) == ("0.21.7", "a" * 40)
 
 

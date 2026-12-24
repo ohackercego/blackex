@@ -1,6 +1,6 @@
-"""Classic `hermes --cli chat` session commands on the shared gateway, driven in a real PTY.
+"""Classic `blackex --cli chat` session commands on the shared gateway, driven in a real PTY.
 
-The classic CLI is main's HermesCLI again (gateway-backed agent and session store), so each
+The classic CLI is main's BlackexCLI again (gateway-backed agent and session store), so each
 expectation is main's own output for the same keystrokes (lanes/pushready/probe_cmds.py, main =
 git archive 3b63f7b0a4c). Keys go in as the A/B harness types them: the text, then Enter apart
 (main's prompt_toolkit drops an Enter that arrives in the same burst as the text).
@@ -21,10 +21,10 @@ import uuid
 
 import pytest
 
-from hermes_cli.observability.shared_metrics_consent import OFFER_VERSION
+from blackex_cli.observability.shared_metrics_consent import OFFER_VERSION
 from tests.gateway.fixtures.local_recovery_probe import Model
 from tests.gateway.test_normal_runtime_boot import control
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 
 
 @contextlib.contextmanager
@@ -43,13 +43,13 @@ def classic_session(tmp_path):
         "gateway": {"multiplex_profiles": False},
         "model": {"provider": "custom", "default": "view-model", "base_url": url},
         "auxiliary": {"title_generation": {"enabled": False}},
-        # Answered at the current offer version, as tests/fakes/fake_llm_provider.write_hermes_home
+        # Answered at the current offer version, as tests/fakes/fake_llm_provider.write_blackex_home
         # does: main's interactive chat asks it first on a home that never answered.
         "telemetry": {"shared_metrics": {"enabled": False, "send": False, "offer_version": OFFER_VERSION}}}))
-    env = hermes_child_env(("PATH", "LANG", "TZ"))
-    env.update(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home), PYTHONPATH=str(root),
+    env = blackex_child_env(("PATH", "LANG", "TZ"))
+    env.update(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home), PYTHONPATH=str(root),
                PYTHONUNBUFFERED="1", OPENAI_API_KEY="loopback-only", OPENAI_BASE_URL=url)
-    tmux_name = "hermes-cli-cmds-" + uuid.uuid4().hex
+    tmux_name = "blackex-cli-cmds-" + uuid.uuid4().hex
 
     def tmux(*args):
         return subprocess.run(["tmux", "-L", tmux_name, *args], env=env, stdin=subprocess.DEVNULL,
@@ -105,14 +105,14 @@ def classic_session(tmp_path):
                 except (OSError, ValueError):
                     time.sleep(.1)
             assert desc.get("state") == "ready", (home / "gw.log").read_text()
-            command = shlex.join([sys.executable, "-m", "hermes_cli.main", "--cli", "chat"])
+            command = shlex.join([sys.executable, "-m", "blackex_cli.main", "--cli", "chat"])
             tmux("new-session", "-d", "-s", "chat", "-x", "200", "-y", "50", "-c", str(cwd),
                  command + '; printf "\\nCLI_RC=%s\\n" "$?"; sleep 120')
             deadline = time.monotonic() + 60
             # The banner prints before prompt_toolkit owns the tty: keys typed then are echoed raw and
             # reach the app in one burst with their Enter (a newline, not a submit). The drawn
             # composer row means the app is reading keys.
-            while not ("Welcome to Hermes Agent" in screen() and composer_shows("")):
+            while not ("Welcome to Blackex Agent" in screen() and composer_shows("")):
                 assert time.monotonic() < deadline, (screen(), (home / "gw.log").read_text())
                 time.sleep(.1)
             yield send, screen, db, session_id

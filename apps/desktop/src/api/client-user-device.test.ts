@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { userDeviceAgentKey } from '@hermes/shared'
+import { userDeviceAgentKey } from '@blackex/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { $userDevice } from '@/store/user-device'
 
 import type { UserDeviceBridge } from '../../electron/user-device/bridge-types'
 
-import { HermesGateway } from './client'
+import { BlackexGateway } from './client'
 
 class FakeWebSocket extends EventTarget {
   static OPEN = 1
@@ -59,8 +59,8 @@ const descriptor = {
   username: 'me'
 }
 
-async function dialWith(target: Pick<HermesConnection, 'connectionId' | 'launcher' | 'mode'>) {
-  const gateway = new HermesGateway({ dialTarget: () => target })
+async function dialWith(target: Pick<BlackexConnection, 'connectionId' | 'launcher' | 'mode'>) {
+  const gateway = new BlackexGateway({ dialTarget: () => target })
   const dial = gateway.connect('ws://backend/api/ws').catch(() => undefined)
 
   await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1))
@@ -84,7 +84,7 @@ async function dialWith(target: Pick<HermesConnection, 'connectionId' | 'launche
 
 const declared = (socket: FakeWebSocket) => socket.requests().filter(r => 'device' in r.params)
 
-describe('HermesGateway offers this computer only to another machine', () => {
+describe('BlackexGateway offers this computer only to another machine', () => {
   beforeEach(() => {
     FakeWebSocket.instances = []
     vi.stubGlobal('WebSocket', FakeWebSocket)
@@ -95,13 +95,13 @@ describe('HermesGateway offers this computer only to another machine', () => {
       state: async () => $userDevice.get()!
     }
 
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = { userDevice: bridge }
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = { userDevice: bridge }
   })
 
   afterEach(() => {
     $userDevice.set(null)
     vi.unstubAllGlobals()
-    delete (window as unknown as { hermesDesktop?: unknown }).hermesDesktop
+    delete (window as unknown as { blackexDesktop?: unknown }).blackexDesktop
   })
 
   it('declares the descriptor on a remote connection before the first-use question', async () => {

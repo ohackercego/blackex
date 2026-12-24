@@ -1,4 +1,4 @@
-"""Saved-state compatibility (D7b) gate tests for hermes_cli.bundle_migration (HACORE-893 Slice 2)."""
+"""Saved-state compatibility (D7b) gate tests for blackex_cli.bundle_migration (HACORE-893 Slice 2)."""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.bundle_migration import migrate_from_source
-from hermes_cli.bundle_migration.__main__ import main as module_main
-from hermes_cli.bundle_migration.models import SourceServiceRef
-from hermes_cli.bundle_migration.shim_repair import repair_dangling_source_shims
+from blackex_cli.bundle_migration import migrate_from_source
+from blackex_cli.bundle_migration.__main__ import main as module_main
+from blackex_cli.bundle_migration.models import SourceServiceRef
+from blackex_cli.bundle_migration.shim_repair import repair_dangling_source_shims
 from persistence_assembly import store_schema_version
 from session_rules.state_compat import FEATURE_MARKER_PREFIX, WRITER_KEY, release_for
-from tests.hermes_cli.bundle_migration_test_support import _fake_bundle_root, _init_source_repo, _seed_hermes_home
+from tests.blackex_cli.bundle_migration_test_support import _fake_bundle_root, _init_source_repo, _seed_blackex_home
 
 
 def _write_state_db(
@@ -50,9 +50,9 @@ def _write_state_db(
 
 
 def _write_source_shim(fake_home: Path, source_root: Path) -> tuple[Path, str]:
-    shim = fake_home / ".local" / "bin" / "hermes"
+    shim = fake_home / ".local" / "bin" / "blackex"
     shim.parent.mkdir(parents=True, exist_ok=True)
-    content = f'#!/bin/sh\nexec "{source_root}/.hermes/bin/hermes" "$@"\n'
+    content = f'#!/bin/sh\nexec "{source_root}/.blackex/bin/blackex" "$@"\n'
     shim.write_text(content, encoding="utf-8")
     shim.chmod(0o755)
     return shim, content
@@ -64,7 +64,7 @@ def _stub_bundled_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     bundle_root = _fake_bundle_root(tmp_path)
     payload_bin = bundle_root.parent / "bin"
     payload_bin.mkdir(parents=True, exist_ok=True)
-    bundled_cli = payload_bin / "hermes"
+    bundled_cli = payload_bin / "blackex"
     bundled_cli.write_text("#!/bin/sh\necho bundled\n", encoding="utf-8")
     bundled_cli.chmod(0o755)
     monkeypatch.setattr(environments, "payload_command_dir", lambda _: payload_bin)
@@ -74,20 +74,20 @@ def _stub_bundled_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_migrate_refuses_incompatible_downgrade_even_with_confirmed_downgrade(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _stub_bundled_cli(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root, version="0.99.0")
     shim, shim_text = _write_source_shim(fake_home, source_root)
     bundle_schema = store_schema_version()
     assert isinstance(bundle_schema, int)
-    _write_state_db(hermes_home / "state.db", schema_version=bundle_schema + 5, features=("future_feature_x",))
+    _write_state_db(blackex_home / "state.db", schema_version=bundle_schema + 5, features=("future_feature_x",))
 
     stopped: list[int] = []
     removed: list[str] = []
     result = migrate_from_source(
         source_root=source_root,
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         delete_checkout=False,
         confirmed_downgrade=True,
         bundle_version="0.25.0",
@@ -129,31 +129,31 @@ def test_migrate_refuses_incompatible_downgrade_even_with_confirmed_downgrade(
 def test_migrate_refuses_incompatible_upgrade_same_schema_and_sibling_profile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, direction: str
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root, version="0.20.0")
     shim, shim_text = _write_source_shim(fake_home, source_root)
     bundle_schema = store_schema_version()
     assert isinstance(bundle_schema, int)
 
     if direction == "upgrade":
-        _write_state_db(hermes_home / "state.db", schema_version=max(1, bundle_schema - 1), features=("retired_feat_y",))
+        _write_state_db(blackex_home / "state.db", schema_version=max(1, bundle_schema - 1), features=("retired_feat_y",))
     elif direction == "same_schema":
-        _write_state_db(hermes_home / "state.db", schema_version=bundle_schema, features=("side_feat_z",))
+        _write_state_db(blackex_home / "state.db", schema_version=bundle_schema, features=("side_feat_z",))
     else:
-        work_home = hermes_home / "profiles" / "work"
+        work_home = blackex_home / "profiles" / "work"
         work_home.mkdir(parents=True)
         (work_home / "config.yaml").write_text("model: {}\n", encoding="utf-8")
         _write_state_db(work_home / "state.db", schema_version=bundle_schema + 2, features=("sibling_feat_w",))
 
-    from hermes_cli.bundle_migration import inspect as inspect_mod
+    from blackex_cli.bundle_migration import inspect as inspect_mod
 
-    fake_svc = SourceServiceRef(kind="systemd_user", profile="default", identifier="hermes-gateway.service", path=None)
+    fake_svc = SourceServiceRef(kind="systemd_user", profile="default", identifier="blackex-gateway.service", path=None)
     monkeypatch.setattr(inspect_mod, "discover_source_services_with_foreign", lambda *_a, **_kw: ([fake_svc], False))
     removed: list[str] = []
     result = migrate_from_source(
         source_root=source_root,
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         delete_checkout=False,
         running_bundle_root=_fake_bundle_root(tmp_path),
         platform="linux",
@@ -177,26 +177,26 @@ def test_migrate_refuses_incompatible_upgrade_same_schema_and_sibling_profile(
 def test_migrate_refuses_unverified_state_db_without_modifying_install(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _stub_bundled_cli(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root, version="0.24.0")
     shim, shim_text = _write_source_shim(fake_home, source_root)
     bundle_schema = store_schema_version()
     assert isinstance(bundle_schema, int)
 
     if kind == "corrupt_writer":
-        _write_state_db(hermes_home / "state.db", schema_version=bundle_schema, writer_raw="{not-json")
+        _write_state_db(blackex_home / "state.db", schema_version=bundle_schema, writer_raw="{not-json")
     else:
         if pytest.importorskip("os").name == "nt":
             pytest.skip("POSIX symlink fixture")
         real_db = tmp_path / "outside.db"
         _write_state_db(real_db, schema_version=bundle_schema)
-        (hermes_home / "state.db").symlink_to(real_db)
+        (blackex_home / "state.db").symlink_to(real_db)
 
     result = migrate_from_source(
         source_root=source_root,
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         delete_checkout=False,
         confirmed_downgrade=True,
         running_bundle_root=bundle_root,
@@ -211,15 +211,15 @@ def test_migrate_refuses_unverified_state_db_without_modifying_install(
 def test_migrate_allows_supported_feature_marker_and_noop_without_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
     bundle_schema = store_schema_version()
     assert isinstance(bundle_schema, int)
 
     # No-op when nothing exists to migrate (even if state.db is incompatible, nothing is switched).
-    _write_state_db(hermes_home / "state.db", schema_version=bundle_schema + 1, features=("future_noop",))
+    _write_state_db(blackex_home / "state.db", schema_version=bundle_schema + 1, features=("future_noop",))
     noop = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         delete_checkout=False,
         running_bundle_root=bundle_root,
         platform="linux",
@@ -227,35 +227,35 @@ def test_migrate_allows_supported_feature_marker_and_noop_without_source(
     assert noop.ok is True and noop.status == "nothing_to_migrate"
 
     # Supported marker passes cleanly.
-    source_root = hermes_home / "hermes-agent"
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root, version="0.24.0")
     _write_source_shim(fake_home, source_root)
-    _write_state_db(hermes_home / "state.db", schema_version=bundle_schema, features=("worker_execution",))
+    _write_state_db(blackex_home / "state.db", schema_version=bundle_schema, features=("worker_execution",))
     ok = migrate_from_source(
         source_root=source_root,
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         delete_checkout=False,
         running_bundle_root=bundle_root,
         platform="linux",
     )
     assert ok.ok is True and ok.status == "switched_only"
-    assert not (fake_home / ".local" / "bin" / "hermes").exists()
+    assert not (fake_home / ".local" / "bin" / "blackex").exists()
 
 
 @pytest.mark.platforms("linux", "macos")
 def test_repair_dangling_shims_and_dangling_cleanup_refuse_incompatible_state(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    missing_source = hermes_home / "hermes-agent"
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    missing_source = blackex_home / "blackex"
     shim, shim_text = _write_source_shim(fake_home, missing_source)
     bundle_schema = store_schema_version()
     assert isinstance(bundle_schema, int)
-    _write_state_db(hermes_home / "state.db", schema_version=bundle_schema + 3, features=("future_repair_feat",))
+    _write_state_db(blackex_home / "state.db", schema_version=bundle_schema + 3, features=("future_repair_feat",))
 
     bundle_root = _stub_bundled_cli(tmp_path, monkeypatch)
 
-    repaired = repair_dangling_source_shims(hermes_home=hermes_home, platform="linux")
+    repaired = repair_dangling_source_shims(blackex_home=blackex_home, platform="linux")
     assert repaired.ok is False
     assert repaired.status == "refused"
     assert getattr(repaired, "stop_class", None) == "incompatible_saved_state"
@@ -269,7 +269,7 @@ def test_repair_dangling_shims_and_dangling_cleanup_refuse_incompatible_state(
     assert shim.read_text(encoding="utf-8") == shim_text
 
     dangling = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         delete_checkout=False,
         running_bundle_root=bundle_root,
         platform="linux",
@@ -284,18 +284,18 @@ def test_repair_dangling_shims_and_dangling_cleanup_refuse_incompatible_state(
 def test_require_compatible_returns_d7b_exit_4_for_newer_schema_with_unsupported_feature(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
-    source_root = hermes_home / "hermes-agent"
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
+    source_root = blackex_home / "blackex"
     _init_source_repo(source_root, version="0.99.0")
     shim, shim_text = _write_source_shim(fake_home, source_root)
     bundle_schema = store_schema_version()
     assert isinstance(bundle_schema, int)
-    _write_state_db(hermes_home / "state.db", schema_version=bundle_schema + 1, features=("future_raced_feat",))
+    _write_state_db(blackex_home / "state.db", schema_version=bundle_schema + 1, features=("future_raced_feat",))
     bundle_root = _stub_bundled_cli(tmp_path, monkeypatch)
 
     result = migrate_from_source(
         source_root=source_root,
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         delete_checkout=False,
         running_bundle_root=bundle_root,
         bundle_version="0.25.0",

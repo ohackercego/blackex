@@ -1,8 +1,8 @@
 """The detached gateway restart watcher must survive on an interpreter without the dependency env.
 
-``hermes update`` finishes on the bare store Python (dependencies come from ``hermes_bootstrap``,
+``blackex update`` finishes on the bare store Python (dependencies come from ``blackex_bootstrap``,
 not site-packages) and spawns the watcher as ``sys.executable -c <watcher>``. A watcher that imports
-a third-party-backed Hermes module (``gateway.status`` -> ``utils`` -> ``ruamel``) dies before it
+a third-party-backed Blackex module (``gateway.status`` -> ``utils`` -> ``ruamel``) dies before it
 relaunches the gateway, leaving a manually started gateway down after every update.
 """
 
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import gateway
+from blackex_cli import gateway
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -40,7 +40,7 @@ def test_restart_watcher_relaunches_from_an_interpreter_without_site_packages(tm
     marker = tmp_path / "respawned"
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     # The watcher must find the checkout on its own, not through an inherited cwd.
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "executable", str(bare))

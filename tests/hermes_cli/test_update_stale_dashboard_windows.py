@@ -1,4 +1,4 @@
-"""Windows relaunch of the backends ``hermes update`` stops.
+"""Windows relaunch of the backends ``blackex update`` stops.
 
 Windows has no systemd or launchd owner to restart a stopped backend, so the update brings each one
 back from its own argv and reports the ones it does not. Every test here needs the interpreter to be
@@ -12,11 +12,11 @@ from unittest.mock import patch
 
 import pytest
 
-from hermes_cli import _subprocess_compat, dashboard_procs, gateway_migrate_backends_windows, main_dashboard
+from blackex_cli import _subprocess_compat, dashboard_procs, gateway_migrate_backends_windows, main_dashboard
 
 
 def _argv(port: int) -> list[str]:
-    return [r"C:\h\tools\python\python.exe", "-I", r"C:\h\bin\hermes.exe", "dashboard", "--no-open",
+    return [r"C:\h\tools\python\python.exe", "-I", r"C:\h\bin\blackex.exe", "dashboard", "--no-open",
             "--port", str(port)]
 
 
@@ -30,7 +30,7 @@ def _stop(argvs: dict[int, list[str] | None], *, restart_managed: bool = True, e
     *environ* (every process's exec-time environment) each home is resolved for real instead of unknown.
     *parents* maps a PID to its parent PID (none by default)."""
     homes = (patch.object(dashboard_procs, "_pid_environ", return_value=environ) if environ is not None
-             else patch.object(dashboard_procs, "_hermes_home_for_pid", return_value=None))
+             else patch.object(dashboard_procs, "_blackex_home_for_pid", return_value=None))
     with patch.object(main_dashboard, "_restart_managed_dashboard_service", return_value=False), \
          patch.object(main_dashboard, "_find_stale_dashboard_pids", return_value=list(argvs)) as find, \
          patch.object(dashboard_procs, "_lock_owned_serve_pids", return_value=set()), \
@@ -44,7 +44,7 @@ def _stop(argvs: dict[int, list[str] | None], *, restart_managed: bool = True, e
 
 
 def _respawn_with_popen(tmp_path, monkeypatch, popen_cls) -> list[list[str]]:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     with patch.object(main_dashboard.subprocess, "Popen", popen_cls), \
          patch.object(main_dashboard.time, "sleep"):
         return main_dashboard._respawn_dashboard_processes([_argv(9230)])
@@ -68,7 +68,7 @@ class TestWindowsRelaunchAfterUpdate:
         assert result["unrecovered"] == [4242]
 
     def test_without_restart_managed_nothing_is_respawned(self):
-        """``hermes dashboard --stop`` stops and never relaunches."""
+        """``blackex dashboard --stop`` stops and never relaunches."""
         _result, respawn, _ = _stop({4242: _argv(9230)}, restart_managed=False)
 
         respawn.assert_not_called()
@@ -105,9 +105,9 @@ class TestWindowsRelaunchReview:
         assert result["killed"] == [1001] and result["unrecovered"] == []
 
     def test_a_backend_desktop_names_as_its_own_is_not_touched(self, monkeypatch):
-        """Desktop's updater passes HERMES_DESKTOP_CHILD_PID: those PIDs are excluded from the scan, as on
+        """Desktop's updater passes BLACKEX_DESKTOP_CHILD_PID: those PIDs are excluded from the scan, as on
         POSIX, so they are never stopped or relaunched here."""
-        monkeypatch.setenv("HERMES_DESKTOP_CHILD_PID", "1001")
+        monkeypatch.setenv("BLACKEX_DESKTOP_CHILD_PID", "1001")
         _result, _respawn, find = _stop({})
         assert 1001 in (find.call_args.kwargs.get("exclude_pids") or set())
 
@@ -135,19 +135,19 @@ class TestWindowsRelaunchReview:
     def test_an_explicit_profile_backend_never_takes_this_homes_slot(self, tmp_path, monkeypatch, work_first):
         """``-p work`` in the argv decides that backend's home, as on POSIX: whatever the scan order, the
         update brings back this home's dashboard rather than another profile's."""
-        root = tmp_path / "Local" / "hermes"
-        monkeypatch.setenv("HERMES_HOME", str(root))
+        root = tmp_path / "Local" / "blackex"
+        monkeypatch.setenv("BLACKEX_HOME", str(root))
         own, work = _argv(9230), [*_argv(9231)[:3], "-p", "work", *_argv(9231)[3:]]
         argvs = {1001: work, 1002: own} if work_first else {1001: own, 1002: work}
         result, respawn, _ = _stop(argvs, environ={"LOCALAPPDATA": str(tmp_path / "Local")})
         respawn.assert_called_once_with([own])
         assert result["unrecovered"] == [1001 if work_first else 1002]
 
-    def test_the_hermes_exe_launcher_and_its_child_are_one_backend(self):
-        """A hand-started ``hermes dashboard`` is the ``hermes.exe`` launcher plus its Python child with the
-        same hermes argv. Only the child is stopped and relaunched; the pair is never reported as one
+    def test_the_blackex_exe_launcher_and_its_child_are_one_backend(self):
+        """A hand-started ``blackex dashboard`` is the ``blackex.exe`` launcher plus its Python child with the
+        same blackex argv. Only the child is stopped and relaunched; the pair is never reported as one
         backend brought back and one left down."""
-        launcher, child = [r"C:\h\bin\hermes.exe", *_argv(9230)[3:]], _argv(9230)
+        launcher, child = [r"C:\h\bin\blackex.exe", *_argv(9230)[3:]], _argv(9230)
         result, respawn, _ = _stop({1001: launcher, 1002: child}, parents={1002: 1001})
         respawn.assert_called_once_with([child])
         assert result["killed"] == [1002] and result["unrecovered"] == []

@@ -35,8 +35,8 @@ def test_anthropic_adapter_honors_timeout_kwarg():
 
 def test_resolved_api_call_timeout_priority(monkeypatch, tmp_path):
     """AIAgent._resolved_api_call_timeout() honors config > env > default priority."""
-    # Isolate HERMES_HOME
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    # Isolate BLACKEX_HOME
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / ".env").write_text("", encoding="utf-8")
 
     # Case A: config wins over env var
@@ -48,7 +48,7 @@ def test_resolved_api_call_timeout_priority(monkeypatch, tmp_path):
               openai/gpt-4o-mini:
                 timeout_seconds: 42
         """)
-    monkeypatch.setenv("HERMES_API_TIMEOUT", "999")
+    monkeypatch.setenv("BLACKEX_API_TIMEOUT", "999")
 
     from run_agent import AIAgent
     agent = AIAgent(
@@ -72,9 +72,9 @@ def test_resolved_api_call_timeout_priority(monkeypatch, tmp_path):
     _write_config(tmp_path, "")
     # Clear the cached config load
     import importlib
-    from hermes_cli import config as cfg_mod
+    from blackex_cli import config as cfg_mod
     importlib.reload(cfg_mod)
-    from hermes_cli import timeouts as to_mod
+    from blackex_cli import timeouts as to_mod
     importlib.reload(to_mod)
     import run_agent as ra_mod
     importlib.reload(ra_mod)

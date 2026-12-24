@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import config
-from hermes_cli import profile_distribution as dist
-from tests.hermes_cli import test_profile_shared_consent as shared
+from blackex_cli import config
+from blackex_cli import profile_distribution as dist
+from tests.blackex_cli import test_profile_shared_consent as shared
 
 profile_env = shared.profile_env
 _dist_source = shared._dist_source
@@ -118,7 +118,7 @@ def test_update_failure_preserves_files_and_retries(profile_env, tmp_path, monke
 @pytest.mark.parametrize("route", ["normal", "force", "reinstall"])
 def test_cli_directory_conflict_names_file_and_retry(profile_env, tmp_path, capsys, route):
     from types import SimpleNamespace
-    from hermes_cli.profile_cmd import _profile_install, _profile_update
+    from blackex_cli.profile_cmd import _profile_install, _profile_update
 
     src = _dist_source(tmp_path, [])
     cron = dist.install_distribution(str(src)).target_dir / "cron"

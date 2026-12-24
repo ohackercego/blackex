@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from hermes_cli.plugins_context import PluginContext
+from blackex_cli.plugins_context import PluginContext
 
 ROWS = {"rows": ["x" * 90] * 2000}
 

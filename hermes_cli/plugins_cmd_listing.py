@@ -1,6 +1,6 @@
-"""Read-only presentation: ``hermes plugins list``, ``show`` and ``compat``.
+"""Read-only presentation: ``blackex plugins list``, ``show`` and ``compat``.
 
-Sibling of :mod:`hermes_cli.plugins_cmd` (the facade re-exports the names other modules use and is
+Sibling of :mod:`blackex_cli.plugins_cmd` (the facade re-exports the names other modules use and is
 imported late here, never at module level).
 """
 
@@ -16,12 +16,12 @@ from typing import Any
 
 def _pc():
     """The facade, read at call time: tests patch ``plugins_cmd.<name>`` and sibling calls must see it."""
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
     return plugins_cmd
 
 
 def _filter_plugin_entries(entries: list, args: Any, enabled: set, disabled: set) -> list:
-    """Apply ``hermes plugins list`` CLI filters."""
+    """Apply ``blackex plugins list`` CLI filters."""
     filtered = entries
     if getattr(args, "no_bundled", False) or getattr(args, "user", False):
         filtered = [entry for entry in filtered if entry[3] != "bundled"]
@@ -77,7 +77,7 @@ def _json_value(value: Any, active: set[int] | None = None) -> Any:
 
 def cmd_list(args: Any | None = None) -> None:
     """List all plugins (bundled + user) with enabled/disabled state."""
-    from hermes_cli.plugins_cmd_catalog import same_source_snapshot
+    from blackex_cli.plugins_cmd_catalog import same_source_snapshot
     with same_source_snapshot():  # one catalog read for every pinned repo-link row
         _list(args)
 
@@ -87,7 +87,7 @@ def _list(args: Any | None) -> None:
     entries = _pc()._discover_all_plugins()
     if not entries:
         console.print("[dim]No plugins installed.[/dim]")
-        console.print("[dim]Install with:[/dim] hermes plugins install owner/repo")
+        console.print("[dim]Install with:[/dim] blackex plugins install owner/repo")
         return
 
     enabled = _pc()._get_enabled_set()
@@ -95,7 +95,7 @@ def _list(args: Any | None) -> None:
     keys = {entry[5] for entry in entries}
     errors = entries.errors
     entries = _filter_plugin_entries(entries, args, enabled, disabled)
-    from hermes_cli import plugins_cmd_catalog as catalog
+    from blackex_cli import plugins_cmd_catalog as catalog
     # Source shows catalog provenance (``catalog:<tier>@<sha8>``) or a ``--ref`` pin
     # (``git pinned@<sha8>``) so a team can eyeball that everyone runs the same commit.
     pins = _pc()._read_install_metadata()
@@ -138,7 +138,7 @@ def _list(args: Any | None) -> None:
         (("Name", "bold"), ("Status", None), ("Version", "dim"), ("Description", None), ("Source", "dim")),
         title="Plugins", show_lines=False)
     # provenance class per user-installed dir (bundled entries show '-')
-    from hermes_cli.plugins_provenance import plugins_provenance
+    from blackex_cli.plugins_provenance import plugins_provenance
 
     prov_classes = {
         p.name: p.klass.value for p in plugins_provenance(_pc()._plugins_dir())
@@ -166,9 +166,9 @@ def _list(args: Any | None) -> None:
     for name, error in manifest_errors:
         console.print(_literal(f"✗ {name}", "red"), "is enabled but does not load:", _literal(error))
     console.print()
-    console.print("[dim]Compact view:[/dim] hermes plugins list --plain --no-bundled")
-    console.print("[dim]Interactive toggle:[/dim] hermes plugins")
-    console.print("[dim]Enable/disable:[/dim] hermes plugins enable/disable <name>")
+    console.print("[dim]Compact view:[/dim] blackex plugins list --plain --no-bundled")
+    console.print("[dim]Interactive toggle:[/dim] blackex plugins")
+    console.print("[dim]Enable/disable:[/dim] blackex plugins enable/disable <name>")
     console.print("[dim]Plugins are opt-in by default — only 'enabled' plugins load.[/dim]")
 
 
@@ -202,20 +202,20 @@ def cmd_show(name: str) -> None:
     if manifest_error:
         console.print("[dim]Manifest error:[/dim]", _literal(manifest_error))
     if dir_path and source != "bundled":
-        from hermes_cli.plugin_isolation import ISOLATION_HOST, isolation_mode
-        from hermes_cli.plugin_isolation_audit import audit_plugin_dir
+        from blackex_cli.plugin_isolation import ISOLATION_HOST, isolation_mode
+        from blackex_cli.plugin_isolation_audit import audit_plugin_dir
         audit = audit_plugin_dir(Path(dir_path), manifest)
         runs_in = ("plugin host" if isolation_mode() == ISOLATION_HOST and audit.host_ready
                    else "refused (plugins.isolation: host)" if isolation_mode() == ISOLATION_HOST
-                   else "Hermes process")
+                   else "Blackex process")
         console.print(f"[dim]Runs in:[/dim] {runs_in}", _literal(f"— {audit.summary()}", "dim"))
-    from hermes_cli.plugin_provider_requests import requires_auth_notice
+    from blackex_cli.plugin_provider_requests import requires_auth_notice
     if notice := requires_auth_notice(manifest):
         console.print("[dim]Sign-in:[/dim]", _literal(notice))
     for label, events in (("Emits", emits), ("Listens", listens)):
         values = ", ".join(map(str, events)) if isinstance(events, list) else events
         console.print(f"[dim]{label}:[/dim]", _literal(values) if events else "[dim](none)[/dim]")
-    from hermes_cli.plugins_settings.cli import collect_fields
+    from blackex_cli.plugins_settings.cli import collect_fields
     if dir_path and (fields := collect_fields(key, Path(dir_path), manifest)):
-        console.print(f"[dim]Settings:[/dim] {len(fields)} — edit with", _literal(f"hermes plugins config {pname}", "bold"))
+        console.print(f"[dim]Settings:[/dim] {len(fields)} — edit with", _literal(f"blackex plugins config {pname}", "bold"))
     console.print()

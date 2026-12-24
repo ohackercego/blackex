@@ -1,10 +1,10 @@
-"""Frozen compat surface for releases that finish `hermes update` via the post-swap hand-off.
+"""Frozen compat surface for releases that finish `blackex update` via the post-swap hand-off.
 
-Releases from 2026-09-16 (94ced1a2b2) lazily import ``hermes_cli.update_handoff``
+Releases from 2026-09-16 (94ced1a2b2) lazily import ``blackex_cli.update_handoff``
 from the NEW tree after the checkout swap. Like every other retired updater
 hook, this module keeps that import working by routing into the historical
-takeover (``hermes_cli._old_updater`` → ``_update_takeover.py``) instead of
-re-executing ``hermes update --post-swap``; the pulled tree is never imported
+takeover (``blackex_cli._old_updater`` → ``_update_takeover.py``) instead of
+re-executing ``blackex update --post-swap``; the pulled tree is never imported
 into the pre-pull interpreter.
 
 Guarded by tests/compat/old_updater_surface.json — do not remove a public name
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 # Set on the post-swap child: the receipt header says "continued", the lock is the parent's.
-POST_SWAP_ENV = "HERMES_UPDATE_POST_SWAP"
+POST_SWAP_ENV = "BLACKEX_UPDATE_POST_SWAP"
 
 
 def is_post_swap_child() -> bool:
@@ -31,9 +31,9 @@ def is_post_swap_child() -> bool:
 
 def write_handoff(payload: dict[str, Any]) -> Path:
     """Persist the post-swap payload beside the receipts (the ROOT home); returns its path."""
-    from hermes_constants import get_default_hermes_root
+    from blackex_constants import get_default_blackex_root
 
-    directory = get_default_hermes_root() / "logs" / "update_receipts"
+    directory = get_default_blackex_root() / "logs" / "update_receipts"
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"post_swap_{os.getpid()}.json"
     path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
@@ -54,8 +54,8 @@ def post_swap_python() -> Path:
     running interpreter."""
     if sys.platform != "win32":
         return Path(sys.executable)
-    from hermes_cli._launchers import _is_windows
-    from hermes_constants import project_venv_dir
+    from blackex_cli._launchers import _is_windows
+    from blackex_constants import project_venv_dir
     from pm.environments import venv_python
 
     venv_dir = project_venv_dir(Path(__file__).resolve().parents[1])
@@ -67,23 +67,23 @@ def post_swap_python() -> Path:
 
 
 def post_swap_command(handoff_path: Path, argv_tail: list[str]) -> list[str]:
-    """``python -m hermes_cli.main update <original flags> --post-swap <file>``.
+    """``python -m blackex_cli.main update <original flags> --post-swap <file>``.
 
     Historical command shape; kept so a printed manual-continuation line reads
     exactly as older releases expect. The takeover child this tree actually
     spawns (see :func:`continue_update_in_fresh_interpreter`) ignores the flag.
     """
-    return [str(post_swap_python()), "-m", "hermes_cli.main", "update", *argv_tail,
+    return [str(post_swap_python()), "-m", "blackex_cli.main", "update", *argv_tail,
             "--post-swap", str(handoff_path)]
 
 
 def post_swap_child_env() -> dict[str, str]:
-    """Environment for the child. ``HERMES_UPDATE_REEXEC`` marks it as already off the Windows
+    """Environment for the child. ``BLACKEX_UPDATE_REEXEC`` marks it as already off the Windows
     shim (no second re-exec at the sync boundary). The lock hand-off pid is only claimed when
     nobody upstream (Tauri/Electron updater) already named theirs."""
-    from hermes_cli.update_lock import HANDOFF_PID_ENV
+    from blackex_cli.update_lock import HANDOFF_PID_ENV
 
-    env = {**os.environ, POST_SWAP_ENV: "1", "HERMES_UPDATE_REEXEC": "1"}
+    env = {**os.environ, POST_SWAP_ENV: "1", "BLACKEX_UPDATE_REEXEC": "1"}
     env.setdefault(HANDOFF_PID_ENV, str(os.getpid()))
     return env
 
@@ -108,7 +108,7 @@ def _takeover_request(payload: dict[str, Any], argv_tail: list[str] | None) -> d
 def _continue_legacy_post_swap(handoff_path: str | Path, *, argv_tail: list[str]) -> int:
     """Complete the command shape shipped before PM owned source updates.
 
-    Those releases start the replacement checkout as ``hermes update <flags>
+    Those releases start the replacement checkout as ``blackex update <flags>
     --post-swap FILE``. The replacement bootstrap calls this before importing
     its PM or CLI graph, then the existing takeover child prepares and finishes
     the update entirely on replacement code.
@@ -118,7 +118,7 @@ def _continue_legacy_post_swap(handoff_path: str | Path, *, argv_tail: list[str]
         Path(handoff_path).unlink()
     except OSError:
         pass
-    from hermes_cli._old_updater import _run_child
+    from blackex_cli._old_updater import _run_child
 
     code, _completed = _run_child(_takeover_request(payload, argv_tail))
     return int(code)
@@ -135,7 +135,7 @@ def continue_update_in_fresh_interpreter(payload: dict[str, Any], *, argv_tail: 
     mirror the historical hand-off: wait for the child's cleanup instead of
     subprocess.run's kill-on-interrupt.
     """
-    from hermes_cli._old_updater import _run_child
+    from blackex_cli._old_updater import _run_child
 
     handoff_path = write_handoff(payload)
     request = _takeover_request(payload, argv_tail)

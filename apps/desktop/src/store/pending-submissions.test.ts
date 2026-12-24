@@ -7,7 +7,7 @@ import type { GatewayEventContext } from '@/app/session/hooks/use-message-stream
 import { applyRuntimeInfo } from '@/app/session/hooks/use-session-actions/utils'
 import { isSteerableEntry } from '@/store/composer-queue'
 import { pageStorage } from '@/test/page-storage'
-import type { SessionInfo } from '@/types/hermes'
+import type { SessionInfo } from '@/types/blackex'
 
 import { $queuedPromptsBySession, enqueueQueuedPrompt, getQueuedPrompts, migrateQueuedPrompts } from './composer-queue'
 import {
@@ -193,7 +193,7 @@ it('a delayed older empty snapshot never retires a receipt a newer frame still l
   protocol.event(live)
   handleSessionInfoEvent({
     deps: { activeGatewayProfile: 'default', activeSessionIdRef: { current: null }, hydrateFromStoredSession: vi.fn(),
-      lastCwdInfoSessionRef: { current: null }, queryClient: { invalidateQueries: vi.fn() }, refreshHermesConfig: vi.fn(),
+      lastCwdInfoSessionRef: { current: null }, queryClient: { invalidateQueries: vi.fn() }, refreshBlackexConfig: vi.fn(),
       scheduleSessionsRefresh: vi.fn(), sessionInterrupted: () => false, sessionStateByRuntimeIdRef: { current: new Map() },
       updateSessionState: vi.fn(state => state), upsertToolCall: vi.fn() },
     event: live, explicitSid: 'fenced', fromActiveSource: () => true, isActiveEvent: false, occurredAt: Date.now() / 1000,
@@ -306,7 +306,7 @@ it('tracking a submission reads its own record without enumerating other session
     trackPendingSubmission(`other-${index}`, { id: `a-${index}`, text: 'elsewhere', status: 'queued' })
   }
 
-  window.localStorage.setItem('hermes.desktop.pendingSubmissions.v1', JSON.stringify({ solo: { old: { id: 'old', text: 'legacy', displayText: '/old' } } }))
+  window.localStorage.setItem('blackex.desktop.pendingSubmissions.v1', JSON.stringify({ solo: { old: { id: 'old', text: 'legacy', displayText: '/old' } } }))
   const enumerate = vi.spyOn(window.localStorage, 'key')
 
   try {
@@ -363,14 +363,14 @@ it('projects the owner queue even when its receipt cannot be persisted', () => {
     $sessions.set([])
   }
 
-  const key = 'hermes.desktop.pendingSubmissions.v2:' + JSON.stringify(['quota-chat', 'served'])
+  const key = 'blackex.desktop.pendingSubmissions.v2:' + JSON.stringify(['quota-chat', 'served'])
   expect(JSON.parse(window.localStorage.getItem(key) ?? '{}').status).toBe('retired')
 })
 
 // Every finished send used to leave a record behind in every chat for good (5,900 on one install),
 // and each status update parsed all of them.
 it('finished sends expire after a day in every chat, while a send the owner still holds never does', () => {
-  const PREFIX = 'hermes.desktop.pendingSubmissions.v2:'
+  const PREFIX = 'blackex.desktop.pendingSubmissions.v2:'
   const HOUR = 60 * 60 * 1000
   const put = (chat: string, entry: { id: string }) =>
     window.localStorage.setItem(PREFIX + JSON.stringify([chat, entry.id]), JSON.stringify(entry))
@@ -419,7 +419,7 @@ it("a status update reads only its own chat's records, and deleting a chat drops
   try {
     reconcilePendingSubmissions('mine', [])
     const touched = read.mock.calls.map(([key]) => String(key)).filter(key => key.includes('pendingSubmissions.v2:'))
-    expect(new Set(touched)).toEqual(new Set(['hermes.desktop.pendingSubmissions.v2:["mine","send-mine"]']))
+    expect(new Set(touched)).toEqual(new Set(['blackex.desktop.pendingSubmissions.v2:["mine","send-mine"]']))
   } finally {
     read.mockRestore()
   }

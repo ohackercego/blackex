@@ -7,7 +7,7 @@ import { buildTileView } from '@/app/chat/session-tile'
 import { reasoningEffortPending } from '@/app/chat/session-view'
 import { noteTurnSettled } from '@/app/session/hooks/use-session-actions/settled-turns'
 import type { ClientSessionState } from '@/app/types'
-import type * as HermesModule from '@/hermes'
+import type * as BlackexModule from '@/blackex'
 import { chatMessageText, textPart, toChatMessages } from '@/lib/chat-messages'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import { clearSessionDraft, stashSessionDraft, takeSessionDraft } from '@/store/composer'
@@ -24,7 +24,7 @@ import { $releasedTranscripts, clearTranscriptReleased, markTranscriptReleased }
 import { $activeSessionId, setSessionOwnerHint, setSessions } from '@/store/session'
 import { $sessionTiles, sessionTileDelegate } from '@/store/session-states'
 import { clearProvisionalTileMessages } from '@/store/tile-provisional-transcript'
-import type { SessionInfo } from '@/types/hermes'
+import type { SessionInfo } from '@/types/blackex'
 
 import {
   clearSingleFlightSessionResumeState,
@@ -33,8 +33,8 @@ import {
 
 import { useSessionTileDelegate } from './use-session-tile-delegate'
 
-vi.mock('@/hermes', async importActual => ({
-  ...(await importActual<typeof HermesModule>()),
+vi.mock('@/blackex', async importActual => ({
+  ...(await importActual<typeof BlackexModule>()),
   getLatestSessionMessages: vi.fn(async () => ({ messages: [], session_id: '' })),
   getOlderSessionMessages: vi.fn(async () => ({ messages: [], session_id: '' })),
   getSession: vi.fn()
@@ -50,7 +50,7 @@ vi.mock('@/store/gateway', async importActual => ({
 }))
 
 const { getLatestSessionMessages, getOlderSessionMessages, getSession, PROMPT_SUBMIT_REQUEST_TIMEOUT_MS } =
-  await import('@/hermes')
+  await import('@/blackex')
 const { requestGatewayForAgent, requestGatewayForProfile } = await import('@/store/gateway')
 const { confirm } = await import('@/store/confirm')
 
@@ -1833,7 +1833,7 @@ describe('a chat a tile opened or Quick Entry reached alerts on completion while
     setNativeNotifyEnabled(true)
     setNativeNotifyKind('turnDone', true)
     notify.mockClear()
-    window.hermesDesktop = { notify, notifySupported: () => Promise.resolve(true) } as never
+    window.blackexDesktop = { notify, notifySupported: () => Promise.resolve(true) } as never
     // The main chat shows something else, and Desktop is behind another app.
     $activeSessionId.set('rt-main')
     vi.spyOn(document, 'hasFocus').mockReturnValue(false)
@@ -1845,7 +1845,7 @@ describe('a chat a tile opened or Quick Entry reached alerts on completion while
     setSessions([])
     __resetTrackedDesktopChatSessionsForTests()
     $activeSessionId.set(null)
-    delete (window as { hermesDesktop?: unknown }).hermesDesktop
+    delete (window as { blackexDesktop?: unknown }).blackexDesktop
     vi.restoreAllMocks()
   })
 

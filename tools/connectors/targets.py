@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Optional
 from urllib.parse import urlparse
 
-from hermes_cli.config import validate_env_var_name_for_write
-from hermes_cli.mcp_config import validate_mcp_server_entry
+from blackex_cli.config import validate_env_var_name_for_write
+from blackex_cli.mcp_config import validate_mcp_server_entry
 
 logger = logging.getLogger(__name__)
 
@@ -318,7 +318,7 @@ def _check_mcp_remote(command: str, args: tuple[str, ...]) -> Optional[str]:
     url_hint = next((t for t in tokens if t.startswith(("http://", "https://"))), None)
     direct = f'Pass "url": "{url_hint}" directly instead.' if url_hint else 'Pass "url": "<server-url>" directly instead.'
     return (
-        "Do not wrap remote MCP servers in 'mcp-remote': Hermes connects natively over "
+        "Do not wrap remote MCP servers in 'mcp-remote': Blackex connects natively over "
         f"Streamable HTTP and OAuth 2.1. {direct}"
     )
 

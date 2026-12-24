@@ -43,7 +43,7 @@ def _worker_frames(frame, monkeypatch):
 @pytest.mark.parametrize("platform", [Platform.LOCAL, Platform.TELEGRAM])
 def test_the_workers_own_viewer_is_told_what_the_card_saved(tmp_path, monkeypatch, platform):
     from gateway.session_managed_worker import _pump
-    from hermes_cli.gateway_agent import _HANDLERS, GatewayAgent
+    from blackex_cli.gateway_agent import _HANDLERS, GatewayAgent
     from tui_gateway.contracts.registry import EVENTS
     bootstrap, _ = assignment(tmp_path, monkeypatch)
     line = 'Saved: "Pay rent" \u00b7 Left out: "Water plants"'

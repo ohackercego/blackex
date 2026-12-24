@@ -1,4 +1,4 @@
-"""CLI handlers for ``hermes secrets bitwarden ...``."""
+"""CLI handlers for ``blackex secrets bitwarden ...``."""
 
 from __future__ import annotations
 
@@ -15,14 +15,14 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from hermes_constants import is_launch_only_env_key
-from hermes_cli._secrets_common import (
+from blackex_constants import is_launch_only_env_key
+from blackex_cli._secrets_common import (
     arg, cfg_str, cli_version, console_safe, disable_secret_source, flag, print_status_panel,
     print_table, prompt_index, register_subcommands, require_enabled, rotate_token, secret_cli_env,
     section_cfg, yn,
 )
-from hermes_cli.config import get_env_path, load_config, save_config, save_env_value
-from hermes_cli.secret_prompt import masked_secret_prompt
+from blackex_cli.config import get_env_path, load_config, save_config, save_env_value
+from blackex_cli.secret_prompt import masked_secret_prompt
 
 # Old names kept bound: tests monkeypatch ``secrets_cli._bws_version``.
 _bws_version = cli_version
@@ -49,17 +49,17 @@ def __getattr__(name: str):
     """PEP 562 lazy ``bw`` attribute (tests monkeypatch ``secrets_cli.bw``); an eager binding
     would re-import ``cryptography`` at import time.
 
-    Existing callers (and upstream tests) monkeypatch attributes on ``hermes_cli.secrets_cli.bw`` directly.
+    Existing callers (and upstream tests) monkeypatch attributes on ``blackex_cli.secrets_cli.bw`` directly.
     Resolving that attribute at module-import time would re-import ``cryptography`` eagerly — the very
     self-lock we are preventing (#86781). Defer the backend import until the first actual attribute access,
-    so ``import hermes_cli.secrets_cli`` stays crypto-free while ``secrets_cli.bw.find_bws`` still resolves.
+    so ``import blackex_cli.secrets_cli`` stays crypto-free while ``secrets_cli.bw.find_bws`` still resolves.
     """
     if name == "bw":
         return _load_bw()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-# ── Argparse wiring — called from hermes_cli.main ──
+# ── Argparse wiring — called from blackex_cli.main ──
 
 
 def register_cli(parent_parser: argparse.ArgumentParser) -> None:
@@ -172,7 +172,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
                 f"  [red]Non-interactive mode (no TTY) requires all setup flags.[/red]\n"
                 f"  Missing: {', '.join(missing)}\n\n"
                 "  Usage:\n"
-                "    hermes secrets bitwarden setup \\\n"
+                "    blackex secrets bitwarden setup \\\n"
                 "      --access-token '0.xxx' \\\n"
                 "      --server-url 'https://vault.bitwarden.com' \\\n"
                 "      --project-id 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'")
@@ -225,10 +225,10 @@ def cmd_setup(args: argparse.Namespace) -> int:
     save_config(cfg)
     console.print()
     console.print("[green]✓ Bitwarden Secrets Manager is enabled.[/green]  "
-                  "Secrets will be pulled at the start of every Hermes process.")
-    console.print("  Status:  [cyan]hermes secrets bitwarden status[/cyan]\n"
-                  "  Refresh: [cyan]hermes secrets bitwarden sync[/cyan]\n"
-                  "  Disable: [cyan]hermes secrets bitwarden disable[/cyan]")
+                  "Secrets will be pulled at the start of every Blackex process.")
+    console.print("  Status:  [cyan]blackex secrets bitwarden status[/cyan]\n"
+                  "  Refresh: [cyan]blackex secrets bitwarden sync[/cyan]\n"
+                  "  Disable: [cyan]blackex secrets bitwarden disable[/cyan]")
     return 0
 
 
@@ -272,10 +272,10 @@ def cmd_status(args: argparse.Namespace) -> int:
     for message in validation_messages:
         console.print(message)
     if not enabled:
-        console.print("\n  Run [cyan]hermes secrets bitwarden setup[/cyan] to enable.")
+        console.print("\n  Run [cyan]blackex secrets bitwarden setup[/cyan] to enable.")
         return 0
     if not token:
-        console.print(f"\n  [yellow]Enabled but {token_env} is not set — Hermes will skip BSM "
+        console.print(f"\n  [yellow]Enabled but {token_env} is not set — Blackex will skip BSM "
                       "and warn on next startup.[/yellow]")
     if not project_id:
         console.print("\n  [yellow]Enabled but no project_id — nothing to fetch.[/yellow]")
@@ -314,7 +314,7 @@ def cmd_token(args: argparse.Namespace) -> int:
             console.print(
                 f"[yellow]Warning: configured project {project_id} is not visible "
                 "to this machine account.  Grant it access in the Bitwarden web "
-                "app or re-run `hermes secrets bitwarden setup` to pick a different project.[/yellow]")
+                "app or re-run `blackex secrets bitwarden setup` to pick a different project.[/yellow]")
         return True
 
     return rotate_token(
@@ -330,7 +330,7 @@ def cmd_token(args: argparse.Namespace) -> int:
         save=save_env_value, env_path=get_env_path, clear_caches=bw.clear_caches,
         disabled_note=None if bw_cfg.get("enabled") else (
             "[yellow]Note: the Bitwarden integration is currently disabled — "
-            "run `hermes secrets bitwarden setup` (or set "
+            "run `blackex secrets bitwarden setup` (or set "
             "secrets.bitwarden.enabled: true) to turn it on.[/yellow]"
         ))
 
@@ -384,7 +384,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
     print_table(console, (("Name", {"style": "cyan"}), "Action"), rows, warnings)
     if not args.apply:
         console.print("\n  This was a dry-run — secrets are picked up automatically on the "
-                      "next [cyan]hermes[/cyan] invocation.  Re-run with [cyan]--apply[/cyan] "
+                      "next [cyan]blackex[/cyan] invocation.  Re-run with [cyan]--apply[/cyan] "
                       "to export into the current shell instead.")
     else:
         console.print(f"\n  [green]Exported {applied} secret(s) into current process.[/green]")
@@ -395,7 +395,7 @@ def cmd_disable(args: argparse.Namespace) -> int:
     return disable_secret_source(
         "bitwarden",
         "[green]Disabled.[/green]  Bitwarden secrets will NOT be pulled on the next "
-        "Hermes invocation.\n"
+        "Blackex invocation.\n"
         "  Your access token is left in .env — remove it manually if you also want "
         "to revoke the credential.")
 
@@ -446,7 +446,7 @@ _PROJECT_LIST_HINTS = (
     (("invalid_client", "400 bad request"),
      "  [yellow]'invalid_client' from the US identity endpoint usually "
      "means the token is for a different Bitwarden region.  Re-run "
-     "[cyan]hermes secrets bitwarden setup[/cyan] and pick EU or "
+     "[cyan]blackex secrets bitwarden setup[/cyan] and pick EU or "
      "self-hosted at the region prompt, or set [cyan]secrets.bitwarden."
      "server_url[/cyan] in config.yaml.[/yellow]"),
     (("authorization", "invalid"),

@@ -107,7 +107,7 @@ export interface SecondaryBundleHandoffCheck {
 }
 
 export interface ProvisionBundledCliLinksOptions {
-  hermesHome?: string
+  blackexHome?: string
   binDir?: string
   checkStateCompat?: () => Promise<StateCompatCheckResult>
 }
@@ -130,18 +130,18 @@ export async function maybeProvisionBundledCliLinks(
     try {
       if (opts?.checkStateCompat) {
         compat = await opts.checkStateCompat()
-      } else if (opts?.hermesHome) {
+      } else if (opts?.blackexHome) {
         compat = await checkStateCompat({
           command: payload.shim,
-          hermesHome: opts.hermesHome,
+          blackexHome: opts.blackexHome,
           baseEnv: mountFreeEnv(process.env, payload.shim),
           extraEnv: {
-            HERMES_RUNTIME_DIR: payload.toolsDir,
+            BLACKEX_RUNTIME_DIR: payload.toolsDir,
             ...payloadPycacheEnv(process.env, process.platform)
           }
         })
       } else {
-        compat = unverifiedStateCompat('HERMES_HOME is unavailable before replacing bundled CLI links')
+        compat = unverifiedStateCompat('BLACKEX_HOME is unavailable before replacing bundled CLI links')
       }
     } catch (error) {
       compat = unverifiedStateCompat(
@@ -166,9 +166,9 @@ export async function ensureBundledCliLinks(
   payload: Pick<PayloadInfo, 'root' | 'commands' | 'shim' | 'toolsDir'>,
   suppressed: boolean,
   log: (message: string) => void,
-  hermesHome: string
+  blackexHome: string
 ): Promise<void> {
-  const blocked = await maybeProvisionBundledCliLinks(payload, suppressed, log, { hermesHome })
+  const blocked = await maybeProvisionBundledCliLinks(payload, suppressed, log, { blackexHome })
 
   if (blocked && !blocked.ok) {
     throw new Error(formatStateCompatBlockSummary(blocked))
@@ -281,7 +281,7 @@ function requestLockClearingStale(app: LockApp): boolean {
   const stalePid = removeStaleSingletonLock(app.getPath('userData'))
 
   if (stalePid !== null) {
-    console.error(`[hermes] removed stale SingletonLock (owner ${stalePid} dead); retrying launch`)
+    console.error(`[blackex] removed stale SingletonLock (owner ${stalePid} dead); retrying launch`)
 
     return app.requestSingleInstanceLock()
   }
@@ -294,8 +294,8 @@ export interface PrimaryOrSecondaryLock {
   secondaryBundleHandoff: boolean
 }
 
-// Both URL schemes main.ts accepts (dev adds `hermes-dev`); a launch carrying either is a delivery.
-const LAUNCH_DEEP_LINK_SCHEMES = ['hermes', 'hermes-dev'] as const
+// Both URL schemes main.ts accepts (dev adds `blackex-dev`); a launch carrying either is a delivery.
+const LAUNCH_DEEP_LINK_SCHEMES = ['blackex', 'blackex-dev'] as const
 
 /** A launch whose argv carries something the running app must receive (deep link or summon flag). */
 function carriesLaunchDelivery(argv: readonly string[]): boolean {
@@ -331,7 +331,7 @@ export function acquirePrimaryOrSecondaryLock(opts: {
   const argv = opts.argv ?? process.argv
   const platform = opts.platform ?? process.platform
   const execPath = opts.execPath ?? process.execPath
-  const isPackaged = Boolean(opts.app.isPackaged) || Boolean(env.HERMES_DESKTOP_IS_PACKAGED)
+  const isPackaged = Boolean(opts.app.isPackaged) || Boolean(env.BLACKEX_DESKTOP_IS_PACKAGED)
   const isStable = (): boolean => isStableBundledDesktop({ isPackaged, stamp: opts.installStamp, env, argv })
 
   const handoffEligible = (): boolean =>
@@ -357,7 +357,7 @@ export function acquirePrimaryOrSecondaryLock(opts: {
     )
 
     if (ownBundle && ownerBundle && path.posix.resolve(ownerBundle) !== path.posix.resolve(ownBundle)) {
-      console.error(`[hermes] ${ownerBundle} is running; handing off without the single-instance lock`)
+      console.error(`[blackex] ${ownerBundle} is running; handing off without the single-instance lock`)
 
       return { isPrimaryInstance: false, secondaryBundleHandoff: true }
     }
@@ -372,7 +372,7 @@ export function acquirePrimaryOrSecondaryLock(opts: {
   const secondaryBundleHandoff = platform !== 'darwin' && isStable() && handoffEligible()
 
   if (!secondaryBundleHandoff) {
-    console.error('[hermes] another Hermes Desktop instance holds the single-instance lock; exiting')
+    console.error('[blackex] another Blackex Desktop instance holds the single-instance lock; exiting')
     opts.app.exit(0)
   }
 
@@ -385,7 +385,7 @@ export interface SecondaryBundleHandoffDeps {
   appName: string
   isPackaged: boolean
   installStamp: Readonly<InstallStamp> | null
-  hermesHome: string
+  blackexHome: string
   resourcesPath: string
   checkStateCompat?: (payloadRoot?: string | null) => Promise<StateCompatCheckResult>
   log: (message: string) => void
@@ -467,7 +467,7 @@ async function prepareDurableBundledPayload(opts: {
 }
 
 function buildPayloadStateCompatChecker(
-  deps: Pick<SecondaryBundleHandoffDeps, 'resourcesPath' | 'installStamp' | 'hermesHome' | 'checkStateCompat'>
+  deps: Pick<SecondaryBundleHandoffDeps, 'resourcesPath' | 'installStamp' | 'blackexHome' | 'checkStateCompat'>
 ): (payloadRoot?: string | null) => Promise<StateCompatCheckResult> {
   if (deps.checkStateCompat) {
     return deps.checkStateCompat
@@ -478,14 +478,14 @@ function buildPayloadStateCompatChecker(
       resourcesPath: payloadRoot ? undefined : deps.resourcesPath,
       payloadRoot: payloadRoot ?? undefined,
       installStamp: deps.installStamp,
-      hermesHome: deps.hermesHome
+      blackexHome: deps.blackexHome
     })
 }
 
 function createMacGuardOptions(
   deps: Pick<
     SecondaryBundleHandoffDeps,
-    'app' | 'dialog' | 'appName' | 'isPackaged' | 'installStamp' | 'hermesHome' | 'resourcesPath' | 'checkStateCompat' | 'log'
+    'app' | 'dialog' | 'appName' | 'isPackaged' | 'installStamp' | 'blackexHome' | 'resourcesPath' | 'checkStateCompat' | 'log'
   >,
   homeDir: string
 ): MacApplicationsGuardDeps {
@@ -758,7 +758,7 @@ async function verifySupervisedCliReplacementCompat(
   }
 
   const blocked = await maybeProvisionBundledCliLinks(runnable, false, deps.log, {
-    hermesHome: deps.hermesHome,
+    blackexHome: deps.blackexHome,
     binDir,
     checkStateCompat: () => buildPayloadStateCompatChecker(deps)(runnable.root)
   })
@@ -832,7 +832,7 @@ export interface BundleLaunchGuardsDeps {
   appName: string
   isPackaged: boolean
   installStamp: Readonly<InstallStamp> | null
-  hermesHome: string
+  blackexHome: string
   resourcesPath: string
   checkStateCompat?: (payloadRoot?: string | null) => Promise<StateCompatCheckResult>
   resolveRunnablePayload?: (log: (message: string) => void) => Promise<PayloadInfo | null>
@@ -851,7 +851,7 @@ const SHORTCUT_REPAIR_REASONS = new Set<SourceMigrationGuardResult['reason']>([
 
 /**
  * Windows only: right after this launch's source switch, hand off the installer-created
- * `Hermes.lnk` for that checkout: remove the Start Menu one (the package has its own entry) and
+ * `Blackex.lnk` for that checkout: remove the Start Menu one (the package has its own entry) and
  * point the Desktop one at the registered package. Never blocks startup.
  */
 export function scheduleSourceShortcutRepair(
@@ -894,7 +894,7 @@ async function runSourceShortcutRepair(
         return null
       }
 
-      const target = path.join(userDataDir, 'Hermes.ico')
+      const target = path.join(userDataDir, 'Blackex.ico')
       fs.copyFileSync(source, target)
 
       return target
@@ -991,7 +991,7 @@ export async function runBundleLaunchGuards(deps: BundleLaunchGuardsDeps): Promi
       isPackaged: deps.isPackaged,
       installStamp: deps.installStamp,
       userDataDir,
-      hermesHome: deps.hermesHome,
+      blackexHome: deps.blackexHome,
       payloadRoot: inspectPayload.root,
       runningAppPath,
       bundleVersion: bundleStampVersion(deps.installStamp, deps.app.getVersion()),
@@ -1023,7 +1023,7 @@ export async function runBundleLaunchGuards(deps: BundleLaunchGuardsDeps): Promi
           return false
         }
       },
-      inspectSource: async ({ hermesHome, runningAppPath: appPath, bundleVersion, bundleCommit, bundleCommitDate }) => {
+      inspectSource: async ({ blackexHome, runningAppPath: appPath, bundleVersion, bundleCommit, bundleCommitDate }) => {
         const args = buildBundleMigrationCliArgs('inspect', {
           runningAppPath: appPath,
           bundleVersion,
@@ -1031,7 +1031,7 @@ export async function runBundleLaunchGuards(deps: BundleLaunchGuardsDeps): Promi
           bundleCommitDate
         })
         const parsed = await runBundledSourceMigrationCli(inspectPayload, args, {
-          hermesHome,
+          blackexHome,
           timeoutMs: SOURCE_MIGRATION_INSPECT_TIMEOUT_MS,
           log: deps.log
         })
@@ -1040,7 +1040,7 @@ export async function runBundleLaunchGuards(deps: BundleLaunchGuardsDeps): Promi
       },
       migrateSource: async ({
         sourceRoot,
-        hermesHome,
+        blackexHome,
         runningAppPath: appPath,
         bundleVersion,
         bundleCommit,
@@ -1075,7 +1075,7 @@ export async function runBundleLaunchGuards(deps: BundleLaunchGuardsDeps): Promi
           repairDanglingShims
         })
         const parsed = await runBundledSourceMigrationCli(durablePayload, args, {
-          hermesHome,
+          blackexHome,
           timeoutMs: SOURCE_MIGRATION_RUN_TIMEOUT_MS,
           log: deps.log
         })

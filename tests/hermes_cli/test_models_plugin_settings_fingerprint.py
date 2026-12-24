@@ -13,7 +13,7 @@ import time
 import pytest
 
 import providers
-from hermes_cli import models
+from blackex_cli import models
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
 
 _PACKAGE = """
@@ -28,7 +28,7 @@ class Memoizing(ProviderProfile):
     cleared = 0
 
     def fetch_models(self, **_kwargs):
-        from hermes_cli.config import load_config_readonly
+        from blackex_cli.config import load_config_readonly
         if self.memo is None:
             settings = load_config_readonly()["plugins"]["entries"]["{kit}"]["settings"]
             self.memo = [f"{name}/{{preset}}" for preset in settings["presets"]]
@@ -55,7 +55,7 @@ _ALL = (*_PACKAGES, _BUILTIN)
 @pytest.fixture
 def configure(tmp_path, monkeypatch):
     """Install the packages; returns a writer for ``plugins.*`` in this home's config.yaml."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setenv("MEMO_TEST_API_KEY", "test-key")
     for name, (path, manifest_name) in _PACKAGES.items():
         folder = tmp_path / "plugins" / path
@@ -65,7 +65,7 @@ def configure(tmp_path, monkeypatch):
     parent = tmp_path / "plugins" / "router-dir"
     (parent / "plugin.yaml").write_text(
         "name: router-kit\nversion: 1.0.0\nprovides_model_providers: [route]\n", encoding="utf-8")
-    (parent / "__init__.py").write_text("from hermes_sdk import Plugin\nplugin = Plugin()\n", encoding="utf-8")
+    (parent / "__init__.py").write_text("from blackex_sdk import Plugin\nplugin = Plugin()\n", encoding="utf-8")
 
     def write(entries=None, **plugins):
         body = {"enabled": ["router-kit"], **plugins} | ({} if entries is None else {"entries": entries})
@@ -125,7 +125,7 @@ def test_every_place_a_plugin_reads_settings_from_counts(configure):
 
 
 def test_an_alias_shares_its_providers_settings_identity(configure):
-    from hermes_cli.models_process_fingerprint import plugin_settings_identity
+    from blackex_cli.models_process_fingerprint import plugin_settings_identity
 
     configure({"alone-kit": {"settings": {"preset": "one"}}})
     assert plugin_settings_identity("alone-p-alias") == plugin_settings_identity("alone-p") != []
@@ -166,8 +166,8 @@ def test_unreadable_config_never_raises_or_logs_its_text(configure, monkeypatch,
     def unreadable():
         raise ValueError("token: sk-in-the-parse-error")
 
-    monkeypatch.setattr("hermes_cli.config.load_config_readonly", unreadable)
-    caplog.set_level("DEBUG", logger="hermes_cli")
+    monkeypatch.setattr("blackex_cli.config.load_config_readonly", unreadable)
+    caplog.set_level("DEBUG", logger="blackex_cli")
     assert _changed(before) == set(_PACKAGES)
     assert "sk-in-the-parse-error" not in caplog.text
 
@@ -178,7 +178,7 @@ def test_malformed_config_file_does_not_raise(configure, tmp_path):
 
 
 def test_setting_values_never_leave_the_digest(configure):
-    from hermes_cli.models_process_fingerprint import plugin_settings_identity
+    from blackex_cli.models_process_fingerprint import plugin_settings_identity
 
     configure({"alone-kit": {"settings": {"token": "sk-very-secret"}}})
     parts = plugin_settings_identity("alone-p")
@@ -187,7 +187,7 @@ def test_setting_values_never_leave_the_digest(configure):
 
 
 def test_builtin_provider_has_no_settings_identity(configure):
-    from hermes_cli.models_process_fingerprint import plugin_settings_identity
+    from blackex_cli.models_process_fingerprint import plugin_settings_identity
 
     configure({_BUILTIN: {"settings": {"preset": "one"}}})
     assert plugin_settings_identity(_BUILTIN) == []
@@ -214,7 +214,7 @@ def _background(name):
 
 
 def _prefetch(name):
-    from hermes_cli.model_switch_providers import _prefetch_provider_models_parallel
+    from blackex_cli.model_switch_providers import _prefetch_provider_models_parallel
 
     _prefetch_provider_models_parallel([name])
 
@@ -295,7 +295,7 @@ def test_a_missing_or_failing_memo_hook_does_not_stop_the_refetch(configure, mon
     monkeypatch.setattr(models, "_credential_fingerprint", lambda _provider: "new")
     monkeypatch.setattr(models, "provider_model_ids", lambda _provider, **_kwargs: ["new"])
     monkeypatch.setattr(providers, "get_provider_profile", lambda _name: profile)
-    caplog.set_level("DEBUG", logger="hermes_cli")
+    caplog.set_level("DEBUG", logger="blackex_cli")
 
     assert models.cached_provider_model_ids("alone-p") == ["new"]
     assert "sk-hook-secret" not in caplog.text
@@ -304,7 +304,7 @@ def test_a_missing_or_failing_memo_hook_does_not_stop_the_refetch(configure, mon
 @pytest.fixture
 def identity_of(configure, tmp_path):
     """The settings identity of ``alone-p`` with its settings given as one line of YAML."""
-    from hermes_cli.models_process_fingerprint import plugin_settings_identity
+    from blackex_cli.models_process_fingerprint import plugin_settings_identity
 
     def identity(settings):
         (tmp_path / "config.yaml").write_text(

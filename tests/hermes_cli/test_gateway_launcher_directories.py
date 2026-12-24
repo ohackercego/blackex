@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import gateway_service_writes
+from blackex_cli import gateway_service_writes
 
 pytestmark = pytest.mark.platforms("linux")  # ownership and search bits are POSIX
 
@@ -31,9 +31,9 @@ def test_the_refusal_names_the_chmod_that_lets_the_account_enter(tmp_path, monke
         return path.stat().st_mode & 0o7777
 
     real = tmp_path / "checkout"
-    (real / ".hermes").mkdir(parents=True)
-    (real / ".hermes").chmod(mode)
-    request.addfinalizer(lambda: (real / ".hermes").chmod(0o755))  # the runner removes the tree afterwards
+    (real / ".blackex").mkdir(parents=True)
+    (real / ".blackex").chmod(mode)
+    request.addfinalizer(lambda: (real / ".blackex").chmod(0o755))  # the runner removes the tree afterwards
     uid = os.geteuid() if same_uid else os.geteuid() + 1
     gid = os.getgid() if in_group else 0o7654321
     real_getpwnam = pwd.getpwnam
@@ -41,13 +41,13 @@ def test_the_refusal_names_the_chmod_that_lets_the_account_enter(tmp_path, monke
                         if name == "svc" else real_getpwnam(name))
 
     with pytest.raises(RuntimeError) as refused:
-        gateway_service_writes.open_launcher_dirs(real, real / ".hermes" / "bin", (uid, "svc"))
+        gateway_service_writes.open_launcher_dirs(real, real / ".blackex" / "bin", (uid, "svc"))
     (command,) = [part for part in str(refused.value).split("`") if part.startswith("chmod ")]
     assert shlex.split(command)[1] == f"{who}+x"
     subprocess.run(shlex.split(command), check=True)
 
-    gateway_service_writes.open_launcher_dirs(real, real / ".hermes", (uid, "svc"))  # the retry's check passes (nothing to make)
-    assert stat_mode(real / ".hermes") == mode | {"u": 0o100, "g": 0o010, "o": 0o001}[who]
+    gateway_service_writes.open_launcher_dirs(real, real / ".blackex", (uid, "svc"))  # the retry's check passes (nothing to make)
+    assert stat_mode(real / ".blackex") == mode | {"u": 0o100, "g": 0o010, "o": 0o001}[who]
 
 
 @pytest.mark.parametrize("change", ["replaced", "opened-up", "linked"])
@@ -56,7 +56,7 @@ def test_a_launcher_directory_changed_after_its_mkdir_is_not_opened_up(tmp_path,
     a link in its place stops publication; nothing is chmodded."""
     real = tmp_path / "checkout"
     real.mkdir()
-    target = real / ".hermes"
+    target = real / ".blackex"
     real_lstat = os.lstat
 
     def lstat(path, *a, **k):
@@ -92,7 +92,7 @@ def test_launcher_route_is_walked_as_the_kernel_resolves_it(monkeypatch, tmp_pat
     import pwd
 
     monkeypatch.setattr(pwd, "getpwnam", lambda _name: SimpleNamespace(pw_uid=os.geteuid() + 1, pw_gid=0o7654321))
-    owner = (os.geteuid() + 1, "hermes-test-svc")
+    owner = (os.geteuid() + 1, "blackex-test-svc")
     route = tmp_path / "route"
     (route / "safe" / "safe").mkdir(parents=True)
     (route / "writable" / "nested").mkdir(parents=True)
@@ -106,7 +106,7 @@ def test_launcher_route_is_walked_as_the_kernel_resolves_it(monkeypatch, tmp_pat
 
     assert (checked is None) is (which != "relative-safe")
     if checked is not None:
-        assert checked == ((route / "safe").resolve(), (route / "safe").resolve() / ".hermes" / "bin")
+        assert checked == ((route / "safe").resolve(), (route / "safe").resolve() / ".blackex" / "bin")
 
 
 def _uid_named_like_another(monkeypatch, tmp_path, uid: int, name="shared-name", name_uid=27182, gid=0o7654):
@@ -135,17 +135,17 @@ def test_a_numeric_account_reaches_its_launcher_by_uid(tmp_path, monkeypatch):
     assert checked is not None
     gateway_service_writes.open_launcher_dirs(checked[0], checked[1], (31415, "31415"))
 
-    assert (root / ".hermes" / "bin").is_dir() and set(asked) == {("shared-name", 0o7654)}
+    assert (root / ".blackex" / "bin").is_dir() and set(asked) == {("shared-name", 0o7654)}
 
 
 def test_a_numeric_account_of_this_process_gets_its_launcher_with_the_uids_group(tmp_path, monkeypatch):
     """The same-account leg chowns the published tree to the uid's own entry's group."""
-    from hermes_cli import _launchers, gateway as gw, gateway_launcher_viability
+    from blackex_cli import _launchers, gateway as gw, gateway_launcher_viability
 
     uid = os.geteuid()
     _uid_named_like_another(monkeypatch, tmp_path, uid, gid=os.getegid())
     root = tmp_path / "checkout"
-    (root / ".hermes" / "bin").mkdir(parents=True)
+    (root / ".blackex" / "bin").mkdir(parents=True)
     monkeypatch.setattr(gateway_launcher_viability, "service_launcher_scope",
                         lambda **k: (root, tmp_path / "home", (uid, str(uid))))
     monkeypatch.setattr(_launchers, "publishes_service_launcher", lambda r: True)
@@ -172,7 +172,7 @@ def test_linger_targets_the_account_as_written(tmp_path, monkeypatch, capsys, ac
     import pwd
     import subprocess as sp
 
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
 
     _uid_named_like_another(monkeypatch, tmp_path, 31415)  # getpwnam("shared-name") is uid 27182
     if account == "named":

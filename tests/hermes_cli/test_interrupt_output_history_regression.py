@@ -23,7 +23,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import cli as cli_mod
-from cli import HermesCLI, _suspend_output_history
+from cli import BlackexCLI, _suspend_output_history
 
 
 @pytest.fixture(autouse=True)
@@ -51,10 +51,10 @@ class TestRecoverTerminalPreservesHistory:
         cli_mod._configure_output_history(True, 10)
         cli_mod._record_output_history("normal response text")
 
-        cli = object.__new__(HermesCLI)
+        cli = object.__new__(BlackexCLI)
         cli._force_full_redraw = MagicMock()
 
-        with patch("hermes_cli.curses_ui.flush_stdin"):
+        with patch("blackex_cli.curses_ui.flush_stdin"):
             cli._recover_terminal_after_interrupt()
 
         assert list(cli_mod._OUTPUT_HISTORY) == ["normal response text"], (

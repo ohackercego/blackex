@@ -3,10 +3,10 @@
 import pytest
 
 from gateway.session_control_actions import _validate
-from hermes_cli.goals import GoalManager
+from blackex_cli.goals import GoalManager
 
 
-def test_subgoal_add_carries_the_goal_title_and_a_replaced_goal_refuses_it(hermes_home):
+def test_subgoal_add_carries_the_goal_title_and_a_replaced_goal_refuses_it(blackex_home):
     _validate("subgoal.add", {"text": "criterion", "expected_title": "Ship it"})
     with pytest.raises(Exception):
         _validate("subgoal.remove", {"index": 1, "expected_title": "Ship it"})
@@ -20,7 +20,7 @@ def test_subgoal_add_carries_the_goal_title_and_a_replaced_goal_refuses_it(herme
 
 
 @pytest.mark.parametrize("guard", ["expected_title", "expected_created_at"])
-def test_subgoal_add_never_lands_on_a_same_title_goal_set_after_it_was_read(hermes_home, guard):
+def test_subgoal_add_never_lands_on_a_same_title_goal_set_after_it_was_read(blackex_home, guard):
     """A replacement with the very same text is still another goal: the add is a compare-and-set."""
     stale = GoalManager(session_id="subgoal-cas")
     stale.set("Ship it")
@@ -32,7 +32,7 @@ def test_subgoal_add_never_lands_on_a_same_title_goal_set_after_it_was_read(herm
     assert GoalManager(session_id="subgoal-cas").state.subgoals == []
 
 
-def test_a_same_title_goal_set_again_is_another_round(hermes_home):
+def test_a_same_title_goal_set_again_is_another_round(blackex_home):
     """``expected_created_at`` names the round: the same text set again later refuses edit and add."""
     _validate("goal.edit", {"text": "x", "expected_title": "Ship it", "expected_created_at": 1.5})
     _validate("subgoal.add", {"text": "x", "expected_title": "Ship it", "expected_created_at": 1.5})

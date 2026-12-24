@@ -17,9 +17,9 @@ from pathlib import Path
 import re
 import subprocess
 
-from hermes_cli._early_recovery import is_object_id
-from hermes_cli._startup_fast import project_root_str
-from hermes_cli._subprocess_compat import NO_LAZY_FETCH_ENV, noninteractive_git_env
+from blackex_cli._early_recovery import is_object_id
+from blackex_cli._startup_fast import project_root_str
+from blackex_cli._subprocess_compat import NO_LAZY_FETCH_ENV, noninteractive_git_env
 
 _PROJECT_ROOT = Path(project_root_str())
 # The whole ``git diff-tree -r -z`` answer when one regular file, the acceptor script, was edited;
@@ -32,9 +32,9 @@ _listener_only_fingerprint: str | None = None
 
 def _fingerprint() -> str | None:
     """Current checkout fingerprint via the CLI's worktree-aware git-rev reader
-    (``hermes_cli.main`` is always already imported in a gateway process)."""
+    (``blackex_cli.main`` is always already imported in a gateway process)."""
     try:
-        from hermes_cli.main import _read_git_revision_fingerprint
+        from blackex_cli.main import _read_git_revision_fingerprint
 
         return _read_git_revision_fingerprint(_PROJECT_ROOT)
     except Exception:

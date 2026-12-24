@@ -4,7 +4,7 @@ silently shadow a valid credential-pool key.
 Before the fix, ``_resolve_api_key_provider_secret`` returned the FIRST env
 value that passed ``has_usable_secret`` (length + placeholder check only), so
 an obviously malformed OPENROUTER_API_KEY (e.g. a truncated paste or another
-provider's key) in ~/.hermes/.env won over a valid pool entry and produced
+provider's key) in ~/.blackex/.env won over a valid pool entry and produced
 opaque ``401 Missing Authentication header`` errors.
 
 The fix:
@@ -25,7 +25,7 @@ import pytest
 
 
 def _make_pconfig(provider_id, env_vars=None):
-    from hermes_cli.auth import ProviderConfig
+    from blackex_cli.auth import ProviderConfig
     return ProviderConfig(
         id=provider_id,
         name=provider_id.title(),
@@ -35,11 +35,11 @@ def _make_pconfig(provider_id, env_vars=None):
 
 
 @pytest.fixture
-def isolated_hermes_home(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+def isolated_blackex_home(tmp_path, monkeypatch):
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     for key in ["OPENROUTER_API_KEY", "DEEPSEEK_API_KEY", "OPENAI_API_KEY"]:
         monkeypatch.delenv(key, raising=False)
     return home
@@ -69,12 +69,12 @@ class TestMalformedEnvKeySkipped:
     """Declared-prefix mismatch in .env → warn + fall through to pool."""
 
     def test_malformed_openrouter_env_key_falls_back_to_pool(
-        self, isolated_hermes_home, caplog
+        self, isolated_blackex_home, caplog
     ):
-        _write_env_file(isolated_hermes_home, OPENROUTER_API_KEY="not-a-real-openrouter-key")
+        _write_env_file(isolated_blackex_home, OPENROUTER_API_KEY="not-a-real-openrouter-key")
         pool = _mock_pool(_entry("sk-or-v1-valid-pool-key-abc123"))
 
-        from hermes_cli.auth import _resolve_api_key_provider_secret
+        from blackex_cli.auth import _resolve_api_key_provider_secret
         with patch("agent.credential_pool.load_pool", return_value=pool):
             with caplog.at_level(logging.WARNING):
                 key, source = _resolve_api_key_provider_secret(
@@ -87,13 +87,13 @@ class TestMalformedEnvKeySkipped:
         assert warnings, "expected a WARNING naming the malformed env var"
 
     def test_malformed_env_key_with_empty_pool_returns_empty(
-        self, isolated_hermes_home, caplog
+        self, isolated_blackex_home, caplog
     ):
         """Malformed env key + no pool → empty result, never the bad key."""
-        _write_env_file(isolated_hermes_home, OPENROUTER_API_KEY="sk-proj-wrong-provider-key")
+        _write_env_file(isolated_blackex_home, OPENROUTER_API_KEY="sk-proj-wrong-provider-key")
         pool = _mock_pool()
 
-        from hermes_cli.auth import _resolve_api_key_provider_secret
+        from blackex_cli.auth import _resolve_api_key_provider_secret
         with patch("agent.credential_pool.load_pool", return_value=pool):
             with caplog.at_level(logging.WARNING):
                 key, source = _resolve_api_key_provider_secret(
@@ -103,14 +103,14 @@ class TestMalformedEnvKeySkipped:
         assert key == ""
         assert source == ""
 
-    def test_malformed_pool_entry_skipped_for_valid_one(self, isolated_hermes_home):
+    def test_malformed_pool_entry_skipped_for_valid_one(self, isolated_blackex_home):
         """Pool iteration: a malformed first entry must not block a valid second."""
         pool = _mock_pool(
             _entry("garbage-pool-entry"),
             _entry("sk-or-v1-second-entry-good"),
         )
 
-        from hermes_cli.auth import _resolve_api_key_provider_secret
+        from blackex_cli.auth import _resolve_api_key_provider_secret
         with patch("agent.credential_pool.load_pool", return_value=pool):
             key, source = _resolve_api_key_provider_secret(
                 provider_id="openrouter",
@@ -123,10 +123,10 @@ class TestMalformedEnvKeySkipped:
 class TestNoDeclaredPrefixUnaffected:
     """Providers without a declared prefix keep today's fail-open behavior."""
 
-    def test_undeclared_provider_env_key_returned_verbatim(self, isolated_hermes_home):
-        _write_env_file(isolated_hermes_home, DEEPSEEK_API_KEY="totally-unknown-format-key")
+    def test_undeclared_provider_env_key_returned_verbatim(self, isolated_blackex_home):
+        _write_env_file(isolated_blackex_home, DEEPSEEK_API_KEY="totally-unknown-format-key")
 
-        from hermes_cli.auth import _resolve_api_key_provider_secret
+        from blackex_cli.auth import _resolve_api_key_provider_secret
         pool = _mock_pool(_entry("pool-key-should-not-win"))
         with patch("agent.credential_pool.load_pool", return_value=pool) as mp:
             key, source = _resolve_api_key_provider_secret(
@@ -141,11 +141,11 @@ class TestNoDeclaredPrefixUnaffected:
 class TestValidEnvKeyStillWins:
     """Precedence unchanged: a valid env key beats the credential pool."""
 
-    def test_valid_openrouter_env_key_wins_over_pool(self, isolated_hermes_home):
-        _write_env_file(isolated_hermes_home, OPENROUTER_API_KEY="sk-or-v1-env-key-wins")
+    def test_valid_openrouter_env_key_wins_over_pool(self, isolated_blackex_home):
+        _write_env_file(isolated_blackex_home, OPENROUTER_API_KEY="sk-or-v1-env-key-wins")
         pool = _mock_pool(_entry("sk-or-v1-pool-key-loses"))
 
-        from hermes_cli.auth import _resolve_api_key_provider_secret
+        from blackex_cli.auth import _resolve_api_key_provider_secret
         with patch("agent.credential_pool.load_pool", return_value=pool) as mp:
             key, source = _resolve_api_key_provider_secret(
                 provider_id="openrouter",
@@ -155,15 +155,15 @@ class TestValidEnvKeyStillWins:
         assert source == "OPENROUTER_API_KEY"
         mp.assert_not_called()
 
-    def test_second_env_var_wins_when_first_is_malformed(self, isolated_hermes_home):
+    def test_second_env_var_wins_when_first_is_malformed(self, isolated_blackex_home):
         """Malformed first env var falls through to a valid SECOND env var."""
         _write_env_file(
-            isolated_hermes_home,
+            isolated_blackex_home,
             OPENROUTER_API_KEY="malformed-first-var",
             OPENROUTER_KEY="sk-or-v1-second-var-good",
         )
 
-        from hermes_cli.auth import _resolve_api_key_provider_secret
+        from blackex_cli.auth import _resolve_api_key_provider_secret
         key, source = _resolve_api_key_provider_secret(
             provider_id="openrouter",
             pconfig=_make_pconfig(

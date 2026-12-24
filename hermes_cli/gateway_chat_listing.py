@@ -6,7 +6,7 @@ and this profile's CLI toolset selection, so it runs in the client without an ag
 
 
 def _selection(args):
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
     from tools.toolsets import _get_platform_tools
     requested = getattr(args, "toolsets", None)
     if isinstance(requested, (list, tuple)):

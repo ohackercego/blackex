@@ -18,8 +18,8 @@ import pytest
 
 from tests.fixtures.dead_profile_home import stale_writer_shell
 
-from hermes_cli import profile_cmd, profiles, profiles_remove
-from hermes_constants import named_profile_has_identity
+from blackex_cli import profile_cmd, profiles, profiles_remove
+from blackex_constants import named_profile_has_identity
 
 _HOLDER = (
     "import sys\nfrom pathlib import Path\nfrom gateway.runtime_ownership import process_ownership\n"
@@ -30,9 +30,9 @@ _HOLDER = (
 @pytest.fixture
 def profile(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     for name in ("_cleanup_gateway_service", "_maybe_unregister_gateway_service", "_stop_profile_backends",
                  "_notify_multiplexer", "_stop_gateway_process", "_maybe_register_gateway_service"):
         monkeypatch.setattr(profiles, name, lambda *_a, **_k: None)
@@ -102,8 +102,8 @@ def test_a_refused_delete_is_shown_as_delete_incomplete_until_retried(profile, m
     """#141466: the refused delete keeps its tombstone over a populated home; every surface names
     that state and the retry instead of hiding the profile or calling it missing/existing."""
     import argparse
-    from hermes_cli import main as hermes_main, profile_cmd
-    from hermes_constants import named_profile_delete_incomplete
+    from blackex_cli import main as blackex_main, profile_cmd
+    from blackex_constants import named_profile_delete_incomplete
     monkeypatch.setattr(profiles_remove, "OWNER_RELEASE_WAIT_SECONDS", 1.0)
     holder = _hold(profile)
     try:
@@ -130,12 +130,12 @@ def test_a_refused_delete_is_shown_as_delete_incomplete_until_retried(profile, m
         with pytest.raises((FileNotFoundError, FileExistsError, SystemExit)) as exc:
             refused()
         text = str(exc.value) if exc.type is not SystemExit else capsys.readouterr().out
-        assert unfinished in text and "hermes profile delete owned-delete" in text
-        assert text.index("hermes profile rename owned-delete") < text.index("hermes profile delete owned-delete")
+        assert unfinished in text and "blackex profile delete owned-delete" in text
+        assert text.index("blackex profile rename owned-delete") < text.index("blackex profile delete owned-delete")
         assert "does not exist" not in text and "profile use" not in text
-    monkeypatch.setattr(hermes_main.sys, "argv", ["hermes", "-p", "owned-delete", "config", "show"])
+    monkeypatch.setattr(blackex_main.sys, "argv", ["blackex", "-p", "owned-delete", "config", "show"])
     with pytest.raises(SystemExit):
-        hermes_main._apply_profile_override()
+        blackex_main._apply_profile_override()
     assert unfinished in capsys.readouterr().err
     profiles.delete_profile("owned-delete", yes=True)  # the retry finishes it
     assert not profile.exists() and not named_profile_delete_incomplete(profile)
@@ -146,7 +146,7 @@ def test_a_refused_delete_is_shown_as_delete_incomplete_until_retried(profile, m
 def test_only_a_finished_delete_record_lets_create_replace_the_leftovers(profile, monkeypatch, record, replaced):
     """A retry rewrites a partial delete's record (truncate, then write). Killed in between, the
     leftovers must not read as a finished delete's shell, which create replaces."""
-    from hermes_constants import profile_tombstone_path
+    from blackex_constants import profile_tombstone_path
     note = profile / "preserved-note.txt"
     note.write_text("keep me")
 
@@ -181,14 +181,14 @@ def test_delete_incomplete_checks_the_tombstone_before_probing_identity(tmp_path
     """A colliding directory that is NOT tombstoned must never be probed for identity files: on Python
     3.11-3.13 ``Path.is_file()`` re-raises a ``PermissionError`` from an unreadable directory, which would
     replace the caller's "already exists" with a raw error (import, rename onto the name)."""
-    import hermes_constants
+    import blackex_constants
     home = tmp_path / "profiles" / "locked"
     home.mkdir(parents=True)
 
     def unreadable(_home):
         raise PermissionError(13, "Permission denied", str(_home / "config.yaml"))
-    monkeypatch.setattr(hermes_constants, "named_profile_has_identity", unreadable)
-    assert hermes_constants.named_profile_delete_incomplete(home) is False
+    monkeypatch.setattr(blackex_constants, "named_profile_has_identity", unreadable)
+    assert blackex_constants.named_profile_delete_incomplete(home) is False
 
 
 def test_partial_delete_preserves_markerless_files_for_rename(profile, monkeypatch, capsys):
@@ -250,7 +250,7 @@ def test_an_interrupted_delete_keeps_its_leftovers_from_create(profile, monkeypa
         stop.setattr(profiles, "_rmtree_with_retry", interrupted)
         with pytest.raises(KeyboardInterrupt):
             profiles.delete_profile("owned-delete", yes=True)
-    from hermes_constants import named_profile_delete_incomplete
+    from blackex_constants import named_profile_delete_incomplete
     assert named_profile_delete_incomplete(profile)
     with pytest.raises(FileExistsError, match="did not finish"):
         profiles.create_profile("owned-delete", no_alias=True, no_skills=True)
@@ -261,7 +261,7 @@ def test_a_refused_rename_keeps_a_partial_deletes_record(profile, monkeypatch):
     """The message offers rename to keep a partial delete's leftovers. Rename must leave the delete's
     ``incomplete`` record as it found it, during its owner wait (a kill there skips the finally) and
     after a refusal: read as ``deleted``, or cleared, the leftovers become a shell create erases."""
-    from hermes_constants import named_profile_delete_incomplete
+    from blackex_constants import named_profile_delete_incomplete
     note = profile / "preserved-note.txt"
     note.write_text("keep me")
 
@@ -295,7 +295,7 @@ def test_a_refused_rename_keeps_a_partial_deletes_record(profile, monkeypatch):
 def test_a_finished_delete_never_tombstones_a_create_that_cleared_it(profile, monkeypatch, capsys):
     """Another process's same-name create can clear the tombstone right after rmtree; recording the
     finished delete must not write it back over that create's new profile."""
-    from hermes_constants import clear_named_profile_deleted, named_profile_is_deleted
+    from blackex_constants import clear_named_profile_deleted, named_profile_is_deleted
     rmtree = profiles._rmtree_with_retry
 
     def removed_then_created_elsewhere(path, onexc):
@@ -311,7 +311,7 @@ def test_a_finished_delete_never_tombstones_a_create_that_cleared_it(profile, mo
 def test_an_interrupted_delete_of_the_active_profile_resets_it(profile, monkeypatch):
     """Ctrl-C skips everything after rmtree. The sticky profile must not keep naming a home whose
     delete did not finish, or every command, the advised retry included, refuses to start."""
-    from hermes_cli import main as hermes_main
+    from blackex_cli import main as blackex_main
     profiles.set_active_profile("owned-delete")
 
     def interrupted(_path, _onexc):
@@ -321,8 +321,8 @@ def test_an_interrupted_delete_of_the_active_profile_resets_it(profile, monkeypa
     with pytest.raises(KeyboardInterrupt):
         profiles.delete_profile("owned-delete", yes=True)
     assert profiles.get_active_profile() == "default"  # the sticky file, not this process's home
-    monkeypatch.setattr(hermes_main.sys, "argv", ["hermes", "profile", "delete", "owned-delete", "--yes"])
-    hermes_main._apply_profile_override()  # the advised retry reaches its handler
+    monkeypatch.setattr(blackex_main.sys, "argv", ["blackex", "profile", "delete", "owned-delete", "--yes"])
+    blackex_main._apply_profile_override()  # the advised retry reaches its handler
 
 
 def test_a_retried_partial_delete_leaves_a_replaceable_post_delete_shell(profile, monkeypatch):
@@ -346,7 +346,7 @@ def test_a_retried_partial_delete_leaves_a_replaceable_post_delete_shell(profile
 def test_a_finished_delete_whose_record_cannot_be_rewritten_says_how_to_finish(profile, monkeypatch, capsys):
     """The rmtree succeeded but rewriting the record failed (e.g. a Windows reader holding it): the
     record stays ``incomplete``, so the delete must say so and name the command that finishes it."""
-    from hermes_constants import TOMBSTONE_INCOMPLETE, profile_tombstone_path
+    from blackex_constants import TOMBSTONE_INCOMPLETE, profile_tombstone_path
     marker, real_open = profile_tombstone_path(profile), os.open
 
     def held(path, flags, *args, **kwargs):
@@ -358,7 +358,7 @@ def test_a_finished_delete_whose_record_cannot_be_rewritten_says_how_to_finish(p
     profiles.delete_profile("owned-delete", yes=True)
     monkeypatch.undo()
     assert not profile.exists() and marker.read_bytes() == TOMBSTONE_INCOMPLETE
-    assert "finish it with `hermes profile delete owned-delete`" in capsys.readouterr().out
+    assert "finish it with `blackex profile delete owned-delete`" in capsys.readouterr().out
 
 
 def test_import_and_rename_onto_an_unfinished_delete_name_it(profile, tmp_path, capsys):
@@ -390,7 +390,7 @@ def test_import_and_rename_onto_an_unfinished_delete_name_it(profile, tmp_path, 
 def test_an_incomplete_record_over_a_missing_home_names_no_leftovers(profile, capsys):
     """Killed between the rmtree and ``record_delete_finished``: the record still reads ``incomplete``,
     but there are no files left, so ``use`` must not say the directory still holds them."""
-    from hermes_constants import mark_named_profile_deleted
+    from blackex_constants import mark_named_profile_deleted
     shutil.rmtree(profile)
     mark_named_profile_deleted(profile, incomplete=True)
     with pytest.raises(SystemExit):

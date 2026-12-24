@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import models
+from blackex_cli import models
 
 
 class _RecordingProfile:
@@ -21,12 +21,12 @@ class _RecordingProfile:
 
 @pytest.mark.parametrize("provider", ["openai-codex", "nous", "opencode-zen", "openrouter"])
 def test_canonical_url_preserves_native_catalog_but_other_paths_stay_relays(monkeypatch, provider):
-    from hermes_cli.config import atomic_config_write
-    from hermes_constants import get_hermes_home
+    from blackex_cli.config import atomic_config_write
+    from blackex_constants import get_blackex_home
     from providers import get_provider_profile
 
     canonical = get_provider_profile(provider).base_url
-    config_path = get_hermes_home() / "config.yaml"
+    config_path = get_blackex_home() / "config.yaml"
     calls = []
 
     def native_catalog(slug, force_refresh):
@@ -49,9 +49,9 @@ def test_canonical_url_preserves_native_catalog_but_other_paths_stay_relays(monk
 
 def test_registry_endpoint_is_canonical_when_the_profile_leaves_base_url_empty(monkeypatch):
     """TokenHub's profile leaves ``base_url`` to its auth-registry row. A ``model.base_url`` that
-    ``hermes model`` saved as that endpoint is not a relay: the picker keeps the curated Hy list
+    ``blackex model`` saved as that endpoint is not a relay: the picker keeps the curated Hy list
     instead of replacing it with a live probe of the same host."""
-    from hermes_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth import PROVIDER_REGISTRY
     from providers import get_provider_profile
 
     assert get_provider_profile("tencent-tokenhub").base_url == ""
@@ -164,8 +164,8 @@ def test_a_profile_opts_its_catalog_source_into_a_configured_base_url(monkeypatc
     as ``api.<plan>.<vendor>`` in ``model.base_url``): its own catalog source runs instead of core's relay
     probe. Without it the URL stays a relay, and a non-api-key profile gets its curated list."""
     import providers
-    from hermes_cli.config import atomic_config_write
-    from hermes_constants import get_hermes_home
+    from blackex_cli.config import atomic_config_write
+    from blackex_constants import get_blackex_home
     from providers.base import ProviderProfile
 
     calls = []
@@ -174,7 +174,7 @@ def test_a_profile_opts_its_catalog_source_into_a_configured_base_url(monkeypatc
         name="zz-plan-host", base_url="https://api.zz-plan.test", auth_type="oauth_external",
         picker_catalog=lambda force: calls.append(force) or ["live-plan-model"],
         static_models=("curated-model",), relay_aware_catalog=relay_aware))
-    atomic_config_write(get_hermes_home() / "config.yaml", {
+    atomic_config_write(get_blackex_home() / "config.yaml", {
         "model": {"provider": "zz-plan-host", "base_url": "https://api.individual.zz-plan.test"}})
 
     catalog = models.provider_model_ids("zz-plan-host", force_refresh=True)

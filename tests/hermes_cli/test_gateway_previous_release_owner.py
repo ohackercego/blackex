@@ -1,8 +1,8 @@
-"""``hermes gateway`` commands keep working when the process holds the previous release's owner module.
+"""``blackex gateway`` commands keep working when the process holds the previous release's owner module.
 
 The gateway parser imports ``gateway_service_owner`` (through ``gateway_setup_service``) before
-``hermes_cli.gateway``. A checkout that moves between the two leaves the previous release's owner loaded
-while the command imports the new ``hermes_cli.gateway``. Each case binds an owner holding only the names
+``blackex_cli.gateway``. A checkout that moves between the two leaves the previous release's owner loaded
+while the command imports the new ``blackex_cli.gateway``. Each case binds an owner holding only the names
 0eede3c076 defines in its place and runs the command.
 """
 
@@ -19,13 +19,13 @@ import types
 
 import pytest
 
-import hermes_cli
-from hermes_cli import gateway as gw
-from hermes_cli import gateway_profile_lifecycle as lifecycle
-from hermes_cli import gateway_service_owner as owner
-from hermes_cli.gateway_systemd_unit_text import account_identity
+import blackex_cli
+from blackex_cli import gateway as gw
+from blackex_cli import gateway_profile_lifecycle as lifecycle
+from blackex_cli import gateway_service_owner as owner
+from blackex_cli.gateway_systemd_unit_text import account_identity
 from tests.gateway.test_control_resolve_previous_release import PREVIOUS_OWNER
-from tests.hermes_cli import test_gateway_system_service_home as home_tests
+from tests.blackex_cli import test_gateway_system_service_home as home_tests
 
 pytestmark = pytest.mark.platforms("linux")
 
@@ -38,25 +38,25 @@ def _hold_previous_owner(monkeypatch, **behaviour) -> types.ModuleType:
     for name, value in behaviour.items():
         setattr(legacy, name, value)
     monkeypatch.setitem(sys.modules, owner.__name__, legacy)
-    monkeypatch.setattr(hermes_cli, "gateway_service_owner", legacy)
+    monkeypatch.setattr(blackex_cli, "gateway_service_owner", legacy)
     for module in (gw, lifecycle):  # imported after the checkout moved, bound to what the process holds
         monkeypatch.setattr(module, "gateway_service_owner", legacy)
     return legacy
 
 
 def _run(tmp_path, monkeypatch, capsys, argv, previous_owner):
-    """``hermes gateway <argv>`` for an installed user service, dispatched as the parser does; the owner is
+    """``blackex gateway <argv>`` for an installed user service, dispatched as the parser does; the owner is
     swapped after parsing, as a checkout moving at that point leaves it. Returns (exit code, output)."""
-    from hermes_cli.main import cmd_gateway
-    from hermes_cli.subcommands.gateway import build_gateway_parser
+    from blackex_cli.main import cmd_gateway
+    from blackex_cli.subcommands.gateway import build_gateway_parser
 
     unit = tmp_path / "user.service"
     home = tmp_path / "home"
     home.mkdir(parents=True)
     unit.write_text("[Service]\nType=simple\nExecStart=/usr/bin/true\n", encoding="utf-8")
     (home / "gateway.pid").write_text("4242", encoding="utf-8")  # stale: no such gateway runs
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    for name, value in {"has_legacy_hermes_units": lambda: False, "has_conflicting_systemd_units": lambda: False,
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    for name, value in {"has_legacy_blackex_units": lambda: False, "has_conflicting_systemd_units": lambda: False,
                         "get_systemd_unit_path": lambda **k: unit, "_ensure_user_systemd_env": lambda: None,
                         "systemd_unit_is_current": lambda **k: True, "_ensure_linger_enabled": lambda: None,
                         "_service_backend": lambda: "systemd", "_service_mgmt_blocked": lambda: False,
@@ -112,8 +112,8 @@ def test_skipped_writes_read_an_operation_opened_by_the_previous_owner(tmp_path,
     home = (tmp_path / "svc-home").resolve()
     home.mkdir()
     (home / "gateway.pid").write_text("4242", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli import gateway_service_writes as writes
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli import gateway_service_writes as writes
 
     _previous_operation(monkeypatch, {home: account} if account else {})
     monkeypatch.setattr("gateway.status.get_running_pid", lambda *a, cleanup_stale=True: None)
@@ -134,10 +134,10 @@ def test_the_previous_owners_unknown_account_placeholder_never_becomes_a_command
     home = (tmp_path / "svc-home").resolve()
     home.mkdir()
     (home / "gateway.pid").write_text("4242", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     _previous_operation(monkeypatch, {home: "the service's account"})
     monkeypatch.setattr("gateway.status.get_running_pid", lambda *a, cleanup_stale=True: None)
-    from hermes_cli import gateway_service_writes as writes
+    from blackex_cli import gateway_service_writes as writes
 
     lifecycle.mark_planned_stop()
     writes.running_gateway_pid()
@@ -168,7 +168,7 @@ def test_refresh_never_regenerates_an_unknown_account_as_the_sudo_caller(service
                                              f'User="{home_tests.SERVICE_USER}"\n'))
     before = unit.read_text()
     monkeypatch.setenv("SUDO_USER", "root")
-    monkeypatch.delenv("HERMES_HOME")  # sudo clears it: the unit's home is the one judged
+    monkeypatch.delenv("BLACKEX_HOME")  # sudo clears it: the unit's home is the one judged
     _previous_unit_owner(monkeypatch)
 
     home_tests._cli(verb, "--system", *(("--yes",) if verb == "restart" else ()))
@@ -182,7 +182,7 @@ def test_the_planned_stop_note_for_an_unknown_account_names_no_command(service_a
     reinstall that would pass the placeholder as ``--run-as-user``."""
     home_tests._install(False)
     service_account.manager.dynamic = "yes"
-    monkeypatch.delenv("HERMES_HOME")  # sudo clears it: the unit's home is adopted
+    monkeypatch.delenv("BLACKEX_HOME")  # sudo clears it: the unit's home is adopted
     monkeypatch.setattr("gateway.status.get_running_pid", lambda *a, **k: 4242)
 
     home_tests._cli("stop", "--system")
@@ -214,14 +214,14 @@ def test_restart_of_a_unit_naming_a_numeric_uid_reaches_its_main_pid(service_acc
     home_tests._install(False)
     uid = _uid_without_account() if resolves is False else 31415
     if resolves:  # a passwd entry under tmp_path: a real one would lead the command to a real home
-        from tests.hermes_cli.test_gateway_installed_unit_account import _nss
+        from tests.blackex_cli.test_gateway_installed_unit_account import _nss
         # "aliased": NSS names uid 31415 "shared-name", which is uid 27182
         # the account whose home the unit pins (a scratch dir), never a real passwd home
         _nss(monkeypatch, service_account.target_home.parent, forward_uid=27182 if resolves == "aliased" else 31415)
     unit = gw.get_systemd_unit_path(system=True)
     unit.write_text(unit.read_text().replace(f"User={home_tests.SERVICE_USER}\n", f"User={uid}\n"))
     before = unit.read_text()
-    monkeypatch.setenv("HERMES_HOME", str(service_account.caller_home))  # exported, not cleared by sudo
+    monkeypatch.setenv("BLACKEX_HOME", str(service_account.caller_home))  # exported, not cleared by sudo
     named = gw._system_service_identity  # the fixture's account; a uid is looked up for real
     monkeypatch.setattr(gw, "_system_service_identity", lambda run_as_user=None: (
         account_identity(run_as_user) if run_as_user and run_as_user.isdigit() else named(run_as_user)))
@@ -250,7 +250,7 @@ def test_restart_settings_in_a_home_the_previous_owner_adopted_write_nothing(tmp
     home = (tmp_path / "svc-home").resolve()
     home.mkdir()
     (home / "config.yaml").write_text("gateway: [\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     operation: ContextVar[types.SimpleNamespace | None] = ContextVar("gateway_service_operation", default=None)
     operation.set(types.SimpleNamespace(foreign_homes={}, adopted=True))  # adopted, judged this process's
     _hold_previous_owner(monkeypatch, _operation=operation, foreign_service_home_account=lambda h: None)
@@ -267,8 +267,8 @@ def test_a_numeric_user_line_publishes_the_launcher_by_uid(service_account, monk
     """A source install publishes the launcher for ``User=<uid>`` with that uid's entry (its group for the
     published files, never a name lookup of the digits) and goes on to the MainPID; a uid with no entry
     is left as installed and nothing is published."""
-    from tests.hermes_cli.test_gateway_launcher_directories import _uid_named_like_another
-    from tests.hermes_cli.test_source_launcher_publication import fixture_tree
+    from tests.blackex_cli.test_gateway_launcher_directories import _uid_named_like_another
+    from tests.blackex_cli.test_source_launcher_publication import fixture_tree
 
     home_tests._install(False)
     account = service_account.target_home.parent
@@ -280,10 +280,10 @@ def test_a_numeric_user_line_publishes_the_launcher_by_uid(service_account, monk
     unit = gw.get_systemd_unit_path(system=True)
     unit.write_text(unit.read_text().replace(f"User={home_tests.SERVICE_USER}\n", f"User={uid}\n"))
     monkeypatch.setenv("HOME", str(service_account.caller_home.parent))
-    monkeypatch.setenv("HERMES_HOME", str(service_account.caller_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(service_account.caller_home))
     monkeypatch.setattr(gw, "PROJECT_ROOT", repo)
     monkeypatch.setattr(gw, "_prepare_service_launcher", home_tests._REAL_PREPARE_LAUNCHER)
-    monkeypatch.setattr("hermes_cli._launchers.publishes_service_launcher", lambda root: True)
+    monkeypatch.setattr("blackex_cli._launchers.publishes_service_launcher", lambda root: True)
     monkeypatch.setattr(gw, "_system_service_identity", lambda run_as_user=None: account_identity(run_as_user))
     chowned, signalled = [], []
     monkeypatch.setattr(os, "chown", lambda path, u, g: chowned.append((u, g)))
@@ -301,7 +301,7 @@ def test_a_numeric_user_line_publishes_the_launcher_by_uid(service_account, monk
     else:
         home_tests._cli("install", "--system", "--force", "--run-as-user", str(uid))
 
-    published = (repo / ".hermes" / "bin" / "hermes").exists()
+    published = (repo / ".blackex" / "bin" / "blackex").exists()
     assert f"User={uid}" in unit.read_text().splitlines()
     assert published is (who != "uid-without-account")
     assert set(chowned) == ({(uid, os.getegid())} if who == "this-uid" else set())
@@ -317,7 +317,7 @@ def test_a_unit_account_whose_group_has_no_entry(service_account, monkeypatch, t
     import grp
     import subprocess as sp
 
-    from tests.hermes_cli.test_gateway_installed_unit_account import _nss
+    from tests.blackex_cli.test_gateway_installed_unit_account import _nss
 
     home_tests._install(False)
     _nss(monkeypatch, service_account.target_home.parent, forward_uid=31415)  # uid 31415, the unit's account home
@@ -327,7 +327,7 @@ def test_a_unit_account_whose_group_has_no_entry(service_account, monkeypatch, t
     unit = gw.get_systemd_unit_path(system=True)
     unit.write_text(unit.read_text().replace(f"User={home_tests.SERVICE_USER}\n", "User=31415\n"))
     before = unit.read_text()
-    monkeypatch.setenv("HERMES_HOME", str(service_account.caller_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(service_account.caller_home))
     monkeypatch.setattr(gw, "_system_service_identity", lambda run_as_user=None: account_identity(run_as_user))
     systemctl, signalled = [], []
     recorded = gw._run_systemctl
@@ -363,7 +363,7 @@ def test_an_install_over_a_unit_it_would_leave_as_installed_fails(service_accoun
     "updated" message, the unit unchanged. restart of the same unit still reaches its MainPID."""
     import grp
 
-    from tests.hermes_cli.test_gateway_installed_unit_account import _nss
+    from tests.blackex_cli.test_gateway_installed_unit_account import _nss
 
     home_tests._install(False)
     if cause == "no-group-entry":
@@ -374,7 +374,7 @@ def test_an_install_over_a_unit_it_would_leave_as_installed_fails(service_accoun
     unit = gw.get_systemd_unit_path(system=True)
     unit.write_text(unit.read_text().replace(f"User={home_tests.SERVICE_USER}\n", f"User={uid}\n"))
     before = unit.read_bytes()
-    monkeypatch.delenv("HERMES_HOME")  # sudo clears it: the unit's home is the one acted on
+    monkeypatch.delenv("BLACKEX_HOME")  # sudo clears it: the unit's home is the one acted on
     monkeypatch.setattr(gw, "_system_service_identity", lambda run_as_user=None: account_identity(run_as_user))
     systemctl, signalled = [], []
     recorded = gw._run_systemctl

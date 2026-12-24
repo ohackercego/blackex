@@ -1,4 +1,4 @@
-"""Behavior contracts for hermes sessions repair-prompts (#122822)."""
+"""Behavior contracts for blackex sessions repair-prompts (#122822)."""
 
 from __future__ import annotations
 
@@ -8,18 +8,18 @@ from types import SimpleNamespace
 import pytest
 
 from agent.prompt_builder import SKILLS_GUIDANCE
-from hermes_cli import sessions_cmd
-from hermes_cli.sessions_cmd import _cmd_repair_prompts
+from blackex_cli import sessions_cmd
+from blackex_cli.sessions_cmd import _cmd_repair_prompts
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_read import session_row
 from tests.fixtures.storage_seed import seed_session
 
 HEALTHY = (
-    "You are Hermes.\n"
+    "You are Blackex.\n"
     "<available_skills>\n  dogfood: exploratory QA of web apps\n</available_skills>\n"
     f"{SKILLS_GUIDANCE}\n"
 )
-DEGRADED = "You are Hermes.\n(reduced maintenance build without the skills index)\n"
+DEGRADED = "You are Blackex.\n(reduced maintenance build without the skills index)\n"
 
 
 def _tool(name: str) -> dict:
@@ -85,7 +85,7 @@ def test_scan_leaves_reduced_memory_only_zero_skills_rows_and_session_id_overrid
     memory = seed_session(db, "memory-only-1", "telegram", system_prompt=DEGRADED)
     db.sessions.update_tool_pin(memory, _pin("memory"))
     # Zero skills installed + no skill_manage: the real builder emits neither skills marker.
-    zero_skills = "You are Hermes.\nNo skills are installed.\n"
+    zero_skills = "You are Blackex.\nNo skills are installed.\n"
     readonly = seed_session(db, "zero-skills-readonly", "telegram", system_prompt=zero_skills)
     db.sessions.update_tool_pin(readonly, _pin("terminal", "skills_list", "skill_view"))
 
@@ -113,7 +113,7 @@ def test_scan_leaves_reduced_memory_only_zero_skills_rows_and_session_id_overrid
 def test_scan_leaves_a_healthy_prompt_stored_before_the_skill_guidance_rewordings(db, monkeypatch, capsys):
     # Literal skills guidance stored before its opening line was reworded: old opening, then the Skill Safety heading.
     legacy = (
-        "You are Hermes.\n"
+        "You are Blackex.\n"
         "<available_skills>\n  dogfood: exploratory QA of web apps\n</available_skills>\n"
         "After completing a complex task (5+ tool calls), fixing a tricky error, or discovering a non-trivial "
         "workflow, save the approach as a skill with skill_manage so you can reuse it next time.\n\n"

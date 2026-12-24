@@ -148,7 +148,7 @@ def test_unchanged_tree_with_an_odd_link_is_still_cached(tmp_path, monkeypatch, 
 def _setup(tmp_path, monkeypatch, tag):
     from agent import prompt_builder as pb
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(pb, "get_disabled_skill_names", lambda *_: set())
     skills = tmp_path / "skills"
     _write_skill(skills, "plain-guide")

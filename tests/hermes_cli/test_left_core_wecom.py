@@ -1,4 +1,4 @@
-"""The WeCom ``LEFT_CORE`` rows: homes core ran WeCom (bot or callback mode) for get the ``wecom`` Hermes Labs
+"""The WeCom ``LEFT_CORE`` rows: homes core ran WeCom (bot or callback mode) for get the ``wecom`` Blackex Labs
 plugin once, others never; plus the two generic seams the move added (``PlatformEntry.listen_port``,
 ``StandaloneSendPolicy.media_via_adapter``).
 
@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_cli.left_core_migration as lcm
-from hermes_cli.left_core_migration import migrate as lcm_migrate
+import blackex_cli.left_core_migration as lcm
+from blackex_cli.left_core_migration import migrate as lcm_migrate
 
 _BOT_ENV = "WECOM_BOT_ID=b\nWECOM_SECRET=s\n"
 _CALLBACK_ENV = "WECOM_CALLBACK_CORP_ID=c\nWECOM_CALLBACK_CORP_SECRET=s\n"
@@ -26,7 +26,7 @@ def _fresh(monkeypatch):
     monkeypatch.setattr(lcm_migrate, "_attempted", set())
     for name in ("WECOM_BOT_ID", "WECOM_SECRET", "WECOM_CALLBACK_CORP_ID", "WECOM_CALLBACK_CORP_SECRET"):
         monkeypatch.delenv(name, raising=False)
-    import hermes_cli.memory_provider_migration as mpm
+    import blackex_cli.memory_provider_migration as mpm
     monkeypatch.setattr(mpm, "catalog_source", lambda name: name)
 
 
@@ -88,24 +88,24 @@ _ENABLED_ONLY = "platforms:\n  wecom:\n    enabled: true\n"
 
 
 def _migrate_config(home: Path) -> None:
-    from hermes_cli.config import migrate_config
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-    token = set_hermes_home_override(home)
+    from blackex_cli.config import migrate_config
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
+    token = set_blackex_home_override(home)
     try:
         migrate_config(interactive=False, quiet=True)
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 @pytest.mark.parametrize(("env", "config"), [(_BOT_ENV, ""), (_CALLBACK_ENV, ""), ("", _ENABLED_ONLY)],
                          ids=["bot", "callback", "enabled-only"])
 def test_an_upgrade_crossing_v55_still_installs_the_plugin(tmp_path, monkeypatch, env, config):
-    """`hermes update` migrates config.yaml past v55 before the left-core pass: the shared v55 step records that
+    """`blackex update` migrates config.yaml past v55 before the left-core pass: the shared v55 step records that
     the home ran WeCom (either mode) in core, so the pass still installs the plugin once."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "launch"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "launch"))
     home = _home(tmp_path, env=env, config=_CORE_ERA + config)
     _migrate_config(home)
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     stamped = yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
     assert stamped["_config_version"] >= 55 and stamped["_left_core_used"] == ["wecom"]
     installed = lcm.migrate_home(home, install=lambda name: (home / "plugins" / name).mkdir(parents=True)
@@ -118,13 +118,13 @@ def test_an_upgrade_crossing_v55_still_installs_the_plugin(tmp_path, monkeypatch
                          ids=["enabled-only", "bot", "callback", "both-modes"])
 def test_a_home_from_v55_on_that_sets_wecom_up_is_told_the_install_command(tmp_path, env, config):
     """Labs code is installed only when asked: a home that never ran core's WeCom gets one line naming
-    `hermes plugins install wecom` (one, even with both modes set up), and nothing is installed or written."""
+    `blackex plugins install wecom` (one, even with both modes set up), and nothing is installed or written."""
     home = _home(tmp_path, env=env, config="_config_version: 55\n" + config)
     before = (home / "config.yaml").read_bytes()
     said = []
     assert lcm.migrate_home(home, install=lambda name: pytest.fail("Labs code is installed only when asked"),
                             say=said.append) == []
-    assert len(said) == 1 and "hermes plugins install wecom" in said[0]
+    assert len(said) == 1 and "blackex plugins install wecom" in said[0]
     assert (home / "config.yaml").read_bytes() == before
 
 
@@ -132,8 +132,8 @@ def test_a_home_from_v55_on_that_sets_wecom_up_is_told_the_install_command(tmp_p
 def test_a_home_that_cannot_prove_it_ran_core_wecom_is_told_the_install_command(tmp_path, config):
     """A missing or unstamped config.yaml is not proof of core-era use (a new home whose setup wrote only
     .env, both modes here, looks the same): it gets the one install command, also after its first stamp."""
-    from hermes_cli.config import save_config
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli.config import save_config
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     home = _home(tmp_path, env=_BOT_ENV + _CALLBACK_ENV, config=config)
     for _ in range(2):
         said = []
@@ -141,12 +141,12 @@ def test_a_home_that_cannot_prove_it_ran_core_wecom_is_told_the_install_command(
         (home / "cache" / "left-core.failed-wecom").unlink(missing_ok=True)
         assert lcm.migrate_home(home, install=lambda name: pytest.fail("Labs code is installed only when asked"),
                                 say=said.append) == []
-        assert len(said) == 1 and "hermes plugins install wecom" in said[0], said
-        token = set_hermes_home_override(home)
+        assert len(said) == 1 and "blackex plugins install wecom" in said[0], said
+        token = set_blackex_home_override(home)
         try:
             save_config({"display": {"compact": True}}, merge_existing=True)  # the home's first stamp
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
     assert not (home / "plugins" / "wecom").exists()
 
 
@@ -160,7 +160,7 @@ def test_a_bare_wecom_in_plugins_disabled_is_kept_with_one_enable_notice(tmp_pat
 
     assert lcm.migrate_home(home, install=install, say=said.append) == ["wecom"]
     assert len(said) == 1 and said[0].count("plugins.disabled lists 'wecom'") == 1, said
-    assert "hermes plugins enable wecom" in said[0]
+    assert "blackex plugins enable wecom" in said[0]
 
 
 @pytest.fixture
@@ -209,9 +209,9 @@ async def test_media_of_a_media_via_adapter_platform_goes_through_the_live_adapt
 def test_the_callback_toolset_keeps_its_core_era_name(_plugin_platform):
     from tools import toolsets
     _plugin_platform("seam_cb")
-    assert toolsets._plugin_platform_bundle("hermes-seam-cb")
-    assert toolsets._plugin_platform_bundle("hermes-seam_cb")
-    assert toolsets._plugin_platform_bundle("hermes-seam-unknown") == []
+    assert toolsets._plugin_platform_bundle("blackex-seam-cb")
+    assert toolsets._plugin_platform_bundle("blackex-seam_cb")
+    assert toolsets._plugin_platform_bundle("blackex-seam-unknown") == []
 
 
 def test_a_positional_reply_file_over_keeps_its_meaning():
@@ -224,14 +224,14 @@ def test_listen_port_is_read_in_the_owning_profiles_plugin_scope(_plugin_platfor
     # A multiplexed secondary's plugin registers in that profile's scope only.
     from gateway import config as gw_config
     from gateway.platform_registry import platform_registry
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     secondary = tmp_path / "secondary"
     secondary.mkdir()
     seen = []
     real_get = platform_registry.get
 
     def scoped_get(name):
-        seen.append(str(get_hermes_home()))
+        seen.append(str(get_blackex_home()))
         return real_get(name)
 
     monkeypatch.setattr(platform_registry, "get", scoped_get)

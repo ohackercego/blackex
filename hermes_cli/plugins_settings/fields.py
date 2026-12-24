@@ -1,9 +1,9 @@
-"""Plugin-declared settings fields for the Desktop/TUI Plugins hub and ``hermes plugins config``
+"""Plugin-declared settings fields for the Desktop/TUI Plugins hub and ``blackex plugins config``
 (#46600, #87934).
 
 A ``plugin.yaml`` ``config_schema`` describes the keys under ``plugins.entries.<id>.settings``.
 This module turns that schema into renderable form fields (type, current value, choices) and
-writes edits back through :func:`hermes_cli.plugins_state.save_plugin_setting` — the same writer
+writes edits back through :func:`blackex_cli.plugins_state.save_plugin_setting` — the same writer
 ``ctx.set_config`` uses, so the CLI, the plugin and the Desktop never disagree on where a
 setting lives. Secrets are declared with ``type: secret`` and never touch ``config.yaml``: the
 field carries the ``.env`` name (``env:`` or ``<PLUGIN>_<KEY>``) plus a presence flag, and the
@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
-from hermes_cli.plugins_state import _plugin_relative_segments, _plugin_settings_entry, save_plugin_setting
+from blackex_cli.plugins_state import _plugin_relative_segments, _plugin_settings_entry, save_plugin_setting
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +38,8 @@ _ENV_NAME_CLEAN_RE = re.compile(r"[^A-Z0-9]+")
 
 def _manifest_config_schema(plugin_dir: Optional[Path]) -> Mapping[str, Mapping[str, Any]]:
     """``config_schema`` from ``<plugin_dir>/plugin.yaml``, or for a portable package from
-    ``plugin.json`` ``extensions.com.nousresearch.hermes.config_schema`` (Agent Plugins v1 forbids
-    unknown top-level fields, so Hermes-specific keys live in the vendor namespace); ``{}`` when
+    ``plugin.json`` ``extensions.com.nousresearch.blackex.config_schema`` (Agent Plugins v1 forbids
+    unknown top-level fields, so Blackex-specific keys live in the vendor namespace); ``{}`` when
     absent or malformed (the loader already warned about malformed entries at load time)."""
     if plugin_dir is None:
         return {}
@@ -63,7 +63,7 @@ def _portable_config_schema(plugin_dir: Path) -> Any:
     if not portable.is_file():
         return None
     import json
-    from hermes_cli.agent_plugins import manifest_config_schema
+    from blackex_cli.agent_plugins import manifest_config_schema
     return manifest_config_schema(json.loads(portable.read_text(encoding="utf-8-sig")))
 
 
@@ -90,8 +90,8 @@ def _field_type(spec: Mapping[str, Any]) -> str:
 def portable_secret_env(manifest: Any) -> dict[str, bool]:
     """A `plugin.json` has no `requires_env`: the variables its `config_schema` secrets are stored under
     (:func:`secret_env_name`), reserved ones left out, each with whether any secret stored there is required."""
-    from hermes_cli.plugins_context import _BLOCKED_SECRET_ENV_VARS
-    from hermes_cli.plugins_manifest import manifest_key
+    from blackex_cli.plugins_context import _BLOCKED_SECRET_ENV_VARS
+    from blackex_cli.plugins_manifest import manifest_key
     if not manifest.portable:
         return {}
     names: dict[str, bool] = {}
@@ -105,7 +105,7 @@ def portable_secret_env(manifest: Any) -> dict[str, bool]:
 def declared_env_names(manifest: Any) -> frozenset[str]:
     """Every env name a loaded manifest declares as its plugin's own: ``requires_env`` / ``optional_env``
     (a name, or a mapping with ``name``) and a portable package's secrets. Reserved names are left out."""
-    from hermes_cli.plugins_context import _BLOCKED_SECRET_ENV_VARS
+    from blackex_cli.plugins_context import _BLOCKED_SECRET_ENV_VARS
     entries = (e.get("name") if isinstance(e, dict) else e for e in (*manifest.requires_env, *manifest.optional_env))
     native = {name for name in entries
               if isinstance(name, str) and name and name.upper() not in _BLOCKED_SECRET_ENV_VARS}
@@ -120,7 +120,7 @@ def plugin_settings_fields(plugin_id: str, plugin_dir: Optional[Path]) -> list[d
     schema = _manifest_config_schema(plugin_dir)
     if not schema:
         return []
-    from hermes_cli.config import get_env_value, load_config_readonly
+    from blackex_cli.config import get_env_value, load_config_readonly
     entry = _plugin_settings_entry(load_config_readonly() or {}, plugin_id) or {}
     raw_current = entry.get("settings")
     current: Mapping[str, Any] = raw_current if isinstance(raw_current, Mapping) else {}

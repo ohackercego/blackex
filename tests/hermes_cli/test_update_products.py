@@ -6,21 +6,21 @@ from types import SimpleNamespace
 import pytest
 
 import pm
-from hermes_cli import main, update_cmd
+from blackex_cli import main, update_cmd
 
 
 @pytest.mark.parametrize("failure,exception,code", [
     (None, None, 0), (SystemExit(3), SystemExit, 3),
     (SystemExit(None), SystemExit, 1), (RuntimeError("tail exploded"), RuntimeError, 1),
     (pm.InstallError("venv", "conflict"), SystemExit, 1),
-    (subprocess.CalledProcessError(23, ["python", "-m", "hermes_cli.source_build"]), SystemExit, 1),
+    (subprocess.CalledProcessError(23, ["python", "-m", "blackex_cli.source_build"]), SystemExit, 1),
 ])
 
 
 def test_command_reports_outcome_and_releases_real_lock(tmp_path, monkeypatch, failure, exception, code):
-    from hermes_cli import update_lock, update_receipt
+    from blackex_cli import update_lock, update_receipt
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr("os._exit", lambda *_: pytest.fail("normal cleanup bypassed"))
     monkeypatch.setattr(main, "_update_preflight_handled", lambda args: False)
     monkeypatch.setattr(main, "_install_hangup_protection", lambda **kw: None)

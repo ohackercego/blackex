@@ -15,11 +15,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.local_runtime import bootstrap, presets
-from hermes_cli.local_runtime.catalog import (
+from blackex_cli.local_runtime import bootstrap, presets
+from blackex_cli.local_runtime.catalog import (
     PLEASANT_FLOOR_TOK_S, catalog_by_id, predicted_decode_tok_s, recommended_entry, select_variant)
-from hermes_cli.local_runtime.context_policy import FLOOR, launch_args, posture_profile
-from hermes_cli.local_runtime.estimator import HardwareBudget, ctx_bytes, footprint_bytes
+from blackex_cli.local_runtime.context_policy import FLOOR, launch_args, posture_profile
+from blackex_cli.local_runtime.estimator import HardwareBudget, ctx_bytes, footprint_bytes
 
 GIB = 1 << 30
 MIB = 1 << 20
@@ -88,7 +88,7 @@ def test_a_larger_card_gets_a_larger_window_before_the_larger_microbatch():
 
 def test_its_preset_carries_the_projector_and_backend_sampling(tmp_path, monkeypatch):
     entry, variant = _inkling()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(presets, "read_gguf_header", lambda path: SimpleNamespace(
         sampling_defaults={"temp": "1", "top-p": "1", "top-k": "0", "min-p": "0"}))
     monkeypatch.setattr(presets, "profile_from_gguf", lambda header: entry.profile(variant))

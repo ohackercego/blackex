@@ -1,11 +1,11 @@
-"""Reading Hermes' own credential stores (``auth.json``, the shared Nous store) while other processes save them."""
+"""Reading Blackex' own credential stores (``auth.json``, the shared Nous store) while other processes save them."""
 from __future__ import annotations
 
 import random
 import time
 from pathlib import Path
 
-from hermes_platform.host.facts import os_family
+from blackex_platform.host.facts import os_family
 
 # A reader that opens the store while another process's ``os.replace`` swaps it in, or while a scanner holds it
 # without read sharing, gets a bare ``PermissionError`` on Windows (the C runtime maps the sharing violation to

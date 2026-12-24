@@ -1,7 +1,7 @@
 """POSIX pre-swap gateway pause: what survives a killed updater, and what a paused update asks.
 
 Real processes and a real record; the live stop/restart of real gateways is proven by
-``tests/e2e/core/upgrade/git/test_hostile_pause.py`` (a real ``hermes update`` in a sandbox).
+``tests/e2e/core/upgrade/git/test_hostile_pause.py`` (a real ``blackex update`` in a sandbox).
 """
 
 from __future__ import annotations
@@ -17,35 +17,35 @@ import time
 
 import pytest
 
-from tests.hermes_cli.test_update_pause_record import _child, _reap_children
+from tests.blackex_cli.test_update_pause_record import _child, _reap_children
 
-_UNIT = {"kind": "systemd", "scope": "user", "unit": "hermes-gateway-p2probe.service", "pid": 4242}
+_UNIT = {"kind": "systemd", "scope": "user", "unit": "blackex-gateway-p2probe.service", "pid": 4242}
 
 
 @pytest.mark.platforms("posix")
 @pytest.mark.live_system_guard_bypass
 def test_a_killed_updaters_supervised_units_are_adopted_by_the_next_update(tmp_path):
-    """The updater stopped a systemd unit and was SIGKILLed: the next ``hermes update`` must own
+    """The updater stopped a systemd unit and was SIGKILLed: the next ``blackex update`` must own
     restarting that unit (the record's only debt), never drop it."""
     owner = _child(f"""
         import time
-        from hermes_cli import update_pause_record as r
+        from blackex_cli import update_pause_record as r
         r.write(r.stamp_tree({{"platform": "posix", "resume_needed": True, "posix_units": [{_UNIT!r}]}}),
                 owner=r.identity())
         print("written", flush=True)
         time.sleep(120)
-    """, env={"HERMES_HOME": str(tmp_path)})
+    """, env={"BLACKEX_HOME": str(tmp_path)})
     assert owner.stdout.readline().strip() == "written"
     owner.send_signal(signal.SIGKILL)  # windows-footgun: ok — module skips on Windows
     owner.wait(timeout=10)
 
     nxt = _child("""
         import json
-        from hermes_cli import update_pause_record as r
+        from blackex_cli import update_pause_record as r
         adopted, claims = r.adopt_orphans()
         token = r.record_pause({"platform": "posix", "resume_needed": True, "unmapped": []}, adopted, claims)
         print(json.dumps({"units": token.get("posix_units"), "platform": token.get("platform")}))
-    """, env={"HERMES_HOME": str(tmp_path)})
+    """, env={"BLACKEX_HOME": str(tmp_path)})
     out, _ = nxt.communicate(timeout=60)
     got = json.loads(out.strip().splitlines()[-1])
     assert got == {"units": [_UNIT], "platform": "posix"}, f"the adopted unit was lost: {got}"
@@ -55,9 +55,9 @@ def test_a_killed_updaters_supervised_units_are_adopted_by_the_next_update(tmp_p
 def test_a_prompt_while_the_gateways_are_paused_takes_its_default_at_once(tmp_path, monkeypatch):
     """``/update`` relays prompts through the gateway; while this update holds it stopped nobody can
     answer, so the prompt must not park the update (and the downtime) for its 300 s timeout."""
-    from hermes_cli import update_cmd, update_cmd_posix_pause
+    from blackex_cli import update_cmd, update_cmd_posix_pause
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(update_cmd_posix_pause, "_RUN", {"platform": "posix", "posix_stopped": True, "resume_needed": True})
     got: list[str] = []
     t = threading.Thread(target=lambda: got.append(update_cmd._gateway_prompt("Restore local changes now?", "n")),
@@ -70,13 +70,13 @@ def test_a_prompt_while_the_gateways_are_paused_takes_its_default_at_once(tmp_pa
 
 _KILLED_AFTER_RECORDING = """
     import os, signal, sys
-    from hermes_cli import update_cmd_posix_pause as m, update_pause_record as r
+    from blackex_cli import update_cmd_posix_pause as m, update_pause_record as r
     pid, kind, asked, home = int(sys.argv[1]), sys.argv[2], sys.argv[3] == "1", sys.argv[4]
     entry = {"pid": pid, "home": home}
     if kind == "systemd":
-        entry.update(kind="systemd", scope="user", unit="hermes-gateway-p2probe.service", cgroup=None)
+        entry.update(kind="systemd", scope="user", unit="blackex-gateway-p2probe.service", cgroup=None)
     else:
-        entry["argv"] = ["hermes", "gateway", "run"]
+        entry["argv"] = ["blackex", "gateway", "run"]
     # Discovery is the seam (no real unit or install here); recording is the code under test.
     m._discover_systemd = lambda: [entry] if kind == "systemd" else []
     m._discover_launchd = lambda: []
@@ -92,7 +92,7 @@ _KILLED_AFTER_RECORDING = """
 
 
 @pytest.mark.platforms("posix")
-@pytest.mark.live_system_guard_bypass  # the child imports the pause module; nothing runs `hermes update`
+@pytest.mark.live_system_guard_bypass  # the child imports the pause module; nothing runs `blackex update`
 @pytest.mark.parametrize("asked", [False, True], ids=["never-asked", "asked"])
 @pytest.mark.parametrize("kind", ["bare", "systemd"])
 def test_a_killed_updates_record_owes_only_what_it_stopped(tmp_path, kind, asked):
@@ -104,18 +104,18 @@ def test_a_killed_updates_record_owes_only_what_it_stopped(tmp_path, kind, asked
                                stdin=subprocess.DEVNULL)
     try:
         owner = _child(_KILLED_AFTER_RECORDING, str(gateway.pid), kind, "1" if asked else "0", str(tmp_path),
-                       env={"HERMES_HOME": str(tmp_path)})
+                       env={"BLACKEX_HOME": str(tmp_path)})
         owner.wait(timeout=60)
         assert owner.returncode == -signal.SIGKILL, "premise: the update was not killed mid-stop"  # windows-footgun: ok — POSIX-only test
         probe = _child("""
             import json
-            from hermes_cli import update_pause_record as r
+            from blackex_cli import update_pause_record as r
             found = r.orphans()
             token = r.drop_never_stopped(dict(found[0][1]["token"])) if found else {}
             draining = r.split_draining(token) if found else {}
             pids = lambda t: sorted(e["pid"] for key in ("unmapped", "posix_units") for e in t.get(key) or [])
             print(json.dumps({"recorded": bool(found), "relaunched": pids(token), "held": pids(draining)}))
-        """, env={"HERMES_HOME": str(tmp_path)})
+        """, env={"BLACKEX_HOME": str(tmp_path)})
         out, _ = probe.communicate(timeout=60)
         got = json.loads(out.strip().splitlines()[-1])
         assert got["recorded"], "premise: the killed update left no record"
@@ -133,12 +133,12 @@ def test_a_record_that_cannot_be_written_leaves_the_update_unpaused_and_ungated(
     """No durable record, no stop. This attempt must leave nothing that arms the checkout's tree
     gate (its required record write would then refuse the update), and an adopted obligation must
     survive exactly as it was."""
-    from hermes_cli import update_cmd_posix_pause as m
+    from blackex_cli import update_cmd_posix_pause as m
     gateway = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], stdin=subprocess.DEVNULL)
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    entry = {"pid": gateway.pid, "argv": ["hermes", "gateway", "run"], "home": str(home)}
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    entry = {"pid": gateway.pid, "argv": ["blackex", "gateway", "run"], "home": str(home)}
     monkeypatch.setattr(m, "_discover_systemd", list)
     monkeypatch.setattr(m, "_discover_launchd", list)
     monkeypatch.setattr(m, "_discover_bare", lambda service_pids: ([dict(entry)], []))
@@ -161,17 +161,17 @@ def test_a_gateway_still_working_past_the_wait_is_left_running_with_its_restart_
     """Owner ruling: a non-forced update never stops live work. Both gateways took the drain and are
     still busy when the wait runs out: neither is stopped, SIGKILLed or relaunched beside itself by
     the rollback, and the update continues unpaused naming what each is still running."""
-    from hermes_cli import update_cmd_posix_pause as m
+    from blackex_cli import update_cmd_posix_pause as m
     gateways = [subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], stdin=subprocess.DEVNULL)
                 for _ in range(2)]
     home = tmp_path / "home"
     home.mkdir()
     (home / "gateway_state.json").write_text(json.dumps({"active_work": [
         {"kind": "chat", "session": "agent:main:telegram:dm:1", "elapsed_s": 75}]}), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    unit = {"kind": "systemd", "scope": "user", "unit": "hermes-gateway-p2probe.service", "pid": gateways[0].pid,
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    unit = {"kind": "systemd", "scope": "user", "unit": "blackex-gateway-p2probe.service", "pid": gateways[0].pid,
             "cgroup": None, "home": str(home)}
-    bare = {"pid": gateways[1].pid, "argv": ["hermes", "gateway", "run"], "home": str(home)}
+    bare = {"pid": gateways[1].pid, "argv": ["blackex", "gateway", "run"], "home": str(home)}
     touched = []
     monkeypatch.setattr(m, "_discover_systemd", lambda: [dict(unit)])
     monkeypatch.setattr(m, "_discover_launchd", list)
@@ -191,7 +191,7 @@ def test_a_gateway_still_working_past_the_wait_is_left_running_with_its_restart_
     assert touched == [], f"a busy gateway was stopped or a second copy started: {touched}"
     out = capsys.readouterr().out
     assert out.count("still running live work (chat turn agent:main:telegram:dm:1") == 2, out
-    assert "`hermes update --force` stops it now" in out
+    assert "`blackex update --force` stops it now" in out
 
 
 @pytest.mark.platforms("posix")
@@ -199,16 +199,16 @@ def test_a_replayed_gateway_keeps_its_own_exported_token_and_no_one_elses(tmp_pa
     """A named profile's hand-started gateway, replayed by an update launched under that profile,
     starts as the restart watcher started it: with the launcher's environment (an exported bot
     token may be its only credential). Any other profile, and the multiplexing root, never get it."""
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     for name in ("alpha", "beta"):
         (root / "profiles" / name).mkdir(parents=True)
     probe = _child("""
         import json, sys
-        from hermes_cli.update_cmd_posix_pause import _replay_env
+        from blackex_cli.update_cmd_posix_pause import _replay_env
         root = sys.argv[1]
         print(json.dumps({who: _replay_env(home).get("TELEGRAM_BOT_TOKEN") for who, home in (
             ("alpha", root + "/profiles/alpha"), ("beta", root + "/profiles/beta"), ("root", root))}))
-    """, str(root), env={"HOME": str(tmp_path), "HERMES_HOME": str(root / "profiles" / "alpha"),
+    """, str(root), env={"HOME": str(tmp_path), "BLACKEX_HOME": str(root / "profiles" / "alpha"),
                          "TELEGRAM_BOT_TOKEN": "exported-alpha-token"})
     out, _ = probe.communicate(timeout=60)
     got = json.loads(out.strip().splitlines()[-1])
@@ -219,8 +219,8 @@ def test_a_replayed_gateway_keeps_its_own_exported_token_and_no_one_elses(tmp_pa
 def test_unknown_cgroup_membership_never_authorizes_stopping_the_unit():
     """A unit whose stop could kill this update stays running unless the update is PROVEN outside
     its cgroup; unreadable membership is unknown, never outside."""
-    from hermes_cli.update_cmd_posix_pause import _escape_cgroup
-    assert _escape_cgroup({"unit": "hermes-gateway-p2probe.service", "pid": 4242, "cgroup": None}) is False
+    from blackex_cli.update_cmd_posix_pause import _escape_cgroup
+    assert _escape_cgroup({"unit": "blackex-gateway-p2probe.service", "pid": 4242, "cgroup": None}) is False
 
 
 @pytest.mark.platforms("macos")
@@ -228,9 +228,9 @@ def test_unknown_cgroup_membership_never_authorizes_stopping_the_unit():
 def test_a_launchd_job_is_paused_through_launchd_and_restarted_through_it(tmp_path):
     """A KeepAlive job merely killed is respawned by launchd on the old code mid-update; the pause
     boots it out (no respawn) and the restart bootstraps the same plist (a fresh PID)."""
-    from hermes_cli.gateway import _launchd_print_service_pid
-    from hermes_cli.update_cmd_posix_pause import _alive, _start_job, _stop_job
-    label = f"ai.hermes.p2probe-{os.getpid()}"
+    from blackex_cli.gateway import _launchd_print_service_pid
+    from blackex_cli.update_cmd_posix_pause import _alive, _start_job, _stop_job
+    label = f"ai.blackex.p2probe-{os.getpid()}"
     plist = tmp_path / f"{label}.plist"
     plist.write_bytes(plistlib.dumps({"Label": label, "ProgramArguments": ["/bin/sleep", "600"],
                                       "RunAtLoad": True, "KeepAlive": True}))
@@ -264,7 +264,7 @@ def test_a_gateway_left_pending_by_the_pause_stays_pending_in_the_completion_pro
     must reach it through the request's token, or it waits the full drain on the same busy gateway
     again. Restored by (pid, start time): a PID now held by another process is dropped."""
     from gateway.status import get_process_start_time
-    from hermes_cli import update_cmd_posix_pause as m
+    from blackex_cli import update_cmd_posix_pause as m
     busy, recycled = (subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], stdin=subprocess.DEVNULL)
                       for _ in range(2))
     try:
@@ -275,10 +275,10 @@ def test_a_gateway_left_pending_by_the_pause_stays_pending_in_the_completion_pro
         request = json.dumps({"windows_resume": token})  # what the completion child reads
         probe = _child("""
             import json, sys
-            from hermes_cli import update_cmd_posix_pause as m
+            from blackex_cli import update_cmd_posix_pause as m
             m.adopt_left_pending(json.loads(sys.argv[1])["windows_resume"])
             print(json.dumps(sorted(pid for pid in m.left_pending() if m.is_left_pending(pid))))
-        """, request, env={"HERMES_HOME": str(tmp_path)})
+        """, request, env={"BLACKEX_HOME": str(tmp_path)})
         out, _ = probe.communicate(timeout=60)
         assert json.loads(out.strip().splitlines()[-1]) == [busy.pid], out
     finally:
@@ -291,17 +291,17 @@ def test_a_gateway_left_pending_by_the_pause_stays_pending_in_the_completion_pro
 @pytest.mark.parametrize("case", ["lost", "busy", "cannot-stop"])
 def test_isolated_listener_never_trades_a_live_owner_for_a_checkout_move(tmp_path, monkeypatch, case):
     from gateway import control_socket
-    from hermes_cli import update_cmd_posix_pause as pause
+    from blackex_cli import update_cmd_posix_pause as pause
 
     home = tmp_path / "home"
     home.mkdir()
     (home / "config.yaml").write_text("webapp:\n  enabled: true\n  isolate_listener: true\n")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as owner:
         try:
-            entry = {"pid": owner.pid, "home": str(home), "argv": ["hermes", "gateway", "run"]}
+            entry = {"pid": owner.pid, "home": str(home), "argv": ["blackex", "gateway", "run"]}
             supervised = case == "cannot-stop"
-            unit = dict(entry, kind="systemd", scope="user", unit="hermes-gateway.service")
+            unit = dict(entry, kind="systemd", scope="user", unit="blackex-gateway.service")
             monkeypatch.setattr(pause, "_discover_systemd", lambda: [unit] if supervised else [])
             monkeypatch.setattr(pause, "_escape_cgroup", lambda _: False)
             monkeypatch.setattr(pause, "_discover_launchd", list)
@@ -325,13 +325,13 @@ def test_isolated_listener_never_trades_a_live_owner_for_a_checkout_move(tmp_pat
 
 @pytest.mark.platforms("linux")
 def test_isolated_listener_discovery_failure_after_finding_owner_refuses_move(tmp_path, monkeypatch):
-    from hermes_cli import update_cmd_posix_pause as pause
+    from blackex_cli import update_cmd_posix_pause as pause
 
     home = tmp_path / "home"
     home.mkdir()
     (home / "config.yaml").write_text("webapp:\n  enabled: true\n  isolate_listener: true\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    unit = {"kind": "systemd", "scope": "user", "unit": "hermes-gateway.service", "pid": os.getpid(), "home": str(home)}
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    unit = {"kind": "systemd", "scope": "user", "unit": "blackex-gateway.service", "pid": os.getpid(), "home": str(home)}
     monkeypatch.setattr(pause, "_discover_systemd", lambda: [dict(unit)])
     monkeypatch.setattr(pause, "_discover_launchd", list)
     monkeypatch.setattr(pause, "_discover_bare", lambda _seen: (_ for _ in ()).throw(RuntimeError("proc read failed")))
@@ -345,20 +345,20 @@ def test_isolated_listener_discovery_failure_after_finding_owner_refuses_move(tm
 def test_isolated_systemd_owner_retains_unit_home_when_process_env_unreadable(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from gateway import control_socket
-    from hermes_cli import gateway as gw, update_cmd_fleet as fleet, update_cmd_posix_pause as pause, update_fleet_scope as scope
+    from blackex_cli import gateway as gw, update_cmd_fleet as fleet, update_cmd_posix_pause as pause, update_fleet_scope as scope
 
     home = tmp_path / "home"
     home.mkdir()
     (home / "config.yaml").write_text("webapp:\n  enabled: true\n  isolate_listener: true\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(gw, "supports_systemd_services", lambda: True)
     monkeypatch.setattr(gw, "_ensure_user_systemd_env", lambda: None)
     monkeypatch.setattr(fleet, "_systemd_gateway_unit_listings",
-                        lambda: [("user", ["systemctl", "--user"], SimpleNamespace(stdout="hermes-gateway.service\n"))])
+                        lambda: [("user", ["systemctl", "--user"], SimpleNamespace(stdout="blackex-gateway.service\n"))])
     monkeypatch.setattr(fleet, "_for_each_systemd_gateway_unit",
-                        lambda _out, process_unit, on_unit_timeout: process_unit("hermes-gateway.service"))
+                        lambda _out, process_unit, on_unit_timeout: process_unit("blackex-gateway.service"))
     monkeypatch.setattr(fleet, "_unit_main_pid", lambda _cmd, _name: os.getpid())
-    monkeypatch.setattr(pause, "_unit_cgroup", lambda _cmd, _name: "/user.slice/hermes-gateway.service")
+    monkeypatch.setattr(pause, "_unit_cgroup", lambda _cmd, _name: "/user.slice/blackex-gateway.service")
     monkeypatch.setattr(pause, "_home_of", lambda _pid: None)
     home_lookups = 0
 
@@ -367,7 +367,7 @@ def test_isolated_systemd_owner_retains_unit_home_when_process_env_unreadable(tm
         home_lookups += 1
         return str(home)
 
-    monkeypatch.setattr(scope, "systemd_unit_hermes_home", _unit_home)
+    monkeypatch.setattr(scope, "systemd_unit_blackex_home", _unit_home)
     monkeypatch.setattr(scope, "systemd_unit_foreign_checkout", lambda _cmd, _name: None)
     monkeypatch.setattr(scope, "home_in_update_scope", lambda _h: True)
     monkeypatch.setattr(pause, "_left_running", lambda units, jobs: (units, jobs, []))
@@ -390,11 +390,11 @@ def test_isolated_systemd_owner_retains_unit_home_when_process_env_unreadable(tm
 
 @pytest.mark.platforms("linux")
 def test_adopted_live_isolated_owner_is_not_replayed_on_exit(tmp_path, monkeypatch):
-    from hermes_cli import update_cmd_posix_pause as pause, update_cmd_windows as win, update_pause_record as pause_record
+    from blackex_cli import update_cmd_posix_pause as pause, update_cmd_windows as win, update_pause_record as pause_record
 
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as live_owner:
         try:
             dead_pid = 99999999
@@ -404,9 +404,9 @@ def test_adopted_live_isolated_owner_is_not_replayed_on_exit(tmp_path, monkeypat
                     dead_pid += 1
                 except ProcessLookupError:
                     break
-            live_entry = {"pid": live_owner.pid, "home": str(home), "argv": ["hermes", "gateway", "run"],
+            live_entry = {"pid": live_owner.pid, "home": str(home), "argv": ["blackex", "gateway", "run"],
                           "ct": 1, "_isolated_owner": True}
-            dead_entry = {"pid": dead_pid, "home": str(tmp_path / "dead"), "argv": ["hermes", "gateway", "run"],
+            dead_entry = {"pid": dead_pid, "home": str(tmp_path / "dead"), "argv": ["blackex", "gateway", "run"],
                           "ct": 1, "_isolated_owner": True}
             token = {
                 "platform": "posix",
@@ -440,15 +440,15 @@ def test_adopted_live_isolated_owner_is_not_replayed_on_exit(tmp_path, monkeypat
 @pytest.mark.platforms("linux")
 def test_keyboard_interrupt_during_guarded_pause_defers_live_owner(tmp_path, monkeypatch):
     from gateway import control_socket
-    from hermes_cli import update_cmd_posix_pause as pause, update_cmd_windows as win, update_pause_record as pause_record
+    from blackex_cli import update_cmd_posix_pause as pause, update_cmd_windows as win, update_pause_record as pause_record
 
     home = tmp_path / "home"
     home.mkdir()
     (home / "config.yaml").write_text("webapp:\n  enabled: true\n  isolate_listener: true\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as owner:
         try:
-            entry = {"pid": owner.pid, "home": str(home), "argv": ["hermes", "gateway", "run"]}
+            entry = {"pid": owner.pid, "home": str(home), "argv": ["blackex", "gateway", "run"]}
             monkeypatch.setattr(pause, "_discover_systemd", list)
             monkeypatch.setattr(pause, "_discover_launchd", list)
             monkeypatch.setattr(pause, "_discover_bare", lambda _seen: ([dict(entry)], []))
@@ -466,7 +466,7 @@ def test_keyboard_interrupt_during_guarded_pause_defers_live_owner(tmp_path, mon
                     raise KeyboardInterrupt()
                 return False
 
-            monkeypatch.setattr("hermes_cli.update_cancel_gate.is_cancel_requested", _interrupt_in_drain)
+            monkeypatch.setattr("blackex_cli.update_cancel_gate.is_cancel_requested", _interrupt_in_drain)
             token = pause._empty_token()
             monkeypatch.setattr(pause, "_RUN", token)
             relaunched = []
@@ -489,13 +489,13 @@ def test_keyboard_interrupt_during_guarded_pause_defers_live_owner(tmp_path, mon
 @pytest.mark.platforms("linux")
 def test_adopted_live_isolated_owner_missing_from_partial_scan_refuses_move(tmp_path, monkeypatch):
     from gateway.status import get_process_start_time
-    from hermes_cli import update_cmd_posix_pause as pause, update_pause_record as pause_record
+    from blackex_cli import update_cmd_posix_pause as pause, update_pause_record as pause_record
 
     iso_home = tmp_path / "iso"
     sib_home = tmp_path / "sib"
     iso_home.mkdir()
     sib_home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(sib_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(sib_home))
     with (
         subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as iso_owner,
         subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as sibling,
@@ -504,14 +504,14 @@ def test_adopted_live_isolated_owner_missing_from_partial_scan_refuses_move(tmp_
             token = {
                 **pause._empty_token(),
                 "resume_needed": True,
-                "unmapped": [{"pid": iso_owner.pid, "home": str(iso_home), "argv": ["hermes", "gateway", "run"],
+                "unmapped": [{"pid": iso_owner.pid, "home": str(iso_home), "argv": ["blackex", "gateway", "run"],
                               "ct": get_process_start_time(iso_owner.pid), "_isolated_owner": True}],
                 "unmapped_pids": [iso_owner.pid],
                 "identities": {str(iso_owner.pid): pause_record.identity(iso_owner.pid)["ct"]},
                 "stop_requested": [str(iso_owner.pid)],
                 "stop_sent": [str(iso_owner.pid)],
             }
-            sib_entry = {"pid": sibling.pid, "home": str(sib_home), "argv": ["hermes", "gateway", "run"]}
+            sib_entry = {"pid": sibling.pid, "home": str(sib_home), "argv": ["blackex", "gateway", "run"]}
             monkeypatch.setattr(pause, "_discover_systemd", list)
             monkeypatch.setattr(pause, "_discover_launchd", list)
             monkeypatch.setattr(pause, "_discover_bare", lambda _seen: ([dict(sib_entry)], []))
@@ -532,15 +532,15 @@ def test_adopted_live_isolated_owner_missing_from_partial_scan_refuses_move(tmp_
 def test_adopted_isolated_owner_survives_lost_ack_after_config_disabled(tmp_path, monkeypatch):
     from gateway import control_socket
     from gateway.status import get_process_start_time
-    from hermes_cli import update_cmd_posix_pause as pause, update_pause_record as pause_record
+    from blackex_cli import update_cmd_posix_pause as pause, update_pause_record as pause_record
 
     home = tmp_path / "home"
     home.mkdir()
     (home / "config.yaml").write_text("webapp:\n  enabled: true\n  isolate_listener: false\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as owner:
         try:
-            entry = {"pid": owner.pid, "home": str(home), "argv": ["hermes", "gateway", "run"],
+            entry = {"pid": owner.pid, "home": str(home), "argv": ["blackex", "gateway", "run"],
                      "ct": get_process_start_time(owner.pid)}
             token = {
                 **pause._empty_token(),
@@ -584,16 +584,16 @@ def test_refused_retry_preserves_an_earlier_updates_pending_restart(tmp_path, mo
     from contextlib import nullcontext
     from gateway import control_socket
     from gateway.status import get_process_start_time
-    from hermes_cli import update_cmd_posix_pause as pause, update_cmd_windows as win, update_pause_record as record
+    from blackex_cli import update_cmd_posix_pause as pause, update_cmd_windows as win, update_pause_record as record
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     pid = os.getpid()
     base = {"pid": pid, "home": str(tmp_path), "ct": get_process_start_time(pid)}
     if kind == "systemd":
-        entry = {**base, "kind": "systemd", "scope": "user", "unit": "hermes-gateway.service"}
+        entry = {**base, "kind": "systemd", "scope": "user", "unit": "blackex-gateway.service"}
         bucket = "posix_units"
     else:
-        entry = {**base, "argv": ["hermes", "gateway", "run"]}
+        entry = {**base, "argv": ["blackex", "gateway", "run"]}
         bucket = "unmapped"
     token = {
         **pause._empty_token(),
@@ -622,7 +622,7 @@ def test_refused_retry_preserves_an_earlier_updates_pending_restart(tmp_path, mo
                             "home": str(tmp_path / "other"),
                             "kind": "systemd",
                             "scope": "user",
-                            "unit": "hermes-gateway-other.service",
+                            "unit": "blackex-gateway-other.service",
                             "ct": get_process_start_time(other.pid),
                             "_isolated_owner": True,
                         },
@@ -633,7 +633,7 @@ def test_refused_retry_preserves_an_earlier_updates_pending_restart(tmp_path, mo
                         {
                             "pid": other.pid,
                             "home": str(tmp_path / "other"),
-                            "argv": ["hermes", "gateway", "run"],
+                            "argv": ["blackex", "gateway", "run"],
                             "ct": get_process_start_time(other.pid),
                             "_isolated_owner": True,
                         },
@@ -661,7 +661,7 @@ def test_refused_retry_preserves_an_earlier_updates_pending_restart(tmp_path, mo
             monkeypatch.setattr(pause, "_stop_at_once", lambda _: pytest.fail("unexpected stop"))
             monkeypatch.setattr(pause, "_relaunch_bare", lambda e: replayed.append(e["pid"]) or 424242)
             monkeypatch.setattr(pause, "_start_unit", lambda e: replayed.append(e["pid"]) or 424242)
-            monkeypatch.setattr("hermes_cli.update_cancel_gate.is_cancel_requested", _cancel_in_wait)
+            monkeypatch.setattr("blackex_cli.update_cancel_gate.is_cancel_requested", _cancel_in_wait)
             monkeypatch.setattr(control_socket, "identify_gateway", lambda _: None)
             mid_unmapped_pids: list[list[int] | None] = []
 
@@ -700,15 +700,15 @@ def test_refused_retry_preserves_an_earlier_updates_pending_restart(tmp_path, mo
 def test_refused_retry_clears_owned_cancelled_and_fresh_isolated_entries(tmp_path, monkeypatch):
     from gateway import control_socket
     from gateway.status import get_process_start_time
-    from hermes_cli import update_cmd_posix_pause as pause, update_pause_record as record
+    from blackex_cli import update_cmd_posix_pause as pause, update_pause_record as record
 
     pid = os.getpid()
 
     # 1. Confirmed cancellation of this retry's own wait clears an earlier adopted isolated entry.
     home_owned = tmp_path / "owned"
     home_owned.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home_owned))
-    entry = {"pid": pid, "home": str(home_owned), "argv": ["hermes", "gateway", "run"], "ct": get_process_start_time(pid)}
+    monkeypatch.setenv("BLACKEX_HOME", str(home_owned))
+    entry = {"pid": pid, "home": str(home_owned), "argv": ["blackex", "gateway", "run"], "ct": get_process_start_time(pid)}
     token = {
         **pause._empty_token(),
         "resume_needed": True,
@@ -733,19 +733,19 @@ def test_refused_retry_clears_owned_cancelled_and_fresh_isolated_entries(tmp_pat
     # 2. Fresh uncontacted isolated sibling after a lost ACK is dropped; lost-ACK owner stays.
     home_fresh = tmp_path / "fresh"
     home_fresh.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home_fresh))
+    monkeypatch.setenv("BLACKEX_HOME", str(home_fresh))
     with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) as lost:
         try:
             lost_entry = {
                 "pid": lost.pid,
                 "home": str(home_fresh / "lost"),
-                "argv": ["hermes", "gateway", "run"],
+                "argv": ["blackex", "gateway", "run"],
                 "_isolated_owner": True,
             }
             untouched = {
                 "pid": pid,
                 "home": str(home_fresh / "untouched"),
-                "argv": ["hermes", "gateway", "run"],
+                "argv": ["blackex", "gateway", "run"],
                 "_isolated_owner": True,
             }
             monkeypatch.setattr(pause, "_RUN", pause._empty_token())
@@ -763,11 +763,11 @@ def test_refused_retry_clears_owned_cancelled_and_fresh_isolated_entries(tmp_pat
     # 3. Fresh already-stopping isolated owner is not retained as updater-owed debt.
     home_stopping = tmp_path / "stopping"
     home_stopping.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home_stopping))
+    monkeypatch.setenv("BLACKEX_HOME", str(home_stopping))
     fresh_stopping = {
         "pid": pid,
         "home": str(home_stopping),
-        "argv": ["hermes", "gateway", "run"],
+        "argv": ["blackex", "gateway", "run"],
         "_isolated_owner": True,
     }
     monkeypatch.setattr(pause, "_RUN", pause._empty_token())
@@ -779,17 +779,17 @@ def test_refused_retry_clears_owned_cancelled_and_fresh_isolated_entries(tmp_pat
 
 @pytest.mark.platforms("linux")
 def test_drop_attempt_entries_identity_and_pid_normalization(tmp_path):
-    from hermes_cli import update_cmd_posix_pause as pause
+    from blackex_cli import update_cmd_posix_pause as pause
 
-    prior_dup = {"pid": 500, "home": str(tmp_path), "argv": ["hermes"], "ct": 10, "_isolated_owner": True}
-    attempt_dup = {"pid": 500, "home": str(tmp_path), "argv": ["hermes"], "ct": 10, "_isolated_owner": True}
-    str_owned = {"pid": "600", "home": str(tmp_path), "argv": ["hermes"], "ct": 20, "_isolated_owner": True}
-    older_incarnation = {"pid": 600, "home": str(tmp_path), "argv": ["hermes"], "ct": 19, "_isolated_owner": True}
-    unknown_ct = {"pid": 600, "home": str(tmp_path), "argv": ["hermes"], "_isolated_owner": True}
-    attempt_owned = {"pid": 600, "home": str(tmp_path), "argv": ["hermes"], "ct": 20, "_isolated_owner": True}
-    both_unknown = {"pid": 700, "home": str(tmp_path), "argv": ["hermes"], "_isolated_owner": True}
-    attempt_unknown = {"pid": 700, "home": str(tmp_path), "argv": ["hermes"], "_isolated_owner": True}
-    pidless = {"argv": ["hermes"]}
+    prior_dup = {"pid": 500, "home": str(tmp_path), "argv": ["blackex"], "ct": 10, "_isolated_owner": True}
+    attempt_dup = {"pid": 500, "home": str(tmp_path), "argv": ["blackex"], "ct": 10, "_isolated_owner": True}
+    str_owned = {"pid": "600", "home": str(tmp_path), "argv": ["blackex"], "ct": 20, "_isolated_owner": True}
+    older_incarnation = {"pid": 600, "home": str(tmp_path), "argv": ["blackex"], "ct": 19, "_isolated_owner": True}
+    unknown_ct = {"pid": 600, "home": str(tmp_path), "argv": ["blackex"], "_isolated_owner": True}
+    attempt_owned = {"pid": 600, "home": str(tmp_path), "argv": ["blackex"], "ct": 20, "_isolated_owner": True}
+    both_unknown = {"pid": 700, "home": str(tmp_path), "argv": ["blackex"], "_isolated_owner": True}
+    attempt_unknown = {"pid": 700, "home": str(tmp_path), "argv": ["blackex"], "_isolated_owner": True}
+    pidless = {"argv": ["blackex"]}
     direct = {
         **pause._empty_token(),
         "unmapped": [
@@ -807,11 +807,11 @@ def test_drop_attempt_entries_identity_and_pid_normalization(tmp_path):
 def test_unguarded_cancelled_retry_does_not_replay_live_non_isolated_gateway(tmp_path, monkeypatch):
     from gateway import control_socket
     from gateway.status import get_process_start_time
-    from hermes_cli import update_cmd_posix_pause as pause, update_cmd_windows as win, update_pause_record as record
+    from blackex_cli import update_cmd_posix_pause as pause, update_cmd_windows as win, update_pause_record as record
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     pid = os.getpid()
-    entry = {"pid": pid, "home": str(tmp_path), "argv": ["hermes", "gateway", "run"], "ct": get_process_start_time(pid)}
+    entry = {"pid": pid, "home": str(tmp_path), "argv": ["blackex", "gateway", "run"], "ct": get_process_start_time(pid)}
     token = {
         **pause._empty_token(),
         "resume_needed": True,
@@ -836,7 +836,7 @@ def test_unguarded_cancelled_retry_does_not_replay_live_non_isolated_gateway(tmp
     monkeypatch.setattr(pause, "_drain_budget", lambda: 5.0)
     monkeypatch.setattr(pause, "_wait_gone", lambda pids, *_: set(pids))
     monkeypatch.setattr(pause, "_relaunch_bare", lambda e: replayed.append(e["pid"]) or 424242)
-    monkeypatch.setattr("hermes_cli.update_cancel_gate.is_cancel_requested", _cancel_in_wait)
+    monkeypatch.setattr("blackex_cli.update_cancel_gate.is_cancel_requested", _cancel_in_wait)
     monkeypatch.setattr(control_socket, "identify_gateway", lambda _: None)
     monkeypatch.setattr(
         control_socket,
@@ -857,9 +857,9 @@ def test_unguarded_cancelled_retry_does_not_replay_live_non_isolated_gateway(tmp
 def test_pause_appends_recycled_pid_and_preserves_dead_incarnation_on_cancel(tmp_path, monkeypatch):
     from gateway import control_socket
     from gateway.status import get_process_start_time
-    from hermes_cli import update_cmd_posix_pause as pause, update_pause_record as record
+    from blackex_cli import update_cmd_posix_pause as pause, update_pause_record as record
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(record, "_live_update_elsewhere", lambda: False)
     proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
@@ -873,14 +873,14 @@ def test_pause_appends_recycled_pid_and_preserves_dead_incarnation_on_cancel(tmp
         dead_entry = {
             "pid": pid,
             "home": str(old_home),
-            "argv": ["hermes", "gateway", "run"],
+            "argv": ["blackex", "gateway", "run"],
             "ct": 1,
             "_isolated_owner": True,
         }
         live_entry = {
             "pid": pid,
             "home": str(new_home),
-            "argv": ["hermes", "gateway", "run"],
+            "argv": ["blackex", "gateway", "run"],
             "ct": live_ct,
             "_isolated_owner": True,
         }
@@ -959,9 +959,9 @@ def test_pause_appends_recycled_pid_and_preserves_dead_incarnation_on_cancel(tmp
 @pytest.mark.platforms("linux")
 def test_recycled_pid_same_home_adopts_live_replacement_without_relaunch(tmp_path, monkeypatch):
     from gateway import control_socket, status as gateway_status
-    from hermes_cli import update_cmd_posix_pause as pause, update_pause_record as record
+    from blackex_cli import update_cmd_posix_pause as pause, update_pause_record as record
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(record, "_live_update_elsewhere", lambda: False)
     home = tmp_path / "same"
     home.mkdir()
@@ -974,14 +974,14 @@ def test_recycled_pid_same_home_adopts_live_replacement_without_relaunch(tmp_pat
         dead_entry = {
             "pid": pid,
             "home": str(home),
-            "argv": ["hermes", "gateway", "run", "--replace"],
+            "argv": ["blackex", "gateway", "run", "--replace"],
             "ct": 1,
             "_isolated_owner": True,
         }
         live_entry = {
             "pid": pid,
             "home": str(home),
-            "argv": ["hermes", "gateway", "run", "--replace"],
+            "argv": ["blackex", "gateway", "run", "--replace"],
             "ct": live_ct,
             "_isolated_owner": True,
         }
@@ -1041,9 +1041,9 @@ def test_recycled_pid_same_home_adopts_live_replacement_without_relaunch(tmp_pat
 @pytest.mark.platforms("linux")
 def test_relaunch_bare_defers_isolated_same_pid_when_birth_stamp_unreadable(tmp_path, monkeypatch):
     from gateway import status as gateway_status
-    from hermes_cli import update_cmd_posix_pause as pause, update_pause_record as record
+    from blackex_cli import update_cmd_posix_pause as pause, update_pause_record as record
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     home = tmp_path / "iso"
     home.mkdir()
     sibling_home = tmp_path / "sib"
@@ -1069,7 +1069,7 @@ def test_relaunch_bare_defers_isolated_same_pid_when_birth_stamp_unreadable(tmp_
         iso_entry = {
             "pid": pid,
             "home": str(home),
-            "argv": ["hermes", "gateway", "run", "--replace"],
+            "argv": ["blackex", "gateway", "run", "--replace"],
             "ct": 1,
             "_isolated_owner": True,
         }
@@ -1082,8 +1082,8 @@ def test_relaunch_bare_defers_isolated_same_pid_when_birth_stamp_unreadable(tmp_
 
         # Legacy (non-isolated) entry still proceeds to relaunch when same-PID birth stamp is unavailable.
         with pytest.raises(RuntimeError, match="unexpected launch"):
-            pause._relaunch_bare({"pid": pid, "home": str(home), "argv": ["hermes", "gateway", "run"], "ct": None})
-        assert launched == [["hermes", "gateway", "run"]]
+            pause._relaunch_bare({"pid": pid, "home": str(home), "argv": ["blackex", "gateway", "run"], "ct": None})
+        assert launched == [["blackex", "gateway", "run"]]
         launched.clear()
 
         # Unreadable live birth stamp: _relaunch_bare raises OwnerStillLive, standalone & sibling rollback retain debt.
@@ -1122,7 +1122,7 @@ def test_relaunch_bare_defers_isolated_same_pid_when_birth_stamp_unreadable(tmp_
         sib_entry = {
             "pid": sib_pid,
             "home": str(sibling_home),
-            "argv": ["hermes", "gateway", "run"],
+            "argv": ["blackex", "gateway", "run"],
             "ct": sib_ct,
             "_isolated_owner": True,
         }
@@ -1151,7 +1151,7 @@ def test_relaunch_bare_defers_isolated_same_pid_when_birth_stamp_unreadable(tmp_
 
 @pytest.mark.platforms("linux")
 def test_restore_dropped_identities_and_deferred_rollback(tmp_path, monkeypatch):
-    from hermes_cli import update_cmd_posix_pause as pause, update_pause_record as record
+    from blackex_cli import update_cmd_posix_pause as pause, update_pause_record as record
 
     old_kept = {"pid": 10, "_isolated_owner": True}
     old_no_prior = {"pid": 20, "kind": "systemd", "unit": "u.service", "_isolated_owner": True}
@@ -1169,12 +1169,12 @@ def test_restore_dropped_identities_and_deferred_rollback(tmp_path, monkeypatch)
     assert tok["identities"] == {"10": "ct:0", "30": "ct:new", "40": "ct:new"}
 
     # rollback_cancelled_pause must sync, not discharge, when resume_paused_set defers an unprovable isolated entry.
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(pause, "_relaunch_bare", lambda _: pytest.fail("deferred isolated entry must not be replayed"))
     proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
         pid = proc.pid
-        entry = {"pid": pid, "home": str(tmp_path), "argv": ["hermes"], "ct": 1, "_isolated_owner": True}
+        entry = {"pid": pid, "home": str(tmp_path), "argv": ["blackex"], "ct": 1, "_isolated_owner": True}
         deferred_tok = {
             **pause._empty_token(),
             "pause_id": "p-defer",
@@ -1199,14 +1199,14 @@ def test_restore_dropped_identities_and_deferred_rollback(tmp_path, monkeypatch)
 def test_isolated_owner_survives_disabled_config_and_unreachable_identify_without_adopted_record(tmp_path, monkeypatch):
     from gateway import control_socket
     from gateway.webapp_listener import clear_isolated_owner, mark_isolated_owner
-    from hermes_cli import update_cmd_posix_pause as pause
+    from blackex_cli import update_cmd_posix_pause as pause
 
     home = tmp_path / "home"
     home.mkdir()
     (home / "config.yaml").write_text("webapp:\n  enabled: true\n  isolate_listener: false\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     pid = os.getpid()
-    entry = {"pid": pid, "home": str(home), "argv": ["hermes", "gateway", "run"]}
+    entry = {"pid": pid, "home": str(home), "argv": ["blackex", "gateway", "run"]}
     monkeypatch.setattr(pause, "_RUN", pause._empty_token())
     monkeypatch.setattr(pause, "_discover_systemd", list)
     monkeypatch.setattr(pause, "_discover_launchd", list)
@@ -1244,12 +1244,12 @@ def test_isolated_owner_survives_disabled_config_and_unreachable_identify_withou
 def test_consecutive_refused_retries_keep_single_adopted_isolated_entry(tmp_path, monkeypatch):
     from gateway import control_socket
     from gateway.status import get_process_start_time
-    from hermes_cli import update_cmd_posix_pause as pause, update_pause_record as record
+    from blackex_cli import update_cmd_posix_pause as pause, update_pause_record as record
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     pid = os.getpid()
     dead_owner = {"pid": _unused_pid(), "ct": "ct:0"}
-    base = {"pid": pid, "home": str(tmp_path), "argv": ["hermes", "gateway", "run"], "ct": get_process_start_time(pid)}
+    base = {"pid": pid, "home": str(tmp_path), "argv": ["blackex", "gateway", "run"], "ct": get_process_start_time(pid)}
     seed = record.stamp_tree({
         **pause._empty_token(),
         "resume_needed": True,
@@ -1311,7 +1311,7 @@ def test_a_pid_recycled_during_the_drain_wait_is_never_a_pending_restart():
     """Liveness is (pid, start time): a PID that now belongs to another process held no restart, so
     the caller's escalation stands instead of leaving it running as "restart pending"."""
     from gateway.status import get_process_start_time
-    from hermes_cli.update_cmd_drain_report import restart_left_pending
+    from blackex_cli.update_cmd_drain_report import restart_left_pending
     child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], stdin=subprocess.DEVNULL)
     try:
         born = get_process_start_time(child.pid)
@@ -1327,7 +1327,7 @@ def test_a_pid_recycled_during_the_drain_wait_is_never_a_pending_restart():
 def test_default_plugins_install_before_the_paused_gateways_resume(monkeypatch, fails):
     """A default plugin's dependency sync must land before the resume, and its failure never
     keeps the gateways stopped (#166693)."""
-    from hermes_cli import default_plugins, update_cmd, update_cmd_maint, update_completion
+    from blackex_cli import default_plugins, update_cmd, update_cmd_maint, update_completion
 
     calls: list[str] = []
 
@@ -1346,10 +1346,10 @@ def test_default_plugins_install_before_the_paused_gateways_resume(monkeypatch, 
 @pytest.mark.platforms("linux")
 def test_deferred_isolated_owner_does_not_suppress_failed_sibling_backoff(tmp_path, monkeypatch):
     from gateway import status as gateway_status
-    from hermes_cli import update_cmd_posix_pause as pause, update_pause_record as record
+    from blackex_cli import update_cmd_posix_pause as pause, update_pause_record as record
 
     assert "resume_deferred_keys" not in pause._empty_token()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(record, "_live_update_elsewhere", lambda: False)
     monkeypatch.setattr(record, "tree_is_whole", lambda *a, **kw: (True, ""))
     monkeypatch.setattr(record, "runs_on_previous_dependencies", lambda *a, **kw: False)
@@ -1363,7 +1363,7 @@ def test_deferred_isolated_owner_does_not_suppress_failed_sibling_backoff(tmp_pa
 
     def _spy_popen(cmd, *a, **kw):
         argv = list(cmd) if isinstance(cmd, (list, tuple)) else [str(cmd)]
-        if argv[:1] == ["hermes"]:
+        if argv[:1] == ["blackex"]:
             launched.append(argv)
             raise RuntimeError("boom")
         return real_popen(cmd, *a, **kw)
@@ -1371,10 +1371,10 @@ def test_deferred_isolated_owner_does_not_suppress_failed_sibling_backoff(tmp_pa
     proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
         pid, sib_pid = proc.pid, _unused_pid()
-        iso_entry = {"pid": pid, "home": str(iso_home), "argv": ["hermes", "gateway", "run", "--replace"],
+        iso_entry = {"pid": pid, "home": str(iso_home), "argv": ["blackex", "gateway", "run", "--replace"],
                      "ct": 1, "_isolated_owner": True}
-        sib_entry = {"pid": sib_pid, "home": str(sib_home), "argv": ["hermes", "gateway", "run", "--sib"], "ct": 1}
-        same_pid_sib = {"pid": pid, "home": str(same_home), "argv": ["hermes", "gateway", "run", "--recycled"], "ct": 2}
+        sib_entry = {"pid": sib_pid, "home": str(sib_home), "argv": ["blackex", "gateway", "run", "--sib"], "ct": 1}
+        same_pid_sib = {"pid": pid, "home": str(same_home), "argv": ["blackex", "gateway", "run", "--recycled"], "ct": 2}
         iso_key = next(iter(record._relaunch_keys({"unmapped": [iso_entry]})))
         sib_key = next(iter(record._relaunch_keys({"unmapped": [sib_entry]})))
         same_key = next(iter(record._relaunch_keys({"unmapped": [same_pid_sib]})))
@@ -1401,7 +1401,7 @@ def test_deferred_isolated_owner_does_not_suppress_failed_sibling_backoff(tmp_pa
         }, owner=record.UNOWNED)
 
         record.recover(["status"])
-        assert launched == [["hermes", "gateway", "run", "--sib"], ["hermes", "gateway", "run", "--recycled"]]
+        assert launched == [["blackex", "gateway", "run", "--sib"], ["blackex", "gateway", "run", "--recycled"]]
         assert len(iso_probes) == 1
         [claim] = record._claims(record.record_path())
         body = record.read(claim)
@@ -1416,7 +1416,7 @@ def test_deferred_isolated_owner_does_not_suppress_failed_sibling_backoff(tmp_pa
 
         # Next launch skips both backed-off siblings (including recycled-PID sibling) and still probes iso.
         record.recover(["chat"])
-        assert launched == [["hermes", "gateway", "run", "--sib"], ["hermes", "gateway", "run", "--recycled"]]
+        assert launched == [["blackex", "gateway", "run", "--sib"], ["blackex", "gateway", "run", "--recycled"]]
         assert len(iso_probes) == 2
         [claim] = record._claims(record.record_path())
         body2 = record.read(claim)
@@ -1469,14 +1469,14 @@ def test_deferred_isolated_owner_does_not_suppress_failed_sibling_backoff(tmp_pa
 @pytest.mark.platforms("linux")
 def test_unlisted_in_scope_service_pid_guards_isolated_owner_without_bare_stop(tmp_path, monkeypatch):
     from gateway import control_socket
-    from hermes_cli import gateway as gw, update_cmd_fleet as fleet, update_cmd_posix_pause as pause
+    from blackex_cli import gateway as gw, update_cmd_fleet as fleet, update_cmd_posix_pause as pause
 
     iso_home, bare_home = tmp_path / "iso", tmp_path / "bare"
     iso_home.mkdir()
     bare_home.mkdir()
     (iso_home / "config.yaml").write_text("webapp:\n  enabled: true\n  isolate_listener: true\n", encoding="utf-8")
     (bare_home / "config.yaml").write_text("webapp:\n  enabled: false\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
     iso_pid, foreign_pid, bare_pid, known_pid = 41001, 41002, 41003, 41004
     service_pids_seen = [{iso_pid, foreign_pid}]
@@ -1497,7 +1497,7 @@ def test_unlisted_in_scope_service_pid_guards_isolated_owner_without_bare_stop(t
 
     monkeypatch.setattr(gw, "_get_service_pids", lambda all_profiles=False: set(service_pids_seen[0]))
     monkeypatch.setattr(gw, "find_gateway_pids", _find)
-    monkeypatch.setattr(gw, "_capture_gateway_argv", lambda p: ["hermes", "gateway", "run"] if p == bare_pid else None)
+    monkeypatch.setattr(gw, "_capture_gateway_argv", lambda p: ["blackex", "gateway", "run"] if p == bare_pid else None)
     monkeypatch.setattr(fleet, "_scoped_manual_gateway_pids", _scoped)
     monkeypatch.setattr(pause, "_home_of", lambda p: (home_calls.append(p), homes.get(p))[1])
     monkeypatch.setattr(pause, "_supervisor_markers", lambda _p: None)
@@ -1554,13 +1554,13 @@ def test_unlisted_in_scope_service_pid_guards_isolated_owner_without_bare_stop(t
 def test_isolated_owner_checks_marker_and_config_while_starting_without_listener_pid(tmp_path, monkeypatch):
     from gateway import control_socket
     from gateway.webapp_listener import clear_isolated_owner, mark_isolated_owner
-    from hermes_cli import update_cmd_posix_pause as pause
+    from blackex_cli import update_cmd_posix_pause as pause
 
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     pid = os.getpid()
-    entry = {"pid": pid, "home": str(home), "argv": ["hermes", "gateway", "run"]}
+    entry = {"pid": pid, "home": str(home), "argv": ["blackex", "gateway", "run"]}
     ident: list[dict | None] = [None]
     monkeypatch.setattr(control_socket, "identify_gateway", lambda _h: ident[0])
 
@@ -1624,13 +1624,13 @@ def test_isolated_owner_checks_marker_and_config_while_starting_without_listener
 def test_bare_isolated_owner_uses_verified_home_after_sticky_profile_switch(tmp_path, monkeypatch):
     from gateway import control_socket, status
     from gateway.webapp_listener import clear_isolated_owner, mark_isolated_owner
-    from hermes_cli import (
+    from blackex_cli import (
         dashboard_procs, gateway as gw, main_dashboard, profiles, update_cmd_fleet as fleet,
         update_cmd_posix_pause as pause, update_fleet_scope as scope,
     )
 
     user_home = tmp_path / "user"
-    root = user_home / ".hermes"
+    root = user_home / ".blackex"
     work = root / "profiles" / "work"
     other = root / "profiles" / "other"
     for folder, isolated in ((root, False), (work, True), (other, False)):
@@ -1639,14 +1639,14 @@ def test_bare_isolated_owner_uses_verified_home_after_sticky_profile_switch(tmp_
             f"webapp:\n  enabled: true\n  isolate_listener: {str(isolated).lower()}\n", encoding="utf-8",
         )
     monkeypatch.setenv("HOME", str(user_home))
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     (root / "active_profile").write_text("other\n", encoding="utf-8")
     assert profiles.get_active_profile(root) == "other"
 
     pid = os.getpid()
     ct = status.get_process_start_time(pid)
     assert ct is not None
-    argv: list[str] = ["hermes", "gateway", "run"]
+    argv: list[str] = ["blackex", "gateway", "run"]
     ledger_home: list[str | None] = [str(work)]
     monkeypatch.setattr(dashboard_procs, "_pid_environ", lambda p: {"HOME": str(user_home)} if p == pid else None)
     monkeypatch.setattr(main_dashboard, "_dashboard_cmdline_for_pid", lambda p: list(argv) if p == pid else None)
@@ -1672,18 +1672,18 @@ def test_bare_isolated_owner_uses_verified_home_after_sticky_profile_switch(tmp_
     refused = pause.pause_at_commit_point()
     assert refused and "retry" in refused.lower()
 
-    # 2. Launch-home gateway.pid witness (matching kind, pid, start_time, hermes_home) works without ledger.
+    # 2. Launch-home gateway.pid witness (matching kind, pid, start_time, blackex_home) works without ledger.
     ledger_home[0] = None
     pid_file = work / "gateway.pid"
     for bad in (
-        {"pid": pid, "kind": status._GATEWAY_KIND, "start_time": ct + 1, "hermes_home": str(work)},
-        {"pid": pid, "kind": status._GATEWAY_KIND, "start_time": ct, "hermes_home": str(other)},
-        {"pid": pid, "kind": "other", "start_time": ct, "hermes_home": str(work)},
+        {"pid": pid, "kind": status._GATEWAY_KIND, "start_time": ct + 1, "blackex_home": str(work)},
+        {"pid": pid, "kind": status._GATEWAY_KIND, "start_time": ct, "blackex_home": str(other)},
+        {"pid": pid, "kind": "other", "start_time": ct, "blackex_home": str(work)},
     ):
         pid_file.write_text(json.dumps(bad), encoding="utf-8")
         assert pause._home_of(pid) is None
     pid_file.write_text(json.dumps({"pid": pid, "kind": status._GATEWAY_KIND, "start_time": ct,
-                                    "hermes_home": str(work)}), encoding="utf-8")
+                                    "blackex_home": str(work)}), encoding="utf-8")
     assert pause._home_of(pid) == str(work)
     monkeypatch.setattr(pause, "_RUN", pause._empty_token())
     assert pause.pause_at_commit_point()
@@ -1706,27 +1706,27 @@ def test_bare_isolated_owner_uses_verified_home_after_sticky_profile_switch(tmp_
 
     # 5. Explicit launch identity (-p other) is returned directly without relying on sticky profile.
     (root / "active_profile").write_text("work\n", encoding="utf-8")
-    argv[:] = ["hermes", "-p", "other", "gateway", "run"]
+    argv[:] = ["blackex", "-p", "other", "gateway", "run"]
     assert pause._home_of(pid) == str(other)
 
 
 @pytest.mark.platforms("linux")
 def test_leave_running_preserves_prior_isolated_entry_on_recycled_pid(tmp_path, monkeypatch):
     from types import SimpleNamespace
-    from hermes_cli import (
+    from blackex_cli import (
         gateway as gw, update_cmd_drain_report as drain_report,
         update_cmd_posix_pause as pause, update_pause_record as record,
     )
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     reused_pid, iso2_pid = 52001, 52002
     home_iso, home_legacy, home_iso2 = tmp_path / "iso", tmp_path / "legacy", tmp_path / "iso2"
     prior_iso_bare = {
         "pid": reused_pid, "ct": 10, "home": str(home_iso),
-        "argv": ["hermes", "gateway", "run"], "_isolated_owner": True,
+        "argv": ["blackex", "gateway", "run"], "_isolated_owner": True,
     }
     prior_iso_unit = {
-        "kind": "systemd", "scope": "user", "unit": "hermes-gateway-iso.service",
+        "kind": "systemd", "scope": "user", "unit": "blackex-gateway-iso.service",
         "pid": reused_pid, "ct": 10, "home": str(home_iso), "_isolated_owner": True,
     }
     token = {
@@ -1737,8 +1737,8 @@ def test_leave_running_preserves_prior_isolated_entry_on_recycled_pid(tmp_path, 
         "identities": {str(reused_pid): "ct:10"},
         "resume_needed": True,
     }
-    legacy_live = {"pid": reused_pid, "argv": ["hermes", "gateway", "run"], "home": str(home_legacy)}
-    iso2_live = {"pid": iso2_pid, "argv": ["hermes", "gateway", "run"], "home": str(home_iso2)}
+    legacy_live = {"pid": reused_pid, "argv": ["blackex", "gateway", "run"], "home": str(home_legacy)}
+    iso2_live = {"pid": iso2_pid, "argv": ["blackex", "gateway", "run"], "home": str(home_iso2)}
 
     monkeypatch.setattr(pause, "_RUN", token)
     monkeypatch.setattr(pause, "_LEFT_PENDING", {})
@@ -1801,12 +1801,12 @@ def test_a_checkout_that_is_not_whole_still_names_the_isolated_gateway_left_runn
     """The tree gate ends the resume early. The gateway kept running through a listener-only update is
     not one of the stopped ones that notice describes, and no later launch reports it either."""
     from gateway.status import get_process_start_time
-    from hermes_cli import update_cmd_windows as win, update_pause_record as record
+    from blackex_cli import update_cmd_windows as win, update_pause_record as record
 
     root = tmp_path / "checkout"
     subprocess.run(["git", "init", "-q", str(root)], check=True)
-    (root / ".git" / "hermes-update-pull").write_text("pid\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    (root / ".git" / "blackex-update-pull").write_text("pid\n", encoding="utf-8")
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(record, "install_root", lambda: root)
     kept = {"pid": os.getpid(), "ct": get_process_start_time(os.getpid()), "home": str(tmp_path / "w"), "profile": "work"}
     token = record.record_pause(
@@ -1818,5 +1818,5 @@ def test_a_checkout_that_is_not_whole_still_names_the_isolated_gateway_left_runn
     out = capsys.readouterr().out
     assert "Paused gateway(s) left stopped" in out
     assert f"profile 'work' (gateway PID {os.getpid()})" in out and "mid-pull" in out.split("profile 'work'")[1]
-    assert "hermes -p work gateway restart --listener-only" in out
+    assert "blackex -p work gateway restart --listener-only" in out
     assert record.read()["token"]["posix_units"] == [_UNIT]

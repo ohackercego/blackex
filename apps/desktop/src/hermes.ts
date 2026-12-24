@@ -1,5 +1,5 @@
 // The desktop REST/WS client, split by domain under src/api/. This module is
-// the compatibility barrel: every helper keeps its historical `@/hermes`
+// the compatibility barrel: every helper keeps its historical `@/blackex`
 // import path while the implementations live in focused files.
 // client is the one module with internals: profileScoped / connectionScoped /
 // capabilityScoped are shared across api/ but must not reach call sites, or
@@ -7,8 +7,8 @@
 export {
   getApiRequestConnection,
   getApiRequestProfile,
-  hermesApi,
-  HermesGateway,
+  blackexApi,
+  BlackexGateway,
   profileScopeKey,
   PROMPT_SUBMIT_REQUEST_TIMEOUT_MS,
   resolveOwnerNow,
@@ -73,8 +73,8 @@ export type {
   ElevenLabsVoice,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
-  HermesConfig,
-  HermesConfigRecord,
+  BlackexConfig,
+  BlackexConfigRecord,
   LogsResponse,
   McpServerSummary,
   McpServerTestResponse,
@@ -132,7 +132,7 @@ export type {
   ToolsetModelsResponse,
   UpdateActiveWorkResponse,
   UpdateActiveWorkUnit
-} from '@/types/hermes'
+} from '@/types/blackex'
 export type {
   SkillHubInstalledEntry,
   SkillHubPreview,

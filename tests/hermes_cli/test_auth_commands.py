@@ -10,21 +10,21 @@ import time
 from unittest.mock import patch
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
 
 def _write_auth_store(tmp_path, payload: dict) -> None:
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
-    (hermes_home / "auth.json").write_text(json.dumps(payload, indent=2))
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
+    (blackex_home / "auth.json").write_text(json.dumps(payload, indent=2))
 
 
 def _write_groq_provider_config(
     tmp_path, *, provider_key="groq", name="Groq", base_url=None
 ) -> None:
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
-    (hermes_home / "config.yaml").write_text(
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
+    (blackex_home / "config.yaml").write_text(
         yaml.safe_dump(
             {
                 "providers": {
@@ -93,12 +93,12 @@ def _clear_provider_env(monkeypatch):
 
 
 def test_auth_add_api_key_persists_manual_entry(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
 
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_commands import auth_add_command
 
     class _Args:
         provider = "openrouter"
@@ -108,7 +108,7 @@ def test_auth_add_api_key_persists_manual_entry(tmp_path, monkeypatch):
 
     auth_add_command(_Args())
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text())
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text())
     entries = payload["credential_pool"]["openrouter"]
     entry = next(item for item in entries if item["source"] == "manual")
     assert entry["label"] == "personal"
@@ -121,7 +121,7 @@ def test_auth_add_with_a_closed_stdin_exits_cleanly_and_saves_nothing(tmp_path, 
     """No answer at the key prompt (``< /dev/null``, Ctrl-D) is the designed exit, not a traceback (#136736)."""
     import io
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
 
@@ -130,20 +130,20 @@ def test_auth_add_with_a_closed_stdin_exits_cleanly_and_saves_nothing(tmp_path, 
 
     monkeypatch.setattr("getpass.getpass", _closed_stdin_getpass)
     from types import SimpleNamespace
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_commands import auth_add_command
 
     with pytest.raises(SystemExit, match="No API key provided"):
         auth_add_command(SimpleNamespace(provider="openrouter", auth_type="api-key", api_key=None, label=None))
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text(encoding="utf-8-sig"))
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text(encoding="utf-8-sig"))
     assert not payload.get("credential_pool", {}).get("openrouter")
 
 
 def test_auth_add_migrates_legacy_prefixed_key_for_configured_provider(
     tmp_path, monkeypatch
 ):
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     _write_auth_store(
         tmp_path,
@@ -166,7 +166,7 @@ def test_auth_add_migrates_legacy_prefixed_key_for_configured_provider(
     )
     _write_groq_provider_config(tmp_path)
 
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_commands import auth_add_command
 
     class _Args:
         provider = "groq"
@@ -176,7 +176,7 @@ def test_auth_add_migrates_legacy_prefixed_key_for_configured_provider(
 
     auth_add_command(_Args())
 
-    payload = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8"))
+    payload = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8"))
     assert "custom:groq" not in payload["credential_pool"]
     assert {
         entry["access_token"] for entry in payload["credential_pool"]["groq"]
@@ -186,8 +186,8 @@ def test_auth_add_migrates_legacy_prefixed_key_for_configured_provider(
 def test_auth_add_migrates_display_name_derived_legacy_pool_key(
     tmp_path, monkeypatch
 ):
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     _write_auth_store(
         tmp_path,
@@ -210,7 +210,7 @@ def test_auth_add_migrates_display_name_derived_legacy_pool_key(
     )
     _write_groq_provider_config(tmp_path, provider_key="groq-cloud", name="Groq")
 
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_commands import auth_add_command
 
     class _Args:
         provider = "groq-cloud"
@@ -218,10 +218,10 @@ def test_auth_add_migrates_display_name_derived_legacy_pool_key(
         api_key = "gsk-new"
         label = "new"
 
-    with patch("hermes_cli.models.clear_provider_models_cache"):
+    with patch("blackex_cli.models.clear_provider_models_cache"):
         auth_add_command(_Args())
 
-    payload = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8"))
+    payload = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8"))
     assert "custom:groq" not in payload["credential_pool"]
     assert {
         entry["access_token"]
@@ -232,8 +232,8 @@ def test_auth_add_migrates_display_name_derived_legacy_pool_key(
 def test_auth_add_non_registry_configured_provider_preserves_endpoint(
     tmp_path, monkeypatch
 ):
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
     _write_groq_provider_config(
         tmp_path,
@@ -241,7 +241,7 @@ def test_auth_add_non_registry_configured_provider_preserves_endpoint(
         base_url="https://private.example/v1",
     )
 
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_commands import auth_add_command
 
     auth_add_command(
         type(
@@ -256,7 +256,7 @@ def test_auth_add_non_registry_configured_provider_preserves_endpoint(
         )()
     )
 
-    payload = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8"))
+    payload = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8"))
     entry = payload["credential_pool"]["private-groq"][0]
     assert entry["base_url"] == "https://private.example/v1"
 
@@ -264,7 +264,7 @@ def test_auth_add_non_registry_configured_provider_preserves_endpoint(
 def test_auth_list_includes_non_registry_configured_provider(
     tmp_path, monkeypatch, capsys
 ):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_groq_provider_config(tmp_path, provider_key="private-groq")
     _write_auth_store(
         tmp_path,
@@ -286,7 +286,7 @@ def test_auth_list_includes_non_registry_configured_provider(
         },
     )
 
-    from hermes_cli.auth_commands import auth_list_command
+    from blackex_cli.auth_commands import auth_list_command
 
     auth_list_command(type("Args", (), {"provider": None})())
 
@@ -294,7 +294,7 @@ def test_auth_list_includes_non_registry_configured_provider(
 
 
 def _codex_pool_with_model_cooldowns(tmp_path, monkeypatch, cooldowns: dict) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     now = time.time()
     _write_auth_store(
         tmp_path,
@@ -329,7 +329,7 @@ def test_auth_list_shows_the_model_cooldowns_that_refuse_a_credential(tmp_path, 
         tmp_path, monkeypatch, {"gpt-5.6-sol": 365 * 86400, "gpt-5.5": 3 * 3600 + 120})
 
     from agent.credential_pool import load_pool
-    from hermes_cli.auth_commands import auth_list_command
+    from blackex_cli.auth_commands import auth_list_command
 
     auth_list_command(type("Args", (), {"provider": "openai-codex"})())
     out = capsys.readouterr().out
@@ -340,7 +340,7 @@ def test_auth_list_shows_the_model_cooldowns_that_refuse_a_credential(tmp_path, 
     # Days-scale, not a fixed figure: the time shown is whatever the pool holds after loading, and
     # pending work bounds entitlement cooldowns (#119652 brings this one down to 2d on a sole credential).
     assert re.search(r"cooling down for gpt-5\.6-sol \(\d+d \d+h left\)", out), out
-    assert "`hermes auth reset openai-codex` clears them now" in out
+    assert "`blackex auth reset openai-codex` clears them now" in out
 
     pool = load_pool("openai-codex")
     assert [pool.select(model=model) for model in shown] == [None, None]
@@ -352,27 +352,27 @@ def test_auth_list_is_unchanged_without_an_active_model_cooldown(tmp_path, monke
     exactly as before, with no reset hint."""
     _codex_pool_with_model_cooldowns(tmp_path, monkeypatch, {"gpt-5.6-sol": -60})
 
-    from hermes_cli.auth_commands import auth_list_command
+    from blackex_cli.auth_commands import auth_list_command
 
     auth_list_command(type("Args", (), {"provider": "openai-codex"})())
     out = capsys.readouterr().out
 
     assert "cooling down" not in out
-    assert "hermes auth reset" not in out
+    assert "blackex auth reset" not in out
     assert "#1  work" in out
 
 
 def test_interactive_auth_add_normalizes_display_name_to_provider_key(
     tmp_path, monkeypatch
 ):
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
     _write_groq_provider_config(
         tmp_path, provider_key="groq-cloud", name="Groq Enterprise"
     )
 
-    from hermes_cli import auth_commands
+    from blackex_cli import auth_commands
 
     answers = iter(["Groq Enterprise", "primary"])
     monkeypatch.setattr(auth_commands, "line_input", lambda _prompt: next(answers))
@@ -380,7 +380,7 @@ def test_interactive_auth_add_normalizes_display_name_to_provider_key(
 
     auth_commands._interactive_add()
 
-    payload = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8"))
+    payload = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8"))
     assert "custom:groq-enterprise" not in payload["credential_pool"]
     assert payload["credential_pool"]["groq-cloud"][0]["access_token"] == "gsk-test"
 
@@ -388,8 +388,8 @@ def test_interactive_auth_add_normalizes_display_name_to_provider_key(
 def test_auth_add_explicit_custom_provider_keeps_prefixed_pool_key(
     tmp_path, monkeypatch
 ):
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
     _write_groq_provider_config(
         tmp_path,
@@ -397,7 +397,7 @@ def test_auth_add_explicit_custom_provider_keeps_prefixed_pool_key(
         base_url="https://proxy.example/v1",
     )
 
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_commands import auth_add_command
 
     class _Args:
         provider = "custom:groq"
@@ -407,13 +407,13 @@ def test_auth_add_explicit_custom_provider_keeps_prefixed_pool_key(
 
     auth_add_command(_Args())
 
-    payload = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8"))
+    payload = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8"))
     assert "custom:groq" in payload["credential_pool"]
     assert "groq" not in payload["credential_pool"]
 
 
 @pytest.mark.parametrize("ending, first_line", [
-    ("expired", "Could not sign in. Run `hermes auth add nous` to try again"),
+    ("expired", "Could not sign in. Run `blackex auth add nous` to try again"),
     ("refused", "The sign-in code was not accepted by the server."),
 ])
 def test_auth_add_nous_sign_in_that_ends_unapproved_exits_with_guidance_not_a_traceback(
@@ -422,10 +422,10 @@ def test_auth_add_nous_sign_in_that_ends_unapproved_exits_with_guidance_not_a_tr
     refused the code), not AuthError: both are outcomes the user is told about, never a crash."""
     import types
 
-    from hermes_cli.auth_commands import auth_add_command
-    from hermes_cli.auth_error_copy import DeviceCodeExpired, device_flow_error
+    from blackex_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_error_copy import DeviceCodeExpired, device_flow_error
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
     endings = {"expired": DeviceCodeExpired("Timed out waiting for device authorization."),
                "refused": device_flow_error("invalid_grant", "Invalid device code")}
@@ -433,7 +433,7 @@ def test_auth_add_nous_sign_in_that_ends_unapproved_exits_with_guidance_not_a_tr
     def login(**_kwargs):
         raise endings[ending]
 
-    monkeypatch.setattr("hermes_cli.auth._nous_device_code_login", login)
+    monkeypatch.setattr("blackex_cli.auth._nous_device_code_login", login)
     args = types.SimpleNamespace(provider="nous", auth_type="oauth", api_key=None, label=None, portal_url=None,
                                  inference_url=None, client_id=None, scope=None, no_browser=True, timeout=None,
                                  insecure=False, ca_bundle=None)
@@ -445,15 +445,15 @@ def test_auth_add_nous_sign_in_that_ends_unapproved_exits_with_guidance_not_a_tr
 
 
 def test_auth_add_nous_oauth_persists_pool_entry(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
     token = _jwt_with_email("nous@example.com")
     monkeypatch.setattr(
-        "hermes_cli.auth._nous_device_code_login",
+        "blackex_cli.auth._nous_device_code_login",
         lambda **kwargs: {
             "portal_base_url": "https://portal.example.com",
             "inference_base_url": "https://inference.example.com/v1",
-            "client_id": "hermes-cli",
+            "client_id": "blackex-cli",
             "scope": "inference:invoke",
             "token_type": "Bearer",
             "access_token": token,
@@ -471,7 +471,7 @@ def test_auth_add_nous_oauth_persists_pool_entry(tmp_path, monkeypatch):
         },
     )
 
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_commands import auth_add_command
 
     class _Args:
         provider = "nous"
@@ -489,7 +489,7 @@ def test_auth_add_nous_oauth_persists_pool_entry(tmp_path, monkeypatch):
 
     auth_add_command(_Args())
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text())
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text())
 
     # Pool has exactly one canonical `device_code` entry — not a duplicate
     # pair of `manual:device_code` + `device_code` (the latter would be
@@ -505,10 +505,10 @@ def test_auth_add_nous_oauth_persists_pool_entry(tmp_path, monkeypatch):
     assert entry["agent_key"] == token
     assert entry["portal_base_url"] == "https://portal.example.com"
 
-    # `hermes auth add nous` must also populate providers.nous so the
+    # `blackex auth add nous` must also populate providers.nous so the
     # 401-recovery path (resolve_nous_runtime_credentials) can refresh an
     # invoke JWT when the token expires. If this mirror is missing, recovery
-    # raises "Hermes is not logged into Nous Portal" and the agent dies.
+    # raises "Blackex is not logged into Nous Portal" and the agent dies.
     singleton = payload["providers"]["nous"]
     assert singleton["access_token"] == token
     assert singleton["refresh_token"] == "refresh-token"
@@ -518,19 +518,19 @@ def test_auth_add_nous_oauth_persists_pool_entry(tmp_path, monkeypatch):
 
 
 def test_auth_add_nous_oauth_honors_custom_label(tmp_path, monkeypatch):
-    """`hermes auth add nous --type oauth --label <name>` must preserve the
+    """`blackex auth add nous --type oauth --label <name>` must preserve the
     custom label end-to-end — it was silently dropped in the first cut of the
     persist_nous_credentials helper because `--label` wasn't threaded through.
     """
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
     token = _jwt_with_email("nous@example.com")
     monkeypatch.setattr(
-        "hermes_cli.auth._nous_device_code_login",
+        "blackex_cli.auth._nous_device_code_login",
         lambda **kwargs: {
             "portal_base_url": "https://portal.example.com",
             "inference_base_url": "https://inference.example.com/v1",
-            "client_id": "hermes-cli",
+            "client_id": "blackex-cli",
             "scope": "inference:invoke",
             "token_type": "Bearer",
             "access_token": token,
@@ -548,7 +548,7 @@ def test_auth_add_nous_oauth_honors_custom_label(tmp_path, monkeypatch):
         },
     )
 
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_commands import auth_add_command
 
     class _Args:
         provider = "nous"
@@ -566,7 +566,7 @@ def test_auth_add_nous_oauth_honors_custom_label(tmp_path, monkeypatch):
 
     auth_add_command(_Args())
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text())
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text())
 
     # Custom label reaches the pool entry …
     pool_entry = payload["credential_pool"]["nous"][0]
@@ -579,16 +579,16 @@ def test_auth_add_nous_oauth_honors_custom_label(tmp_path, monkeypatch):
 
 
 def test_auth_add_codex_oauth_keeps_distinct_pool_accounts(tmp_path, monkeypatch):
-    """Two ``hermes auth add openai-codex`` runs for different ChatGPT
+    """Two ``blackex auth add openai-codex`` runs for different ChatGPT
     accounts must produce two independent pool entries with distinct tokens.
 
     Regression for #39236: the add path used to route through the singleton
     ``_save_codex_tokens`` save, so the second login overwrote the first
     account's singleton-mirrored ``device_code`` entry instead of adding a
-    second independent one. ``hermes auth list`` showed two labels sharing
+    second independent one. ``blackex auth list`` showed two labels sharing
     one token pair, and rotation silently always used the latest account.
     """
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
     first_token = _jwt_with_email("first-codex@example.com")
     second_token = _jwt_with_email("second-codex@example.com")
@@ -612,9 +612,9 @@ def test_auth_add_codex_oauth_keeps_distinct_pool_accounts(tmp_path, monkeypatch
             },
         ]
     )
-    monkeypatch.setattr("hermes_cli.auth._codex_device_code_login", lambda: next(logins))
+    monkeypatch.setattr("blackex_cli.auth._codex_device_code_login", lambda: next(logins))
 
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_commands import auth_add_command
     from agent.credential_pool import load_pool
 
     class _Args:
@@ -643,7 +643,7 @@ def test_auth_add_codex_oauth_keeps_distinct_pool_accounts(tmp_path, monkeypatch
         "second-refresh-token",
     ]
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text())
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text())
     # No singleton block — the add path is now pool-only.
     assert "openai-codex" not in payload.get("providers", {})
     # First add activated the provider; second add left it as-is.
@@ -658,15 +658,15 @@ def _codex_jwt(email: str, account_id: str, subject: str) -> str:
 
 
 def _add_codex_twice(tmp_path, monkeypatch, capsys, second_token: str) -> str:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
     codex_login = {"base_url": "https://chatgpt.com/backend-api/codex", "last_refresh": "2026-09-01T00:00:00Z"}
     logins = iter([
         {"tokens": {"access_token": _codex_jwt("me@example.com", "acct-A", "user-1"), "refresh_token": "rt-1"}, **codex_login},
         {"tokens": {"access_token": second_token, "refresh_token": "rt-2"}, **codex_login},
     ])
-    monkeypatch.setattr("hermes_cli.auth._codex_device_code_login", lambda: next(logins))
-    from hermes_cli.auth_commands import auth_add_command
+    monkeypatch.setattr("blackex_cli.auth._codex_device_code_login", lambda: next(logins))
+    from blackex_cli.auth_commands import auth_add_command
 
     class _Args:
         provider = "openai-codex"
@@ -681,7 +681,7 @@ def _add_codex_twice(tmp_path, monkeypatch, capsys, second_token: str) -> str:
 
 
 def test_auth_add_codex_warns_when_login_is_same_account_as_pooled_entry(tmp_path, monkeypatch, capsys):
-    """A second ``hermes auth add openai-codex`` for the SAME OpenAI account must tell the user
+    """A second ``blackex auth add openai-codex`` for the SAME OpenAI account must tell the user
     which existing credential it duplicates (#47096): the two logins share one token family and
     the provider revokes the older one, so the extra entry buys no quota. Different accounts
     get no warning — they rotate independently.
@@ -695,10 +695,10 @@ def test_auth_add_codex_warns_when_login_is_same_account_as_pooled_entry(tmp_pat
 
 
 def test_codex_auth_status_reports_pool_only_credential(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, _codex_pool_only_store())
 
-    from hermes_cli.auth import get_codex_auth_status
+    from blackex_cli.auth import get_codex_auth_status
 
     status = get_codex_auth_status()
 
@@ -707,10 +707,10 @@ def test_codex_auth_status_reports_pool_only_credential(tmp_path, monkeypatch):
 
 
 def test_codex_runtime_pool_only_rate_limit_is_not_missing_auth(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, _codex_pool_only_store(exhausted=True))
 
-    from hermes_cli.auth import AuthError, CODEX_RATE_LIMITED_CODE, resolve_codex_runtime_credentials
+    from blackex_cli.auth import AuthError, CODEX_RATE_LIMITED_CODE, resolve_codex_runtime_credentials
 
     with pytest.raises(AuthError) as exc_info:
         resolve_codex_runtime_credentials()
@@ -720,14 +720,14 @@ def test_codex_runtime_pool_only_rate_limit_is_not_missing_auth(tmp_path, monkey
 
 
 def test_auth_add_xai_oauth_keeps_distinct_pool_accounts(tmp_path, monkeypatch):
-    """Two ``hermes auth add xai-oauth`` runs must produce independent pool entries.
+    """Two ``blackex auth add xai-oauth`` runs must produce independent pool entries.
 
     Regression for the same collapse class as #39236 / #42316 for Codex: the
     add path used to route through the singleton ``_save_xai_oauth_tokens``
     save, so the second login overwrote the first account's singleton-mirrored
     ``device_code`` entry instead of adding a second independent one.
     """
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
     first_token = "xai-access-token-account-a"
     second_token = "xai-access-token-account-b"
@@ -762,11 +762,11 @@ def test_auth_add_xai_oauth_keeps_distinct_pool_accounts(tmp_path, monkeypatch):
         ]
     )
     monkeypatch.setattr(
-        "hermes_cli.auth._xai_oauth_device_code_login",
+        "blackex_cli.auth._xai_oauth_device_code_login",
         lambda **kwargs: next(logins),
     )
 
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth_commands import auth_add_command
     from agent.credential_pool import load_pool
 
     class _Args:
@@ -801,7 +801,7 @@ def test_auth_add_xai_oauth_keeps_distinct_pool_accounts(tmp_path, monkeypatch):
         "second-xai-refresh",
     ]
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text())
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text())
     # No singleton block — the add path is now pool-only.
     assert "xai-oauth" not in payload.get("providers", {})
     # First add activated the provider; second add left it as-is.
@@ -809,7 +809,7 @@ def test_auth_add_xai_oauth_keeps_distinct_pool_accounts(tmp_path, monkeypatch):
 
 
 def test_auth_remove_reindexes_priorities(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     # Prevent pool auto-seeding from host env vars and file-backed sources
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_TOKEN", raising=False)
@@ -845,7 +845,7 @@ def test_auth_remove_reindexes_priorities(tmp_path, monkeypatch):
         },
     )
 
-    from hermes_cli.auth_commands import auth_remove_command
+    from blackex_cli.auth_commands import auth_remove_command
 
     class _Args:
         provider = "anthropic"
@@ -853,7 +853,7 @@ def test_auth_remove_reindexes_priorities(tmp_path, monkeypatch):
 
     auth_remove_command(_Args())
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text())
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text())
     entries = payload["credential_pool"]["anthropic"]
     assert len(entries) == 1
     assert entries[0]["label"] == "secondary"
@@ -870,7 +870,7 @@ def test_auth_remove_digit_target_is_an_index_not_a_label(tmp_path, monkeypatch)
     reached. Pins both cases: the digit target picks the position, and a
     numeric label on a different entry survives.
     """
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_TOKEN", raising=False)
     monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
@@ -946,7 +946,7 @@ def test_auth_remove_digit_target_is_an_index_not_a_label(tmp_path, monkeypatch)
     index, entry, error = pool.resolve_target("9" * 5000)
     assert index is None and error is not None
 
-    from hermes_cli.auth_commands import auth_remove_command
+    from blackex_cli.auth_commands import auth_remove_command
 
     class _Args:
         provider = "anthropic"
@@ -954,7 +954,7 @@ def test_auth_remove_digit_target_is_an_index_not_a_label(tmp_path, monkeypatch)
 
     auth_remove_command(_Args())
 
-    entries = json.loads((tmp_path / "hermes" / "auth.json").read_text())["credential_pool"]["anthropic"]
+    entries = json.loads((tmp_path / "blackex" / "auth.json").read_text())["credential_pool"]["anthropic"]
     assert [e["label"] for e in entries] == ["2", "2", "99"]
     assert "cred-2" not in {e["id"] for e in entries}
 
@@ -962,8 +962,8 @@ def test_auth_remove_digit_target_is_an_index_not_a_label(tmp_path, monkeypatch)
 def test_auth_remove_prefers_exact_stored_alias_pool(tmp_path, monkeypatch):
     """An alias-named pool listed by ``auth list`` remains addressable, and removing its stale
     ``env:`` row leaves the variable the canonical pool still signs in with."""
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.delenv("BAR_API_KEY", raising=False)
     _write_auth_store(
         tmp_path,
@@ -978,25 +978,25 @@ def test_auth_remove_prefers_exact_stored_alias_pool(tmp_path, monkeypatch):
             },
         },
     )
-    (hermes_home / ".env").write_text("BAR_API_KEY=bar-env-secret\n", encoding="utf-8")
-    monkeypatch.setattr("hermes_cli.auth._plugin_aliases", lambda: {"foo": "bar"})
+    (blackex_home / ".env").write_text("BAR_API_KEY=bar-env-secret\n", encoding="utf-8")
+    monkeypatch.setattr("blackex_cli.auth._plugin_aliases", lambda: {"foo": "bar"})
 
-    from hermes_cli.auth_commands import auth_remove_command
+    from blackex_cli.auth_commands import auth_remove_command
 
     auth_remove_command(type("Args", (), {"provider": "foo", "target": "1"})())
 
-    payload = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8"))
+    payload = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8"))
     assert payload["credential_pool"]["foo"] == []
     assert payload["credential_pool"]["bar"][0]["id"] == "bar-key"
-    assert "BAR_API_KEY=bar-env-secret" in (hermes_home / ".env").read_text(encoding="utf-8-sig")
+    assert "BAR_API_KEY=bar-env-secret" in (blackex_home / ".env").read_text(encoding="utf-8-sig")
     assert "env:BAR_API_KEY" in payload["suppressed_sources"]["foo"]  # the alias reload stays empty
     assert "bar" not in payload["suppressed_sources"]
 
 
 def test_auth_list_alias_filter_shows_the_pool_remove_edits(tmp_path, monkeypatch, capsys):
     """`auth list <alias>` numbers the same rows `auth refresh`/`auth remove <alias> N` act on."""
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     _write_auth_store(
         tmp_path,
         {
@@ -1010,9 +1010,9 @@ def test_auth_list_alias_filter_shows_the_pool_remove_edits(tmp_path, monkeypatc
             },
         },
     )
-    monkeypatch.setattr("hermes_cli.auth._plugin_aliases", lambda: {"foo": "bar"})
+    monkeypatch.setattr("blackex_cli.auth._plugin_aliases", lambda: {"foo": "bar"})
 
-    from hermes_cli.auth_commands import auth_list_command, auth_refresh_command, auth_remove_command
+    from blackex_cli.auth_commands import auth_list_command, auth_refresh_command, auth_remove_command
 
     auth_list_command(type("Args", (), {"provider": "foo"})())
     listed_first = next(line for line in capsys.readouterr().out.splitlines() if "#1" in line)
@@ -1021,7 +1021,7 @@ def test_auth_list_alias_filter_shows_the_pool_remove_edits(tmp_path, monkeypatc
     assert f"({listed_first.split()[1]})" in str(refused.value)
     auth_remove_command(type("Args", (), {"provider": "foo", "target": "1"})())
 
-    payload = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8"))
+    payload = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8"))
     remaining = {row["label"] for rows in payload["credential_pool"].values() for row in rows}
     assert listed_first.split()[1] not in remaining
 
@@ -1029,47 +1029,47 @@ def test_auth_list_alias_filter_shows_the_pool_remove_edits(tmp_path, monkeypatc
 def test_auth_refresh_alias_oauth_pool_names_the_provider_that_renews_it(tmp_path, monkeypatch):
     """An alias-keyed OAuth pool's row is refused with the canonical provider to sign in with, never
     "not a refreshable OAuth credential" (and never a refresh dispatched on the alias id)."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     row = lambda rid: {"id": rid, "label": rid, "auth_type": "oauth", "priority": 0, "source": "manual:device_code",
                        "access_token": "at-" + rid, "refresh_token": "rt-" + rid}
     _write_auth_store(tmp_path, {"version": 1, "providers": {},
                                  "credential_pool": {"openai-codex": [row("c1")], "codex": [row("a1")]}})
     from agent.credential_pool import CredentialPool
-    from hermes_cli.auth_commands import auth_refresh_command
+    from blackex_cli.auth_commands import auth_refresh_command
 
     monkeypatch.setattr(CredentialPool, "try_refresh_matching",
                         lambda *a, **k: pytest.fail("refresh must not run on an alias pool"))
     with pytest.raises(SystemExit) as refused:
         auth_refresh_command(type("Args", (), {"provider": "codex", "target": "1"})())
     message = str(refused.value)
-    assert "(a1)" in message and "hermes auth add openai-codex --type oauth" in message
+    assert "(a1)" in message and "blackex auth add openai-codex --type oauth" in message
     assert "not a refreshable" not in message
 
 
 def test_auth_remove_builtin_pool_beside_same_named_custom_provider(tmp_path, monkeypatch, capsys):
     """`auth remove fireworks 1` with a custom provider named "Fireworks" is a canonical removal: the
     built-in row and its .env key go, the explicit `custom:fireworks` pool stays."""
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.delenv("FIREWORKS_API_KEY", raising=False)
     _write_auth_store(tmp_path, {"version": 1, "providers": {}, "credential_pool": {
         "fireworks": [{"id": "fw1", "label": "fw-env", "auth_type": "api_key", "priority": 0,
                        "source": "env:FIREWORKS_API_KEY", "access_token": "fw-env-secret"}],
         "custom:fireworks": [{"id": "c1", "label": "proxy-key", "auth_type": "api_key", "priority": 0,
                               "source": "manual", "access_token": "proxy-secret"}]}})
-    (hermes_home / ".env").write_text("FIREWORKS_API_KEY=fw-env-secret\n", encoding="utf-8")
-    (hermes_home / "config.yaml").write_text(
+    (blackex_home / ".env").write_text("FIREWORKS_API_KEY=fw-env-secret\n", encoding="utf-8")
+    (blackex_home / "config.yaml").write_text(
         "custom_providers:\n  - name: Fireworks\n    base_url: http://127.0.0.1:9/v1\n")
 
-    from hermes_cli.main import main
+    from blackex_cli.main import main
 
-    monkeypatch.setattr(sys, "argv", ["hermes", "auth", "remove", "fireworks", "1"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "auth", "remove", "fireworks", "1"])
     main()
 
-    payload = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8"))
+    payload = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8"))
     assert not payload["credential_pool"].get("fireworks")
     assert payload["credential_pool"]["custom:fireworks"][0]["id"] == "c1"
-    assert "FIREWORKS_API_KEY" not in (hermes_home / ".env").read_text(encoding="utf-8-sig")
+    assert "FIREWORKS_API_KEY" not in (blackex_home / ".env").read_text(encoding="utf-8-sig")
     output = capsys.readouterr()
     assert "still reads it" not in output.out
     # The built-in wins silently otherwise: a proxy key typed as `Fireworks` would go to fireworks.ai.
@@ -1085,25 +1085,25 @@ def test_auth_add_builtin_name_shared_with_a_custom_provider_names_the_custom_sp
         tmp_path, monkeypatch, capsys, custom_config, reach):
     """`auth add OpenRouter` keeps the built-in, but says how to reach the same-named custom provider,
     so a proxy key isn't silently sent to openrouter.ai."""
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
-    (hermes_home / "config.yaml").write_text(custom_config)
+    (blackex_home / "config.yaml").write_text(custom_config)
 
-    from hermes_cli.main import main
+    from blackex_cli.main import main
 
-    monkeypatch.setattr(sys, "argv", ["hermes", "auth", "add", "OpenRouter", "--api-key", "sk-proxy", "--label", "p"])
+    monkeypatch.setattr(sys, "argv", ["blackex", "auth", "add", "OpenRouter", "--api-key", "sk-proxy", "--label", "p"])
     main()
 
-    pools = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8"))["credential_pool"]
+    pools = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8"))["credential_pool"]
     assert [row["label"] for row in pools["openrouter"]] == ["p"]
     assert f'"OpenRouter" is the built-in openrouter provider; {reach}' in capsys.readouterr().err
 
 
 def test_interactive_remove_prefers_exact_stored_alias_pool(tmp_path, monkeypatch):
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     _write_auth_store(
         tmp_path,
         {
@@ -1117,29 +1117,29 @@ def test_interactive_remove_prefers_exact_stored_alias_pool(tmp_path, monkeypatc
             },
         },
     )
-    monkeypatch.setattr("hermes_cli.auth._plugin_aliases", lambda: {"foo": "bar"})
+    monkeypatch.setattr("blackex_cli.auth._plugin_aliases", lambda: {"foo": "bar"})
     answers = iter(("Foo", "1"))  # the pool `auth list` shows, matched regardless of case
-    monkeypatch.setattr("hermes_cli.auth_commands._ask", lambda *args: next(answers))
+    monkeypatch.setattr("blackex_cli.auth_commands._ask", lambda *args: next(answers))
 
-    from hermes_cli.auth_commands import _interactive_remove
+    from blackex_cli.auth_commands import _interactive_remove
 
     _interactive_remove()
 
-    payload = json.loads((hermes_home / "auth.json").read_text(encoding="utf-8"))
+    payload = json.loads((blackex_home / "auth.json").read_text(encoding="utf-8"))
     assert payload["credential_pool"]["foo"] == []
     assert payload["credential_pool"]["bar"][0]["id"] == "bar-key"
 
 
 def test_auth_remove_codex_migrates_legacy_dict_suppression(tmp_path, monkeypatch):
     """Removing a Codex credential must tolerate legacy dict suppression data."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     store = _codex_pool_only_store()
     primary = store["credential_pool"]["openai-codex"][0]
     primary.update({"id": "codex-qb", "label": "qb"})
     store["suppressed_sources"] = {"openai-codex": {"legacy": True}}
     _write_auth_store(tmp_path, store)
 
-    from hermes_cli.auth_commands import auth_remove_command
+    from blackex_cli.auth_commands import auth_remove_command
 
     class _Args:
         provider = "openai-codex"
@@ -1147,7 +1147,7 @@ def test_auth_remove_codex_migrates_legacy_dict_suppression(tmp_path, monkeypatc
 
     auth_remove_command(_Args())
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text(encoding="utf-8"))
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text(encoding="utf-8"))
     assert payload.get("credential_pool", {}).get("openai-codex", []) == []
     assert payload["suppressed_sources"]["openai-codex"] == [
         "legacy",
@@ -1161,7 +1161,7 @@ def test_auth_remove_codex_migrates_legacy_dict_suppression(tmp_path, monkeypatc
 
 
 def test_clear_provider_auth_removes_provider_pool_entries(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(
         tmp_path,
         {
@@ -1177,7 +1177,7 @@ def test_clear_provider_auth_removes_provider_pool_entries(tmp_path, monkeypatch
                         "label": "primary",
                         "auth_type": "oauth",
                         "priority": 0,
-                        "source": "manual:hermes_pkce",
+                        "source": "manual:blackex_pkce",
                         "access_token": "pool-token",
                     }
                 ],
@@ -1195,11 +1195,11 @@ def test_clear_provider_auth_removes_provider_pool_entries(tmp_path, monkeypatch
         },
     )
 
-    from hermes_cli.auth import clear_provider_auth
+    from blackex_cli.auth import clear_provider_auth
 
     assert clear_provider_auth("anthropic") is True
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text())
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text())
     assert payload["active_provider"] is None
     assert "anthropic" not in payload.get("providers", {})
     assert "anthropic" not in payload.get("credential_pool", {})
@@ -1207,16 +1207,16 @@ def test_clear_provider_auth_removes_provider_pool_entries(tmp_path, monkeypatch
 
 
 def test_logout_resets_codex_config_when_auth_state_already_cleared(tmp_path, monkeypatch, capsys):
-    """`hermes logout --provider openai-codex` must still clear model.provider.
+    """`blackex logout --provider openai-codex` must still clear model.provider.
 
     Users can end up with auth.json already cleared but config.yaml still set to
     openai-codex.  Previously logout reported no auth state and left the agent
     pinned to the Codex provider.
     """
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     _write_auth_store(tmp_path, {"version": 1, "providers": {}, "credential_pool": {}})
-    (hermes_home / "config.yaml").write_text(
+    (blackex_home / "config.yaml").write_text(
         "model:\n"
         "  default: gpt-5.3-codex\n"
         "  provider: openai-codex\n"
@@ -1224,11 +1224,11 @@ def test_logout_resets_codex_config_when_auth_state_already_cleared(tmp_path, mo
     )
 
     from types import SimpleNamespace
-    from hermes_cli.auth import logout_command
+    from blackex_cli.auth import logout_command
 
     logout_command(SimpleNamespace(provider="openai-codex"))
 
-    config_text = (hermes_home / "config.yaml").read_text()
+    config_text = (blackex_home / "config.yaml").read_text()
     assert "provider: auto" in config_text
     assert "base_url: https://openrouter.ai/api/v1" in config_text
 
@@ -1239,20 +1239,20 @@ def test_logout_resets_codex_config_when_auth_state_already_cleared(tmp_path, mo
     ("anthropic", "anthropic", "Anthropic"), ("openai-codex", "openai-codex", "OpenAI Codex")])
 def test_auth_logout_clears_the_provider_auth_add_accepts_under_that_name(
         tmp_path, monkeypatch, capsys, typed, provider, custom_name):
-    """`hermes auth logout` takes the same spellings as `auth add`/`status` and clears the login it names."""
-    hermes_home = tmp_path / "hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    """`blackex auth logout` takes the same spellings as `auth add`/`status` and clears the login it names."""
+    blackex_home = tmp_path / "blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     _write_auth_store(tmp_path, {
         "version": 1, "active_provider": provider,
         "providers": {provider: {"tokens": {"access_token": "a", "refresh_token": "r"}}}})
     custom = (f"custom_providers:\n  - name: {custom_name}\n    base_url: http://127.0.0.1:9/v1\n"
               if custom_name else "")
-    (hermes_home / "config.yaml").write_text(f"{custom}model:\n  provider: {provider}\n")
+    (blackex_home / "config.yaml").write_text(f"{custom}model:\n  provider: {provider}\n")
 
-    from hermes_cli.auth import _load_auth_store
-    from hermes_cli.main import main
+    from blackex_cli.auth import _load_auth_store
+    from blackex_cli.main import main
 
-    monkeypatch.setattr(sys, "argv", ["hermes", "auth", "logout", typed])
+    monkeypatch.setattr(sys, "argv", ["blackex", "auth", "logout", typed])
     main()
 
     store = _load_auth_store()
@@ -1263,10 +1263,10 @@ def test_auth_logout_clears_the_provider_auth_add_accepts_under_that_name(
 
 def test_unsuppress_credential_source_clears_marker(tmp_path, monkeypatch):
     """unsuppress_credential_source() removes a previously-set marker."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, {"version": 1})
 
-    from hermes_cli.auth import suppress_credential_source, unsuppress_credential_source, is_source_suppressed
+    from blackex_cli.auth import suppress_credential_source, unsuppress_credential_source, is_source_suppressed
 
     suppress_credential_source("openai-codex", "device_code")
     assert is_source_suppressed("openai-codex", "device_code") is True
@@ -1275,17 +1275,17 @@ def test_unsuppress_credential_source_clears_marker(tmp_path, monkeypatch):
     assert cleared is True
     assert is_source_suppressed("openai-codex", "device_code") is False
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text())
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text())
     # Empty suppressed_sources dict should be cleaned up entirely
     assert "suppressed_sources" not in payload
 
 
 def test_unsuppress_credential_source_preserves_other_markers(tmp_path, monkeypatch):
     """Clearing one marker must not affect unrelated markers."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     _write_auth_store(tmp_path, {"version": 1})
 
-    from hermes_cli.auth import (
+    from blackex_cli.auth import (
         suppress_credential_source,
         unsuppress_credential_source,
         is_source_suppressed,
@@ -1299,30 +1299,30 @@ def test_unsuppress_credential_source_preserves_other_markers(tmp_path, monkeypa
 
 
 # =============================================================================
-# Unified credential-source stickiness — every source Hermes reads from has a
+# Unified credential-source stickiness — every source Blackex reads from has a
 # registered RemovalStep in agent.credential_sources, and every seeding path
 # gates on is_source_suppressed.  Below: one test per source proving remove
 # sticks across a fresh load_pool() call.
 # =============================================================================
 
 
-def test_seed_from_singletons_respects_hermes_pkce_suppression(tmp_path, monkeypatch):
-    """anthropic hermes_pkce must not re-seed from ~/.hermes/.anthropic_oauth.json when suppressed."""
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+def test_seed_from_singletons_respects_blackex_pkce_suppression(tmp_path, monkeypatch):
+    """anthropic blackex_pkce must not re-seed from ~/.blackex/.anthropic_oauth.json when suppressed."""
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
-    import hermes_yaml as yaml
-    (hermes_home / "config.yaml").write_text(yaml.safe_dump({"model": {"provider": "anthropic", "model": "claude"}}))
-    (hermes_home / "auth.json").write_text(json.dumps({
+    import blackex_yaml as yaml
+    (blackex_home / "config.yaml").write_text(yaml.safe_dump({"model": {"provider": "anthropic", "model": "claude"}}))
+    (blackex_home / "auth.json").write_text(json.dumps({
         "version": 1,
         "providers": {},
-        "suppressed_sources": {"anthropic": ["hermes_pkce"]},
+        "suppressed_sources": {"anthropic": ["blackex_pkce"]},
     }))
 
-    # Stub the readers so only hermes_pkce is "available"; claude_code returns None
+    # Stub the readers so only blackex_pkce is "available"; claude_code returns None
     import agent.anthropic_credentials as aa
-    monkeypatch.setattr(aa, "read_hermes_oauth_credentials", lambda: {
+    monkeypatch.setattr(aa, "read_blackex_oauth_credentials", lambda: {
         "accessToken": "tok", "refreshToken": "r", "expiresAt": 9999999999000,
     })
     monkeypatch.setattr(aa, "read_claude_code_credentials", lambda: None)
@@ -1330,9 +1330,9 @@ def test_seed_from_singletons_respects_hermes_pkce_suppression(tmp_path, monkeyp
     from agent.credential_pool.seeding import _seed_from_singletons
     entries = []
     _changed, active = _seed_from_singletons("anthropic", entries)
-    # hermes_pkce suppressed, claude_code returns None → nothing should be seeded
+    # blackex_pkce suppressed, claude_code returns None → nothing should be seeded
     assert entries == []
-    assert "hermes_pkce" not in active
+    assert "blackex_pkce" not in active
 
 
 def test_auth_remove_env_seeded_dotenv_with_bom_no_shell_hint(tmp_path, monkeypatch, capsys):
@@ -1341,13 +1341,13 @@ def test_auth_remove_env_seeded_dotenv_with_bom_no_shell_hint(tmp_path, monkeypa
     warn about a phantom shell export). Regression for the reader that
     dropped encoding='utf-8-sig' and misread the BOM'd first line.
     """
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     # BOM prefix (utf-8-sig) + the target var as the FIRST line.
-    (hermes_home / ".env").write_bytes(
+    (blackex_home / ".env").write_bytes(
         b"\xef\xbb\xbfDEEPSEEK_API_KEY=sk-ds-only\n"
     )
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-ds-only")
@@ -1370,26 +1370,26 @@ def test_auth_remove_env_seeded_dotenv_with_bom_no_shell_hint(tmp_path, monkeypa
     )
 
     from types import SimpleNamespace
-    from hermes_cli.auth_commands import auth_remove_command
+    from blackex_cli.auth_commands import auth_remove_command
     auth_remove_command(SimpleNamespace(provider="deepseek", target="1"))
 
     out = capsys.readouterr().out
-    assert "DEEPSEEK_API_KEY" not in (hermes_home / ".env").read_text(encoding="utf-8-sig")
+    assert "DEEPSEEK_API_KEY" not in (blackex_home / ".env").read_text(encoding="utf-8-sig")
     assert "still set in your shell environment" not in out
 
 
 def test_auth_add_openrouter_oauth_persists_pkce_key_without_touching_api_key_default(tmp_path, monkeypatch):
-    """`hermes auth add openrouter --type oauth` stores the PKCE-minted key as an ``api_key`` pool row
+    """`blackex auth add openrouter --type oauth` stores the PKCE-minted key as an ``api_key`` pool row
     (OpenRouter returns a plain key, no refresh pair) that ``resolve_provider("auto")`` picks up with no
     env var — same as a pasted key; the bare `--api-key` path keeps its API-key default."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     _write_auth_store(tmp_path, {"version": 1, "providers": {}})
-    monkeypatch.setattr("hermes_cli.auth._openrouter_pkce_login", lambda **kw: {"api_key": "sk-or-v1-from-pkce"})
+    monkeypatch.setattr("blackex_cli.auth._openrouter_pkce_login", lambda **kw: {"api_key": "sk-or-v1-from-pkce"})
 
-    from hermes_cli.auth import resolve_provider
-    from hermes_cli.auth_commands import auth_add_command
+    from blackex_cli.auth import resolve_provider
+    from blackex_cli.auth_commands import auth_add_command
 
     class _Oauth:
         provider = "openrouter"
@@ -1410,7 +1410,7 @@ def test_auth_add_openrouter_oauth_persists_pkce_key_without_touching_api_key_de
     assert resolve_provider("auto") == "openrouter"
     auth_add_command(_Plain())
 
-    payload = json.loads((tmp_path / "hermes" / "auth.json").read_text())
+    payload = json.loads((tmp_path / "blackex" / "auth.json").read_text())
     by_source = {e["source"]: e for e in payload["credential_pool"]["openrouter"]}
     assert by_source["manual:openrouter_pkce"]["auth_type"] == "api_key"
     assert by_source["manual:openrouter_pkce"]["access_token"] == "sk-or-v1-from-pkce"
@@ -1426,7 +1426,7 @@ def test_openrouter_loopback_callback_binds_nonce_path_and_rejects_forged_redire
     import urllib.parse
     import urllib.request
 
-    import hermes_cli.auth_openrouter as orm
+    import blackex_cli.auth_openrouter as orm
 
     seen: dict = {}
 
@@ -1461,14 +1461,14 @@ def test_openrouter_loopback_callback_binds_nonce_path_and_rejects_forged_redire
 
 def test_auth_list_shows_a_signed_out_login_as_out_of_rotation(tmp_path, monkeypatch, capsys):
     """A dead row (revoked grant, signed-out CLI login) is skipped by every request; the list must say so."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
     row = {"label": "work", "auth_type": "oauth", "source": "manual", "access_token": "tok", "last_status_at": 1.0}
     _write_auth_store(tmp_path, {"version": 1, "providers": {}, "credential_pool": {"openrouter": [
         {**row, "id": "dead01", "priority": 0, "last_status": "dead", "last_error_code": 401,
          "last_error_reason": "invalid_token"},
         {**row, "id": "live01", "label": "home", "priority": 1, "access_token": "tok2"}]}})
 
-    from hermes_cli.auth_commands import auth_list_command
+    from blackex_cli.auth_commands import auth_list_command
 
     auth_list_command(type("Args", (), {"provider": "openrouter"})())
 

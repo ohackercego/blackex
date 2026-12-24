@@ -14,7 +14,7 @@ import itertools
 import json
 from typing import Any, Dict, Iterable, Iterator, List, Literal, Optional, Tuple
 
-from hermes_cli.timefmt import coerce_epoch
+from blackex_cli.timefmt import coerce_epoch
 from persistence.housekeeping.maintenance import SessionExport, SessionLineageExport
 from storage_limits import resolved_max_export_messages
 
@@ -63,7 +63,7 @@ def render_sessions_export(sessions: Iterable[dict[str, Any]], *, fmt: str = "js
         headings = (lambda s: f"User prompts for session {_heading_text(_session_id(s))}",
                     lambda s: f"Session {_heading_text(_session_id(s))}")
     else:
-        multi_title, append_body = "Hermes sessions export", _append_session_messages
+        multi_title, append_body = "Blackex sessions export", _append_session_messages
         headings = (lambda s: f"Session: {_heading_text(_session_title_or_id(s))}",) * 2
     lines: list[str] = []
     single = len(session_list) == 1
@@ -227,7 +227,7 @@ def export_timings(messages: list[dict[str, Any]], session_id: Optional[str] = N
 
     Exports get attached to bug reports; a reader should not have to infer from raw
     timestamps whether a slow turn was one long model gap or many small tool
-    intervals. Hermes persists no model/tool stopwatch samples, so message
+    intervals. Blackex persists no model/tool stopwatch samples, so message
     timestamps are the durable floor (``complete`` is therefore always False).
     Ids, roles, counts and durations only: never prompt text, arguments or results.
     Corrupt timestamp cells go through ``coerce_epoch`` like every other reader: they
@@ -301,7 +301,7 @@ def drop_undone_rows(export: dict[str, Any]) -> dict[str, Any]:
 
 def load_save_snapshot(db: Any, session_id: str, fmt: str, *, persistence: Any = None) -> Optional[dict[str, Any]]:
     """The stored session a ``/save <fmt>`` writes, or None when it has no row. A JSON snapshot loads every
-    stored row in memory, so it is refused past ``sessions.max_export_messages``, like ``hermes sessions export``:
+    stored row in memory, so it is refused past ``sessions.max_export_messages``, like ``blackex sessions export``:
     read through *persistence* when given (raises ``ExportTooLarge``), else through *db* (raises
     ``SessionExportTooLargeError``)."""
     transcript = fmt in SAVE_TRANSCRIPT_FORMATS
@@ -329,7 +329,7 @@ Formats:
 
 Options:
   filename   optional output name/path (default: auto-named;
-             CLI saves under ~/.hermes/sessions/saved/)
+             CLI saves under ~/.blackex/sessions/saved/)
   redact     scrub API keys, tokens, and credentials before writing
 
 Examples:
@@ -350,7 +350,7 @@ def normalize_save_format(fmt: Optional[str]) -> str:
 
 
 def _render_html_for_save(session: dict[str, Any]) -> str:
-    from hermes_cli.session_export_html import generate_html_export
+    from blackex_cli.session_export_html import generate_html_export
 
     return generate_html_export(session)
 
@@ -373,4 +373,4 @@ def render_session_for_save(session: dict[str, Any], fmt: str) -> str:
 def default_save_filename(session_id: str, fmt: str) -> str:
     """Default filename for a /save export of the given session."""
     safe_id = "".join(ch for ch in str(session_id) if ch.isalnum() or ch in ("-", "_")) or "session"
-    return f"hermes_session_{safe_id}.{fmt}"
+    return f"blackex_session_{safe_id}.{fmt}"

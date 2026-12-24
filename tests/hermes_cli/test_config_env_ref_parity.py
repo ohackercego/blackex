@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_cli.config import (
+from blackex_cli.config import (
     _env_ref_snapshot,
 )
 

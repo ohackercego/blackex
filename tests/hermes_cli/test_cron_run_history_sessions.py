@@ -12,9 +12,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import hermes_cli.web_routers.cron as cron_routes
-import hermes_cli.web_routers.sessions as session_routes
-import hermes_time
+import blackex_cli.web_routers.cron as cron_routes
+import blackex_cli.web_routers.sessions as session_routes
+import blackex_time
 from cron import executions, jobs
 from persistence_assembly import close_stores_under
 from tests.fakes.cron_owner import admit_fire, cron_owner
@@ -26,17 +26,17 @@ from tests.fixtures.storage_seed import seed_messages, seed_session, settle_clai
 def owner(tmp_path, monkeypatch):
     """The default profile's gateway authority: admits cron fires through the real producer
     (without running an agent turn) into the state.db the dashboard routes read."""
-    from hermes_cli import profiles
+    from blackex_cli import profiles
 
-    home = tmp_path / '.hermes'
+    home = tmp_path / '.blackex'
     (home / 'cron').mkdir(parents=True)
-    monkeypatch.setattr(profiles, '_get_default_hermes_home', lambda: home)
+    monkeypatch.setattr(profiles, '_get_default_blackex_home', lambda: home)
     monkeypatch.setattr(profiles, '_get_profiles_root', lambda: home / 'profiles')
     authority = cron_owner(home, monkeypatch)
     # Pin the configured zone so the output writer and the run-history reader resolve the same
     # one, whatever the process's C-level zone (conftest sets TZ=UTC in the env without tzset).
     utc = ZoneInfo('UTC')
-    monkeypatch.setattr(hermes_time, 'get_timezone', lambda: utc)
+    monkeypatch.setattr(blackex_time, 'get_timezone', lambda: utc)
     monkeypatch.setattr(cron_routes, '_get_timezone', lambda: utc)
     yield authority
     close_stores_under(home)
@@ -48,10 +48,10 @@ def clock(monkeypatch):
     offset = {'seconds': 0.0}
 
     def shifted():
-        return hermes_time.now() + timedelta(seconds=offset['seconds'])
+        return blackex_time.now() + timedelta(seconds=offset['seconds'])
 
-    monkeypatch.setattr(executions, '_hermes_now', shifted)
-    monkeypatch.setattr(jobs, '_hermes_now', shifted)
+    monkeypatch.setattr(executions, '_blackex_now', shifted)
+    monkeypatch.setattr(jobs, '_blackex_now', shifted)
     return offset
 
 
@@ -185,10 +185,10 @@ async def test_a_same_second_output_doc_is_not_pinned_on_the_earlier_execution(
     while an earlier script-only fire that failed within the grace also spans that second. The
     guess must not decide the doc is that neighbour's: one row per execution, and the neighbour's
     failure keeps its own row."""
-    start = hermes_time.now().replace(microsecond=0) - timedelta(hours=1)
+    start = blackex_time.now().replace(microsecond=0) - timedelta(hours=1)
     wall = {'at': start}
-    monkeypatch.setattr(executions, '_hermes_now', lambda: wall['at'])
-    monkeypatch.setattr(jobs, '_hermes_now', lambda: wall['at'])
+    monkeypatch.setattr(executions, '_blackex_now', lambda: wall['at'])
+    monkeypatch.setattr(jobs, '_blackex_now', lambda: wall['at'])
 
     def at(seconds):
         wall['at'] = start + timedelta(seconds=seconds)
@@ -226,7 +226,7 @@ async def test_a_same_second_output_doc_is_not_pinned_on_the_earlier_execution(
 @pytest.mark.parametrize('overlap_finishes_after_doc', [False, True])
 async def test_an_overlapping_attempt_claimed_before_a_runs_doc_keeps_its_own_row(
         owner, clock, overlap_finishes_after_doc):
-    """A manual ``hermes cron run`` overlapping a tick: attempt B is claimed while run A is still
+    """A manual ``blackex cron run`` overlapping a tick: attempt B is claimed while run A is still
     going, before A writes its doc, and fails without creating a session. B is the doc's newest
     candidate, but the doc is A's: it folds into A's session, and B keeps its own failed row."""
     job = jobs.create_job(prompt='report', schedule='every 1h', deliver='local')['id']

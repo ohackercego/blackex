@@ -1,10 +1,10 @@
 """Endpoint-less manual credentials resolve through the public runtime ladder."""
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli.auth import PROVIDER_REGISTRY, write_credential_pool
-from hermes_cli.runtime_provider import resolve_runtime_provider
-from hermes_constants import get_hermes_home
+from blackex_cli.auth import PROVIDER_REGISTRY, write_credential_pool
+from blackex_cli.runtime_provider import resolve_runtime_provider
+from blackex_constants import get_blackex_home
 
 
 KEY = "test-only-not-a-real-provider-key"
@@ -35,7 +35,7 @@ def test_missing_pool_endpoint_uses_provider_default(endpoint, requested):
 def test_pool_endpoint_preserves_entry_and_provider_config_boundaries(entry_url, config_provider):
     default = PROVIDER_REGISTRY["deepseek"].inference_base_url
     config_url = "https://config.example/v1"
-    (get_hermes_home() / "config.yaml").write_text(yaml.safe_dump({
+    (get_blackex_home() / "config.yaml").write_text(yaml.safe_dump({
         "model": {"provider": config_provider, "base_url": config_url},
     }), encoding="utf-8")
     fields = {} if entry_url is None else {"base_url": default if entry_url == "default" else entry_url}

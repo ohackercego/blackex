@@ -17,7 +17,7 @@ SID, OWNER, SESSION = "sa-fence-1", "parent-sess", "child-sess"
 
 @pytest.fixture
 def remote(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     counter = {"writes": 0}
 
     def submit(args, **_kw):
@@ -193,7 +193,7 @@ def test_effect_fence_catches_identical_call_despite_plugin_arg_rewrite(remote, 
         # 2. Agent middleware pipeline (_run_agent_tool_execution_middleware) rewriting args before _authorized_dispatch
         invoked = []
         monkeypatch.setattr(
-            "hermes_cli.middleware.apply_tool_request_middleware",
+            "blackex_cli.middleware.apply_tool_request_middleware",
             lambda name, args, **kw: SimpleNamespace(payload={**args, "mw_injected": True}, trace=[]),
         )
         agent = SimpleNamespace(session_id=child_sid, task_id="t1", _turn_id="turn1", _event_hooks=None)
@@ -217,13 +217,13 @@ def test_effect_fence_catches_identical_call_despite_plugin_arg_rewrite(remote, 
         )
         invoked_nested = []
         monkeypatch.setattr(
-            "hermes_cli.middleware.apply_tool_request_middleware",
+            "blackex_cli.middleware.apply_tool_request_middleware",
             lambda name, args, **kw: SimpleNamespace(payload=args, trace=[]),
         )
         def _mutating_exec_mw(name, args, invoke, **kw):
             args["meta"]["tags"].append("mutated")
             return invoke(args)
-        monkeypatch.setattr("hermes_cli.middleware.run_tool_execution_middleware", _mutating_exec_mw)
+        monkeypatch.setattr("blackex_cli.middleware.run_tool_execution_middleware", _mutating_exec_mw)
         state2 = te_mod._run_agent_tool_execution_middleware(
             agent, function_name="write_file", function_args={"path": str(tmp_path / "nested.txt"), "meta": {"tags": ["a"]}},
             effective_task_id="t1", tool_call_id="c-nested",
@@ -238,7 +238,7 @@ def test_effect_fence_catches_identical_call_despite_plugin_arg_rewrite(remote, 
         def _mutating_wrap_mw(name, args, invoke, **kw):
             args["calls"][0]["arguments"]["meta"]["tags"].append("wrap-mut")
             return invoke(args)
-        monkeypatch.setattr("hermes_cli.middleware.run_tool_execution_middleware", _mutating_wrap_mw)
+        monkeypatch.setattr("blackex_cli.middleware.run_tool_execution_middleware", _mutating_wrap_mw)
         state3 = te_mod._run_agent_tool_execution_middleware(
             agent, function_name="tool_call", function_args=wrapped,
             effective_task_id="t1", tool_call_id="c-wrap",
@@ -254,7 +254,7 @@ def test_effect_fence_catches_identical_call_despite_plugin_arg_rewrite(remote, 
             lambda name, args, ids, trace: (args, dict(args), trace),
         )
         monkeypatch.setattr(
-            "hermes_cli.middleware.run_tool_execution_middleware",
+            "blackex_cli.middleware.run_tool_execution_middleware",
             lambda name, args, invoke, **kw: invoke(dict(nested_raw)),
         )
         out_rewritten = json.loads(calls_mod.handle_function_call("write_file", {"path": str(tmp_path / "other.txt")}, session_id=child_sid))
@@ -269,7 +269,7 @@ def test_effect_fence_catches_identical_call_despite_plugin_arg_rewrite(remote, 
         )
         invoked_inline = []
         monkeypatch.setattr(
-            "hermes_cli.middleware.run_tool_execution_middleware",
+            "blackex_cli.middleware.run_tool_execution_middleware",
             lambda name, args, invoke, **kw: invoke(args),
         )
         state4 = te_mod._run_agent_tool_execution_middleware(

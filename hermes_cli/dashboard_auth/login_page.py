@@ -14,7 +14,7 @@ from __future__ import annotations
 import html
 from urllib.parse import quote, urlencode
 
-from hermes_cli.dashboard_auth.registry import list_interactive_entries, list_session_providers
+from blackex_cli.dashboard_auth.registry import list_interactive_entries, list_session_providers
 
 # Single curly braces are ``str.format`` placeholders; CSS curlies are doubled.
 _LOGIN_HTML_TEMPLATE = """\
@@ -23,7 +23,7 @@ _LOGIN_HTML_TEMPLATE = """\
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in — Hermes Agent</title>
+<title>Sign in — Blackex Agent</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@200..900&amp;family=Oswald:wght@200..700&amp;display=swap">
@@ -263,7 +263,7 @@ _LOGIN_HTML_TEMPLATE = """\
   <div class="brand">Nous<span class="dot"></span>Research</div>
   <div class="card">
     <h1>Sign in</h1>
-    <p class="subtitle">Choose a sign-in method to continue to the Hermes Agent dashboard.</p>
+    <p class="subtitle">Choose a sign-in method to continue to the Blackex Agent dashboard.</p>
     <div class="provider-list">
 {provider_buttons}
     </div>
@@ -356,13 +356,13 @@ def _render_notice_html(*, title: str, heading: str, body: str) -> str:
 
 
 _EMPTY_HTML = _render_notice_html(
-    title="Sign-in unavailable — Hermes Agent",
+    title="Sign-in unavailable — Blackex Agent",
     heading="Sign-in unavailable",
     body=(
         "<p>This dashboard is bound to a non-loopback host but no authentication\n"
         "providers are available.</p>\n"
         "<p>Configure the bundled username/password provider or an OAuth provider.\n"
-        'See the <a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode">dashboard\n'
+        'See the <a href="https://blackex.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode">dashboard\n'
         "authentication documentation</a> for setup instructions.</p>\n"
         "<p>For auth-free local use, bind to <code>127.0.0.1</code> and connect through\n"
         "an SSH tunnel or Tailscale.</p>"
@@ -373,7 +373,7 @@ _EMPTY_HTML = _render_notice_html(
 # there is nothing to click, so the page explains the credential channel instead of
 # rendering an empty options list. {provider_names} / {note} are pre-escaped HTML.
 _TOKEN_MODE_HTML = _render_notice_html(
-    title="Token-gated dashboard — Hermes Agent",
+    title="Token-gated dashboard — Blackex Agent",
     heading="Token-gated dashboard",
     body=(
         "<p>This deployment authenticates with a provisioned credential\n"
@@ -384,28 +384,28 @@ _TOKEN_MODE_HTML = _render_notice_html(
 
 # Loopback gateway-hosted Webapp (``private_launch(app.state)``): browser login cookies on
 # 127.0.0.1 are shared across ports (RFC 6265 §8.5), so the loopback Webapp opens strictly
-# via a ``hermes webapp`` private launch link rather than browser sign-in cookies.
+# via a ``blackex webapp`` private launch link rather than browser sign-in cookies.
 _PRIVATE_LAUNCH_HTML = _render_notice_html(
-    title="Launch-link sign-in — Hermes Agent",
-    heading="Open with hermes webapp",
+    title="Launch-link sign-in — Blackex Agent",
+    heading="Open with blackex webapp",
     body=(
         "<p>This local loopback Webapp opens through a private launch link,\n"
         "not browser sign-in cookies.</p>\n"
-        "<p>Run <code>hermes webapp</code> on this computer to open and sign\n"
+        "<p>Run <code>blackex webapp</code> on this computer to open and sign\n"
         "this browser in.</p>\n"
         "<p>To use browser sign-in over the network, bind the Webapp to a\n"
         "non-loopback address or set <code>webapp.public_url</code>.</p>"
     ),
 )
 
-# The same rule on the standalone loopback dashboard, whose links come from ``hermes dashboard``.
+# The same rule on the standalone loopback dashboard, whose links come from ``blackex dashboard``.
 _PRIVATE_DASHBOARD_LAUNCH_HTML = _render_notice_html(
-    title="Launch-link sign-in — Hermes Agent",
-    heading="Open with hermes dashboard",
+    title="Launch-link sign-in — Blackex Agent",
+    heading="Open with blackex dashboard",
     body=(
         "<p>This local dashboard opens through a one-use launch link,\n"
         "not browser sign-in cookies.</p>\n"
-        "<p>Run <code>hermes dashboard</code> in a terminal on this computer\n"
+        "<p>Run <code>blackex dashboard</code> in a terminal on this computer\n"
         "for a link that signs this browser in.</p>"
     ),
 )
@@ -420,7 +420,7 @@ def render_private_launch_html(surface: str = "webapp") -> str:
 # step is done, so the tab points back to the app instead of the provider's invalid_grant error. It
 # claims no sign-in: the app has yet to redeem its one-time code at ``/auth/native/token``.
 _NATIVE_SIGN_IN_DONE_HTML = _render_notice_html(
-    title="Return to the app — Hermes Agent",
+    title="Return to the app — Blackex Agent",
     heading="You can return to the app",
     body=(
         "<p>This browser step is already done.</p>\n"
@@ -499,7 +499,7 @@ def render_login_html(*, next_path: str = "", prefix: str = "") -> str:
     HTML-escaped here as defence in depth.
 
     ``prefix`` — when set, the path prefix from ``X-Forwarded-Prefix``
-    (e.g. ``"/hermes"``). Prepended to all auth URLs so the login page
+    (e.g. ``"/blackex"``). Prepended to all auth URLs so the login page
     works behind a reverse proxy that mounts the dashboard at a
     sub-path. Empty string (default) means no prefix — bare-root
     deploys are unaffected.
@@ -522,7 +522,7 @@ def render_login_html(*, next_path: str = "", prefix: str = "") -> str:
                 .replace("{note}",
                          "Clients authenticate with the deployment&rsquo;s provisioned "
                          "credential (<code>Authorization: Bearer</code>, or "
-                         "<code>?token=</code> on the /api/ws upgrade) &mdash; e.g. Hermes "
+                         "<code>?token=</code> on the /api/ws upgrade) &mdash; e.g. Blackex "
                          "Desktop&rsquo;s &ldquo;Session token&rdquo; remote-gateway field. "
                          "There is no browser sign-in flow."))
     buttons = [
@@ -566,7 +566,7 @@ def render_native_provider_choice_html(
 
     Every link re-enters ``/auth/native/authorize`` with the SAME desktop PKCE inputs plus an
     explicit ``provider`` (``providers`` are ``(registry key, provider)`` entries from
-    :func:`~hermes_cli.dashboard_auth.registry.list_interactive_entries`), so the choice never leaves
+    :func:`~blackex_cli.dashboard_auth.registry.list_interactive_entries`), so the choice never leaves
     the validated native flow. ``prefix``
     (from ``X-Forwarded-Prefix``) marks the page so it works behind
     a reverse-proxy sub-path; the buttons' ``authorize_path`` is already prefixed by the caller.
@@ -594,7 +594,7 @@ def _render_password_form(name: str, provider, next_path: str, *, prefix: str = 
     HTML-escaped here). The provider's registry key *name* is a ``data-``
     attribute so the script does not depend on field ordering.
 
-    ``prefix`` — reverse-proxy path prefix (e.g. ``"/hermes"``); kept for
+    ``prefix`` — reverse-proxy path prefix (e.g. ``"/blackex"``); kept for
     interface parity with the other renderers (the submit handler reads
     the prefix from ``<main data-prefix>``).
     """

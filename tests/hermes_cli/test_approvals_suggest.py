@@ -1,6 +1,6 @@
-"""Tests for ``hermes approvals suggest`` (hermes_cli/approvals_suggest.py).
+"""Tests for ``blackex approvals suggest`` (blackex_cli/approvals_suggest.py).
 
-Approval history in Hermes is implied, not ledgered: the session DB
+Approval history in Blackex is implied, not ledgered: the session DB
 (state.db) stores every assistant ``terminal`` tool call plus its paired
 ``role='tool'`` result. A dangerous-classified command whose result carries the
 "approved by the user" note is one a person approved at the prompt. These tests build
@@ -19,7 +19,7 @@ import pytest
 import approval.gate as approval_module
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_seed import seed_messages, seed_session
-from hermes_cli.approvals_suggest import (
+from blackex_cli.approvals_suggest import (
     Proposal,
     apply_proposals,
     build_proposals,
@@ -392,7 +392,7 @@ class TestRankingAndSafety:
 
     def test_every_proposable_class_is_one_the_detector_produces(self):
         """A renamed description must not leave a dead entry in the proposable list."""
-        from hermes_cli.approvals_suggest import _PROPOSABLE_CLASSES
+        from blackex_cli.approvals_suggest import _PROPOSABLE_CLASSES
         from approval.detection.patterns import DANGEROUS_PATTERNS
 
         assert set(_PROPOSABLE_CLASSES) <= {description for _pattern, description in DANGEROUS_PATTERNS}
@@ -525,7 +525,7 @@ class TestJsonOutput:
         assert isolated_allowlist["saves"] == 0
 
     def test_json_names_the_profile_store_file_without_db(self, tmp_path, monkeypatch, isolated_allowlist, capsys):
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         with open_persistence(profile_scope(home=tmp_path), eager=True):
             pass
         rc = suggest_command(Namespace(db=None, days=0, min_count=1, limit=20, apply_indices=None, json=True))
@@ -535,7 +535,7 @@ class TestJsonOutput:
 
 class TestMissingStore:
     def test_without_db_names_the_profile_store_file(self, tmp_path, monkeypatch, capsys):
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         rc = suggest_command(Namespace(db=None, days=0, min_count=1, limit=20, apply_indices=None, json=False))
         assert rc == 1
         assert capsys.readouterr().out.strip() == f"Session database not found: {tmp_path / 'state.db'}"
@@ -555,7 +555,7 @@ class TestParserWiring:
     def test_build_approvals_parser_wires_suggest(self):
         import argparse
 
-        from hermes_cli.subcommands.approvals import build_approvals_parser
+        from blackex_cli.subcommands.approvals import build_approvals_parser
 
         sentinel = object()
         parser = argparse.ArgumentParser()

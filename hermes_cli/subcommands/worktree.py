@@ -1,4 +1,4 @@
-"""``hermes worktree`` subcommand parser."""
+"""``blackex worktree`` subcommand parser."""
 
 from __future__ import annotations
 
@@ -7,12 +7,12 @@ def build_worktree_parser(subparsers) -> None:
     """Attach the ``worktree`` subcommand to ``subparsers``."""
     worktree_parser = subparsers.add_parser(
         "worktree", help="Audit and reclaim accumulated git worktrees and merged branches",
-        description="Audit, reclaim and restore the .worktrees/ trees Hermes sessions "
+        description="Audit, reclaim and restore the .worktrees/ trees Blackex sessions "
             "accumulate. Idle trees with uncommitted changes or unpushed commits are "
-            "archived to refs/hermes/archive/<tree> before removal "
+            "archived to refs/blackex/archive/<tree> before removal "
             "(worktrees.archive_dirty); `restore` brings one back. In-use trees are "
             "never touched. See: "
-            "https://hermes-agent.nousresearch.com/docs/user-guide/git-worktrees")
+            "https://blackex.nousresearch.com/docs/user-guide/git-worktrees")
     worktree_subparsers = worktree_parser.add_subparsers(dest="worktree_action")
     worktree_list = worktree_subparsers.add_parser(
         "list", aliases=["ls", "audit"],
@@ -43,17 +43,17 @@ def build_worktree_parser(subparsers) -> None:
         help="Only delete merged local branches; leave worktrees alone")
     worktree_prune.add_argument(
         "--emergency", action="store_true",
-        help="Disk full: in every repo with Hermes worktrees, delete reinstallable dependency "
+        help="Disk full: in every repo with Blackex worktrees, delete reinstallable dependency "
              "folders (node_modules, .venv, caches) from idle trees, then prune trees (no --json)")
 
     worktree_restore = worktree_subparsers.add_parser(
         "restore", help="Recreate an archived worktree (tracked, staged and untracked files)")
-    worktree_restore.add_argument("name", help="Archive name or tree name (see `hermes worktree list`)")
+    worktree_restore.add_argument("name", help="Archive name or tree name (see `blackex worktree list`)")
     worktree_restore.add_argument("--path", help="Restore here instead of the original path")
     worktree_restore.add_argument("--repo", help="Repo root (default: current repo)")
 
     def _dispatch_worktree(_args):
-        from hermes_cli.worktree_cmd import cmd_worktree
+        from blackex_cli.worktree_cmd import cmd_worktree
 
         # argparse aliases set dest to the literal typed string ("ls"/"audit").
         action = getattr(_args, "worktree_action", None)

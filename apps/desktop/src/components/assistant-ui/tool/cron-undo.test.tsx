@@ -43,7 +43,7 @@ const inChat = (ui: ReactElement, owner: Owner) => (
 
 const render = (ui: ReactElement, owner = TILE) => renderBare(inChat(ui, owner))
 
-describe('Undo on a job Hermes saved without a card', () => {
+describe('Undo on a job Blackex saved without a card', () => {
   afterEach(() => {
     cleanup()
     deleteCronJob.mockClear()
@@ -88,7 +88,7 @@ describe('Undo on a job Hermes saved without a card', () => {
   ])('sends the delete to %s', async (_owner, connectionId, sent, profileOnly) => {
     const { deleteCronJob: send } = await vi.importActual<typeof CronApi>('@/api/cron')
     const api = vi.fn(async (_request: Record<string, unknown>) => ({ ok: true }))
-    vi.stubGlobal('hermesDesktop', { api })
+    vi.stubGlobal('blackexDesktop', { api })
     setApiRequestConnection('remote-1')
     deleteCronJob.mockImplementationOnce(send)
 
@@ -252,7 +252,7 @@ describe('Undo on a job Hermes saved without a card', () => {
   it('sits on the reply itself, for a direct or bridged create, so a folded tool row never hides it', () => {
     const saved = (id: string, name: string) =>
       JSON.stringify({ success: true, name, saved_without_card: { job_id: id } })
-    const label = { app: 'Hermes', text: 'Schedule a job', name: 'cronjob_manage' }
+    const label = { app: 'Blackex', text: 'Schedule a job', name: 'cronjob_manage' }
 
     render(
       <CronUndoOnReply
@@ -262,7 +262,7 @@ describe('Undo on a job Hermes saved without a card', () => {
           {
             type: 'tool-call',
             toolName: 'tool_call',
-            args: { hermes_tool_labels: [label] },
+            args: { blackex_tool_labels: [label] },
             result: saved('abcdef012345', 'Check in')
           },
           // A bridged call the gateway did not label as the cron tool: its output is never a button.

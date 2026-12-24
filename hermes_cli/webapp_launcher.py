@@ -1,4 +1,4 @@
-"""``hermes webapp``: open the browser-hosted Desktop that the gateway serves.
+"""``blackex webapp``: open the browser-hosted Desktop that the gateway serves.
 
 The gateway serves the Webapp on its own listener when its home's config sets ``webapp.enabled``
 (``gateway.webapp_listener``). This command builds the bundle when it is stale, starts the gateway that
@@ -28,14 +28,14 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-RESTART_COMMAND = "hermes gateway restart"
+RESTART_COMMAND = "blackex gateway restart"
 # The gateway reads the Webapp's settings and sign-in providers only when it starts.
 RETRY_AFTER_FIX = f"The gateway reads these settings when it starts: after fixing them, run {RESTART_COMMAND}."
 STARTED_BEFORE_ON = f"The gateway started before the Webapp was turned on. Restart it to serve the Webapp: {RESTART_COMMAND}"
 # A gateway answers a verb it does not know this way; the Webapp's are registered before its control
 # socket answers, so the gateway running predates them (an upgrade it has not restarted onto).
 OLDER_GATEWAY = ("The running gateway is older than the Webapp and does not know its commands. Restart it "
-                 f"onto this version of Hermes: {RESTART_COMMAND}")
+                 f"onto this version of Blackex: {RESTART_COMMAND}")
 # Browsers keep secure-context APIs (crypto.subtle, mediaDevices, navigator.clipboard, Notification) from a
 # plain-HTTP origin that is not loopback.
 PLAIN_HTTP_NOTE = ("This address is plain HTTP, so the browser turns off what needs a secure connection: the bot "
@@ -55,16 +55,16 @@ class GatewayUnreachable(Exception):
 def _gateway_home(home: Path) -> Path:
     """The home whose gateway serves *home*: the default gateway for a named profile it serves (the
     route native Desktop takes), else the profile's own."""
-    from hermes_cli.gateway_runtime_multiplex import implied_host_root
+    from blackex_cli.gateway_runtime_multiplex import implied_host_root
     return implied_host_root(home) or home
 
 
 def _deleted_profile_refusal(home: Path) -> str | None:
     """What ``-p <name>`` says when *home* is a named profile that was deleted or never created, else
-    None. ``HERMES_HOME`` set to such a home skips that check, and its gateway would be the default
+    None. ``BLACKEX_HOME`` set to such a home skips that check, and its gateway would be the default
     one, so the command refuses it the same way rather than act on the default profile."""
-    from hermes_cli.profiles import _missing_profile_error
-    from hermes_constants import named_profile_home, named_profile_is_live
+    from blackex_cli.profiles import _missing_profile_error
+    from blackex_constants import named_profile_home, named_profile_is_live
     profile = named_profile_home(home)
     if profile is None or named_profile_is_live(profile):
         return None
@@ -72,15 +72,15 @@ def _deleted_profile_refusal(home: Path) -> str | None:
 
 
 def _build(args):
-    from hermes_cli.config import get_project_root
-    from hermes_cli.webapp import prepare_webapp_renderer
+    from blackex_cli.config import get_project_root
+    from blackex_cli.webapp import prepare_webapp_renderer
     return prepare_webapp_renderer(
         get_project_root(), force=args.force_build, skip_build=args.skip_build,
         explicit=args.force_build or args.build_only)
 
 
 def _ensure(home) -> None:
-    from hermes_cli.gateway_runtime import attachable, ensure_gateway_runtime
+    from blackex_cli.gateway_runtime import attachable, ensure_gateway_runtime
     result = ensure_gateway_runtime(home, idle_exit=False)
     if not attachable(result):
         cause = ": ".join(part for part in (result.state, result.detail or result.reason_code) if part)
@@ -88,7 +88,7 @@ def _ensure(home) -> None:
 
 
 def _control(home, verb: str, params: dict | None = None) -> dict:
-    from hermes_cli.gateway_client import private_control_query
+    from blackex_cli.gateway_client import private_control_query
     request = json.dumps({"protocol": 1, "id": 1, "verb": verb, "params": params or {}}).encode() + b"\n"
     try:
         data = private_control_query(Path(home), request)
@@ -99,7 +99,7 @@ def _control(home, verb: str, params: dict | None = None) -> dict:
 
 def _open(url: str) -> bool:
     import webbrowser
-    from hermes_cli.auth_device_flow import _can_open_graphical_browser
+    from blackex_cli.auth_device_flow import _can_open_graphical_browser
     if not _can_open_graphical_browser():
         return False
     try:
@@ -112,8 +112,8 @@ def _open(url: str) -> bool:
 # else, so the referrer and any script stay out of it.
 _LAUNCH_PAGE = ('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
                 '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'">'
-                '<meta http-equiv="refresh" content="0;url={url}"><title>Opening Hermes</title>'
-                '<p><a href="{url}">Open Hermes Webapp</a></p>\n')
+                '<meta http-equiv="refresh" content="0;url={url}"><title>Opening Blackex</title>'
+                '<p><a href="{url}">Open Blackex Webapp</a></p>\n')
 
 
 def _open_privately(target: Path, url: str) -> bool:
@@ -126,10 +126,10 @@ def _open_privately(target: Path, url: str) -> bool:
     URL to ``osascript`` on stdin, never in argv, so the page mainly protects the BSDs and illumos, where
     ``xdg-open`` or ``firefox`` gets the URL in argv."""
     from gateway.webapp_listener import TOKEN_PATH, _close_to_other_users, _readable_by_other_users
-    from hermes_constants import is_wsl
+    from blackex_constants import is_wsl
     if os.name == "nt" or is_wsl():
         return False
-    folder = Path(target).absolute() / TOKEN_PATH.parent  # HERMES_HOME may be relative; a file: URI is not
+    folder = Path(target).absolute() / TOKEN_PATH.parent  # BLACKEX_HOME may be relative; a file: URI is not
     try:
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         _close_to_other_users(folder)
@@ -152,7 +152,7 @@ def _open_privately(target: Path, url: str) -> bool:
 def _profile_choice(home: Path, target: Path) -> dict:
     """``{"profile": name}`` when the gateway serves *home* as one of its named profiles, so the
     Webapp opens on the profile this command ran for."""
-    from hermes_constants import profile_name_for_home
+    from blackex_constants import profile_name_for_home
     if Path(home).resolve() == Path(target).resolve():
         return {}
     name = profile_name_for_home(home)
@@ -160,14 +160,14 @@ def _profile_choice(home: Path, target: Path) -> dict:
 
 
 def _rerun_command(*flags: str) -> str:
-    """``hermes webapp *flags*`` for the profile this run used: ``-p`` re-homed only this process, so a
+    """``blackex webapp *flags*`` for the profile this run used: ``-p`` re-homed only this process, so a
     bare rerun gets the sticky profile, and the command keeps ``-p <name>`` when that names another one."""
     import shlex
-    from hermes_cli.main import explicit_cli_profile
-    from hermes_cli.profiles import get_active_profile
+    from blackex_cli.main import explicit_cli_profile
+    from blackex_cli.profiles import get_active_profile
     name = explicit_cli_profile()
     profile = ["-p", shlex.quote(name)] if name and name != get_active_profile() else []
-    return " ".join(["hermes", *profile, "webapp", *flags])
+    return " ".join(["blackex", *profile, "webapp", *flags])
 
 
 def older_gateway(response: dict) -> bool:
@@ -215,8 +215,8 @@ def _browser_address(target: Path, settings, served_url: str) -> str:
     ``webapp-launch`` works it out: ``webapp.public_url`` when set, else behind sign-in the LAN address
     Web Access registered Nous sign-in for, else *served_url* (a private Webapp's launch link). Read from
     *target*'s config now, not from when the gateway started."""
-    from hermes_cli.web_server_boundary import public_hosts_engage_gate, public_url_hosts, should_require_auth
-    from hermes_cli.webapp_access import registered_lan_origin
+    from blackex_cli.web_server_boundary import public_hosts_engage_gate, public_url_hosts, should_require_auth
+    from blackex_cli.webapp_access import registered_lan_origin
     # The sign-in gate gateway.run_api.start_gateway_api engages on the Webapp's listener; without it
     # webapp-launch hands out the loopback launch link and never reads the registration, which outlives
     # a move back to a loopback bind.
@@ -231,9 +231,9 @@ def _status(target: Path) -> int:
     except GatewayUnreachable:
         from gateway.webapp_listener import webapp_settings
         if webapp_settings(target).enabled:
-            print("The gateway is not running. Run hermes webapp to start it.")
+            print("The gateway is not running. Run blackex webapp to start it.")
         else:
-            print(_off_message(target, "run hermes webapp"))
+            print(_off_message(target, "run blackex webapp"))
         return 1
     if not response.get("ok"):
         print(_refusal(response))
@@ -259,7 +259,7 @@ def _status(target: Path) -> int:
             print(f"{target / 'config.yaml'} no longer turns the Webapp on: it stops at the next gateway restart "
                   f"({RESTART_COMMAND}).")
     elif status["state"] == "starting":
-        print("The gateway is still starting the Webapp. Run hermes webapp --status again in a moment.")
+        print("The gateway is still starting the Webapp. Run blackex webapp --status again in a moment.")
     elif status["state"] == "off":
         print(_off_message(target, f"run {RESTART_COMMAND}"))
     else:
@@ -297,7 +297,7 @@ def _signed_out_summary(result: dict) -> str:
         return ("The gateway is not serving the Webapp, so no browser is connected to it. Replaced its stored "
                 "browser credential: every browser must sign in again once it serves the Webapp.")
     if "connections_closed" not in result:
-        # A gateway started before this Hermes: it replaced the credential and closed the sockets that
+        # A gateway started before this Blackex: it replaced the credential and closed the sockets that
         # credential opened, but logins behind the sign-in gate outlive it.
         return (f"Replaced the Webapp's browser credential. Restart the gateway ({RESTART_COMMAND}) to sign "
                 "out browsers that signed in with a password or an account too.")
@@ -307,7 +307,7 @@ def _signed_out_summary(result: dict) -> str:
         return (f"Signed out every browser: {connections}. Every browser login behind sign-in has ended, "
                 "and the account tokens it held no longer work here: browsers must sign in again. Native apps "
                 "signed in to this gateway with their own sign-in stay signed in.")
-    return f"Signed out of every Webapp tab: {connections}. Run hermes webapp to open it again."
+    return f"Signed out of every Webapp tab: {connections}. Run blackex webapp to open it again."
 
 
 def _sign_out(target: Path) -> int:
@@ -340,7 +340,7 @@ def _sign_out(target: Path) -> int:
         # never reaches it: wait until it answers the sign-out itself.
         if attempt < _START_WAIT_ATTEMPTS:
             time.sleep(_START_WAIT_INTERVAL)
-    print(f"The gateway is still starting, so nobody was signed out. Run hermes webapp --sign-out again once "
+    print(f"The gateway is still starting, so nobody was signed out. Run blackex webapp --sign-out again once "
           f"it is up ({RESTART_COMMAND} if it never comes up).")
     return 1
 
@@ -348,7 +348,7 @@ def _sign_out(target: Path) -> int:
 def _gateway_state(home: Path) -> str:
     """What *home*'s gateway lock and control socket say: ``absent`` (none running), ``starting``,
     ``ready``, or why it cannot be reached."""
-    from hermes_cli.gateway_runtime import discover_gateway_endpoint
+    from blackex_cli.gateway_runtime import discover_gateway_endpoint
     return discover_gateway_endpoint(home).state
 
 
@@ -368,15 +368,15 @@ def _explain_refused_launch(target: Path, response: dict) -> int:
 
 def _managed_refusal(changes: dict) -> str | None:
     """Why *changes* cannot take effect, else None: the administrator's managed scope pins one of their
-    keys, and it wins over config.yaml at load (``hermes config set`` refuses such a key too)."""
-    from hermes_cli import managed_scope
+    keys, and it wins over config.yaml at load (``blackex config set`` refuses such a key too)."""
+    from blackex_cli import managed_scope
     managed = [key for key in changes if managed_scope.is_key_managed(key)]
     if not managed:
         return None
     where = managed_scope.get_managed_dir()  # set whenever a key is managed
     source = f" ({where / 'config.yaml'})" if where is not None else ""
     return (f"{', '.join(managed)} {'is' if len(managed) == 1 else 'are'} managed by your administrator"
-            f"{source}, so hermes webapp cannot change it.")
+            f"{source}, so blackex webapp cannot change it.")
 
 
 def _config_changes(target: Path, host: str | None, port: int | None) -> tuple[dict, str | None]:
@@ -388,12 +388,12 @@ def _config_changes(target: Path, host: str | None, port: int | None) -> tuple[d
 
     from gateway.webapp_listener import (
         HOST_CHOICES, _config_document, _configured_address, configured_port, webapp_settings)
-    from hermes_cli.config import require_writable_config
-    from hermes_cli.hosting import hosted_by_nous_cloud
+    from blackex_cli.config import require_writable_config
+    from blackex_cli.hosting import hosted_by_nous_cloud
 
     settings = webapp_settings(target)
     if settings.reason:
-        return {}, _off_message(target, "run hermes webapp again")
+        return {}, _off_message(target, "run blackex webapp again")
     changes: dict = {}
     if host is not None:
         canonical = _configured_address({"host": host})[0]
@@ -413,8 +413,8 @@ def _config_changes(target: Path, host: str | None, port: int | None) -> tuple[d
     if (managed := _managed_refusal(changes)) is not None:
         return {}, managed
     if hosted_by_nous_cloud():
-        # The Hermes Cloud Portal runs this agent and uses its dashboard: its config is not this command's.
-        return {}, ("This agent is run by Hermes Cloud, so hermes webapp does not change its config. "
+        # The Blackex Cloud Portal runs this agent and uses its dashboard: its config is not this command's.
+        return {}, ("This agent is run by Blackex Cloud, so blackex webapp does not change its config. "
                     f"Set the webapp: block in {target / 'config.yaml'} yourself if you mean to.")
     if not settings.enabled and (served := _still_served(target)) is not None:
         # Turned off on purpose while it runs: say so rather than turn it back on.
@@ -431,7 +431,7 @@ def _config_changes(target: Path, host: str | None, port: int | None) -> tuple[d
     document["webapp"] = {**(block if isinstance(block, dict) else {}),
                           **{key.split(".", 1)[1]: value for key, value in changes.items()}}
     if (planned := webapp_settings(target, document=document)).reason:
-        return {}, f"The Webapp is off: {planned.reason}. Fix it, then run hermes webapp again."
+        return {}, f"The Webapp is off: {planned.reason}. Fix it, then run blackex webapp again."
     return changes, None
 
 
@@ -440,9 +440,9 @@ def _save_config(target: Path, changes: dict) -> str | None:
     its comments, order and quoting, and say what changed; why it could not, else None. One write, so
     ``enabled``, ``host`` and ``port`` land together or not at all (a key-by-key write could stop
     halfway)."""
-    from hermes_cli.config import atomic_config_write, read_user_config_raw
-    from hermes_cli.config_backend import refusing_locked_omissions
-    from hermes_yaml import YAMLError
+    from blackex_cli.config import atomic_config_write, read_user_config_raw
+    from blackex_cli.config_backend import refusing_locked_omissions
+    from blackex_yaml import YAMLError
 
     path = target / "config.yaml"
     try:
@@ -467,9 +467,9 @@ def _restart_gateway(target: Path) -> str | None:
     and one started by hand alike, and wait for it to finish; why it did not, else None. Its input is
     closed, so a question it would ask fails it instead of waiting, and its output is kept: on success
     it would only repeat what this command says next."""
-    from hermes_cli._launchers import runtime_command
-    from hermes_cli.config import get_project_root
-    from hermes_constants import profile_name_for_home
+    from blackex_cli._launchers import runtime_command
+    from blackex_cli.config import get_project_root
+    from blackex_constants import profile_name_for_home
     from terminal_backends.local import gateway_child_env
 
     name = profile_name_for_home(target)
@@ -587,20 +587,20 @@ def _launch(target: Path, home: Path, *, moved: bool, asked: bool = False) -> di
 
 def _restart_hint(target: Path) -> str:
     """The restart command for *target*'s gateway, naming its profile as the automatic restart does: a bare
-    one follows the sticky profile, or an exported ``HERMES_HOME``, to another gateway."""
-    from hermes_constants import profile_name_for_home
+    one follows the sticky profile, or an exported ``BLACKEX_HOME``, to another gateway."""
+    from blackex_constants import profile_name_for_home
     name = profile_name_for_home(target)
-    return f"hermes -p {name} gateway restart" if name else RESTART_COMMAND
+    return f"blackex -p {name} gateway restart" if name else RESTART_COMMAND
 
 
 def _gated_note(host: str) -> str | None:
     """What a bind beyond this machine needs: the gateway serves it only behind sign-in."""
-    from hermes_cli.web_server_boundary import should_require_auth
+    from blackex_cli.web_server_boundary import should_require_auth
     if not should_require_auth(host):
         return None
     return (f"webapp.host {host} reaches beyond this machine, so the gateway serves the Webapp only behind "
             "sign-in, and keeps it off without a sign-in provider. Register Nous Portal sign-in with "
-            "hermes webapp register, set a password with hermes webapp password, or keep 127.0.0.1 "
+            "blackex webapp register, set a password with blackex webapp password, or keep 127.0.0.1 "
             "and use an SSH tunnel.")
 
 
@@ -616,10 +616,10 @@ def _save_and_launch(target: Path, home: Path, changes: dict, *, asked: bool) ->
 
 
 def cmd_webapp(args) -> int:
-    from hermes_cli.webapp import WebappBuildError, packaged_webapp_dist
-    from hermes_constants import get_hermes_home
+    from blackex_cli.webapp import WebappBuildError, packaged_webapp_dist
+    from blackex_constants import get_blackex_home
 
-    home = get_hermes_home()
+    home = get_blackex_home()
     if (refusal := _deleted_profile_refusal(home)) is not None:
         print(f"Error: {refusal}", file=sys.stderr)
         return 1
@@ -642,10 +642,10 @@ def cmd_webapp(args) -> int:
         _build(args)
     except WebappBuildError as exc:
         print(f"✗ {exc}")
-        # A packaged bundle (HERMES_WEBAPP_DIST) is never built here, so no build can fix it.
+        # A packaged bundle (BLACKEX_WEBAPP_DIST) is never built here, so no build can fix it.
         if packaged_webapp_dist() is None:
             print("  Build it explicitly:")
-            print("    hermes webapp --build-only")
+            print("    blackex webapp --build-only")
         return 1
     if args.build_only:
         print("Webapp bundle ready.")

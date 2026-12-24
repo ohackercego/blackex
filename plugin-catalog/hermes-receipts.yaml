@@ -1,16 +1,16 @@
-name: hermes-receipts
-title: Hermes Receipts
-repo: https://github.com/iket72183-collab/hermes-receipts
+name: blackex-receipts
+title: Blackex Receipts
+repo: https://github.com/iket72183-collab/blackex-receipts
 sha: ec4894ef57c4d344dd84d2343cf66f5772d4196c
 version: "0.1.0"
-requires_hermes: ">=0.22.4"
+requires_blackex: ">=0.22.4"
 maintainer: iket72183-collab
 tier: community
 category: tools
 platforms: [linux, macos]
 readme: true
-docs_url: https://github.com/iket72183-collab/hermes-receipts#readme
-description: "Deterministic evidence for explicit file, native test-result, and website checks. Preserves immutable as-of receipts with failed, verified, or unverified outcomes. Disclosure — reads selected workspace files (refusing paths Hermes' read denylist blocks and workspaces inside the Hermes home), GETs explicitly scoped URLs, observes and stores armed matching native terminal command/output evidence, and writes local profile-scoped state and exports; receipt handlers never execute commands or bypass approvals; imports agent.file_safety.get_read_block_error (fails closed if unavailable); no credentials, telemetry, model calls or paid service; standalone opt-in offline scripts use Hermes dispatch internals and run synthetic test commands and are not imported by the plugin; not a sandbox or signed attestation."
+docs_url: https://github.com/iket72183-collab/blackex-receipts#readme
+description: "Deterministic evidence for explicit file, native test-result, and website checks. Preserves immutable as-of receipts with failed, verified, or unverified outcomes. Disclosure — reads selected workspace files (refusing paths Blackex' read denylist blocks and workspaces inside the Blackex home), GETs explicitly scoped URLs, observes and stores armed matching native terminal command/output evidence, and writes local profile-scoped state and exports; receipt handlers never execute commands or bypass approvals; imports agent.file_safety.get_read_block_error (fails closed if unavailable); no credentials, telemetry, model calls or paid service; standalone opt-in offline scripts use Blackex dispatch internals and run synthetic test commands and are not imported by the plugin; not a sandbox or signed attestation."
 capabilities:
   provides_tools:
     - receipts_begin

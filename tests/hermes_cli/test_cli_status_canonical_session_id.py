@@ -3,8 +3,8 @@
 Main printed the ``YYYYMMDD_HHMMSS_<hex>`` id it minted itself. Under the one gateway the
 session row's only id is the canonical ``local-`` + sha256 receipt identity (``local_identity``);
 no legacy alias exists to print. ``/status`` shows that full id because it is the value every
-other surface uses for the same session: the exit epilogue's ``hermes --resume <id>``, the TUI
-and gateway ``/status``, ``hermes sessions list`` and ``state.db``. A shortened or reformatted
+other surface uses for the same session: the exit epilogue's ``blackex --resume <id>``, the TUI
+and gateway ``/status``, ``blackex sessions list`` and ``state.db``. A shortened or reformatted
 id would be one more spelling that a user copies and the resolver may not accept.
 """
 
@@ -13,8 +13,8 @@ from __future__ import annotations
 from datetime import datetime
 from types import SimpleNamespace
 
-from hermes_cli.cli_session_mixin import CLISessionMixin
-from hermes_cli.gateway_session_store import GatewaySessionStore, SurfaceLabelReader
+from blackex_cli.cli_session_mixin import CLISessionMixin
+from blackex_cli.gateway_session_store import GatewaySessionStore, SurfaceLabelReader
 from persistence_assembly import open_persistence, profile_scope
 from persistence.sqlite._state.keys import local_identity
 from tests.fixtures.storage_seed import seed_session
@@ -45,9 +45,9 @@ def test_status_prints_the_full_canonical_id_that_resume_accepts(tmp_path, monke
     assert line == f"Session ID: {sid}", text
     assert "T16 canonical id" in text
 
-    # The printed id is what `hermes --resume <id>` takes, unshortened and unchanged.
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    from hermes_cli import main as hermes_main
+    # The printed id is what `blackex --resume <id>` takes, unshortened and unchanged.
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    from blackex_cli import main as blackex_main
 
-    monkeypatch.setattr(hermes_main, "get_hermes_home", lambda: tmp_path, raising=False)
-    assert hermes_main._resolve_session_by_name_or_id(line.split(": ", 1)[1]) == sid
+    monkeypatch.setattr(blackex_main, "get_blackex_home", lambda: tmp_path, raising=False)
+    assert blackex_main._resolve_session_by_name_or_id(line.split(": ", 1)[1]) == sid

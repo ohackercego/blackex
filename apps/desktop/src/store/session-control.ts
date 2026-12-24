@@ -1,4 +1,4 @@
-import { gatewayFailureKind } from '@hermes/shared'
+import { gatewayFailureKind } from '@blackex/shared'
 import { atom } from 'nanostores'
 
 import { gatewayRefusalDetail } from '@/lib/gateway-rpc'

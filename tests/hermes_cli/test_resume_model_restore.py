@@ -2,7 +2,7 @@
 
 Covers _restore_session_model, _persist_model_switch_to_session (cli.py) and
 gateway_runtime (persistence/gateway/routing.py): the round trip that
-makes `hermes --resume` reopen a session on the model/provider it actually
+makes `blackex --resume` reopen a session on the model/provider it actually
 used instead of the ambient config default (#57588-class, #79536).
 """
 
@@ -19,8 +19,8 @@ from tests.gateway.fixtures.storage_handles import close_storage_handles, storag
 
 
 def _make_stub(**overrides):
-    """Bare HermesCLI the way resume paths see it (no __init__)."""
-    stub = object.__new__(cli_mod.HermesCLI)
+    """Bare BlackexCLI the way resume paths see it (no __init__)."""
+    stub = object.__new__(cli_mod.BlackexCLI)
     stub.model = "ambient-model"
     stub.provider = "openrouter"
     stub.requested_provider = "openrouter"
@@ -92,7 +92,7 @@ def test_restore_llamacpp_session_follows_live_managed_endpoint(monkeypatch):
         "api_mode": "chat_completions",
     }
     monkeypatch.setattr(
-        "hermes_cli.runtime_provider.resolve_runtime_provider",
+        "blackex_cli.runtime_provider.resolve_runtime_provider",
         lambda **_kw: live)
     stub = _make_stub()
     stub._restore_session_model(_row(
@@ -110,11 +110,11 @@ def test_restore_llamacpp_session_follows_live_managed_endpoint(monkeypatch):
 
 
 def test_restore_llamacpp_session_keeps_launch_base_url_for_same_provider(monkeypatch):
-    """`hermes --provider llamacpp --base-url X --resume` is user intent for the SAME provider the
+    """`blackex --provider llamacpp --base-url X --resume` is user intent for the SAME provider the
     session ran on; the live-endpoint re-resolution must not re-point it at the local supervisor."""
     calls = []
     monkeypatch.setattr(
-        "hermes_cli.runtime_provider.resolve_runtime_provider",
+        "blackex_cli.runtime_provider.resolve_runtime_provider",
         lambda **kw: calls.append(kw) or {"base_url": "http://127.0.0.1:18434/v1"})
     user_url = "http://gpu-box:8080/v1"
     stub = _make_stub(provider="llamacpp", requested_provider="llamacpp", base_url=user_url,
@@ -208,7 +208,7 @@ def test_persist_model_switch_clears_stale_route_keys(tmp_path, monkeypatch):
     api_mode (e.g. anthropic_messages) alive under the SECOND switch's
     provider, corrupting the wire protocol on TUI/desktop resume.
     """
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     store = storage_handle(tmp_path)
     seed_session(store, "stale1", "cli", model="m0")
     stub = _make_stub(_session_db=_session_store(store), session_id="stale1")
@@ -273,7 +273,7 @@ def test_persist_model_switch_heals_bare_custom(monkeypatch):
         base_url = "https://my-endpoint/v1"
         api_mode = ""
 
-    import hermes_cli.runtime_provider as rp
+    import blackex_cli.runtime_provider as rp
     monkeypatch.setattr(rp, "canonical_custom_identity",
                         lambda base_url=None, model=None: "custom:myendpoint")
     stub = _make_stub(_session_db=_DB(), session_id="s1")
@@ -292,7 +292,7 @@ def test_persist_model_switch_heals_bare_custom(monkeypatch):
 
 def test_restore_session_model_heals_bare_custom_stored_rows(monkeypatch):
     """Rows persisted by older builds may carry bare 'custom' — heal or drop."""
-    import hermes_cli.runtime_provider as rp
+    import blackex_cli.runtime_provider as rp
     monkeypatch.setattr(rp, "canonical_custom_identity",
                         lambda base_url=None, model=None: None)
     stub = _make_stub()
@@ -308,11 +308,11 @@ def test_restore_session_model_recovers_route_from_billing_columns(monkeypatch):
     """#136323 end-to-end: a CLI session that never ran /model has only the model column plus the
     billing class/endpoint. Resume must run it on the custom entry that endpoint belongs to, not
     the ambient default."""
-    import hermes_cli.runtime_provider as rp
+    import blackex_cli.runtime_provider as rp
     monkeypatch.setattr(rp, "canonical_custom_identity",
                         lambda base_url=None, model=None: "custom:glm")
     monkeypatch.setattr(
-        "hermes_cli.runtime_provider.resolve_runtime_provider",
+        "blackex_cli.runtime_provider.resolve_runtime_provider",
         lambda **kw: {"base_url": "http://127.0.0.1:1234/v1", "api_key": "sk-glm"})
     meta = _row(model="GLM-5.3")
     meta["billing_provider"] = "custom"
@@ -329,7 +329,7 @@ def test_restore_session_model_recovers_route_from_billing_columns(monkeypatch):
 def test_restore_session_model_billing_custom_without_configured_entry_keeps_ambient(monkeypatch):
     """The billing endpoint no longer matches any configured entry — the heal resolves nothing, so
     the stored model is restored but the route stays ambient (the first turn surfaces the error)."""
-    import hermes_cli.runtime_provider as rp
+    import blackex_cli.runtime_provider as rp
     monkeypatch.setattr(rp, "canonical_custom_identity",
                         lambda base_url=None, model=None: None)
     meta = _row(model="GLM-5.3")
@@ -346,7 +346,7 @@ def test_restore_session_model_rederives_per_model_wire_for_opencode_rows(monkey
     """A row persisted while an opencode-go session ran an anthropic_messages model (MiniMax) must not
     pin that wire onto a chat_completions model on resume — api_mode and the relay URL follow the
     stored model, and a fixed-wire provider's row is still honored verbatim (#96066)."""
-    import hermes_cli.runtime_provider as rp
+    import blackex_cli.runtime_provider as rp
     monkeypatch.setattr(rp, "resolve_runtime_provider", lambda **kw: {"api_key": "go-key"})
     stub = _make_stub(provider="opencode-go", requested_provider="opencode-go",
                       base_url="https://opencode.ai/zen/go/v1", api_mode="chat_completions")
@@ -366,7 +366,7 @@ def test_restore_session_model_rederives_per_model_wire_for_opencode_rows(monkey
 
 
 def test_round_trip_persist_then_restore(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     store = storage_handle(tmp_path)
     seed_session(store, "rt1", "cli", model="ambient-model")
 
@@ -383,7 +383,7 @@ def test_round_trip_persist_then_restore(tmp_path, monkeypatch):
 
 def test_update_session_model_without_provider_preserves_existing(tmp_path, monkeypatch):
     """Without provider, existing $.provider is left untouched."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     store = storage_handle(tmp_path)
     seed_session(store, "s2", "cli", model="m0")
     store.sessions.update_model("s2", "claude-x", provider="custom:feather")
@@ -399,7 +399,7 @@ def test_update_session_model_without_provider_preserves_existing(tmp_path, monk
 
 def test_update_session_model_null_model_config_with_provider(tmp_path, monkeypatch):
     """Provider persistence works when model_config starts as NULL."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     store = storage_handle(tmp_path)
     seed_session(store, "s3", "cli", model="m0")
     # model_config is NULL at creation: update_model must create it
@@ -424,7 +424,7 @@ def _billing_only_meta():
 
 
 def _custom_config(monkeypatch, *entries):
-    import hermes_cli.runtime_provider as rp
+    import blackex_cli.runtime_provider as rp
     config = {"model": {"provider": "anthropic", "default": "claude-opus-5-5"}, "custom_providers": list(entries)}
     monkeypatch.setattr(rp, "load_config", lambda: config)
     monkeypatch.setattr(rp, "_get_model_config", lambda: config["model"])
@@ -433,7 +433,7 @@ def _custom_config(monkeypatch, *entries):
 def test_stored_session_route_follows_a_custom_entry_that_moved(monkeypatch):
     """The entry serving the chat's model now lives at a new URL: resume runs on the entry, which
     resolves its own endpoint, not on the URL the chat last billed."""
-    from hermes_cli.cli_model_switch_mixin import stored_session_route
+    from blackex_cli.cli_model_switch_mixin import stored_session_route
     _custom_config(monkeypatch, {"name": "glm", "base_url": GLM_NEW, "api_key": "glm-key", "model": "GLM-5.3"})
 
     route = stored_session_route(_billing_only_meta(), current_model="claude-opus-5-5", current_provider="anthropic")
@@ -443,7 +443,7 @@ def test_stored_session_route_follows_a_custom_entry_that_moved(monkeypatch):
 
 
 def test_stored_session_route_drops_an_endpoint_no_entry_serves(monkeypatch):
-    from hermes_cli.cli_model_switch_mixin import stored_session_route
+    from blackex_cli.cli_model_switch_mixin import stored_session_route
     _custom_config(monkeypatch)
 
     route = stored_session_route(_billing_only_meta(), current_model="claude-opus-5-5", current_provider="anthropic")
@@ -467,7 +467,7 @@ def test_stored_session_route_heals_an_empty_provider_row_unless_the_main_slot_s
     """#132648, CLI twin of the TUI heal. A row with a model but no provider resumes on the entry that
     declares the model, with that entry's own URL and wire (the row's may be stamps from turns that went to
     the main slot). A row on the main slot's own model stays there."""
-    from hermes_cli.cli_model_switch_mixin import stored_session_route
+    from blackex_cli.cli_model_switch_mixin import stored_session_route
     _custom_config(monkeypatch, {"name": "glm", "base_url": GLM_NEW, "api_key": "***", "model": "GLM-5.3"},
                    {"name": "proxy", "base_url": GLM_OLD, "api_key": "***", "model": "claude-opus-5-5"})
     stamped = _row(model="GLM-5.3", model_config={"base_url": GLM_OLD, "api_mode": "anthropic_messages"})

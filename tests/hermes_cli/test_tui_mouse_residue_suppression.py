@@ -1,7 +1,7 @@
 """Tests for the TUI-hot-path mouse-residue suppression.
 
-The Python launcher (`hermes --tui …`) has a ~100–300ms cold-start window
-where stdin is still in cooked + echo mode. If a previous Hermes session
+The Python launcher (`blackex --tui …`) has a ~100–300ms cold-start window
+where stdin is still in cooked + echo mode. If a previous Blackex session
 left DEC mouse-tracking asserted, any mouse motion during that window
 echoes literal ``^[[<…M`` text into the user's scrollback.
 
@@ -18,15 +18,15 @@ from unittest.mock import patch
 # scope. Under the test runner argv (`pytest …`) it's a no-op, but we import
 # at file scope so individual tests don't race the import side-effect with
 # their `patch("os.write")` context.
-from hermes_cli.main import _suppress_mouse_residue_early
+from blackex_cli.main import _suppress_mouse_residue_early
 
 class TestEarlyMouseDisable:
 
 
     def test_respects_diagnostic_escape_hatch(self, monkeypatch):
-        monkeypatch.setattr(sys, "argv", ["hermes", "--tui"])
-        monkeypatch.delenv("HERMES_TUI", raising=False)
-        monkeypatch.setenv("HERMES_TUI_NO_EARLY_DISABLE", "1")
+        monkeypatch.setattr(sys, "argv", ["blackex", "--tui"])
+        monkeypatch.delenv("BLACKEX_TUI", raising=False)
+        monkeypatch.setenv("BLACKEX_TUI_NO_EARLY_DISABLE", "1")
 
         with patch("os.isatty", return_value=True), patch("os.write") as mock_write:
             _suppress_mouse_residue_early()
@@ -35,9 +35,9 @@ class TestEarlyMouseDisable:
 
 
     def test_oserror_is_swallowed(self, monkeypatch):
-        monkeypatch.setattr(sys, "argv", ["hermes", "--tui"])
-        monkeypatch.delenv("HERMES_TUI", raising=False)
-        monkeypatch.delenv("HERMES_TUI_NO_EARLY_DISABLE", raising=False)
+        monkeypatch.setattr(sys, "argv", ["blackex", "--tui"])
+        monkeypatch.delenv("BLACKEX_TUI", raising=False)
+        monkeypatch.delenv("BLACKEX_TUI_NO_EARLY_DISABLE", raising=False)
 
         def boom(*_a, **_k):
             raise OSError("stdout closed")

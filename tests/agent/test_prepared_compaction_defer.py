@@ -59,13 +59,13 @@ def _new_real_agent(
     threshold_tokens: int,
     max_tokens: int = 1024,
 ):
-    hh = tmp_path / "hermes_home"
+    hh = tmp_path / "blackex_home"
     hh.mkdir(exist_ok=True)
     (hh / "config.yaml").write_text(
         "compression:\n  enabled: true\n  prepare_ahead: true\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("HERMES_HOME", str(hh))
+    monkeypatch.setenv("BLACKEX_HOME", str(hh))
     tool_defs = [{
         "type": "function",
         "function": {"name": "web_search", "description": "search", "parameters": {"type": "object", "properties": {}}},
@@ -250,9 +250,9 @@ def test_real_agent_wire_unfit_extra_body_refused_before_send_effects(tmp_path, 
             patch.object(agent, "_persist_session") as persist,
             patch.object(agent, "_save_trajectory"),
             patch.object(agent, "_cleanup_task_resources"),
-            patch("hermes_cli.middleware.apply_llm_request_middleware", side_effect=_inject_large_reserve),
-            patch("hermes_cli.lifecycle.has_hook", return_value=True),
-            patch("hermes_cli.lifecycle.invoke_hook", side_effect=lambda name, **kw: hooks.append(name) or []),
+            patch("blackex_cli.middleware.apply_llm_request_middleware", side_effect=_inject_large_reserve),
+            patch("blackex_cli.lifecycle.has_hook", return_value=True),
+            patch("blackex_cli.lifecycle.invoke_hook", side_effect=lambda name, **kw: hooks.append(name) or []),
             patch("agent.prompt_cache_clock.record_attempt_sent") as recorded,
             patch("agent.turn_api_request.start_in_flight_prompt_cache_warming") as warming,
         ):
@@ -329,7 +329,7 @@ def test_real_agent_below_threshold_turn_never_arms_marker(tmp_path, monkeypatch
             patch.object(agent, "_persist_session"),
             patch.object(agent, "_save_trajectory"),
             patch.object(agent, "_cleanup_task_resources"),
-            patch("hermes_cli.middleware.apply_llm_request_middleware", side_effect=_inject_large_reserve),
+            patch("blackex_cli.middleware.apply_llm_request_middleware", side_effect=_inject_large_reserve),
         ):
             res1 = agent.run_conversation("short msg", conversation_history=res0["messages"])
         assert res1["completed"] and res1["final_response"] == "below-threshold-ok"
@@ -500,7 +500,7 @@ def test_real_agent_wire_unfit_on_retry_refused_before_second_send(tmp_path, mon
             patch.object(agent, "_persist_session"),
             patch.object(agent, "_save_trajectory"),
             patch.object(agent, "_cleanup_task_resources"),
-            patch("hermes_cli.middleware.apply_llm_request_middleware", side_effect=_expand_on_retry),
+            patch("blackex_cli.middleware.apply_llm_request_middleware", side_effect=_expand_on_retry),
             patch("time.sleep"),
         ):
             res1 = agent.run_conversation(

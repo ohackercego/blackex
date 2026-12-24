@@ -175,7 +175,7 @@ def _default_signer(repo: Path) -> Callable[[Path], None]:
 
 
 def _sign_and_upload_one(pin: InputPin, archive: Archive, signer: Callable[[Path], None]) -> str:
-    with tempfile.TemporaryDirectory(prefix="hermes-sign-pm-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="blackex-sign-pm-") as temporary:
         work = Path(temporary)
         upstream_zip = work / "upstream.zip"
         extracted = work / "extracted"
@@ -275,7 +275,7 @@ def _head_public_object(url: str) -> str | None:
         urllib.request.HTTPSHandler(context=_https_context()),
         _HttpsRedirectHandler(),
     )
-    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "hermes-pm/1.0"})
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "blackex-pm/1.0"})
     try:
         with opener.open(request, timeout=_HEAD_TIMEOUT) as response:
             if response.status != 200:

@@ -25,12 +25,12 @@ class _FakePool:
 def test_dead_only_pool_is_unconfigured_across_status_autodetect_and_picker(monkeypatch):
     """#134398: status, OpenRouter auto-detect, and picker all skip DEAD-only pools while keeping EXHAUSTED eligible."""
     from agent.credential_pool import STATUS_DEAD, STATUS_EXHAUSTED, STATUS_OK
-    from hermes_cli.auth import _openrouter_auto_detected, get_api_key_provider_status
-    from hermes_cli.model_switch_providers import _credential_pool_is_usable
+    from blackex_cli.auth import _openrouter_auto_detected, get_api_key_provider_status
+    from blackex_cli.model_switch_providers import _credential_pool_is_usable
 
     for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "OPENROUTER_API_KEY", "OPENAI_API_KEY"):
         monkeypatch.delenv(var, raising=False)
-    monkeypatch.setattr("hermes_cli.config.get_env_value_prefer_dotenv", lambda _k: "")
+    monkeypatch.setattr("blackex_cli.config.get_env_value_prefer_dotenv", lambda _k: "")
 
     def _entry(tok: str, status: str) -> SimpleNamespace:
         return SimpleNamespace(

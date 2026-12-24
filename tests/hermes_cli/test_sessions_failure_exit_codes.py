@@ -1,5 +1,5 @@
-"""`hermes sessions` exit status tracks the outcome: a subcommand that fails, refuses, or could not ask for
-its confirmation exits non-zero, so cron/CI wrappers and `hermes sessions repair && ...` chains can tell."""
+"""`blackex sessions` exit status tracks the outcome: a subcommand that fails, refuses, or could not ask for
+its confirmation exits non-zero, so cron/CI wrappers and `blackex sessions repair && ...` chains can tell."""
 
 import sqlite3
 import sys
@@ -9,9 +9,9 @@ import pytest
 
 
 def _run_cli(monkeypatch, argv_tail):
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
 
-    monkeypatch.setattr(sys, "argv", ["hermes", "sessions", *argv_tail])
+    monkeypatch.setattr(sys, "argv", ["blackex", "sessions", *argv_tail])
     try:
         main_mod.main()
     except SystemExit as exc:
@@ -60,9 +60,9 @@ def _vacuum_fails(monkeypatch):
 
 
 def _store(monkeypatch, tmp_path, build):
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    db_path = get_hermes_home() / "state.db"
+    db_path = get_blackex_home() / "state.db"
     build(db_path)
     monkeypatch.chdir(tmp_path)
     return db_path
@@ -133,12 +133,12 @@ def test_redirected_null_stdin_is_unattended_on_every_os(tmp_path):
     import subprocess
     from pathlib import Path
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     _old_ended_session(home / "state.db")
     root = str(Path(__file__).resolve().parents[2])
-    env = {**os.environ, "HERMES_HOME": str(home), "PYTHONPATH": root}
-    proc = subprocess.run([sys.executable, "-m", "hermes_cli.main", "sessions", "delete", "s-old"], cwd=root,
+    env = {**os.environ, "BLACKEX_HOME": str(home), "PYTHONPATH": root}
+    proc = subprocess.run([sys.executable, "-m", "blackex_cli.main", "sessions", "delete", "s-old"], cwd=root,
                           env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
                           errors="replace", timeout=120, check=False)
     assert proc.returncode == 1, proc.stdout + proc.stderr

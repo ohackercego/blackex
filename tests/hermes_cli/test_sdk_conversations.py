@@ -15,22 +15,22 @@ from gateway.platforms.base import BasePlatformAdapter, PlatformConfig, SendResu
 from gateway.run import GatewayRunner
 from gateway.session import SessionSource, SessionStore
 from gateway.session_context import clear_session_vars, set_session_vars
-from hermes_cli import plugins
-from hermes_cli.plugin_choices import bind_asker
-from hermes_cli.plugin_command_dispatch import invoke_plugin_command
+from blackex_cli import plugins
+from blackex_cli.plugin_choices import bind_asker
+from blackex_cli.plugin_command_dispatch import invoke_plugin_command
 from persistence.conversation.messages import NewMessage
 from persistence.conversation.sessions import NewSession
 from persistence.conversation.usage import TokenCounts, UsageDelta
 from persistence.core.identity import SessionId
 from persistence_assembly import open_persistence, profile_scope
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.registry import registry
 
 _PLUGIN = """
 from dataclasses import replace
 import os
-from hermes_sdk import CommandContext, Plugin, ToolCall
-from hermes_sdk.services import Choice, SessionInfo, SessionUsage
+from blackex_sdk import CommandContext, Plugin, ToolCall
+from blackex_sdk.services import Choice, SessionInfo, SessionUsage
 
 plugin = Plugin()
 

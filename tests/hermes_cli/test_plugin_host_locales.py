@@ -1,10 +1,10 @@
-"""plugins.isolation: host — a hosted plugin's locale files are read in its host, not in Hermes."""
+"""plugins.isolation: host — a hosted plugin's locale files are read in its host, not in Blackex."""
 
 import pytest
 
 from agent import i18n_layers
-from hermes_cli.plugins import PluginManager
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli.plugins import PluginManager
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 _OWN_FILES = '''
 from pathlib import Path
@@ -21,7 +21,7 @@ def register(ctx):
     ctx._runtime.ctx_call(ctx._plugin_key, ctx._load, "{method}", {args})
 '''
 
-# Hermes binds no context for a context engine, so what else it registers is dropped, not an error.
+# Blackex binds no context for a context engine, so what else it registers is dropped, not an error.
 # The constructor argument keeps the engine from loading by class scan when register() stops early.
 _ENGINE = '''
 from pathlib import Path
@@ -48,7 +48,7 @@ def register(ctx):
     ctx.register_context_engine(Engine("localeengine"))
 '''
 
-# A memory provider's locales do reach Hermes; one that cannot be read must not cost the provider.
+# A memory provider's locales do reach Blackex; one that cannot be read must not cost the provider.
 _MEMORY = '''
 from pathlib import Path
 from agent.memory_provider import MemoryProvider
@@ -109,9 +109,9 @@ def test_a_hosted_plugin_registers_its_own_locale_files(tmp_path, monkeypatch):
 
 @pytest.mark.platforms("any")
 @pytest.mark.parametrize("method", ["register_locale", "register_locale_dir"])
-def test_hermes_opens_no_file_a_hosted_plugin_names(tmp_path, monkeypatch, method):
-    """The host may run under ``plugins.host.launcher``; Hermes does not. A path sent across is a file
-    Hermes would read for the plugin, outside that sandbox, and publish as UI text."""
+def test_blackex_opens_no_file_a_hosted_plugin_names(tmp_path, monkeypatch, method):
+    """The host may run under ``plugins.host.launcher``; Blackex does not. A path sent across is a file
+    Blackex would read for the plugin, outside that sandbox, and publish as UI text."""
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "pl.yaml").write_text("approval:\n  denied: not the plugin's file\n", encoding="utf-8")
@@ -127,7 +127,7 @@ def test_hermes_opens_no_file_a_hosted_plugin_names(tmp_path, monkeypatch, metho
 
 @pytest.mark.platforms("any")
 def test_a_hosted_context_engine_that_registers_locales_still_loads(tmp_path, monkeypatch):
-    from hermes_cli.plugin_isolation import user_plugin_host
+    from blackex_cli.plugin_isolation import user_plugin_host
     from plugins.context_engine import load_context_engine
 
     home = _home_with_plugins(tmp_path, monkeypatch, {"localeengine": _ENGINE})
@@ -144,7 +144,7 @@ def test_a_hosted_context_engine_that_registers_locales_still_loads(tmp_path, mo
 
 @pytest.mark.platforms("any")
 def test_an_unreadable_locale_does_not_cost_a_hosted_memory_provider(tmp_path, monkeypatch):
-    from hermes_cli.plugin_isolation import user_plugin_host
+    from blackex_cli.plugin_isolation import user_plugin_host
     from plugins.memory import load_memory_provider
 
     home = _home_with_plugins(tmp_path, monkeypatch, {"localememory": _MEMORY})

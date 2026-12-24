@@ -12,7 +12,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from hermes_time import now as _hermes_now
+from blackex_time import now as _blackex_now
 from typing import Optional
 
 from agent.hook_output_spill import spill_injected
@@ -154,7 +154,7 @@ def _clip_to_context_budget(text: str, output_file: Path, limit: int) -> str:
 def _bound_script_output(job: dict, output: str) -> str:
     """Script output by the tool-result limit; whole for a job that could not open the saved file. Scanned
     before it is saved, because the scan of the finished prompt only sees the preview."""
-    from hermes_cli.config import load_config_readonly
+    from blackex_cli.config import load_config_readonly
     from tools.toolsets import _select_tool_names
     if len(output) <= DEFAULT_RESULT_SIZE_CHARS:
         return output
@@ -333,8 +333,8 @@ def _run_time_line(job: Optional[dict] = None) -> str:
     cron sessions are fresh per fire. A pinned job reads its schedule in its own zone, so its run
     time is stated there too (a 09:00 New York job is not told 06:00 from a Los Angeles profile)."""
     from cron.jobs_time import zone_for_job
-    from hermes_time import safe_strftime
-    now = _hermes_now()
+    from blackex_time import safe_strftime
+    now = _blackex_now()
     pinned = zone_for_job(job or {})
     if pinned is not None:
         now = now.astimezone(pinned)
@@ -390,7 +390,7 @@ def _build_job_prompt(
             logger.warning("Cron job '%s': pre-run script failed: %s", job.get("id"), script_output)
             heading, intro, body = (
                 "Script Error", "The data-collection script failed. Report this to the user; its "
-                                "full output is in the Hermes log on this machine (`hermes logs errors`).",
+                                "full output is in the Blackex log on this machine (`blackex logs errors`).",
                 script_failure_summary(script_output))
         prompt = _prepend_context_block(prompt, heading, intro, body)
         has_injected_data = True
@@ -503,7 +503,7 @@ def _block_and_pause_job(
     except Exception:
         logger.exception("Job '%s': failed to auto-pause unrunnable job", job_id)
 
-    now_iso = _hermes_now().strftime("%Y-%m-%d %H:%M:%S")
+    now_iso = _blackex_now().strftime("%Y-%m-%d %H:%M:%S")
     doc = (
         f"# Cron Job: {job_name}\n\n"
         f"**Job ID:** {job_id}\n"

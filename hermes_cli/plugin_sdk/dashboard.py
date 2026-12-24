@@ -22,9 +22,9 @@ from .adapters import DISPOSED_ERROR
 from .services import bind_services
 
 if TYPE_CHECKING:
-    from hermes_cli.plugins import LoadedPlugin, PluginManager
-    from hermes_cli.plugins_manifest import PluginManifest
-    from hermes_sdk import Services
+    from blackex_cli.plugins import LoadedPlugin, PluginManager
+    from blackex_cli.plugins_manifest import PluginManifest
+    from blackex_sdk import Services
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ def _with_declared_env(manifest: "PluginManifest") -> "PluginManifest":
     """A `plugin.json` has no `requires_env`: its `config_schema` secrets name the variables it may use."""
     if not manifest.portable:
         return manifest
-    from hermes_cli.plugins_settings.fields import portable_secret_env
+    from blackex_cli.plugins_settings.fields import portable_secret_env
 
     names = portable_secret_env(manifest)
     return replace(manifest, requires_env=[n for n, required in names.items() if required],
@@ -62,8 +62,8 @@ def _with_declared_env(manifest: "PluginManifest") -> "PluginManifest":
 
 
 def _manifest_at(root: Path) -> "PluginManifest | None":
-    from hermes_cli.plugins import get_bundled_plugins_dir
-    from hermes_cli.plugins_manifest import parse_manifest_file, portable_plugin_manifest
+    from blackex_cli.plugins import get_bundled_plugins_dir
+    from blackex_cli.plugins_manifest import parse_manifest_file, portable_plugin_manifest
     from pm.plugin_declarations import native_manifest_file
 
     bundled = get_bundled_plugins_dir().resolve()
@@ -81,13 +81,13 @@ def _manifest_at(root: Path) -> "PluginManifest | None":
 
 def _admitted(manager: "PluginManager", manifest: "PluginManifest") -> bool:
     """Whether the bound profile's config lets *manifest* load, by the loader's own gate."""
-    from hermes_cli.plugin_identity import keyed_identity, plugin_listed
-    from hermes_cli.plugins_discovery import _get_disabled_plugins, _get_enabled_plugins, gate_manifest
-    from hermes_cli.plugins_loader import hermes_fit_error
-    from hermes_cli.plugins_manifest import manifest_key
+    from blackex_cli.plugin_identity import keyed_identity, plugin_listed
+    from blackex_cli.plugins_discovery import _get_disabled_plugins, _get_enabled_plugins, gate_manifest
+    from blackex_cli.plugins_loader import blackex_fit_error
+    from blackex_cli.plugins_manifest import manifest_key
 
     disabled, enabled, keys = _get_disabled_plugins(), _get_enabled_plugins(), frozenset(manager._plugins.copy())
-    if hermes_fit_error(manifest):
+    if blackex_fit_error(manifest):
         return False
     if manifest.kind in _CATEGORY_KINDS:
         names = keyed_identity(manifest_key(manifest), manifest.name, keys)
@@ -168,7 +168,7 @@ class _Activation:
             yield
 
     def context(self) -> "_ScopedContext":
-        from hermes_cli.plugins_context import PluginContext
+        from blackex_cli.plugins_context import PluginContext
 
         ctx = PluginContext(_with_declared_env(self.manifest), self.manager)
         ctx.policy.serves_dashboard = True
@@ -176,9 +176,9 @@ class _Activation:
 
     def reconcile_platforms(self, *, wait: bool) -> None:
         """Have the gateway serving this profile apply this plugin's platform changes; no gateway, no-op."""
-        from hermes_cli.gateway import _current_profile_name
-        from hermes_cli.gateway_platform_live import reconcile_running_plugin_platforms
-        from hermes_cli.plugins_manifest import manifest_key
+        from blackex_cli.gateway import _current_profile_name
+        from blackex_cli.gateway_platform_live import reconcile_running_plugin_platforms
+        from blackex_cli.plugins_manifest import manifest_key
 
         def ask() -> None:
             with self.entered():
@@ -235,7 +235,7 @@ class _ScopedContext(_ScopedFacade):
     """A `PluginContext` for `bind_services`. A request is not a load, so it registers nothing."""
 
     def __getattr__(self, name: str) -> Any:
-        from hermes_cli.plugin_isolation import HOST_REMOTE_FACADES
+        from blackex_cli.plugin_isolation import HOST_REMOTE_FACADES
 
         if name.startswith("register_") or name in _LOAD_ONLY:
             raise AttributeError(name)
@@ -246,14 +246,14 @@ class _ScopedContext(_ScopedFacade):
 
 
 class LocalDashboard:
-    """`DashboardHost` for a router running in the Hermes process."""
+    """`DashboardHost` for a router running in the Blackex process."""
 
     def __init__(self, plugin_id: str, dashboard_dir: Path) -> None:
         self._plugin_id, self._root = plugin_id, Path(dashboard_dir).parent
 
     def _activation(self) -> _Activation:
         from agent.secret_scope import current_secret_scope
-        from hermes_cli.plugins import get_plugin_manager
+        from blackex_cli.plugins import get_plugin_manager
 
         # The mount binds both the home and the secrets. Without them the home would read as the launch profile's.
         if current_secret_scope() is None:
@@ -268,7 +268,7 @@ class LocalDashboard:
 
 
 class HostedDashboards:
-    """The Hermes side of `services` for routers running in one profile's plugin host.
+    """The Blackex side of `services` for routers running in one profile's plugin host.
 
     A secondary profile's routes always run there, also when its plugins load in-process, and a portable package
     is never loaded there at all. So the host does not look for its own load of the plugin: it asks here, and
@@ -285,7 +285,7 @@ class HostedDashboards:
         self._bound: dict[Path, tuple[str, _Activation]] = {}
 
     def serve(self, plugin: str, dashboard_dir: str) -> None:
-        """Record a router Hermes sent the host, the only kind it may ask services for."""
+        """Record a router Blackex sent the host, the only kind it may ask services for."""
         self._served.add((plugin, dashboard_dir))
 
     def handle(self, params: dict[str, Any]) -> dict[str, Any] | None:
@@ -298,7 +298,7 @@ class HostedDashboards:
         return self._bind(activation)
 
     def _bind(self, activation: _Activation) -> dict[str, Any]:
-        from hermes_cli.plugins import PluginContext
+        from blackex_cli.plugins import PluginContext
 
         with self._lock:
             key, bound = self._bound.get(activation.root, ("", None))

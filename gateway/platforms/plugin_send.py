@@ -30,7 +30,7 @@ def sender_facts() -> SenderFacts:
     """The ``Outbound`` fields that say who is sending. Once this process binds sessions per task, its environment
     may hold another session's values, so only a process that never did (a CLI, a child) reads them there."""
     read = bound_session_env if session_context_engaged() else get_session_env
-    return {"origin": read("HERMES_SESSION_PLATFORM") or None, "origin_session_id": read("HERMES_SESSION_ID") or None,
+    return {"origin": read("BLACKEX_SESSION_PLATFORM") or None, "origin_session_id": read("BLACKEX_SESSION_ID") or None,
             "delegated": is_delegated_child_process_context()}
 
 

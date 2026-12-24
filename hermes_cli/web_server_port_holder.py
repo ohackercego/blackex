@@ -1,4 +1,4 @@
-"""Who holds the address a ``hermes dashboard`` / ``hermes serve`` was asked to bind, when it is this
+"""Who holds the address a ``blackex dashboard`` / ``blackex serve`` was asked to bind, when it is this
 home's own gateway.
 
 A host moved to the gateway serves the Webapp from the gateway's listener, often on the address the
@@ -37,7 +37,7 @@ class GatewayHolder:
 
 def _webapp_status(control_home: Path) -> dict:
     """The gateway's own ``webapp-status`` answer, ``{}`` when it gives none."""
-    from hermes_cli.webapp_launcher import GatewayUnreachable, _control
+    from blackex_cli.webapp_launcher import GatewayUnreachable, _control
     try:
         response = _control(control_home, "webapp-status")
     except GatewayUnreachable:
@@ -64,9 +64,9 @@ def _live_endpoint(target: Path):
     turn) but is going away, and an overlay home or an owner that is starting, draining or refusing
     is None too.
     """
-    from hermes_cli.gateway_runtime import _canonical_home, _endpoint
-    from hermes_cli.gateway_runtime_discovery import DiscoveryError, query_identify
-    from hermes_cli.gateway_runtime_multiplex import multiplexer_root_for
+    from blackex_cli.gateway_runtime import _canonical_home, _endpoint
+    from blackex_cli.gateway_runtime_discovery import DiscoveryError, query_identify
+    from blackex_cli.gateway_runtime_multiplex import multiplexer_root_for
     home = Path(_canonical_home(target))
     for control_home in (home, multiplexer_root_for(home)):
         if control_home is None:
@@ -128,7 +128,7 @@ def running_gateway(home: Optional[Path] = None, *, port: Optional[int] = None,
                     host: Optional[str] = None) -> Optional[GatewayHolder]:
     """This home's running gateway and what it says about the Webapp, or None.
 
-    *home* defaults to the active Hermes home; a named profile served by the default multiplexer
+    *home* defaults to the active Blackex home; a named profile served by the default multiplexer
     resolves to that gateway. With *port*, a gateway whose listener is bound elsewhere is None, decided
     from its ``identify`` alone before anything else is asked. With *host* as well, the gateway process
     must also hold a listener on *port* whose address takes *host*'s in the same address family (the
@@ -136,8 +136,8 @@ def running_gateway(home: Optional[Path] = None, *, port: Optional[int] = None,
     without that proof it is None. Never starts a gateway and never touches the home's files: anything
     it cannot prove (no gateway, one still starting, a refused or slow socket) is None.
     """
-    from hermes_constants import get_hermes_home
-    target = Path(home) if home is not None else get_hermes_home()
+    from blackex_constants import get_blackex_home
+    target = Path(home) if home is not None else get_blackex_home()
     endpoint = _live_endpoint(target)
     if endpoint is None or (port is not None and urlsplit(endpoint.api_origin).port != port):
         return None
@@ -169,7 +169,7 @@ def gateway_port_after_migration(port: int, home: Optional[Path] = None) -> Opti
     clients from everyone else), and another address of the same port binds anywhere. After a migration
     the old command must not become a second session owner beside the gateway on its port, so the bind
     probe alone does not decide. Without a migration this returns None and nothing changes."""
-    from hermes_cli.backend_migration_marker import backend_retired_by_migration
+    from blackex_cli.backend_migration_marker import backend_retired_by_migration
     if not port or not backend_retired_by_migration(home):
         return None
     return gateway_holding_port(port, home)
@@ -184,14 +184,14 @@ def _listener_serves_webapp(holder: GatewayHolder) -> bool:
 
 
 def gateway_webapp_summary(host: str, port: int, home: Optional[Path] = None) -> Optional[str]:
-    """One line for ``hermes dashboard --status`` when this home's gateway serves the Webapp on the
+    """One line for ``blackex dashboard --status`` when this home's gateway serves the Webapp on the
     concrete address *host*:*port* the status probe reached (its live listener takes that address),
     else None."""
     holder = gateway_holding_port(port, home, host=host)
     if holder is None or not _listener_serves_webapp(holder):
         return None
     pid = f" (PID {holder.pid})" if holder.pid else ""
-    line = (f"The Hermes gateway{pid} serves the Webapp for this profile at "
+    line = (f"The Blackex gateway{pid} serves the Webapp for this profile at "
             f"{holder.listener_address}.")
     if holder.webapp_state != "serving":
         line += f" {holder.webapp_reason}"
@@ -205,8 +205,8 @@ def launcher_examples(platform: str) -> str:
 
 def _command_name(headless: Optional[bool]) -> str:
     if headless is None:
-        return "hermes dashboard / hermes serve"
-    return "hermes serve" if headless else "hermes dashboard"
+        return "blackex dashboard / blackex serve"
+    return "blackex serve" if headless else "blackex dashboard"
 
 
 def describe_gateway_holder(holder: GatewayHolder, host: str, port: int, *,
@@ -215,17 +215,17 @@ def describe_gateway_holder(holder: GatewayHolder, host: str, port: int, *,
     command = _command_name(headless)
     pid = f" (PID {holder.pid})" if holder.pid else ""
     if _listener_serves_webapp(holder):
-        lines = [f"  Port {port} is held by this profile's Hermes gateway{pid}: the gateway serves the "
-                 "Webapp (the browser version of Hermes Desktop) at this address now, not the Web "
+        lines = [f"  Port {port} is held by this profile's Blackex gateway{pid}: the gateway serves the "
+                 "Webapp (the browser version of Blackex Desktop) at this address now, not the Web "
                  "Dashboard's pages."]
         if holder.webapp_state != "serving":
             lines.append(f"  {holder.webapp_reason}")
-        lines.append(f"  Gateway listener: {holder.listener_address}. To open it, run hermes webapp "
+        lines.append(f"  Gateway listener: {holder.listener_address}. To open it, run blackex webapp "
                      "with the same profile selection you used for the original command.")
         lines.append(f"  `{command}` cannot start on this port while the gateway holds it. Stop whatever starts "
                      f"it (for example its {launcher_examples(sys.platform)}), or pass --port <other> to run it "
                      "beside the gateway.")
         return lines
-    return [f"  Port {port} is held by this profile's Hermes gateway{pid} (its listener at "
+    return [f"  Port {port} is held by this profile's Blackex gateway{pid} (its listener at "
             f"{holder.api_origin}). Retrying will not free it: pass --port <other> "
-            "(--port 0 picks a free ephemeral port), or stop the gateway (hermes gateway stop)."]
+            "(--port 0 picks a free ephemeral port), or stop the gateway (blackex gateway stop)."]

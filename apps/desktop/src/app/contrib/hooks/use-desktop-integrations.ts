@@ -8,7 +8,7 @@ import { commandFocusedTerminal, wordEraseFocusedTerminal } from '@/app/right-si
 import { openConnectionDoneLink } from '@/components/assistant-ui/connector-tool'
 import { sessionWindowKey } from '@/lib/browser-window'
 import { resolveDeepLinkAction } from '@/lib/deeplink-routes'
-import { pathFromHermesDeepLink, resolveHermesOpenPath } from '@/lib/hermes-open-target'
+import { pathFromBlackexDeepLink, resolveBlackexOpenPath } from '@/lib/blackex-open-target'
 import { storedSessionIdForNotification } from '@/lib/session-ids'
 import { recordAction } from '@/store/desktop-metrics'
 import { $fleetRoster } from '@/store/fleet-roster'
@@ -352,11 +352,11 @@ export function useDesktopIntegrations({
     // notifies on transitions into needs-auth/error with a Sign in action.
     startMcpHealthChecker()
     // The native "Check for Updates…" menu item lives in the app menu next to
-    // "About Hermes" — it is the OS-standard affordance for updating THIS app,
+    // "About Blackex" — it is the OS-standard affordance for updating THIS app,
     // so it always opens the client overlay. Inheriting the connection-mode
     // default pointed a Mac at its remote Linux backend and left the app itself
     // silently stale (#70266).
-    const unsubscribe = window.hermesDesktop?.onOpenUpdatesRequested?.(() => openUpdatesWindow('client'))
+    const unsubscribe = window.blackexDesktop?.onOpenUpdatesRequested?.(() => openUpdatesWindow('client'))
 
     return () => {
       unsubscribe?.()
@@ -369,7 +369,7 @@ export function useDesktopIntegrations({
   // close the window, so claim it unconditionally — the menu then routes ⌘W
   // to us (close-preview-requested IPC) and we decide tab-vs-window.
   useEffect(() => {
-    window.hermesDesktop?.setPreviewShortcutActive?.(true)
+    window.blackexDesktop?.setPreviewShortcutActive?.(true)
   }, [])
 
   useRememberedNavigation({
@@ -390,7 +390,7 @@ export function useDesktopIntegrations({
   // on screen. Runtime id is translated to the stored id the chat route is
   // keyed by; action buttons resolve in place.
   useEffect(() => {
-    const unsubscribe = window.hermesDesktop?.onFocusSession?.((sessionId, focusOwner) => {
+    const unsubscribe = window.blackexDesktop?.onFocusSession?.((sessionId, focusOwner) => {
       if (sessionId) {
         // Reloads and runtime recovery can leave only the shared mirror bound.
         const viaLocalMap = storedSessionIdForNotification(sessionId, runtimeIdByStoredSessionId.current)
@@ -421,7 +421,7 @@ export function useDesktopIntegrations({
   }, [activeProfile, locationPathname, navigate, runtimeIdByStoredSessionId])
 
   useEffect(() => {
-    const unsubscribe = window.hermesDesktop?.onNotificationAction?.(({ actionId, sessionId }) => {
+    const unsubscribe = window.blackexDesktop?.onNotificationAction?.(({ actionId, sessionId }) => {
       void respondToApprovalAction(sessionId ?? null, actionId)
     })
 
@@ -430,9 +430,9 @@ export function useDesktopIntegrations({
 
   // Plugin OS notification body/action → optional callback + navigate. Activation
   // is user-driven (click), so this is offer-not-hijack. Paths share the
-  // hermes://index-network/intent/1 vocabulary with deep links.
+  // blackex://index-network/intent/1 vocabulary with deep links.
   useEffect(() => {
-    const unsubscribe = window.hermesDesktop?.onNotificationActivate?.(payload => {
+    const unsubscribe = window.blackexDesktop?.onNotificationActivate?.(payload => {
       if (!payload) {
         return
       }
@@ -445,9 +445,9 @@ export function useDesktopIntegrations({
 
       if (payload.activate) {
         // Defense-in-depth: re-resolve at the IPC boundary rather than trusting
-        // the pre-IPC validation — any future hermesDesktop.notify caller gets
+        // the pre-IPC validation — any future blackexDesktop.notify caller gets
         // funneled through the same resolver.
-        const path = resolveHermesOpenPath(payload.activate)
+        const path = resolveBlackexOpenPath(payload.activate)
 
         if (path) {
           navigate(path)
@@ -460,7 +460,7 @@ export function useDesktopIntegrations({
     return () => unsubscribe?.()
   }, [navigate])
 
-  // hermes:// deep links:
+  // blackex:// deep links:
   //  - mcp/install?… → pending MCP install (explicit confirm, never auto-install)
   //  - plugin/install?catalog=<name> → curated-catalog lookup, then the same
   //    reviewed/pinned install modal an in-app catalog pick opens; unknown
@@ -472,7 +472,7 @@ export function useDesktopIntegrations({
   //  - <plugin>/<path>?… → in-app navigate (e.g. index-network/intent/1)
   //  - open/<path>?… → in-app navigate (generic)
   useEffect(() => {
-    const unsubscribe = window.hermesDesktop?.onDeepLink?.(payload => {
+    const unsubscribe = window.blackexDesktop?.onDeepLink?.(payload => {
       if (!payload?.kind) {
         return
       }
@@ -548,9 +548,9 @@ export function useDesktopIntegrations({
       }
 
       // Not a core action — treat as a plugin-scoped or open/ navigation deep
-      // link (hermes://index-network/intent/1, hermes://open/…). The resolver
+      // link (blackex://index-network/intent/1, blackex://open/…). The resolver
       // rejects reserved kinds and unsafe paths.
-      const path = pathFromHermesDeepLink(payload.kind, payload.name || '', payload.params || {})
+      const path = pathFromBlackexDeepLink(payload.kind, payload.name || '', payload.params || {})
 
       if (!path) {
         return
@@ -568,7 +568,7 @@ export function useDesktopIntegrations({
       }
     })
 
-    void window.hermesDesktop?.signalDeepLinkReady?.()
+    void window.blackexDesktop?.signalDeepLinkReady?.()
 
     return () => unsubscribe?.()
   }, [navigate, runtimeIdByStoredSessionId])
@@ -578,7 +578,7 @@ export function useDesktopIntegrations({
   // OS-standard window close, esp. secondary windows). The Win/Linux keyboard
   // path is the `view.closeTab` keybind (use-keybinds), sharing closeActiveTab.
   useEffect(() => {
-    const unsubscribe = window.hermesDesktop?.onClosePreviewRequested?.(() => {
+    const unsubscribe = window.blackexDesktop?.onClosePreviewRequested?.(() => {
       // A focused user terminal owns the chord as the shell's word erase: main
       // claimed the keystroke (before-input-event), so re-deliver the ^W byte
       // to the PTY instead of closing the pane and killing the shell (#65457).
@@ -598,7 +598,7 @@ export function useDesktopIntegrations({
   // answers those against the focused guest and never asks. Claim Settings Back here too,
   // before main walks the window's history for an otherwise unclaimed swipe.
   useEffect(() => {
-    const unsubscribe = window.hermesDesktop?.onPreviewNav?.(command => {
+    const unsubscribe = window.blackexDesktop?.onPreviewNav?.(command => {
       if (commandFocusedTerminal(command)) {
         return true
       }
@@ -619,7 +619,7 @@ export function useDesktopIntegrations({
 
   // File > Open Folder… — same open-folder-as-project upsert as the ⌘O keybind.
   useEffect(() => {
-    const unsubscribe = window.hermesDesktop?.onOpenFolderRequested?.(() => {
+    const unsubscribe = window.blackexDesktop?.onOpenFolderRequested?.(() => {
       recordAction('workspace.openFolder', 'menu')
       void openFolderAsProject()
     })

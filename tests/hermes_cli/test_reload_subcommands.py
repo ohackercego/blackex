@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli import HermesCLI
-from tests.hermes_cli.test_retired_commands import _make_cli
+from cli import BlackexCLI
+from tests.blackex_cli.test_retired_commands import _make_cli
 
 
 @pytest.mark.parametrize("typed, method, passed", [
@@ -13,22 +13,22 @@ from tests.hermes_cli.test_retired_commands import _make_cli
     ("/reload MCP now", "_confirm_and_reload_mcp", "/reload mcp now"),
     ("/reload skills", "_cmd_reload_skills", "/reload skills")])
 def test_reload_subcommand_runs_its_handler(typed, method, passed):
-    with patch.object(HermesCLI, method) as handler, \
-            patch("hermes_cli.config.reload_env", side_effect=AssertionError(".env reloaded")):
+    with patch.object(BlackexCLI, method) as handler, \
+            patch("blackex_cli.config.reload_env", side_effect=AssertionError(".env reloaded")):
         _make_cli().process_command(typed)
     handler.assert_called_once_with(passed)
 
 
 def test_bare_reload_still_reloads_env(capsys):
-    with patch("hermes_cli.config.reload_env", return_value=2) as reload_env, \
-            patch.object(HermesCLI, "_confirm_and_reload_mcp", side_effect=AssertionError("mcp ran")):
+    with patch("blackex_cli.config.reload_env", return_value=2) as reload_env, \
+            patch.object(BlackexCLI, "_confirm_and_reload_mcp", side_effect=AssertionError("mcp ran")):
         _make_cli().process_command("/reload")
     reload_env.assert_called_once_with()
     assert "2" in capsys.readouterr().out
 
 
 def test_reload_mcp_keeps_its_busy_status_line():
-    assert HermesCLI._slow_command_status(_make_cli(), "/reload mcp") == "Reloading MCP servers..."
+    assert BlackexCLI._slow_command_status(_make_cli(), "/reload mcp") == "Reloading MCP servers..."
 
 
 @pytest.mark.parametrize("typed, reloads", [
@@ -36,8 +36,8 @@ def test_reload_mcp_keeps_its_busy_status_line():
 def test_a_word_typed_after_reload_mcp_is_its_answer(typed, reloads):
     """``/reload mcp now|cancel`` answers the confirm itself: no modal, and a cancel reloads nothing."""
     cli = _make_cli()
-    with patch.object(HermesCLI, "_prompt_text_input_modal", side_effect=AssertionError("asked")), \
-            patch.object(HermesCLI, "_reload_mcp") as reload_mcp:
+    with patch.object(BlackexCLI, "_prompt_text_input_modal", side_effect=AssertionError("asked")), \
+            patch.object(BlackexCLI, "_reload_mcp") as reload_mcp:
         cli.process_command(typed)
     assert reload_mcp.call_count == int(reloads)
 
@@ -45,12 +45,12 @@ def test_a_word_typed_after_reload_mcp_is_its_answer(typed, reloads):
 @pytest.mark.parametrize("typed, modal", [("/reload mcp always", None), ("/reload mcp", "always")])
 def test_always_is_saved_once_the_reload_has_run(typed, modal):
     """Typed or picked in the modal, "always" turns the prompt off only after the reload ran."""
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
 
     gate_at_reload = []
-    prompt = (patch.object(HermesCLI, "_prompt_text_input_modal", return_value=modal) if modal
-              else patch.object(HermesCLI, "_prompt_text_input_modal", side_effect=AssertionError("asked")))
-    with prompt, patch.object(HermesCLI, "_reload_mcp",
+    prompt = (patch.object(BlackexCLI, "_prompt_text_input_modal", return_value=modal) if modal
+              else patch.object(BlackexCLI, "_prompt_text_input_modal", side_effect=AssertionError("asked")))
+    with prompt, patch.object(BlackexCLI, "_reload_mcp",
                               side_effect=lambda: gate_at_reload.append(load_config()["approvals"]["mcp_reload_confirm"])):
         _make_cli().process_command(typed)
     assert gate_at_reload == [True]

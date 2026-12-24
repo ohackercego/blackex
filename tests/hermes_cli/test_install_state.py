@@ -1,24 +1,24 @@
-"""Behaviour of the machine-level install probe (``hermes_cli.install_state``)."""
+"""Behaviour of the machine-level install probe (``blackex_cli.install_state``)."""
 
 import json
 from pathlib import Path
 
 import pytest
 
-from hermes_cli import install_state
-from hermes_cli.install_state import Evidence, Places
+from blackex_cli import install_state
+from blackex_cli.install_state import Evidence, Places
 from persistence_assembly import open_persistence, open_store_admin, profile_scope
 from tests.fixtures.storage_seed import seed_messages, seed_session
 
 
 @pytest.fixture
 def machine(tmp_path, monkeypatch):
-    """An empty active root (``HERMES_HOME``) plus one other root the probe is told about."""
+    """An empty active root (``BLACKEX_HOME``) plus one other root the probe is told about."""
     active = tmp_path / "active"
     other = tmp_path / "other-root"
     active.mkdir()
     other.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(active))
+    monkeypatch.setenv("BLACKEX_HOME", str(active))
     places = Places(markers=(tmp_path / "state" / ".machine",),
                     sources=(install_state._active_root, lambda: (other,)))
     monkeypatch.setattr(install_state, "machine_places", lambda: places)
@@ -50,7 +50,7 @@ USE = {
 def test_a_machine_with_only_install_time_files_is_fresh(machine):
     other, places = machine
     # What installers and a first boot write: template config, example .env keys, an empty state.db,
-    # pool rows Hermes seeded from the shell, the PM boot record.
+    # pool rows Blackex seeded from the shell, the PM boot record.
     (other / "config.yaml").write_text("_config_version: 50\nmodel:\n  default: x\n  provider: auto\n", encoding="utf-8")
     (other / ".env").write_text('TERMINAL_ENV=local\n# OPENROUTER_API_KEY=\nOPENROUTER_API_KEY="" # optional\n',
                                 encoding="utf-8")
@@ -64,7 +64,7 @@ def test_a_machine_with_only_install_time_files_is_fresh(machine):
 
 
 @pytest.mark.parametrize("evidence", list(USE))
-def test_use_in_another_root_beats_an_empty_hermes_home_and_marks_the_machine(machine, evidence):
+def test_use_in_another_root_beats_an_empty_blackex_home_and_marks_the_machine(machine, evidence):
     other, places = machine
     USE[evidence](other)
 
@@ -92,7 +92,7 @@ def test_an_unreadable_root_counts_as_existing_but_never_marks(machine):
 def test_a_root_in_a_protected_folder_is_existing_without_being_opened(machine, tmp_path, monkeypatch):
     _other, places = machine
     protected = tmp_path / "Documents"
-    places = Places(markers=places.markers, sources=(lambda: (protected / "hermes-home",),),
+    places = Places(markers=places.markers, sources=(lambda: (protected / "blackex-home",),),
                     protected=(protected,))
     monkeypatch.setattr(install_state, "machine_places", lambda: places)
 
@@ -105,7 +105,7 @@ def test_a_file_linked_into_a_protected_folder_is_existing_without_being_opened(
     the macOS permission prompt, so the target counts as unreadable."""
     other, places = machine
     protected = tmp_path / "Documents"
-    target = protected / "hermes" / name
+    target = protected / "blackex" / name
     target.parent.mkdir(parents=True)
     if name == "profiles":
         target.mkdir()
@@ -123,14 +123,14 @@ def test_a_file_linked_into_a_protected_folder_is_existing_without_being_opened(
 def test_a_launcher_in_a_protected_folder_names_its_folder_without_being_opened(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    import hermes_platform.resolver
-    from hermes_cli import _launchers
-    from hermes_platform.resolver import known_dirs
+    import blackex_platform.resolver
+    from blackex_cli import _launchers
+    from blackex_platform.resolver import known_dirs
 
     protected = tmp_path / "Documents"
-    launcher = protected / "hermes-src" / "hermes"
+    launcher = protected / "blackex-src" / "blackex"
     monkeypatch.setattr(known_dirs, "mac_privacy_protected_dirs", lambda: (str(protected),))
-    monkeypatch.setattr(hermes_platform.resolver, "locate_command",
+    monkeypatch.setattr(blackex_platform.resolver, "locate_command",
                         lambda _name: SimpleNamespace(command=(str(launcher),)))
 
     def opened(_target):
@@ -151,11 +151,11 @@ def test_claiming_marks_the_machine_and_the_next_probe_sees_it(machine):
 
 def test_gateway_service_definitions_name_their_homes(tmp_path, monkeypatch):
     home = tmp_path / "gw-home"
-    unit = tmp_path / "hermes-gateway.service"
-    unit.write_text(f'[Service]\nEnvironment="HERMES_HOME={home}"\n', encoding="utf-8")
-    vbs = tmp_path / "Hermes_Gateway.vbs"
-    vbs.write_text(f'env.Item("HERMES_HOME") = "{home}-win"\r\n', encoding="utf-8")
-    from hermes_platform.resolver import known_dirs
+    unit = tmp_path / "blackex-gateway.service"
+    unit.write_text(f'[Service]\nEnvironment="BLACKEX_HOME={home}"\n', encoding="utf-8")
+    vbs = tmp_path / "Blackex_Gateway.vbs"
+    vbs.write_text(f'env.Item("BLACKEX_HOME") = "{home}-win"\r\n', encoding="utf-8")
+    from blackex_platform.resolver import known_dirs
     monkeypatch.setattr(known_dirs, "gateway_service_definition_globs", lambda: (str(tmp_path / "*Gateway*"),
                                                                                 str(tmp_path / "*gateway*")))
 
@@ -168,11 +168,11 @@ def test_a_gateway_started_by_a_scheduled_task_or_the_startup_fallback_names_its
     writes both launchers as UTF-16 with a BOM, which discovery must read like the UTF-8 ones it wrote before."""
     import sys
 
-    from hermes_cli import gateway_windows
-    from hermes_platform.resolver import known_dirs
+    from blackex_cli import gateway_windows
+    from blackex_platform.resolver import known_dirs
 
     def launcher(home: Path) -> Path:  # the .cmd wrapper _write_task_script leaves in the home, gateway.vbs beside it
-        script = home / "gateway-service" / "Hermes_Gateway.cmd"
+        script = home / "gateway-service" / "Blackex_Gateway.cmd"
         script.parent.mkdir(parents=True)
         monkeypatch.setattr(gateway_windows, "get_task_script_path", lambda: script)
         monkeypatch.setattr(gateway_windows, "_launcher_settings", lambda: (sys.executable, str(home), str(home), ""))
@@ -180,12 +180,12 @@ def test_a_gateway_started_by_a_scheduled_task_or_the_startup_fallback_names_its
 
     monkeypatch.setattr(gateway_windows, "_assert_windows", lambda: None)
     by_task, by_startup = tmp_path / "task home 方舟", tmp_path / "startup home Usuário"
-    startup = tmp_path / "Startup" / "Hermes_Gateway.vbs"
+    startup = tmp_path / "Startup" / "Blackex_Gateway.vbs"
     monkeypatch.setattr(gateway_windows, "get_startup_entry_path", lambda: startup)
     monkeypatch.setattr(gateway_windows, "_legacy_startup_entry_path", lambda: startup.with_suffix(".cmd"))
     gateway_windows._install_startup_entry(launcher(by_startup))
     task_launcher = launcher(by_task).with_suffix(".vbs")
-    monkeypatch.setattr(known_dirs, "gateway_service_definition_globs", lambda: (str(startup.parent / "Hermes_Gateway*"),))
+    monkeypatch.setattr(known_dirs, "gateway_service_definition_globs", lambda: (str(startup.parent / "Blackex_Gateway*"),))
     monkeypatch.setattr(gateway_windows, "registered_task_launchers", lambda: [str(task_launcher)], raising=False)
 
     assert {by_task, by_startup} <= set(install_state._service_homes())
@@ -197,17 +197,17 @@ def test_a_gateway_service_counts_only_for_the_account_it_runs_as(tmp_path, monk
     when it names none): that account's gateway must not cost a new desktop user the trial."""
     import getpass
 
-    from hermes_platform.resolver import known_dirs
+    from blackex_platform.resolver import known_dirs
 
     me = getpass.getuser()
     units = {"mine": f"User={me}\n", "theirs": "User=nobody\n" if me != "nobody" else "User=root\n", "root": ""}
     for name, identity in units.items():
-        (tmp_path / f"hermes-gateway-{name}.service").write_text(
-            f'[Service]\n{identity}Environment="HERMES_HOME={tmp_path / name}"\n', encoding="utf-8")
+        (tmp_path / f"blackex-gateway-{name}.service").write_text(
+            f'[Service]\n{identity}Environment="BLACKEX_HOME={tmp_path / name}"\n', encoding="utf-8")
     monkeypatch.setattr(known_dirs, "gateway_service_definition_globs",
-                        lambda: (str(tmp_path / "hermes-gateway-[mt]*.service"),))
+                        lambda: (str(tmp_path / "blackex-gateway-[mt]*.service"),))
     monkeypatch.setattr(known_dirs, "system_gateway_service_definition_globs",
-                        lambda: (str(tmp_path / "hermes-gateway-root.service"),), raising=False)
+                        lambda: (str(tmp_path / "blackex-gateway-root.service"),), raising=False)
 
     homes = set(install_state._service_homes())
 

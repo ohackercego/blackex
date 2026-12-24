@@ -11,8 +11,8 @@ from .helpers import _backup, _fresh_telegram, _import, _write
 ])
 def test_transfer_dotenv_spelling_arrives_off(homes, monkeypatch, profile, key):
     from gateway.config import Platform, load_gateway_config
-    from hermes_cli.dotenv_parser import load_dotenv_dict
-    from hermes_cli.web_server_messaging import _write_platform_enabled
+    from blackex_cli.dotenv_parser import load_dotenv_dict
+    from blackex_cli.web_server_messaging import _write_platform_enabled
 
     src, dst, tmp = homes
     for home in (src, dst):
@@ -24,7 +24,7 @@ def test_transfer_dotenv_spelling_arrives_off(homes, monkeypatch, profile, key):
     home = dst / rel
     assert (home / ".env").read_bytes() == (src / rel / ".env").read_bytes()
     assert _fresh_telegram(home, tmp) == (False, "telegram-token")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", load_dotenv_dict(home / ".env", lookup_env={})["TELEGRAM_BOT_TOKEN"])
     assert not load_gateway_config().platforms[Platform.TELEGRAM].enabled
     _write_platform_enabled("telegram", True)

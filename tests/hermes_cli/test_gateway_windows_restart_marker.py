@@ -1,6 +1,6 @@
 """The Windows CLI restart stamps the planned-restart marker — after the old gateway is gone.
 
-``hermes gateway restart`` on Windows is ``stop()`` + ``start()`` (no SIGUSR1), so nothing else would
+``blackex gateway restart`` on Windows is ``stop()`` + ``start()`` (no SIGUSR1), so nothing else would
 ever write ``.restart_pending.json`` and the next boot would skip the "Gateway online" home-channel
 notice. The marker has to land *after* the old process is gone — written before ``stop()`` it is
 visible to a still-draining gateway, which can replay the notice and unlink it — and *before*
@@ -17,18 +17,18 @@ MARKER = ".restart_pending.json"
 
 
 @pytest.fixture
-def hermes_home(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setattr(gateway_run, "_hermes_home", tmp_path)
+def blackex_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setattr(gateway_run, "_blackex_home", tmp_path)
     return tmp_path
 
 
 @pytest.mark.platforms("windows")
-def test_restart_stamps_the_marker_after_the_old_gateway_is_gone(hermes_home, monkeypatch):
-    from hermes_cli import gateway as gw_facade
-    from hermes_cli import gateway_windows as gw
+def test_restart_stamps_the_marker_after_the_old_gateway_is_gone(blackex_home, monkeypatch):
+    from blackex_cli import gateway as gw_facade
+    from blackex_cli import gateway_windows as gw
 
-    marker = hermes_home / MARKER
+    marker = blackex_home / MARKER
     seen: dict[str, bool] = {}
     monkeypatch.setattr(gw, "_wait_for_gateway_absent", lambda timeout_s=30.0: True)
     monkeypatch.setattr(gw_facade, "_wait_for_api_server_port_free", lambda: None)

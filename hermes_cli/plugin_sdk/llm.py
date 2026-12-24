@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from agent.plugin_llm import PluginLlmStructuredResult
-    from hermes_sdk.services import Completion, Image
+    from blackex_sdk.services import Completion, Image
     from .activation import Registrar
 
 
@@ -154,7 +154,7 @@ class _Llm:
         return await asyncio.to_thread(self._completion, result)
 
     def _completion(self, result: "PluginLlmStructuredResult") -> "Completion":
-        from hermes_sdk.services import Completion
+        from blackex_sdk.services import Completion
 
         usage = result.usage
         cached, written = usage.cache_read_tokens, usage.cache_write_tokens

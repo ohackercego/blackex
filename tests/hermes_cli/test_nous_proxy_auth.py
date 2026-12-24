@@ -7,16 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.proxy.adapters.nous_portal import NousPortalAdapter
+from blackex_cli.proxy.adapters.nous_portal import NousPortalAdapter
 
 
 def test_nous_proxy_uses_global_auth_when_profile_has_no_nous_state(tmp_path, monkeypatch):
     """Regression for #98098: proxy readiness follows profile/global auth fallback."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    global_home = tmp_path / ".hermes"
+    global_home = tmp_path / ".blackex"
     profile_home = global_home / "profiles" / "proxy-worker"
     profile_home.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(profile_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile_home))
     (profile_home / "auth.json").write_text(json.dumps({"version": 1, "providers": {}}))
     (global_home / "auth.json").write_text(json.dumps({
         "version": 1,
@@ -31,10 +31,10 @@ def test_nous_proxy_uses_global_auth_when_profile_has_no_nous_state(tmp_path, mo
 def test_nous_proxy_prefers_profile_auth_over_global_fallback(tmp_path, monkeypatch):
     """A profile's Nous state continues to shadow the global fallback."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    global_home = tmp_path / ".hermes"
+    global_home = tmp_path / ".blackex"
     profile_home = global_home / "profiles" / "proxy-worker"
     profile_home.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(profile_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile_home))
     (profile_home / "auth.json").write_text(json.dumps({
         "version": 1,
         "providers": {
@@ -53,7 +53,7 @@ def test_nous_proxy_prefers_profile_auth_over_global_fallback(tmp_path, monkeypa
 
 _ROOT_LOGIN = """
 import json, sys
-from hermes_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
+from blackex_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
 with _auth_store_lock():
     store = _load_auth_store()
     store.setdefault("providers", {})["nous"] = json.loads(sys.argv[1])
@@ -71,7 +71,7 @@ def test_root_login_after_a_proxy_refresh_failure_survives(tmp_path, monkeypatch
     import sys
     import threading
 
-    from hermes_cli.proxy.adapters import nous_portal
+    from blackex_cli.proxy.adapters import nous_portal
 
     class _Portal(http.server.BaseHTTPRequestHandler):
         hits = []
@@ -91,16 +91,16 @@ def test_root_login_after_a_proxy_refresh_failure_survives(tmp_path, monkeypatch
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Portal)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", f"http://127.0.0.1:{server.server_address[1]}")
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", f"http://127.0.0.1:{server.server_address[1]}")
     for var in ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    global_home = tmp_path / ".hermes"
+    global_home = tmp_path / ".blackex"
     profile_home = global_home / "profiles" / "proxy-worker"
     profile_home.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(profile_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile_home))
     (profile_home / "auth.json").write_text(json.dumps({"version": 1, "providers": {}}))
     (global_home / "auth.json").write_text(json.dumps({
         "version": 1,
@@ -119,7 +119,7 @@ def test_root_login_after_a_proxy_refresh_failure_survives(tmp_path, monkeypatch
             quarantined_in_transaction.append(root.get("refresh_token"))
             subprocess.run(
                 [sys.executable, "-c", _ROOT_LOGIN, json.dumps(new_login)], check=True,
-                env={**os.environ, "HERMES_HOME": str(global_home)}, cwd=str(Path(__file__).parents[2]))
+                env={**os.environ, "BLACKEX_HOME": str(global_home)}, cwd=str(Path(__file__).parents[2]))
 
     monkeypatch.setattr(nous_portal, "resolve_nous_runtime_credentials", _resolve_then_root_login)
     try:

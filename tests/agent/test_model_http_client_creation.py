@@ -7,7 +7,7 @@ import pytest
 
 from agent import auxiliary_client
 from agent.agent_runtime_helpers import create_openai_client
-from hermes_cli import plugins
+from blackex_cli import plugins
 from providers import register_provider
 from providers.base import ProviderProfile
 
@@ -51,7 +51,7 @@ def test_custom_non_http_facades_remain_unchanged(monkeypatch):
     providers._discover_providers()
     monkeypatch.setattr(providers, "_REGISTRY", dict(providers._REGISTRY))
     monkeypatch.setattr(providers, "_PROVIDER_LIST_CACHE", None)
-    facade = SimpleNamespace(HERMES_SKIP_ASYNC_WRAP=True, _client={})
+    facade = SimpleNamespace(BLACKEX_SKIP_ASYNC_WRAP=True, _client={})
 
     class CustomProfile(ProviderProfile):
         def create_client(self, **_kwargs):

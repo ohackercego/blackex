@@ -1,4 +1,4 @@
-"""Read-only saved-state compatibility preflight for ``hermes update`` (HACORE-893 D7a).
+"""Read-only saved-state compatibility preflight for ``blackex update`` (HACORE-893 D7a).
 
 Compares every profile's ``state.db`` feature markers and writer stamp (via :class:`StoreAdmin`) against a
 target build's statically parsed ``STATE_FEATURES`` and ``SCHEMA_VERSION``, failing closed whenever the
@@ -274,8 +274,8 @@ def read_target_release_from_git(git_cmd, root: Path, target_ref: str) -> Target
     """Inspect ``target_ref`` in ``root`` without checking it out or executing its code."""
     if not target_ref or target_ref.startswith("-") or any(ch in target_ref for ch in ("\n", "\r", "\0")):
         return TargetReleaseRead("error", error=f"invalid git target ref: {target_ref!r}")
-    from hermes_cli.update_cmd_commit import read_target_files
-    from hermes_cli.update_custody import run_git
+    from blackex_cli.update_cmd_commit import read_target_files
+    from blackex_cli.update_custody import run_git
 
     label = target_ref[:12]
     try:
@@ -365,11 +365,11 @@ def read_target_release_from_tree(target_root: Path) -> TargetReleaseRead:
 
 
 def _iter_profile_homes(home: Path | None) -> list[tuple[str, Path]]:
-    from hermes_cli.backup import _sibling_profile_homes
-    from hermes_cli.update_downgrade_guard import _named_profile
-    from hermes_constants import get_hermes_home
+    from blackex_cli.backup import _sibling_profile_homes
+    from blackex_cli.update_downgrade_guard import _named_profile
+    from blackex_constants import get_blackex_home
 
-    invoking = Path(home) if home is not None else Path(get_hermes_home())
+    invoking = Path(home) if home is not None else Path(get_blackex_home())
     candidates = [(_named_profile(invoking), invoking), *_sibling_profile_homes(invoking, strict=True)]
     seen: set[Path] = set()
     profiles: list[tuple[str, Path]] = []
@@ -387,7 +387,7 @@ def _iter_profile_homes(home: Path | None) -> list[tuple[str, Path]]:
 
 def warn_dangling_profiles(file: Any = None) -> None:
     """Name each profile entry linked to a missing folder: the scan skips it, so its state went unchecked."""
-    from hermes_cli.profiles import _PROFILE_ID_RE, _get_profiles_root
+    from blackex_cli.profiles import _PROFILE_ID_RE, _get_profiles_root
 
     try:
         entries = sorted(_get_profiles_root().iterdir())
@@ -670,7 +670,7 @@ def state_compat_refusal(report: StateCompatReport, *, target_label: str) -> tup
     """Return ``(stop_class, message)`` when ``report`` blocks the update, or ``None``."""
     if report.compatible or report.stop_class is None:
         return None
-    from hermes_cli.update_downgrade_guard import ROLLBACK_DOCS_URL
+    from blackex_cli.update_downgrade_guard import ROLLBACK_DOCS_URL
 
     lines = [f"✗ Refusing to move this install to {target_label}: {report.reason}."]
     for profile in report.profiles:

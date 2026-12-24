@@ -42,7 +42,7 @@ from typing import Any
 from agent.redact import redact_approval_display
 from approval.gate import _run_approval_gate
 from approval import context as approval_context
-from hermes_cli.config_read_errors import FailedConfigRead
+from blackex_cli.config_read_errors import FailedConfigRead
 
 logger = logging.getLogger(__name__)
 
@@ -268,7 +268,7 @@ def _unavailable_message(tool_name: str) -> str:
     # Generic on purpose: the reason (config values, exception text) goes to the log, never the model.
     return (f"BLOCKED: '{tool_name}' was not run because the per-tool approval policy (approvals.tools in "
             "config.yaml) could not be evaluated; call blocked. Do NOT retry; ask the user to check the policy "
-            "(details are in the Hermes log).")
+            "(details are in the Blackex log).")
 
 
 def _ask(tool_name: str, args: Any, approval_callback, rules: str) -> str | None:

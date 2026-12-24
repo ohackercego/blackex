@@ -1,4 +1,4 @@
-import { type CronJob, getApiRequestConnection, getCronJobs, triggerCronJob } from '@/hermes'
+import { type CronJob, getApiRequestConnection, getCronJobs, triggerCronJob } from '@/blackex'
 import { $desktopBoot } from '@/store/boot'
 import {
   beginCronJobsAction,

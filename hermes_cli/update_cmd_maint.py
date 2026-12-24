@@ -1,6 +1,6 @@
-"""Post-update maintenance for ``hermes update``: pre-update backup snapshot, state-db verify/restore, curator/FTS notices, FHS path guard, completion summary.
+"""Post-update maintenance for ``blackex update``: pre-update backup snapshot, state-db verify/restore, curator/FTS notices, FHS path guard, completion summary.
 
-Split out of ``update_cmd.py``, which re-imports every name so ``hermes_cli.update_cmd.<name>``
+Split out of ``update_cmd.py``, which re-imports every name so ``blackex_cli.update_cmd.<name>``
 still resolves/monkeypatches. Origin helpers are imported lazily per function (no cycle;
 test patches on ``update_cmd`` stay effective).
 """
@@ -15,16 +15,16 @@ import time as _time
 from pathlib import Path
 from typing import Optional
 
-from hermes_cli.update_cmd_common import _best_effort
+from blackex_cli.update_cmd_common import _best_effort
 from datetime import UTC
 
 # Log-record parity with the origin module.
-logger = logging.getLogger("hermes_cli.update_cmd")
+logger = logging.getLogger("blackex_cli.update_cmd")
 
 
 def _prepare_updated_checkout(project_root: Path, *, desktop: bool) -> None:
     """Historical updater hook: never complete inside the pre-swap interpreter."""
-    from hermes_cli._old_updater import stop_for_relaunch
+    from blackex_cli._old_updater import stop_for_relaunch
     stop_for_relaunch(incomplete=True)
 
 
@@ -37,8 +37,8 @@ _PRE_UPDATE_SNAPSHOT_MAX_FILE_SIZE = 1 << 30  # 1 GiB
 #: Reinstalling through the official installer swaps in a Python whose SQLite is safe; the
 #: one-liner differs per OS (mirrors ``uninstall._REINSTALL_HINT``). windows -> command
 _REINSTALL_ONE_LINER = {
-    True: "iex (irm https://hermes-agent.nousresearch.com/install.ps1)",
-    False: "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+    True: "iex (irm https://blackex.nousresearch.com/install.ps1)",
+    False: "curl -fsSL https://blackex.nousresearch.com/install.sh | bash",
 }
 
 
@@ -46,34 +46,34 @@ def _sqlite_partial_completion_lines(sqlite_version: str) -> list[str]:
     """Shared ``⚠ Update partially complete`` wording for a vulnerable post-update SQLite, so the
     two completion banners cannot drift. The lead names the consequence, the second line the
     exact fix command."""
-    from hermes_cli.update_cmd import _m
+    from blackex_cli.update_cmd import _m
     return [
         f"⚠ Update partially complete — your Python's SQLite ({sqlite_version}) has a known "
-        "corruption bug. Hermes works, but sessions could be damaged.",
+        "corruption bug. Blackex works, but sessions could be damaged.",
         f"  Fix: run the installer again ({_REINSTALL_ONE_LINER[bool(_m()._is_windows())]}) "
-        "which installs a safe Python, then run `hermes doctor` to confirm.",
+        "which installs a safe Python, then run `blackex doctor` to confirm.",
     ]
 
 
 def _load_updates_cfg() -> dict:
     """``updates`` section of config.yaml; ``{}`` on any failure."""
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
     cfg = load_config() or {}
     updates = cfg.get("updates", {}) if isinstance(cfg, dict) else {}
     return updates if isinstance(updates, dict) else {}
 
 
-def _purge_stale_hermes_modules() -> None:
+def _purge_stale_blackex_modules() -> None:
     """Historical updater hook; module-graph surgery cannot complete an update."""
-    from hermes_cli._old_updater import stop_for_relaunch
+    from blackex_cli._old_updater import stop_for_relaunch
     stop_for_relaunch(incomplete=True)
 
 
 def _reload_updated_runtime_modules() -> None:
     # Historical updater hook: dependency activation belongs to the next process.
-    from hermes_cli._old_updater import stop_historical_updater
+    from blackex_cli._old_updater import stop_historical_updater
 
-    stop_historical_updater("hermes_cli.update_cmd_maint._reload_updated_runtime_modules")
+    stop_historical_updater("blackex_cli.update_cmd_maint._reload_updated_runtime_modules")
 
 
 def _print_curator_first_run_notice() -> None:
@@ -101,9 +101,9 @@ def _print_curator_first_run_notice() -> None:
         f"~{days}d after installation; only agent-created skills are in "
         f"scope and nothing is ever auto-deleted (archive is recoverable)."
     )
-    print("  Preview now:  hermes curator run --dry-run")
-    print("  Pause it:     hermes curator pause")
-    print("  Docs:         https://hermes-agent.nousresearch.com/docs/user-guide/features/curator")
+    print("  Preview now:  blackex curator run --dry-run")
+    print("  Pause it:     blackex curator pause")
+    print("  Docs:         https://blackex.nousresearch.com/docs/user-guide/features/curator")
 
 
 def _print_fts_optimize_available_notice() -> None:
@@ -112,7 +112,7 @@ def _print_fts_optimize_available_notice() -> None:
     ``sessions.fts_optimize_notice``: ``advise`` (default), ``require`` (firmer), ``off``.
     """
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         mode = str(((load_config() or {}).get("sessions") or {}).get("fts_optimize_notice", "advise")).strip().lower()
     except Exception:
         mode = "advise"
@@ -120,12 +120,12 @@ def _print_fts_optimize_available_notice() -> None:
         return
 
     try:
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
         from persistence.core.admin import AdminUnsupported
         from persistence_assembly import open_store_admin, profile_scope, store_location
     except Exception:
         return
-    scope = profile_scope(home=get_hermes_home())
+    scope = profile_scope(home=get_blackex_home())
     db_path = store_location(scope)
     if db_path is None or not db_path.exists():
         return
@@ -153,11 +153,11 @@ def _print_fts_optimize_available_notice() -> None:
         print()
         print("◆ Session database optimization incomplete")
         print(
-            "  A previous `hermes sessions optimize-storage` run was "
+            "  A previous `blackex sessions optimize-storage` run was "
             "interrupted. Search still works; re-run the command to resume "
             "and finish reclaiming disk:"
         )
-        print("    hermes sessions optimize-storage")
+        print("    blackex sessions optimize-storage")
         return
 
     print()
@@ -189,7 +189,7 @@ def _print_fts_optimize_available_notice() -> None:
             "optimization, but a later release changed it. Running the "
             "command again rebuilds it in the current layout."
         )
-    print("  Run when convenient:  hermes sessions optimize-storage")
+    print("  Run when convenient:  blackex sessions optimize-storage")
     print(
         "  It runs in the foreground with a progress bar, is safe to "
         "interrupt/re-run, and never changes your conversations."
@@ -220,7 +220,7 @@ def _print_curator_recent_run_notice() -> None:
         print(f"ℹ Skill curator — last run {_format_time_ago(last_run_at)}")
         for line in summary.splitlines():
             print(f"  {line}")
-        print("  (This message shows once per curator run. View anytime: hermes curator status)")
+        print("  (This message shows once per curator run. View anytime: blackex curator status)")
 
     with suppress(Exception):
         state["last_run_summary_shown_at"] = last_run_at
@@ -248,7 +248,7 @@ def _format_time_ago(iso_ts: str) -> str:
 
 def _reload_process_scan_modules() -> None:
     """Historical updater hook; scans now run only in fresh completion Python."""
-    from hermes_cli._old_updater import stop_for_relaunch
+    from blackex_cli._old_updater import stop_for_relaunch
     stop_for_relaunch(incomplete=True)
 
 
@@ -256,9 +256,9 @@ def _finish_dashboard_update_cleanup(
     node_failures: list[str], already_restarted_units: set[str] | None = None
 ) -> None:
     """Historical updater hook; do not continue a pre-PM update after the swap."""
-    from hermes_cli._old_updater import stop_historical_updater
+    from blackex_cli._old_updater import stop_historical_updater
 
-    stop_historical_updater("hermes_cli.update_cmd_maint._finish_dashboard_update_cleanup")
+    stop_historical_updater("blackex_cli.update_cmd_maint._finish_dashboard_update_cleanup")
 
 
 def _refresh_dashboard_after_update(*, already_restarted_units: set[str] | None = None) -> set[int]:
@@ -271,13 +271,13 @@ def _refresh_dashboard_after_update(*, already_restarted_units: set[str] | None 
 
     See #83595.
     """
-    from hermes_cli.update_cmd import _m, _record_update_step
-    from hermes_constants import get_hermes_home
+    from blackex_cli.update_cmd import _m, _record_update_step
+    from blackex_constants import get_blackex_home
 
     try:
         stop_result = _m()._kill_stale_dashboard_processes(
             restart_managed=True, already_restarted_units=already_restarted_units,
-            scope_home=str(get_hermes_home()),
+            scope_home=str(get_blackex_home()),
         )
     except Exception as exc:
         # Isolated like every sibling post-update step: a failure here (#112604) used to abort
@@ -289,7 +289,7 @@ def _refresh_dashboard_after_update(*, already_restarted_units: set[str] | None 
         print()
         print(f"⚠ Could not refresh running dashboard/serve process(es): {exc}")
         print("  If one is still running, restart it so it serves the updated code:")
-        print("    hermes dashboard --port <port>   (or: systemctl --user restart hermes-dashboard)")
+        print("    blackex dashboard --port <port>   (or: systemctl --user restart blackex-dashboard)")
         return set()
     unrecovered = {int(pid) for pid in stop_result.get("unrecovered") or ()}
     if not unrecovered:
@@ -298,7 +298,7 @@ def _refresh_dashboard_after_update(*, already_restarted_units: set[str] | None 
     print()
     print("⚠ A web dashboard/serve process was stopped during update and could not be auto-restarted.")
     print("  Re-launch it when you want the web UI back:")
-    print("    hermes dashboard --port <port>")
+    print("    blackex dashboard --port <port>")
     return unrecovered
 
 
@@ -308,17 +308,17 @@ def _print_update_completion(message: str) -> None:
 
     See #47359, #58764.
     """
-    from hermes_cli.update_cmd import _branch_head_suffix
+    from blackex_cli.update_cmd import _branch_head_suffix
     print(f"{message}{_branch_head_suffix()}")
-    action_id = os.environ.get("HERMES_ACTION_ID", "")
+    action_id = os.environ.get("BLACKEX_ACTION_ID", "")
     if len(action_id) == 32 and all(char in "0123456789abcdef" for char in action_id):
-        print(f"=== hermes-update completed {action_id} ===")
+        print(f"=== blackex-update completed {action_id} ===")
 
 
 def _read_project_version() -> str | None:
     """``version`` from the checkout's pyproject.toml (not importlib.metadata, which still
     describes the OLD version after a pull). None on any failure — cosmetic, never breaks."""
-    from hermes_cli.update_cmd import _m
+    from blackex_cli.update_cmd import _m
     try:
         import tomllib
         with open(_m().PROJECT_ROOT / "pyproject.toml", "rb") as fh:  # windows-footgun: ok — binary mode, tomllib requires bytes
@@ -334,8 +334,8 @@ def _checkout_version() -> str | None:
     pyproject.toml is an inert 0.0.0 on source checkouts; the release a checkout
     runs is derived from its reachable tags.
     """
-    from hermes_cli.update_cmd import _m
-    from hermes_cli.version_info import _git_version_info
+    from blackex_cli.update_cmd import _m
+    from blackex_cli.version_info import _git_version_info
     info = _git_version_info(Path(_m().PROJECT_ROOT), include_untracked=True)
     return info.derived_version if info.commit else None
 
@@ -362,15 +362,15 @@ def _update_complete_message(pre_version: str | None) -> str:
 
 def _post_update_sqlite_runtime_status():
     """Return whether the interpreter used after update has safe SQLite."""
-    from hermes_cli.sqlite_runtime import probe_sqlite_runtime
+    from blackex_cli.sqlite_runtime import probe_sqlite_runtime
     # Completion already runs on PM's selected Python, not the obsolete repo venv.
     info = probe_sqlite_runtime(Path(sys.executable))
     return info is not None and not info.wal_reset_vulnerable, info
 
 
 def _print_verified_update_completion(message: str) -> bool:
-    """Print a success completion only after probing the next Hermes runtime."""
-    from hermes_cli.update_cmd import _post_update_sqlite_runtime_status
+    """Print a success completion only after probing the next Blackex runtime."""
+    from blackex_cli.update_cmd import _post_update_sqlite_runtime_status
     if not message.startswith("✓"):
         _print_update_completion(message)
         return False
@@ -390,9 +390,9 @@ def _print_verified_update_completion(message: str) -> bool:
 
 def _print_update_summary(*, node_failures: list, desktop_build_ok: bool, pre_update_version: str | None) -> bool:
     """Historical updater hook; old soft-build results cannot establish completion."""
-    from hermes_cli._old_updater import stop_historical_updater
+    from blackex_cli._old_updater import stop_historical_updater
 
-    stop_historical_updater("hermes_cli.update_cmd_maint._print_update_summary")
+    stop_historical_updater("blackex_cli.update_cmd_maint._print_update_summary")
 
 
 _SQLITE_FILE_SUFFIXES = ("", "-wal", "-shm", "-journal")
@@ -406,7 +406,7 @@ def _discard_kept_state_db(kept: Path) -> None:
 def _state_db_unchanged_since_kept(state_path: Path, kept: Path) -> bool:
     import filecmp
 
-    from hermes_cli.sqlite_safe_read import LiveConnectionError, offline_file_access
+    from blackex_cli.sqlite_safe_read import LiveConnectionError, offline_file_access
 
     live_main = Path(os.path.realpath(state_path))  # where SQLite keeps a symlinked db's sidecars
     # -shm is a shared-memory index that any reader rewrites; only the data files say "touched".
@@ -450,7 +450,7 @@ def _keep_replaced_state_db(state_path: Path, kept: Path) -> None:
     be far older than the damaged file, which often still holds recoverable rows: an OSError
     here stops the restore, because a damaged database beats no database.
     """
-    from hermes_cli.backup_atomic import _fsync_file, _fsync_staged_dir
+    from blackex_cli.backup_atomic import _fsync_file, _fsync_staged_dir
 
     source = Path(os.path.realpath(state_path))
     # Windows denies reads across the write lock in -shm. SQLite rebuilds this index from -wal.
@@ -486,7 +486,7 @@ def _restore_state_db_from_snapshot(state_path: Path, snap_state: Path) -> bool:
     and unrelated files must not roll back with a damaged transcript store.
     """
     from gateway.runtime_ownership import OwnershipConflict, exclusive_maintenance
-    from hermes_cli.backup import verify_sqlite_integrity
+    from blackex_cli.backup import verify_sqlite_integrity
 
     snap_state.stat()  # Preserve the caller's OSError reporting for missing snapshots.
     snap_check = verify_sqlite_integrity(snap_state, check_header=True, run_pragma=True)
@@ -510,7 +510,7 @@ def _print_restore_refused() -> None:
     print("  ✗ Auto-restore refused or failed; state.db was not restored.")
     print("    Stop the owning runtime and close database handles before retrying.")
     print("    If the canonical runtime epoch is unreadable, do not restore in place:")
-    print("    use `hermes sessions recover --source <snapshot> --output <separate-path>`")
+    print("    use `blackex sessions recover --source <snapshot> --output <separate-path>`")
     print("    to salvage transcripts into a separate output.")
 
 
@@ -534,9 +534,9 @@ def _tables_missing_after_restore(state_path: Path, snap_state: Path) -> list[st
 
 
 def _keep_and_restore_state_db(state_path: Path, snap_state: Path) -> bool:
-    from hermes_cli.backup import verify_sqlite_integrity
-    from hermes_cli.backup_restore import _safe_restore_db, before_store_publish
-    from hermes_cli.sqlite_safe_read import has_live_connection
+    from blackex_cli.backup import verify_sqlite_integrity
+    from blackex_cli.backup_restore import _safe_restore_db, before_store_publish
+    from blackex_cli.sqlite_safe_read import has_live_connection
 
     if has_live_connection(state_path):
         # The failure check and the restore's fallback both refuse raw access under it, so a
@@ -567,14 +567,14 @@ def _keep_and_restore_state_db(state_path: Path, snap_state: Path) -> bool:
         if kept.exists() and not _state_db_unchanged_since_kept(state_path, kept):
             print("  ✗ Auto-restore failed part-way; state.db may be missing or changed.")
             print(f"    The pre-restore state.db is kept at {kept}")
-            print(f"    Salvage it with `hermes sessions recover --source {kept} --output <new-path> --allow-partial`")
+            print(f"    Salvage it with `blackex sessions recover --source {kept} --output <new-path> --allow-partial`")
             return False
         _discard_kept_state_db(kept)
         _print_restore_refused()
         return False
     print(f"  ⚠ Replaced state.db kept at {kept}")
     print(f"    Rows newer than snapshot {snap_state.parent.name} are only there: salvage them with")
-    print(f"    `hermes sessions recover --source {kept} --output <new-path> --allow-partial`")
+    print(f"    `blackex sessions recover --source {kept} --output <new-path> --allow-partial`")
     # The restore ran; only SQLite finding bad bytes in the result is a failure (#147938).
     restored = verify_sqlite_integrity(state_path, check_header=True, run_pragma=True)
     # Only a result SQLite read cleanly is compared; a locked one (valid None) stays deferred (#147938).
@@ -592,12 +592,12 @@ def _keep_and_restore_state_db(state_path: Path, snap_state: Path) -> bool:
 def _restore_if_still_damaged(state_path: Path, snap_state: Path, *, label: str, snapshot_id: str) -> None:
     """Re-verify state.db under the maintenance reservation, and restore only if it is still bad.
 
-    The guard's first verdict is read without the reservation: a repair (``hermes sessions
+    The guard's first verdict is read without the reservation: a repair (``blackex sessions
     recover``, a manual copy) finishing between that read and the reservation would otherwise be
     overwritten with this update's older snapshot. The reservation nests inside the restore's own.
     """
     from gateway.runtime_ownership import OwnershipConflict, exclusive_maintenance
-    from hermes_cli.backup import verify_sqlite_integrity
+    from blackex_cli.backup import verify_sqlite_integrity
 
     try:
         with exclusive_maintenance([state_path.absolute().parent, state_path.resolve().parent]):
@@ -624,7 +624,7 @@ def _verify_and_restore_one_state_db(home: Path, *, label: str, snapshot_id: str
     never a restore source: either would roll healthy data back (#147938).
     Never raises: a guard that crashes the update tail is worse than what it detects."""
     try:
-        from hermes_cli.backup import _quick_snapshot_root, verify_sqlite_integrity
+        from blackex_cli.backup import _quick_snapshot_root, verify_sqlite_integrity
         from persistence_assembly import profile_scope, store_location
         state_path = store_location(profile_scope(home=home))
         if state_path is None or not state_path.exists():
@@ -662,12 +662,12 @@ def _verify_and_restore_state_dbs_post_update(snapshot_id: str | None = None) ->
 
     See #97994.
     """
-    from hermes_cli.update_cmd import get_hermes_home
-    home = get_hermes_home()
+    from blackex_cli.update_cmd import get_blackex_home
+    home = get_blackex_home()
     _verify_and_restore_one_state_db(home, label="default home", snapshot_id=snapshot_id)
     with _best_effort('Sibling-profile state.db guard sweep failed: %s'):
-        from hermes_cli.backup import _sibling_profile_homes
-        from hermes_cli.update_cmd_config import _LAST_SIBLING_SNAPSHOTS
+        from blackex_cli.backup import _sibling_profile_homes
+        from blackex_cli.update_cmd_config import _LAST_SIBLING_SNAPSHOTS
         for name, profile_home in _sibling_profile_homes(home):
             _verify_and_restore_one_state_db(
                 profile_home, label=f"profile {name}", snapshot_id=_LAST_SIBLING_SNAPSHOTS.get(name))
@@ -682,22 +682,22 @@ def _invalidate_live_plugin_catalog_caches() -> None:
     TTL (#119340). Mirrors the state.db guard's home + siblings iteration. Never raises —
     :func:`plugin_catalog.invalidate_live_cache_for_home` is best-effort per home.
     """
-    from hermes_cli.update_cmd import get_hermes_home
-    home = get_hermes_home()
-    from hermes_cli.plugin_catalog import invalidate_live_cache_for_home
+    from blackex_cli.update_cmd import get_blackex_home
+    home = get_blackex_home()
+    from blackex_cli.plugin_catalog import invalidate_live_cache_for_home
     invalidate_live_cache_for_home(home)
     with suppress(Exception):
-        from hermes_cli.backup import _sibling_profile_homes
+        from blackex_cli.backup import _sibling_profile_homes
         for _name, profile_home in _sibling_profile_homes(home):
             invalidate_live_cache_for_home(profile_home)
 
 
 def _report_catalog_plugin_updates() -> None:
-    from hermes_cli.backup import _sibling_profile_homes
-    from hermes_cli.plugins_auto_update import report_catalog_updates_after_hermes_update
-    from hermes_cli.update_cmd import get_hermes_home
-    home = get_hermes_home()
-    report_catalog_updates_after_hermes_update(home, _sibling_profile_homes(home))
+    from blackex_cli.backup import _sibling_profile_homes
+    from blackex_cli.plugins_auto_update import report_catalog_updates_after_blackex_update
+    from blackex_cli.update_cmd import get_blackex_home
+    home = get_blackex_home()
+    report_catalog_updates_after_blackex_update(home, _sibling_profile_homes(home))
 
 
 def _print_bundled_skills_sync_report() -> None:
@@ -710,7 +710,7 @@ def _print_bundled_skills_sync_report() -> None:
         print(f"  ↑ {len(result['updated'])} updated: {', '.join(result['updated'])}")
     if result.get("user_modified"):
         print(f"  ~ {len(result['user_modified'])} user-modified (kept)")
-        print("    → see them: hermes skills list-modified  (diff/reset to resume updates)")
+        print("    → see them: blackex skills list-modified  (diff/reset to resume updates)")
     if result.get("cleaned"):
         print(f"  − {len(result['cleaned'])} removed from manifest")
     if result.get("relocated"):
@@ -722,8 +722,8 @@ def _print_bundled_skills_sync_report() -> None:
 def _ensure_fhs_path_guard() -> None:
     """Ensure /usr/local/bin is on PATH for RHEL-family root non-login shells (su, sudo -s,
     tmux), where neither /etc/bashrc nor .bash_profile adds it. Mirrors install.sh. Idempotent;
-    no-op on non-Linux/non-root/non-FHS or when ``bash -i -c 'command -v hermes'`` resolves."""
-    from hermes_cli.update_cmd import _m
+    no-op on non-Linux/non-root/non-FHS or when ``bash -i -c 'command -v blackex'`` resolves."""
+    from blackex_cli.update_cmd import _m
     if _m().sys.platform != "linux":
         return
     try:
@@ -731,8 +731,8 @@ def _ensure_fhs_path_guard() -> None:
             return
     except AttributeError:
         return
-    # Only for FHS-layout installs (link at /usr/local/bin/hermes).
-    fhs_link = Path("/usr/local/bin/hermes")
+    # Only for FHS-layout installs (link at /usr/local/bin/blackex).
+    fhs_link = Path("/usr/local/bin/blackex")
     if not fhs_link.is_symlink() and not fhs_link.exists():
         return
 
@@ -749,7 +749,7 @@ def _ensure_fhs_path_guard() -> None:
                 "bash",
                 "-i",
                 "-c",
-                "command -v hermes",
+                "command -v blackex",
             ],
             # Fallback: blunt systemctl restart. This is what the old code always did; we get here only when
             # the graceful path failed (unit missing SIGUSR1 wiring, drain exceeded the budget,
@@ -757,7 +757,7 @@ def _ensure_fhs_path_guard() -> None:
             # already parked the unit in a failed state (transient CHDIR / OOM / filesystem race after our
             # drain + exit-75), a plain `systemctl restart` can wedge against the RestartSec backoff and
             # leave the unit dead. Clearing the failed state first makes the restart idempotent. Mirrors the
-            # recovery path in `hermes gateway restart` (`systemd_restart()`) as of PR #20949.
+            # recovery path in `blackex gateway restart` (`systemd_restart()`) as of PR #20949.
             capture_output=True,
             text=True, encoding="utf-8", errors="replace",
             timeout=10,
@@ -769,7 +769,7 @@ def _ensure_fhs_path_guard() -> None:
         return  # already on PATH, nothing to do
 
     path_line = 'export PATH="/usr/local/bin:$PATH"'
-    path_comment = "# Hermes Agent — ensure /usr/local/bin is on PATH (RHEL non-login shells)"
+    path_comment = "# Blackex Agent — ensure /usr/local/bin is on PATH (RHEL non-login shells)"
     wrote_any = False
     for candidate in (".bashrc", ".bash_profile"):
         cfg = Path(home) / candidate
@@ -799,8 +799,8 @@ def _ensure_fhs_path_guard() -> None:
 
 def _ensure_acp_launcher() -> None:
     """Historical export; launcher policy belongs to the launcher owner."""
-    from hermes_cli import _launchers
-    from hermes_cli.update_cmd import _m
+    from blackex_cli import _launchers
+    from blackex_cli.update_cmd import _m
     _launchers.expose_cli(_m().PROJECT_ROOT)
 
 
@@ -840,10 +840,10 @@ def _resolve_pre_update_backup_mode(args) -> str:
 def _verify_state_db_after_snapshot(snapshot_id: str) -> None:
     """Verify live state.db after the snapshot: a concurrent process (antivirus, killed
     gateway, Windows filter driver) can corrupt it and we'd otherwise exit 0 silently."""
-    from hermes_cli.backup import _quick_snapshot_root, verify_sqlite_integrity
-    from hermes_cli.config import get_hermes_home
+    from blackex_cli.backup import _quick_snapshot_root, verify_sqlite_integrity
+    from blackex_cli.config import get_blackex_home
     from persistence_assembly import profile_scope, store_location
-    _src_path = store_location(profile_scope(home=get_hermes_home()))
+    _src_path = store_location(profile_scope(home=get_blackex_home()))
     if _src_path is None or not _src_path.exists():
         return
     _integrity = verify_sqlite_integrity(
@@ -852,7 +852,7 @@ def _verify_state_db_after_snapshot(snapshot_id: str) -> None:
     if _integrity.get("valid") is not False:  # None: unreadable now, re-checked after the update
         return
     print(f"  ⚠ state.db integrity check FAILED after snapshot: {_integrity.get('message', 'unknown error')}")
-    _snap_state = _quick_snapshot_root(get_hermes_home()) / snapshot_id / "state.db"
+    _snap_state = _quick_snapshot_root(get_blackex_home()) / snapshot_id / "state.db"
     if not _snap_state.exists():
         print("  ⚠ Snapshot does not contain state.db (was skipped or too large).")
     elif (_snap_ok := verify_sqlite_integrity(_snap_state, check_header=True, run_pragma=True).get("valid")):
@@ -867,8 +867,8 @@ def _verify_state_db_after_snapshot(snapshot_id: str) -> None:
 
 def _run_quick_snapshots() -> Optional[str]:
     """Quick snapshot of the root home plus every sibling profile; returns the root snapshot id."""
-    from hermes_cli.update_cmd import _record_update_step
-    from hermes_cli.backup import create_quick_snapshot
+    from blackex_cli.update_cmd import _record_update_step
+    from blackex_cli.backup import create_quick_snapshot
     snapshot_id = create_quick_snapshot(
         label="pre-update", keep=_PRE_UPDATE_SNAPSHOT_KEEP, max_file_size=_PRE_UPDATE_SNAPSHOT_MAX_FILE_SIZE,
     )
@@ -879,7 +879,7 @@ def _run_quick_snapshots() -> Optional[str]:
     # The code swap + fleet restart touch EVERY profile, so each gets the same snapshot
     # under its own state-snapshots/. Best-effort per profile.
     with _best_effort('Sibling profile snapshots failed: %s'):
-        from hermes_cli.backup import create_pre_update_snapshots_all_profiles
+        from blackex_cli.backup import create_pre_update_snapshots_all_profiles
         _sibling_snaps = create_pre_update_snapshots_all_profiles(
             keep=_PRE_UPDATE_SNAPSHOT_KEEP, max_file_size=_PRE_UPDATE_SNAPSHOT_MAX_FILE_SIZE,
         )
@@ -890,16 +890,16 @@ def _run_quick_snapshots() -> Optional[str]:
                 True,
                 ", ".join(f"{k}={v}" for k, v in sorted(_sibling_snaps.items())),
             )
-            import hermes_cli.update_cmd_config as _cfg
+            import blackex_cli.update_cmd_config as _cfg
             # The reader lives in update_cmd_config; write ITS module global, not ours.
             _cfg._LAST_SIBLING_SNAPSHOTS = _sibling_snaps
     return snapshot_id
 
 
 def _run_full_backup() -> None:
-    """Zip HERMES_HOME under ``backups/`` (restorable via ``hermes import``). Never raises."""
+    """Zip BLACKEX_HOME under ``backups/`` (restorable via ``blackex import``). Never raises."""
     try:
-        from hermes_cli.backup import create_pre_update_backup
+        from blackex_cli.backup import create_pre_update_backup
     except Exception as exc:
         print(f"⚠ Pre-update backup: could not load backup module ({exc}); continuing update.")
         print()
@@ -931,16 +931,16 @@ def _run_full_backup() -> None:
     except OSError:
         size_bytes = 0
 
-    from hermes_cli.sizefmt import format_bytes
-    # display_hermes_home so the user sees ~/.hermes/...
+    from blackex_cli.sizefmt import format_bytes
+    # display_blackex_home so the user sees ~/.blackex/...
     try:
-        from hermes_constants import get_hermes_home, display_hermes_home
-        display_path = f"{display_hermes_home()}/{out_path.relative_to(get_hermes_home())}"
+        from blackex_constants import get_blackex_home, display_blackex_home
+        display_path = f"{display_blackex_home()}/{out_path.relative_to(get_blackex_home())}"
     except Exception:
         display_path = str(out_path)
 
     print(f"  Saved:    {display_path} ({format_bytes(size_bytes)}, {elapsed:.1f}s)")
-    print(f"  Restore:  hermes import {out_path}")
+    print(f"  Restore:  blackex import {out_path}")
     print("  Disable:  set updates.pre_update_backup: quick (or off) in config.yaml")
     print()
 
@@ -950,7 +950,7 @@ def _run_pre_update_backup(args) -> Optional[str]:
 
     ``off`` — nothing. ``quick`` (default) — snapshot of critical small files under
     ``state-snapshots/``, files over 1 GiB skipped so a bloated state.db can't stall the update.
-    ``full`` — quick snapshot PLUS a zip of HERMES_HOME under ``backups/`` (``hermes import``).
+    ``full`` — quick snapshot PLUS a zip of BLACKEX_HOME under ``backups/`` (``blackex import``).
 
     Explicit user opt-out is honored fully. See #34600.
     """
@@ -1036,9 +1036,9 @@ def _sweep_bytecode_after_update(branch: str) -> None:
     Never fails the committed update: a failed sweep is a ``bytecode_sweep`` follow-up and the
     fingerprint stays un-stamped, so the launch-time sweep (fingerprint mismatch) retries it.
     """
-    from hermes_cli.main_web_build import _prune_dropped_directories, _recorded_bytecode_fingerprint
-    from hermes_cli.update_cmd import _m
-    from hermes_cli.update_receipt import record_followup
+    from blackex_cli.main_web_build import _prune_dropped_directories, _recorded_bytecode_fingerprint
+    from blackex_cli.update_cmd import _m
+    from blackex_cli.update_receipt import record_followup
     # Timestamp-based .pyc validation can accept old bytecode after the source swap.
     try:
         root = _m().PROJECT_ROOT
@@ -1057,7 +1057,7 @@ def _sweep_bytecode_after_update(branch: str) -> None:
         _m()._refresh_bootstrap_cache_scripts(branch)
     except Exception as exc:  # health: allow BLE001 -- refreshed again by the next update
         record_followup("bootstrap_scripts", str(exc) or type(exc).__name__,
-                        retry="the next `hermes update` refreshes them")
+                        retry="the next `blackex update` refreshes them")
 
 
 def _profile_skill_sync_status(r) -> str:
@@ -1076,9 +1076,9 @@ def _profile_skill_sync_status(r) -> str:
 def _sync_profiles_after_update() -> None:
     """Best-effort per-profile syncs: bundled skills, ``.env`` backfill."""
     # All profiles incl. the active one: seed_profile_skills() subprocesses with an explicit
-    # HERMES_HOME, so sync_skills()'s module-level HERMES_HOME cache can't skew it.
+    # BLACKEX_HOME, so sync_skills()'s module-level BLACKEX_HOME cache can't skew it.
     with suppress(Exception):
-        from hermes_cli.profiles import list_profiles, seed_profile_skills
+        from blackex_cli.profiles import list_profiles, seed_profile_skills
         all_profiles = list_profiles()
         if all_profiles:
             print()
@@ -1092,7 +1092,7 @@ def _sync_profiles_after_update() -> None:
     # Seed the placeholder .env into any named profile lacking one (never a copy of the default's).
     with suppress(Exception):
         # See #44792.
-        from hermes_cli.profiles import backfill_profile_envs
+        from blackex_cli.profiles import backfill_profile_envs
         backfilled = backfill_profile_envs(quiet=True)
         if backfilled:
             print()
@@ -1105,7 +1105,7 @@ def _refresh_cua_driver_after_update() -> None:
 
     if not _load_updates_cfg().get("refresh_cua_driver", True):
         return
-    if os.environ.get("HERMES_CUA_DRIVER_CMD", "").strip():
+    if os.environ.get("BLACKEX_CUA_DRIVER_CMD", "").strip():
         return
     if pm.installed_package("cua-driver", allow_outdated=True) is None:
         return
@@ -1113,13 +1113,13 @@ def _refresh_cua_driver_after_update() -> None:
         # The scheduled task targets a versioned binary. Selecting a new pin
         # without re-registering leaves it stale; registration requires UAC.
         print("\n→ Windows cua-driver refresh deferred (autostart registration requires UAC).")
-        print("  Run `hermes computer-use install --upgrade` in an interactive terminal.")
+        print("  Run `blackex computer-use install --upgrade` in an interactive terminal.")
         return
     print("\n→ Preparing pinned cua-driver (Computer Use)...")
     if sys.platform == "darwin":
         # PM preserves the signed app; setup validates and registers its new path
         # with LaunchServices. This path never requests permissions or elevation.
-        from hermes_cli.tools_config_cua import install_cua_driver
+        from blackex_cli.tools_config_cua import install_cua_driver
         install_cua_driver(show_installer_progress=False)
     else:
         pm.ensure("cua-driver", explicit=True)
@@ -1130,7 +1130,7 @@ def _install_default_tools_after_update() -> None:
     cua-driver). browser_exec's engine (browser-harness) is a venv dependency.
 
     Runs at the end of both the installers (via the source completion) and
-    ``hermes update``: a source update re-syncs only the venv, so a tool that became
+    ``blackex update``: a source update re-syncs only the venv, so a tool that became
     a default after this install was created would never arrive otherwise. Declined
     packages stay declined (pm/defaults.py). A failed download warns and never fails.
     """
@@ -1141,7 +1141,7 @@ def _install_default_tools_after_update() -> None:
     from pm.paths import lockfile_path
 
     # Sealed payloads ship their tools; the lazy-install policy (config or the
-    # Docker/test bridge) means the user asked Hermes not to fetch on its own.
+    # Docker/test bridge) means the user asked Blackex not to fetch on its own.
     if sealed() or not lazy_installs_allowed():
         return
     for name in default_packages(Lockfile(lockfile_path()).names()):
@@ -1152,12 +1152,12 @@ def _install_default_tools_after_update() -> None:
             with suppress(pm.InstallError, OSError):
                 pm.ensure(name, explicit=True, verify=False)
             continue
-        print(f"\n→ Installing {name} (default tool; opt out with `hermes pm install --without {name}`)...")
+        print(f"\n→ Installing {name} (default tool; opt out with `blackex pm install --without {name}`)...")
         try:
             pm.ensure(name, explicit=True)
         except (pm.InstallError, OSError) as exc:
             print(f"  ⚠ {name} was not installed: {exc}")
-            print(f"    Retry with: hermes pm install {name}")
+            print(f"    Retry with: blackex pm install {name}")
 
 
 def _print_checkpoint_footprint_notice() -> None:
@@ -1171,13 +1171,13 @@ def _print_checkpoint_footprint_notice() -> None:
 def _print_post_update_notices_and_self_heals() -> None:
     """Best-effort notices (FTS optimize, curator) and self-heals (FHS PATH, ACP launcher,
     Windows bin launchers, cua-driver refresh) that run after the summary."""
-    from hermes_cli.update_cmd import _m, _print_curator_first_run_notice, _print_curator_recent_run_notice
-    from hermes_cli import _launchers
+    from blackex_cli.update_cmd import _m, _print_curator_first_run_notice, _print_curator_recent_run_notice
+    from blackex_cli import _launchers
 
     def _migrate_windows_bin_path() -> None:
         # Windows launchers into the managed bin dir: in-checkout launchers were swept by the
         # autostash (--include-untracked) and updates never run install.ps1. No-op on POSIX.
-        from hermes_cli._install_repair import migrate_windows_bin_path
+        from blackex_cli._install_repair import migrate_windows_bin_path
         migrate_windows_bin_path(_m().PROJECT_ROOT)
 
     for message, step in (
@@ -1191,7 +1191,7 @@ def _print_post_update_notices_and_self_heals() -> None:
         ('cua-driver refresh failed: %s', _refresh_cua_driver_after_update),
         ('Default PM tool install failed: %s', _install_default_tools_after_update),
         ('Checkpoint footprint notice failed: %s', _print_checkpoint_footprint_notice),
-        # Legacy HERMES_NEMO_RELAY_ATIF_*/ATOF_* vars produce no traces since the Relay cutover;
+        # Legacy BLACKEX_NEMO_RELAY_ATIF_*/ATOF_* vars produce no traces since the Relay cutover;
         # generate each profile's relay-plugins.toml instead of leaving exports silently dead.
         ('Relay exporter migration failed: %s', _migrate_relay_exporter_env),
     ):
@@ -1200,7 +1200,7 @@ def _print_post_update_notices_and_self_heals() -> None:
 
 
 def _migrate_relay_exporter_env() -> None:
-    from hermes_cli.relay_plugin_migrate import run_relay_migration_after_update
+    from blackex_cli.relay_plugin_migrate import run_relay_migration_after_update
     run_relay_migration_after_update()
 
 
@@ -1217,7 +1217,7 @@ def _run_post_update_maintenance(
     that profile's error and carries on); only a sync that escapes the step is owed. An unsafe
     runtime withholds success (and is reported) but is not tail work.
     """
-    from hermes_cli.update_receipt import record_followup
+    from blackex_cli.update_receipt import record_followup
 
     def owed_step(name, run):
         try:
@@ -1228,8 +1228,8 @@ def _run_post_update_maintenance(
             if followups is not None:
                 followups.append((name, reason))
 
-    from hermes_cli.update_cmd import _check_and_apply_config_migration, _m
-    from hermes_cli.update_windows_acl import repair_windows_home_acl
+    from blackex_cli.update_cmd import _check_and_apply_config_migration, _m
+    from blackex_cli.update_windows_acl import repair_windows_home_acl
     owed_step("windows_home_acl", repair_windows_home_acl)
     # macOS TCC: Desktop bundles are re-signed each update, so old grants can go stale
     # (toggle ON, yet macOS re-prompts with no Allow button). Tell users how to re-grant.
@@ -1240,9 +1240,9 @@ def _run_post_update_maintenance(
     if sys.platform == "darwin" and had_desktop_app_before_update:
         print()
         print(
-            "  ℹ macOS: if Hermes re-prompts for permissions you already "
+            "  ℹ macOS: if Blackex re-prompts for permissions you already "
             "granted (toggle shows ON), the stored grant is stale — run "
-            "`tccutil reset ScreenCapture com.nousresearch.hermes` (repeat "
+            "`tccutil reset ScreenCapture com.nousresearch.blackex` (repeat "
             "per affected service), toggle it ON in System Settings, then "
             "fully quit & relaunch once."
         )
@@ -1250,7 +1250,7 @@ def _run_post_update_maintenance(
     # macOS TCC interpreter anchor; boot-gated — a failed probe leaves the venv untouched.
     try:
         # See #95596.
-        from hermes_cli.macos_tcc_anchor import ensure_tcc_anchor
+        from blackex_cli.macos_tcc_anchor import ensure_tcc_anchor
         ensure_tcc_anchor()
     except Exception:
         logger.debug("macOS TCC anchor refresh skipped", exc_info=True)
@@ -1262,8 +1262,8 @@ def _run_post_update_maintenance(
     # Both shallow history and missing tags can hide the release identity.
     # Refresh them before the completion line and install stamp read it.
     try:
-        from hermes_cli.gitlock import fetch_full_commit_graph
-        from hermes_cli.update_cmd import _no_prompt_git_kwargs
+        from blackex_cli.gitlock import fetch_full_commit_graph
+        from blackex_cli.update_cmd import _no_prompt_git_kwargs
         if fetch_full_commit_graph(Path(_m().PROJECT_ROOT), **_no_prompt_git_kwargs()):
             print("  ✓ Fetched release history (commits only) for version identity")
     except (OSError, subprocess.SubprocessError) as exc:
@@ -1271,12 +1271,12 @@ def _run_post_update_maintenance(
         print(f"  ⚠ Could not refresh release history ({detail[0]}); the version label may be stale or unknown until the next update")
     # Keeps every later version lookup off a full history walk; detached, so it never delays this run.
     with _best_effort('Commit-graph refresh failed to start: %s'):
-        from hermes_cli.git_commit_graph import spawn_commit_graph_refresh
+        from blackex_cli.git_commit_graph import spawn_commit_graph_refresh
         spawn_commit_graph_refresh(Path(_m().PROJECT_ROOT))
 
     # Seed the model-catalog cache from the checkout instead of a bot-gated, flaky fetch.
     with _best_effort('Model catalog seed during update failed: %s'):
-        from hermes_cli.model_catalog import seed_cache_from_checkout
+        from blackex_cli.model_catalog import seed_cache_from_checkout
         if seed_cache_from_checkout(_m().PROJECT_ROOT):
             print("  ✓ Model catalog cache refreshed from checkout")
 
@@ -1303,7 +1303,7 @@ def _run_post_update_maintenance(
     # Catalog plugins marked ``default: true`` that a profile never had: a fresh install's home, or a
     # default added since the last update. A failed fetch is retried from a later boot, so nothing is owed.
     with _best_effort('Default plugin install failed: %s'):
-        from hermes_cli.default_plugins import install_and_record
+        from blackex_cli.default_plugins import install_and_record
         install_and_record()
 
     print()
@@ -1311,7 +1311,7 @@ def _run_post_update_maintenance(
     # A multi-profile host whose gateway came back standalone on a guard says so here too — the
     # update summary is the one line operators read (the boot log under s6 is not).
     with suppress(Exception):
-        from hermes_cli.gateway_multiplex_mode import consume_rewritten_notice, recorded_standalone_warning_lines
+        from blackex_cli.gateway_multiplex_mode import consume_rewritten_notice, recorded_standalone_warning_lines
         for line in [*consume_rewritten_notice(), *recorded_standalone_warning_lines()]:
             print(line)
 

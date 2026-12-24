@@ -44,9 +44,9 @@ export default async function beforeBuild(context) {
   if (light && context?.platform?.nodeName === 'win32') assertLightGit(desktop, `win32-${context.arch}`)
   stageMsixAssets()
   writeMsixExtensions()
-  if (store) stageStoreManifest(desktop, process.env.HERMES_PAYLOAD_TAG)
-  else if (process.env.HERMES_PAYLOAD_TAG) {
-    stageReleaseManifest(desktop, process.env.HERMES_PAYLOAD_TAG)
+  if (store) stageStoreManifest(desktop, process.env.BLACKEX_PAYLOAD_TAG)
+  else if (process.env.BLACKEX_PAYLOAD_TAG) {
+    stageReleaseManifest(desktop, process.env.BLACKEX_PAYLOAD_TAG)
   } else {
     fs.rmSync(path.join(desktop, 'build/Update.appinstaller'), { force: true })
   }
@@ -110,9 +110,9 @@ export function stageReleaseManifest(desktop, tag, env = process.env) {
     tag,
     store: identity.store,
     light: identity.light,
-    channelRequest: env._HERMES_CHANNEL_REQUEST_JSON ? channelBuildRequest(env) : null,
+    channelRequest: env._BLACKEX_CHANNEL_REQUEST_JSON ? channelBuildRequest(env) : null,
     publicUrl: env.CLOUDFLARE_R2_PUBLIC_URL,
-    variant: env.HERMES_DESKTOP_VARIANT || ''
+    variant: env.BLACKEX_DESKTOP_VARIANT || ''
   })
   fs.mkdirSync(path.dirname(generated), { recursive: true })
   if (feed) {
@@ -120,7 +120,7 @@ export function stageReleaseManifest(desktop, tag, env = process.env) {
     // The archive the bundle is staged under, as the workflow's handoff stage resolves it.
     writeEmbeddedAppInstaller(embeddedAi, {
       tag,
-      archive: env.HERMES_ARCHIVE_TAG || tag,
+      archive: env.BLACKEX_ARCHIVE_TAG || tag,
       bundle: msixBundleName(name, version),
       identity: identity.msixAppIdWithOrg,
       publisher: OUT_OF_STORE_PUBLISHER,
@@ -139,7 +139,7 @@ function writeMsixExtensions() {
   const output = path.join('build', 'msix-extensions.xml')
   const file = path.join(desktop, output)
   const manifest = path.join(desktop, 'build', 'agent-payload', 'manifest.json')
-  const launchers = ['bundled', 'store'].includes(process.env.HERMES_DESKTOP_VARIANT || '')
+  const launchers = ['bundled', 'store'].includes(process.env.BLACKEX_DESKTOP_VARIANT || '')
     ? JSON.parse(fs.readFileSync(manifest, 'utf8')).launchers : []
   if (!Array.isArray(launchers)) throw new Error('Bundled payload has no declared launchers')
   const nonstable = appNamePascal !== artifactNamePascal
@@ -152,7 +152,7 @@ function writeMsixExtensions() {
       template.replace('</Applications>', `${applications}\n  </Applications>`))
   }
   // The uap3:AppExtension fragment that registers the app as a Windows
-  // Copilot hardware key provider. The press activates hermes://copilot-key/start.
+  // Copilot hardware key provider. The press activates blackex://copilot-key/start.
   //
   // Content rules (violations are an opaque makeappx 0x80080204):
   //   * xmlns:uap3 rides on the fragment root — the stock manifest template
@@ -174,9 +174,9 @@ function writeMsixExtensions() {
       Description="Launch ${xmlAttribute(displayName)} with the Copilot key"
       PublicFolder="Public">
     <uap3:Properties>
-      <SingleTap>hermes://copilot-key/start?state=Tap</SingleTap>
-      <PressAndHoldStart>hermes://copilot-key/start?state=Down</PressAndHoldStart>
-      <PressAndHoldStop>hermes://copilot-key/stop?state=Up</PressAndHoldStop>
+      <SingleTap>blackex://copilot-key/start?state=Tap</SingleTap>
+      <PressAndHoldStart>blackex://copilot-key/start?state=Down</PressAndHoldStart>
+      <PressAndHoldStop>blackex://copilot-key/stop?state=Up</PressAndHoldStop>
     </uap3:Properties>
   </uap3:AppExtension>
 </uap3:Extension>

@@ -6,10 +6,10 @@ import contextlib
 import json
 import os
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli import plugins as plugins_mod
+from blackex_cli import plugins as plugins_mod
 
 _INIT = """
 import json
@@ -31,14 +31,14 @@ class HostedProv(MemoryProvider):
     def get_tool_schemas(self):
         return []
 
-    def on_profile_created(self, profile_name, hermes_home):
-        (Path(hermes_home) / "hook.json").write_text(json.dumps({"name": profile_name, "pid": os.getpid()}))
+    def on_profile_created(self, profile_name, blackex_home):
+        (Path(blackex_home) / "hook.json").write_text(json.dumps({"name": profile_name, "pid": os.getpid()}))
 
-    def read_config_fields(self, hermes_home):
-        return {"values": json.loads((Path(hermes_home) / "hostedprov.json").read_text())}
+    def read_config_fields(self, blackex_home):
+        return {"values": json.loads((Path(blackex_home) / "hostedprov.json").read_text())}
 
-    def write_config_fields(self, values, hermes_home):
-        path = Path(hermes_home) / "hostedprov.json"
+    def write_config_fields(self, values, blackex_home):
+        path = Path(blackex_home) / "hostedprov.json"
         cfg = json.loads(path.read_text()) if path.exists() else {}  # JSONDecodeError on a corrupt file
         cfg.update(values)
         path.write_text(json.dumps(cfg))
@@ -68,7 +68,7 @@ def register(ctx):
     ctx.register_middleware("tool_request", _passthrough)
     ctx.register_session_env("HOSTEDPROV_SESSION", _session_env)
     ctx.register_rpc("probe", _passthrough)
-    (Path(os.environ["HERMES_HOME"]) / "registered.json").write_text("{}")  # register() ran to the end
+    (Path(os.environ["BLACKEX_HOME"]) / "registered.json").write_text("{}")  # register() ran to the end
 """
 
 _SCHEMA = """
@@ -86,7 +86,7 @@ CONFIG_SCHEMA = ProviderConfigSchema(
 def hosted_home(request, tmp_path, monkeypatch):
     """``hostedprov_pkg``: a pip provider whose package dir is named differently from the provider,
     found through its entry point (the loader registers under the dir's name)."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     plugin_dir = home / "plugins" / request.param
     plugin_dir.mkdir(parents=True)
     if request.param != "hostedprov":
@@ -99,7 +99,7 @@ def hosted_home(request, tmp_path, monkeypatch):
     (home / "config.yaml").write_text(yaml.safe_dump(
         {"plugins": {"isolation": "host"}, "memory": {"provider": "hostedprov"}}), encoding="utf-8")
     monkeypatch.setenv("HOME", str(tmp_path / "os-home"))
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     plugins_mod._reset_plugin_managers_for_tests()
     yield home
     for manager in plugins_mod._known_plugin_managers():
@@ -112,7 +112,7 @@ def hosted_home(request, tmp_path, monkeypatch):
 @pytest.fixture
 def hook_managers(monkeypatch):
     """Every throwaway manager a profile hook ran in (``transient_plugin_host``)."""
-    from hermes_cli import plugin_isolation
+    from blackex_cli import plugin_isolation
     real, seen = plugin_isolation.transient_plugin_host, []
 
     @contextlib.contextmanager
@@ -128,8 +128,8 @@ def hook_managers(monkeypatch):
 @pytest.mark.platforms("any")  # the host is a child process
 def test_a_refused_save_crosses_the_host_as_a_400_with_no_secret_saved(hosted_home):
     from starlette.testclient import TestClient
-    from hermes_cli.config import load_env
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.config import load_env
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
     (hosted_home / "hostedprov.json").write_text("{not json", encoding="utf-8")
     client = TestClient(app, headers={_SESSION_HEADER_NAME: _SESSION_TOKEN})
@@ -144,7 +144,7 @@ def test_a_refused_save_crosses_the_host_as_a_400_with_no_secret_saved(hosted_ho
 
 @pytest.mark.platforms("any")
 def test_a_profile_hook_runs_in_the_host_and_its_host_is_stopped(hosted_home, hook_managers):
-    from hermes_cli.profiles import create_profile
+    from blackex_cli.profiles import create_profile
 
     work = create_profile("work", clone_config=True, no_alias=True)
 
@@ -157,11 +157,11 @@ def test_a_profile_hook_runs_in_the_host_and_its_host_is_stopped(hosted_home, ho
     assert not any(h is not None and h.alive for h in hosts)
     # Everything the hook-only load registered proxied into the stopped host: hook, tool,
     # middleware, session env and RPC method are all gone from the new profile's manager.
-    from hermes_cli.plugins_session_env import _REGISTRATIONS
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli.plugins_session_env import _REGISTRATIONS
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     from tools.registry import registry
     assert (work / "registered.json").exists()
-    token = set_hermes_home_override(str(work))
+    token = set_blackex_home_override(str(work))
     try:
         manager = plugins_mod.get_plugin_manager()
         scopes = (manager.scope_key, hook_manager.scope_key)  # the hook's own scope too
@@ -173,7 +173,7 @@ def test_a_profile_hook_runs_in_the_host_and_its_host_is_stopped(hosted_home, ho
         assert not manager._plugin_rpc_methods
         assert not [r for r in _REGISTRATIONS.values() if r[0] in scopes]
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 @pytest.mark.platforms("any")
@@ -181,27 +181,27 @@ def test_a_host_already_running_for_that_profile_is_left_alone(hosted_home):
     """Rename fires the hook too: a host the dashboard already runs for that profile keeps running."""
     from unittest.mock import patch
 
-    from hermes_cli.profiles import create_profile, rename_profile
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli.profiles import create_profile, rename_profile
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     create_profile("work", clone_config=True, no_alias=True)
 
-    from hermes_cli import profile_memory_config as pmc  # rename late-imports notify from here
+    from blackex_cli import profile_memory_config as pmc  # rename late-imports notify from here
     calls = []
     original = pmc.notify_memory_provider
 
     def notify_with_host_up(profile_dir, call):
-        token = set_hermes_home_override(str(profile_dir))
+        token = set_blackex_home_override(str(profile_dir))
         try:
             manager = plugins_mod.get_plugin_manager()
             manager._plugin_host().ensure_started()
             calls.append((manager, manager._running_plugin_host().pid))
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
         original(profile_dir, call)
 
     with patch.object(pmc, "notify_memory_provider", notify_with_host_up), \
-            patch("hermes_cli.profiles.check_alias_collision", return_value="skip"):
+            patch("blackex_cli.profiles.check_alias_collision", return_value="skip"):
         play = rename_profile("work", "play")
 
     (manager, pid), = calls
@@ -214,8 +214,8 @@ def test_a_host_already_running_for_that_profile_is_left_alone(hosted_home):
 def test_a_profile_hook_teardown_leaves_a_concurrent_load_on_the_shared_host(hosted_home):
     """The hook runs in its own throwaway host: a real load of the same profile's provider while the
     hook runs keeps the shared host, its registrations and its next call (#155595 F10)."""
-    from hermes_cli import profile_memory_config as pmc
-    from hermes_cli.profiles import create_profile
+    from blackex_cli import profile_memory_config as pmc
+    from blackex_cli.profiles import create_profile
     from plugins.memory import load_memory_provider
     from tools.registry import registry
 
@@ -268,8 +268,8 @@ def test_a_profile_hook_leaves_the_at_prefix_to_the_profiles_own_load(hosted_hom
     import asyncio
 
     from agent import context_references as refs
-    from hermes_cli.profiles import create_profile
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli.profiles import create_profile
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
     from plugins.memory import load_memory_provider
 
     monkeypatch.setattr(refs, "_context_reference_providers", {})
@@ -279,13 +279,13 @@ def test_a_profile_hook_leaves_the_at_prefix_to_the_profiles_own_load(hosted_hom
     work = create_profile("work", clone_config=True, no_alias=True)
     assert "hostedprov" not in refs.get_context_reference_providers()
 
-    token = set_hermes_home_override(str(work))
+    token = set_blackex_home_override(str(work))
     try:
         load_memory_provider("hostedprov")
         host = plugins_mod.get_plugin_manager()._running_plugin_host()
         expanded = asyncio.run(refs.get_context_reference_providers()["hostedprov"].expand("x"))
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
     # The host child reports its own os.getpid() in the hello handshake. On Windows, Popen.pid is the
     # venv launcher's pid, not the interpreter's, so it can't be compared with a pid the plugin returns.
     assert expanded == str(host.info["pid"])
@@ -295,7 +295,7 @@ def test_a_profile_hook_leaves_the_at_prefix_to_the_profiles_own_load(hosted_hom
 def test_overlapping_transient_hosts_get_their_own_scopes(hosted_home):
     """Two hook loads of one profile at once must not share registry slots: each throwaway manager has
     its own scope, and neither is the profile's shared scope."""
-    from hermes_cli.plugin_isolation import transient_plugin_host
+    from blackex_cli.plugin_isolation import transient_plugin_host
 
     shared = plugins_mod.get_plugin_manager().scope_key
     with transient_plugin_host() as first, transient_plugin_host() as second:
@@ -306,7 +306,7 @@ def test_overlapping_transient_hosts_get_their_own_scopes(hosted_home):
 @pytest.mark.platforms("any")
 def test_a_transient_host_whose_channel_closed_is_still_stopped(hosted_home):
     """A host whose channel closed (its child may still run) is not ``alive``: teardown must stop it anyway."""
-    from hermes_cli.plugin_isolation import transient_plugin_host
+    from blackex_cli.plugin_isolation import transient_plugin_host
 
     with transient_plugin_host() as manager:
         host = manager._plugin_host()

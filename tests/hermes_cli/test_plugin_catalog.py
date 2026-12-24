@@ -1,4 +1,4 @@
-"""Plugin catalog contracts (hermes_cli/plugin_catalog.py): the in-tree seed is valid, bad entries are
+"""Plugin catalog contracts (blackex_cli/plugin_catalog.py): the in-tree seed is valid, bad entries are
 skipped not raised, kill-list matching is name-or-repo, and the live catalog degrades to in-tree."""
 
 from __future__ import annotations
@@ -8,9 +8,9 @@ import os
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli import plugin_catalog as pc
+from blackex_cli import plugin_catalog as pc
 
 SHA = "38fe0fb53eff98d477f807432e965429e665ca33"
 
@@ -164,7 +164,7 @@ def _fresh_cache(tmp_path, monkeypatch, doc: dict):
 
 
 def test_newer_in_tree_pin_outranks_a_fresh_live_cache(tmp_path, monkeypatch):
-    """Right after `hermes update` bumps an in-tree pin, a live cache fetched BEFORE the bump must not
+    """Right after `blackex update` bumps an in-tree pin, a live cache fetched BEFORE the bump must not
     re-install the old sha: for the same entry the newer catalog wins (checkout catalog commit time vs
     the doc's generated_at). Live-only entries survive; an older checkout still defers to the doc."""
     old, new = SHA, "a" * 40
@@ -220,7 +220,7 @@ def _serve(monkeypatch, doc: dict):
 def test_a_catalog_doc_past_two_mib_is_still_accepted(tmp_path, monkeypatch):
     """The published doc crossed 2 MiB on 2026-11-09 (1,268 entries). A 2 MiB cap made every client drop
     the live doc and install its in-tree pin instead, so catalog bumps merged after the client's own copy
-    never reached `hermes plugins install <name>`. A doc of today's size and shape must be taken and cached."""
+    never reached `blackex plugins install <name>`. A doc of today's size and shape must be taken and cached."""
     cache = _fresh_cache(tmp_path, monkeypatch, {"entries": [], "removed": []})
     cache.unlink()
     entries = [_entry(f"plugin-{i}", description="x" * 1600, version="1.0.0") for i in range(1400)]
@@ -248,7 +248,7 @@ def test_curated_fields_the_published_doc_lacks_come_from_the_checkout(tmp_path,
 
 def test_in_tree_catalog_time_does_not_lazy_fetch_on_treeless_clones(tmp_path, monkeypatch):
     """``in_tree_catalog_time`` dates the checkout with a pathspec'd ``git log``; the pathspec makes git
-    open every commit's tree. On a treeless (``tree:0``) partial clone — the layout ``hermes update``
+    open every commit's tree. On a treeless (``tree:0``) partial clone — the layout ``blackex update``
     produces — none of those trees exist locally, so an unrestricted probe lazy-fetches each one against
     the remote: measured 40-80 s per inventory request, past the desktop's 30s RPC limit (#125683).
     The probe must scope ``GIT_NO_LAZY_FETCH`` to itself so missing objects fail fast into the
@@ -292,7 +292,7 @@ def test_in_tree_catalog_time_does_not_lazy_fetch_on_treeless_clones(tmp_path, m
 
 def test_treeless_checkout_still_outranks_a_doc_fetched_before_the_bump(tmp_path, monkeypatch):
     """On the treeless layout the history probe fails fast, and ``None`` would feed the frozen-copy
-    rule that lets the live doc win — re-pinning the old sha on exactly the checkouts ``hermes
+    rule that lets the live doc win — re-pinning the old sha on exactly the checkouts ``blackex
     update`` just bumped. The checked-out files' mtime must stand in for the unreadable commit time
     (fresh checkout ⇒ in-tree pin wins; catalog files older than the doc ⇒ live pin wins), with no
     tree lazy-fetch anywhere (#125716 review)."""
@@ -350,20 +350,20 @@ def _redirecting_to(target: str, doc: dict):
     import httpx
 
     def handler(request):
-        if request.url.host == "hermes-agent.nousresearch.com":
+        if request.url.host == "blackex.nousresearch.com":
             return httpx.Response(301, headers={"location": target})
         return httpx.Response(200, json=doc)
     return handler
 
 
 @pytest.mark.parametrize("target", ["https://evil.example/plugin-catalog.json",
-                                    "http://nousresearch.github.io/hermes-agent/docs/api/plugin-catalog.json"])
+                                    "http://nousresearch.github.io/blackex/docs/api/plugin-catalog.json"])
 def test_a_redirect_off_the_catalog_hosts_is_a_failed_fetch(tmp_path, monkeypatch, target):
     """The doc names the repo + sha every catalog install clones: a redirect onto another host (or a
     downgrade to http) must not let whoever answers there pick them (#127900)."""
     cache = _fresh_cache(tmp_path, monkeypatch, {"entries": [], "removed": []})
     cache.unlink()
-    monkeypatch.setattr(pc, "LIVE_CATALOG_URLS", ("https://hermes-agent.nousresearch.com/docs/api/plugin-catalog.json",))
+    monkeypatch.setattr(pc, "LIVE_CATALOG_URLS", ("https://blackex.nousresearch.com/docs/api/plugin-catalog.json",))
     _serve_with(monkeypatch, _redirecting_to(target, {"entries": [_entry("hijacked")], "removed": []}))
     assert pc.fetch_live_catalog(force=True) is None
     assert not cache.exists()
@@ -374,37 +374,37 @@ def test_the_docs_host_redirect_to_github_pages_is_followed(tmp_path, monkeypatc
     """The published doc really lives behind a 301 to GitHub Pages; that hop must keep working."""
     cache = _fresh_cache(tmp_path, monkeypatch, {"entries": [], "removed": []})
     cache.unlink()
-    monkeypatch.setattr(pc, "LIVE_CATALOG_URLS", ("https://hermes-agent.nousresearch.com/docs/api/plugin-catalog.json",))
-    pages = "https://nousresearch.github.io/hermes-agent/docs/api/plugin-catalog.json"
+    monkeypatch.setattr(pc, "LIVE_CATALOG_URLS", ("https://blackex.nousresearch.com/docs/api/plugin-catalog.json",))
+    pages = "https://nousresearch.github.io/blackex/docs/api/plugin-catalog.json"
     _serve_with(monkeypatch, _redirecting_to(pages, {"entries": [_entry("published")], "removed": []}))
     assert [e["name"] for e in pc.fetch_live_catalog(force=True)["entries"]] == ["published"]
 
 
 def test_the_cdn_mirror_is_read_first_and_the_docs_url_when_it_is_down(tmp_path, monkeypatch):
-    """Shipped URL order: hermes-assets first; a failing mirror falls back to the docs host's redirect."""
+    """Shipped URL order: blackex-assets first; a failing mirror falls back to the docs host's redirect."""
     import httpx
     shipped = pc.LIVE_CATALOG_URLS
     cache = _fresh_cache(tmp_path, monkeypatch, {"entries": [], "removed": []})
     cache.unlink()
     monkeypatch.setattr(pc, "LIVE_CATALOG_URLS", shipped)
     asked, cdn_up = [], [True]
-    pages = "https://nousresearch.github.io/hermes-agent/docs/api/plugin-catalog.json"
+    pages = "https://nousresearch.github.io/blackex/docs/api/plugin-catalog.json"
     docs = _redirecting_to(pages, {"entries": [_entry("from-docs")], "removed": []})
 
     def handler(request):
         asked.append(request.url.host)
-        if request.url.host == "hermes-assets.nousresearch.com":
+        if request.url.host == "blackex-assets.nousresearch.com":
             return (httpx.Response(200, json={"entries": [_entry("from-cdn")], "removed": []})
                     if cdn_up[0] else httpx.Response(503))
         return docs(request)
 
     _serve_with(monkeypatch, handler)
     assert [e["name"] for e in pc.fetch_live_catalog(force=True)["entries"]] == ["from-cdn"]
-    assert asked == ["hermes-assets.nousresearch.com"]
+    assert asked == ["blackex-assets.nousresearch.com"]
     asked.clear()
     cdn_up[0] = False
     assert [e["name"] for e in pc.fetch_live_catalog(force=True)["entries"]] == ["from-docs"]
-    assert asked == ["hermes-assets.nousresearch.com", "hermes-agent.nousresearch.com", "nousresearch.github.io"]
+    assert asked == ["blackex-assets.nousresearch.com", "blackex.nousresearch.com", "nousresearch.github.io"]
 
 
 @pytest.mark.parametrize("mirror_body", [b"{not json", b'{"items": []}'])
@@ -415,13 +415,13 @@ def test_a_mirror_answering_200_with_a_broken_document_falls_back_to_the_docs_ur
     cache = _fresh_cache(tmp_path, monkeypatch, {"entries": [], "removed": []})
     cache.unlink()
     monkeypatch.setattr(pc, "LIVE_CATALOG_URLS", (
-        "https://hermes-assets.nousresearch.com/api/plugin-catalog.json",
-        "https://hermes-agent.nousresearch.com/docs/api/plugin-catalog.json"))
-    pages = "https://nousresearch.github.io/hermes-agent/docs/api/plugin-catalog.json"
+        "https://blackex-assets.nousresearch.com/api/plugin-catalog.json",
+        "https://blackex.nousresearch.com/docs/api/plugin-catalog.json"))
+    pages = "https://nousresearch.github.io/blackex/docs/api/plugin-catalog.json"
     docs = _redirecting_to(pages, {"entries": [_entry("from-docs")], "removed": []})
 
     def handler(request):
-        if request.url.host == "hermes-assets.nousresearch.com":
+        if request.url.host == "blackex-assets.nousresearch.com":
             return httpx.Response(200, content=mirror_body, headers={"content-type": "application/json"})
         return docs(request)
 

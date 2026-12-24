@@ -2,7 +2,7 @@
 read/write of per-board display metadata, board creation/discovery/archival, and the
 ``board.json``-as-identity-marker rule.
 
-Split out of ``hermes_cli.kanban_db``; origin-resident helpers are reached
+Split out of ``blackex_cli.kanban_db``; origin-resident helpers are reached
 late-bound via ``_kb`` (import-cycle breaking) so monkeypatching
 ``kanban_db.<name>`` keeps working.
 """
@@ -108,7 +108,7 @@ def write_board_metadata(
 
 
 def retarget_project_owner(old: str, new: str) -> list[str]:
-    """Re-point every board whose project belongs to agent ``old`` at ``new`` (``hermes profile
+    """Re-point every board whose project belongs to agent ``old`` at ``new`` (``blackex profile
     rename`` moved that agent's ``projects.db`` with it). Only ``project_profile`` changes; returns
     the slugs rewritten."""
     changed = []
@@ -218,4 +218,4 @@ def remove_board(slug: str, *, archive: bool = True) -> dict:
 
 # Late-bound origin namespace (see module docstring); imported LAST so this
 # module is fully populated before ``kanban_db`` imports from it.
-from hermes_cli import kanban_db as _kb
+from blackex_cli import kanban_db as _kb

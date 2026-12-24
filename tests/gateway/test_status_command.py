@@ -280,7 +280,7 @@ async def test_status_reads_policy_usage_under_the_source_profile_off_the_loop(m
     """A provider whose ``account_usage_policy()`` sets ``show_in_status`` is read inside the worker
     thread under the source's profile (its plugin + login), never on the event loop."""
     from threading import get_ident
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     runner = _runner_with_session_override(
         {"model": "pooled-test", "provider": "acme-pooled"}, last_prompt_tokens=0,
@@ -296,17 +296,17 @@ async def test_status_reads_policy_usage_under_the_source_profile_off_the_loop(m
         return tmp_path
 
     def section(provider):
-        assert get_ident() != loop_thread and get_hermes_home() == tmp_path
+        assert get_ident() != loop_thread and get_blackex_home() == tmp_path
         return ["", f"{provider} pooled allowance"]
 
     runner._resolve_profile_home_for_source = resolve
-    monkeypatch.setattr("hermes_cli.status_report.account_usage_status_lines", section)
+    monkeypatch.setattr("blackex_cli.status_report.account_usage_status_lines", section)
     assert "acme-pooled pooled allowance" in await runner._handle_status_command(event)
 
     def broken(provider):
         raise RuntimeError("provider down")
 
-    monkeypatch.setattr("hermes_cli.status_report.account_usage_status_lines", broken)
+    monkeypatch.setattr("blackex_cli.status_report.account_usage_status_lines", broken)
     assert "pooled allowance" not in await runner._handle_status_command(event)
 
 
@@ -494,7 +494,7 @@ async def test_first_run_slack_home_channel_onboarding_uses_parent_command(monke
     assert result == "ok"
     runner.adapters[Platform.SLACK].send.assert_awaited_once()
     onboarding = runner.adapters[Platform.SLACK].send.await_args.args[1]
-    assert "/hermes sethome" in onboarding
+    assert "/blackex sethome" in onboarding
     assert "Type /sethome" not in onboarding
 
 
@@ -573,8 +573,8 @@ async def test_profile_command_reports_source_stamped_profile(monkeypatch, tmp_p
     source (source.profile — URL prefix / per-credential adapter / room map),
     not the multiplexer's active profile, which is always the default and
     made /profile answer "default" in every persona chat."""
-    hermes_home = tmp_path / ".hermes"
-    profile_home = hermes_home / "profiles" / "milo"
+    blackex_home = tmp_path / ".blackex"
+    profile_home = blackex_home / "profiles" / "milo"
     profile_home.mkdir(parents=True)
     (profile_home / "config.yaml").write_text("{}\n")  # identity marker: a bare dir is not a profile
 
@@ -588,7 +588,7 @@ async def test_profile_command_reports_source_stamped_profile(monkeypatch, tmp_p
     )
     runner = _make_runner(session_entry)
     runner.config.multiplex_profiles = True
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     event = _make_event("/profile")
     event.source.profile = "milo"
@@ -596,13 +596,13 @@ async def test_profile_command_reports_source_stamped_profile(monkeypatch, tmp_p
     result = await runner._handle_profile_command(event)
 
     assert "**Profile:** `milo`" in result
-    # The reply renders display_hermes_home() for the routed profile, which abbreviates a home
+    # The reply renders display_blackex_home() for the routed profile, which abbreviates a home
     # under $HOME to ``~/…``; compare against the same rendering rather than the raw path.
     from gateway.run import _profile_runtime_scope
-    from hermes_constants import display_hermes_home
+    from blackex_constants import display_blackex_home
 
     with _profile_runtime_scope(profile_home):
-        expected_home = display_hermes_home()
+        expected_home = display_blackex_home()
     assert f"**Home:** `{expected_home}`" in result
 
 
@@ -648,7 +648,7 @@ async def test_context_command_keeps_configured_window_without_resident_agent():
     with patch("gateway.run._load_gateway_config", return_value=config), patch(
         "gateway.run._resolve_runtime_agent_kwargs", return_value=runtime
     ), patch(
-        "hermes_cli.config.get_compatible_custom_providers",
+        "blackex_cli.config.get_compatible_custom_providers",
         return_value=config["custom_providers"],
     ), patch(
         "agent.model_metadata.get_model_context_length",
@@ -714,7 +714,7 @@ async def test_context_all_appends_expanded_listings():
     }
     fake_details = {
         "skills": [
-            {"name": "hermes-agent", "index_tokens": 30, "skill_md_tokens": 2_500},
+            {"name": "blackex", "index_tokens": 30, "skill_md_tokens": 2_500},
         ],
         "toolsets": [
             {"toolset": "terminal", "tool_count": 4, "schema_tokens": 5_100},
@@ -733,6 +733,6 @@ async def test_context_all_appends_expanded_listings():
     assert "Toolsets by schema cost" in result
     assert "terminal" in result and "5,100 tokens" in result
     assert "Skills by cost" in result
-    assert "hermes-agent" in result
+    assert "blackex" in result
     # Expanded view drops the hint
     assert "Use /context all" not in result

@@ -1,14 +1,14 @@
-"""Tests for the Ctrl+S prompt stash wiring inside HermesCLI.
+"""Tests for the Ctrl+S prompt stash wiring inside BlackexCLI.
 
-The state machine itself is covered by tests/hermes_cli/test_prompt_stash.py. These
+The state machine itself is covered by tests/blackex_cli/test_prompt_stash.py. These
 tests verify the cli.py side:
-  - HermesCLI.__init__ creates a PromptStash
+  - BlackexCLI.__init__ creates a PromptStash
   - the layout hook makes room for the stash browse panel
   - _render_stash_panel renders bounded, display-width-correct rows
   - the status-bar indicator appears / disappears with stash contents
 
 Follows the prompt_toolkit-stub construction pattern from
-tests/hermes_cli/test_cli_extension_hooks.py.
+tests/blackex_cli/test_cli_extension_hooks.py.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 def _make_cli(**kwargs):
-    """Create a HermesCLI with prompt_toolkit stubbed out."""
+    """Create a BlackexCLI with prompt_toolkit stubbed out."""
     _clean_config = {
         "model": {
             "default": "anthropic/claude-opus-4.6",
@@ -31,14 +31,14 @@ def _make_cli(**kwargs):
         "agent": {},
         "terminal": {"env_type": "local"},
     }
-    clean_env = {"LLM_MODEL": "", "HERMES_MAX_ITERATIONS": ""}
+    clean_env = {"LLM_MODEL": "", "BLACKEX_MAX_ITERATIONS": ""}
     with patch.dict("os.environ", clean_env, clear=False):
         import cli as _cli_mod
 
         with patch.object(_cli_mod, "get_tool_definitions", return_value=[]), patch.dict(
             _cli_mod.__dict__, {"CLI_CONFIG": _clean_config}
         ):
-            return _cli_mod.HermesCLI(**kwargs)
+            return _cli_mod.BlackexCLI(**kwargs)
 
 @pytest.fixture(scope="module")
 def cli():

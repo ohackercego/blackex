@@ -1,4 +1,4 @@
-"""Tests for hermes_cli.stderr_timestamp."""
+"""Tests for blackex_cli.stderr_timestamp."""
 
 import os
 import re
@@ -15,7 +15,7 @@ from gateway.restart import (
     GATEWAY_SERVICE_RESTART_EXIT_CODE,
     LAUNCHD_LABEL_ENV,
 )
-from hermes_cli import stderr_timestamp
+from blackex_cli import stderr_timestamp
 
 
 def _script(tmp_path, name: str, source: str) -> str:
@@ -35,12 +35,12 @@ def _script(tmp_path, name: str, source: str) -> str:
 _STALE_GATEWAY_ARGV = [
     sys.executable,
     "-m",
-    "hermes_cli.main",
+    "blackex_cli.main",
     "gateway",
     "run",
     "--replace",
 ]
-_LAUNCHD_ENV = {"PATH": "/usr/bin", "XPC_SERVICE_NAME": "ai.hermes.gateway-butler"}
+_LAUNCHD_ENV = {"PATH": "/usr/bin", "XPC_SERVICE_NAME": "ai.blackex.gateway-butler"}
 
 
 def test_main_timestamps_each_stderr_line(tmp_path):
@@ -75,7 +75,7 @@ def test_main_timestamps_each_stderr_line(tmp_path):
 
 def test_wrapper_timestamps_child_stdout_into_its_own_stdout(tmp_path):
     """launchd appends the wrapper's stdout to gateway.log; a raw print() there has no stamp,
-    so ``hermes logs gateway --since`` can never filter it out."""
+    so ``blackex logs gateway --since`` can never filter it out."""
     stdout_log = tmp_path / "gateway.log"
     error_log = tmp_path / "gateway.error.log"
     code = (
@@ -89,7 +89,7 @@ def test_wrapper_timestamps_child_stdout_into_its_own_stdout(tmp_path):
 
     with open(stdout_log, "ab") as out:
         rc = subprocess.run(
-            [sys.executable, "-m", "hermes_cli.stderr_timestamp", "--error-log", str(error_log), "--",
+            [sys.executable, "-m", "blackex_cli.stderr_timestamp", "--error-log", str(error_log), "--",
              sys.executable, "-c", code],
             stdout=out,
             timeout=30,
@@ -139,19 +139,19 @@ def test_prepare_skips_interactive_xpc_zero_even_for_gateway_argv():
     )
 
 
-def test_child_launchd_label_env_exports_only_hermes_job_labels():
-    assert stderr_timestamp._child_launchd_label_env(_LAUNCHD_ENV) == {LAUNCHD_LABEL_ENV: "ai.hermes.gateway-butler"}
+def test_child_launchd_label_env_exports_only_blackex_job_labels():
+    assert stderr_timestamp._child_launchd_label_env(_LAUNCHD_ENV) == {LAUNCHD_LABEL_ENV: "ai.blackex.gateway-butler"}
     # Interactive shells and the grandchild itself read "0": nothing to export. App-coalition labels
-    # (IDE integrated terminals) are not a Hermes job identity either.
+    # (IDE integrated terminals) are not a Blackex job identity either.
     for env in ({"PATH": "/usr/bin", "XPC_SERVICE_NAME": "0"}, {"PATH": "/usr/bin"},
                 {"PATH": "/usr/bin", "XPC_SERVICE_NAME": "application.com.example.ide.123"}):
         assert stderr_timestamp._child_launchd_label_env(env) == {}
 
 
-@pytest.mark.parametrize("xpc, expected", [("ai.hermes.gateway-butler", "ai.hermes.gateway-butler"), ("0", "unset")],
+@pytest.mark.parametrize("xpc, expected", [("ai.blackex.gateway-butler", "ai.blackex.gateway-butler"), ("0", "unset")],
                          ids=["launchd-job", "foreground-xpc-zero"])
 def test_main_forwards_launchd_label_to_child_only_under_launchd(tmp_path, monkeypatch, xpc, expected):
-    """The gateway grandchild must resolve its job (drain cap, restart route) from HERMES_LAUNCHD_LABEL;
+    """The gateway grandchild must resolve its job (drain cap, restart route) from BLACKEX_LAUNCHD_LABEL;
     a foreground/unsupervised start must not inherit a fabricated one."""
     monkeypatch.setenv("XPC_SERVICE_NAME", xpc)
     monkeypatch.delenv(LAUNCHD_LABEL_ENV, raising=False)
@@ -174,7 +174,7 @@ def test_main_forwards_launchd_label_to_child_only_under_launchd(tmp_path, monke
 @pytest.mark.spawns_gateway_lookalike
 def test_main_injects_flag_into_stale_gateway_child(tmp_path, monkeypatch):
     """Stale plist inner argv must grow --external-supervisor in the grandchild."""
-    monkeypatch.setenv("XPC_SERVICE_NAME", "ai.hermes.gateway-butler")
+    monkeypatch.setenv("XPC_SERVICE_NAME", "ai.blackex.gateway-butler")
     monkeypatch.delenv(EXTERNAL_GATEWAY_SUPERVISOR_ENV, raising=False)
     log_path = tmp_path / "gateway.error.log"
     marker_path = tmp_path / "argv.txt"
@@ -186,7 +186,7 @@ def test_main_injects_flag_into_stale_gateway_child(tmp_path, monkeypatch):
         f"Path({str(marker_path)!r}).write_text("
         "'\\n'.join(sys.argv[1:]), encoding='utf-8')\n",
     )
-    stale = [sys.executable, script, "-m", "hermes_cli.main", "gateway", "run", "--replace"]
+    stale = [sys.executable, script, "-m", "blackex_cli.main", "gateway", "run", "--replace"]
 
     rc = stderr_timestamp.main(
         ["--error-log", str(log_path), "--", *stale]
@@ -204,7 +204,7 @@ def test_main_maps_gateway_ex_config_to_clean_stop(tmp_path):
     turn gateway EX_CONFIG (78) into that clean stop without swallowing the
     please-restart code (75) or a non-gateway child's 78."""
     log_path = tmp_path / "gateway.error.log"
-    gateway_tail = ["-m", "hermes_cli.main", "gateway", "run"]
+    gateway_tail = ["-m", "blackex_cli.main", "gateway", "run"]
     exit_config = _script(tmp_path, "exit_config.py", f"raise SystemExit({GATEWAY_FATAL_CONFIG_EXIT_CODE})\n")
     exit_restart = _script(tmp_path, "exit_restart.py", f"raise SystemExit({GATEWAY_SERVICE_RESTART_EXIT_CODE})\n")
 
@@ -246,7 +246,7 @@ def test_main_maps_gateway_ex_config_to_clean_stop(tmp_path):
 
 @pytest.mark.platforms("posix")  # POSIX signals
 def test_wrapper_forwards_sigusr1_restart_request_to_child(tmp_path):
-    """Regression for #101426: launchd owns the wrapper's PID, so ``hermes update`` sends its
+    """Regression for #101426: launchd owns the wrapper's PID, so ``blackex update`` sends its
     drain-aware SIGUSR1 to the wrapper. It must reach the gateway child and the wrapper must
     report the child's planned exit code — not die of the signal itself (which makes launchd
     treat the restart as a crash and apply its back-off to every sibling profile)."""
@@ -260,7 +260,7 @@ def test_wrapper_forwards_sigusr1_restart_request_to_child(tmp_path):
         "sys.exit(1)\n"
     )
     wrapper = subprocess.Popen(
-        [sys.executable, "-m", "hermes_cli.stderr_timestamp", "--error-log", str(log_path), "--",
+        [sys.executable, "-m", "blackex_cli.stderr_timestamp", "--error-log", str(log_path), "--",
          sys.executable, "-c", child],
         stderr=subprocess.DEVNULL,
         start_new_session=True,

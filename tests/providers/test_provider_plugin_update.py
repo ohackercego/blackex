@@ -1,4 +1,4 @@
-"""An updated ``$HERMES_HOME`` provider plugin is swapped in whole by the forced plugin sweep.
+"""An updated ``$BLACKEX_HOME`` provider plugin is swapped in whole by the forced plugin sweep.
 
 Regression for #153300: a provider plugin was imported once per process and never again, so an update reached
 a running gateway only through files the plugin imported lazily (inside ``create_client``), which then ran
@@ -66,13 +66,13 @@ def _reset_providers():
     providers._HOME_LAYERS.clear()
     providers._PROVIDER_LIST_CACHE = None
     providers._discovered = False
-    for mod in [m for m in sys.modules if m.startswith("_hermes_user_provider")]:
+    for mod in [m for m in sys.modules if m.startswith("_blackex_user_provider")]:
         del sys.modules[mod]
 
 
 @pytest.fixture
 def plugin(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     _reset_providers()
     yield tmp_path / "plugins" / "demo-provider"
     _reset_providers()
@@ -80,7 +80,7 @@ def plugin(tmp_path, monkeypatch):
 
 def _forced_sweep():
     """What the gateway's ``reload-plugins`` verb runs after an install / enable / update."""
-    from hermes_cli.plugins import PluginManager
+    from blackex_cli.plugins import PluginManager
 
     manager = PluginManager()
     manager.discover_and_load(force=True)
@@ -185,7 +185,7 @@ def test_a_rolled_back_release_serves_again_after_its_successor(plugin):
 
 
 def test_a_broken_update_keeps_the_previous_version_and_says_so(plugin):
-    from hermes_cli.plugins_activation import activation_hint, find_activation, plugin_activation_summary
+    from blackex_cli.plugins_activation import activation_hint, find_activation, plugin_activation_summary
     from providers import get_provider_profile
     from tui_gateway.contracts.tools_mcp_plugins import PluginActivation
 
@@ -213,7 +213,7 @@ def test_a_broken_update_keeps_the_previous_version_and_says_so(plugin):
 
 @pytest.mark.parametrize("isolation", ["in_process", "host"])
 def test_an_update_missing_its_code_keeps_the_previous_version_until_the_plugin_is_gone(plugin, isolation):
-    from hermes_cli.plugins_activation import plugin_activation_summary
+    from blackex_cli.plugins_activation import plugin_activation_summary
     from providers import get_provider_profile
 
     config = plugin.parents[1] / "config.yaml"
@@ -285,8 +285,8 @@ _FOLDERS = pytest.mark.parametrize("served, leftover", [("plugins", "plugins/mod
 
 @_FOLDERS
 def test_a_leftover_folder_without_code_does_not_mark_the_provider_served_from_another(plugin, served, leftover):
-    from hermes_cli.auth_oauth_grants import _declared_single_use
-    from hermes_cli.plugins_activation import plugin_activation_summary
+    from blackex_cli.auth_oauth_grants import _declared_single_use
+    from blackex_cli.plugins_activation import plugin_activation_summary
     from providers import get_provider_profile, plugin_load_errors
 
     working, empty = (plugin.parents[1] / parent / plugin.name for parent in (served, leftover))
@@ -340,7 +340,7 @@ def test_only_the_folder_that_provides_a_provider_keeps_it_serving_without_its_c
 
 @pytest.mark.parametrize("removed, serving", [("plugins", False), ("plugins/model-providers", True)])
 def test_a_second_folder_that_fails_to_import_does_not_take_over_the_served_provider(plugin, removed, serving):
-    from hermes_cli.auth_oauth_grants import _declared_single_use
+    from blackex_cli.auth_oauth_grants import _declared_single_use
     from providers import get_provider_profile, plugin_load_error
 
     nested = plugin.parent / "model-providers" / plugin.name
@@ -377,8 +377,8 @@ def test_a_provider_moved_unchanged_to_the_other_folder_is_kept_by_its_new_folde
 
 
 def test_a_working_companion_package_does_not_hide_a_provider_plugin_of_the_same_name_without_code(plugin):
-    from hermes_cli.auth_oauth_grants import _declared_single_use
-    from hermes_cli.plugins_activation import plugin_activation_summary
+    from blackex_cli.auth_oauth_grants import _declared_single_use
+    from blackex_cli.plugins_activation import plugin_activation_summary
     from providers import get_provider_profile, plugin_load_error
 
     _write(plugin, 1)
@@ -405,7 +405,7 @@ def test_a_working_companion_package_does_not_hide_a_provider_plugin_of_the_same
 @pytest.mark.parametrize("sweep_between", [False, True])
 def test_code_restored_after_its_profile_link_was_renamed_is_no_longer_reported_missing(
         tmp_path, monkeypatch, plugin, sweep_between):
-    from hermes_cli.plugins import _reset_plugin_managers_for_tests, get_plugin_manager
+    from blackex_cli.plugins import _reset_plugin_managers_for_tests, get_plugin_manager
     from providers import get_provider_profile, plugin_load_error
 
     def sweep():  # by the process's own manager, which runs under the profile's name, not its directory
@@ -417,14 +417,14 @@ def test_code_restored_after_its_profile_link_was_renamed_is_no_longer_reported_
     _write(plugin, 1)
     profiles.mkdir(parents=True)
     (profiles / "ops").symlink_to(target, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(profiles / "ops"))
+    monkeypatch.setenv("BLACKEX_HOME", str(profiles / "ops"))
     live = get_provider_profile("demo-provider")
     (plugin / "__init__.py").rename(plugin / "__init__.py.bak")
     sweep()
     assert "__init__.py is missing" in plugin_load_error("demo-provider")
 
     (profiles / "ops").rename(profiles / "ops2")
-    monkeypatch.setenv("HERMES_HOME", str(profiles / "ops2"))
+    monkeypatch.setenv("BLACKEX_HOME", str(profiles / "ops2"))
     if sweep_between:
         sweep()
         assert get_provider_profile("demo-provider") is live  # still the same half-written update
@@ -451,7 +451,7 @@ def test_going_back_to_the_served_release_through_a_missing_file_clears_a_failed
 
 
 def test_a_provider_plugin_that_never_had_code_is_not_reported_active(plugin):
-    from hermes_cli.plugins_activation import plugin_activation_summary
+    from blackex_cli.plugins_activation import plugin_activation_summary
 
     plugin.mkdir(parents=True)
     (plugin / "plugin.yaml").write_text("name: demo-provider\nkind: model-provider\n")

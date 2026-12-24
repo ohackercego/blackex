@@ -10,8 +10,8 @@ import {
   projectOwnerBySessionId,
   type SidebarProjectTree
 } from '@/app/chat/sidebar/projects/workspace-groups'
-import type { HermesGitBaseBranch, HermesGitBranch, HermesWorktreeAddOptions } from '@/global'
-import { getHermesConfig, hermesApi, type HermesGateway, type SessionInfo } from '@/hermes'
+import type { BlackexGitBaseBranch, BlackexGitBranch, BlackexWorktreeAddOptions } from '@/global'
+import { getBlackexConfig, blackexApi, type BlackexGateway, type SessionInfo } from '@/blackex'
 import { translateNow } from '@/i18n'
 import { isDesktopFsRemoteMode, writeDesktopFileText } from '@/lib/desktop-fs'
 import { desktopGit, desktopGitFor, type GitOwnerRoute, scanRemoteWorkspaceRepos } from '@/lib/desktop-git'
@@ -60,7 +60,7 @@ import {
   type SessionTombstoneGenerationSnapshot,
   takeSessionRemovalOwners
 } from '@/store/session-removal'
-import type { ProjectInfo, ProjectsPayload } from '@/types/hermes'
+import type { ProjectInfo, ProjectsPayload } from '@/types/blackex'
 
 import { recordFeatureUse } from './desktop-metrics'
 
@@ -264,7 +264,7 @@ export async function followActiveSessionCwd(cwd: string): Promise<void> {
 // Issue a request on whichever gateway is currently active, reconnecting once
 // if the socket dropped. Projects are per-profile, so they intentionally follow
 // the active gateway just like the session list does.
-async function openActiveGateway(): Promise<HermesGateway> {
+async function openActiveGateway(): Promise<BlackexGateway> {
   let gateway = activeGateway()
 
   if (!gateway || gateway.connectionState !== 'open') {
@@ -272,7 +272,7 @@ async function openActiveGateway(): Promise<HermesGateway> {
   }
 
   if (!gateway) {
-    throw new Error('Hermes gateway is not connected')
+    throw new Error('Blackex gateway is not connected')
   }
 
   return gateway
@@ -315,7 +315,7 @@ function projectParams(
 }
 
 async function gatewayRequestOn<T>(
-  gateway: HermesGateway,
+  gateway: BlackexGateway,
   method: string,
   params: Record<string, unknown> = {}
 ): Promise<T> {
@@ -336,7 +336,7 @@ interface ProjectRowOwner {
 }
 
 interface ActiveProjectsContext extends ProjectRowOwner {
-  gateway: HermesGateway
+  gateway: BlackexGateway
   profile: string
 }
 
@@ -370,7 +370,7 @@ async function activeProjectsContext(profile = projectProfile()): Promise<Active
   const gateway = await openActiveGateway()
 
   if (!stillOnWritableProjectOwner({ connectionId, gateway, profile })) {
-    throw new Error('Active Hermes profile changed while connecting')
+    throw new Error('Active Blackex profile changed while connecting')
   }
 
   return { connectionId, gateway, profile, stampLocal }
@@ -428,7 +428,7 @@ export const PROJECT_SESSIONS_PAGE_SIZE = 25
 // default.
 const PROJECT_TREE_REQUEST_TIMEOUT_MS = 60_000
 
-async function gatewaySupportsProjectSessionsPaging(gateway: HermesGateway): Promise<boolean> {
+async function gatewaySupportsProjectSessionsPaging(gateway: BlackexGateway): Promise<boolean> {
   await gateway.waitForCapabilities?.()
 
   return gateway.projectSessionsPaging === true
@@ -626,7 +626,7 @@ async function refreshProjectTreeAcrossProfiles(): Promise<void> {
 
   try {
     const fetchStartedAt = nextDeltaFenceTick()
-    const res = await hermesApi<ProjectTreePayload>({
+    const res = await blackexApi<ProjectTreePayload>({
       path: `/api/profiles/projects/tree?preview_limit=${projectTreePreviewLimit()}`,
       timeoutMs: PROJECT_TREE_REQUEST_TIMEOUT_MS
     })
@@ -914,7 +914,7 @@ export async function moveSessionToProject(
       // A null id is the window's own route, which the REST helper resolves when it sends: after a
       // machine switch that is the other machine, so the write cannot follow the move.
       if (!owner.connectionId && activeGatewayConnectionId() !== owner.connectionId) {
-        throw new Error('Active Hermes connection changed during the move')
+        throw new Error('Active Blackex connection changed during the move')
       }
 
       const updated = await setSessionProjectMembershipRemote(sessionId, membership, {
@@ -980,9 +980,9 @@ interface RepoScanState {
   runningSignature?: string
 }
 
-const repoScanStates = new WeakMap<HermesGateway, Map<string, RepoScanState>>()
+const repoScanStates = new WeakMap<BlackexGateway, Map<string, RepoScanState>>()
 
-function repoScanStateFor(gateway: HermesGateway, profile: string): RepoScanState {
+function repoScanStateFor(gateway: BlackexGateway, profile: string): RepoScanState {
   let byProfile = repoScanStates.get(gateway)
 
   if (!byProfile) {
@@ -1145,7 +1145,7 @@ async function scanAndRecordLocalRepos(force: boolean): Promise<void> {
   }
 
   try {
-    policy = repoDiscoveryPolicyFromConfig(await getHermesConfig(context.profile))
+    policy = repoDiscoveryPolicyFromConfig(await getBlackexConfig(context.profile))
   } catch {
     return
   }
@@ -1650,12 +1650,12 @@ export function refreshWorktrees(): void {
 const gitFor = (owner?: GitOwnerRoute) => (owner ? desktopGitFor(owner) : desktopGit())
 
 // Spin up a fresh worktree the lightest way (`git worktree add -b`) under the
-// repo, returning where Hermes should start working. Git is the source of
+// repo, returning where Blackex should start working. Git is the source of
 // truth; the caller starts a session in the returned path. On a nearly full
 // disk both git paths refuse; the user may create it anyway (null on Cancel).
 export async function startWorkInRepo(
   repoPath: string,
-  options?: HermesWorktreeAddOptions,
+  options?: BlackexWorktreeAddOptions,
   owner?: GitOwnerRoute
 ): Promise<null | { path: string; branch: string }> {
   const git = gitFor(owner)
@@ -1701,7 +1701,7 @@ export async function startWorkInRepo(
 // by hand first.
 // Empty on a non-repo. On a remote gateway the list comes from the backend's
 // /api/git/branches mirror, so it acts on the repo where sessions actually run.
-export async function listRepoBranches(repoPath: string, owner?: GitOwnerRoute): Promise<HermesGitBranch[]> {
+export async function listRepoBranches(repoPath: string, owner?: GitOwnerRoute): Promise<BlackexGitBranch[]> {
   const git = gitFor(owner)
 
   if (!git?.branchList || !repoPath) {
@@ -1715,7 +1715,7 @@ export async function listRepoBranches(repoPath: string, owner?: GitOwnerRoute):
 // new-worktree dialog. The remote default (origin/HEAD) is flagged so the
 // UI can preselect it. Empty on a non-repo; remote gateways serve it from the
 // backend's /api/git/base-branches mirror.
-export async function listBaseBranches(repoPath: string, owner?: GitOwnerRoute): Promise<HermesGitBaseBranch[]> {
+export async function listBaseBranches(repoPath: string, owner?: GitOwnerRoute): Promise<BlackexGitBaseBranch[]> {
   const git = gitFor(owner)
 
   if (!git?.baseBranchList || !repoPath) {
@@ -1858,7 +1858,7 @@ export async function revealPath(path: null | string): Promise<void> {
 // Copy a path to the clipboard (git-GUI standard).
 export async function copyPath(path: null | string): Promise<void> {
   if (path) {
-    await window.hermesDesktop?.writeClipboard?.(path)
+    await window.blackexDesktop?.writeClipboard?.(path)
   }
 }
 

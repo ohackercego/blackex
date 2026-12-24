@@ -14,7 +14,7 @@ import time
 from datetime import datetime, timezone, UTC
 from typing import Any, Optional, Tuple
 
-from hermes_time import safe_strftime
+from blackex_time import safe_strftime
 from session_rules.timestamps import TIMESTAMP_PREFIX_RE as _TIMESTAMP_PREFIX_RE
 
 

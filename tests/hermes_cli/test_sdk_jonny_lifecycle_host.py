@@ -9,11 +9,11 @@ import time
 
 import pytest
 
-import hermes_yaml as yaml
-from hermes_cli import plugins
-from hermes_cli.plugin_host_wire import HostCallableReleased
-from hermes_cli.plugins_loader import _evict_modules, load_package
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+import blackex_yaml as yaml
+from blackex_cli import plugins
+from blackex_cli.plugin_host_wire import HostCallableReleased
+from blackex_cli.plugins_loader import _evict_modules, load_package
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 
 def _wait(check, timeout: float = 20) -> None:
@@ -40,7 +40,7 @@ def _write(path, source: str, stamp: int) -> None:
 _SLOW = """
 import asyncio, os, time
 from pathlib import Path
-from hermes_sdk import Plugin
+from blackex_sdk import Plugin
 
 BOX = Path(__file__).parent
 plugin = Plugin()
@@ -123,7 +123,7 @@ def test_hosted_setup_that_outlives_a_replacement_load_leaves_nothing_running(tm
         manager.discover_and_load(force=True)
         assert manager.failed_loads() and (box / "stalled").exists()
         (box / "__init__.py").write_text(
-            "from hermes_sdk import Plugin\nplugin = Plugin()\n@plugin.tool\ndef slow_probe(): return 'new'\n",
+            "from blackex_sdk import Plugin\nplugin = Plugin()\n@plugin.tool\ndef slow_probe(): return 'new'\n",
             encoding="utf-8")
         manager.discover_and_load(force=True)
         assert not manager.failed_loads()
@@ -166,7 +166,7 @@ def test_replacing_a_timed_out_load_releases_what_its_setup_registered_before_th
         workers = [t for t in threading.enumerate() if t.name == "plugin-load:slow"]
         assert workers
         (box / "__init__.py").write_text(
-            "from pathlib import Path\nfrom hermes_sdk import Plugin\nplugin = Plugin()\n"
+            "from pathlib import Path\nfrom blackex_sdk import Plugin\nplugin = Plugin()\n"
             "@plugin.setup\ndef start(ctx): return lambda: (Path(__file__).parent / 'new-cleaned').touch()\n"
             "@plugin.tool\ndef slow_probe(): return 'new'\n", encoding="utf-8")
         manager.discover_and_load(force=True)
@@ -192,10 +192,10 @@ def test_replacing_a_timed_out_load_releases_what_its_setup_registered_before_th
 
 
 def test_activation_of_an_abandoned_load_disposes_its_services_without_running_setup(tmp_path, monkeypatch):
-    from hermes_cli.plugin_sdk.activation import Activation
-    from hermes_sdk import Plugin
+    from blackex_cli.plugin_sdk.activation import Activation
+    from blackex_sdk import Plugin
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     manager = plugins.PluginManager(scope_key=str(tmp_path), owner_home=tmp_path)
     ctx = plugins.PluginContext(plugins.PluginManifest(name="late", path=str(tmp_path)), manager)
     declaration, ran = Plugin(), []
@@ -209,10 +209,10 @@ def test_activation_of_an_abandoned_load_disposes_its_services_without_running_s
 
 
 def test_abandoned_setup_waits_for_a_running_cleanup_before_disposing_its_services(tmp_path, monkeypatch):
-    from hermes_cli.plugin_sdk.activation import Activation, _once
-    from hermes_sdk import Plugin
+    from blackex_cli.plugin_sdk.activation import Activation, _once
+    from blackex_sdk import Plugin
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     manager = plugins.PluginManager(scope_key=str(tmp_path), owner_home=tmp_path)
     ctx = plugins.PluginContext(plugins.PluginManifest(name="late", path=str(tmp_path)), manager)
     declaration, activation, seen = Plugin(), Activation(ctx), []
@@ -265,10 +265,10 @@ def test_abandoned_setup_waits_for_a_running_cleanup_before_disposing_its_servic
 
 
 def test_a_cleanup_in_the_setup_thread_may_take_the_discovery_lock_the_unload_holds(tmp_path, monkeypatch):
-    from hermes_cli.plugin_sdk.activation import Activation
-    from hermes_sdk import Plugin
+    from blackex_cli.plugin_sdk.activation import Activation
+    from blackex_sdk import Plugin
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     manager = plugins.PluginManager(scope_key=str(tmp_path), owner_home=tmp_path)
     ctx = plugins.PluginContext(plugins.PluginManifest(name="late", path=str(tmp_path)), manager)
     declaration, activation, seen = Plugin(), Activation(ctx), []
@@ -313,7 +313,7 @@ def test_a_cleanup_in_the_setup_thread_may_take_the_discovery_lock_the_unload_ho
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_cleanup_can_save_state_and_later_calls_of_that_load_are_refused(tmp_path, monkeypatch, mode):
     home = _home_with_plugins(tmp_path, monkeypatch, {"bye": """
-from hermes_sdk import Plugin
+from blackex_sdk import Plugin
 plugin = Plugin()
 
 @plugin.setup
@@ -464,7 +464,7 @@ def test_hosted_category_plugin_is_imported_again_after_an_update_or_unload(tmp_
     host = manager._plugin_host()
 
     def load():
-        engine = host.load_instance(box, module_name="_hermes_user_context_engine.engine",
+        engine = host.load_instance(box, module_name="_blackex_user_context_engine.engine",
                                     capture="register_context_engine", base_ref="agent.context_engine:ContextEngine")
         return engine.name.split(":")
 
@@ -484,7 +484,7 @@ def test_hosted_category_plugin_is_imported_again_after_an_update_or_unload(tmp_
 
 
 def test_reload_reads_every_submodule_from_source(tmp_path):
-    box, name = tmp_path / "pack", "hermes_plugins.stale_bytecode"
+    box, name = tmp_path / "pack", "blackex_plugins.stale_bytecode"
     submodules = ["flat.py", "nested/__init__.py", "nested/deep.py", "loose/part.py"]  # loose/ has no __init__
 
     def publish(word: str, stamp: int) -> None:
@@ -496,7 +496,7 @@ def test_reload_reads_every_submodule_from_source(tmp_path):
         return [module.flat, module.nested, module.deep, module.part]
 
     _write(box / "__init__.py", (
-        "from hermes_sdk import Plugin\nplugin = Plugin()\nfrom .flat import WORD as flat\n"
+        "from blackex_sdk import Plugin\nplugin = Plugin()\nfrom .flat import WORD as flat\n"
         "from .nested import WORD as nested\nfrom .nested.deep import WORD as deep\nfrom .loose.part import WORD as part\n"
     ), 0)
     try:
@@ -511,9 +511,9 @@ def test_reload_reads_every_submodule_from_source(tmp_path):
 
 
 def test_register_only_plugin_notice_stays_out_of_the_error_log(caplog):
-    from hermes_cli.plugin_sdk import LegacyNotices
+    from blackex_cli.plugin_sdk import LegacyNotices
 
-    with caplog.at_level(logging.INFO, logger="hermes_cli.plugins"):
+    with caplog.at_level(logging.INFO, logger="blackex_cli.plugins"):
         LegacyNotices().report("plain", "user")
     [record] = [r for r in caplog.records if "uses register(ctx)" in r.getMessage()]
     assert record.levelno == logging.INFO

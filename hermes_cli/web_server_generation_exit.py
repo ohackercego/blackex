@@ -5,7 +5,7 @@ container. Every dependency rebuild after that (a plugin install, a lazy extra) 
 generation, but the dashboard keeps its boot-time lease on the old one, so the collector can never
 reclaim it and each superseded 1.5-2 GB generation stays on the volume (#137116).
 
-Armed only with ``--external-supervisor`` (the s6 run script passes it; a foreground ``hermes
+Armed only with ``--external-supervisor`` (the s6 run script passes it; a foreground ``blackex
 dashboard`` never does), this watchdog polls :func:`pm.generation_retirement.superseded_reason`.
 Once this process pins a generation the install no longer selects, and nothing a user is in the
 middle of lives in it, it retires through the same admission fence as the SSH code-skew watchdog
@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
-from hermes_cli.web_server_skew_exit import DEFAULT_SKEW_POLL_S, _run_retirement_watchdog
+from blackex_cli.web_server_skew_exit import DEFAULT_SKEW_POLL_S, _run_retirement_watchdog
 from pm.generation_retirement import collect_unused, superseded_reason
 
 _log = logging.getLogger(__name__)
@@ -44,9 +44,9 @@ def user_session_open() -> Optional[str]:
     """Name what a user still has open in this process, ``""`` when nothing, None when unreadable."""
     try:
         import tui_gateway.server as gateway
-        from hermes_cli.web_server import app
-        from hermes_cli.web_server_chat import PTY_REGISTRY
-        from hermes_cli.web_server_mcp import pending_oauth_flow_count
+        from blackex_cli.web_server import app
+        from blackex_cli.web_server_chat import PTY_REGISTRY
+        from blackex_cli.web_server_mcp import pending_oauth_flow_count
         from terminal_backends.process_registry import process_registry
 
         sockets = getattr(app.state, "live_sockets", None)  # counted at the ASGI boundary when supervised

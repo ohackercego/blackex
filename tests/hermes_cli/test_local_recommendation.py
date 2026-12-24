@@ -23,14 +23,14 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_cli.local_runtime.catalog import (
+from blackex_cli.local_runtime.catalog import (
     CATALOG,
     PLEASANT_FLOOR_TOK_S,
     predicted_decode_tok_s,
     recommended_entry,
     select_variant,
 )
-from hermes_cli.local_runtime.estimator import HardwareBudget
+from blackex_cli.local_runtime.estimator import HardwareBudget
 
 _GIB = 1 << 30
 
@@ -145,7 +145,7 @@ def test_measured_n1x_profile_changes_speed_eligibility_not_fit_or_quality(monke
     import subprocess
     import urllib.request
 
-    from hermes_cli.local_runtime import catalog
+    from blackex_cli.local_runtime import catalog
 
     def no_io(*args, **kwargs):
         raise AssertionError("calibration must use shipped data, not a runtime benchmark")
@@ -304,7 +304,7 @@ def test_the_rtx_spark_keeps_the_27b_where_qwen4_cannot_be_its_default():
 def test_the_derived_rule_decides_on_other_platforms_backends_and_when_no_default_is_eligible():
     from dataclasses import replace
 
-    from hermes_cli.local_runtime import catalog
+    from blackex_cli.local_runtime import catalog
 
     spark = replace(_unified(128), platform="win32", gpu_pci_id=_N1X_PCI_ID)
     defaults = catalog._PRODUCT_DEFAULTS[("win32", "cuda", "NVIDIA RTX Spark N1X")]

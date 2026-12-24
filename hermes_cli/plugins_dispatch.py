@@ -1,6 +1,6 @@
 """Plugin hook / middleware / event-bus / system-prompt-section dispatch.
 
-Mixed into :class:`hermes_cli.plugins.PluginManager`. ``_resolve_hook_callback_timeout`` stays on
+Mixed into :class:`blackex_cli.plugins.PluginManager`. ``_resolve_hook_callback_timeout`` stays on
 the origin (tests patch it there) and is looked up lazily.
 """
 
@@ -20,10 +20,10 @@ import types
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Union
 
-from hermes_cli.middleware import OBSERVER_SCHEMA_VERSION
-from hermes_cli.plugin_sdk.delivery import Delivery, SdkCallback, UninspectableEvent, on_event_delivered
+from blackex_cli.middleware import OBSERVER_SCHEMA_VERSION
+from blackex_cli.plugin_sdk.delivery import Delivery, SdkCallback, UninspectableEvent, on_event_delivered
 
-logger = logging.getLogger("hermes_cli.plugins")
+logger = logging.getLogger("blackex_cli.plugins")
 
 # Allowlist of agent-turn hot-path hooks bounded by plugins.hook_callback_timeout (fail-open:
 # abandon without join — joining reintroduced a shutdown hang). Unlisted hooks run synchronously.
@@ -79,14 +79,14 @@ def stream_held() -> bool:
     """True when a plugin loaded in the active profile registered ``transform_llm_output`` with
     ``hold_stream=True``: that profile's replies reach the user only as the rewritten final.
     Lazy-discovers first, like ``has_hook``."""
-    from hermes_cli.plugins import _delivery_manager
+    from blackex_cli.plugins import _delivery_manager
 
     return _delivery_manager().holds_stream()
 
 
 def held_stream_transforms() -> tuple[Callable, ...]:
     """:meth:`PluginDispatchMixin.held_transforms` of the active profile's manager (lazy-discovers)."""
-    from hermes_cli.plugins import _delivery_manager
+    from blackex_cli.plugins import _delivery_manager
 
     return _delivery_manager().held_transforms()
 
@@ -133,8 +133,8 @@ _MIN_SYSTEM_PROMPT_SECTIONS_CHARS = 8_000
 _SECTION_STUB_CHARS = 500  # about one stub: a shorter section would only grow by being replaced
 _SYSTEM_PROMPT_SECTION_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,127}$")
 _SYSTEM_PROMPT_SECTION_HEADING_PREFIX = "## Plugin Context: "
-PLUGIN_SECTIONS_START = "<!-- hermes-plugin-sections:start -->"
-PLUGIN_SECTIONS_END = "<!-- hermes-plugin-sections:end -->"
+PLUGIN_SECTIONS_START = "<!-- blackex-plugin-sections:start -->"
+PLUGIN_SECTIONS_END = "<!-- blackex-plugin-sections:end -->"
 
 
 def is_valid_system_prompt_section_id(value: Any) -> bool:
@@ -146,7 +146,7 @@ def format_system_prompt_section(section_id: str, content: str) -> str:
     """Render an auditable, length-framed block recoverable from the full prompt."""
     return (
         f"{_SYSTEM_PROMPT_SECTION_HEADING_PREFIX}{section_id}\n"
-        f"<!-- hermes-plugin-section-chars:{len(content)} -->\n\n{content}")
+        f"<!-- blackex-plugin-section-chars:{len(content)} -->\n\n{content}")
 
 
 def format_system_prompt_sections(sections: list) -> str:
@@ -161,7 +161,7 @@ def system_prompt_sections_limit(context_length: Optional[int]) -> int:
     """Characters all plugin sections share in one prompt: ``plugins.system_prompt_sections_max_chars``,
     else what a context file such as AGENTS.md gets for the session's window."""
     from agent.prompt_builder import _get_context_file_max_chars
-    from hermes_cli.config import load_config_readonly
+    from blackex_cli.config import load_config_readonly
 
     pinned = (load_config_readonly().get("plugins") or {}).get("system_prompt_sections_max_chars")
     if isinstance(pinned, int) and not isinstance(pinned, bool) and pinned > 0:
@@ -178,8 +178,8 @@ def _section_stub(section: PluginSystemPromptSection, text: str, limit: int) -> 
             f"{limit:,}; {save_full_text(text, by_content=True)}. Read that file before work this plugin covers.]")
 
 
-# Reserved event namespace prefix — only core may publish ``hermes:<event>``.
-HERMES_EVENT_NAMESPACE = "hermes"
+# Reserved event namespace prefix — only core may publish ``blackex:<event>``.
+BLACKEX_EVENT_NAMESPACE = "blackex"
 # Event recursion depth cap (subscribers may emit); over-deep emits are dropped with a warning.
 _EVENT_EMIT_DEPTH_CAP = 8
 # Max queued + running events per manager generation; emit never waits — a full budget drops.
@@ -234,7 +234,7 @@ class _QueuedPluginEvent:
 # ``plugins.hook_callback_timeout``. Shell hooks enforce their own subprocess timeout.
 _HOOK_CALLBACK_TIMEOUT_SECS = 30.0
 _MAX_HOOK_CALLBACK_TIMEOUT_SECS = 600.0
-_SLOW_DELIVERY = "Hermes could not deliver the event in time"
+_SLOW_DELIVERY = "Blackex could not deliver the event in time"
 _HOOK_SKIPPED = object()  # returned by _run_hook_callback_bounded on skip/timeout
 
 
@@ -308,9 +308,9 @@ def resolve_plugin_command_result(result: Any) -> Any:
             done.set()
 
     # copy_context: the helper thread must see the caller's profile/secret scope, else an
-    # async hook under a running loop reads the default HERMES_HOME and get_secret raises.
+    # async hook under a running loop reads the default BLACKEX_HOME and get_secret raises.
     threading.Thread(target=contextvars.copy_context().run, args=(_runner,),
-                     name="hermes-plugin-command-await", daemon=True).start()
+                     name="blackex-plugin-command-await", daemon=True).start()
     if not done.wait(timeout=_PLUGIN_COMMAND_AWAIT_TIMEOUT_SECS):
         raise TimeoutError("Plugin command async handler did not complete within "
                            f"{_PLUGIN_COMMAND_AWAIT_TIMEOUT_SECS:.0f}s")
@@ -403,7 +403,7 @@ class PluginDispatchMixin:
 
     def _run_hook_callbacks(self, delivery: Delivery, failed: Optional[list] = None) -> list[Any]:
         """Collect results in registration order and report raised or timed out callbacks."""
-        from hermes_cli.plugins import _resolve_hook_callback_timeout
+        from blackex_cli.plugins import _resolve_hook_callback_timeout
         hook_name = delivery.name
         results = delivery.results
         timeout = _resolve_hook_callback_timeout()
@@ -535,7 +535,7 @@ class PluginDispatchMixin:
                 done.set()
                 token.set()
 
-        thread = threading.Thread(target=_runner, name=f"hermes-hook-{callback_name}"[:40], daemon=True)
+        thread = threading.Thread(target=_runner, name=f"blackex-hook-{callback_name}"[:40], daemon=True)
         try:
             thread.start()
         except RuntimeError as exc:
@@ -571,7 +571,7 @@ class PluginDispatchMixin:
     def _refuse_behind_slow_delivery(
         self, suppression_key: tuple, gate_key: tuple, suppressed_until: Optional[float]
     ) -> None:
-        """Raise, rather than skip, when what stands in the way is an event Hermes is still delivering, or
+        """Raise, rather than skip, when what stands in the way is an event Blackex is still delivering, or
         delivered too late: the plugin did nothing wrong, so its guard must not be passed over. Call with
         the timeout lock held."""
         if suppressed_until is not None and suppressed_until > time.monotonic():
@@ -615,7 +615,7 @@ class PluginDispatchMixin:
         if worker is not None and worker.is_alive():
             return
         worker = threading.Thread(
-            target=self._event_worker_loop, args=(self._event_queue,), name="hermes-plugin-events",
+            target=self._event_worker_loop, args=(self._event_queue,), name="blackex-plugin-events",
             daemon=True,
         )
         self._event_worker = worker
@@ -717,7 +717,7 @@ class PluginDispatchMixin:
         """Register ``callback`` for ``hook_name`` on behalf of ``context`` (unknown names warn but are
         still stored). ``hold_stream=True`` on ``transform_llm_output`` declares the rewrite must reach
         the user first, so this profile's replies are not streamed (:meth:`holds_stream`)."""
-        from hermes_cli.plugins import VALID_HOOKS
+        from blackex_cli.plugins import VALID_HOOKS
 
         if hook_name == "llm_http_response" and inspect.iscoroutinefunction(callback):
             raise TypeError("llm_http_response callbacks must be synchronous and nonblocking")
@@ -782,7 +782,7 @@ class PluginDispatchMixin:
         run inline. Bounded hooks keep ``plugins.hook_callback_timeout`` via ``asyncio.wait_for``
         (the coroutine is cancelled, not abandoned); a timed-out ``pre_tool_call`` fails closed.
         """
-        from hermes_cli.plugins import _resolve_hook_callback_timeout
+        from blackex_cli.plugins import _resolve_hook_callback_timeout
         if hook_name != "gateway_platform_event":
             kwargs.setdefault("telemetry_schema_version", OBSERVER_SCHEMA_VERSION)
         delivery = Delivery(hook_name, self._hooks.get(hook_name, []), kwargs)
@@ -914,7 +914,7 @@ class PluginDispatchMixin:
         of ``original_<key>`` so an in-place edit cannot leak.
         """
         from agent.safe_worker_policy import safe_worker_enabled
-        from hermes_cli.middleware import RequestBlocked, SdkMiddlewareError, _safe_copy
+        from blackex_cli.middleware import RequestBlocked, SdkMiddlewareError, _safe_copy
 
         if safe_worker_enabled():
             return []

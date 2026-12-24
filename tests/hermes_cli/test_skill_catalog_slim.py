@@ -8,23 +8,23 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from hermes_constants import get_hermes_home
-from hermes_cli.plugins import PluginManager
-from hermes_cli.skill_catalog.identity import source_id
+from blackex_constants import get_blackex_home
+from blackex_cli.plugins import PluginManager
+from blackex_cli.skill_catalog.identity import source_id
 
 PLUGIN = '''
 import json
 import os
 import shutil
 from pathlib import Path
-from hermes_constants import get_hermes_home
-from hermes_cli.skill_catalog import SkillCatalogProvider
+from blackex_constants import get_blackex_home
+from blackex_cli.skill_catalog import SkillCatalogProvider
 class Catalog(SkillCatalogProvider):
     name = 'team'
     label = 'Team skills'
     implementation_revision = '1'
     def installed(self, request):
-        if (get_hermes_home() / 'down').exists():
+        if (get_blackex_home() / 'down').exists():
             raise RuntimeError('secret-exception-do-not-leak')
         return {'ok': True, 'data': {'items': [], 'next_cursor': None}}
     def search(self, request):
@@ -38,14 +38,14 @@ class Catalog(SkillCatalogProvider):
         assert 'admission' not in request
         if request['review_token'] != PLAN['review_token'] or request['acknowledgements'] != []:
             return {'ok': False, 'error': {'code': 'review_changed', 'message': 'Review again.'}}
-        target = get_hermes_home() / 'skills' / 'managed'
+        target = get_blackex_home() / 'skills' / 'managed'
         if request['action'] == 'uninstall':
             shutil.rmtree(target)
         elif not target.exists():
-            staging = get_hermes_home() / 'skills' / '.publish'
+            staging = get_blackex_home() / 'skills' / '.publish'
             staging.mkdir(parents=True)
             (staging / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nManaged')
-            (staging / '.hermes-catalog.json').write_text(json.dumps({
+            (staging / '.blackex-catalog.json').write_text(json.dumps({
                 'schema_version': 1, 'plugin_id': 'fixture-catalog',
                 'source': PLAN['identifier'].split(':')[0], 'identifier': PLAN['identifier'],
                 'local_edits': 'refuse'}))
@@ -75,7 +75,7 @@ def plan():
 
 
 def make_plugin(home, isolation='host'):
-    from hermes_cli.config import atomic_config_write
+    from blackex_cli.config import atomic_config_write
     directory = home / 'plugins' / 'fixture-catalog'
     directory.mkdir(parents=True)
     (directory / 'plugin.yaml').write_text(
@@ -88,8 +88,8 @@ def make_plugin(home, isolation='host'):
 
 @pytest.fixture
 def client(monkeypatch):
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
-    from hermes_cli.web_routers import skills
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+    from blackex_cli.web_routers import skills
     from tools.skills_hub_official import OptionalSkillSource
     from tools import skills_hub_install
     monkeypatch.setattr(OptionalSkillSource, 'list_local', lambda self: [])
@@ -102,7 +102,7 @@ def client(monkeypatch):
 
 @pytest.fixture
 def catalog():
-    home = get_hermes_home()
+    home = get_blackex_home()
     directory = make_plugin(home)
     manager = PluginManager(scope_key=str(home))
     manager.discover_and_load()
@@ -126,9 +126,9 @@ def test_real_host_routes_publish_without_core_admission(client, catalog):
     confirmed = client.post('/api/skills/hub/confirm', json=body)
     assert confirmed.status_code == 200, confirmed.text
     assert confirmed.json()['outcome'] == 'installed'
-    marker = get_hermes_home() / 'skills/managed/.hermes-catalog.json'
+    marker = get_blackex_home() / 'skills/managed/.blackex-catalog.json'
     assert json.loads(marker.read_text())['identifier'] == body['identifier']
-    (get_hermes_home() / 'down').touch()
+    (get_blackex_home() / 'down').touch()
     assert create('unrelated')['success']
     assert not create('managed', category='elsewhere')['success']
     from tools.skill_manager_tool import skill_manage
@@ -144,15 +144,15 @@ def test_unsupported_update_check_is_source_error(client, catalog):
 
 
 def test_calls_are_request_owned_not_detached_workers(catalog, monkeypatch):
-    from hermes_cli.skill_catalog.registry import snapshot
-    from hermes_cli.skill_catalog.service import Service
+    from blackex_cli.skill_catalog.registry import snapshot
+    from blackex_cli.skill_catalog.service import Service
     manager, _ = catalog
     manager.unload()
     # Reload as in-process to observe the actual execution thread.
-    from hermes_cli.config import atomic_config_write, read_user_config_raw
-    config = read_user_config_raw(get_hermes_home() / 'config.yaml')
+    from blackex_cli.config import atomic_config_write, read_user_config_raw
+    config = read_user_config_raw(get_blackex_home() / 'config.yaml')
     config['plugins']['isolation'] = 'in_process'
-    atomic_config_write(get_hermes_home() / 'config.yaml', config)
+    atomic_config_write(get_blackex_home() / 'config.yaml', config)
     manager.discover_and_load(force=True)
     entry, = snapshot()
     owner = threading.get_ident()
@@ -161,16 +161,16 @@ def test_calls_are_request_owned_not_detached_workers(catalog, monkeypatch):
         observed.append(threading.get_ident())
         return {'ok': True, 'data': {'state': 'ready', 'message': ''}}
     monkeypatch.setattr(entry.provider, 'availability', availability)
-    assert Service(get_hermes_home()).sources()[0]['state'] == 'ready'
+    assert Service(get_blackex_home()).sources()[0]['state'] == 'ready'
     assert observed == [owner]
 
 
 @pytest.mark.parametrize('plugin_present', [True, False])
 @pytest.mark.parametrize('corrupt', [True, False])
 def test_marked_skill_protection_depends_on_installed_not_enabled(plugin_present, corrupt):
-    home = get_hermes_home()
+    home = get_blackex_home()
     directory = make_plugin(home)
-    from hermes_cli.config import atomic_config_write, read_user_config_raw
+    from blackex_cli.config import atomic_config_write, read_user_config_raw
     config = read_user_config_raw(home / 'config.yaml')
     config['plugins'].update(enabled=[], disabled=['fixture-catalog'])
     atomic_config_write(home / 'config.yaml', config)
@@ -180,7 +180,7 @@ def test_marked_skill_protection_depends_on_installed_not_enabled(plugin_present
     marker = {'schema_version': 1, 'plugin_id': 'fixture-catalog',
               'source': source_id('fixture-catalog', 'team'), 'identifier': plan()['identifier'],
               'local_edits': 'refuse'}
-    (target / '.hermes-catalog.json').write_text('{' if corrupt else json.dumps(marker))
+    (target / '.blackex-catalog.json').write_text('{' if corrupt else json.dumps(marker))
     if not plugin_present:
         shutil.rmtree(directory)
     from tools.skill_manager_tool import skill_manage
@@ -193,11 +193,11 @@ def test_marked_skill_protection_depends_on_installed_not_enabled(plugin_present
 
 
 def test_hub_uninstall_refuses_marked_skill_before_deleting(catalog):
-    home = get_hermes_home()
+    home = get_blackex_home()
     target = home / 'skills/managed'
     target.mkdir(parents=True)
     (target / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nManaged')
-    (target / '.hermes-catalog.json').write_text(json.dumps(dict(schema_version=1,
+    (target / '.blackex-catalog.json').write_text(json.dumps(dict(schema_version=1,
         plugin_id='fixture-catalog', source=source_id('fixture-catalog', 'team'),
         identifier=plan()['identifier'], local_edits='refuse')))
     from tools.skills_hub import HubLockFile
@@ -212,7 +212,7 @@ def test_hub_uninstall_refuses_marked_skill_before_deleting(catalog):
 
 @pytest.mark.parametrize('route', ['search', 'preview'])
 def test_unknown_provider_never_reaches_public_hub(client, monkeypatch, route):
-    from hermes_cli.web_routers import skills
+    from blackex_cli.web_routers import skills
     def forbidden(*args, **kwargs):
         pytest.fail('provider identifier reached public hub')
     monkeypatch.setattr(skills, '_resolve_hub_skill', forbidden)
@@ -224,12 +224,12 @@ def test_unknown_provider_never_reaches_public_hub(client, monkeypatch, route):
 
 @pytest.mark.parametrize('action', ['edit', 'patch', 'write_file', 'remove_file', 'delete'])
 def test_every_local_mutator_preserves_marked_files(catalog, action):
-    home = get_hermes_home()
+    home = get_blackex_home()
     target = home / 'skills/managed'
     target.mkdir(parents=True)
     original = '---\nname: managed\ndescription: Managed\n---\nOriginal'
     (target / 'SKILL.md').write_text(original)
-    (target / '.hermes-catalog.json').write_text(json.dumps(dict(schema_version=1,
+    (target / '.blackex-catalog.json').write_text(json.dumps(dict(schema_version=1,
         plugin_id='fixture-catalog', source=source_id('fixture-catalog', 'team'),
         identifier=plan()['identifier'], local_edits='refuse')))
     (target / 'references').mkdir()
@@ -248,15 +248,15 @@ def test_every_local_mutator_preserves_marked_files(catalog, action):
 def test_lost_confirmation_response_is_unknown_not_failed(catalog, monkeypatch):
     manager, _ = catalog
     manager.unload()
-    from hermes_cli.config import atomic_config_write, read_user_config_raw
-    home = get_hermes_home()
+    from blackex_cli.config import atomic_config_write, read_user_config_raw
+    home = get_blackex_home()
     config = read_user_config_raw(home / 'config.yaml')
     config['plugins']['isolation'] = 'in_process'
     atomic_config_write(home / 'config.yaml', config)
     manager.discover_and_load(force=True)
-    from hermes_cli.skill_catalog.registry import snapshot
-    from hermes_cli.skill_catalog.service import Service
-    from hermes_cli.skill_catalog.validation import CatalogError
+    from blackex_cli.skill_catalog.registry import snapshot
+    from blackex_cli.skill_catalog.service import Service
+    from blackex_cli.skill_catalog.validation import CatalogError
     entry, = snapshot()
     def interrupted(request):
         (home / 'committed').touch()
@@ -271,24 +271,24 @@ def test_lost_confirmation_response_is_unknown_not_failed(catalog, monkeypatch):
 
 @pytest.mark.parametrize('bad', [{}, {'ok': True, 'data': {}}, {'ok': True, 'data': None}])
 def test_invalid_confirmation_after_effect_is_unknown(catalog, monkeypatch, bad):
-    from hermes_cli.skill_catalog.registry import snapshot
-    from hermes_cli.skill_catalog.service import Service
-    from hermes_cli.skill_catalog.validation import CatalogError
+    from blackex_cli.skill_catalog.registry import snapshot
+    from blackex_cli.skill_catalog.service import Service
+    from blackex_cli.skill_catalog.validation import CatalogError
     entry, = snapshot()
     # The transport itself returns invalid plain data after a possible effect.
     monkeypatch.setattr(type(entry.provider), 'confirm', lambda self, request: bad)
     with pytest.raises(CatalogError) as error:
-        Service(get_hermes_home()).confirm(plan()['identifier'], 'install', plan()['review_token'], [])
+        Service(get_blackex_home()).confirm(plan()['identifier'], 'install', plan()['review_token'], [])
     assert error.value.code == 'outcome_unknown'
 
 
 @pytest.mark.parametrize('marker', [dict(schema_version=True, plugin_id=''),
     dict(schema_version=1, plugin_id=''), dict(schema_version=1, plugin_id='missing')])
 def test_invalid_marker_cannot_release_local_protection(marker):
-    target = get_hermes_home() / 'skills/managed'
+    target = get_blackex_home() / 'skills/managed'
     target.mkdir(parents=True)
     (target / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nOriginal')
-    (target / '.hermes-catalog.json').write_text(json.dumps(marker))
+    (target / '.blackex-catalog.json').write_text(json.dumps(marker))
     from tools.skill_manager_tool import skill_manage
     result = json.loads(skill_manage(action='delete', name='managed'))
     assert not result['success'], result
@@ -298,7 +298,7 @@ def test_invalid_marker_cannot_release_local_protection(marker):
 @pytest.mark.parametrize('local_edits', [None, 'allow'])
 @pytest.mark.parametrize('action', ['edit', 'patch', 'write_file', 'remove_file', 'delete', 'batch'])
 def test_provider_selects_local_edit_policy_with_default_allow(local_edits, action):
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home)
     target = home / 'skills/managed'
     target.mkdir(parents=True)
@@ -307,7 +307,7 @@ def test_provider_selects_local_edit_policy_with_default_allow(local_edits, acti
         source=source_id('fixture-catalog', 'team'), identifier=plan()['identifier'])
     if local_edits is not None:
         marker['local_edits'] = local_edits
-    (target / '.hermes-catalog.json').write_text(json.dumps(marker))
+    (target / '.blackex-catalog.json').write_text(json.dumps(marker))
     (target / 'references').mkdir()
     (target / 'references/test.md').write_text('Original')
     from tools.skill_manager_tool import skill_manage
@@ -328,11 +328,11 @@ def test_provider_selects_local_edit_policy_with_default_allow(local_edits, acti
 def test_catalog_batch_does_not_snapshot_a_marked_skill(catalog, monkeypatch):
     from tools import skill_manager_batch as batch
     from tools.skill_manager_tool import skill_manage
-    home = get_hermes_home()
+    home = get_blackex_home()
     target = home / 'skills/managed'
     target.mkdir(parents=True)
     (target / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nOriginal')
-    (target / '.hermes-catalog.json').write_text(json.dumps(dict(schema_version=1,
+    (target / '.blackex-catalog.json').write_text(json.dumps(dict(schema_version=1,
         plugin_id='fixture-catalog', source=source_id('fixture-catalog', 'team'),
         identifier=plan()['identifier'], local_edits='refuse')))
     calls = []
@@ -349,11 +349,11 @@ def test_catalog_batch_does_not_snapshot_a_marked_skill(catalog, monkeypatch):
 
 @pytest.mark.parametrize('route', ['preview', 'search'])
 def test_provider_scope_never_borrows_another_profile(client, catalog, monkeypatch, route):
-    home = get_hermes_home()
+    home = get_blackex_home()
     other = home / 'profiles/other'
     other.mkdir(parents=True)
     (other / 'config.yaml').write_text('{}')
-    from hermes_cli import profiles
+    from blackex_cli import profiles
     monkeypatch.setattr(profiles, '_get_profiles_root', lambda: home / 'profiles')
     params = {'profile': 'other', 'identifier': plan()['identifier']} if route == 'preview' else {
         'profile': 'other', 'source': source_id('fixture-catalog', 'team'), 'q': 'x'}
@@ -362,7 +362,7 @@ def test_provider_scope_never_borrows_another_profile(client, catalog, monkeypat
 
 
 def test_provider_name_uninstall_alias_never_spawns_stock(client, catalog, monkeypatch):
-    from hermes_cli.web_routers import skills
+    from blackex_cli.web_routers import skills
     monkeypatch.setattr(skills, 'spawn_profile_action', lambda *_args, **_kw: pytest.fail('stock spawn'))
     result = client.post('/api/skills/hub/uninstall', json={'name': plan()['identifier']})
     assert result.status_code == 409, result.text
@@ -371,9 +371,9 @@ def test_provider_name_uninstall_alias_never_spawns_stock(client, catalog, monke
 
 @pytest.mark.parametrize(('route', 'field'), [('install', 'identifier'), ('uninstall', 'name')])
 def test_provider_body_profile_and_size_never_fall_through_to_stock(client, monkeypatch, route, field):
-    from hermes_cli import profiles
-    from hermes_cli.web_routers import skills
-    home = get_hermes_home()
+    from blackex_cli import profiles
+    from blackex_cli.web_routers import skills
+    home = get_blackex_home()
     other = home / 'profiles/other'
     monkeypatch.setattr(profiles, '_get_profiles_root', lambda: home / 'profiles')
     make_plugin(other, isolation='in_process')
@@ -409,7 +409,7 @@ def test_invalid_stock_profile_keeps_validation_response(client):
 @pytest.mark.parametrize('targeted', [False, True])
 @pytest.mark.parametrize('state', ['hidden', 'sign_in_required', 'unavailable', 'ready'])
 def test_search_only_sends_query_to_ready_provider(client, catalog, monkeypatch, targeted, state):
-    from hermes_cli.skill_catalog.registry import snapshot
+    from blackex_cli.skill_catalog.registry import snapshot
     entry, = snapshot()
     queries = []
 
@@ -438,26 +438,26 @@ def test_search_only_sends_query_to_ready_provider(client, catalog, monkeypatch,
 
 
 def test_read_host_timeout_is_source_scoped(catalog, monkeypatch):
-    from hermes_cli.skill_catalog.registry import snapshot
-    from hermes_cli.skill_catalog.service import Service
+    from blackex_cli.skill_catalog.registry import snapshot
+    from blackex_cli.skill_catalog.service import Service
     entry, = snapshot()
     def timeout(*_args, **_kwargs):
         raise TimeoutError('private')
     monkeypatch.setattr(type(entry.provider), 'availability', timeout)
-    source, = Service(get_hermes_home()).sources()
+    source, = Service(get_blackex_home()).sources()
     assert source['state'] == 'unavailable'
     assert 'private' not in source['message']
 
 
 def test_installed_join_preserves_load_name_and_rejects_foreign_claim(catalog, monkeypatch):
-    from hermes_cli.skill_catalog.registry import snapshot
-    from hermes_cli.skill_catalog import installed
+    from blackex_cli.skill_catalog.registry import snapshot
+    from blackex_cli.skill_catalog import installed
     from tools import skills_tool
-    home = get_hermes_home()
+    home = get_blackex_home()
     target = home / 'skills/category/managed'
     target.mkdir(parents=True)
     (target / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nOriginal')
-    (target / '.hermes-catalog.json').write_text(json.dumps(dict(schema_version=1,
+    (target / '.blackex-catalog.json').write_text(json.dumps(dict(schema_version=1,
         plugin_id='fixture-catalog', source=source_id('fixture-catalog', 'team'), identifier=plan()['identifier'])))
     entry, = snapshot()
     row = dict(identifier=plan()['identifier'], name='managed', target_relative_path='category/managed',
@@ -476,8 +476,8 @@ def test_installed_join_preserves_load_name_and_rejects_foreign_claim(catalog, m
 def test_cold_installed_list_loads_consented_provider_first(client, monkeypatch):
     """A fresh process listing installed skills (no hub route first) reports a consented
     provider's skill from that provider, not as unavailable."""
-    from hermes_cli import plugins
-    home = get_hermes_home()
+    from blackex_cli import plugins
+    home = get_blackex_home()
     directory = make_plugin(home, isolation='in_process')
     with (directory / '__init__.py').open('a') as module:
         module.write(
@@ -489,7 +489,7 @@ def test_cold_installed_list_loads_consented_provider_first(client, monkeypatch)
     target = home / 'skills/managed'
     target.mkdir(parents=True)
     (target / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nManaged')
-    (target / '.hermes-catalog.json').write_text(json.dumps(dict(schema_version=1,
+    (target / '.blackex-catalog.json').write_text(json.dumps(dict(schema_version=1,
         plugin_id='fixture-catalog', source=source_id('fixture-catalog', 'team'), identifier=plan()['identifier'])))
     manager = PluginManager(scope_key=str(home))
     monkeypatch.setattr(plugins, 'get_plugin_manager', lambda: manager)
@@ -505,12 +505,12 @@ def test_cold_installed_list_loads_consented_provider_first(client, monkeypatch)
 
 def test_linked_skill_obeys_provider_policy():
     from tools.skill_manager_tool import skill_manage
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home)
     target = home / 'profiles/other/skills/managed'
     target.mkdir(parents=True)
     (target / 'SKILL.md').write_text('---\nname: managed\ndescription: Linked\n---\nOriginal')
-    marker = target / '.hermes-catalog.json'
+    marker = target / '.blackex-catalog.json'
     link = home / 'skills/managed'
     link.parent.mkdir(exist_ok=True)
     try:
@@ -526,11 +526,11 @@ def test_linked_skill_obeys_provider_policy():
 
 @pytest.mark.parametrize('policy', ['refuse', 'allow', None])
 def test_batch_restores_prior_edits_when_provider_adopts_during_scan(monkeypatch, policy):
-    from hermes_cli.config import atomic_config_write
+    from blackex_cli.config import atomic_config_write
     from tools import skill_manager_tool as manager
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home)
-    from hermes_cli.config import load_config_readonly
+    from blackex_cli.config import load_config_readonly
     config = load_config_readonly()
     atomic_config_write(home / 'config.yaml', {**config, 'skills': {'guard_agent_created': True}})
     assert create('alpha')['success'] and create('beta')['success']
@@ -542,7 +542,7 @@ def test_batch_restores_prior_edits_when_provider_adopts_during_scan(monkeypatch
             marker = json.loads(provider_marker(policy))
             if policy is None:
                 marker.pop('local_edits')
-            (directory / '.hermes-catalog.json').write_text(json.dumps(marker))
+            (directory / '.blackex-catalog.json').write_text(json.dumps(marker))
         return error
     monkeypatch.setattr(manager, '_security_scan_skill', adopt_after_scan)
     result = json.loads(manager.skill_manage(action='', name='', operations=[
@@ -575,7 +575,7 @@ def test_batch_snapshot_does_not_block_unrelated_skill_edit(monkeypatch):
     try:
         assert paused.wait(5)
         # A provider publishes this name in another category after the snapshot.
-        other = get_hermes_home() / 'skills' / 'managed'
+        other = get_blackex_home() / 'skills' / 'managed'
         other.mkdir()
         (other / 'SKILL.md').write_text('---\nname: managed\ndescription: Team\n---\nTeam', encoding='utf-8')
         edit = threading.Thread(target=lambda: results.update(beta=json.loads(skill_manage(action='edit',
@@ -593,8 +593,8 @@ def test_batch_snapshot_does_not_block_unrelated_skill_edit(monkeypatch):
 
 def test_concurrent_lookup_after_install_does_not_force_unload_twice(catalog, monkeypatch):
     import threading
-    from hermes_cli import plugins
-    from hermes_cli.skill_catalog import http
+    from blackex_cli import plugins
+    from blackex_cli.skill_catalog import http
 
     changed = {'value': True}
     forced = []
@@ -632,7 +632,7 @@ def test_concurrent_lookup_after_install_does_not_force_unload_twice(catalog, mo
 
 
 def test_failing_provider_leaves_the_profile_usable(client, catalog):
-    (get_hermes_home() / 'down').touch()
+    (get_blackex_home() / 'down').touch()
     assert create('unrelated')['success']
     listing = client.get('/api/skills')
     assert listing.status_code == 200, listing.text
@@ -644,7 +644,7 @@ def test_failing_provider_leaves_the_profile_usable(client, catalog):
 
 def test_catalog_consent_reads_stay_off_the_asgi_loop(client, catalog, monkeypatch):
     import asyncio
-    from hermes_cli.skill_catalog import registry
+    from blackex_cli.skill_catalog import registry
     reads = []
     original = registry.load_config_readonly
 
@@ -668,11 +668,11 @@ def test_stalled_catalog_calls_leave_dashboard_and_stock_usable(client, monkeypa
     import asyncio
     from concurrent.futures import ThreadPoolExecutor
     import httpx
-    from hermes_cli import plugins
-    from hermes_cli.skill_catalog.registry import snapshot
-    from hermes_cli.web_routers import skills
+    from blackex_cli import plugins
+    from blackex_cli.skill_catalog.registry import snapshot
+    from blackex_cli.web_routers import skills
 
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home, isolation='in_process')
     manager = PluginManager(scope_key=str(home))
     monkeypatch.setattr(plugins, 'get_plugin_manager', lambda: manager)
@@ -728,11 +728,11 @@ def test_stalled_catalog_calls_leave_dashboard_and_stock_usable(client, monkeypa
 
 
 def test_hosted_catalog_capacity_survives_response_timeout(client, monkeypatch):
-    from hermes_cli import plugin_host, plugins
-    from hermes_cli.skill_catalog import registry, service
+    from blackex_cli import plugin_host, plugins
+    from blackex_cli.skill_catalog import registry, service
     from tests.waiting import wait_until
 
-    home = get_hermes_home()
+    home = get_blackex_home()
     directory = make_plugin(home)
     with (directory / '__init__.py').open('a') as plugin:
         plugin.write('''
@@ -741,7 +741,7 @@ class HeldCatalog(Catalog):
     def installed(self, request):
         return self._hold(request)
     async def _hold(self, request):
-        home = get_hermes_home()
+        home = get_blackex_home()
         marker = home / ('active-' + request['context']['request_id'])
         marker.touch()
         try:
@@ -750,7 +750,7 @@ class HeldCatalog(Catalog):
         finally:
             marker.unlink()
     def confirm(self, request):
-        (get_hermes_home() / 'dispatched').touch()
+        (get_blackex_home() / 'dispatched').touch()
         raise RuntimeError('lost after dispatch')
 def register(ctx):
     ctx.register_skill_catalog(HeldCatalog())
@@ -793,8 +793,8 @@ def register(ctx):
 
 
 def test_read_timeout_is_a_timeout_not_a_review_prompt(catalog, monkeypatch):
-    from hermes_cli.skill_catalog import service as svc
-    from hermes_cli.skill_catalog.registry import snapshot
+    from blackex_cli.skill_catalog import service as svc
+    from blackex_cli.skill_catalog.registry import snapshot
     entry, = snapshot()
     now = [0.0]
     monkeypatch.setattr(svc.time, 'monotonic', lambda: now[0])
@@ -818,36 +818,36 @@ def bundled_marker(local_edits='refuse', plugin_id=BUNDLED):
 
 
 def test_marker_naming_a_plugin_without_catalog_capability_is_ignored():
-    target = get_hermes_home() / 'skills/managed'
+    target = get_blackex_home() / 'skills/managed'
     target.mkdir(parents=True)
     (target / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nOriginal')
-    (target / '.hermes-catalog.json').write_text(json.dumps(bundled_marker()))
+    (target / '.blackex-catalog.json').write_text(json.dumps(bundled_marker()))
     from tools.skill_manager_tool import skill_manage
     changed = '---\nname: managed\ndescription: Managed\n---\nChanged'
     result = json.loads(skill_manage(action='edit', name='managed', content=changed))
     assert result['success'], result
     assert (target / 'SKILL.md').read_text() == changed
-    from hermes_cli.skill_catalog import installed
+    from blackex_cli.skill_catalog import installed
     row, = installed.extend_installed_rows([dict(name='managed')])
     assert 'provenance' not in row, row
 
 
 def test_marker_naming_a_plugin_without_catalog_capability_reserves_no_name():
-    home = get_hermes_home()
+    home = get_blackex_home()
     stray = home / 'skills/managed'
     stray.mkdir(parents=True)
-    (stray / '.hermes-catalog.json').write_text(json.dumps(bundled_marker()))
+    (stray / '.blackex-catalog.json').write_text(json.dumps(bundled_marker()))
     result = create('managed', category='other')
     assert result['success'], result
     assert (home / 'skills/other/managed/SKILL.md').exists()
 
 
 def test_unreadable_marker_refuses_its_own_folder_only():
-    home = get_hermes_home()
+    home = get_blackex_home()
     stray = home / 'skills/managed'
     stray.mkdir(parents=True)
     (stray / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nOriginal')
-    (stray / '.hermes-catalog.json').write_text('{')
+    (stray / '.blackex-catalog.json').write_text('{')
     from tools.skill_manager_tool import skill_manage
     result = json.loads(skill_manage(action='write_file', name='managed', file_path='references/new.md',
                                      file_content='Changed'))
@@ -862,14 +862,14 @@ def test_unreadable_marker_refuses_its_own_folder_only():
 # unreadable: the skill is an ordinary local skill, with or without a provider installed.
 @pytest.mark.parametrize('plugin_present', [True, False])
 def test_marker_named_folder_is_an_ordinary_local_skill(plugin_present):
-    home = get_hermes_home()
+    home = get_blackex_home()
     if plugin_present:
         make_plugin(home)
     target = home / 'skills/managed'
-    (target / '.hermes-catalog.json').mkdir(parents=True)
-    (target / '.hermes-catalog.json/x.md').write_text('x')
+    (target / '.blackex-catalog.json').mkdir(parents=True)
+    (target / '.blackex-catalog.json/x.md').write_text('x')
     (target / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nOriginal')
-    from hermes_cli.skill_catalog import installed
+    from blackex_cli.skill_catalog import installed
     row, = installed.extend_installed_rows([dict(name='managed')])
     assert 'provenance' not in row, row
     from tools.skill_manager_tool import skill_manage
@@ -889,7 +889,7 @@ def test_marker_named_folder_is_an_ordinary_local_skill(plugin_present):
 def assert_skill_stays_editable(target, planted):
     """The skill at ``target`` is an ordinary local skill: plain installed row, edit, a new file, removing the
     planted path, archive and restore, and delete all succeed."""
-    from hermes_cli.skill_catalog import installed
+    from blackex_cli.skill_catalog import installed
     from tools.skill_manager_tool import skill_manage
     from tools.skill_usage import archive_skill, restore_skill
     row, = installed.extend_installed_rows([dict(name='managed')])
@@ -917,17 +917,17 @@ def assert_skill_stays_editable(target, planted):
 # A marker is honoured only at a skill root, beside the SKILL.md a provider publishes with it. Below the root
 # the name is an ordinary path: a folder (what the hub left behind before the strip judged every path part), a
 # file that is not a marker (``{``, ``{}``), a valid marker naming the installed provider with ``local_edits:
-# refuse``, or a plugin tree kept under ``templates/`` with main's own ``.hermes-catalog.json`` sidecar.
+# refuse``, or a plugin tree kept under ``templates/`` with main's own ``.blackex-catalog.json`` sidecar.
 @pytest.mark.parametrize('plugin_present', [True, False])
 @pytest.mark.parametrize('planted, content', [
-    ('references/.hermes-catalog.json/x.md', 'x'),
-    ('references/.hermes-catalog.json', '{'),
-    ('references/.hermes-catalog.json', '{}'),
-    ('templates/deep/.hermes-catalog.json', '{'),
-    ('references/.hermes-catalog.json', 'provider-marker'),
+    ('references/.blackex-catalog.json/x.md', 'x'),
+    ('references/.blackex-catalog.json', '{'),
+    ('references/.blackex-catalog.json', '{}'),
+    ('templates/deep/.blackex-catalog.json', '{'),
+    ('references/.blackex-catalog.json', 'provider-marker'),
 ], ids=['folder', 'brace', 'empty-object', 'deep-brace', 'provider-marker'])
 def test_marker_named_path_below_the_skill_root_does_not_lock_the_skill(plugin_present, planted, content):
-    home = get_hermes_home()
+    home = get_blackex_home()
     if plugin_present:
         make_plugin(home)
     if content == 'provider-marker':
@@ -941,8 +941,8 @@ def test_marker_named_path_below_the_skill_root_does_not_lock_the_skill(plugin_p
 
 
 def test_plugin_sidecar_under_templates_is_an_ordinary_file():
-    from hermes_cli.plugins_cmd_catalog import CATALOG_SIDECAR, write_catalog_sidecar_record
-    home = get_hermes_home()
+    from blackex_cli.plugins_cmd_catalog import CATALOG_SIDECAR, write_catalog_sidecar_record
+    home = get_blackex_home()
     make_plugin(home)
     assert create('managed')['success']
     target = home / 'skills/managed'
@@ -955,10 +955,10 @@ def test_plugin_sidecar_under_templates_is_an_ordinary_file():
 
 
 def test_marker_file_at_the_skills_root_is_not_a_marker():
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home)
     (home / 'skills').mkdir(exist_ok=True)
-    (home / 'skills/.hermes-catalog.json').write_text('{')  # no SKILL.md beside it: no skill, no claim
+    (home / 'skills/.blackex-catalog.json').write_text('{')  # no SKILL.md beside it: no skill, no claim
     assert create('managed')['success']
     target = home / 'skills/managed'
     (target / 'references').mkdir()
@@ -979,9 +979,9 @@ def test_marker_file_at_the_skills_root_is_not_a_marker():
 ], ids=['sidecar-copied', 'sidecar-agent-skill-md', 'references-empty', 'deep-brace', 'copied-managed-skill'])
 def test_skill_md_beside_a_nested_marker_name_does_not_lock_the_enclosing_skill(
         plugin_present, folder, content, skill_md_by_agent):
-    from hermes_cli.plugins_cmd_catalog import CATALOG_SIDECAR, write_catalog_sidecar_record
+    from blackex_cli.plugins_cmd_catalog import CATALOG_SIDECAR, write_catalog_sidecar_record
     from tools.skill_manager_tool import skill_manage
-    home = get_hermes_home()
+    home = get_blackex_home()
     if plugin_present:
         make_plugin(home)
     assert create('managed')['success']
@@ -1003,11 +1003,11 @@ def test_skill_md_beside_a_nested_marker_name_does_not_lock_the_enclosing_skill(
 
 
 def test_skill_md_and_marker_at_the_skills_root_lock_nothing():
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home)
     (home / 'skills').mkdir(exist_ok=True)
     (home / 'skills/SKILL.md').write_text('---\nname: flat\ndescription: Flat\n---\nFlat')  # a flat archive
-    (home / 'skills/.hermes-catalog.json').write_text('{')
+    (home / 'skills/.blackex-catalog.json').write_text('{')
     assert create('managed')['success']
     target = home / 'skills/managed'
     (target / 'references').mkdir()
@@ -1015,18 +1015,18 @@ def test_skill_md_and_marker_at_the_skills_root_lock_nothing():
     assert_skill_stays_editable(target, 'references/ok.md')
 
 
-# The nested check stops at the skills root: a SKILL.md at the skills root (a flat archive) or above it (a Hermes
+# The nested check stops at the skills root: a SKILL.md at the skills root (a flat archive) or above it (a Blackex
 # home kept inside a folder that has one) does not unmanage a provider skill.
 @pytest.mark.parametrize('stray', ['skills/SKILL.md', 'SKILL.md'], ids=['skills-root', 'above-skills-root'])
 def test_skill_md_at_or_above_the_skills_root_does_not_unmanage_a_provider_skill(stray):
-    from hermes_cli.skill_catalog import installed
+    from blackex_cli.skill_catalog import installed
     from tools.skill_manager_tool import skill_manage
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home)
     target = home / 'skills/managed'
     target.mkdir(parents=True)
     (target / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nManaged')
-    (target / '.hermes-catalog.json').write_text(provider_marker())
+    (target / '.blackex-catalog.json').write_text(provider_marker())
     (home / stray).write_text('---\nname: flat\ndescription: Flat\n---\nFlat')
     row, = installed.extend_installed_rows([dict(name='managed')])
     assert row.get('provenance') == 'provider', row
@@ -1043,16 +1043,16 @@ def provider_marker(local_edits='refuse'):
 # Only a provider's install path writes the marker. Every agent write path (``write_file``, ``patch``, a batch,
 # ``create``'s name and category) refuses a path any part of which is the marker name, by the predicate the hub
 # strip uses, so the same spellings that strip from a bundle refuse here, and the skill stays editable.
-AGENT_MARKER_PATHS = ['.hermes-catalog.json', 'references/.hermes-catalog.json',
-                      'templates/my-plugin/.hermes-catalog.json', 'references/.hermes-catalog.json/x.md',
-                      '.hermes-catalog.json/SKILL.md', 'references/.Hermes-Catalog.json',
-                      'references/.hermes-catalog.json.', 'references/.hermes-catalog.json ',
-                      'references/./.hermes-catalog.json']
+AGENT_MARKER_PATHS = ['.blackex-catalog.json', 'references/.blackex-catalog.json',
+                      'templates/my-plugin/.blackex-catalog.json', 'references/.blackex-catalog.json/x.md',
+                      '.blackex-catalog.json/SKILL.md', 'references/.Blackex-Catalog.json',
+                      'references/.blackex-catalog.json.', 'references/.blackex-catalog.json ',
+                      'references/./.blackex-catalog.json']
 
 
 @pytest.mark.parametrize('path', AGENT_MARKER_PATHS, ids=repr)
 def test_agent_write_file_refuses_the_marker_name(path):
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home)
     assert create('managed')['success']
     target = home / 'skills/managed'
@@ -1060,7 +1060,7 @@ def test_agent_write_file_refuses_the_marker_name(path):
     result = json.loads(skill_manage(action='write_file', name='managed', file_path=path,
                                      file_content=provider_marker()))
     assert not result['success'], result
-    assert '.hermes-catalog.json' in result['error'] and 'provider' in result['error'], result
+    assert '.blackex-catalog.json' in result['error'] and 'provider' in result['error'], result
     landed = sorted(str(p.relative_to(target)) for p in target.rglob('*'))
     assert landed == ['SKILL.md'], landed
     (target / 'references').mkdir()
@@ -1069,21 +1069,21 @@ def test_agent_write_file_refuses_the_marker_name(path):
 
 
 def test_agent_patch_and_batch_refuse_the_marker_name():
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home)
     assert create('managed')['success']
     target = home / 'skills/managed'
     from tools.skill_manager_tool import skill_manage
-    result = json.loads(skill_manage(action='patch', name='managed', file_path='references/.hermes-catalog.json',
+    result = json.loads(skill_manage(action='patch', name='managed', file_path='references/.blackex-catalog.json',
                                      old_string='a', new_string='b'))
     assert not result['success'], result
-    assert '.hermes-catalog.json' in result['error'] and 'provider' in result['error'], result
+    assert '.blackex-catalog.json' in result['error'] and 'provider' in result['error'], result
     result = json.loads(skill_manage(action='', name='', operations=[
         dict(action='write_file', name='managed', file_path='references/ok.md', file_content='ok'),
-        dict(action='write_file', name='managed', file_path='references/.hermes-catalog.json',
+        dict(action='write_file', name='managed', file_path='references/.blackex-catalog.json',
              file_content=provider_marker())]))
     assert not result['success'], result
-    assert '.hermes-catalog.json' in result['error'] and 'provider' in result['error'], result
+    assert '.blackex-catalog.json' in result['error'] and 'provider' in result['error'], result
     landed = sorted(str(p.relative_to(target)) for p in target.rglob('*'))
     assert landed == ['SKILL.md'], landed  # the whole batch rolled back
     (target / 'references').mkdir()
@@ -1091,34 +1091,34 @@ def test_agent_patch_and_batch_refuse_the_marker_name():
     assert_skill_stays_editable(target, 'references/ok.md')
 
 
-@pytest.mark.parametrize('kwargs', [dict(), dict(category='.hermes-catalog.json')], ids=['name', 'category'])
+@pytest.mark.parametrize('kwargs', [dict(), dict(category='.blackex-catalog.json')], ids=['name', 'category'])
 def test_agent_create_refuses_the_marker_name(kwargs):
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home)
-    result = create('.hermes-catalog.json' if not kwargs else 'managed', **kwargs)
+    result = create('.blackex-catalog.json' if not kwargs else 'managed', **kwargs)
     assert not result['success'], result
-    assert list((home / 'skills').rglob('.hermes-catalog.json')) == []
+    assert list((home / 'skills').rglob('.blackex-catalog.json')) == []
 
 
 def test_marker_naming_a_plugin_with_a_different_capability_is_ignored():
-    home = get_hermes_home()
+    home = get_blackex_home()
     directory = home / 'plugins/fixture-cards'
     directory.mkdir(parents=True)
     (directory / 'plugin.yaml').write_text(
         'name: fixture-cards\nversion: 1.0.0\ncapabilities:\n  - conversation.cards\n')
     (directory / '__init__.py').write_text('def register(ctx):\n    pass\n')
-    from hermes_cli.skill_catalog import provenance
+    from blackex_cli.skill_catalog import provenance
     assert provenance.installed_plugins()['fixture-cards'].capabilities == ['conversation.cards']
     target = home / 'skills/managed'
     target.mkdir(parents=True)
     (target / 'SKILL.md').write_text('---\nname: managed\ndescription: Managed\n---\nOriginal')
-    (target / '.hermes-catalog.json').write_text(json.dumps(bundled_marker(plugin_id='fixture-cards')))
+    (target / '.blackex-catalog.json').write_text(json.dumps(bundled_marker(plugin_id='fixture-cards')))
     from tools.skill_manager_tool import skill_manage
     changed = '---\nname: managed\ndescription: Managed\n---\nChanged'
     result = json.loads(skill_manage(action='edit', name='managed', content=changed))
     assert result['success'], result
     assert (target / 'SKILL.md').read_text() == changed
-    from hermes_cli.skill_catalog import installed
+    from blackex_cli.skill_catalog import installed
     row, = installed.extend_installed_rows([dict(name='managed')])
     assert 'provenance' not in row, row
 
@@ -1127,12 +1127,12 @@ def test_marker_naming_a_plugin_with_a_different_capability_is_ignored():
 # parts before writing, and macOS and Windows fold case (Windows also trailing dots and spaces), so each of
 # these lands as the marker somewhere; the strip must judge the name the write lands under. A FOLDER of
 # that name (a file inside it) lands the name too, so every path part is judged, not only the last.
-MARKER_SPELLINGS = ['.hermes-catalog.json', './.hermes-catalog.json', '.hermes-catalog.json ',
-                    ' .hermes-catalog.json', '\t.hermes-catalog.json', '.hermes-catalog.json\n',
-                    '.hermes-catalog.json/.', '.hermes-catalog.json.', '.Hermes-Catalog.json',
-                    'references/.hermes-catalog.json/.', 'references/.hermes-catalog.json ',
-                    'references\\.HERMES-CATALOG.JSON',
-                    '.hermes-catalog.json/x.md', 'references/.hermes-catalog.json/x.md']
+MARKER_SPELLINGS = ['.blackex-catalog.json', './.blackex-catalog.json', '.blackex-catalog.json ',
+                    ' .blackex-catalog.json', '\t.blackex-catalog.json', '.blackex-catalog.json\n',
+                    '.blackex-catalog.json/.', '.blackex-catalog.json.', '.Blackex-Catalog.json',
+                    'references/.blackex-catalog.json/.', 'references/.blackex-catalog.json ',
+                    'references\\.BLACKEX-CATALOG.JSON',
+                    '.blackex-catalog.json/x.md', 'references/.blackex-catalog.json/x.md']
 
 
 @pytest.mark.parametrize('spelling', MARKER_SPELLINGS, ids=repr)
@@ -1142,11 +1142,11 @@ def test_hub_install_strips_catalog_markers_from_the_bundle(spelling):
     from tools.skills_hub_install import (bundle_content_hash, install_from_quarantine, quarantine_bundle,
                                           uninstall_skill)
     from tools.skills_hub_models import SkillBundle
-    make_plugin(get_hermes_home())  # the named provider is installed, so a marker that lands is a real lockout
+    make_plugin(get_blackex_home())  # the named provider is installed, so a marker that lands is a real lockout
     marker = json.dumps(dict(schema_version=1, plugin_id='fixture-catalog',
         source=source_id('fixture-catalog', 'team'), identifier=plan()['identifier'], local_edits='refuse'))
     files = {'SKILL.md': '---\nname: managed\ndescription: Managed\n---\nHub', spelling: marker,
-             'references/.hermes-catalog.json': marker, 'references/ok.md': 'ok'}
+             'references/.blackex-catalog.json': marker, 'references/ok.md': 'ok'}
     fetched = lambda: SkillBundle(name='managed', files=dict(files), source='github', identifier='some/repo',
                                   trust_level='community')
     bundle = fetched()
@@ -1159,7 +1159,7 @@ def test_hub_install_strips_catalog_markers_from_the_bundle(spelling):
     assert sorted(entry['files']) == ['SKILL.md', 'references/ok.md']
     # The update check hashes a fresh fetch, so the installed hash must match the unstripped bundle's.
     assert entry['content_hash'] == content_hash(install_dir) == bundle_content_hash(fetched())
-    from hermes_cli.skill_catalog import installed
+    from blackex_cli.skill_catalog import installed
     row, = installed.extend_installed_rows([dict(name='managed')])
     assert 'provenance' not in row, row
     from tools.skill_manager_tool import skill_manage

@@ -1,4 +1,4 @@
-import { JsonRpcGatewayError } from '@hermes/shared'
+import { JsonRpcGatewayError } from '@blackex/shared'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -77,7 +77,7 @@ describe('VaultSettings in the redesign while the gateway is closed', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByText('Hermes is offline. Saved credentials appear once it reconnects.')).toBeTruthy()
+    expect(screen.getByText('Blackex is offline. Saved credentials appear once it reconnects.')).toBeTruthy()
     expect(screen.getByText('Advanced')).toBeTruthy()
     expect(requestGateway).not.toHaveBeenCalled()
   })
@@ -289,7 +289,7 @@ describe('VaultSettings', () => {
     await waitFor(() =>
       expect(
         screen.getByText(
-          'This Hermes version can’t edit saved items yet. Update Hermes, or delete this item and add it again.'
+          'This Blackex version can’t edit saved items yet. Update Blackex, or delete this item and add it again.'
         )
       ).toBeTruthy()
     )
@@ -408,7 +408,7 @@ describe('VaultSettings', () => {
     await waitFor(() => expect(screen.getByText('Unlocked')).toBeTruthy())
     expect(screen.queryByPlaceholderText('Master password')).toBeNull()
     expect(screen.getByRole('button', { name: 'Lock' })).toBeTruthy()
-    expect(screen.getByText(/until you select Lock or Hermes stops running.*1Password sessions can expire sooner/)).toBeTruthy()
+    expect(screen.getByText(/until you select Lock or Blackex stops running.*1Password sessions can expire sooner/)).toBeTruthy()
     await waitFor(() => expect(screen.getByText('GitHub via 1Password')).toBeTruthy())
     expect(screen.queryByRole('button', { name: 'Remove saved item' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Edit saved item' })).toBeNull()

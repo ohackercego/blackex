@@ -13,17 +13,17 @@ test.each(['remote', 'cloud'])('first-run %s apply releases setup and connects w
   const gate = createFirstRunSetupGate({ hideChoice, onChosen, stuckAfterMs: 0 })
 
   const bootstrapBackend = {
-    activeRoot: '/tmp/hermes-home/hermes-agent',
+    activeRoot: '/tmp/blackex-home/blackex',
     kind: 'bootstrap-needed',
     platform: 'linux'
   }
 
   const candidateRemote = {
     authMode: 'token',
-    baseUrl: 'https://gateway.example.com/hermes',
+    baseUrl: 'https://gateway.example.com/blackex',
     source: 'settings',
     token: 'secret',
-    wsUrl: 'wss://gateway.example.com/hermes/api/ws?token=secret'
+    wsUrl: 'wss://gateway.example.com/blackex/api/ws?token=secret'
   }
 
   let savedRemote: typeof candidateRemote | null = null
@@ -43,7 +43,7 @@ test.each(['remote', 'cloud'])('first-run %s apply releases setup and connects w
   const ensureLocalRuntime = vi.fn(async backend => {
     await runBootstrap()
 
-    return { ...backend, command: 'hermes' }
+    return { ...backend, command: 'blackex' }
   })
 
   const teardownPrimaryBackend = vi.fn(async () => {})

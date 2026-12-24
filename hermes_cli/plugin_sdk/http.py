@@ -1,4 +1,4 @@
-"""Requests Hermes sends for one plugin: profile network policy, no redirects, credentials kept in Hermes."""
+"""Requests Blackex sends for one plugin: profile network policy, no redirects, credentials kept in Blackex."""
 
 import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, Any
 from .adapters import _rebuilt
 
 if TYPE_CHECKING:
-    from hermes_cli.plugin_oauth import PluginOAuth
-    from hermes_sdk.services import HttpResponse
+    from blackex_cli.plugin_oauth import PluginOAuth
+    from blackex_sdk.services import HttpResponse
     from .activation import Registrar
     from .policy import HostPolicy
 
@@ -23,7 +23,7 @@ def _inflated(chunks: Iterable[bytes], coding: str, limit: int) -> Iterator[byte
     whole network chunk at once, which lets a few kilobytes allocate hundreds of megabytes. A gzip body
     may have several members; one that ends early is an error, not a short answer."""
     import httpx
-    from hermes_sdk.services import HttpError
+    from blackex_sdk.services import HttpError
 
     decoder = zlib.decompressobj(zlib.MAX_WBITS if coding == "deflate" else zlib.MAX_WBITS | 16)
     raw_deflate_possible = coding == "deflate"  # some servers send it without the zlib header
@@ -64,7 +64,7 @@ def _inflated(chunks: Iterable[bytes], coding: str, limit: int) -> Iterator[byte
 
 def _body_chunks(response: Any, limit: int, *, no_body: bool) -> Iterable[bytes]:
     """The decoded body; refuses a content encoding that cannot be decoded within bounds."""
-    from hermes_sdk.services import HttpError
+    from blackex_sdk.services import HttpError
 
     if response.is_stream_consumed:  # already read and decoded
         return response.iter_bytes()
@@ -81,7 +81,7 @@ def _body_chunks(response: Any, limit: int, *, no_body: bool) -> Iterable[bytes]
 
 def _read_bounded_body(response: Any, limit: int, *, method: str = "") -> bytes:
     """Read *response* up to *limit* bytes, checking Content-Length first when valid."""
-    from hermes_sdk.services import HttpError
+    from blackex_sdk.services import HttpError
 
     status = getattr(response, "status_code", None)
     no_body = method.upper() == "HEAD" or (
@@ -110,7 +110,7 @@ _DEFAULT_MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 
 
 class PluginHttp:
-    """``ctx.http``: runs in the Hermes process for the plugin's profile; a host remote facade.
+    """``ctx.http``: runs in the Blackex process for the plugin's profile; a host remote facade.
 
     A plain request passes ``HostPolicy.check_fetch`` and dials only addresses the connect-time SSRF
     guard accepts; ``max_response_bytes`` applies only to plain (non-OAuth) ``_fetch`` requests,
@@ -145,7 +145,7 @@ class PluginHttp:
     ) -> "HttpResponse":
         if auth is None:
             return self._fetch(method, url, headers, json, content, timeout)
-        from hermes_sdk.services import HttpError
+        from blackex_sdk.services import HttpError
 
         try:
             declares_oauth = self._oauth.declares(auth)
@@ -168,8 +168,8 @@ class PluginHttp:
     ) -> "HttpResponse":
         import httpx
 
-        from hermes_cli.plugins_loader import _plugin_home_scope
-        from hermes_sdk.services import HttpError, HttpResponse
+        from blackex_cli.plugins_loader import _plugin_home_scope
+        from blackex_sdk.services import HttpError, HttpResponse
         from utils.url_safety import (
             SSRFConnectionBlocked,
             create_ssrf_safe_client,
@@ -215,10 +215,10 @@ class PluginHttp:
     ) -> "HttpResponse":
         import httpx
 
-        from hermes_cli.auth_constants import AuthError
-        from hermes_cli.plugin_provider_requests import ProviderNotSignedIn, plugin_provider_request
-        from hermes_cli.plugins_loader import _plugin_home_scope
-        from hermes_sdk.services import HttpError, HttpResponse
+        from blackex_cli.auth_constants import AuthError
+        from blackex_cli.plugin_provider_requests import ProviderNotSignedIn, plugin_provider_request
+        from blackex_cli.plugins_loader import _plugin_home_scope
+        from blackex_sdk.services import HttpError, HttpResponse
 
         if self._plugin_dir is None:
             raise HttpError("Only an installed plugin directory can declare requires_auth", "refused")
@@ -261,7 +261,7 @@ class _Http:
         auth: str | None = None,
         timeout: float = 30.0,
     ) -> "HttpResponse":
-        from hermes_sdk.services import HttpResponse
+        from blackex_sdk.services import HttpResponse
 
         self._check()
         answer = self._ctx.http.request(

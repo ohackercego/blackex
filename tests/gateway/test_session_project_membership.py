@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import projects_db
-from hermes_constants import get_hermes_home
+from blackex_cli import projects_db
+from blackex_constants import get_blackex_home
 from persistence.core.errors import AuthorityRefusal
 from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -274,7 +274,7 @@ async def test_sidebar_membership_mutation_lineage_inheritance_and_revision_bump
 
 @pytest.mark.asyncio
 async def test_move_to_project_rehomes_a_chat_whose_folder_is_gone(tmp_path, monkeypatch):
-    """HADESK-859: a project folder renamed outside Hermes leaves its chats frozen on a dead cwd, and
+    """HADESK-859: a project folder renamed outside Blackex leaves its chats frozen on a dead cwd, and
     every turn is refused with copy that names Move to project as the way out. Assigning such a chat to
     a project moves it into that project's folder; a chat whose folder still exists keeps it, because
     a project assignment stays membership metadata."""
@@ -460,15 +460,15 @@ class TestHttpSessionProjectMembership:
     and enforce active-project validation with HTTP 422."""
 
     @pytest.fixture(autouse=True)
-    def _setup_client(self, _isolate_hermes_home):
+    def _setup_client(self, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+        from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
-        self.home = get_hermes_home()
+        self.home = get_blackex_home()
         self.auth_client = TestClient(app)
         self.auth_client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 

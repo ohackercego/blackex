@@ -1,7 +1,7 @@
 name: hlm
 repo: https://github.com/Idriz-hax/harbor-ledger-memory
 sha: 6fa4648ebabd8f45e1d141881d025b31f7b088a7
-subdir: integrations/hermes/hlm
+subdir: integrations/blackex/hlm
 version: "2.7.0"
 title: Harbor Ledger Memory
 description: >-
@@ -16,8 +16,8 @@ description: >-
 maintainer: Idriz-hax
 tier: community
 category: memory
-requires_hermes: ">=0.22.0"
-docs_url: https://github.com/Idriz-hax/harbor-ledger-memory/tree/main/integrations/hermes#readme
+requires_blackex: ">=0.22.0"
+docs_url: https://github.com/Idriz-hax/harbor-ledger-memory/tree/main/integrations/blackex#readme
 readme: true
 capabilities:
   provides_tools: []

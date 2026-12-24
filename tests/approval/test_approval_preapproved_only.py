@@ -12,7 +12,7 @@ from approval import context as approval_context
 from approval import gate as mod
 from approval import preapproved
 from approval.prompt import request_elicitation_consent
-from hermes_cli import approval_mode, config as hermes_config
+from blackex_cli import approval_mode, config as blackex_config
 
 SESSION_KEY = "test-preapproved-only"
 
@@ -21,10 +21,10 @@ def _gateway_chat(monkeypatch):
     mod._gateway_queues.clear()
     mod._gateway_notify_cbs.clear()
     mod._session_approved.clear()
-    for k in ("HERMES_CRON_SESSION", "HERMES_YOLO_MODE", "HERMES_INTERACTIVE", "HERMES_EXEC_ASK"):
+    for k in ("BLACKEX_CRON_SESSION", "BLACKEX_YOLO_MODE", "BLACKEX_INTERACTIVE", "BLACKEX_EXEC_ASK"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
-    monkeypatch.setenv("HERMES_SESSION_KEY", SESSION_KEY)
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_KEY", SESSION_KEY)
     monkeypatch.setattr(mod, "_YOLO_MODE_FROZEN", False)
     monkeypatch.setattr(approval_context, "_get_approval_config", lambda: {"mode": "manual", "timeout": 5})
     notified = []
@@ -72,7 +72,7 @@ def test_preapproved_only_refuses_unapproved_prompts_without_asking(monkeypatch)
 
 def test_approvals_preapproved_is_per_chat_and_manual_lists_what_was_skipped(monkeypatch):
     writes = []
-    monkeypatch.setattr(hermes_config, "set_config_value", lambda key, value: writes.append((key, value)))
+    monkeypatch.setattr(blackex_config, "set_config_value", lambda key, value: writes.append((key, value)))
     monkeypatch.setattr(mod, "_YOLO_MODE_FROZEN", False)
     monkeypatch.setattr(approval_context, "_get_approval_config", lambda: {"mode": "manual"})
     other = SESSION_KEY + "-other"
@@ -100,7 +100,7 @@ def test_approvals_preapproved_is_per_chat_and_manual_lists_what_was_skipped(mon
 def test_approvals_mode_off_refuses_preapproved(monkeypatch):
     """``approvals.mode: off`` never prompts, so the mode could refuse nothing: it is refused, not claimed."""
     writes = []
-    monkeypatch.setattr(hermes_config, "set_config_value", lambda key, value: writes.append((key, value)))
+    monkeypatch.setattr(blackex_config, "set_config_value", lambda key, value: writes.append((key, value)))
     monkeypatch.setattr(mod, "_YOLO_MODE_FROZEN", False)
     monkeypatch.setattr(approval_context, "_get_approval_config", lambda: {"mode": "off"})
     try:
@@ -138,7 +138,7 @@ def test_skipped_secrets_are_redacted_in_the_refusal_and_the_report(monkeypatch)
 def test_repeat_activation_keeps_the_report_and_the_total_counts_past_the_cap(monkeypatch):
     monkeypatch.setattr(mod, "_YOLO_MODE_FROZEN", False)
     monkeypatch.setattr(approval_context, "_get_approval_config", lambda: {"mode": "manual"})
-    monkeypatch.setattr(hermes_config, "set_config_value", lambda key, value: None)
+    monkeypatch.setattr(blackex_config, "set_config_value", lambda key, value: None)
     try:
         assert approval_mode.run_approval_mode_command("preapproved", session_key=SESSION_KEY).ok
         for n in range(preapproved._SKIPPED_MAX + 5):

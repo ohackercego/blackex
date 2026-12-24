@@ -225,10 +225,10 @@ def test_oversized_element_video_is_refused_before_upload(uploads, monkeypatch):
 
 def test_credential_files_are_refused_by_the_guarded_reader(uploads, tmp_path, monkeypatch):
     home = tmp_path / "home"
-    (home / ".hermes").mkdir(parents=True)
-    secret = home / ".hermes" / ".env"
+    (home / ".blackex").mkdir(parents=True)
+    secret = home / ".blackex" / ".env"
     secret.write_text("FAL_KEY=sk-test\n")
-    monkeypatch.setenv("HERMES_HOME", str(home / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(home / ".blackex"))
     refs = {"image": [_png(), str(secret)]}
     plan, _e = _plan("kling-o3", {"elements": [{"frontal_image": 0, "reference_images": [1]}]}, prompt="p", refs=refs)
     with pytest.raises(ValueError):

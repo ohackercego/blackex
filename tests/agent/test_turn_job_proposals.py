@@ -47,10 +47,10 @@ def chat(tmp_path, monkeypatch):
     from approval import smart
     from cron import jobs
     from tools import terminal_tool
-    for name in ("HERMES_GATEWAY_SESSION", "HERMES_EXEC_ASK", "HERMES_CRON_SESSION", "HERMES_SESSION_PLATFORM",
-                 "HERMES_SINGLE_QUERY_SESSION", "HERMES_YOLO_MODE"):
+    for name in ("BLACKEX_GATEWAY_SESSION", "BLACKEX_EXEC_ASK", "BLACKEX_CRON_SESSION", "BLACKEX_SESSION_PLATFORM",
+                 "BLACKEX_SINGLE_QUERY_SESSION", "BLACKEX_YOLO_MODE"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
     monkeypatch.setattr(smart, "smart_job_review", lambda request, job: "escalate")  # proposed, not asked-for
     _Provider.requests, _Provider.replies = [], []
     srv = HTTPServer(("127.0.0.1", 0), _Provider)
@@ -68,7 +68,7 @@ def chat(tmp_path, monkeypatch):
                     session_id="sess-proposals")
     agent.valid_tool_names = {"cronjob_manage"}
     try:
-        with jobs.use_cron_store(tmp_path), patch("hermes_cli.plugins.invoke_hook", return_value=[]):
+        with jobs.use_cron_store(tmp_path), patch("blackex_cli.plugins.invoke_hook", return_value=[]):
             yield agent, cards, jobs
     finally:
         terminal_tool.set_approval_callback(None)
@@ -110,7 +110,7 @@ def test_undo_tells_the_chat_that_saved_the_job_at_its_next_turn(tmp_path, monke
     turn learns the job is gone instead of claiming it is still scheduled."""
     from cron import jobs
     from cron.session_notes import pop_session_notes
-    from hermes_cli.web_routers import cron as router
+    from blackex_cli.web_routers import cron as router
     with jobs.use_cron_store(tmp_path):
         job = jobs.create_job(prompt="Call the bank.", schedule="in 3h", name="Call the bank")
     monkeypatch.setattr(router, "_job_profile", lambda job_id, profile: "default")
@@ -122,7 +122,7 @@ def test_undo_tells_the_chat_that_saved_the_job_at_its_next_turn(tmp_path, monke
         with jobs.use_cron_store(tmp_path):
             return jobs.remove_job(job_id)
     monkeypatch.setattr(router, "_mutate_cron_for_profile", remove)
-    monkeypatch.setattr("hermes_cli.web_server_cron._cron_store_scope", lambda home: jobs.use_cron_store(Path(home)))
+    monkeypatch.setattr("blackex_cli.web_server_cron._cron_store_scope", lambda home: jobs.use_cron_store(Path(home)))
     with jobs.use_cron_store(tmp_path):
         assert router._delete_cron_job_sync(job["id"], None, "sess-desktop") == {"ok": True}
         assert pop_session_notes("sess-desktop") == (
@@ -223,11 +223,11 @@ def test_a_kept_relative_job_saves_the_run_its_card_showed_however_long_the_answ
     from tools import terminal_tool
     agent, _cards, jobs = chat
     shown = {}
-    real_now = jobs._hermes_now
+    real_now = jobs._blackex_now
 
     def late(command, description, **_):
         shown["card"] = description
-        monkeypatch.setattr(jobs, "_hermes_now", lambda: real_now() + __import__("datetime").timedelta(hours=1))
+        monkeypatch.setattr(jobs, "_blackex_now", lambda: real_now() + __import__("datetime").timedelta(hours=1))
         return "once"
     terminal_tool.set_approval_callback(late)
     proposed_at = real_now()
@@ -250,11 +250,11 @@ def test_a_card_that_can_no_longer_be_shown_saves_nothing_unless_the_user_grante
             gate.approve_session(gate.get_current_session_key(), "cron_create")
         else:
             import os
-            os.environ["HERMES_CRON_SESSION"] = "1"  # the gate's own "nobody can answer here"
+            os.environ["BLACKEX_CRON_SESSION"] = "1"  # the gate's own "nobody can answer here"
     try:
         _propose_in_a_turn(agent, on_card=surface_lost)
     finally:
-        __import__("os").environ.pop("HERMES_CRON_SESSION", None)
+        __import__("os").environ.pop("BLACKEX_CRON_SESSION", None)
         gate.clear_session(gate.get_current_session_key())
     note = pop_session_notes("sess-proposals")
     assert cards == []
@@ -268,7 +268,7 @@ def test_a_text_undo_tells_the_chat_that_saved_the_job(chat, monkeypatch):
     handler) reaches the chat that saved the job at its next turn, as Desktop's Undo button does."""
     from approval import smart
     from cron.session_notes import pop_session_notes
-    from hermes_cli.cli_cron_lines import cron_command_lines
+    from blackex_cli.cli_cron_lines import cron_command_lines
     from tools import cronjob_consent
     from tools.registry import registry
     agent, _cards, jobs = chat
@@ -289,13 +289,13 @@ def test_a_script_replaced_while_the_turn_end_card_waits_is_not_saved(chat, monk
     """Review of e1e6ee1f, turn-end path: the card's code is captured when the card is drawn, and the replay
     refuses a job whose script changed since; the note says it was not saved."""
     import json as _json
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from tools import terminal_tool
     from tools import cronjob_turn_proposals as turn
     from tools.registry import registry
     agent, _cards, jobs = chat
-    (get_hermes_home() / "scripts").mkdir(parents=True, exist_ok=True)
-    path = get_hermes_home() / "scripts" / "check.py"
+    (get_blackex_home() / "scripts").mkdir(parents=True, exist_ok=True)
+    path = get_blackex_home() / "scripts" / "check.py"
     path.write_text("print(1)\n", encoding="utf-8")
     shown = []
 

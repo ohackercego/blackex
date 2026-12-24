@@ -38,7 +38,7 @@ def _make_agent(max_iterations: int = 10, config: dict | None = None) -> AIAgent
     with (
         patch("tools.schemas.get_tool_definitions", return_value=[]),
         patch("tools.schemas.check_toolset_requirements", return_value={}),
-        patch("hermes_cli.config.load_config", return_value=config or {}),
+        patch("blackex_cli.config.load_config", return_value=config or {}),
         patch("agent.process_bootstrap.OpenAI"),
     ):
         agent = AIAgent(
@@ -95,7 +95,7 @@ def test_explanation_persistence_turn_lease_cause_is_specific():
     assert "not saved" in lower
     assert "disk" not in lower
     assert "compression" not in lower
-    assert "hermes doctor" not in lower
+    assert "blackex doctor" not in lower
 
 
 def test_explanation_persistence_corrupt_cause_never_says_free_space():
@@ -107,26 +107,26 @@ def test_explanation_persistence_corrupt_cause_never_says_free_space():
     )
     lower = out.lower()
     assert "corrupt" in lower
-    assert "hermes doctor" in lower
+    assert "blackex doctor" in lower
     assert "free some space" not in lower
     assert "full disk" not in lower
 
 
-def test_explanation_persistence_corrupt_backups_dir_follows_hermes_home(monkeypatch, tmp_path):
-    """Step 3 must name the backups dir under the ACTIVE home, not ~/.hermes (#104250).
+def test_explanation_persistence_corrupt_backups_dir_follows_blackex_home(monkeypatch, tmp_path):
+    """Step 3 must name the backups dir under the ACTIVE home, not ~/.blackex (#104250).
 
-    Pre-update backups live at ``<hermes_root>/backups`` (``hermes_cli/backup.py``), so a
-    custom-HERMES_HOME deployment told to restore from ``~/.hermes/backups/`` is misdirected
+    Pre-update backups live at ``<blackex_root>/backups`` (``blackex_cli/backup.py``), so a
+    custom-BLACKEX_HOME deployment told to restore from ``~/.blackex/backups/`` is misdirected
     mid data-loss incident: that directory may not exist at all, or may hold an unrelated
     install's backups.
     """
-    custom_home = tmp_path / "custom-hermes-home"
-    monkeypatch.setenv("HERMES_HOME", str(custom_home / "profiles" / "research"))
+    custom_home = tmp_path / "custom-blackex-home"
+    monkeypatch.setenv("BLACKEX_HOME", str(custom_home / "profiles" / "research"))
     out = AIAgent._format_turn_completion_explanation(
         "session_persistence_failed", "corrupt"
     )
     assert f"{custom_home / 'backups'}" in out
-    assert "~/.hermes/backups" not in out
+    assert "~/.blackex/backups" not in out
     assert "{backups_dir}" not in out
 
 
@@ -145,7 +145,7 @@ def test_explanation_persistence_fts_index_never_advises_recovery():
     assert "restore from a backup" not in lower and "backups/" not in lower
     assert "would have been lost" not in lower
     assert "free" not in lower  # never disk-space advice
-    assert "hermes doctor" in lower
+    assert "blackex doctor" in lower
 
 
 def test_explanation_persistence_replaced_cause_forbids_inplace_repair():
@@ -168,27 +168,27 @@ def test_deleted_wal_cause_is_plain_first_steps_not_a_forensic_runbook():
         "session_persistence_failed", "deleted_wal"
     ).lower()
     assert "deleted_wal" in PERSISTENCE_ERROR_CAUSES
-    assert "hermes gateway stop" in out and "hermes doctor" in out
+    assert "blackex gateway stop" in out and "blackex doctor" in out
     for jargon in ("manifest", "state.db-wal", "sidecar", "header_only", "--inspect-only", "generation"):
         assert jargon not in out, jargon
-    assert "~/.hermes" not in out  # display_hermes_home(), never a hardcoded path
+    assert "~/.blackex" not in out  # display_blackex_home(), never a hardcoded path
 
 
 @pytest.mark.parametrize("cause", ["replaced", "deleted_wal", "unknown"])
 def test_persistence_commands_are_pinned_to_the_failing_profile(monkeypatch, tmp_path, cause):
-    """Every copy-pasteable ``hermes`` command in a persistence explanation names the profile
+    """Every copy-pasteable ``blackex`` command in a persistence explanation names the profile
     whose store failed — a multi-profile backend serves sessions whose state.db is not the
-    process default, and a bare ``hermes`` follows the sticky active_profile (#105887). The
+    process default, and a bare ``blackex`` follows the sticky active_profile (#105887). The
     corrupt/fts_index causes already did this; replaced/deleted_wal/default did not."""
-    from hermes_constants import profile_cli_selector
+    from blackex_constants import profile_cli_selector
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes" / "profiles" / "research"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex" / "profiles" / "research"))
     selector = profile_cli_selector()
     assert selector.strip(), "fixture must resolve to a named profile"
     out = AIAgent._format_turn_completion_explanation("session_persistence_failed", cause)
     assert "{profile_arg}" not in out
-    assert f"`hermes {selector}doctor" in out
-    assert "`hermes doctor" not in out and "`hermes gateway" not in out
+    assert f"`blackex {selector}doctor" in out
+    assert "`blackex doctor" not in out and "`blackex gateway" not in out
 
 
 def test_explanation_persistence_unknown_cause_is_neutral():
@@ -201,7 +201,7 @@ def test_explanation_persistence_unknown_cause_is_neutral():
         assert out.strip() != ""
         assert "disk space" not in lower
         assert "full disk" not in lower
-        assert "hermes doctor" in lower
+        assert "blackex doctor" in lower
         assert "again" in lower
 
 
@@ -410,7 +410,7 @@ def test_classify_persistence_error_fts_provenance_order():
 def test_explainer_disabled_via_env():
     agent = _make_agent()
     with patch.dict(
-        os.environ, {"HERMES_TURN_COMPLETION_EXPLAINER": "0"}, clear=False
+        os.environ, {"BLACKEX_TURN_COMPLETION_EXPLAINER": "0"}, clear=False
     ):
         assert agent._turn_completion_explainer_enabled() is False
 

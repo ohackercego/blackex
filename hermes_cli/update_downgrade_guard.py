@@ -19,18 +19,18 @@ _RUNTIME_SCHEMA_MARKER = "CREATE TABLE IF NOT EXISTS session_admissions"
 # Where a tree keeps its state-store modules: the root today, the package once they move into it.
 # Literal per-location patterns serve as git pathspecs, fnmatch patterns and Path.glob patterns alike;
 # a ``:(glob)**`` pathspec would also match tests/ and is not honoured by ``rev-list --objects``.
-STATE_MODULES = ("hermes_state*.py", "hermes_agent/hermes_state*.py", "hermes_agent/hermes_state/*.py")
+STATE_MODULES = ("blackex_state*.py", "blackex_agent/blackex_state*.py", "blackex_agent/blackex_state/*.py")
 BACKEND_SCHEMA = "persistence/sqlite/_schema_ddl.py"
 SCHEMA_SOURCES = (*STATE_MODULES, BACKEND_SCHEMA)  # the state-store modules and the SQLite backend's schema
 # What a clone holds of a target: not its commit, the commit but not every schema object, or all of it.
 Presence = Literal["absent", "partial", "complete"]
-ROLLBACK_DOCS_URL = "https://hermes-agent.nousresearch.com/docs/getting-started/updating#rolling-back-to-an-older-release"
+ROLLBACK_DOCS_URL = "https://blackex.nousresearch.com/docs/getting-started/updating#rolling-back-to-an-older-release"
 
 
 def _updater_git(git_cmd, root: Path) -> Callable[..., int]:
     import subprocess
 
-    from hermes_cli.update_custody import run_git
+    from blackex_cli.update_custody import run_git
 
     def git(*args: str) -> int:
         try:
@@ -109,7 +109,7 @@ def _has_ledger_rows(db_path: Path) -> bool:
 
 def _pre_runtime_snapshot(home: Path) -> str | None:
     """Newest quick snapshot of ``home`` holding a state.db from before the runtime ledger."""
-    from hermes_cli.backup import _quick_snapshot_root
+    from blackex_cli.backup import _quick_snapshot_root
     from persistence import STORE_FAILURES
     from persistence.core.admin import AdminUnsupported
     from persistence_assembly import open_store_admin
@@ -130,9 +130,9 @@ def _pre_runtime_snapshot(home: Path) -> str | None:
 
 
 def _named_profile(home: Path) -> str:
-    """The ``-p`` name that opens ``home`` (``hermes -p acme update`` passes ``profiles/acme``);
-    ``""`` for the default root or a custom HERMES_HOME, which bare ``hermes`` opens."""
-    from hermes_cli.profiles import _PROFILE_ID_RE, _get_profiles_root
+    """The ``-p`` name that opens ``home`` (``blackex -p acme update`` passes ``profiles/acme``);
+    ``""`` for the default root or a custom BLACKEX_HOME, which bare ``blackex`` opens."""
+    from blackex_cli.profiles import _PROFILE_ID_RE, _get_profiles_root
     parent = _get_profiles_root().resolve()
     resolved = home.resolve()
     named = resolved.parent == parent and _PROFILE_ID_RE.match(resolved.name) and resolved.name != "default"
@@ -140,11 +140,11 @@ def _named_profile(home: Path) -> str:
 
 
 def _ledgered_profiles(home: Path | None) -> list[tuple[str, Path]]:
-    from hermes_cli.backup import _sibling_profile_homes
-    from hermes_constants import get_hermes_home
+    from blackex_cli.backup import _sibling_profile_homes
+    from blackex_constants import get_blackex_home
     from persistence_assembly import profile_scope, store_location
 
-    home = Path(home or get_hermes_home())
+    home = Path(home or get_blackex_home())
     profiles = [(_named_profile(home), home), *_sibling_profile_homes(home)]
     stores = [(name, h, store_location(profile_scope(home=h))) for name, h in profiles]
     return [(name, h) for name, h, db in stores if db is not None and _has_ledger_rows(db)]
@@ -153,7 +153,7 @@ def _ledgered_profiles(home: Path | None) -> list[tuple[str, Path]]:
 def would_refuse(root: Path, target_ref: str, home: Path | None = None, *, git: Callable[..., int],
                  remote: Optional[Callable[[str], Optional[bool]]] = None,
                  read: Optional[Callable[[list[str]], Optional[str]]] = None) -> bool:
-    """Whether ``hermes update`` would refuse ``target_ref`` here: the update check's read-only twin of
+    """Whether ``blackex update`` would refuse ``target_ref`` here: the update check's read-only twin of
     :func:`downgrade_refusal`, so a release the updater refuses is never offered as an update.
     The store scan runs first, so ``remote`` is only consulted when some store has runtime history."""
     return bool(_ledgered_profiles(home)) and target_predates_runtime(
@@ -170,13 +170,13 @@ def downgrade_refusal(git_cmd, root: Path, target_ref: str, home: Path | None = 
              "these session stores now use. Downgrading is unsupported.",
              *(f"  {h / 'state.db'} has gateway runtime history." for _name, h in ledgered),
              "  The older release could not delete or prune those sessions.",
-             "  To go back anyway: run `hermes gateway stop`, check out the older release with git, then put back "
+             "  To go back anyway: run `blackex gateway stop`, check out the older release with git, then put back "
              "each store's copy from before the upgrade:"]
     for name, h in ledgered:
         snapshot = _pre_runtime_snapshot(h)
-        hermes = f"hermes -p {name}" if name else "hermes"
-        lines.append(f"    {h}: run `{hermes}` and enter `/backup snapshot restore {snapshot}`." if snapshot else
+        blackex = f"blackex -p {name}" if name else "blackex"
+        lines.append(f"    {h}: run `{blackex}` and enter `/backup snapshot restore {snapshot}`." if snapshot else
                      f"    {h}: no pre-update snapshot predates the upgrade; restore a full backup taken before "
-                     f"it with `{hermes} import <backup.zip>`.")
+                     f"it with `{blackex} import <backup.zip>`.")
     lines += ["  Sessions created since the upgrade are not in that copy.", f"  Guide: {ROLLBACK_DOCS_URL}"]
     return "\n".join(lines)

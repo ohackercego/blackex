@@ -10,8 +10,8 @@ test('redesigned web app stays usable on touch screens and restores the classic 
   const provider = await startScriptedProvider()
   provider.script('U1-agent', [{ text: ['The agent chat is ready.'] }])
   const sandbox = createCoreSandbox('redesign-responsive')
-  writeProviderHome(sandbox.hermesHome, provider.url)
-  appendFileSync(sandbox.hermesHome + '/config.yaml', `\nwebapp:\n  enabled: true\n  port: ${await freePort()}\n`)
+  writeProviderHome(sandbox.blackexHome, provider.url)
+  appendFileSync(sandbox.blackexHome + '/config.yaml', `\nwebapp:\n  enabled: true\n  port: ${await freePort()}\n`)
   const browser = await launchCoreChromium()
 
   try {
@@ -19,8 +19,8 @@ test('redesigned web app stays usable on touch screens and restores the classic 
     // An unrelated release notification must not cover the touch-sized rail; opt into background
     // artwork explicitly since fresh installs default to no artwork (artwork.ts).
     await context.addInitScript(() => {
-      localStorage.setItem('hermes:update-toast-snooze-until', String(Date.now() + 86_400_000))
-      localStorage.setItem('hermes.desktop.portalArtwork.v1', 'wing')
+      localStorage.setItem('blackex:update-toast-snooze-until', String(Date.now() + 86_400_000))
+      localStorage.setItem('blackex.desktop.portalArtwork.v1', 'wing')
     })
     const page = await context.newPage()
     page.setDefaultTimeout(12_000)
@@ -50,10 +50,10 @@ test('redesigned web app stays usable on touch screens and restores the classic 
       }
 
       await expect(nav).toBeVisible()
-      await nav.getByRole('button', { name: 'Hermes Market', exact: true }).tap()
+      await nav.getByRole('button', { name: 'Blackex Market', exact: true }).tap()
       await expect(page).toHaveURL(/#\/capabilities/)
       const market = page.locator('[data-capabilities-v2]')
-      await expect(market.getByRole('heading', { name: 'Hermes Market', exact: true })).toBeVisible()
+      await expect(market.getByRole('heading', { name: 'Blackex Market', exact: true })).toBeVisible()
 
       if (compact) {
         // Picking Market closes the compact sheet; the settled Market page's compact nav reopens it.
@@ -389,7 +389,7 @@ async function exerciseAgentOverview(page: Page) {
   const rail = page.locator('[data-slot="global-nav"]')
   await rail.getByRole('button', { name: 'Agents', exact: true }).tap()
   await page
-    .getByRole('button', { name: /^(hermes|default) · /i })
+    .getByRole('button', { name: /^(blackex|default) · /i })
     .first()
     .tap()
   const askBeforeActing = page.getByRole('button', { name: /^Ask before acting\b/ })

@@ -1,4 +1,4 @@
-"""Minimal interactive `/mcp` CLI picker built on ``hermes_cli.curses_ui``.
+"""Minimal interactive `/mcp` CLI picker built on ``blackex_cli.curses_ui``.
 
 Server list (with ``/`` search) -> context-sensitive server actions -> tool checklist.
 """
@@ -141,7 +141,7 @@ def _status_display(status: ServerStatus) -> tuple[str, str | None]:
 def load_picker_servers() -> tuple[PickerServer, ...]:
     """Snapshot all configured + plugin MCP servers and their live runtime status."""
     from agent.redact import redact_sensitive_text
-    from hermes_cli.mcp_config import _get_mcp_servers, _oauth_tokens_present, server_configs_with_sources
+    from blackex_cli.mcp_config import _get_mcp_servers, _oauth_tokens_present, server_configs_with_sources
     from tools.mcp.manager import get_mcp_status
     from tools.mcp.models import mcp_server_enabled
 
@@ -191,7 +191,7 @@ def load_server_tools(
     server_name: str, *, read_tools: Callable[[str, float], dict] | None = None,
 ) -> tuple[tuple[PickerTool, ...], str | None]:
     """Read live-first tools for ``server_name`` overlaid with current include/exclude filters."""
-    from hermes_cli.mcp_config import (
+    from blackex_cli.mcp_config import (
         PROBE_GRACE_SECONDS, _get_mcp_servers, probe_connect_timeout,
         probe_or_live_mcp_server, server_configs_with_sources,
     )
@@ -252,8 +252,8 @@ def persist_tool_selection(
     on_reload: Callable[[], None] | None = None,
 ) -> str:
     """Persist checklist selection preserving existing filter mode/globs, then notify live session."""
-    from hermes_cli.mcp_config import _get_mcp_servers, save_mcp_server_tools_filter, server_configs_with_sources
-    from hermes_cli.tools_config_mcp import _apply_mcp_checklist, _mcp_match_filter
+    from blackex_cli.mcp_config import _get_mcp_servers, save_mcp_server_tools_filter, server_configs_with_sources
+    from blackex_cli.tools_config_mcp import _apply_mcp_checklist, _mcp_match_filter
 
     servers_cfg, _plugins = server_configs_with_sources(_get_mcp_servers())
     cfg = servers_cfg.get(server_name) or {}
@@ -274,7 +274,7 @@ def persist_tool_selection(
 
 
 def _act_enable(server_name: str, on_reload: Callable[[], None] | None) -> str:
-    from hermes_cli.mcp_config import save_mcp_server_enabled
+    from blackex_cli.mcp_config import save_mcp_server_enabled
 
     save_mcp_server_enabled(server_name, True)
     if on_reload is not None:
@@ -283,7 +283,7 @@ def _act_enable(server_name: str, on_reload: Callable[[], None] | None) -> str:
 
 
 def _act_disable(server_name: str, on_reload: Callable[[], None] | None) -> str:
-    from hermes_cli.mcp_config import save_mcp_server_enabled
+    from blackex_cli.mcp_config import save_mcp_server_enabled
 
     save_mcp_server_enabled(server_name, False)
     if on_reload is not None:
@@ -298,7 +298,7 @@ def _act_reconnect(server_name: str, on_reload: Callable[[], None] | None) -> st
         reconnect_mcp_server(server_name)
         on_reload()
         return f"Reconnected '{server_name}'"
-    from hermes_cli.mcp_config import _get_mcp_servers, probe_or_live_mcp_server, server_configs_with_sources
+    from blackex_cli.mcp_config import _get_mcp_servers, probe_or_live_mcp_server, server_configs_with_sources
 
     servers_cfg, _plugins = server_configs_with_sources(_get_mcp_servers())
     cfg = servers_cfg.get(server_name)
@@ -311,7 +311,7 @@ def _act_reconnect(server_name: str, on_reload: Callable[[], None] | None) -> st
 
 
 def _act_authenticate(server_name: str, on_reload: Callable[[], None] | None) -> str:
-    from hermes_cli.mcp_config import _get_mcp_servers, _reauth_oauth_server, server_configs_with_sources
+    from blackex_cli.mcp_config import _get_mcp_servers, _reauth_oauth_server, server_configs_with_sources
 
     servers_cfg, plugins = server_configs_with_sources(_get_mcp_servers())
     cfg = servers_cfg.get(server_name)
@@ -465,21 +465,21 @@ def run_mcp_picker(
     run_action_fn: Callable[..., str] = execute_server_action,
     save_tools_fn: Callable[..., str] = persist_tool_selection,
 ) -> int:
-    """Run the minimal interactive `/mcp` picker using ``hermes_cli.curses_ui``."""
+    """Run the minimal interactive `/mcp` picker using ``blackex_cli.curses_ui``."""
     if radiolist_fn is None and not (sys.stdin.isatty() and sys.stdout.isatty()):
-        from hermes_cli.mcp_config import cmd_mcp_list
+        from blackex_cli.mcp_config import cmd_mcp_list
 
         cmd_mcp_list(None)
         return 0
 
-    from hermes_cli.curses_ui import curses_checklist, curses_radiolist
+    from blackex_cli.curses_ui import curses_checklist, curses_radiolist
 
     radio = radiolist_fn or curses_radiolist
     check = checklist_fn or curses_checklist
 
     servers = load_servers_fn()
     if not servers:
-        print("  No MCP servers configured. Add one with: hermes mcp add <name> <url>")
+        print("  No MCP servers configured. Add one with: blackex mcp add <name> <url>")
         return 0
 
     selected_name = servers[0].name

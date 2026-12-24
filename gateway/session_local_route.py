@@ -10,12 +10,12 @@ def trial_pick_provider(params: dict, config: dict) -> str | None:
     from gateway.session_policy import _without_auto_pick, profile_target
     if 'provider' in _without_auto_pick(params) or profile_target(config)[1]:
         return None
-    from hermes_cli.anon_auth import GUEST_MODEL
-    from hermes_cli.runtime_provider import nous_welcome_selected, uses_local_endpoint
+    from blackex_cli.anon_auth import GUEST_MODEL
+    from blackex_cli.runtime_provider import nous_welcome_selected, uses_local_endpoint
     route = config.get('model')
     if model == GUEST_MODEL or (isinstance(route, dict) and uses_local_endpoint(route)) or not nous_welcome_selected(model, auto=True):
         return None
-    from hermes_cli.inventory import build_models_payload, load_picker_context
+    from blackex_cli.inventory import build_models_payload, load_picker_context
     incomplete: set[str] = set()
     try:
         catalog = build_models_payload(load_picker_context(config=config), explicit_only=True,
@@ -34,7 +34,7 @@ def trial_pick_provider(params: dict, config: dict) -> str | None:
     slug = row['slug']
     if any(peer['slug'] in incomplete and peer['slug'] != slug for peer in rows):
         return None
-    from hermes_cli.runtime_provider_custom import named_custom_provider_config_path, unique_custom_pick
+    from blackex_cli.runtime_provider_custom import named_custom_provider_config_path, unique_custom_pick
     if row.get('is_user_defined'):
         return slug if unique_custom_pick(config, slug, row.get('api_url'), model) else None
     # A built-in row may include vendor cache entries even when the runtime
@@ -48,7 +48,7 @@ def resolve_launch_route(params: dict, config: dict) -> dict:
     The client sends the raw ``-m`` string; the authority owns the profile whose ``model_aliases:``
     / ``providers:`` define it. Unresolved, the alias name becomes the model sent to the profile
     DEFAULT provider, and the alias's own endpoint/key are never used (#103933/#107191/#109440).
-    Same owner as HermesCLI / oneshot / the TUI factory: ``resolve_startup_model_route``. A plain
+    Same owner as BlackexCLI / oneshot / the TUI factory: ``resolve_startup_model_route``. A plain
     model id (no alias, no qualifier) is returned untouched; explicit ``--base-url``/``--api-key``
     launches already carry their route.
     """
@@ -56,7 +56,7 @@ def resolve_launch_route(params: dict, config: dict) -> dict:
     if not isinstance(model, str) or not model.strip() or 'base_url' in params or 'api_key' in params:
         return params
     from gateway.session_policy import _without_auto_pick
-    from hermes_cli.model_switch import resolve_startup_model_route
+    from blackex_cli.model_switch import resolve_startup_model_route
     model_cfg = config.get('model')
     if not isinstance(model_cfg, dict):
         model_cfg = {}
@@ -86,6 +86,6 @@ def entry_default_model(params: dict, config: dict) -> str:
     provider = params.get('provider')
     if 'model' in params or not isinstance(provider, str) or not provider.strip():
         return ''
-    from hermes_cli.runtime_provider_custom import _get_named_custom_provider
+    from blackex_cli.runtime_provider_custom import _get_named_custom_provider
     entry = _get_named_custom_provider(provider.strip(), config=config, resolve_credentials=False)
     return str((entry or {}).get('model') or '').strip()

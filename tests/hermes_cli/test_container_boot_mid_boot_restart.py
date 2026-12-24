@@ -8,15 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.container_boot import reconcile_profile_gateways
+from blackex_cli.container_boot import reconcile_profile_gateways
 
 pytestmark = pytest.mark.platforms("linux")
 
 
 @pytest.fixture(autouse=True)
 def _hermetic(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("hermes_cli.container_boot._read_container_argv", lambda: ())
-    monkeypatch.setattr("hermes_cli.service_manager._chown_hermes", lambda path: None)
+    monkeypatch.setattr("blackex_cli.container_boot._read_container_argv", lambda: ())
+    monkeypatch.setattr("blackex_cli.service_manager._chown_blackex", lambda path: None)
 
 
 @pytest.mark.parametrize("seeded, expected", [("running", "started"), ("stopped", "registered")])
@@ -26,13 +26,13 @@ def test_a_restart_mid_boot_keeps_the_legacy_run_intent(
 
     home, scandir = tmp_path / "data", tmp_path / "svc"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    # What HERMES_GATEWAY_BOOTSTRAP_STATE seeds on a fresh volume: no desired_state.
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    # What BLACKEX_GATEWAY_BOOTSTRAP_STATE seeds on a fresh volume: no desired_state.
     (home / "gateway_state.json").write_text(json.dumps({"gateway_state": seeded}) + "\n", encoding="utf-8")
 
     def boot():
         (action,) = [a for a in reconcile_profile_gateways(
-            hermes_home=home, scandir=scandir, container_argv=()) if a.profile == "default"]
+            blackex_home=home, scandir=scandir, container_argv=()) if a.profile == "default"]
         return action.action
 
     assert boot() == expected

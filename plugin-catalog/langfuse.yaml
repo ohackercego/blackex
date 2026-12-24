@@ -1,20 +1,20 @@
 name: langfuse
-repo: https://github.com/NousResearch/hermes-official-plugins
+repo: https://github.com/NousResearch/blackex-official-plugins
 sha: a42a3b2208a9ea3ab20e9a48b9878ed18a51f9d2
 subdir: langfuse
-description: 'Langfuse observability for Hermes: one trace per turn, one generation per LLM call (usage
-  and cost from Hermes'' own pricing, cache and reasoning tokens included), one observation per tool
+description: 'Langfuse observability for Blackex: one trace per turn, one generation per LLM call (usage
+  and cost from Blackex'' own pricing, cache and reasoning tokens included), one observation per tool
   call and subagent, labelled with service and environment (the machine''s hostname only when
   host_label is turned on). Content capture is sanitized by default (metadata-only and full are opt-in); sends
-  traces only to the Langfuse project whose keys you set. Formerly built into Hermes core as
+  traces only to the Langfuse project whose keys you set. Formerly built into Blackex core as
   observability/langfuse; existing users are migrated automatically.'
 maintainer: NousResearch
 tier: official
 category: general
-requires_hermes: ">=0.21.7"
+requires_blackex: ">=0.21.7"
 version: "2.1.1"
-image: https://raw.githubusercontent.com/NousResearch/hermes-official-plugins/a42a3b2208a9ea3ab20e9a48b9878ed18a51f9d2/assets/langfuse.jpg
-docs_url: https://github.com/NousResearch/hermes-official-plugins/tree/main/langfuse
+image: https://raw.githubusercontent.com/NousResearch/blackex-official-plugins/a42a3b2208a9ea3ab20e9a48b9878ed18a51f9d2/assets/langfuse.jpg
+docs_url: https://github.com/NousResearch/blackex-official-plugins/tree/main/langfuse
 platforms: []
 capabilities:
   provides_tools: []
@@ -32,5 +32,5 @@ capabilities:
     - subagent_stop
   provides_middleware: []
   requires_env:
-    - HERMES_LANGFUSE_PUBLIC_KEY
-    - HERMES_LANGFUSE_SECRET_KEY
+    - BLACKEX_LANGFUSE_PUBLIC_KEY
+    - BLACKEX_LANGFUSE_SECRET_KEY

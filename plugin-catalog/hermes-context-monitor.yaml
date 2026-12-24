@@ -1,5 +1,5 @@
-name: hermes-context-monitor
-repo: https://github.com/Urist-Mc-Urist/hermes-context-monitor
+name: blackex-context-monitor
+repo: https://github.com/Urist-Mc-Urist/blackex-context-monitor
 sha: 3354b172993d6402eb5d7f23d323c8a78d1d6e9a
 subdir: ""
 title: Context Monitor
@@ -7,11 +7,11 @@ description: "Desktop context monitor: shows what each turn sent to the model. A
 maintainer: Urist-Mc-Urist
 tier: community
 category: desktop
-requires_hermes: ">=1.0.0"
+requires_blackex: ">=1.0.0"
 version: "0.1.0"
 platforms: []
 screenshots:
-  - https://raw.githubusercontent.com/Urist-Mc-Urist/hermes-context-monitor/3354b172993d6402eb5d7f23d323c8a78d1d6e9a/docs/ui.png
+  - https://raw.githubusercontent.com/Urist-Mc-Urist/blackex-context-monitor/3354b172993d6402eb5d7f23d323c8a78d1d6e9a/docs/ui.png
 capabilities:
   provides_tools: []
   provides_hooks:

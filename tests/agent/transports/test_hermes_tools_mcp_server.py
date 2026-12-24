@@ -1,4 +1,4 @@
-"""Tests for the hermes-tools-as-MCP server module surface.
+"""Tests for the blackex-tools-as-MCP server module surface.
 
 We don't run a live MCP session in unit tests — that requires the codex
 subprocess + client + an event loop. These tests pin the static
@@ -13,7 +13,7 @@ import inspect
 
 import pytest
 
-from agent.transports.hermes_tools_mcp_server import (
+from agent.transports.blackex_tools_mcp_server import (
     _signature_from_schema,
 )
 
@@ -115,7 +115,7 @@ class TestAdvertisedParameters:
         assert advertised["mode"]["enum"] == ["fast", "deep"]
 
     def test_value_past_an_advertised_limit_still_reaches_the_tool(self):
-        """Hermes's own handler cuts or refuses past a limit; the SDK must not refuse first."""
+        """Blackex's own handler cuts or refuses past a limit; the SDK must not refuse first."""
         import asyncio
 
         from mcp.server import MCPServer
@@ -144,7 +144,7 @@ class TestModuleSurface:
         own builtins are better-integrated with its sandbox + approvals.
         Specifically: no terminal/shell, no read_file/write_file, no
         patch — those are codex's built-in tools."""
-        from agent.transports.hermes_tools_mcp_server import EXPOSED_TOOLS
+        from agent.transports.blackex_tools_mcp_server import EXPOSED_TOOLS
         forbidden = {
             "terminal", "shell", "read_file", "write_file", "patch",
             "search_files", "process",
@@ -157,10 +157,10 @@ class TestModuleSurface:
 
 
     def test_every_exposed_tool_is_a_core_registered_tool(self):
-        """Each exposed name must dispatch through handle_function_call in a plain Hermes process:
+        """Each exposed name must dispatch through handle_function_call in a plain Blackex process:
         a name only a plugin registers (the camofox plugin's browser_navigate & co.) is not core."""
         from tools import schemas as tool_schemas
-        from agent.transports.hermes_tools_mcp_server import EXPOSED_TOOLS
+        from agent.transports.blackex_tools_mcp_server import EXPOSED_TOOLS
         missing = set(EXPOSED_TOOLS) - set(tool_schemas.get_all_tool_names())
         assert not missing, f"EXPOSED_TOOLS names no core tool registers: {sorted(missing)}"
 
@@ -169,7 +169,7 @@ class TestMain:
     def test_main_returns_2_when_mcp_unavailable(self, monkeypatch):
         """When the mcp package isn't installed, main() should exit
         cleanly with code 2 and an install hint, not crash."""
-        import agent.transports.hermes_tools_mcp_server as m
+        import agent.transports.blackex_tools_mcp_server as m
 
         def boom_build(*a, **kw):
             raise ImportError("mcp not installed")
@@ -179,7 +179,7 @@ class TestMain:
         assert rc == 2
 
     def test_main_handles_keyboard_interrupt(self, monkeypatch):
-        import agent.transports.hermes_tools_mcp_server as m
+        import agent.transports.blackex_tools_mcp_server as m
 
         class FakeServer:
             def run(self):
@@ -190,7 +190,7 @@ class TestMain:
         assert rc == 0
 
     def test_main_returns_1_on_runtime_error(self, monkeypatch):
-        import agent.transports.hermes_tools_mcp_server as m
+        import agent.transports.blackex_tools_mcp_server as m
 
         class CrashingServer:
             def run(self):
@@ -201,14 +201,14 @@ class TestMain:
         assert rc == 1
 
 
-@pytest.mark.parametrize("disabled", ["[web]", "web"])  # a YAML list, and the scalar string `hermes config set` may store
+@pytest.mark.parametrize("disabled", ["[web]", "web"])  # a YAML list, and the scalar string `blackex config set` may store
 def test_disabled_toolsets_are_neither_listed_nor_callable(disabled, tmp_path, monkeypatch):
-    """#165766: agent.disabled_toolsets applies to the hermes-tools server's tools/list and tools/call."""
+    """#165766: agent.disabled_toolsets applies to the blackex-tools server's tools/list and tools/call."""
     import tools.calls
     from tools.registry import invalidate_check_fn_cache
-    from agent.transports.hermes_tools_mcp_server import _build_server
+    from agent.transports.blackex_tools_mcp_server import _build_server
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text(f"web:\n  backend: tavily\nagent:\n  disabled_toolsets: {disabled}\n")
     invalidate_check_fn_cache()
     dispatched = []

@@ -22,9 +22,9 @@ from agent.file_safety import (
     get_write_denied_error,
     is_write_approval_required,
 )
-from hermes_cli.sqlite_safe_read import LiveConnectionError, offline_file_access
-from hermes_cli.web_server_files import ManagedFilesPolicy, _path_is_under
-from hermes_constants import get_default_hermes_root, get_hermes_home
+from blackex_cli.sqlite_safe_read import LiveConnectionError, offline_file_access
+from blackex_cli.web_server_files import ManagedFilesPolicy, _path_is_under
+from blackex_constants import get_default_blackex_root, get_blackex_home
 from pm.filesystem import is_junction
 
 _AT_FDCWD = -100
@@ -102,7 +102,7 @@ def _resolve_rename_source(raw_path: str, *, policy: ManagedFilesPolicy) -> Path
 
 def _protected_roots(profile_home: Optional[Path], policy: ManagedFilesPolicy) -> list[Path]:
     roots: list[Path] = []
-    candidates = [Path.home(), get_hermes_home(), get_default_hermes_root()]
+    candidates = [Path.home(), get_blackex_home(), get_default_blackex_root()]
     if profile_home is not None:
         candidates.append(profile_home)
     if policy.locked_root is not None:

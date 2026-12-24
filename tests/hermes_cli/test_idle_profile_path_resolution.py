@@ -13,22 +13,22 @@ pytestmark = pytest.mark.platforms("posix")  # symlinked homes
 
 
 def test_warm_profile_home_lookups_resolve_nothing_and_follow_a_repointed_link(tmp_path, monkeypatch):
-    from hermes_cli import auth
-    from hermes_constants import profile_name_for_home, reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import auth
+    from blackex_constants import profile_name_for_home, reset_blackex_home_override, set_blackex_home_override
     from persistence_assembly import profile_scope
 
     root = (tmp_path / "root").resolve()
     coder = root / "profiles" / "coder"
     coder.mkdir(parents=True)
     (root / "config.yaml").write_text("{}\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
 
     def lookups(home):
-        token = set_hermes_home_override(str(home))
+        token = set_blackex_home_override(str(home))
         try:
             return profile_name_for_home(home), profile_scope(home=home).name, auth._global_auth_file_path()
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
     assert lookups(coder) == ("coder", "coder", root / "auth.json")  # warm
     assert lookups(root)[0] == "default"

@@ -1,7 +1,7 @@
-"""Doctor npm-audit remedy guidance — the fix must persist across `hermes update`.
+"""Doctor npm-audit remedy guidance — the fix must persist across `blackex update`.
 
 Regression for #116774: `npm audit fix` on a managed install is reverted by the
-next `hermes update`, because the update's frozen install reifies the COMMITTED
+next `blackex update`, because the update's frozen install reifies the COMMITTED
 root lockfile (then `package-lock.json`, now `pnpm-lock.yaml`) and restores the
 pinned (vulnerable) versions. The doctor's root-row remedy used to prescribe exactly
 that doomed local command (`run: cd <root> && npm audit fix --workspaces=false`),
@@ -17,8 +17,8 @@ from unittest.mock import patch
 
 import pytest
 
-from hermes_cli import doctor_tools
-from hermes_cli.doctor_report import Finding
+from blackex_cli import doctor_tools
+from blackex_cli.doctor_report import Finding
 
 
 def _audit_json(critical=0, high=0, moderate=0):
@@ -41,7 +41,7 @@ def _run_audit_one(capsys, audit_extra, audit_stdout):
 
 def test_root_remedy_never_prescribes_local_audit_fix(capsys):
     """The root row must not tell users to run a mutating `npm audit fix`: the
-    next `hermes update` reinstalls from the committed lockfile and reverts it
+    next `blackex update` reinstalls from the committed lockfile and reverts it
     (#116774)."""
     out, issues = _run_audit_one(capsys, ["--filter", "."], _audit_json(high=1, moderate=1))
     assert "run: cd" not in out
@@ -56,13 +56,13 @@ def test_root_remedy_never_prescribes_local_audit_fix(capsys):
 
 def test_npm_audit_only_finding_does_not_offer_doctor_fix(capsys):
     """npm lockfile findings need an upstream image or lockfile update (#136806)."""
-    from hermes_cli import doctor
+    from blackex_cli import doctor
 
     doctor._print_summary(False, Finding(manual_issues=["web workspace has 1 npm vulnerability"]))
 
     out = capsys.readouterr().out
     assert "web workspace has 1 npm vulnerability" in out
-    assert "hermes doctor --fix" not in out
+    assert "blackex doctor --fix" not in out
 
 
 
@@ -85,7 +85,7 @@ def test_failed_audit_is_never_reported_as_clean(capsys):
 def test_root_audit_row_is_not_mislabeled_as_agent_browser(monkeypatch, tmp_path, capsys):
     """The root package.json row (js-yaml, semver, eslint tooling) names itself, not a browser
     driver it never audits (#122223)."""
-    import hermes_cli.doctor as doctor_mod
+    import blackex_cli.doctor as doctor_mod
 
     project = tmp_path / "project"
     (project / "node_modules").mkdir(parents=True)
@@ -103,23 +103,23 @@ def test_root_audit_row_is_not_mislabeled_as_agent_browser(monkeypatch, tmp_path
 
 
 def test_doctor_npm_audit_never_touches_sealed_bundle_or_creates_mirror(monkeypatch, tmp_path):
-    """Read-only doctor checks must not write inside a sealed bundle or mirror scripts into HERMES_HOME."""
+    """Read-only doctor checks must not write inside a sealed bundle or mirror scripts into BLACKEX_HOME."""
     from pathlib import Path
-    import hermes_cli.doctor as doctor_mod
+    import blackex_cli.doctor as doctor_mod
 
-    project = tmp_path / "Hermes.app" / "Contents" / "Resources" / "agent-payload" / "hermes-agent"
+    project = tmp_path / "Blackex.app" / "Contents" / "Resources" / "agent-payload" / "blackex"
     install_bridge = project / "scripts" / "whatsapp-bridge"
     install_bridge.mkdir(parents=True)
     (install_bridge / "bridge.js").write_text("// bridge\n", encoding="utf-8")
     (project / "install-stamp.json").write_text(
         json.dumps({"payload": "bundled", "distribution": "desktop-app"}), encoding="utf-8",
     )
-    hermes_home = tmp_path / "hermes_home"
-    hermes_home.mkdir()
+    blackex_home = tmp_path / "blackex_home"
+    blackex_home.mkdir()
 
     monkeypatch.setattr(doctor_mod, "PROJECT_ROOT", project)
-    monkeypatch.setattr("hermes_cli._startup_fast.project_root_str", lambda: str(project))
-    monkeypatch.setattr("hermes_constants.get_hermes_home", lambda: hermes_home)
+    monkeypatch.setattr("blackex_cli._startup_fast.project_root_str", lambda: str(project))
+    monkeypatch.setattr("blackex_constants.get_blackex_home", lambda: blackex_home)
     monkeypatch.setattr(doctor_tools, "_pm_tool_path", lambda name: None)
 
     touches: list[Path] = []
@@ -135,29 +135,29 @@ def test_doctor_npm_audit_never_touches_sealed_bundle_or_creates_mirror(monkeypa
     doctor_tools._check_npm_audit(False)
 
     assert touches == []
-    assert not (hermes_home / "scripts" / "whatsapp-bridge").exists()
+    assert not (blackex_home / "scripts" / "whatsapp-bridge").exists()
 
 
-def test_doctor_npm_audit_audits_existing_hermes_home_mirror_on_sealed_bundle(monkeypatch, tmp_path, capsys):
-    """When WhatsApp deps are already installed in the HERMES_HOME mirror, doctor audits that mirror
+def test_doctor_npm_audit_audits_existing_blackex_home_mirror_on_sealed_bundle(monkeypatch, tmp_path, capsys):
+    """When WhatsApp deps are already installed in the BLACKEX_HOME mirror, doctor audits that mirror
     without touching the sealed bundle."""
     from pathlib import Path
-    import hermes_cli.doctor as doctor_mod
+    import blackex_cli.doctor as doctor_mod
 
-    project = tmp_path / "Hermes.app" / "Contents" / "Resources" / "agent-payload" / "hermes-agent"
+    project = tmp_path / "Blackex.app" / "Contents" / "Resources" / "agent-payload" / "blackex"
     install_bridge = project / "scripts" / "whatsapp-bridge"
     install_bridge.mkdir(parents=True)
     (install_bridge / "bridge.js").write_text("// bridge\n", encoding="utf-8")
     (project / "install-stamp.json").write_text(
         json.dumps({"payload": "bundled", "distribution": "desktop-app"}), encoding="utf-8",
     )
-    hermes_home = tmp_path / "hermes_home"
-    mirror = hermes_home / "scripts" / "whatsapp-bridge"
+    blackex_home = tmp_path / "blackex_home"
+    mirror = blackex_home / "scripts" / "whatsapp-bridge"
     (mirror / "node_modules").mkdir(parents=True)
 
     monkeypatch.setattr(doctor_mod, "PROJECT_ROOT", project)
-    monkeypatch.setattr("hermes_cli._startup_fast.project_root_str", lambda: str(project))
-    monkeypatch.setattr("hermes_constants.get_hermes_home", lambda: hermes_home)
+    monkeypatch.setattr("blackex_cli._startup_fast.project_root_str", lambda: str(project))
+    monkeypatch.setattr("blackex_constants.get_blackex_home", lambda: blackex_home)
     monkeypatch.setattr(doctor_tools, "_pm_tool_path", lambda name: "/usr/bin/npm" if name == "npm" else None)
 
     touches: list[Path] = []
@@ -188,17 +188,17 @@ def test_doctor_npm_audit_audits_existing_hermes_home_mirror_on_sealed_bundle(mo
 
 def test_doctor_npm_audit_audits_the_checkout_bridge_over_a_leftover_mirror(monkeypatch, tmp_path):
     """A source checkout runs WhatsApp from its own writable bridge dir, so a mirror an earlier desktop install
-    left in the same HERMES_HOME is not the tree doctor audits."""
-    import hermes_cli.doctor as doctor_mod
+    left in the same BLACKEX_HOME is not the tree doctor audits."""
+    import blackex_cli.doctor as doctor_mod
 
     project = tmp_path / "checkout"
     install_bridge = project / "scripts" / "whatsapp-bridge"
     (install_bridge / "node_modules").mkdir(parents=True)
-    hermes_home = tmp_path / "hermes_home"
-    (hermes_home / "scripts" / "whatsapp-bridge" / "node_modules").mkdir(parents=True)
+    blackex_home = tmp_path / "blackex_home"
+    (blackex_home / "scripts" / "whatsapp-bridge" / "node_modules").mkdir(parents=True)
 
     monkeypatch.setattr(doctor_mod, "PROJECT_ROOT", project)
-    monkeypatch.setattr("hermes_constants.get_hermes_home", lambda: hermes_home)
+    monkeypatch.setattr("blackex_constants.get_blackex_home", lambda: blackex_home)
     monkeypatch.setattr(doctor_tools, "_pm_tool_path", lambda name: "/usr/bin/npm" if name == "npm" else None)
 
     audited_cwds: list[str] = []
@@ -218,19 +218,19 @@ def test_doctor_npm_audit_audits_the_checkout_bridge_over_a_leftover_mirror(monk
 @pytest.mark.platforms("posix")
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root writes through mode 0o555")
 def test_doctor_npm_audit_audits_the_mirror_of_a_read_only_install(monkeypatch, tmp_path):
-    """A read-only install tree (Docker /opt/hermes) runs the bridge from its HERMES_HOME mirror (#49561)."""
-    import hermes_cli.doctor as doctor_mod
+    """A read-only install tree (Docker /opt/blackex) runs the bridge from its BLACKEX_HOME mirror (#49561)."""
+    import blackex_cli.doctor as doctor_mod
 
-    project = tmp_path / "opt-hermes"
+    project = tmp_path / "opt-blackex"
     install_bridge = project / "scripts" / "whatsapp-bridge"
     (install_bridge / "node_modules").mkdir(parents=True)
-    hermes_home = tmp_path / "hermes_home"
-    mirror = hermes_home / "scripts" / "whatsapp-bridge"
+    blackex_home = tmp_path / "blackex_home"
+    mirror = blackex_home / "scripts" / "whatsapp-bridge"
     (mirror / "node_modules").mkdir(parents=True)
     install_bridge.chmod(0o555)
 
     monkeypatch.setattr(doctor_mod, "PROJECT_ROOT", project)
-    monkeypatch.setattr("hermes_constants.get_hermes_home", lambda: hermes_home)
+    monkeypatch.setattr("blackex_constants.get_blackex_home", lambda: blackex_home)
     monkeypatch.setattr(doctor_tools, "_pm_tool_path", lambda name: "/usr/bin/npm" if name == "npm" else None)
 
     audited_cwds: list[str] = []

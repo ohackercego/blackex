@@ -1,7 +1,7 @@
 """Respawn guard: the per-card decision whether a ready/review task may be
 re-spawned on this tick.
 
-Split out of ``hermes_cli.kanban_db_dispatch``; origin-resident helpers are
+Split out of ``blackex_cli.kanban_db_dispatch``; origin-resident helpers are
 reached late-bound via ``_kb`` (import-cycle breaking) so monkeypatching
 ``kanban_db.<name>`` keeps working. ``kanban_db_dispatch`` re-imports
 :func:`check_respawn_guard` at the bottom of the module — callers and tests
@@ -215,4 +215,4 @@ def _is_handoff_event(kind: str, payload: Optional[str]) -> bool:
     return bool(to) and "from" in data and data["from"] != to
 
 
-from hermes_cli import kanban_db as _kb
+from blackex_cli import kanban_db as _kb

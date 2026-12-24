@@ -134,7 +134,7 @@ class TestParser:
         assert parse_credits_headers({**h, "x-nous-credits-window-gauges": json.dumps(top_only)}) is None
 
     def test_the_server_list_decides_which_allowances_exist(self):
-        """A new allowance (here a 5-hour window) parses and binds with no Hermes release; an entry with an
+        """A new allowance (here a 5-hour window) parses and binds with no Blackex release; an entry with an
         unknown scope, a repeated id or a bad percent is dropped, never misread."""
         gauges = [{"id": "five_hour", "scope": "all", "label": "Next 5 hours", "used_bp": 10_000,
                    "resets_at_ms": NOW_MS + 3600_000},
@@ -168,7 +168,7 @@ class TestParser:
         assert s is not None and s.paused_reason == "payment_past_due" and s.paid_access is False
 
     def test_top_up_setting_header(self):
-        """``on`` / ``off`` is the account's top-up-for-Hermes setting; absent or unrecognised = an older server."""
+        """``on`` / ``off`` is the account's top-up-for-Blackex setting; absent or unrecognised = an older server."""
         on = parse_credits_headers(_window_headers(purchased=5.0, **{"x-nous-credits-keep-going-on-credits": "on"}))
         off = parse_credits_headers(_window_headers(purchased=5.0, **{"x-nous-credits-keep-going-on-credits": "OFF"}))
         old = parse_credits_headers(_window_headers(purchased=5.0))
@@ -444,7 +444,7 @@ class TestHardStops:
     def test_a_pause_for_another_reason_never_claims_a_payment_failed(self):
         """The server may send any reason (\"unknown\" for a malformed one): still a pause, neutral copy."""
         from agent import account_usage, account_usage_nous
-        from hermes_cli import nous_account
+        from blackex_cli import nous_account
         show, _ = _run(_state(paid_access=False, paused_reason="unknown", spend_source=None), new_credits_latch())
         assert [k for k, _l, _t in show] == [CREDITS_DEPLETED_KEY]
         assert "payment" not in show[0][2] and "add credits in /billing topup" in show[0][2]
@@ -611,7 +611,7 @@ class TestUsageCommand:
     def test_portal_window_account_renders_today_week_and_top_tier(self, monkeypatch):
         from agent import account_usage, account_usage_nous
         top_reset_ms = int(time.time() * 1000) + 20 * 86_400_000
-        monkeypatch.setattr("hermes_cli.nous_account.nous_portal_topup_url", lambda info: "https://portal/topup")
+        monkeypatch.setattr("blackex_cli.nous_account.nous_portal_topup_url", lambda info: "https://portal/topup")
         info = SimpleNamespace(
             logged_in=True, paid_service_access=True,
             paid_service_access_info=SimpleNamespace(purchased_credits_remaining=5.0, subscription_credits_remaining=0.0, total_usable_credits=5.0),
@@ -674,7 +674,7 @@ class TestUsageCommand:
 
     def test_header_gauge_raises_stale_portal_percents(self, monkeypatch):
         from agent import account_usage_nous
-        monkeypatch.setattr("hermes_cli.nous_account.nous_portal_topup_url", lambda info: "https://portal/topup")
+        monkeypatch.setattr("blackex_cli.nous_account.nous_portal_topup_url", lambda info: "https://portal/topup")
         info = SimpleNamespace(
             logged_in=True, paid_service_access=True,
             paid_service_access_info=SimpleNamespace(purchased_credits_remaining=5.0, subscription_credits_remaining=0.0, total_usable_credits=5.0),
@@ -702,7 +702,7 @@ class TestUsageCommand:
 
     def test_portal_paused_window_account(self, monkeypatch):
         from agent import account_usage, account_usage_nous
-        monkeypatch.setattr("hermes_cli.nous_account.nous_portal_topup_url", lambda info: "https://portal/topup")
+        monkeypatch.setattr("blackex_cli.nous_account.nous_portal_topup_url", lambda info: "https://portal/topup")
         info = SimpleNamespace(
             logged_in=True, paid_service_access=False,
             paid_service_access_info=SimpleNamespace(purchased_credits_remaining=0.0),
@@ -718,9 +718,9 @@ class TestUsageCommand:
         """Keep going on credits off: /usage names the setting, the used-up line points at the other
         included usage (a balance doesn't unlock it), and the 402 guidance links billing, not top-up."""
         from agent import account_usage, account_usage_nous
-        from hermes_cli import nous_account
-        monkeypatch.setattr("hermes_cli.nous_account.nous_portal_topup_url", lambda info: "https://portal/topup")
-        monkeypatch.setattr("hermes_cli.nous_account.nous_portal_billing_url", lambda info: "https://portal/billing")
+        from blackex_cli import nous_account
+        monkeypatch.setattr("blackex_cli.nous_account.nous_portal_topup_url", lambda info: "https://portal/topup")
+        monkeypatch.setattr("blackex_cli.nous_account.nous_portal_billing_url", lambda info: "https://portal/billing")
         now = int(time.time() * 1000)
         window = SimpleNamespace(gauges=_gauges(7_600, 4_000, top_tier_bp=10_000, day_reset=now + 3600_000,
                                                 week_reset=now + 3 * 86_400_000, top_reset=now + 20 * 86_400_000),
@@ -750,7 +750,7 @@ class TestUsageCommand:
             assert "https://portal/topup" in nous_account.format_usage_window_block_guidance(info)
 
     def test_account_dto_carries_keep_going_on_credits(self):
-        from hermes_cli.nous_account import NousUsageWindowInfo, _coerced_dataclass
+        from blackex_cli.nous_account import NousUsageWindowInfo, _coerced_dataclass
         assert _coerced_dataclass(NousUsageWindowInfo, {"keep_going_on_credits": False}).keep_going_on_credits is False
         assert _coerced_dataclass(NousUsageWindowInfo, {}).keep_going_on_credits is None
 
@@ -758,7 +758,7 @@ class TestUsageCommand:
         """Gate on a readable gauge list, not on the block's presence: an empty block, or one whose list
         has nothing that stops every model, keeps the dollar usage model and the credit-grant 402 guidance."""
         from agent.billing_usage import usage_model_from_account
-        from hermes_cli.nous_account import NousUsageWindowInfo, format_usage_window_block_guidance
+        from blackex_cli.nous_account import NousUsageWindowInfo, format_usage_window_block_guidance
         complete = NousUsageWindowInfo(gauges=ct.parse_gauges(_gauges(100, 50)))
         top_only = NousUsageWindowInfo(gauges=ct.parse_gauges([g for g in _gauges() if g["scope"] == "top_tier"]))
         for window, is_window in ((complete, True), (NousUsageWindowInfo(), False), (top_only, False)):
@@ -774,7 +774,7 @@ class TestUsageCommand:
 
     def test_portal_legacy_account_is_unchanged(self, monkeypatch):
         from agent import account_usage, account_usage_nous
-        monkeypatch.setattr("hermes_cli.nous_account.nous_portal_topup_url", lambda info: "https://portal/topup")
+        monkeypatch.setattr("blackex_cli.nous_account.nous_portal_topup_url", lambda info: "https://portal/topup")
         info = SimpleNamespace(
             logged_in=True, paid_service_access=True,
             paid_service_access_info=SimpleNamespace(purchased_credits_remaining=1.0, subscription_credits_remaining=18.0, total_usable_credits=19.0),
@@ -808,7 +808,7 @@ class TestClassifier:
     def test_window_402_is_billing_and_not_retryable(self):
         from agent.error_classifier import FailoverReason, classify_api_error
         c = classify_api_error(self._err(402, "usage_window_and_credits_exhausted",
-                                         "Your included Hermes usage for today is used up and you have no top-up credits. It resets at 18:00."),
+                                         "Your included Blackex usage for today is used up and you have no top-up credits. It resets at 18:00."),
                                provider="nous", model="example/model-c")
         assert c.reason == FailoverReason.billing and not c.retryable
         assert c.error_context.get("usage_window") is True
@@ -825,7 +825,7 @@ class TestClassifier:
 
     def test_window_402_carries_the_server_wording_when_sent(self):
         from agent.error_classifier import classify_api_error
-        err = self._err(402, "usage_window_and_credits_exhausted", "Your included Hermes usage for today is used up.")
+        err = self._err(402, "usage_window_and_credits_exhausted", "Your included Blackex usage for today is used up.")
         assert "display_message" not in classify_api_error(err, provider="nous", model="m").error_context
         err.body = {"status": 402, "code": "usage_window_and_credits_exhausted", "message": "m",
                     "display_message": "Daily limit hit. Back at 4pm."}
@@ -890,7 +890,7 @@ class TestBlockedResponseCapture:
 
         agent = Agent()
         agent.notice_callback = lambda n: None
-        monkeypatch.delenv("HERMES_DEV_CREDITS_FIXTURE", raising=False)
+        monkeypatch.delenv("BLACKEX_DEV_CREDITS_FIXTURE", raising=False)
         # A warm catalog (a cold one defers the stop to a background re-warm, like a depleted account).
         monkeypatch.setattr(ct, "rewarm_pricing_before_depleted_notice", lambda agent: False)
         err = SimpleNamespace(status_code=402, response=SimpleNamespace(
@@ -1028,25 +1028,25 @@ class TestBlockedResponseCapture:
 class TestPicker:
     def test_custom_entry_is_always_offered(self, monkeypatch):
         # Window plans no longer restrict models, so every picker keeps "Enter custom model name".
-        from hermes_cli import auth_model_picker as picker
+        from blackex_cli import auth_model_picker as picker
         captured = {}
 
         def fake_radiolist(title, choices, **kw):
             captured["choices"] = choices
             return -1
 
-        monkeypatch.setattr("hermes_cli.curses_ui.curses_radiolist", fake_radiolist)
+        monkeypatch.setattr("blackex_cli.curses_ui.curses_radiolist", fake_radiolist)
         picker._prompt_model_selection(["a/m1", "b/m2"])
         assert picker._CUSTOM_LABEL in captured["choices"]
 
     def test_account_payload_usage_window_is_parsed(self):
-        from hermes_cli import nous_account as na
+        from blackex_cli import nous_account as na
         payload = {
             "user": {"email": "x@y.z"}, "organisation": {"id": "o1"},
             "paid_service_access": {"allowed": True},
             "usage_window": {"gauges": _gauges(1200, 900), "auto_top_up_enabled": False,
                              "paused_reason": "payment_past_due",
-                             # The fixed per-window fields older clients read: Hermes ignores them.
+                             # The fixed per-window fields older clients read: Blackex ignores them.
                              "day_used_bp": 9999, "week_used_bp": 9999},
         }
         info = na._info_from_account_payload(payload, state={}, portal_base_url=None)
@@ -1117,7 +1117,7 @@ class TestRefusalReadsAsTheStopLine:
         """A new subscriber's first limit (setting off by default, no top-up): the stop line, the next-steps
         payload and the 402 guidance all name both steps, since either one alone is still refused."""
         from agent.conversation_loop import _usage_window_refusal
-        from hermes_cli import nous_account
+        from blackex_cli import nous_account
         agent = self._agent(purchased_micros=0, keep_going_on_credits=False)
         text, _resets_at, limit = _usage_window_refusal(agent, SimpleNamespace(error_context={"usage_window": True}))
         assert text.endswith(" · add credits and turn on Keep going in /billing topup")
@@ -1134,7 +1134,7 @@ class TestRefusalReadsAsTheStopLine:
 
     def test_the_server_wording_replaces_the_stop_line_when_sent(self):
         """``display_message`` on the 402: shown verbatim (a reword ships with the API); the retry clock
-        still comes from the gauges. Absent: Hermes's own stop line, as above."""
+        still comes from the gauges. Absent: Blackex's own stop line, as above."""
         from agent.conversation_loop import _usage_window_refusal
         agent = self._agent()
         server = SimpleNamespace(error_context={"usage_window": True, "display_message": "  Daily limit hit. Back at 4pm.  "})
@@ -1152,8 +1152,8 @@ class TestRefusalReadsAsTheStopLine:
         quiet = SimpleNamespace(_credits_state=_state(), _credits_latch=new_credits_latch(), model="example/model-b",
                                 base_url="https://inference-api.nousresearch.com/v1")
         refused = SimpleNamespace(error_context={"usage_window": True},
-                                  message="Your included Hermes usage for this week is used up.")
-        assert _usage_window_refusal(quiet, refused)[0] == "Your included Hermes usage for this week is used up."
+                                  message="Your included Blackex usage for this week is used up.")
+        assert _usage_window_refusal(quiet, refused)[0] == "Your included Blackex usage for this week is used up."
         assert _usage_window_refusal(quiet, SimpleNamespace(error_context={"usage_window": True}))[0] == ""
 
     def test_the_refusal_names_the_plans_recommended_model(self, monkeypatch):

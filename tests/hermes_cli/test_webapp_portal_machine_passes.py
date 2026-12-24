@@ -1,8 +1,8 @@
 """On the gateway's Webapp behind the sign-in gate, a Nous Portal machine pass works on its own.
 
-Hermes Desktop and the Hermes mobile apps get their pass for a Hermes Cloud machine from the Portal's
+Blackex Desktop and the Blackex mobile apps get their pass for a Blackex Cloud machine from the Portal's
 token exchange (RFC 8693), never from a browser login on the machine's listener: its ``sid`` names a
-Desktop (``hdk_``) or mobile (``hmb_``) session, or, derived from a Hermes install's login, it carries
+Desktop (``hdk_``) or mobile (``hmb_``) session, or, derived from a Blackex install's login, it carries
 the ``act`` claim. Such a pass works as a bearer and as a socket's ``?token=``, while a browser login's
 own access token (``acg_``, the auth-code grant) stays refused there, whatever other claim it carries,
 keeping the sign-out binding.
@@ -13,8 +13,8 @@ import logging
 import pytest
 
 import plugins.dashboard_auth.nous as nous_plugin
-from tests.hermes_cli import test_webapp_gated_sign_out as webapp_gate
-from tests.hermes_cli.test_webapp_gated_sign_out import _bearer, _gateway_socket_with, _refused
+from tests.blackex_cli import test_webapp_gated_sign_out as webapp_gate
+from tests.blackex_cli.test_webapp_gated_sign_out import _bearer, _gateway_socket_with, _refused
 from tests.plugins.dashboard_auth.test_nous_provider import _mint_token, _patched_jwks
 from tests.plugins.dashboard_auth.test_nous_provider import rsa_keypair as rsa_keypair  # noqa: PLC0414 -- the self-alias
 # is load-bearing: it suppresses F811 for the pytest fixture parameter shadowing this import
@@ -24,13 +24,13 @@ gated = webapp_gate.gated  # the Webapp behind the sign-in gate
 PASSES = {
     "desktop": {"sid": "hdk_desktopsession1"},
     "mobile": {"sid": "hmb_mobilesession1"},
-    "hermes-cli": {"sid": "devicesession1", "act": {"client_id": "hermes-cli"}},
+    "blackex-cli": {"sid": "devicesession1", "act": {"client_id": "blackex-cli"}},
 }
 
 
 @pytest.fixture
 def portal(gated, rsa_keypair):
-    from hermes_cli.dashboard_auth import register_provider
+    from blackex_cli.dashboard_auth import register_provider
 
     provider = nous_plugin.NousDashboardAuthProvider(client_id="agent:inst123", portal_url="https://portal.example.com")
     _patched_jwks(provider, rsa_keypair)
@@ -48,7 +48,7 @@ def test_a_machine_pass_works_on_its_own_and_a_browser_logins_token_does_not(gat
 
     # A browser login's token is refused for being a login's, not for being invalid, and an ``act``
     # claim does not turn it into a pass.
-    for login_claims in ({"sid": "acg_browserlogin1"}, {"sid": "acg_browserlogin1", "act": {"client_id": "hermes-cli"}}):
+    for login_claims in ({"sid": "acg_browserlogin1"}, {"sid": "acg_browserlogin1", "act": {"client_id": "blackex-cli"}}):
         browser_login = _mint_token(rsa_keypair, extra_claims=login_claims)
         assert portal.verify_session(access_token=browser_login) is not None
         _refused(gated.browser().get("/api/auth/me", headers=_bearer(browser_login)))
@@ -68,12 +68,12 @@ def test_a_machine_pass_works_on_its_own_and_a_browser_logins_token_does_not(gat
 def test_a_machine_pass_opens_the_gateway_socket_and_a_browser_logins_token_does_not(gated, portal, rsa_keypair):
     assert _gateway_socket_with(gated, _mint_token(rsa_keypair, extra_claims=PASSES["desktop"])) is None
     assert _gateway_socket_with(gated, _mint_token(rsa_keypair, extra_claims={"sid": "acg_browserlogin1"})) == 4401
-    acg_with_act = {"sid": "acg_browserlogin1", "act": {"client_id": "hermes-cli"}}
+    acg_with_act = {"sid": "acg_browserlogin1", "act": {"client_id": "blackex-cli"}}
     assert _gateway_socket_with(gated, _mint_token(rsa_keypair, extra_claims=acg_with_act)) == 4401
 
 
 def test_a_native_app_answer_counts_only_from_the_provider_that_verifies_the_token(gated, portal, rsa_keypair):
-    from hermes_cli.dashboard_auth import register_provider
+    from blackex_cli.dashboard_auth import register_provider
 
     class Vouches(nous_plugin.NousDashboardAuthProvider):
         """Says yes to every token but verifies none: it may not vouch for the Nous provider's tokens."""
@@ -103,7 +103,7 @@ def test_a_native_app_answer_counts_only_from_the_provider_that_verifies_the_tok
 def test_an_unreachable_provider_hides_no_later_provider_and_names_only_itself(gated, rsa_keypair):
     """An IdP outage at one stacked provider is that provider's: a later provider that verifies the
     pass still admits it, and when none does the 503 names the provider, never the error's text."""
-    from hermes_cli.dashboard_auth import ProviderError, register_provider
+    from blackex_cli.dashboard_auth import ProviderError, register_provider
 
     class Unreachable(nous_plugin.NousDashboardAuthProvider):
         name = "unreachable-idp"
@@ -132,7 +132,7 @@ def test_an_unreachable_provider_hides_no_later_provider_and_names_only_itself(g
 def test_a_provider_hook_that_raises_an_outage_answers_no(gated, portal, rsa_keypair):
     """The admission hook is a question, not a verify: one that raises ``ProviderError`` answers no
     for its provider (a 401 for a non-pass), never a 503."""
-    from hermes_cli.dashboard_auth import ProviderError, register_provider
+    from blackex_cli.dashboard_auth import ProviderError, register_provider
 
     class HookOutage(nous_plugin.NousDashboardAuthProvider):
         name = "hook-outage"
@@ -171,9 +171,9 @@ def test_a_pass_for_another_portal_or_machine_says_so_in_the_log(portal, rsa_key
 
 
 def test_cloud_webapp_mount_keeps_machine_passes_working_with_stale_registration(tmp_path, monkeypatch, rsa_keypair):
-    """On Hermes Cloud (``HERMES_HOSTING=nous_cloud``), a stale ``own_client: true`` registration on
+    """On Blackex Cloud (``BLACKEX_HOSTING=nous_cloud``), a stale ``own_client: true`` registration on
     disk must not make ``GatewayDashboardMount`` (via ``use_own_sign_in``) swap the Nous provider off
-    ``HERMES_DASHBOARD_OAUTH_CLIENT_ID`` and reject Desktop/mobile machine passes with 401."""
+    ``BLACKEX_DASHBOARD_OAUTH_CLIENT_ID`` and reject Desktop/mobile machine passes with 401."""
     import asyncio
     import json
     from types import SimpleNamespace
@@ -183,9 +183,9 @@ def test_cloud_webapp_mount_keeps_machine_passes_working_with_stale_registration
     import plugins.dashboard_auth._shared as shared_auth
     from gateway.run_api import GatewayDashboardMount
     from gateway.webapp_listener import WebappMount
-    from hermes_cli import web_server, webapp_access, webapp_sign_in
-    from hermes_cli.dashboard_auth import clear_providers, get_provider, listener_client, ws_tickets
-    from hermes_cli.dashboard_auth.registry import register_global_provider
+    from blackex_cli import web_server, webapp_access, webapp_sign_in
+    from blackex_cli.dashboard_auth import clear_providers, get_provider, listener_client, ws_tickets
+    from blackex_cli.dashboard_auth.registry import register_global_provider
 
     portal_url = "https://portal.example.com"
     cloud_client_id = "agent:cloud-inst"
@@ -206,10 +206,10 @@ def test_cloud_webapp_mount_keeps_machine_passes_working_with_stale_registration
     jwks_holder = nous_plugin.NousDashboardAuthProvider(client_id=cloud_client_id, portal_url=portal_url)
     _patched_jwks(jwks_holder, rsa_keypair)
     monkeypatch.setattr(shared_auth, "make_jwks_client", lambda _uri: jwks_holder._jwks_client)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", cloud_client_id)
-    monkeypatch.setenv("HERMES_DASHBOARD_PORTAL_URL", portal_url)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", cloud_client_id)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PORTAL_URL", portal_url)
     monkeypatch.setattr(webapp_access, "_WARNED_CLOUD_REGISTRATIONS", set(), raising=False)
     for key in ("bound_host", "bound_port", "auth_required", "trusted_public_hosts"):
         monkeypatch.setattr(web_server.app.state, key, getattr(web_server.app.state, key, None), raising=False)

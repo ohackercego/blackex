@@ -319,7 +319,7 @@ function ApprovalTargetLines({ request }: { request: ApprovalRequest }) {
 }
 
 /** What a connector call will do: who receives it, as whom, whether it can be undone and what
- *  Hermes did not read. Every value comes from the backend's reading of the call's arguments. */
+ *  Blackex did not read. Every value comes from the backend's reading of the call's arguments. */
 function ApprovalEffectLines({ effect }: { effect?: ApprovalEffect }) {
   const { t } = useI18n()
   const copy = t.assistant.approval.effect

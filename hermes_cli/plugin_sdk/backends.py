@@ -1,6 +1,6 @@
 """Backend selection and a plugin's own backend settings: the host facade and its SDK binding.
 
-`HostBackends` runs in the Hermes process that owns the plugin's profile and answers plain data, so
+`HostBackends` runs in the Blackex process that owns the plugin's profile and answers plain data, so
 the plugin host reaches it as `ctx.backends`. `PluginBackends` is `Services.backends` in either
 process: the settings edit runs in the plugin's process and is saved only when the block it read is
 still what config.yaml holds.
@@ -18,9 +18,9 @@ import json
 from .adapters import _public_url
 
 if TYPE_CHECKING:
-    from hermes_sdk import CommandContext
-    from hermes_sdk.projection import Json
-    from hermes_sdk.services import BackendInfo
+    from blackex_sdk import CommandContext
+    from blackex_sdk.projection import Json
+    from blackex_sdk.services import BackendInfo
     from .activation import Registrar
 
 _EDIT_ATTEMPTS = 5
@@ -69,9 +69,9 @@ def _delegation_only(family: str) -> None:
 
 
 def reserved_names(section: str) -> frozenset[str]:
-    """Keys of a config section Hermes reads itself, which a plugin of the same name must not claim."""
-    from hermes_cli.config_defaults import DEFAULT_CONFIG
-    from hermes_cli.terminal_env import TERMINAL_CONFIG_ENV_MAP
+    """Keys of a config section Blackex reads itself, which a plugin of the same name must not claim."""
+    from blackex_cli.config_defaults import DEFAULT_CONFIG
+    from blackex_cli.terminal_env import TERMINAL_CONFIG_ENV_MAP
     from tools.tool_backend_helpers import selection_config_keys
 
     if section == "terminal":
@@ -115,7 +115,7 @@ def _web_capabilities(key: str) -> tuple[str, ...]:
 
 
 def _shadowed_by(family: str, key: str, section: dict[str, Any], capabilities: tuple[str, ...]) -> str:
-    """What Hermes would run instead of the registered provider *key* with *section* in effect, by the family's
+    """What Blackex would run instead of the registered provider *key* with *section* in effect, by the family's
     own dispatch rules; empty when it runs the provider."""
     from tools.tool_backend_helpers import NOUS_MANAGED_PROVIDER, normalize_browser_cloud_provider
 
@@ -144,9 +144,9 @@ def _shadowed_by(family: str, key: str, section: dict[str, Any], capabilities: t
 
 
 def _refuse_pinned(before: Mapping[str, Any], after: Mapping[str, Any], prefix: str) -> None:
-    """Refuse a change to a value the administrator pins: Hermes would keep using the pinned one."""
-    from hermes_cli.managed_scope import managed_config_keys
-    from hermes_cli.tools_config_providers import config_changes
+    """Refuse a change to a value the administrator pins: Blackex would keep using the pinned one."""
+    from blackex_cli.managed_scope import managed_config_keys
+    from blackex_cli.tools_config_providers import config_changes
 
     pins = managed_config_keys()
     for key in config_changes(dict(before), dict(after), prefix + "."):
@@ -170,9 +170,9 @@ def _put(tree: dict[str, Any], path: tuple[str, ...], value: object) -> None:
 
 
 def _choose(user_config: dict[str, Any], family: str, key: str, capabilities: tuple[str, ...]) -> None:
-    """Write the selection as `hermes tools` does, dropping the old flag that would outrank it. Refused when
-    Hermes would still run something else."""
-    from hermes_cli.config_effective import _effective
+    """Write the selection as `blackex tools` does, dropping the old flag that would outrank it. Refused when
+    Blackex would still run something else."""
+    from blackex_cli.config_effective import _effective
     from utils import is_truthy_value
 
     spec = _FAMILIES[family]
@@ -182,14 +182,14 @@ def _choose(user_config: dict[str, Any], family: str, key: str, capabilities: tu
     if family != "delegation":
         after.pop("use_gateway", None)
         _refuse_pinned(before, after, spec.section)
-        # Judged as Hermes will read it, `${VAR}`s expanded and pins applied; the file keeps what the user wrote.
+        # Judged as Blackex will read it, `${VAR}`s expanded and pins applied; the file keeps what the user wrote.
         effective = _effective({spec.section: after}).get(spec.section)
         if not isinstance(effective, dict) or effective.get(spec.selection) != key:
             raise PermissionError(f"{spec.section}.{spec.selection} is administrator-managed")
         if is_truthy_value(effective.get("use_gateway")):
             raise PermissionError(f"{spec.section}.use_gateway is administrator-managed")
         if other := _shadowed_by(family, key, effective, capabilities):
-            raise ValueError(f"Selecting the {family} backend {key!r} would not run it: Hermes would use {other}")
+            raise ValueError(f"Selecting the {family} backend {key!r} would not run it: Blackex would use {other}")
     user_config[spec.section] = after
 
 
@@ -202,7 +202,7 @@ class HostBackends:
 
     @contextmanager
     def _scope(self) -> Generator[None, None, None]:
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         with _plugin_home_scope(self._home()):
             yield
@@ -213,14 +213,14 @@ class HostBackends:
         if not key or not self._owns(spec.kind, key):
             raise ValueError(f"This plugin registered no {family} backend {name!r}")
         if family != "delegation" and key in reserved_names(spec.section):
-            raise ValueError(f"{spec.section}.{key} is a Hermes setting, not a backend's own block")
+            raise ValueError(f"{spec.section}.{key} is a Blackex setting, not a backend's own block")
         return spec, key
 
     def _edit(self, dotted: str, change: Callable[[dict[str, Any]], bool | None]) -> bool:
         """Run *change* on the user's config.yaml in one locked transaction; it returns False to save nothing.
         A key Remote Config locks refuses the whole edit: a plain save would drop that key and keep the rest."""
-        from hermes_cli import config
-        from hermes_cli.config_backend import ConfigLockedError, refusing_locked_omissions
+        from blackex_cli import config
+        from blackex_cli.config_backend import ConfigLockedError, refusing_locked_omissions
 
         with self._scope():
             if config.is_managed():
@@ -236,14 +236,14 @@ class HostBackends:
                     raise PermissionError(str(exc)) from exc
             if dotted.startswith("browser."):
                 from browser.session_cloud import reset_caches
-                from hermes_constants import hermes_home_key
+                from blackex_constants import blackex_home_key
 
-                reset_caches(hermes_home_key())
+                reset_caches(blackex_home_key())
         return True
 
     def list(self, family: str) -> list["BackendInfo"]:
         from agent.delegation_backends import list_backends
-        from hermes_sdk.services import BackendInfo
+        from blackex_sdk.services import BackendInfo
 
         _delegation_only(family)
         with self._scope():
@@ -273,7 +273,7 @@ class HostBackends:
                    lambda user_config: _choose(user_config, family, key, capabilities))
 
     def section(self, family: str) -> dict[str, "Json"]:
-        from hermes_cli.config import read_user_config_raw
+        from blackex_cli.config import read_user_config_raw
 
         _delegation_only(family)
         with self._scope():
@@ -290,7 +290,7 @@ class HostBackends:
         return deepcopy(public)
 
     def config(self, name: str, *, family: str = "delegation") -> dict[str, "Json"]:
-        from hermes_cli.config import read_user_config_raw
+        from blackex_cli.config import read_user_config_raw
 
         spec, key = self._own(name, family)
         with self._scope():
@@ -348,7 +348,7 @@ class HostBackends:
 
 def _info(row: "BackendInfo | Mapping[str, Json]") -> "BackendInfo":
     """A listed backend; from the plugin host it arrives as a field mapping."""
-    from hermes_sdk.services import BackendInfo
+    from blackex_sdk.services import BackendInfo
 
     if isinstance(row, BackendInfo):
         return row
@@ -359,7 +359,7 @@ def _info(row: "BackendInfo | Mapping[str, Json]") -> "BackendInfo":
 
 
 class PluginBackends:
-    """`hermes_sdk.services.Backends` over `ctx.backends` (in process, or the host facade)."""
+    """`blackex_sdk.services.Backends` over `ctx.backends` (in process, or the host facade)."""
 
     def __init__(self, ctx: "Registrar") -> None:
         self._ctx = ctx

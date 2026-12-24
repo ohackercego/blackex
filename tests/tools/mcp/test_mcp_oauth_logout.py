@@ -7,15 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import mcp_config
-from tools.mcp.auth.storage import HermesTokenStorage
+from blackex_cli import mcp_config
+from tools.mcp.auth.storage import BlackexTokenStorage
 
 
 @pytest.mark.parametrize("all_servers", [False, True])
 def test_logout_does_not_silently_skip_lookup_errors(tmp_path, monkeypatch, capsys, all_servers):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(mcp_config, "_get_mcp_servers", lambda: {"reports": {"url": "https://reports.example/mcp"}})
-    store = HermesTokenStorage("reports")
+    store = BlackexTokenStorage("reports")
     path = store._tokens_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     args = Namespace(name=None if all_servers else "reports", all=all_servers)

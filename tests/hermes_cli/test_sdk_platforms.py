@@ -13,8 +13,8 @@ from gateway.config import PlatformConfig
 from gateway.platform_registry import platform_registry
 from gateway.platforms.base import BasePlatformAdapter, SendResult
 from gateway.platforms.event import MessageEvent
-from hermes_cli import plugins
-from hermes_cli.plugin_validate import validate_plugin_dir
+from blackex_cli import plugins
+from blackex_cli.plugin_validate import validate_plugin_dir
 from tests.waiting import async_wait_until
 
 _MODES = ["in_process", "host"]
@@ -22,10 +22,10 @@ _MODES = ["in_process", "host"]
 
 @pytest.fixture
 def install(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     folder = tmp_path / "plugins" / "courier"
     folder.mkdir(parents=True)
     (folder / "plugin.yaml").write_text(
@@ -54,8 +54,8 @@ _PACKAGE = """
 import asyncio
 import os
 import weakref
-from hermes_sdk import Plugin
-from hermes_sdk.platform import (
+from blackex_sdk import Plugin
+from blackex_sdk.platform import (
     ApprovalCard, ChatInfo, ClarifyCard, Inbound, Media, Outbound, Platform, Receipt,
 )
 
@@ -214,7 +214,7 @@ def test_each_adapter_owns_a_card_transport_until_it_is_dropped(install, mode):
 
 
 def test_public_sdk_version_and_transport_api() -> None:
-    from hermes_sdk import API_VERSION, Plugin, platform
+    from blackex_sdk import API_VERSION, Plugin, platform
 
     assert isinstance(API_VERSION, str)
     assert re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?", API_VERSION)

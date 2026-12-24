@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any, Callable, List, Optional
 
 from agent.model_metadata import MINIMUM_CONTEXT_LENGTH
-from hermes_cli.model_switch import ModelSwitchResult, resolve_display_context_length
-from hermes_cli.runtime_provider_missing_key import switch_probe_key
+from blackex_cli.model_switch import ModelSwitchResult, resolve_display_context_length
+from blackex_cli.runtime_provider_missing_key import switch_probe_key
 
 
 def _append_warning(result: ModelSwitchResult, text: str) -> None:

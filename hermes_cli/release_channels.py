@@ -156,7 +156,7 @@ def validate_request(value: object, *, repository: str | None = None,
             request.get("releaseTag"),
             "release tag",
         )
-        from hermes_cli.update_channel import published_release_version
+        from blackex_cli.update_channel import published_release_version
 
         if request.get("version") != published_release_version(request["releaseTag"]):
             raise ChannelError("Release package version mismatch")
@@ -265,7 +265,7 @@ _RETRY_READS: ContextVar[bool] = ContextVar("release_channel_read_retries", defa
 def retrying_reads():
     """Let channel reads inside the block wait out a CDN blip with PM's bounded retries.
 
-    Only an explicit ``hermes update`` opts in. Passive checks (``hermes --version``, the
+    Only an explicit ``blackex update`` opts in. Passive checks (``blackex --version``, the
     banner, the Desktop/dashboard update check) make one attempt: offline also reads as
     transient (DNS EAI_AGAIN, ENETUNREACH), so retrying there adds backoff to a synchronous
     status line, stretches a hung CDN from 30 s to ~2 min and logs a WARNING per retry.

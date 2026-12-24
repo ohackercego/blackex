@@ -67,16 +67,16 @@ class TestMissingProfileWarning:
         mock_runner.config.multiplex_profiles = False  # single-profile gateway: launch-home fallback
         discord_source.profile = "nonexistent"
         
-        with patch("hermes_cli.profiles.get_active_profile_name", return_value="active"):
-            with patch("hermes_cli.profiles.get_profile_dir") as mock_get_dir:
-                mock_get_dir.return_value = Path("/hermes/profiles/nonexistent")
-                with patch("hermes_cli.profiles.profile_exists", return_value=False):
-                    with patch("hermes_constants.get_hermes_home", return_value=Path("/hermes")):
+        with patch("blackex_cli.profiles.get_active_profile_name", return_value="active"):
+            with patch("blackex_cli.profiles.get_profile_dir") as mock_get_dir:
+                mock_get_dir.return_value = Path("/blackex/profiles/nonexistent")
+                with patch("blackex_cli.profiles.profile_exists", return_value=False):
+                    with patch("blackex_constants.get_blackex_home", return_value=Path("/blackex")):
                         with caplog.at_level(logging.WARNING):
                             result = mock_runner._resolve_profile_home_for_source(discord_source)
 
-                            # Should fall back to global HERMES_HOME
-                            assert result == Path("/hermes")
+                            # Should fall back to global BLACKEX_HOME
+                            assert result == Path("/blackex")
 
                             # Should have logged a warning
                             assert len(caplog.records) == 1
@@ -97,14 +97,14 @@ class TestExceptionHandling:
         mock_runner.config.multiplex_profiles = False  # single-profile gateway: launch-home fallback
         discord_source.profile = "bad-profile"
         
-        with patch("hermes_cli.profiles.get_active_profile_name", return_value="active"):
-            with patch("hermes_cli.profiles.get_profile_dir", side_effect=ValueError("Invalid profile name")):
-                with patch("hermes_constants.get_hermes_home", return_value=Path("/hermes")):
+        with patch("blackex_cli.profiles.get_active_profile_name", return_value="active"):
+            with patch("blackex_cli.profiles.get_profile_dir", side_effect=ValueError("Invalid profile name")):
+                with patch("blackex_constants.get_blackex_home", return_value=Path("/blackex")):
                     with caplog.at_level(logging.WARNING):
                         result = mock_runner._resolve_profile_home_for_source(discord_source)
                         
-                        # Should fall back to global HERMES_HOME
-                        assert result == Path("/hermes")
+                        # Should fall back to global BLACKEX_HOME
+                        assert result == Path("/blackex")
                         
                         # Should have logged a warning with exception info
                         assert len(caplog.records) == 1
@@ -138,7 +138,7 @@ class TestNonDiscordProfileRouting:
         telegram_source.chat_id = "route-chat"
 
         with patch(
-            "hermes_cli.profiles.profiles_to_serve",
+            "blackex_cli.profiles.profiles_to_serve",
             return_value=[("default", Path("/profiles/default")),
                           ("worker", Path("/profiles/worker"))],
         ) as enumerate_profiles:
@@ -158,7 +158,7 @@ class TestNonDiscordProfileRouting:
         telegram_source.chat_id = "route-chat"
 
         with patch(
-            "hermes_cli.profiles.profiles_to_serve",
+            "blackex_cli.profiles.profiles_to_serve",
             return_value=[("default", Path("/profiles/default")),
                           ("worker", Path("/profiles/worker"))],
         ), caplog.at_level(logging.WARNING, logger="gateway.run"):
@@ -213,7 +213,7 @@ class TestGatewayRunnerInjection:
         profile_routes for a real inbound envelope — the original bug was a bare
         ``SignalAdapter(config)`` with no runner."""
         from gateway.config import PlatformConfig
-        from hermes_cli.plugins import discover_plugins
+        from blackex_cli.plugins import discover_plugins
 
         discover_plugins()  # the gateway does this at startup; Signal is a plugin platform now
 
@@ -239,7 +239,7 @@ class TestGatewayRunnerInjection:
 
         adapter.handle_message = capture_event
         with patch(
-            "hermes_cli.profiles.profiles_to_serve",
+            "blackex_cli.profiles.profiles_to_serve",
             return_value=[("default", Path("/profiles/default")), ("ops", Path("/profiles/ops"))],
         ):
             await adapter._handle_envelope({
@@ -303,7 +303,7 @@ class TestAdapterToSessionKeyIntegration:
         adapter = _stub_adapter(Platform.DISCORD, mock_runner)
 
         with patch(
-            "hermes_cli.profiles.profiles_to_serve",
+            "blackex_cli.profiles.profiles_to_serve",
             return_value=[("default", Path("/profiles/default")),
                           ("coder", Path("/profiles/coder"))],
         ):
@@ -324,7 +324,7 @@ class TestAdapterToSessionKeyIntegration:
         adapter = _stub_adapter(Platform.DISCORD, mock_runner)
 
         with patch(
-            "hermes_cli.profiles.profiles_to_serve",
+            "blackex_cli.profiles.profiles_to_serve",
             return_value=[("default", Path("/profiles/default")), ("zero", Path("/profiles/zero"))],
         ):
             source = adapter.build_source(chat_id="channel", user_id=0)
@@ -344,7 +344,7 @@ class TestAdapterToSessionKeyIntegration:
         adapter = _stub_adapter(Platform.TELEGRAM, mock_runner)
 
         with patch(
-            "hermes_cli.profiles.profiles_to_serve",
+            "blackex_cli.profiles.profiles_to_serve",
             return_value=[("default", Path("/profiles/default"))],
         ):
             source = adapter.build_source(chat_id="route-chat", chat_type="group")
@@ -395,7 +395,7 @@ class TestAdapterToSessionKeyIntegration:
         source = SessionSource(platform=Platform.TELEGRAM, chat_id="route-chat")
 
         with patch(
-            "hermes_cli.profiles.profiles_to_serve",
+            "blackex_cli.profiles.profiles_to_serve",
             return_value=[("default", Path("/profiles/default"))],
         ):
             result = await GatewayRunner._handle_message(

@@ -16,12 +16,12 @@ import urllib.request
 from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 
-from hermes_cli.local_runtime.context_policy import (
+from blackex_cli.local_runtime.context_policy import (
     FLOOR, RUNTIME_OVERHEAD_BYTES, TARGET_WINDOW, LaunchPlan, plan_launch)
-from hermes_cli.local_runtime.estimator import (
+from blackex_cli.local_runtime.estimator import (
     HardwareBudget, LayerKind, ModelProfile, PhysicsRefusal, as_loaded)
-from hermes_cli.local_runtime.gguf import model_id_from_stem
-from hermes_platform.host.products import is_nvidia_n1x_pci_id
+from blackex_cli.local_runtime.gguf import model_id_from_stem
+from blackex_platform.host.products import is_nvidia_n1x_pci_id
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +143,7 @@ class CatalogEntry:
     recommend: bool = True
     # Reasoning-effort levels this model's chat template accepts; empty when it accepts every
     # level. Qwen3.8's template raises on any other level and llama-server answers HTTP 500, so
-    # Hermes sends the nearest listed level in its place.
+    # Blackex sends the nearest listed level in its place.
     reasoning_efforts: tuple = ()
     # Level sent for a level the template lacks, where the nearest weaker one is the wrong
     # stand-in. Qwen4's template has no medium, and its card says low costs agent tasks retries.
@@ -345,8 +345,8 @@ def recommended_entry(budget: HardwareBudget,
 # packaged copy remains the offline truth. A reverted commit on main heals every install on its
 # next fetch, and day-0 entries reach users without an app release.
 
-_CATALOG_URL = ("https://raw.githubusercontent.com/NousResearch/hermes-agent"
-                "/main/hermes_cli/local_runtime/catalog.json")
+_CATALOG_URL = ("https://raw.githubusercontent.com/NousResearch/blackex"
+                "/main/blackex_cli/local_runtime/catalog.json")
 _SCHEMA_VERSION = 4  # bump when an older app would read a newer catalog but launch its entries wrongly
 _REFRESH_TTL_S = 6 * 3600
 _refresh_lock = threading.Lock()
@@ -403,7 +403,7 @@ def _load_catalog(doc: dict) -> tuple[CatalogEntry, ...]:
 def _packaged_catalog() -> tuple[CatalogEntry, ...]:
     from importlib.resources import files
 
-    raw = files("hermes_cli.local_runtime").joinpath("catalog.json").read_text(encoding="utf-8-sig")
+    raw = files("blackex_cli.local_runtime").joinpath("catalog.json").read_text(encoding="utf-8-sig")
     return _load_catalog(json.loads(raw))
 
 
@@ -422,7 +422,7 @@ def refresh_catalog(force: bool = False) -> bool:
             return False
         _last_refresh_attempt = now
     try:
-        req = urllib.request.Request(_CATALOG_URL, headers={"User-Agent": "hermes-local-runtime"})
+        req = urllib.request.Request(_CATALOG_URL, headers={"User-Agent": "blackex-local-runtime"})
         with urllib.request.urlopen(req, timeout=10) as r:
             fetched = _load_catalog(json.load(r))
     except Exception as exc:

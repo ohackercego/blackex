@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.sqlite_safe_read as safe_read
+import blackex_cli.sqlite_safe_read as safe_read
 from persistence.sqlite.admin._backup import _restore_epoch
 
 

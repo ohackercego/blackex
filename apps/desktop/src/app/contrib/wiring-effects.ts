@@ -32,9 +32,9 @@ type RestartPreviewServer = NonNullable<ReturnType<typeof $restartPreviewServer.
 export function useOpenKeybindsListener(navigate: NavigateFunction) {
   useEffect(() => {
     const onOpenKeybinds = () => navigate(`${SETTINGS_ROUTE}?tab=keybinds`)
-    window.addEventListener('hermes:open-keybinds', onOpenKeybinds)
+    window.addEventListener('blackex:open-keybinds', onOpenKeybinds)
 
-    return () => window.removeEventListener('hermes:open-keybinds', onOpenKeybinds)
+    return () => window.removeEventListener('blackex:open-keybinds', onOpenKeybinds)
   }, [navigate])
 }
 
@@ -75,7 +75,7 @@ export function useFreshSessionRequest(startFreshSessionDraft: FreshSessionStart
   const freshSessionRequest = useStore($freshSessionRequest)
   const lastFreshRef = useRef(freshSessionRequest)
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     if (freshSessionRequest !== lastFreshRef.current) {
       lastFreshRef.current = freshSessionRequest
@@ -98,7 +98,7 @@ export function useBrowserDraftUrlSync(
   const served = useStore($freshSessionServed)
   const handledSequenceRef = useRef(0)
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- one-shot sequence watermark, not an atom mirror
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- one-shot sequence watermark, not an atom mirror
   useEffect(() => {
     if (!committed || committed.sequence <= handledSequenceRef.current) {
       return
@@ -164,7 +164,7 @@ export function useGatewayScopeRefresh(
   activeConnectionId: null | string,
   activeGatewayProfile: string,
   refreshCurrentModel: (force: boolean, invalidateInFlight?: boolean) => Promise<unknown>,
-  refreshHermesConfig: (force: boolean) => Promise<unknown>
+  refreshBlackexConfig: (force: boolean) => Promise<unknown>
 ) {
   const gatewayScope = `${activeConnectionId ?? ''}\0${activeGatewayProfile}`
   const lastGatewayScopeRef = useRef({
@@ -177,7 +177,7 @@ export function useGatewayScopeRefresh(
     getComposerSelectionScope() === '' && activeConnectionId ? activeGatewayProfile : null
   )
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- subscribes to write-sequence events, not mirroring reactive state into a ref
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- subscribes to write-sequence events, not mirroring reactive state into a ref
   useEffect(() => {
     // Record whichever local profile actually saved a model/source into the shared
     // bare scope (''), not merely the last profile visited while a refresh was pending.
@@ -186,7 +186,7 @@ export function useGatewayScopeRefresh(
     })
   }, [])
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     const prev = lastGatewayScopeRef.current
 
@@ -225,10 +225,10 @@ export function useGatewayScopeRefresh(
     // Always advance the model-refresh epoch on every scope change so slow in-flight
     // responses from an earlier profile/owner stand down even when force is false.
     void refreshCurrentModel(forceModelReseed, true)
-    void refreshHermesConfig(true)
+    void refreshBlackexConfig(true)
     void refreshActiveProfile()
     // Boot checks only the first agent; each pick has its own config.yaml.
     void warnIfConfigIssues()
     resetProjectTreeState()
-  }, [activeConnectionId, activeGatewayProfile, gatewayScope, refreshCurrentModel, refreshHermesConfig])
+  }, [activeConnectionId, activeGatewayProfile, gatewayScope, refreshCurrentModel, refreshBlackexConfig])
 }

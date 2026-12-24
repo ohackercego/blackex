@@ -1,5 +1,5 @@
-name: hermes-windows-devices
-repo: https://github.com/Yicheng-Mark/hermes-windows-plugins
+name: blackex-windows-devices
+repo: https://github.com/Yicheng-Mark/blackex-windows-plugins
 sha: 125c0399da5506f92482e316ccbbd6bee5a4697e
 subdir: windows-devices
 description: >-
@@ -27,8 +27,8 @@ description: >-
 maintainer: Yicheng-Mark
 tier: community
 category: tools
-requires_hermes: ">=0.21.4"
-docs_url: https://github.com/Yicheng-Mark/hermes-windows-plugins/tree/main/windows-devices
+requires_blackex: ">=0.21.4"
+docs_url: https://github.com/Yicheng-Mark/blackex-windows-plugins/tree/main/windows-devices
 version: "0.1.0"
 platforms:
 - windows

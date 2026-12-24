@@ -6,7 +6,7 @@ import { getAuxiliaryModels, getGlobalModelInfo } from './api/models'
 import { getOfficialSkills, getSkillHubSources } from './api/skills'
 import { getTerminalBackends, getToolsetConfig, selectTerminalBackend } from './api/toolsets'
 import {
-  getHermesConfigRecord,
+  getBlackexConfigRecord,
   getSkillContent,
   getSkills,
   getToolsets,
@@ -18,7 +18,7 @@ import {
   setApiRequestProfile,
   setSkillEnabled,
   setToolsetEnabled
-} from './hermes'
+} from './blackex'
 
 // Contract: the Capabilities surface (skills / toolsets / MCP / hub / config)
 // can be scoped to a (connection, profile) pair — a profile belongs to ONE
@@ -32,14 +32,14 @@ describe('capability helpers are connection-scoped', () => {
   const api = vi.fn(async (_req: { connectionId?: string; path: string; profile?: string }) => ({}) as never)
 
   beforeEach(() => {
-    ;(window as { hermesDesktop?: unknown }).hermesDesktop = { api }
+    ;(window as { blackexDesktop?: unknown }).blackexDesktop = { api }
     api.mockClear()
   })
 
   afterEach(() => {
     setApiRequestProfile(null)
     setApiRequestConnection(null)
-    delete (window as { hermesDesktop?: unknown }).hermesDesktop
+    delete (window as { blackexDesktop?: unknown }).blackexDesktop
   })
 
   const last = () => api.mock.calls.at(-1)?.[0] as { connectionId?: string; profile?: string; priority?: string }
@@ -58,7 +58,7 @@ describe('capability helpers are connection-scoped', () => {
 
     void getSkills()
     void getToolsets()
-    void getHermesConfigRecord()
+    void getBlackexConfigRecord()
     void saveMcpServers({})
     void getUsageAnalytics(30)
 
@@ -105,7 +105,7 @@ describe('capability helpers are connection-scoped', () => {
   it('marks an explicitly scoped Settings / Capabilities read as foreground (#111651)', () => {
     // A scope-selector pick is a visible user action: its cold dial must take
     // the pool's reserved foreground slot instead of queueing behind hydration.
-    getHermesConfigRecord('coder')
+    getBlackexConfigRecord('coder')
     expect(last()).toMatchObject({ profile: 'coder', priority: 'foreground' })
 
     void getSkills('coder')
@@ -153,7 +153,7 @@ describe('capability helpers are connection-scoped', () => {
   })
 
   it('keeps ambient config reads unprioritized for background hydration', () => {
-    getHermesConfigRecord()
+    getBlackexConfigRecord()
     expect(last()).not.toHaveProperty('priority')
 
     void getGlobalModelInfo()

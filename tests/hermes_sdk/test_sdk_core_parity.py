@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_sdk import CliArgument, CliUI, Plugin, ToolCall, hooks
-from hermes_sdk.services import Choice, is_default_soul
-from hermes_sdk.testing import FakePolicy, FakeRedaction, FakeServices, TestHost
+from blackex_sdk import CliArgument, CliUI, Plugin, ToolCall, hooks
+from blackex_sdk.services import Choice, is_default_soul
+from blackex_sdk.testing import FakePolicy, FakeRedaction, FakeServices, TestHost
 
 
 def test_short_options_reach_the_handler_by_letter():
@@ -27,7 +27,7 @@ def test_short_options_reach_the_handler_by_letter():
 
 
 @pytest.mark.parametrize("name", ["-h", "-p", "-c", "-r", "-yes", "-1", "-_", "-", "---y"])
-def test_short_option_names_hermes_cannot_deliver_are_refused(name):
+def test_short_option_names_blackex_cannot_deliver_are_refused(name):
     with pytest.raises(ValueError):
         CliArgument(name)
 
@@ -130,17 +130,17 @@ def test_fake_proxy_error_answers_like_the_host(proxy):
     assert FakeRedaction().proxy_error(error, proxy=proxy) == (describe_proxy_error(error, proxy) or "refused")
 
 
-def test_fake_proxy_error_needs_no_hermes_install():
-    code = ("import sys; sys.modules.update(dict.fromkeys(['gateway', 'hermes_cli', 'agent', 'tools']))\n"
-            "from hermes_sdk.testing import FakeRedaction\n"
+def test_fake_proxy_error_needs_no_blackex_install():
+    code = ("import sys; sys.modules.update(dict.fromkeys(['gateway', 'blackex_cli', 'agent', 'tools']))\n"
+            "from blackex_sdk.testing import FakeRedaction\n"
             "print(FakeRedaction().proxy_error('bad pw', proxy='http://proxy:8080/pw'))")
     done = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parents[2], capture_output=True, text=True,
                           timeout=60, check=False)
     assert (done.returncode, done.stdout.strip()) == (0, "ProxyError via http://proxy:8080"), done.stderr
 
 
-def test_default_soul_is_only_text_hermes_wrote():
-    from hermes_cli.default_soul import _LEGACY_TEMPLATE_SOULS, DEFAULT_SOUL_MD
+def test_default_soul_is_only_text_blackex_wrote():
+    from blackex_cli.default_soul import _LEGACY_TEMPLATE_SOULS, DEFAULT_SOUL_MD
 
     assert is_default_soul(DEFAULT_SOUL_MD) and is_default_soul("\ufeff" + DEFAULT_SOUL_MD.replace("\n", "\r\n") + "\n")
     assert all(is_default_soul(text) for text in _LEGACY_TEMPLATE_SOULS)
@@ -149,16 +149,16 @@ def test_default_soul_is_only_text_hermes_wrote():
 
 def test_interrupt_check_and_soul_helper_import_no_core():
     code = (
-        "import sys\nfrom hermes_sdk.providers import interrupted\nimport hermes_sdk.services\n"
+        "import sys\nfrom blackex_sdk.providers import interrupted\nimport blackex_sdk.services\n"
         "assert interrupted() is False\n"
-        "core = {'hermes_cli', 'agent', 'gateway', 'providers', 'tools', 'persistence'}\n"
+        "core = {'blackex_cli', 'agent', 'gateway', 'providers', 'tools', 'persistence'}\n"
         "assert not core & set(sys.modules), core & set(sys.modules)\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).parents[2], timeout=60)
 
 
 def test_interrupt_check_reads_the_running_threads_signal():
-    from hermes_sdk.providers import interrupted
+    from blackex_sdk.providers import interrupted
     from tools.context import set_interrupt
 
     assert interrupted() is False

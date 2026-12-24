@@ -37,8 +37,8 @@ class TestCliTurnRoutePool:
             service_tier=None,
         )
 
-        from cli import HermesCLI
-        bound = HermesCLI._resolve_turn_agent_config.__get__(shell)
+        from cli import BlackexCLI
+        bound = BlackexCLI._resolve_turn_agent_config.__get__(shell)
         route = bound("test message")
 
         assert route["runtime"]["credential_pool"] is fake_pool
@@ -232,9 +232,9 @@ class TestFailureAttribution:
     """
 
     def _make_pool(self, tmp_path, monkeypatch, entries):
-        hermes_home = tmp_path / "hermes"
-        hermes_home.mkdir(parents=True, exist_ok=True)
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        blackex_home = tmp_path / "blackex"
+        blackex_home.mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
         # Keep host Anthropic/Claude credentials out of this fixture. load_pool()
         # auto-seeds ~/.claude/.credentials.json and env keys when anthropic is
         # explicitly configured on the machine, which turns a deliberate
@@ -247,10 +247,10 @@ class TestFailureAttribution:
         ):
             monkeypatch.delenv(env_var, raising=False)
         monkeypatch.setattr(
-            "hermes_cli.auth.is_provider_explicitly_configured",
+            "blackex_cli.auth.is_provider_explicitly_configured",
             lambda provider: False,
         )
-        (hermes_home / "auth.json").write_text(
+        (blackex_home / "auth.json").write_text(
             json.dumps({"version": 1, "credential_pool": {"anthropic": entries}}),
             encoding="utf-8",
         )

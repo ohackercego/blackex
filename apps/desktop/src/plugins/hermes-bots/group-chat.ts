@@ -9,7 +9,7 @@
  * store, one writer.
  */
 
-import { atom, host, randomUuid } from '@hermes/plugin-sdk'
+import { atom, host, randomUuid } from '@blackex/plugin-sdk'
 
 import { $botMeta, $lastRoster, botRosterKey } from './data'
 import { durableGroupChatRoom } from './group-chat-record'
@@ -52,7 +52,7 @@ export const $groupNeedsYou = atom<Record<string, boolean>>({})
 // the room renders answer cards from it.
 export const $groupClarify = atom<Record<string, GroupPrompt>>({})
 
-const GROUP_CHAT_SYNC_META_KEY = 'hermes-bots-groups'
+const GROUP_CHAT_SYNC_META_KEY = 'blackex-bots-groups'
 // Gateway ui_meta is capped after Python JSON serialization. Keep a healthy
 // margin below that limit because Python escapes Unicode while JS does not.
 const GROUP_CHAT_SYNC_MAX_BYTES = 48000
@@ -78,7 +78,7 @@ interface GroupChatSyncRoom {
   roomId?: string
 }
 
-/** The v3 envelope stored under the default profile's `hermes-bots-groups`
+/** The v3 envelope stored under the default profile's `blackex-bots-groups`
  *  ui_meta key. `deleted` maps a room key to its tombstone revision. */
 interface GroupChatSyncSnapshot {
   deleted?: Record<string, number>
@@ -411,9 +411,9 @@ export function groupChatSyncSnapshot(
               sourceScoped: true
             }
           : {}),
-        ...(member?.hermesHandleTaken
+        ...(member?.blackexHandleTaken
           ? {
-              hermesHandleTaken: true
+              blackexHandleTaken: true
             }
           : {})
       })),
@@ -1207,7 +1207,7 @@ function groupChatSyncPayloadEqual(
 
 /** Every default-profile gateway route this Desktop can currently reach.
  *  The publish visits ALL of them and writes each the rooms one of whose
- *  members it hosts, so gateway-only clients (Hermes Go, headless backends)
+ *  members it hosts, so gateway-only clients (Blackex Go, headless backends)
  *  see a room on every machine it runs on, whichever gateway a Desktop was
  *  foregrounding, and nowhere else. */
 /** `complete`: throw unless the full route inventory was read (the leak
@@ -1570,11 +1570,11 @@ export const GROUP_CHAT_MAX_MEMBERS = 6
  *  a Bot Mode title or a core profile display_name (e.g. default renamed to
  *  "Lucy") labels the speaker everywhere this helper feeds — the "X is
  *  thinking…" working line, the activity feed, and transcript lines — so a
- *  renamed bot never shows up as its raw profile id or a stale "Hermes"
- *  (community report, Aug 21 2026: renamed default still read "Hermes is
+ *  renamed bot never shows up as its raw profile id or a stale "Blackex"
+ *  (community report, Aug 21 2026: renamed default still read "Blackex is
  *  thinking…" in group rooms). The untitled primary profile is literally
- *  named "default" — render it as Hermes (matching displayName and the
- *  @hermes handle) so the main agent never loses its name in rooms.
+ *  named "default" — render it as Blackex (matching displayName and the
+ *  @blackex handle) so the main agent never loses its name in rooms.
  *
  *  Accepts either a member key (`connectionId::profile`, what the activity
  *  feed records) or a raw profile name (legacy rooms, the round prompt).
@@ -1583,7 +1583,7 @@ export const GROUP_CHAT_MAX_MEMBERS = 6
  *  same pipeline the Bots tab renders — and a raw name resolves the same
  *  way when exactly one roster row carries it. Same-named members that
  *  resolve to the same label get their connection label appended, so two
- *  failing `default`s are never one anonymous "Hermes" — judged against the
+ *  failing `default`s are never one anonymous "Blackex" — judged against the
  *  ROOM's seats when the caller names the room (#94869: a room whose only
  *  `reviewer` is local reads plain "Reviewer" however many other connections
  *  expose one), against the whole roster otherwise. A key with no roster row
@@ -1621,7 +1621,7 @@ export function groupSpeakerLabel(name?: null | string, group?: null | string) {
     // Exact key only: the bare `profile` key is a single-source record and
     // names whichever machine wrote it, never this connection's bot.
     const title = String(meta?.[trimmed]?.title || '').trim()
-    const label = title || (profile.toLowerCase() === 'default' ? 'Hermes' : profile)
+    const label = title || (profile.toLowerCase() === 'default' ? 'Blackex' : profile)
 
     // Another connection still exposes this name: keep them tellable apart.
     return rows.some(bot => bot.name === profile) ? `${label} · ${connection}` : label
@@ -1639,7 +1639,7 @@ export function groupSpeakerLabel(name?: null | string, group?: null | string) {
   // Legacy rungs for names the roster cannot place: a bare-keyed Bot Mode
   // title (single-source rosters only — once rows are connection-scoped the
   // bare key cannot say which machine it named), then the local row's
-  // display_name, then default → Hermes.
+  // display_name, then default → Blackex.
   const scoped = rows.some(bot => bot.sourceScoped || bot.remoteSource)
   const title = scoped ? '' : String(meta?.[trimmed]?.title || '').trim()
 
@@ -1654,7 +1654,7 @@ export function groupSpeakerLabel(name?: null | string, group?: null | string) {
     return renamed
   }
 
-  return isDefault ? 'Hermes' : trimmed
+  return isDefault ? 'Blackex' : trimmed
 }
 
 /** Trim a room log + its watermarks to the retained window, keeping

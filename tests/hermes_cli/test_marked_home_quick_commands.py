@@ -20,28 +20,28 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import profiles_run_elsewhere as pre
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_cli import profiles_run_elsewhere as pre
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
 PLUGIN = "sandbox-plugin"
 
 
 @pytest.fixture
 def root(tmp_path, monkeypatch):
-    """A Hermes root with the named profile ``ops``; this process's home is the default profile."""
-    root = tmp_path / ".hermes"
+    """A Blackex root with the named profile ``ops``; this process's home is the default profile."""
+    root = tmp_path / ".blackex"
     (root / "profiles" / "ops").mkdir(parents=True)
     (root / "config.yaml").write_text("{}\n", encoding="utf-8")
     (root / "profiles" / "ops" / "config.yaml").write_text("{}\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     return root
 
 
 @pytest.fixture
 def ops(root, monkeypatch):
     """The same root, with ``ops`` as this process's home (not marked yet)."""
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "ops"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "ops"))
     return root / "profiles" / "ops"
 
 
@@ -103,11 +103,11 @@ def test_tui_backend_refuses_a_quick_command_of_a_marked_profile_bound_for_the_r
     """A backend on another profile's home that serves ``ops`` for one request (``profile`` param)."""
     command, ran = _program(tmp_path)
     pre.mark_profile_run_elsewhere("ops", PLUGIN, root=root)
-    token = set_hermes_home_override(str(root / "profiles" / "ops"))
+    token = set_blackex_home_override(str(root / "profiles" / "ops"))
     try:
         reply = _tui_dispatch(monkeypatch, command)
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
     assert not ran.exists()
     assert "runs elsewhere" in reply["error"]["message"]
@@ -161,11 +161,11 @@ def test_gateway_refuses_a_quick_command_of_a_marked_home(ops, tmp_path):
 # -- the classic CLI --------------------------------------------------------------------------------
 
 def _cli_exec(command: str) -> list[str]:
-    from cli import HermesCLI
+    from cli import BlackexCLI
 
     printed: list[str] = []
     cli = SimpleNamespace(_console_print=lambda text, *a, **k: printed.append(str(text)))
-    assert HermesCLI._run_quick_command(cli, "/probe", {"type": "exec", "command": command}, "") is True
+    assert BlackexCLI._run_quick_command(cli, "/probe", {"type": "exec", "command": command}, "") is True
     return printed
 
 
@@ -195,12 +195,12 @@ def _plant(home: Path, command: str) -> None:
 
 
 def test_tui_backend_refuses_a_marked_profile_the_request_names(root, tmp_path, monkeypatch):
-    """A dashboard or ``hermes serve`` backend running as the default profile, asked for ``ops`` with
+    """A dashboard or ``blackex serve`` backend running as the default profile, asked for ``ops`` with
     the request's ``profile``: the command is read from ``ops``' config, and ``ops`` is the home asked."""
     from tui_gateway import launch_profile_policy, server
 
     monkeypatch.setattr(launch_profile_policy, "activate_multi_profile_hosting", lambda: None)
-    monkeypatch.setattr(server, "_hermes_home", root)
+    monkeypatch.setattr(server, "_blackex_home", root)
     monkeypatch.setattr(server, "_served_profile_homes", set())
     command, ran = _program(tmp_path)
     _plant(root / "profiles" / "ops", command)

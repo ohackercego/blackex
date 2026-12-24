@@ -1,6 +1,6 @@
 """Messaging dashboard routes: WhatsApp/Telegram onboarding and per-platform enable/config/test.
 
-Extracted from ``hermes_cli.web_server``; helpers/state that tests monkeypatch on
+Extracted from ``blackex_cli.web_server``; helpers/state that tests monkeypatch on
 ``web_server`` stay there and are resolved late at call time (cycle-safe).
 """
 
@@ -24,50 +24,50 @@ from fastapi import APIRouter, HTTPException
 
 from gateway.config import SHARED_LISTENER_MIRROR_PLATFORMS as _LISTENER_MIRRORS
 from gateway.status import resolve_gateway_liveness, retained_gateway_state
-from hermes_cli._subprocess_compat import windows_hide_flags
-from hermes_cli.catalog_platform_listing import (
+from blackex_cli._subprocess_compat import windows_hide_flags
+from blackex_cli.catalog_platform_listing import (
     available_catalog_platforms,
     install_catalog_platform,
     platform_list_signature,
 )
-from hermes_cli.config import OPTIONAL_ENV_VARS, get_env_path
-from hermes_cli.process_identity import release_process_group_once_empty, spawn_owned
-from hermes_constants import get_hermes_home, get_process_hermes_home
-from hermes_cli.web_deps import LateState, late
-from hermes_cli.web_server_gateway import _restart_gateway_after
-from hermes_cli.web_whatsapp_session import _backup_whatsapp_session
-from hermes_cli.web_server_messaging import (
+from blackex_cli.config import OPTIONAL_ENV_VARS, get_env_path
+from blackex_cli.process_identity import release_process_group_once_empty, spawn_owned
+from blackex_constants import get_blackex_home, get_process_blackex_home
+from blackex_cli.web_deps import LateState, late
+from blackex_cli.web_server_gateway import _restart_gateway_after
+from blackex_cli.web_whatsapp_session import _backup_whatsapp_session
+from blackex_cli.web_server_messaging import (
     _TelegramOnboardingPairing, _WhatsAppOnboardingSession, _messaging_platform_catalog, _telegram_onboarding_error_message, _telegram_onboarding_lock, _telegram_onboarding_pairings, _whatsapp_onboarding_payload, _whatsapp_onboarding_sessions,
 )
-from hermes_cli.web_routers._common import (
+from blackex_cli.web_routers._common import (
     REDACTED_CREDENTIAL_WRITE_DETAIL, config_write_allowed_or_409, env_write_allowed_or_409,
     http_failure, is_redacted_credential_preview, redacted_credential_preview,
 )
-from hermes_cli.web_models import (
+from blackex_cli.web_models import (
     MessagingCatalogInstall, MessagingPlatformUpdate, TelegramOnboardingApply, TelegramOnboardingStart,
     WhatsAppOnboardingApply, WhatsAppOnboardingStart,
 )
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 router = APIRouter()
 
 # Late-bound so a test's monkeypatch on the owning module wins at call time.
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
-_profile_scope = late("_profile_scope", "hermes_cli.web_server_profiles")
-_resolve_profile_dir = late("_resolve_profile_dir", "hermes_cli.web_server_profiles")
-_restart_gateway_after_whatsapp_onboarding = late("_restart_gateway_after_whatsapp_onboarding", "hermes_cli.web_server_messaging")
-_telegram_onboarding_request_sync = late("_telegram_onboarding_request_sync", "hermes_cli.web_server_messaging")
-_whatsapp_session_path = late("_whatsapp_session_path", "hermes_cli.web_server_messaging")
-_write_platform_enabled = late("_write_platform_enabled", "hermes_cli.web_server_messaging")
-load_env = late("load_env", "hermes_cli.config")
-get_secret_source_values = late("get_secret_source_values", "hermes_cli.env_loader")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
+_profile_scope = late("_profile_scope", "blackex_cli.web_server_profiles")
+_resolve_profile_dir = late("_resolve_profile_dir", "blackex_cli.web_server_profiles")
+_restart_gateway_after_whatsapp_onboarding = late("_restart_gateway_after_whatsapp_onboarding", "blackex_cli.web_server_messaging")
+_telegram_onboarding_request_sync = late("_telegram_onboarding_request_sync", "blackex_cli.web_server_messaging")
+_whatsapp_session_path = late("_whatsapp_session_path", "blackex_cli.web_server_messaging")
+_write_platform_enabled = late("_write_platform_enabled", "blackex_cli.web_server_messaging")
+load_env = late("load_env", "blackex_cli.config")
+get_secret_source_values = late("get_secret_source_values", "blackex_cli.env_loader")
 builtin_platform_status = late("builtin_platform_status", "gateway.config_env")
-load_config = late("load_config", "hermes_cli.config")
+load_config = late("load_config", "blackex_cli.config")
 read_runtime_status = late("read_runtime_status", "gateway.status")
-remove_env_value = late("remove_env_value", "hermes_cli.config")
-save_env_value = late("save_env_value", "hermes_cli.config")
-_gateway_subcommand = late("_gateway_subcommand", "hermes_cli.web_server_gateway")
-_probe_gateway_health = late("_probe_gateway_health", "hermes_cli.web_server_gateway")
+remove_env_value = late("remove_env_value", "blackex_cli.config")
+save_env_value = late("save_env_value", "blackex_cli.config")
+_gateway_subcommand = late("_gateway_subcommand", "blackex_cli.web_server_gateway")
+_probe_gateway_health = late("_probe_gateway_health", "blackex_cli.web_server_gateway")
 get_running_pid_cached = late("get_running_pid_cached", "gateway.status")
 get_runtime_status_running_pid = late("get_runtime_status_running_pid", "gateway.status")
 served_profile_runtime = late("served_profile_runtime", "gateway.status_served")
@@ -233,7 +233,7 @@ def _messaging_platform_payload(
     # Same shared liveness ladder /api/status uses, so the sidebar strip and the
     # Channels page can never disagree on one page load. profile_home is passed when
     # scoped to a named profile: gateway/status readers resolve process-level paths
-    # and do NOT follow the HERMES_HOME contextvar override, so without it messaging
+    # and do NOT follow the BLACKEX_HOME contextvar override, so without it messaging
     # silently reports another profile's gateway.
     gateway_running = resolve_gateway_liveness(
         profile_dir=profile_home, runtime=runtime,
@@ -280,7 +280,7 @@ def _messaging_platform_payload(
     elif gateway_running and not state:
         state = "pending_restart"
     elif not gateway_running and not state:
-        # Same verdict /api/status gives: ``hermes gateway stop`` keeps the last failure on disk,
+        # Same verdict /api/status gives: ``blackex gateway stop`` keeps the last failure on disk,
         # and a profile the operator stopped must not wear a "Start failed" badge for it.
         state = "startup_failed" if retained_gateway_state(rt) == "startup_failed" else "gateway_stopped"
 
@@ -316,7 +316,7 @@ def _messaging_platform_payload(
 
 def _platform_payloads(scoped_dir: Optional[Path], entries) -> list[dict[str, Any]]:
     """Payloads for ``entries``; call inside ``_profile_scope`` (load_env honors the
-    HERMES_HOME contextvar; the gateway status readers do not, hence the explicit path)."""
+    BLACKEX_HOME contextvar; the gateway status readers do not, hence the explicit path)."""
     env_on_disk = load_env()
     runtime = read_runtime_status(path=scoped_dir / "gateway_state.json") if scoped_dir is not None else read_runtime_status()
     # A profile served by the multiplexer writes no live record of its own; its adapters live in the
@@ -324,8 +324,8 @@ def _platform_payloads(scoped_dir: Optional[Path], entries) -> list[dict[str, An
     # profile's standalone days outranks nothing: only a record proving a live own gateway does —
     # the same rung order ``resolve_gateway_liveness`` uses (own runtime PID before the multiplexer),
     # so the two surfaces cannot disagree. Unscoped, the profile is the process's own home (a pooled
-    # ``hermes --profile X serve``).
-    own_home = scoped_dir if scoped_dir is not None else get_process_hermes_home()
+    # ``blackex --profile X serve``).
+    own_home = scoped_dir if scoped_dir is not None else get_process_blackex_home()
     runtime = served_profile_runtime(own_home, runtime) or runtime
     # Credentials a secret manager supplies have no .env line; only values the profile's enabled
     # sources resolved (into its secret scope, by ``_profile_scope``) count, and an empty one is unset.
@@ -342,7 +342,7 @@ def _platform_payloads(scoped_dir: Optional[Path], entries) -> list[dict[str, An
 
 def _relay_channel_view(home: Path) -> tuple[frozenset[str], bool]:
     """The relay serves only the gateway's own (launch) profile; other profiles keep direct setup."""
-    if Path(home).resolve() != Path(get_process_hermes_home()).resolve():
+    if Path(home).resolve() != Path(get_process_blackex_home()).resolve():
         return frozenset(), False
     from gateway.relay.link import relay_channel_view
 
@@ -442,7 +442,7 @@ def _ensure_whatsapp_bridge_dependencies(bridge_dir: Path) -> None:
 def _spawn_whatsapp_pairing_process(session_path: Path, mode: str, web_version: str = "") -> subprocess.Popen:
     """*web_version* is the pin the start route validated before it touched the session ("" = automatic)."""
     from gateway.platforms.whatsapp_common import apply_web_version_env, resolve_whatsapp_bridge_dir
-    from hermes_constants import ensure_private_store, find_node_executable, with_hermes_node_path
+    from blackex_constants import ensure_private_store, find_node_executable, with_blackex_node_path
 
     bridge_dir = resolve_whatsapp_bridge_dir()
     bridge_script = bridge_dir / "bridge.js"
@@ -463,9 +463,9 @@ def _spawn_whatsapp_pairing_process(session_path: Path, mode: str, web_version: 
             raise HTTPException(status_code=500, detail=f"Node.js preparation failed: {exc}") from exc
     store_umask = ensure_private_store(session_path)  # pairing writes creds.json + signal keys (#80090)
 
-    from terminal_backends.local import hermes_subprocess_env
-    # bridge.js and its npm deps never see Hermes' credentials; it needs only the mode, policy and version pin below.
-    env = with_hermes_node_path(hermes_subprocess_env())
+    from terminal_backends.local import blackex_subprocess_env
+    # bridge.js and its npm deps never see Blackex' credentials; it needs only the mode, policy and version pin below.
+    env = with_blackex_node_path(blackex_subprocess_env())
     env["WHATSAPP_MODE"] = mode
     env["WHATSAPP_DM_POLICY"] = "pairing"
     apply_web_version_env(env, web_version)
@@ -507,7 +507,7 @@ def _fail_whatsapp_pairing(pairing_id: str, error: str, *, proc=None, unless=_WH
 # Readable text for bridge pairing error codes the dashboard displays; other codes show as the bridge sent them.
 _WHATSAPP_PAIRING_ERROR_TEXT = {
     "passkey_required": "This WhatsApp account requires passkey verification, which dashboard setup cannot do. "
-                        "In a local terminal, run hermes whatsapp --passkey-browser followed by the path to your "
+                        "In a local terminal, run blackex whatsapp --passkey-browser followed by the path to your "
                         "Chrome or Edge executable.",
 }
 
@@ -698,7 +698,7 @@ def _validated_web_version() -> str:
     from gateway.platforms.whatsapp_common import web_version_from_config, whatsapp_web_version
 
     try:
-        return whatsapp_web_version(web_version_from_config(get_hermes_home()))
+        return whatsapp_web_version(web_version_from_config(get_blackex_home()))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -887,7 +887,7 @@ async def _telegram_onboarding_request(method: str, path: str, *, body=None, bea
 
 @router.post("/api/messaging/telegram/onboarding/start")
 async def start_telegram_onboarding(body: TelegramOnboardingStart):
-    bot_name = (body.bot_name or "Hermes Agent").strip() or "Hermes Agent"
+    bot_name = (body.bot_name or "Blackex Agent").strip() or "Blackex Agent"
     payload = await _telegram_onboarding_request("POST", "/v1/telegram/pairings", body={"bot_name": bot_name})
 
     def field(key: str) -> str:
@@ -981,7 +981,7 @@ async def apply_telegram_onboarding(pairing_id: str, body: TelegramOnboardingApp
         _telegram_onboarding_pairings.pop(pairing_id, None)
 
     # Best-effort restart: the QR flow pulls users into Telegram on another device, so a
-    # saved token waiting on a manual restart click reads as "Hermes is broken" from the
+    # saved token waiting on a manual restart click reads as "Blackex is broken" from the
     # chat side. The save stays authoritative; a failed restart is reported for the UI banner.
     restart_result = _restart_gateway_after(effective_profile, what="Telegram onboarding", label="Telegram onboarding")
     return {
@@ -1005,17 +1005,17 @@ async def get_messaging_platforms(profile: Optional[str] = None):
     # Profile-scoped so the global profile switcher shows the TARGET profile's channel state.
     def _run():
         # Profile-scoped so the dashboard's global profile switcher shows the TARGET profile's channel
-        # credentials/state, not the root install's. load_env() honors the HERMES_HOME contextvar override;
+        # credentials/state, not the root install's. load_env() honors the BLACKEX_HOME contextvar override;
         # the gateway status readers do NOT (they resolve process-level paths), so the profile directory is
         # passed explicitly for those (#71211).
         with _profile_scope(profile) as scoped_dir:
             # Taken before the list is built: a move while it builds shows up as a changed signature on
             # the page's next poll instead of being lost.
-            signature = platform_list_signature(get_hermes_home())
+            signature = platform_list_signature(get_blackex_home())
             return {
                 "signature": signature,
                 "env_path": str(get_env_path()),
-                "gateway_start_command": " ".join(["hermes", *_gateway_subcommand(profile, "start")]),
+                "gateway_start_command": " ".join(["blackex", *_gateway_subcommand(profile, "start")]),
                 "platforms": _platform_payloads(scoped_dir, _messaging_platform_catalog()),
                 # Catalog platforms this profile can add: picking one installs it (POST below).
                 "available": [row.to_dict() for row in available_catalog_platforms()],
@@ -1032,7 +1032,7 @@ async def get_messaging_platforms_signature(profile: Optional[str] = None):
     ``platforms.changed``. Stat-cheap, so it skips ``_profile_scope``'s process-wide lock."""
     def _run():
         with _config_profile_scope(profile):
-            return {"signature": platform_list_signature(get_hermes_home())}
+            return {"signature": platform_list_signature(get_blackex_home())}
 
     return await asyncio.to_thread(_run)
 
@@ -1067,9 +1067,9 @@ def _multiplex_port_binding_conflict(platform_id: str, requested_profile: Option
 
     requested = (requested_profile or "").strip()
     if not requested or requested.lower() == "current":
-        from hermes_cli.profiles import get_active_profile_name
+        from blackex_cli.profiles import get_active_profile_name
 
-        # The dashboard's own profile. "custom" (unrecognized HERMES_HOME) is outside
+        # The dashboard's own profile. "custom" (unrecognized BLACKEX_HOME) is outside
         # the profiles tree, so a multiplexed gateway never serves it.
         target = get_active_profile_name()
     else:
@@ -1081,7 +1081,7 @@ def _multiplex_port_binding_conflict(platform_id: str, requested_profile: Option
     # The flag that matters is the one the shared gateway settled at startup: its served record when
     # it runs, else the DEFAULT profile's explicit config (plus the process-wide
     # GATEWAY_MULTIPLEX_PROFILES override). An unset flag is decided by the gateway, not guessed here.
-    from hermes_cli.gateway_multiplex_mode import default_gateway_multiplexes
+    from blackex_cli.gateway_multiplex_mode import default_gateway_multiplexes
     if not default_gateway_multiplexes():
         return None
 
@@ -1177,12 +1177,12 @@ def _apply_platform_live(profile: Optional[str], platform_id: str) -> dict:
     """Ask the gateway serving ``profile`` (its own, or the multiplexer serving it) to reconcile that
     profile's platforms now. ``{"applied", "state"?, "detail"?}``: ``applied`` False means only a restart
     applies the save (no gateway answered, one predating the verb, or the adapter could not be built)."""
-    from hermes_cli.gateway import _current_profile_name
-    from hermes_cli.gateway_platform_live import reconcile_running_gateway_platforms
-    from hermes_constants import get_hermes_home
+    from blackex_cli.gateway import _current_profile_name
+    from blackex_cli.gateway_platform_live import reconcile_running_gateway_platforms
+    from blackex_constants import get_blackex_home
     name = (profile or "").strip() or _current_profile_name() or "default"
     with _profile_scope(profile):
-        home = Path(get_hermes_home())
+        home = Path(get_blackex_home())
     answer = reconcile_running_gateway_platforms(name, home)
     if answer is None:
         # A multiplexer predating the verb still rebuilds a named profile from its rescan.
@@ -1222,9 +1222,9 @@ def _missing_credentials(profile: Optional[str], platform_id: str) -> list[str]:
 def _notify_multiplexer_hot_serve(profile: Optional[str]) -> bool:
     """True when a live multiplexer serves the written profile and was told to rebuild its adapters.
     Unscoped (no ``?profile=``) means THIS process's profile: Desktop routes a pooled
-    ``hermes --profile X serve`` without the query (#109088), so X must resolve here too."""
-    from hermes_cli.gateway import _current_profile_name, named_profile_served_by_running_multiplexer
-    from hermes_cli.gateway_multiplex_served import notify_multiplexer_profiles_changed
+    ``blackex --profile X serve`` without the query (#109088), so X must resolve here too."""
+    from blackex_cli.gateway import _current_profile_name, named_profile_served_by_running_multiplexer
+    from blackex_cli.gateway_multiplex_served import notify_multiplexer_profiles_changed
     name = (profile or "").strip() or _current_profile_name()
     if not name or name == "default" or not named_profile_served_by_running_multiplexer(name):
         return False

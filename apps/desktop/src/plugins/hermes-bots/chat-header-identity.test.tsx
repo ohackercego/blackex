@@ -60,8 +60,8 @@ describe('bot chat header identity', () => {
     dispose = registry.register({
       area: CHAT_HEADER_IDENTITY_AREA,
       data: botChatHeaderIdentityContribution,
-      id: 'hermes-bots:chat-header-identity',
-      source: 'plugin:hermes-bots'
+      id: 'blackex-bots:chat-header-identity',
+      source: 'plugin:blackex-bots'
     })
   })
 

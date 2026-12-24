@@ -11,23 +11,23 @@ import subprocess
 import sys
 from pathlib import Path
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli.plugin_catalog import load_catalog
+from blackex_cli.plugin_catalog import load_catalog
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "validate_plugin_catalog.py"
 
 VALID_ENTRY = {
     "name": "example-plugin",
-    "repo": "https://github.com/NousResearch/hermes-example-plugins",
+    "repo": "https://github.com/NousResearch/blackex-example-plugins",
     "sha": "38fe0fb53eff98d477f807432e965429e665ca33",
     "subdir": "",
     "description": "One-line description.",
     "maintainer": "NousResearch",
     "tier": "official",
-    "requires_hermes": ">=0.19",
+    "requires_blackex": ">=0.19",
     "docs_url": "",
     "platforms": [],
     "capabilities": {
@@ -243,12 +243,12 @@ def test_capabilities_list_of_non_strings_fails(tmp_path):
     )
 
 
-def test_bad_requires_hermes_spec_fails(tmp_path):
-    _expect_error(tmp_path, {"requires_hermes": "banana"}, "requires_hermes")
+def test_bad_requires_blackex_spec_fails(tmp_path):
+    _expect_error(tmp_path, {"requires_blackex": "banana"}, "requires_blackex")
 
 
-def test_comma_separated_requires_hermes_passes(tmp_path):
-    entry = {**VALID_ENTRY, "requires_hermes": ">=0.19, <2.0"}
+def test_comma_separated_requires_blackex_passes(tmp_path):
+    entry = {**VALID_ENTRY, "requires_blackex": ">=0.19, <2.0"}
     path = write_entry(tmp_path, entry)
     result = run_validator(str(path))
     assert result.returncode == 0, result.stdout + result.stderr
@@ -390,7 +390,7 @@ def test_directory_mode_validates_all_entries_and_removed(tmp_path):
     assert combined.count("ERROR") == combined.count("bad-one.yaml: ERROR")
 
 
-@pytest.mark.parametrize("filename", ["hermes-loop-brake.yaml", "Loop-Brake.yaml"])
+@pytest.mark.parametrize("filename", ["blackex-loop-brake.yaml", "Loop-Brake.yaml"])
 def test_file_name_must_be_the_entry_name(tmp_path, filename):
     """The catalog is looked up by ``name`` but browsed and linked by file, so the two must agree
     exactly, case included; the error names the file to rename to, and that rename clears it.

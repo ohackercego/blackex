@@ -25,7 +25,7 @@ try:
     import tools.terminal_tool
     _tt_mod = sys.modules["tools.terminal_tool"]
 except ImportError:
-    pytest.skip("hermes-agent tools not importable (missing deps)", allow_module_level=True)
+    pytest.skip("blackex tools not importable (missing deps)", allow_module_level=True)
 
 
 # =========================================================================
@@ -42,7 +42,7 @@ class TestCwdHandling:
     def test_home_path_replaced_for_modal(self, monkeypatch):
         """TERMINAL_CWD=/home/user/... should be replaced with /root for modal."""
         monkeypatch.setenv("TERMINAL_ENV", "modal")
-        monkeypatch.setenv("TERMINAL_CWD", "/home/dakota/github/hermes-agent")
+        monkeypatch.setenv("TERMINAL_CWD", "/home/dakota/github/blackex")
         config = _tt_mod._get_env_config()
         assert config["cwd"] == "/root", (
             f"Expected /root, got {config['cwd']}. "
@@ -324,7 +324,7 @@ class TestDockerHostBindApproval:
         """Isolated Docker still bypasses dangerous-command approval."""
         import approval.gate as A
         self._isolate_approval_state(monkeypatch)
-        monkeypatch.setenv("HERMES_EXEC_ASK", "1")
+        monkeypatch.setenv("BLACKEX_EXEC_ASK", "1")
         res = A.check_all_command_guards("rm -rf /workspace", "docker",
                                          has_host_access=False)
         assert res["approved"] is True
@@ -336,16 +336,16 @@ class TestDockerHostBindApproval:
         ``approval.gate`` loads ``command_allowlist`` into module-level
         ``_permanent_approved`` at import time. This file imports
         ``tools.terminal_tool`` at module level (collection time — BEFORE the
-        hermetic HERMES_HOME fixture runs), so on a dev machine whose real
+        hermetic BLACKEX_HOME fixture runs), so on a dev machine whose real
         config permanently allowlists e.g. "delete in root path" the guard
         under test silently approves and the assertions flip. CI never has
         such an allowlist, making this a local-only flake.
 
         Same import-time freeze applies to ``_YOLO_MODE_FROZEN``: it reads
-        HERMES_YOLO_MODE off the environment when the module is imported at
+        BLACKEX_YOLO_MODE off the environment when the module is imported at
         collection time, before conftest's per-test env blanking runs. A test
-        run launched from a --yolo Hermes session (or any shell exporting
-        HERMES_YOLO_MODE=1) freezes True and every guard auto-approves.
+        run launched from a --yolo Blackex session (or any shell exporting
+        BLACKEX_YOLO_MODE=1) freezes True and every guard auto-approves.
         Reset it explicitly so the tests exercise the guard, not the bypass.
         """
         import approval.gate as A
@@ -358,7 +358,7 @@ class TestDockerHostBindApproval:
         """Host-bound Docker dangerous command escalates instead of bypassing."""
         import approval.gate as A
         self._isolate_approval_state(monkeypatch)
-        monkeypatch.setenv("HERMES_EXEC_ASK", "1")
+        monkeypatch.setenv("BLACKEX_EXEC_ASK", "1")
         res = A.check_all_command_guards("rm -rf /workspace", "docker",
                                          has_host_access=True)
         # Must NOT take the silent container fast-path.
@@ -369,7 +369,7 @@ class TestDockerHostBindApproval:
         """Isolated Docker execute_code still bypasses the guard."""
         import approval.gate as A
         self._isolate_approval_state(monkeypatch)
-        monkeypatch.setenv("HERMES_EXEC_ASK", "1")
+        monkeypatch.setenv("BLACKEX_EXEC_ASK", "1")
         res = A.check_execute_code_guard("import os", "docker",
                                          has_host_access=False)
         assert res["approved"] is True
@@ -378,7 +378,7 @@ class TestDockerHostBindApproval:
         """Host-bound Docker execute_code does not get the container fast-path."""
         import approval.gate as A
         self._isolate_approval_state(monkeypatch)
-        monkeypatch.setenv("HERMES_EXEC_ASK", "1")
+        monkeypatch.setenv("BLACKEX_EXEC_ASK", "1")
         res = A.check_execute_code_guard(
             "import os; os.system('rm -rf /workspace')", "docker",
             has_host_access=True)
@@ -388,7 +388,7 @@ class TestDockerHostBindApproval:
     def test_execute_code_vercel_sandbox_always_skips(self, monkeypatch):
         """vercel_sandbox has no host-bind concept and stays always-skipped."""
         import approval.gate as A
-        monkeypatch.setenv("HERMES_EXEC_ASK", "1")
+        monkeypatch.setenv("BLACKEX_EXEC_ASK", "1")
         res = A.check_execute_code_guard("import os", "vercel_sandbox",
                                          has_host_access=True)
         assert res["approved"] is True

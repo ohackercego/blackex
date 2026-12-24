@@ -24,9 +24,9 @@ test('Webapp startup skips onboarding.state, omits desktop_local, and clears the
 
   const provider = await startScriptedProvider()
   const sandbox = createCoreSandbox('webapp-no-onb')
-  writeProviderHome(sandbox.hermesHome, provider.url)
+  writeProviderHome(sandbox.blackexHome, provider.url)
   const port = await freePort()
-  fs.appendFileSync(path.join(sandbox.hermesHome, 'config.yaml'), `\nwebapp:\n  enabled: true\n  port: ${port}\n`)
+  fs.appendFileSync(path.join(sandbox.blackexHome, 'config.yaml'), `\nwebapp:\n  enabled: true\n  port: ${port}\n`)
   let browser: Browser | null = null
 
   try {
@@ -67,8 +67,8 @@ test('Webapp startup skips onboarding.state, omits desktop_local, and clears the
     await expect(connectingOverlay).toHaveCount(0, { timeout: 15_000 })
 
     const status = await page.evaluate(async () => {
-      const desktop = (window as unknown as { hermesDesktop: { api: (req: { path: string }) => Promise<unknown> } })
-        .hermesDesktop
+      const desktop = (window as unknown as { blackexDesktop: { api: (req: { path: string }) => Promise<unknown> } })
+        .blackexDesktop
 
       return desktop.api({ path: '/api/status' })
     })

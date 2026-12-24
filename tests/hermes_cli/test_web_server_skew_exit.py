@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import subprocess
 
-from hermes_cli.web_server_skew_exit import start_code_skew_watchdog
+from blackex_cli.web_server_skew_exit import start_code_skew_watchdog
 
 _SKEW = ("aaaaaaaaaa", "bbbbbbbbbb")
 

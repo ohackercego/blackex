@@ -8,7 +8,7 @@ config feature has historically required an N-site sweep (incident chain:
 
 Canonical owners:
 
-  * ``hermes_cli/config.py`` — ``load_config()`` / ``load_config_readonly()``
+  * ``blackex_cli/config.py`` — ``load_config()`` / ``load_config_readonly()``
     (merged + managed + env-expanded), ``read_raw_config()`` and
     ``read_user_config_raw()`` (the ONLY legal raw primitives: write-back
     round-trips + raw-file diagnostics).
@@ -34,23 +34,23 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 # Keep this list SHORT and justified:
 ALLOWLIST = {
     # Canonical loader owners.
-    "hermes_cli/config.py",
+    "blackex_cli/config.py",
     "gateway/config.py",
     # load_gateway_config()'s config.yaml phase lives here (extracted from
     # gateway/config.py); same owner, same managed-overlay contract.
     "gateway/config_loader.py",
     # _load_gateway_config()'s fallback path for tests that monkeypatch
-    # gateway.run._hermes_home (delegates to read_raw_config otherwise).
+    # gateway.run._blackex_home (delegates to read_raw_config otherwise).
     "gateway/run.py",
-    # Reads the MANAGED-scope config.yaml (/etc/hermes/...), not the user's —
+    # Reads the MANAGED-scope config.yaml (/etc/blackex/...), not the user's —
     # it IS the overlay source; the canonical loaders call into it.
-    "hermes_cli/managed_scope.py",
+    "blackex_cli/managed_scope.py",
     # Parse-health probe: intentionally answers "does the raw file parse?".
     "gateway/readiness.py",
     # _early_interface_from_config(): the pre-argparse TUI decision runs before
-    # hermes_cli.config is importable; it reads one display key best-effort and
+    # blackex_cli.config is importable; it reads one display key best-effort and
     # defaults to the classic REPL on any error.
-    "hermes_cli/main.py",
+    "blackex_cli/main.py",
 }
 
 # Directories that never count (tests may build fixture configs freely).
@@ -119,9 +119,9 @@ def test_no_raw_config_yaml_reads_outside_owner_modules():
 
     assert not offenders, (
         "Raw yaml.safe_load of config.yaml outside allowlisted owner modules.\n"
-        "Behavioral reads must use hermes_cli.config.load_config()/"
+        "Behavioral reads must use blackex_cli.config.load_config()/"
         "load_config_readonly() (or gateway _load_gateway_config); write-back "
         "round-trips and raw-file diagnostics must use "
-        "hermes_cli.config.read_user_config_raw().\nOffenders:\n  "
+        "blackex_cli.config.read_user_config_raw().\nOffenders:\n  "
         + "\n  ".join(offenders)
     )

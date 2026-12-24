@@ -6,11 +6,11 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Literal, TypeVar
 from urllib.parse import urlsplit, urlunsplit
 
-from hermes_cli.plugin_host_wire import PluginHostError
+from blackex_cli.plugin_host_wire import PluginHostError
 
 if TYPE_CHECKING:
-    from hermes_sdk import OAuthResponse, OAuthStatus
-    from hermes_sdk.services import (
+    from blackex_sdk import OAuthResponse, OAuthStatus
+    from blackex_sdk.services import (
         Attachment,
         McpResult,
         NativeImage,
@@ -91,7 +91,7 @@ class _Mcp:
     def call(
         self, server: str, tool: str, args: Mapping[str, object] | None = None, *, timeout: float = 30.0
     ) -> "McpResult":
-        from hermes_sdk.services import McpResult
+        from blackex_sdk.services import McpResult
 
         self._check()
         answer = self._ctx.call_mcp(server, tool, dict(args or {}), timeout)
@@ -116,7 +116,7 @@ class _OAuth:
 
     @staticmethod
     def _status(value: object) -> "OAuthStatus":
-        from hermes_sdk import OAuthStatus
+        from blackex_sdk import OAuthStatus
 
         status = _rebuilt(OAuthStatus, value)
         return replace(status, scopes=tuple(status.scopes))  # the plugin host's wire has no tuples
@@ -132,7 +132,7 @@ class _OAuth:
         headers: Mapping[str, str] | None = None,
         timeout: float = 30.0,
     ) -> "OAuthResponse":
-        from hermes_sdk import OAuthResponse
+        from blackex_sdk import OAuthResponse
 
         self._check()
         answer = self._ctx.oauth.request(

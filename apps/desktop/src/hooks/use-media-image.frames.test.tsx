@@ -5,7 +5,7 @@ import { useMediaImage } from './use-media-image'
 
 describe('inline image preview frame', () => {
   beforeEach(() => {
-    vi.stubGlobal('window', { hermesDesktop: {} })
+    vi.stubGlobal('window', { blackexDesktop: {} })
   })
 
   afterEach(() => {

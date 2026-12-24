@@ -2,7 +2,7 @@
 
 ONE rule for every reader of those lists: the loader's gate (``plugins_discovery.gate_manifest``), PM's
 dependency selection (``pm.plugins_state``), the default-plugin installer (``default_plugins._settled``),
-the left-core migration's notices and installers, and ``hermes plugins`` status all ask
+the left-core migration's notices and installers, and ``blackex plugins`` status all ask
 :func:`plugin_listed` about a plugin's :func:`plugin_identity`.
 
 A plugin's identity is its registry key (:func:`tree_key`: path-derived ``<category>/<dir>``, or the manifest
@@ -52,7 +52,7 @@ def tree_key(prefix: str, dir_name: str, manifest_name: str) -> str:
 
 def plugin_identity(key: str, name: str = "") -> frozenset[str]:
     """Every entry that names the plugin with registry *key* and manifest *name* (default: the key)."""
-    from hermes_cli.left_core_migration import legacy_plugin_keys
+    from blackex_cli.left_core_migration import legacy_plugin_keys
     return frozenset(n for n in (key, name or key, *legacy_plugin_keys(key)) if isinstance(n, str) and n.strip())
 
 
@@ -172,10 +172,10 @@ BUNDLED_OWN_DISCOVERY = frozenset({
 
 
 def bundled_plugins_dir() -> Path:
-    """Bundled ``plugins/`` dir: ``HERMES_BUNDLED_PLUGINS`` (Nix wrapper / packaged installs, read-only store
+    """Bundled ``plugins/`` dir: ``BLACKEX_BUNDLED_PLUGINS`` (Nix wrapper / packaged installs, read-only store
     paths) first, else the in-repo path. Stdlib only, so PM's isolated runtime resolves it too."""
-    from hermes_cli._startup_fast import project_root_str
-    return Path(os.getenv("HERMES_BUNDLED_PLUGINS") or Path(project_root_str()) / "plugins")
+    from blackex_cli._startup_fast import project_root_str
+    return Path(os.getenv("BLACKEX_BUNDLED_PLUGINS") or Path(project_root_str()) / "plugins")
 
 
 # Set inside :func:`one_bundled_walk`: the walk that block's reads share, once one of them took it.
@@ -258,7 +258,7 @@ def path_tree(plugins_dir: Path, entry: str, trees: dict[Path, frozenset[str]], 
     (``google_meet`` -> ``google-meet``). Each answers to the name of its path (:func:`plugin_identity`), so the
     home's own ``<entry>`` beats the alias and is never turned off by the catalog plugin's names. ``None`` when
     neither is there, or *entry* is not a relative path inside *plugins_dir*."""
-    from hermes_cli.left_core_migration import legacy_plugin_alias
+    from blackex_cli.left_core_migration import legacy_plugin_alias
     if not entry.strip() or Path(entry).is_absolute() or ".." in Path(entry).parts:
         return None
     alias = legacy_plugin_alias(entry)

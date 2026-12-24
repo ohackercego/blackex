@@ -19,9 +19,9 @@ from fastapi import HTTPException
 
 from persistence.core.errors import CorruptStoreError, PermanentStoreError
 
-from hermes_cli import web_server
-import hermes_cli.web_server_sessions as _web_server_sessions
-from hermes_cli.web_routers import sessions as sessions_router
+from blackex_cli import web_server
+import blackex_cli.web_server_sessions as _web_server_sessions
+from blackex_cli.web_routers import sessions as sessions_router
 
 
 class _Store:
@@ -111,7 +111,7 @@ async def test_delete_does_not_claim_success_on_a_corrupt_store(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_rename_endpoint_reports_corruption(monkeypatch):
-    from hermes_cli.web_models import SessionRename
+    from blackex_cli.web_models import SessionRename
 
     request = _mutation_request(monkeypatch)
     with pytest.raises(HTTPException) as excinfo:

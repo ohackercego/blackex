@@ -14,8 +14,8 @@ import pytest
 from starlette.testclient import TestClient
 
 
-def _seed_named_profile(hermes_home: Path, name: str = "work") -> Path:
-    profile_dir = hermes_home / "profiles" / name
+def _seed_named_profile(blackex_home: Path, name: str = "work") -> Path:
+    profile_dir = blackex_home / "profiles" / name
     profile_dir.mkdir(parents=True, exist_ok=True)
     (profile_dir / "config.yaml").write_text(
         "model:\n  default: test/model\napi_key: sk-proj-1234567890abcdefghijklmnop1234\n",
@@ -53,23 +53,23 @@ def _extract_members(raw_bytes: bytes) -> dict[str, bytes]:
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    from hermes_cli import profiles as profiles_mod
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli import profiles as profiles_mod
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
-    hermes_home = tmp_path / "hermes-home"
-    hermes_home.mkdir()
-    (hermes_home / "config.yaml").write_text("model:\n  default: test/default\n", encoding="utf-8")
-    (hermes_home / "SOUL.md").write_text("# Default Agent\n", encoding="utf-8")
-    (hermes_home / ".env").write_text("OPENAI_API_KEY=sk-proj-defaultsecret1234567890abcdef\n", encoding="utf-8")
-    (hermes_home / "auth.json").write_text('{"access_token":"default-auth-secret"}', encoding="utf-8")
-    (hermes_home / "state.db").write_bytes(b"SQLite format 3\x00fake")
+    blackex_home = tmp_path / "blackex-home"
+    blackex_home.mkdir()
+    (blackex_home / "config.yaml").write_text("model:\n  default: test/default\n", encoding="utf-8")
+    (blackex_home / "SOUL.md").write_text("# Default Agent\n", encoding="utf-8")
+    (blackex_home / ".env").write_text("OPENAI_API_KEY=sk-proj-defaultsecret1234567890abcdef\n", encoding="utf-8")
+    (blackex_home / "auth.json").write_text('{"access_token":"default-auth-secret"}', encoding="utf-8")
+    (blackex_home / "state.db").write_bytes(b"SQLite format 3\x00fake")
 
     export_tmp = tmp_path / "export-tmp"
     export_tmp.mkdir()
 
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    monkeypatch.setattr(profiles_mod, "_get_default_hermes_home", lambda: hermes_home)
-    monkeypatch.setattr("hermes_constants.get_default_hermes_root", lambda *a, **kw: hermes_home)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    monkeypatch.setattr(profiles_mod, "_get_default_blackex_home", lambda: blackex_home)
+    monkeypatch.setattr("blackex_constants.get_default_blackex_root", lambda *a, **kw: blackex_home)
     monkeypatch.setattr(tempfile, "tempdir", str(export_tmp))
 
     client = TestClient(app, raise_server_exceptions=False)
@@ -78,14 +78,14 @@ def env(tmp_path, monkeypatch):
         "app": app,
         "client": client,
         "export_tmp": export_tmp,
-        "hermes_home": hermes_home,
+        "blackex_home": blackex_home,
         "token_header": _SESSION_HEADER_NAME,
         "token": _SESSION_TOKEN,
     }
 
 
 def test_export_download_streams_valid_targz_with_overlay_and_cleans_temp_dir(env):
-    _seed_named_profile(env["hermes_home"], "work")
+    _seed_named_profile(env["blackex_home"], "work")
     overlay = {"version": 1, "skin": "mono", "mode": "dark", "profileColor": "#e91e63"}
 
     resp = env["client"].post(
@@ -120,7 +120,7 @@ def test_export_download_streams_valid_targz_with_overlay_and_cleans_temp_dir(en
 
 @pytest.mark.platforms("posix")
 def test_export_download_extra_files_replaces_symlink_and_rejects_symlinked_parent(env, tmp_path):
-    profile_dir = _seed_named_profile(env["hermes_home"], "work")
+    profile_dir = _seed_named_profile(env["blackex_home"], "work")
     outside_file = tmp_path / "live-target.json"
     outside_file.write_text('{"sentinel":"keep-me"}', encoding="utf-8")
     (profile_dir / "desktop.json").symlink_to(outside_file)
@@ -153,7 +153,7 @@ def test_export_download_extra_files_replaces_symlink_and_rejects_symlinked_pare
 
 
 def test_export_download_ignores_client_output_path_and_preserves_json_export(env, tmp_path):
-    _seed_named_profile(env["hermes_home"], "work")
+    _seed_named_profile(env["blackex_home"], "work")
     hijack = tmp_path / "should-not-be-written.tar.gz"
 
     resp = env["client"].post(
@@ -195,12 +195,12 @@ def test_export_download_validates_profile_and_extra_files_without_creating_prof
     missing = env["client"].post("/api/profiles/ghost/export/download", json={})
     assert missing.status_code == 404
     assert "ghost" in missing.json()["detail"]
-    assert not (env["hermes_home"] / "profiles" / "ghost").exists()
+    assert not (env["blackex_home"] / "profiles" / "ghost").exists()
 
     # Deleted / tombstoned profile must also 404.
-    from hermes_constants import mark_named_profile_deleted
+    from blackex_constants import mark_named_profile_deleted
 
-    tombstoned = _seed_named_profile(env["hermes_home"], "removed")
+    tombstoned = _seed_named_profile(env["blackex_home"], "removed")
     mark_named_profile_deleted(tombstoned)
     deleted_resp = env["client"].post("/api/profiles/removed/export/download", json={})
     assert deleted_resp.status_code == 404
@@ -210,7 +210,7 @@ def test_export_download_validates_profile_and_extra_files_without_creating_prof
     assert bad_name.status_code == 400
 
     # Unsafe extra_files path fails with 400 and cleans up its temp staging dir.
-    _seed_named_profile(env["hermes_home"], "work")
+    _seed_named_profile(env["blackex_home"], "work")
     bad_extra = env["client"].post(
         "/api/profiles/work/export/download",
         json={"extra_files": {"../escape.txt": "nope"}},
@@ -220,9 +220,9 @@ def test_export_download_validates_profile_and_extra_files_without_creating_prof
 
 
 def test_export_download_rejects_drive_qualified_extra_file_components(env, tmp_path):
-    from hermes_cli.archive_safe import write_staged_archive_file
+    from blackex_cli.archive_safe import write_staged_archive_file
 
-    _seed_named_profile(env["hermes_home"], "work")
+    _seed_named_profile(env["blackex_home"], "work")
     staging = tmp_path / "stage"
     staging.mkdir()
     for rel in ("sub/D:escape.txt", "sub/D:/escape.txt", "a/c:nested/file.json"):
@@ -239,9 +239,9 @@ def test_export_download_rejects_drive_qualified_extra_file_components(env, tmp_
 
 @pytest.mark.platforms("posix")
 def test_export_download_preserves_posix_colon_filename_round_trip(env, tmp_path):
-    from hermes_cli import profiles as profiles_mod
+    from blackex_cli import profiles as profiles_mod
 
-    profile_dir = _seed_named_profile(env["hermes_home"], "work")
+    profile_dir = _seed_named_profile(env["blackex_home"], "work")
     notes_dir = profile_dir / "notes"
     notes_dir.mkdir()
     (notes_dir / "Q: planning.md").write_text("Quarter notes\n", encoding="utf-8")
@@ -257,7 +257,7 @@ def test_export_download_preserves_posix_colon_filename_round_trip(env, tmp_path
 
 @pytest.mark.platforms("windows")
 def test_export_download_windows_drive_qualified_extra_file_cannot_escape(env, tmp_path):
-    _seed_named_profile(env["hermes_home"], "work")
+    _seed_named_profile(env["blackex_home"], "work")
     other_drive = "Z:" if env["export_tmp"].drive.upper() != "Z:" else "Y:"
     for rel in (f"sub/{other_drive}outside-target.txt", f"sub/{tmp_path.drive}outside-target.txt"):
         resp = env["client"].post(
@@ -269,7 +269,7 @@ def test_export_download_windows_drive_qualified_extra_file_cannot_escape(env, t
 
 
 def test_export_download_requires_auth_header_and_rejects_query_token(env):
-    _seed_named_profile(env["hermes_home"], "work")
+    _seed_named_profile(env["blackex_home"], "work")
     anon = TestClient(env["app"], raise_server_exceptions=False)
 
     no_auth = anon.post("/api/profiles/work/export/download", json={})
@@ -289,7 +289,7 @@ def test_export_download_binds_target_profile_secret_scope(env):
         publish_secret_source_values,
     )
 
-    work_dir = _seed_named_profile(env["hermes_home"], "work")
+    work_dir = _seed_named_profile(env["blackex_home"], "work")
     work_secret = "opaque-work-vault-token-7777"
     default_secret = "opaque-default-vault-token-8888"
     (work_dir / "notes.md").write_text(
@@ -303,7 +303,7 @@ def test_export_download_binds_target_profile_secret_scope(env):
         origin=SECRET_SOURCES_ORIGIN,
     )
     publish_secret_source_values(
-        env["hermes_home"],
+        env["blackex_home"],
         {"DEFAULT_VAULT_TOKEN": default_secret},
         origin=SECRET_SOURCES_ORIGIN,
     )
@@ -315,14 +315,14 @@ def test_export_download_binds_target_profile_secret_scope(env):
         assert default_secret in notes
     finally:
         publish_secret_source_values(work_dir, {}, origin=SECRET_SOURCES_ORIGIN)
-        publish_secret_source_values(env["hermes_home"], {}, origin=SECRET_SOURCES_ORIGIN)
+        publish_secret_source_values(env["blackex_home"], {}, origin=SECRET_SOURCES_ORIGIN)
 
 
 def test_export_download_enforces_native_http_profile_scope(env, monkeypatch):
-    from hermes_cli.dashboard_auth import native_http
+    from blackex_cli.dashboard_auth import native_http
 
-    work_dir = _seed_named_profile(env["hermes_home"], "work")
-    _seed_named_profile(env["hermes_home"], "other")
+    work_dir = _seed_named_profile(env["blackex_home"], "work")
+    _seed_named_profile(env["blackex_home"], "other")
 
     async def fake_auth(request):
         if request.headers.get("x-test-native-scope") == "work":
@@ -354,8 +354,8 @@ def test_export_download_enforces_native_http_profile_scope(env, monkeypatch):
 
 
 def test_export_download_cleans_temp_dir_on_mid_stream_disconnect(env):
-    _seed_named_profile(env["hermes_home"], "work")
-    (env["hermes_home"] / "profiles" / "work" / "payload.bin").write_bytes(b"A" * 200_000)
+    _seed_named_profile(env["blackex_home"], "work")
+    (env["blackex_home"] / "profiles" / "work" / "payload.bin").write_bytes(b"A" * 200_000)
 
     async def run_aborted_request():
         body = b"{}"
@@ -407,10 +407,10 @@ def test_export_download_cleans_temp_dir_on_mid_stream_disconnect(env):
 
 
 def test_export_download_streams_through_webapp_relay_proxy(env, monkeypatch):
-    from hermes_cli import webapp_relay_target as reach
-    from hermes_cli.web_routers import webapp_relay_proxy as relay_mod
+    from blackex_cli import webapp_relay_target as reach
+    from blackex_cli.web_routers import webapp_relay_proxy as relay_mod
 
-    _seed_named_profile(env["hermes_home"], "work")
+    _seed_named_profile(env["blackex_home"], "work")
 
     async def fake_resolve(_state, connection_id, rejected=None, background=False, actor_token=""):
         if connection_id != "remote-1":

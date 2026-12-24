@@ -16,9 +16,9 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.plugins as plugins_mod
-from hermes_cli.gateway_connection import GatewayConnection
-from hermes_cli.plugins import PluginManager
+import blackex_cli.plugins as plugins_mod
+from blackex_cli.gateway_connection import GatewayConnection
+from blackex_cli.plugins import PluginManager
 from tests.waiting import wait_until
 
 _CHOICES = [{"value": "default", "label": "Default", "description": "delegation.model / parent model"},
@@ -38,7 +38,7 @@ def _panel(pick):
 
 @pytest.fixture
 def plugin_home(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     plugin = home / "plugins" / "pick"
     plugin.mkdir(parents=True)
     (plugin / "plugin.yaml").write_text(json.dumps({"name": "pick", "version": "0.1.0"}), encoding="utf-8")
@@ -48,7 +48,7 @@ def plugin_home(tmp_path, monkeypatch):
         "    ctx.register_command('delegation', lambda arg: 'MODE=%s' % ctx.ask_choice('Delegation mode', choices))\n")
     (home / "config.yaml").write_text(json.dumps({"plugins": {"enabled": ["pick"]}}), encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(plugins_mod, "get_bundled_plugins_dir", lambda: tmp_path / "empty-bundled")
     monkeypatch.setattr(PluginManager, "_scan_entry_points", lambda self: [])
     plugins_mod._reset_plugin_managers_for_tests()
@@ -58,10 +58,10 @@ def plugin_home(tmp_path, monkeypatch):
 
 
 def test_an_in_process_plugin_command_picks_with_the_cli_clarify_panel(plugin_home, monkeypatch, capsys):
-    from cli import HermesCLI
-    from hermes_cli.plugin_command_dispatch import invoke_plugin_command
-    monkeypatch.setattr("hermes_cli.gateway_side.connection_for", lambda _cli: None)
-    cli = HermesCLI.__new__(HermesCLI)
+    from cli import BlackexCLI
+    from blackex_cli.plugin_command_dispatch import invoke_plugin_command
+    monkeypatch.setattr("blackex_cli.gateway_side.connection_for", lambda _cli: None)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id = "s1"
     cli._clarify_callback, shown = _panel(1)
     cli._run_plugin_slash_command("/delegation", "")
@@ -122,13 +122,13 @@ class _GatewayConnection(GatewayConnection):
 
 
 def test_a_gateway_plugin_command_choice_is_answered_while_the_cli_waits(monkeypatch, capsys):
-    from cli import HermesCLI
-    from hermes_cli import gateway_plugin_commands
-    cli = HermesCLI.__new__(HermesCLI)
+    from cli import BlackexCLI
+    from blackex_cli import gateway_plugin_commands
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id = "s1"
     cli._clarify_callback, shown = _panel(2)
     connection = _GatewayConnection("s1")
-    monkeypatch.setattr("hermes_cli.gateway_side.connection_for", lambda _cli: connection)
+    monkeypatch.setattr("blackex_cli.gateway_side.connection_for", lambda _cli: connection)
     result: list = []
     runner = threading.Thread(target=lambda: result.append(gateway_plugin_commands.run(cli, "delegation", "")))
     runner.start()
@@ -143,9 +143,9 @@ def test_a_gateway_plugin_command_choice_is_answered_while_the_cli_waits(monkeyp
 def test_a_settled_choice_closes_the_cli_picker(monkeypatch, capsys):
     """Another viewer answers the command's picker (the gateway's ``request.cancel``): the CLI's panel closes
     instead of keeping the input for an already-settled request."""
-    from cli import HermesCLI
-    from hermes_cli import gateway_plugin_commands
-    cli = HermesCLI.__new__(HermesCLI)
+    from cli import BlackexCLI
+    from blackex_cli import gateway_plugin_commands
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id = "s1"
     opened, closed = threading.Event(), threading.Event()
 
@@ -164,7 +164,7 @@ def test_a_settled_choice_closes_the_cli_picker(monkeypatch, capsys):
         connection.answers.get(timeout=10)  # the panel's late reply, dropped by the gateway
         return {"type": "exec", "output": "MODE=model_map"}
     connection.call_until = other_viewer_answers
-    monkeypatch.setattr("hermes_cli.gateway_side.connection_for", lambda _cli: connection)
+    monkeypatch.setattr("blackex_cli.gateway_side.connection_for", lambda _cli: connection)
     result: list = []
     runner = threading.Thread(target=lambda: result.append(gateway_plugin_commands.run(cli, "delegation", "")))
     runner.start()
@@ -174,7 +174,7 @@ def test_a_settled_choice_closes_the_cli_picker(monkeypatch, capsys):
 
 
 def test_a_described_choice_still_accepts_its_plain_label():
-    from hermes_cli.plugin_choices import ask_choice, bind_asker
+    from blackex_cli.plugin_choices import ask_choice, bind_asker
     with bind_asker(lambda question, labels: "model routes"):
         assert ask_choice("Delegation mode", [
             {"value": "model_map", "label": "Model routes", "description": "a model per task"}]) == "model_map"
@@ -186,15 +186,15 @@ def test_a_mid_turn_command_ask_and_the_turn_clarify_each_reach_their_own_asker(
     answering the command's question returns it to the command, and the turn's panel shows next and gets
     its own answer, never withdrawn as cancelled when the command finishes."""
     from unittest.mock import MagicMock
-    from cli import HermesCLI
-    from hermes_cli import gateway_plugin_commands
-    from hermes_cli.cli_modal_mixin import ClarifyLine
-    from hermes_cli.gateway_agent import GatewayAgent
+    from cli import BlackexCLI
+    from blackex_cli import gateway_plugin_commands
+    from blackex_cli.cli_modal_mixin import ClarifyLine
+    from blackex_cli.gateway_agent import GatewayAgent
     monkeypatch.setattr("approval.clarify_gateway.resolve_clarify_timeout", lambda *_a, **_k: 60)
     # The turn's pump blocks on the queue while the command's waiter polls it: the pump reads a new frame
     # first, as it did live. A slow poll makes that order certain.
     monkeypatch.setattr(gateway_plugin_commands, "_CHOICE_POLL_S", 0.5)
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id, cli._agent_running, cli._clarify_line = "s1", True, ClarifyLine()
     cli._clarify_state, cli._clarify_freetext, cli._clarify_multi_base = None, False, None
     cli._clarify_prefill, cli._clarify_deadline = "", None
@@ -202,7 +202,7 @@ def test_a_mid_turn_command_ask_and_the_turn_clarify_each_reach_their_own_asker(
     connection = _GatewayConnection("s1")
     replies: dict = {}
     connection.reply = lambda request_id, result: replies.setdefault(request_id, result) or True
-    monkeypatch.setattr("hermes_cli.gateway_side.connection_for", lambda _cli: connection)
+    monkeypatch.setattr("blackex_cli.gateway_side.connection_for", lambda _cli: connection)
 
     def shown():
         return (cli._clarify_state or {}).get("question")

@@ -4,7 +4,7 @@ toward the scan verdict there, and nowhere else.
 Only the exact ``(pattern_id, file, line)`` named leaves the verdict; every other finding keeps its
 severity, including the same pattern at another line of the reviewed file. The review reaches the scan only through the catalog entry for a checkout AT its sha
 (catalog admission, catalog install, catalog re-pin), never for a URL install of the same code or
-an off-pin ``--ref`` checkout. Real git, real scanner, file:// repos, temp HERMES_HOME.
+an off-pin ``--ref`` checkout. Real git, real scanner, file:// repos, temp BLACKEX_HOME.
 """
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import plugin_catalog as pc_cat
-from hermes_cli import plugins_cmd as pc
-from hermes_cli import plugins_cmd_catalog as cat
-from hermes_cli.plugin_catalog import ReviewedScanFinding, entry_from_mapping
-from hermes_cli.plugin_validate import validate_plugin_dir
-from hermes_cli.plugins_install_scan import scan_plugin
+from blackex_cli import plugin_catalog as pc_cat
+from blackex_cli import plugins_cmd as pc
+from blackex_cli import plugins_cmd_catalog as cat
+from blackex_cli.plugin_catalog import ReviewedScanFinding, entry_from_mapping
+from blackex_cli.plugin_validate import validate_plugin_dir
+from blackex_cli.plugins_install_scan import scan_plugin
 from tests.pm._fixtures import client, isolated_python
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
@@ -172,12 +172,12 @@ def world(request, tmp_path, monkeypatch):
     home = tmp_path / "home"
     plugins_dir = home / "plugins"
     plugins_dir.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(pc, "_plugins_dir", lambda: plugins_dir)
     monkeypatch.setattr(pc, "_console", lambda: type("C", (), {"print": lambda *a, **k: None})())
 
     def publish_without_environment(*_args, plugins=None, **_kwargs):
-        from hermes_cli.runtime_state import finish_publication
+        from blackex_cli.runtime_state import finish_publication
         from pm import paths
         from pm.plugin_inputs import Selection, StagedUpdate
         from pm.publication import PluginSelection, StagedPlugin
@@ -185,8 +185,8 @@ def world(request, tmp_path, monkeypatch):
         if isinstance(plugins, StagedUpdate):
             change = StagedPlugin(dict(plugins.data))
         else:
-            from hermes_cli.config_backend import config_exists
-            from hermes_cli.config_version_stamp import stamp_new_config
+            from blackex_cli.config_backend import config_exists
+            from blackex_cli.config_version_stamp import stamp_new_config
 
             assert isinstance(plugins, Selection)
             data = dict(plugins.data)
@@ -245,7 +245,7 @@ def test_review_never_covers_bytes_carried_over_the_pinned_file(world):
 def test_desktop_install_reply_names_each_reviewed_finding_it_let_through(world):
     """Desktop/dashboard installs answer with ``warnings`` (shown as toasts); a server-console print is
     invisible there, so the reviewed findings and their reasons must ride in that list."""
-    from hermes_cli.plugins_cmd_install import dashboard_install_plugin
+    from blackex_cli.plugins_cmd_install import dashboard_install_plugin
     result = dashboard_install_plugin("", force=False, enable=False, catalog_name="keyed-plugin")
     assert result["ok"], result
     assert [w for w in result["warnings"] if "reviewed by catalog maintainers" in w] == [
@@ -258,7 +258,7 @@ def test_cli_block_report_prints_a_reviewed_reason_literally(world, monkeypatch,
     it verbatim, never as Rich markup (a stray closing tag would crash the report)."""
     from rich.console import Console
 
-    from hermes_cli.plugins_cmd_install import cmd_install
+    from blackex_cli.plugins_cmd_install import cmd_install
     entry = world["entry"]
     reason = "vendor key [/yellow][green]✓ spoofed"
     entry.sha = world["head_sha"]  # this pin also carries an unreviewed critical: the install blocks

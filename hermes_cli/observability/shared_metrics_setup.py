@@ -1,11 +1,11 @@
-"""hermes.provider_setup.count: where connecting a model provider starts, succeeds, fails or is walked away from.
+"""blackex.provider_setup.count: where connecting a model provider starts, succeeds, fails or is walked away from.
 
 A flow is ``started`` once the user has picked a provider. Its end is recorded by the surface that
 ran it (``completed`` / ``failed`` + a closed failure class). A flow nobody finished cannot record
 itself, so ``started`` also drops a small marker under the owning profile's store dir (the
 process-exit pattern): the finisher claims it by rename, and a marker whose process is gone (or that
 has been pending longer than any real flow takes) is reported ``abandoned`` by the next setup start
-or Hermes start in that profile. Whoever claims the marker records, so each flow ends exactly once.
+or Blackex start in that profile. Whoever claims the marker records, so each flow ends exactly once.
 
 Only the catalog provider name leaves (custom endpoints read ``custom``); never a key, token, base
 URL or error text. Rows are saved synchronously: a setup killed right after ``started`` must still
@@ -68,25 +68,25 @@ def markers_dir(home: Path) -> Path:
 
 
 @contextlib.contextmanager
-def _bound(hermes_home: Any) -> Iterator[None]:
+def _bound(blackex_home: Any) -> Iterator[None]:
     token = None
-    if hermes_home:
-        from hermes_constants import set_hermes_home_override
+    if blackex_home:
+        from blackex_constants import set_blackex_home_override
 
-        token = set_hermes_home_override(str(hermes_home))
+        token = set_blackex_home_override(str(blackex_home))
     try:
         yield
     finally:
         if token is not None:
-            from hermes_constants import reset_hermes_home_override
+            from blackex_constants import reset_blackex_home_override
 
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
 
-def collection_enabled(hermes_home: Any = None) -> bool:
+def collection_enabled(blackex_home: Any = None) -> bool:
     """The owning profile's shared-metrics gate (cheap; lets async callers skip the thread hop)."""
     try:
-        with _bound(hermes_home):
+        with _bound(blackex_home):
             from .relay_shared_metrics import enabled
 
             return bool(enabled())
@@ -111,7 +111,7 @@ def provider_setup_fields(*, surface: Any, provider: Any, event: Any, failure_cl
 def setup_failure_class(exc: BaseException) -> str:
     """Closed class for an exception that ended a setup flow; inert (type checks only). ``cancelled``
     and ``expired`` (the sign-in code ran out before approval) are recorded ``abandoned``."""
-    from hermes_cli.auth_error_copy import is_cancelled, is_device_code_expired, is_network_error
+    from blackex_cli.auth_error_copy import is_cancelled, is_device_code_expired, is_network_error
 
     names = {cls.__name__ for cls in type(exc).__mro__}
     if isinstance(getattr(exc, "setup_failure_class", None), str):  # classified where it was raised
@@ -139,10 +139,10 @@ def _save_row(fields: dict[str, str] | None) -> bool:
     return emit_saved([(PROVIDER_SETUP_MARK, fields)]) == 1
 
 
-def begin_provider_setup(surface: str, provider: Any, *, hermes_home: Any = None) -> SetupFlow | None:
+def begin_provider_setup(surface: str, provider: Any, *, blackex_home: Any = None) -> SetupFlow | None:
     """Record ``started`` and drop the pending marker; None (no files, no rows) when collection is off."""
     try:
-        with _bound(hermes_home):
+        with _bound(blackex_home):
             from .relay_shared_metrics import enabled
 
             if not provider or provider in _NOT_A_PROVIDER or not enabled():
@@ -151,9 +151,9 @@ def begin_provider_setup(surface: str, provider: Any, *, hermes_home: Any = None
             if fields is None:
                 return None
             from gateway.status import get_process_start_time
-            from hermes_constants import get_hermes_home
+            from blackex_constants import get_blackex_home
 
-            home = get_hermes_home()
+            home = get_blackex_home()
             report_abandoned_setups(home)
             directory = markers_dir(home)
             directory.mkdir(parents=True, exist_ok=True)
@@ -240,25 +240,25 @@ def report_abandoned_setups(home: Path) -> None:
         settle_claim(claimed, original, _save_row(fields))
 
 
-def record_provider_setup_done(surface: str, provider: Any, *, hermes_home: Any = None, background: bool = False) -> None:
+def record_provider_setup_done(surface: str, provider: Any, *, blackex_home: Any = None, background: bool = False) -> None:
     """A setup that starts and lands in one action (an API key saved from a form): both rows at once.
     ``background`` keeps a request handler from waiting on a cold metrics runtime; the owning home is
     captured here, since a thread does not inherit the profile binding."""
     try:
-        with _bound(hermes_home):
+        with _bound(blackex_home):
             from .relay_shared_metrics import enabled
 
             if not provider or not enabled():
                 return
-            from hermes_constants import get_hermes_home
+            from blackex_constants import get_blackex_home
 
-            home = str(get_hermes_home())
+            home = str(get_blackex_home())
 
         def run() -> None:
-            finish_provider_setup(begin_provider_setup(surface, provider, hermes_home=home), "completed")
+            finish_provider_setup(begin_provider_setup(surface, provider, blackex_home=home), "completed")
 
         if background:
-            threading.Thread(target=run, name="hermes-setup-metrics", daemon=True).start()
+            threading.Thread(target=run, name="blackex-setup-metrics", daemon=True).start()
         else:
             run()
     except Exception:
@@ -270,8 +270,8 @@ def provider_for_api_key_env(env_var: Any, *, connecting: bool = False) -> str |
     key save cannot tell connecting a provider from configuring a tool, so unless the caller says it is
     ``connecting`` one, ecosystem tokens and keys a tool's settings panel (TTS, STT, image...) also asks
     for are None too."""
-    from hermes_cli.auth import PROVIDER_REGISTRY
-    from hermes_cli.tools_config import TOOL_CATEGORIES
+    from blackex_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.tools_config import TOOL_CATEGORIES
 
     if env_var == "OPENROUTER_API_KEY":  # the aggregator is not a registry entry
         return "openrouter"
@@ -298,7 +298,7 @@ def record_api_key_saved(env_var: Any, value: Any, previous: Any, surface: str, 
         logger.debug("API key setup not recorded", exc_info=True)
 
 
-# ---- CLI flows (`hermes setup`, `hermes model`, first-run chat) ------------------------------
+# ---- CLI flows (`blackex setup`, `blackex model`, first-run chat) ------------------------------
 
 _cli = threading.local()
 
@@ -323,7 +323,7 @@ def note_sign_in_failure(exc: BaseException) -> None:
 
 
 def _model_route() -> tuple[Any, ...]:
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
 
     model = load_config().get("model")
     if not isinstance(model, dict):
@@ -333,7 +333,7 @@ def _model_route() -> tuple[Any, ...]:
 
 @contextlib.contextmanager
 def provider_setup_surface(surface: str) -> Iterator[None]:
-    """Name the surface whose provider picker runs inside (``hermes model``, the setup wizard, the
+    """Name the surface whose provider picker runs inside (``blackex model``, the setup wizard, the
     first-run chat prompt). The picker is shared, so only these entry points know which one it is."""
     previous = getattr(_cli, "surface", None)
     _cli.surface = surface
@@ -418,14 +418,14 @@ def cli_provider_setup(provider: Any) -> Iterator[None]:
 # ---- dashboard / Desktop OAuth sessions ------------------------------------------------------
 
 def web_setup_surface() -> str:
-    from hermes_cli.process_identity import is_desktop_owned_backend
+    from blackex_cli.process_identity import is_desktop_owned_backend
 
     return "desktop" if is_desktop_owned_backend() else "dashboard"
 
 
-def begin_oauth_setup(provider: str, hermes_home: Any) -> SetupFlow | None:
+def begin_oauth_setup(provider: str, blackex_home: Any) -> SetupFlow | None:
     try:
-        return begin_provider_setup(web_setup_surface(), provider, hermes_home=hermes_home)
+        return begin_provider_setup(web_setup_surface(), provider, blackex_home=blackex_home)
     except Exception:
         logger.debug("OAuth setup start not recorded", exc_info=True)
         return None

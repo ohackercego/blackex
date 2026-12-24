@@ -1,8 +1,8 @@
-"""``hermes gateway tickets``: tickets for a client that reaches the gateway over SSH.
+"""``blackex gateway tickets``: tickets for a client that reaches the gateway over SSH.
 
 ``--probe`` says what this host can mint and touches nothing. ``--serve`` stays open on one channel:
 a hello line, then one reply line per request line, so a client does not pay an SSH exec per HTTP
-call. It never starts a gateway (that is ``hermes gateway attach --start``). A ticket is a
+call. It never starts a gateway (that is ``blackex gateway attach --start``). A ticket is a
 credential for the process that asked: it goes to stdout only, never to stderr or a log.
 
 A request may name another profile of the same gateway (``"profile"``), as Desktop's local
@@ -19,10 +19,10 @@ from pathlib import Path
 TICKETS_PROTOCOL = 1
 # What ``--serve`` mints. The two profile purposes are the grants Desktop's Profiles screen uses: ``native-profile-create``
 # for ``POST /api/profiles``, ``native-profile-registry`` for ``PATCH``/``DELETE /api/profiles/<name>``
-# (hermes_cli/dashboard_auth/native_http.py decides what each one may do).
+# (blackex_cli/dashboard_auth/native_http.py decides what each one may do).
 # ``interactive`` is the WebSocket's ticket as Desktop's local connection asks for it
 # (apps/desktop/electron/local-gateway.ts ``ticketScope``): scope ``host``, so the one socket selects
-# every profile the gateway serves. ``hermes gateway attach`` still returns its own, bound to one profile.
+# every profile the gateway serves. ``blackex gateway attach`` still returns its own, bound to one profile.
 TICKET_PURPOSES = ("native-http", "native-profile-create", "native-profile-registry", "interactive")
 # Longest request line ``--serve`` reads, its LF or CRLF excluded. A longer one is refused unread.
 MAX_REQUEST_LINE_BYTES = 64 * 1024
@@ -48,7 +48,7 @@ def _request_lines(stream):
 def _profile_home(name: str) -> Path | None:
     """The home ``?profile=<name>`` selects on the gateway (``_resolve_profile_dir`` there), or None
     when no such profile exists. ``ValueError``: not a profile name."""
-    from hermes_cli import profiles
+    from blackex_cli import profiles
     name = name.strip()
     profiles.validate_profile_name(name)
     return profiles.get_profile_dir(name).resolve() if profiles.profile_exists(name) else None
@@ -58,8 +58,8 @@ def _gateway_lacks(endpoint, profile_home: Path) -> bool:
     """The same gateway instance is still answering, ready, with a well-formed served list that has
     the launch profile and not *profile_home*. Any doubt (another instance, draining, a list that
     is not one) is False: the refusal then stays the generic ``ticket_unavailable``."""
-    from hermes_cli.gateway_runtime_attach import DISCOVER_TIMEOUT
-    from hermes_cli.gateway_runtime_discovery import query_identify
+    from blackex_cli.gateway_runtime_attach import DISCOVER_TIMEOUT
+    from blackex_cli.gateway_runtime_discovery import query_identify
     try:
         payload = query_identify(Path(endpoint.control_home), timeout=DISCOVER_TIMEOUT)
     except (OSError, ValueError):
@@ -78,7 +78,7 @@ def _reply(line: bytes | None, mint) -> dict:
     """The one reply to a request line; ``mint(purpose, profile_home)`` returns a ticket or raises
     TicketUnavailable (``profile_home`` None: the profile the command runs in)."""
     from gateway.runtime_bootstrap import TicketStore
-    from hermes_cli.gateway_runtime_attach import TicketUnavailable
+    from blackex_cli.gateway_runtime_attach import TicketUnavailable
 
     def refuse(request_id, code, message):
         return {"id": request_id, "ok": False, "error": {"code": code, "message": message}}
@@ -120,21 +120,21 @@ def _reply(line: bytes | None, mint) -> dict:
 
 
 def cmd_gateway_tickets(args) -> None:
-    from hermes_constants import get_hermes_home
-    from hermes_cli.gateway_lock_repair import lock_decision
-    from hermes_cli.gateway_runtime import attachable, discover_gateway_endpoint, gateway_profile_home
-    from hermes_cli.gateway_runtime_attach import DISCOVER_TIMEOUT, TicketUnavailable, failure_message, mint_ticket
-    from hermes_cli.gateway_runtime_cli import _verdict_payload, ensure_exit_code
+    from blackex_constants import get_blackex_home
+    from blackex_cli.gateway_lock_repair import lock_decision
+    from blackex_cli.gateway_runtime import attachable, discover_gateway_endpoint, gateway_profile_home
+    from blackex_cli.gateway_runtime_attach import DISCOVER_TIMEOUT, TicketUnavailable, failure_message, mint_ticket
+    from blackex_cli.gateway_runtime_cli import _verdict_payload, ensure_exit_code
 
     out = sys.stdout
     if args.probe:
-        from hermes_cli.gateway_runtime_attach import windows_service_session
+        from blackex_cli.gateway_runtime_attach import windows_service_session
         _write(out, {"protocol": TICKETS_PROTOCOL, "purposes": list(TICKET_PURPOSES),
                      "windows_service_session": windows_service_session()})
         return
     # Legacy imported utilities can print; protocol stdout belongs only to us.
-    with redirect_stdout(sys.stderr), lock_decision(get_hermes_home()):  # one decision: resolve, then discover
-        home = gateway_profile_home(get_hermes_home())
+    with redirect_stdout(sys.stderr), lock_decision(get_blackex_home()):  # one decision: resolve, then discover
+        home = gateway_profile_home(get_blackex_home())
         receipt = discover_gateway_endpoint(home, timeout=DISCOVER_TIMEOUT)
         if not attachable(receipt):
             _write(out, {"type": "error", "error": {"code": receipt.state, "reason_code": receipt.reason_code,

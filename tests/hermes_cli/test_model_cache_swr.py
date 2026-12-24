@@ -21,7 +21,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _reset_swr_state():
-    import hermes_cli.models as models_mod
+    import blackex_cli.models as models_mod
     with models_mod._swr_refresh_lock:
         models_mod._swr_refresh_inflight.clear()
     yield
@@ -34,7 +34,7 @@ class TestProviderModelsSWR:
         return {"fp": fp, "at": time.time() - age_seconds, "models": list(models)}
 
     def test_fresh_entry_served_without_refresh(self):
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         cache = {"openrouter": self._cache_entry(["m1"], age_seconds=10)}
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \
@@ -47,7 +47,7 @@ class TestProviderModelsSWR:
         live.assert_not_called()
 
     def test_stale_entry_served_immediately_with_background_refresh(self):
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         # 2h old — beyond the 1h TTL, within the 7d stale-serve window.
         cache = {"openrouter": self._cache_entry(["m1", "m2"], age_seconds=7200)}
@@ -61,7 +61,7 @@ class TestProviderModelsSWR:
         live.assert_not_called()  # the caller thread never hit the network
 
     def test_too_old_entry_blocks_on_live_fetch(self):
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         age = mod._PROVIDER_MODELS_STALE_SERVE_MAX + 60
         cache = {"openrouter": self._cache_entry(["ancient"], age_seconds=age)}
@@ -76,7 +76,7 @@ class TestProviderModelsSWR:
         live.assert_called_once()
 
     def test_credential_rotation_still_busts_stale_entry(self):
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         # Stale entry with a DIFFERENT fingerprint (key rotated) must NOT be
         # served — it reflects the old credentials' catalog.
@@ -93,7 +93,7 @@ class TestProviderModelsSWR:
     def test_codex_token_rotation_keeps_account_gated_models_for_same_principal(
         self, tmp_path, monkeypatch,
     ):
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         def jwt(account_id, subject, nonce, exp=None):
             def segment(value):
@@ -109,7 +109,7 @@ class TestProviderModelsSWR:
             return f"{segment({'alg': 'none'})}.{segment(claims)}.sig"
 
         auth_path = tmp_path / "auth.json"
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         monkeypatch.setenv("HOME", str(tmp_path))
 
         def write_auth(token, request_count, mtime_ns):
@@ -167,7 +167,7 @@ class TestProviderModelsSWR:
         """A real same-credential catalog proves entitlement for its whole SWR window; only a
         curated fallback (no discovery) hides gated models. The stale row is still served while a
         background refresh revalidates it."""
-        from hermes_cli import models as mod
+        from blackex_cli import models as mod
 
         gated = ["gpt-6.2-sol", "openai/gpt-6.2-astra"]
         row = {**self._cache_entry([*gated, "gpt-6-sol"], age), "fallback": fallback}
@@ -184,7 +184,7 @@ class TestProviderModelsSWR:
         """Regression: a real 1h+ catalog for this exact principal must keep its discovered
         models (gpt-6.3-astra / gpt-6.2-sol / ...) on the stale-serve path instead of collapsing
         to the hardcoded list until the next refresh lands."""
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         models = ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6-sol"]
         cache = {"openai-codex": self._cache_entry(models, age_seconds=7200)}
@@ -202,7 +202,7 @@ class TestProviderModelsSWR:
         ("other", False, []),          # another principal's catalog: not this picker's models
     ])
     def test_unverified_codex_catalog_still_hides_account_models(self, fp, fallback, expected):
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         gated = ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6-sol"]
         row = {**self._cache_entry(gated, age_seconds=7200, fp=fp), "fallback": fallback}
@@ -216,7 +216,7 @@ class TestProviderModelsSWR:
         spawn.assert_not_called()
 
     def test_force_refresh_bypasses_swr(self):
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         cache = {"openrouter": self._cache_entry(["m1"], age_seconds=7200)}
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \
@@ -230,7 +230,7 @@ class TestProviderModelsSWR:
         live.assert_called_once_with("openrouter", force_refresh=True)
 
     def test_swr_refresh_dedupes_inflight(self):
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         started = []
 
@@ -249,7 +249,7 @@ class TestProviderModelsSWR:
         assert started == ["model-cache-swr-openrouter", "model-cache-swr-nous"]
 
     def test_swr_refresh_writes_cache_and_clears_inflight(self):
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         saved = {}
 
@@ -278,9 +278,9 @@ class TestProviderModelsSWR:
 
 class TestCatalogSWR:
     def test_stale_disk_catalog_served_with_background_refresh(self, tmp_path, monkeypatch):
-        import hermes_cli.model_catalog as mc
+        import blackex_cli.model_catalog as mc
 
-        manifest = {"version": 1, "providers": {"nous": {"models": [{"id": "hermes-4"}]}}}
+        manifest = {"version": 1, "providers": {"nous": {"models": [{"id": "blackex-4"}]}}}
         monkeypatch.setattr(mc, "_catalog_cache", None)
         monkeypatch.setattr(mc, "_catalog_cache_source_mtime", 0.0)
         with patch.object(mc, "_load_catalog_config", return_value={
@@ -295,7 +295,7 @@ class TestCatalogSWR:
         fetch.assert_not_called()
 
     def test_cold_cache_still_blocks_on_fetch(self, monkeypatch):
-        import hermes_cli.model_catalog as mc
+        import blackex_cli.model_catalog as mc
 
         manifest = {"version": 1, "providers": {}}
         monkeypatch.setattr(mc, "_catalog_cache", None)
@@ -321,7 +321,7 @@ class TestCorruptCacheRowDegradation:
 
     @pytest.mark.parametrize("bad_at", ["yesterday", None, True])
     def test_corrupt_at_falls_back_to_live_fetch(self, bad_at):
-        import hermes_cli.models as mod
+        import blackex_cli.models as mod
 
         cache = {"openrouter": {"fp": "fp", "at": bad_at, "models": ["corrupt-row"]}}
         with patch.object(mod, "_load_provider_models_cache", return_value=cache), \

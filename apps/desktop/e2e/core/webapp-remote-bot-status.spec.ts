@@ -34,20 +34,20 @@ test('a secondary gateway reports only its own Bot Chat as running, then unread 
   await withWebapp('bots', async (hub, provider, browser) => {
     const other = createCoreSandbox('peer')
     for (const box of [hub, other]) {
-      writeProviderHome(path.join(box.hermesHome, 'profiles', 'research'), provider.url)
+      writeProviderHome(path.join(box.blackexHome, 'profiles', 'research'), provider.url)
     }
-    writeProviderHome(other.hermesHome, provider.url)
+    writeProviderHome(other.blackexHome, provider.url)
     const remote = await startRemoteBackend(other)
     const finish = gate()
     const second = gate()
     try {
       const id = execFileSync(
-        process.env.HERMES_E2E_PYTHON || 'python3',
+        process.env.BLACKEX_E2E_PYTHON || 'python3',
         [
           '-c',
           `
 import sys, json
-from hermes_cli.gateway_connections import save_connection
+from blackex_cli.gateway_connections import save_connection
 print(save_connection(json.load(sys.stdin))[0]['id'])
 `
         ],
@@ -59,16 +59,16 @@ print(save_connection(json.load(sys.stdin))[0]['id'])
         }
       ).trim()
       const prefs = {
-        'hermes.desktop.agentShell.v1': 'false',
-        'hermes.desktop.interfaceMode.v1': 'advanced',
-        'hermes.desktop.pluginDecisions.v2': JSON.stringify({ 'hermes-bots': true }),
-        'hermes.desktop.guidance.v1': JSON.stringify({
+        'blackex.desktop.agentShell.v1': 'false',
+        'blackex.desktop.interfaceMode.v1': 'advanced',
+        'blackex.desktop.pluginDecisions.v2': JSON.stringify({ 'blackex-bots': true }),
+        'blackex.desktop.guidance.v1': JSON.stringify({
           firstTimeSplash: 'seen',
           renameSplash: 'not_applicable',
           usageStatsOffer: 'cleared'
         })
       }
-      seedUiPreferences(hub.hermesHome, prefs)
+      seedUiPreferences(hub.blackexHome, prefs)
       const viewer = await browser.newPage({ viewport: { width: 1440, height: 900 } })
       const sender = await browser.newPage({ viewport: { width: 1440, height: 900 } })
       for (const page of [viewer, sender]) {

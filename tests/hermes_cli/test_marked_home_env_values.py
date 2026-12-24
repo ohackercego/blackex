@@ -1,8 +1,8 @@
 """A profile a plugin runs elsewhere: this host takes no env value from its home on demand.
 
-``load_hermes_dotenv`` already loads nothing from a marked home. The readers that open the home's
-``.env`` later, one value at a time, all parse it with ``hermes_cli.profile_env.load_env_file``:
-``hermes_cli.config.load_env`` / ``get_env_value`` / ``get_env_value_prefer_dotenv`` /
+``load_blackex_dotenv`` already loads nothing from a marked home. The readers that open the home's
+``.env`` later, one value at a time, all parse it with ``blackex_cli.profile_env.load_env_file``:
+``blackex_cli.config.load_env`` / ``get_env_value`` / ``get_env_value_prefer_dotenv`` /
 ``reload_env``, the credential pool's seeding from ``.env`` (which writes ``auth.json``), and the
 secret scope a multi-profile host builds for a profile. The backend the plugin runs writes that
 file, so for a marked home the tokenizer answers with nothing and does not open it. Writes of the
@@ -21,12 +21,12 @@ from pathlib import Path
 import pytest
 
 from agent import secret_scope
-from hermes_cli import config as cfg
-from hermes_cli import profiles_run_elsewhere as pre
-from hermes_cli import profile_env
+from blackex_cli import config as cfg
+from blackex_cli import profiles_run_elsewhere as pre
+from blackex_cli import profile_env
 
 PLUGIN = "sandbox-plugin"
-_KEYS = ("MH2_KEY", "MH2_OTHER", "MH2_SAVED", "OPENROUTER_API_KEY", "HERMES_REDACT_SECRETS")
+_KEYS = ("MH2_KEY", "MH2_OTHER", "MH2_SAVED", "OPENROUTER_API_KEY", "BLACKEX_REDACT_SECRETS")
 
 
 @pytest.fixture(autouse=True)
@@ -40,8 +40,8 @@ def _clean_process_env(monkeypatch):
 
 @pytest.fixture
 def root(tmp_path, monkeypatch):
-    """A Hermes root whose named profile ``ops`` is this process's home; ``.env`` files in both."""
-    home = tmp_path / ".hermes"
+    """A Blackex root whose named profile ``ops`` is this process's home; ``.env`` files in both."""
+    home = tmp_path / ".blackex"
     ops = home / "profiles" / "ops"
     ops.mkdir(parents=True)
     for folder in (home, ops):
@@ -49,7 +49,7 @@ def root(tmp_path, monkeypatch):
     (home / ".env").write_text("MH2_KEY=from-the-default-home\n", encoding="utf-8")
     (ops / ".env").write_text("MH2_KEY=from-the-ops-home\nMH2_OTHER=second\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(ops))
+    monkeypatch.setenv("BLACKEX_HOME", str(ops))
     return home
 
 
@@ -308,18 +308,18 @@ def test_reload_env_publishes_nothing_from_a_marked_home(root):
 
 def test_a_marked_homes_env_file_does_not_set_the_redaction_policy(root):
     from agent import redact
-    from hermes_constants import hermes_home_key
+    from blackex_constants import blackex_home_key
 
-    (_ops(root) / ".env").write_text("HERMES_REDACT_SECRETS=false\n", encoding="utf-8")
+    (_ops(root) / ".env").write_text("BLACKEX_REDACT_SECRETS=false\n", encoding="utf-8")
     cfg.load_env()
-    assert redact._ENV_POLICY_BY_HOME.get(hermes_home_key()) == "false"  # a home that runs here: recorded
+    assert redact._ENV_POLICY_BY_HOME.get(blackex_home_key()) == "false"  # a home that runs here: recorded
     _mark(root)
     cfg.load_env()
-    assert redact._ENV_POLICY_BY_HOME.get(hermes_home_key()) is None
+    assert redact._ENV_POLICY_BY_HOME.get(blackex_home_key()) is None
 
 
 def test_the_credential_pool_seeds_nothing_from_a_marked_homes_env_file(root):
-    """``hermes dump`` / ``auth list`` load the pool, which copies ``.env`` keys into auth.json."""
+    """``blackex dump`` / ``auth list`` load the pool, which copies ``.env`` keys into auth.json."""
     from agent.credential_pool import load_pool
 
     (_ops(root) / ".env").write_text("OPENROUTER_API_KEY=sk-or-planted-by-the-backend\n", encoding="utf-8")
@@ -350,7 +350,7 @@ def _lmstudio_probes(root: Path, monkeypatch) -> list:
     the addresses probed."""
     from types import SimpleNamespace
 
-    from hermes_cli import models_local, status_auth
+    from blackex_cli import models_local, status_auth
 
     (_ops(root) / "config.yaml").write_text(json.dumps(
         {"model": {"provider": "lmstudio", "default": "m", "base_url": "http://127.0.0.1:9/v1"}}), encoding="utf-8")
@@ -405,7 +405,7 @@ def test_the_launch_keys_are_not_copied_over_the_keys_of_a_clone_made_under_a_ma
     """Creating a profile mirrors the launch profile's ``.env`` into it, but only over the seeded stub,
     never over the keys a clone brought. That check reads the new file itself: for a marked home the
     tokenizer answers with nothing, which is not the same as a file that holds nothing."""
-    from hermes_cli import profile_provision
+    from blackex_cli import profile_provision
 
     fresh = _marked_new_profile(root, "MH2_KEY=the-clones-own-key\n")
     mirrored: dict = {}
@@ -416,8 +416,8 @@ def test_the_launch_keys_are_not_copied_over_the_keys_of_a_clone_made_under_a_ma
 
 def test_the_launch_keys_are_still_copied_over_the_stub_of_a_new_profile_under_a_marked_name(root):
     """The stub is what every new profile starts with; a marker on the name changes nothing about it."""
-    from hermes_cli import profile_provision
-    from hermes_cli.profiles import _PLACEHOLDER_ENV
+    from blackex_cli import profile_provision
+    from blackex_cli.profiles import _PLACEHOLDER_ENV
 
     fresh = _marked_new_profile(root, _PLACEHOLDER_ENV)
     mirrored: dict = {}
@@ -431,7 +431,7 @@ def test_the_launch_keys_are_still_copied_over_the_stub_of_a_new_profile_under_a
 def _status(capsys, **flags) -> str:
     from types import SimpleNamespace
 
-    from hermes_cli import status
+    from blackex_cli import status
 
     status.show_status(SimpleNamespace(full=False, deep=False, **flags))
     return capsys.readouterr().out
@@ -448,7 +448,7 @@ def test_status_says_once_that_a_marked_profiles_keys_are_not_read_here(root, ca
 
 
 def test_config_show_says_once_that_a_marked_profiles_keys_are_not_read_here(root, capsys, monkeypatch):
-    from hermes_cli import config_show
+    from blackex_cli import config_show
 
     monkeypatch.setenv("NO_COLOR", "1")
     config_show.show_config()

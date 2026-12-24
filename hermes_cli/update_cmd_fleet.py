@@ -1,7 +1,7 @@
-"""Gateway fleet restart + post-update verification for ``hermes update``.
+"""Gateway fleet restart + post-update verification for ``blackex update``.
 
-Split out of ``hermes_cli/update_cmd.py``; every name is re-imported there so
-``hermes_cli.update_cmd.<name>`` keeps resolving/monkeypatching. Origin helpers are
+Split out of ``blackex_cli/update_cmd.py``; every name is re-imported there so
+``blackex_cli.update_cmd.<name>`` keeps resolving/monkeypatching. Origin helpers are
 imported lazily inside each function (no import cycle; test patches stay effective).
 """
 
@@ -17,14 +17,14 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from hermes_cli.update_cmd_common import _best_effort
-from hermes_cli.update_host_obligation import PROFILE_MARKER_NAME
-from hermes_cli.update_inventory import _gateway_service_matches_profile
+from blackex_cli.update_cmd_common import _best_effort
+from blackex_cli.update_host_obligation import PROFILE_MARKER_NAME
+from blackex_cli.update_inventory import _gateway_service_matches_profile
 
 # Log-record parity with the origin module.
-logger = logging.getLogger("hermes_cli.update_cmd")
+logger = logging.getLogger("blackex_cli.update_cmd")
 
-# Under HERMES_HOME (not next to the venv): records the fleet-restart obligation
+# Under BLACKEX_HOME (not next to the venv): records the fleet-restart obligation
 # after a pull advanced HEAD; cleared only when the restart completes or nothing ran.
 # The existing ``.update-incomplete`` / ``.lazy-refresh-incomplete`` markers gate dependency/venv repair;
 # this one is the fleet-restart obligation after a git pull that advanced HEAD (#95294).
@@ -34,34 +34,34 @@ _FRESH_RESTART_SUPERVISORS = frozenset({"systemd", "launchd", "service", "s6"})
 
 _SYSTEMD_SCOPES = (("user", ["systemctl", "--user"]), ("system", ["systemctl"]))
 _LIST_GATEWAY_UNITS = [
-    "list-units", "hermes-gateway*", "hermes-serve*", "hermes-dashboard*",
+    "list-units", "blackex-gateway*", "blackex-serve*", "blackex-dashboard*",
     "--plain", "--no-legend", "--no-pager",
 ]
 
 
 def _write_gateway_update_exit_code(ok: bool) -> None:
-    from hermes_cli.update_cmd import get_hermes_home
-    from hermes_cli.update_receipt import committed_success
+    from blackex_cli.update_cmd import get_blackex_home
+    from blackex_cli.update_receipt import committed_success
     from pm.filesystem import durable_write_bytes
 
     # A run whose receipt already closed as a success is never reported failed (C3, review
     # regression 3): the command boundary's catch-alls call this with False.
     ok = ok or committed_success()
-    path = get_hermes_home() / ".update_exit_code"
+    path = get_blackex_home() / ".update_exit_code"
     with suppress(OSError):
         # Atomic: the gateway watcher polls this file and reads an empty one as exit 1.
         durable_write_bytes(path, b"0" if ok else b"1")
 
 
 def _fleet_restart_pending_marker_path() -> Path:
-    """LEGACY per-``HERMES_HOME`` breadcrumb. Read-compat only — nothing writes it any more.
+    """LEGACY per-``BLACKEX_HOME`` breadcrumb. Read-compat only — nothing writes it any more.
 
     One host runs one multiplexing gateway, so the pull→restart obligation is host-scoped
-    (``hermes_cli/update_host_obligation.py``). An obligation armed by the old per-profile code
+    (``blackex_cli/update_host_obligation.py``). An obligation armed by the old per-profile code
     is still read and cleared here so an in-flight update is discharged after the upgrade.
     """
-    from hermes_cli.update_cmd import get_hermes_home
-    return get_hermes_home() / _FLEET_RESTART_PENDING_NAME
+    from blackex_cli.update_cmd import get_blackex_home
+    return get_blackex_home() / _FLEET_RESTART_PENDING_NAME
 
 
 def _write_fleet_restart_pending_marker(*, expected_sha: str = "", runtimes: list[dict] | None = None, owner: str = "") -> bool:
@@ -74,10 +74,10 @@ def _write_fleet_restart_pending_marker(*, expected_sha: str = "", runtimes: lis
     if runtimes == []:
         # An explicit empty inventory owes no restart (e.g. Desktop-hosted `serve` with no
         # gateway services). Arming the marker here leaves a breadcrumb nothing can discharge:
-        # a no-gateway host would then fail every later ``hermes update`` (#115311).
+        # a no-gateway host would then fail every later ``blackex update`` (#115311).
         return True
-    from hermes_cli.update_cmd import _m
-    from hermes_cli.update_host_obligation import arm_host_obligation
+    from blackex_cli.update_cmd import _m
+    from blackex_cli.update_host_obligation import arm_host_obligation
     if _m()._pytest_owns_live_checkout(_fleet_restart_pending_marker_path().parent):
         logger.debug("Skipping fleet-restart-pending obligation under pytest (live checkout)")
         return True
@@ -88,7 +88,7 @@ def _write_fleet_restart_pending_marker(*, expected_sha: str = "", runtimes: lis
 def _current_profile_name() -> str:
     """Profile whose CLI armed the obligation (diagnostics only — the record is host-scoped)."""
     try:
-        from hermes_cli.profiles import get_active_profile_name
+        from blackex_cli.profiles import get_active_profile_name
         return get_active_profile_name() or "default"
     except Exception:
         return ""
@@ -96,15 +96,15 @@ def _current_profile_name() -> str:
 
 def _clear_fleet_restart_pending_marker() -> None:
     """Discharge the obligation for the whole host (legacy per-home marker included). Never raises."""
-    from hermes_cli.update_cmd import _m
-    from hermes_cli.update_host_obligation import clear_host_obligation
+    from blackex_cli.update_cmd import _m
+    from blackex_cli.update_host_obligation import clear_host_obligation
     clear_host_obligation()
     _m()._clear_marker_file(_fleet_restart_pending_marker_path(), label="fleet-restart-pending")
 
 
 def _fleet_restart_obligation_armed() -> bool:
     """True when this HOST owes a fleet restart — from any profile's CLI."""
-    from hermes_cli.update_host_obligation import host_obligation_present
+    from blackex_cli.update_host_obligation import host_obligation_present
     if host_obligation_present():
         return True
     with suppress(OSError):
@@ -117,7 +117,7 @@ def _obligation_fields() -> dict[str, str] | None:
 
     ``None`` means nothing armed OR a malformed record; both must leave the obligation standing.
     """
-    from hermes_cli.update_host_obligation import host_obligation_present, obligation_fields
+    from blackex_cli.update_host_obligation import host_obligation_present, obligation_fields
     fields = obligation_fields()
     if fields is not None:
         return fields
@@ -140,9 +140,9 @@ def _obligation_fields() -> dict[str, str] | None:
 
 def _current_checkout_sha() -> str | None:
     """Current on-disk checkout HEAD, or None if it cannot be resolved."""
-    from hermes_cli.update_cmd import _capture_head_sha, _m
+    from blackex_cli.update_cmd import _capture_head_sha, _m
     try:
-        from hermes_cli.version_info import read_checkout_sha
+        from blackex_cli.version_info import read_checkout_sha
         return read_checkout_sha()
     except Exception:
         return _capture_head_sha(["git"], _m().PROJECT_ROOT)
@@ -153,7 +153,7 @@ def _receipt_looks_unfinished(receipt: dict) -> bool:
 
     The command boundary stamps a ``stop_reason`` on every receipt, including clean
     ones (``completed at command boundary``, ``sys.exit(0)``); it must not make a
-    successful receipt look unfinished, or the next ``hermes update`` retriggers
+    successful receipt look unfinished, or the next ``blackex update`` retriggers
     ``fleet_restart_pending`` from pre-pull plan SHAs (#98022).
     """
     exit_code = receipt.get("exit_code")
@@ -178,7 +178,7 @@ def _receipt_reports_stale_runtime(receipt: dict, expected_sha: str | None = Non
 
     See #95294.
     """
-    from hermes_cli.update_cmd import _current_checkout_sha
+    from blackex_cli.update_cmd import _current_checkout_sha
     if not isinstance(receipt, dict):
         return False
     expected_sha = expected_sha or _current_checkout_sha()
@@ -188,7 +188,7 @@ def _receipt_reports_stale_runtime(receipt: dict, expected_sha: str | None = Non
     def _sha_mismatch(code_sha) -> bool:
         return bool(code_sha) and str(code_sha) != str(expected_sha)
 
-    from hermes_cli.update_receipt import row_is_external
+    from blackex_cli.update_receipt import row_is_external
 
     fleet = receipt.get("fleet")
     if isinstance(fleet, list) and fleet:
@@ -274,7 +274,7 @@ def _live_fleet_covers_receipt(expected_sha: str | None, receipt: dict, owed: se
     """Require a successor at the expected SHA for every owed gateway identity."""
     if not expected_sha:
         return False
-    from hermes_cli.update_receipt import collect_fleet_versions, row_is_external
+    from blackex_cli.update_receipt import collect_fleet_versions, row_is_external
 
     try:
         if owed is None:
@@ -305,7 +305,7 @@ def _marker_owed_gateways(inventory: object) -> set[tuple[str, str]] | None:
 
     Raises ValueError for a malformed or unsupported inventory, which keeps the marker.
     """
-    from hermes_cli.update_cmd_fleet_gatewayless import runtime_outside_gateway_evidence
+    from blackex_cli.update_cmd_fleet_gatewayless import runtime_outside_gateway_evidence
 
     if inventory is None:
         return None
@@ -336,8 +336,8 @@ def _discharge_gatewayless_marker(checkout_sha: str, expected_sha: str) -> bool:
     Only when the host itself shows nothing the update could still owe a restart to, and HEAD
     still holds the code it pulled.
     """
-    from hermes_cli.update_cmd_fleet_checkout import checkout_contains
-    from hermes_cli.update_cmd_fleet_gatewayless import host_owes_no_gateway_restart
+    from blackex_cli.update_cmd_fleet_checkout import checkout_contains
+    from blackex_cli.update_cmd_fleet_gatewayless import host_owes_no_gateway_restart
 
     try:
         gatewayless = (checkout_sha == expected_sha or checkout_contains(expected_sha)) and host_owes_no_gateway_restart()
@@ -378,7 +378,7 @@ def _marker_only_restart_obsolete() -> bool:
     ``update_inventory.report_unaccounted_runtimes``, which prints it and records an owed restart when the restart
     phase never touched it — this marker only stops re-warning about it on every later startup.
     """
-    from hermes_cli.update_cmd_fleet_checkout import checkout_contains
+    from blackex_cli.update_cmd_fleet_checkout import checkout_contains
 
     try:
         fields = _obligation_fields()
@@ -406,7 +406,7 @@ def _marker_only_restart_obsolete() -> bool:
     if not target_sha:
         return False
     try:
-        from hermes_cli.update_receipt import collect_fleet_versions, row_is_external
+        from blackex_cli.update_receipt import collect_fleet_versions, row_is_external
         fleet = collect_fleet_versions()
     except Exception as exc:
         logger.debug("Fleet probe failed; keeping fleet-restart-pending marker: %s", exc)
@@ -453,9 +453,9 @@ def _receipt_restart_phase_completed(receipt: dict) -> str | None:
 
 def _pending_fleet_restart_needed(*, receipt: dict | None = None, pending_manual: list[dict] | None = None) -> bool:
     """Require identity-matched gateways at checkout HEAD for update catch-up."""
-    from hermes_cli.update_cmd import _current_checkout_sha
-    from hermes_cli.update_receipt import read_latest_receipt
-    from hermes_cli.update_serve_obligations import retain_receipt_manual_serves
+    from blackex_cli.update_cmd import _current_checkout_sha
+    from blackex_cli.update_receipt import read_latest_receipt
+    from blackex_cli.update_serve_obligations import retain_receipt_manual_serves
 
     if receipt is None:
         receipt = read_latest_receipt() or {}
@@ -472,9 +472,9 @@ def _pending_fleet_restart_needed(*, receipt: dict | None = None, pending_manual
 
 def _update_owes_fleet_restart(*, receipt: dict | None = None, pending_manual: list[dict] | None = None) -> bool:
     """Hold a completed restart to the code it pulled, not a later checkout HEAD."""
-    from hermes_cli.update_cmd import _current_checkout_sha
-    from hermes_cli.update_receipt import read_latest_receipt
-    from hermes_cli.update_serve_obligations import retain_receipt_manual_serves
+    from blackex_cli.update_cmd import _current_checkout_sha
+    from blackex_cli.update_receipt import read_latest_receipt
+    from blackex_cli.update_serve_obligations import retain_receipt_manual_serves
 
     if receipt is None:
         receipt = read_latest_receipt() or {}
@@ -487,7 +487,7 @@ def _update_owes_fleet_restart(*, receipt: dict | None = None, pending_manual: l
     if not _receipt_reports_stale_runtime(receipt):
         return False
     restarted_to = _receipt_restart_phase_completed(receipt)
-    # A fleet an operator has since restarted onto a moved checkout (``hermes gateway restart`` —
+    # A fleet an operator has since restarted onto a moved checkout (``blackex gateway restart`` —
     # the remedy this warning names) has nothing of the update left to owe either.
     if restarted_to and _live_fleet_covers_receipt(restarted_to, receipt, owed, accept_states=("current", "stale")):
         return False
@@ -497,16 +497,16 @@ def _update_owes_fleet_restart(*, receipt: dict | None = None, pending_manual: l
 def _warn_pending_fleet_restart(*, startup: bool = False) -> None:
     """Print the specific interrupted-update fleet-restart warning."""
     stream = sys.stderr if startup else sys.stdout
-    print("⚠ A previous `hermes update` pulled new code but did not restart running gateways.", file=stream)
+    print("⚠ A previous `blackex update` pulled new code but did not restart running gateways.", file=stream)
     print("  Gateways may still be serving pre-update modules (mixed sys.modules).", file=stream)
     if startup:
-        print("  Run `hermes update` or `hermes gateway restart`.", file=stream)
+        print("  Run `blackex update` or `blackex gateway restart`.", file=stream)
 
 
 def _warn_pending_fleet_restart_on_startup() -> None:
     """Cheap CLI-startup hint. Never restarts; never raises."""
-    from hermes_cli.update_receipt import read_latest_receipt
-    from hermes_cli.update_serve_obligations import retain_receipt_manual_serves, warn_pending_manual_serves
+    from blackex_cli.update_receipt import read_latest_receipt
+    from blackex_cli.update_serve_obligations import retain_receipt_manual_serves, warn_pending_manual_serves
 
     receipt = read_latest_receipt() or {}
     pending_manual = None
@@ -564,15 +564,15 @@ def _unit_main_pid(scope_cmd: list, svc_name: str) -> int:
 
 
 def _restart_systemd_gateway_units_best_effort(failed: list, listings) -> None:
-    """Restart every hermes-gateway/serve unit ONCE PER LIVE HOST PROCESS.
+    """Restart every blackex-gateway/serve unit ONCE PER LIVE HOST PROCESS.
 
     One host runs one multiplexing gateway, so leftover per-profile units
-    (``hermes-gateway-<profile>.service``) all point at the SAME live ``MainPID``; restarting
+    (``blackex-gateway-<profile>.service``) all point at the SAME live ``MainPID``; restarting
     each in turn restarts the host gateway N times — a self-inflicted N-fold outage triggered
     by one update. Units that share a live main PID are collapsed to one representative and the
     others are named as LEGACY units to migrate, never silently dropped.
     """
-    from hermes_cli.update_host_obligation import collapse_units_to_host_processes
+    from blackex_cli.update_host_obligation import collapse_units_to_host_processes
 
     answered = set()
     targets: dict[str, tuple[str, list, str]] = {}  # "<scope>/<unit>" -> (scope, scope_cmd, unit)
@@ -598,7 +598,7 @@ def _restart_systemd_gateway_units_best_effort(failed: list, listings) -> None:
         print(
             f"  • {unit_key} is a legacy per-profile unit sharing one host gateway process with "
             f"{owner_key}; restarting it again would restart that process twice. Fold the units "
-            "together with: hermes gateway migrate"
+            "together with: blackex gateway migrate"
         )
 
     for key in keys:
@@ -626,7 +626,7 @@ def _live_fleet_current_rows() -> list[dict] | None:
     if not checkout_sha:
         return None
     try:
-        from hermes_cli.update_receipt import collect_fleet_versions
+        from blackex_cli.update_receipt import collect_fleet_versions
         fleet = collect_fleet_versions()
     except Exception as exc:
         logger.debug("Pending fleet restart: fleet probe failed: %s", exc)
@@ -643,7 +643,7 @@ def _restart_identity_sha() -> str:
 
     ``_current_checkout_sha()`` is ``None`` on every non-git install (zip, pip, Docker), and an
     empty stamp can never match, so the per-host restart-once guard would be inert exactly on the
-    installs it exists for: each profile's ``hermes update`` would re-kill the one shared
+    installs it exists for: each profile's ``blackex update`` would re-kill the one shared
     multiplexer. The obligation's own ``expected_sha`` — else the receipt's post-update identity —
     names the same pulled code.
     """
@@ -654,7 +654,7 @@ def _restart_identity_sha() -> str:
     if sha:
         return sha
     with suppress(Exception):
-        from hermes_cli.update_receipt import read_latest_receipt
+        from blackex_cli.update_receipt import read_latest_receipt
         post_update = (read_latest_receipt() or {}).get("post_update")
         if isinstance(post_update, dict):
             return str(post_update.get("sha") or "")
@@ -666,15 +666,15 @@ def _fleet_restart_skip_reason(plan) -> str | None:
 
     Every route (pulled, already-current, ZIP) now finishes through the same completion
     tail, so the guards the old catch-up path carried live here: one host runs ONE
-    multiplexing gateway, so a second profile's ``hermes update`` attaches to the restart the
+    multiplexing gateway, so a second profile's ``blackex update`` attaches to the restart the
     first one already stamped (#95294), and a fleet already serving the checkout code (a
-    no-op update, a manual ``hermes gateway restart`` seconds ago) is not re-killed (#117051).
+    no-op update, a manual ``blackex gateway restart`` seconds ago) is not re-killed (#117051).
 
     The second guard needs BOTH the pre-update plan and the live probe: the live matrix only
     lists gateways, so a planned ``serve`` still on pre-update code (or any runtime without a
     stamped identity) keeps the restart — the reconciliation there is what surfaces it.
     """
-    from hermes_cli.update_host_obligation import host_restart_already_completed
+    from blackex_cli.update_host_obligation import host_restart_already_completed
     checkout_sha = _restart_identity_sha()
     if host_restart_already_completed(checkout_sha):
         return "this host's gateway was already restarted for this update"
@@ -687,7 +687,7 @@ def _fleet_restart_skip_reason(plan) -> str | None:
 
 def _run_pending_fleet_restart() -> bool:
     """Historical retry hook; new retries use the ordinary completion owner."""
-    from hermes_cli._old_updater import stop_for_relaunch
+    from blackex_cli._old_updater import stop_for_relaunch
     stop_for_relaunch(incomplete=True)
 
 
@@ -701,7 +701,7 @@ def _systemctl_reset_and_restart(manage_cmd: list, svc_name: str, *, scope_cmd: 
     auto-restart can wedge a plain ``restart`` against RestartSec backoff and stay dead."""
     # Property reads need no manage-units privileges: narrow sudoers may permit
     # restart/reset-failed but deny show. Keep the same user/system manager scope.
-    from hermes_cli.update_cmd_fleet_unit_budget import run_unit_job, systemd_restart_timeout
+    from blackex_cli.update_cmd_fleet_unit_budget import run_unit_job, systemd_restart_timeout
     scope_cmd = scope_cmd if scope_cmd is not None else manage_cmd
     timeout = systemd_restart_timeout(scope_cmd, svc_name)
     _systemctl(manage_cmd + ["reset-failed", svc_name], timeout=10)
@@ -709,17 +709,17 @@ def _systemctl_reset_and_restart(manage_cmd: list, svc_name: str, *, scope_cmd: 
 
 
 def _systemd_unit_owned_home(scope_cmd: list, svc_name: str) -> str | None:
-    """The in-scope Hermes home of *svc_name*, or ``None`` (after announcing why it is skipped).
+    """The in-scope Blackex home of *svc_name*, or ``None`` (after announcing why it is skipped).
 
-    ``hermes-gateway*`` is an account-wide namespace: a second install's ``hermes update`` used
-    to drain and restart the account's real ``hermes-gateway.service`` because the unit was
+    ``blackex-gateway*`` is an account-wide namespace: a second install's ``blackex update`` used
+    to drain and restart the account's real ``blackex-gateway.service`` because the unit was
     listed, not because it ran the updated code. Foreign or unreadable ownership prints a notice
     and leaves the unit alone; it is not a failed restart.
     """
-    from hermes_cli.update_fleet_scope import (
-        announce_skipped_runtime, home_in_update_scope, systemd_unit_foreign_checkout, systemd_unit_hermes_home,
+    from blackex_cli.update_fleet_scope import (
+        announce_skipped_runtime, home_in_update_scope, systemd_unit_foreign_checkout, systemd_unit_blackex_home,
     )
-    home = systemd_unit_hermes_home(scope_cmd, svc_name)
+    home = systemd_unit_blackex_home(scope_cmd, svc_name)
     checkout = systemd_unit_foreign_checkout(scope_cmd, svc_name) if home is not None else None
     if home is not None and checkout is None and home_in_update_scope(home):
         return home
@@ -735,7 +735,7 @@ def _systemd_unit_owned_by_update(scope_cmd: list, svc_name: str) -> bool:
 def _scoped_manual_gateway_pids(pids, *, keep=(), quiet: bool = False) -> list[int]:
     """*pids* whose live home this update owns (plus *keep*, PIDs already mapped to this
     install's profile PID files); every other gateway process is named and left running."""
-    from hermes_cli.update_fleet_scope import (
+    from blackex_cli.update_fleet_scope import (
         announce_skipped_runtime, gateway_pid_foreign_checkout, partition_gateway_pids_by_scope,
     )
     keep = set(keep)
@@ -751,32 +751,32 @@ def _scoped_manual_gateway_pids(pids, *, keep=(), quiet: bool = False) -> list[i
 
 
 def _is_serve_or_dashboard_unit(unit: str) -> bool:
-    """``hermes-serve*``/``hermes-dashboard*`` (``.service``) by the same exact-or-hyphenated shape."""
+    """``blackex-serve*``/``blackex-dashboard*`` (``.service``) by the same exact-or-hyphenated shape."""
     return (
-        unit == "hermes-serve.service"
-        or unit.startswith("hermes-serve-")
-        # #125297: ``hermes-dashboard*`` units are systemd-supervised dashboard backends — the
+        unit == "blackex-serve.service"
+        or unit.startswith("blackex-serve-")
+        # #125297: ``blackex-dashboard*`` units are systemd-supervised dashboard backends — the
         # same fleet this pass restarts. Leaving them out meant a successful update reported
         # the dashboard ``deferred`` (still on pre-update code) while nothing ever restarted it.
-        or unit == "hermes-dashboard.service"
-        or unit.startswith("hermes-dashboard-")
+        or unit == "blackex-dashboard.service"
+        or unit.startswith("blackex-dashboard-")
     )
 
 
-def _is_hermes_gateway_unit(unit: str) -> bool:
-    """Exact base unit or hyphenated profile family only: ``startswith("hermes-serve")``
-    would accept ``hermes-server.service``."""
+def _is_blackex_gateway_unit(unit: str) -> bool:
+    """Exact base unit or hyphenated profile family only: ``startswith("blackex-serve")``
+    would accept ``blackex-server.service``."""
     return (
         # list-units is already pattern-filtered, but keep the name gate so a stray non-gateway/serve line
         # cannot enter the restart path. See #83595.
-        unit == "hermes-gateway.service"
-        or unit.startswith("hermes-gateway-")
+        unit == "blackex-gateway.service"
+        or unit.startswith("blackex-gateway-")
         or _is_serve_or_dashboard_unit(unit)
     )
 
 
 def _for_each_systemd_gateway_unit(list_units_stdout: str, *, process_unit, on_unit_timeout) -> None:
-    """Process each hermes-gateway*/hermes-serve* unit from ``systemctl list-units``.
+    """Process each blackex-gateway*/blackex-serve* unit from ``systemctl list-units``.
 
     ``TimeoutExpired`` from ``process_unit`` is isolated per unit via ``on_unit_timeout``
     so one wedged systemctl call cannot abort the rest of the fleet.
@@ -788,7 +788,7 @@ def _for_each_systemd_gateway_unit(list_units_stdout: str, *, process_unit, on_u
         if not parts:
             continue
         unit = parts[0]
-        if not unit.endswith(".service") or not _is_hermes_gateway_unit(unit):
+        if not unit.endswith(".service") or not _is_blackex_gateway_unit(unit):
             continue
         svc_name = unit.removesuffix(".service")
         try:
@@ -800,20 +800,20 @@ def _for_each_systemd_gateway_unit(list_units_stdout: str, *, process_unit, on_u
 def _service_unit_supports_graceful_sigusr1_restart(svc_name: str) -> bool:
     """Whether *svc_name* wires SIGUSR1 to a graceful drain-then-restart.
 
-    Only ``hermes-gateway*`` runs ``gateway/run.py`` (the handler); SIGUSR1 would just
-    kill ``hermes-serve*`` and burn the drain budget, so those go straight to the blunt
+    Only ``blackex-gateway*`` runs ``gateway/run.py`` (the handler); SIGUSR1 would just
+    kill ``blackex-serve*`` and burn the drain budget, so those go straight to the blunt
     restart. Same exact/hyphenated shape as ``_for_each_systemd_gateway_unit`` so a
-    near-prefix unit like ``hermes-gatewayd`` is never signalled.
+    near-prefix unit like ``blackex-gatewayd`` is never signalled.
 
     See #83438.
     """
-    return svc_name == "hermes-gateway" or svc_name.startswith("hermes-gateway-")
+    return svc_name == "blackex-gateway" or svc_name.startswith("blackex-gateway-")
 
 
 def _warn_incomplete_gateway_fleet_restart(failed_units: list, left_running: Collection[str] = ()) -> None:
     """Print an explicit incomplete-update warning for unrestarted units; *left_running* system units
     (already given their root repair) are excluded from the ``sudo systemctl restart`` advice."""
-    from hermes_cli.gateway import is_macos
+    from blackex_cli.gateway import is_macos
     if not failed_units:
         return
     ordered = list(dict.fromkeys(failed_units))  # de-dup, discovery order
@@ -827,19 +827,19 @@ def _warn_incomplete_gateway_fleet_restart(failed_units: list, left_running: Col
         # See #88848.
         print("  Listed services may be deregistered from launchd, or still")
         print("  running pre-update code (mixed sys.modules). Recover with:")
-        print("    hermes gateway status")
+        print("    blackex gateway status")
         print("    launchctl list | grep <label>")
         print("    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<label>.plist")
         return
     print("  Skipped units may still be running pre-update code (mixed")
     print("  sys.modules). Restart them manually, then verify:")
-    print("    hermes gateway status")
-    if any(not name.startswith("ai.hermes.") for name in ordered):
+    print("    blackex gateway status")
+    if any(not name.startswith("ai.blackex.") for name in ordered):
         print("    systemctl --user restart <unit>   # user-scope")
         not_system = sorted(set(left_running) & set(ordered))
         exception = f" (not {', '.join(not_system)}: use the root command above)" if not_system else ""
         print(f"    sudo systemctl restart <unit>     # system-scope{exception}")
-    if any(name.startswith("ai.hermes.") for name in ordered):
+    if any(name.startswith("ai.blackex.") for name in ordered):
         print("    launchctl kickstart -k gui/$UID/<label>   # macOS (or user/$UID)")
 
 
@@ -862,7 +862,7 @@ def _restart_launchd_gateway_after_update(
     still printed "Update complete!".
     See #88848.
     """
-    from hermes_cli.gateway import (
+    from blackex_cli.gateway import (
         get_launchd_label, get_launchd_plist_path, launchd_restart, wait_for_launchd_gateway_supervision,
         _is_pid_ancestor_of_current_process, _launchctl_supervised_pid,
     )
@@ -872,10 +872,10 @@ def _restart_launchd_gateway_after_update(
         if not get_launchd_plist_path().exists():
             return [], []  # not a launchd install — nothing to do or warn
         # The label is account-global and the plist path follows the REAL account home, so a
-        # scratch HERMES_HOME shaped like the native default derives the live install's label.
+        # scratch BLACKEX_HOME shaped like the native default derives the live install's label.
         # Same ownership rule as the sibling loop (#93349): never refresh or restart another
         # home's job.
-        from hermes_cli.update_fleet_scope import launchd_label_skip_notice
+        from blackex_cli.update_fleet_scope import launchd_label_skip_notice
         if (notice := launchd_label_skip_notice(current_label)) is not None:
             print(notice)
             return [], []
@@ -893,7 +893,7 @@ def _restart_launchd_gateway_after_update(
             print(
                 f"  ⚠ Gateway restart failed: {stderr}\n"
                 "    The gateway may be DOWN on pre-update code. "
-                "Recover manually: hermes gateway restart"
+                "Recover manually: blackex gateway restart"
             )
             return [], [current_label]
     except (FileNotFoundError, subprocess.TimeoutExpired) as e:
@@ -903,7 +903,7 @@ def _restart_launchd_gateway_after_update(
             # The old code `pass`ed here (#74973's second silent variant); count it and tell the operator.
             "  ⚠ Could not restart the gateway "
             f"({e.__class__.__name__}: {e}).\n"
-            "    Recover manually: hermes gateway restart"
+            "    Recover manually: blackex gateway restart"
         )
         return [], [current_label]
 
@@ -927,7 +927,7 @@ def _restart_launchd_gateway_after_update(
         return [current_label], []
     print(
         f"  ✗ {current_label} restarted but launchd is not supervising a new process for it.\n"
-        "    Check logs, then: hermes gateway restart"
+        "    Check logs, then: blackex gateway restart"
     )
     return [], [current_label]
 
@@ -938,7 +938,7 @@ def _restart_macos_launchd_gateways(
 ) -> None:
     """Restart every launchd-managed gateway after an update (macOS).
 
-    The pull is shared across profiles, so every ``ai.hermes.gateway*`` LaunchAgent
+    The pull is shared across profiles, so every ``ai.blackex.gateway*`` LaunchAgent
     must reload it or siblings stay on pre-update ``sys.modules`` (systemd parity).
     Invoking profile uses ``launchd_restart()``; siblings get the same drain-first
     sequence with their domain (``gui/<uid>`` vs ``user/<uid>``) resolved per label so
@@ -949,7 +949,7 @@ def _restart_macos_launchd_gateways(
     drain → kickstart). ``subprocess.TimeoutExpired`` is isolated per label so one wedged launchctl call
     cannot leave the rest of the fleet on old code (#68523).
     """
-    from hermes_cli.gateway import (
+    from blackex_cli.gateway import (
         get_launchd_label, get_launchd_plist_path, launchd_gateway_labels_for_install, legacy_launchd_labels_for_install,
         _graceful_restart_via_sigusr1, _launchd_kickstart,
         _locate_launchd_gateway_service, _wait_for_launchd_service_pid,
@@ -959,7 +959,7 @@ def _restart_macos_launchd_gateways(
         if listing.returncode != 0:
             failed_or_stale_units.append("launchd (listing failed)")
             return
-    from hermes_cli.update_cmd_posix_pause import already_restarted, is_left_pending
+    from blackex_cli.update_cmd_posix_pause import already_restarted, is_left_pending
     current_label = get_launchd_label()
     resumed = already_restarted()["labels"]  # paused for the update, restarted on the new code
     _restarted, _failed = ([], []) if current_label in resumed else _restart_launchd_gateway_after_update(
@@ -968,19 +968,19 @@ def _restart_macos_launchd_gateways(
     failed_or_stale_units.extend(_failed)
 
     derived_labels = launchd_gateway_labels_for_install()
-    # Units labelled before the profile-name suffix scheme (ai.hermes.gateway-<hash>) are invisible
+    # Units labelled before the profile-name suffix scheme (ai.blackex.gateway-<hash>) are invisible
     # to the derivation; legacy_launchd_labels_for_install() credits one only when its plist is
     # provably this install's, so the #41403 boundary (never touch another install's fleet) holds.
     # See #115254.
     legacy_labels = legacy_launchd_labels_for_install(exclude=set(derived_labels) | {current_label})
     if legacy_labels:
         print(f"  ↻ legacy-labelled units of this install join the restart: {', '.join(legacy_labels)}")
-    from hermes_cli.update_fleet_scope import launchd_label_skip_notice
+    from blackex_cli.update_fleet_scope import launchd_label_skip_notice
     for label in derived_labels + legacy_labels:
         if label == current_label or label in resumed:
             continue
         # Labels are account-global: root B's default profile derives the same bare label root A
-        # installed. A plist pinning a foreign HERMES_HOME, or launching another checkout, is another
+        # installed. A plist pinning a foreign BLACKEX_HOME, or launching another checkout, is another
         # install's job (#93349).
         if (notice := launchd_label_skip_notice(label)) is not None:
             print(notice)
@@ -997,7 +997,7 @@ def _restart_macos_launchd_gateways(
             born = _signalled_identity(old_pid) if old_pid else None
             if old_pid is not None and old_pid > 0 and not is_left_pending(old_pid):
                 print(f"  → {label}: draining (up to {drain_budget:.0f}s)...")
-                from hermes_cli.update_cmd_drain_report import drain_progress_reporter
+                from blackex_cli.update_cmd_drain_report import drain_progress_reporter
                 graceful_ok = _graceful_restart_via_sigusr1(
                     old_pid, drain_timeout=drain_budget,
                     on_progress=drain_progress_reporter(_gateway_home_for_pid(old_pid), budget_s=drain_budget))
@@ -1033,12 +1033,12 @@ def _restart_macos_launchd_gateways(
 def _surviving_gateway_pids_after_failed_restart():
     """Best-effort PIDs of gateways still running after the restart phase died.
 
-    ``None`` when undeterminable (notably ``hermes_cli.gateway`` no longer importing
+    ``None`` when undeterminable (notably ``blackex_cli.gateway`` no longer importing
     under the replaced checkout). Callers treat ``None`` and non-empty as "assume
     stale"; only a positive empty result proves nothing needs restarting.
     """
     try:
-        from hermes_cli.gateway import find_gateway_pids
+        from blackex_cli.gateway import find_gateway_pids
         return _scoped_manual_gateway_pids(find_gateway_pids(all_profiles=True), quiet=True)
     except Exception as exc:  # pragma: no cover - defensive
         logger.debug("Could not probe for surviving gateways after update: %s", exc)
@@ -1058,7 +1058,7 @@ _DESKTOP_SERVE_SKIP_REASON = (
 # survivors reported by _surviving_pre_update_serve_runtimes.
 _SERVE_SKIP_REASON = (
     "no per-profile relaunch command reaches a serve/dashboard runtime; recovered by the fresh"
-    " systemd unit pass when a hermes-serve*/hermes-dashboard* unit owns it, else left running for explicit"
+    " systemd unit pass when a blackex-serve*/blackex-dashboard* unit owns it, else left running for explicit"
     " operator restart"
 )
 # A launchd-owned backend (#116503): the fresh child has no per-label kickstart for serve/dashboard
@@ -1073,12 +1073,12 @@ _LAUNCHD_SERVE_SKIP_REASON = (
 def _gateway_recovery_partition(plan, *, skip_profiles: set[str] | None = None) -> tuple[dict[str, str], list[dict]]:
     """Partition pre-update runtimes into fresh-restart candidates and skips.
 
-    Uses only the pre-checkout inventory: re-importing ``hermes_cli.gateway`` in the
+    Uses only the pre-checkout inventory: re-importing ``blackex_cli.gateway`` in the
     failing interpreter is what raises the original ``ImportError``. Returns
     ``(candidates, skipped)``: profile → supervisor for supervised gateways the fresh
     process may restart; every other inventoried runtime with an explicit reason so
     nothing vanishes silently. Skipped serve/dashboard is NOT unrecoverable: the fresh
-    child's ``hermes-serve*`` systemd pass enumerates units from systemd; leftovers are
+    child's ``blackex-serve*`` systemd pass enumerates units from systemd; leftovers are
     caught by :func:`_surviving_pre_update_serve_runtimes`.
     """
     skip_profiles = skip_profiles or set()
@@ -1099,7 +1099,7 @@ def _gateway_recovery_partition(plan, *, skip_profiles: set[str] | None = None) 
                     continue
                 reason = _MANUAL_GATEWAY_SKIP_REASON
             elif kind in ("serve", "dashboard"):
-                from hermes_cli.update_inventory import CLIENT_OWNED_SERVE_SUPERVISORS
+                from blackex_cli.update_inventory import CLIENT_OWNED_SERVE_SUPERVISORS
 
                 if supervisor in CLIENT_OWNED_SERVE_SUPERVISORS:
                     reason = _DESKTOP_SERVE_SKIP_REASON
@@ -1121,7 +1121,7 @@ def _warn_gateway_restart_phase_aborted(exc: BaseException, pids) -> None:
     modules and died on the next turn with an ImportError.
 
     Issue #78574: the gateway auto-restart phase was wrapped in a blanket ``except Exception`` that only
-    logged at debug level, so an early failure (e.g. importing ``hermes_cli.gateway`` from the freshly
+    logged at debug level, so an early failure (e.g. importing ``blackex_cli.gateway`` from the freshly
     pulled checkout) erased every drain/restart line from the update output.
     """
     print()
@@ -1133,8 +1133,8 @@ def _warn_gateway_restart_phase_aborted(exc: BaseException, pids) -> None:
         print("  Any gateway still running is serving pre-update code")
         print("  (mixed sys.modules) against the updated checkout.")
     print("  Restart it manually, then verify:")
-    print("    hermes gateway restart")
-    print("    hermes gateway status")
+    print("    blackex gateway restart")
+    print("    blackex gateway status")
 
 
 def _drain_or_signal_gateway_for_update(
@@ -1157,11 +1157,11 @@ def _drain_or_signal_gateway_for_update(
     return), so it is "actively waiting forever" and never marked wedged — the gateway burns the full
     force-drain cap (1800s) before killing its own updater's session. See #86684.
     """
-    from hermes_cli.gateway import (
+    from blackex_cli.gateway import (
         GATEWAY_LOOP_WEDGED, _escalate_wedged_gateway, _graceful_restart_via_sigusr1,
         _is_pid_ancestor_of_current_process, _request_gateway_self_restart, probe_gateway_loop_liveness,
     )
-    from hermes_cli.update_fleet_scope import announce_skipped_runtime, gateway_pid_foreign_checkout
+    from blackex_cli.update_fleet_scope import announce_skipped_runtime, gateway_pid_foreign_checkout
     if (checkout := gateway_pid_foreign_checkout(pid)) is not None:
         # Every caller funnels here, the ancestor case included: an update from a worktree whose shell
         # descends from the live gateway used to SIGUSR1 a gateway serving another checkout.
@@ -1181,11 +1181,11 @@ def _drain_or_signal_gateway_for_update(
         print(f"  ⚠ {label}: gateway event loop is unresponsive — skipping drain, forcing a bounded stop...")
         _escalate_wedged_gateway(pid)
         return True
-    from hermes_cli.update_cmd_posix_pause import is_left_pending
+    from blackex_cli.update_cmd_posix_pause import is_left_pending
     if is_left_pending(pid):
         return False  # the pre-swap pause already waited it out; its restart is pending (caller reports it)
     print(f"  → {label}: draining (up to {drain_budget:.0f}s)...")
-    from hermes_cli.update_cmd_drain_report import drain_progress_reporter
+    from blackex_cli.update_cmd_drain_report import drain_progress_reporter
     return _graceful_restart_via_sigusr1(
         pid, drain_timeout=drain_budget,
         on_progress=drain_progress_reporter(_gateway_home_for_pid(pid), budget_s=drain_budget))
@@ -1203,7 +1203,7 @@ def _restart_left_pending(pid: int, label: str, pending: set | None, born, *, su
     holds the restart and takes it at its first idle moment) and count it restart-pending for the
     fleet matrix and the runtime reconciliation. False when it is gone, replaced, unsignalled or
     wedged: the caller's escalation stands."""
-    from hermes_cli.update_cmd_drain_report import leave_restart_pending
+    from blackex_cli.update_cmd_drain_report import leave_restart_pending
     if not leave_restart_pending(pid, label, _gateway_home_for_pid(pid), start_time=born, supervised=supervised):
         return False
     if pending is not None:
@@ -1212,9 +1212,9 @@ def _restart_left_pending(pid: int, label: str, pending: set | None, born, *, su
 
 
 def _gateway_home_for_pid(pid: int):
-    """HERMES_HOME of the gateway ``pid`` per the fleet inventory, else None (own profile's file)."""
+    """BLACKEX_HOME of the gateway ``pid`` per the fleet inventory, else None (own profile's file)."""
     with suppress(Exception):
-        from hermes_cli.update_receipt import _profile_homes
+        from blackex_cli.update_receipt import _profile_homes
         from gateway.status import read_runtime_status
         for _profile, home in _profile_homes():
             record = read_runtime_status(home / "gateway_state.json") or {}
@@ -1246,7 +1246,7 @@ def _resolve_manage_cmd(cache: dict, scope_: str, scope_cmd_: list, svc_name_: s
     Manage-units verbs on a *system* service trigger a polkit prompt for non-root
     users, which flashes and dies inside our captured 10-15s subprocess. Root → plain
     systemctl; else ``sudo -n`` blanket probe, then a targeted ``reset-failed`` probe
-    so a least-privilege sudoers entry scoped to hermes-gateway* qualifies (idempotent
+    so a least-privilege sudoers entry scoped to blackex-gateway* qualifies (idempotent
     no-op we run before every privileged restart anyway). On None the caller must SKIP
     the restart (without draining first!). ``--no-ask-password`` prevents polkit hangs.
     """
@@ -1265,7 +1265,7 @@ def _repair_unit_without_fatal_exit_park(svc_name: str, scope: str) -> None:
     exit: a ``Restart=on-failure`` system unit restarted ~180x on a host-attach refusal while the
     regenerated user units parked (#118282). The gateway rewrites its USER unit at boot; a SYSTEM unit
     lives in /etc, so rewrite it here when we are root, else name the repair."""
-    from hermes_cli.gateway import (
+    from blackex_cli.gateway import (
         _SYSTEM_UNIT_DIR, GATEWAY_FATAL_CONFIG_EXIT_CODE, get_service_name,
         refresh_systemd_unit_if_needed, user_systemd_unit_dir,
     )
@@ -1277,24 +1277,24 @@ def _repair_unit_without_fatal_exit_park(svc_name: str, scope: str) -> None:
         return
     if parked:
         return
-    from hermes_cli.update_cmd_commit import past_commit_point
+    from blackex_cli.update_cmd_commit import past_commit_point
     # Past the move the generator would load the new tree's plugins into this process; the hint stays.
     if system and not _needs_sudo(scope) and svc_name == get_service_name() and not past_commit_point():
-        # The refresh adopts the unit's HERMES_HOME into os.environ (sudo strips it); the rest of the
+        # The refresh adopts the unit's BLACKEX_HOME into os.environ (sudo strips it); the rest of the
         # update keeps running for the invoking profile.
-        launch_home = os.environ.get("HERMES_HOME")
+        launch_home = os.environ.get("BLACKEX_HOME")
         try:
             refresh_systemd_unit_if_needed(system=True)
         finally:
             if launch_home is None:
-                os.environ.pop("HERMES_HOME", None)
+                os.environ.pop("BLACKEX_HOME", None)
             else:
-                os.environ["HERMES_HOME"] = launch_home
+                os.environ["BLACKEX_HOME"] = launch_home
         return
     print(
         f"  ⚠ {svc_name} lacks RestartPreventExitStatus={GATEWAY_FATAL_CONFIG_EXIT_CODE}: a permanent refusal "
         f"(exit {GATEWAY_FATAL_CONFIG_EXIT_CODE}) would crash-loop it instead of parking.\n"
-        f"    Repair: {'sudo ' if system else ''}hermes gateway install{' --system' if system else ''}"
+        f"    Repair: {'sudo ' if system else ''}blackex gateway install{' --system' if system else ''}"
     )
 
 
@@ -1314,7 +1314,7 @@ def _restart_one_systemd_gateway_unit(
     if not _systemd_unit_owned_by_update(scope_cmd, svc_name):
         return
     _repair_unit_without_fatal_exit_park(svc_name, scope)
-    from hermes_cli.update_cmd_stale_survivors import stale_system_unit_home, warn_stale_system_unit_left_running
+    from blackex_cli.update_cmd_stale_survivors import stale_system_unit_home, warn_stale_system_unit_left_running
     # Checked before the drain: a SIGUSR1 exit respawns the unit as installed too (#151375).
     if _needs_sudo(scope) and (unit_home := stale_system_unit_home(svc_name, scope)) is not None:
         failed_or_stale_units.append(svc_name)
@@ -1328,7 +1328,7 @@ def _restart_one_systemd_gateway_unit(
     _manage_cmd = _resolve_manage_cmd(_manage_cmd_cache, scope, scope_cmd, svc_name)
 
     # Graceful SIGUSR1 first so in-flight runs drain: handler → request_restart(via_service=True)
-    # → drain → exit, Restart=always respawns. hermes-serve has no handler → blunt restart below.
+    # → drain → exit, Restart=always respawns. blackex-serve has no handler → blunt restart below.
     _main_pid = 0
     if _service_unit_supports_graceful_sigusr1_restart(svc_name):
         try:
@@ -1345,7 +1345,7 @@ def _restart_one_systemd_gateway_unit(
         return
 
     if _graceful_ok:
-        from hermes_cli.update_cmd_fleet_unit_budget import run_unit_job, service_restart_sec, systemd_restart_timeout
+        from blackex_cli.update_cmd_fleet_unit_budget import run_unit_job, service_restart_sec, systemd_restart_timeout
         # ``Restart=always`` respawns only after RestartSec (60s in our unit; dead time for a
         # voluntary restart). ``reset-failed`` + ``start`` skips it (~1-3s); if RestartSec already
         # elapsed, ``start`` is a no-op and we fall through to the poll. Needs manage-units
@@ -1381,13 +1381,13 @@ def _restart_one_systemd_gateway_unit(
             f"  ⚠ {svc_name} is a system service and restarting it needs root.\n"
             f"    Restart it manually to load the new version:\n"
             f"      sudo systemctl restart {svc_name}\n"
-            f"    To let `hermes update` restart it automatically, allow\n"
+            f"    To let `blackex update` restart it automatically, allow\n"
             f"    passwordless sudo for systemctl, or run updates with sudo."
         )
         return
 
     # Blunt restart — only when the graceful path failed (no SIGUSR1 wiring, drain over
-    # budget, restart-policy mismatch). Mirrors `hermes gateway restart` (`systemd_restart()`).
+    # budget, restart-policy mismatch). Mirrors `blackex gateway restart` (`systemd_restart()`).
     restart = _systemctl_reset_and_restart(_manage_cmd, svc_name, scope_cmd=scope_cmd)
     if restart.returncode != 0:
         failed_or_stale_units.append(svc_name)
@@ -1421,12 +1421,12 @@ def _restart_systemd_gateway_units(
     restarted_services, failed_or_stale_units, restarted_scoped_units, drain_budget, self_restart_pending=None,
     left_running=None,
 ):
-    """Restart every active hermes-gateway*/hermes-serve* systemd unit (user + system).
+    """Restart every active blackex-gateway*/blackex-serve* systemd unit (user + system).
 
     Settled units → ``restarted_services`` (bare) and ``restarted_scoped_units``
     (``scope/name``); failures → ``failed_or_stale_units``. Per-unit timeouts isolated.
     """
-    from hermes_cli.gateway import supports_systemd_services, _ensure_user_systemd_env
+    from blackex_cli.gateway import supports_systemd_services, _ensure_user_systemd_env
     if not supports_systemd_services():
         return
     _manage_cmd_cache: dict = {}
@@ -1438,7 +1438,7 @@ def _restart_systemd_gateway_units(
         print(
             f"  ⚠ systemctl timed out listing {scope}-scope "
             f"gateway units ({exc.cmd if exc.cmd else 'unknown command'}). "
-            f"Check the gateway with: hermes gateway status"
+            f"Check the gateway with: blackex gateway status"
         )
 
     def _on_unit_timeout(svc_name: str, exc: subprocess.TimeoutExpired) -> None:
@@ -1452,11 +1452,11 @@ def _restart_systemd_gateway_units(
             f"continuing with remaining gateways"
         )
 
-    # Enumerate every scope first: leftover per-profile units (``hermes-gateway-<profile>``)
+    # Enumerate every scope first: leftover per-profile units (``blackex-gateway-<profile>``)
     # all point at the SAME live MainPID on a multiplexed host, and restarting each in turn
     # is an N-fold outage from one update. Units sharing a live PID collapse to one restart;
     # the others are named as legacy units to migrate, never silently dropped.
-    from hermes_cli.update_host_obligation import collapse_units_to_host_processes
+    from blackex_cli.update_host_obligation import collapse_units_to_host_processes
     targets: dict[str, tuple[str, list, str]] = {}  # "<scope>/<unit>" -> (scope, scope_cmd, unit)
     for scope, scope_cmd, result in _systemd_gateway_unit_listings(_on_list_timeout):
         _for_each_systemd_gateway_unit(
@@ -1475,10 +1475,10 @@ def _restart_systemd_gateway_units(
         print(
             f"  • {unit_key} is a legacy per-profile unit sharing one host gateway process with "
             f"{owner_key}; restarting it again would restart that process twice. Fold the units "
-            "together with: hermes gateway migrate"
+            "together with: blackex gateway migrate"
         )
 
-    from hermes_cli.update_cmd_posix_pause import already_restarted, unit_kept_live_isolated
+    from blackex_cli.update_cmd_posix_pause import already_restarted, unit_kept_live_isolated
     for key in keys:
         scope, scope_cmd, svc_name = targets[key]
         if key in already_restarted()["units"]:  # paused for the update, restarted on the new code
@@ -1579,7 +1579,7 @@ class _GatewayRestartOutcome:
     def record_receipt(self, **extra) -> None:
         """Best-effort ``record_gateway_restart`` from the current bookkeeping."""
         with suppress(Exception):
-            from hermes_cli.update_receipt import record_gateway_restart
+            from blackex_cli.update_receipt import record_gateway_restart
             record_gateway_restart(
                 restarted_services=self.restarted_services, relaunched_profiles=self.relaunched_profiles,
                 externally_supervised_profiles=self.externally_supervised_profiles,
@@ -1594,8 +1594,8 @@ def _idle_on_demand_gateways(pids) -> set:
     command line, no record of this process, an agent or drain work in it) is left out, so it keeps the
     treatment every other gateway gets."""
     from gateway.status import parse_active_agents, read_runtime_status
-    from hermes_cli.gateway import _capture_gateway_argv
-    from hermes_cli.update_fleet_scope import gateway_pid_home
+    from blackex_cli.gateway import _capture_gateway_argv
+    from blackex_cli.update_fleet_scope import gateway_pid_home
     idle = set()
     for pid in pids or ():
         with suppress(Exception):
@@ -1621,12 +1621,12 @@ def _restart_manual_gateways(out: _GatewayRestartOutcome, _drain_budget) -> None
     Mutates ``out`` in place; raises so the caller's abort recovery fires.
     """
     import signal as _signal
-    from hermes_cli.gateway import (
+    from blackex_cli.gateway import (
         find_gateway_pids, find_profile_gateway_processes, _prepare_profile_gateway_update_restart, _get_service_pids,
         _wait_for_gateway_exit,
     )
     # Exclude just-restarted service PIDs so we don't kill what systemd/launchd spawned.
-    from hermes_cli.update_cmd_posix_pause import already_restarted, is_isolated_kept_live, kept_live_isolated
+    from blackex_cli.update_cmd_posix_pause import already_restarted, is_isolated_kept_live, kept_live_isolated
     # Plus the gateways this update paused and already restarted on the new code, and isolated owners kept live.
     kept_isolated_pids = {pid for pid in kept_live_isolated()["pids"] if is_isolated_kept_live(pid)}
     if kept_isolated_pids:
@@ -1702,9 +1702,9 @@ def _restart_manual_gateways(out: _GatewayRestartOutcome, _drain_budget) -> None
         unmapped_count = (len(out.killed_pids) - len(out.relaunched_profiles) - len(out.externally_supervised_profiles))
         if unmapped_count:
             print(f"  → Stopped {unmapped_count} manual gateway process(es)")
-            print("    Restart manually: hermes gateway run")
+            print("    Restart manually: blackex gateway run")
             if unmapped_count > 1:
-                print("    (or: hermes -p <profile> gateway run  for each profile)")
+                print("    (or: blackex -p <profile> gateway run  for each profile)")
 
 
 def _force_kill_stuck_gateways(killed_pids) -> None:
@@ -1712,7 +1712,7 @@ def _force_kill_stuck_gateways(killed_pids) -> None:
     exit, so the watcher never respawns and ImportErrors persist. Give graceful paths a
     moment, then SIGKILL remaining pre-update PIDs."""
     with _best_effort('Post-restart survivor sweep failed: %s'):
-        from hermes_cli.gateway import find_gateway_pids, _get_service_pids
+        from blackex_cli.gateway import find_gateway_pids, _get_service_pids
         # --- Post-restart survivor sweep ----------------------------- Issue #17648: some gateways ignore
         # SIGTERM (stuck drain, blocked I/O, PID dead but zombie). The detached profile watchers wait 120s
         # for the old PID to exit — if it never does, no respawn happens and the user keeps hitting
@@ -1737,8 +1737,8 @@ def _recover_after_restart_phase_abort(
     e, _pre_update_plan, out: _GatewayRestartOutcome, *, gateway_mode, restarted_scoped_units
 ) -> None:
     """Phase-abort recovery: fresh-child restart + fail-closed verdict; updates ``out`` in place."""
-    from hermes_cli.update_abort_recovery import _owed_stale_serve_rows
-    from hermes_cli.update_cmd import (
+    from blackex_cli.update_abort_recovery import _owed_stale_serve_rows
+    from blackex_cli.update_cmd import (
         _abort_recovery_is_complete, _recover_gateway_restart_after_abort, _surviving_pre_update_serve_runtimes,
         _warn_stale_serve_runtimes,
     )
@@ -1766,7 +1766,7 @@ def _recover_after_restart_phase_abort(
         for profile in _planned_gateway_profiles
         if any(_gateway_service_matches_profile(profile, service) for service in out.restarted_services)
     )
-    from hermes_cli.update_cmd_posix_pause import kept_live_isolated_abort_skips
+    from blackex_cli.update_cmd_posix_pause import kept_live_isolated_abort_skips
     _kept_profiles, _kept_units, _has_kept_live = kept_live_isolated_abort_skips(
         _pre_update_plan, _planned_gateway_profiles, _gateway_service_matches_profile,
     )
@@ -1816,7 +1816,7 @@ def _recover_after_restart_phase_abort(
 def _gateway_drain_budget() -> float:
     """Seconds a drain-first (SIGUSR1) restart may wait for a gateway to exit; 45s floor."""
     try:
-        from hermes_cli.gateway import _get_restart_exit_wait_budget
+        from blackex_cli.gateway import _get_restart_exit_wait_budget
         return max(float(_get_restart_exit_wait_budget()), 45.0)
     except Exception:
         return 45.0
@@ -1828,10 +1828,10 @@ def _restart_gateway_fleet_after_update(_pre_update_plan, gateway_mode: bool):
     Never raises: a phase abort runs fresh-child recovery and fails closed unless
     every planned gateway is verifiably covered.
     """
-    from hermes_cli.update_cmd import _m
-    from hermes_cli.update_stage import publish_stage
+    from blackex_cli.update_cmd import _m
+    from blackex_cli.update_stage import publish_stage
 
-    publish_stage("Restarting Hermes services")  # also after a failed build: the code is committed
+    publish_stage("Restarting Blackex services")  # also after a failed build: the code is committed
     # All bookkeeping is declared before the try so abort recovery and fleet reconciliation
     # can read it even if the phase raises early. ``pre_restart_gateway_pids`` stays empty
     # until we are about to stop/drain, so an early exception has nothing to fail closed on,
@@ -1840,7 +1840,7 @@ def _restart_gateway_fleet_after_update(_pre_update_plan, gateway_mode: bool):
         incomplete=False, phase_errors=[], pre_restart_gateway_pids=[], restarted_services=[], failed_or_stale_units=[],
         relaunched_profiles=[], externally_supervised_profiles=[], killed_pids=set(),
     )
-    # Scope-qualified twin (``user/hermes-serve`` vs ``system/hermes-serve`` are different
+    # Scope-qualified twin (``user/blackex-serve`` vs ``system/blackex-serve`` are different
     # processes; abort recovery needs WHICH settled). Bare names stay in
     # ``restarted_services`` for the fleet probe, receipt and summary.
     # Snapshot of gateways running before we touch anything. Stays empty until we successfully import the
@@ -1855,7 +1855,7 @@ def _restart_gateway_fleet_after_update(_pre_update_plan, gateway_mode: bool):
     try:
         # Every gateway helper the phase needs is imported up front so a broken gateway
         # module aborts into recovery BEFORE any unit is touched.
-        from hermes_cli.gateway import (
+        from blackex_cli.gateway import (
             is_macos,
             find_gateway_pids,
             find_profile_gateway_processes,
@@ -1882,7 +1882,7 @@ def _restart_gateway_fleet_after_update(_pre_update_plan, gateway_mode: bool):
             out.self_restart_pending_pids, out.left_running_units,
         )
 
-        # macOS: EVERY ai.hermes.gateway* LaunchAgent (systemd parity).
+        # macOS: EVERY ai.blackex.gateway* LaunchAgent (systemd parity).
         if is_macos():
             with suppress(FileNotFoundError, ImportError):
                 _restart_macos_launchd_gateways(
@@ -1913,7 +1913,7 @@ def _restart_gateway_fleet_after_update(_pre_update_plan, gateway_mode: bool):
     if not out.incomplete:
         # Stamp the HOST obligation so every other profile's CLI knows this update's restart
         # already happened; without it each profile re-kills the one shared multiplexer.
-        from hermes_cli.update_host_obligation import mark_host_restart_completed
+        from blackex_cli.update_host_obligation import mark_host_restart_completed
         mark_host_restart_completed(_restart_identity_sha())
     return out
 
@@ -1926,7 +1926,7 @@ def _restart_phase_failure_is_incomplete(surviving, pre_restart_pids) -> bool:
     (``pre_restart_pids`` non-empty or None) now gone was stopped unverified.
 
     * ``surviving is None`` — the survivor probe could not determine state (typically the freshly-pulled
-    ``hermes_cli.gateway`` no longer imports, one of the ways the phase aborts). That is proof-of-safety
+    ``blackex_cli.gateway`` no longer imports, one of the ways the phase aborts). That is proof-of-safety
     ONLY when nothing was running before we touched anything. If a gateway was discovered pre-restart
     (``pre_restart_pids`` non-empty, or ``None`` meaning the pre-state could not be read), it was stopped
     without a verified replacement, so we still fail closed (#78574).

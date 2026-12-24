@@ -19,13 +19,13 @@ beforeEach(() => {
   bridge.mockImplementation(() => BRIDGED)
 })
 
-// Regression for hermes-agent 123823: the media protocol handler decodes the
+// Regression for blackex 123823: the media protocol handler decodes the
 // request pathname itself (parseMediaProtocolTarget in media-protocol.ts), so
 // the resolveLocalFile boundary must NOT decode or strip leading slashes again.
 // The pre-fix wiring ran decodeURIComponent + strip on the already-decoded
 // path, turning `/home/...` into a cwd-relative `home/...` that ENOENTs into
 // the handler's silent 404, and threw URIError on filenames with a literal `%`.
-test('resolveMediaStreamFile (hermes-media:// resolveLocalFile) bridges the already-decoded path unchanged', () => {
+test('resolveMediaStreamFile (blackex-media:// resolveLocalFile) bridges the already-decoded path unchanged', () => {
   const result = resolveMediaStreamFile('/home/alex/My Clips/clip.mp4')
 
   assert.equal(bridge.mock.calls.length, 1)

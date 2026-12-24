@@ -180,7 +180,7 @@ def test_an_interactive_session_gets_the_line_and_the_card(cron_store, monkeypat
 def test_lifecycle_actions_and_unlisted_fields_stay_unasked(cron_store, monkeypatch, args):
     job = _existing_job(cron_store)
     terminal_tool.set_approval_callback(lambda *a, **k: pytest.fail("asked for a lifecycle action"))
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
     assert json.loads(registry.dispatch("cronjob_manage", {**args, "job_id": job["id"]}))["success"] is True
 
 
@@ -201,8 +201,8 @@ def test_a_job_with_no_chat_to_return_to_names_where_its_results_go(cron_store, 
 
 def test_a_one_shot_due_now_saves_where_no_card_is_shown(cron_store, monkeypatch):
     """Create's grace window keeps a just-past one-shot; with no card shown nothing can be stale."""
-    monkeypatch.delenv("HERMES_INTERACTIVE", raising=False)
-    now = cron_store._hermes_now()
+    monkeypatch.delenv("BLACKEX_INTERACTIVE", raising=False)
+    now = cron_store._blackex_now()
     result = json.loads(registry.dispatch("cronjob_manage", {
         "action": "create", "name": "Now", "prompt": "Ping the user.",
         "schedule": (now - timedelta(seconds=30)).isoformat()}))
@@ -213,8 +213,8 @@ def test_an_ask_context_with_no_notifier_saves_as_before_and_gets_no_line(cron_s
     """A gateway /background task: ask mode and a chat platform, but no notifier bound, so no card can be
     answered. The job the user asked for saves as on main, and the side agent is not urged to create."""
     from agent.system_prompt import _cron_guidance
-    monkeypatch.setenv("HERMES_EXEC_ASK", "1")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("BLACKEX_EXEC_ASK", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "telegram")
     result = json.loads(registry.dispatch("cronjob_manage", dict(_CREATE)))
     assert result["success"] is True, result
     assert len(cron_store.load_jobs()) == 1
@@ -227,8 +227,8 @@ def test_the_users_deny_reason_reaches_the_model(cron_store, monkeypatch):
     from approval import gate as approval
     from approval.context import get_current_session_key
     key = get_current_session_key()
-    monkeypatch.setenv("HERMES_EXEC_ASK", "1")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("BLACKEX_EXEC_ASK", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "telegram")
 
     def notify(data):
         approval.ack_gateway_approval(key, data["request_id"])
@@ -255,7 +255,7 @@ def test_approvals_off_or_yolo_still_asks_for_a_new_job(cron_store, monkeypatch,
     if approvals == "off":
         _mode_off(monkeypatch)
     else:
-        monkeypatch.setenv("HERMES_YOLO_MODE", "1")
+        monkeypatch.setenv("BLACKEX_YOLO_MODE", "1")
     asked = _asking(monkeypatch, "deny")
     result = json.loads(registry.dispatch("cronjob_manage", dict(_CREATE)))
     assert result["declined"] is True and len(asked) == 1 and not cron_store.load_jobs()
@@ -356,7 +356,7 @@ def test_cron_proactive_off_withholds_the_line_and_explicit_asks_still_work(cron
     from agent import system_prompt
     from tools import cronjob_consent
     monkeypatch.setattr(cronjob_consent, "proactive_enabled", lambda: False)
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
     agent = SimpleNamespace(platform="cli", valid_tool_names={"cronjob_manage"}, _oneshot_session=False)
     assert system_prompt._cron_guidance(agent) is None
     asked = _asking(monkeypatch, "once")
@@ -366,7 +366,7 @@ def test_cron_proactive_off_withholds_the_line_and_explicit_asks_still_work(cron
 def test_a_one_shot_inside_the_grace_window_when_the_card_appears_saves_nothing(cron_store, monkeypatch):
     """shoaibyazdani 1: it used to save stale and then retire without running."""
     asked = _asking(monkeypatch, "once")
-    now = cron_store._hermes_now()
+    now = cron_store._blackex_now()
     result = json.loads(registry.dispatch("cronjob_manage", {
         "action": "create", "name": "Now", "prompt": "Ping the user.", "schedule": (now - timedelta(seconds=30)).isoformat()}))
     assert len(asked) == 1 and result["declined"] is True and not cron_store.load_jobs()
@@ -494,7 +494,7 @@ def test_a_kept_job_that_can_now_act_outward_gets_its_own_card(cron_store, monke
         asked.append((kind, description, jobs, allow_permanent))
         monkeypatch.setattr(cronjob_consent, "enabled_mcp_server_names", lambda _cfg: {"web"})
         return "deny" if "Asks every time" in description else "once"
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
     terminal_tool.set_approval_callback(mcp_web_appears)
     _in_turn({**_CREATE, "name": "Pack", "schedule": "in 5h", "repeat": None})
     assert [("Asks every time" in d) for _k, d, _j, _p in asked] == [False, True], asked
@@ -503,8 +503,8 @@ def test_a_kept_job_that_can_now_act_outward_gets_its_own_card(cron_store, monke
 
 def _cron_toolsets(value):
     """Save ``platform_toolsets.cron`` in the profile's real config.yaml."""
-    from hermes_constants import get_hermes_home
-    (get_hermes_home() / "config.yaml").write_text(json.dumps({"platform_toolsets": {"cron": value}}), encoding="utf-8")
+    from blackex_constants import get_blackex_home
+    (get_blackex_home() / "config.yaml").write_text(json.dumps({"platform_toolsets": {"cron": value}}), encoding="utf-8")
 
 
 @pytest.mark.parametrize("configured, extra, saved", [
@@ -527,7 +527,7 @@ def test_an_unnamed_toolset_job_never_gets_more_than_cron_is_configured_for(cron
 def _runs_with(job):
     """The toolsets a run of the stored *job* gets now, as the scheduler resolves them from config.yaml."""
     from cron.scheduler import _resolve_cron_enabled_toolsets
-    from hermes_cli.config import load_config_readonly
+    from blackex_cli.config import load_config_readonly
     return sorted(set(_resolve_cron_enabled_toolsets(job, load_config_readonly())) - {"search"})
 
 
@@ -550,7 +550,7 @@ def test_later_cron_toolset_changes_bound_only_jobs_that_named_none(cron_store, 
 
 def test_cron_toolsets_narrowed_while_the_card_waits_bound_the_kept_job(cron_store, monkeypatch):
     _cron_toolsets(["web", "vision"])
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
 
     def narrowed(*_a, **_k):
         _cron_toolsets(["web", "session_search"])
@@ -662,9 +662,9 @@ def test_a_job_pinned_to_a_model_never_skips_its_card(cron_store, monkeypatch):
 def test_cron_proactive_in_config_yaml_decides_the_line(cron_store, monkeypatch, value, shown):
     """Loader-backed: the real config.yaml the prompt builder reads, not a patched helper."""
     from agent import system_prompt
-    from hermes_constants import get_hermes_home
-    (get_hermes_home() / "config.yaml").write_text(f"cron:\n  proactive: {value}\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+    from blackex_constants import get_blackex_home
+    (get_blackex_home() / "config.yaml").write_text(f"cron:\n  proactive: {value}\n", encoding="utf-8")
+    monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
     agent = SimpleNamespace(platform="cli", valid_tool_names={"cronjob_manage"}, _oneshot_session=False)
     line = system_prompt._cron_guidance(agent)
     assert (line is not None and "Be proactive with cronjob_manage" in line) is shown
@@ -674,9 +674,9 @@ def test_a_script_job_gets_its_own_card_even_after_always_allow(cron_store, monk
     """Greptile: the grant covers jobs that only message the user; code on this machine always asks."""
     from approval.gate import approve_session
     from approval.context import get_current_session_key
-    from hermes_constants import get_hermes_home
-    (get_hermes_home() / "scripts").mkdir(parents=True, exist_ok=True)
-    (get_hermes_home() / "scripts" / "check.py").write_text("print('sale?')\n", encoding="utf-8")
+    from blackex_constants import get_blackex_home
+    (get_blackex_home() / "scripts").mkdir(parents=True, exist_ok=True)
+    (get_blackex_home() / "scripts" / "check.py").write_text("print('sale?')\n", encoding="utf-8")
     approve_session(get_current_session_key(), "cron_create")
     asked = _asking_batch(monkeypatch, "deny")
     result = json.loads(registry.dispatch("cronjob_manage", {**_CREATE, "script": "check.py"}))
@@ -722,8 +722,8 @@ def test_a_card_whose_first_run_comes_before_its_deadline_says_when_to_answer(cr
     """The deadline line names the approval window, but an answer after the first run the card shows
     saves nothing: a run due sooner than the window is named on the card (GottZ r2 2.6)."""
     if schedule.startswith("daily"):  # a fixed "every day at 8am" warned whenever the suite ran just before 8
-        from hermes_time import now as hermes_now
-        schedule = f"0 {(hermes_now() + timedelta(hours=12)).hour} * * *"
+        from blackex_time import now as blackex_now
+        schedule = f"0 {(blackex_now() + timedelta(hours=12)).hour} * * *"
     asked = _asking(monkeypatch, "deny")
     registry.dispatch("cronjob_manage", {**_CREATE, "schedule": schedule, "repeat": None})
     assert ("Answer before " in asked[0][1]) is warned, asked[0][1]

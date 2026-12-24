@@ -1,4 +1,4 @@
-"""``hermes webapp``: open the Desktop workspace in a browser, served by the gateway."""
+"""``blackex webapp``: open the Desktop workspace in a browser, served by the gateway."""
 
 from __future__ import annotations
 
@@ -6,13 +6,13 @@ from typing import Callable
 
 
 def _cmd_webapp_register(args):
-    from hermes_cli.webapp_access import cmd_webapp_register
+    from blackex_cli.webapp_access import cmd_webapp_register
 
     return cmd_webapp_register(args)
 
 
 def _cmd_webapp_password(args):
-    from hermes_cli.dashboard_password import cmd_webapp_password
+    from blackex_cli.dashboard_password import cmd_webapp_password
 
     return cmd_webapp_password(args)
 
@@ -26,9 +26,9 @@ def build_webapp_parser(
 ) -> None:
     parser = subparsers.add_parser(
         "webapp",
-        help="Open the Hermes Desktop workspace in a browser",
+        help="Open the Blackex Desktop workspace in a browser",
         description=(
-            "Open the Hermes Desktop workspace in a browser. The gateway serves it when "
+            "Open the Blackex Desktop workspace in a browser. The gateway serves it when "
             "webapp.enabled is true in config.yaml; this command turns that on when it is off, builds "
             "the bundle when needed, starts the gateway (restarting it once when it runs from before the "
             "change) and opens a one-use sign-in link."
@@ -47,7 +47,7 @@ def build_webapp_parser(
     action.add_argument("--build-only", action="store_true", help="Build the Webapp bundle and stop")
     action.add_argument("--status", action="store_true", help="Show whether the gateway is serving the Webapp")
     action.add_argument("--sign-out", action="store_true",
-                        help="Sign out every Webapp tab (each needs a new link from hermes webapp)")
+                        help="Sign out every Webapp tab (each needs a new link from blackex webapp)")
     parser.set_defaults(func=cmd_webapp)
 
     webapp_subparsers = parser.add_subparsers()
@@ -58,8 +58,8 @@ def build_webapp_parser(
         description=(
             "Register a Nous Portal OAuth client for the gateway-served Webapp and save its "
             "registration under the gateway home (webapp/sign-in-registration.json). Never overwrites "
-            "HERMES_DASHBOARD_OAUTH_CLIENT_ID in .env. Requires being logged into Nous Portal "
-            "(hermes setup or hermes auth add nous)."
+            "BLACKEX_DASHBOARD_OAUTH_CLIENT_ID in .env. Requires being logged into Nous Portal "
+            "(blackex setup or blackex auth add nous)."
         ),
     )
     target_group = register_parser.add_mutually_exclusive_group()
@@ -93,7 +93,7 @@ def build_webapp_parser(
         dest="portal_url",
         default=None,
         metavar="URL",
-        help="Override the Nous Portal base URL (default: the portal you logged into or HERMES_DASHBOARD_PORTAL_URL)",
+        help="Override the Nous Portal base URL (default: the portal you logged into or BLACKEX_DASHBOARD_PORTAL_URL)",
     )
     register_parser.set_defaults(func=cmd_webapp_register or _cmd_webapp_register)
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-from hermes_agent.compat.paths import current_path
+from blackex_agent.compat.paths import current_path
 from scripts.check_detached_spawns import (
     SCAN_ROOT_FILES as _DETACHED_ROOT_FILES,
     SCAN_TREES as _DETACHED_TREES,
@@ -25,7 +25,7 @@ JS_EXTS = frozenset({".js", ".jsx", ".cjs", ".mjs", ".ts", ".tsx", ".cts", ".mts
 PATH_ARG_LIMIT = 500
 # Mirrors ALL_ROOTS in scripts/check-windows-footguns.py so scoped footguns match `--all` scope.
 FOOTGUN_ROOTS = (
-    "hermes_cli",
+    "blackex_cli",
     "gateway",
     "tools",
     "browser",
@@ -41,7 +41,7 @@ FOOTGUN_ROOTS = (
 )
 # Every path whose change re-judges the compat shims as a whole (MOVES, the required names, the
 # generator, the generated .gitattributes block, the startup-file list in pyproject.toml).
-_SHIMS_INPUTS = ("hermes_agent/compat/", "scripts/move/generate_shims.py", ".gitattributes", "pyproject.toml")
+_SHIMS_INPUTS = ("blackex_agent/compat/", "scripts/move/generate_shims.py", ".gitattributes", "pyproject.toml")
 
 
 def footgun_py_files(paths: list[str]) -> list[str]:
@@ -121,7 +121,7 @@ def full_guard_triggers(changed: list[str], py_files: list[str], existing_sorted
             or p
             in {
                 "persistence_assembly.py",
-                "hermes_state_loop_guard.py",
+                "blackex_state_loop_guard.py",
                 "tools/session_search_tool.py",
                 "scripts/ci/check_backend_imports.py",
                 "scripts/ci/state_db_access_allowlist.tsv",
@@ -131,7 +131,7 @@ def full_guard_triggers(changed: list[str], py_files: list[str], existing_sorted
         "lazy-deps": too_many_py or "scripts/ci/check_lazy_deps_imports.py" in changed_set,
         "shims": too_many_py or any(p.startswith(_SHIMS_INPUTS) for p in changed),
         "dotenv-readers": too_many_py
-        or bool(changed_set & {"scripts/check_dotenv_readers.py", current_path("hermes_cli/dotenv_parser.py")}),
+        or bool(changed_set & {"scripts/check_dotenv_readers.py", current_path("blackex_cli/dotenv_parser.py")}),
     }
 
 

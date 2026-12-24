@@ -3,7 +3,7 @@
 A loop stops when the agent ends a wakeup reply with ``LOOP_COMPLETE`` on its own line, when
 ``--times N`` ticks have fired, when the ``--until`` judge rules the condition met, or when the
 ``loops.max_ticks`` backstop pauses it. State lives in the session store's ``state_meta`` (same contract as
-``hermes_cli/goals/``); CLI, gateway, and TUI all drive it through :class:`LoopManager`.
+``blackex_cli/goals/``); CLI, gateway, and TUI all drive it through :class:`LoopManager`.
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple, cast
 
-from hermes_cli.goals.rotation import claimed_write, live_session
-from hermes_cli.heartbeat import interval_seconds as heartbeat_interval_seconds
+from blackex_cli.goals.rotation import claimed_write, live_session
+from blackex_cli.heartbeat import interval_seconds as heartbeat_interval_seconds
 from session_rules.automation import LoopState as _StoredLoopState
 
 logger = logging.getLogger(__name__)
@@ -153,7 +153,7 @@ def format_interval(seconds: float) -> str:
 
 def _loops_config() -> dict[str, Any]:
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
 
         section = (load_config() or {}).get("loops") or {}
         return section if isinstance(section, dict) else {}
@@ -218,7 +218,7 @@ def _get_session_db() -> Optional[Any]:
     write (the /goal bug class, #88965).
     """
     try:
-        from hermes_cli.goals.manager import _get_session_db as _goals_db
+        from blackex_cli.goals.manager import _get_session_db as _goals_db
     except Exception as exc:  # pragma: no cover
         logger.debug("LoopManager: store bootstrap failed (%s)", exc)
         return None
@@ -264,7 +264,7 @@ def save_loop(session_id: str, state: LoopState) -> None:
         return
     db = _get_session_db()
     if db is None:
-        from hermes_cli.goals.manager import _warn_dropped_write
+        from blackex_cli.goals.manager import _warn_dropped_write
 
         _warn_dropped_write("LoopManager", "loop", session_id)
         return
@@ -545,7 +545,7 @@ class LoopManager:
 
     def abandon_tick(self, *, keep_due: bool = False) -> None:
         """Roll back a fired tick whose injection failed (nothing ran); a loop changed since is left alone.
-        ``keep_due``: the tick never started (held back by ``hermes pause``), so it stays due instead of
+        ``keep_due``: the tick never started (held back by ``blackex pause``), so it stays due instead of
         waiting out the interval ``fire_tick`` scheduled provisionally."""
         s = self._state
         if s is None or not s.awaiting_response:
@@ -596,7 +596,7 @@ class LoopManager:
         # 2. Evidence-based --until judge (reuses the /goal judge; fail-open).
         if s.until and (last_response or "").strip():
             try:
-                from hermes_cli.goals import judge_goal
+                from blackex_cli.goals import judge_goal
 
                 verdict, reason, _pf, _wait, _tf = judge_goal(s.until, last_response)
             except Exception as exc:
@@ -647,7 +647,7 @@ def goal_blocks_loop_tick(session_id: str) -> bool:
     goal's turn budget. Parked (waiting), paused, or done goals do NOT block the loop.
     """
     try:
-        from hermes_cli.goals import GoalManager
+        from blackex_cli.goals import GoalManager
 
         mgr = GoalManager(session_id=session_id)
         return mgr.is_active() and not mgr.is_waiting()

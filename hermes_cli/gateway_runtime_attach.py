@@ -1,6 +1,6 @@
 """One client attach: find (or start) the profile's owner, then mint its single-use session ticket.
 
-Shared by ``hermes gateway attach`` (any local client) and Ink's ``ui-tui/scripts/gateway_bootstrap.py``.
+Shared by ``blackex gateway attach`` (any local client) and Ink's ``ui-tui/scripts/gateway_bootstrap.py``.
 The ticket is a credential for the one process that dials: never log it, never put it in a repr.
 """
 from __future__ import annotations
@@ -11,17 +11,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
 # Launch policy travels in session.create, not into daemon-wide defaults. That includes the Kanban
-# board `hermes --tui` pins at launch (_pin_kanban_board_env): a daemon started from here would
+# board `blackex --tui` pins at launch (_pin_kanban_board_env): a daemon started from here would
 # otherwise resolve every later chat's, Desktop window's and cron job's board to this terminal's
 # launch-time board instead of the profile's `kanban/current`.
 CLIENT_LAUNCH_ENV = (
-    "HERMES_MODEL", "HERMES_INFERENCE_MODEL", "HERMES_TUI_PROVIDER", "HERMES_INFERENCE_PROVIDER",
-    "HERMES_TUI_TOOLSETS", "HERMES_TUI_SKILLS", "HERMES_CWD", "TERMINAL_CWD", "HERMES_YOLO",
-    "HERMES_ACCEPT_HOOKS", "HERMES_TUI_CHECKPOINTS", "HERMES_TUI_PASS_SESSION_ID", "HERMES_KANBAN_BOARD",
-    "HERMES_TUI_CLIENT_ENV",
+    "BLACKEX_MODEL", "BLACKEX_INFERENCE_MODEL", "BLACKEX_TUI_PROVIDER", "BLACKEX_INFERENCE_PROVIDER",
+    "BLACKEX_TUI_TOOLSETS", "BLACKEX_TUI_SKILLS", "BLACKEX_CWD", "TERMINAL_CWD", "BLACKEX_YOLO",
+    "BLACKEX_ACCEPT_HOOKS", "BLACKEX_TUI_CHECKPOINTS", "BLACKEX_TUI_PASS_SESSION_ID", "BLACKEX_KANBAN_BOARD",
+    "BLACKEX_TUI_CLIENT_ENV",
 )
 # A plain attach only asks the control socket; it never waits for a start.
 DISCOVER_TIMEOUT = 5.0
@@ -32,8 +32,8 @@ DISCOVER_TIMEOUT = 5.0
 # can start the gateway elevated (#152218), which trades gateway_other_session for gateway_elevated.
 SERVICE_SESSION_START_WARNING = (
     "warning: this is an elevated Windows session-0 login (e.g. an administrator OpenSSH login); unless a "
-    "registered Hermes Scheduled Task starts it, a gateway started here refuses the user's normal Hermes windows "
-    "(gateway_other_session). Start Hermes from a normal (non-administrator) window on this machine's desktop, "
+    "registered Blackex Scheduled Task starts it, a gateway started here refuses the user's normal Blackex windows "
+    "(gateway_other_session). Start Blackex from a normal (non-administrator) window on this machine's desktop, "
     "then attach without --start")
 
 
@@ -43,8 +43,8 @@ def windows_service_session() -> bool:
     with ``gateway_other_session``. A registered Scheduled Task (InteractiveToken, LeastPrivilege) runs in
     the signed-in user's session instead. It can still attach to a gateway the user's session started.
     False off Windows and whenever either fact cannot be read."""
-    from hermes_dir_acl import process_is_elevated
-    from hermes_platform.host import windows_session_id
+    from blackex_dir_acl import process_is_elevated
+    from blackex_platform.host import windows_session_id
     try:
         return windows_session_id() == 0 and process_is_elevated()
     except (AttributeError, OSError, TypeError, ValueError):
@@ -94,14 +94,14 @@ def attach_gateway(home: str | Path, *, start: bool, recover: bool = False, time
 
     ``start`` ensures the owner (a client's first launch); otherwise this only discovers it, except
     ``recover``, which re-ensures whenever the owner is not ready: crashed, ended by its idle exit,
-    stopped with ``hermes gateway stop``, or an older Hermes's gateway (ensure replaces that one). A
+    stopped with ``blackex gateway stop``, or an older Blackex's gateway (ensure replaces that one). A
     restart's after-turn wait is attachable as it is (#139041). ``timeout`` bounds an ensure; a
     discovery waits at most ``DISCOVER_TIMEOUT`` of it. A daemon this starts ends itself once idle.
     A failed mint (control socket I/O, a refused or changed grant) raises ``TicketUnavailable``.
     """
-    from hermes_cli.gateway_runtime import (attachable, discover_gateway_endpoint, ensure_gateway_runtime,
+    from blackex_cli.gateway_runtime import (attachable, discover_gateway_endpoint, ensure_gateway_runtime,
                                            gateway_profile_home, run_elsewhere_verdict)
-    from hermes_cli.gateway_lock_repair import lock_decision
+    from blackex_cli.gateway_lock_repair import lock_decision
 
     if (refused := run_elsewhere_verdict(home)) is not None:  # as given: resolving may lead out of the root
         return GatewayAttach(refused)
@@ -121,8 +121,8 @@ def mint_ticket(home: str | Path, endpoint, *, purpose: str = "interactive", sco
     ``scope="host"`` (interactive only) asks for the grant Desktop's local socket gets: every
     profile the gateway serves. A failed mint (control socket I/O, a refused or changed grant)
     raises ``TicketUnavailable``."""
-    from hermes_cli.gateway_client import _session_ticket
-    from hermes_cli.gateway_runtime_discovery import DiscoveryError
+    from blackex_cli.gateway_client import _session_ticket
+    from blackex_cli.gateway_runtime_discovery import DiscoveryError
 
     try:
         # A profile served by the default multiplexer has no socket of its own; the host mints its ticket.

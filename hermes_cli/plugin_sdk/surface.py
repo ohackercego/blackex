@@ -6,17 +6,17 @@ from inspect import Parameter, isawaitable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hermes_cli.approval_transport import ApprovalDecision, ApprovalPresentFn, ApprovalRequest
-    from hermes_cli.plugin_sdk.activation import Registrar
-    from hermes_sdk import Plugin, Services
-    from hermes_sdk.surface import ApprovalDecision as SdkDecision
-    from hermes_sdk.surface import Presenter, Resolver
+    from blackex_cli.approval_transport import ApprovalDecision, ApprovalPresentFn, ApprovalRequest
+    from blackex_cli.plugin_sdk.activation import Registrar
+    from blackex_sdk import Plugin, Services
+    from blackex_sdk.surface import ApprovalDecision as SdkDecision
+    from blackex_sdk.surface import Presenter, Resolver
 
 
 def _approval_handler(
     present: "Presenter",
 ) -> Callable[[dict[str, Any]], Awaitable[list[str]]]:
-    from hermes_sdk.surface import ApprovalDecision, ApprovalRequest
+    from blackex_sdk.surface import ApprovalDecision, ApprovalRequest
 
     async def encode(answer: "SdkDecision | Awaitable[SdkDecision]") -> list[str]:
         result = await answer if isawaitable(answer) else answer
@@ -41,7 +41,7 @@ def approval_presenter(
     callback: Callable[[dict[str, Any]], object],
 ) -> "ApprovalPresentFn":
     """Keep the native request in the parent and validate the guest's own correlation, not ours."""
-    from hermes_cli.approval_transport import ApprovalDecision
+    from blackex_cli.approval_transport import ApprovalDecision
 
     async def decode(reply: object) -> "ApprovalDecision":
         if isawaitable(reply):
@@ -74,7 +74,7 @@ def prompt_projection(
     callback: Callable[[Mapping[str, Any]], str],
 ) -> Callable[[Mapping[str, object]], str]:
     """Discard private fields before the session facts cross the wire."""
-    from hermes_sdk.surface import PromptSession
+    from blackex_sdk.surface import PromptSession
 
     def render(info: Mapping[str, object]) -> str:
         return callback(
@@ -94,8 +94,8 @@ def _renderer(render: Callable[..., str], services: "Services") -> Callable[[Map
 
     Any other optional parameter belongs to the plugin and keeps its default.
     """
-    from hermes_sdk.surface import PromptSession
-    from hermes_sdk.tools import _is_services_annotation, declaration
+    from blackex_sdk.surface import PromptSession
+    from blackex_sdk.tools import _is_services_annotation, declaration
 
     try:
         fields = list(declaration(render).parameters.values())
@@ -129,7 +129,7 @@ def _env_resolver(resolve: "Resolver") -> "Resolver":
 
 
 def bind_surfaces(ctx: "Registrar", declaration: "Plugin", services: "Services") -> None:
-    from hermes_sdk.surface import (
+    from blackex_sdk.surface import (
         ApprovalTransport,
         RedactionPatterns,
         SessionEnv,

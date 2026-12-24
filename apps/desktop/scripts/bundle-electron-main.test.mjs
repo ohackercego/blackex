@@ -17,7 +17,7 @@ let preload
 // relaunches through process.execPath; the preload (inherited through
 // NODE_OPTIONS) makes that child print its argv instead of starting the app.
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), 'hermes-electron-entry-'))
+  root = mkdtempSync(join(tmpdir(), 'blackex-electron-entry-'))
   await bundleElectronMain({ source: repo, out: join(root, 'dist'), dev: true })
   bundle = join(root, 'dist/electron-main.mjs')
   preload = join(root, 'preload.mjs')
@@ -47,15 +47,15 @@ beforeAll(async () => {
       }
       names.delete('')
       return [...names].map(name => name === 'app'
-        ? 'export const app = { exit: code => { if (process.env.HERMES_TEST_PRINT_MAIN_REACHED) console.log(JSON.stringify({ reachedMain: true, code })); process.exit(code) }, getPath: () => process.env.HERMES_HOME || "/tmp", setPath: () => {}, setName: () => {}, requestSingleInstanceLock: () => false }'
+        ? 'export const app = { exit: code => { if (process.env.BLACKEX_TEST_PRINT_MAIN_REACHED) console.log(JSON.stringify({ reachedMain: true, code })); process.exit(code) }, getPath: () => process.env.BLACKEX_HOME || "/tmp", setPath: () => {}, setName: () => {}, requestSingleInstanceLock: () => false }'
         : 'export const ' + name + ' = {}').join('\\n') + '\\nexport default {}'
     }
     const externals = new Set(['electron', 'node-pty', 'get-windows'])
     registerHooks({
       resolve: (specifier, context, next) => externals.has(specifier)
-        ? { url: 'hermes-stub:' + specifier, shortCircuit: true } : next(specifier, context),
-      load: (url, context, next) => url.startsWith('hermes-stub:')
-        ? { format: 'module', source: stub(url.slice('hermes-stub:'.length)), shortCircuit: true } : next(url, context),
+        ? { url: 'blackex-stub:' + specifier, shortCircuit: true } : next(specifier, context),
+      load: (url, context, next) => url.startsWith('blackex-stub:')
+        ? { format: 'module', source: stub(url.slice('blackex-stub:'.length)), shortCircuit: true } : next(url, context),
     })
     `
   )
@@ -76,7 +76,7 @@ function launch(env, config, extraEnv = {}) {
     encoding: 'utf8',
     env: {
       PATH: process.env.PATH,
-      HERMES_HOME: home,
+      BLACKEX_HOME: home,
       NODE_OPTIONS: `--import=${pathToFileURL(preload).href}`,
       ...env,
       ...extraEnv
@@ -101,26 +101,26 @@ test('the bundled entry lets desktop.electron_flags choose the ozone platform', 
 })
 
 // The bundled entry must read config.yaml from the same home main.ts does
-// (resolveDesktopHermesHome), or desktop.electron_flags set for the real
+// (resolveDesktopBlackexHome), or desktop.electron_flags set for the real
 // profile silently never reaches the relaunch. The two cases below are the
 // ones the inline resolution in configuredElectronFlags() got wrong: the
 // data-dir suffix channel installs rely on, and multiplexed profiles/ homes.
 test('the bundled entry reads desktop.electron_flags through a suffixed home', () => {
   const config = 'desktop:\n  electron_flags:\n    - --ozone-platform=x11\n'
   const home = mkdtempSync(join(root, 'suffixed-home-'))
-  mkdirSync(join(home, '.hermes-canary'), { recursive: true })
-  writeFileSync(join(home, '.hermes-canary', 'config.yaml'), config)
+  mkdirSync(join(home, '.blackex-canary'), { recursive: true })
+  writeFileSync(join(home, '.blackex-canary', 'config.yaml'), config)
 
   expect(
     launch({ XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0', DISPLAY: ':0' }, undefined, {
-      HERMES_DATA_DIR_SUFFIX: '-canary',
-      HERMES_HOME: '',
+      BLACKEX_DATA_DIR_SUFFIX: '-canary',
+      BLACKEX_HOME: '',
       HOME: home
     })
   ).toEqual({ relaunched: ['.', '--ozone-platform=x11'] })
 })
 
-test('the bundled entry reads desktop.electron_flags from the parent of a profiles/-rooted HERMES_HOME', () => {
+test('the bundled entry reads desktop.electron_flags from the parent of a profiles/-rooted BLACKEX_HOME', () => {
   const config = 'desktop:\n  electron_flags:\n    - --ozone-platform=x11\n'
   const home = mkdtempSync(join(root, 'profiles-home-'))
   mkdirSync(home, { recursive: true })
@@ -128,7 +128,7 @@ test('the bundled entry reads desktop.electron_flags from the parent of a profil
 
   expect(
     launch({ XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0', DISPLAY: ':0' }, undefined, {
-      HERMES_HOME: join(home, 'profiles', 'alpha')
+      BLACKEX_HOME: join(home, 'profiles', 'alpha')
     })
   ).toEqual({ relaunched: ['.', '--ozone-platform=x11'] })
 })
@@ -148,9 +148,9 @@ test('the bundled entry splits main/lazy chunks at dist/ depth, emits compact de
   // ../product-identity.cjs relative to import.meta.url, which requires dist/ depth.
   writeFileSync(
     join(root, 'product-identity.cjs'),
-    'module.exports = { appId: "com.nousresearch.hermes", appNamePascal: "Hermes", artifactNamePascal: "Hermes", displayName: "Hermes", token: null }\n'
+    'module.exports = { appId: "com.nousresearch.blackex", appNamePascal: "Blackex", artifactNamePascal: "Blackex", displayName: "Blackex", token: null }\n'
   )
-  expect(launch({}, undefined, { HERMES_TEST_PRINT_MAIN_REACHED: '1' })).toEqual({ reachedMain: true, code: 0 })
+  expect(launch({}, undefined, { BLACKEX_TEST_PRINT_MAIN_REACHED: '1' })).toEqual({ reachedMain: true, code: 0 })
 })
 
 // Every window loads these preloads with `sandbox: true`. A sandboxed preload's `require` resolves

@@ -122,13 +122,13 @@ def test_storage_failure_copy_splits_a_full_disk_from_a_read_only_file():
 
 @pytest.mark.parametrize(("cause", "advice"), [
     (None, "check the storage location"),
-    ("OperationalError: database is locked", "another Hermes process"),
+    ("OperationalError: database is locked", "another Blackex process"),
     ("sqlite3.OperationalError: locking protocol", "local disk"),
     ("OperationalError: disk I/O error", "network drive"),
     ("OperationalError: attempt to write a readonly database", "read-only"),
-    ("DatabaseError: database disk image is malformed", "hermes sessions recover"),
+    ("DatabaseError: database disk image is malformed", "blackex sessions recover"),
     ("OSError: [Errno 28] No space left on device", "Free some disk space"),
-    ("PermissionError: [Errno 13] Permission denied: '/x/state.db'", "hermes doctor --fix"),
+    ("PermissionError: [Errno 13] Permission denied: '/x/state.db'", "blackex doctor --fix"),
 ])
 def test_the_unavailable_notice_advises_for_the_last_open_failure(monkeypatch, cause, advice):
     monkeypatch.setattr(storage_user_copy, "_last_init_error", None)
@@ -141,10 +141,10 @@ def test_the_unavailable_notice_advises_for_the_last_open_failure(monkeypatch, c
 
 @pytest.mark.parametrize(("configured", "limit"), [(None, 20_000), (5, 5), (0, 0), (-1, 20_000), ("x", 20_000)])
 def test_transcript_limits_come_from_the_sessions_config(monkeypatch, configured, limit):
-    import hermes_cli.config
+    import blackex_cli.config
 
     sessions = {} if configured is None else {"max_export_messages": configured, "max_resume_messages": configured}
-    monkeypatch.setattr(hermes_cli.config, "load_config_readonly", lambda: {"sessions": sessions})
+    monkeypatch.setattr(blackex_cli.config, "load_config_readonly", lambda: {"sessions": sessions})
     assert storage_limits.resolved_max_export_messages() == limit
     assert storage_limits.resolved_max_resume_messages() == limit
 
@@ -182,9 +182,9 @@ OPERAND_TAKING_OPTIONS = [
 def test_an_operand_taking_option_is_read_past_to_the_program(options):
     from gateway.status_inline_source import inline_source_flag_index
 
-    inline = ["python", *options, "-c", "import os", "14980", "hermes", "gateway", "run"]
+    inline = ["python", *options, "-c", "import os", "14980", "blackex", "gateway", "run"]
     assert inline_source_flag_index(inline) == len(options) + 1
-    assert inline_source_flag_index(["python", *options, "-m", "hermes_cli.main", "gateway", "run"]) is None
+    assert inline_source_flag_index(["python", *options, "-m", "blackex_cli.main", "gateway", "run"]) is None
 
 
 def test_a_rescued_transcript_appends_under_the_callers_directory(tmp_path):

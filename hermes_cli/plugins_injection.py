@@ -6,7 +6,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any, Optional
 
-logger = logging.getLogger("hermes_cli.plugins")
+logger = logging.getLogger("blackex_cli.plugins")
 
 
 def inject_plugin_message(
@@ -19,7 +19,7 @@ def inject_plugin_message(
     # An origin names a messaging chat; the local REPL is never that chat.
     if cli is not None and origin is None:
         queue_ = cli._interrupt_queue if getattr(cli, "_agent_running", False) else cli._pending_input
-        from hermes_cli.cli_loops_mixin import AutomaticPrompt
+        from blackex_cli.cli_loops_mixin import AutomaticPrompt
         queue_.put(AutomaticPrompt(msg))
         return True
     if session_key and origin is not None:
@@ -54,7 +54,7 @@ def inject_plugin_message(
         logger.warning("inject_message: no live gateway is available")
         return False
     # The manager's immutable home is the plugin's profile: the gateway creates an origin's session
-    # there or nowhere, and a keyed local session must belong to it (never the ambient HERMES_HOME
+    # there or nowhere, and a keyed local session must belong to it (never the ambient BLACKEX_HOME
     # of whatever thread called us).
     if keyless:
         from gateway.session_context import bound_session_key

@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from cron import scheduler_delivery, scheduler_delivery_standalone
 from gateway.config import Platform, PlatformConfig, load_gateway_config
 from gateway.delivery import DeliveryRouter, DeliveryTarget, PartialDeliveryError
@@ -28,18 +28,18 @@ from gateway.run import _own_policy_open_startup_violation
 from gateway.run_turn import GatewayTurnMixin
 from gateway.run_turn_progress import GatewayTurnProgressMixin
 from gateway.stream_consumer import GatewayStreamConsumer, StreamConsumerConfig
-from hermes_cli import plugins
-from hermes_cli.gateway_setup_wizard import _platform_status
-from hermes_cli.plugin_sdk import cli
-from hermes_cli.plugins_manifest import PluginManifest
-from hermes_cli.web_routers.messaging import _platform_enablement
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import plugins
+from blackex_cli.gateway_setup_wizard import _platform_status
+from blackex_cli.plugin_sdk import cli
+from blackex_cli.plugins_manifest import PluginManifest
+from blackex_cli.web_routers.messaging import _platform_enablement
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tests.waiting import async_wait_until
 
 _BEACON = '''
 import asyncio, json, os
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.platform import (
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.platform import (
     ChatInfo, Inbound, Platform, PlatformSettings, PlatformTraits, Receipt, SendPolicy,
 )
 
@@ -166,8 +166,8 @@ def beacon_limit(ctx: ToolCall) -> str:
 
 # Written against the earlier contract: no settings, no optional methods, no environment names.
 _PLAIN = '''
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.platform import ChatInfo, Platform, Receipt
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.platform import ChatInfo, Platform, Receipt
 
 plugin = Plugin()
 
@@ -195,8 +195,8 @@ plugin.platform(Platform(name="plain", label="Plain", available=lambda services:
 # Two platforms that share one seed, which reads both; no send policy on one, a files-only policy on the other.
 _PAIR = '''
 import json, os
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.platform import ChatInfo, Platform, PlatformTraits, Receipt, SendPolicy
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.platform import ChatInfo, Platform, PlatformTraits, Receipt, SendPolicy
 
 plugin = Plugin()
 seeds, sent = [], []
@@ -251,7 +251,7 @@ _OWN = {"beacon": {"enabled": True, "token": "s3cret", "tags": ["a", "b"]}}
 
 @pytest.fixture(params=["in_process", "host"])
 def load(tmp_path, monkeypatch, request):
-    monkeypatch.setenv("HERMES_GATEWAY_LOCK_DIR", str(tmp_path / "locks"))
+    monkeypatch.setenv("BLACKEX_GATEWAY_LOCK_DIR", str(tmp_path / "locks"))
     monkeypatch.setenv("BEACON_ROOM", "lobby")
     monkeypatch.setenv("BEACON_HOME", "h1")
     monkeypatch.setenv("BEACON_HOME_THREAD_ID", "t1")
@@ -554,7 +554,7 @@ def test_one_account_connects_once_and_only_its_hash_is_kept(load, tmp_path):
          "print(lock('beacon-credential', sys.argv[1], {'owner_kind': 'process'})[0], flush=True); sys.stdin.read()",
          digest],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=Path(__file__).parents[2],
-        env={**os.environ, "HERMES_HOME": str(tmp_path / "second")})
+        env={**os.environ, "BLACKEX_HOME": str(tmp_path / "second")})
     try:
         assert holder.stdout.readline().strip() == "True"
         assert not asyncio.run(adapter.connect())
@@ -594,7 +594,7 @@ def test_settings_come_from_the_owning_profile_during_another_profiles_turn(load
     from agent.secret_scope import set_multiplex_active
 
     manager = load()
-    (tmp_path / ".hermes" / ".env").write_text("BEACON_HOME=own\n")
+    (tmp_path / ".blackex" / ".env").write_text("BEACON_HOME=own\n")
     second = tmp_path / "second"
     second.mkdir()
     (second / "config.yaml").write_text(yaml.safe_dump({"platforms": {"beacon": {"token": "theirs"}}}))
@@ -622,7 +622,7 @@ def test_a_saved_token_alone_turns_the_platform_on(load, monkeypatch):
     assert (seen.extra["room"], seen.home_channel.chat_id) == ("lobby", "h1")
     assert json.loads(asyncio.run(_adapter(config).send("settings", "")).message_id)["same"]
 
-    path = Path(os.environ["HERMES_HOME"]) / "config.yaml"
+    path = Path(os.environ["BLACKEX_HOME"]) / "config.yaml"
     for block in ({**saved, "enabled": False}, {"tags": ["a"]}):
         path.write_text(yaml.safe_dump({**yaml.safe_load(path.read_text()), "platforms": {"beacon": block}}))
         assert not _config().enabled

@@ -4,7 +4,7 @@ import { displayPath, displayProfilePath, normalizeDisplayPath, pathLeaf } from 
 
 describe('displayPath', () => {
   it('collapses a macOS home prefix to ~', () => {
-    expect(displayPath('/Users/brooklyn/www/hermes-agent')).toBe('~/www/hermes-agent')
+    expect(displayPath('/Users/brooklyn/www/blackex')).toBe('~/www/blackex')
     expect(displayPath('/Users/brooklyn')).toBe('~')
   })
 
@@ -40,24 +40,24 @@ describe('displayPath', () => {
 
 describe('pathLeaf', () => {
   it('returns the last segment', () => {
-    expect(pathLeaf('/Users/me/www/hermes-agent')).toBe('hermes-agent')
-    expect(pathLeaf('~/www/hermes-agent')).toBe('hermes-agent')
+    expect(pathLeaf('/Users/me/www/blackex')).toBe('blackex')
+    expect(pathLeaf('~/www/blackex')).toBe('blackex')
     expect(pathLeaf('/')).toBe('/')
   })
 })
 
 describe('displayProfilePath', () => {
   it('collapses the home the profile folder lives under, wherever that is', () => {
-    expect(displayProfilePath('/srv/sandbox/home/.hermes')).toBe('~/.hermes')
-    expect(displayProfilePath('/srv/sandbox/home/.hermes/profiles/ops')).toBe('~/.hermes/profiles/ops')
-    expect(displayProfilePath('C:\\Users\\me\\.hermes')).toBe('~/.hermes')
+    expect(displayProfilePath('/srv/sandbox/home/.blackex')).toBe('~/.blackex')
+    expect(displayProfilePath('/srv/sandbox/home/.blackex/profiles/ops')).toBe('~/.blackex/profiles/ops')
+    expect(displayProfilePath('C:\\Users\\me\\.blackex')).toBe('~/.blackex')
   })
 
   it('keeps every character of a dotted path', () => {
-    expect(displayProfilePath('/home/me/.cache/x/.hermes-custom')).toBe('~/.cache/x/.hermes-custom')
+    expect(displayProfilePath('/home/me/.cache/x/.blackex-custom')).toBe('~/.cache/x/.blackex-custom')
   })
 
-  it('leaves a custom HERMES_HOME outside a home untouched', () => {
-    expect(displayProfilePath('/opt/hermes')).toBe('/opt/hermes')
+  it('leaves a custom BLACKEX_HOME outside a home untouched', () => {
+    expect(displayProfilePath('/opt/blackex')).toBe('/opt/blackex')
   })
 })

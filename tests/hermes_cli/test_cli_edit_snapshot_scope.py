@@ -21,9 +21,9 @@ def terminal_state(monkeypatch):
 
 
 def _cli(task_id: str | None):
-    from cli import HermesCLI
+    from cli import BlackexCLI
 
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.session_id = "cli-session"
     # A one-shot turn runs under its own task id, not the CLI session id.
     cli.agent = SimpleNamespace(_current_task_id=task_id, session_id="cli-session")

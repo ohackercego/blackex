@@ -1,4 +1,4 @@
-/** @hermes/plugin-sdk/status — a single status bar contribution, without the app barrel. */
+/** @blackex/plugin-sdk/status — a single status bar contribution, without the app barrel. */
 import { createElement, type ReactNode, useSyncExternalStore } from 'react'
 
 /** A constant or a readable atom, such as one created with the SDK's `atom`. */

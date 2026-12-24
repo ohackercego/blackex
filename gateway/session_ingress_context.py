@@ -163,9 +163,9 @@ def _binding(runner, source, profile):
                 raise AuthorityRefusal('profile_mismatch')
             homes[name] = canonical
         # The primary is the reserved entry whose home IS the launch home (identity, not the
-        # display name: a custom HERMES_HOME reports 'custom' while its reservation says 'default').
-        from hermes_constants import get_process_hermes_home
-        launch = get_process_hermes_home().resolve()
+        # display name: a custom BLACKEX_HOME reports 'custom' while its reservation says 'default').
+        from blackex_constants import get_process_blackex_home
+        launch = get_process_blackex_home().resolve()
         primary = next((name for name, path in homes.items() if path == launch), None)
         if primary is None:
             raise AuthorityRefusal('profile_mismatch')

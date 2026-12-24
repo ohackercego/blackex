@@ -1,6 +1,6 @@
 """One gateway connection per classic-CLI process (CALLMAP §3.1, §4).
 
-A daemon thread owns an asyncio loop and one ``GatewayClient``. It never calls a HermesCLI
+A daemon thread owns an asyncio loop and one ``GatewayClient``. It never calls a BlackexCLI
 method and never blocks: every event frame goes into a thread-safe ``queue.Queue`` that the
 agent thread drains (``GatewayAgent.run_conversation``), and ``session.info``-class frames
 also update the plain-attribute ``SessionState`` caches the status bar reads.
@@ -17,9 +17,9 @@ import queue
 import threading
 import time
 
-from hermes_cli.gateway_client import (DEFAULT_RPC_TIMEOUT, DISCONNECTED, NO_ANSWER, NOT_SENT, RESUME_KEY_MISMATCH,
+from blackex_cli.gateway_client import (DEFAULT_RPC_TIMEOUT, DISCONNECTED, NO_ANSWER, NOT_SENT, RESUME_KEY_MISMATCH,
                                        GatewayClientError, GatewayRPCError, cli_reply_surface)
-from hermes_cli import prompt_suggestion
+from blackex_cli import prompt_suggestion
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +127,7 @@ class SessionState:
         # Called (loop thread) with each ``request.cancel`` payload: the agent thread may be parked in a
         # modal answering that very request (another viewer settled it), so it cannot read the queue.
         self.request_listeners: list = []
-        # The next-prompt suggestion's track (``hermes_cli.prompt_suggestion``), advanced here on the loop
+        # The next-prompt suggestion's track (``blackex_cli.prompt_suggestion``), advanced here on the loop
         # thread so it sees every turn frame whichever consumer reads it; listeners repaint the composer.
         self.prompt_suggestion = prompt_suggestion.EMPTY_PROMPT_SUGGESTION
         self.suggestion_listeners: list = []
@@ -270,7 +270,7 @@ class GatewayConnection:
         self.epoch = 0
         # Bumped by each ``skills.changed`` broadcast: a skill list read before it is read again.
         self.skills_rev = 0
-        # /bg and /btw answers by task id (hermes_cli/gateway_side.py); created by whichever of the
+        # /bg and /btw answers by task id (blackex_cli/gateway_side.py); created by whichever of the
         # waiter or the frame comes first, so an answer faster than the verb's reply is kept.
         self._side: dict[str, queue.Queue] = {}
         self._side_lock = threading.Lock()
@@ -328,7 +328,7 @@ class GatewayConnection:
                         self._error = None
                         self._ready.clear()
                         self.closed = False
-                    thread = self._thread = spawn_context_thread(self._run, name="hermes-gateway-loop")
+                    thread = self._thread = spawn_context_thread(self._run, name="blackex-gateway-loop")
                     thread.start()
             # Every caller waits out a dial in progress, its own or another thread's.
             if not self._ready.wait(max(deadline - time.monotonic(), 0)):
@@ -358,7 +358,7 @@ class GatewayConnection:
         self._stop = asyncio.Event()
         connect = self._connect
         if connect is None:
-            from hermes_cli.gateway_client import connect_gateway
+            from blackex_cli.gateway_client import connect_gateway
             connect = connect_gateway
         try:
             async with connect() as client:
@@ -463,7 +463,7 @@ class GatewayConnection:
         pump, so an idle prompt declines too; the prompts the CLI does answer stay queued for its turn."""
         if not (isinstance(frame, dict) and isinstance(frame.get("method"), str) and "id" in frame):
             return False
-        from hermes_cli.gateway_agent import terminal_answers
+        from blackex_cli.gateway_agent import terminal_answers
         if terminal_answers(frame["method"]):
             return False
         reply = {"jsonrpc": "2.0", "id": frame["id"],
@@ -475,7 +475,7 @@ class GatewayConnection:
         return True
 
     def _take_side(self, params):
-        from hermes_cli.gateway_side import SIDE_EVENTS
+        from blackex_cli.gateway_side import SIDE_EVENTS
         payload = params.get("payload")
         if params.get("type") not in SIDE_EVENTS or not isinstance(payload, dict) or not payload.get("task_id"):
             return False
@@ -589,7 +589,7 @@ class GatewayConnection:
         answer, sent = concurrent.futures.Future(), threading.Event()
         answer.add_done_callback(lambda _done: wake.set())
         thread = spawn_context_thread(lambda: asyncio.run(self._command(method, params, wake, answer, sent)),
-                                      name="hermes-gateway-command")
+                                      name="blackex-gateway-command")
         with self._side_lock:
             self._commands.add(wake)
         thread.start()
@@ -611,7 +611,7 @@ class GatewayConnection:
         the transport's error; a set ``wake`` without an answer cancels the dial or the wait."""
         connect = self._connect
         if connect is None:
-            from hermes_cli.gateway_client import connect_gateway
+            from blackex_cli.gateway_client import connect_gateway
             connect = connect_gateway
         task = asyncio.current_task()
         stop = asyncio.ensure_future(asyncio.to_thread(wake.wait))

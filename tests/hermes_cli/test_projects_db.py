@@ -1,4 +1,4 @@
-"""Tests for the per-profile Projects store (hermes_cli/projects_db)."""
+"""Tests for the per-profile Projects store (blackex_cli/projects_db)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from hermes_cli import projects_db as pdb
+from blackex_cli import projects_db as pdb
 
 
 @pytest.fixture
@@ -40,19 +40,19 @@ def test_discovery_policy_change_clears_only_discovered_rows(conn):
 
 
 def test_create_get_list(conn):
-    pid = pdb.create_project(conn, name="Hermes Agent", folders=["/tmp/hermes"])
+    pid = pdb.create_project(conn, name="Blackex Agent", folders=["/tmp/blackex"])
     proj = pdb.get_project(conn, pid)
 
     assert proj is not None
-    assert proj.slug == "hermes-agent"
-    assert proj.name == "Hermes Agent"
+    assert proj.slug == "blackex"
+    assert proj.name == "Blackex Agent"
     # First folder becomes primary.
-    assert proj.primary_path == os.path.abspath("/tmp/hermes")
-    assert [f.path for f in proj.folders] == [os.path.abspath("/tmp/hermes")]
+    assert proj.primary_path == os.path.abspath("/tmp/blackex")
+    assert [f.path for f in proj.folders] == [os.path.abspath("/tmp/blackex")]
     assert proj.folders[0].is_primary is True
 
     # Lookup by slug too.
-    assert pdb.get_project(conn, "hermes-agent").id == pid
+    assert pdb.get_project(conn, "blackex").id == pid
     assert len(pdb.list_projects(conn)) == 1
 
 
@@ -171,14 +171,14 @@ def test_create_dedup_ignores_archived_and_other_paths(conn):
 
 
 def _host(tmp_path, monkeypatch):
-    """A Hermes root with live ``work`` and ``ops`` profile homes (config markers included)."""
+    """A Blackex root with live ``work`` and ``ops`` profile homes (config markers included)."""
     root = tmp_path / "host"
     for name in ("work", "ops"):
         home = root / "profiles" / name
         home.mkdir(parents=True)
         (home / "config.yaml").write_text("{}\n")
     (root / "config.yaml").write_text("{}\n")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     return root
 
 
@@ -189,7 +189,7 @@ def test_shared_projects_root_and_standalone_isolation(tmp_path, monkeypatch):
 
     solo = tmp_path / "solo"
     solo.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(solo))
+    monkeypatch.setenv("BLACKEX_HOME", str(solo))
     assert pdb.shared_projects_root() == (solo, "default")
     assert pdb.projects_db_path() == solo / "projects.db"
     with pdb.connect_closing() as conn:
@@ -202,22 +202,22 @@ def test_profile_discovery_does_not_clear_another_scan(tmp_path, monkeypatch):
     root = _host(tmp_path, monkeypatch)
     with pdb.connect_closing() as conn:
         pdb.record_discovered_repos(conn, [(str(root), "root")], policy_key="first")
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "work"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "work"))
     with pdb.connect_closing() as conn:
         pdb.reconcile_discovered_repos_policy(conn, "second")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     with pdb.connect_closing() as conn:
         assert [r["label"] for r in pdb.list_discovered_repos(conn)] == ["root"]
 
 def test_named_profiles_share_one_host_store(tmp_path, monkeypatch):
     root = _host(tmp_path, monkeypatch)
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "work"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "work"))
     with pdb.connect_closing() as conn:
         pid = pdb.create_project(conn, name="Shared", folders=["/shared"], agents=["work", "ops"])
     assert (root / "projects.db").is_file()
     assert not (root / "profiles" / "work" / "projects.db").exists()
 
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "ops"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "ops"))
     with pdb.connect_closing() as conn:
         assert [p.id for p in pdb.list_projects(conn)] == [pid]
         assert pdb.get_project(conn, pid).agents == ["ops", "work"]
@@ -225,7 +225,7 @@ def test_named_profiles_share_one_host_store(tmp_path, monkeypatch):
 
 def test_legacy_profile_db_migrates_preserving_ids_and_dedupes_slugs(tmp_path, monkeypatch):
     root = _host(tmp_path, monkeypatch)
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     legacy_ids = {}
     for name in ("work", "ops"):
         with pdb.connect_closing(db_path=root / "profiles" / name / "projects.db") as legacy:
@@ -308,7 +308,7 @@ def test_clone_default_does_not_attach_unrelated_projects(tmp_path, monkeypatch)
         original = pdb.create_project(conn, name="Mine")
         pdb.set_active(conn, original)
     clone = pdb.profiles.create_profile("copycat", clone_from="default", clone_all=True, no_alias=True)
-    monkeypatch.setenv("HERMES_HOME", str(clone))
+    monkeypatch.setenv("BLACKEX_HOME", str(clone))
     with pdb.connect_closing() as conn:
         assert pdb.get_project(conn, pid) is None
         copied = pdb.get_project(conn, pdb.get_active_id(conn))
@@ -439,7 +439,7 @@ def test_mutators_require_profile_attachment(tmp_path, monkeypatch):
 
 
 def test_open_empty_store_takes_no_write_transaction(tmp_path, monkeypatch):
-    from hermes_cli import projects_db as pdb_mod
+    from blackex_cli import projects_db as pdb_mod
 
     def _explode(_conn):
         raise AssertionError("read-only open must not take a write transaction")

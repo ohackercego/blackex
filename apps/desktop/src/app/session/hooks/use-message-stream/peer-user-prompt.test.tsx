@@ -95,7 +95,7 @@ describe('peer client user messages on an open Desktop session', () => {
         turn_id: 'turn-mobile-1',
         user_submission_id: 'mob-1',
         user_text: 'Why is this failing?',
-        user_attachment_refs: ['@image:/tmp/hermes/error-1.png', '@image:/tmp/hermes/error-2.png']
+        user_attachment_refs: ['@image:/tmp/blackex/error-1.png', '@image:/tmp/blackex/error-2.png']
       }
     })
 
@@ -104,7 +104,7 @@ describe('peer client user messages on an open Desktop session', () => {
     expect(liveUsers).toHaveLength(2)
     expect(liveUsers[1].id).toBe('user-mob-1')
     expect(chatMessageText(liveUsers[1])).toBe('Why is this failing?')
-    expect(liveUsers[1].attachmentRefs).toEqual(['@image:/tmp/hermes/error-1.png', '@image:/tmp/hermes/error-2.png'])
+    expect(liveUsers[1].attachmentRefs).toEqual(['@image:/tmp/blackex/error-1.png', '@image:/tmp/blackex/error-2.png'])
 
     h.handleEvent({ session_id: SID, type: 'message.delta', payload: { text: 'Looking at your screenshots…' } })
     h.handleEvent({

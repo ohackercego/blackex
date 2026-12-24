@@ -3,7 +3,7 @@
 An earlier migration can finish with a warning while a source launcher it could not remove (a
 Windows ``.cmd`` held open, for example) still shadows the bundled CLI. This mode re-inspects ONLY
 this user's own launcher folder under the home lock and removes ONLY launchers that still point into
-the missing managed checkout (``<home>/hermes-agent``); any other link or wrapper is left alone. It never deletes a checkout, never stops or replaces a gateway, and never
+the missing managed checkout (``<home>/blackex``); any other link or wrapper is left alone. It never deletes a checkout, never stops or replaces a gateway, and never
 touches services, PATH, the registry, or a launcher that still works.
 
 A stale launcher is removed only when the bundled CLI that replaces it is proven available:
@@ -23,14 +23,14 @@ import secrets
 import sys
 from typing import Callable
 
-from hermes_cli.bundle_migration.launchers import (
+from blackex_cli.bundle_migration.launchers import (
     _candidate_shim_paths,
     is_managed_source_shim,
     is_repairable_managed_shim,
 )
-from hermes_cli.bundle_migration.models import MigrationResult
-from hermes_cli.bundle_migration.pending_state import bundle_migration_lock
-from hermes_cli.bundle_migration.state_compat import state_compat_migration_refusal
+from blackex_cli.bundle_migration.models import MigrationResult
+from blackex_cli.bundle_migration.pending_state import bundle_migration_lock
+from blackex_cli.bundle_migration.state_compat import state_compat_migration_refusal
 
 # (platform, stale launcher path) -> None when the replacement CLI is available, else the reason it is not.
 CliAvailabilityFn = Callable[[str, Path], "str | None"]
@@ -48,9 +48,9 @@ def bundled_cli_unavailable_reason(platform: str, shim: Path, also_removing: tup
     name = shim.name
     stem = name[: -len(shim.suffix)] if platform == "win32" and shim.suffix else name
     if platform == "win32":
-        from hermes_cli._launchers import _new_console_environment
-        from hermes_cli.gateway_windows_store import _alias_name
-        from hermes_platform.resolver.windows_package import (
+        from blackex_cli._launchers import _new_console_environment
+        from blackex_cli.gateway_windows_store import _alias_name
+        from blackex_platform.resolver.windows_package import (
             alias_present,
             alias_replaces_command,
             app_execution_alias,
@@ -59,7 +59,7 @@ def bundled_cli_unavailable_reason(platform: str, shim: Path, also_removing: tup
 
         full_name = package_full_name(sys.executable, os.environ)
         if not full_name:
-            return "this Python does not run from an installed Hermes package, so no bundled CLI alias can be proven"
+            return "this Python does not run from an installed Blackex package, so no bundled CLI alias can be proven"
         try:
             # Desktop may have inherited a different PATH than a newly opened terminal.
             console = _new_console_environment()
@@ -69,7 +69,7 @@ def bundled_cli_unavailable_reason(platform: str, shim: Path, also_removing: tup
         if not console:
             return "could not determine the environment of a new Windows console"
         # The package declares one alias per payload launcher; the main CLI may carry a channel name.
-        alias = app_execution_alias(alias_name if stem.lower() == "hermes" else stem, full_name, console)
+        alias = app_execution_alias(alias_name if stem.lower() == "blackex" else stem, full_name, console)
         if not alias:
             return "LOCALAPPDATA is not set, so this package's CLI alias cannot be located"
         if not alias_present(alias):
@@ -78,7 +78,7 @@ def bundled_cli_unavailable_reason(platform: str, shim: Path, also_removing: tup
             return f"cannot verify that {stem} on PATH would start this package after removing {name}"
         return None
 
-    from hermes_cli._startup_fast import project_root_str
+    from blackex_cli._startup_fast import project_root_str
     from pm.environments import payload_command_dir
 
     try:
@@ -96,7 +96,7 @@ def bundled_cli_unavailable_reason(platform: str, shim: Path, also_removing: tup
 
 def bundled_posix_command(shim: Path) -> Path:
     """The running payload's launcher that replaces ``shim`` (availability is checked separately)."""
-    from hermes_cli._startup_fast import project_root_str
+    from blackex_cli._startup_fast import project_root_str
     from pm.environments import payload_command_dir
 
     command_dir = payload_command_dir(Path(project_root_str()))
@@ -116,7 +116,7 @@ def _replace_posix_shim(shim: Path, command: Path, still_owned: Callable[[], boo
     command's executability are re-checked, so the CLI never goes missing and a failure leaves
     the stale launcher (the retry evidence) untouched.
     """
-    staged = shim.with_name(f".{shim.name}.hermes-repair-{os.getpid()}-{secrets.token_hex(4)}")
+    staged = shim.with_name(f".{shim.name}.blackex-repair-{os.getpid()}-{secrets.token_hex(4)}")
     try:
         os.symlink(command, staged)
     except OSError as exc:
@@ -202,18 +202,18 @@ def switch_desktop_launcher(shim: Path, home: Path, platform: str, pending: tupl
 
 def repair_dangling_source_shims(
     *,
-    hermes_home: Path | None = None,
+    blackex_home: Path | None = None,
     platform: str | None = None,
     cli_available_fn: CliAvailabilityFn | None = None,
     bundled_command_fn: BundledCommandFn | None = None,
 ) -> MigrationResult:
     """Retry removal of confirmed stale source launchers only; succeed only once none remain."""
-    from hermes_constants import get_default_hermes_root
+    from blackex_constants import get_default_blackex_root
 
     home = (
-        Path(hermes_home).expanduser().resolve()
-        if hermes_home is not None
-        else get_default_hermes_root().resolve()
+        Path(blackex_home).expanduser().resolve()
+        if blackex_home is not None
+        else get_default_blackex_root().resolve()
     )
     plat = platform or sys.platform
     command_for = bundled_command_fn or bundled_posix_command

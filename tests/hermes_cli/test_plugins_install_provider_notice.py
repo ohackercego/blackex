@@ -1,7 +1,7 @@
-"""``hermes plugins install`` tells the truth about a provider plugin the operator did not enable.
+"""``blackex plugins install`` tells the truth about a provider plugin the operator did not enable.
 
 Provider discovery loads a user plugin whose manifest declares ``kind: model-provider`` without a
-``plugins.enabled`` entry (documented in the model-provider plugin guide), and ``hermes plugins list``
+``plugins.enabled`` entry (documented in the model-provider plugin guide), and ``blackex plugins list``
 shows it as enabled. The install line for such a plugin says it is active and how to turn it off,
 instead of "installed but not enabled". Every other plugin, and every enabled install, prints what it
 printed before; nothing is written to ``plugins.disabled``.
@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import plugins_cmd
+from blackex_cli import plugins_cmd
 from tests.pm.test_plugin_survival_contract import _uv_available, admission_env
 from tests._fixtures.provider_registry_isolation import forget_discovery as _clear_provider_caches
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
@@ -56,12 +56,12 @@ def _git_repo(path: Path, name: str, *, provider: bool) -> Path:
 
 
 def _old_line(name: str) -> str:
-    return f"Plugin installed but not enabled. Run `hermes plugins enable {name}` to activate."
+    return f"Plugin installed but not enabled. Run `blackex plugins enable {name}` to activate."
 
 
 def _new_line(name: str) -> str:
     return ("Plugin installed. Provider plugins are active without an entry in plugins.enabled; "
-            f"`hermes plugins disable {name}` turns it off.")
+            f"`blackex plugins disable {name}` turns it off.")
 
 
 def _install(repo: Path, capsys, **flags) -> str:
@@ -95,7 +95,7 @@ def test_an_ordinary_plugin_left_unenabled_prints_the_same_line_as_before(world,
 
 
 def test_a_provider_plugin_listed_in_plugins_disabled_keeps_the_not_enabled_line(world, tmp_path, capsys):
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     config = yaml.safe_load((world / "config.yaml").read_text(encoding="utf-8")) or {}
     config.setdefault("plugins", {})["disabled"] = ["noticeprov"]
     (world / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")

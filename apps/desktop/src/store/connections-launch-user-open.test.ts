@@ -109,7 +109,7 @@ beforeEach(() => {
   openGatewayAgent.mockReset()
   setLastUsed.mockClear()
   vi.stubGlobal('window', {
-    hermesDesktop: {
+    blackexDesktop: {
       api: vi.fn(async () => ({ profiles: [] })),
       connections: { list: vi.fn(async () => registry), setLastUsed },
       getAgentRoster: async () => reachable

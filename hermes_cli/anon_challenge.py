@@ -1,13 +1,13 @@
 """Nous free tier: the browser challenge the account service may put in front of a token exchange.
 
 NAS can answer ``POST /api/anonymous/token`` with **428** ``challenge_required`` and a list of
-challenges. Hermes implements exactly one primitive, ``browser-v1``: *open this portal URL, poll
+challenges. Blackex implements exactly one primitive, ``browser-v1``: *open this portal URL, poll
 until it clears, exchange again*. Everything the page does (bot detection, an in-browser proof of
-work, an interactive fallback, its copy) belongs to the portal and changes without a Hermes release.
+work, an interactive fallback, its copy) belongs to the portal and changes without a Blackex release.
 
 Who opens the URL depends on the surface:
 
-* **desktop** (``HERMES_DESKTOP=1``): this process never opens anything. It publishes the challenge
+* **desktop** (``BLACKEX_DESKTOP=1``): this process never opens anything. It publishes the challenge
   (``free_tier.challenge`` global event, and ``free_tier.status``'s ``challenge`` field for a client
   that connects later); the renderer hands it to the Electron main process, which loads it in a
   HIDDEN window and reveals that window only if the page asks for the human.
@@ -43,11 +43,11 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, Optional, TypeVar
 from urllib.parse import urlparse
 
-from hermes_cli.anon_auth import (
+from blackex_cli.anon_auth import (
     ANON_CHALLENGE_REQUIRED, ANON_FAILURE_COPY, ANON_SIGNIN_REQUIRED, _anon_headers, _mint_memo_key)
-from hermes_cli.auth_constants import AuthError, httpx
+from blackex_cli.auth_constants import AuthError, httpx
 
-logger = logging.getLogger("hermes_cli.auth")
+logger = logging.getLogger("blackex_cli.auth")
 
 BROWSER_CAPABILITY = "browser-v1"
 CHALLENGE_EVENT = "free_tier.challenge"
@@ -119,9 +119,9 @@ def server_message(value: Any) -> str:
 def client_surface() -> str:
     """``gateway`` in the process that holds the messaging gateway's runtime lock (nobody is at its
     console) unless it is serving the local Desktop app, ``desktop`` for that and for the backend the
-    desktop app spawned, else ``cli``. ``HERMES_DESKTOP``
+    desktop app spawned, else ``cli``. ``BLACKEX_DESKTOP``
     alone is inherited by every terminal-pane shell, so desktop ownership needs the spawn credential."""
-    from hermes_cli.process_identity import is_desktop_owned_backend, serves_local_desktop_now
+    from blackex_cli.process_identity import is_desktop_owned_backend, serves_local_desktop_now
     if serves_local_desktop_now():
         return "desktop"
     status = sys.modules.get("gateway.status")
@@ -133,14 +133,14 @@ def client_surface() -> str:
 def client_info() -> dict[str, Any]:
     """The self-reported ``client`` block on a token exchange. It sorts honest clients (which
     surface, which challenge primitives) for the service's rules; it proves nothing, by design."""
-    from hermes_cli.version_info import get_version_info
-    return {"name": "hermes-agent", "version": get_version_info().base_version, "surface": client_surface(),
+    from blackex_cli.version_info import get_version_info
+    return {"name": "blackex", "version": get_version_info().base_version, "surface": client_surface(),
             "platform": sys.platform, "capabilities": [BROWSER_CAPABILITY]}
 
 
 def user_agent() -> str:
-    from hermes_cli.version_info import get_version_info
-    return (f"hermes-agent/{get_version_info().base_version} "
+    from blackex_cli.version_info import get_version_info
+    return (f"blackex/{get_version_info().base_version} "
             f"({client_surface()}; {sys.platform}; {platform.machine() or 'unknown'})")
 
 
@@ -322,7 +322,7 @@ def reset_for_tests() -> None:
 
 def _announce(challenge: BrowserChallenge) -> bool:
     """Broadcast to connected desktop clients. False when this process is not a gateway at all
-    (``HERMES_DESKTOP`` is an env var, and a CLI the desktop spawned inherits it): importing the
+    (``BLACKEX_DESKTOP`` is an env var, and a CLI the desktop spawned inherits it): importing the
     gateway here just to find nobody listening would also write an event frame to stdout."""
     server = sys.modules.get("tui_gateway.server")
     if server is None:
@@ -338,7 +338,7 @@ def _announce(challenge: BrowserChallenge) -> bool:
 
 
 def _present_in_terminal(challenge: BrowserChallenge) -> None:
-    from hermes_cli.auth_device_flow import _can_open_graphical_browser, _is_remote_session
+    from blackex_cli.auth_device_flow import _can_open_graphical_browser, _is_remote_session
     opened = False
     # One tab per ticket, however many attempts resume it: a user who has not got to it yet is
     # not helped by a second copy. A gateway has no console of its own: it logs the link only.
@@ -408,8 +408,8 @@ def wait_for_challenge(exc: AnonChallengeRequired) -> bool:
 
     Called under the profile's work lock. A caller that queued behind another finds the ticket
     already settled on its first status read and returns without presenting anything."""
-    from hermes_cli.auth import _resolve_verify
-    from hermes_cli.auth_nous import _nous_http_client
+    from blackex_cli.auth import _resolve_verify
+    from blackex_cli.auth_nous import _nous_http_client
     if _gave_up_recently():
         return False
     challenge = exc.challenge

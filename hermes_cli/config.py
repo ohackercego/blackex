@@ -1,11 +1,11 @@
-"""Configuration management for Hermes Agent: config.yaml / .env loading, saving,
-validation, migration, and the ``hermes config`` command."""
+"""Configuration management for Blackex Agent: config.yaml / .env loading, saving,
+validation, migration, and the ``blackex config`` command."""
 
 # Stale-module bridge — must run before ANY import below can bind a root-level symbol.
 # A pre-handoff updater purges only package prefixes after the pull, so a root module
 # (``utils``) stays cached from the OLD tree; the first fresh consumer of its new symbols
-# dies with ImportError before any later heal point is reached. See hermes_cli.stale_modules.
-from hermes_cli.stale_modules import drop_stale_root_modules
+# dies with ImportError before any later heal point is reached. See blackex_cli.stale_modules.
+from blackex_cli.stale_modules import drop_stale_root_modules
 
 drop_stale_root_modules()
 
@@ -27,39 +27,39 @@ from contextlib import contextmanager, nullcontext, suppress
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Mapping, MutableMapping, Optional, Set, Tuple
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli.cli_output import line_input
-from hermes_cli.colors import Colors, color
-from hermes_cli import managed_scope
-from hermes_cli.default_soul import DEFAULT_SOUL_MD, is_legacy_template_soul
-from hermes_cli.left_core_migration import profile_env_names as _left_core_profile_env
-from hermes_cli.secret_prompt import masked_secret_prompt
-# Managed-mode, container and HERMES_UID/GID policy live in hermes_constants (import-safe);
+from blackex_cli.cli_output import line_input
+from blackex_cli.colors import Colors, color
+from blackex_cli import managed_scope
+from blackex_cli.default_soul import DEFAULT_SOUL_MD, is_legacy_template_soul
+from blackex_cli.left_core_migration import profile_env_names as _left_core_profile_env
+from blackex_cli.secret_prompt import masked_secret_prompt
+# Managed-mode, container and BLACKEX_UID/GID policy live in blackex_constants (import-safe);
 # re-exported here so existing callers/patch targets keep working.
-from hermes_constants import (
+from blackex_constants import (
     _IGNORED_MANAGED_VALUES, _LEGACY_MANAGED_SYSTEM, _MANAGED_FALSE_VALUES, _MANAGED_TRUE_VALUES,
-    _chown_to_hermes_uid, _container_or_chmod_skipped, _resolve_hermes_uid_gid,
+    _chown_to_blackex_uid, _container_or_chmod_skipped, _resolve_blackex_uid_gid,
     apply_secure_dir_policy, get_managed_system)
-# Re-export from hermes_constants — canonical definition lives there.
-from hermes_constants import LAUNCH_ONLY_ENV_KEYS, get_hermes_home, is_launch_only_env_key, get_process_hermes_home
+# Re-export from blackex_constants — canonical definition lives there.
+from blackex_constants import LAUNCH_ONLY_ENV_KEYS, get_blackex_home, is_launch_only_env_key, get_process_blackex_home
 from utils import atomic_replace, fast_safe_load, file_cache_version, file_signature, mkstemp_beside
-from hermes_cli.config_set_scalars import _SCALAR_WORDS, _coerce_float, _coerce_int, _legacy_boolean_word, _quoted_bool
-from hermes_cli.config_issues import ConfigIssue, _issue
-from hermes_cli.config_env_refs import _env_ref_lookup, env_snapshot_current, one_override_scope_per_read, process_env_key
-from hermes_cli.config_credential_values import (
+from blackex_cli.config_set_scalars import _SCALAR_WORDS, _coerce_float, _coerce_int, _legacy_boolean_word, _quoted_bool
+from blackex_cli.config_issues import ConfigIssue, _issue
+from blackex_cli.config_env_refs import _env_ref_lookup, env_snapshot_current, one_override_scope_per_read, process_env_key
+from blackex_cli.config_credential_values import (
     _check_non_ascii_credential, normalize_env_value_for_write, refuse_redacted_config_credentials)
-from hermes_cli.config_backend import (
+from blackex_cli.config_backend import (
     ConfigWriteError, config_cache_version, config_destination, config_exists, file_mode_manager,
     get_config_backend, path_write_lock as _path_write_lock, probe_config_readable, read_config_doc, refuse_ignored_write,
     supports_file_tooling, user_config_ignored, versioned_cache_entry, versioned_cache_value,
     write_config_document)
-from hermes_cli.config_read_errors import (
+from blackex_cli.config_read_errors import (
     _CONFIG_PARSE_FAILURES, EmptyConfigRead, FailedConfigRead,
     _mark_empty_read_saved, _refuse_empty_read_overwrite, _refuse_failed_read, _refuse_overwrite,
     _warn_config_parse_failure, _yaml_error_details, _yaml_error_location, section_mapping)
-from hermes_cli.config_store import ConfigLayer, ConfigStore, OnReadError, _merge_user_config_into, copy_config, private_default_read
-from hermes_cli.profile_env import invalidate_env_file_cache, load_env_file
+from blackex_cli.config_store import ConfigLayer, ConfigStore, OnReadError, _merge_user_config_into, copy_config, private_default_read
+from blackex_cli.profile_env import invalidate_env_file_cache, load_env_file
 
 logger = logging.getLogger(__name__)
 
@@ -88,13 +88,13 @@ _ENV_VAR_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 # Env var names that influence how the next subprocess executes — never writable through
 # ``save_env_value``: dynamic loader (LD_*/DYLD_*: attacker code loads before main()),
-# interpreter init (PYTHON*, NODE_*: Hermes restarts through them), PATH (fix tool lookup
+# interpreter init (PYTHON*, NODE_*: Blackex restarts through them), PATH (fix tool lookup
 # with absolute paths instead), git rewrites (fire on every plugin install/update),
 # implicitly-invoked commands (BROWSER/EDITOR/VISUAL/PAGER = RCE on next $EDITOR), SHELL,
-# and Hermes runtime-location / security-policy flags (config.yaml is the supported surface).
+# and Blackex runtime-location / security-policy flags (config.yaml is the supported surface).
 #
-# ``HERMES_*`` overall is NOT blocked — many integration credentials use that prefix
-# (HERMES_LANGFUSE_PUBLIC_KEY, HERMES_SPOTIFY_CLIENT_ID, ...). The denylist is name-by-name so
+# ``BLACKEX_*`` overall is NOT blocked — many integration credentials use that prefix
+# (BLACKEX_LANGFUSE_PUBLIC_KEY, BLACKEX_SPOTIFY_CLIENT_ID, ...). The denylist is name-by-name so
 # it cannot break provider setup wizards. Enforced on *write* only: pre-existing/out-of-band
 # ``.env`` values keep working; the dashboard's writable surface just cannot escalate.
 
@@ -128,16 +128,16 @@ _ENV_VAR_NAME_DENYLIST: frozenset[str] = frozenset({
     "GIT_PROXY_COMMAND", "GIT_TEMPLATE_DIR", "GIT_DIR",
     # Shell init files / interactive hooks — sourced before or during execution
     "BASH_ENV", "ENV", "ZDOTDIR", "PROMPT_COMMAND", "VIMINIT", "EXINIT",
-    # Hermes runtime location
-    "HERMES_HOME", "HERMES_PROFILE", "HERMES_CONFIG", "HERMES_ENV",
-    "HERMES_CONFIG_PATH", "HERMES_ENV_PATH",
+    # Blackex runtime location
+    "BLACKEX_HOME", "BLACKEX_PROFILE", "BLACKEX_CONFIG", "BLACKEX_ENV",
+    "BLACKEX_CONFIG_PATH", "BLACKEX_ENV_PATH",
     # MCP catalog trust root; package-manager wrappers may still set it in the process env.
-    "HERMES_OPTIONAL_MCPS",
+    "BLACKEX_OPTIONAL_MCPS",
     # Security policy / approval-routing context — set via their dedicated controls only.
-    "HERMES_YOLO_MODE", "HERMES_ACCEPT_HOOKS", "HERMES_REDACT_SECRETS",
-    "HERMES_INTERACTIVE", "HERMES_EXEC_ASK", "HERMES_GATEWAY_SESSION",
-    "HERMES_CRON_SESSION", "HERMES_SINGLE_QUERY_SESSION",
-    "HERMES_SESSION_KEY", "HERMES_SESSION_PLATFORM"}) | LAUNCH_ONLY_ENV_KEYS
+    "BLACKEX_YOLO_MODE", "BLACKEX_ACCEPT_HOOKS", "BLACKEX_REDACT_SECRETS",
+    "BLACKEX_INTERACTIVE", "BLACKEX_EXEC_ASK", "BLACKEX_GATEWAY_SESSION",
+    "BLACKEX_CRON_SESSION", "BLACKEX_SINGLE_QUERY_SESSION",
+    "BLACKEX_SESSION_KEY", "BLACKEX_SESSION_PLATFORM"}) | LAUNCH_ONLY_ENV_KEYS
 
 
 def _env_var_policy_name(key: str, *, is_windows: Optional[bool] = None) -> str:
@@ -152,14 +152,14 @@ def validate_env_var_name_for_write(key: str) -> None:
     if not _ENV_VAR_NAME_RE.match(key):
         raise ValueError(f"Invalid environment variable name: {key!r}")
     policy_name = _env_var_policy_name(key)
-    from hermes_cli.auth_external_process import env_writer_launch_denylist as _launch_env  # ACP argv authority
+    from blackex_cli.auth_external_process import env_writer_launch_denylist as _launch_env  # ACP argv authority
     if (policy_name in _ENV_VAR_NAME_DENYLIST or policy_name in map(_env_var_policy_name, _launch_env())
             or policy_name.startswith(_ENV_VAR_NAME_DENY_PREFIXES)):
         raise ValueError(
             f"Environment variable {key!r} is on the writer denylist. "
             "Names that influence subprocess execution (LD_PRELOAD, PYTHONPATH, PATH, EDITOR, ...) "
-            "or Hermes runtime location and security policy (HERMES_HOME, HERMES_YOLO_MODE, ...) "
-            "cannot be persisted via the env writer. If you really need this, edit ~/.hermes/.env "
+            "or Blackex runtime location and security policy (BLACKEX_HOME, BLACKEX_YOLO_MODE, ...) "
+            "cannot be persisted via the env writer. If you really need this, edit ~/.blackex/.env "
             "directly.")
 
 
@@ -167,7 +167,7 @@ def validate_env_var_name_for_write(key: str) -> None:
 # C extension is not thread-safe for concurrent safe_load() on one file, and tool threads
 # (approval, browser, setup flows) load/save config concurrently during long agent runs.
 # RLock because callers hold it across a read-modify-write and then call save_config(), which
-# acquires it again (hermes_cli/plugins.py: `with ..., config_mod._CONFIG_LOCK:` then
+# acquires it again (blackex_cli/plugins.py: `with ..., config_mod._CONFIG_LOCK:` then
 # read_user_config_raw() + save_config()). save_config itself no longer re-enters via
 # read_raw_config; it takes its raw mapping from require_readable_config_before_write.
 _CONFIG_LOCK = threading.RLock()
@@ -203,16 +203,16 @@ _EXTRA_ENV_KEYS = frozenset({
     "IRC_SERVER", "IRC_PORT", "IRC_NICKNAME", "IRC_CHANNEL", "IRC_USE_TLS", "IRC_SERVER_PASSWORD",
     "IRC_NICKSERV_PASSWORD", "TERMINAL_ENV", "TERMINAL_SSH_KEY", "TERMINAL_SSH_PORT",
     # Deprecated (replaced by display.tool_progress) but STILL READ by the gateway as a
-    # back-compat fallback. The boolean HERMES_TOOL_PROGRESS variant is unsupported (its only
+    # back-compat fallback. The boolean BLACKEX_TOOL_PROGRESS variant is unsupported (its only
     # consumer, the v3->4 migration, is below the v12 support floor); doctor flags it as ignored.
-    "HERMES_TOOL_PROGRESS_MODE",
+    "BLACKEX_TOOL_PROGRESS_MODE",
     "WHATSAPP_MODE", "WHATSAPP_ENABLED",
     "MATTERMOST_HOME_CHANNEL", "MATTERMOST_HOME_CHANNEL_NAME", "MATTERMOST_REPLY_MODE",
     "MATRIX_PASSWORD", "MATRIX_ENCRYPTION", "MATRIX_DEVICE_ID", "MATRIX_HOME_ROOM",
     "MATRIX_REQUIRE_MENTION", "MATRIX_FREE_RESPONSE_ROOMS", "MATRIX_AUTO_THREAD", "MATRIX_DM_AUTO_THREAD",
     "MATRIX_RECOVERY_KEY", "BRV_API_KEY", "RETAINDB_API_KEY", "RETAINDB_BASE_URL",  # BRV/RETAINDB: Labs memory, /reload
     # ACP (Agent Client Protocol) keys — profile-isolable so profiles can use different backends.
-    "HERMES_ACP_AUTH_METHOD", "HERMES_ACP_AUTO_APPROVE"}) | _left_core_profile_env()  # moved providers' env
+    "BLACKEX_ACP_AUTH_METHOD", "BLACKEX_ACP_AUTO_APPROVE"}) | _left_core_profile_env()  # moved providers' env
 # The qqbot plugin's old home-channel names: cron still reads them, so reload_env() drops a deleted line.
 _LEGACY_HOME_ENV_KEYS = frozenset({"QQ_HOME_CHANNEL", "QQ_HOME_CHANNEL_NAME"})
 
@@ -221,19 +221,19 @@ _LEGACY_HOME_ENV_KEYS = frozenset({"QQ_HOME_CHANNEL", "QQ_HOME_CHANNEL_NAME"})
 
 _NIX_MANAGED_SYSTEMS = {"nixos", "home-manager"}
 # Nix store root; identifies `nix run` / `nix profile install` installs (which don't set
-# HERMES_MANAGED). Module-level so tests can patch it without touching /nix/store.
+# BLACKEX_MANAGED). Module-level so tests can patch it without touching /nix/store.
 _NIX_STORE = Path("/nix/store")
 
 
 def is_managed() -> bool:
-    """Check if Hermes is running in package-manager-managed mode."""
+    """Check if Blackex is running in package-manager-managed mode."""
     return get_managed_system() is not None
 
 
 # Nix installs arrive by several routes (nix run, nix profile, system flake, home-manager) and
 # the running process cannot tell which, so the text names the routes instead of one command.
 _NIX_UPDATE_MSG = (
-    "Update Hermes through the Nix source that installed it "
+    "Update Blackex through the Nix source that installed it "
     "(e.g. nix profile upgrade, or update your flake input and rebuild with nixos-rebuild or home-manager switch)"
 )
 
@@ -258,29 +258,29 @@ def _install_method_stamp(path: Path) -> Optional[str]:
 
 
 def detect_install_method(project_root: Optional[Path] = None) -> str:
-    """Detect how Hermes was installed: apt/docker/nix/nixos/home-manager/git/unknown.
+    """Detect how Blackex was installed: apt/docker/nix/nixos/home-manager/git/unknown.
     Order: code-scoped ``<install tree>/.install_method`` stamp (authoritative) -> legacy
-    ``$HERMES_HOME/.install_method`` -> managed marker -> /nix/store path -> .git dir -> unknown.
-    The stamp lives next to the code because HERMES_HOME is shared data: a container and a host
+    ``$BLACKEX_HOME/.install_method`` -> managed marker -> /nix/store path -> .git dir -> unknown.
+    The stamp lives next to the code because BLACKEX_HOME is shared data: a container and a host
     install can bind-mount the same home, so a home-scoped ``docker`` stamp would make the host
-    ``hermes update`` refuse to run. A legacy ``docker`` value is therefore ignored unless we are
+    ``blackex update`` refuse to run. A legacy ``docker`` value is therefore ignored unless we are
     really inside a container, and being in a container alone never implies 'docker'.
 
     Source installers clone a git checkout and publish ``install-stamp.json``;
     the ``.git`` fallback identifies it as a source install. Older installations
     may carry ``.install_method``, which remains authoritative for compatibility.
-    The published image bakes a ``docker`` marker into ``/opt/hermes``. A manual
+    The published image bakes a ``docker`` marker into ``/opt/blackex``. A manual
     clone in a container still resolves via ``.git``, not container presence alone.
     See issue #34397.
     """
-    # The stamp is a property of the running code tree (parent of hermes_cli/), NOT of $HERMES_HOME,
+    # The stamp is a property of the running code tree (parent of blackex_cli/), NOT of $BLACKEX_HOME,
     # so it survives two installs sharing a home.
     root = project_root if project_root is not None else get_project_root()
     method = _install_method_stamp(root / ".install_method")
     if method:
         return method
 
-    method = _install_method_stamp(get_hermes_home() / ".install_method")
+    method = _install_method_stamp(get_blackex_home() / ".install_method")
     if method and not (method == "docker" and not _running_in_container()):
         return method
 
@@ -307,9 +307,9 @@ def detect_install_method(project_root: Optional[Path] = None) -> str:
 
 
 def _running_in_container() -> bool:
-    """Import-safe wrapper around ``hermes_constants.is_container``."""
+    """Import-safe wrapper around ``blackex_constants.is_container``."""
     try:
-        from hermes_constants import is_container
+        from blackex_constants import is_container
 
         return is_container()
     except Exception:
@@ -322,8 +322,8 @@ def is_nix_install_method(method: str) -> bool:
 
 
 _UPDATE_COMMAND_BY_METHOD = {
-    "docker": "docker pull nousresearch/hermes-agent:latest",
-    "apt": "pkg upgrade hermes-agent",  # "apt" == Termux APT by contract; uses Termux's `pkg`.
+    "docker": "docker pull nousresearch/blackex:latest",
+    "apt": "pkg upgrade blackex",  # "apt" == Termux APT by contract; uses Termux's `pkg`.
 }
 
 
@@ -331,7 +331,7 @@ def recommended_update_command_for_method(method: str) -> str:
     """Return the update command or guidance for a given install method."""
     if is_nix_install_method(method):
         return _NIX_UPDATE_MSG
-    return _UPDATE_COMMAND_BY_METHOD.get(method, "hermes update")
+    return _UPDATE_COMMAND_BY_METHOD.get(method, "blackex update")
 
 
 def recommended_update_command() -> str:
@@ -342,33 +342,33 @@ def recommended_update_command() -> str:
         detect_install_method(get_project_root()))
 
 
-# Shared by ``cmd_update`` and ``_cmd_update_check`` (hermes_cli/main.py) so the wording never
+# Shared by ``cmd_update`` and ``_cmd_update_check`` (blackex_cli/main.py) so the wording never
 # forks. The published image excludes ``.git``, so the git update path can never succeed there
-# and the generic "reinstall via install.sh" fallback would install a NEW host-side Hermes.
+# and the generic "reinstall via install.sh" fallback would install a NEW host-side Blackex.
 _DOCKER_UPDATE_MESSAGE = """\
-✗ ``hermes update`` doesn't apply inside the Docker container.
+✗ ``blackex update`` doesn't apply inside the Docker container.
 
-Hermes Agent runs as a published image (nousresearch/hermes-agent), not a
+Blackex Agent runs as a published image (nousresearch/blackex), not a
 git checkout — the container has no working tree to pull into.  Update by
 pulling a fresh image and restarting your container instead:
 
-  docker pull nousresearch/hermes-agent:latest
+  docker pull nousresearch/blackex:latest
   # then restart whatever started the container, e.g.:
-  docker compose up -d --force-recreate hermes-agent
+  docker compose up -d --force-recreate blackex
   # or, for ad-hoc runs, exit the current container and `docker run` again
 
 Verify the new version after restart:
-  docker run --rm nousresearch/hermes-agent:latest --version
+  docker run --rm nousresearch/blackex:latest --version
 
 Notes:
   • If you pinned a specific tag (e.g. ``:v0.14.0``) the ``:latest`` tag
     won't move your container — pull the newer tag you actually want, or
     switch to ``:latest`` / ``:main`` for rolling updates.  See available
-    tags at https://hub.docker.com/r/nousresearch/hermes-agent/tags
+    tags at https://hub.docker.com/r/nousresearch/blackex/tags
   • On a ``-desktop`` tag (the one carrying Bot Screen)?  Keep the suffix:
     the unsuffixed image has no Xvnc/Xfce and no sudo to add them, so
     pulling it stops the bots' screens from starting.
-  • Your config and session history live under ``$HERMES_HOME`` (``/opt/data``
+  • Your config and session history live under ``$BLACKEX_HOME`` (``/opt/data``
     in the container, typically bind-mounted from the host) and persist
     across image upgrades — re-pulling doesn't lose any state.
   • Running a fork?  Build your own image with this repo's ``Dockerfile``
@@ -376,16 +376,16 @@ Notes:
 
 
 def format_docker_update_message() -> str:
-    """Return the user-facing message for ``hermes update`` inside Docker."""
+    """Return the user-facing message for ``blackex update`` inside Docker."""
     return _DOCKER_UPDATE_MESSAGE
 
 
-def format_managed_message(action: str = "modify this Hermes installation") -> str:
+def format_managed_message(action: str = "modify this Blackex installation") -> str:
     """Build a user-facing error for managed installs."""
     managed_system = get_managed_system() or "a package manager"
     return (
-        f"Cannot {action}: this Hermes installation is managed by {managed_system}.\n"
-        "Use your package manager to upgrade or reinstall Hermes.")
+        f"Cannot {action}: this Blackex installation is managed by {managed_system}.\n"
+        "Use your package manager to upgrade or reinstall Blackex.")
 
 
 def managed_error(action: str = "modify configuration"):
@@ -394,30 +394,30 @@ def managed_error(action: str = "modify configuration"):
 
 
 def get_container_exec_info() -> Optional[dict]:
-    """Read container mode metadata from HERMES_HOME/.container-mode (the NixOS module's root-owned copy,
+    """Read container mode metadata from BLACKEX_HOME/.container-mode (the NixOS module's root-owned copy,
     which decides for the module's own home, is read by ``main_container.container_exec_info``).
     Written by the NixOS module when container.enable = true; tells the host CLI to
     exec into the container instead of running locally. None when container mode is off, when
-    already inside the container, or when HERMES_DEV=1 is set at launch. A missing file, or a home path
+    already inside the container, or when BLACKEX_DEV=1 is set at launch. A missing file, or a home path
     through a regular file, means no container mode; other errors propagate."""
-    from hermes_cli.main_container import parse_container_mode, routing_off_at_launch
+    from blackex_cli.main_container import parse_container_mode, routing_off_at_launch
 
     if routing_off_at_launch():
         return None
     try:
-        with open(get_hermes_home() / ".container-mode", "r", encoding="utf-8-sig") as f:
+        with open(get_blackex_home() / ".container-mode", "r", encoding="utf-8-sig") as f:
             return parse_container_mode(f)
     except (FileNotFoundError, NotADirectoryError):
         return None
 
 
-# ---- Config paths / HERMES_HOME skeleton ----
-from hermes_cli.home_layout import HomeLayout
+# ---- Config paths / BLACKEX_HOME skeleton ----
+from blackex_cli.home_layout import HomeLayout
 
 
 def get_config_path() -> Path:
     """Get the main config file path."""
-    return HomeLayout.for_home(get_hermes_home()).config_file
+    return HomeLayout.for_home(get_blackex_home()).config_file
 
 
 def require_parseable_user_config(*, ignore_user_config: bool = False) -> None:
@@ -425,7 +425,7 @@ def require_parseable_user_config(*, ignore_user_config: bool = False) -> None:
     Interactive surfaces keep ``load_config()``'s recovery behavior so the operator can repair
     the file; a one-shot run has no such chance, and defaults there could silently pick a hosted
     provider and spend against ``.env`` credentials. Missing/empty files stay valid first-run
-    states; ``--ignore-user-config`` / HERMES_IGNORE_USER_CONFIG=1 remain authoritative."""
+    states; ``--ignore-user-config`` / BLACKEX_IGNORE_USER_CONFIG=1 remain authoritative."""
     if ignore_user_config or user_config_ignored():
         return
 
@@ -441,13 +441,13 @@ def require_parseable_user_config(*, ignore_user_config: bool = False) -> None:
             return
         parse_error = TypeError(f"top-level YAML value must be a mapping, got {type(data).__name__}")
 
-    from hermes_cli.config_backups import backup_config
+    from blackex_cli.config_backups import backup_config
     backup_path = backup_config(config_path, "corrupt")
     where = _yaml_error_location(parse_error)
     message = (
-        f"Hermes stopped because your settings file ({config_path}) has a formatting error"
-        f"{f' at {where}' if where else ''}. Fix it with `hermes config edit` and check with "
-        "`hermes config check`, or add --ignore-user-config to run once with default settings.")
+        f"Blackex stopped because your settings file ({config_path}) has a formatting error"
+        f"{f' at {where}' if where else ''}. Fix it with `blackex config edit` and check with "
+        "`blackex config check`, or add --ignore-user-config to run once with default settings.")
     if backup_path is not None:
         message += f" A copy of the broken file is at {backup_path}."
     message += f" Details: {_yaml_error_details(parse_error)}"
@@ -457,25 +457,25 @@ def require_parseable_user_config(*, ignore_user_config: bool = False) -> None:
 
 def get_env_path() -> Path:
     """Get the .env file path (for API keys)."""
-    return HomeLayout.for_home(get_hermes_home()).env_file
+    return HomeLayout.for_home(get_blackex_home()).env_file
 
 
 def get_project_root() -> Path:
-    from hermes_cli._startup_fast import project_root_str
+    from blackex_cli._startup_fast import project_root_str
     return Path(project_root_str())
 
 
 def _secure_dir(path):
-    """chmod a directory owner-only (0700) and apply HERMES_UID/GID ownership. No-op when managed;
-    in a container only an explicit HERMES_HOME_MODE is applied. HERMES_HOME_MODE (e.g. 0701)
-    overrides the mode so a web server can traverse HERMES_HOME to a served subdirectory without
+    """chmod a directory owner-only (0700) and apply BLACKEX_UID/GID ownership. No-op when managed;
+    in a container only an explicit BLACKEX_HOME_MODE is applied. BLACKEX_HOME_MODE (e.g. 0701)
+    overrides the mode so a web server can traverse BLACKEX_HOME to a served subdirectory without
     directory listings.
 
-    Also applies ``HERMES_UID``/``HERMES_GID``-based ownership when those env vars are set (#34107 — Docker
+    Also applies ``BLACKEX_UID``/``BLACKEX_GID``-based ownership when those env vars are set (#34107 — Docker
     deployments need this so profile subdirs created at runtime by kanban workers don't land as root:root
     and block subsequent uid-mapped workers).
 
-    Delegates to the canonical import-safe primitive ``hermes_constants.apply_secure_dir_policy``
+    Delegates to the canonical import-safe primitive ``blackex_constants.apply_secure_dir_policy``
     so callers outside this package (``get_scratch_dir``) share one implementation (#117347).
     """
     return apply_secure_dir_policy(path)
@@ -497,7 +497,7 @@ def seed_config_file(config_path: Path, template: Optional[Path] = None) -> bool
     """Create a missing config.yaml the way the installers do: copy cli-config.yaml.example (the display keys
     there are commented out), else write stripped DEFAULT_CONFIG. Never DEFAULT_CONFIG verbatim -- the gateway
     merges no defaults, so every written display key becomes a global that beats each platform's own default
-    (#121230). Shared by ``hermes config edit`` and ``hermes doctor --fix`` so the seeders cannot drift.
+    (#121230). Shared by ``blackex config edit`` and ``blackex doctor --fix`` so the seeders cannot drift.
     Returns True when the template was copied (the fallback, like save_config, writes get_config_path())."""
     template = template or get_project_root() / "cli-config.yaml.example"
     config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -545,24 +545,24 @@ def _ensure_default_soul_md(home: Path) -> None:
 
 # Home paths whose directory skeleton was created this process. Only successful passes are
 # recorded, so a raised managed-mode/missing-profile error keeps re-checking on later loads.
-_HERMES_HOME_ENSURED: set = set()
-_HERMES_HOME_SUBDIRS = HomeLayout.REQUIRED_SUBDIRS
+_BLACKEX_HOME_ENSURED: set = set()
+_BLACKEX_HOME_SUBDIRS = HomeLayout.REQUIRED_SUBDIRS
 
 
-def ensure_hermes_home():
-    """Ensure the ~/.hermes directory skeleton exists with secure permissions.
+def ensure_blackex_home():
+    """Ensure the ~/.blackex directory skeleton exists with secure permissions.
     Memoized per home path: this runs on EVERY ``load_config()`` and the ~14 mkdir/chmod syscalls
     made repeated loads the dominant cost of hot read paths."""
-    HomeLayout.for_home(get_hermes_home()).initialize(_HERMES_HOME_ENSURED)
+    HomeLayout.for_home(get_blackex_home()).initialize(_BLACKEX_HOME_ENSURED)
 
 
 # ---- Config loading/saving ----
 
-from hermes_cli.config_defaults import DEFAULT_CONFIG, OPTIONAL_ENV_VARS
-from hermes_cli import config_provider_env as _config_provider_env
-from hermes_cli.config_provider_env import core_declared_env_names
-from hermes_cli.config_model_section import _normalize_root_model_keys  # re-exported: frozen compat name
-from hermes_cli.config_providers import (
+from blackex_cli.config_defaults import DEFAULT_CONFIG, OPTIONAL_ENV_VARS
+from blackex_cli import config_provider_env as _config_provider_env
+from blackex_cli.config_provider_env import core_declared_env_names
+from blackex_cli.config_model_section import _normalize_root_model_keys  # re-exported: frozen compat name
+from blackex_cli.config_providers import (
     _API_MODE_ALIASES, _CAMEL_ALIASES, _KNOWN_PROVIDER_KEYS, _PROVIDER_NORMALIZE_WARNED,
     _canonical_api_mode, _coerce_ssl_verify, _custom_provider_entry_to_provider_config,
     _entries_for_route, _normalize_custom_provider_entry, _normalize_provider_models,
@@ -574,19 +574,19 @@ from hermes_cli.config_providers import (
     get_custom_provider_session_affinity_header,
     get_custom_provider_tls_settings, is_provider_enabled, normalize_extra_headers,
     providers_dict_to_custom_providers, stringify_provider_map)
-# Back-compat re-exports — :mod:`hermes_cli.personality` owns personality/overlay semantics.
-from hermes_cli.personality import (
+# Back-compat re-exports — :mod:`blackex_cli.personality` owns personality/overlay semantics.
+from blackex_cli.personality import (
     NEUTRAL_PERSONALITY_NAMES as _NEUTRAL_PERSONALITY_NAMES,
     prompt_text as _prompt_text,
     render_personality_prompt,
     resolve_ephemeral_system_prompt as resolve_ephemeral_system_prompt_from_config)
 
 # ---- Config schema-version stamp ----  (moved into config_version_stamp; re-exported here
-# because callers and tests import these from hermes_cli.config)
+# because callers and tests import these from blackex_cli.config)
 
-from hermes_cli.config_version_stamp import (
+from blackex_cli.config_version_stamp import (
     check_config_version, edit_for_config_set, newer_stamp_message, note_first_stamp, read_config_version_stamp, stamp_missing_config)
-from hermes_cli.config_secret_display import _maskable_secret_text, redact_config_value
+from blackex_cli.config_secret_display import _maskable_secret_text, redact_config_value
 
 
 # ---- Config Migration System ----
@@ -622,7 +622,7 @@ def _split_key_path(key: str) -> list[str]:
     """Split a dotted config-key path, honoring backslash-escaped dots (``a\\.b`` -> ``a.b``).
     Backslashes before any other character are preserved verbatim.
 
-    ``hermes config set`` uses ``.`` as the nesting separator, so a key that itself contains a literal dot
+    ``blackex config set`` uses ``.`` as the nesting separator, so a key that itself contains a literal dot
     (e.g. provider names like ``qwen3.5-397b-wafer``) was silently split into bogus nested segments
     (#84064).
     """
@@ -847,7 +847,7 @@ _ENV_CONFIG_KEYS = frozenset({
 
 
 def _is_env_config_key(key: str) -> bool:
-    """Return whether `hermes config set` routes this credential-shaped key to .env through the
+    """Return whether `blackex config set` routes this credential-shaped key to .env through the
     provider credential lifecycle. Non-secret env settings (``*_HOME_CHANNEL``, ``*_ALLOWED_USERS``)
     are ``config_env_routing.is_env_setting_key`` and take the plain ``.env`` path."""
     if "." in key:
@@ -874,7 +874,7 @@ def _format_config_get_value(value, *, as_json: bool) -> str:
 
 def get_missing_config_fields() -> list[dict[str, Any]]:
     """Check which config fields are missing or outdated (recursive)."""
-    from hermes_cli.moa_config import skip_deep_merge
+    from blackex_cli.moa_config import skip_deep_merge
 
     missing = []
 
@@ -904,7 +904,7 @@ def get_missing_skill_config_vars() -> list[dict[str, Any]]:
     try:
         all_vars = discover_all_skill_config_vars()
     except Exception as e:
-        # A malformed SKILL.md must never break `hermes update`; this prompting is a nicety.
+        # A malformed SKILL.md must never break `blackex update`; this prompting is a nicety.
         logger.debug("discover_all_skill_config_vars failed: %s", e)
         return []
     if not all_vars:
@@ -926,10 +926,10 @@ _EXTRA_KNOWN_ROOT_KEYS = {
     "mcp_servers",       # MCP server definitions written by setup/tools flows
     "image_gen",         # agent/image_gen_registry.py
     "video_gen",         # agent/video_gen_registry.py
-    "plugins",           # plugin enable/disable lists (hermes_cli/plugins_cmd.py)
+    "plugins",           # plugin enable/disable lists (blackex_cli/plugins_cmd.py)
     "smart_model_routing",   # written by the setup wizard
     "platform_toolsets",     # written by the setup wizard
-    "known_plugin_toolsets", # hermes_cli/tools_config.py toolset-save flow
+    "known_plugin_toolsets", # blackex_cli/tools_config.py toolset-save flow
     "known_builtin_toolsets",  # ditto — builtin toolsets a platform's checklist has offered
     "tool_gateway_declined_tools",  # per-tool Tool Gateway offer declines
     # Top-level forms read/bridged by gateway/config.py:
@@ -1031,11 +1031,11 @@ def validate_config_structure(config: Optional[dict[str, Any]] = None) -> list[C
         try:
             config = load_config()
         except Exception as exc:
-            from hermes_cli.config_home import config_load_issue
+            from blackex_cli.config_home import config_load_issue
             return [config_load_issue(exc)]
 
-    from hermes_cli.config_schema import validate_registered_sections
-    from hermes_cli.config_value_checks import (
+    from blackex_cli.config_schema import validate_registered_sections
+    from blackex_cli.config_value_checks import (
         _validate_quoted_containers, _validate_timezone, _validate_voice)
     issues: list[ConfigIssue] = []
     _validate_voice(config, issues)
@@ -1053,7 +1053,7 @@ def validate_config_structure(config: Optional[dict[str, Any]] = None) -> list[C
 
     if cp and not config.get("model"):
         _issue(issues, "warning",
-               "custom_providers defined but no 'model' section — Hermes won't know which provider to use",
+               "custom_providers defined but no 'model' section — Blackex won't know which provider to use",
                "Add a model section:\n  model:\n    provider: custom\n    default: your-model-name\n"
                "    base_url: https://...")
 
@@ -1083,7 +1083,7 @@ def print_config_warnings(config: Optional[dict[str, Any]] = None) -> None:
     for ci in issues:
         marker = "\033[31m✗\033[0m" if ci.severity == "error" else "\033[33m⚠\033[0m"
         lines.append(f"  {marker} {ci.message}")
-    lines.append("  \033[2mRun 'hermes doctor' for fix suggestions.\033[0m")
+    lines.append("  \033[2mRun 'blackex doctor' for fix suggestions.\033[0m")
     sys.stderr.write("\n".join(lines) + "\n\n")
 
 
@@ -1102,9 +1102,9 @@ def warn_deprecated_cwd_env_vars() -> None:
         if val:
             lines.append(f"  \033[33m⚠\033[0m {name}={val} found in .env — this is deprecated.")
     if lines:
-        from hermes_constants import display_hermes_home
+        from blackex_constants import display_blackex_home
 
-        hint_path = display_hermes_home()
+        hint_path = display_blackex_home()
         lines.insert(0, "\033[33m⚠ Deprecated .env settings detected:\033[0m")
         lines.append(
             "  \033[2mMove to config.yaml instead:  "
@@ -1118,14 +1118,14 @@ def _persist_migration(config: dict[str, Any]) -> None:
     persist values that DIFFER from the schema default, plus explicit removals/renames of user
     data. A migration pass's write, when its document changed (``commit_migration``), goes through here
     (``save_config`` with default-stripping ON, no ``merge_existing``). A migration
-    is Hermes' own write, never a user turning a feature off. A backend without file tooling
+    is Blackex' own write, never a user turning a feature off. A backend without file tooling
     migrates in memory on read and never writes back (D12)."""
-    from hermes_cli.observability.shared_metrics_disabled import hermes_applied_write
+    from blackex_cli.observability.shared_metrics_disabled import blackex_applied_write
 
     if not supports_file_tooling():
         get_config_backend().apply_in_memory(get_config_path().parent, config)
         return
-    with hermes_applied_write():
+    with blackex_applied_write():
         save_config(config)
 
 
@@ -1166,7 +1166,7 @@ def migrate_config(interactive: bool = True, quiet: bool = False) -> dict[str, A
     except Exception:
         pass  # best-effort; never block migration on sanitize failure
 
-    from hermes_cli.config_migrations import (
+    from blackex_cli.config_migrations import (
         _execute_migration_pass, commit_migration, finish_migration_effects,
         prepare_readonly_home_for_migration_lock)
 
@@ -1187,7 +1187,7 @@ def migrate_config(interactive: bool = True, quiet: bool = False) -> dict[str, A
                 read_error=str(original.read_error) if unreadable else None,
                 results=results, effects=effects, quiet=quiet)
             if refused_reason is not None:
-                sys.stderr.write(f"⚠ hermes config: {refused_reason}\n")
+                sys.stderr.write(f"⚠ blackex config: {refused_reason}\n")
                 if not quiet:
                     print(f"  ⚠ {refused_reason}")
             finish_migration_effects(effects, results)
@@ -1227,7 +1227,7 @@ def migrate_config(interactive: bool = True, quiet: bool = False) -> dict[str, A
 def _warn_invalid_platform_toolsets(config: dict[str, Any], results: dict[str, Any], quiet: bool) -> None:
     """Warn about unknown toolset names in platform_toolsets (they silently disable tools). Best-effort."""
     try:
-        from hermes_cli.toolset_validation import saved_toolset_resolver, validate_platform_toolsets
+        from blackex_cli.toolset_validation import saved_toolset_resolver, validate_platform_toolsets
 
         for w in validate_platform_toolsets(config.get("platform_toolsets"), saved_toolset_resolver(config)):
             results["warnings"].append(w)
@@ -1244,7 +1244,7 @@ def _offer_list(heading: str, items: list[str], question: str) -> bool:
         print(f"    • {item}")
     print()
     if not _ask_yes_no(question):
-        print("  Set later with: hermes config set <key> <value>")
+        print("  Set later with: blackex config set <key> <value>")
         return False
     print()
     return True
@@ -1356,7 +1356,7 @@ def _env_expand_match(m: re.Match) -> str:
         return val
     if inner.startswith("env:"):
         logger.warning(
-            "Config ref %r: %s is not set (check ~/.hermes/.env); "
+            "Config ref %r: %s is not set (check ~/.blackex/.env); "
             "keeping the literal placeholder", raw, name)
     return raw
 
@@ -1390,7 +1390,7 @@ def _expand_env_vars(obj):
 def _env_ref_snapshot(obj, snapshot=None):
     """Map each env-sourced ``${...}`` ref in *obj* to its current value.
     Stored with cached ``load_config()`` results so a cache hit can detect that the expansion was
-    made against a different environment (load before ``load_hermes_dotenv()``, in-process
+    made against a different environment (load before ``load_blackex_dotenv()``, in-process
     rotation) — file mtime/size alone cannot see either.
 
     See #58514.
@@ -1534,7 +1534,7 @@ def _canonicalize_config(config: dict[str, Any]) -> dict[str, Any]:
 
 
 # Sentinel for an unlimited turn budget. ``sys.maxsize`` survives the str->int round-trip through
-# the HERMES_MAX_ITERATIONS env bridge, works in every ``<``/``>=``/``max - used`` comparison in
+# the BLACKEX_MAX_ITERATIONS env bridge, works in every ``<``/``>=``/``max - used`` comparison in
 # the iteration budget without an "unlimited" special case, and is unreachable in practice.
 TURN_LIMIT_UNLIMITED = sys.maxsize
 
@@ -1602,7 +1602,7 @@ def _raw_config_cache_last(path_key: str) -> Optional[dict[str, Any]]:
 
 
 def _worker_config_snapshot() -> Optional[dict[str, Any]]:
-    """A safe worker's frozen config, or None. Install-time loads run from ``hermes_cli`` alone
+    """A safe worker's frozen config, or None. Install-time loads run from ``blackex_cli`` alone
     (the installer's completion step ships no ``agent`` package), and without ``agent`` there
     is no worker policy to consult."""
     try:
@@ -1733,7 +1733,7 @@ def _write_config_state(
 ) -> None:
     """Shared comment-preserving config writer; omission policy is selected by the public wrapper."""
     _refuse_failed_read(config_path, data)
-    from hermes_cli.config_backend import create_config_if_absent, keeping_read_base
+    from blackex_cli.config_backend import create_config_if_absent, keeping_read_base
     refuse_redacted_config_credentials(data, lambda: keeping_read_base(lambda: read_user_config_raw(config_path)))
     if create_only:
         if extra_content_on_create is not None:
@@ -1802,11 +1802,11 @@ def write_platform_config_field(
     ConfigStore.active().set_key(f"platforms.{platform_key}.{field_key}", value)
 
 
-# Canonical terminal.* -> TERMINAL_* surface lives in hermes_cli.terminal_env.
+# Canonical terminal.* -> TERMINAL_* surface lives in blackex_cli.terminal_env.
 # TERMINAL_CONFIG_ENV_MAP, _terminal_env_value, and apply_terminal_config_to_env are pinned
 # by tests/compat/old_updater_surface.json and catalog plugins; the remaining helpers serve
-# existing in-repo callers on hermes_cli.config.
-from hermes_cli.terminal_env import (
+# existing in-repo callers on blackex_cli.config.
+from blackex_cli.terminal_env import (
     TERMINAL_CONFIG_ENV_MAP,
     apply_terminal_env as _apply_terminal_env,
     is_ssh_remote_tilde_cwd as _is_ssh_remote_tilde_cwd,
@@ -1824,7 +1824,7 @@ def apply_terminal_config_to_env(
 ) -> MutableMapping[str, str]:
     """Bridge ``terminal.*`` config into ``TERMINAL_*`` env vars (explicit user/managed keys
     override env; defaults backfill missing vars)."""
-    from hermes_cli.config_effective import load_user_config_effective
+    from blackex_cli.config_effective import load_user_config_effective
 
     target = os.environ if env is None else env
     if config is not None:
@@ -1879,12 +1879,12 @@ def _last_known_good_fallback(config_path: Path, path_key: str, cache_sig, exc: 
     lkg = _LAST_EXPANDED_CONFIG_BY_PATH.get(path_key)
     fallback = "last-known-good"
     if path_key not in _LAST_EXPANDED_CONFIG_BY_PATH:  # an empty load's tombstone falls to defaults, not backups
-        # Fresh process (CLI restart, `hermes config get`): nothing loaded yet in this process, so
+        # Fresh process (CLI restart, `blackex config get`): nothing loaded yet in this process, so
         # fall back to the newest byte-exact copy the last successful parse left in backups/config/.
         # It holds the raw file (``${VAR}`` templates intact), so it goes through the same
         # canonicalize -> expand -> managed-overlay pipeline as a normal load.
-        from hermes_cli.config_backups import load_newest_good_backup
-        from hermes_cli.moa_config import apply_user_moa_presets
+        from blackex_cli.config_backups import load_newest_good_backup
+        from blackex_cli.moa_config import apply_user_moa_presets
         raw_good = load_newest_good_backup(config_path)
         if raw_good:  # a good copy that held no settings (``{}``) held no rules either (#165098)
             raw_good["agent"] = section_mapping(raw_good, "agent")  # before the merge, as in a load (#144067)
@@ -1973,7 +1973,7 @@ def _load_config_impl(
 
     with _CONFIG_LOCK:
         if not explicit:
-            ensure_hermes_home()
+            ensure_blackex_home()
         target_path = config_path if explicit else get_config_path()
         path_key = f"{target_path}\0ignored" if ignored else str(target_path)
         user_sig, cache_sig = _load_config_cache_sig(target_path, ignore_user=ignored)
@@ -2033,8 +2033,8 @@ _FALLBACK_COMMENT = """
 #
 # Supported providers:
 #   openrouter   (OPENROUTER_API_KEY)  — routes to any model
-#   openai-codex (OAuth — hermes auth) — OpenAI Codex
-#   nous         (OAuth — hermes auth) — Nous Portal
+#   openai-codex (OAuth — blackex auth) — OpenAI Codex
+#   nous         (OAuth — blackex auth) — Nous Portal
 #   zai          (ZAI_API_KEY)         — Z.AI / GLM
 #   kimi-coding  (KIMI_API_KEY)        — Kimi / Moonshot
 #   kimi-coding-cn (KIMI_CN_API_KEY)   — Kimi / Moonshot (China)
@@ -2079,7 +2079,7 @@ def _commented_sections_for_save(normalized: dict[str, Any]) -> Optional[str]:
 def save_config(
     config: dict[str, Any], *, strip_defaults: bool = True,
     preserve_keys: Optional[set[tuple[str, ...]]] = None, merge_existing: bool = False, edit_base: Optional[dict] = None):
-    """Save configuration to ~/.hermes/config.yaml.
+    """Save configuration to ~/.blackex/config.yaml.
     Schema defaults are not written unless the user explicitly set them (the path exists in the
     raw config before normalisation), so config.yaml is never contaminated with defaults that
     would hide future default changes. ``merge_existing`` deep-merges the on-disk raw config
@@ -2095,11 +2095,11 @@ def save_config(
             _refuse_failed_read(config_path, config)
             config = _strip_managed_keys_for_save(config)
 
-            ensure_hermes_home()
+            ensure_blackex_home()
             # Explicit paths come from the fail-closed raw read so _strip_default_values keeps user-set defaults (#113301).
-            from hermes_cli.config_backend import keeping_read_base
+            from blackex_cli.config_backend import keeping_read_base
             _raw_for_paths = keeping_read_base(lambda: require_readable_config_before_write(config_path))
-            from hermes_cli.config_worker_save import rebase_for_save  # frozen-worker writes + merge_existing
+            from blackex_cli.config_worker_save import rebase_for_save  # frozen-worker writes + merge_existing
             config = rebase_for_save(config, _raw_for_paths, merge_existing, edit_base)
             normalized = current_normalized = _canonicalize_config(config)
             canonical_raw = _canonicalize_config(_raw_for_paths) if _raw_for_paths else {}
@@ -2113,7 +2113,7 @@ def save_config(
 
             _refuse_empty_read_overwrite(config_path, source_config, canonical_raw, normalized)
             note_first_stamp(config_path.parent, _raw_for_paths, normalized, preserve_keys=preserve_keys)
-            from hermes_cli.config_backups import backup_before_shrink
+            from blackex_cli.config_backups import backup_before_shrink
             backup_before_shrink(config_path, canonical_raw, normalized)
             normalized = EmptyConfigRead.carry(source_config, normalized)
             atomic_config_replace(config_path, normalized, extra_content_on_create=_commented_sections_for_save(normalized))
@@ -2121,12 +2121,12 @@ def save_config(
             _secure_file(config_path)
             _RAW_CONFIG_CACHE.pop(str(config_path), None)
             _LAST_EXPANDED_CONFIG_BY_PATH[str(config_path)] = copy.deepcopy(current_normalized)
-    from hermes_cli.observability.shared_metrics_disabled import record_config_saved
+    from blackex_cli.observability.shared_metrics_disabled import record_config_saved
     record_config_saved(_raw_for_paths, current_normalized)
 
 
 def load_env() -> dict[str, str]:
-    """Load ~/.hermes/.env as a dict. Memoised inside ``load_env_file`` (``get_env_value()`` runs
+    """Load ~/.blackex/.env as a dict. Memoised inside ``load_env_file`` (``get_env_value()`` runs
     hundreds of times per interactive menu render). Each assignment's value is opaque data for
     boundary discovery."""
     # A frozen-policy worker never opens the profile's files; its secrets arrive
@@ -2135,7 +2135,7 @@ def load_env() -> dict[str, str]:
         return {}
 
     env = load_env_file(get_env_path())
-    _note_policy("note_env_policy", env.get("HERMES_REDACT_SECRETS"))
+    _note_policy("note_env_policy", env.get("BLACKEX_REDACT_SECRETS"))
     return env
 
 
@@ -2143,14 +2143,14 @@ def _note_policy(setter: str, raw: Any) -> None:
     """Record the loaded profile's redaction policy for the log formatter, which never reads config."""
     note = getattr(sys.modules.get("agent.redact"), setter, None)
     if note is not None:
-        from hermes_constants import hermes_home_key
-        note(hermes_home_key(), raw)
+        from blackex_constants import blackex_home_key
+        note(blackex_home_key(), raw)
 
 
 def _parse_env_value(raw_value: str) -> str:
     """Frozen compat surface name (tests/compat/old_updater_surface.json).
 
-    Pre-PM updaters lazy-import ``hermes_cli.config._parse_env_value`` after the
+    Pre-PM updaters lazy-import ``blackex_cli.config._parse_env_value`` after the
     checkout swap. The tokenizer moved to ``agent.secret_scope._parse_env_value``
     (c849bc383a), so this forwards there — behavior-preserving by construction.
     """
@@ -2179,7 +2179,7 @@ def _sanitize_env_lines(lines: list) -> list:
 
 
 def sanitize_env_file() -> int:
-    """Rewrite ~/.hermes/.env with normalized line formatting; returns the number of changed lines."""
+    """Rewrite ~/.blackex/.env with normalized line formatting; returns the number of changed lines."""
     env_path = get_env_path()
     if not env_path.exists():
         return 0
@@ -2310,7 +2310,7 @@ def _publish_env_value(key: str, value: Optional[str]) -> None:
     # routed profile's value never reaches the shared process env.
     targets = [scope] if isinstance(scope, dict) else []
     if not routed and not is_launch_only_env_key(key) and (scope is None or isinstance(scope, dict)):
-        from hermes_cli.env_loader import disown_launch_value
+        from blackex_cli.env_loader import disown_launch_value
         disown_launch_value(key)  # .env owns it now, so /reload drops it once the line goes (#69738)
         targets.append(os.environ)
     for target in targets:
@@ -2357,13 +2357,13 @@ def _managed_source(filename: str):
 
 
 def save_env_value(key: str, value: str, env_path: Optional[Path] = None):
-    """Save or update a value in ~/.hermes/.env, or the private copy *env_path* (also matching ``export
+    """Save or update a value in ~/.blackex/.env, or the private copy *env_path* (also matching ``export
     KEY=`` lines, so a save never appends a second line that a later delete would resurrect)."""
     if _env_write_blocked(key, "set"):
         return
     validate_env_var_name_for_write(key)
     value = normalize_env_value_for_write(key, value)
-    ensure_hermes_home()
+    ensure_blackex_home()
     env_path = Path(env_path) if env_path is not None else get_env_path()
     with _env_write_lock(env_path):
         lines = _read_env_lines(env_path) if env_path.exists() else []
@@ -2385,14 +2385,14 @@ def save_env_value(key: str, value: str, env_path: Optional[Path] = None):
 def custom_endpoint_key_env(identity: str) -> str:
     """Env var name holding a custom endpoint's API key.
     ``identity`` is the endpoint's own id (Desktop endpoint id, or ``host:port`` for CLI setup),
-    so two endpoints on one host get separate slots. The fixed ``HERMES_CUSTOM_`` prefix keeps the
+    so two endpoints on one host get separate slots. The fixed ``BLACKEX_CUSTOM_`` prefix keeps the
     name POSIX-valid when the slug starts with a digit (``save_env_value`` rejects those)."""
     slug = re.sub(r"[^A-Z0-9]+", "_", str(identity or "").upper()).strip("_")
-    return f"HERMES_CUSTOM_{slug}_API_KEY" if slug else "HERMES_CUSTOM_API_KEY"
+    return f"BLACKEX_CUSTOM_{slug}_API_KEY" if slug else "BLACKEX_CUSTOM_API_KEY"
 
 
 def remove_env_value(key: str, *, only_if_stored: bool = False) -> bool:
-    """Remove a key from ~/.hermes/.env and os.environ (``only_if_stored``: keep one .env never held); True if found."""
+    """Remove a key from ~/.blackex/.env and os.environ (``only_if_stored``: keep one .env never held); True if found."""
     if _env_write_blocked(key, "remove"):
         return False
     if not _ENV_VAR_NAME_RE.match(key):
@@ -2402,7 +2402,7 @@ def remove_env_value(key: str, *, only_if_stored: bool = False) -> bool:
         if not only_if_stored:
             _publish_env_value(key, None)
         return False
-    from hermes_cli.env_loader import remove_whole_dotenv_assignments
+    from blackex_cli.env_loader import remove_whole_dotenv_assignments
     with _env_write_lock(env_path):  # a quoted value over several lines: whole assignments, as dotenv reads them
         found = remove_whole_dotenv_assignments(env_path, key, _write_env_lines)
         if found is None:
@@ -2442,7 +2442,7 @@ def save_anthropic_api_key(value: str, save_fn=None):
 def save_env_value_secure(key: str, value: str) -> dict[str, Any]:
     """Save via the unified credential lifecycle (also refreshes any config.yaml mirror of the old
     value and lifts a prior env-source suppression)."""
-    from hermes_cli.credential_lifecycle import save_provider_env_credential
+    from blackex_cli.credential_lifecycle import save_provider_env_credential
 
     # Route through the unified credential lifecycle so a rotation via the secret-capture path also
     # refreshes any config.yaml mirror of the old value and lifts a prior env-source suppression (#62269 fix
@@ -2452,9 +2452,9 @@ def save_env_value_secure(key: str, value: str) -> dict[str, Any]:
 
 
 def reload_env() -> int:
-    """Re-read .env into os.environ (returns the change count); drop a removed var Hermes knows, unless unreadable."""
-    from hermes_cli.config_env_routing import loaded_plugin_env
-    from hermes_cli.env_loader import _reapply_terminal_config_bridge, disown_launch_value, dotenv_unreadable, launch_supplied, publish_env_changes
+    """Re-read .env into os.environ (returns the change count); drop a removed var Blackex knows, unless unreadable."""
+    from blackex_cli.config_env_routing import loaded_plugin_env
+    from blackex_cli.env_loader import _reapply_terminal_config_bridge, disown_launch_value, dotenv_unreadable, launch_supplied, publish_env_changes
     env_vars, before = {process_env_key(key): value for key, value in load_env().items()}, dict(os.environ)
     known = set() if dotenv_unreadable(get_env_path()) else (
         set(OPTIONAL_ENV_VARS) | _EXTRA_ENV_KEYS | _LEGACY_HOME_ENV_KEYS | loaded_plugin_env())
@@ -2464,9 +2464,9 @@ def reload_env() -> int:
     for key in (k for k in env_vars if not is_launch_only_env_key(k)):  # launch-only: never from .env (#135200)
         disown_launch_value(key)  # .env names it, even at the launch value: deleting the line drops it
         staged[key] = env_vars[key]
-    # config.yaml owns terminal.* (as in load_hermes_dotenv): settle it in the staged env before publishing, so no
+    # config.yaml owns terminal.* (as in load_blackex_dotenv): settle it in the staged env before publishing, so no
     # concurrent terminal lookup sees a dropped or stale backend mid-reload. No-op for a routed home.
-    _reapply_terminal_config_bridge(get_hermes_home(), env=staged)
+    _reapply_terminal_config_bridge(get_blackex_home(), env=staged)
     return publish_env_changes(before, staged, set(env_vars))  # net changes, config.yaml terminal settings included
 
 
@@ -2483,7 +2483,7 @@ def _scoped_environ_get(key: str) -> Optional[str]:
 
 
 def get_env_value(key: str) -> Optional[str]:
-    """Get a value from ``os.environ`` (scope-aware) or ``~/.hermes/.env``.
+    """Get a value from ``os.environ`` (scope-aware) or ``~/.blackex/.env``.
 
     The ``os.environ`` read routes through ``agent.secret_scope.get_secret`` so that, under an active
     profile scope (multiplexed gateway turn), this is scope-checked rather than leaking another profile's
@@ -2498,9 +2498,9 @@ def get_env_value(key: str) -> Optional[str]:
 
 
 def get_env_value_prefer_dotenv(key: str) -> Optional[str]:
-    """``key`` from the current profile's secret snapshot (``hermes_cli.secret_snapshot``: the load's precedence,
+    """``key`` from the current profile's secret snapshot (``blackex_cli.secret_snapshot``: the load's precedence,
     so a deliberate ``.env`` edit beats a stale value inherited from the parent shell); else the scoped environ."""
-    from hermes_cli.secret_snapshot import current_profile_secret_snapshot, prefer_profile_value
+    from blackex_cli.secret_snapshot import current_profile_secret_snapshot, prefer_profile_value
     load_env()  # notes the profile's redaction policy for the log formatter (``_note_policy``)
     return prefer_profile_value(key, current_profile_secret_snapshot().values, _scoped_environ_get)
 
@@ -2546,8 +2546,8 @@ def edit_config():
     if not supports_file_tooling():
         # Exits 1 (unlike the managed refusal above, which every managed_error caller shares):
         # a script must not read this refusal as a successful edit.
-        _exit_invalid("`hermes config edit` opens the local config file, and this config backend has none. "
-                      "Use `hermes config set <key> <value>` instead.")
+        _exit_invalid("`blackex config edit` opens the local config file, and this config backend has none. "
+                      "Use `blackex config set <key> <value>` instead.")
     config_path = get_config_path()
     if not config_path.exists():  # config-reader: ok — file tooling, gated on supports_file_tooling()
         seed_config_file(config_path)
@@ -2628,7 +2628,7 @@ def _validate_config_key(key: str) -> tuple[bool, Optional[str]]:
     known, suggestion = _validate_schema_key(key)
     if known or not key:
         return known, suggestion
-    from hermes_cli.config_runtime_keys import is_runtime_read_key
+    from blackex_cli.config_runtime_keys import is_runtime_read_key
     return (True, None) if is_runtime_read_key(_split_key_path(key)) else (False, suggestion)
 
 
@@ -2640,7 +2640,7 @@ def _validate_schema_key(key: str) -> tuple[bool, Optional[str]]:
     segments = _split_key_path(key)
     top = segments[0]
     # A leading ``_`` on the FIRST segment only marks an internal key (``agent._max_turns`` is caught).
-    from hermes_cli.left_core_migration import LEFT_CORE_TERMINAL_KEYS
+    from blackex_cli.left_core_migration import LEFT_CORE_TERMINAL_KEYS
     if top.startswith("_") or top in _PLATFORM_CONTAINER_KEYS or key in LEFT_CORE_TERMINAL_KEYS:
         return True, None
 
@@ -2731,7 +2731,7 @@ def _looks_structured_value(value: str) -> bool:
 
 
 def _coerce_config_set_value(key: str, value: str) -> Any:
-    """Auto-coerce a ``hermes config set`` string to bool/None/int/float/list/dict.
+    """Auto-coerce a ``blackex config set`` string to bool/None/int/float/list/dict.
     String-typed settings (per ``DEFAULT_CONFIG``) are preserved verbatim so enum members such as
     ``approvals.mode="off"`` never become booleans. List/mapping literals are parsed so
     isinstance-gated readers see real structures; the trigger is conservative.
@@ -2823,7 +2823,7 @@ def _refuse_container_type_mismatch(key: str, value: Any, user_config: dict[str,
     literal = "[item, ...]" if expected == "list" else "{key: value}"
     _exit_invalid(
         f"✗ Cannot set '{key}': it must be a {expected}, got a {got} — nothing was written.\n"
-        f"  Pass a YAML/JSON literal, e.g.:\n    hermes config set {key} '{literal}'\n"
+        f"  Pass a YAML/JSON literal, e.g.:\n    blackex config set {key} '{literal}'\n"
         "  or edit config.yaml directly.")
 
 
@@ -2834,7 +2834,7 @@ def _redirect_platform_display_key(key: str) -> tuple[str, Optional[str]]:
     Only known display settings (``OVERRIDEABLE_KEYS``) are redirected. Returns ``(key, note)``;
     the gateway import is guarded so the CLI works where the gateway package is unavailable.
 
-    Before #71047 a write such as ``hermes config set platforms.telegram.streaming false`` landed on a key
+    Before #71047 a write such as ``blackex config set platforms.telegram.streaming false`` landed on a key
     the gateway never reads: ``config get`` echoed the new value back while the runtime kept the old
     ``display.platforms`` one — a silent no-op that looks like a duplicated key to the user.
 
@@ -2876,8 +2876,8 @@ def _exit_if_key_managed(key: str, action: str) -> None:
     """A key pinned by the managed layer cannot be set/unset (the next load would reinstate it):
     hard-reject and name the source. Distinct from ``is_managed()``; env-shaped keys route to the
     .env writers, which carry their own guard."""
-    from hermes_cli.config_backend import ConfigLockedError
-    from hermes_cli.config_store import check_key_write_locks
+    from blackex_cli.config_backend import ConfigLockedError
+    from blackex_cli.config_store import check_key_write_locks
 
     try:
         if action == "unset":
@@ -2894,7 +2894,7 @@ def _touch_skin_file(key: str, value: Any) -> None:
     (name, mtime) signature moves even when the name is unchanged. Best-effort."""
     if key == "display.skin" and isinstance(value, str) and value:
         try:
-            skin_file = get_hermes_home() / "skins" / f"{value}.yaml"
+            skin_file = get_blackex_home() / "skins" / f"{value}.yaml"
             if skin_file.exists():
                 skin_file.touch()
         except Exception:
@@ -2908,15 +2908,15 @@ def _exit_invalid(msg: str) -> None:
 
 def _write_user_config(config_path: Path, user_config: dict[str, Any]) -> None:
     """Write only the user's raw config back (never the merged defaults)."""
-    ensure_hermes_home()
-    from hermes_cli.observability.shared_metrics_disabled import recording_raw_config_write
+    ensure_blackex_home()
+    from blackex_cli.observability.shared_metrics_disabled import recording_raw_config_write
     recording_raw_config_write(config_path, user_config, atomic_config_replace)
 
 
 def _print_unknown_key_notice(key: str, suggestion: Optional[str]) -> None:
     print(color(
         f"⚠ '{key}' is not a recognized config key — it was saved anyway, "
-        "but Hermes may not read it.", Colors.YELLOW))
+        "but Blackex may not read it.", Colors.YELLOW))
     if suggestion:
         print(color(f"  Did you mean: {suggestion}", Colors.YELLOW))
     # The env bridge covers custom TOP-LEVEL keys only; an unseeded nested path (``stt.provider``)
@@ -2952,13 +2952,13 @@ def set_config_value(key: str, value: str, force: bool = False):
         managed_error("set configuration values")
         return
     # Empty segments (``"agent."``) would write config["agent"][""] into a live schema section.
-    from hermes_cli.config_store import invalid_config_key_reason
+    from blackex_cli.config_store import invalid_config_key_reason
 
     if reason := invalid_config_key_reason(key):
         _exit_invalid(f"✗ {reason}")
     _exit_if_key_managed(key, "set")
     if _is_env_config_key(key):
-        from hermes_cli.credential_lifecycle import save_provider_env_credential
+        from blackex_cli.credential_lifecycle import save_provider_env_credential
 
         # Unified lifecycle: also rotates any config.yaml mirror of the old value so a stale
         # higher-precedence copy can't win (#62269).
@@ -2968,12 +2968,12 @@ def set_config_value(key: str, value: str, force: bool = False):
             _exit_invalid(f"✗ {exc}")
         print(f"✓ Set {key} in {get_env_path()}")
         return
-    from hermes_cli.config_env_routing import is_env_setting_key, save_env_setting
+    from blackex_cli.config_env_routing import is_env_setting_key, save_env_setting
 
     if is_env_setting_key(key):
         # Every UPPER_SNAKE name is an environment setting: same file the platform setup flows and
         # /sethome write, and the only one os.getenv readers see. config.yaml never gets one from
-        # here, --force included (#111848). The env writer's denylist (HERMES_YOLO_MODE, PATH, ...)
+        # here, --force included (#111848). The env writer's denylist (BLACKEX_YOLO_MODE, PATH, ...)
         # therefore also refuses the config.yaml detour that used to bridge those into os.environ.
         try:
             save_env_setting(key, value)
@@ -2993,16 +2993,16 @@ def set_config_value(key: str, value: str, force: bool = False):
     # seeded default. Refuse only the positive wrong-prefix case from #112003; other unknown
     # paths keep the post-write warning so valid runtime settings remain configurable.
     if not is_known and not force and _is_wrong_prefix_suggestion(key, suggestion):
-        from hermes_cli.config_key_notices import unknown_subkey_refusal
+        from blackex_cli.config_key_notices import unknown_subkey_refusal
         _exit_invalid(unknown_subkey_refusal(key, suggestion))
 
     if key == "display.language":
-        from hermes_cli.config_language import display_language_error
+        from blackex_cli.config_language import display_language_error
         language_error = display_language_error(value)
         if language_error:
             _exit_invalid(language_error)
 
-    from hermes_cli.config_secret_refs import masked_display_value
+    from blackex_cli.config_secret_refs import masked_display_value
     config_path = get_config_path()
     with edit_for_config_set(config_path, key, value, force) as user_config:
         key, value, _route_notice = _set_user_key(config_path, user_config, key, value, legacy_key, force)
@@ -3032,16 +3032,16 @@ def _set_user_key(config_path: Path, user_config: dict, key: str, value: str,
     _model_val = user_config.get("model")
     if key.strip().lower().startswith("model.") and isinstance(_model_val, str) and _model_val:
         user_config["model"] = {"default": _model_val}
-    from hermes_cli.config_section_guard import _guard_section_overwrite
+    from blackex_cli.config_section_guard import _guard_section_overwrite
     key = _guard_section_overwrite(key, value, user_config, force)
     value = _refuse_container_type_mismatch(key, value, user_config, force)
-    from hermes_cli.config_secret_refs import config_set_secret_value
+    from blackex_cli.config_secret_refs import config_set_secret_value
     value = config_set_secret_value(key, value, user_config)
     # A provider switch re-points its block at a new route; the old provider's base_url/api_mode
     # must not survive it (#113719, #40862 for ``model``; #141832 for ``auxiliary.<task>``, where
     # base_url even overrides the provider). Before _set_nested, so the outgoing provider is
     # still readable.
-    from hermes_cli.config_route_guard import stale_route_notice
+    from blackex_cli.config_route_guard import stale_route_notice
     _route_notice = stale_route_notice(user_config, key, value)
     try:
         _set_nested(user_config, key, value)
@@ -3052,13 +3052,13 @@ def _set_user_key(config_path: Path, user_config: dict, key: str, value: str,
         print(_note)
     # api_base -> base_url alias at set-time too (mirrors _normalize_root_model_keys).
     if key.strip().lower() in ("model.api_base", "api_base"):
-        # Normalize the api_base → base_url alias at set-time too (issue #8919), so a fresh `hermes config
+        # Normalize the api_base → base_url alias at set-time too (issue #8919), so a fresh `blackex config
         # set model.api_base ...` lands on the canonical key the runtime resolver actually reads, instead of
         # being silently ignored.
         user_config = _normalize_root_model_keys(user_config)
         key = "model.base_url"
         print("  (note: 'api_base' is an alias — saved as model.base_url)")
-    from hermes_cli.config_backend import pinning_keys
+    from blackex_cli.config_backend import pinning_keys
     with pinning_keys(key):  # an explicit set is stored even when it equals the inherited value
         _write_user_config(config_path, user_config)
     return key, value, _route_notice
@@ -3068,7 +3068,7 @@ def get_config_value(key: str, *, as_json: bool = False, raw: bool = False):
     """Print a resolved configuration value. Credentials are masked unless ``--raw`` or
     ``security.redact_secrets: false``: ``print`` bypasses the log redactor, and the agent runs
     this command from sessions whose transcripts persist (#84106, #110758)."""
-    from hermes_cli.config_env_routing import is_env_setting_key, read_env_setting
+    from blackex_cli.config_env_routing import is_env_setting_key, read_env_setting
 
     if _is_env_config_key(key):
         env_value = get_env_value(key.upper())
@@ -3109,7 +3109,7 @@ def get_config_value(key: str, *, as_json: bool = False, raw: bool = False):
         is_known, suggestion = _validate_config_key(key)
         if not is_known:
             print(color(
-                f"⚠ '{key}' is not a recognized config key — Hermes may not read it; the value "
+                f"⚠ '{key}' is not a recognized config key — Blackex may not read it; the value "
                 "printed above comes from your config file.", Colors.YELLOW), file=sys.stderr)
             if suggestion:
                 print(color(f"  Did you mean: {suggestion}", Colors.YELLOW), file=sys.stderr)
@@ -3125,7 +3125,7 @@ def unset_config_value(key: str):
     if _is_env_config_key(key):
         # Unified lifecycle: also prunes env-seeded credential_pool entries and model-cache rows so
         # the provider is fully removed instead of left resurrectable (#51071).
-        from hermes_cli.credential_lifecycle import remove_provider_env_credential
+        from blackex_cli.credential_lifecycle import remove_provider_env_credential
 
         try:
             found = remove_provider_env_credential(key.upper()).get("found")
@@ -3135,7 +3135,7 @@ def unset_config_value(key: str):
             _exit_invalid(f"Config key not set: {key}")
         print(f"✓ Unset {key} from {get_env_path()}")
         return
-    from hermes_cli.config_env_routing import is_env_setting_key, remove_env_setting
+    from blackex_cli.config_env_routing import is_env_setting_key, remove_env_setting
 
     if is_env_setting_key(key):
         # Also drops a stale top-level config.yaml copy left by older `config set` runs (#111848).
@@ -3164,7 +3164,7 @@ def _unset_user_key(config_path: Path, user_config: dict, key: str) -> str:
     if legacy_key:
         removed = _unset_nested(user_config, legacy_key) or removed
 
-    from hermes_cli.left_core_migration import LEFT_CORE_TERMINAL_KEYS
+    from blackex_cli.left_core_migration import LEFT_CORE_TERMINAL_KEYS
     env_var = terminal_config_env_var_for_key(key) or LEFT_CORE_TERMINAL_KEYS.get(key)
     if env_var and key != "terminal.cwd":
         removed = remove_env_value(env_var) or removed
@@ -3198,17 +3198,17 @@ def _run_write_command(fn, *args) -> None:
         _exit_invalid(f"✗ {exc}")
 
 
-_USAGE_GET = ("Usage: hermes config get <key> [--json] [--raw]", [
-    "hermes config get model", "hermes config get terminal.backend",
-    "hermes config get skills.config --json"], None)
-_USAGE_SET = ("Usage: hermes config set [--force] <key> <value>", [
-    "hermes config set model anthropic/claude-sonnet-4", "hermes config set terminal.backend docker",
-    "hermes config set OPENROUTER_API_KEY sk-or-..."], [
+_USAGE_GET = ("Usage: blackex config get <key> [--json] [--raw]", [
+    "blackex config get model", "blackex config get terminal.backend",
+    "blackex config get skills.config --json"], None)
+_USAGE_SET = ("Usage: blackex config set [--force] <key> <value>", [
+    "blackex config set model anthropic/claude-sonnet-4", "blackex config set terminal.backend docker",
+    "blackex config set OPENROUTER_API_KEY sk-or-..."], [
     "", "  --force: skip the unknown-key notice for unrecognized keys,",
     "           and allow a scalar to replace a whole mapping section"])
-_USAGE_UNSET = ("Usage: hermes config unset <key>", [
-    "hermes config unset model", "hermes config unset terminal.backend",
-    "hermes config unset OPENROUTER_API_KEY"], None)
+_USAGE_UNSET = ("Usage: blackex config unset <key>", [
+    "blackex config unset model", "blackex config unset terminal.backend",
+    "blackex config unset OPENROUTER_API_KEY"], None)
 
 
 def _cmd_config_get(args):
@@ -3222,7 +3222,7 @@ def _cmd_config_set(args):
     key, value = getattr(args, 'key', None), getattr(args, 'value', None)
     if not key or value is None:
         _usage_exit(*_USAGE_SET)
-    from hermes_cli.gateway_platform_live import set_config_value_live  # a running gateway applies it now
+    from blackex_cli.gateway_platform_live import set_config_value_live  # a running gateway applies it now
     _run_write_command(set_config_value_live, key, value, bool(getattr(args, 'force', False)))
 
 
@@ -3250,7 +3250,7 @@ def _cmd_config_migrate(args):
     missing_env = get_missing_env_vars(required_only=False)
     missing_config = get_missing_config_fields()
     current_ver, latest_ver = check_config_version(raise_on_parse_error=True)
-    from hermes_cli.config_migrations import migration_due  # a current stamp may still owe a step (#150362)
+    from blackex_cli.config_migrations import migration_due  # a current stamp may still owe a step (#150362)
     if not missing_env and not missing_config and not migration_due(current_ver, latest_ver):
         print(color("✓ Configuration is up to date!", Colors.GREEN))
         print()
@@ -3311,9 +3311,9 @@ def _cmd_config_check(args):
     if missing_config:
         print()
         print(color(f"  {len(missing_config)} new config option(s) available", Colors.YELLOW))
-        print("    Run 'hermes config migrate' to add them")
+        print("    Run 'blackex config migrate' to add them")
 
-    from hermes_cli.config_check_diagnostics import config_check_diagnostics
+    from blackex_cli.config_check_diagnostics import config_check_diagnostics
 
     diagnostics = config_check_diagnostics(read_raw_config_readonly(), get_env_value)
     if diagnostics:
@@ -3326,7 +3326,7 @@ def _cmd_config_check(args):
 
 
 def _cmd_config_show() -> None:
-    from hermes_cli.config_show import show_config
+    from blackex_cli.config_show import show_config
     show_config()
 
 
@@ -3343,15 +3343,15 @@ _CONFIG_SUBCOMMANDS = {
     "check": _cmd_config_check}
 
 _CONFIG_USAGE = """Available commands:
-  hermes config           Show current configuration
-  hermes config edit      Open config in editor
-  hermes config get <key>          Print a resolved config value
-  hermes config set <key> <value>   Set a config value
-  hermes config unset <key>        Remove a config value
-  hermes config check     Check for missing, outdated, or inactive config
-  hermes config migrate   Update config with new options
-  hermes config path      Show config file path
-  hermes config env-path  Show .env file path"""
+  blackex config           Show current configuration
+  blackex config edit      Open config in editor
+  blackex config get <key>          Print a resolved config value
+  blackex config set <key> <value>   Set a config value
+  blackex config unset <key>        Remove a config value
+  blackex config check     Check for missing, outdated, or inactive config
+  blackex config migrate   Update config with new options
+  blackex config path      Show config file path
+  blackex config env-path  Show .env file path"""
 
 
 def config_command(args):
@@ -3386,7 +3386,7 @@ def _platform_manifest_paths(home: Optional[Path] = None, source: PlatformManife
     """Yield ``(dir_name, manifest_path, require_kind, stat)`` for every platform plugin manifest.
     ``source`` is ``"bundled"`` (shipped ``plugins/platforms/*``), ``"user"`` (``<home>/plugins/
     platforms/*`` plus flat ``<home>/plugins/*`` installs, which must declare ``kind: platform``,
-    #46600) or ``"all"``. ``home`` defaults to the bound Hermes home. A directory that cannot be
+    #46600) or ``"all"``. ``home`` defaults to the bound Blackex home. A directory that cannot be
     listed or searched yields ``(name, None, require_kind, error)``: a plugin there can't load
     either, so callers skip it. One ``scandir`` per root and one ``stat`` per candidate, because
     the child-env scrub stamps these on every spawn."""
@@ -3394,7 +3394,7 @@ def _platform_manifest_paths(home: Optional[Path] = None, source: PlatformManife
     if source in ("all", "bundled"):
         roots.append((get_project_root() / "plugins" / "platforms", False))
     if source in ("all", "user"):
-        user_plugins = (home if home is not None else get_hermes_home()) / "plugins"
+        user_plugins = (home if home is not None else get_blackex_home()) / "plugins"
         roots += [(user_plugins / "platforms", False), (user_plugins, True)]
     for root, require_kind in roots:
         try:

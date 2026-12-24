@@ -45,13 +45,13 @@ def _on_event_loop():
 
 def _caller(stack):
     """The innermost frame outside the store and this guard: the code that made the call."""
-    from hermes_cli._startup_fast import project_root_str
+    from blackex_cli._startup_fast import project_root_str
     here = os.path.normcase(project_root_str())
     backend = os.path.join(here, 'persistence', 'sqlite')
     for frame in reversed(stack):
         name = os.path.basename(frame.filename)
         folder = os.path.normcase(os.path.realpath(os.path.dirname(frame.filename)))
-        if folder == here and (name.startswith('hermes_state') or name == 'contextlib.py'):
+        if folder == here and (name.startswith('blackex_state') or name == 'contextlib.py'):
             continue
         if folder == backend or folder.startswith(backend + os.sep):
             continue

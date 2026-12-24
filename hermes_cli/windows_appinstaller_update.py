@@ -7,7 +7,7 @@ shows its own prompt + tears down before the OS applies the swap.
 
 Run with the BUNDLED payload python (the winrt package ships there):
 
-    <payload>/tools/<python-entry>/python.exe -P -m hermes_cli.windows_appinstaller_update
+    <payload>/tools/<python-entry>/python.exe -P -m blackex_cli.windows_appinstaller_update
 
 Exit codes:
   0  no update available, or this process has no package identity
@@ -66,7 +66,7 @@ def main() -> int:
             print(json.dumps({
                 "available": None,
                 "reason": "no-app-installer-source",
-                "error": "No App Installer update source is registered. Install Hermes through its .appinstaller file to enable updates.",
+                "error": "No App Installer update source is registered. Install Blackex through its .appinstaller file to enable updates.",
             }))
             return 1
         source_uri = source.uri.absolute_uri

@@ -5,7 +5,7 @@
  * and BEFORE ensureLocalGateway(). Strictly scoped to Stable bundled artifacts — never
  * Canary, commit builds, channel builds, Light, Nix/Docker/APT stewards, dev, or CI.
  *
- * Wire contract matches `hermes_cli/bundle_migration/models.py` (`SourceInstallInspection.to_dict()`
+ * Wire contract matches `blackex_cli/bundle_migration/models.py` (`SourceInstallInspection.to_dict()`
  * and `MigrationResult.to_dict()`).
  *
  * Compatible installs switch automatically, keeping the checkout. A downgrade or interruption
@@ -95,11 +95,11 @@ export interface SourceInspectionReport {
   found: boolean
   source_root: string | null
   detected_via: string[]
-  hermes_home: string
+  blackex_home: string
   git: SourceGitState | null
   downgrade_risk: SourceDowngradeRisk
   running_gateway_pids: number[]
-  /** Live `hermes dashboard` / `hermes update` processes started from the checkout (newer reports only). */
+  /** Live `blackex dashboard` / `blackex update` processes started from the checkout (newer reports only). */
   running_dashboard_pids?: number[]
   running_update_pids?: number[]
   live_work_units: string[]
@@ -181,7 +181,7 @@ export interface SourceMigrationGuardDeps {
   isPackaged: boolean
   installStamp: Readonly<InstallStamp> | null
   userDataDir: string
-  hermesHome: string
+  blackexHome: string
   payloadRoot: string | null
   env?: NodeJS.ProcessEnv
   argv?: readonly string[]
@@ -197,16 +197,16 @@ export interface SourceMigrationGuardDeps {
   launcherWorks?: (launcher: string) => boolean
   /** Inspect whether a managed source checkout or source shims/services exist (read-only). */
   inspectSource: (opts: {
-    hermesHome: string
+    blackexHome: string
     runningAppPath: string | null
     bundleVersion: string | null
     bundleCommit: string | null
     bundleCommitDate: number | null
   }) => Promise<SourceInspectionReport | null>
-  /** Execute the migration via the bundled payload's hermes_cli.bundle_migration module. */
+  /** Execute the migration via the bundled payload's blackex_cli.bundle_migration module. */
   migrateSource: (opts: {
     sourceRoot: string | null
-    hermesHome: string
+    blackexHome: string
     runningAppPath: string | null
     bundleVersion: string | null
     bundleCommit: string | null
@@ -216,7 +216,7 @@ export interface SourceMigrationGuardDeps {
     /** Limited follow-up: only re-inspect and replace confirmed stale/dangling source launchers. */
     repairDanglingShims?: boolean
   }) => Promise<SourceMigrationExecutionResult>
-  /** Invoked right after migration succeeds to re-link ~/.local/bin/hermes to the bundle. */
+  /** Invoked right after migration succeeds to re-link ~/.local/bin/blackex to the bundle. */
   afterMigrate?: () => Promise<void> | void
   /** Fail-closed D7b saved-state compatibility check invoked before repair or migration. */
   checkStateCompat?: () => Promise<StateCompatCheckResult>
@@ -501,7 +501,7 @@ async function repairStaleSourceLaunchers(
     const result = await deps.migrateSource({
       // Never pass an explicit source root or force-stop in repair mode; the checkout is always kept.
       sourceRoot: null,
-      hermesHome: deps.hermesHome,
+      blackexHome: deps.blackexHome,
       runningAppPath: ctx.runningAppPath,
       bundleVersion: ctx.bundleVersion,
       bundleCommit: ctx.bundleCommit,
@@ -524,7 +524,7 @@ async function repairStaleSourceLaunchers(
 
       // A success status or a warning is not proof: confirm the selected launchers are no longer dangling.
       const verify = await deps.inspectSource({
-        hermesHome: deps.hermesHome,
+        blackexHome: deps.blackexHome,
         runningAppPath: ctx.runningAppPath,
         bundleVersion: ctx.bundleVersion,
         bundleCommit: ctx.bundleCommit,
@@ -590,7 +590,7 @@ async function runMigrationWithLiveWorkPrompt(
   deps: SourceMigrationGuardDeps,
   ctx: MigrationRunContext & { allowDowngrade: boolean }
 ): Promise<{ cancelled: true } | { cancelled: false; result: SourceMigrationExecutionResult }> {
-  const request = { ...ctx, hermesHome: deps.hermesHome }
+  const request = { ...ctx, blackexHome: deps.blackexHome }
   const execResult = await deps.migrateSource({ ...request, forceStop: false })
 
   if (execResult.status !== 'live_work_blocked') {
@@ -746,7 +746,7 @@ function precheckSourceMigration(deps: SourceMigrationGuardDeps): SourceMigratio
 }
 
 /**
- * The previous source install is running `hermes update` (#125437 facet V): switching now would race
+ * The previous source install is running `blackex update` (#125437 facet V): switching now would race
  * its checkout rewrite, and leaving silently kept the old install in charge with no explanation.
  * Say what is happening and what to do; nothing is changed and the next launch checks again.
  */
@@ -764,7 +764,7 @@ async function waitForSourceUpdate(
     title: `Switch to this ${app}`,
     message: `Your previous ${app} install is still updating`,
     detail:
-      `It is running \`hermes update\`${process}. Let it finish or close its window, then ` +
+      `It is running \`blackex update\`${process}. Let it finish or close its window, then ` +
       `reopen ${app}: this app switches over then and stops the old dashboard and gateway. Nothing was changed.`,
     buttons: ['Continue'],
     defaultId: 0,
@@ -868,7 +868,7 @@ export async function guardSourceToBundleMigration(
     const runningAppPath = deps.runningAppPath ?? null
 
     const report = await deps.inspectSource({
-      hermesHome: deps.hermesHome,
+      blackexHome: deps.blackexHome,
       runningAppPath,
       bundleVersion,
       bundleCommit,
@@ -907,5 +907,5 @@ export async function guardSourceToBundleMigration(
 }
 
 function appNameOrFallback(appName: string): string {
-  return appName || 'Hermes Agent'
+  return appName || 'Blackex Agent'
 }

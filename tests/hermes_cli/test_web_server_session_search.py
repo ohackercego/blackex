@@ -2,8 +2,8 @@ import asyncio
 from dataclasses import fields as _fields
 from types import SimpleNamespace
 
-from hermes_cli import web_server
-import hermes_cli.web_routers.sessions as _rt_sessions
+from blackex_cli import web_server
+import blackex_cli.web_routers.sessions as _rt_sessions
 from persistence.conversation.search import SearchHit
 from persistence.conversation.sessions import SessionListEntry, SessionRecord
 
@@ -321,7 +321,7 @@ def test_deep_lineage_search_resolves_tip_from_matched_id(monkeypatch):
 
 def test_search_sessions_returns_empty_for_uninitialized_profile_store(monkeypatch, tmp_path):
     """A profile that has never had a chat has no state.db yet; search returns [] instead of 503."""
-    from hermes_cli import web_server_sessions
+    from blackex_cli import web_server_sessions
 
     missing_db = tmp_path / "fresh-profile" / "state.db"
     monkeypatch.setattr(_rt_sessions, "_session_db_path_for_profile", lambda _profile: missing_db)
@@ -338,7 +338,7 @@ def test_search_sessions_preserves_503_for_initialized_corrupt_or_busy_store(mon
     import pytest
     from fastapi import HTTPException
 
-    from hermes_cli import web_server_sessions
+    from blackex_cli import web_server_sessions
 
     non_empty_db = tmp_path / "state.db"
     non_empty_db.write_bytes(b"not-empty")

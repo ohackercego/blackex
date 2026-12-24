@@ -47,7 +47,7 @@ def _frame(finish=None, usage=None, trailer=False, **extra):
         "read_object_reason"])
 def test_final_receipt_booked_before_early_exit(agent, monkeypatch, frames, expect_posts, expect):
     import agent.turn_usage as tu
-    monkeypatch.setenv("HERMES_STREAM_RETRIES", "1")
+    monkeypatch.setenv("BLACKEX_STREAM_RETRIES", "1")
     agent.platform = "cli"
     posts = []
 

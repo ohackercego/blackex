@@ -671,7 +671,7 @@ class TestBlueBubblesCallbackCredential:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("extra, warns", [
         ({"webhook_host": "192.0.2.20"}, True),
-        ({"webhook_host": "192.0.2.20", "webhook_url": "https://hermes.example.com/bb"}, False),
+        ({"webhook_host": "192.0.2.20", "webhook_url": "https://blackex.example.com/bb"}, False),
         ({"webhook_host": "127.0.0.1"}, False),
         ({"webhook_host": "0.0.0.0", "webhook_url": "http://127.0.0.1:8645/bb"}, False),
     ])
@@ -693,11 +693,11 @@ class TestBlueBubblesCallbackCredential:
         from plugins.platforms.bluebubbles.gateway_env import ENV_OVERRIDES
         monkeypatch.setenv("BLUEBUBBLES_SERVER_URL", "http://localhost:1234")
         monkeypatch.setenv("BLUEBUBBLES_PASSWORD", "secret")
-        monkeypatch.setenv("BLUEBUBBLES_WEBHOOK_URL", " https://hermes.example.com/bb ")
+        monkeypatch.setenv("BLUEBUBBLES_WEBHOOK_URL", " https://blackex.example.com/bb ")
         config = GatewayConfig()
         for step in ENV_OVERRIDES:
             step(config)
-        assert config.platforms[Platform.BLUEBUBBLES].extra["webhook_url"] == "https://hermes.example.com/bb"
+        assert config.platforms[Platform.BLUEBUBBLES].extra["webhook_url"] == "https://blackex.example.com/bb"
 
 
 class TestBlueBubblesGateBeforeDownload:
@@ -706,7 +706,7 @@ class TestBlueBubblesGateBeforeDownload:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("text, downloads, handled_count", [
         ("look at this", 0, 0),          # unmentioned group attachment: never fetched
-        ("hermes look at this", 1, 1),   # mentioned: fetched and dispatched
+        ("blackex look at this", 1, 1),   # mentioned: fetched and dispatched
     ])
     async def test_unmentioned_group_attachment_is_not_downloaded(
             self, monkeypatch, text, downloads, handled_count):

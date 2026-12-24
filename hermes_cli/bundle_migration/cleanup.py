@@ -1,7 +1,7 @@
 """Scoped bundle-safe cleanup for migrating an existing source install to a bundled Desktop app.
 
-Never calls ``hermes_cli.uninstall._perform_uninstall`` wholesale:
-- preserves all user data under ``HERMES_HOME`` and Electron ``userData``;
+Never calls ``blackex_cli.uninstall._perform_uninstall`` wholesale:
+- preserves all user data under ``BLACKEX_HOME`` and Electron ``userData``;
 - preserves ``~/.local/bin`` on shell ``PATH`` so bundled CLI symlinks keep working;
 - never touches the running bundled app or bundled ``agent-payload`` symlinks;
 - refuses to delete dirty, unpushed, forked, or custom-path checkouts;
@@ -18,21 +18,21 @@ from pathlib import Path
 import sys
 from typing import Any, Callable
 
-from hermes_cli.bundle_migration._paths import _norm_path_key
-from hermes_cli.bundle_migration.inspect import inspect_source_install
-from hermes_cli.bundle_migration.launchers import is_valid_source_checkout
-from hermes_cli.bundle_migration.models import MigrationResult, SourceInstallInspection, SourceServiceRef
-from hermes_cli.bundle_migration.pending_state import bundle_migration_lock
-from hermes_cli.bundle_migration.profile_wrappers import bundled_hermes_command, repoint_source_profile_wrappers
-from hermes_cli.bundle_migration.service_handoff import (
+from blackex_cli.bundle_migration._paths import _norm_path_key
+from blackex_cli.bundle_migration.inspect import inspect_source_install
+from blackex_cli.bundle_migration.launchers import is_valid_source_checkout
+from blackex_cli.bundle_migration.models import MigrationResult, SourceInstallInspection, SourceServiceRef
+from blackex_cli.bundle_migration.pending_state import bundle_migration_lock
+from blackex_cli.bundle_migration.profile_wrappers import bundled_blackex_command, repoint_source_profile_wrappers
+from blackex_cli.bundle_migration.service_handoff import (
     _collect_handoff_failures,
     _preflight_service_removability,
     _remove_source_services,
     _reregister_bundled_services,
     _stop_source_gateway_pids,
 )
-from hermes_cli.bundle_migration.shim_repair import desktop_launcher_blocker, switch_desktop_launcher
-from hermes_cli.bundle_migration.state_compat import state_compat_migration_refusal
+from blackex_cli.bundle_migration.shim_repair import desktop_launcher_blocker, switch_desktop_launcher
+from blackex_cli.bundle_migration.state_compat import state_compat_migration_refusal
 
 
 def _remove_path_safe(path: Path) -> bool:
@@ -42,7 +42,7 @@ def _remove_path_safe(path: Path) -> bool:
     if path.is_symlink() or path.is_file():
         path.unlink()
         return True
-    from hermes_cli.uninstall import _rmtree
+    from blackex_cli.uninstall import _rmtree
 
     _rmtree(path)
     return True
@@ -84,13 +84,13 @@ def _remove_source_shims(
     return removed
 
 
-def _source_path_matcher(source_root: Path, hermes_home: Path, deleting: bool) -> Callable[[str], bool]:
+def _source_path_matcher(source_root: Path, blackex_home: Path, deleting: bool) -> Callable[[str], bool]:
     raw_targets = {str(source_root).rstrip("/"), str(source_root.resolve()).rstrip("/")}
     if deleting:
-        raw_targets.add(str((hermes_home / "node").resolve()).rstrip("/"))
+        raw_targets.add(str((blackex_home / "node").resolve()).rstrip("/"))
     else:
         # Retaining the tree also retains its tools and the separately installed Node runtime.
-        raw_targets = {f"{root}/{env}/bin" for root in raw_targets for env in (".hermes", "venv", ".venv")}
+        raw_targets = {f"{root}/{env}/bin" for root in raw_targets for env in (".blackex", "venv", ".venv")}
     home_str = str(Path.home().resolve()).rstrip("/")
     expanded: set[str] = set()
     for target in raw_targets:
@@ -171,13 +171,13 @@ def _rewrite_fish_path_line(line: str, matches: Callable[[str], bool]) -> str | 
 
 
 def _strip_source_only_shell_path_lines(
-    source_root: Path, hermes_home: Path, warnings: list[str], *, deleting: bool,
+    source_root: Path, blackex_home: Path, warnings: list[str], *, deleting: bool,
 ) -> list[str]:
     """Remove source launcher directories, or entire subtrees only during a full uninstall."""
-    from hermes_cli.uninstall import find_shell_configs
+    from blackex_cli.uninstall import find_shell_configs
     from utils import atomic_write_text
 
-    matches = _source_path_matcher(source_root, hermes_home, deleting)
+    matches = _source_path_matcher(source_root, blackex_home, deleting)
     updated: list[str] = []
     configs = [*find_shell_configs()]
     fish_cfg = Path.home() / ".config" / "fish" / "config.fish"
@@ -222,13 +222,13 @@ def _path_is_same_or_inside(entry_norm: str, removed_norm: str) -> bool:
 
 
 def _clean_windows_source_env(
-    hermes_home: Path,
+    blackex_home: Path,
     *,
     removed_dirs: list[Path],
     removed_portable_git: bool,
 ) -> list[str]:
     """Remove Windows User PATH entries ONLY for directories actually removed during migration."""
-    from hermes_cli.uninstall import _edit_user_environment
+    from blackex_cli.uninstall import _edit_user_environment
 
     targets = [
         _normalize_windows_path_entry(str(path))
@@ -256,32 +256,32 @@ def _clean_windows_source_env(
     if removed_portable_git:
         def _drop_git_bash(winreg, key, removed):
             try:
-                winreg.QueryValueEx(key, "HERMES_GIT_BASH_PATH")
-                winreg.DeleteValue(key, "HERMES_GIT_BASH_PATH")
-                removed.append("HERMES_GIT_BASH_PATH")
+                winreg.QueryValueEx(key, "BLACKEX_GIT_BASH_PATH")
+                winreg.DeleteValue(key, "BLACKEX_GIT_BASH_PATH")
+                removed.append("BLACKEX_GIT_BASH_PATH")
             except OSError:
                 return
 
-        cleaned.extend(_edit_user_environment(_drop_git_bash, warn_label="Could not clear HERMES_GIT_BASH_PATH"))
+        cleaned.extend(_edit_user_environment(_drop_git_bash, warn_label="Could not clear BLACKEX_GIT_BASH_PATH"))
     return cleaned
 
 
 def _prune_stale_update_installs(
-    hermes_home: Path,
+    blackex_home: Path,
     keys_to_prune: tuple[str, ...],
     warnings: list[str],
 ) -> list[str]:
     if not keys_to_prune:
         return []
-    from hermes_cli.config import atomic_config_replace
-    from hermes_cli.config_backend import CONFIG_FILENAME, get_config_backend
+    from blackex_cli.config import atomic_config_replace
+    from blackex_cli.config_backend import CONFIG_FILENAME, get_config_backend
 
     backend = get_config_backend()
-    if not backend.exists(hermes_home):
+    if not backend.exists(blackex_home):
         return []
-    cfg_path = hermes_home / CONFIG_FILENAME
+    cfg_path = blackex_home / CONFIG_FILENAME
     try:
-        cfg = backend.read_user_doc(hermes_home)
+        cfg = backend.read_user_doc(blackex_home)
     except (OSError, ValueError) as exc:
         warnings.append(f"Could not read {cfg_path} to prune update.installs: {exc}")
         return []
@@ -314,7 +314,7 @@ def _prune_stale_update_installs(
 
 def _remove_source_runtime_trees(
     source_root: Path,
-    hermes_home: Path,
+    blackex_home: Path,
     *,
     platform: str,
     warnings: list[str],
@@ -323,7 +323,7 @@ def _remove_source_runtime_trees(
     removed: list[str] = []
     if platform == "win32":
         for sub in ("git", "node"):
-            target = hermes_home / sub
+            target = blackex_home / sub
             if target.exists():
                 try:
                     _remove_path_safe(target)
@@ -331,17 +331,17 @@ def _remove_source_runtime_trees(
                 except OSError as exc:
                     warnings.append(f"Could not remove {target}: {exc}")
     else:
-        from hermes_cli.uninstall import remove_legacy_runtime_trees, remove_node_symlinks
+        from blackex_cli.uninstall import remove_legacy_runtime_trees, remove_node_symlinks
 
-        for path in remove_node_symlinks(hermes_home):
+        for path in remove_node_symlinks(blackex_home):
             removed.append(str(path))
-        for path in remove_legacy_runtime_trees(hermes_home):
+        for path in remove_legacy_runtime_trees(blackex_home):
             removed.append(str(path))
 
     try:
         from pm.environments import install_key
 
-        state_dir = hermes_home / "installs" / install_key(source_root)
+        state_dir = blackex_home / "installs" / install_key(source_root)
         if state_dir.is_dir():
             _remove_path_safe(state_dir)
             removed.append(str(state_dir))
@@ -352,7 +352,7 @@ def _remove_source_runtime_trees(
 
 def _generated_source_entry(entry: Path, source_root: Path) -> bool:
     """A checkout icon or comment alone doesn't make a menu entry ours."""
-    from hermes_cli import linux_desktop_entry as menu
+    from blackex_cli import linux_desktop_entry as menu
 
     if entry.suffix != ".desktop" or entry.is_symlink() or not entry.is_file():
         return False
@@ -363,12 +363,12 @@ def _generated_source_entry(entry: Path, source_root: Path) -> bool:
     render = (
         menu._render_legacy_alias_entry if entry.name == menu.LEGACY_DESKTOP_ENTRY_NAME else menu.render_desktop_entry
     )
-    commands = (source_root / folder / "bin" / "hermes" for folder in (".hermes", "venv", ".venv"))
+    commands = (source_root / folder / "bin" / "blackex" for folder in (".blackex", "venv", ".venv"))
     return any(
         text == render(f"{menu._quote_exec_arg(str(command))} {tail}", icon)
         for command in commands
         for tail in ("desktop", "desktop --skip-build")
-        for icon in ("hermes", str(menu.icon_path(source_root)))
+        for icon in ("blackex", str(menu.icon_path(source_root)))
     )
 
 
@@ -571,10 +571,10 @@ _CUSTODY_SERIAL = threading.RLock()  # migrations in other threads take turns; n
 
 @contextlib.contextmanager
 def _checkout_custody(home: Path, source_root: Path | None, running_bundle_root: Path | None, platform: str | None):
-    """Hold the source checkout's updater lock (``hermes_cli.update_lock``) for the whole handoff, so a
-    `hermes update` of the old install cannot start during it; yields a refusal when it cannot be taken."""
-    from hermes_cli.bundle_migration.inspect import detect_source_root
-    from hermes_cli.update_lock import UpdateLock
+    """Hold the source checkout's updater lock (``blackex_cli.update_lock``) for the whole handoff, so a
+    `blackex update` of the old install cannot start during it; yields a refusal when it cannot be taken."""
+    from blackex_cli.bundle_migration.inspect import detect_source_root
+    from blackex_cli.update_lock import UpdateLock
 
     root, _via, _dangling = detect_source_root(home, running_bundle_root=running_bundle_root,
                                                explicit_source_root=source_root, platform=platform)
@@ -602,12 +602,12 @@ def _checkout_custody(home: Path, source_root: Path | None, running_bundle_root:
 
 def _custody_refusal(root: Path, holder) -> MigrationResult:
     if holder is not None and getattr(holder, "pid", 0):
-        error = (f"Your previous Hermes install is updating right now (process {holder.pid}). Let it finish, "
-                 "then reopen Hermes to switch to this app. Nothing was changed.")
+        error = (f"Your previous Blackex install is updating right now (process {holder.pid}). Let it finish, "
+                 "then reopen Blackex to switch to this app. Nothing was changed.")
     else:
         reason = getattr(holder, "reason", None) or "its lock file could not be opened"
-        error = (f"Hermes could not lock your previous install at {root} to switch it safely: {reason}. "
-                 "Fix that (or remove the folder yourself), then reopen Hermes. Nothing was changed.")
+        error = (f"Blackex could not lock your previous install at {root} to switch it safely: {reason}. "
+                 "Fix that (or remove the folder yourself), then reopen Blackex. Nothing was changed.")
     return MigrationResult(ok=False, status="refused", source_root=str(root), deleted_checkout=False, error=error)
 
 
@@ -621,7 +621,7 @@ def _release_checkout_custody(root: Path) -> None:
 def migrate_from_source(
     *,
     source_root: Path | None = None,
-    hermes_home: Path | None = None,
+    blackex_home: Path | None = None,
     delete_checkout: bool = True,
     require_compatible: bool = False,
     confirmed_downgrade: bool = False,
@@ -640,12 +640,12 @@ def migrate_from_source(
     bundled_cli_fn: Callable[[], Path | None] | None = None,
 ) -> MigrationResult:
     """Execute a scoped, bundle-safe migration off a source install (keeping all user data)."""
-    from hermes_constants import get_default_hermes_root
+    from blackex_constants import get_default_blackex_root
 
     lock_home = (
-        Path(hermes_home).expanduser().resolve()
-        if hermes_home is not None
-        else get_default_hermes_root().resolve()
+        Path(blackex_home).expanduser().resolve()
+        if blackex_home is not None
+        else get_default_blackex_root().resolve()
     )
     try:
         with bundle_migration_lock(lock_home), _checkout_custody(
@@ -654,7 +654,7 @@ def migrate_from_source(
                 return busy
             return _migrate_from_source_locked(
                 source_root=source_root,
-                hermes_home=lock_home,
+                blackex_home=lock_home,
                 delete_checkout=delete_checkout,
                 require_compatible=require_compatible,
                 confirmed_downgrade=confirmed_downgrade,
@@ -707,9 +707,9 @@ def _source_update_refusal(inspection: SourceInstallInspection, warnings: list[s
         source_root=inspection.source_root,
         deleted_checkout=False,
         warnings=tuple(warnings),
-        error=("Your previous Hermes install is still running `hermes update`"
+        error=("Your previous Blackex install is still running `blackex update`"
                + (f" (process {', '.join(named)})" if named else "")
-               + ". Let it finish or close its window, then reopen Hermes to switch to this app. "
+               + ". Let it finish or close its window, then reopen Blackex to switch to this app. "
                "Nothing was changed."),
     )
 
@@ -725,7 +725,7 @@ def _stop_source_dashboards(
 ) -> list[int]:
     """The old dashboard serves the old layout to whatever opens it (the Start-menu entry, #125437 V). It is
     stopped after the gateways by the same matcher that found it (``live_cli``), each PID alone."""
-    from hermes_cli.bundle_migration.live_cli import stop_source_dashboards
+    from blackex_cli.bundle_migration.live_cli import stop_source_dashboards
 
     pids = inspection.running_dashboard_pids
     if not pids:
@@ -787,7 +787,7 @@ def _check_migration_preflight(
             status="refused",
             source_root=inspection.source_root,
             deleted_checkout=False,
-            error=risk.warning or "The existing installation or data is newer than this version of Hermes.",
+            error=risk.warning or "The existing installation or data is newer than this version of Blackex.",
             warnings=warnings,
         )
     return None
@@ -796,7 +796,7 @@ def _check_migration_preflight(
 def _migrate_from_source_locked(
     *,
     source_root: Path | None,
-    hermes_home: Path,
+    blackex_home: Path,
     delete_checkout: bool,
     require_compatible: bool,
     confirmed_downgrade: bool,
@@ -816,7 +816,7 @@ def _migrate_from_source_locked(
 ) -> MigrationResult:
     plat = platform or sys.platform
     inspection = inspect_source_install(
-        hermes_home,
+        blackex_home,
         explicit_source_root=source_root,
         running_bundle_root=running_bundle_root,
         running_app_path=running_app_path,
@@ -826,7 +826,7 @@ def _migrate_from_source_locked(
         platform=plat,
         git_cmd=git_cmd,
     )
-    home = Path(inspection.hermes_home)
+    home = Path(inspection.blackex_home)
     warnings: list[str] = list(inspection.warnings)
 
     if (refusal := _source_update_refusal(inspection, warnings)) is not None:
@@ -881,7 +881,7 @@ def _migrate_from_source_locked(
     assert inspection.source_root is not None
     target_root = Path(inspection.source_root)
 
-    if not is_valid_source_checkout(target_root, hermes_home=home, running_bundle_root=running_bundle_root):
+    if not is_valid_source_checkout(target_root, blackex_home=home, running_bundle_root=running_bundle_root):
         return MigrationResult(
             ok=False,
             status="refused",
@@ -1007,9 +1007,9 @@ def _migrate_from_source_locked(
         # Generated profile aliases froze the source launcher path; follow the stable CLI instead.
         repointed_wrappers = repoint_source_profile_wrappers(
             source_root=target_root,
-            hermes_home=home,
+            blackex_home=home,
             removed_shims=removed_shims,
-            bundled_cli=bundled_cli_fn() if bundled_cli_fn is not None else bundled_hermes_command(),
+            bundled_cli=bundled_cli_fn() if bundled_cli_fn is not None else bundled_blackex_command(),
             warnings=warnings,
         )
 

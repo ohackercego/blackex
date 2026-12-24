@@ -6,14 +6,14 @@ admission's ``model_override``.
 """
 import queue
 
-from hermes_cli.gateway_client import GatewayClientError
+from blackex_cli.gateway_client import GatewayClientError
 
 
 class RecordingConnection:
     epoch = 1
 
     def __init__(self, info):
-        from hermes_cli.gateway_connection import SessionState
+        from blackex_cli.gateway_connection import SessionState
         self.events = queue.Queue()
         self.calls = []
         self.closed = False
@@ -54,7 +54,7 @@ class RecordingConnection:
 
 
 def _agent(conn, **kw):
-    from hermes_cli.gateway_agent import GatewayAgent
+    from blackex_cli.gateway_agent import GatewayAgent
     return GatewayAgent(connection=conn, session_id="s", **kw)
 
 

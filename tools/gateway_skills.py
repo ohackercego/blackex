@@ -21,9 +21,9 @@ from typing import Any, Callable, Mapping, Optional
 from urllib.parse import quote, urlencode
 
 from agent.skill_utils import clip_skill_description, get_disabled_skill_names, parse_qualified_name
-from hermes_cli.anon_auth import ANON_ACCOUNT_TIER, ANON_CLIENT_ID, held_connectors_token, is_guest_state
-from hermes_cli.auth_constants import _decode_jwt_claims
-from hermes_constants import get_hermes_home
+from blackex_cli.anon_auth import ANON_ACCOUNT_TIER, ANON_CLIENT_ID, held_connectors_token, is_guest_state
+from blackex_cli.auth_constants import _decode_jwt_claims
+from blackex_constants import get_blackex_home
 from tools.connectors.gateway.config import ConnectorConfig, load_config
 from tools.managed_gateway_auth import (
     connector_gateway_origin,
@@ -334,7 +334,7 @@ def resolve_gateway_skill_view(
     if file_path is not None and not any(_valid_linked_path(group, file_path) for group in LINKED_GROUPS):
         return _fail(f"Invalid file path '{file_path}'. Gateway guides link only Markdown files under "
                      "'references/' or 'examples/'.")
-    home = get_hermes_home()
+    home = get_blackex_home()
     file_key = file_path or ""
     cached = _read_cache(home, origin, guide.slug, file_key)
     cached_reply: Optional[str] = None

@@ -1,7 +1,7 @@
-"""Opt-in ``hermes_home`` fixture wrapping the per-test isolated ``HERMES_HOME``.
+"""Opt-in ``blackex_home`` fixture wrapping the per-test isolated ``BLACKEX_HOME``.
 
 Provides real YAML/env writers so tests drive ``load_config`` / ``load_config_readonly`` and
-``hermes_time`` through real files instead of monkeypatching config loaders or module paths.
+``blackex_time`` through real files instead of monkeypatching config loaders or module paths.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 if TYPE_CHECKING:
@@ -28,8 +28,8 @@ def _deep_merge(base: dict[str, Any], updates: dict[str, Any]) -> dict[str, Any]
     return merged
 
 
-class HermesHome(os.PathLike[str]):
-    """Scoped handle to the current test's isolated ``HERMES_HOME`` directory."""
+class BlackexHome(os.PathLike[str]):
+    """Scoped handle to the current test's isolated ``BLACKEX_HOME`` directory."""
 
     def __init__(self, path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         self.path = path
@@ -84,16 +84,16 @@ class HermesHome(os.PathLike[str]):
         return self.env_path
 
     def set_timezone(self, iana_tz: str, *, via_env: bool = False) -> None:
-        """Configure the active timezone via config.yaml or ``HERMES_TIMEZONE`` and reset cache."""
-        import hermes_time
+        """Configure the active timezone via config.yaml or ``BLACKEX_TIMEZONE`` and reset cache."""
+        import blackex_time
 
         self._timezone_touched = True
         if via_env:
-            self._monkeypatch.setenv("HERMES_TIMEZONE", iana_tz)
+            self._monkeypatch.setenv("BLACKEX_TIMEZONE", iana_tz)
         else:
-            self._monkeypatch.delenv("HERMES_TIMEZONE", raising=False)
+            self._monkeypatch.delenv("BLACKEX_TIMEZONE", raising=False)
             self.write_config({"timezone": iana_tz})
-        hermes_time.reset_cache()
+        blackex_time.reset_cache()
 
     def point_to_llm(
         self,
@@ -104,7 +104,7 @@ class HermesHome(os.PathLike[str]):
         extra_config: dict[str, Any] | None = None,
     ) -> Path:
         """Route model and auxiliary requests to ``server`` with fast fail-closed retries."""
-        from hermes_cli.observability.shared_metrics_consent import OFFER_VERSION
+        from blackex_cli.observability.shared_metrics_consent import OFFER_VERSION
         from tests.fakes.fake_llm_provider import MODEL_ID
 
         cfg: dict[str, Any] = {
@@ -132,11 +132,11 @@ class HermesHome(os.PathLike[str]):
 
 
 @pytest.fixture
-def hermes_home(monkeypatch: pytest.MonkeyPatch) -> HermesHome:
-    """Isolated ``HERMES_HOME`` helper backed by ``_hermetic_environment``."""
-    home = HermesHome(Path(os.environ["HERMES_HOME"]), monkeypatch)
+def blackex_home(monkeypatch: pytest.MonkeyPatch) -> BlackexHome:
+    """Isolated ``BLACKEX_HOME`` helper backed by ``_hermetic_environment``."""
+    home = BlackexHome(Path(os.environ["BLACKEX_HOME"]), monkeypatch)
     yield home
     if home._timezone_touched:
-        import hermes_time
+        import blackex_time
 
-        hermes_time.reset_cache()
+        blackex_time.reset_cache()

@@ -1,4 +1,4 @@
-import { atom, host } from '@hermes/plugin-sdk'
+import { atom, host } from '@blackex/plugin-sdk'
 import { useEffect } from 'react'
 
 import { $lastRoster } from './data'

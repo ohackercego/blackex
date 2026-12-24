@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import shlex
 
-from hermes_cli.cli_commands_session_tools import _lines, _t
+from blackex_cli.cli_commands_session_tools import _lines, _t
 
 
 def _cron(**kwargs) -> dict:
     # Looked up on the mixin module at call time so tests that patch `cli_commands_mixin._cron_api` still apply.
-    from hermes_cli import cli_commands_mixin
+    from blackex_cli import cli_commands_mixin
     return cli_commands_mixin._cron_api(**kwargs)
 
 
@@ -27,7 +27,7 @@ def cron_overview_lines() -> list[str]:
     jobs = result.get("jobs", []) if result.get("success") else []
     if not jobs:
         return [*out, f"  {_t('cron.no_jobs_hint')}", ""]
-    from hermes_cli.cron import _next_run_row
+    from blackex_cli.cron import _next_run_row
     out += [f"  {_t('cron.current_jobs')}", "  " + "-" * 63]
     for job in jobs:
         paused = f" | {_t('cron.paused_tag')}" if job.get("state") == "paused" else ""
@@ -49,7 +49,7 @@ def cron_list_lines(*, include_disabled: bool = False) -> list[str]:
     jobs = result.get("jobs", []) if result.get("success") else []
     if not jobs:
         return [_t("cron.no_jobs")]
-    from hermes_cli.cron import _next_run_row
+    from blackex_cli.cron import _next_run_row
     out = ["", _t("cron.list_header"), "-" * 80]
     for job in jobs:
         # A pinned zone is part of what the expression means (`0 9 * * 1-5` is 09:00 THERE).
@@ -200,7 +200,7 @@ def _job_action_lines(subcommand: str, opts: dict) -> list[str]:
     if action == "resume":
         out.append(f"  {_t('cron.next_run', value=job.get('next_run_at'))}")
     elif action == "run":
-        from hermes_cli.cron import _run_outcome
+        from blackex_cli.cron import _run_outcome
         out.append(f"  {_run_outcome(job)}")
     return out
 

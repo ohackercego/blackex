@@ -1,4 +1,4 @@
-"""Host side of `hermes_sdk`: how Hermes loads, serves and checks packages that export a `Plugin`.
+"""Host side of `blackex_sdk`: how Blackex loads, serves and checks packages that export a `Plugin`.
 
 - `runtime`: choose a package's native or SDK entry point; discover category providers.
 - `activation`: register one activated declaration through the native registrars.

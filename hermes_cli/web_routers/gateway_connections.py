@@ -1,7 +1,7 @@
 """``/api/gateway-connections``: the Webapp's door to this machine's saved gateways list.
 
-Thin HTTP over :mod:`hermes_cli.gateway_connections`, answering in the shapes native Desktop's
-``hermesDesktop.connections`` IPC answers (``{ok, registry}``, plus ``connection`` on save), so the
+Thin HTTP over :mod:`blackex_cli.gateway_connections`, answering in the shapes native Desktop's
+``blackexDesktop.connections`` IPC answers (``{ok, registry}``, plus ``connection`` on save), so the
 browser bridge is a transport swap. Mounted only where the surface policy names
 ``gateway_connections`` (the Webapp) and, like every ``/api/`` route, only past the sign-in gate.
 Token and header values never leave the server: the registry is :func:`public_registry`'s view.
@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from hermes_cli import gateway_connections as store
+from blackex_cli import gateway_connections as store
 
 logger = logging.getLogger(__name__)
 
@@ -46,11 +46,11 @@ def list_connections(request: Request) -> dict:
     # The Webapp reads this list on every landing, before any Machines page exists. A first or
     # stale Cloud listing is reconciled here (single-flight, signed-out no-op) so every host the
     # user lands on saves the same Cloud machines without Settings ▸ Machines being opened.
-    from hermes_cli.cloud_agents import machines
+    from blackex_cli.cloud_agents import machines
     try:
         machines.list_if_stale(app_state=request.app.state)
     except Exception:  # a Cloud refresh never breaks the saved connections it feeds
-        logger.warning("Hermes Cloud machines were not reconciled for the connections read", exc_info=True)
+        logger.warning("Blackex Cloud machines were not reconciled for the connections read", exc_info=True)
     return store.public_registry(_call(store.read_registry))
 
 
@@ -61,7 +61,7 @@ def _dial(connection_id: object) -> object:
 
 @router.post("/api/gateway-connections")
 def save_connection(payload: dict = Body(...)) -> dict:
-    from hermes_cli.web_routers.webapp_relay_proxy import close_gateway_sockets
+    from blackex_cli.web_routers.webapp_relay_proxy import close_gateway_sockets
 
     before = _dial(payload.get("id")) if payload.get("id") else None
     connection, registry = _call(lambda: store.save_connection(payload))
@@ -73,9 +73,9 @@ def save_connection(payload: dict = Body(...)) -> dict:
 
 @router.delete("/api/gateway-connections/{connection_id}")
 def remove_connection(connection_id: str) -> dict:
-    from hermes_cli.cloud_agents import passes, sync
-    from hermes_cli.gateway_connections_reach import forget
-    from hermes_cli.web_routers.webapp_relay_proxy import close_gateway_sockets
+    from blackex_cli.cloud_agents import passes, sync
+    from blackex_cli.gateway_connections_reach import forget
+    from blackex_cli.web_routers.webapp_relay_proxy import close_gateway_sockets
 
     existing = _call(lambda: store.find_connection(connection_id))
     registry = _call(lambda: store.remove_connection(connection_id))
@@ -104,9 +104,9 @@ def set_primary(connection_id: str) -> dict:
 
 @router.post("/api/gateway-connections/{connection_id}/test")
 async def test_connection(connection_id: str, request: Request) -> dict:
-    from hermes_cli.cloud_agents.passes import actor_of
-    from hermes_cli.gateway_connections_probe import probe_connection
-    from hermes_cli.web_routers.gateway_connections_reach import http_error
+    from blackex_cli.cloud_agents.passes import actor_of
+    from blackex_cli.gateway_connections_probe import probe_connection
+    from blackex_cli.web_routers.gateway_connections_reach import http_error
 
     try:
         return await probe_connection(connection_id, actor_of(getattr(request.state, "session", None)))

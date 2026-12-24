@@ -27,9 +27,9 @@ logger = logging.getLogger(__name__)
 
 
 def _expected_exec_start(unit_path) -> list[str]:
-    from hermes_cli.gateway import generate_systemd_unit
-    from hermes_cli.gateway_systemd_unit_text import installed_unit_account
-    from hermes_cli.update_fleet_scope import systemd_exec_start_argv
+    from blackex_cli.gateway import generate_systemd_unit
+    from blackex_cli.gateway_systemd_unit_text import installed_unit_account
+    from blackex_cli.update_fleet_scope import systemd_exec_start_argv
 
     if (account := installed_unit_account(unit_path)) is None:
         raise ValueError(f"{unit_path}: its [Service] User= could not be read")
@@ -43,7 +43,7 @@ def stale_system_unit_home(svc_name: str, scope: str) -> str | None:
     comparison fails (logged; the unit then restarts as before). ``os.environ`` is left as found."""
     if scope != "system":
         return None
-    launch_home = os.environ.get("HERMES_HOME")
+    launch_home = os.environ.get("BLACKEX_HOME")
     try:
         return _stale_own_system_unit_home(svc_name)
     except Exception:  # advisory: one unreadable unit must not abort the rest of the fleet restart
@@ -52,15 +52,15 @@ def stale_system_unit_home(svc_name: str, scope: str) -> str | None:
         return None
     finally:
         if launch_home is None:
-            os.environ.pop("HERMES_HOME", None)
+            os.environ.pop("BLACKEX_HOME", None)
         else:
-            os.environ["HERMES_HOME"] = launch_home
+            os.environ["BLACKEX_HOME"] = launch_home
 
 
 def _stale_own_system_unit_home(svc_name: str) -> str | None:
-    from hermes_cli.gateway import get_service_name, get_systemd_unit_path, systemd_unit_is_current
-    from hermes_cli.update_cmd_commit import past_commit_point
-    from hermes_cli.update_fleet_scope import _definition_command
+    from blackex_cli.gateway import get_service_name, get_systemd_unit_path, systemd_unit_is_current
+    from blackex_cli.update_cmd_commit import past_commit_point
+    from blackex_cli.update_fleet_scope import _definition_command
 
     if svc_name != get_service_name() or past_commit_point():
         return None
@@ -71,20 +71,20 @@ def _stale_own_system_unit_home(svc_name: str) -> str | None:
     # No ExecStart command in the unit file: nothing to compare.
     if not installed or systemd_unit_is_current(system=True):
         return None
-    # systemd_unit_is_current adopted the unit's HERMES_HOME, if it pins one.
-    unit_home = os.environ.get("HERMES_HOME", "")
+    # systemd_unit_is_current adopted the unit's BLACKEX_HOME, if it pins one.
+    unit_home = os.environ.get("BLACKEX_HOME", "")
     return unit_home if installed != _expected_exec_start(unit_path) else None
 
 
 def warn_stale_system_unit_left_running(svc_name: str, unit_home: str) -> None:
-    # sudo normally drops HERMES_HOME, and the home names the unit (hashed service names): pin it.
-    home_arg = f"env HERMES_HOME={shlex.quote(unit_home)} " if unit_home else ""
+    # sudo normally drops BLACKEX_HOME, and the home names the unit (hashed service names): pin it.
+    home_arg = f"env BLACKEX_HOME={shlex.quote(unit_home)} " if unit_home else ""
     print(
-        f"  ⚠ {svc_name} launches a different command than this Hermes install generates, and this\n"
+        f"  ⚠ {svc_name} launches a different command than this Blackex install generates, and this\n"
         f"    non-root update cannot rewrite /etc/systemd/system. Restarting it could boot the previous\n"
         f"    interpreter against the new dependencies, so this update did not restart it.\n"
         f"    Refresh and restart it as root:\n"
-        f"      sudo {home_arg}hermes gateway restart --system"
+        f"      sudo {home_arg}blackex gateway restart --system"
     )
 
 
@@ -93,7 +93,7 @@ def _in_left_running_unit(pid: int, units) -> bool:
     a MainPID, so a respawn cannot hide it; an unreadable cgroup counts as inside."""
     if not units:
         return False
-    from hermes_cli.update_cmd_posix_pause import _pid_cgroup
+    from blackex_cli.update_cmd_posix_pause import _pid_cgroup
 
     cgroup = _pid_cgroup(pid)
     if cgroup is None:
@@ -119,8 +119,8 @@ def signal_stale_fleet_survivors(fleet: list, restart, drain_budget: float) -> l
     Bookkeeping lands in ``restart.killed_pids`` so the receipt and the survivor sweep see them.
     Never raises: verification must still finalize the receipt (with an owed restart).
     """
-    from hermes_cli.update_cmd_fleet import _drain_or_signal_gateway_for_update, _restart_left_pending, _signalled_identity
-    from hermes_cli.update_cmd_posix_pause import is_isolated_kept_live
+    from blackex_cli.update_cmd_fleet import _drain_or_signal_gateway_for_update, _restart_left_pending, _signalled_identity
+    from blackex_cli.update_cmd_posix_pause import is_isolated_kept_live
 
     left_running = restart.left_running_units
     pids = [pid for pid in stale_fleet_survivor_pids(fleet, set(restart.killed_pids))
@@ -128,7 +128,7 @@ def signal_stale_fleet_survivors(fleet: list, restart, drain_budget: float) -> l
     if not pids:
         return []
     try:
-        from hermes_cli.gateway import _get_service_pids
+        from blackex_cli.gateway import _get_service_pids
         service_pids = set(_get_service_pids(all_profiles=True))
     except Exception:
         service_pids = set()
@@ -159,7 +159,7 @@ def signal_stale_fleet_survivors(fleet: list, restart, drain_budget: float) -> l
         if isinstance(stopped, set):
             stopped.update(manual)
         print(f"  → Stopped {len(manual)} manual gateway process(es) that had no supervisor to respawn them")
-        print("    Restart manually: hermes gateway run")
+        print("    Restart manually: blackex gateway run")
         if len(manual) > 1:
-            print("    (or: hermes -p <profile> gateway run  for each profile)")
+            print("    (or: blackex -p <profile> gateway run  for each profile)")
     return signalled

@@ -7,8 +7,8 @@ import pytest
 
 from agent import i18n
 from agent.i18n import t
-from hermes_cli.commands import COMMAND_REGISTRY, CommandDef
-from hermes_cli import cli_info_mixin
+from blackex_cli.commands import COMMAND_REGISTRY, CommandDef
+from blackex_cli import cli_info_mixin
 
 
 @pytest.fixture(autouse=True)

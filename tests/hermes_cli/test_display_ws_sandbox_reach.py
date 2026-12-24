@@ -1,6 +1,6 @@
 """The Bot Screen viewer (``/api/display/ws``) reaches a sandbox-hosted screen the way every ``display.*``
 RPC does: under the profile's whole scope, re-attaching to the recorded sandbox when this process has no
-environment registered for it. Before, the viewer bound HERMES_HOME alone and read only the process
+environment registered for it. Before, the viewer bound BLACKEX_HOME alone and read only the process
 registry: a Docker bot served beside a local launch profile, or a sandbox this process had not
 registered, crashed the handler and left the pane black while the thumbnail kept working.
 
@@ -16,7 +16,7 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 from bots.desktop import sandbox_host
-from hermes_cli.dashboard_auth import ws_tickets
+from blackex_cli.dashboard_auth import ws_tickets
 from tools import terminal_tool as tt
 
 pytestmark = pytest.mark.platforms("posix")  # the stand-in docker client is a shell script
@@ -33,15 +33,15 @@ def served(tmp_path, monkeypatch):
     from tui_gateway import launch_profile_policy as lpp
     from tui_gateway import server
 
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     b = root / "profiles" / "b"
     b.mkdir(parents=True)
     (root / "config.yaml").write_text("terminal:\n  backend: local\n", encoding="utf-8")
     (b / "config.yaml").write_text("terminal:\n  backend: docker\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     monkeypatch.setenv("TERMINAL_ENV", "local")  # the launch process bridged its own config at startup
-    monkeypatch.setattr(server, "_hermes_home", root)
+    monkeypatch.setattr(server, "_blackex_home", root)
     monkeypatch.setattr(lpp, "_snapshot", None)
     monkeypatch.setattr("agent.secret_scope._MULTIPLEX_ACTIVE", False)
     lpp.activate_multi_profile_hosting()
@@ -71,7 +71,7 @@ def served(tmp_path, monkeypatch):
 def client(monkeypatch):
     from starlette.testclient import TestClient
 
-    from hermes_cli import web_server
+    from blackex_cli import web_server
 
     monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
     monkeypatch.setattr(web_server.app.state, "bound_host", None, raising=False)
@@ -87,7 +87,7 @@ def client(monkeypatch):
 def _view(client, home: Path) -> object:
     """Open the viewer for ``home`` with the ticket ``display.observe`` would mint: RFB bytes or the close code."""
     ticket = ws_tickets.mint_ticket(user_id="display:v", provider="bot-desktop",
-                                    extra={"hermes_home": str(home), "viewer_id": "v"})
+                                    extra={"blackex_home": str(home), "viewer_id": "v"})
     with client.websocket_connect(f"/api/display/ws?display_ticket={ticket}") as conn:
         try:
             return conn.receive_bytes()

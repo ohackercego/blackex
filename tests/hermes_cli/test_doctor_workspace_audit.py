@@ -4,7 +4,7 @@ import json
 import subprocess
 from unittest.mock import patch
 
-from hermes_cli import doctor_tools
+from blackex_cli import doctor_tools
 
 
 def test_workspace_runtime_findings_are_not_dismissed_as_build_tooling(tmp_path, capsys):

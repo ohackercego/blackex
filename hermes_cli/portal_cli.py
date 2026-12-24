@@ -1,15 +1,15 @@
-"""``hermes portal`` — the human-readable entry point for Nous Portal."""
+"""``blackex portal`` — the human-readable entry point for Nous Portal."""
 from __future__ import annotations
 
 import sys
 import webbrowser
 
-from hermes_cli.colors import Colors, color
-from hermes_cli.config import load_config
+from blackex_cli.colors import Colors, color
+from blackex_cli.config import load_config
 
 DEFAULT_PORTAL_URL = "https://portal.nousresearch.com"
 SUBSCRIPTION_URL = "https://portal.nousresearch.com/manage-subscription"
-DOCS_URL = "https://hermes-agent.nousresearch.com/docs/user-guide/features/tool-gateway"
+DOCS_URL = "https://blackex.nousresearch.com/docs/user-guide/features/tool-gateway"
 # Static `portal tools` catalog — the partners Tool Gateway routes to today: (key, label, partner).
 _CATALOG = [
     ("web", "Web search & extract", "Nous-managed"),
@@ -37,8 +37,8 @@ def _heading(title: str) -> None:
 
 def _cmd_status(args) -> int:
     """Show Portal auth + Tool Gateway routing summary."""
-    from hermes_cli.auth import get_nous_auth_status_local
-    from hermes_cli.nous_subscription import get_nous_subscription_features
+    from blackex_cli.auth import get_nous_auth_status_local
+    from blackex_cli.nous_subscription import get_nous_subscription_features
 
     config = load_config() or {}
     try:
@@ -49,7 +49,7 @@ def _cmd_status(args) -> int:
     free_tier = bool(auth.get("free_tier"))
     _heading("Nous Portal")
     if free_tier:
-        from hermes_cli.anon_auth import FREE_TIER_LABEL, GUEST_MODEL, UPGRADE_HINT
+        from blackex_cli.anon_auth import FREE_TIER_LABEL, GUEST_MODEL, UPGRADE_HINT
         print(f"  Auth:    {color(f'{FREE_TIER_LABEL} · {GUEST_MODEL}', Colors.GREEN)}")
         print(f"           {UPGRADE_HINT}")
         if auth.get("inference_base_url"):
@@ -62,7 +62,7 @@ def _cmd_status(args) -> int:
     else:
         print(f"  Auth:    {color('not logged in', Colors.YELLOW)}")
         print(f"  Sign up: {SUBSCRIPTION_URL}")
-        print("  Login:   hermes portal")
+        print("  Login:   blackex portal")
 
     # Provider selection (independent of auth)
     model_cfg = config.get("model") if isinstance(config.get("model"), dict) else {}
@@ -70,7 +70,7 @@ def _cmd_status(args) -> int:
     if provider == "nous":
         print(f"  Model:   {color('✓ using Nous as inference provider', Colors.GREEN)}")
     elif provider:
-        print(f"  Model:   currently {provider} (switch with `hermes model`)")
+        print(f"  Model:   currently {provider} (switch with `blackex model`)")
 
     _heading("Tool Gateway")
     try:
@@ -104,7 +104,7 @@ def _cmd_open(args) -> int:
 
 def _cmd_tools(args) -> int:
     """List the Tool Gateway catalog + current routing."""
-    from hermes_cli.nous_subscription import get_nous_subscription_features, managed_image_partner
+    from blackex_cli.nous_subscription import get_nous_subscription_features, managed_image_partner
 
     config = load_config() or {}
     try:
@@ -115,7 +115,7 @@ def _cmd_tools(args) -> int:
 
     _heading("Tool Gateway catalog")
     if not features.nous_auth_present:
-        print(color("  Not logged into Nous Portal — sign in with `hermes portal`.", Colors.YELLOW))
+        print(color("  Not logged into Nous Portal — sign in with `blackex portal`.", Colors.YELLOW))
         print()
 
     label_width = max(len(label) for _, label, _ in _CATALOG)
@@ -135,9 +135,9 @@ def _cmd_tools(args) -> int:
 def _cmd_login(args) -> int:
     """One-shot Nous Portal onboarding (login + model + provider + tools).
 
-    Reuses the exact wiring behind ``hermes setup --portal`` so the commands stay in lockstep.
+    Reuses the exact wiring behind ``blackex setup --portal`` so the commands stay in lockstep.
     """
-    from hermes_cli.setup import _run_portal_one_shot
+    from blackex_cli.setup import _run_portal_one_shot
 
     config = load_config() or {}
     try:
@@ -149,8 +149,8 @@ def _cmd_login(args) -> int:
     return 0
 
 
-# Default (None/"") is the one-shot onboarding (alias for `hermes auth add nous --type oauth` /
-# `hermes setup --portal`). `status` kept as a back-compat alias for `info`.
+# Default (None/"") is the one-shot onboarding (alias for `blackex auth add nous --type oauth` /
+# `blackex setup --portal`). `status` kept as a back-compat alias for `info`.
 _SUBCOMMANDS = {
     None: _cmd_login,
     "": _cmd_login,
@@ -163,32 +163,32 @@ _SUBCOMMANDS = {
 
 
 def portal_command(args) -> int:
-    """Top-level dispatch for `hermes portal <subcommand>`."""
+    """Top-level dispatch for `blackex portal <subcommand>`."""
     sub = getattr(args, "portal_command", None)
     handler = _SUBCOMMANDS.get(sub)
     if handler is not None:
         return handler(args)
     print(f"Unknown portal subcommand: {sub}", file=sys.stderr)
-    print("Run `hermes portal -h` for usage.", file=sys.stderr)
+    print("Run `blackex portal -h` for usage.", file=sys.stderr)
     return 1
 
 
 def add_parser(subparsers) -> None:
-    """Register `hermes portal` on the given argparse subparsers object."""
+    """Register `blackex portal` on the given argparse subparsers object."""
     portal_parser = subparsers.add_parser(
         "portal",
         help="Set up Nous Portal (login, model pick, Tool Gateway); see also `portal info`",
         description=(
-            "Run `hermes portal` with no subcommand to log in to Nous Portal "
+            "Run `blackex portal` with no subcommand to log in to Nous Portal "
             "and set it up — pick a model, set Nous as your provider, and offer "
-            "the Tool Gateway (the human-readable alias for `hermes auth add "
-            "nous --type oauth`, identical to `hermes setup --portal`). "
+            "the Tool Gateway (the human-readable alias for `blackex auth add "
+            "nous --type oauth`, identical to `blackex setup --portal`). "
             "Subcommands: login (default), info, open, tools."
         ),
     )
     portal_sub = portal_parser.add_subparsers(dest="portal_command")
 
-    # `status` is a hidden (no help) back-compat alias; registration order = `hermes portal -h` order.
+    # `status` is a hidden (no help) back-compat alias; registration order = `blackex portal -h` order.
     for name, help_text in (
         ("login", "Log in to Nous Portal + set it up (default; one-shot onboarding)"),
         ("info", "Show Portal auth + Tool Gateway routing summary"),

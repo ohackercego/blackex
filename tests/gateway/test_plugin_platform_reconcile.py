@@ -20,7 +20,7 @@ OWN, OTHER = "ownchat", "otherchat"
 def chats(monkeypatch):
     """Two platforms, each registered by its own plugin; the log names every connect and disconnect."""
     from gateway.platforms.base import BasePlatformAdapter, SendResult
-    monkeypatch.setattr("hermes_cli.gateway._get_restart_drain_timeout", lambda: 0.0)
+    monkeypatch.setattr("blackex_cli.gateway._get_restart_drain_timeout", lambda: 0.0)
     log: list[str] = []
 
     def factory(name):
@@ -60,7 +60,7 @@ def _write(home, **platforms):
 
 async def _boot(home, monkeypatch):
     from gateway.run import GatewayRunner
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     runner = GatewayRunner(load_gateway_config())
     _aborted, _count, _skipped, pending = await runner._start_prefilter_platforms()
     raw = await runner._start_connect_pending(pending)
@@ -221,7 +221,7 @@ async def test_a_home_channel_edit_is_live_for_the_plugins_own_platform_only(tmp
 @pytest.mark.asyncio
 async def test_a_named_profile_applies_only_the_plugins_own_platform(tmp_path, monkeypatch, chats):
     from agent.secret_scope import is_multiplex_active, set_multiplex_active
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     named = root / "profiles" / "work"
     named.mkdir(parents=True)
     for home in (root, named):
@@ -299,9 +299,9 @@ VENDOR, REGISTERED, PORTABLE = "ACME_BOT_TOKEN", "ACME_REGISTERED_KEY", "ACME_PO
 def _declare(monkeypatch, home, key, **manifest):
     """*home*'s record of the plugin *key*, as a load of its manifest leaves it in that profile's manager."""
     from gateway.run import _profile_runtime_scope
-    from hermes_cli.plugins import LoadedPlugin, discover_plugins, get_plugin_manager
-    from hermes_cli.plugins_manifest import PluginManifest
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    from blackex_cli.plugins import LoadedPlugin, discover_plugins, get_plugin_manager
+    from blackex_cli.plugins_manifest import PluginManifest
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     with _profile_runtime_scope(home):
         discover_plugins()
         monkeypatch.setitem(get_plugin_manager()._plugins, key,
@@ -341,7 +341,7 @@ async def _multiplexed(root, named, monkeypatch):
 
 
 def _homes(tmp_path):
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     named = root / "profiles" / "work"
     named.mkdir(parents=True)
     _dotenv(root)
@@ -351,10 +351,10 @@ def _homes(tmp_path):
 
 def test_a_manifest_declares_its_plugins_env_names(tmp_path, monkeypatch, chats):
     """Native string and mapping entries, and a portable package's secrets under their ``env`` or default
-    name. Reserved names, Hermes' own and another platform's stay out."""
+    name. Reserved names, Blackex' own and another platform's stay out."""
     from gateway.run_plugin_platforms import _env_owner
     key = f"{OWN}-plugin"
-    foreign = ["GATEWAY_ALLOW_ALL_USERS", "HERMES_YOLO_MODE", "HTTPS_PROXY", "SLACK_BOT_TOKEN", "OTHERCHAT_TOKEN"]
+    foreign = ["GATEWAY_ALLOW_ALL_USERS", "BLACKEX_YOLO_MODE", "HTTPS_PROXY", "SLACK_BOT_TOKEN", "OTHERCHAT_TOKEN"]
     _declare(monkeypatch, tmp_path, key, requires_env=["ACME_A", {"name": "ACME_B"}, {"prompt": "nameless"}, *foreign],
              optional_env=["ACME_C", {"name": "ACME_D"}])
     owns = _env_owner(key, {Platform(OWN)})
@@ -378,7 +378,7 @@ async def test_a_manifest_credential_starts_the_platform_and_its_yaml_reaches_th
     """The platform is enabled by a variable only its manifest names. Whichever of the scoped reconcile and
     the watcher comes first starts it, once; the scoped one leaves the other plugin's changes pending."""
     from gateway.platforms._shared import apply_yaml_bridge
-    from hermes_cli.config import get_env_value
+    from blackex_cli.config import get_env_value
     names = (VENDOR, "ACME_SERVER", "OTHERVENDOR_SERVER", "OTHERCHAT_COLOR")
     _absent(monkeypatch, *names)
     home = tmp_path / "home"
@@ -426,7 +426,7 @@ async def test_a_manifest_credential_starts_the_platform_and_its_yaml_reaches_th
 async def test_rotating_a_credential_only_the_adapter_reads_restarts_it(
         tmp_path, monkeypatch, chats, profile, name, scoped):
     """The config never carries the value. A gate the runner reads itself restarts nothing."""
-    from hermes_cli.config import get_env_value
+    from blackex_cli.config import get_env_value
     _absent(monkeypatch, name, "ACME_USERS")
     root, named = _homes(tmp_path)
     home = named if profile == "named" else root

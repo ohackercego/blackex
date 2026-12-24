@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from hermes_cli.auth import (
+from blackex_cli.auth import (
     PROVIDER_REGISTRY,
     resolve_provider,
     get_api_key_provider_status,
@@ -28,7 +28,7 @@ from hermes_cli.auth import (
 # new provider (and its env var) is added — a hand-maintained tuple here was
 # missing HF_TOKEN/DEEPINFRA_API_KEY, which made the auto-detection tests
 # env-dependent (they failed on any machine with HF_TOKEN exported).
-from hermes_cli.auth import PROVIDER_REGISTRY as _REGISTRY
+from blackex_cli.auth import PROVIDER_REGISTRY as _REGISTRY
 
 _EXTRA_ENV_VARS = (
     # Checked directly in resolve_provider("auto"), not via the registry.
@@ -36,8 +36,8 @@ _EXTRA_ENV_VARS = (
     # Base URLs / paths that influence detection but aren't api_key_env_vars.
     "LM_BASE_URL", "KIMI_BASE_URL", "STEPFUN_BASE_URL", "KILOCODE_BASE_URL",
     "GMI_BASE_URL", "OPENAI_BASE_URL",
-    "HERMES_COPILOT_ACP_COMMAND", "COPILOT_CLI_PATH",
-    "HERMES_COPILOT_ACP_ARGS", "COPILOT_ACP_BASE_URL",
+    "BLACKEX_COPILOT_ACP_COMMAND", "COPILOT_CLI_PATH",
+    "BLACKEX_COPILOT_ACP_ARGS", "COPILOT_ACP_BASE_URL",
 )
 
 PROVIDER_ENV_VARS = tuple(
@@ -52,7 +52,7 @@ PROVIDER_ENV_VARS = tuple(
 def _clear_provider_env(monkeypatch):
     for key in PROVIDER_ENV_VARS:
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setattr("hermes_cli.auth._load_auth_store", dict)
+    monkeypatch.setattr("blackex_cli.auth._load_auth_store", dict)
 
 
 class TestResolveProvider:
@@ -71,10 +71,10 @@ class TestResolveProvider:
 
     def test_alias_chatgpt_every_alias_table(self):
         """Issue #95794: the runtime (providers.py), the /model parser (models_catalog_static via
-        parse_model_input) and ``hermes auth login`` all resolve the ChatGPT alias, not just auth."""
-        from hermes_cli.providers import normalize_provider
-        from hermes_cli.models import parse_model_input
-        from hermes_cli.auth_commands import _normalize_provider
+        parse_model_input) and ``blackex auth login`` all resolve the ChatGPT alias, not just auth."""
+        from blackex_cli.providers import normalize_provider
+        from blackex_cli.models import parse_model_input
+        from blackex_cli.auth_commands import _normalize_provider
 
         assert normalize_provider("chatgpt") == "openai-codex"
         assert normalize_provider("chatgpt-codex") == "openai-codex"
@@ -156,7 +156,7 @@ class TestRuntimeProviderResolution:
 
     def test_runtime_zai(self, monkeypatch):
         monkeypatch.setenv("GLM_API_KEY", "glm-key")
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
         result = resolve_runtime_provider(requested="zai")
         assert result["provider"] == "zai"
         assert result["api_mode"] == "chat_completions"
@@ -166,19 +166,19 @@ class TestRuntimeProviderResolution:
 
     def test_runtime_auto_detects_api_key_provider(self, monkeypatch):
         monkeypatch.setenv("KIMI_API_KEY", "auto-kimi-key")
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
         result = resolve_runtime_provider(requested="auto")
         assert result["provider"] == "kimi-coding"
         assert result["api_key"] == "auto-kimi-key"
 
     def test_runtime_external_process_provider_uses_process_runtime(self, monkeypatch, tmp_path):
         import providers
-        from hermes_cli import auth
+        from blackex_cli import auth
         from providers.base import ProviderProfile
 
         profile = ProviderProfile(name="acme-acp", auth_type="external_process", base_url="acp://acme",
                                   process_command="acme", process_args=("--acp", "--stdio"),
-                                  process_args_env_var="HERMES_ACME_ACP_ARGS")
+                                  process_args_env_var="BLACKEX_ACME_ACP_ARGS")
         monkeypatch.setitem(providers._REGISTRY, profile.name, profile)
         monkeypatch.setattr(providers, "_PROVIDER_LIST_CACHE", None)
         monkeypatch.setattr(auth, "PROVIDER_REGISTRY", dict(auth.PROVIDER_REGISTRY))
@@ -188,9 +188,9 @@ class TestRuntimeProviderResolution:
         cli.write_text("", encoding="utf-8")
         cli.chmod(0o755)
         monkeypatch.setenv("PATH", str(tmp_path))
-        monkeypatch.setenv("HERMES_ACME_ACP_ARGS", "--acp --stdio --debug")
+        monkeypatch.setenv("BLACKEX_ACME_ACP_ARGS", "--acp --stdio --debug")
 
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
 
         result = resolve_runtime_provider(requested="acme-acp")
 
@@ -210,12 +210,12 @@ class TestHasAnyProviderConfigured:
 
 
     def test_claude_code_creds_ignored_on_fresh_install(self, monkeypatch, tmp_path):
-        """Claude Code credentials should NOT skip the wizard when Hermes is unconfigured."""
-        from hermes_cli import config as config_module
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        monkeypatch.setattr(config_module, "get_env_path", lambda: hermes_home / ".env")
-        monkeypatch.setattr(config_module, "get_hermes_home", lambda: hermes_home)
+        """Claude Code credentials should NOT skip the wizard when Blackex is unconfigured."""
+        from blackex_cli import config as config_module
+        blackex_home = tmp_path / ".blackex"
+        blackex_home.mkdir()
+        monkeypatch.setattr(config_module, "get_env_path", lambda: blackex_home / ".env")
+        monkeypatch.setattr(config_module, "get_blackex_home", lambda: blackex_home)
         # Clear all provider env vars so earlier checks don't short-circuit
         _all_vars = {"OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY",
                       "ANTHROPIC_TOKEN", "OPENAI_BASE_URL"}
@@ -225,7 +225,7 @@ class TestHasAnyProviderConfigured:
         for var in _all_vars:
             monkeypatch.delenv(var, raising=False)
         # Prevent gh-cli / copilot auth fallback from leaking in
-        monkeypatch.setattr("hermes_cli.auth.get_auth_status", lambda _pid: {})
+        monkeypatch.setattr("blackex_cli.auth.get_auth_status", lambda _pid: {})
         # Simulate valid Claude Code credentials
         monkeypatch.setattr(
             "agent.anthropic_credentials.read_claude_code_credentials",
@@ -235,7 +235,7 @@ class TestHasAnyProviderConfigured:
             "agent.anthropic_credentials.is_claude_code_token_valid",
             lambda creds: True,
         )
-        from hermes_cli.main import _has_any_provider_configured
+        from blackex_cli.main import _has_any_provider_configured
         assert _has_any_provider_configured() is False
 
     @staticmethod
@@ -250,14 +250,14 @@ class TestHasAnyProviderConfigured:
             monkeypatch.delenv(var, raising=False)
 
     def _setup_home(self, monkeypatch, tmp_path):
-        from hermes_cli import config as config_module
-        hermes_home = tmp_path / ".hermes"
-        hermes_home.mkdir()
-        monkeypatch.setattr(config_module, "get_env_path", lambda: hermes_home / ".env")
-        monkeypatch.setattr(config_module, "get_hermes_home", lambda: hermes_home)
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        from blackex_cli import config as config_module
+        blackex_home = tmp_path / ".blackex"
+        blackex_home.mkdir()
+        monkeypatch.setattr(config_module, "get_env_path", lambda: blackex_home / ".env")
+        monkeypatch.setattr(config_module, "get_blackex_home", lambda: blackex_home)
+        monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
         self._clear_provider_env(monkeypatch)
-        return hermes_home
+        return blackex_home
 
     def test_config_provider_skips_registry_sweep(self, monkeypatch, tmp_path):
         """model.provider in config.yaml must short-circuit BEFORE the slow
@@ -268,9 +268,9 @@ class TestHasAnyProviderConfigured:
         loop in ``except Exception``, so we also record every call — any
         recorded call proves the sweep ran even if the raise was swallowed.
         """
-        import hermes_yaml as yaml
-        hermes_home = self._setup_home(monkeypatch, tmp_path)
-        (hermes_home / "config.yaml").write_text(yaml.safe_dump({
+        import blackex_yaml as yaml
+        blackex_home = self._setup_home(monkeypatch, tmp_path)
+        (blackex_home / "config.yaml").write_text(yaml.safe_dump({
             "model": {"default": "anthropic/claude-opus-4.6", "provider": "openrouter"},
         }))
         sweep_calls = []
@@ -279,8 +279,8 @@ class TestHasAnyProviderConfigured:
             sweep_calls.append(provider_id)
             raise AssertionError("sweep must be skipped")
 
-        monkeypatch.setattr("hermes_cli.auth.get_auth_status", _trap)
-        from hermes_cli.main import _has_any_provider_configured
+        monkeypatch.setattr("blackex_cli.auth.get_auth_status", _trap)
+        from blackex_cli.main import _has_any_provider_configured
         assert _has_any_provider_configured() is True
         assert sweep_calls == [], (
             f"provider registry sweep ran before config short-circuit: {sweep_calls}"
@@ -289,9 +289,9 @@ class TestHasAnyProviderConfigured:
     def test_config_base_url_api_key_skips_registry_sweep(self, monkeypatch, tmp_path):
         """Custom endpoint (base_url/api_key in config, no provider) must also
         short-circuit before the registry sweep."""
-        import hermes_yaml as yaml
-        hermes_home = self._setup_home(monkeypatch, tmp_path)
-        (hermes_home / "config.yaml").write_text(yaml.safe_dump({
+        import blackex_yaml as yaml
+        blackex_home = self._setup_home(monkeypatch, tmp_path)
+        (blackex_home / "config.yaml").write_text(yaml.safe_dump({
             "model": {
                 "default": "local/custom-model",
                 "base_url": "http://localhost:8000/v1",
@@ -304,8 +304,8 @@ class TestHasAnyProviderConfigured:
             sweep_calls.append(provider_id)
             raise AssertionError("sweep must be skipped")
 
-        monkeypatch.setattr("hermes_cli.auth.get_auth_status", _trap)
-        from hermes_cli.main import _has_any_provider_configured
+        monkeypatch.setattr("blackex_cli.auth.get_auth_status", _trap)
+        from blackex_cli.main import _has_any_provider_configured
         assert _has_any_provider_configured() is True
         assert sweep_calls == [], (
             f"provider registry sweep ran before config short-circuit: {sweep_calls}"
@@ -317,8 +317,8 @@ class TestHasAnyProviderConfigured:
         provider from auth.json — any other provider id means the sweep ran.
         """
         import json
-        hermes_home = self._setup_home(monkeypatch, tmp_path)
-        (hermes_home / "auth.json").write_text(json.dumps({
+        blackex_home = self._setup_home(monkeypatch, tmp_path)
+        (blackex_home / "auth.json").write_text(json.dumps({
             "active_provider": "nous",
         }))
         calls = []
@@ -328,8 +328,8 @@ class TestHasAnyProviderConfigured:
             assert provider_id == "nous", "sweep must be skipped"
             return {"logged_in": True}
 
-        monkeypatch.setattr("hermes_cli.auth.get_auth_status", _guarded_status)
-        from hermes_cli.main import _has_any_provider_configured
+        monkeypatch.setattr("blackex_cli.auth.get_auth_status", _guarded_status)
+        from blackex_cli.main import _has_any_provider_configured
         assert _has_any_provider_configured() is True
         assert calls == ["nous"], (
             f"provider registry sweep ran before auth.json short-circuit: {calls}"
@@ -368,7 +368,7 @@ class TestKimiCodeCredentialAutoDetect:
     def test_non_kimi_providers_unaffected(self, monkeypatch):
         """Ensure the auto-detect logic doesn't leak to other providers."""
         monkeypatch.setenv("GLM_API_KEY", "sk-kim...isnt")
-        monkeypatch.setattr("hermes_cli.auth.detect_zai_endpoint", lambda *a, **kw: None)
+        monkeypatch.setattr("blackex_cli.auth.detect_zai_endpoint", lambda *a, **kw: None)
         creds = resolve_api_key_provider_credentials("zai")
         assert creds["base_url"] == "https://api.z.ai/api/paas/v4"
 
@@ -387,7 +387,7 @@ class TestZaiEndpointAutoDetect:
             nonlocal probe_called
             probe_called = True
 
-        monkeypatch.setattr("hermes_cli.auth.detect_zai_endpoint", _never_called)
+        monkeypatch.setattr("blackex_cli.auth.detect_zai_endpoint", _never_called)
         creds = resolve_api_key_provider_credentials("zai")
         assert creds["base_url"] == "https://custom.example/v4"
         assert not probe_called
@@ -395,11 +395,11 @@ class TestZaiEndpointAutoDetect:
     def test_failed_probe_is_not_repeated_within_ttl(self, monkeypatch):
         """A key whose detection fails (429 on every endpoint) is probed once, not on every
         credential resolution — the picker resolves Z.AI dozens of times per open (#114215)."""
-        from hermes_cli import auth_zai_kimi
+        from blackex_cli import auth_zai_kimi
         monkeypatch.setenv("GLM_API_KEY", "glm-key-that-429s")
         monkeypatch.setattr(auth_zai_kimi, "_zai_probe_failed_until", {})
         calls = []
-        monkeypatch.setattr("hermes_cli.auth.detect_zai_endpoint", lambda *a, **kw: calls.append(1))
+        monkeypatch.setattr("blackex_cli.auth.detect_zai_endpoint", lambda *a, **kw: calls.append(1))
         for _ in range(3):
             assert resolve_api_key_provider_credentials("zai")["base_url"] == "https://api.z.ai/api/paas/v4"
         assert len(calls) == 1
@@ -428,14 +428,14 @@ class TestZaiParallelProbe:
     def test_candidate_model_fallback_within_endpoint(self, monkeypatch):
         """A worker must try its endpoint's later candidate models when the
         first ones fail — the fallback the scalar-model version dropped."""
-        from hermes_cli.auth import ZAI_ENDPOINTS, detect_zai_endpoint
+        from blackex_cli.auth import ZAI_ENDPOINTS, detect_zai_endpoint
 
         coding_global = next(ep for ep in ZAI_ENDPOINTS if ep[0] == "coding-global")
         base = coding_global[1]
         last_model = coding_global[2][-1]
         # Only the LAST candidate model of coding-global succeeds.
         monkeypatch.setattr(
-            "hermes_cli.auth.httpx.post",
+            "blackex_cli.auth.httpx.post",
             self._mock_post({(base, last_model): True}),
         )
         result = detect_zai_endpoint("test-key", timeout=1.0)
@@ -448,7 +448,7 @@ class TestZaiParallelProbe:
         ZAI_ENDPOINTS order must win, even if another finishes earlier."""
         import time as _time
 
-        from hermes_cli.auth import ZAI_ENDPOINTS, detect_zai_endpoint
+        from blackex_cli.auth import ZAI_ENDPOINTS, detect_zai_endpoint
 
         first = ZAI_ENDPOINTS[0]
         last = ZAI_ENDPOINTS[-1]
@@ -463,15 +463,15 @@ class TestZaiParallelProbe:
                 _time.sleep(0.15)  # first-priority endpoint finishes LAST
             return inner(url, headers=headers, json=json, timeout=timeout)
 
-        monkeypatch.setattr("hermes_cli.auth.httpx.post", _slow_first)
+        monkeypatch.setattr("blackex_cli.auth.httpx.post", _slow_first)
         result = detect_zai_endpoint("test-key", timeout=1.0)
         assert result is not None
         assert result["id"] == first[0]
 
     def test_all_fail_returns_none(self, monkeypatch):
-        from hermes_cli.auth import detect_zai_endpoint
+        from blackex_cli.auth import detect_zai_endpoint
 
-        monkeypatch.setattr("hermes_cli.auth.httpx.post", self._mock_post({}))
+        monkeypatch.setattr("blackex_cli.auth.httpx.post", self._mock_post({}))
         assert detect_zai_endpoint("bad-key", timeout=1.0) is None
 
     def test_early_exit_does_not_wait_for_slow_losers(self, monkeypatch):
@@ -479,7 +479,7 @@ class TestZaiParallelProbe:
         return without waiting for slow lower-priority probes to finish."""
         import time as _time
 
-        from hermes_cli.auth import ZAI_ENDPOINTS, detect_zai_endpoint
+        from blackex_cli.auth import ZAI_ENDPOINTS, detect_zai_endpoint
 
         first = ZAI_ENDPOINTS[0]
         inner = self._mock_post({(first[1], first[2][0]): True})
@@ -489,7 +489,7 @@ class TestZaiParallelProbe:
                 _time.sleep(2.0)  # slow lower-priority endpoints
             return inner(url, headers=headers, json=json, timeout=timeout)
 
-        monkeypatch.setattr("hermes_cli.auth.httpx.post", _slow_losers)
+        monkeypatch.setattr("blackex_cli.auth.httpx.post", _slow_losers)
         t0 = _time.perf_counter()
         result = detect_zai_endpoint("test-key", timeout=5.0)
         elapsed = _time.perf_counter() - t0
@@ -507,7 +507,7 @@ class TestHuggingFaceModels:
 
     def test_model_metadata_has_context_lengths(self):
         """Every HF model should have a context length entry."""
-        from hermes_cli.models import _PROVIDER_MODELS
+        from blackex_cli.models import _PROVIDER_MODELS
         from agent.model_metadata import DEFAULT_CONTEXT_LENGTHS
         lower_keys = {k.lower() for k in DEFAULT_CONTEXT_LENGTHS}
         hf_models = _PROVIDER_MODELS["huggingface"]
@@ -527,8 +527,8 @@ class TestNovitaProvider:
 
     def test_novita_pricing_cache(self, monkeypatch):
         """_fetch_novita_pricing should cache results in _pricing_cache."""
-        from hermes_cli import models as models_mod
-        from hermes_cli import models_pricing
+        from blackex_cli import models as models_mod
+        from blackex_cli import models_pricing
         monkeypatch.setenv("NOVITA_API_KEY", "sk-test-key")
         monkeypatch.setenv("NOVITA_BASE_URL", "https://api.novita.ai/openai/v1")
         models_pricing._pricing_cache.pop("https://api.novita.ai/openai/v1", None)
@@ -618,7 +618,7 @@ def _deepinfra_cache_isolation(monkeypatch):
     reset too, so a test that simulates an unreachable catalog can't suppress
     a later test's fetch within the failure TTL.
     """
-    import hermes_cli.models as _models_mod
+    import blackex_cli.models as _models_mod
     monkeypatch.setattr(_models_mod, "_deepinfra_catalog_cache", {})
     monkeypatch.setattr(_models_mod, "_deepinfra_catalog_neg_cache", {})
     yield
@@ -644,11 +644,11 @@ class TestFetchDeepInfraModels:
                     {"id": "stabilityai/stable-diffusion-xl-base-1.0", "metadata": {}},
                 ]}).encode()
 
-        from hermes_cli import models
+        from blackex_cli import models
         monkeypatch.setattr(
             models, "_urlopen_model_catalog_request", lambda *a, **kw: _Resp()
         )
-        from hermes_cli.models import _fetch_deepinfra_models
+        from blackex_cli.models import _fetch_deepinfra_models
         result = _fetch_deepinfra_models()
 
         assert result is not None
@@ -660,7 +660,7 @@ class TestFetchDeepInfraModels:
 
 
     def test_catalog_uses_credential_safe_opener(self, monkeypatch):
-        from hermes_cli import models
+        from blackex_cli import models
 
         seen = {}
 
@@ -729,8 +729,8 @@ class TestDeepInfraTagFiltering:
             # null metadata — stub model, must be skipped
             {"id": "stub-model", "metadata": None},
         ]}
-        from hermes_cli.models import _fetch_deepinfra_models_by_tag
-        import hermes_cli.models as _m
+        from blackex_cli.models import _fetch_deepinfra_models_by_tag
+        import blackex_cli.models as _m
 
         for surface in ("chat", "image-gen", "tts", "stt", "embed"):
             monkeypatch.setattr(
@@ -782,13 +782,13 @@ class TestDeepInfraPricingFetcher:
             # non-chat — must not appear
             {"id": "vendor/model-image", "metadata": {"tags": ["image-gen"], "pricing": {"per_image_unit": 0.05}}},
         ]}
-        from hermes_cli import models
+        from blackex_cli import models
         monkeypatch.setattr(
             models,
             "_urlopen_model_catalog_request",
             _make_urlopen_returning(payload),
         )
-        from hermes_cli.models_pricing import get_pricing_for_provider
+        from blackex_cli.models_pricing import get_pricing_for_provider
 
         # get_pricing_for_provider → _fetch_deepinfra_pricing dispatch path
         result = get_pricing_for_provider("deepinfra")
@@ -808,7 +808,7 @@ def _kilo_pricing_isolation(monkeypatch):
     a reset, one test's payload (or its negative cache entry) would answer
     the next test's read.
     """
-    import hermes_cli.models_pricing as _mp
+    import blackex_cli.models_pricing as _mp
     monkeypatch.setattr(_mp, "_pricing_cache", {})
     monkeypatch.setattr(_mp, "_pricing_cache_retry_after", {})
     monkeypatch.setattr(_mp, "_pricing_provider_cache_keys", {})
@@ -843,13 +843,13 @@ class TestKilocodePricingFetcher:
             {"id": ""},
             "not-a-dict",
         ]}
-        from hermes_cli import models
+        from blackex_cli import models
         monkeypatch.setattr(
             models,
             "_urlopen_model_catalog_request",
             _make_urlopen_returning(payload),
         )
-        from hermes_cli.models_pricing import get_pricing_for_provider
+        from blackex_cli.models_pricing import get_pricing_for_provider
 
         # get_pricing_for_provider → _fetch_kilocode_pricing dispatch path
         result = get_pricing_for_provider("kilocode")
@@ -866,8 +866,8 @@ class TestKilocodePricingFetcher:
         """Default endpoint is the kilocode provider profile's base_url + /models
         (no second hardcode); KILOCODE_BASE_URL overrides it; the catalog is
         fetched without a key; a failing endpoint yields {} without raising."""
-        from hermes_cli import models
-        from hermes_cli.models_pricing import get_pricing_for_provider
+        from blackex_cli import models
+        from blackex_cli.models_pricing import get_pricing_for_provider
 
         seen = []
 
@@ -903,9 +903,9 @@ class TestDeepInfraProviderProfile:
     def test_profile_registered_with_alias_and_aux(self):
         from providers import get_provider_profile
         from agent.auxiliary_client import _get_aux_model_for_provider
-        from hermes_cli.auth import resolve_provider
-        from hermes_cli.config import OPTIONAL_ENV_VARS
-        from hermes_cli.models import CANONICAL_PROVIDERS
+        from blackex_cli.auth import resolve_provider
+        from blackex_cli.config import OPTIONAL_ENV_VARS
+        from blackex_cli.models import CANONICAL_PROVIDERS
 
         profile = get_provider_profile("deepinfra")
         assert profile is not None
@@ -929,7 +929,7 @@ class TestRuntimeAlibabaRegionalAndTokenPlan:
 
     def test_runtime_alibaba_cn(self, monkeypatch):
         monkeypatch.setenv("DASHSCOPE_API_KEY", "ds-key")
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
         result = resolve_runtime_provider(requested="alibaba-cn")
         assert result["provider"] == "alibaba-cn"
         assert result["api_mode"] == "chat_completions"
@@ -939,7 +939,7 @@ class TestRuntimeAlibabaRegionalAndTokenPlan:
     def test_runtime_alibaba_coding_plan_cn(self, monkeypatch):
         monkeypatch.setenv("ALIBABA_CODING_PLAN_API_KEY", "acp-key")
         monkeypatch.delenv("DASHSCOPE_API_KEY", raising=False)
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
         result = resolve_runtime_provider(requested="alibaba-coding-plan-cn")
         assert result["provider"] == "alibaba-coding-plan-cn"
         assert result["api_mode"] == "chat_completions"
@@ -948,7 +948,7 @@ class TestRuntimeAlibabaRegionalAndTokenPlan:
 
     def test_runtime_alibaba_token_plan(self, monkeypatch):
         monkeypatch.setenv("ALIBABA_TOKEN_PLAN_API_KEY", "atp-key")
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
         result = resolve_runtime_provider(requested="alibaba-token-plan")
         assert result["provider"] == "alibaba-token-plan"
         assert result["api_mode"] == "chat_completions"
@@ -957,7 +957,7 @@ class TestRuntimeAlibabaRegionalAndTokenPlan:
 
     def test_runtime_alibaba_token_plan_cn(self, monkeypatch):
         monkeypatch.setenv("ALIBABA_TOKEN_PLAN_API_KEY", "atp-key")
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
         result = resolve_runtime_provider(requested="alibaba-token-plan-cn")
         assert result["provider"] == "alibaba-token-plan-cn"
         assert result["api_mode"] == "chat_completions"

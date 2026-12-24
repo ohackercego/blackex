@@ -1,12 +1,12 @@
 """The rename and delete warnings name the error the store raised underneath: the SQLite error for a store failure,
-``ValueError`` for an identity collision, the classes ``hermes profile rename`` and ``delete`` print."""
+``ValueError`` for an identity collision, the classes ``blackex profile rename`` and ``delete`` print."""
 import json
 import sqlite3
 from pathlib import Path
 
 import pytest
 
-from hermes_cli.profile_identity import _migrate_profile_identity, _purge_profile_identity
+from blackex_cli.profile_identity import _migrate_profile_identity, _purge_profile_identity
 from persistence.sqlite._backend import translated
 from persistence.sqlite.housekeeping.profile_identity import SQLiteProfileIdentityRepository
 from persistence_assembly import open_persistence, profile_scope
@@ -15,9 +15,9 @@ from persistence_assembly import open_persistence, profile_scope
 @pytest.fixture()
 def root(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     with open_persistence(profile_scope(home=home), eager=True):
         pass
     return home

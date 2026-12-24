@@ -8,20 +8,20 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.auth
-import hermes_cli.auth_plugin_providers
+import blackex_cli.auth
+import blackex_cli.auth_plugin_providers
 import providers
-from hermes_cli import plugins
+from blackex_cli import plugins
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
 
 
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_discovery_rebinds_an_unchanged_package_without_reimporting_it(tmp_path, monkeypatch, mode):
-    from tests.hermes_cli.plugin_host_support import _home_with_plugins
+    from tests.blackex_cli.plugin_host_support import _home_with_plugins
     from tools.calls import handle_function_call
 
     source = """
-from hermes_sdk import Plugin
+from blackex_sdk import Plugin
 from uuid import uuid4
 plugin = Plugin()
 identity = uuid4().hex
@@ -69,7 +69,7 @@ _NATIVE = (
     + "register_provider(profile)\n"
 )
 _SDK = (
-    "from hermes_sdk import Plugin\nfrom hermes_sdk.providers import ProviderProfile\n"
+    "from blackex_sdk import Plugin\nfrom blackex_sdk.providers import ProviderProfile\n"
     + _PROFILE
     + "plugin = Plugin()\nplugin.provider(profile)\n"
 )
@@ -80,8 +80,8 @@ _SDK = (
 def test_provider_reload_and_disable(tmp_path, monkeypatch, mode, source):
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     monkeypatch.setattr(providers, "_BUNDLED_PLUGINS_DIR", empty)
     plugin = tmp_path / "plugins" / "example"
     plugin.mkdir(parents=True)
@@ -164,8 +164,8 @@ def test_provider_reload_and_disable(tmp_path, monkeypatch, mode, source):
 def test_companion_provider_follows_its_plugin(tmp_path, monkeypatch, mode, source):
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     monkeypatch.setattr(providers, "_BUNDLED_PLUGINS_DIR", empty)
     parent = tmp_path / "plugins" / "router-kit"
     replacement = tmp_path / "plugins" / "model-providers" / "kit-route"
@@ -182,7 +182,7 @@ def test_companion_provider_follows_its_plugin(tmp_path, monkeypatch, mode, sour
     (parent / "plugin.yaml").write_text(
         "name: router-kit\nversion: 1.0.0\nprovides_model_providers: [route]\n"
     )
-    (parent / "__init__.py").write_text("from hermes_sdk import Plugin\nplugin = Plugin()\n")
+    (parent / "__init__.py").write_text("from blackex_sdk import Plugin\nplugin = Plugin()\n")
     # A settled directory stamp: only the plugin lists can tell the next lookup to rescan.
     settled = 1_700_000_000_000_000_000
     os.utime(tmp_path / "plugins", ns=(settled, settled))
@@ -249,17 +249,17 @@ def test_companion_provider_follows_its_plugin(tmp_path, monkeypatch, mode, sour
 
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_companion_restores_shadowed_profile(tmp_path, monkeypatch, mode):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     monkeypatch.setattr(providers, "_BUNDLED_PLUGINS_DIR", empty)
     for name in ("alpha", "zulu"):
         parent = tmp_path / "plugins" / name
         route = parent / "route"
         route.mkdir(parents=True)
         (parent / "plugin.yaml").write_text(f"name: {name}\nversion: 1.0.0\nprovides_model_providers: [route]\n")
-        (parent / "__init__.py").write_text("from hermes_sdk import Plugin\nplugin = Plugin()\n")
+        (parent / "__init__.py").write_text("from blackex_sdk import Plugin\nplugin = Plugin()\n")
         (route / "plugin.yaml").write_text("name: shared-kit\nkind: model-provider\n")
         (route / "__init__.py").write_text(f"NAME='shared-kit'\nWINDOW='{name}'\nALIASES=('{name}',)\n" + _SDK)
     lookup = providers.get_provider_profile
@@ -274,8 +274,8 @@ def test_companion_restores_shadowed_profile(tmp_path, monkeypatch, mode):
 
 
 _OWNED = """
-from hermes_sdk import Plugin
-from hermes_sdk.providers import ProviderProfile
+from blackex_sdk import Plugin
+from blackex_sdk.providers import ProviderProfile
 
 plugin = Plugin()
 
@@ -296,10 +296,10 @@ plugin.model_provider(build)
 
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_companion_storage_belongs_to_its_plugin(tmp_path, monkeypatch, mode):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     monkeypatch.setattr(providers, "_BUNDLED_PLUGINS_DIR", empty)
     standalone = ("other", "route", "my-prov")
     companions = {"pkg-a/route": "other", "pkg-b/route": "route", "pkg-c/route": "route"}
@@ -307,7 +307,7 @@ def test_companion_storage_belongs_to_its_plugin(tmp_path, monkeypatch, mode):
         folder = tmp_path / "plugins" / parent
         folder.mkdir(parents=True)
         (folder / "plugin.yaml").write_text(f"name: {parent}\nversion: 1.0.0\nprovides_model_providers: [route]\n")
-        (folder / "__init__.py").write_text("from hermes_sdk import Plugin\nplugin = Plugin()\n")
+        (folder / "__init__.py").write_text("from blackex_sdk import Plugin\nplugin = Plugin()\n")
     for path, name in (companions | {name: name for name in standalone}).items():
         folder = tmp_path / "plugins" / path
         folder.mkdir()
@@ -350,8 +350,8 @@ def _install_owned(tmp_path, monkeypatch, packages):
     """Hosted model packages, path under ``plugins`` -> manifest name. Each one's settings hold its own key."""
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     monkeypatch.setattr(providers, "_BUNDLED_PLUGINS_DIR", empty)
     companions: dict[str, list[str]] = {}
     for path, name in packages.items():
@@ -365,7 +365,7 @@ def _install_owned(tmp_path, monkeypatch, packages):
         folder = tmp_path / "plugins" / parent
         (folder / "plugin.yaml").write_text(
             f"name: {parent}\nversion: 1.0.0\nprovides_model_providers: {json.dumps(names)}\n")
-        (folder / "__init__.py").write_text("from hermes_sdk import Plugin\nplugin = Plugin()\n")
+        (folder / "__init__.py").write_text("from blackex_sdk import Plugin\nplugin = Plugin()\n")
     keys = {path if "/" in path else name for path, name in packages.items()} | set(packages.values())
     (tmp_path / "config.yaml").write_text(json.dumps({"plugins": {
         "isolation": "host", "enabled": sorted(companions.keys() | set(packages.values())),
@@ -378,7 +378,7 @@ def _identity(profile):
 
 
 def _scoped(tmp_path, key):
-    from hermes_cli.plugins_state import _plugin_data_namespace
+    from blackex_cli.plugins_state import _plugin_data_namespace
 
     folder = _plugin_data_namespace(key, "")
     return str(tmp_path / "plugin-data" / folder), str(tmp_path / "cli-logins" / folder), [key]
@@ -444,11 +444,11 @@ def test_reloaded_hosted_provider_resolves_its_own_manifest(tmp_path, monkeypatc
 
 def test_hosted_companion_is_identified_before_its_code_is_read(tmp_path, monkeypatch):
     """The parent plugin can change while the extraction child runs; ACP environment and calls stay scoped."""
-    from hermes_cli import plugin_host_profiles
+    from blackex_cli import plugin_host_profiles
 
     _install_owned(tmp_path, monkeypatch, {"pkg-a/route": "other"})
     with (tmp_path / "plugins" / "pkg-a" / "route" / "__init__.py").open("a") as source:
-        source.write("from hermes_sdk.models import AcpOptions, ExternalProcess, ModelProvider\n"
+        source.write("from blackex_sdk.models import AcpOptions, ExternalProcess, ModelProvider\n"
                      "plugin.provider(ModelProvider('p-acp', ExternalProcess('sample-cli', acp=AcpOptions())))\n")
     extract = plugin_host_profiles._cached_extraction
 
@@ -482,7 +482,7 @@ def test_hosted_companion_is_identified_before_its_code_is_read(tmp_path, monkey
     ("solo", "other", False), ("solo", "My-Prov", False),
 ])
 def test_login_folder_never_nests(tmp_path, monkeypatch, path, name, hashed):
-    from hermes_cli.plugin_sdk.model_host import ProfileModelHost, model_manifest
+    from blackex_cli.plugin_sdk.model_host import ProfileModelHost, model_manifest
 
     _install_owned(tmp_path, monkeypatch, {path: name})
     login = ProfileModelHost(model_manifest(tmp_path / "plugins" / path)).login_dir()
@@ -492,8 +492,8 @@ def test_login_folder_never_nests(tmp_path, monkeypatch, path, name, hashed):
 
 _CLI_MODEL = """
 import os
-from hermes_sdk import Plugin
-from hermes_sdk.models import ExternalProcess, ModelProvider
+from blackex_sdk import Plugin
+from blackex_sdk.models import ExternalProcess, ModelProvider
 
 plugin = Plugin()
 
@@ -513,8 +513,8 @@ plugin.model_provider(build)
 
 _POOLED_MODEL = """
 import os
-from hermes_sdk import Plugin
-from hermes_sdk.models import ExternalProcess, ModelProvider
+from blackex_sdk import Plugin
+from blackex_sdk.models import ExternalProcess, ModelProvider
 
 plugin = Plugin()
 
@@ -546,8 +546,8 @@ plugin.model_provider(build)
 def _model_package(tmp_path, monkeypatch, mode, source):
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     monkeypatch.setattr(providers, "_BUNDLED_PLUGINS_DIR", empty)
     package = tmp_path / "plugins" / "cli-model"
     package.mkdir(parents=True)
@@ -559,8 +559,8 @@ def _model_package(tmp_path, monkeypatch, mode, source):
 
 
 def _forget_mirror(name):
-    hermes_cli.auth.PROVIDER_REGISTRY.pop(name, None)
-    hermes_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(name)
+    blackex_cli.auth.PROVIDER_REGISTRY.pop(name, None)
+    blackex_cli.auth_plugin_providers.PLUGIN_MIRRORED_PROVIDERS.discard(name)
 
 
 def test_hosted_provider_with_a_yaml_date_name_answers_calls(tmp_path, monkeypatch):
@@ -582,7 +582,7 @@ def test_hosted_provider_with_a_yaml_date_name_answers_calls(tmp_path, monkeypat
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_sdk_external_process_is_captured_where_the_package_runs(tmp_path, monkeypatch, mode):
     from agent.acp_client import ACPClient
-    from hermes_cli.auth_plugin_providers import dispatch_plugin_auth, pool_is_per_profile
+    from blackex_cli.auth_plugin_providers import dispatch_plugin_auth, pool_is_per_profile
 
     _model_package(tmp_path, monkeypatch, mode, _CLI_MODEL)
     manager = plugins.get_plugin_manager()
@@ -611,7 +611,7 @@ def test_sdk_external_process_is_captured_where_the_package_runs(tmp_path, monke
 
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_sdk_pooled_logins_run_only_in_process(tmp_path, monkeypatch, mode):
-    from hermes_sdk.models import ExternalLogins
+    from blackex_sdk.models import ExternalLogins
 
     _model_package(tmp_path, monkeypatch, mode, _POOLED_MODEL)
     manager = plugins.get_plugin_manager()
@@ -625,7 +625,7 @@ def test_sdk_pooled_logins_run_only_in_process(tmp_path, monkeypatch, mode):
                 assert "overrides create_client()" in error and "plugins.isolation: in_process" in error
                 return
             assert profile is not None, providers.plugin_load_errors()
-            from hermes_cli.auth_plugin_providers import dispatch_plugin_auth
+            from blackex_cli.auth_plugin_providers import dispatch_plugin_auth
 
             assert dispatch_plugin_auth("add", Namespace(token="tok-work", label="work"), "sdk-pool")
             assert [(x.label, x.state) for x in ExternalLogins("sdk-pool").logins()] == [("work", "active")]

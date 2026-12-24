@@ -13,7 +13,7 @@ import {
   isServerSideHttpError,
   makeNousCloudBackendDownError,
   makeUnsignedOauthError,
-  waitForHermesReady
+  waitForBlackexReady
 } from './backend-health'
 
 const GATE_401 = '401: {"error":"unauthenticated","detail":"Unauthorized","reason":"no_cookie","login_url":"/login"}'
@@ -21,7 +21,7 @@ const GATE_401 = '401: {"error":"unauthenticated","detail":"Unauthorized","reaso
 test('uses lightweight /api/health for current backends', async () => {
   const calls: string[][] = []
 
-  await waitForHermesReady('http://127.0.0.1:9000/', {
+  await waitForBlackexReady('http://127.0.0.1:9000/', {
     token: 'secret-token',
     fetchPublicJson: async url => {
       calls.push(['public', url])
@@ -43,7 +43,7 @@ test('uses lightweight /api/health for current backends', async () => {
 test('falls back to /api/status only for old backends without /api/health', async () => {
   const calls: string[][] = []
 
-  await waitForHermesReady('http://127.0.0.1:9000', {
+  await waitForBlackexReady('http://127.0.0.1:9000', {
     token: 'secret-token',
     fetchPublicJson: async url => {
       calls.push(['public', url])
@@ -71,10 +71,10 @@ test('does not fall back to heavyweight /api/status for transient health failure
   let currentTime = 0
 
   await assert.rejects(
-    waitForHermesReady('http://127.0.0.1:9000', {
+    waitForBlackexReady('http://127.0.0.1:9000', {
       fetchPublicJson: async url => {
         calls.push(['public', url])
-        throw new Error('Timed out connecting to Hermes backend after 15000ms')
+        throw new Error('Timed out connecting to Blackex backend after 15000ms')
       },
       fetchJson: async url => {
         calls.push(['token', url])
@@ -98,7 +98,7 @@ test('does not fall back to heavyweight /api/status for transient health failure
 test('probes health on a short timeout but leaves the legacy fallback its own', async () => {
   const timeouts: (number | undefined)[] = []
 
-  await waitForHermesReady('http://127.0.0.1:9000', {
+  await waitForBlackexReady('http://127.0.0.1:9000', {
     fetchPublicJson: async (_url, options) => {
       timeouts.push(options?.timeoutMs)
 
@@ -125,7 +125,7 @@ async function probesUntilSettled(alreadyBound: boolean): Promise<number> {
   let probes = 0
   let currentTime = 0
 
-  await waitForHermesReady('http://127.0.0.1:2802', {
+  await waitForBlackexReady('http://127.0.0.1:2802', {
     fetchPublicJson: async () => {
       probes += 1
       throw connectionRefused(2802)
@@ -152,7 +152,7 @@ test('a refused port on a backend known to have bound fails at once; an unbound 
 test('switching away releases the remote boot even while a health probe is pending', async () => {
   const controller = new AbortController()
   const probe = () => new Promise<never>(() => {})
-  const ready = waitForHermesReady('https://gateway.test', {
+  const ready = waitForBlackexReady('https://gateway.test', {
     signal: controller.signal,
     fetchPublicJson: probe,
     fetchJson: probe
@@ -172,7 +172,7 @@ test('a slow gateway releases the completed poll timers from its cancellation si
     }
   }
 
-  await waitForHermesReady('http://127.0.0.1:9000', { signal, fetchPublicJson: probe, fetchJson: probe, pollMs: 1 })
+  await waitForBlackexReady('http://127.0.0.1:9000', { signal, fetchPublicJson: probe, fetchJson: probe, pollMs: 1 })
   assert.equal(getEventListeners(signal, 'abort').length, 0)
 })
 
@@ -181,7 +181,7 @@ test('aborts as superseded when the bootstrap signal fires', async () => {
   controller.abort()
 
   await assert.rejects(
-    waitForHermesReady('http://127.0.0.1:9000', {
+    waitForBlackexReady('http://127.0.0.1:9000', {
       signal: controller.signal,
       fetchPublicJson: async () => {
         throw new Error('should not probe after abort')
@@ -200,11 +200,11 @@ test('recognizes missing-route shapes only', () => {
   assert.equal(isMissingHealthEndpointError(new Error('404: {"detail":"Not Found"}')), true)
   assert.equal(
     isMissingHealthEndpointError(
-      new Error('Expected JSON from /api/health but got HTML. The endpoint is likely missing on the Hermes backend.')
+      new Error('Expected JSON from /api/health but got HTML. The endpoint is likely missing on the Blackex backend.')
     ),
     true
   )
-  assert.equal(isMissingHealthEndpointError(new Error('Timed out connecting to Hermes backend after 15000ms')), false)
+  assert.equal(isMissingHealthEndpointError(new Error('Timed out connecting to Blackex backend after 15000ms')), false)
   assert.equal(isMissingHealthEndpointError(new Error('500: boom')), false)
 })
 
@@ -219,7 +219,7 @@ test('recognizes missing-route shapes only', () => {
 test('anonymous gate-shaped 401 falls back to /api/status (backend predates /api/health)', async () => {
   const calls: string[][] = []
 
-  await waitForHermesReady('http://192.168.1.132:9119', {
+  await waitForBlackexReady('http://192.168.1.132:9119', {
     token: null,
     fetchPublicJson: async url => {
       calls.push(['public', url])
@@ -248,7 +248,7 @@ test('a credentialed 401 fails fast for reauth instead of reporting a dead sessi
   const calls: string[][] = []
 
   await assert.rejects(
-    waitForHermesReady('https://gateway.example', {
+    waitForBlackexReady('https://gateway.example', {
       token: 'session-token',
       fetchPublicJson: async () => {
         throw new Error('public probe must not be used when credentialed')
@@ -281,7 +281,7 @@ test('a credentialed 401 fails fast for reauth instead of reporting a dead sessi
 })
 
 test('unsigned OAuth is a terminal reauth failure; a bare needsOauthLogin hint is not', () => {
-  // The unsigned-in throw must set isReauthRequired so startHermes latches.
+  // The unsigned-in throw must set isReauthRequired so startBlackex latches.
   // A bare needsOauthLogin (the IPC-shaped hint) stays Sign-in copy, not a
   // latch. A CONFIRMED ticket 401/403 is different: the gateway has already
   // tried the AT/RT rotation (cookie) or the desktop has forced one (native)
@@ -294,12 +294,12 @@ test('unsigned OAuth is a terminal reauth failure; a bare needsOauthLogin hint i
   assert.equal(isReauthRequiredError(unsigned), true)
   assert.match(unsigned.message, /not signed in/i)
   assert.equal(isReauthRequiredError({ needsOauthLogin: true }), false)
-  assert.equal(isReauthRequiredError(new Error('Could not reach the remote Hermes gateway')), false)
+  assert.equal(isReauthRequiredError(new Error('Could not reach the remote Blackex gateway')), false)
 })
 
 test('a credentialed 403 is also a terminal reauth failure', async () => {
   await assert.rejects(
-    waitForHermesReady('https://gateway.example', {
+    waitForBlackexReady('https://gateway.example', {
       fetchPublicJson: async () => ({}),
       fetchJson: async () => ({}),
       probeHealth: async () => {
@@ -320,7 +320,7 @@ test('a credentialed probe still uses the 404 fallback for a genuinely missing r
   // mistaken for a rejected session.
   const calls: string[][] = []
 
-  await waitForHermesReady('https://gateway.example', {
+  await waitForBlackexReady('https://gateway.example', {
     token: 'session-token',
     fetchPublicJson: async () => {
       throw new Error('public probe must not be used when credentialed')
@@ -351,7 +351,7 @@ test('a non-gate 401 keeps polling rather than skipping a misconfigured health r
   let currentTime = 0
 
   await assert.rejects(
-    waitForHermesReady('http://127.0.0.1:9000', {
+    waitForBlackexReady('http://127.0.0.1:9000', {
       fetchPublicJson: async url => {
         calls.push(['public', url])
         throw new Error('401: {"detail":"Unauthorized"}')
@@ -381,7 +381,7 @@ test('credentialed 5xx and 429 keep polling — only 401/403 are terminal', asyn
     let currentTime = 0
 
     await assert.rejects(
-      waitForHermesReady('https://gateway.example', {
+      waitForBlackexReady('https://gateway.example', {
         fetchPublicJson: async () => ({}),
         fetchJson: async () => ({}),
         probeHealth: async () => {
@@ -464,12 +464,12 @@ test('isNousCloudAgentUrl detects cloud agent hosts', () => {
   assert.equal(isNousCloudAgentUrl('not-a-url'), false)
 })
 
-test('waitForHermesReady classifies a persistent cloud agent 503 as cloud-backend-down', async () => {
+test('waitForBlackexReady classifies a persistent cloud agent 503 as cloud-backend-down', async () => {
   let attempts = 0
   const currentTime = { value: 0 }
 
   try {
-    await waitForHermesReady('https://ares-3009.agents.nousresearch.com', {
+    await waitForBlackexReady('https://ares-3009.agents.nousresearch.com', {
       fetchPublicJson: async () => {
         attempts++
         // Always return 503
@@ -498,11 +498,11 @@ test('waitForHermesReady classifies a persistent cloud agent 503 as cloud-backen
   }
 })
 
-test('waitForHermesReady does not cloud-wrap non-cloud 503 errors', async () => {
+test('waitForBlackexReady does not cloud-wrap non-cloud 503 errors', async () => {
   const currentTime = { value: 0 }
 
   try {
-    await waitForHermesReady('http://127.0.0.1:9000', {
+    await waitForBlackexReady('http://127.0.0.1:9000', {
       fetchPublicJson: async () => {
         throw new Error('503: Service Unavailable')
       },

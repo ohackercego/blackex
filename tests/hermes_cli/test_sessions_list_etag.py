@@ -17,24 +17,24 @@ import pytest
 
 class TestSessionsListEtag:
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        import hermes_state
-        from hermes_constants import get_hermes_home
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        import blackex_state
+        from blackex_constants import get_blackex_home
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
-        self.home = get_hermes_home()
-        monkeypatch.setattr(hermes_state, "DEFAULT_DB_PATH", self.home / "state.db")
+        self.home = get_blackex_home()
+        monkeypatch.setattr(blackex_state, "DEFAULT_DB_PATH", self.home / "state.db")
 
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
     def _seed(self, *ids):
-        from hermes_state import SessionDB
+        from blackex_state import SessionDB
 
         db = SessionDB(db_path=self.home / "state.db")
         try:
@@ -141,7 +141,7 @@ class TestSessionsListEtag:
         assert weak.status_code == 304
 
     def test_volatile_is_active_flip_rotates_the_etag(self, monkeypatch):
-        from hermes_cli.web_routers import sessions as sessions_router
+        from blackex_cli.web_routers import sessions as sessions_router
 
         self._seed("s-etag-active")
         clock = [time.time()]

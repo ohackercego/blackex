@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:hermes-agent:schema:shared-metrics:v4",
-  "title": "Hermes Shared Metrics Package v4",
+  "$id": "urn:blackex:schema:shared-metrics:v4",
+  "title": "Blackex Shared Metrics Package v4",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,13 +16,13 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "hermes.shared_metrics.v4"
+      "const": "blackex.shared_metrics.v4"
     },
     "package_id": {
       "$ref": "#/$defs/uuid"
     },
     "install_id": {
-      "description": "Random persistent identifier scoped to one HERMES_HOME.",
+      "description": "Random persistent identifier scoped to one BLACKEX_HOME.",
       "$ref": "#/$defs/uuid"
     },
     "period_start": {
@@ -42,7 +42,7 @@
       "additionalProperties": false,
       "required": [
         "architecture",
-        "hermes_version",
+        "blackex_version",
         "install_method",
         "os_family"
       ],
@@ -57,7 +57,7 @@
             "x86_64"
           ]
         },
-        "hermes_version": {
+        "blackex_version": {
           "type": "string",
           "minLength": 1,
           "maxLength": 64
@@ -334,7 +334,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.client.active"
+          "const": "blackex.client.active"
         },
         "type": {
           "const": "counter"
@@ -364,7 +364,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.model_call.count"
+          "const": "blackex.model_call.count"
         },
         "type": {
           "const": "counter"
@@ -450,7 +450,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.model_route.count"
+          "const": "blackex.model_route.count"
         },
         "type": {
           "const": "counter"
@@ -548,7 +548,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.task_run.started"
+          "const": "blackex.task_run.started"
         },
         "type": {
           "const": "counter"
@@ -589,7 +589,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.task_run.finished"
+          "const": "blackex.task_run.finished"
         },
         "type": {
           "const": "counter"
@@ -815,7 +815,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool_call.count"
+          "const": "blackex.tool_call.count"
         },
         "type": {
           "const": "counter"
@@ -905,7 +905,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool_approval.count"
+          "const": "blackex.tool_approval.count"
         },
         "type": {
           "const": "counter"
@@ -952,7 +952,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.skill.lifecycle.count"
+          "const": "blackex.skill.lifecycle.count"
         },
         "type": {
           "const": "counter"
@@ -998,7 +998,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.skill.load.count"
+          "const": "blackex.skill.load.count"
         },
         "type": {
           "const": "counter"
@@ -1056,7 +1056,7 @@
     "vocabulary_identifier": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_]{0,63}$",
-      "description": "Closed vocabulary owned by hermes_cli/observability/shared_metrics_contract.py (derived from in-repo registries); values outside it are never emitted."
+      "description": "Closed vocabulary owned by blackex_cli/observability/shared_metrics_contract.py (derived from in-repo registries); values outside it are never emitted."
     },
     "tool_usage_counter": {
       "type": "object",
@@ -1069,7 +1069,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool.usage.count"
+          "const": "blackex.tool.usage.count"
         },
         "type": {
           "const": "counter"
@@ -1145,7 +1145,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.install.snapshot"
+          "const": "blackex.install.snapshot"
         },
         "type": {
           "const": "counter"
@@ -1330,7 +1330,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.session.count"
+          "const": "blackex.session.count"
         },
         "type": {
           "const": "counter"
@@ -1404,7 +1404,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.install.milestone"
+          "const": "blackex.install.milestone"
         },
         "type": {
           "const": "counter"
@@ -1453,7 +1453,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.setup.completed"
+          "const": "blackex.setup.completed"
         },
         "type": {
           "const": "counter"
@@ -1495,7 +1495,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.model_tokens.sum"
+          "const": "blackex.model_tokens.sum"
         },
         "type": {
           "const": "counter"
@@ -1566,7 +1566,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.compression.count"
+          "const": "blackex.compression.count"
         },
         "type": {
           "const": "counter"
@@ -1699,7 +1699,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.model_switch.count"
+          "const": "blackex.model_switch.count"
         },
         "type": {
           "const": "counter"
@@ -1741,7 +1741,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.fallback.count"
+          "const": "blackex.fallback.count"
         },
         "type": {
           "const": "counter"
@@ -1783,7 +1783,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.slash_command.count"
+          "const": "blackex.slash_command.count"
         },
         "type": {
           "const": "counter"
@@ -1821,7 +1821,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.extension.install.count"
+          "const": "blackex.extension.install.count"
         },
         "type": {
           "const": "counter"
@@ -1909,7 +1909,7 @@
                     "browse-sh",
                     "clawhub",
                     "github",
-                    "hermes-index",
+                    "blackex-index",
                     "lobehub",
                     "none",
                     "official",
@@ -2001,7 +2001,7 @@
                     "browse-sh",
                     "clawhub",
                     "github",
-                    "hermes-index",
+                    "blackex-index",
                     "lobehub",
                     "none",
                     "official",
@@ -2081,7 +2081,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.memory.op.count"
+          "const": "blackex.memory.op.count"
         },
         "type": {
           "const": "counter"
@@ -2208,7 +2208,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.curator.run.count"
+          "const": "blackex.curator.run.count"
         },
         "type": {
           "const": "counter"
@@ -2269,7 +2269,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.delegation.run.count"
+          "const": "blackex.delegation.run.count"
         },
         "type": {
           "const": "counter"
@@ -2328,7 +2328,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.execution_backend.count"
+          "const": "blackex.execution_backend.count"
         },
         "type": {
           "const": "counter"
@@ -2418,7 +2418,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.platform.health"
+          "const": "blackex.platform.health"
         },
         "type": {
           "const": "counter"
@@ -2472,7 +2472,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.platform.delivery"
+          "const": "blackex.platform.delivery"
         },
         "type": {
           "const": "counter"
@@ -2525,7 +2525,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.gateway.reply_latency"
+          "const": "blackex.gateway.reply_latency"
         },
         "type": {
           "const": "counter"
@@ -2569,7 +2569,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.cron.run"
+          "const": "blackex.cron.run"
         },
         "type": {
           "const": "counter"
@@ -2623,7 +2623,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.model_tool_quality.count"
+          "const": "blackex.model_tool_quality.count"
         },
         "type": {
           "const": "counter"
@@ -2683,7 +2683,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.model_friction.count"
+          "const": "blackex.model_friction.count"
         },
         "type": {
           "const": "counter"
@@ -2735,7 +2735,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.context_peak.count"
+          "const": "blackex.context_peak.count"
         },
         "type": {
           "const": "counter"
@@ -2806,7 +2806,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.startup.latency"
+          "const": "blackex.startup.latency"
         },
         "type": {
           "const": "counter"
@@ -2857,7 +2857,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.update.run"
+          "const": "blackex.update.run"
         },
         "type": {
           "const": "counter"
@@ -3075,7 +3075,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.update.stage"
+          "const": "blackex.update.stage"
         },
         "type": {
           "const": "counter"
@@ -3135,7 +3135,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.process.exit"
+          "const": "blackex.process.exit"
         },
         "type": {
           "const": "counter"
@@ -3196,7 +3196,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.file_edit.count"
+          "const": "blackex.file_edit.count"
         },
         "type": {
           "const": "counter"
@@ -3268,7 +3268,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.loop_guard.count"
+          "const": "blackex.loop_guard.count"
         },
         "type": {
           "const": "counter"
@@ -3331,7 +3331,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool_recovery.count"
+          "const": "blackex.tool_recovery.count"
         },
         "type": {
           "const": "counter"
@@ -3394,7 +3394,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.terminal.outcome.count"
+          "const": "blackex.terminal.outcome.count"
         },
         "type": {
           "const": "counter"
@@ -3465,7 +3465,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.model_reply_issue.count"
+          "const": "blackex.model_reply_issue.count"
         },
         "type": {
           "const": "counter"
@@ -3517,7 +3517,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.task_cost.count"
+          "const": "blackex.task_cost.count"
         },
         "type": {
           "const": "counter"
@@ -3607,7 +3607,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.wasted_tokens.count"
+          "const": "blackex.wasted_tokens.count"
         },
         "type": {
           "const": "counter"
@@ -3669,7 +3669,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool_output_truncation.count"
+          "const": "blackex.tool_output_truncation.count"
         },
         "type": {
           "const": "counter"
@@ -3704,7 +3704,7 @@
               ]
             }
           },
-          "description": "One per tool result: whether Hermes spilled or truncated it (per-result cap or per-turn budget), by raw size."
+          "description": "One per tool result: whether Blackex spilled or truncated it (per-result cap or per-turn budget), by raw size."
         },
         "value": {
           "type": "integer",
@@ -3723,7 +3723,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool_overhead.count"
+          "const": "blackex.tool_overhead.count"
         },
         "type": {
           "const": "counter"
@@ -3774,7 +3774,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool_enabled_unused.count"
+          "const": "blackex.tool_enabled_unused.count"
         },
         "type": {
           "const": "counter"
@@ -3808,29 +3808,29 @@
                 "feishu_doc",
                 "feishu_drive",
                 "file",
-                "hermes-acp",
-                "hermes-api-server",
-                "hermes-bluebubbles",
-                "hermes-cli",
-                "hermes-cron",
-                "hermes-dingtalk",
-                "hermes-discord",
-                "hermes-email",
-                "hermes-feishu",
-                "hermes-gateway",
-                "hermes-matrix",
-                "hermes-mattermost",
-                "hermes-qqbot",
-                "hermes-signal",
-                "hermes-slack",
-                "hermes-sms",
-                "hermes-telegram",
-                "hermes-webhook",
-                "hermes-wecom",
-                "hermes-wecom-callback",
-                "hermes-weixin",
-                "hermes-whatsapp",
-                "hermes-yuanbao",
+                "blackex-acp",
+                "blackex-api-server",
+                "blackex-bluebubbles",
+                "blackex-cli",
+                "blackex-cron",
+                "blackex-dingtalk",
+                "blackex-discord",
+                "blackex-email",
+                "blackex-feishu",
+                "blackex-gateway",
+                "blackex-matrix",
+                "blackex-mattermost",
+                "blackex-qqbot",
+                "blackex-signal",
+                "blackex-slack",
+                "blackex-sms",
+                "blackex-telegram",
+                "blackex-webhook",
+                "blackex-wecom",
+                "blackex-wecom-callback",
+                "blackex-weixin",
+                "blackex-whatsapp",
+                "blackex-yuanbao",
                 "image_gen",
                 "kanban",
                 "memory",
@@ -3880,7 +3880,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.cache_break.count"
+          "const": "blackex.cache_break.count"
         },
         "type": {
           "const": "counter"
@@ -3929,7 +3929,7 @@
               ]
             }
           },
-          "description": "A prompt-cache break mid-conversation: a cause Hermes knows (compression is expected), or a cold provider read after a warm one on the same route. prefix_diverged_at (optional: rows recorded before it omit it): on a cold read (provider_reported_miss, cache_expired), the kind of the first prompt piece that differed from the previous answered request (tools, system, a message role, truncated when the request got shorter, none when Hermes resent the whole previous prompt, unknown with nothing to compare); not_measured on causes Hermes announced. Never content."
+          "description": "A prompt-cache break mid-conversation: a cause Blackex knows (compression is expected), or a cold provider read after a warm one on the same route. prefix_diverged_at (optional: rows recorded before it omit it): on a cold read (provider_reported_miss, cache_expired), the kind of the first prompt piece that differed from the previous answered request (tools, system, a message role, truncated when the request got shorter, none when Blackex resent the whole previous prompt, unknown with nothing to compare); not_measured on causes Blackex announced. Never content."
         },
         "value": {
           "type": "integer",
@@ -3948,7 +3948,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.engagement.day.count"
+          "const": "blackex.engagement.day.count"
         },
         "type": {
           "const": "counter"
@@ -4018,7 +4018,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.engagement.surface_day.count"
+          "const": "blackex.engagement.surface_day.count"
         },
         "type": {
           "const": "counter"
@@ -4071,7 +4071,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.model_switch_after.count"
+          "const": "blackex.model_switch_after.count"
         },
         "type": {
           "const": "counter"
@@ -4139,7 +4139,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.desktop.feature_use"
+          "const": "blackex.desktop.feature_use"
         },
         "type": {
           "const": "counter"
@@ -4238,7 +4238,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.desktop.friction"
+          "const": "blackex.desktop.friction"
         },
         "type": {
           "const": "counter"
@@ -4331,7 +4331,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.desktop.onboarding"
+          "const": "blackex.desktop.onboarding"
         },
         "type": {
           "const": "counter"
@@ -4387,7 +4387,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.desktop.mode_use"
+          "const": "blackex.desktop.mode_use"
         },
         "type": {
           "const": "counter"
@@ -4463,7 +4463,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.desktop.action_use"
+          "const": "blackex.desktop.action_use"
         },
         "type": {
           "const": "counter"
@@ -4880,7 +4880,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.desktop.long_frames.sum"
+          "const": "blackex.desktop.long_frames.sum"
         },
         "type": {
           "const": "counter"
@@ -4941,7 +4941,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.desktop.layout"
+          "const": "blackex.desktop.layout"
         },
         "type": {
           "const": "counter"
@@ -5002,7 +5002,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.desktop.connections"
+          "const": "blackex.desktop.connections"
         },
         "type": {
           "const": "counter"
@@ -5188,7 +5188,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.desktop.connection_switch"
+          "const": "blackex.desktop.connection_switch"
         },
         "type": {
           "const": "counter"
@@ -5259,7 +5259,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.desktop.dislike"
+          "const": "blackex.desktop.dislike"
         },
         "type": {
           "const": "counter"
@@ -5767,7 +5767,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool_unavailable.count"
+          "const": "blackex.tool_unavailable.count"
         },
         "type": {
           "const": "counter"
@@ -5891,7 +5891,7 @@
               ]
             }
           },
-          "description": "A model called a tool Hermes ships that this session did not enable (background reviews and delegated children excluded)."
+          "description": "A model called a tool Blackex ships that this session did not enable (background reviews and delegated children excluded)."
         },
         "value": {
           "type": "integer",
@@ -5910,7 +5910,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.provider_setup.count"
+          "const": "blackex.provider_setup.count"
         },
         "type": {
           "const": "counter"
@@ -5975,7 +5975,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.feature_adoption.count"
+          "const": "blackex.feature_adoption.count"
         },
         "type": {
           "const": "counter"
@@ -6036,7 +6036,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.feature_disabled.count"
+          "const": "blackex.feature_disabled.count"
         },
         "type": {
           "const": "counter"
@@ -6086,7 +6086,7 @@
               ]
             }
           },
-          "description": "A user turned off something Hermes ships on (or removed a shipped skill), or turned it back on. name is a shipped toolset / bundled or catalog skill or plugin / DEFAULT_CONFIG key path (never a value), else custom. At most once per (kind, name, event) per day."
+          "description": "A user turned off something Blackex ships on (or removed a shipped skill), or turned it back on. name is a shipped toolset / bundled or catalog skill or plugin / DEFAULT_CONFIG key path (never a value), else custom. At most once per (kind, name, event) per day."
         },
         "value": {
           "const": 1
@@ -6104,7 +6104,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.config.off_default"
+          "const": "blackex.config.off_default"
         },
         "type": {
           "const": "counter"
@@ -6130,7 +6130,7 @@
               "pattern": "^[a-z0-9][a-z0-9._:/@+\\-]*$"
             }
           },
-          "description": "A shipped DEFAULT_CONFIG key path the profile's config.yaml sets to a non-default value (never the value), from the daily install snapshot. origin: former_default when the value is one Hermes itself once wrote there (an older build's dumped default, the install template), else custom. At most once per (origin, setting) per day."
+          "description": "A shipped DEFAULT_CONFIG key path the profile's config.yaml sets to a non-default value (never the value), from the daily install snapshot. origin: former_default when the value is one Blackex itself once wrote there (an older build's dumped default, the install template), else custom. At most once per (origin, setting) per day."
         },
         "value": {
           "const": 1
@@ -6148,7 +6148,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool_call.latency"
+          "const": "blackex.tool_call.latency"
         },
         "type": {
           "const": "counter"
@@ -6210,7 +6210,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.task_run.duration"
+          "const": "blackex.task_run.duration"
         },
         "type": {
           "const": "counter"
@@ -6262,7 +6262,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.install.run"
+          "const": "blackex.install.run"
         },
         "type": {
           "const": "counter"
@@ -6362,7 +6362,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool_search.count"
+          "const": "blackex.tool_search.count"
         },
         "type": {
           "const": "counter"
@@ -6413,7 +6413,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.tool_batch.count"
+          "const": "blackex.tool_batch.count"
         },
         "type": {
           "const": "counter"
@@ -6466,7 +6466,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.connector_chain.count"
+          "const": "blackex.connector_chain.count"
         },
         "type": {
           "const": "counter"
@@ -6518,7 +6518,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.prepared_compaction.count"
+          "const": "blackex.prepared_compaction.count"
         },
         "type": {
           "const": "counter"
@@ -6645,7 +6645,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.gateway.busy_arrival.count"
+          "const": "blackex.gateway.busy_arrival.count"
         },
         "type": {
           "const": "counter"
@@ -6702,7 +6702,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.model_attempt.count"
+          "const": "blackex.model_attempt.count"
         },
         "type": {
           "const": "counter"
@@ -6784,7 +6784,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.telemetry.delivery"
+          "const": "blackex.telemetry.delivery"
         },
         "type": {
           "const": "counter"
@@ -6825,7 +6825,7 @@
       ],
       "properties": {
         "name": {
-          "const": "hermes.task_reconciliation.count"
+          "const": "blackex.task_reconciliation.count"
         },
         "type": {
           "const": "counter"
@@ -6879,7 +6879,7 @@
               ]
             }
           },
-          "description": "tasks: one interrupted row per task run a process left open when it died without closing it (SIGKILL, OOM kill, hard crash), counted by the next Hermes start in the same profile only once the owner pid is provably gone (or reused). opened/closed/unresolved are reserved; task_run.started/finished already count opens and closes."
+          "description": "tasks: one interrupted row per task run a process left open when it died without closing it (SIGKILL, OOM kill, hard crash), counted by the next Blackex start in the same profile only once the owner pid is provably gone (or reused). opened/closed/unresolved are reserved; task_run.started/finished already count opens and closes."
         },
         "value": {
           "type": "integer",

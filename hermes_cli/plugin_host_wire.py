@@ -35,7 +35,7 @@ from concurrent.futures import Future
 from pathlib import PurePath
 from typing import IO, Any, Callable, Dict, Optional
 
-logger = logging.getLogger("hermes_cli.plugins")
+logger = logging.getLogger("blackex_cli.plugins")
 
 PROTOCOL_VERSION = 1
 
@@ -73,12 +73,12 @@ class HostCallableReleased(LookupError):
 _REMOTE_EXCEPTIONS["HostCallableReleased"] = HostCallableReleased
 
 
-# Hermes exceptions a plugin catches by class across the host boundary, carrying their ``reason``:
-# imported when one arrives (this module imports nothing from hermes_cli). Each takes
+# Blackex exceptions a plugin catches by class across the host boundary, carrying their ``reason``:
+# imported when one arrives (this module imports nothing from blackex_cli). Each takes
 # ``(message, reason=...)``. A plugin's own class of the same name is not one of these.
-_REASONED_EXCEPTIONS = {"PluginClientRequestError": ("hermes_cli.plugin_rpc", "PluginClientRequestError"),
-                        "OAuthError": ("hermes_sdk.services", "OAuthError"),
-                        "HttpError": ("hermes_sdk.services", "HttpError")}
+_REASONED_EXCEPTIONS = {"PluginClientRequestError": ("blackex_cli.plugin_rpc", "PluginClientRequestError"),
+                        "OAuthError": ("blackex_sdk.services", "OAuthError"),
+                        "HttpError": ("blackex_sdk.services", "HttpError")}
 
 # ``terminal_tool`` turns this one into a degraded result, subclasses included. Takes ``(reason, *, retry_hint)``.
 _CONNECTION_ERROR = ("terminal_backends.environment", "EnvironmentConnectionError")
@@ -148,7 +148,7 @@ class Opaque:
         self.type_name, self.text = type_name, text
 
     def __getattr__(self, name: str) -> Any:
-        raise AttributeError(f"{self.type_name!r} is a live object in the Hermes process and is not "
+        raise AttributeError(f"{self.type_name!r} is a live object in the Blackex process and is not "
                              f"available inside the plugin host (attribute {name!r})")
 
     def __bool__(self) -> bool:
@@ -165,7 +165,7 @@ _WIRE_TAGS = frozenset({"__record__", "__bytes__", "__opaque__", "__callable__",
 
 
 # A value that contains itself stops here. An SDK event may nest 64 levels in one field
-# (``hermes_sdk.projection.MAX_DEPTH``), and the argument list, record and field map around it add a few more.
+# (``blackex_sdk.projection.MAX_DEPTH``), and the argument list, record and field map around it add a few more.
 _MAX_DEPTH = 80
 
 

@@ -1,4 +1,4 @@
-"""Canonical runtime identity for Hermes.
+"""Canonical runtime identity for Blackex.
 
 Resolution order:
 1. Install stamp (``install-stamp.json``) — written at build time by
@@ -20,9 +20,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
 
-from hermes_cli.steward import UPDATE_MECHANISMS
-from hermes_cli.update_channel import STABLE_TAG_RE
-from hermes_cli._startup_fast import project_root_str
+from blackex_cli.steward import UPDATE_MECHANISMS
+from blackex_cli.update_channel import STABLE_TAG_RE
+from blackex_cli._startup_fast import project_root_str
 
 
 @dataclass(frozen=True)
@@ -63,7 +63,7 @@ def _derived_version(
 
 def _git_unusable(cwd: Path | None = None) -> bool:
     """Missing git, or macOS's uninstalled CLT stub (any launch opens Apple's install dialog)."""
-    from hermes_cli._subprocess_compat import _git_argv0_unusable
+    from blackex_cli._subprocess_compat import _git_argv0_unusable
 
     return _git_argv0_unusable(["git"], cwd=cwd)
 
@@ -96,9 +96,9 @@ def _resolve_repo_dir() -> Path | None:
         return repo_dir
     # The PROCESS home: this is the running code's identity and is cached
     # process-wide, so a profile's context-local override must not pick it.
-    from hermes_constants import get_process_hermes_home
+    from blackex_constants import get_process_blackex_home
 
-    candidate = get_process_hermes_home() / "hermes-agent"
+    candidate = get_process_blackex_home() / "blackex"
     if (candidate / ".git").exists():
         return candidate
     return None
@@ -127,7 +127,7 @@ def _calver_release_version(repo_dir: Path) -> tuple[str, int] | None:
     Releases before semver tags existed are tagged ``vYYYY.M.D`` only; the
     version users actually run is in that tag's pyproject. Without this, a
     checkout past such a release would compare as "unknown" against plugins'
-    ``requires_hermes``.
+    ``requires_blackex``.
     """
     described = _parse_describe(
         _run_git(repo_dir, "describe", "--tags", "--long", "--match", "v2[0-9][0-9][0-9].*", "HEAD"))
@@ -146,8 +146,8 @@ def _calver_release_version(repo_dir: Path) -> tuple[str, int] | None:
 
 # The nearest stable-shaped tag behind HEAD. ``describe`` searches back from HEAD for candidates,
 # which on a release line usually ends near the last release, where ``tag --merged HEAD`` walks the
-# whole history: without a commit-graph (a fresh install has none until its first ``hermes update``)
-# that walk took ~1.5 s on hermes-agent and overran the 3 s probe timeout on a slow host, which
+# whole history: without a commit-graph (a fresh install has none until its first ``blackex update``)
+# that walk took ~1.5 s on blackex and overran the 3 s probe timeout on a slow host, which
 # labelled the install "unknown". The globs only spare a needless fallback; STABLE_TAG_RE decides.
 _NEAREST_RELEASE_DESCRIBE = (
     "describe", "--tags", "--long", "--match", "v[0-9]*.[0-9]*.[0-9]*",
@@ -413,11 +413,11 @@ def prefetch_version_info() -> None:
     threading.Thread(target=_resolve, name="version-info-prefetch", daemon=True).start()  # health: allow HX012 -- process-wide identity, no profile scope to carry
 
 
-def hermes_user_agent(product: str = "hermes-cli") -> str:
+def blackex_user_agent(product: str = "blackex-cli") -> str:
     """``<product>/<base version>`` for an outbound request.
 
     Call it where the request is built, never at module level: a source checkout resolves the
-    release from git, so a module-level read made every Hermes start pay that walk whether or not
+    release from git, so a module-level read made every Blackex start pay that walk whether or not
     it ever sent the request.
     """
     return f"{product}/{get_version_info().base_version}"

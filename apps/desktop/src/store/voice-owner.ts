@@ -12,7 +12,7 @@ export const $voiceOwner = atom<null | VoiceOwner>(null)
 
 // Each window is its own renderer: claims and releases cross over this channel. A
 // BroadcastChannel never delivers to its own poster.
-const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('hermes:voice-owner')
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('blackex:voice-owner')
 const WINDOW_ID = Math.random().toString(36).slice(2, 10)
 let minted = 0
 

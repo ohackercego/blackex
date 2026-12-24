@@ -147,7 +147,7 @@ async def test_standalone_peer_forwards_reset_root_once_to_current_owner(headles
     adapter = APIServerAdapter(PlatformConfig(enabled=True))
     adapter._session_db = headless.authority.persistence
     ready = SimpleNamespace(state='ready', endpoint=SimpleNamespace(instance_id='fixture'))
-    monkeypatch.setattr('hermes_cli.gateway_runtime.discover_gateway_endpoint', lambda home, timeout: ready)
+    monkeypatch.setattr('blackex_cli.gateway_runtime.discover_gateway_endpoint', lambda home, timeout: ready)
     from bots import live_delivery
     discover = live_delivery.find_canonical_live_owner
 

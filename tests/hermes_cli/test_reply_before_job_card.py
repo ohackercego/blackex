@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pytest
 
 import cli as cli_module
-from cli import HermesCLI
-from hermes_cli.gateway_agent import GatewayAgent, _Turn
-from tests.hermes_cli import test_classic_cli_gateway_session as sessions
+from cli import BlackexCLI
+from blackex_cli.gateway_agent import GatewayAgent, _Turn
+from tests.blackex_cli import test_classic_cli_gateway_session as sessions
 from tools import terminal_tool
 
 SID, gateway = sessions.SID, sessions.gateway
@@ -19,7 +19,7 @@ CARD = {"prompt_id": "p1", "execution_generation": 7, "approval_kind": "schedule
 
 
 def _cli(monkeypatch, screen):
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.show_reasoning = cli.show_timestamps = cli._last_turn_interrupted = False
     cli.final_response_markdown = "raw"
     cli._spinner_text = ""

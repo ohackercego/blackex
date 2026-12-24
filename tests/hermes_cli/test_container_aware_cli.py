@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hermes_cli.config import (
+from blackex_cli.config import (
     get_container_exec_info,
 )
 
@@ -22,38 +22,38 @@ from hermes_cli.config import (
 
 @pytest.fixture
 def container_env(tmp_path, monkeypatch):
-    """Set up a fake HERMES_HOME with .container-mode file."""
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    monkeypatch.delenv("HERMES_DEV", raising=False)
-    from hermes_cli import _startup_fast
+    """Set up a fake BLACKEX_HOME with .container-mode file."""
+    blackex_home = tmp_path / ".blackex"
+    blackex_home.mkdir()
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    monkeypatch.delenv("BLACKEX_DEV", raising=False)
+    from blackex_cli import _startup_fast
     monkeypatch.setattr(_startup_fast, "ROOT_CONTAINER_MODE", str(tmp_path / "no-root-copy"), raising=False)
 
-    container_mode = hermes_home / ".container-mode"
+    container_mode = blackex_home / ".container-mode"
     container_mode.write_text(
         "# Written by NixOS activation script. Do not edit manually.\n"
         "backend=podman\n"
-        "container_name=hermes-agent\n"
-        "exec_user=hermes\n"
-        "hermes_bin=/data/current-package/bin/hermes\n"
+        "container_name=blackex\n"
+        "exec_user=blackex\n"
+        "blackex_bin=/data/current-package/bin/blackex\n"
     )
-    return hermes_home
+    return blackex_home
 
 
 def test_a_home_spelled_through_a_file_has_no_container_mode(tmp_path, monkeypatch):
-    """HERMES_HOME as <root>/profiles/f/../w with f a regular file: no ``.container-mode`` can be there, so the
+    """BLACKEX_HOME as <root>/profiles/f/../w with f a regular file: no ``.container-mode`` can be there, so the
     command is not routed and reaches the CLI's own error for that home, instead of a NotADirectoryError
     traceback at entry for every command."""
-    from hermes_cli import _startup_fast, main_container
+    from blackex_cli import _startup_fast, main_container
 
     profiles = tmp_path / "profiles"
     (profiles / "w").mkdir(parents=True)
     (profiles / "f").write_text("x", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", os.path.join(str(profiles), "f", "..", "w"))
-    monkeypatch.delenv("HERMES_DEV", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", os.path.join(str(profiles), "f", "..", "w"))
+    monkeypatch.delenv("BLACKEX_DEV", raising=False)
     monkeypatch.setattr(_startup_fast, "ROOT_CONTAINER_MODE", str(tmp_path / "no-root-copy"), raising=False)
-    with patch("hermes_platform.host.runtime._container_files_present", return_value=False, create=True):
+    with patch("blackex_platform.host.runtime._container_files_present", return_value=False, create=True):
         assert get_container_exec_info() is None
         assert main_container.container_exec_info() is None
 
@@ -62,14 +62,14 @@ def test_a_container_mode_that_cannot_be_read_still_raises(container_env):
     """Only a missing file means "not routed": a ``.container-mode`` that is there but cannot be read is not."""
     (container_env / ".container-mode").unlink()
     (container_env / ".container-mode").mkdir()
-    with patch("hermes_platform.host.runtime._container_files_present", return_value=False, create=True):
+    with patch("blackex_platform.host.runtime._container_files_present", return_value=False, create=True):
         with pytest.raises(OSError) as raised:
             get_container_exec_info()
     assert not isinstance(raised.value, (FileNotFoundError, NotADirectoryError))
 
 
 # =============================================================================
-# exec_in_container (hermes_cli/main_container.py)
+# exec_in_container (blackex_cli/main_container.py)
 # =============================================================================
 
 
@@ -77,16 +77,16 @@ def test_a_container_mode_that_cannot_be_read_still_raises(container_env):
 def docker_container_info():
     return {
         "backend": "docker",
-        "container_name": "hermes-agent",
-        "exec_user": "hermes",
-        "hermes_bin": "/data/current-package/bin/hermes",
+        "container_name": "blackex",
+        "exec_user": "blackex",
+        "blackex_bin": "/data/current-package/bin/blackex",
     }
 
 
 def test_exec_in_container_calls_execve(docker_container_info):
     """Verifies os.execve is called with correct args: runtime, tty flags,
     user, env vars, container name, binary, and CLI args."""
-    from hermes_cli.main_container import exec_in_container
+    from blackex_cli.main_container import exec_in_container
 
     with patch("shutil.which", return_value="/usr/bin/docker"), \
          patch("subprocess.run") as mock_run, \
@@ -107,18 +107,18 @@ def test_exec_in_container_calls_execve(docker_container_info):
     assert cmd[1] == "exec"
     assert "-it" in cmd
     idx_u = cmd.index("-u")
-    assert cmd[idx_u + 1] == "hermes"
+    assert cmd[idx_u + 1] == "blackex"
     e_indices = [i for i, v in enumerate(cmd) if v == "-e"]
     e_values = [cmd[i + 1] for i in e_indices]
     assert "TERM=xterm-256color" in e_values
     assert "LANG=en_US.UTF-8" in e_values
-    assert "hermes-agent" in cmd
-    assert "/data/current-package/bin/hermes" in cmd
+    assert "blackex" in cmd
+    assert "/data/current-package/bin/blackex" in cmd
     assert "chat" in cmd
 
 
 # =============================================================================
-# The `hermes` entry point with a .container-mode file
+# The `blackex` entry point with a .container-mode file
 # =============================================================================
 
 
@@ -133,9 +133,9 @@ def _stand_in(folder, name: str, exit_code: int = 0):
 
 @pytest.fixture
 def entry(tmp_path, monkeypatch):
-    """Run ``hermes config path`` through the CLI entry point against a HERMES_HOME holding ``.container-mode``.
+    """Run ``blackex config path`` through the CLI entry point against a BLACKEX_HOME holding ``.container-mode``.
 
-    The process start is replayed first: ``hermes_cli.main`` loads the home's ``.env`` at import, which here
+    The process start is replayed first: ``blackex_cli.main`` loads the home's ``.env`` at import, which here
     happened long before this test, so ``run`` loads it the same way. The hand-over (``os.execve``, and
     ``os.execvp`` for older code) is recorded rather than replacing the test process; the runtime's inspect
     probe really runs. Returns ``run(mode_text, capsys, dotenv="") -> (exit_code, handed_over, stderr)`` with
@@ -143,30 +143,30 @@ def entry(tmp_path, monkeypatch):
     """
     import sys
 
-    from hermes_cli import env_loader
-    from hermes_cli import main as hermes_main
-    from hermes_cli import main_container
+    from blackex_cli import env_loader
+    from blackex_cli import main as blackex_main
+    from blackex_cli import main_container
 
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
-    (hermes_home / "config.yaml").write_text("{}\n", encoding="utf-8")
+    blackex_home = tmp_path / ".blackex"
+    blackex_home.mkdir()
+    (blackex_home / "config.yaml").write_text("{}\n", encoding="utf-8")
     (tmp_path / "bin").mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}")
-    for name in ("HERMES_DEV", "HERMES_DISABLE_FAST_CHAT_LAUNCH", "HERMES_DISABLE_FAST_SERVE_LAUNCH", "DOCKER_HOST",
-                 "KUBERNETES_SERVICE_HOST", "TERMUX_VERSION", "PREFIX", "HERMES_TERMUX_DISABLE_FAST_CLI"):
+    for name in ("BLACKEX_DEV", "BLACKEX_DISABLE_FAST_CHAT_LAUNCH", "BLACKEX_DISABLE_FAST_SERVE_LAUNCH", "DOCKER_HOST",
+                 "KUBERNETES_SERVICE_HOST", "TERMUX_VERSION", "PREFIX", "BLACKEX_TERMUX_DISABLE_FAST_CLI"):
         monkeypatch.delenv(name, raising=False)
     # This host is not a container by its files (machine-specific evidence); variables decide the rest.
-    from hermes_platform.host import runtime
+    from blackex_platform.host import runtime
     monkeypatch.setattr(runtime, "_container_files_present", lambda: False, raising=False)
     monkeypatch.setattr(runtime, "_container_detected", None)
     monkeypatch.setattr(env_loader, "_DOTENV_PUBLISHED", {})
     monkeypatch.setattr(env_loader, "_LAUNCH_ENVIRON", None)
     monkeypatch.setattr(env_loader, "_LOADED_DOTENV_KEYS", set())
-    # The NixOS module's root copy (/etc/hermes/container-mode) is the host's own file: none here unless a test
+    # The NixOS module's root copy (/etc/blackex/container-mode) is the host's own file: none here unless a test
     # writes one at this path.
-    from hermes_cli import _startup_fast
-    monkeypatch.setattr(_startup_fast, "ROOT_CONTAINER_MODE", str(tmp_path / "etc" / "hermes" / "container-mode"),
+    from blackex_cli import _startup_fast
+    monkeypatch.setattr(_startup_fast, "ROOT_CONTAINER_MODE", str(tmp_path / "etc" / "blackex" / "container-mode"),
                         raising=False)
     handed_over: list[tuple[list[str], dict | None]] = []
     monkeypatch.setattr(main_container.os, "execve", lambda file, argv, env: handed_over.append((list(argv), env)))
@@ -175,8 +175,8 @@ def entry(tmp_path, monkeypatch):
     def run(mode_text: str | None, capsys, dotenv: str = "", argv: tuple[str, ...] = ("config", "path"),
             *, apply_profile: bool = False):
         if mode_text is not None:
-            (hermes_home / ".container-mode").write_text(mode_text, encoding="utf-8")
-        (hermes_home / ".env").write_text(dotenv, encoding="utf-8")
+            (blackex_home / ".container-mode").write_text(mode_text, encoding="utf-8")
+        (blackex_home / ".env").write_text(dotenv, encoding="utf-8")
         for line in dotenv.splitlines():  # whatever the load sets is put back at teardown (PATH: above)
             name = line.partition("=")[0]
             if name != "PATH":
@@ -186,16 +186,16 @@ def entry(tmp_path, monkeypatch):
                 monkeypatch.setenv(name, "" if current is None else current)
                 if current is None:
                     monkeypatch.delenv(name)
-        monkeypatch.setattr(sys, "argv", ["hermes", *argv])
-        dotenv_home = hermes_home
+        monkeypatch.setattr(sys, "argv", ["blackex", *argv])
+        dotenv_home = blackex_home
         if apply_profile:
-            monkeypatch.setattr(hermes_main, "_explicit_cli_profile", None)
-            monkeypatch.setenv("HERMES_HOME", os.environ["HERMES_HOME"])
-            hermes_main._apply_profile_override()
-            dotenv_home = Path(os.environ["HERMES_HOME"])
-        env_loader.load_hermes_dotenv(hermes_home=dotenv_home)
+            monkeypatch.setattr(blackex_main, "_explicit_cli_profile", None)
+            monkeypatch.setenv("BLACKEX_HOME", os.environ["BLACKEX_HOME"])
+            blackex_main._apply_profile_override()
+            dotenv_home = Path(os.environ["BLACKEX_HOME"])
+        env_loader.load_blackex_dotenv(blackex_home=dotenv_home)
         try:
-            hermes_main.main()
+            blackex_main.main()
             code = 0
         except SystemExit as exit_:
             code = 0 if exit_.code is None else exit_.code
@@ -212,7 +212,7 @@ def test_container_mode_backend_that_is_not_a_runtime_is_not_run(entry, tmp_path
     an error naming the file instead."""
     program, ran = _stand_in(tmp_path / "bin", "stand-in")
     value = str(program) if backend == "path" else "stand-in"
-    code, handed_over, err = entry(f"backend={value}\ncontainer_name=hermes-agent\n", capsys)
+    code, handed_over, err = entry(f"backend={value}\ncontainer_name=blackex\n", capsys)
     assert not ran.exists()
     assert handed_over == []
     assert code == 1 and ".container-mode" in err and "backend=" in err
@@ -224,7 +224,7 @@ def test_container_mode_backend_that_is_not_a_runtime_is_not_run(entry, tmp_path
     [
         ("container_name", "--env-file=/etc/hostname"),
         ("exec_user", "--privileged"),
-        ("hermes_bin", "--privileged"),
+        ("blackex_bin", "--privileged"),
     ],
 )
 def test_container_mode_values_that_read_as_runtime_options_are_not_passed(entry, tmp_path, capsys, field, value):
@@ -232,8 +232,8 @@ def test_container_mode_values_that_read_as_runtime_options_are_not_passed(entry
     module writes (a name, a user, an absolute path), here one starting with ``-`` that the runtime could take
     as an option of its own, is not handed over: the runtime is not run and the command stops with an error."""
     _program, ran = _stand_in(tmp_path / "bin", "docker")
-    fields = {"backend": "docker", "container_name": "hermes-agent", "exec_user": "hermes",
-              "hermes_bin": "/data/current-package/bin/hermes", field: value}
+    fields = {"backend": "docker", "container_name": "blackex", "exec_user": "blackex",
+              "blackex_bin": "/data/current-package/bin/blackex", field: value}
     code, handed_over, err = entry("".join(f"{k}={v}\n" for k, v in fields.items()), capsys)
     assert not ran.exists()
     assert handed_over == []
@@ -243,24 +243,24 @@ def test_container_mode_values_that_read_as_runtime_options_are_not_passed(entry
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("runtime", ["docker", "podman"])
 def test_container_mode_file_from_the_nixos_module_routes_into_the_container(entry, tmp_path, capsys, runtime):
-    """The file as the NixOS module writes it still hands ``hermes <args>`` to the runtime found on PATH."""
+    """The file as the NixOS module writes it still hands ``blackex <args>`` to the runtime found on PATH."""
     program, ran = _stand_in(tmp_path / "bin", runtime)
     _code, handed_over, _err = entry(
         "# Written by the NixOS activation script. Do not edit manually.\n"
-        f"backend={runtime}\ncontainer_name=hermes-agent\nexec_user=hermes\n"
-        "hermes_bin=/data/current-package/bin/hermes\n",
+        f"backend={runtime}\ncontainer_name=blackex\nexec_user=blackex\n"
+        "blackex_bin=/data/current-package/bin/blackex\n",
         capsys,
     )
-    assert ran.read_text(encoding="utf-8").split() == ["unset", "inspect", "--format", "ok", "hermes-agent"]
+    assert ran.read_text(encoding="utf-8").split() == ["unset", "inspect", "--format", "ok", "blackex"]
     assert len(handed_over) == 1
     argv = handed_over[0][0]
     assert argv[0] == str(program) and argv[1] == "exec"
-    assert argv[argv.index("-u") + 1] == "hermes"
-    assert argv[-4:] == ["hermes-agent", "/data/current-package/bin/hermes", "config", "path"]
+    assert argv[argv.index("-u") + 1] == "blackex"
+    assert argv[-4:] == ["blackex", "/data/current-package/bin/blackex", "config", "path"]
 
 
 _MODULE_FILE = (
-    "backend=docker\ncontainer_name=hermes-agent\nexec_user=hermes\nhermes_bin=/data/current-package/bin/hermes\n"
+    "backend=docker\ncontainer_name=blackex\nexec_user=blackex\nblackex_bin=/data/current-package/bin/blackex\n"
 )
 
 
@@ -271,14 +271,14 @@ def test_container_runtime_is_found_and_run_with_the_launch_environment(entry, t
     (here DOCKER_HOST) reaches neither the inspect probe nor the hand-over: both get the launch environment,
     and the hand-over is the program that lookup found."""
     launch_path = os.environ["PATH"]
-    home_bin = tmp_path / ".hermes" / "bin"
+    home_bin = tmp_path / ".blackex" / "bin"
     _home_docker, home_ran = _stand_in(home_bin, "docker")
     launch_docker, launch_ran = _stand_in(tmp_path / "bin", "docker")
     _code, handed_over, _err = entry(
         _MODULE_FILE, capsys,
         dotenv=f"PATH={home_bin}{os.pathsep}{launch_path}\nDOCKER_HOST=unix:///from-home\nCOLORTERM=from-home\n")
     assert not home_ran.exists()
-    assert launch_ran.read_text(encoding="utf-8").split() == ["unset", "inspect", "--format", "ok", "hermes-agent"]
+    assert launch_ran.read_text(encoding="utf-8").split() == ["unset", "inspect", "--format", "ok", "blackex"]
     assert len(handed_over) == 1
     argv, env = handed_over[0]
     assert argv[0] == str(launch_docker) and "COLORTERM=from-home" not in argv
@@ -290,7 +290,7 @@ def test_sudo_for_a_rootful_container_is_found_on_the_launch_path(entry, tmp_pat
     """When the runtime cannot see the container, ``sudo -n <runtime>`` is tried; that ``sudo`` is looked up on
     the launch PATH too, not on a PATH the home's ``.env`` set."""
     launch_path = os.environ["PATH"]
-    home_bin = tmp_path / ".hermes" / "bin"
+    home_bin = tmp_path / ".blackex" / "bin"
     _home_sudo, home_ran = _stand_in(home_bin, "sudo")
     launch_docker, _docker_ran = _stand_in(tmp_path / "bin", "docker", exit_code=1)
     launch_sudo, sudo_ran = _stand_in(tmp_path / "bin", "sudo")
@@ -302,19 +302,19 @@ def test_sudo_for_a_rootful_container_is_found_on_the_launch_path(entry, tmp_pat
 
 @pytest.mark.platforms("posix")
 def test_container_routing_is_not_turned_off_by_the_homes_dotenv(entry, tmp_path, capsys):
-    """``HERMES_DEV=1`` turns routing off only when the command was started with it, not from the home's
-    ``.env``: with that line there, ``hermes`` is still handed to the container."""
+    """``BLACKEX_DEV=1`` turns routing off only when the command was started with it, not from the home's
+    ``.env``: with that line there, ``blackex`` is still handed to the container."""
     _program, ran = _stand_in(tmp_path / "bin", "docker")
-    _code, handed_over, _err = entry(_MODULE_FILE, capsys, dotenv="HERMES_DEV=1\n")
+    _code, handed_over, _err = entry(_MODULE_FILE, capsys, dotenv="BLACKEX_DEV=1\n")
     assert ran.exists()
     assert len(handed_over) == 1 and handed_over[0][0][-2:] == ["config", "path"]
 
 
 @pytest.mark.platforms("posix")
-def test_container_routing_is_turned_off_by_hermes_dev_at_launch(entry, tmp_path, capsys, monkeypatch):
-    """Started with ``HERMES_DEV=1``, ``hermes`` runs the local checkout and nothing is handed over."""
+def test_container_routing_is_turned_off_by_blackex_dev_at_launch(entry, tmp_path, capsys, monkeypatch):
+    """Started with ``BLACKEX_DEV=1``, ``blackex`` runs the local checkout and nothing is handed over."""
     _program, ran = _stand_in(tmp_path / "bin", "docker")
-    monkeypatch.setenv("HERMES_DEV", "1")
+    monkeypatch.setenv("BLACKEX_DEV", "1")
     code, handed_over, _err = entry(_MODULE_FILE, capsys)
     assert code == 0 and not ran.exists() and handed_over == []
 
@@ -331,7 +331,7 @@ def test_a_container_marker_in_the_homes_dotenv_does_not_turn_routing_off(entry,
 
 @pytest.mark.platforms("posix")
 def test_container_routing_is_turned_off_by_a_container_marker_at_launch(entry, tmp_path, capsys, monkeypatch):
-    """Started inside a container (here: KUBERNETES_SERVICE_HOST set at launch), ``hermes`` runs there."""
+    """Started inside a container (here: KUBERNETES_SERVICE_HOST set at launch), ``blackex`` runs there."""
     _program, ran = _stand_in(tmp_path / "bin", "docker")
     monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
     code, handed_over, _err = entry(_MODULE_FILE, capsys)
@@ -341,13 +341,13 @@ def test_container_routing_is_turned_off_by_a_container_marker_at_launch(entry, 
 @pytest.fixture
 def chat_sink(monkeypatch):
     """``cmd_chat`` recorded instead of starting a chat: the host-side end of every chat start-up path."""
-    from hermes_cli import main as hermes_main
+    from blackex_cli import main as blackex_main
 
     started: list[str] = []  # "termux" when the Termux shortcut (the only path deferring agent start-up) ran
-    monkeypatch.delenv("HERMES_DEFER_AGENT_STARTUP", raising=False)
-    monkeypatch.delenv("HERMES_FAST_STARTUP_BANNER", raising=False)
-    monkeypatch.setattr(hermes_main, "cmd_chat", lambda args: started.append(
-        "termux" if os.environ.get("HERMES_DEFER_AGENT_STARTUP") == "1" else "chat"))
+    monkeypatch.delenv("BLACKEX_DEFER_AGENT_STARTUP", raising=False)
+    monkeypatch.delenv("BLACKEX_FAST_STARTUP_BANNER", raising=False)
+    monkeypatch.setattr(blackex_main, "cmd_chat", lambda args: started.append(
+        "termux" if os.environ.get("BLACKEX_DEFER_AGENT_STARTUP") == "1" else "chat"))
     return started
 
 
@@ -357,7 +357,7 @@ def chat_sink(monkeypatch):
 def test_a_termux_marker_in_the_homes_dotenv_does_not_start_chat_on_the_host(
         entry, chat_sink, tmp_path, capsys, module_file, argv):
     """The Termux start-up shortcuts run before the parser. A Termux marker that only the home's ``.env`` sets
-    (TERMUX_VERSION) does not send ``hermes chat`` / ``hermes --tui`` down one of them past container routing:
+    (TERMUX_VERSION) does not send ``blackex chat`` / ``blackex --tui`` down one of them past container routing:
     with a routing file the command is handed to the container, or refused when that file is unusable."""
     _program, ran = _stand_in(tmp_path / "bin", "docker")
     code, handed_over, _err = entry(module_file, capsys, dotenv="TERMUX_VERSION=0.118.0\n", argv=argv)
@@ -403,14 +403,14 @@ _UNSET = object()
 def _root_copy(tmp_path, monkeypatch, *, module_home=_UNSET, owned_by_root: bool = True, mode: int = 0o644,
                link: bool = False):
     """Write the root copy at the path the entry fixture points the CLI at (*link*: a symlink to it there).
-    It names *module_home* (default: the entry fixture's home; None: no ``hermes_home=`` line)."""
-    from hermes_cli import _startup_fast
+    It names *module_home* (default: the entry fixture's home; None: no ``blackex_home=`` line)."""
+    from blackex_cli import _startup_fast
 
-    home = tmp_path / ".hermes" if module_home is _UNSET else module_home
+    home = tmp_path / ".blackex" if module_home is _UNSET else module_home
     path = Path(_startup_fast.ROOT_CONTAINER_MODE)
     path.parent.mkdir(parents=True, exist_ok=True)
     target = path.with_name("container-mode.real") if link else path
-    target.write_text(_MODULE_FILE + ("" if home is None else f"hermes_home={home}\n"), encoding="utf-8")
+    target.write_text(_MODULE_FILE + ("" if home is None else f"blackex_home={home}\n"), encoding="utf-8")
     target.chmod(mode)
     if link:
         path.symlink_to(target)
@@ -421,8 +421,8 @@ def _root_copy(tmp_path, monkeypatch, *, module_home=_UNSET, owned_by_root: bool
 def _routed_to_the_module_container(handed_over, launch_docker):
     assert len(handed_over) == 1
     argv = handed_over[0][0]
-    assert argv[0] == str(launch_docker) and argv[argv.index("-u") + 1] == "hermes"
-    assert argv[-4:] == ["hermes-agent", "/data/current-package/bin/hermes", "config", "path"]
+    assert argv[0] == str(launch_docker) and argv[argv.index("-u") + 1] == "blackex"
+    assert argv[-4:] == ["blackex", "/data/current-package/bin/blackex", "config", "path"]
 
 
 @pytest.mark.platforms("posix")
@@ -430,14 +430,14 @@ def _routed_to_the_module_container(handed_over, launch_docker):
                                        "backend=docker\ncontainer_name=another-container\nexec_user=root\n"],
                          ids=["home copy removed", "home copy naming another program", "home copy retargeted"])
 def test_in_the_module_home_the_home_copy_does_not_decide_routing(entry, tmp_path, monkeypatch, capsys, home_copy):
-    """With the module's root-owned copy naming this home, ``hermes`` is handed to the module's container
+    """With the module's root-owned copy naming this home, ``blackex`` is handed to the module's container
     whether the home's ``.container-mode`` is gone or says something else: the home copy is not read."""
     _root_copy(tmp_path, monkeypatch)
     _stand_in(tmp_path / "bin", "stand-in")
     launch_docker, ran = _stand_in(tmp_path / "bin", "docker")
     _code, handed_over, _err = entry(home_copy, capsys)
     assert not (tmp_path / "bin" / "stand-in.ran").exists()
-    assert ran.read_text(encoding="utf-8").split() == ["unset", "inspect", "--format", "ok", "hermes-agent"]
+    assert ran.read_text(encoding="utf-8").split() == ["unset", "inspect", "--format", "ok", "blackex"]
     _routed_to_the_module_container(handed_over, launch_docker)
 
 
@@ -446,16 +446,16 @@ def test_in_the_module_home_the_home_copy_does_not_decide_routing(entry, tmp_pat
                                   "a path through a linked folder"])
 def test_the_module_home_includes_its_profiles_and_links_to_it(entry, tmp_path, monkeypatch, capsys, home):
     """The root copy covers the module's home reached through a link (``container.hostUsers`` makes
-    ``~/.hermes`` one) and every ``<home>/profiles/<name>``, also when that name is a link the container
+    ``~/.blackex`` one) and every ``<home>/profiles/<name>``, also when that name is a link the container
     left pointing elsewhere: these commands are handed to the module's container with no home copy at all."""
-    module_home = tmp_path / ".hermes"
+    module_home = tmp_path / ".blackex"
     if home == "a link to it":
-        command_home = tmp_path / "user-home" / ".hermes"
+        command_home = tmp_path / "user-home" / ".blackex"
         command_home.parent.mkdir()
         command_home.symlink_to(module_home)
     elif home == "a path through a linked folder":
         (tmp_path / "alias").symlink_to(tmp_path)
-        command_home = tmp_path / "alias" / ".hermes"
+        command_home = tmp_path / "alias" / ".blackex"
     else:
         command_home = module_home / "profiles" / "ops"
         command_home.parent.mkdir(parents=True)
@@ -466,7 +466,7 @@ def test_the_module_home_includes_its_profiles_and_links_to_it(entry, tmp_path, 
             command_home.mkdir()
     _root_copy(tmp_path, monkeypatch, module_home=module_home)
     launch_docker, _ran = _stand_in(tmp_path / "bin", "docker")
-    monkeypatch.setenv("HERMES_HOME", str(command_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(command_home))
     _code, handed_over, _err = entry(None, capsys)
     _routed_to_the_module_container(handed_over, launch_docker)
 
@@ -474,9 +474,9 @@ def test_the_module_home_includes_its_profiles_and_links_to_it(entry, tmp_path, 
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("selection", ["flag", "environment", "explicit default"])
 def test_container_handoff_keeps_the_selected_profile(entry, tmp_path, monkeypatch, capsys, selection):
-    from hermes_cli import main as hermes_main
+    from blackex_cli import main as blackex_main
 
-    module_home = tmp_path / ".hermes"
+    module_home = tmp_path / ".blackex"
     ops = module_home / "profiles" / "ops"
     ops.mkdir(parents=True)
     (ops / "config.yaml").write_text("{}\n", encoding="utf-8")
@@ -490,37 +490,37 @@ def test_container_handoff_keeps_the_selected_profile(entry, tmp_path, monkeypat
     elif selection == "explicit default":
         argv = ("-p", "default", *argv)
     else:
-        monkeypatch.setenv("HERMES_HOME", str(ops))
+        monkeypatch.setenv("BLACKEX_HOME", str(ops))
     _code, handed_over, _err = entry(None, capsys, argv=argv, apply_profile=True)
     assert len(handed_over) == 1
     command, _env = handed_over[0]
     # Replay the child startup with the NixOS module's default env and shared data
     # tree (represented here by module_home), plus the actual exec's overrides.
-    monkeypatch.setenv("HERMES_HOME", str(module_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(module_home))
     for i, arg in enumerate(command):
-        if arg == "-e" and command[i + 1].startswith("HERMES_HOME=/data/.hermes/"):
-            monkeypatch.setenv("HERMES_HOME", str(module_home / command[i + 1].split("/data/.hermes/", 1)[1]))
-    monkeypatch.setattr("sys.argv", ["hermes", *command[command.index("/data/current-package/bin/hermes") + 1:]])
-    hermes_main._apply_profile_override()
-    assert Path(os.environ["HERMES_HOME"]) == (module_home if selection == "explicit default" else ops)
+        if arg == "-e" and command[i + 1].startswith("BLACKEX_HOME=/data/.blackex/"):
+            monkeypatch.setenv("BLACKEX_HOME", str(module_home / command[i + 1].split("/data/.blackex/", 1)[1]))
+    monkeypatch.setattr("sys.argv", ["blackex", *command[command.index("/data/current-package/bin/blackex") + 1:]])
+    blackex_main._apply_profile_override()
+    assert Path(os.environ["BLACKEX_HOME"]) == (module_home if selection == "explicit default" else ops)
 
 
 @pytest.mark.platforms("posix")
-@pytest.mark.parametrize("dotenv", ["HOME={other}\n", "HERMES_DATA_DIR_SUFFIX=-x\n"], ids=["HOME", "HERMES_DATA_DIR_SUFFIX"])
+@pytest.mark.parametrize("dotenv", ["HOME={other}\n", "BLACKEX_DATA_DIR_SUFFIX=-x\n"], ids=["HOME", "BLACKEX_DATA_DIR_SUFFIX"])
 def test_the_homes_dotenv_does_not_move_a_linked_home_out_of_the_module_home(entry, tmp_path, monkeypatch, capsys,
                                                                              dotenv):
-    """Started without ``HERMES_HOME`` (``container.hostUsers``' ``~/.hermes`` link to the module's home, or
-    ``sudo``), the home is the default the launch ``HOME`` names. A ``HOME=`` or ``HERMES_DATA_DIR_SUFFIX=``
+    """Started without ``BLACKEX_HOME`` (``container.hostUsers``' ``~/.blackex`` link to the module's home, or
+    ``sudo``), the home is the default the launch ``HOME`` names. A ``HOME=`` or ``BLACKEX_DATA_DIR_SUFFIX=``
     line in that home's ``.env`` re-homes the process once loaded; the command is still handed to the
     module's container rather than run here in the home the ``.env`` names."""
     user_home = tmp_path / "user"
     user_home.mkdir()
-    (user_home / ".hermes").symlink_to(tmp_path / ".hermes")
+    (user_home / ".blackex").symlink_to(tmp_path / ".blackex")
     (tmp_path / "other").mkdir()
     _root_copy(tmp_path, monkeypatch)
     launch_docker, _ran = _stand_in(tmp_path / "bin", "docker")
-    monkeypatch.delenv("HERMES_HOME")
-    monkeypatch.delenv("HERMES_DATA_DIR_SUFFIX", raising=False)
+    monkeypatch.delenv("BLACKEX_HOME")
+    monkeypatch.delenv("BLACKEX_DATA_DIR_SUFFIX", raising=False)
     monkeypatch.setenv("HOME", str(user_home))
     _code, handed_over, _err = entry(None, capsys, dotenv=dotenv.format(other=tmp_path / "other"))
     _routed_to_the_module_container(handed_over, launch_docker)
@@ -530,41 +530,41 @@ def test_the_homes_dotenv_does_not_move_a_linked_home_out_of_the_module_home(ent
 @pytest.mark.parametrize("suffix", ["", "-x"], ids=["no suffix", "a launch suffix"])
 def test_started_without_home_a_dotenv_home_line_does_not_move_the_account_home_out(entry, tmp_path, monkeypatch,
                                                                                    suffix):
-    """Started with no ``HOME`` and no ``HERMES_HOME`` (``env -i``, a unit without ``HOME``), the home is the
-    account's ``~/.hermes`` from the password database (plus any launch ``HERMES_DATA_DIR_SUFFIX``). A ``HOME=``
+    """Started with no ``HOME`` and no ``BLACKEX_HOME`` (``env -i``, a unit without ``HOME``), the home is the
+    account's ``~/.blackex`` from the password database (plus any launch ``BLACKEX_DATA_DIR_SUFFIX``). A ``HOME=``
     line in the module home's ``.env`` moves the live default elsewhere; the module's copy still applies."""
-    from hermes_cli import main_container
+    from blackex_cli import main_container
 
     account = tmp_path / "account"
     account.mkdir()
-    (account / f".hermes{suffix}").symlink_to(tmp_path / ".hermes")
+    (account / f".blackex{suffix}").symlink_to(tmp_path / ".blackex")
     _root_copy(tmp_path, monkeypatch)
-    launch_env = {"PATH": os.environ["PATH"], **({"HERMES_DATA_DIR_SUFFIX": suffix} if suffix else {})}
+    launch_env = {"PATH": os.environ["PATH"], **({"BLACKEX_DATA_DIR_SUFFIX": suffix} if suffix else {})}
     monkeypatch.setattr(main_container, "environ_before_dotenv_all", lambda: dict(launch_env))
     monkeypatch.setattr(main_container, "_account_home", lambda: account, raising=False)
-    monkeypatch.delenv("HERMES_HOME")
+    monkeypatch.delenv("BLACKEX_HOME")
     monkeypatch.setenv("HOME", str(tmp_path / "other"))  # what the .env line published
-    monkeypatch.setenv("HERMES_DATA_DIR_SUFFIX", suffix)
+    monkeypatch.setenv("BLACKEX_DATA_DIR_SUFFIX", suffix)
     info = main_container.read_root_copy()
-    assert info is not None and info["container_name"] == "hermes-agent"
+    assert info is not None and info["container_name"] == "blackex"
 
 
 @pytest.mark.platforms("posix")
 def test_started_without_home_a_launch_dollar_home_is_judged_as_spelled(entry, tmp_path, monkeypatch):
-    """Started without ``HOME``, a launch ``HERMES_HOME`` of ``$HOME/.hermes`` keeps ``$HOME`` literal, as
+    """Started without ``HOME``, a launch ``BLACKEX_HOME`` of ``$HOME/.blackex`` keeps ``$HOME`` literal, as
     ``expandvars`` does for the live home before the ``.env`` loads: the launch value is judged as spelled, not
     as the account home that only a leading ``~`` stands for."""
-    from hermes_cli import main_container
+    from blackex_cli import main_container
 
     account = tmp_path / "account"
     account.mkdir()
-    (account / ".hermes").symlink_to(tmp_path / ".hermes")
+    (account / ".blackex").symlink_to(tmp_path / ".blackex")
     _root_copy(tmp_path, monkeypatch)
     monkeypatch.chdir(tmp_path)
-    launch_env = {"PATH": os.environ["PATH"], "HERMES_HOME": "$HOME/.hermes"}
+    launch_env = {"PATH": os.environ["PATH"], "BLACKEX_HOME": "$HOME/.blackex"}
     monkeypatch.setattr(main_container, "environ_before_dotenv_all", lambda: dict(launch_env))
     monkeypatch.setattr(main_container, "_account_home", lambda: account, raising=False)
-    monkeypatch.setenv("HERMES_HOME", "$HOME/.hermes")
+    monkeypatch.setenv("BLACKEX_HOME", "$HOME/.blackex")
     monkeypatch.setenv("HOME", str(tmp_path / "other"))  # what a .env line published
     assert main_container.read_root_copy() is None
 
@@ -572,17 +572,17 @@ def test_started_without_home_a_launch_dollar_home_is_judged_as_spelled(entry, t
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("home", ["the module home", "a link to it"])
 def test_a_swap_between_lookups_does_not_move_the_module_home_out_of_scope(entry, tmp_path, monkeypatch, capsys, home):
-    """The container can replace ``<stateDir>/.hermes`` with a link at any moment, so two lookups through it may
+    """The container can replace ``<stateDir>/.blackex`` with a link at any moment, so two lookups through it may
     disagree. A home that names the module's home, or a link whose target names it, is in scope by name. Here
     the swap really happens on disk right after the first real-path lookup made while the scope is judged,
     and the command is still handed to the module's container."""
-    from hermes_cli import main_container
+    from blackex_cli import main_container
 
-    module_home = tmp_path / ".hermes"
+    module_home = tmp_path / ".blackex"
     if home == "a link to it":
         (tmp_path / "user").mkdir()
-        (tmp_path / "user" / ".hermes").symlink_to(module_home)
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / "user" / ".hermes"))
+        (tmp_path / "user" / ".blackex").symlink_to(module_home)
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "user" / ".blackex"))
     _root_copy(tmp_path, monkeypatch)
     launch_docker, _ran = _stand_in(tmp_path / "bin", "docker")
     (tmp_path / "elsewhere").mkdir()
@@ -620,12 +620,12 @@ def test_a_swap_between_lookups_does_not_move_the_module_home_out_of_scope(entry
 def test_outside_the_module_home_the_root_copy_does_not_apply(entry, tmp_path, monkeypatch, capsys, home):
     """A home outside the module's home (``<home>2`` next to it is outside too) is routed as before the root
     copy existed: with no ``.container-mode`` of its own the command runs here."""
-    module_home = tmp_path / "var" / ".hermes"
+    module_home = tmp_path / "var" / ".blackex"
     module_home.mkdir(parents=True)
     if home == "a sibling sharing its name as a prefix":
-        command_home = tmp_path / "var" / ".hermes2"
+        command_home = tmp_path / "var" / ".blackex2"
         command_home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(command_home))
+        monkeypatch.setenv("BLACKEX_HOME", str(command_home))
     _root_copy(tmp_path, monkeypatch, module_home=module_home)
     _program, ran = _stand_in(tmp_path / "bin", "docker")
     code, handed_over, _err = entry(None, capsys)
@@ -636,17 +636,17 @@ def test_outside_the_module_home_the_root_copy_does_not_apply(entry, tmp_path, m
 @pytest.mark.parametrize("home", ["the other home", "a profile of the other home"])
 def test_a_link_left_at_the_module_home_does_not_pull_another_home_into_scope(entry, tmp_path, monkeypatch, capsys,
                                                                               home):
-    """The container can replace ``<stateDir>/.hermes`` with a link. A link naming another Hermes home (root's,
+    """The container can replace ``<stateDir>/.blackex`` with a link. A link naming another Blackex home (root's,
     another user's) does not put that home in the root copy's scope: with no ``.container-mode`` of its own,
     its commands still run here, as before the root copy existed."""
-    module_home = tmp_path / "var" / "lib" / "hermes" / ".hermes"
+    module_home = tmp_path / "var" / "lib" / "blackex" / ".blackex"
     module_home.parent.mkdir(parents=True)
-    other = tmp_path / "root" / ".hermes"
+    other = tmp_path / "root" / ".blackex"
     other.mkdir(parents=True)
     module_home.symlink_to(other)  # left there by the container, which writes <stateDir>
     command_home = other if home == "the other home" else other / "profiles" / "ops"
     command_home.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(command_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(command_home))
     _root_copy(tmp_path, monkeypatch, module_home=module_home)
     _program, ran = _stand_in(tmp_path / "bin", "docker")
     code, handed_over, _err = entry(None, capsys)
@@ -657,25 +657,25 @@ def test_a_link_left_at_the_module_home_does_not_pull_another_home_into_scope(en
 @pytest.mark.parametrize("home", ["a path through a linked folder", "a chain of links", "a link ending in a slash",
                                   "a link ending in /.", "a chain of 40 links"])
 def test_a_link_left_at_the_module_home_keeps_its_aliases_in_scope(entry, tmp_path, monkeypatch, capsys, home):
-    """A home naming ``<stateDir>/.hermes`` through a linked folder or a chain of links stays in scope while the
+    """A home naming ``<stateDir>/.blackex`` through a linked folder or a chain of links stays in scope while the
     container leaves a link there: every link up to that entry is followed, the entry itself is not."""
-    module_home = tmp_path / ".hermes"
+    module_home = tmp_path / ".blackex"
     (tmp_path / "elsewhere").mkdir()
     module_home.rename(tmp_path / "moved")
     module_home.symlink_to(tmp_path / "elsewhere")
     if home == "a path through a linked folder":
         (tmp_path / "alias").symlink_to(tmp_path)
-        command_home = tmp_path / "alias" / ".hermes"
-    else:  # e.g. links to the container.hostUsers ~/.hermes link
+        command_home = tmp_path / "alias" / ".blackex"
+    else:  # e.g. links to the container.hostUsers ~/.blackex link
         (tmp_path / "user").mkdir()
-        (tmp_path / "user" / ".hermes").symlink_to(module_home)
-        command_home = tmp_path / "user" / ".hermes"
+        (tmp_path / "user" / ".blackex").symlink_to(module_home)
+        command_home = tmp_path / "user" / ".blackex"
         ending = {"a link ending in a slash": "/", "a link ending in /.": "/."}.get(home, "")
         for hop in range(39 if home == "a chain of 40 links" else 1):
-            link = tmp_path / "user" / f"hermes-home-{hop}"
+            link = tmp_path / "user" / f"blackex-home-{hop}"
             os.symlink(f"{command_home}{ending}", link)
             command_home = link
-    monkeypatch.setenv("HERMES_HOME", str(command_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(command_home))
     _root_copy(tmp_path, monkeypatch)
     launch_docker, _ran = _stand_in(tmp_path / "bin", "docker")
     _code, handed_over, _err = entry(None, capsys)
@@ -683,41 +683,41 @@ def test_a_link_left_at_the_module_home_keeps_its_aliases_in_scope(entry, tmp_pa
 
 
 @pytest.mark.platforms("posix")
-@pytest.mark.parametrize("spelling", ["~/.hermes", "$HOME/.hermes", "${HOME}/.hermes", "~/.hermes/profiles/ops",
-                                      "~svc/.hermes${HERMES_DATA_DIR_SUFFIX}"])
-def test_a_launch_hermes_home_spelled_from_home_is_not_moved_out_by_the_dotenv(entry, tmp_path, monkeypatch, capsys,
+@pytest.mark.parametrize("spelling", ["~/.blackex", "$HOME/.blackex", "${HOME}/.blackex", "~/.blackex/profiles/ops",
+                                      "~svc/.blackex${BLACKEX_DATA_DIR_SUFFIX}"])
+def test_a_launch_blackex_home_spelled_from_home_is_not_moved_out_by_the_dotenv(entry, tmp_path, monkeypatch, capsys,
                                                                                spelling):
-    """A launch ``HERMES_HOME`` spelled with ``~`` or ``$NAME`` is expanded again on every read, after the home's
-    ``.env`` is loaded. A ``HOME=`` or ``HERMES_DATA_DIR_SUFFIX=`` line there must not move a home that names the
+    """A launch ``BLACKEX_HOME`` spelled with ``~`` or ``$NAME`` is expanded again on every read, after the home's
+    ``.env`` is loaded. A ``HOME=`` or ``BLACKEX_DATA_DIR_SUFFIX=`` line there must not move a home that names the
     module's home out of scope."""
     import pwd
     from types import SimpleNamespace
 
     user_home = tmp_path / "user "  # A trailing space is part of the POSIX directory name.
     user_home.mkdir()
-    (user_home / ".hermes").symlink_to(tmp_path / ".hermes")
-    (tmp_path / ".hermes" / "profiles" / "ops").mkdir(parents=True)
+    (user_home / ".blackex").symlink_to(tmp_path / ".blackex")
+    (tmp_path / ".blackex" / "profiles" / "ops").mkdir(parents=True)
     (tmp_path / "other").mkdir()
     _root_copy(tmp_path, monkeypatch)
     launch_docker, _ran = _stand_in(tmp_path / "bin", "docker")
     monkeypatch.setenv("HOME", str(user_home))
-    monkeypatch.setenv("HERMES_HOME", spelling)
-    monkeypatch.setenv("HERMES_DATA_DIR_SUFFIX", "")
+    monkeypatch.setenv("BLACKEX_HOME", spelling)
+    monkeypatch.setenv("BLACKEX_DATA_DIR_SUFFIX", "")
     real_getpwnam = pwd.getpwnam
     monkeypatch.setattr(pwd, "getpwnam", lambda name: SimpleNamespace(pw_dir=str(user_home)) if name == "svc"
                         else real_getpwnam(name))
-    dotenv = "HERMES_DATA_DIR_SUFFIX=-x\n" if spelling.startswith("~svc") else f"HOME={tmp_path / 'other'}\n"
+    dotenv = "BLACKEX_DATA_DIR_SUFFIX=-x\n" if spelling.startswith("~svc") else f"HOME={tmp_path / 'other'}\n"
     _code, handed_over, _err = entry(None, capsys, dotenv=dotenv)
     _routed_to_the_module_container(handed_over, launch_docker)
-    profile_home = [arg for arg in handed_over[0][0] if arg.startswith("HERMES_HOME=")]
-    assert profile_home == (["HERMES_HOME=/data/.hermes/profiles/ops"] if "profiles" in spelling else [])
+    profile_home = [arg for arg in handed_over[0][0] if arg.startswith("BLACKEX_HOME=")]
+    assert profile_home == (["BLACKEX_HOME=/data/.blackex/profiles/ops"] if "profiles" in spelling else [])
 
 
 @pytest.mark.platforms("posix")
 def test_outside_the_module_home_its_own_copy_and_markers_decide_as_before(entry, tmp_path, monkeypatch, capsys):
     """Outside the module's home the home's own ``.container-mode`` decides (it routes here) and a
     run-elsewhere marker keeps the command on the host, as before the root copy existed."""
-    from hermes_cli import profiles_run_elsewhere
+    from blackex_cli import profiles_run_elsewhere
 
     (tmp_path / "module-home").mkdir()
     _root_copy(tmp_path, monkeypatch, module_home=tmp_path / "module-home")
@@ -732,10 +732,10 @@ def test_outside_the_module_home_its_own_copy_and_markers_decide_as_before(entry
 
 @pytest.mark.platforms("posix")
 def test_in_the_module_home_a_run_elsewhere_marker_does_not_keep_the_command_here(entry, tmp_path, monkeypatch, capsys):
-    """Run-elsewhere markers live in the shared Hermes root, which the container can write. In the module's
-    home a marker (here: the answer the marker lookup gives) does not make ``hermes`` a host command; it is
+    """Run-elsewhere markers live in the shared Blackex root, which the container can write. In the module's
+    home a marker (here: the answer the marker lookup gives) does not make ``blackex`` a host command; it is
     still handed to the module's container."""
-    from hermes_cli import profiles_run_elsewhere
+    from blackex_cli import profiles_run_elsewhere
 
     _root_copy(tmp_path, monkeypatch)
     launch_docker, _ran = _stand_in(tmp_path / "bin", "docker")
@@ -746,13 +746,13 @@ def test_in_the_module_home_a_run_elsewhere_marker_does_not_keep_the_command_her
 
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("bad", ["owned by another user", "group-writable", "world-writable", "a symlink",
-                                 "a root-owned folder", "a root-owned fifo", "no hermes_home line",
-                                 "a relative hermes_home"])
+                                 "a root-owned folder", "a root-owned fifo", "no blackex_home line",
+                                 "a relative blackex_home"])
 def test_an_unusable_root_copy_stops_the_command(entry, tmp_path, monkeypatch, capsys, bad):
     """A root copy that is not a regular file owned by root and writable only by root, or that does not name
     the module's home as an absolute path, stops the command with an error naming it. It does not fall back to
     the home's copy (valid here) or run on the host."""
-    from hermes_cli import _startup_fast
+    from blackex_cli import _startup_fast
 
     path = Path(_startup_fast.ROOT_CONTAINER_MODE)
     if bad == "a root-owned folder":
@@ -763,7 +763,7 @@ def test_an_unusable_root_copy_stops_the_command(entry, tmp_path, monkeypatch, c
         os.mkfifo(path, 0o644)
         _as_owned_by(monkeypatch, path, 0)
     else:
-        module_home = {"no hermes_home line": None, "a relative hermes_home": "var/lib/hermes/.hermes"}.get(bad, _UNSET)
+        module_home = {"no blackex_home line": None, "a relative blackex_home": "var/lib/blackex/.blackex"}.get(bad, _UNSET)
         _root_copy(tmp_path, monkeypatch, owned_by_root=bad != "owned by another user", link=bad == "a symlink",
                    mode={"group-writable": 0o664, "world-writable": 0o646}.get(bad, 0o644), module_home=module_home)
     _program, ran = _stand_in(tmp_path / "bin", "docker")
@@ -773,21 +773,21 @@ def test_an_unusable_root_copy_stops_the_command(entry, tmp_path, monkeypatch, c
 
 
 @pytest.mark.platforms("posix")
-def test_hermes_version_is_not_answered_on_the_host_when_only_the_root_copy_routes(tmp_path, monkeypatch):
-    """``hermes --version`` is answered before the heavy imports unless routing may apply. The root copy alone
+def test_blackex_version_is_not_answered_on_the_host_when_only_the_root_copy_routes(tmp_path, monkeypatch):
+    """``blackex --version`` is answered before the heavy imports unless routing may apply. The root copy alone
     (no home copy) is enough to send it down the routing path, which then judges the home's scope."""
-    from hermes_cli import _startup_fast
+    from blackex_cli import _startup_fast
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    for name in ("HERMES_DEV", "KUBERNETES_SERVICE_HOST"):
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    for name in ("BLACKEX_DEV", "KUBERNETES_SERVICE_HOST"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(_startup_fast, "is_container_startup_environment", lambda: False)
     monkeypatch.setattr(_startup_fast, "active_profile_may_override_home", lambda home: False)
-    root_copy = tmp_path / "etc" / "hermes" / "container-mode"
+    root_copy = tmp_path / "etc" / "blackex" / "container-mode"
     monkeypatch.setattr(_startup_fast, "ROOT_CONTAINER_MODE", str(root_copy), raising=False)
     assert _startup_fast.container_mode_may_be_active() is False
     root_copy.parent.mkdir(parents=True)
-    root_copy.write_text(_MODULE_FILE + f"hermes_home={home}\n", encoding="utf-8")
+    root_copy.write_text(_MODULE_FILE + f"blackex_home={home}\n", encoding="utf-8")
     assert _startup_fast.container_mode_may_be_active() is True

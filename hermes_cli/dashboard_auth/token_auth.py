@@ -16,10 +16,10 @@ from typing import Awaitable, Callable, Optional, Tuple
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
-from hermes_cli.dashboard_auth.audit import AuditEvent, audit_log
-from hermes_cli.dashboard_auth.base import ProviderError, TokenPrincipal
-from hermes_cli.dashboard_auth.registry import list_token_entries
-from hermes_cli.dashboard_auth.request_utils import (
+from blackex_cli.dashboard_auth.audit import AuditEvent, audit_log
+from blackex_cli.dashboard_auth.base import ProviderError, TokenPrincipal
+from blackex_cli.dashboard_auth.registry import list_token_entries
+from blackex_cli.dashboard_auth.request_utils import (
     client_ip as _client_ip, extract_bearer as extract_bearer_token, keyed_identity, unreachable_response)
 
 _log = logging.getLogger(__name__)

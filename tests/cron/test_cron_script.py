@@ -4,7 +4,7 @@ Tests cover:
 - Script field in job creation / storage / update
 - Script execution and output injection into prompts
 - Error handling (missing script, timeout, non-zero exit)
-- Path resolution (absolute, relative to HERMES_HOME/scripts/)
+- Path resolution (absolute, relative to BLACKEX_HOME/scripts/)
 """
 
 import json
@@ -25,29 +25,29 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 @pytest.fixture
 def cron_env(tmp_path, monkeypatch):
-    """Isolated cron environment with temp HERMES_HOME."""
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
-    (hermes_home / "cron").mkdir()
-    (hermes_home / "cron" / "output").mkdir()
-    (hermes_home / "scripts").mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    """Isolated cron environment with temp BLACKEX_HOME."""
+    blackex_home = tmp_path / ".blackex"
+    blackex_home.mkdir()
+    (blackex_home / "cron").mkdir()
+    (blackex_home / "cron" / "output").mkdir()
+    (blackex_home / "scripts").mkdir()
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     # Clear cached module-level paths
     import cron.jobs as jobs_mod
-    monkeypatch.setattr(jobs_mod, "HERMES_DIR", hermes_home)
-    monkeypatch.setattr(jobs_mod, "CRON_DIR", hermes_home / "cron")
-    monkeypatch.setattr(jobs_mod, "JOBS_FILE", hermes_home / "cron" / "jobs.json")
-    monkeypatch.setattr(jobs_mod, "OUTPUT_DIR", hermes_home / "cron" / "output")
+    monkeypatch.setattr(jobs_mod, "BLACKEX_DIR", blackex_home)
+    monkeypatch.setattr(jobs_mod, "CRON_DIR", blackex_home / "cron")
+    monkeypatch.setattr(jobs_mod, "JOBS_FILE", blackex_home / "cron" / "jobs.json")
+    monkeypatch.setattr(jobs_mod, "OUTPUT_DIR", blackex_home / "cron" / "output")
 
-    return hermes_home
+    return blackex_home
 
 
 def test_cronjob_tool_rejects_stale_past_one_shot(cron_env, monkeypatch):
     from tools.cronjob_tools import cronjob
 
     now = datetime(2026, 3, 18, 4, 30, 0, tzinfo=UTC)
-    monkeypatch.setattr("cron.jobs._hermes_now", lambda: now)
+    monkeypatch.setattr("cron.jobs._blackex_now", lambda: now)
     stale = (now - timedelta(minutes=5)).isoformat()
 
     result = json.loads(cronjob(action="create", prompt="Too late", schedule=stale))
@@ -129,13 +129,13 @@ class TestRunJobScript:
 
 
     def test_script_subprocess_env_sanitized(self, cron_env, monkeypatch):
-        """Cron scripts must not inherit Hermes provider env (SECURITY.md §2.3)."""
-        from terminal_backends.local_env_policy import _HERMES_PROVIDER_ENV_BLOCKLIST
+        """Cron scripts must not inherit Blackex provider env (SECURITY.md §2.3)."""
+        from terminal_backends.local_env_policy import _BLACKEX_PROVIDER_ENV_BLOCKLIST
         from cron.scheduler_script import _run_job_script
 
         # sorted() so the probed var is deterministic across runs
         # (frozenset iteration order varies with PYTHONHASHSEED).
-        blocked_var = min(_HERMES_PROVIDER_ENV_BLOCKLIST)
+        blocked_var = min(_BLACKEX_PROVIDER_ENV_BLOCKLIST)
         monkeypatch.setenv(blocked_var, "must_not_leak")
 
         script = cron_env / "scripts" / "env_probe.py"
@@ -300,7 +300,7 @@ class TestRunJobScript:
         self, cron_env, tmp_path, monkeypatch
     ):
         """#123044/#123440: on a POSIX managed-store install a cron ``.py`` script imports the
-        selected venv's packages, resolves Hermes from the LIVE checkout ahead of the venv's
+        selected venv's packages, resolves Blackex from the LIVE checkout ahead of the venv's
         workspace snapshot, keeps ``python script.py`` path and ``__main__`` semantics, and
         leaves no ``PYTHONPATH`` for its own children to inherit."""
         from cron import scheduler_script
@@ -318,22 +318,22 @@ class TestRunJobScript:
         (deps / "probe_pkg.py").write_text("VALUE = 42\n", encoding="utf-8")
         snapshot = tmp_path / "workspace-snapshot"
         snapshot.mkdir()
-        (snapshot / "hermes_constants.py").write_text("STALE = True\n", encoding="utf-8")
+        (snapshot / "blackex_constants.py").write_text("STALE = True\n", encoding="utf-8")
         (deps / "snapshot.pth").write_text(f"{snapshot}\n", encoding="utf-8")
 
         monkeypatch.setattr(
-            "hermes_cli._launchers.resolve_store_python", lambda repo: Path(sys.executable)
+            "blackex_cli._launchers.resolve_store_python", lambda repo: Path(sys.executable)
         )
         monkeypatch.setattr("pm.environments.selected_venv", lambda repo: venv)
         monkeypatch.delenv("PYTHONPATH", raising=False)
 
         script = cron_env / "scripts" / "probe.py"
         script.write_text(
-            "import atexit, os, pickle, sys, probe_pkg, hermes_constants\n"
+            "import atexit, os, pickle, sys, probe_pkg, blackex_constants\n"
             "class Probe: pass\n"
             "atexit.register(lambda: print('pickled', bool(pickle.dumps(Probe()))))\n"
             "print(probe_pkg.VALUE)\n"
-            "print(hermes_constants.__file__)\n"
+            "print(blackex_constants.__file__)\n"
             "print(sys.path[0])\n"
             "print('PYTHONPATH=' + (os.environ.get('PYTHONPATH') or ''))\n",
             encoding="utf-8",
@@ -344,7 +344,7 @@ class TestRunJobScript:
         value, constants_file, path0, pythonpath, pickled = output.splitlines()
         assert value == "42"
         repo = Path(scheduler_script.__file__).resolve().parents[1]
-        assert Path(constants_file).resolve() == repo / "hermes_constants.py"
+        assert Path(constants_file).resolve() == repo / "blackex_constants.py"
         assert Path(path0).resolve() == script.parent.resolve()
         assert pythonpath == "PYTHONPATH="
         assert pickled == "pickled True"  # __main__ outlives the body, as in a plain run
@@ -363,7 +363,7 @@ class TestRunJobScript:
             raise RuntimeError("dependency environment is missing or outside this install")
 
         monkeypatch.setattr(
-            "hermes_cli._launchers.resolve_store_python", lambda repo: Path(sys.executable)
+            "blackex_cli._launchers.resolve_store_python", lambda repo: Path(sys.executable)
         )
         monkeypatch.setattr(
             "pm.environments.selected_venv",
@@ -443,7 +443,7 @@ class TestBuildJobPromptWithScript:
         with caplog.at_level(logging.WARNING, logger="cron.scheduler"):
             prompt = _build_job_prompt({"id": "ab12cd34", "prompt": "Report status.", "script": "crash.py"})
         assert "## Script Error" in prompt and "Script exited with code 1" in prompt, prompt
-        assert "secret-token" not in prompt and "`hermes logs errors`" in prompt, prompt
+        assert "secret-token" not in prompt and "`blackex logs errors`" in prompt, prompt
         # The captured output reached the log; assert a plain marker, not the credential, which
         # a future redaction rule may mask there too.
         assert "Command ['curl'" in caplog.text and "Command ['curl'" not in prompt
@@ -465,7 +465,7 @@ class TestCronjobToolScript:
 
 
     def test_clear_script(self, cron_env, monkeypatch):
-        monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+        monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
         from tools.cronjob_tools import cronjob
 
         (cron_env / "scripts" / "some_script.py").write_text("print('hi')\n")
@@ -486,7 +486,7 @@ class TestCronjobToolScript:
         assert "script" not in update_result["job"]
 
     def test_list_shows_script(self, cron_env, monkeypatch):
-        monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+        monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
         from tools.cronjob_tools import cronjob
 
         (cron_env / "scripts" / "data_collector.py").write_text("print('hi')\n")
@@ -512,7 +512,7 @@ class TestScriptPathContainment:
     """
 
     def test_absolute_path_outside_scripts_dir_blocked(self, cron_env):
-        """Absolute paths outside ~/.hermes/scripts/ must be rejected."""
+        """Absolute paths outside ~/.blackex/scripts/ must be rejected."""
         from cron.scheduler_script import _run_job_script
 
         # Create a script outside the scripts dir
@@ -599,7 +599,7 @@ class TestCronjobToolScriptValidation:
 
 
     def test_create_with_traversal_script_rejected(self, cron_env, monkeypatch):
-        monkeypatch.setenv("HERMES_INTERACTIVE", "1")
+        monkeypatch.setenv("BLACKEX_INTERACTIVE", "1")
         from tools.cronjob_tools import cronjob
 
         result = json.loads(cronjob(
@@ -742,7 +742,7 @@ class TestScriptTimeoutTreeKill:
             "time.sleep(30)\n",
             encoding="utf-8",
         )
-        monkeypatch.setenv("HERMES_CRON_SCRIPT_TIMEOUT", "2")
+        monkeypatch.setenv("BLACKEX_CRON_SCRIPT_TIMEOUT", "2")
         monkeypatch.setattr(sched, "_SCRIPT_TIMEOUT", sched._DEFAULT_SCRIPT_TIMEOUT)
 
         ok, out = sched_script._run_job_script(

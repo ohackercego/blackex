@@ -1,8 +1,8 @@
 import json
 import sys
 
-from hermes_cli.session_export import export_record_count, render_sessions_export
-from hermes_cli.session_export_html import (
+from blackex_cli.session_export import export_record_count, render_sessions_export
+from blackex_cli.session_export_html import (
     _generate_messages_html,
     generate_multi_session_html_export,
 )
@@ -96,11 +96,11 @@ def test_export_record_count_switches_unit_for_prompt_only_exports():
 
 
 def test_sessions_export_cli_prompt_only_stdout(monkeypatch, capsys, tmp_path):
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     path = tmp_path / "state.db"
     with open_persistence(profile_scope(home=tmp_path)) as store:
         seed_session(store, "sess-123", "cli")
@@ -110,7 +110,7 @@ def test_sessions_export_cli_prompt_only_stdout(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(
         sys,
         "argv",
-        ["hermes", "sessions", "export", "-", "--session-id", "sess", "--only", "user-prompts"],
+        ["blackex", "sessions", "export", "-", "--session-id", "sess", "--only", "user-prompts"],
     )
 
     main_mod.main()

@@ -20,7 +20,7 @@ import { PortalComposerHost } from './portal-composer-host'
 import { PortalVoiceOptionsMenu } from './portal-voice-options-menu'
 import { PortalVoiceStrip } from './portal-voice-strip'
 
-const WAKE = { available: true, enabled: false, engineFailing: false, listening: false, notice: '', pending: false, phrase: 'hey hermes', unheard: [], unsaved: '', unsavedIf: '' }
+const WAKE = { available: true, enabled: false, engineFailing: false, listening: false, notice: '', pending: false, phrase: 'hey blackex', unheard: [], unsaved: '', unsavedIf: '' }
 
 const captured = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }))
 
@@ -50,7 +50,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   $composerAttachments.set([])
-  Reflect.deleteProperty(window, 'hermesDesktop')
+  Reflect.deleteProperty(window, 'blackexDesktop')
   vi.restoreAllMocks()
 })
 
@@ -95,7 +95,7 @@ describe('simplified composer (HADESK-378)', () => {
     const selectPaths = vi.fn(async () => ['/client/photo.png', '/workspace/readme.md'])
     const readFileDataUrl = vi.fn(async () => 'data:image/png;base64,cGhvdG8=')
 
-    Object.defineProperty(window, 'hermesDesktop', {
+    Object.defineProperty(window, 'blackexDesktop', {
       configurable: true,
       value: { readFileDataUrl, selectPaths }
     })
@@ -142,7 +142,7 @@ describe('simplified composer (HADESK-378)', () => {
     const wake = screen.getByRole('menuitemcheckbox', { name: /Wake word/ })
     expect(wake.getAttribute('aria-checked')).toBe('false')
     expect(wake.querySelector('.sw')).toBeTruthy()
-    expect(screen.getByText('Say "Hey Hermes" to start')).toBeTruthy()
+    expect(screen.getByText('Say "Hey Blackex" to start')).toBeTruthy()
     expect(screen.getByRole('menuitemcheckbox', { name: /Read replies aloud/ })).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: /Voice settings/ })).toBeTruthy()
     expect(screen.queryByText(/GPT-Live/)).toBeNull()
@@ -166,7 +166,7 @@ describe('simplified composer (HADESK-378)', () => {
   })
 
   it('a listening ear that cannot hear an agent phrase says which, instead of "say the phrase"', async () => {
-    // The keyword model has no pieces for É: Hermes's "Hey José" is never heard. The switch is on
+    // The keyword model has no pieces for É: Blackex's "Hey José" is never heard. The switch is on
     // (other phrases still work), but it must not stay silent about the deaf one.
     $wakeWord.set({ ...WAKE, enabled: true, listening: true, unheard: [{ phrase: 'hey josé', profile: 'default', reason: 'cannot_spell' }] })
     wrap(<PortalVoiceOptionsMenu autoSpeak={false} disabled={false} onToggleAutoSpeak={() => {}} />)
@@ -175,7 +175,7 @@ describe('simplified composer (HADESK-378)', () => {
     const wake = await screen.findByRole('menuitemcheckbox', { name: /Wake word/ })
 
     expect(wake.getAttribute('aria-checked')).toBe('true')
-    expect(wake.textContent).toContain("The wake model can't recognise 'Hey José' (Hermes); pick a phrase in plain letters")
+    expect(wake.textContent).toContain("The wake model can't recognise 'Hey José' (Blackex); pick a phrase in plain letters")
     expect(wake.textContent).not.toContain('to start')
   })
 
@@ -199,7 +199,7 @@ describe('simplified composer (HADESK-378)', () => {
 
     expect(wake.getAttribute('aria-checked')).toBe('false')
     expect(wake.textContent).toContain(
-      "The wake model can't recognise 'Hey José' (Hermes); pick a phrase in plain letters · 'Hey Team' is also set for b; it opens a"
+      "The wake model can't recognise 'Hey José' (Blackex); pick a phrase in plain letters · 'Hey Team' is also set for b; it opens a"
     )
   })
 
@@ -289,7 +289,7 @@ describe('PortalVoiceStrip state and identity', () => {
 
   it('names transcribing and thinking instead of saying the agent is still listening (HADESK-714)', () => {
     expect(statusText(wrap(<PortalVoiceStrip conversation={conversation('listening')} disabled={false} />))).toBe(
-      'Hermes is listening…'
+      'Blackex is listening…'
     )
     cleanup()
     expect(statusText(wrap(<PortalVoiceStrip conversation={conversation('transcribing')} disabled={false} />))).toBe(
@@ -301,7 +301,7 @@ describe('PortalVoiceStrip state and identity', () => {
     )
     cleanup()
     expect(statusText(wrap(<PortalVoiceStrip conversation={conversation('speaking')} disabled={false} />))).toBe(
-      'Hermes is talking…'
+      'Blackex is talking…'
     )
   })
 

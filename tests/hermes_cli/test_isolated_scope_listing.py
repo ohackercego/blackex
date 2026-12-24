@@ -16,13 +16,13 @@ import urllib.request
 import psutil
 import pytest
 
-from hermes_cli import isolated_scope
+from blackex_cli import isolated_scope
 from tests.loopback_ports import listen_port as _free_port
 
 
 @pytest.fixture(autouse=True)
 def _reset_scope(monkeypatch):
-    from hermes_cli.web_routers import profiles as profiles_routes
+    from blackex_cli.web_routers import profiles as profiles_routes
 
     monkeypatch.setattr(profiles_routes, "_SIDEBAR_CACHE_TTL_SECONDS", 0.0)
     yield
@@ -30,10 +30,10 @@ def _reset_scope(monkeypatch):
 
 
 @pytest.fixture
-def homes(monkeypatch, _isolate_hermes_home):
-    from hermes_constants import get_hermes_home
+def homes(monkeypatch, _isolate_blackex_home):
+    from blackex_constants import get_blackex_home
 
-    root = get_hermes_home()
+    root = get_blackex_home()
     worker = root / "profiles" / "worker"
     for home in (root, worker):
         home.mkdir(parents=True, exist_ok=True)
@@ -62,7 +62,7 @@ def _cron_ids(client):
 
 
 def _launch_in(monkeypatch, home, *, isolated=True, desktop_owned=False):
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return isolated_scope.record_launch_scope(isolated=isolated, desktop_owned=desktop_owned)
 
 
@@ -70,7 +70,7 @@ def _launch_in(monkeypatch, home, *, isolated=True, desktop_owned=False):
 def client(homes):
     from starlette.testclient import TestClient
 
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
     c = TestClient(app)
     c.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -120,7 +120,7 @@ def test_unscoped_backends_still_list_every_profile(client, homes, monkeypatch, 
     assert _sidebar_ids(client) == {"default-chat", "worker-chat"}
     assert _cron_ids(client) == {"default-job", "worker-job"}
     from tui_gateway.methods_complete import _profile_mention_items
-    assert {item["text"] for item in _profile_mention_items("")} == {"@default", "@worker", "@hermes"}
+    assert {item["text"] for item in _profile_mention_items("")} == {"@default", "@worker", "@blackex"}
 
 
 def test_profiles_endpoint_names_unfinished_deletes_like_profile_list(client, homes, monkeypatch, capsys):
@@ -129,8 +129,8 @@ def test_profiles_endpoint_names_unfinished_deletes_like_profile_list(client, ho
     import argparse
     from pathlib import Path
 
-    from hermes_cli import profile_cmd
-    from hermes_constants import mark_named_profile_deleted
+    from blackex_cli import profile_cmd
+    from blackex_constants import mark_named_profile_deleted
 
     gone = homes["default"] / "profiles" / "gone"
     gone.mkdir()
@@ -143,7 +143,7 @@ def test_profiles_endpoint_names_unfinished_deletes_like_profile_list(client, ho
     assert "gone" not in {p["name"] for p in body["profiles"]}
     [row] = body["unfinished_deletes"]
     assert row["name"] == "gone" and Path(row["path"]).resolve() == gone.resolve()
-    assert "`hermes profile delete gone`" in row["message"] and "`hermes profile rename gone" in row["message"]
+    assert "`blackex profile delete gone`" in row["message"] and "`blackex profile rename gone" in row["message"]
 
     assert _launch_in(monkeypatch, homes["worker"]) == "worker"
     assert client.get("/api/profiles").json()["unfinished_deletes"] == []
@@ -152,8 +152,8 @@ def test_profiles_endpoint_names_unfinished_deletes_like_profile_list(client, ho
 def test_profiles_fallback_keeps_unfinished_deletes_out_of_the_roster(client, homes, monkeypatch):
     """When the rich listing fails, the directory-scan fallback must not offer a tombstoned
     profile as selectable while the same response names it as an unfinished delete."""
-    from hermes_cli import profiles
-    from hermes_constants import mark_named_profile_deleted
+    from blackex_cli import profiles
+    from blackex_constants import mark_named_profile_deleted
 
     gone = homes["default"] / "profiles" / "gone"
     gone.mkdir()
@@ -171,8 +171,8 @@ def test_profiles_fallback_keeps_unfinished_deletes_out_of_the_roster(client, ho
 
 def test_profiles_endpoint_survives_an_unreadable_unfinished_delete(client, homes, monkeypatch):
     """An OSError while describing an unfinished delete drops the notice, not the profile list."""
-    from hermes_cli import profiles_remove
-    from hermes_constants import mark_named_profile_deleted
+    from blackex_cli import profiles_remove
+    from blackex_constants import mark_named_profile_deleted
 
     gone = homes["default"] / "profiles" / "gone"
     gone.mkdir()
@@ -197,7 +197,7 @@ def test_isolated_root_home_stays_unscoped(homes, monkeypatch):
 def _get_profiles(port, token, proc, log, timeout=60):
     deadline = time.monotonic() + timeout
     request = urllib.request.Request(f"http://127.0.0.1:{port}/api/profiles",
-                                     headers={"X-Hermes-Session-Token": token})
+                                     headers={"X-Blackex-Session-Token": token})
     while time.monotonic() < deadline:
         if proc.poll() is not None:
             break
@@ -210,19 +210,19 @@ def _get_profiles(port, token, proc, log, timeout=60):
 
 
 def test_real_profile_flag_isolated_serve_lists_only_its_profile(tmp_path):
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     for home in (root, root / "profiles" / "worker"):
         home.mkdir(parents=True)
         (home / "config.yaml").write_text("{}\n", encoding="utf-8")
-    env = {**os.environ, "HERMES_HOME": str(root), "HERMES_GATEWAY_LOCK_DIR": str(tmp_path / "locks"),
-           "HERMES_DASHBOARD_SESSION_TOKEN": "isolated-scope-test-token"}
-    for key in ("HERMES_DESKTOP", "HERMES_PARENT_PID", "HERMES_PARENT_START_MARKER", "HERMES_SPAWN"):
+    env = {**os.environ, "BLACKEX_HOME": str(root), "BLACKEX_GATEWAY_LOCK_DIR": str(tmp_path / "locks"),
+           "BLACKEX_DASHBOARD_SESSION_TOKEN": "isolated-scope-test-token"}
+    for key in ("BLACKEX_DESKTOP", "BLACKEX_PARENT_PID", "BLACKEX_PARENT_START_MARKER", "BLACKEX_SPAWN"):
         env.pop(key, None)
     port = _free_port()
     log = tmp_path / "serve.log"
     with log.open("w", encoding="utf-8") as out:
         proc = subprocess.Popen(
-            [sys.executable, "-m", "hermes_cli.main", "-p", "worker", "serve", "--isolated",
+            [sys.executable, "-m", "blackex_cli.main", "-p", "worker", "serve", "--isolated",
              "--host", "127.0.0.1", "--port", str(port)],
             env=env, stdout=out, stderr=subprocess.STDOUT)
     try:

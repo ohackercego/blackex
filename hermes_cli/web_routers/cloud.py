@@ -1,8 +1,8 @@
-"""Hermes Cloud machines: ``/api/cloud/machines`` and ``/api/cloud/agents*``.
+"""Blackex Cloud machines: ``/api/cloud/machines`` and ``/api/cloud/agents*``.
 
 The gateway the app is attached to (the local gateway for Desktop, the serving gateway for the
 Webapp) holds this install's Nous login, its listing, the auto-saved Cloud rows and the machine
-passes: :mod:`hermes_cli.cloud_agents`. The Nous sign-in is global, so every route runs under the
+passes: :mod:`blackex_cli.cloud_agents`. The Nous sign-in is global, so every route runs under the
 DEFAULT profile's scope (its login, its record of install accounts), whichever profile the request
 names or the dashboard is bound to; the gateway-connections store is the shared root file.
 Errors are ``{detail: {code, message, ...}}``.
@@ -13,13 +13,13 @@ from typing import Any, Callable, Optional
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from hermes_cli import cloud_agents
-from hermes_cli.cloud_agents import machines
-from hermes_cli.cloud_agents.passes import actor_of
-from hermes_cli.cloud_agents.portal import CloudAgentsError
-from hermes_cli.cloud_agents.self_id import own_identity
-from hermes_cli.web_models import CloudAgentTokenRequest, CloudMachinesRefresh
-from hermes_cli.web_routers._common import config_scoped_to_thread
+from blackex_cli import cloud_agents
+from blackex_cli.cloud_agents import machines
+from blackex_cli.cloud_agents.passes import actor_of
+from blackex_cli.cloud_agents.portal import CloudAgentsError
+from blackex_cli.cloud_agents.self_id import own_identity
+from blackex_cli.web_models import CloudAgentTokenRequest, CloudMachinesRefresh
+from blackex_cli.web_routers._common import config_scoped_to_thread
 
 router = APIRouter()
 _NO_STORE = {"Cache-Control": "no-store"}

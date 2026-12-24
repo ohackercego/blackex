@@ -1,6 +1,6 @@
 """E2E for ``GET /api/tools/browser/real-profile`` — the desktop picker's data source.
 
-Exercises the real FastAPI route against a real temp ``HERMES_HOME``, because the
+Exercises the real FastAPI route against a real temp ``BLACKEX_HOME``, because the
 whole point of the endpoint is config propagation across profile scopes: the desktop
 Capabilities surface can configure ANY profile, and each must report the browsing
 identity ITS own config.yaml resolves to. A mocked resolver would prove nothing here.
@@ -25,19 +25,19 @@ def _make_user_data_dir(root, profiles=("Default", "Profile 2"), last_used="Defa
 
 class TestBrowserRealProfileEndpoint:
     @pytest.fixture(autouse=True)
-    def _setup(self, monkeypatch, tmp_path, _isolate_hermes_home):
+    def _setup(self, monkeypatch, tmp_path, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        import hermes_cli.browser_connect as bc
-        import hermes_state
-        from hermes_constants import get_hermes_home
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        import blackex_cli.browser_connect as bc
+        import blackex_state
+        from blackex_constants import get_blackex_home
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
-        monkeypatch.setattr(hermes_state, "DEFAULT_DB_PATH", get_hermes_home() / "state.db")
-        self.home = get_hermes_home()
+        monkeypatch.setattr(blackex_state, "DEFAULT_DB_PATH", get_blackex_home() / "state.db")
+        self.home = get_blackex_home()
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
@@ -53,7 +53,7 @@ class TestBrowserRealProfileEndpoint:
         monkeypatch.setattr(bc, "detect_default_chromium", lambda system=None: "brave")
 
     def _write_config(self, **browser_keys):
-        import hermes_yaml as yaml
+        import blackex_yaml as yaml
         path = self.home / "config.yaml"
         config = yaml.safe_load(path.read_text()) if path.exists() else {}
         config.setdefault("browser", {}).update(browser_keys)
@@ -113,7 +113,7 @@ class TestBrowserRealProfileEndpoint:
         """The desktop can point Capabilities at another profile; ?profile= must read
         THAT profile's config.yaml, not the active one — this is what makes per-agent
         browsing identities work from a single window."""
-        import hermes_yaml as yaml
+        import blackex_yaml as yaml
 
         # Active profile: brave/Default (default resolution, no pins).
         other = self.home / "profiles" / "omar"

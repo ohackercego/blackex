@@ -1,4 +1,4 @@
-"""CLI handlers for the ``hermes proxy`` subcommand."""
+"""CLI handlers for the ``blackex proxy`` subcommand."""
 
 from __future__ import annotations
 
@@ -13,14 +13,14 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from hermes_cli.config import get_env_value
-from hermes_cli.proxy.adapters import ADAPTERS, get_adapter
-from hermes_cli.proxy.server import (
+from blackex_cli.config import get_env_value
+from blackex_cli.proxy.adapters import ADAPTERS, get_adapter
+from blackex_cli.proxy.server import (
     AIOHTTP_AVAILABLE, DEFAULT_HOST, DEFAULT_PORT, PROXY_TOKEN_ENV, PublicationError,
     proxy_token_is_sendable, run_server,
 )
-from hermes_cli.home_data_layout import PROXY_TOKEN_FILE  # under HERMES_HOME, owner-only
-from hermes_constants import display_hermes_home, get_hermes_home
+from blackex_cli.home_data_layout import PROXY_TOKEN_FILE  # under BLACKEX_HOME, owner-only
+from blackex_constants import display_blackex_home, get_blackex_home
 
 logger = logging.getLogger(__name__)
 _TOKEN_FILE_MAX = 4096  # bytes; a published token is far shorter
@@ -85,7 +85,7 @@ def _reusable_token(path: Path) -> str | None:
 def cmd_proxy_start(args: Any) -> int:
     """Run the proxy server in the foreground."""
     if not AIOHTTP_AVAILABLE:
-        _err("hermes proxy requires aiohttp. Run `hermes setup` to install it.")
+        _err("blackex proxy requires aiohttp. Run `blackex setup` to install it.")
         return 1
     provider = getattr(args, "provider", None) or "nous"
     try:
@@ -94,10 +94,10 @@ def cmd_proxy_start(args: Any) -> int:
         _err(f"Error: {exc}")
         return 2
     if not adapter.is_authenticated():
-        auth_hint = getattr(adapter, "auth_hint", f"hermes auth add {adapter.name}")
+        auth_hint = getattr(adapter, "auth_hint", f"blackex auth add {adapter.name}")
         _err(f"Not logged into {adapter.display_name}. Run `{auth_hint}` first.")
         return 2
-    from hermes_cli.url_utils import format_url_host
+    from blackex_cli.url_utils import format_url_host
 
     host = getattr(args, "host", None) or DEFAULT_HOST
     port = getattr(args, "port", None) or DEFAULT_PORT
@@ -109,10 +109,10 @@ def cmd_proxy_start(args: Any) -> int:
     if pinned and not proxy_token_is_sendable(pinned):
         _err(f"Error: {PROXY_TOKEN_ENV} has leading or trailing whitespace, is only whitespace, or "
              f"contains a control (such as a line break) or non-ASCII character; clients could not send "
-             f"it as-is. Fix it in {display_hermes_home()}/.env or unset it.")
+             f"it as-is. Fix it in {display_blackex_home()}/.env or unset it.")
         return 2
-    token_path = get_hermes_home() / PROXY_TOKEN_FILE
-    shown_path = f"{display_hermes_home()}/{PROXY_TOKEN_FILE}"
+    token_path = get_blackex_home() / PROXY_TOKEN_FILE
+    shown_path = f"{display_blackex_home()}/{PROXY_TOKEN_FILE}"
     reused = None if pinned else _reusable_token(token_path)
     proxy_token = pinned or reused or secrets.token_urlsafe(32)
     origin = (f"pinned by {PROXY_TOKEN_ENV}; also in {shown_path}" if pinned else
@@ -124,7 +124,7 @@ def cmd_proxy_start(args: Any) -> int:
         # A journal or redirected log can be readable by other accounts; only a terminal shows the key.
         shown_key = proxy_token if _stderr_is_terminal() else f"(not printed: stderr is not a terminal; read {shown_path})"
         _err(
-            f"Hermes proxy for {adapter.display_name}\n"
+            f"Blackex proxy for {adapter.display_name}\n"
             f"  Listening on:  http://{format_url_host(host)}:{port}/v1\n"
             f"  Forwarding to: (resolved per-request from your subscription)\n"
             f"  API key:       {shown_key}\n"
@@ -139,7 +139,7 @@ def cmd_proxy_start(args: Any) -> int:
         _err("\nproxy: stopped")
     except PublicationError as exc:
         _err(f"proxy: stopped: could not publish the API key to "
-             f"{display_hermes_home()}/{PROXY_TOKEN_FILE}: {exc}")
+             f"{display_blackex_home()}/{PROXY_TOKEN_FILE}: {exc}")
         return 1
     except OSError as exc:
         _err(f"proxy: failed to bind {host}:{port}: {exc}")
@@ -149,7 +149,7 @@ def cmd_proxy_start(args: Any) -> int:
 
 def cmd_proxy_status(args: Any) -> int:
     """Print the status of each configured upstream adapter."""
-    print("Hermes proxy upstream adapters\n")
+    print("Blackex proxy upstream adapters\n")
     for name in sorted(ADAPTERS):
         adapter = get_adapter(name)
         if not adapter.is_authenticated():
@@ -162,7 +162,7 @@ def cmd_proxy_status(args: Any) -> int:
             continue
         expires = f" (bearer expires {cred.expires_at})" if cred.expires_at else ""
         print(f"  [{name:8s}] {adapter.display_name} — ready{expires}")
-    print("\nStart the proxy with: hermes proxy start [--provider <name>]")
+    print("\nStart the proxy with: blackex proxy start [--provider <name>]")
     return 0
 
 
@@ -184,20 +184,20 @@ _SUBCOMMANDS = {
 
 
 def cmd_proxy(args: Any) -> int:
-    """Dispatch ``hermes proxy <subcommand>``; no/unknown subcommand prints the short help."""
+    """Dispatch ``blackex proxy <subcommand>``; no/unknown subcommand prints the short help."""
     handler = _SUBCOMMANDS.get(getattr(args, "proxy_command", None))
     if handler is not None:
         return handler(args)
     _err(
-        "hermes proxy — local OpenAI-compatible proxy that attaches your\n"
+        "blackex proxy — local OpenAI-compatible proxy that attaches your\n"
         "OAuth-authenticated provider credentials to outbound requests.\n"
         "\n"
         "Subcommands:\n"
-        "  hermes proxy start [--provider nous|xai] [--host 127.0.0.1] [--port 8645]\n"
+        "  blackex proxy start [--provider nous|xai] [--host 127.0.0.1] [--port 8645]\n"
         "      Run the proxy in the foreground.\n"
-        "  hermes proxy status\n"
+        "  blackex proxy status\n"
         "      Show which upstream adapters are ready.\n"
-        "  hermes proxy providers\n"
+        "  blackex proxy providers\n"
         "      List available upstream providers.\n"
     )
     return 0

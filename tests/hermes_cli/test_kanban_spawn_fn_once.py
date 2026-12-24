@@ -8,16 +8,16 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import kanban_db as kb
-from hermes_cli import kanban_db_connect as kbc
-from hermes_cli import kanban_db_dispatch as kbd
+from blackex_cli import kanban_db as kb
+from blackex_cli import kanban_db_connect as kbc
+from blackex_cli import kanban_db_dispatch as kbd
 
 
 @pytest.fixture
 def kanban_home(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     kb.init_db()
     return home
@@ -34,7 +34,7 @@ def test_an_error_inside_spawn_is_not_retried_without_the_board(kanban_home, err
         boards.append(board)
         raise error
 
-    from hermes_cli.profiles import create_profile
+    from blackex_cli.profiles import create_profile
 
     create_profile("worker", no_alias=True, no_skills=True, seed_model=False)
     with kbc.connect() as conn:

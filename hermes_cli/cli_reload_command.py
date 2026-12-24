@@ -15,7 +15,7 @@ def run_reload_command(cli, cmd: str) -> None:
     """Run ``/reload [subcommand]``; bare reloads ``.env``, an unknown subcommand prints the list."""
     words = cmd.split()
     if len(words) < 2:
-        from hermes_cli.config import reload_env
+        from blackex_cli.config import reload_env
         print(f"  {t('cli.reload.env_reloaded', count=reload_env())}")
         return
     sub = words[1].lower()

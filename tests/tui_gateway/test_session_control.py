@@ -14,29 +14,29 @@ import pytest
 
 
 @pytest.fixture()
-def hermes_home(tmp_path, monkeypatch):
+def blackex_home(tmp_path, monkeypatch):
     """Give the persisted control managers an isolated database for every test."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli.goals import manager as goals
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli.goals import manager as goals
     goals._DB_CACHE.clear()
     yield home
     goals._DB_CACHE.clear()
 
 
 @pytest.fixture()
-def server(hermes_home, monkeypatch):
+def server(blackex_home, monkeypatch):
     with patch.dict(
         "sys.modules",
         {
-            "hermes_cli.env_loader": MagicMock(),
-            "hermes_cli.banner": MagicMock(),
+            "blackex_cli.env_loader": MagicMock(),
+            "blackex_cli.banner": MagicMock(),
         },
     ):
         mod = importlib.import_module("tui_gateway.server")
-    monkeypatch.setattr(mod, "_hermes_home", hermes_home)
+    monkeypatch.setattr(mod, "_blackex_home", blackex_home)
     monkeypatch.setattr(mod, "_cfg_cache", None)
     monkeypatch.setattr(mod, "_cfg_sig", None)
     monkeypatch.setattr(mod, "_cfg_path", None)
@@ -62,9 +62,9 @@ def session(server):
     }
     server._sessions[sid] = entry
     yield sid, key, entry
-    from hermes_cli.goals import GoalManager
-    from hermes_cli.heartbeat import HeartbeatManager
-    from hermes_cli.loops import LoopManager
+    from blackex_cli.goals import GoalManager
+    from blackex_cli.heartbeat import HeartbeatManager
+    from blackex_cli.loops import LoopManager
 
     GoalManager(key).clear()
     LoopManager(key).clear()
@@ -104,7 +104,7 @@ def _forbid_dispatch(server, monkeypatch):
 
 
 def _save_goal(key, **overrides):
-    from hermes_cli.goals import GoalState, save_goal
+    from blackex_cli.goals import GoalState, save_goal
 
     fields = {
         "goal": "Finish the desktop control card",
@@ -121,7 +121,7 @@ def _save_goal(key, **overrides):
 
 
 def _save_loop(key, **overrides):
-    from hermes_cli.loops import LoopState, save_loop
+    from blackex_cli.loops import LoopState, save_loop
 
     fields = {
         "prompt": "Check the deployment",
@@ -139,7 +139,7 @@ def _save_loop(key, **overrides):
 
 
 def _save_heartbeat(key, **overrides):
-    from hermes_cli.heartbeat import HeartbeatState, save_heartbeat
+    from blackex_cli.heartbeat import HeartbeatState, save_heartbeat
 
     fields = {
         "prompt": "Check the deployment",
@@ -170,7 +170,7 @@ class TestStructuredRead:
         }
 
     def test_goal_contract_subgoals_and_gates_are_structured_and_sanitized(self, server, session):
-        from hermes_cli.goals import GoalContract, GoalGate
+        from blackex_cli.goals import GoalContract, GoalGate
 
         sid, key, _ = session
         contract = GoalContract(outcome="Card is correct", verification="Run focused tests")
@@ -234,12 +234,12 @@ class TestDispatcherBackedMutations:
     def test_a_goal_waiting_on_the_user_reads_with_a_verdict_every_desktop_accepts(self, server, session):
         """Desktop's snapshot parser rejects an unknown ``last_verdict`` and with it the whole update; a
         needs-user pause goes out as a block, its waiting-on-you state in ``paused_reason``."""
-        from hermes_cli.goals import GoalManager
+        from blackex_cli.goals import GoalManager
 
         sid, key, _ = session
         mgr = GoalManager(key)
         mgr.set("drive the chat apps over VNC")
-        with patch("hermes_cli.goals.manager.judge_goal", return_value=("needs_user", "sign in over VNC", False, None, False)):
+        with patch("blackex_cli.goals.manager.judge_goal", return_value=("needs_user", "sign in over VNC", False, None, False)):
             mgr.evaluate_after_turn("Please sign in over VNC first.")
 
         goal = _control(server, sid)["goal"]
@@ -264,7 +264,7 @@ class TestDispatcherBackedMutations:
         assert cleared["result"]["control"]["goal"] is None
 
     def test_local_resume_follows_only_the_same_goal_and_round(self, server, session):
-        from hermes_cli.goals import GoalManager
+        from blackex_cli.goals import GoalManager
 
         sid, key, entry = session
         manager = GoalManager(key)
@@ -285,8 +285,8 @@ class TestDispatcherBackedMutations:
 
     @pytest.mark.parametrize("action", ["pause", "clear", "done", "resume"])
     def test_stale_local_resume_settles_without_a_turn(self, server, session, action):
-        from hermes_cli.goals import GoalManager
-        from hermes_cli.goal_command import resume_token
+        from blackex_cli.goals import GoalManager
+        from blackex_cli.goal_command import resume_token
 
         sid, key, entry = session
         manager = GoalManager(key)
@@ -307,7 +307,7 @@ class TestDispatcherBackedMutations:
         assert not entry.get("running")
 
     def test_edit_changes_only_goal_text_and_next_prompt(self, server, session):
-        from hermes_cli.goals import GoalManager
+        from blackex_cli.goals import GoalManager
 
         sid, key, _ = session
         original = _save_goal(key, subgoals=["Keep this criterion"])
@@ -335,7 +335,7 @@ class TestDispatcherBackedMutations:
     def test_edit_during_gate_keeps_diagnostics_and_continues_once(self, server, session, tmp_path):
         import shlex
         import sys
-        from hermes_cli.goals import GoalManager
+        from blackex_cli.goals import GoalManager
 
         _, key, entry = session
         manager = GoalManager(key)
@@ -344,7 +344,7 @@ class TestDispatcherBackedMutations:
         script = tmp_path / "concurrent_edit.py"
         script.write_text(
             f"import sys; sys.path[:0] = {sys.path!r}\n"
-            "from hermes_cli.goals import GoalManager\n"
+            "from blackex_cli.goals import GoalManager\n"
             f"GoalManager({key!r}).edit('revised', expected_title='original')\n"
             "print('missing row')\nraise SystemExit(1)\n", encoding="utf-8")
         manager.add_gate(shlex.join([sys.executable, str(script)]))
@@ -368,7 +368,7 @@ class TestDispatcherBackedMutations:
 
 class TestManagerOnlyMutations:
     def test_subgoal_add_remove_clear_are_real_one_based_mutations_without_dispatch(self, server, session, monkeypatch):
-        from hermes_cli.goals import load_goal
+        from blackex_cli.goals import load_goal
 
         sid, key, _ = session
         _save_goal(key, subgoals=["First criterion"])
@@ -388,7 +388,7 @@ class TestManagerOnlyMutations:
 
     def test_subgoal_add_refuses_a_goal_replaced_since_the_dialog_opened(self, server, session, monkeypatch):
         """A card's Add criterion names the goal it was opened against; a replaced goal gets nothing."""
-        from hermes_cli.goals import load_goal
+        from blackex_cli.goals import load_goal
 
         sid, key, _ = session
         _save_goal(key, goal="Replacement goal", subgoals=["Kept"])
@@ -404,7 +404,7 @@ class TestManagerOnlyMutations:
 
     def test_goal_round_refuses_a_same_title_replacement_and_older_clients_still_work(self, server, session, monkeypatch):
         """``expected_created_at`` tells a same-text replacement apart; clients without it are unchanged."""
-        from hermes_cli.goals import load_goal
+        from blackex_cli.goals import load_goal
 
         sid, key, _ = session
         _save_goal(key, goal="Ship it", subgoals=[])
@@ -449,7 +449,7 @@ class TestManagerOnlyMutations:
             assert _error(_call(server, "session.control", session_id=sid, action=action, args=args))["code"] == 4004
 
     def test_goal_unwait_clears_the_real_barrier_through_shared_command(self, server, session):
-        from hermes_cli.goals import GoalManager
+        from blackex_cli.goals import GoalManager
 
         sid, key, _ = session
         _save_goal(key)
@@ -508,7 +508,7 @@ class TestErrorsAndEvents:
         assert emitted == []
 
     def test_adapter_error_becomes_4004_and_emits_no_update(self, server, session, monkeypatch):
-        from hermes_cli.goals import GoalManager
+        from blackex_cli.goals import GoalManager
 
         sid, key, _ = session
         _save_goal(key)
@@ -599,7 +599,7 @@ class TestUpdatePublication:
             release.set()
             slow.join(5)
             server._sessions.pop(other_sid, None)
-            from hermes_cli.goals import GoalManager
+            from blackex_cli.goals import GoalManager
             GoalManager(other_key).clear()
 
     @pytest.mark.parametrize("name,arg", [("goal", "pause"), ("loop", "pause")])
@@ -610,7 +610,7 @@ class TestUpdatePublication:
         if name == "goal":
             _save_goal(key)
         else:
-            from hermes_cli.loops import LoopManager
+            from blackex_cli.loops import LoopManager
 
             LoopManager(key).set("poll CI", interval_seconds=300)
         emitted = self._capture(server, monkeypatch)
@@ -651,15 +651,15 @@ class TestUpdatePublication:
             "_wire_callbacks": lambda sid_: None, "_sync_agent_model_with_config": lambda sid_, s: None,
             "_session_cwd": lambda s: str(tmp_path), "_register_session_cwd": lambda s: None,
             "_tts_stream_begin": lambda: None, "_sync_session_key_after_compress": lambda *a, **k: None,
-            "_get_usage": lambda agent: {}, "_hermes_home": tmp_path,
+            "_get_usage": lambda agent: {}, "_blackex_home": tmp_path,
         }.items():
             monkeypatch.setattr(server, name, value)
         monkeypatch.setattr(server.threading, "Thread", _InlineThread)
         # Deterministic judge: the model-graded verdict is not under test, the ordering is.
-        from hermes_cli.goals import GoalManager
+        from blackex_cli.goals import GoalManager
 
         def judge(self, raw, **kwargs):
-            from hermes_cli.goals import save_goal
+            from blackex_cli.goals import save_goal
 
             self.state.turns_used += 1
             save_goal(self.session_id, self.state)

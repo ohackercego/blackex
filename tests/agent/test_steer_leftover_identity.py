@@ -9,7 +9,7 @@ import threading
 
 from agent.interrupt_control import InterruptControlMixin, SteerPart, hand_back_unapplied_redirect, name_leftover_row
 from run_agent import AIAgent
-from tests.fakes.fake_llm_provider import FakeLLMServer, Text, write_hermes_home
+from tests.fakes.fake_llm_provider import FakeLLMServer, Text, write_blackex_home
 
 
 class _Control(InterruptControlMixin):
@@ -68,8 +68,8 @@ def test_the_turn_a_leftover_steer_becomes_carries_its_submission_id(tmp_path, m
     from agent.turn_finalizer import _settle_leftover_steer
 
     with FakeLLMServer([Text("one"), Text("two"), Text("three")]) as main:
-        home = write_hermes_home(tmp_path / ".hermes", main.base_url)
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        home = write_blackex_home(tmp_path / ".blackex", main.base_url)
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         agent = AIAgent(
             model="fake-model", provider="custom", base_url=main.base_url, api_key="sk-fake-e2e",
             quiet_mode=True, skip_context_files=True, skip_memory=True, enabled_toolsets=["memory"])

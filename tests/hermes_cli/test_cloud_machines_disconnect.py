@@ -1,4 +1,4 @@
-"""Per-machine Hermes Cloud disconnect suppression and reconnect contracts (HADESK-117).
+"""Per-machine Blackex Cloud disconnect suppression and reconnect contracts (HADESK-117).
 
 Reuses the local mock Nous Portal and gateway fixtures from ``test_cloud_machines``.
 """
@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from tests.hermes_cli.test_cloud_machines import (
+from tests.blackex_cli.test_cloud_machines import (
     INSTALL,
     TEAM_A,
     _install_login,
@@ -66,20 +66,20 @@ def _gateway_fixture(tmp_path, monkeypatch, portal):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from hermes_cli.cloud_agents import state
-    from hermes_cli.web_routers import cloud
+    from blackex_cli.cloud_agents import state
+    from blackex_cli.web_routers import cloud
 
     state.reset()
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    for name in ("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "HERMES_DASHBOARD_PUBLIC_URL", "HERMES_HOSTING"):
+    for name in ("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "BLACKEX_DASHBOARD_PUBLIC_URL", "BLACKEX_HOSTING"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_SHARED_AUTH_DIR", str(tmp_path / "shared"))
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", portal[1])
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_SHARED_AUTH_DIR", str(tmp_path / "shared"))
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", portal[1])
     expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
     (home / "auth.json").write_text(json.dumps({"version": 1, "active_provider": "nous", "providers": {"nous": {
-        "portal_base_url": portal[1], "client_id": "hermes-cli", "token_type": "Bearer",
+        "portal_base_url": portal[1], "client_id": "blackex-cli", "token_type": "Bearer",
         "access_token": INSTALL, "refresh_token": "rt", "expires_at": expires, "obtained_at": expires,
         "agent_key": INSTALL, "agent_key_expires_at": expires}}}))
     app = FastAPI()
@@ -88,8 +88,8 @@ def _gateway_fixture(tmp_path, monkeypatch, portal):
 
 
 def test_disconnecting_one_cloud_machine_suppresses_auto_discovery_and_keeps_others(gateway, portal):
-    from hermes_cli import gateway_connections as store
-    from hermes_cli.web_routers import gateway_connections as connections_router
+    from blackex_cli import gateway_connections as store
+    from blackex_cli.web_routers import gateway_connections as connections_router
 
     (http, home), (server, _url) = gateway, portal
     http.app.include_router(connections_router.router)
@@ -123,7 +123,7 @@ def test_disconnecting_one_cloud_machine_suppresses_auto_discovery_and_keeps_oth
 
 
 def test_reconnecting_a_disconnected_cloud_machine_clears_suppression_without_waking_it(gateway, portal):
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
@@ -149,7 +149,7 @@ def test_reconnecting_a_disconnected_cloud_machine_clears_suppression_without_wa
 
 
 def test_signing_out_clears_disconnected_cloud_machine_suppression_for_that_account(gateway, portal):
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -168,7 +168,7 @@ def test_signing_out_clears_disconnected_cloud_machine_suppression_for_that_acco
 
 
 def test_disconnecting_an_adopted_hand_saved_cloud_machine_suppresses_auto_discovery(gateway, portal):
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
     saved, _ = store.save_connection({"kind": "remote", "label": "Mine", "url": "https://one.example.test",
@@ -184,8 +184,8 @@ def test_disconnecting_an_adopted_hand_saved_cloud_machine_suppresses_auto_disco
 
 
 def test_connect_route_relists_when_cache_is_cold_and_refuses_unknown_account(gateway, portal):
-    from hermes_cli import gateway_connections as store
-    from hermes_cli.cloud_agents import state
+    from blackex_cli import gateway_connections as store
+    from blackex_cli.cloud_agents import state
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -204,8 +204,8 @@ def test_connect_route_relists_when_cache_is_cold_and_refuses_unknown_account(ga
 
 
 def test_reconnect_does_not_overwrite_newer_listing_urls_for_machine_or_siblings(gateway, portal, monkeypatch):
-    from hermes_cli import gateway_connections as store
-    from hermes_cli.cloud_agents import sync
+    from blackex_cli import gateway_connections as store
+    from blackex_cli.cloud_agents import sync
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
@@ -244,8 +244,8 @@ def test_reconnect_does_not_overwrite_newer_listing_urls_for_machine_or_siblings
 
 
 def test_reconnect_preserves_suppression_when_machine_is_not_connectable_or_relist_fails(gateway, portal):
-    from hermes_cli import gateway_connections as store
-    from hermes_cli.cloud_agents import machines
+    from blackex_cli import gateway_connections as store
+    from blackex_cli.cloud_agents import machines
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
@@ -267,7 +267,7 @@ def test_reconnect_preserves_suppression_when_machine_is_not_connectable_or_reli
     assert http.get("/api/cloud/machines").json()["accounts"][0]["machines"][0]["disconnected"] is True
 
     # Cold cache + failing Portal relist must also keep suppression intact.
-    from hermes_cli.cloud_agents import state
+    from blackex_cli.cloud_agents import state
 
     state.store.clear_listings()
     server.listings[INSTALL] = (502, {"error": "upstream_down"})
@@ -277,8 +277,8 @@ def test_reconnect_preserves_suppression_when_machine_is_not_connectable_or_reli
 
 
 def test_reconnect_retries_cached_listing_error_and_returns_busy_when_overtaken(gateway, portal):
-    from hermes_cli import gateway_connections as store
-    from hermes_cli.cloud_agents import machines
+    from blackex_cli import gateway_connections as store
+    from blackex_cli.cloud_agents import machines
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
@@ -303,7 +303,7 @@ def test_reconnect_retries_cached_listing_error_and_returns_busy_when_overtaken(
 
     # When a concurrent refresh advances landed_seq ahead of the cached entry.seq without publishing yet,
     # reconnect must return 409 busy rather than 200 with the machine still disconnected.
-    from hermes_cli.cloud_agents import state
+    from blackex_cli.cloud_agents import state
 
     m1_id = next(iter(_rows(home)))
     store.remove_connection(m1_id)

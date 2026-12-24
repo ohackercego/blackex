@@ -15,7 +15,7 @@ from pm import extras
 from tests.fakes.main_era_venv import main_era_venv
 
 
-# ---- per-extra platform gates ([tool.hermes.extras-platforms]) ----
+# ---- per-extra platform gates ([tool.blackex.extras-platforms]) ----
 
 
 def test_a_gate_lookup_under_another_tree_never_ungates_this_checkout(monkeypatch, tmp_path):
@@ -106,7 +106,7 @@ def test_declared_extra_gates_match_dependency_selection():
             environment = {**default_environment(), "sys_platform": system,
                            "platform_system": platform_system, "platform_machine": machine,
                            "python_version": python, "python_full_version": python + ".0"}
-            for extra in metadata["tool"]["hermes"]["extras-platforms"]:
+            for extra in metadata["tool"]["blackex"]["extras-platforms"]:
                 selected = any(req.marker is None or req.marker.evaluate(environment)
                                for req in map(Requirement, optional[extra]))
                 assert extras.extra_supported(extra, environment=environment,

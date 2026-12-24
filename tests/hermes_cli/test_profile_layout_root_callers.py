@@ -1,6 +1,6 @@
-"""Callers that strip a ``profiles/<name>`` suffix agree with ``get_default_hermes_root()`` (#155595).
+"""Callers that strip a ``profiles/<name>`` suffix agree with ``get_default_blackex_root()`` (#155595).
 
-``HERMES_HOME=<root>/profiles/x/../w`` and ``<root>/profiles/w/sub/..`` are the profile ``w`` of ``<root>``;
+``BLACKEX_HOME=<root>/profiles/x/../w`` and ``<root>/profiles/w/sub/..`` are the profile ``w`` of ``<root>``;
 ``<root>/profiles/w`` and ``<root>`` itself pin that a home spelled without ``..`` reads as before.
 """
 
@@ -14,17 +14,17 @@ from agent.secret_sources.registry import _active_profile_name
 from bots import relay, roster_probe
 from gateway import hosted_rooms
 from gateway.status import _profile_name_for_home
-from hermes_cli import service_manager
-from hermes_cli.setup_platforms import _profile_name_from_hermes_home
+from blackex_cli import service_manager
+from blackex_cli.setup_platforms import _profile_name_from_blackex_home
 from persistence.sqlite.gateway._hosted_store import shared_state_path
 from persistence_assembly import profile_scope
-from terminal_backends.local_pythonpath import _build_hermes_repo_root_aliases
+from terminal_backends.local_pythonpath import _build_blackex_repo_root_aliases
 from tui_gateway import change_watcher
 from tui_gateway.methods_bot_relay import _relay_root
 
 
 def _service_dir(monkeypatch, home, root):
-    monkeypatch.setenv("HERMES_HOME", home)
+    monkeypatch.setenv("BLACKEX_HOME", home)
     return service_manager._profile_dir_for_gateway_service(f"{service_manager.S6_SERVICE_PREFIX}default"), root
 
 
@@ -43,7 +43,7 @@ def _repo_aliases(monkeypatch, home, root):
         (root / "src").symlink_to(repo, target_is_directory=True)
     except OSError:
         pytest.skip("no symlinks on this host")
-    return root / "src" in _build_hermes_repo_root_aliases(repo, repo, Path(home)), True
+    return root / "src" in _build_blackex_repo_root_aliases(repo, repo, Path(home)), True
 
 
 def _bot_relay_mailbox(monkeypatch, home, root):
@@ -51,7 +51,7 @@ def _bot_relay_mailbox(monkeypatch, home, root):
     message_agent queues in, the sender's own ``profile_dir``, for every spelling: they stay off the layout
     root, a plain ``profiles/w`` home included."""
     (root / "profiles" / "w" / "sub").mkdir()  # the OS opens <root>/profiles/w/sub/.. only when sub exists
-    monkeypatch.setenv("HERMES_HOME", home)
+    monkeypatch.setenv("BLACKEX_HOME", home)
     monkeypatch.setattr(change_watcher, "_watcher_home", lambda: Path(home))
     monkeypatch.setattr(change_watcher, "_bot_relay_outbox_seen", 0)
     folder = profile_scope(home=Path(home)).profile_dir
@@ -65,16 +65,16 @@ def _bot_relay_mailbox(monkeypatch, home, root):
 
 def _roster(monkeypatch, home, root):
     named = Path(home) != root
-    return (roster_probe._hermes_root(Path(home)), roster_probe._profile_name(Path(home))), (root, "w" if named else "default")
+    return (roster_probe._blackex_root(Path(home)), roster_probe._profile_name(Path(home))), (root, "w" if named else "default")
 
 
 def _setup_profile(monkeypatch, home, root):
-    return _profile_name_from_hermes_home(Path(home)), "w" if Path(home) != root else None
+    return _profile_name_from_blackex_home(Path(home)), "w" if Path(home) != root else None
 
 
 def _secret_alias_profile(monkeypatch, home, root):
-    monkeypatch.delenv("HERMES_PROFILE_NAME", raising=False)
-    monkeypatch.delenv("HERMES_PROFILE", raising=False)
+    monkeypatch.delenv("BLACKEX_PROFILE_NAME", raising=False)
+    monkeypatch.delenv("BLACKEX_PROFILE", raising=False)
     return _active_profile_name(Path(home)), "w" if Path(home) != root else ""
 
 

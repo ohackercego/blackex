@@ -34,9 +34,9 @@ _SEEDANCE_KEYS = {"image": "image_urls", "video": "video_urls", "audio": "audio_
 # Managed-route features gated on a Nous tool gateway deploy. A switch is True only once that gateway change is live in
 # production; the developer guide lists the same switches.
 MANAGED_ROLLOUT: dict[str, bool] = {
-    # Live: hermes-portal#2733 (Kling 4.5 Preview end_image_url beside start_image_url), deployed in hermes-portal 68f46a52b.
+    # Live: blackex-portal#2733 (Kling 4.5 Preview end_image_url beside start_image_url), deployed in blackex-portal 68f46a52b.
     "kling_45_end_frame": True,
-    # Live: hermes-portal#2765 admits every fal endpoint with a positive price (first-request pricing writes the row);
+    # Live: blackex-portal#2765 admits every fal endpoint with a positive price (first-request pricing writes the row);
     # fal prices xai/grok-imagine-video/v1.5/reference-to-video at $0.01/s.
     "grok_15_reference_billing": True,
 }
@@ -46,7 +46,7 @@ _ROLLOUT_REASONS = {
 }
 # fal publishes no price for these reference endpoints, so the gateway refuses them before billing (FAL_PRICE_UNKNOWN).
 _UNPRICED = ("fal publishes no price for this reference-to-video endpoint, so the Nous managed route refuses it. Pick a "
-             "priced tier, or set FAL_KEY and select FAL in `hermes tools` to run it on direct FAL")
+             "priced tier, or set FAL_KEY and select FAL in `blackex tools` to run it on direct FAL")
 
 
 def rollout_enabled(key: Optional[str]) -> bool:
@@ -54,7 +54,7 @@ def rollout_enabled(key: Optional[str]) -> bool:
 
 
 def rollout_reason(key: str) -> str:
-    return f"{_ROLLOUT_REASONS[key]}. Leave it out, or set FAL_KEY and select FAL in `hermes tools` to run it on direct FAL"
+    return f"{_ROLLOUT_REASONS[key]}. Leave it out, or set FAL_KEY and select FAL in `blackex tools` to run it on direct FAL"
 
 
 @dataclass(frozen=True)
@@ -226,7 +226,7 @@ def refusal(family_id: str, refs: dict[str, list[str]], *, managed: bool, image_
                 return f"FAL family {family_id}: {TOOL_KEYS[kind]} — {reason}.", held
             takes = ", ".join(families_taking(kind, managed=managed, catalog=catalog)) or "none"
             return (f"FAL family {family_id} does not take {TOOL_KEYS[kind]} on {route}. Leave it out, or pick a family that "
-                    f"does in `hermes tools` → Video Generation: {takes}.", "reference_unsupported")
+                    f"does in `blackex tools` → Video Generation: {takes}.", "reference_unsupported")
         if len(items) > allowed:
             return (f"{TOOL_KEYS[kind]} takes at most {allowed} items for {family_id} on {route}; got {len(items)}. "
                     f"Pass {allowed} or fewer.", "too_many_references")

@@ -19,7 +19,7 @@ const sockets = vi.hoisted(
 const rfbs = vi.hoisted(() => [] as Array<{ emit: (type: string, detail?: unknown) => void; viewOnly?: boolean }>)
 const retention = vi.hoisted(() => ({ held: 0 }))
 
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { useStore } = await import('@nanostores/react')
   const { onGatewayEvent } = await import('../../contrib/events')
 
@@ -109,7 +109,7 @@ const bot: RosterRow = { name: 'default' }
 
 const status: DisplayStatus = {
   profile: 'default',
-  profile_key: '/home/hermes/.hermes',
+  profile_key: '/home/blackex/.blackex',
   supported: true,
   installed: true,
   missing: [],

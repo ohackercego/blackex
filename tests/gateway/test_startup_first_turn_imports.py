@@ -54,11 +54,11 @@ _EXPENSIVE = {"agent.agent_init", "agent.chat_completion_helpers", "agent.system
 
 
 def test_first_turn_after_the_warmup_imports_nothing_expensive(tmp_path):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    env = {k: v for k, v in os.environ.items() if k not in {"PYTEST_CURRENT_TEST", "HERMES_RUNTIME_DIR"}}
-    env.update(HOME=str(tmp_path), HERMES_HOME=str(home), HERMES_DISABLE_LAZY_INSTALLS="1",
-               HERMES_STATE_DB_GUARD_BYPASS="1")
+    env = {k: v for k, v in os.environ.items() if k not in {"PYTEST_CURRENT_TEST", "BLACKEX_RUNTIME_DIR"}}
+    env.update(HOME=str(tmp_path), BLACKEX_HOME=str(home), BLACKEX_DISABLE_LAZY_INSTALLS="1",
+               BLACKEX_STATE_DB_GUARD_BYPASS="1")
     script = tmp_path / "probe.py"
     script.write_text(_CHILD, encoding="utf-8")
     proc = subprocess.run([sys.executable, str(script), str(REPO), str(home)], cwd=tmp_path, env=env,

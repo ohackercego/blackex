@@ -268,8 +268,8 @@ def test_cleared_queue_keeps_the_queued_row_as_the_interrupted_shape(monkeypatch
 
 @pytest.mark.parametrize("mixed", [False, True])
 def test_stale_resume_retires_only_its_accepted_row(monkeypatch, tmp_path, mixed):
-    from hermes_cli.goal_command import resume_token
-    from hermes_cli.goals import GoalManager
+    from blackex_cli.goal_command import resume_token
+    from blackex_cli.goals import GoalManager
 
     db = open_persistence(profile_scope(home=tmp_path))
     sid, key = _desktop_session(monkeypatch, db)

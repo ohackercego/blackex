@@ -17,7 +17,7 @@ import {
 const tempDirs: string[] = []
 
 function makeTempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-source-mig-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-source-mig-'))
   tempDirs.push(dir)
 
   return dir
@@ -53,15 +53,15 @@ function makeStableStamp(overrides: Partial<InstallStamp> = {}): InstallStamp {
 function makeInspection(overrides: Partial<SourceInspectionReport> = {}): SourceInspectionReport {
   return {
     found: true,
-    source_root: '/home/u/.hermes/hermes-agent',
+    source_root: '/home/u/.blackex/blackex',
     detected_via: ['default_root', 'cli_shim'],
-    hermes_home: '/home/u/.hermes',
+    blackex_home: '/home/u/.blackex',
     git: {
       is_git_repo: true,
       is_worktree: false,
       is_clean: true,
       has_unpushed_commits: false,
-      origin_url: 'https://github.com/NousResearch/hermes-agent.git',
+      origin_url: 'https://github.com/NousResearch/blackex.git',
       is_official_origin: true,
       branch: 'main',
       commit: '1111111111111',
@@ -87,12 +87,12 @@ function makeInspection(overrides: Partial<SourceInspectionReport> = {}): Source
       {
         kind: 'systemd_user',
         profile: 'default',
-        identifier: 'hermes-gateway.service',
-        path: '/home/u/.config/systemd/user/hermes-gateway.service',
+        identifier: 'blackex-gateway.service',
+        path: '/home/u/.config/systemd/user/blackex-gateway.service',
         enabled: true
       }
     ],
-    cli_shims: ['/home/u/.local/bin/hermes'],
+    cli_shims: ['/home/u/.local/bin/blackex'],
     dangling_shims: [],
     gui_leftovers: [],
     stale_install_keys: [],
@@ -106,12 +106,12 @@ function makeMigrationResult(overrides: Partial<SourceMigrationExecutionResult> 
   return {
     ok: true,
     status: 'switched_only',
-    source_root: '/home/u/.hermes/hermes-agent',
+    source_root: '/home/u/.blackex/blackex',
     deleted_checkout: false,
     stopped_pids: [12345],
-    removed_services: ['hermes-gateway.service'],
-    reregistered_services: ['hermes-gateway.service'],
-    removed_shims: ['/home/u/.local/bin/hermes'],
+    removed_services: ['blackex-gateway.service'],
+    reregistered_services: ['blackex-gateway.service'],
+    removed_shims: ['/home/u/.local/bin/blackex'],
     removed_gui_leftovers: [],
     removed_runtime_trees: [],
     pruned_config_keys: [],
@@ -135,14 +135,14 @@ function makeDeps(overrides: Partial<SourceMigrationGuardDeps> = {}) {
 
   const deps: SourceMigrationGuardDeps = {
     dialog,
-    appName: 'Hermes Agent',
+    appName: 'Blackex Agent',
     isPackaged: true,
     installStamp: makeStableStamp(),
     userDataDir,
-    hermesHome: '/home/u/.hermes',
-    payloadRoot: '/Applications/Hermes Agent.app/Contents/Resources/agent-payload',
+    blackexHome: '/home/u/.blackex',
+    payloadRoot: '/Applications/Blackex Agent.app/Contents/Resources/agent-payload',
     env: {},
-    argv: ['Hermes Agent'],
+    argv: ['Blackex Agent'],
     inspectSource,
     migrateSource,
     afterMigrate,
@@ -194,7 +194,7 @@ describe('guardSourceToBundleMigration', () => {
     expect(ephemeral.inspectSource).not.toHaveBeenCalled()
   })
 
-  it('explains and changes nothing while the old source install is running hermes update (#125437 V)', async () => {
+  it('explains and changes nothing while the old source install is running blackex update (#125437 V)', async () => {
     const { deps, dialog, migrateSource, userDataDir } = makeDeps({
       // The update's autostash makes the checkout read as modified, which alone would defer silently.
       inspectSource: vi.fn(async () => {
@@ -216,7 +216,7 @@ describe('guardSourceToBundleMigration', () => {
     expect(migrateSource).not.toHaveBeenCalled()
     expect(dialog.showMessageBox).toHaveBeenCalledTimes(1)
     expect(dialog.showMessageBox).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Your previous Hermes Agent install is still updating' })
+      expect.objectContaining({ message: 'Your previous Blackex Agent install is still updating' })
     )
     expect(String(dialog.showMessageBox.mock.calls[0]?.[0]?.detail)).toContain('process 4242')
     expect(readSourceMigrationPreference(userDataDir)).toBeNull() // the next launch checks again
@@ -228,13 +228,13 @@ describe('guardSourceToBundleMigration', () => {
     await expect(guardSourceToBundleMigration(deps)).resolves.toEqual({
       action: 'continue',
       reason: 'migrated-switched-over',
-      sourceRoot: '/home/u/.hermes/hermes-agent'
+      sourceRoot: '/home/u/.blackex/blackex'
     })
 
     expect(dialog.showMessageBox).not.toHaveBeenCalled()
     expect(migrateSource).toHaveBeenCalledWith(
       expect.objectContaining({
-        sourceRoot: '/home/u/.hermes/hermes-agent',
+        sourceRoot: '/home/u/.blackex/blackex',
         allowDowngrade: false,
         forceStop: false
       })
@@ -243,7 +243,7 @@ describe('guardSourceToBundleMigration', () => {
     expect(readSourceMigrationPreference(userDataDir)).toEqual({
       dismissed: true,
       outcome: 'switched-over',
-      sourceRoot: '/home/u/.hermes/hermes-agent'
+      sourceRoot: '/home/u/.blackex/blackex'
     })
   })
 
@@ -314,7 +314,7 @@ describe('guardSourceToBundleMigration', () => {
       stopClass: 'state_compat_unverified' as const,
       status: 'unverified',
       reason: 'database is locked',
-      explanation: { message: 'Hermes kept your install', detail: 'detail' },
+      explanation: { message: 'Blackex kept your install', detail: 'detail' },
       blockedProfiles: []
     }))
     const { deps, migrateSource } = makeDeps({
@@ -440,7 +440,7 @@ describe('guardSourceToBundleMigration', () => {
     await expect(guardSourceToBundleMigration(deps)).resolves.toEqual({
       action: 'continue',
       reason: 'migrated-switched-over',
-      sourceRoot: '/home/u/.hermes/hermes-agent'
+      sourceRoot: '/home/u/.blackex/blackex'
     })
 
     expect(dialog.showMessageBox).toHaveBeenCalledTimes(1)
@@ -479,7 +479,7 @@ describe('guardSourceToBundleMigration', () => {
 
   it('keeps a remembered decline for A after switching B', async () => {
     const { deps, dialog, inspectSource, migrateSource } = makeDeps()
-    const otherRoot = '/other/home/.hermes/hermes-agent'
+    const otherRoot = '/other/home/.blackex/blackex'
     inspectSource
       .mockResolvedValueOnce(makeInspection({ downgrade_risk: { ...makeInspection().downgrade_risk, schema_newer: true } }))
       .mockResolvedValueOnce(makeInspection({ source_root: otherRoot }))
@@ -504,7 +504,7 @@ describe('guardSourceToBundleMigration', () => {
           running_gateway_pids: [],
           services: [],
           cli_shims: [],
-          dangling_shims: ['/home/u/.local/bin/hermes']
+          dangling_shims: ['/home/u/.local/bin/blackex']
         })
       ),
       migrateSource: vi.fn(async () =>
@@ -521,9 +521,9 @@ describe('guardSourceToBundleMigration', () => {
   })
 
   describe('accepted migration that left source launchers behind', () => {
-    const keptRoot = '/home/u/.hermes/hermes-agent'
-    const staleLauncher = 'C:\\Users\\u\\.hermes\\bin\\hermes.cmd'
-    const liveLauncher = '/home/u/.local/bin/hermes'
+    const keptRoot = '/home/u/.blackex/blackex'
+    const staleLauncher = 'C:\\Users\\u\\.blackex\\bin\\blackex.cmd'
+    const liveLauncher = '/home/u/.local/bin/blackex'
 
     function danglingReport(overrides: Partial<SourceInspectionReport> = {}): SourceInspectionReport {
       return makeInspection({
@@ -828,7 +828,7 @@ describe('guardSourceToBundleMigration', () => {
       }
 
       // A different checkout needs a fresh migration, not a repair of the previous launchers.
-      const otherRoot = '/home/u/src/other-hermes'
+      const otherRoot = '/home/u/src/other-blackex'
       const other = makeDeps({
         inspectSource: vi.fn(async () => makeInspection({ source_root: otherRoot, repairable_shims: [staleLauncher] }))
       })
@@ -845,7 +845,7 @@ describe('guardSourceToBundleMigration', () => {
       const report = makeInspection({
         running_gateway_pids: [],
         services: [
-          { kind: 'pending_reregister', profile: 'default', identifier: 'hermes-gateway', path: null, enabled: true }
+          { kind: 'pending_reregister', profile: 'default', identifier: 'blackex-gateway', path: null, enabled: true }
         ],
         cli_shims: []
       })
@@ -874,7 +874,7 @@ describe('accepted migration source root', () => {
     await expect(guardSourceToBundleMigration(partial.deps)).resolves.toEqual({
       action: 'continue',
       reason: 'migrated-partial',
-      sourceRoot: '/home/u/.hermes/hermes-agent'
+      sourceRoot: '/home/u/.blackex/blackex'
     })
 
     const [notice] = partial.dialog.showMessageBox.mock.calls[0]!
@@ -895,7 +895,7 @@ describe('accepted migration source root', () => {
       status: 'incompatible_downgrade',
       reason: 'default (incompatible_downgrade: future_src)',
       explanation: {
-        message: 'Hermes kept your install: the target release cannot read saved state',
+        message: 'Blackex kept your install: the target release cannot read saved state',
         detail: 'Remedy.'
       },
       blockedProfiles: []
@@ -964,8 +964,8 @@ describe('accepted migration source root', () => {
           found: false,
           source_root: null,
           cli_shims: [],
-          dangling_shims: ['/home/u/.local/bin/hermes'],
-          repairable_shims: ['/home/u/.local/bin/hermes']
+          dangling_shims: ['/home/u/.local/bin/blackex'],
+          repairable_shims: ['/home/u/.local/bin/blackex']
         })
       ),
       checkStateCompat: vi.fn(async () => blocked)

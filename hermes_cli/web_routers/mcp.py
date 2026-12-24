@@ -15,22 +15,22 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from hermes_cli.oauth_callback_page import CALLBACK_SECURITY_HEADERS, render_oauth_callback_page
-from hermes_cli.web_deps import late
-from hermes_cli.web_server_mcp import _mcp_oauth_flows, _mcp_server_summary, normalize_mcp_server_create
-from hermes_cli.web_models import MCPEnabledToggle, MCPServerCreate, MCPServersReplace, MCPServerToolsUpdate
-from hermes_cli.web_routers._common import (
+from blackex_cli.oauth_callback_page import CALLBACK_SECURITY_HEADERS, render_oauth_callback_page
+from blackex_cli.web_deps import late
+from blackex_cli.web_server_mcp import _mcp_oauth_flows, _mcp_server_summary, normalize_mcp_server_create
+from blackex_cli.web_models import MCPEnabledToggle, MCPServerCreate, MCPServersReplace, MCPServerToolsUpdate
+from blackex_cli.web_routers._common import (
     _profile_scope, config_write_allowed_or_409, config_write_scope, env_write_allowed_or_409,
     log as _log,
 )
 
 router = APIRouter()
 
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
 _require_token = late("_require_token")
-_run_dashboard_mcp_oauth = late("_run_dashboard_mcp_oauth", "hermes_cli.web_server_mcp")
-load_config = late("load_config", "hermes_cli.config")
-save_config = late("save_config", "hermes_cli.config")
+_run_dashboard_mcp_oauth = late("_run_dashboard_mcp_oauth", "blackex_cli.web_server_mcp")
+load_config = late("load_config", "blackex_cli.config")
+save_config = late("save_config", "blackex_cli.config")
 
 _mcp_oauth_flows_lock = threading.Lock()
 _MCP_DASHBOARD_OAUTH_TTL = 15 * 60
@@ -66,7 +66,7 @@ def _mcp_oauth_callback_url(request: Request, server_name: str) -> str:
     """Externally reachable callback URL for a dashboard flow."""
     from urllib.parse import quote, urlparse, urlunparse
 
-    from hermes_cli.dashboard_auth.prefix import prefix_from_request, resolve_public_url
+    from blackex_cli.dashboard_auth.prefix import prefix_from_request, resolve_public_url
 
     suffix = f"/api/mcp/oauth/callback/{quote(server_name, safe='')}"
     public_url = resolve_public_url(request.app.state)
@@ -79,7 +79,7 @@ def _mcp_oauth_callback_url(request: Request, server_name: str) -> str:
 
 @router.get("/api/mcp/servers")
 async def list_mcp_servers(profile: Optional[str] = None):
-    from hermes_cli.mcp_config import _get_mcp_servers
+    from blackex_cli.mcp_config import _get_mcp_servers
 
     def _read():
         config_servers = _get_mcp_servers()
@@ -97,7 +97,7 @@ async def list_mcp_servers(profile: Optional[str] = None):
 
 @router.post("/api/mcp/servers")
 async def add_mcp_server(body: MCPServerCreate, profile: Optional[str] = None):
-    from hermes_cli.mcp_config import (
+    from blackex_cli.mcp_config import (
         _env_key_for_server, _get_mcp_servers, _save_bearer_auth_token, _save_mcp_server, record_mcp_install,
     )
 
@@ -153,7 +153,7 @@ async def replace_mcp_servers(body: MCPServersReplace, profile: Optional[str] = 
     """Replace the entire ``mcp_servers`` map (the mcp.json editor's save) —
     the deep-merging ``/api/config`` can never delete a key or drop an
     ``enabled: false``, so removals wouldn't persist through it."""
-    from hermes_cli.mcp_config import _replace_mcp_servers
+    from blackex_cli.mcp_config import _replace_mcp_servers
 
     def _run():
         with config_write_scope(body.profile or profile):
@@ -174,7 +174,7 @@ async def replace_mcp_servers(body: MCPServersReplace, profile: Optional[str] = 
 
 @router.delete("/api/mcp/servers/{name}")
 async def remove_mcp_server(name: str, profile: Optional[str] = None):
-    from hermes_cli.mcp_config import _get_mcp_servers, _remove_mcp_server
+    from blackex_cli.mcp_config import _get_mcp_servers, _remove_mcp_server
 
     def _run():
         with config_write_scope(profile):
@@ -197,7 +197,7 @@ async def remove_mcp_server(name: str, profile: Optional[str] = None):
 @router.post("/api/mcp/servers/{name}/test")
 async def test_mcp_server(name: str, profile: Optional[str] = None, refresh: bool = False):
     """Return cached tools from a live server when available, else connect, list tools, disconnect."""
-    from hermes_cli.mcp_config import _get_mcp_servers, probe_or_live_mcp_server
+    from blackex_cli.mcp_config import _get_mcp_servers, probe_or_live_mcp_server
 
     def _read():
         config_servers = _get_mcp_servers()
@@ -215,7 +215,7 @@ async def test_mcp_server(name: str, profile: Optional[str] = None, refresh: boo
     try:  # probe blocks on a dedicated MCP event loop — keep it off the FastAPI loop
         result = await asyncio.to_thread(_secret_scoped(profile, _probe))
     except Exception as exc:
-        from hermes_cli.mcp_config import redact_mcp_probe_text
+        from blackex_cli.mcp_config import redact_mcp_probe_text
 
         return {"ok": False, "error": redact_mcp_probe_text(exc), "tools": []}
     if not result["ok"]:
@@ -231,15 +231,15 @@ async def test_mcp_server(name: str, profile: Optional[str] = None, refresh: boo
 @router.post("/api/mcp/servers/{name:path}/auth")
 async def auth_mcp_server(name: str, request: Request, profile: Optional[str] = None):
     """Start MCP OAuth and hand the authorization URL to the dashboard browser."""
-    from hermes_cli.mcp_config import _get_mcp_servers
-    from hermes_constants import get_hermes_home
+    from blackex_cli.mcp_config import _get_mcp_servers
+    from blackex_constants import get_blackex_home
     from tools.mcp.auth.flows import DashboardOAuthFlow, exception_message
 
     _require_token(request)
     _gc_mcp_oauth_flows()
 
     def _home() -> str:
-        return str(get_hermes_home().expanduser().resolve(strict=False))
+        return str(get_blackex_home().expanduser().resolve(strict=False))
 
     process_home = _home()
 
@@ -256,7 +256,7 @@ async def auth_mcp_server(name: str, request: Request, profile: Optional[str] = 
                 raise HTTPException(status_code=404, detail=f"Server '{name}' not found")
             plugin = plugins.get(name)
             if plugin is None:
-                from hermes_cli.config_backend import ConfigIgnoredError, user_config_ignored
+                from blackex_cli.config_backend import ConfigIgnoredError, user_config_ignored
 
                 if user_config_ignored():
                     raise HTTPException(status_code=400, detail=str(ConfigIgnoredError()))
@@ -276,7 +276,7 @@ async def auth_mcp_server(name: str, request: Request, profile: Optional[str] = 
     flow = DashboardOAuthFlow(
         flow_id=flow_id,
         server_name=name,
-        hermes_home=flow_home,
+        blackex_home=flow_home,
         redirect_uri=(cfg.get("oauth") or {}).get("redirect_uri") or _mcp_oauth_callback_url(request, name),
         reconnect_live=flow_home == process_home,
         persist_config=plugin is None,
@@ -285,7 +285,7 @@ async def auth_mcp_server(name: str, request: Request, profile: Optional[str] = 
         live = [f for f in _mcp_oauth_flows.values() if not f.worker_done]
         if len(live) >= _MAX_PENDING_MCP_OAUTH_FLOWS:
             raise HTTPException(status_code=429, detail="Too many MCP OAuth flows are already in progress")
-        if any(f.server_name == name and f.hermes_home == flow_home for f in live):
+        if any(f.server_name == name and f.blackex_home == flow_home for f in live):
             raise HTTPException(status_code=409, detail=f"MCP OAuth for '{name}' is already in progress")
         _mcp_oauth_flows[flow_id] = flow
     threading.Thread(target=_run_dashboard_mcp_oauth, args=(flow, cfg), daemon=True, name=f"mcp-oauth-{name}").start()
@@ -299,14 +299,14 @@ async def auth_mcp_server(name: str, request: Request, profile: Optional[str] = 
 def _lookup_mcp_oauth_flow(flow_id: str, profile: Optional[str]):
     """Return ``flow_id`` only when it belongs to the caller's resolved profile scope. No ``profile``
     is the request's own home (as on the start route), so the comparison always runs."""
-    from hermes_constants import get_hermes_home, hermes_home_key
+    from blackex_constants import get_blackex_home, blackex_home_key
 
     flow = _mcp_oauth_flows.get(flow_id)
     if flow is None:
         return None
     with _profile_secret_scope(profile):
-        expected_home = hermes_home_key(get_hermes_home())
-    return flow if hermes_home_key(flow.hermes_home) == expected_home else None
+        expected_home = blackex_home_key(get_blackex_home())
+    return flow if blackex_home_key(flow.blackex_home) == expected_home else None
 
 
 @router.get("/api/mcp/oauth/flows/{flow_id}")
@@ -358,7 +358,7 @@ async def mcp_oauth_callback(
         return HTMLResponse(
             render_oauth_callback_page(
                 heading="Sign-in link expired.",
-                subtitle="Return to Hermes Agent and start sign-in again.",
+                subtitle="Return to Blackex Agent and start sign-in again.",
                 status="error",
                 pill=server_name,
             ),
@@ -383,7 +383,7 @@ async def mcp_oauth_callback(
         return HTMLResponse(
             render_oauth_callback_page(
                 heading="Sign-in canceled." if canceled else "Authorization failed.",
-                subtitle="Return to Hermes Agent for details.",
+                subtitle="Return to Blackex Agent for details.",
                 status="canceled" if canceled else "error",
                 pill=server_name,
             ),
@@ -393,7 +393,7 @@ async def mcp_oauth_callback(
     return HTMLResponse(
         render_oauth_callback_page(
             heading="Authorization received.",
-            subtitle="You can close this tab and return to Hermes Agent.",
+            subtitle="You can close this tab and return to Blackex Agent.",
             status="success",
             pill=server_name,
         ),
@@ -404,7 +404,7 @@ async def mcp_oauth_callback(
 @router.put("/api/mcp/servers/{name}/enabled")
 async def set_mcp_server_enabled(name: str, body: MCPEnabledToggle, profile: Optional[str] = None):
     """Toggle ``enabled`` for config or plugin MCP servers."""
-    from hermes_cli.mcp_config import save_mcp_server_enabled
+    from blackex_cli.mcp_config import save_mcp_server_enabled
 
     def _run():
         with config_write_scope(body.profile or profile):
@@ -424,7 +424,7 @@ async def set_mcp_server_enabled(name: str, body: MCPEnabledToggle, profile: Opt
 @router.put("/api/mcp/servers/{name}/tools")
 async def set_mcp_server_tools(name: str, body: MCPServerToolsUpdate, profile: Optional[str] = None):
     """Persist per-server include/exclude tool filters for both config and plugin MCP servers."""
-    from hermes_cli.mcp_config import save_mcp_server_tools_filter
+    from blackex_cli.mcp_config import save_mcp_server_tools_filter
 
     def _run():
         with config_write_scope(body.profile or profile):
@@ -452,5 +452,5 @@ async def install_removed_catalog_entry():
     raise HTTPException(
         status_code=410,
         detail="The MCP catalog was removed. Add the server with "
-        "`hermes mcp add <name> --url <url> [--auth oauth]` or POST /api/mcp/servers.",
+        "`blackex mcp add <name> --url <url> [--auth oauth]` or POST /api/mcp/servers.",
     )

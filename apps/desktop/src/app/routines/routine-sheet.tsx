@@ -1,4 +1,4 @@
-import { randomUuid } from '@hermes/shared'
+import { randomUuid } from '@blackex/shared'
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useRef, useState } from 'react'
@@ -25,7 +25,7 @@ import {
   getPausedCronTarget,
   type PausedCronTarget,
   updateCronJob
-} from '@/hermes'
+} from '@/blackex'
 import { useI18n } from '@/i18n'
 import { firstRunText, nextFirstRun } from '@/lib/routine-first-run'
 import { $connectionsRegistry } from '@/store/connection-registry-state'

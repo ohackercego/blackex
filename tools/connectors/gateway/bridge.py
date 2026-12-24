@@ -7,8 +7,8 @@ import time
 from dataclasses import dataclass, field, replace as dataclass_replace
 from typing import Any, Callable, Optional, Sequence
 
-from hermes_cli.auth_constants import _decode_jwt_claims
-from hermes_constants import get_hermes_home
+from blackex_cli.auth_constants import _decode_jwt_claims
+from blackex_constants import get_blackex_home
 from tools.connectors.gateway.client import agent_off
 from tools.connectors.gateway.config import connectors_available, guest_identity_pending
 from tools.connectors.gateway.errors import (
@@ -84,7 +84,7 @@ def _native_cache_scope() -> Optional[tuple[str, str, str]]:
     if not isinstance(sub, str) or not sub or not isinstance(flags, list):
         return None
     flag_key = ",".join(sorted(f for f in flags if isinstance(f, str)))
-    return (str(get_hermes_home()), origin, f"{sub}:{org}:{flag_key}")
+    return (str(get_blackex_home()), origin, f"{sub}:{org}:{flag_key}")
 
 
 def _remember_native_schemas(schemas: dict[str, Any]) -> None:
@@ -334,7 +334,7 @@ def _refused(planned: list, exc: SendRefused, *, reported: bool = False,
              ) -> tuple[list[dict[str, Any]], list[CallTrace]]:
     """The refused transmission never left the client. A refused first send never ran. After a
     transmission with an unknown outcome only the replay or fallback was stopped, so it must not read
-    as "never ran", nor blame an account that is unchanged. The message is Hermes's own and already
+    as "never ran", nor blame an account that is unchanged. The message is Blackex's own and already
     safe, so its trace is fresh: :func:`settle` keeps it.
 
     The account axis: a guard refusal (a first send, or a replay stopped because the record changed)
@@ -369,7 +369,7 @@ def _execute(connect: Callable[[], Any], planned: list, task_id: Optional[str], 
         logger.warning("Connector execute for dispatch %s failed (%s): %s", dispatch_id, exc.code, exc)
         entries = fill_remote_failure(planned, f"The connector gateway request failed: {exc}")
         for entry, trace in zip(entries, traces):
-            # Only a failure carrying no gateway answer (no attempt got an HTTP response, or Hermes refused it
+            # Only a failure carrying no gateway answer (no attempt got an HTTP response, or Blackex refused it
             # here first: no origin, no Nous identity yet) says nothing about the account, unless the call's
             # staging was answered first; an auth refusal or any answered error stays an unknown-account result.
             answered = carries_gateway_answer(exc) or trace.staging_answered

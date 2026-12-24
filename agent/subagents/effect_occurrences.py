@@ -1,7 +1,7 @@
 """Which tool-call occurrences in a saved transcript still have no conclusive result (RUN-036).
 
 A resumed child's effect fence must find every call that may have run without a recorded outcome. Pairing results
-to calls by provider id alone is wrong: providers and Hermes reuse ids (deterministic ``call_<hex>`` ids, constant
+to calls by provider id alone is wrong: providers and Blackex reuse ids (deterministic ``call_<hex>`` ids, constant
 ids from local servers, folded turns repeating an id), so an old answered call can hide a newer unanswered one.
 
 :func:`pending_calls` walks the history once, in order, and pairs each ``role=tool`` row with ONE call occurrence:

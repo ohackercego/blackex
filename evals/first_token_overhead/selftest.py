@@ -7,7 +7,7 @@
   forget: hidden files, keys split across chunks, outside dirs (with spaces), legacy sha-only fingerprints
   pid records: a reused PID (different start time) is never "ours"
 
-Run with the Hermes env python: ``python selftest.py``. Exits non-zero on the first failure.
+Run with the Blackex env python: ``python selftest.py``. Exits non-zero on the first failure.
 """
 import contextlib
 import io
@@ -78,7 +78,7 @@ display:
 platforms: {telegram: {token: T}}
 auth: {k: v}
 """
-out = o._hermes_yaml().safe_load(o.allowlisted_config(y, reasoning="none"))
+out = o._blackex_yaml().safe_load(o.allowlisted_config(y, reasoning="none"))
 check("allowlist keeps only allowed keys", sorted(out) == ["agent", "display"])
 check("reasoning override", out["agent"] == {"reasoning_effort": "none", "max_turns": 3})
 check("alias resolved, no secrets leak", out["display"]["x"] == 1 and "token" not in json.dumps(out))

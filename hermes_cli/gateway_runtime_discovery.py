@@ -49,7 +49,7 @@ def _may_have_access_acl(path: Path) -> bool:
 
 def home_mode_unsafe(node: os.stat_result, path: Path) -> bool:
     """The profile home keeps the operator's mode (main's home policy: symlinked homes,
-    HERMES_HOME_MODE 0701/0750). Only write by another user lets them swap the socket; read/search
+    BLACKEX_HOME_MODE 0701/0750). Only write by another user lets them swap the socket; read/search
     bits grant nothing against our 0600 socket, and group-write is harmless when the group is the
     owner's private group (the umask-002 user-private-group default). What we create stays 0700."""
     mode = stat.S_IMODE(node.st_mode)
@@ -181,7 +181,7 @@ def _pointer_socket_path(home: Path) -> Path:
     # The owner may have a different TMPDIR (notably launchd/native apps).
     # Authenticate its private pointer and profile-specific directory, not our
     # process-local temporary-root preference.
-    if target.name != "control.sock" or target.parent.name != f"hermes-gw-{_home_hash(home)}":
+    if target.name != "control.sock" or target.parent.name != f"blackex-gw-{_home_hash(home)}":
         raise DiscoveryError("invalid_control_pointer")
     _private_node(target.parent, kind="directory")
     _private_node(target, kind="socket")
@@ -235,7 +235,7 @@ def _private_lock(lock: Path, *, repair: bool | None = None) -> None:
     owns, through a NOFOLLOW descriptor; a foreign or non-regular node still raises. Without *repair*
     (``gateway_lock_repair.decided``: the request's held decision, else the one for the lock's home)
     nothing is narrowed: it raises."""
-    from hermes_cli.gateway_lock_repair import decided
+    from blackex_cli.gateway_lock_repair import decided
     repair = decided(lock.parent, repair)
     try:
         _private_node(lock, kind="file")
@@ -255,7 +255,7 @@ def missing_owner_state(home: Path, *, repair: bool | None = None) -> Literal["s
     """A reservation before PID/control publication already excludes a new owner. *repair*: as for
     :func:`_private_lock`, decided for *home* when not passed."""
     from gateway.status import _is_gateway_runtime_lock_active_strict
-    from hermes_cli.gateway_lock_repair import decided
+    from blackex_cli.gateway_lock_repair import decided
     repair = decided(home, repair)
     lock = home / "gateway.lock"
     try:

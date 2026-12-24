@@ -1,9 +1,9 @@
 """The backend report finds a dashboard started through the install launcher.
 
-The install's ``hermes`` launcher execs ``python -I -c <multi-line bootstrap> dashboard ...``. ``ps``
+The install's ``blackex`` launcher execs ``python -I -c <multi-line bootstrap> dashboard ...``. ``ps``
 joins that argv with spaces (macOS also spells the newlines ``\\012``), so the subcommand matcher
 cannot tell where the inline source ends. These tests run a real process with exactly that argv shape
-(its source sleeps; it never reaches Hermes) and read it back through the real process table.
+(its source sleeps; it never reaches Blackex) and read it back through the real process table.
 """
 
 from __future__ import annotations
@@ -15,12 +15,12 @@ import sys
 import psutil
 import pytest
 
-from hermes_cli import gateway_migrate_backends as gmb
+from blackex_cli import gateway_migrate_backends as gmb
 from tests.waiting import wait_until
 
-# The launcher's shape: an "entry" bootstrap ending in ``from hermes_cli.main import main``.
+# The launcher's shape: an "entry" bootstrap ending in ``from blackex_cli.main import main``.
 _LAUNCHER_SOURCE = ("import os, re, sys\nimport time\ntime.sleep(120)\n"
-                    "from hermes_cli.main import main\nsys.exit(main())\n")
+                    "from blackex_cli.main import main\nsys.exit(main())\n")
 _ARGS = ["dashboard", "--no-open", "--host", "127.0.0.1", "--port", "59119"]
 
 
@@ -29,7 +29,7 @@ def launcher_dashboard(monkeypatch):
     proc = subprocess.Popen([sys.executable, "-I", "-c", _LAUNCHER_SOURCE, *_ARGS],
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # The real scan, narrowed to this process: other backends running on the machine (another test run's,
-    # whose HERMES_HOME may sit under the real home) must not reach the report's per-backend reads.
+    # whose BLACKEX_HOME may sit under the real home) must not reach the report's per-backend reads.
     scan = gmb._running_backends
     monkeypatch.setattr(gmb, "_running_backends", lambda: [row for row in scan() if row[0] == proc.pid])
     try:

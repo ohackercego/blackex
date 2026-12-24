@@ -6,7 +6,7 @@ start a second ``run_conversation`` on the same agent right away: its session tu
 aborted on the old turn's interrupt flag and cleared it, so the old turn ran its whole task and the
 user's message was reported as not processed.
 
-These drive the real ``HermesCLI.chat`` and the real ``AIAgent.run_conversation`` facade with its
+These drive the real ``BlackexCLI.chat`` and the real ``AIAgent.run_conversation`` facade with its
 durable turn lease; only the inner turn loop is replaced by one that sits in "compression".
 """
 
@@ -19,7 +19,7 @@ from unittest.mock import patch
 
 import pytest
 
-from tests.hermes_cli.test_cli_interrupt_ack_race import _make_cli
+from tests.blackex_cli.test_cli_interrupt_ack_race import _make_cli
 
 INTERRUPT = "operator note: stop and read notes.txt"
 COMPRESSED = [{"role": "user", "content": "[summary of 80 earlier messages]"},
@@ -35,7 +35,7 @@ class _Scenario:
     """
 
     def __init__(self, rotate_to=None, steer_during_wait=None, typed_during_wait=None):
-        from hermes_state import SessionDB
+        from blackex_state import SessionDB
         from run_agent import AIAgent
 
         self.cli = _make_cli()

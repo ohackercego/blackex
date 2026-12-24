@@ -1,4 +1,4 @@
-"""Environment for the detached gateway-restart watcher (``hermes_cli.gateway._spawn_gateway_restart_watcher``).
+"""Environment for the detached gateway-restart watcher (``blackex_cli.gateway._spawn_gateway_restart_watcher``).
 
 The watcher hands its own ``os.environ`` to the gateway it respawns, so its env IS that gateway's env.
 The updater that spawns it has already loaded its OWN profile's ``.env`` into ``os.environ``: a
@@ -11,14 +11,14 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from typing import Optional
-from hermes_cli.profile_env import load_env_file
+from blackex_cli.profile_env import load_env_file
 
 
 def _host_gateway_watcher_env() -> dict[str, str]:
     """Scrubbed default-profile env for a detached host-gateway respawn watcher."""
     from terminal_backends.local import host_gateway_child_env
     env = host_gateway_child_env()
-    env.pop("_HERMES_GATEWAY", None)
+    env.pop("_BLACKEX_GATEWAY", None)
     return env
 
 
@@ -31,7 +31,7 @@ def _argv_profile_home(run_argv: list[str]) -> Optional[str]:
         elif part.startswith("--profile="):
             name = part.split("=", 1)[1]
         if name:
-            from hermes_cli.profiles import get_profile_dir
+            from blackex_cli.profiles import get_profile_dir
             return str(get_profile_dir(name))
     return None
 
@@ -40,9 +40,9 @@ def _launch_bot_token_names() -> set[str]:
     """Messaging-adapter secrets (bot tokens, app secrets) the LAUNCH profile supplied: its ``.env``,
     any dotenv this process loaded, its secret sources. Those are the root bot's identity and must not
     follow a sibling (#135792). A provider key, a proxy, or a token the user's SHELL exported is not
-    the launch profile's: a manual ``hermes -p X gateway run`` from that shell has it too, so it stays."""
-    from hermes_cli.env_loader import launch_dotenv_keys, source_supplied_names
-    from hermes_constants import get_routing_process_hermes_home
+    the launch profile's: a manual ``blackex -p X gateway run`` from that shell has it too, so it stays."""
+    from blackex_cli.env_loader import launch_dotenv_keys, source_supplied_names
+    from blackex_constants import get_routing_process_blackex_home
     from terminal_backends.local_env_policy import _ADAPTER_SECRET_ENV, _home_adapter_secret_env
     from gateway.restart import is_supervised_gateway_launch
     adapter_secrets = _ADAPTER_SECRET_ENV | _home_adapter_secret_env()
@@ -50,7 +50,7 @@ def _launch_bot_token_names() -> set[str]:
         # Under systemd/launchd (``/update`` sent to a service gateway) there is no user shell: an
         # ``Environment=`` token is the unit's own profile's, never recorded in any .env.
         return set(adapter_secrets)
-    supplied = (set(load_env_file(get_routing_process_hermes_home() / ".env")) | set(launch_dotenv_keys())
+    supplied = (set(load_env_file(get_routing_process_blackex_home() / ".env")) | set(launch_dotenv_keys())
                 | set(source_supplied_names()))
     return {name.upper() for name in supplied if name.upper() in adapter_secrets}
 
@@ -61,7 +61,7 @@ def profile_gateway_restart_env(home: Optional[str]) -> Optional[dict[str, str]]
     (its ``.env``, loaded dotenvs, secret sources, bridged ``TERMINAL_*``, authorization gates:
     ``strip_launch_profile_env``) and, under a service manager, every adapter secret; then the target
     profile's own secrets on top. A key only the user's shell exported survives: a blanket credential
-    scrub dropped it, and the sibling came back from ``hermes update`` unable to call its model.
+    scrub dropped it, and the sibling came back from ``blackex update`` unable to call its model.
 
     A gateway respawned on the launcher's OWN named profile keeps the launcher's environment (an
     exported bot token may be its only credential): None.
@@ -69,15 +69,15 @@ def profile_gateway_restart_env(home: Optional[str]) -> Optional[dict[str, str]]
     if not home:
         return None
     from agent.secret_scope import build_profile_secret_scope
-    from hermes_constants import apply_scratch_tmp_env, get_default_hermes_root, get_routing_process_hermes_home
+    from blackex_constants import apply_scratch_tmp_env, get_default_blackex_root, get_routing_process_blackex_home
     from terminal_backends.local import strip_launch_profile_env
     target = Path(home).resolve()
-    if target != get_default_hermes_root().resolve() and target == get_routing_process_hermes_home().resolve():
+    if target != get_default_blackex_root().resolve() and target == get_routing_process_blackex_home().resolve():
         return None
     strip = _launch_bot_token_names()
-    env = {k: v for k, v in os.environ.items() if k.upper() not in strip and k != "_HERMES_GATEWAY"}
+    env = {k: v for k, v in os.environ.items() if k.upper() not in strip and k != "_BLACKEX_GATEWAY"}
     strip_launch_profile_env(env, target)  # what the launch .env/sources supplied, and its gates (#113270)
-    env["HERMES_HOME"] = str(target)
+    env["BLACKEX_HOME"] = str(target)
     apply_scratch_tmp_env(env)
     env.update((k, v) for k, v in build_profile_secret_scope(target).items() if v is not None)
     return env
@@ -87,9 +87,9 @@ def pin_host_profile_selector(argv: list[str]) -> list[str]:
     """Insert ``--profile default`` before the ``gateway`` subcommand when a host respawn names no profile.
 
     A selector-less ``gateway run`` resolves its home from the sticky ``active_profile`` (#22502) unless a
-    supervisor marker is set, and the restart watcher sets none (and now sheds them). With ``hermes profile
+    supervisor marker is set, and the restart watcher sets none (and now sheds them). With ``blackex profile
     use <named>`` in effect the respawned host re-homed into that profile and was refused ("Profile '<named>'
-    does not get a gateway of its own"), so ``hermes update`` left the multiplex host down (#132645).
+    does not get a gateway of its own"), so ``blackex update`` left the multiplex host down (#132645).
     """
     if any(part in ("--profile", "-p") or part.startswith("--profile=") for part in argv) or "gateway" not in argv:
         return list(argv)
@@ -130,13 +130,13 @@ def restart_argv_is_host_gateway(argv: list[str], *, pid: int | None = None, hom
     # a host launched from a named profile must be replayed as the host even though
     # the replaying process (the updater) sits on the named profile's home.
     from gateway import host_rendezvous as hr
-    from hermes_constants import get_default_hermes_root, get_hermes_home
+    from blackex_constants import get_default_blackex_root, get_blackex_home
     record = hr.read_record(hr.ROLE_GATEWAY)
     if (record is not None and record.pid == owner and hr.record_names_live_owner(record)
             and (len(record.profiles) > 1 or tuple(record.profiles) == ("default",))):
         return True
     try:
-        return (Path(home) if home else get_hermes_home()).resolve() == get_default_hermes_root().resolve()
+        return (Path(home) if home else get_blackex_home()).resolve() == get_default_blackex_root().resolve()
     except OSError:  # an unresolvable home proves no default root
         return False
 
@@ -153,7 +153,7 @@ def restart_watcher_env(run_argv: list[str], *, host: bool, home: Optional[str])
     """The watcher's ``env=``. Every respawn sheds the supervisor markers, the launcher's own profile
     included: an update armed under a systemd unit carries its ``INVOCATION_ID``, and a respawn holding
     it believes the unit launched it and skips the supervised-gateway guard (#73480)."""
-    from hermes_cli.gateway_runtime_start import strip_supervisor_markers
+    from blackex_cli.gateway_runtime_start import strip_supervisor_markers
     if host:
         env = _host_gateway_watcher_env()
     else:

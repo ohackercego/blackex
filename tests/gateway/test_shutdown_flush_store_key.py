@@ -32,9 +32,9 @@ STORE_KEY = "agent:main:telegram:group:900:900"
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     root.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     return root
 
 

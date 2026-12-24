@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from gateway import status
-from hermes_cli import gateway as gw
+from blackex_cli import gateway as gw
 
 pytestmark = pytest.mark.platforms("linux")
 
@@ -19,7 +19,7 @@ def test_user_restart_never_reads_the_system_unit(tmp_path, monkeypatch):
     monkeypatch.setattr(gw, "get_systemd_unit_path", lambda system=False: other if system else own)
     monkeypatch.setattr(gw, "_systemd_scope_preamble", lambda action, system, **kw: False)
     monkeypatch.setattr(gw, "generate_systemd_unit", lambda **kw: own.read_text(encoding="utf-8"))
-    monkeypatch.setattr(gw, "_retire_hermes_replace_dropin", lambda **kw: False)
+    monkeypatch.setattr(gw, "_retire_blackex_replace_dropin", lambda **kw: False)
     monkeypatch.setattr(status, "get_running_pid", lambda **kw: 5151)
     monkeypatch.setattr(gw, "probe_gateway_loop_liveness", lambda pid: "alive")
     seen = []

@@ -9,12 +9,12 @@ import os
 import threading
 from unittest.mock import patch
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 from cron import scheduler_preflight as preflight
-from hermes_cli import managed_scope
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_cli import managed_scope
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
 SATELLITES = ("sat-a", "sat-b", "sat-c")
 
@@ -24,8 +24,8 @@ def root(tmp_path, monkeypatch):
     root = tmp_path / "root"
     for name in SATELLITES:
         (root / "profiles" / name / "cron").mkdir(parents=True)
-    monkeypatch.setattr("hermes_constants.get_default_hermes_root", lambda: root)
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(tmp_path / "no-managed"))
+    monkeypatch.setattr("blackex_constants.get_default_blackex_root", lambda: root)
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(tmp_path / "no-managed"))
     managed_scope.invalidate_managed_cache()
     routes = [{"name": f"{name}-{i}", "platform": "telegram", "chat_id": f"-100{n}{i}", "profile": name}
               for n, name in enumerate(SATELLITES) for i in range(2)]
@@ -36,15 +36,15 @@ def root(tmp_path, monkeypatch):
 
 
 def _routes_for(home):
-    token = set_hermes_home_override(str(home))
+    token = set_blackex_home_override(str(home))
     try:
         return [r.name for r in preflight._primary_profile_routes_for_current_home()]
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def _counting(monkeypatch):
-    from hermes_cli import profiles
+    from blackex_cli import profiles
 
     reads, resolves = [], []
     real_routes, real_get_dir = preflight._primary_routes, profiles.get_profile_dir
@@ -77,7 +77,7 @@ def test_next_pass_sees_a_config_edit(root, monkeypatch):
 @pytest.mark.platforms("posix")  # directory symlinks
 def test_symlinked_profile_matches_as_profile_matches_home_does(root):
     """A route naming a symlinked alias matches the home it points at, inside and outside a pass."""
-    from hermes_cli.profiles import profile_matches_home
+    from blackex_cli.profiles import profile_matches_home
 
     os.symlink(root / "profiles" / "sat-b", root / "profiles" / "alias")
     (root / "config.yaml").write_text(yaml.safe_dump({"gateway": {"profile_routes": [
@@ -85,11 +85,11 @@ def test_symlinked_profile_matches_as_profile_matches_home_does(root):
         {"name": "sat-c-route", "platform": "telegram", "chat_id": "-1008", "profile": "sat-c"}]}}),
         encoding="utf-8")
     sat_b = root / "profiles" / "sat-b"
-    token = set_hermes_home_override(str(sat_b))
+    token = set_blackex_home_override(str(sat_b))
     try:
         assert profile_matches_home("alias")
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
     assert _routes_for(sat_b) == ["via-alias"]
     with preflight.primary_routes_pass():
         assert _routes_for(sat_b) == ["via-alias"]
@@ -98,11 +98,11 @@ def test_symlinked_profile_matches_as_profile_matches_home_does(root):
 
 @pytest.mark.platforms("posix")  # directory symlinks
 def test_root_behind_a_symlink_matches_inside_a_pass(root, tmp_path, monkeypatch):
-    """A root reached through a symlink (``~/.hermes`` on another disk): the served home and the
+    """A root reached through a symlink (``~/.blackex`` on another disk): the served home and the
     route's profile dir are both spelled through the link, so both sides must be resolved."""
     link = tmp_path / "link"
     os.symlink(root, link)
-    monkeypatch.setattr("hermes_constants.get_default_hermes_root", lambda: link)
+    monkeypatch.setattr("blackex_constants.get_default_blackex_root", lambda: link)
     with preflight.primary_routes_pass():
         assert _routes_for(link / "profiles" / "sat-a") == ["sat-a-0", "sat-a-1"]
 
@@ -138,7 +138,7 @@ def test_racing_first_reads_keep_the_first_published_table(root, monkeypatch):
 
 
 def test_transient_directory_failure_is_retried(root, monkeypatch):
-    from hermes_cli import profiles
+    from blackex_cli import profiles
 
     original = profiles.get_profile_dir
     available = False
@@ -187,7 +187,7 @@ def test_racing_directory_resolutions_keep_published_result(root, monkeypatch, s
 def test_unreadable_managed_layer_is_not_shared_across_the_pass(root, tmp_path, monkeypatch):
     managed = tmp_path / "managed"
     managed.mkdir()
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     managed_scope.invalidate_managed_cache()
     (managed / "config.yaml").write_text("gateway: [unclosed\n", encoding="utf-8")
     sat = root / "profiles" / "sat-a"
@@ -208,7 +208,7 @@ def test_managed_failure_during_the_read_is_not_shared(root, tmp_path, monkeypat
     (managed / "config.yaml").write_text(yaml.safe_dump({"gateway": {"profile_routes": [
         {"name": "managed-a", "platform": "telegram", "chat_id": "-1007", "profile": "sat-a"}]}}),
         encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     managed_scope.invalidate_managed_cache()
     real_layers, real_load = config_loader.read_yaml_layers, managed_scope.load_managed_config
     state = {"inside": False, "failures": 1}
@@ -295,7 +295,7 @@ def test_failed_fallback_adopts_a_table_published_meanwhile(root, monkeypatch):
 def test_non_mapping_managed_layer_is_not_shared_across_the_pass(root, tmp_path, monkeypatch, text):
     managed = tmp_path / "managed"
     managed.mkdir()
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     managed_scope.invalidate_managed_cache()
     (managed / "config.yaml").write_text(text, encoding="utf-8")
     assert managed_scope.load_managed_config() == {}
@@ -319,7 +319,7 @@ def test_unreadable_managed_dir_is_not_shared_across_the_pass(root, tmp_path, mo
     (managed / "config.yaml").write_text(yaml.safe_dump({"gateway": {"profile_routes": [
         {"name": "managed-a", "platform": "telegram", "chat_id": "-1007", "profile": "sat-a"}]}}),
         encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     managed_scope.invalidate_managed_cache()
     broken = {"on": True}
     real_dir, real_stat = managed_scope.get_managed_dir, Path.stat
@@ -347,7 +347,7 @@ def test_readable_managed_layer_is_read_once_per_pass(root, tmp_path, monkeypatc
     (managed / "config.yaml").write_text(yaml.safe_dump({"gateway": {"profile_routes": [
         {"name": "managed-a", "platform": "telegram", "chat_id": "-1007", "profile": "sat-a"}]}}),
         encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     managed_scope.invalidate_managed_cache()
     reads, _ = _counting(monkeypatch)
     with preflight.primary_routes_pass():

@@ -12,8 +12,8 @@ import pytest
 
 from agent.session_client_env import client_env_scope
 from agent.terminal_env_provider import HostLaunch, HostSandbox, ShellBackend
-from hermes_cli import plugins_session_env
-from hermes_constants import hermes_home_key
+from blackex_cli import plugins_session_env
+from blackex_constants import blackex_home_key
 from terminal_backends.environment import EnvironmentConnectionError, shell_state_scope
 from terminal_backends.process_registry import ProcessRegistry
 from terminal_backends.streams import open_stream, run_in
@@ -97,7 +97,7 @@ def test_a_sandbox_without_background_support_refuses_the_launch(tmp_path: Path)
         assert not (tmp_path / "ran").exists()
         assert shell.execute("nohup echo foreground 2>/dev/null")["output"].strip() == "foreground"
         # The launch script itself, written to a file by a foreground command.
-        script = "mkdir -p logs && { set -m; ( nohup bash -lc 'cmd' > hermes_bg_job.pid ); }"
+        script = "mkdir -p logs && { set -m; ( nohup bash -lc 'cmd' > blackex_bg_job.pid ); }"
         reply = shell.execute(f"mkdir -p docs && cat > docs/guide <<'END'\n{script}\nEND")
         assert reply["returncode"] == 0
         assert (tmp_path / "docs" / "guide").read_text() == f"{script}\n"
@@ -231,7 +231,7 @@ def test_a_prefixed_shell_keeps_session_state_stdin_and_streams(tmp_path: Path, 
         assert stream.communicate(b"ping\n", timeout=20)[0] == b"ping yes\n"
     finally:
         shell.cleanup()
-    assert not list(tmp_path.glob(".hermes-exec-*"))
+    assert not list(tmp_path.glob(".blackex-exec-*"))
 
 
 def test_a_timed_out_command_dies_inside_the_prefixed_sandbox(tmp_path: Path) -> None:
@@ -297,7 +297,7 @@ def test_a_malformed_exec_prefix_never_runs_the_command(prefix, tmp_path: Path) 
         shell.cleanup()
 
 
-def test_a_command_its_client_becomes_dies_with_a_killed_hermes(tmp_path: Path) -> None:
+def test_a_command_its_client_becomes_dies_with_a_killed_blackex(tmp_path: Path) -> None:
     pidfile = tmp_path / "child.pid"
     code = f"""
 from agent.terminal_env_provider import ShellBackend
@@ -306,12 +306,12 @@ class Prefixed(ShellBackend):
 shell = Prefixed().open(cwd={str(tmp_path)!r}, timeout=60, scratch={str(tmp_path)!r})
 shell.execute("sleep 60 & echo $! > {pidfile}.new; mv {pidfile}.new {pidfile}; wait")
 """
-    hermes = subprocess.Popen([sys.executable, "-c", code], cwd=Path(__file__).parents[2])
+    blackex = subprocess.Popen([sys.executable, "-c", code], cwd=Path(__file__).parents[2])
     try:
         assert wait_until(pidfile.exists, timeout=30)
     finally:
-        hermes.kill()
-        hermes.wait(timeout=20)
+        blackex.kill()
+        blackex.wait(timeout=20)
     assert wait_until(lambda: not _alive(pidfile), timeout=20)
 
 
@@ -440,7 +440,7 @@ def test_a_later_session_never_gets_an_earlier_ones_plugin_values(tmp_path: Path
     monkeypatch.setattr(plugins_session_env, "_REGISTRATIONS", {})
     monkeypatch.setattr(plugins_session_env, "_DECLARED", {})
     values = {"one": {"PANE": "pane-one"}, "two": {"PANE": "pane-two"}, "three": {"PANE": None}}
-    plugins_session_env.register_session_env(hermes_home_key(), ["PANE"], values.get)
+    plugins_session_env.register_session_env(blackex_home_key(), ["PANE"], values.get)
 
     def pane(session_id: str) -> str:
         tokens = set_session_vars(session_id=session_id)
@@ -487,7 +487,7 @@ def test_cleanup_removes_only_its_own_snapshots(tmp_path: Path) -> None:
         with shell_state_scope(("child",)):
             shell.execute("export TOKEN=synthetic-child-secret")
         Path(f"{shell._snapshot_path}.tmp.orphan").write_text("synthetic-secret")
-        assert len(list(scratch.glob("hermes-snap-*"))) == 4
+        assert len(list(scratch.glob("blackex-snap-*"))) == 4
         shell.cleanup()
         assert [str(path) for path in scratch.iterdir()] == [other._snapshot_path]
     finally:
@@ -514,7 +514,7 @@ def test_a_kill_works_without_the_plugin(hard: bool, tmp_path: Path) -> None:
         assert wait_until(lambda: not _alive(pidfile), timeout=20)
     finally:
         shell.cleanup()
-    assert backend.closed == 1 and not list(tmp_path.glob("hermes-snap-*"))
+    assert backend.closed == 1 and not list(tmp_path.glob("blackex-snap-*"))
 
 
 def test_cleanup_ends_a_service_without_the_plugin(tmp_path: Path) -> None:

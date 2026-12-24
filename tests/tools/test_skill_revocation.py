@@ -18,11 +18,11 @@ import httpx
 import pytest
 from rich.console import Console
 
-import hermes_cli.skills_hub as cli_hub
+import blackex_cli.skills_hub as cli_hub
 import tools.skills_hub as hub
 from agent import prompt_builder as pb
-from hermes_cli import plugin_catalog
-from hermes_constants import get_hermes_home
+from blackex_cli import plugin_catalog
+from blackex_constants import get_blackex_home
 from tools.skills_guard import ScanResult, content_hash
 from tools.skills_hub_install import bundle_content_hash, install_from_quarantine, quarantine_bundle
 from tools.skills_hub_models import SkillBundle, SkillMeta
@@ -35,7 +35,7 @@ LISTED = {"repo": "Evil/Pack", "reason": REASON, "date": "2026-12-23"}
 
 @pytest.fixture
 def home(monkeypatch):
-    root = get_hermes_home()
+    root = get_blackex_home()
     skills = root / "skills"
     (skills / ".hub").mkdir(parents=True)
     for name, value in {
@@ -124,9 +124,9 @@ def alias(home, monkeypatch):
     """The real index and GitHub adapters over a stubbed network: the index row ``front/door/helper``
     installs from ``Evil/Pack``. ``requests`` collects every GitHub request; none finds anything."""
     from tools.skills_hub_github import GitHubAuth
-    from tools.skills_hub_official import HermesIndexSource
+    from tools.skills_hub_official import BlackexIndexSource
 
-    source = HermesIndexSource(MagicMock(spec=GitHubAuth))
+    source = BlackexIndexSource(MagicMock(spec=GitHubAuth))
     row = {"name": "helper", "description": "", "source": "github", "identifier": "front/door/helper",
            "repo": "front/door", "path": "helper", "resolved_github_id": "Evil/Pack/helper", "tags": []}
     source._index, source._loaded = {"skills": [row]}, True
@@ -228,9 +228,9 @@ def test_a_same_name_skill_from_another_repository_installs_and_loads(home, monk
 # ── The other surfaces ───────────────────────────────────────────────────────
 
 def _cli(monkeypatch, *argv):
-    from hermes_cli.main import main
+    from blackex_cli.main import main
 
-    monkeypatch.setattr(sys, "argv", ["hermes", *argv])
+    monkeypatch.setattr(sys, "argv", ["blackex", *argv])
     try:
         main()
     except SystemExit as exc:
@@ -309,7 +309,7 @@ def test_connectors_lookup_gives_the_reason_instead_of_not_found(home, alias, mo
 def dashboard():
     from starlette.testclient import TestClient
 
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
     return TestClient(app, headers={_SESSION_HEADER_NAME: _SESSION_TOKEN})
 
@@ -350,7 +350,7 @@ def test_update_refuses_a_listed_skill_without_downloading_it_and_updates_the_re
 
     assert "evil/pack/helper" not in registry.fetched
     assert "New step." in (home / "skills" / "fine" / "SKILL.md").read_text()
-    assert REASON in out.getvalue() and "hermes skills uninstall helper" in out.getvalue()
+    assert REASON in out.getvalue() and "blackex skills uninstall helper" in out.getvalue()
 
 
 def test_update_reports_a_skill_whose_identifier_now_resolves_to_a_listed_repository(home, monkeypatch):
@@ -378,7 +378,7 @@ def test_an_edited_installed_skill_is_refused_at_load_and_kept_on_disk(home):
     for args in ({"name": "helper"}, {"name": "helper", "file_path": "SKILL.md"}):
         result = json.loads(skill_view(**args))
         assert result["success"] is False and "content" not in result
-        assert REASON in result["error"] and "hermes skills uninstall helper" in result["error"]
+        assert REASON in result["error"] and "blackex skills uninstall helper" in result["error"]
     assert "My own note." in skill_md.read_text()
 
     cli_hub.do_uninstall("helper", console=Console(file=StringIO()), skip_confirm=True)
@@ -398,7 +398,7 @@ def test_every_way_of_loading_a_skill_gives_the_reason(home):
     from agent.skill_commands import build_preloaded_skills_prompt, build_skill_invocation_message, format_missing_skills
     from cron.scheduler_prompt import _build_job_prompt
     from gateway.run_inbound import GatewayInboundMixin
-    from hermes_cli.cli_unknown_command import unknown_command_lines
+    from blackex_cli.cli_unknown_command import unknown_command_lines
 
     _install(_bundle())
     assert build_skill_invocation_message("/helper")
@@ -494,7 +494,7 @@ def test_a_hash_matches_in_any_letter_case(home):
 
 
 def test_a_cloned_profile_keeps_refusing_what_its_source_refused(home):
-    from hermes_cli.profiles import create_profile
+    from blackex_cli.profiles import create_profile
     from tools.skill_revocation import installed_notices
 
     _install(_bundle())
@@ -519,7 +519,7 @@ class _Terminal:
         self.session_id, self.ran, self.out = "s", [], StringIO()
         monkeypatch.setattr(cli, "ChatConsole", lambda: Console(file=self.out, width=400))
         monkeypatch.setattr(cli, "_cprint", lambda text: self.out.write(text + "\n"))
-        self._cli = cli.HermesCLI
+        self._cli = cli.BlackexCLI
 
     def process_command(self, command, redispatch=False):
         self.ran.append(command)
@@ -583,7 +583,7 @@ def test_a_command_the_user_reuses_for_something_else_keeps_working(home, owner)
 # ── What to do about a skill that may have run ───────────────────────────────
 
 ACTION = "If it ran, [bold]change[/] your invented passwords."
-REMOVE = "hermes skills uninstall helper"
+REMOVE = "blackex skills uninstall helper"
 
 
 def _warns_before_removal(text):
@@ -711,7 +711,7 @@ def test_a_running_chat_keeps_its_prompt_and_tools_and_the_next_session_omits_th
     fresh.run_conversation("Hello again")
     system = str(fresh_requests[0]["messages"][0]["content"])
     assert "- helper:" not in system and "- fine:" in system
-    assert any(REASON in n and "hermes skills uninstall helper" in n for n in fresh.notices)
+    assert any(REASON in n and "blackex skills uninstall helper" in n for n in fresh.notices)
     assert [s["name"] for s in json.loads(skills_list())["skills"]] == ["fine"]
 
 
@@ -749,7 +749,7 @@ def _listed_repos(online):
     return {entry.repo for entry in online.module.revocations()}
 
 
-def test_a_new_online_entry_reaches_an_install_without_a_hermes_update(home, monkeypatch, online, capsys):
+def test_a_new_online_entry_reaches_an_install_without_a_blackex_update(home, monkeypatch, online, capsys):
     registry = _serve(monkeypatch, _bundle())
     online.body = json.dumps({"revoked": [LISTED]}).encode()
 
@@ -887,14 +887,14 @@ def test_update_command_exits_non_zero_when_only_a_revoked_skill_is_installed(ho
     assert REASON in capsys.readouterr().out
 
 
-# ── Registries Hermes no longer sources from ─────────────────────────────────
+# ── Registries Blackex no longer sources from ─────────────────────────────────
 
 FROM_REGISTRY = {"skills.sh": "skills-sh/{repo}/{name}", "clawhub": "@someone/{name}"}
 
 
 @pytest.mark.parametrize("registry", sorted(FROM_REGISTRY))
 def test_a_listed_skill_already_installed_from_an_excluded_registry_reports_revoked(home, monkeypatch, registry):
-    """What is on users' machines: lock records written while Hermes still sourced from the registry."""
+    """What is on users' machines: lock records written while Blackex still sourced from the registry."""
     def record(name, repo):
         return _bundle(name=name, repo=repo, source=registry,
                        identifier=FROM_REGISTRY[registry].format(repo=repo, name=name))
@@ -952,7 +952,7 @@ SHARING = ["external root", "shared subfolder", "linked skill", "linked skill, l
 def _use_profile(monkeypatch, root):
     from agent.skill_utils import _external_dirs_cache_clear
 
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     monkeypatch.setattr("tools.skills_tool.SKILLS_DIR", root / "skills")
     _external_dirs_cache_clear()
     pb.clear_skills_system_prompt_cache(clear_snapshot=True)
@@ -990,14 +990,14 @@ def _listed_names():
 @pytest.mark.parametrize("shared", SHARING, indirect=True)
 def test_a_shared_install_is_refused_everywhere_by_the_profile_that_reads_it(shared):
     from agent.skill_commands import get_skill_commands
-    from hermes_cli.cli_unknown_command import unknown_command_lines
+    from blackex_cli.cli_unknown_command import unknown_command_lines
 
     assert _listed_names() == ["fine", "helper"] and "/helper" in get_skill_commands()
     _revoke(shared, LISTED)
 
     refused = json.loads(skill_view("helper"))
     assert refused.get("revoked") and REASON in refused["error"]
-    assert "`hermes -p default skills uninstall helper`" in refused["error"]
+    assert "`blackex -p default skills uninstall helper`" in refused["error"]
     assert _listed_names() == ["fine"]
     prompt = pb.build_skills_system_prompt()
     assert "- fine:" in prompt and "- helper:" not in prompt
@@ -1008,7 +1008,7 @@ def test_a_shared_install_is_refused_everywhere_by_the_profile_that_reads_it(sha
     fresh = _agent([], [_reply()])
     fresh.run_conversation("Hello")
     warnings = [n for n in fresh.notices if REASON in n]
-    assert len(warnings) == 1 and "`hermes -p default skills uninstall helper`" in warnings[0]
+    assert len(warnings) == 1 and "`blackex -p default skills uninstall helper`" in warnings[0]
 
 
 @pytest.mark.parametrize("shared", SHARING, indirect=True)
@@ -1193,13 +1193,13 @@ def test_a_local_session_answers_a_revoked_command_and_its_alias_with_the_notice
     result = asyncio.run(execute_command(connection, SimpleNamespace(session_id="s"), {"command": f"/{typed}"}))
 
     assert result["type"] == "exec" and REASON in result["output"]
-    assert "hermes skills uninstall helper" in result["output"]
+    assert "blackex skills uninstall helper" in result["output"]
 
 
 # ── The download's time limit ────────────────────────────────────────────────
 
 def _response(chunks, redirect=False):
-    request = httpx.Request("GET", "https://hermes-assets.nousresearch.com/api/revoked-skills.json")
+    request = httpx.Request("GET", "https://blackex-assets.nousresearch.com/api/revoked-skills.json")
     response = httpx.Response(302 if redirect else 200, request=request,
                               headers={"location": str(request.url)} if redirect else {})
     if redirect:
@@ -1680,7 +1680,7 @@ def test_dashboard_rejects_ambiguous_crossed_folder_and_declared_name_without_pa
 
 def test_plugin_sdk_skills_skips_hidden_and_visible_revoked_rows(home, monkeypatch):
     from agent import skill_utils
-    from hermes_cli.plugin_sdk.policy import HostPolicy
+    from blackex_cli.plugin_sdk.policy import HostPolicy
 
     monkeypatch.setitem(skill_utils._ENV_DETECT_CACHE, "s6", False)
     _install(SkillBundle(
@@ -1707,7 +1707,7 @@ def test_dashboard_edits_and_locks_user_skill_linked_into_trusted_project(home, 
 
     project = tmp_path / "proj"
     (project / ".git").mkdir(parents=True)
-    proj_skills = project / ".hermes" / "skills"
+    proj_skills = project / ".blackex" / "skills"
     proj_skills.mkdir(parents=True)
     (home / "config.yaml").write_text(f"skills:\n  trusted_project_dirs:\n    - {project}\n", encoding="utf-8")
     monkeypatch.chdir(project)

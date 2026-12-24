@@ -1,7 +1,7 @@
 ---
 sidebar_position: 12
 title: "Video Generation Provider Plugins"
-description: "How to build a video-generation backend plugin for Hermes Agent"
+description: "How to build a video-generation backend plugin for Blackex Agent"
 ---
 
 # Building a Video Generation Provider Plugin
@@ -30,13 +30,13 @@ The `video_generate` tool selects an operation from the media you provide:
 
 ## How discovery works
 
-Hermes scans for video-gen backends in three places:
+Blackex scans for video-gen backends in three places:
 
 1. **Bundled** — `<repo>/plugins/video_gen/<name>/` (auto-loaded with `kind: backend`)
-2. **User** — `~/.hermes/plugins/video_gen/<name>/` (opt-in via `plugins.enabled`)
-3. **Pip** — packages declaring a `hermes_agent.plugins` entry point
+2. **User** — `~/.blackex/plugins/video_gen/<name>/` (opt-in via `plugins.enabled`)
+3. **Pip** — packages declaring a `blackex_agent.plugins` entry point
 
-Each plugin's `register(ctx)` function calls `ctx.register_video_gen_provider(...)`. The active provider is picked by `video_gen.provider` in `config.yaml`; `hermes tools` → Video Generation walks users through selection. Unlike `image_generate`, there is no in-tree legacy backend — every provider is a plugin.
+Each plugin's `register(ctx)` function calls `ctx.register_video_gen_provider(...)`. The active provider is picked by `video_gen.provider` in `config.yaml`; `blackex tools` → Video Generation walks users through selection. Unlike `image_generate`, there is no in-tree legacy backend — every provider is a plugin.
 
 ## Directory structure
 
@@ -108,7 +108,7 @@ class MyVideoGenProvider(VideoGenProvider):
         return {
             "name": "My Backend",
             "badge": "paid",
-            "tag": "Short description shown in `hermes tools`",
+            "tag": "Short description shown in `blackex tools`",
             "env_vars": [
                 {
                     "key": "MY_API_KEY",
@@ -194,9 +194,9 @@ The tool exposes one schema across every backend. Optional parameters appear onl
 
 There is deliberately no `model` parameter: the backend and model are user configuration (`video_gen.provider` / `video_gen.model`), never an agent choice. Your `generate()` still receives `model=` — it is the configured model, resolved by the tool layer.
 
-The provider's `capabilities()` advertises which of these are honored. The agent sees the active backend's capabilities in the tool description, dynamically rebuilt when the user changes backend via `hermes tools`.
+The provider's `capabilities()` advertises which of these are honored. The agent sees the active backend's capabilities in the tool description, dynamically rebuilt when the user changes backend via `blackex tools`.
 
-By default, local image paths never reach your `generate()`: the tool layer reads them through Hermes' guarded resolver and passes `data:image/...;base64,...` URLs (HTTPS URLs and existing `data:` URLs arrive unchanged). If your API caps the request body, return `"max_inline_image_chars": N` from `capabilities()` and the tool layer downscales inlined images until they fit N characters in total; without it, images are sent at full size. A provider that handles local files itself (FAL uploads them to fal's CDN through the Nous tool gateway) returns `"accepts_local_image_paths": True` and receives the paths unchanged. Shared helper for any FAL input: `tools.fal_media_inputs.prepare_media_input(value, kind="image"|"video"|"audio", managed=...)`. It type-checks the file's content and names uploads neutrally. For a job with several inputs, `prepare_media_batch([(value, kind), ...], managed=...)` validates all of them, of any mix of kinds, before uploading any, and stages each one in an anonymous temporary file so only one input is in memory at a time. Gateway uploads are public to anyone with the link for 24 hours. Callers that use the provider directly, such as the media studio, may pass local paths too.
+By default, local image paths never reach your `generate()`: the tool layer reads them through Blackex' guarded resolver and passes `data:image/...;base64,...` URLs (HTTPS URLs and existing `data:` URLs arrive unchanged). If your API caps the request body, return `"max_inline_image_chars": N` from `capabilities()` and the tool layer downscales inlined images until they fit N characters in total; without it, images are sent at full size. A provider that handles local files itself (FAL uploads them to fal's CDN through the Nous tool gateway) returns `"accepts_local_image_paths": True` and receives the paths unchanged. Shared helper for any FAL input: `tools.fal_media_inputs.prepare_media_input(value, kind="image"|"video"|"audio", managed=...)`. It type-checks the file's content and names uploads neutrally. For a job with several inputs, `prepare_media_batch([(value, kind), ...], managed=...)` validates all of them, of any mix of kinds, before uploading any, and stages each one in an anonymous temporary file so only one input is in memory at a time. Gateway uploads are public to anyone with the link for 24 hours. Callers that use the provider directly, such as the media studio, may pass local paths too.
 
 Return `"aspect_ratio_follows_input": True` when a start image sets your model's framing, or the model picks a ratio itself beside a reference clip. `generate()` then receives no `aspect_ratio` when the caller omits it, rather than the tool's 16:9 default.
 
@@ -206,7 +206,7 @@ Advertise the end frame and camera moves with `"supports_end_image": True` and `
 
 ### Reference-to-video on FAL
 
-Both direct FAL and Nous pass native reference fields to the selected endpoint. Managed access requires a price on the gateway; a published schema alone does not guarantee billing availability. Seedance 2.0 base references are direct-only because fal does not publish a price for that endpoint. Hermes never silently changes the selected tier.
+Both direct FAL and Nous pass native reference fields to the selected endpoint. Managed access requires a price on the gateway; a published schema alone does not guarantee billing availability. Seedance 2.0 base references are direct-only because fal does not publish a price for that endpoint. Blackex never silently changes the selected tier.
 
 | Family | Images / video clips / audio clips | Constraints |
 |---|---|---|
@@ -259,11 +259,11 @@ Put the clip to edit first. `@Image1`, `@Video1` and `@Audio1` number each list 
 
 - **Length:** 4–30 whole seconds. When omitted, fal renders 5 seconds, not the source length.
 - **Framing:** when `aspect_ratio` is omitted, fal uses the supported ratio closest to the start image or first clip. Without either it is 16:9.
-- **Output:** 720p with generated audio, always. There is no seed, negative prompt, end frame or audio switch. Hermes refuses these, and out-of-range values, instead of adjusting them.
+- **Output:** 720p with generated audio, always. There is no seed, negative prompt, end frame or audio switch. Blackex refuses these, and out-of-range values, instead of adjusting them.
 - **Audio references:** the first 30 seconds of each are used.
 - **Price:** $0.08 per output second, plus $0.08 per second of every input clip. [Current limits and pricing](https://fal.ai/models/meta/muse-video-2/video-to-video/api).
 
-Hermes does not measure clip length, so fal reports clips that are too short or too long.
+Blackex does not measure clip length, so fal reports clips that are too short or too long.
 
 #### Reuse a character and direct the shots (Kling O3)
 
@@ -341,7 +341,7 @@ def generate(self, prompt, *, image_url=None, model=None, **kwargs):
     # ... build payload from family's declared capability flags, call endpoint ...
 ```
 
-The user picks `veo3.1` once in `hermes tools`. The agent never thinks about endpoints — it just passes (or doesn't pass) `image_url`.
+The user picks `veo3.1` once in `blackex tools`. The agent never thinks about endpoints — it just passes (or doesn't pass) `image_url`.
 
 ## Selection precedence
 
@@ -372,7 +372,7 @@ Error keys: `success`, `video` (None), `error`, `error_type`, `model`, `prompt`,
 
 ## Where to save artifacts
 
-If your backend returns base64, use `save_b64_video()` to write under `$HERMES_HOME/cache/videos/`. For raw bytes from a follow-up HTTP fetch, use `save_bytes_video()`. Otherwise return the upstream URL directly — the gateway resolves remote URLs on delivery.
+If your backend returns base64, use `save_b64_video()` to write under `$BLACKEX_HOME/cache/videos/`. For raw bytes from a follow-up HTTP fetch, use `save_bytes_video()`. Otherwise return the upstream URL directly — the gateway resolves remote URLs on delivery.
 
 ## Testing
 

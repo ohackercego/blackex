@@ -1,8 +1,8 @@
-"""Hermes Cloud machines held by this gateway: this install's Nous login, its machine listing, the
+"""Blackex Cloud machines held by this gateway: this install's Nous login, its machine listing, the
 auto-saved connection rows, and the machine passes the Webapp relay dials Cloud rows with.
 
 Native Desktop and the Webapp render the same Machines view over the ``/api/cloud/*`` routes
-(``hermes_cli/web_routers/cloud.py``); the gateway is the only writer of auto-saved Cloud rows.
+(``blackex_cli/web_routers/cloud.py``); the gateway is the only writer of auto-saved Cloud rows.
 
 - ``portal``: Nous Portal's agent API for one bearer (list, start, the RFC 8693
   machine-pass exchange) and :class:`CloudAgentsError`.
@@ -14,23 +14,23 @@ Native Desktop and the Webapp render the same Machines view over the ``/api/clou
 - ``self_id``: which listed machine this gateway is (never saved, never relayed to).
 - ``passes``: machine passes for relayed requests to Cloud rows.
 - ``agents``: the ``/api/cloud/agents*`` operations.
-- ``transfer``: move this Hermes into a cloud agent (backup, chunked copy, restore, undo) and
+- ``transfer``: move this Blackex into a cloud agent (backup, chunked copy, restore, undo) and
   create one for it.
-- ``cli``: ``hermes cloud list|transfer|undo`` over ``transfer``.
+- ``cli``: ``blackex cloud list|transfer|undo`` over ``transfer``.
 """
 
 from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from hermes_cli.cloud_agents.agents import connect_agent, discover, mint_agent_token, start_agent
-    from hermes_cli.cloud_agents.portal import PORTAL_SIGNIN_STATUS, CloudAgentsError, checked_agent_id
+    from blackex_cli.cloud_agents.agents import connect_agent, discover, mint_agent_token, start_agent
+    from blackex_cli.cloud_agents.portal import PORTAL_SIGNIN_STATUS, CloudAgentsError, checked_agent_id
 
 #: Facade name -> the module that defines it. Resolved on first use (PEP 562): ``agents`` (through
 #: ``accounts``) imports the gateway-connections store, whose own imports must not reach back here.
 _SURFACE = {
-    **dict.fromkeys(("connect_agent", "discover", "mint_agent_token", "start_agent"), "hermes_cli.cloud_agents.agents"),
-    **dict.fromkeys(("PORTAL_SIGNIN_STATUS", "CloudAgentsError", "checked_agent_id"), "hermes_cli.cloud_agents.portal"),
+    **dict.fromkeys(("connect_agent", "discover", "mint_agent_token", "start_agent"), "blackex_cli.cloud_agents.agents"),
+    **dict.fromkeys(("PORTAL_SIGNIN_STATUS", "CloudAgentsError", "checked_agent_id"), "blackex_cli.cloud_agents.portal"),
 }
 
 

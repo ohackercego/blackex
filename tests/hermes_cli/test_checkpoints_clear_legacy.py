@@ -1,4 +1,4 @@
-"""`hermes checkpoints clear-legacy` exit code must reflect whether the archives are gone.
+"""`blackex checkpoints clear-legacy` exit code must reflect whether the archives are gone.
 
 `clear_legacy()` counts failed deletions as ``errors`` and the CLI turns a non-zero count into
 exit 2 plus a "Could not delete" line, so a run that left every archive on disk is no longer
@@ -11,11 +11,11 @@ from __future__ import annotations
 import argparse
 import shutil
 from pathlib import Path
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 
 
 def _base_with_archives(tmp_path: Path, monkeypatch, names) -> Path:
-    base = get_hermes_home() / "checkpoints"
+    base = get_blackex_home() / "checkpoints"
     for name in names:
         (base / name).mkdir(parents=True)
         (base / name / "blob").write_bytes(b"x" * 1024)
@@ -24,7 +24,7 @@ def _base_with_archives(tmp_path: Path, monkeypatch, names) -> Path:
 
 def test_undeletable_archive_exits_two_and_is_reported(tmp_path, monkeypatch, capsys):
     import agent.checkpoints.manager as ckpt_mgr
-    from hermes_cli import checkpoints as checkpoints_cli
+    from blackex_cli import checkpoints as checkpoints_cli
 
     base = _base_with_archives(tmp_path, monkeypatch, ["legacy-20200101-000000", "legacy-20200102-000000"])
     stuck = base / "legacy-20200101-000000"
@@ -47,7 +47,7 @@ def test_undeletable_archive_exits_two_and_is_reported(tmp_path, monkeypatch, ca
 
 
 def test_clean_sweep_keeps_exit_zero_and_success_line(tmp_path, monkeypatch, capsys):
-    from hermes_cli import checkpoints as checkpoints_cli
+    from blackex_cli import checkpoints as checkpoints_cli
 
     base = _base_with_archives(tmp_path, monkeypatch, ["legacy-20200101-000000"])
 

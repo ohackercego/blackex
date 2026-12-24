@@ -1,4 +1,4 @@
-"""Live multiplexing-daemon HTTP and WebSocket ticket tests for ``hermes gateway tickets``."""
+"""Live multiplexing-daemon HTTP and WebSocket ticket tests for ``blackex gateway tickets``."""
 import asyncio
 import json
 
@@ -8,8 +8,8 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 
 from tests.gateway.test_native_http_auth import headers
-from tests.hermes_cli.test_gateway_attach import _attach
-from tests.hermes_cli.test_gateway_tickets import (
+from tests.blackex_cli.test_gateway_attach import _attach
+from tests.blackex_cli.test_gateway_tickets import (
     _channel,
     _multiplexing_daemon,
     _settled,
@@ -21,8 +21,8 @@ async def _socket_calls(origin, ticket, calls):
     """Dial /api/ws with *ticket* and answer each (method, params): its result, or its error message."""
     url = origin.replace("http:", "ws:") + "/api/ws"
     answers = []
-    async with connect(url, subprotocols=["hermes-gateway-v1", "hermes-gateway-ticket." + ticket], proxy=None) as ws:
-        assert ws.subprotocol == "hermes-gateway-v1"
+    async with connect(url, subprotocols=["blackex-gateway-v1", "blackex-gateway-ticket." + ticket], proxy=None) as ws:
+        assert ws.subprotocol == "blackex-gateway-v1"
         for number, (method, params) in enumerate(calls):
             await ws.send(json.dumps({"jsonrpc": "2.0", "id": number, "method": method, "params": params}))
             async with asyncio.timeout(30):

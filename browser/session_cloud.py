@@ -1,8 +1,8 @@
 """``browser.*`` config knobs and cloud browser provider resolution (explicit ``browser.cloud_provider``,
 auto-detect, per-profile cache).
 
-Every config read is profile-scoped: under a routed profile (multiplexed gateway, HERMES_HOME override)
-the cached slots are bypassed or keyed by ``hermes_home_key()``, so one profile's engine / headed /
+Every config read is profile-scoped: under a routed profile (multiplexed gateway, BLACKEX_HOME override)
+the cached slots are bypassed or keyed by ``blackex_home_key()``, so one profile's engine / headed /
 private-URL policy never reaches another.
 """
 
@@ -13,7 +13,7 @@ import threading
 from typing import Any, Callable, Optional
 
 from agent.browser_provider import BrowserProvider
-from hermes_constants import get_hermes_home_override, hermes_home_key
+from blackex_constants import get_blackex_home_override, blackex_home_key
 from tools.tool_backend_helpers import normalize_browser_cloud_provider
 from utils.env import is_truthy_value
 
@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_COMMAND_TIMEOUT = 30
 _VALID_ENGINES = ("auto", "lightpanda")
 
-# ``browser.cloud_provider`` choices Hermes never looks up in the browser registry: local browsing, and the
+# ``browser.cloud_provider`` choices Blackex never looks up in the browser registry: local browsing, and the
 # camofox plugin's own tool surface (not a CDP provider).
 UNREGISTERED_CHOICES = ("local", "camofox")
 
@@ -39,7 +39,7 @@ _provider_lock = threading.RLock()
 def browser_section() -> dict:
     """The active profile's ``browser:`` section as every runtime reader sees it: the user file, the managed
     overlay winning, ``${VAR}`` expanded, no defaults (``load_user_config_effective``); ``{}`` when absent."""
-    from hermes_cli.config_effective import load_user_config_effective
+    from blackex_cli.config_effective import load_user_config_effective
     section = load_user_config_effective().get("browser")
     return section if isinstance(section, dict) else {}
 
@@ -57,9 +57,9 @@ def browser_cfg(key: str, default, parse: Callable[[Any], Any] = lambda v: v):
 
 def _memo(name: str, compute: Callable[[], Any]):
     """Process cache, one slot per profile home; a routed profile always recomputes."""
-    if get_hermes_home_override() is not None:
+    if get_blackex_home_override() is not None:
         return compute()
-    home = hermes_home_key()
+    home = blackex_home_key()
     with _memo_lock:
         slot = _memo_slots.setdefault(name, {})
         if home in slot:
@@ -111,7 +111,7 @@ def executable_path() -> str:
 
 def user_data_dir() -> str:
     """``browser.user_data_dir``: a persistent profile every session shares ("" = fresh per session).
-    ``~`` expands; a relative path is anchored at this profile's HERMES_HOME."""
+    ``~`` expands; a relative path is anchored at this profile's BLACKEX_HOME."""
     import os
     raw = browser_cfg("user_data_dir", "", lambda v: str(v or "").strip())
     if not raw:
@@ -119,8 +119,8 @@ def user_data_dir() -> str:
     raw = os.path.expanduser(raw)
     if os.path.isabs(raw):
         return raw
-    from hermes_constants import get_hermes_home
-    return str(get_hermes_home() / raw)
+    from blackex_constants import get_blackex_home
+    return str(get_blackex_home() / raw)
 
 
 def get_browser_engine() -> str:
@@ -171,7 +171,7 @@ def _registry_generation(scope: str):
 def _ensure_browser_plugins_loaded() -> None:
     """Idempotent plugin discovery (standalone scripts/tests may never import ``model_tools``)."""
     try:
-        from hermes_cli.plugins import _ensure_plugins_discovered
+        from blackex_cli.plugins import _ensure_plugins_discovered
         _ensure_plugins_discovered()
     except Exception as exc:  # health: allow BLE001 -- plugin discovery failure must never break browsing
         logger.debug("Browser plugin discovery failed (non-fatal): %s", exc)
@@ -237,7 +237,7 @@ def _resolve_provider_uncached() -> tuple[Optional[BrowserProvider], bool]:
 
 def get_cloud_provider() -> Optional[BrowserProvider]:
     """The cloud provider for the active profile, or None for local browsing."""
-    scope = hermes_home_key()
+    scope = blackex_home_key()
     with _provider_lock:
         while True:
             before = _registry_generation(scope)

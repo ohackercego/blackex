@@ -1,4 +1,4 @@
-// The hermes:user-device:* IPC surface: an agent's settings page reads/sets
+// The blackex:user-device:* IPC surface: an agent's settings page reads/sets
 // that agent's mode and the renderer relays the four `device.*` server requests
 // (with the agent each came from). Main owns the authority (see authority.ts); a mode change is broadcast
 // so every window re-declares on its remote connections.
@@ -37,11 +37,11 @@ import {
 } from './settings'
 import { DEVICE_TARGET_CHANGED } from './target'
 
-export const USER_DEVICE_CHANGED_CHANNEL = 'hermes:user-device:changed'
+export const USER_DEVICE_CHANGED_CHANNEL = 'blackex:user-device:changed'
 
 /**
  * Never hand the agent the app's secrets or the package manager's dev env: anything named like a
- * credential (tokens, secrets, passwords, keys), the app's own HERMES_* settings (the remote
+ * credential (tokens, secrets, passwords, keys), the app's own BLACKEX_* settings (the remote
  * connection token among them), and npm/pnpm/Electron launch state. PATH, HOME, locale stay.
  */
 const STRIPPED_ENV = [
@@ -51,7 +51,7 @@ const STRIPPED_ENV = [
   /PASSWD/i,
   /CREDENTIAL/i,
   /_KEY$/i,
-  /^HERMES_/i,
+  /^BLACKEX_/i,
   /^npm_config_/i,
   /^npm_package_/i,
   /^pnpm_config_/i,
@@ -82,7 +82,7 @@ export function deviceExecEnv(
 }
 
 export interface UserDeviceIpcDeps {
-  hermesHome: string
+  blackexHome: string
   readConnections?: () => RegistryConnection[]
   portal?: Pick<CloudAgentRegistry, 'agentIdFor' | 'onChange'>
   findOnPath: (command: string) => null | string
@@ -95,7 +95,7 @@ export interface UserDeviceIpcDeps {
 
 export interface UserDeviceIpcApi {
   dispose: () => void
-  /** Hermes Light for Windows carries Git, still packed: true once it is ready to run. */
+  /** Blackex Light for Windows carries Git, still packed: true once it is ready to run. */
   unpackGit: () => Promise<boolean>
 }
 
@@ -119,9 +119,9 @@ export function registerUserDeviceIpc(deps: UserDeviceIpcDeps): UserDeviceIpcApi
         appVersion: app.getVersion(),
         bundledToolsDir: deps.bundledToolsDir ?? downloaded,
         findOnPath: deps.findOnPath,
-        hermesToolsDirs: [
+        blackexToolsDirs: [
           ...(downloaded ? [downloaded] : []),
-          ...hermesToolsDirs(deps.hermesHome, process.env, isWindows)
+          ...blackexToolsDirs(deps.blackexHome, process.env, isWindows)
         ]
       }))
 
@@ -271,7 +271,7 @@ export function registerUserDeviceIpc(deps: UserDeviceIpcDeps): UserDeviceIpcApi
     return (await tools?.unpackBundled()) ?? false
   }
 
-  ipcMain.handle('hermes:user-device:state', () => {
+  ipcMain.handle('blackex:user-device:state', () => {
     checkTargets()
 
     // Access left on: once per run, so removing the tools is not undone behind the user's back.
@@ -282,7 +282,7 @@ export function registerUserDeviceIpc(deps: UserDeviceIpcDeps): UserDeviceIpcApi
     return state()
   })
 
-  ipcMain.handle('hermes:user-device:set-mode', (_event, rawAgent: unknown, mode: unknown, shown: unknown) => {
+  ipcMain.handle('blackex:user-device:set-mode', (_event, rawAgent: unknown, mode: unknown, shown: unknown) => {
     const target = namedAgent(rawAgent)
 
     if (light && mode === 'on') {
@@ -313,7 +313,7 @@ export function registerUserDeviceIpc(deps: UserDeviceIpcDeps): UserDeviceIpcApi
   })
 
   // Deleted: a later agent under the same name starts on the default. Renamed: the setting follows it.
-  ipcMain.handle('hermes:user-device:forget-agent', (_event, rawAgent: unknown, rawRenamed: unknown) => {
+  ipcMain.handle('blackex:user-device:forget-agent', (_event, rawAgent: unknown, rawRenamed: unknown) => {
     const target = namedAgent(rawAgent)
 
     if (!target) {
@@ -342,16 +342,16 @@ export function registerUserDeviceIpc(deps: UserDeviceIpcDeps): UserDeviceIpcApi
     return owner(rawAgent, params)
   }
 
-  ipcMain.handle('hermes:user-device:authorize', (_event, params, rawAgent: unknown, consented: unknown) =>
+  ipcMain.handle('blackex:user-device:authorize', (_event, params, rawAgent: unknown, consented: unknown) =>
     authority.authorize(params, checkedOwner(rawAgent, params), consented === true)
   )
-  ipcMain.handle('hermes:user-device:exec', (_event, params, rawAgent: unknown) =>
+  ipcMain.handle('blackex:user-device:exec', (_event, params, rawAgent: unknown) =>
     authority.exec(params, checkedOwner(rawAgent, params))
   )
-  ipcMain.handle('hermes:user-device:cancel', (_event, params, rawAgent: unknown) =>
+  ipcMain.handle('blackex:user-device:cancel', (_event, params, rawAgent: unknown) =>
     authority.cancel(params, owner(rawAgent, params))
   )
-  ipcMain.handle('hermes:user-device:release', (_event, params, rawAgent: unknown) =>
+  ipcMain.handle('blackex:user-device:release', (_event, params, rawAgent: unknown) =>
     authority.release(params, owner(rawAgent, params))
   )
 
@@ -397,12 +397,12 @@ function namedAgent(raw: unknown): null | UserDeviceAgent {
   return profile ? { connectionId: connectionOf(raw), profile } : null
 }
 
-/** Where PM installs tools for this user: `<hermes home>/tools`, plus `%LOCALAPPDATA%\hermes\tools` on Windows. */
-export function hermesToolsDirs(hermesHome: string, env: NodeJS.ProcessEnv, isWindows: boolean): string[] {
-  const dirs = [path.join(hermesHome, 'tools')]
+/** Where PM installs tools for this user: `<blackex home>/tools`, plus `%LOCALAPPDATA%\blackex\tools` on Windows. */
+export function blackexToolsDirs(blackexHome: string, env: NodeJS.ProcessEnv, isWindows: boolean): string[] {
+  const dirs = [path.join(blackexHome, 'tools')]
 
   if (isWindows && env.LOCALAPPDATA) {
-    dirs.push(path.join(env.LOCALAPPDATA, 'hermes', 'tools'))
+    dirs.push(path.join(env.LOCALAPPDATA, 'blackex', 'tools'))
   }
 
   return dirs.filter((dir, index) => dirs.indexOf(dir) === index && fs.existsSync(dir))

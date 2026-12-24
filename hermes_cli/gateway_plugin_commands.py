@@ -18,8 +18,8 @@ import queue
 import threading
 import uuid
 
-from hermes_cli.commands import registered_command_key, resolve_command
-from hermes_cli.gateway_client import GatewayClientError
+from blackex_cli.commands import registered_command_key, resolve_command
+from blackex_cli.gateway_client import GatewayClientError
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +79,7 @@ def _catalog(cli, connection, session):
     """``(commands.catalog, epoch)`` for the open gateway session, so its skills come from the session's
     folder (its trusted project skills), not the gateway's. A gateway older than this CLI refuses the
     ``session_id`` (``invalid_params``): it is asked again without it, as before."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
     if session and getattr(cli, "_gateway_session_open", False):
         try:
             return connection.call_tagged("commands.catalog", session_id=session)
@@ -118,7 +118,7 @@ def skills(cli, *, notes=False):
     """``{"/key": {name, description}}`` of the session's skill commands from the gateway's catalog
     (``notes``: its one-line notice instead, e.g. skills a built-in command shadows), or None off the
     gateway. A failed read is printed once per input and lists none; nothing is scanned here."""
-    from hermes_cli.gateway_side import connection_for
+    from blackex_cli.gateway_side import connection_for
     connection = connection_for(cli)
     if connection is None:
         return None
@@ -148,7 +148,7 @@ def run_skill(cli, base_cmd, rest):
     """``/skill ...`` on the gateway session: the gateway resolves and loads the skill (its plugin
     skills and stacked skills too) and returns the message, which is queued as main queued it; True
     when answered there (False off the gateway: main's local load)."""
-    from hermes_cli.gateway_side import connection_for
+    from blackex_cli.gateway_side import connection_for
     connection = connection_for(cli)
     if connection is None:
         return False
@@ -171,7 +171,7 @@ def toolsets(cli):
     """``([(key, label, description)], {portable MCP server})`` the gateway's plugins provide for this
     profile (``plugins.list``), or None off the gateway (this process's own registry applies). An older
     gateway or a failed read gives none, never a local scan. Read once per gateway life."""
-    from hermes_cli.gateway_side import connection_for
+    from blackex_cli.gateway_side import connection_for
     connection = connection_for(cli)
     if connection is None:
         return None
@@ -205,7 +205,7 @@ def toolset_default_platforms(cli):
 def names(cli):
     """``{name: description}`` of the gateway's plugin commands for completion, or None off the
     gateway. A failed read degrades quietly to none; dispatch uses :func:`lookup`."""
-    from hermes_cli.gateway_side import connection_for
+    from blackex_cli.gateway_side import connection_for
     connection = connection_for(cli)
     if connection is None:
         return None
@@ -225,8 +225,8 @@ def runs_mid_turn(cli, name):
     The typed *name* resolves to the registered one exactly as idle dispatch resolves it
     (:func:`registered_command_key` over the same names), so every spelling that runs between turns
     runs mid-turn."""
-    from hermes_cli.gateway_side import connection_for
-    from hermes_cli.plugins import get_plugin_commands, plugin_command_runs_mid_turn
+    from blackex_cli.gateway_side import connection_for
+    from blackex_cli.plugins import get_plugin_commands, plugin_command_runs_mid_turn
     connection = connection_for(cli)
     if connection is None:
         return plugin_command_runs_mid_turn(registered_command_key(get_plugin_commands(), name))
@@ -251,7 +251,7 @@ def resolve(cli, name):
     ``_``/``-``: :func:`registered_command_key`), ``""`` when none, None off the gateway. A name the
     cached list lacks re-reads it once. A failed read is not evidence the name is no plugin: it is
     printed and :class:`CatalogUnavailable` raised, so no skill, bundle or expansion stands in."""
-    from hermes_cli.gateway_side import connection_for
+    from blackex_cli.gateway_side import connection_for
     connection = connection_for(cli)
     if connection is None:
         return None
@@ -273,7 +273,7 @@ def call_unbounded(cli, connection, name, command):
     command's own asks carry an owner token back (``slash.exec ask_owner`` -> clarify ``owner``) that the
     connection routes to its waiter alone, so the turn's clarify and the command's never swap. A gateway
     older than ``ask_owner`` refuses the key before it runs anything; the command is then sent without it."""
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
     try:
         return _exec(cli, connection, name, command, uuid.uuid4().hex)
     except GatewayRPCError as exc:
@@ -284,14 +284,14 @@ def call_unbounded(cli, connection, name, command):
 
 def _exec(cli, connection, name, command, owner):
     from cli import _cprint
-    from hermes_cli.gateway_connection import CallStopped, hold_wait, release_wait
+    from blackex_cli.gateway_connection import CallStopped, hold_wait, release_wait
     wake = threading.Event()
     hold_wait(cli, wake)  # Ctrl+C stops the newest held wait (cli_tui_mixin), never another command's
     from agent.memory_provider import spawn_context_thread
     answering: list = []  # [request id, asking thread] of the clarify the panel answers, while it is open
     inbox = connection.owned_requests(owner) if owner else queue.Queue()
     spawn_context_thread(_answer_choices, args=(cli, connection, wake, answering, inbox),
-                         name="hermes-command-choices").start()
+                         name="blackex-command-choices").start()
     try:
         return connection.call_until("slash.exec", wake, session_id=cli.session_id, command=command,
                                      **({"ask_owner": owner} if owner else {}))
@@ -332,7 +332,7 @@ def _answer_choices(cli, connection, wake, answering, inbox):
     """While the command runs, answer the ``clarify`` server requests its handler sends to this session
     (``ctx.ask_choice``, ``gateway/plugin_command_choice.py``) with the CLI's clarify panel: only its own
     (:func:`_next_ask`); every other frame stays queued, in order, for the turn that owns it."""
-    from hermes_cli.gateway_agent import clarify_reply
+    from blackex_cli.gateway_agent import clarify_reply
     state = connection.state(cli.session_id)
 
     def withdrawn(payload):
@@ -360,14 +360,14 @@ def _answer_choices(cli, connection, wake, answering, inbox):
 def run(cli, name, arg):
     """True when the gateway answered ``/name arg`` (the local handler must not run); :data:`GONE`
     when it no longer has that plugin command and a fresh catalog read agrees (a plugin reload, e.g.
-    ``hermes plugins disable``, dropped it in this session and gateway life, which no cache boundary
+    ``blackex plugins disable``, dropped it in this session and gateway life, which no cache boundary
     sees): nothing ran, and the caller dispatches the name again (bundle, skill, prefix)."""
-    from hermes_cli.gateway_side import connection_for
+    from blackex_cli.gateway_side import connection_for
     connection = connection_for(cli)
     if connection is None:
         return False
     from cli import _cprint
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
     # No answer deadline: main's CLI waited for the handler, which may wait minutes (ctx.call_mcp).
     try:
         reply = call_unbounded(cli, connection, name, name + (" " + arg if arg else ""))
@@ -406,7 +406,7 @@ def _dropped(cli, connection, name):
 def report_gone(name, *known):
     """Print that ``/name`` is no longer a plugin command, unless one of the built-in commands or a
     ``known`` skill or bundle name starts with it (then prefix expansion decides); True when printed."""
-    from hermes_cli.commands import COMMANDS
+    from blackex_cli.commands import COMMANDS
     if any(key.startswith("/" + name) for group in (COMMANDS, *known) for key in group):
         return False
     from cli import _cprint
@@ -421,7 +421,7 @@ def observe(cli, name, arg, *, runs=True):
     gateway replies before any plugin runs. One older than this CLI (no such method) gets one printed
     line, and is not asked again on that connection life: local commands then reach no ``pre_command``
     observer, and this process still fires none itself."""
-    from hermes_cli.gateway_side import connection_for
+    from blackex_cli.gateway_side import connection_for
     connection = connection_for(cli)
     if connection is None:
         return False
@@ -430,7 +430,7 @@ def observe(cli, name, arg, *, runs=True):
     epoch = getattr(connection, "epoch", None)
     if getattr(cli, "_observe_unsupported", None) == (connection, epoch):
         return True
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
     try:
         connection.call("command.observe", session_id=cli.session_id, name=name, arg=arg)
     except GatewayRPCError as exc:
@@ -453,12 +453,12 @@ def loaded(cli):
     ``/plugins``, or None off the gateway. A gateway without ``plugins.list`` on this socket (older
     than this CLI) or one that can't answer gets one printed line and ``{}``: the listing then shows
     no load details, and this process never loads plugins to fill them in."""
-    from hermes_cli.gateway_side import connection_for
+    from blackex_cli.gateway_side import connection_for
     connection = connection_for(cli)
     if connection is None:
         return None
     from cli import _cprint
-    from hermes_cli.gateway_client import GatewayRPCError
+    from blackex_cli.gateway_client import GatewayRPCError
     try:
         rows = (connection.call("plugins.list") or {}).get("plugins") or []
     except GatewayRPCError as exc:

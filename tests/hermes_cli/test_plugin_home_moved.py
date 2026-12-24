@@ -5,22 +5,22 @@ unseen and its own launcher would run."""
 import contextlib
 from pathlib import Path
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli import plugins as plugins_mod
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import plugins as plugins_mod
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 UNLOAD_PROBE = (
-    "import os\nfrom pathlib import Path\nfrom hermes_constants import get_hermes_home\n"
+    "import os\nfrom pathlib import Path\nfrom blackex_constants import get_blackex_home\n"
     "def register(ctx):\n"
-    "    ctx.on_unload(lambda: Path(os.environ['UNLOADPROBE_OUT']).write_text(str(get_hermes_home())))\n")
+    "    ctx.on_unload(lambda: Path(os.environ['UNLOADPROBE_OUT']).write_text(str(get_blackex_home())))\n")
 
 
 def _hosted_provider_behind_a_launcher(tmp_path, home):
     """Install the hosted model provider ``hostmodel`` under *home*, whose config runs the plugin host and
     extractions under a stand-in launcher; return the file that launcher appends to each time it runs."""
-    from tests.hermes_cli.plugin_host_support import _hosted_model_provider
+    from tests.blackex_cli.plugin_host_support import _hosted_model_provider
 
     ran, runner = tmp_path / "launcher.ran", tmp_path / "runner"
     runner.write_text(f'#!/bin/sh\necho ran >> "{ran}"\nexec "$@"\n', encoding="utf-8")
@@ -37,9 +37,9 @@ def test_a_marked_profile_link_repointed_after_its_key_was_remembered_runs_no_pl
     another directory, that name still keys the old one, and the new directory alone is outside the root its marker
     is read in. Its manager refuses plugin work rather than run there as an unmarked profile: no plugin loads and the
     profile's own launcher never runs, until a restart opens the profile again."""
-    from hermes_cli import profiles_run_elsewhere as pre
-    from hermes_cli.plugins_loader import PluginHomeMoved
-    from hermes_constants import hermes_home_key
+    from blackex_cli import profiles_run_elsewhere as pre
+    from blackex_cli.plugins_loader import PluginHomeMoved
+    from blackex_constants import blackex_home_key
 
     ran, runner = tmp_path / "launcher.ran", tmp_path / "runner"
     runner.write_text(f'#!/bin/sh\necho ran >> "{ran}"\nexec "$@"\n', encoding="utf-8")
@@ -51,11 +51,11 @@ def test_a_marked_profile_link_repointed_after_its_key_was_remembered_runs_no_pl
     link = tmp_path / "root" / "profiles" / "ops"
     link.parent.mkdir(parents=True)
     link.symlink_to(old, target_is_directory=True)
-    hermes_home_key(link)  # the process served the old directory under this name
+    blackex_home_key(link)  # the process served the old directory under this name
     pre.mark_profile_run_elsewhere("ops", "sandbox-plugin", root=tmp_path / "root")
     link.unlink()
     link.symlink_to(new, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(link))
+    monkeypatch.setenv("BLACKEX_HOME", str(link))
     plugins_mod._reset_plugin_managers_for_tests()
     manager = plugins_mod.get_plugin_manager()
     try:
@@ -75,8 +75,8 @@ def test_a_link_repointed_at_another_homes_directory_is_refused_and_leaves_that_
         target, tmp_path, monkeypatch):
     """A request through a profile link repointed while the process runs is refused, whether the directory it now
     leads to was opened as its own home before the repoint or after it, and that home's plugins still load."""
-    from hermes_cli.plugins_loader import PluginHomeMoved
-    from hermes_constants import hermes_home_key
+    from blackex_cli.plugins_loader import PluginHomeMoved
+    from blackex_constants import blackex_home_key
 
     old = _home_with_plugins(tmp_path / "old", monkeypatch, {})
     other = _home_with_plugins(tmp_path / "other", monkeypatch, {"tiny": "def register(ctx):\n    pass\n"},
@@ -87,12 +87,12 @@ def test_a_link_repointed_at_another_homes_directory_is_refused_and_leaves_that_
     plugins_mod._reset_plugin_managers_for_tests()
 
     def manager_for(home):
-        monkeypatch.setenv("HERMES_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
         return plugins_mod.get_plugin_manager()
 
     try:
         manager_for(link)  # the process opens ops at the old directory
-        hermes_home_key(link)  # and serves it under this name
+        blackex_home_key(link)  # and serves it under this name
         if target == "opened_before":
             manager_for(other).discover_and_load()
         link.unlink()
@@ -110,14 +110,14 @@ def test_a_link_repointed_at_another_homes_directory_is_refused_and_leaves_that_
 def test_a_profile_directory_replaced_by_a_link_while_the_process_runs_is_refused(tmp_path, monkeypatch):
     """A profile opened as a plain directory and then replaced by a link to another home refuses plugin work,
     rather than read the other home's plugins under the key of the directory it replaced."""
-    from hermes_cli.plugins_loader import PluginHomeMoved
+    from blackex_cli.plugins_loader import PluginHomeMoved
 
     other = _home_with_plugins(tmp_path / "other", monkeypatch, {"tiny": "def register(ctx):\n    pass\n"},
                                isolation="in_process")
     ops = _home_with_plugins(tmp_path / "root" / "profiles" / "ops", monkeypatch, {}, isolation="in_process")
     plugins_mod._reset_plugin_managers_for_tests()
     try:
-        plugins_mod.get_plugin_manager()  # HERMES_HOME is the plain directory
+        plugins_mod.get_plugin_manager()  # BLACKEX_HOME is the plain directory
         ops.rename(tmp_path / "ops-was-here")
         ops.symlink_to(other, target_is_directory=True)
         manager = plugins_mod.get_plugin_manager()
@@ -137,8 +137,8 @@ def test_a_profile_directory_removed_or_renamed_after_its_plugins_loaded_refuses
     directory is refused like a moved link."""
     import shutil
 
-    from hermes_cli.plugin_isolation import ISOLATION_IN_PROCESS
-    from hermes_cli.plugins_loader import PluginHomeMoved
+    from blackex_cli.plugin_isolation import ISOLATION_IN_PROCESS
+    from blackex_cli.plugins_loader import PluginHomeMoved
 
     seeded = _home_with_plugins(tmp_path, monkeypatch, {"tiny": "def register(ctx):\n    pass\n"},
                                 isolation=ISOLATION_IN_PROCESS)
@@ -149,7 +149,7 @@ def test_a_profile_directory_removed_or_renamed_after_its_plugins_loaded_refuses
         name.symlink_to(home, target_is_directory=True)
     else:
         home = name = seeded.rename(profiles / "ops")
-    monkeypatch.setenv("HERMES_HOME", str(name))
+    monkeypatch.setenv("BLACKEX_HOME", str(name))
     plugins_mod._reset_plugin_managers_for_tests()
     manager = plugins_mod.get_plugin_manager()
     try:
@@ -171,7 +171,7 @@ def test_a_profile_directory_removed_before_its_first_discovery_refuses_plugin_w
     background discovery thread) is a removed home, not one that was never created."""
     import shutil
 
-    from hermes_cli.plugins_loader import PluginHomeMoved
+    from blackex_cli.plugins_loader import PluginHomeMoved
 
     home = _home_with_plugins(tmp_path, monkeypatch, {})
     plugins_mod._reset_plugin_managers_for_tests()
@@ -189,7 +189,7 @@ def test_a_home_not_created_yet_is_not_refused(tmp_path, monkeypatch):
     """A home that has never existed (a first run, or a profile about to be created) still discovers plugins."""
     _home_with_plugins(tmp_path, monkeypatch, {})
     home = tmp_path / "root" / "profiles" / "fresh"
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     plugins_mod._reset_plugin_managers_for_tests()
     manager = plugins_mod.get_plugin_manager()
     try:
@@ -206,23 +206,23 @@ def test_a_reused_profile_name_reaches_no_host_of_the_renamed_profile(tmp_path, 
     old name is reused for another directory, a request through the old name finds the renamed profile's manager,
     which runs under the new name with that profile's environment. A caller hands such a host plugin paths it read
     through its own name, the other directory's, so the request gets no host; the renamed profile still does."""
-    from hermes_cli.plugin_isolation import transient_plugin_host, user_plugin_host
-    from hermes_cli.plugins_loader import PluginHomeMoved
-    from hermes_constants import hermes_home_key
+    from blackex_cli.plugin_isolation import transient_plugin_host, user_plugin_host
+    from blackex_cli.plugins_loader import PluginHomeMoved
+    from blackex_constants import blackex_home_key
 
     home = _home_with_plugins(tmp_path / "home", monkeypatch, {})
     other = _home_with_plugins(tmp_path / "other", monkeypatch, {})
     profiles = tmp_path / "root" / "profiles"
     profiles.mkdir(parents=True)
     (profiles / "ops").symlink_to(home, target_is_directory=True)
-    hermes_home_key(profiles / "ops")  # the process opened the profile under this name
+    blackex_home_key(profiles / "ops")  # the process opened the profile under this name
     (profiles / "ops").rename(profiles / "ops2")
     (profiles / "ops").symlink_to(other, target_is_directory=True)  # the old name, reused
-    monkeypatch.setenv("HERMES_HOME", str(profiles / "ops2"))
+    monkeypatch.setenv("BLACKEX_HOME", str(profiles / "ops2"))
     plugins_mod._reset_plugin_managers_for_tests()
     try:
         assert user_plugin_host().home == profiles / "ops2"
-        monkeypatch.setenv("HERMES_HOME", str(profiles / "ops"))
+        monkeypatch.setenv("BLACKEX_HOME", str(profiles / "ops"))
         with pytest.raises(PluginHomeMoved):
             user_plugin_host()
         with pytest.raises(PluginHomeMoved), transient_plugin_host():
@@ -236,8 +236,8 @@ def test_a_profiles_dashboard_plugins_scanned_through_a_name_since_reused_are_sc
     """The dashboard caches a secondary profile's plugins by the key the process remembered, with paths read
     through the name it scanned. After ops is renamed to ops2 and the name ops is reused for another directory,
     a request through ops2 got those paths, which now lead to the other directory's plugin code."""
-    from hermes_cli import web_server_plugin_profiles as profiles_mod
-    from tests.hermes_cli.test_plugin_api_consent_gate import _install
+    from blackex_cli import web_server_plugin_profiles as profiles_mod
+    from tests.blackex_cli.test_plugin_api_consent_gate import _install
 
     monkeypatch.setattr(profiles_mod, "_profile_plugins", {})
     monkeypatch.setattr(profiles_mod, "_profile_rescans", {})
@@ -258,10 +258,10 @@ def test_a_profiles_dashboard_plugins_scanned_through_a_name_since_reused_are_sc
 @contextlib.contextmanager
 def _launch_dashboard_profiles(tmp_path, monkeypatch, *names, plugin_in_root=False):
     """A launch home and another home, each enabling the hosted dashboard plugin ``dash``, installed in each home or
-    once in the Hermes root (*plugin_in_root*), with ``<root>/profiles/<name>`` linked to the launch home for each
+    once in the Blackex root (*plugin_in_root*), with ``<root>/profiles/<name>`` linked to the launch home for each
     of *names*; the first is the process's home. Yields ``(home, other, profiles)``."""
-    from hermes_cli import web_server
-    from tests.hermes_cli.test_plugin_api_consent_gate import _install
+    from blackex_cli import web_server
+    from tests.blackex_cli.test_plugin_api_consent_gate import _install
 
     home = _home_with_plugins(tmp_path / "home", monkeypatch, {})
     other = _home_with_plugins(tmp_path / "other", monkeypatch, {})
@@ -274,7 +274,7 @@ def _launch_dashboard_profiles(tmp_path, monkeypatch, *names, plugin_in_root=Fal
         _install(each, "dash")
     for name in names:
         (profiles / name).symlink_to(home, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(profiles / names[0]))
+    monkeypatch.setenv("BLACKEX_HOME", str(profiles / names[0]))
     monkeypatch.setattr(web_server, "_dashboard_plugins_cache", None)
     plugins_mod._reset_plugin_managers_for_tests()
     try:
@@ -291,13 +291,13 @@ def test_a_launch_home_name_that_moves_forwards_no_dashboard_plugin(moved, tmp_p
     a second live link repointed while the lookup runs) still counts as the launch profile, the same remembered key,
     and passes its own name's check, while discovery reads the other directory through ops: that directory's plugin
     code would run in the launch profile's host."""
-    from hermes_cli import web_server, web_server_dashboard
-    from hermes_cli.plugins_loader import PluginHomeMoved
-    from hermes_constants import hermes_home_key, reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import web_server, web_server_dashboard
+    from blackex_cli.plugins_loader import PluginHomeMoved
+    from blackex_constants import blackex_home_key, reset_blackex_home_override, set_blackex_home_override
 
     with _launch_dashboard_profiles(tmp_path, monkeypatch, "ops") as (home, other, profiles):
         if moved == "before_the_first_lookup":
-            hermes_home_key(profiles / "ops")  # the process opened its home under this name, then no lookup ran
+            blackex_home_key(profiles / "ops")  # the process opened its home under this name, then no lookup ran
         else:
             _, dashboard_dir, _ = web_server_dashboard._hosted_plugin_for_request("dash")
             assert Path(dashboard_dir).resolve() == (home / "plugins" / "dash" / "dashboard").resolve()
@@ -314,12 +314,12 @@ def test_a_launch_home_name_that_moves_forwards_no_dashboard_plugin(moved, tmp_p
             listed = web_server._get_dashboard_plugins
             monkeypatch.setattr(web_server, "_get_dashboard_plugins",
                                 lambda *a, **k: (repoint_ops(), listed(*a, **k))[1])
-        token = set_hermes_home_override(profiles / "ops2")
+        token = set_blackex_home_override(profiles / "ops2")
         try:
             with pytest.raises(PluginHomeMoved):
                 web_server_dashboard._hosted_plugin_for_request("dash")
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
 
 @pytest.mark.platforms("posix")  # directory symlinks
@@ -331,10 +331,10 @@ def test_a_dashboard_plugin_whose_home_name_moves_after_its_lookup_is_not_loaded
     through ops; ops repointed meanwhile, or while the host is sent releases queued ahead of the request, would hand
     the host another directory's plugin code, while ops2 still passes. The path's own name is checked right before
     the host is sent it."""
-    from hermes_cli import web_server_dashboard
-    from hermes_cli.plugin_host import PluginHost
-    from hermes_cli.plugins_loader import PluginHomeMoved
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import web_server_dashboard
+    from blackex_cli.plugin_host import PluginHost
+    from blackex_cli.plugins_loader import PluginHomeMoved
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     loaded, starts = [], []
     with _launch_dashboard_profiles(tmp_path, monkeypatch, "ops", "ops2") as (_, other, profiles):
@@ -355,7 +355,7 @@ def test_a_dashboard_plugin_whose_home_name_moves_after_its_lookup_is_not_loaded
                     loaded.append(params["dashboard_dir"])
                 return {}
 
-        token = set_hermes_home_override(profiles / "ops2")
+        token = set_blackex_home_override(profiles / "ops2")
         try:
             host, dashboard_dir, api_file = web_server_dashboard._hosted_plugin_for_request("dash")
             host._channel = Channel()
@@ -368,26 +368,26 @@ def test_a_dashboard_plugin_whose_home_name_moves_after_its_lookup_is_not_loaded
                 host.asgi_request("dash", dashboard_dir, api_file, "GET", "/", "", [], b"")
             assert loaded == [dashboard_dir]
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
 
 @pytest.mark.platforms("posix")  # directory symlinks
-def test_a_plugin_in_the_hermes_root_still_serves_the_renamed_launch_profile(tmp_path, monkeypatch):
+def test_a_plugin_in_the_blackex_root_still_serves_the_renamed_launch_profile(tmp_path, monkeypatch):
     """After the launch link ops is renamed to ops2, a request through ops2 still finds a plugin installed in the
-    Hermes root. Its path never went through ops, so the moved launch name doesn't refuse it; a copy read through
+    Blackex root. Its path never went through ops, so the moved launch name doesn't refuse it; a copy read through
     ops is refused (test_a_launch_home_name_that_moves_forwards_no_dashboard_plugin)."""
-    from hermes_cli import web_server_dashboard
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import web_server_dashboard
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     with _launch_dashboard_profiles(tmp_path, monkeypatch, "ops", plugin_in_root=True) as (_, _, profiles):
         shared = (profiles.parent / "plugins" / "dash" / "dashboard").resolve()
         assert Path(web_server_dashboard._hosted_plugin_for_request("dash")[1]).resolve() == shared
         (profiles / "ops").rename(profiles / "ops2")
-        token = set_hermes_home_override(profiles / "ops2")
+        token = set_blackex_home_override(profiles / "ops2")
         try:
             assert Path(web_server_dashboard._hosted_plugin_for_request("dash")[1]).resolve() == shared
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
 
 @pytest.mark.platforms("posix")  # directory symlinks
@@ -395,8 +395,8 @@ def test_a_sibling_name_the_process_served_elsewhere_is_not_taken_over_when_repo
     """A renamed profile's manager takes the name beside its old one that leads to its directory, but not a name the
     process already serves another directory under: that name keys the other directory, so plugin code bound to it
     would register there. With no other name, the manager refuses."""
-    from hermes_cli.plugins_loader import PluginHomeMoved
-    from hermes_constants import hermes_home_key
+    from blackex_cli.plugins_loader import PluginHomeMoved
+    from blackex_constants import blackex_home_key
 
     home = _home_with_plugins(tmp_path / "home", monkeypatch, {}, isolation="in_process")
     elsewhere = _home_with_plugins(tmp_path / "elsewhere", monkeypatch, {}, isolation="in_process")
@@ -404,8 +404,8 @@ def test_a_sibling_name_the_process_served_elsewhere_is_not_taken_over_when_repo
     profiles.mkdir(parents=True)
     (profiles / "ops").symlink_to(home, target_is_directory=True)
     (profiles / "ops2").symlink_to(elsewhere, target_is_directory=True)
-    hermes_home_key(profiles / "ops2")  # the process serves elsewhere under ops2
-    monkeypatch.setenv("HERMES_HOME", str(profiles / "ops"))
+    blackex_home_key(profiles / "ops2")  # the process serves elsewhere under ops2
+    monkeypatch.setenv("BLACKEX_HOME", str(profiles / "ops"))
     plugins_mod._reset_plugin_managers_for_tests()
     try:
         manager = plugins_mod.get_plugin_manager()
@@ -422,14 +422,14 @@ def test_a_sibling_name_the_process_served_elsewhere_is_not_taken_over_when_repo
 def test_a_host_start_whose_link_is_repointed_while_it_builds_the_childs_env_starts_no_host(tmp_path, monkeypatch):
     """The child's env is the start's last read through the profile's name: a link repointed during it refuses the
     start, and no host process runs on the other directory's files (Greptile on #159450)."""
-    from hermes_cli.plugin_host import PluginHost
-    from hermes_cli.plugins_loader import PluginHomeMoved
+    from blackex_cli.plugin_host import PluginHost
+    from blackex_cli.plugins_loader import PluginHomeMoved
 
     target = _home_with_plugins(tmp_path / "outside", monkeypatch, {})
     link = tmp_path / "root" / "profiles" / "ops"
     link.parent.mkdir(parents=True)
     link.symlink_to(target, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(link))
+    monkeypatch.setenv("BLACKEX_HOME", str(link))
     plugins_mod._reset_plugin_managers_for_tests()
     build_env = PluginHost._env
 
@@ -455,9 +455,9 @@ def test_a_provider_extraction_for_a_home_whose_link_was_repointed_runs_no_launc
     """A model-provider extraction outside a host start, for a home whose name the process remembered and that now
     leads to another directory, is refused (Greptile on #159450): the launcher that directory's config names never
     runs with the remembered profile's values."""
-    from hermes_cli.plugin_host_profiles import load_hosted_profiles
-    from hermes_cli.plugin_host_wire import PluginHostUnavailable
-    from hermes_constants import hermes_home_key
+    from blackex_cli.plugin_host_profiles import load_hosted_profiles
+    from blackex_cli.plugin_host_wire import PluginHostUnavailable
+    from blackex_constants import blackex_home_key
 
     old = _home_with_plugins(tmp_path / "old", monkeypatch, {})
     new = _home_with_plugins(tmp_path / "new", monkeypatch, {})
@@ -465,11 +465,11 @@ def test_a_provider_extraction_for_a_home_whose_link_was_repointed_runs_no_launc
     link = tmp_path / "root" / "profiles" / "ops"
     link.parent.mkdir(parents=True)
     link.symlink_to(old, target_is_directory=True)
-    hermes_home_key(link)  # the process served the old directory under this name
+    blackex_home_key(link)  # the process served the old directory under this name
     link.unlink()
     link.symlink_to(new, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(link))
-    with pytest.raises(PluginHostUnavailable, match="restart Hermes"):
+    monkeypatch.setenv("BLACKEX_HOME", str(link))
+    with pytest.raises(PluginHostUnavailable, match="restart Blackex"):
         load_hosted_profiles(link / "plugins" / "model-providers" / "hostmodel", "hostmodel")
     assert not ran.exists()
 
@@ -478,10 +478,10 @@ def test_a_provider_extraction_for_a_home_whose_link_was_repointed_runs_no_launc
 def test_a_provider_extraction_whose_link_is_repointed_while_it_picks_its_launcher_runs_none(tmp_path, monkeypatch):
     """The launcher is the extraction's last read through the home's name: a link repointed while it is picked
     refuses the extraction, and that launcher never runs on the other directory's files."""
-    from hermes_cli import plugin_isolation
-    from hermes_cli.plugin_host_profiles import load_hosted_profiles
-    from hermes_cli.plugin_host_wire import PluginHostUnavailable
-    from hermes_constants import hermes_home_key
+    from blackex_cli import plugin_isolation
+    from blackex_cli.plugin_host_profiles import load_hosted_profiles
+    from blackex_cli.plugin_host_wire import PluginHostUnavailable
+    from blackex_constants import blackex_home_key
 
     home = _home_with_plugins(tmp_path / "home", monkeypatch, {})
     other = _home_with_plugins(tmp_path / "other", monkeypatch, {})
@@ -489,8 +489,8 @@ def test_a_provider_extraction_whose_link_is_repointed_while_it_picks_its_launch
     link = tmp_path / "root" / "profiles" / "ops"
     link.parent.mkdir(parents=True)
     link.symlink_to(home, target_is_directory=True)
-    hermes_home_key(link)
-    monkeypatch.setenv("HERMES_HOME", str(link))
+    blackex_home_key(link)
+    monkeypatch.setenv("BLACKEX_HOME", str(link))
     pick = plugin_isolation.extraction_launcher
 
     def repointed_while_picking(at):
@@ -500,7 +500,7 @@ def test_a_provider_extraction_whose_link_is_repointed_while_it_picks_its_launch
         return launcher
 
     monkeypatch.setattr(plugin_isolation, "extraction_launcher", repointed_while_picking)
-    with pytest.raises(PluginHostUnavailable, match="restart Hermes"):
+    with pytest.raises(PluginHostUnavailable, match="restart Blackex"):
         load_hosted_profiles(link / "plugins" / "model-providers" / "hostmodel", "hostmodel")
     assert not ran.exists()
 
@@ -510,15 +510,15 @@ def test_a_provider_extraction_whose_link_is_repointed_while_it_picks_its_launch
 def test_a_host_start_whose_link_is_repointed_before_it_reads_ambient_credentials_imports_no_provider(
         moved, tmp_path, monkeypatch):
     """A start reads which providers take ambient credentials by scanning the home's provider plugins, and an
-    in-process home imports them into Hermes; so does the first import of the child-env builder, whose blocklist
+    in-process home imports them into Blackex; so does the first import of the child-env builder, whose blocklist
     reads the provider registry (the cold case). A link repointed before either, or while the child's env is
     built, refuses the start, and the other directory's provider code never runs."""
     import sys
 
-    from hermes_cli.auth import PROVIDER_REGISTRY
-    from hermes_cli.plugin_host import PluginHost
-    from hermes_cli.plugin_isolation import ISOLATION_IN_PROCESS
-    from hermes_cli.plugins_loader import PluginHomeMoved
+    from blackex_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.plugin_host import PluginHost
+    from blackex_cli.plugin_isolation import ISOLATION_IN_PROCESS
+    from blackex_cli.plugins_loader import PluginHomeMoved
 
     if moved == "after_the_launcher_cold":  # the start is the process's first importer
         for module in ("terminal_backends.local", "terminal_backends.local_env_policy"):
@@ -535,7 +535,7 @@ def test_a_host_start_whose_link_is_repointed_before_it_reads_ambient_credential
     link = tmp_path / "root" / "profiles" / "ops"
     link.parent.mkdir(parents=True)
     link.symlink_to(home, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(link))
+    monkeypatch.setenv("BLACKEX_HOME", str(link))
     plugins_mod._reset_plugin_managers_for_tests()
     host = plugins_mod.get_plugin_manager()._plugin_host()
     launcher = PluginHost._launcher
@@ -571,10 +571,10 @@ def test_a_host_start_from_a_caller_bound_to_a_moved_name_reads_providers_throug
     moved name."""
     import sys
 
-    from hermes_cli.auth import PROVIDER_REGISTRY
-    from hermes_cli.plugin_host import PluginHost
-    from hermes_cli.plugin_isolation import ISOLATION_IN_PROCESS
-    from hermes_constants import hermes_home_key, reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.plugin_host import PluginHost
+    from blackex_cli.plugin_isolation import ISOLATION_IN_PROCESS
+    from blackex_constants import blackex_home_key, reset_blackex_home_override, set_blackex_home_override
 
     for module in ("terminal_backends.local", "terminal_backends.local_env_policy"):
         monkeypatch.delitem(sys.modules, module, raising=False)
@@ -590,10 +590,10 @@ def test_a_host_start_from_a_caller_bound_to_a_moved_name_reads_providers_throug
     link = tmp_path / "root" / "profiles" / "ops"
     link.parent.mkdir(parents=True)
     link.symlink_to(caller, target_is_directory=True)
-    hermes_home_key(link)  # the process opened ops as the caller's directory
+    blackex_home_key(link)  # the process opened ops as the caller's directory
     link.unlink()
     link.symlink_to(other, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     plugins_mod._reset_plugin_managers_for_tests()
     host = plugins_mod.get_plugin_manager()._plugin_host()
 
@@ -602,13 +602,13 @@ def test_a_host_start_from_a_caller_bound_to_a_moved_name_reads_providers_throug
 
     env = PluginHost._env
     monkeypatch.setattr(PluginHost, "_env", lambda self, *a: (env(self, *a), (_ for _ in ()).throw(EnvBuilt()))[0])
-    token = set_hermes_home_override(link)
+    token = set_blackex_home_override(link)
     try:
         with pytest.raises(EnvBuilt):  # the start got past its env build, its own home unmoved
             host.ensure_started()
         assert not imported.exists()
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
         host.shutdown()
         plugins_mod._reset_plugin_managers_for_tests()
 
@@ -622,8 +622,8 @@ def test_a_host_context_built_while_its_link_led_elsewhere_reads_the_profiles_ow
     launcher does not parse), and when the context was built with the host. Once the link leads back, the next
     start's context holds the profile's own secrets."""
     from agent import secret_scope as ss
-    from hermes_cli.plugin_host import PluginHost
-    from hermes_cli.plugins_loader import PluginHomeMoved
+    from blackex_cli.plugin_host import PluginHost
+    from blackex_cli.plugins_loader import PluginHomeMoved
 
     home = _home_with_plugins(tmp_path / "home", monkeypatch, {})
     other = _home_with_plugins(tmp_path / "other", monkeypatch, {})
@@ -636,7 +636,7 @@ def test_a_host_context_built_while_its_link_led_elsewhere_reads_the_profiles_ow
     profiles.mkdir(parents=True)
     link = profiles / "ops"
     link.symlink_to(home, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(link))
+    monkeypatch.setenv("BLACKEX_HOME", str(link))
     ss.set_multiplex_active(True)
     plugins_mod._reset_plugin_managers_for_tests()
     if failure != "built_with_the_host":
@@ -669,7 +669,7 @@ def test_a_relative_home_looked_up_from_another_working_directory_gets_the_direc
         tmp_path, monkeypatch):
     """A symbolic profile id bound as a home is a relative path. A lookup from another working directory gets the
     manager of the directory the name means there, not the one opened from the first."""
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     first = _home_with_plugins(tmp_path / "first", monkeypatch, {"one": "def register(ctx):\n    pass\n"},
                                isolation="in_process")
@@ -679,13 +679,13 @@ def test_a_relative_home_looked_up_from_another_working_directory_gets_the_direc
 
     def manager_from(cwd):
         monkeypatch.chdir(cwd)
-        token = set_hermes_home_override(".hermes")
+        token = set_blackex_home_override(".blackex")
         try:
             manager = plugins_mod.get_plugin_manager()
             manager.discover_and_load()
             return manager
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
 
     try:
         assert "one" in manager_from(first.parent)._plugins
@@ -707,7 +707,7 @@ def test_unloading_runs_under_the_profile_name_or_under_the_directory_once_no_na
     ops = tmp_path / "root" / "profiles" / "ops"
     ops.parent.mkdir(parents=True)
     ops.symlink_to(target, target_is_directory=True)
-    monkeypatch.setenv("HERMES_HOME", str(ops))
+    monkeypatch.setenv("BLACKEX_HOME", str(ops))
     plugins_mod._reset_plugin_managers_for_tests()
     manager = plugins_mod.get_plugin_manager()
     manager.discover_and_load()

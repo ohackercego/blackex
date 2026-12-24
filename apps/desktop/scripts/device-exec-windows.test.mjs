@@ -13,7 +13,7 @@ import { buildDeviceExecHost } from './build-device-exec-host.mjs'
 
 test.skipIf(process.platform !== 'win32')('Git Bash descendants follow cancellation, not normal exit', async () => {
   const shell = windowsGitBash(realDescriptorHost({
-    appVersion: 'test', hermesToolsDirs: [],
+    appVersion: 'test', blackexToolsDirs: [],
     findOnPath: name => execFileSync('where.exe', [name], { encoding: 'utf8' }).split(/\r?\n/)[0]
   }))
   assert.ok(shell, 'Git for Windows required')

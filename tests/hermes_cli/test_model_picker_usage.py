@@ -3,9 +3,9 @@
 from dataclasses import replace
 from types import SimpleNamespace
 
-from hermes_cli.auth_model_picker import _ModelPickerRows
+from blackex_cli.auth_model_picker import _ModelPickerRows
 from tests.usage_window_fixtures import FAR, usage_window
-from hermes_cli.model_picker_usage import (
+from blackex_cli.model_picker_usage import (
     GAUGE_MONTH,
     GAUGE_TODAY,
     GAUGE_WEEK,
@@ -86,7 +86,7 @@ def test_chip_is_the_gateway_multiplier_never_computed_from_prices():
     }
     assert {m: usage_chip_label(m, pricing) for m in pricing} == {
         "cheap/m": "0.5×", "base/m": "1×", "big/m": "40×", "gift:free": "Free"}
-    # Same prices with no gateway multiplier: Hermes derives nothing (only Free stays).
+    # Same prices with no gateway multiplier: Blackex derives nothing (only Free stays).
     bare = {m: {k: v for k, v in p.items() if k != "usage_multiplier"} for m, p in pricing.items()}
     assert {m: usage_chip_label(m, bare) for m in bare} == {"cheap/m": "", "base/m": "", "big/m": "", "gift:free": "Free"}
     # Free wins over any multiplier; unknown price is not a promise of free.
@@ -111,7 +111,7 @@ def test_basis_line_is_the_gateways_name_whenever_a_multiplier_shows():
 
 
 def test_usage_basis_reads_the_top_level_field_kept_with_the_nous_catalog(monkeypatch):
-    from hermes_cli import models_pricing as mp
+    from blackex_cli import models_pricing as mp
     priced = {"prompt": "0.000001", "completion": "0.000002"}
     payload = {"data": [{"id": "a/m", "pricing": priced, "usage_multiplier": 3}],
                "usage_basis": {"model_id": " base/m ", "name": "Base Model"}}
@@ -138,7 +138,7 @@ def test_portal_sent_names_are_sanitized_before_any_terminal_prints_them(monkeyp
     """The basis name/id and the catalog row name are printed verbatim by the CLI/TUI pickers and limit lines:
     escape sequences, control and invisible tag characters are stripped, long text is capped, and a value
     with nothing printable left is dropped (the id stands in for the name)."""
-    from hermes_cli import models_pricing as mp
+    from blackex_cli import models_pricing as mp
     priced = {"prompt": "0.000001", "completion": "0.000002"}
     payload = {"data": [{"id": "a/m", "pricing": priced, "usage_multiplier": 3,
                          "name": "Model\x1b[2J A\x07"}],
@@ -164,7 +164,7 @@ def test_portal_sent_names_are_sanitized_before_any_terminal_prints_them(monkeyp
 
 
 def test_window_picker_shows_the_multiplier_not_prices_or_bars(monkeypatch):
-    from hermes_cli import model_picker_usage as mpu
+    from blackex_cli import model_picker_usage as mpu
     monkeypatch.setattr(mpu, "usage_basis", lambda: {"model_id": "cheap/m", "name": "Cheap Model"})
     usage = picker_usage_from_account(SimpleNamespace(
         logged_in=True,
@@ -200,7 +200,7 @@ def test_window_picker_shows_the_multiplier_not_prices_or_bars(monkeypatch):
 
 
 def test_no_basis_line_without_a_gateway_basis_or_off_window(monkeypatch):
-    from hermes_cli import model_picker_usage as mpu
+    from blackex_cli import model_picker_usage as mpu
     monkeypatch.setattr(mpu, "usage_basis", lambda: None)
     rows = _ModelPickerRows(["cheap/m"], {"cheap/m": {"prompt": "0.0000001", "completion": "0.0000002",
                                                        "usage_multiplier": 2}},
@@ -262,7 +262,7 @@ def test_month_row_only_when_the_server_lists_it():
 
 def test_picker_draws_whatever_allowances_the_server_lists():
     """A new allowance (a 5-hour window) shows with the server's label and stops every model when full,
-    with no Hermes release; the order is the server's."""
+    with no Blackex release; the order is the server's."""
     usage = picker_usage_from_account(SimpleNamespace(
         logged_in=True, subscription=SimpleNamespace(plan="Window Plan"),
         usage_window=SimpleNamespace(gauges=[
@@ -306,7 +306,7 @@ def test_pay_as_you_go_wording_when_top_up_credits_pay():
 
 
 def test_credits_pay_reads_keep_going_and_the_top_up_balance():
-    from hermes_cli.model_picker_usage import _credits_pay
+    from blackex_cli.model_picker_usage import _credits_pay
     window = SimpleNamespace(keep_going_on_credits=True)
     with_balance = SimpleNamespace(paid_service_access_info=SimpleNamespace(purchased_credits_remaining=12.5))
     empty = SimpleNamespace(paid_service_access_info=SimpleNamespace(purchased_credits_remaining=0.0))
@@ -370,7 +370,7 @@ def test_payload_carries_the_featured_ids():
 
 
 def test_featured_first_puts_plan_picks_first_and_keeps_the_rest_in_order():
-    from hermes_cli.model_picker_usage import featured_first, split_recommended
+    from blackex_cli.model_picker_usage import featured_first, split_recommended
     listed = ["a/x", "example/model-b", "b/y", "example/model-a"]
     featured = ("example/model-a", "example/model-b", "not/listed")
     assert featured_first(listed, featured) == [
@@ -382,7 +382,7 @@ def test_featured_first_puts_plan_picks_first_and_keeps_the_rest_in_order():
 
 
 def test_catalog_parse_keeps_the_multiplier_for_nous_only(monkeypatch):
-    from hermes_cli import models_pricing as mp
+    from blackex_cli import models_pricing as mp
     priced = {"prompt": "0.000001", "completion": "0.000002"}
     payload = {"data": [
         {"id": "a/m", "pricing": priced, "usage_multiplier": 3},
@@ -409,14 +409,14 @@ def test_catalog_parse_keeps_the_multiplier_for_nous_only(monkeypatch):
 
 
 def test_account_payload_parses_featured_ids():
-    from hermes_cli import nous_account as na
+    from blackex_cli import nous_account as na
     info = na._coerced_dataclass(na.NousUsageWindowInfo, usage_window(featured_model_ids=["a/b", "c/d"]))
     assert info.featured_model_ids == ("a/b", "c/d")
 
 
 def _stub_account_cache(monkeypatch, stale, fetched):
     """Fresh cache empty, last snapshot ``stale``; a fetch records its force_fresh and fills the cache."""
-    from hermes_cli import nous_account as na
+    from blackex_cli import nous_account as na
     calls, fresh = [], {}
 
     def cached(*, any_age=False):
@@ -434,7 +434,7 @@ def _stub_account_cache(monkeypatch, stale, fetched):
 
 
 def test_warm_picker_refetches_a_known_window_plan_past_the_cache_ttl(monkeypatch):
-    from hermes_cli.model_picker_usage import nous_picker_usage
+    from blackex_cli.model_picker_usage import nous_picker_usage
     window = SimpleNamespace(logged_in=True, subscription=SimpleNamespace(plan="Window Plan"),
                              usage_window=SimpleNamespace(**usage_window(day_used_bp=100, week_used_bp=200)))
     calls = _stub_account_cache(monkeypatch, stale=window, fetched=window)
@@ -444,7 +444,7 @@ def test_warm_picker_refetches_a_known_window_plan_past_the_cache_ttl(monkeypatc
 
 
 def test_warm_picker_never_forces_a_fetch_for_a_non_window_account(monkeypatch):
-    from hermes_cli.model_picker_usage import nous_picker_usage
+    from blackex_cli.model_picker_usage import nous_picker_usage
     credit = SimpleNamespace(logged_in=True, subscription=SimpleNamespace(plan="Credit Plan"), usage_window=None)
     for stale in (credit, None):
         calls = _stub_account_cache(monkeypatch, stale=stale, fetched=credit)
@@ -455,7 +455,7 @@ def test_warm_picker_never_forces_a_fetch_for_a_non_window_account(monkeypatch):
 # ── where the "used up" note reaches outside the pickers above ───────────────────
 
 def test_the_in_chat_cli_picker_says_the_limit_once_on_nous_only(monkeypatch):
-    from hermes_cli import model_picker_usage as mpu
+    from blackex_cli import model_picker_usage as mpu
 
     monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: _window_usage(day_used_bp=10_000))
     rows, line = mpu.annotate_window_plan_rows({"slug": "nous"}, ["paid/m", "gift/m:free"])
@@ -468,7 +468,7 @@ def test_the_in_chat_cli_picker_says_the_limit_once_on_nous_only(monkeypatch):
 
 
 def test_the_in_chat_cli_picker_shows_multiplier_and_free_chips_on_window_plans_only(monkeypatch):
-    from hermes_cli import model_picker_usage as mpu
+    from blackex_cli import model_picker_usage as mpu
 
     monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: None)
     window = {"slug": "nous", "plan_usage": {"kind": "usage_window"},
@@ -492,8 +492,8 @@ _MULTIPLIER_BASIS = {"model_id": "example/model-a", "name": "example/model-a"}
 
 
 def test_messaging_pickers_get_multiplier_chips_and_the_limit_line(monkeypatch):
-    from hermes_cli import model_picker_usage as mpu
-    from hermes_cli import model_switch_providers as msp
+    from blackex_cli import model_picker_usage as mpu
+    from blackex_cli import model_switch_providers as msp
     from agent import plan_limits as pl
 
     monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: _window_usage(week_used_bp=10_000))
@@ -524,10 +524,10 @@ def test_messaging_pickers_get_multiplier_chips_and_the_limit_line(monkeypatch):
 def test_catalog_reads_never_answer_from_another_profiles_cache(monkeypatch):
     """One process, several profiles: chips read only this profile's catalog, never the newest catalog
     cached for any credential (another plan's catalog carries its own multipliers)."""
-    import hermes_cli.models_pricing as mp
+    import blackex_cli.models_pricing as mp
     from agent import plan_limits as pl
-    from hermes_cli import model_picker_usage as mpu
-    from hermes_cli import model_switch_providers as msp
+    from blackex_cli import model_picker_usage as mpu
+    from blackex_cli import model_switch_providers as msp
     monkeypatch.setattr(mp, "peek_cached_pricing", lambda base_url: dict(_MULTIPLIERS))  # another profile's catalog
     monkeypatch.setattr(mp, "get_pricing_for_provider", lambda provider, **kw: {})  # this profile: cold
     monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: _window_usage())
@@ -539,13 +539,13 @@ def test_catalog_reads_never_answer_from_another_profiles_cache(monkeypatch):
 
 def test_picker_words_follow_the_display_language(monkeypatch):
     """Pickers main translates read the catalog: English stays byte-identical, other languages translate."""
-    from hermes_cli import model_picker_usage as mpu
-    monkeypatch.delenv("HERMES_LANGUAGE", raising=False)
+    from blackex_cli import model_picker_usage as mpu
+    monkeypatch.delenv("BLACKEX_LANGUAGE", raising=False)
     assert mpu.free_label() == "Free"
     assert basis_line(list(_MULTIPLIERS), _MULTIPLIERS, basis=_MULTIPLIER_BASIS) == "1× = example/model-a price"
     spent = _replace_credits(_window_usage(day_used_bp=10_000), True)
     assert spent.limit_line().startswith("Daily limit reached · resets ")
-    monkeypatch.setenv("HERMES_LANGUAGE", "de")
+    monkeypatch.setenv("BLACKEX_LANGUAGE", "de")
     assert mpu.free_label() == "Kostenlos"
     assert basis_line(list(_MULTIPLIERS), _MULTIPLIERS, basis=_MULTIPLIER_BASIS) == "1× = Preis von example/model-a"
     # The multiplier itself is a number, the same in every language.
@@ -565,8 +565,8 @@ def _replace_credits(usage, credits_pay):
 def test_window_plan_feeds_the_existing_usage_chip(monkeypatch):
     """A window plan fills main's ``usage.windows`` (the existing usage chip) from the same snapshot; a
     paused plan or any other account adds nothing, and a provider usage row is never overwritten."""
-    from hermes_cli import inventory
-    from hermes_cli import model_picker_usage as mpu
+    from blackex_cli import inventory
+    from blackex_cli import model_picker_usage as mpu
     usage = _window_usage(day_used_bp=8_500)
     monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: usage)
     row: dict = {"slug": "nous"}
@@ -616,7 +616,7 @@ def test_subscription_billed_rows_draw_nothing_but_carry_no_free_chip():
 
 
 def test_the_in_chat_cli_picker_leaves_subscription_billed_rows_unchipped(monkeypatch):
-    from hermes_cli import model_picker_usage as mpu
+    from blackex_cli import model_picker_usage as mpu
 
     monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: None)
     row = {"slug": "nous",
@@ -627,8 +627,8 @@ def test_the_in_chat_cli_picker_leaves_subscription_billed_rows_unchipped(monkey
 
 
 def test_messaging_pickers_leave_subscription_billed_rows_untagged(monkeypatch):
-    from hermes_cli import model_picker_usage as mpu
-    from hermes_cli import model_switch_providers as msp
+    from blackex_cli import model_picker_usage as mpu
+    from blackex_cli import model_switch_providers as msp
     from agent import plan_limits as pl
 
     monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: _window_usage())

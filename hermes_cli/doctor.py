@@ -1,4 +1,4 @@
-"""``hermes doctor`` — diagnose (and with --fix, repair) a Hermes install.
+"""``blackex doctor`` — diagnose (and with --fix, repair) a Blackex install.
 
 ``run_doctor`` walks ``DOCTOR_CHECKS`` in order; each check prints its own rows and returns a ``Finding``.
 Check bodies live in the ``doctor_*`` siblings.
@@ -7,26 +7,26 @@ Check bodies live in the ``doctor_*`` siblings.
 import os
 import sys
 
-from hermes_cli.config import get_env_path, get_hermes_home, get_project_root
-from hermes_cli.env_loader import load_hermes_dotenv
-from hermes_constants import display_hermes_home
+from blackex_cli.config import get_env_path, get_blackex_home, get_project_root
+from blackex_cli.env_loader import load_blackex_dotenv
+from blackex_constants import display_blackex_home
 
 PROJECT_ROOT = get_project_root()
-HERMES_HOME = get_hermes_home()
-_DHH = display_hermes_home()  # user-facing display path (e.g. ~/.hermes or ~/.hermes/profiles/coder)
+BLACKEX_HOME = get_blackex_home()
+_DHH = display_blackex_home()  # user-facing display path (e.g. ~/.blackex or ~/.blackex/profiles/coder)
 
-# Load environment variables from ~/.hermes/.env so API key checks work
+# Load environment variables from ~/.blackex/.env so API key checks work
 _env_path = get_env_path()
-load_hermes_dotenv(hermes_home=_env_path.parent, project_env=PROJECT_ROOT / ".env")
+load_blackex_dotenv(blackex_home=_env_path.parent, project_env=PROJECT_ROOT / ".env")
 
-from hermes_cli.colors import Colors, color
-from hermes_cli.doctor_report import Finding, _section, check_bool, check_info, doctor_check, warn_on_error
-from hermes_cli.doctor_connectivity import (
+from blackex_cli.colors import Colors, color
+from blackex_cli.doctor_report import Finding, _section, check_bool, check_info, doctor_check, warn_on_error
+from blackex_cli.doctor_connectivity import (
     _has_healthy_oauth_fallback_for_apikey_provider, bedrock_is_configured_provider, build_probes, run_probes,
 )
-from hermes_cli.doctor_tools import _safe_which
+from blackex_cli.doctor_tools import _safe_which
 
-from hermes_cli.doctor_config import (
+from blackex_cli.doctor_config import (
     _check_config_drift,
     _check_config_file,
     _check_dashboard_sign_in,
@@ -37,7 +37,7 @@ from hermes_cli.doctor_config import (
     _check_retired_primary_model,
     _check_retired_session_reset,
 )
-from hermes_cli.doctor_platform import (
+from blackex_cli.doctor_platform import (
     _check_certificates,
     _check_command_installation,
     _check_windows_profile_home_leftovers,
@@ -47,15 +47,15 @@ from hermes_cli.doctor_platform import (
     _check_security_advisories,
     _check_web_dashboard_import,
 )
-from hermes_cli.doctor_web_surface import _check_web_surface
-from hermes_cli.doctor_tools import (
+from blackex_cli.doctor_web_surface import _check_web_surface
+from blackex_cli.doctor_tools import (
     _check_git_and_rg,
     _check_node_and_browser,
     _check_npm_audit,
     _check_terminal_backend,
     _check_tool_availability,
 )
-from hermes_cli.doctor_state import (
+from blackex_cli.doctor_state import (
     _check_checkpoint_store,
     _check_cron_store,
     _check_directory_structure,
@@ -73,16 +73,16 @@ from hermes_cli.doctor_state import (
 def _check_auth_providers(should_fix: bool, f: Finding) -> None:
     """Refresh-free OAuth status snapshot (doctor must never trigger a token refresh)."""
     with warn_on_error("Auth provider status", "(could not check: {e})"):
-        from hermes_cli.auth import get_nous_auth_status_local, get_codex_auth_status, get_minimax_oauth_auth_status
+        from blackex_cli.auth import get_nous_auth_status_local, get_codex_auth_status, get_minimax_oauth_auth_status
         _login_row("Nous Portal auth", get_nous_auth_status_local())
-        # Native OAuth is Hermes' own device-code flow; the Codex CLI only imports existing ~/.codex/auth.json
+        # Native OAuth is Blackex' own device-code flow; the Codex CLI only imports existing ~/.codex/auth.json
         # tokens, so the hint sits under the Codex row (not as another provider's remedy).
         if not _login_row("OpenAI Codex auth", get_codex_auth_status(), show_error=True) and not _safe_which("codex"):
             check_info("codex CLI not installed (optional — only required to import tokens from an existing Codex CLI login)")
         minimax_status = get_minimax_oauth_auth_status()
         _login_row("MiniMax OAuth", minimax_status, f"(logged in, region={minimax_status.get('region', 'global')})")
     with warn_on_error(""):  # xAI OAuth separately, so an import failure cannot disrupt the rows already printed
-        from hermes_cli.auth import get_xai_oauth_auth_status
+        from blackex_cli.auth import get_xai_oauth_auth_status
         _login_row("xAI OAuth", get_xai_oauth_auth_status() or {}, show_error=True)
 
 
@@ -137,8 +137,8 @@ DOCTOR_CHECKS = (
 
 
 def _ack_advisory(ack_target: str) -> None:
-    """`hermes doctor --ack <id>`: persist the ack and return without running diagnostics."""
-    from hermes_cli.security_advisories import ADVISORIES, ack_advisory
+    """`blackex doctor --ack <id>`: persist the ack and return without running diagnostics."""
+    from blackex_cli.security_advisories import ADVISORIES, ack_advisory
     valid_ids = {a.id for a in ADVISORIES}
     if ack_target not in valid_ids:
         print(color(f"Unknown advisory ID: {ack_target!r}. Known IDs: {', '.join(sorted(valid_ids)) or '(none)'}", Colors.RED))
@@ -147,8 +147,8 @@ def _ack_advisory(ack_target: str) -> None:
         print(color(f"  ✓ Acknowledged advisory {ack_target}. It will no longer trigger startup banners.", Colors.GREEN))
     else:
         print(color(f"  ✗ Could not save the acknowledgement for {ack_target}. Make sure {_DHH}/config.yaml is "
-                    f"writable (`hermes config path` prints the exact file), then re-run "
-                    f"`hermes doctor --ack {ack_target}`.", Colors.RED))
+                    f"writable (`blackex config path` prints the exact file), then re-run "
+                    f"`blackex doctor --ack {ack_target}`.", Colors.RED))
         sys.exit(1)
 
 
@@ -169,7 +169,7 @@ def _print_summary(should_fix: bool, total: Finding) -> None:
         print()
         print(numbered)
         if not should_fix and total.issues:
-            print(color("  Tip: run 'hermes doctor --fix' to auto-fix what's possible.", Colors.DIM))
+            print(color("  Tip: run 'blackex doctor --fix' to auto-fix what's possible.", Colors.DIM))
     else:
         print(color("─" * 60, Colors.GREEN))
         print(color("  All checks passed! 🎉", Colors.GREEN, Colors.BOLD))
@@ -180,16 +180,16 @@ def run_doctor(args):
     """Run diagnostic checks."""
     should_fix = getattr(args, 'fix', False)
     # Doctor runs from the interactive CLI, so CLI-gated tool checks (e.g. cronjob) see the same context.
-    os.environ.setdefault("HERMES_INTERACTIVE", "1")
+    os.environ.setdefault("BLACKEX_INTERACTIVE", "1")
     if getattr(args, 'ack', None):
         return _ack_advisory(args.ack)
     print()
     for line in ("┌─────────────────────────────────────────────────────────┐",
-                 "│                 🩺 Hermes Doctor                        │",
+                 "│                 🩺 Blackex Doctor                        │",
                  "└─────────────────────────────────────────────────────────┘"):
         print(color(line, Colors.CYAN))
     total = Finding()
-    from hermes_cli.left_core_migration import installs_held
+    from blackex_cli.left_core_migration import installs_held
     with installs_held():  # a diagnostic: provider checks resolve through the runtime, which would install
         for title, check in DOCTOR_CHECKS:
             if title:
@@ -197,7 +197,7 @@ def run_doctor(args):
             total.merge(check(should_fix))
         # Opt-in live probes run AFTER all static checks (`--live`: real network calls; bounded + read-only).
         with warn_on_error(""):
-            from hermes_cli.doctor_live import maybe_run_live_checks
+            from blackex_cli.doctor_live import maybe_run_live_checks
             maybe_run_live_checks(args, total.manual_issues)
     _print_summary(should_fix, total)
     return int(bool(total.issues or total.manual_issues))

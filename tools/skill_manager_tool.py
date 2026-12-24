@@ -2,12 +2,12 @@
 """Skill Manager Tool — agent-managed skill creation & editing.
 
 Skills are the agent's procedural memory (narrow "how to do X"; MEMORY.md/USER.md are
-broad, declarative). New skills land in ~/.hermes/skills/ (or ``skills.create_dir``);
+broad, declarative). New skills land in ~/.blackex/skills/ (or ``skills.create_dir``);
 existing skills (bundled, hub, user) are modified in place. Layout:
 ``<skills>/[category/]<skill>/SKILL.md`` + optional ``references/ templates/ scripts/ assets/``.
 """
 
-from hermes_cli.skill_catalog import provenance
+from blackex_cli.skill_catalog import provenance
 
 import contextvars as _ctxvars
 import hashlib
@@ -22,12 +22,12 @@ from itertools import chain
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from cron import jobs as cron_jobs
 
 from utils import atomic_write_text, is_truthy_value
-from hermes_constants import get_default_hermes_root
-from hermes_cli.config import cfg_get
+from blackex_constants import get_default_blackex_root
+from blackex_cli.config import cfg_get
 from agent.skill_utils import (
     extract_skill_description,
     get_skill_desc_limit,
@@ -57,7 +57,7 @@ logger = logging.getLogger(__name__)
 def _guard_agent_created_enabled() -> bool:
     """skills.guard_agent_created (default False): opt-in — terminal() runs the same code ungated."""
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         return is_truthy_value(cfg_get(load_config(), "skills", "guard_agent_created"), default=False)
     except Exception:
         return False
@@ -101,7 +101,7 @@ def _skill_lock_path(name: str) -> Path:
 
 
 def _skill_target_lock_path(name: str) -> Optional[Path]:
-    """Lock keyed on an existing skill dir's real path under the shared Hermes root, so profiles
+    """Lock keyed on an existing skill dir's real path under the shared Blackex root, so profiles
     whose skills roots symlink one shared skill serialize on it. None for a not-yet-created skill."""
     try:
         found = _find_skill(name)
@@ -111,7 +111,7 @@ def _skill_target_lock_path(name: str) -> Optional[Path]:
     if real is None:
         return None
     digest = hashlib.sha256(real.encode("utf-8", "surrogatepass")).hexdigest()
-    return get_default_hermes_root() / "skills" / ".locks" / "targets" / f"{digest}.lock"
+    return get_default_blackex_root() / "skills" / ".locks" / "targets" / f"{digest}.lock"
 
 
 def _skill_mutation_lock(name: str):
@@ -357,8 +357,8 @@ def _find_skill_in_other_profiles(name: str) -> list[tuple[str, Path]]:
     error can explain a wrong-profile mistake). Fail-quiet."""
     matches: list[tuple[str, Path]] = []
     try:
-        from hermes_constants import get_default_hermes_root
-        root = get_default_hermes_root()
+        from blackex_constants import get_default_blackex_root
+        root = get_default_blackex_root()
     except Exception:
         return matches
     _active = _skills_dir()
@@ -399,12 +399,12 @@ def _skill_not_found_error(name: str, suffix: str = "") -> str:
         other_profile, other_path = others[0]
         base += (
             f" A skill by that name exists in profile '{other_profile}' ({other_path}). To edit "
-            f"it, switch profiles (`hermes -p {other_profile}`) or edit the file directly "
+            f"it, switch profiles (`blackex -p {other_profile}`) or edit the file directly "
             f"(file tools / terminal).")
     elif others:
         names = ", ".join(f"'{p}'" for p, _ in others)
         base += (
-            f" Skills by that name exist in other profiles: {names}. Switch profiles (`hermes -p "
+            f" Skills by that name exist in other profiles: {names}. Switch profiles (`blackex -p "
             f"<name>`) to edit there, or edit the files directly (file tools / terminal).")
     else:
         base += " Use skills_list() to see available skills."
@@ -472,11 +472,11 @@ def _guarded_write(name: str, skill_dir: Path, target: Path, action: str, label:
     scope, baseline, scan_error = _scan_baseline(skill_dir, target)
     if scan_error:
         return _err(scan_error)
-    from hermes_constants import mkdir_under_hermes_home
+    from blackex_constants import mkdir_under_blackex_home
     try:
         with skill_file_lock(provenance.lock_path()):
             provenance.refuse(skill_dir, target, name=name if action == 'create' else None)
-            mkdir_under_hermes_home(target.parent)
+            mkdir_under_blackex_home(target.parent)
             claim = _provider_claim(skill_dir)
             atomic_write_text(target, content, preserve_mode=True, create_mode=0o644)
     except provenance.CatalogError as exc:
@@ -528,7 +528,7 @@ def _attach_lint_findings(result: dict[str, Any], skill_md: Path, before: Option
         {"severity": f.severity, "rule": f.rule, "message": f.message} for f in findings]
     result["lint_hint"] = (
         "The write succeeded. These are advisory authoring-convention findings (not blockers) "
-        "— fix them with skill_manage(action='patch') to match Hermes skill standards.")
+        "— fix them with skill_manage(action='patch') to match Blackex skill standards.")
 
 
 def _clip(text: str, n: int, ellipsis: str) -> str:
@@ -544,8 +544,8 @@ def _create_skill(name: str, content: str, category: str | None = None) -> dict[
     if existing := _find_skill(name):
         return _err(f"A skill named '{name}' already exists at {existing['path']}.")
     skill_dir = _resolve_skill_dir(name, category)
-    from hermes_constants import mkdir_under_hermes_home
-    mkdir_under_hermes_home(skill_dir.parent)
+    from blackex_constants import mkdir_under_blackex_home
+    mkdir_under_blackex_home(skill_dir.parent)
     try:
         skill_dir.mkdir(exist_ok=False)
     except FileExistsError:
@@ -669,7 +669,7 @@ def _delete_skill(name: str, absorbed_into: Optional[str] = None) -> dict[str, A
     skills_root = _containing_skills_root(skill_dir)
     if unsafe := _validate_delete_target(skill_dir):  # defense-in-depth before rmtree
         return _err(unsafe)
-    # Curator consolidations must be RECOVERABLE (`hermes curator restore`): archive instead
+    # Curator consolidations must be RECOVERABLE (`blackex curator restore`): archive instead
     # of rmtree. Foreground deletes keep hard-delete semantics.
     absorbed_note = f" Content absorbed into '{absorbed_target}'." if absorbed_target else ""
     if _is_background_review():
@@ -877,11 +877,11 @@ def _publish_success(action, name, result, *, file_path, absorbed_into, task_id,
             result["cron_warning"] = f"Check scheduled jobs: could not update skill references from '{name}' to '{destination}'."
     # Curator telemetry: only the background review fork marks a skill agent-created
     # (foreground creates belong to the user). A recoverable curator archive keeps its
-    # record as STATE_ARCHIVED (`hermes curator status`/`restore`); only a hard delete forgets.
+    # record as STATE_ARCHIVED (`blackex curator status`/`restore`); only a hard delete forgets.
     with suppress(Exception):
         # During the curator consolidation pass, a verified consolidation must be RECOVERABLE: archival into
-        # ~/.hermes/skills/.archive/ is documented as the maximum destructive action the curator may take,
-        # and `hermes curator restore` promises the skill can be brought back. Route through the recoverable
+        # ~/.blackex/skills/.archive/ is documented as the maximum destructive action the curator may take,
+        # and `blackex curator restore` promises the skill can be brought back. Route through the recoverable
         # archive primitive instead of permanent rmtree so a misjudged consolidation can be undone (#29912).
         # Foreground, user-directed deletes keep their existing hard-delete semantics.
         if action == "create":

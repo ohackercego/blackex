@@ -1,8 +1,8 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HermesConnection } from '@/global'
-import { deleteSession, getSession, type SessionInfo } from '@/hermes'
+import type { BlackexConnection } from '@/global'
+import { deleteSession, getSession, type SessionInfo } from '@/blackex'
 import { textPart } from '@/lib/chat-messages'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import { clearQueuedPrompts, enqueueQueuedPrompt, getQueuedPrompts } from '@/store/composer-queue'
@@ -43,7 +43,7 @@ import type { ClientSessionState } from '../../../types'
 
 import { useSessionActions } from './index'
 
-vi.mock('@/hermes', async importOriginal => ({
+vi.mock('@/blackex', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   deleteSession: vi.fn(),
   getSession: vi.fn().mockRejectedValue(new Error('404 session not found'))
@@ -630,7 +630,7 @@ describe('bare-id and classic deletes respect the pin journal owner and revision
   const lineageRoot = 'delete-owner-bare'
   const lineageTip = 'delete-owner-tip'
   const journalEdit = (profile: string, rev: number) => ({ connectionId: 'local', pinned: true, profile, rev })
-  const localConnection = { connectionId: 'local', mode: 'local' } as unknown as HermesConnection
+  const localConnection = { connectionId: 'local', mode: 'local' } as unknown as BlackexConnection
   const lineageRow = (owner: SessionOwnerRoute): SessionInfo => ({
     ...row(owner),
     id: lineageTip,
@@ -685,7 +685,7 @@ describe('bare-id and classic deletes respect the pin journal owner and revision
       profile: 'default',
       token: 't',
       wsUrl: 'ws://b'
-    } as unknown as HermesConnection
+    } as unknown as BlackexConnection
     setConnection(localConnection)
     updatePinIntent(switchedRoot, journalEdit('default', 1))
     const pending = deferred<{ ok: boolean }>()

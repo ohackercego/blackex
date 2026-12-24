@@ -1,5 +1,5 @@
 """`/cron list` in the chat REPL (and the gateway's /cron, which serves the same lines) hid paused
-jobs while `hermes cron list` showed them; with pause-all a paused job is common, so every list shows
+jobs while `blackex cron list` showed them; with pause-all a paused job is common, so every list shows
 it, tagged paused."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 def test_chat_cron_lists_show_a_paused_job_tagged_paused(tmp_path, monkeypatch):
     from agent.i18n import t
     from cron import jobs
-    from hermes_cli.cli_cron_lines import cron_command_lines
+    from blackex_cli.cli_cron_lines import cron_command_lines
     with jobs.use_cron_store(tmp_path):
         live = jobs.create_job(prompt="Water the plants.", schedule="every 1d", name="Water plants")
         held = jobs.create_job(prompt="Check the flight.", schedule="every 1d", name="Flight check")

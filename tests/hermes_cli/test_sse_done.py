@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from hermes_cli.proxy.sse_done import SseDoneTracker, content_type_is_sse
+from blackex_cli.proxy.sse_done import SseDoneTracker, content_type_is_sse
 
 
 def _data_line(obj) -> bytes:

@@ -1,8 +1,8 @@
 """A user copy that overrides a bundled plugin (#125437 R).
 
 Overriding a bundled plugin with a same-named copy stays allowed. A copy that fails to load is simply off, as
-before, and Hermes never switches copies on its own; nothing is stored. The failure is made visible: ONE
-warning where the load fails names the copy's path as discovered and what to do, and `hermes doctor` lists
+before, and Blackex never switches copies on its own; nothing is stored. The failure is made visible: ONE
+warning where the load fails names the copy's path as discovered and what to do, and `blackex doctor` lists
 every override that discovery accepts for the active profile (a linked checkout and a plugins dir shared by
 profiles included), with the same failure line for an agent plugin that fails to load.
 main's own failure warning is never suppressed; the remedy line is added beside it on every attempt path.
@@ -19,7 +19,7 @@ import shutil
 
 import pytest
 
-_STALE = "from hermes_cli.module_removed_long_ago import thing\n"  # what an older install left behind
+_STALE = "from blackex_cli.module_removed_long_ago import thing\n"  # what an older install left behind
 _HEALTHY = "def register(ctx):\n    pass\n"
 _REMEDY = "Delete or rename that folder to use the built-in copy"
 
@@ -55,7 +55,7 @@ def _agent_copy(home: Path, key: str, body: str, *, linked: bool = False) -> Pat
 
 
 def _kanban_copy(home: Path) -> Path:
-    from hermes_cli.plugins import get_bundled_plugins_dir
+    from blackex_cli.plugins import get_bundled_plugins_dir
 
     bundled = get_bundled_plugins_dir() / "kanban" / "dashboard"
     stale = home / "plugins" / "kanban" / "dashboard"
@@ -70,9 +70,9 @@ def _load(kind: str, key: str):
     """What a start does: agent plugins discovered and loaded, dashboard plugins discovered and mounted."""
     from fastapi import FastAPI
 
-    from hermes_cli import web_server_dashboard as dashboard
-    from hermes_cli.plugins import PluginManager
-    from hermes_cli.plugins_cmd import _get_disabled_set, _get_enabled_set
+    from blackex_cli import web_server_dashboard as dashboard
+    from blackex_cli.plugins import PluginManager
+    from blackex_cli.plugins_cmd import _get_disabled_set, _get_enabled_set
 
     if kind == "agent":
         manager = PluginManager()
@@ -92,20 +92,20 @@ def _names(copy: Path):
 
 
 def _doctor(home: Path) -> tuple[list, str]:
-    from hermes_cli import doctor, plugins
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_cli import doctor, plugins
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     saved = (plugins._plugin_manager, dict(plugins._plugin_managers_by_home))
     plugins._plugin_manager = None  # doctor is its own process: no manager loaded before it
     plugins._plugin_managers_by_home.clear()
-    token = set_hermes_home_override(home)
+    token = set_blackex_home_override(home)
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
             issues = [i for _t, check in doctor.DOCTOR_CHECKS if "shadowed" in check.__name__
                       for i in check(False).manual_issues]
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
         plugins._plugin_manager = saved[0]
         plugins._plugin_managers_by_home.clear()
         plugins._plugin_managers_by_home.update(saved[1])
@@ -123,17 +123,17 @@ def _generic(key: str, kind: str, case: str = ""):
 
 
 def _bundled_failing_firecrawl(home: Path, monkeypatch) -> Path:
-    """A bundled tree whose web/firecrawl fails to load (HERMES_BUNDLED_PLUGINS points discovery at it)."""
+    """A bundled tree whose web/firecrawl fails to load (BLACKEX_BUNDLED_PLUGINS points discovery at it)."""
     bundled = home.parent / "bundled"
     _agent_files(bundled / "web" / "firecrawl", "web/firecrawl", 'raise RuntimeError("BUNDLED-FAILURE")\n')
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(bundled))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(bundled))
     return bundled
 
 
 def _host_restart_reload(home: Path, copy: Path) -> None:
     """reload.py host: a healthy override in the plugin host, then a broken edit and a host crash; the host
     restart reloads the override directly, without a discovery sweep."""
-    from hermes_cli.plugins import PluginManager
+    from blackex_cli.plugins import PluginManager
     from tests.waiting import wait_until
 
     manager = PluginManager()
@@ -152,7 +152,7 @@ def _host_restart_reload(home: Path, copy: Path) -> None:
                                   "host-reload-stale", "noreg-skipped", "gate-skipped", "bundled-after-removal",
                                   "excluded-user-only", "healthy", "disabled"])
 def test_a_failing_override_keeps_mains_warning_and_adds_one_line_naming_its_path(case, caplog, monkeypatch):
-    home = Path(os.environ["HERMES_HOME"])
+    home = Path(os.environ["BLACKEX_HOME"])
     kind = "dashboard" if case == "dashboard-stale" else "agent"
     key = {"dashboard-stale": "kanban", "category-stale": "web/firecrawl", "bundled-after-removal": "web/firecrawl",
            "excluded-user-only": "cron_providers/chronos"}.get(case, "disk-cleanup")
@@ -166,9 +166,9 @@ def test_a_failing_override_keeps_mains_warning_and_adds_one_line_naming_its_pat
     copy = _kanban_copy(home) if kind == "dashboard" else _agent_copy(home, key, body, linked=case == "linked-stale")
     if case == "noreg-skipped":  # noreg.py: imports fine, has no register()
         (copy / "__init__.py").write_text("pass\n", encoding="utf-8")
-    if case == "gate-skipped":  # gate.py: needs a newer Hermes
-        monkeypatch.setattr("hermes_cli.plugins_manifest.running_hermes_version", lambda: "1.0.0")  # a parseable one
-        (copy / "plugin.yaml").write_text('name: disk-cleanup\nversion: 1.0.0\nrequires_hermes: ">=9999.0.0"\n',
+    if case == "gate-skipped":  # gate.py: needs a newer Blackex
+        monkeypatch.setattr("blackex_cli.plugins_manifest.running_blackex_version", lambda: "1.0.0")  # a parseable one
+        (copy / "plugin.yaml").write_text('name: disk-cleanup\nversion: 1.0.0\nrequires_blackex: ">=9999.0.0"\n',
                                          encoding="utf-8")
     if case == "excluded-user-only":
         # excluded.py: a user-only plugin under a category name the agent scanner excludes for bundled plugins
@@ -179,7 +179,7 @@ def test_a_failing_override_keeps_mains_warning_and_adds_one_line_naming_its_pat
         if case == "host-reload-stale":
             _host_restart_reload(home, copy)
         elif case == "bundled-after-removal":  # reload.py bundled: the override goes, the bundled copy fails
-            from hermes_cli.plugins import PluginManager
+            from blackex_cli.plugins import PluginManager
 
             manager = PluginManager()  # one manager across both sweeps, as in a running process
             manager.discover_and_load(force=True)
@@ -219,7 +219,7 @@ def test_a_failing_override_keeps_mains_warning_and_adds_one_line_naming_its_pat
 @pytest.mark.parametrize("case", ["agent-failed", "empty-error", "noreg-skipped", "dashboard", "linked",
                                   "shared-plugins-dir", "healthy"])
 def test_doctor_lists_every_accepted_override_of_the_active_profile(case):
-    home = Path(os.environ["HERMES_HOME"])
+    home = Path(os.environ["BLACKEX_HOME"])
     if case == "dashboard":
         _config(home, enabled=["kanban"])
         copy = _kanban_copy(home)

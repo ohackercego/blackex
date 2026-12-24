@@ -3,15 +3,15 @@
 # A subshell preserves the workflow's identity and the git URL redirect.
 source_build_env() (
   unset GITHUB_SHA GITHUB_REF GITHUB_REF_NAME GITHUB_HEAD_REF GITHUB_BASE_REF
-  unset HERMES_BUILD_COMMIT HERMES_PAYLOAD_TAG HERMES_PAYLOAD_VERSION HERMES_DESKTOP_VARIANT
+  unset BLACKEX_BUILD_COMMIT BLACKEX_PAYLOAD_TAG BLACKEX_PAYLOAD_VERSION BLACKEX_DESKTOP_VARIANT
   "$@"
 )
 
 # One PM tool store per leg (the POSIX twin of windows-e2e.ps1's entry). setup-pm
-# exports HERMES_RUNTIME_DIR (its own store) and HERMES_PYTHON for the job's
-# tooling. A user's machine has one store, <HERMES_HOME>/tools, and the desktop
-# smoke already runs the product that way (smoke-env.mjs drops every HERMES_*
-# override). When install.sh and `hermes update` saw the job's store while the
+# exports BLACKEX_RUNTIME_DIR (its own store) and BLACKEX_PYTHON for the job's
+# tooling. A user's machine has one store, <BLACKEX_HOME>/tools, and the desktop
+# smoke already runs the product that way (smoke-env.mjs drops every BLACKEX_*
+# override). When install.sh and `blackex update` saw the job's store while the
 # smoke did not, the leg finished the update twice: the smoke's source settle
 # re-ran the whole completion against the second store, Chromium and cua-driver
 # downloads included, inside a captured child the job log never shows (macOS
@@ -19,5 +19,5 @@ source_build_env() (
 # this once, before any product step; PATH keeps setup-pm's tools for the
 # driver and for older installers that expect uv on PATH.
 drop_job_toolchain_env() {
-  unset HERMES_RUNTIME_DIR HERMES_PYTHON VIRTUAL_ENV
+  unset BLACKEX_RUNTIME_DIR BLACKEX_PYTHON VIRTUAL_ENV
 }

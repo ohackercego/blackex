@@ -4,8 +4,8 @@ Failure class: the durable pause record changes hands — a recovering launch cl
 folds an orphaned set into its own record — and a crash or a rival at the transfer boundary must
 neither lose nor double a paused gateway. Each cell plants the exact schedule with the INSTALLED
 code: a driver (the install's venv python) runs the real pause-record module and stops itself on
-the named source line; every recovery is a real ``hermes gateway status`` launch through the
-published ``hermes.exe`` that really restarts the real gateway.
+the named source line; every recovery is a real ``blackex gateway status`` launch through the
+published ``blackex.exe`` that really restarts the real gateway.
 
 * claim race: a launch is paused inside its claim, between taking the set and naming itself in it
   ("after rename, before identity write" on the old design); a second launch runs meanwhile. The
@@ -40,19 +40,19 @@ from tests.fakes.fake_llm_provider import FakeLLMServer, Hang
 pytestmark = [pytest.mark.platforms("windows"), pytest.mark.integration,
               pytest.mark.live_system_guard_bypass, REQUIRES_OPT_IN]
 
-_STEM = ".hermes-update-paused-gateways"
+_STEM = ".blackex-update-paused-gateways"
 _RESTARTING = "Restarting gateway(s) paused by an interrupted"
-_MISSING_SERVICE = "hermes-e2e-no-such-gateway-service"
+_MISSING_SERVICE = "blackex-e2e-no-such-gateway-service"
 
 # Every driver: the installed module behind the same bootstrap a launch runs (a resume imports
-# hermes_cli.main, whose bootstrap would otherwise re-enter this script mid-resume), and a hook that
+# blackex_cli.main, whose bootstrap would otherwise re-enter this script mid-resume), and a hook that
 # stops on one line of it (kill or park).
 _DRIVER = """
 import inspect, json, os, sys, time
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-import hermes_bootstrap  # as every launch does: re-enters the managed interpreter with its dependencies
-from hermes_cli import update_pause_record as r
+import blackex_bootstrap  # as every launch does: re-enters the managed interpreter with its dependencies
+from blackex_cli import update_pause_record as r
 
 def stop_at(fn, texts, action, flag=None):
     lines, start = inspect.getsourcelines(fn)
@@ -79,7 +79,7 @@ _CLAIM_BOUNDARY = '("src.unlink()", \'body["claimer"] = identity()\')'
 
 
 def _python(machine) -> Path:
-    found = sorted(machine.hermes_home.glob("installs/*/environments/*/venv/Scripts/python.exe"))
+    found = sorted(machine.blackex_home.glob("installs/*/environments/*/venv/Scripts/python.exe"))
     assert found, fail_with(machine, "harness: the install has no venv python")
     return found[0]
 
@@ -122,7 +122,7 @@ def _run_driver(machine, name: str, body: str, *args: str, timeout: float = 300)
 
 
 def _records(machine) -> list[Path]:
-    return sorted(p for p in machine.hermes_home.glob(_STEM + "*") if p.suffix in (".json", ".claim"))
+    return sorted(p for p in machine.blackex_home.glob(_STEM + "*") if p.suffix in (".json", ".claim"))
 
 
 def _owed(machine) -> list[dict]:
@@ -144,7 +144,7 @@ def _clear(machine) -> None:
         path.unlink(missing_ok=True)
     # A hard-killed gateway leaves its last ``running`` state behind: the next cell's gateway must
     # be the one it reads, never a dying pid from this one.
-    (machine.hermes_home / "gateway_state.json").unlink(missing_ok=True)
+    (machine.blackex_home / "gateway_state.json").unlink(missing_ok=True)
 
 
 def _running(machine, not_pid: int, timeout: float) -> int | None:
@@ -155,8 +155,8 @@ def _running(machine, not_pid: int, timeout: float) -> int | None:
 
 
 def _fresh_gateway(machine) -> int:
-    """A real gateway started now (``hermes gateway run``); its pid once it reports running."""
-    (machine.hermes_home / "gateway_state.json").unlink(missing_ok=True)
+    """A real gateway started now (``blackex gateway run``); its pid once it reports running."""
+    (machine.blackex_home / "gateway_state.json").unlink(missing_ok=True)
     proc = machine.spawn_gateway()
     pid = int(machine.wait_gateway_running().get("pid") or 0)
     assert pid and psutil.pid_exists(pid) and proc.poll() is None, fail_with(machine, f"harness: gateway {pid} not up")
@@ -164,10 +164,10 @@ def _fresh_gateway(machine) -> int:
 
 
 def _paused_gateway(machine) -> int:
-    """A real gateway, stopped the way a pause stops it (a clean ``hermes gateway stop``, not a
+    """A real gateway, stopped the way a pause stops it (a clean ``blackex gateway stop``, not a
     hard kill whose stale lock state slows the next ``--replace``). Its (now dead) pid."""
     pid = _fresh_gateway(machine)
-    machine.hermes("gateway", "stop", label="pause-stop", timeout=180)
+    machine.blackex("gateway", "stop", label="pause-stop", timeout=180)
     deadline = time.monotonic() + 60
     while psutil.pid_exists(pid) and time.monotonic() < deadline:
         time.sleep(0.2)
@@ -176,7 +176,7 @@ def _paused_gateway(machine) -> int:
 
 
 def _launch(machine, label: str):
-    return machine.hermes("gateway", "status", label=label, timeout=600)
+    return machine.blackex("gateway", "status", label=label, timeout=600)
 
 
 def _claim_race(machine, out: dict) -> None:
@@ -279,7 +279,7 @@ def _gone(pid: int, timeout: float) -> bool:
 
 # Crash at the custody boundary, not at a particular spelling of the transport call.
 _PAUSE = """
-from hermes_cli import update_cmd_windows as w
+from blackex_cli import update_cmd_windows as w
 def crash(*args, **kwargs):
     os._exit(71)
 if sys.argv[2] == "asked":
@@ -299,7 +299,7 @@ def _never_asked(machine, out: dict) -> None:
     out["never_live_after_launch"] = psutil.pid_exists(live)
     out["never_owed_while"] = _owed(machine)
     # The user's deliberate stop, after the update's obligation was retired.
-    out["never_user_stop"] = machine.hermes("gateway", "stop", label="never-asked-user-stop", timeout=180)
+    out["never_user_stop"] = machine.blackex("gateway", "stop", label="never-asked-user-stop", timeout=180)
     out["never_gone"] = _gone(live, 60)
     out["never_launch_after"] = _launch(machine, "never-asked-after-user-stop")
     out["never_running_after"] = _running(machine, live, 30)
@@ -323,10 +323,10 @@ _CONTROLS = """
 from concurrent.futures import ThreadPoolExecutor
 from agent.deadline import poll_until
 from gateway.control_socket import query_gateway_control
-from hermes_cli import update_cancel_gate as gate, update_cmd_windows as w
-from hermes_cli.web_routers import update_wait
-from hermes_constants import get_hermes_home
-home, pid = get_hermes_home(), int(sys.argv[2])
+from blackex_cli import update_cancel_gate as gate, update_cmd_windows as w
+from blackex_cli.web_routers import update_wait
+from blackex_constants import get_blackex_home
+home, pid = get_blackex_home(), int(sys.argv[2])
 assert w._discover_windows_gateways()[3] == [pid]
 marker = home / '.gateway-planned-stop.json'
 job = next(j for j in json.loads((home / 'cron' / 'jobs.json').read_text(encoding='utf-8-sig'))['jobs']
@@ -340,7 +340,7 @@ assert poll_until(Path(sys.argv[3]).exists, 120, 0.2) and active()
 with ThreadPoolExecutor(1) as pool:
     for choice in ('cancel', 'force'):
         aid = 'pause-custody-' + choice
-        os.environ['HERMES_ACTION_ID'] = aid
+        os.environ['BLACKEX_ACTION_ID'] = aid
         pending = pool.submit(w._pause_windows_gateways_for_update)
         try:
             assert poll_until(lambda: pending.done() or gate.read_pause_targets(aid), 60, 0.2)
@@ -367,7 +367,7 @@ with ThreadPoolExecutor(1) as pool:
 
 
 def _controls(machine, out: dict) -> None:
-    created = machine.hermes("cron", "create", "1d", "Reply with the word ready.", "--name", "pause-custody",
+    created = machine.blackex("cron", "create", "1d", "Reply with the word ready.", "--name", "pause-custody",
                              "--deliver", "local", label="pause-cron")
     assert created.returncode == 0, fail_with(machine, "could not create the cron turn", created)
     live = _fresh_gateway(machine)
@@ -396,7 +396,7 @@ def journey(tmp_path_factory):
             # The cells start and stop the gateway ~10 times in a few minutes on purpose; the respawn-storm
             # breaker (5 starts / 120 s, then a 40 s sleep before boot) would otherwise outlast a resume's
             # 30 s readiness window and make "not verified" a property of the harness, not the code.
-            off = machine.hermes("config", "set", "gateway.respawn_storm.max_starts", "0", label="storm-breaker-off")
+            off = machine.blackex("config", "set", "gateway.respawn_storm.max_starts", "0", label="storm-breaker-off")
             assert off.returncode == 0, fail_with(machine, "harness: could not disable the respawn-storm breaker", off)
             with machine.gateway_phase():
                 out["server"] = srv
@@ -487,7 +487,7 @@ def test_a_gateway_the_update_never_asked_is_left_serving_and_a_user_stop_is_fin
     assert journey["never_owed_while"] == [], fail_with(
         m, f"a gateway never asked to stop is held as draining (owed while it serves: {journey['never_owed_while']})",
         during)
-    assert journey["never_gone"], fail_with(m, "premise: the user's `hermes gateway stop` did not stop it",
+    assert journey["never_gone"], fail_with(m, "premise: the user's `blackex gateway stop` did not stop it",
                                             journey["never_user_stop"])
     assert _restarts(after.stdout) == 0 and journey["never_running_after"] is None, fail_with(
         m, "a gateway the user stopped was restarted for an update that never stopped it", after)

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone, UTC
 
 from agent.retry_utils import parse_retry_after_seconds
-from hermes_cli.sqlite_util import write_txn
+from blackex_cli.sqlite_util import write_txn
 
 from .shared_metrics.store import _isoformat, _utc_now
 
@@ -101,7 +101,7 @@ def _post(endpoint: str, payload: bytes, *, timeout: int) -> _Response:
     """POST one package. Raises on transport failure; never on HTTP status."""
     headers = {
         "Content-Type": "application/json",
-        "User-Agent": "hermes-agent-shared-metrics/1",
+        "User-Agent": "blackex-shared-metrics/1",
     }
     body = payload
     if len(payload) > GZIP_THRESHOLD_BYTES:
@@ -235,7 +235,7 @@ class SharedMetricsSender:
         # Called before every package. None disables the check for callers that have
         # already established consent out of band (tests, E2E).
         self._consent_check = consent_check
-        # The running client's bounded resource for ``hermes.telemetry.delivery`` rows; None
+        # The running client's bounded resource for ``blackex.telemetry.delivery`` rows; None
         # records no delivery health (callers outside the gated runtime path).
         self._resource = resource
 

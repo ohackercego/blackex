@@ -1,4 +1,4 @@
-import type { SessionInfo } from '@/hermes'
+import type { SessionInfo } from '@/blackex'
 import {
   $portalNonExplicitShelfSessions,
   $portalProjectSessions,

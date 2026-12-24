@@ -97,7 +97,7 @@ def listener_ws_ping(host: str, dash_cfg: Mapping[str, Any]) -> tuple[Optional[f
     ``(None, None)`` (no protocol ping) on loopback, and on any bind whose config sets either key
     to ``null`` or ``0``. Otherwise the configured cadence, defaulting to 20/20.
     """
-    from hermes_cli.web_server_boundary import _LOOPBACK_HOST_VALUES
+    from blackex_cli.web_server_boundary import _LOOPBACK_HOST_VALUES
 
     if host in _LOOPBACK_HOST_VALUES:
         return None, None
@@ -366,7 +366,7 @@ def _make_drain_guard_protocol(base: type) -> type:
 
 
 def listener_ws_protocol(ws_ping: tuple[Optional[float], Optional[float]]) -> Any:
-    """The ``uvicorn.Config(ws=...)`` value for every Hermes listener: the transport the keepalive
+    """The ``uvicorn.Config(ws=...)`` value for every Blackex listener: the transport the keepalive
     policy picks (``strike_keepalive_protocol``), with the drain guard on top. ``"auto"`` only when
     this uvicorn has no WebSocket transport at all.
     """

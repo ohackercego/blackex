@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 from providers import refresh_bound_home
 from providers.base import ProviderProfile
 
@@ -52,7 +52,7 @@ ACME = _AcmeACPProfile(
 
 @pytest.fixture
 def fake_cli(tmp_path, monkeypatch):
-    _install_acme(get_hermes_home())
+    _install_acme(get_blackex_home())
     refresh_bound_home()
     bindir = tmp_path / "bin"
     bindir.mkdir()
@@ -65,8 +65,8 @@ def fake_cli(tmp_path, monkeypatch):
 
 
 def test_an_out_of_tree_external_process_provider_resolves_end_to_end(fake_cli, monkeypatch):
-    from hermes_cli.auth import PROVIDER_REGISTRY, resolve_external_process_provider_credentials, resolve_provider
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.auth import PROVIDER_REGISTRY, resolve_external_process_provider_credentials, resolve_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     assert PROVIDER_REGISTRY["acme"] is PROVIDER_REGISTRY["acme-acp"]
     assert PROVIDER_REGISTRY["acme-acp"].auth_type == "external_process"
@@ -86,12 +86,12 @@ def test_an_out_of_tree_external_process_provider_resolves_end_to_end(fake_cli, 
 
 
 def test_a_pooled_login_reaches_every_client_of_an_external_process_provider(fake_cli):
-    """`hermes auth add <provider>` rows for an agent CLI: the main runtime keeps its launch command and carries the
+    """`blackex auth add <provider>` rows for an agent CLI: the main runtime keeps its launch command and carries the
     pool (so a usage limit rotates), and the auxiliary client (titles, compression) gets the same row, not the
     placeholder that makes the CLI fall back to its default login (another account, or none)."""
     from agent.auxiliary_client import resolve_provider_client
     from agent.credential_pool import AUTH_TYPE_OAUTH, PooledCredential, load_pool
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     load_pool("acme-acp").add_entry(PooledCredential(
         provider="acme-acp", id="work01", label="work", auth_type=AUTH_TYPE_OAUTH, priority=0,
@@ -113,8 +113,8 @@ def test_a_pool_whose_every_login_is_out_never_falls_back_to_the_cli_default_log
     import time
 
     from agent.credential_pool import AUTH_TYPE_OAUTH, STATUS_DEAD, STATUS_EXHAUSTED, PooledCredential, load_pool
-    from hermes_cli.auth import resolve_external_process_provider_credentials
-    from hermes_cli.auth_constants import MODEL_RATE_LIMITED_CODE, AuthError
+    from blackex_cli.auth import resolve_external_process_provider_credentials
+    from blackex_cli.auth_constants import MODEL_RATE_LIMITED_CODE, AuthError
 
     pool = load_pool("acme-acp")
     for index, name in enumerate(("work", "home")):
@@ -136,24 +136,24 @@ def test_a_pool_whose_every_login_is_out_never_falls_back_to_the_cli_default_log
     assert {e.last_status for e in load_pool("acme-acp").entries()} == {STATUS_DEAD}
     with pytest.raises(AuthError) as signed_out:
         resolve_external_process_provider_credentials("acme-acp")
-    assert signed_out.value.relogin_required and "hermes auth list acme-acp" in str(signed_out.value)
+    assert signed_out.value.relogin_required and "blackex auth list acme-acp" in str(signed_out.value)
 
 
 def test_a_named_profile_never_borrows_the_root_profiles_agent_cli_logins(fake_cli, tmp_path, monkeypatch):
     """A named profile reads the root's pool for a provider it has no rows for. For an agent CLI that would put the
     root's login ahead of the profile's own (its CLAUDE_CODE_OAUTH_TOKEN or config dir), past the plugin's
-    isolate_profile_logins refusal, and `hermes auth add` in the profile would copy the root's logins into it. Agent-CLI
+    isolate_profile_logins refusal, and `blackex auth add` in the profile would copy the root's logins into it. Agent-CLI
     pools stay per profile; an API-key provider keeps borrowing."""
     import json
 
     from agent.credential_pool import AUTH_TYPE_OAUTH, PooledCredential, load_pool
-    from hermes_cli.auth import read_credential_pool, resolve_external_process_provider_credentials
+    from blackex_cli.auth import read_credential_pool, resolve_external_process_provider_credentials
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     profile = root / "profiles" / "coder"
     _install_acme(profile)
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     row = {"label": "root-login", "auth_type": "oauth", "priority": 0, "source": "manual:acme_login"}
     (root / "auth.json").write_text(json.dumps({"version": 1, "credential_pool": {
         "acme-acp": [{**row, "id": "root01", "access_token": "acme-login:/logins/root", "base_url": "acp://acme"}],
@@ -179,10 +179,10 @@ def test_an_aux_task_whose_pooled_logins_are_all_out_takes_its_configured_fallba
     import time
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     from agent.auxiliary_client import call_llm
     from agent.credential_pool import AUTH_TYPE_OAUTH, PooledCredential, load_pool
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     seen = []
 
@@ -204,7 +204,7 @@ def test_an_aux_task_whose_pooled_logins_are_all_out_takes_its_configured_fallba
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Backup)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setenv("BACKUP_KEY", "sk-backup")
-    (get_hermes_home() / "config.yaml").write_text(yaml.safe_dump({
+    (get_blackex_home() / "config.yaml").write_text(yaml.safe_dump({
         "model": {"provider": "acme-acp", "default": "acme"},
         "providers": {"backup": {"base_url": f"http://127.0.0.1:{server.server_address[1]}/v1", "key_env": "BACKUP_KEY"}},
         "auxiliary": {"title_generation": {"provider": "acme-acp", "model": "acme",
@@ -231,13 +231,13 @@ def test_each_runtime_resolution_picks_the_login_the_configured_strategy_names(f
     """``credential_pool_strategies`` applies to agent-CLI logins like any pool: every runtime resolution (a new
     session, a one-shot run) selects through the pool, so ``round_robin`` moves to the next login, and the runtime
     carries the pool already on the login it picked (a 429 benches that row)."""
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     from agent.credential_pool import AUTH_TYPE_OAUTH, PooledCredential, load_pool
-    from hermes_cli.runtime_provider import resolve_runtime_provider
-    from hermes_constants import get_hermes_home
+    from blackex_cli.runtime_provider import resolve_runtime_provider
+    from blackex_constants import get_blackex_home
 
     if strategy:
-        (get_hermes_home() / "config.yaml").write_text(yaml.safe_dump({"credential_pool_strategies": {"acme-acp": strategy}}))
+        (get_blackex_home() / "config.yaml").write_text(yaml.safe_dump({"credential_pool_strategies": {"acme-acp": strategy}}))
     pool = load_pool("acme-acp")
     for index, name in enumerate(("work", "home")):
         pool.add_entry(PooledCredential(
@@ -257,13 +257,13 @@ def test_side_tasks_run_on_the_login_the_main_agent_is_on(fake_cli):
     agent's login while that login is in rotation, and the pool's next one once it is benched."""
     import time
 
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     from agent.auxiliary_client import resolve_provider_client
     from agent.credential_pool import AUTH_TYPE_OAUTH, PooledCredential, load_pool
-    from hermes_cli.runtime_provider import resolve_runtime_provider
-    from hermes_constants import get_hermes_home
+    from blackex_cli.runtime_provider import resolve_runtime_provider
+    from blackex_constants import get_blackex_home
 
-    (get_hermes_home() / "config.yaml").write_text(yaml.safe_dump({"credential_pool_strategies": {"acme-acp": "round_robin"}}))
+    (get_blackex_home() / "config.yaml").write_text(yaml.safe_dump({"credential_pool_strategies": {"acme-acp": "round_robin"}}))
     pool = load_pool("acme-acp")
     for index, name in enumerate(("work", "home")):
         pool.add_entry(PooledCredential(
@@ -283,12 +283,12 @@ def test_side_tasks_run_on_the_login_the_main_agent_is_on(fake_cli):
 
 
 def _two_logins(strategy=None, names=("work", "home")):
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     from agent.credential_pool import AUTH_TYPE_OAUTH, PooledCredential, load_pool
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     if strategy:
-        (get_hermes_home() / "config.yaml").write_text(yaml.safe_dump({"credential_pool_strategies": {"acme-acp": strategy}}))
+        (get_blackex_home() / "config.yaml").write_text(yaml.safe_dump({"credential_pool_strategies": {"acme-acp": strategy}}))
     pool = load_pool("acme-acp")
     for index, name in enumerate(names):
         pool.add_entry(PooledCredential(
@@ -297,18 +297,18 @@ def _two_logins(strategy=None, names=("work", "home")):
 
 
 def test_a_running_session_never_restores_or_picks_a_login_another_process_changed(fake_cli):
-    """A chat holds its pool for hours. A login removed meanwhile (`hermes auth remove`) must not be written back to
+    """A chat holds its pool for hours. A login removed meanwhile (`blackex auth remove`) must not be written back to
     auth.json by that chat's next rotation, nor served; a login another session benched must not be the retry."""
     import time
 
     from agent.credential_pool import load_pool
-    from hermes_cli.auth import read_credential_pool
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.auth import read_credential_pool
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     _two_logins()
     chat = resolve_runtime_provider(requested="acme", target_model="acme")
     assert chat["api_key"] == "acme-login:/logins/work"
-    load_pool("acme-acp").remove_index(2)  # `hermes auth remove acme-acp 2` from another terminal
+    load_pool("acme-acp").remove_index(2)  # `blackex auth remove acme-acp 2` from another terminal
     retry = chat["credential_pool"].mark_exhausted_and_rotate(
         status_code=429, api_key_hint=chat["api_key"], error_context={"reset_at": time.time() + 3000})
     assert retry is None
@@ -332,8 +332,8 @@ def test_a_signed_out_pool_keeps_refusing_after_the_dead_row_ages(fake_cli, dead
     import time
 
     from agent.credential_pool import STATUS_DEAD, load_pool
-    from hermes_cli.auth import read_credential_pool, resolve_external_process_provider_credentials
-    from hermes_cli.auth_constants import AuthError
+    from blackex_cli.auth import read_credential_pool, resolve_external_process_provider_credentials
+    from blackex_cli.auth_constants import AuthError
 
     _two_logins(names=("work",))
     pool = load_pool("acme-acp")
@@ -351,7 +351,7 @@ def test_two_chats_in_one_process_get_side_tasks_on_their_own_logins(fake_cli):
     a side task configured for the same provider (titles) is served from the client cache, which must not hand chat 2
     the client built with chat 1's login."""
     from agent.auxiliary_client import _get_cached_client
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     _two_logins("round_robin")
     runtimes = [resolve_runtime_provider(requested="acme", target_model="acme") for _chat in range(2)]
@@ -372,8 +372,8 @@ def test_least_used_spreads_fresh_runtimes_and_overlapping_picks_both_count(fake
     from concurrent.futures import ThreadPoolExecutor
 
     from agent import credential_pool
-    from hermes_cli.auth import read_credential_pool
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.auth import read_credential_pool
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     _two_logins("least_used")
     held = credential_pool.load_pool("acme-acp")  # a chat that loaded the pool before these runs

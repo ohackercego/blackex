@@ -154,7 +154,7 @@ def test_every_kind_is_read_and_checked_before_any_upload(monkeypatch, tmp_path)
 
 
 def test_managed_reference_audio_takes_what_the_endpoint_takes(monkeypatch):
-    """The production gateway forwards reference audio as sent (hermes-portal#2765 dropped the owned-PCM-WAV contract):
+    """The production gateway forwards reference audio as sent (blackex-portal#2765 dropped the owned-PCM-WAV contract):
     remote MP3 URLs, local files and no explicit duration all reach the endpoint, as on direct FAL."""
     from plugins.video_gen import fal as fal_plugin
 
@@ -173,7 +173,7 @@ def test_managed_reference_audio_takes_what_the_endpoint_takes(monkeypatch):
 
 
 def test_managed_route_offers_what_the_production_gateway_admits(monkeypatch):
-    """Production gateway (hermes-portal#2765) admits every fal-priced endpoint and bills exact units, so managed
+    """Production gateway (blackex-portal#2765) admits every fal-priced endpoint and bills exact units, so managed
     reference limits equal direct ones; only an endpoint fal does not price (Seedance 2.0) stays direct-only."""
     from plugins.video_gen import fal as fal_plugin
     from plugins.video_gen.fal import references

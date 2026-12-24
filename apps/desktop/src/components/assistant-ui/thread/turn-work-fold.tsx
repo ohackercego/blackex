@@ -475,7 +475,7 @@ export const FoldedMessageMark = memo(function FoldedMessageMark(): ReactNode {
       return false
     }
 
-    // A job Hermes saved without a card keeps its bubble: the Undo under it must stay in sight.
+    // A job Blackex saved without a card keeps its bubble: the Undo under it must stay in sight.
     return !(
       s.message.status?.type === 'incomplete' ||
       s.message.content.some(

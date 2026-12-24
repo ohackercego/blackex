@@ -8,7 +8,7 @@ stopped at a failing step: the steps before it are kept, and the rest is
 retried on every start until it succeeds (one warning per start). PM owns
 runtime diagnosis, not this record.
 
-A home whose profile a plugin runs elsewhere (``hermes_cli.profiles_run_elsewhere``)
+A home whose profile a plugin runs elsewhere (``blackex_cli.profiles_run_elsewhere``)
 is written by the backend the plugin runs, so no host process maintains it:
 nothing is run and nothing is recorded, and the first start after the marker
 is gone does this revision's maintenance.
@@ -84,9 +84,9 @@ def _git_binary() -> str | None:
     except Exception as exc:
         logger.debug("pm git lookup failed: %s", exc)
     try:
-        from hermes_platform.resolver.git import resolve_usable_git
+        from blackex_platform.resolver.git import resolve_usable_git
     except ModuleNotFoundError as exc:
-        if exc.name and exc.name.split(".", 1)[0] == "hermes_platform":
+        if exc.name and exc.name.split(".", 1)[0] == "blackex_platform":
             return None
         raise
 
@@ -96,7 +96,7 @@ def _git_binary() -> str | None:
 def current_install_identity(project_root: Path) -> str | None:
     """What code this install is: stamp commit for sealed trees, git HEAD
     for checkouts, None for broken trees (never bootstrap, never write)."""
-    from hermes_cli.steward import read_install_stamp
+    from blackex_cli.steward import read_install_stamp
 
     root = Path(project_root)
     if (root / ".git").exists():
@@ -119,7 +119,7 @@ def _argv_ignores_config(argv: list[str]) -> bool:
     """Whether *argv* carries ``--ignore-user-config`` or ``--safe-mode``: boot maintenance runs before
     the parser applies them. Abbreviations count (argparse takes a unique prefix); words after ``--``
     do not. A false match only defers maintenance to the next start."""
-    from hermes_cli.program_resume import _BYPASS_FLAGS
+    from blackex_cli.program_resume import _BYPASS_FLAGS
 
     words = argv[:argv.index("--")] if "--" in argv else argv
     return any(len(word) > 2 and flag.startswith(word) for word in words for flag in _BYPASS_FLAGS)
@@ -127,7 +127,7 @@ def _argv_ignores_config(argv: list[str]) -> bool:
 
 def record_path(project_root: Path) -> Path:
     """Each profile completes its own home maintenance for this installation."""
-    from hermes_cli.profiles import get_active_profile_name
+    from blackex_cli.profiles import get_active_profile_name
 
     name = get_active_profile_name() or "default"
     return install_state_dir(project_root) / "bootstrap" / f"{name}.json"
@@ -252,10 +252,10 @@ def _home_runs_elsewhere() -> bool:
     the usual start, whose record says this revision is done, never gets here. The backend the
     plugin runs cannot list the marker folder and is answered False, like every reader of it.
     """
-    from hermes_constants import get_hermes_home
-    from hermes_cli import profiles_run_elsewhere
+    from blackex_constants import get_blackex_home
+    from blackex_cli import profiles_run_elsewhere
 
-    entry = profiles_run_elsewhere.run_elsewhere_for_home(get_hermes_home())
+    entry = profiles_run_elsewhere.run_elsewhere_for_home(get_blackex_home())
     if entry is None:
         return False
     if entry.folder_error is not None:
@@ -271,9 +271,9 @@ def _home_runs_elsewhere() -> bool:
 def run_boot_bootstrap(project_root: Path) -> dict:
     """Bound home maintenance to one attempt per installed revision. A home whose profile a
     plugin runs elsewhere, or whose config.yaml this run ignores, gets none and no record: it stays owed."""
-    from hermes_cli import post_update
-    from hermes_cli.config_backend import user_config_ignored
-    from hermes_cli.venv_sync import forget_launch_currency
+    from blackex_cli import post_update
+    from blackex_cli.config_backend import user_config_ignored
+    from blackex_cli.venv_sync import forget_launch_currency
 
     # Its config writes are refused, so a migration here would be recorded as spent.
     if user_config_ignored() or _argv_ignores_config(sys.argv[1:]):
@@ -335,8 +335,8 @@ def _retry_owed_migration(record: Path, identity: str, known: dict):
     steps on every start until they succeed. A config migration warns once per start; the default-plugin
     step backs off itself, on one failure stamp for every home and plugin. The other steps stay bounded
     to one attempt per revision."""
-    from hermes_cli import post_update
-    from hermes_cli.venv_sync import forget_launch_currency
+    from blackex_cli import post_update
+    from blackex_cli.venv_sync import forget_launch_currency
 
     if not _owed_steps(known):
         return "skipped"

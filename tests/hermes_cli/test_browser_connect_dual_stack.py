@@ -14,7 +14,7 @@ import socket
 
 import pytest
 
-from hermes_cli.browser_connect import (
+from blackex_cli.browser_connect import (
     discover_local_cdp_url,
     find_free_debug_port,
     local_port_in_use,
@@ -31,7 +31,7 @@ class TestDiscoverLocalCdpUrl:
     def test_finds_ipv6_only_endpoint(self, monkeypatch):
         """When only [::1] speaks CDP (IPv4 side squatted), discovery
         returns the IPv6 URL instead of giving up."""
-        import hermes_cli.browser_connect as bc
+        import blackex_cli.browser_connect as bc
 
         def _ready(url: str, timeout: float = 1.0) -> bool:
             return "[::1]" in url

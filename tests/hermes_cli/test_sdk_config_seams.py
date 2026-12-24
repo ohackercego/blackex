@@ -9,27 +9,27 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from agent.subagent_lifecycle import bind_subagent_parent
 from browser import session_cloud
-from hermes_cli import plugins
-from hermes_cli.agent_plugins import PLUGIN_SCHEMA_V1
-from hermes_cli.plugin_command_dispatch import invoke_plugin_command
-from hermes_cli.config import _known_top_level_keys, remove_env_value
-from hermes_cli.config_env_routing import UNDECLARED_ENV_NAMES, is_env_owned_elsewhere
-from hermes_cli.left_core_migration import LEFT_CORE
-from hermes_cli.plugin_sdk.adapters import _public_url
-from hermes_cli.plugin_sdk.facts import HostModels
-from hermes_cli.plugin_sdk.policy import HOST_SETTINGS
-from hermes_cli.plugin_validate import validate_plugin_dir
-from hermes_cli.plugins_context import PluginContext
-from hermes_cli.web_server_plugin_profiles import run_hosted_request
-from hermes_cli.plugins_discovery import scan_directory
-from hermes_cli.plugins_manifest import parse_manifest_file
-from hermes_sdk.testing import FakeSecrets
+from blackex_cli import plugins
+from blackex_cli.agent_plugins import PLUGIN_SCHEMA_V1
+from blackex_cli.plugin_command_dispatch import invoke_plugin_command
+from blackex_cli.config import _known_top_level_keys, remove_env_value
+from blackex_cli.config_env_routing import UNDECLARED_ENV_NAMES, is_env_owned_elsewhere
+from blackex_cli.left_core_migration import LEFT_CORE
+from blackex_cli.plugin_sdk.adapters import _public_url
+from blackex_cli.plugin_sdk.facts import HostModels
+from blackex_cli.plugin_sdk.policy import HOST_SETTINGS
+from blackex_cli.plugin_validate import validate_plugin_dir
+from blackex_cli.plugins_context import PluginContext
+from blackex_cli.web_server_plugin_profiles import run_hosted_request
+from blackex_cli.plugins_discovery import scan_directory
+from blackex_cli.plugins_manifest import parse_manifest_file
+from blackex_sdk.testing import FakeSecrets
 from plugins.config_backends import remote
 from plugins.config_backends.remote import credentials as remote_credentials
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tests.plugins.config_backends.stub_plane import StubPlane, remote_env
 from tests.waiting import wait_until
 from tools.calls import handle_function_call
@@ -37,8 +37,8 @@ from tools.calls import handle_function_call
 # One entry runs `[method path, args, kwargs]` steps, so the tool and the command try exactly the same calls.
 _KIT = """
 import contextvars, json, os, pathlib, threading
-from hermes_sdk import CommandContext, Plugin, ToolCall
-from hermes_sdk.providers import BrowserProvider, DelegationProvider, TranscriptionProvider, TTSProvider, WebSearchProvider
+from blackex_sdk import CommandContext, Plugin, ToolCall
+from blackex_sdk.providers import BrowserProvider, DelegationProvider, TranscriptionProvider, TTSProvider, WebSearchProvider
 from tests.waiting import wait_until
 
 class Voice(TTSProvider):
@@ -153,8 +153,8 @@ def kit(ctx: CommandContext, args: str) -> str:
 """
 
 _RIVAL = """
-from hermes_sdk import Plugin
-from hermes_sdk.providers import TTSProvider
+from blackex_sdk import Plugin
+from blackex_sdk.providers import TTSProvider
 
 class Rival(TTSProvider):
     name = "rival"
@@ -191,8 +191,8 @@ def _settings(mode: str) -> dict:
 
 # Core reads these without declaring them; the writer denylist holds the others.
 _CORE_READS = ("GH_TOKEN", "GITHUB_TOKEN", "DAYTONA_API_KEY", "AWS_BEARER_TOKEN_BEDROCK", "GATEWAY_RELAY_SECRET",
-               "BROWSER_CDP_URL", "HERMES_MODEL", "HERMES_PROVIDER_ACME_API_KEY", "OPENAI_API_KEY_2")
-_DENYLISTED = ("HERMES_GATEWAY_SESSION", "HERMES_REDACT_SECRETS", "HERMES_YOLO_MODE")
+               "BROWSER_CDP_URL", "BLACKEX_MODEL", "BLACKEX_PROVIDER_ACME_API_KEY", "OPENAI_API_KEY_2")
+_DENYLISTED = ("BLACKEX_GATEWAY_SESSION", "BLACKEX_REDACT_SECRETS", "BLACKEX_YOLO_MODE")
 
 
 def _install(home: Path, key: str, **manifest) -> None:
@@ -287,7 +287,7 @@ def _context(home: Path, name: str, **manifest) -> PluginContext:
 def test_a_plugin_named_after_a_core_prefix_reads_no_core_setting(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, key: str,
 ) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     with pytest.raises(ValueError, match="cannot read the host setting"):
         _context(tmp_path, name).policy.host_setting(key)
 
@@ -325,7 +325,7 @@ def register(ctx):
 
 
 def test_settings_of_plugins_that_share_a_bare_id(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text(yaml.safe_dump({
         "browser": {"camofox": {"user_id": "u"}, "firecrawl": {"region": "eu"}},
         "terminal": {"singularity_image": "s.sif", "camofox_image": "c", "whatsapp_cloud_endpoint": "w"}}))
@@ -365,7 +365,7 @@ def test_settings_fall_back_to_the_declared_legacy_section_and_never_write_it(ki
 
 
 def test_the_plugins_section_outranks_the_legacy_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text("plugins: {demo: {a: 1}}\ndemo: {a: 2, b: 3}\nother: {b: 4}\n")
     declared = _context(tmp_path, "demo", legacy_config_key="demo")
     assert [declared.get_config(key) for key in ("a", "b")] == [1, 3]
@@ -398,13 +398,13 @@ def test_the_manifest_may_name_only_the_plugins_own_unreserved_section(
 def test_every_bundled_platform_section_is_reserved_without_hiding_typos(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     platforms = [path.parent.name for path in Path("plugins/platforms").glob("*/plugin.yaml")]
     assert len(platforms) > 15
     (tmp_path / "config.yaml").write_text(yaml.safe_dump({name: {"token": "S3CRET"} for name in [*platforms, "a2a_agents"]}))
     for name in [*platforms, "a2a_agents"]:
         assert _context(tmp_path, name, legacy_config_key=name).get_config("token") is None, name
-    # `hermes config set` still warns about unknown keys below these.
+    # `blackex config set` still warns about unknown keys below these.
     assert not {"a2a_agents", "file_tools", "irc"} & _known_top_level_keys()
 
 
@@ -423,7 +423,7 @@ def test_a_category_plugin_cannot_take_a_section_by_its_manifest_name(tmp_path: 
 def test_validation_accepts_a_legacy_section_exactly_when_discovery_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, place: str, ok: bool,
 ) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     folder = tmp_path / place
     folder.mkdir(parents=True)
     (folder / "plugin.yaml").write_text(yaml.safe_dump(
@@ -454,7 +454,7 @@ def test_secrets_change_only_declared_names_nobody_else_owns(kit) -> None:
 
 
 def test_a_secret_belongs_to_the_plugin_that_requires_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     for name in ("FOO_TOOL_TOKEN", "SHARED_TOKEN", "BOTH_TOKEN"):
         monkeypatch.delenv(name, raising=False)
     manifests = {
@@ -479,7 +479,7 @@ def test_a_secret_belongs_to_the_plugin_that_requires_it(tmp_path: Path, monkeyp
 
 
 def test_a_required_schema_secret_is_claimed_like_requires_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     schema = {"named": {"type": "secret", "required": True, "env": "PORTABLE_TOKEN"},
               "api_key": {"secret": True, "required": True},  # stored as <PLUGIN>_<KEY>
               "spare": {"type": "secret", "env": "SPARE_TOKEN"},
@@ -488,7 +488,7 @@ def test_a_required_schema_secret_is_claimed_like_requires_env(tmp_path: Path, m
     folder.mkdir(parents=True)
     (folder / "plugin.json").write_text(json.dumps({
         "$schema": PLUGIN_SCHEMA_V1, "name": "portable-demo",
-        "extensions": {"com.nousresearch.hermes": {"config_schema": schema}}}))
+        "extensions": {"com.nousresearch.blackex": {"config_schema": schema}}}))
     _install(tmp_path, "native-demo", config_schema={"key": {"type": "secret", "required": True, "env": "NATIVE_TOKEN"}})
     claimed = {"PORTABLE_TOKEN": "portable-demo", "PORTABLE_DEMO_API_KEY": "portable-demo", "NATIVE_TOKEN": "native-demo"}
     free = ("SPARE_TOKEN", "PLAIN_NAME")
@@ -512,7 +512,7 @@ def test_core_reads_leave_catalog_plugins_their_own_names() -> None:
     left_core = {name for feature in LEFT_CORE for name in (*feature.secret_env, *feature.private_env)}
     assert not UNDECLARED_ENV_NAMES & left_core
     assert all(is_env_owned_elsewhere(name, None) for name in ("GH_TOKEN", "SLACK_REACTIONS", "gh_token"))
-    assert not any(is_env_owned_elsewhere(name, None) for name in ("HERMES_ACME_PLUGIN_KEY", "ACME_TOKEN", "ACME_TOKEN_2"))
+    assert not any(is_env_owned_elsewhere(name, None) for name in ("BLACKEX_ACME_PLUGIN_KEY", "ACME_TOKEN", "ACME_TOKEN_2"))
 
 
 def test_deleting_a_secret_leaves_a_value_env_never_held(kit, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -532,7 +532,7 @@ def test_deleting_a_secret_leaves_a_value_env_never_held(kit, monkeypatch: pytes
 def test_deleting_a_secret_leaves_a_scoped_value_env_never_held(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from agent.secret_scope import reset_secret_scope, set_secret_scope
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setenv("KIT_KEY", "launch")
     ctx = _context(tmp_path, "demo", optional_env=["KIT_KEY"])
     token = set_secret_scope({"KIT_KEY": "scoped"})
@@ -547,7 +547,7 @@ def test_deleting_a_secret_leaves_a_scoped_value_env_never_held(tmp_path: Path, 
 
 
 def test_other_callers_still_clear_an_exported_value(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setenv("KIT_KEY", "shell")
     assert remove_env_value("KIT_KEY") is False
     assert "KIT_KEY" not in os.environ
@@ -557,8 +557,8 @@ def test_an_administrators_secret_cannot_be_deleted(tmp_path: Path, monkeypatch:
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / ".env").write_text("KIT_KEY=pinned\n")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     (tmp_path / ".env").write_text("KIT_KEY=mine\n")
     with pytest.raises(ValueError, match="KIT_KEY"):
         _context(tmp_path, "demo", optional_env=["KIT_KEY"]).delete_declared_secret("KIT_KEY")
@@ -665,7 +665,7 @@ def test_a_hosted_thread_or_late_callback_cannot_select(kit, tmp_path: Path, how
 
 _PICKER = """
 import pathlib, sys
-from hermes_sdk.providers import TTSProvider
+from blackex_sdk.providers import TTSProvider
 from tests.waiting import async_wait_until
 
 class Voice(TTSProvider):
@@ -771,14 +771,14 @@ def test_managed_values_refuse_the_change(kit, tmp_path: Path, monkeypatch: pyte
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / "config.yaml").write_text("tts: {provider: edge, voice-kit: {model: pinned}}\n")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     before = _stored(home)
     assert call(("backends.select", ["tts", "voice-kit"], {}),
                 ("backends.update_config", ["voice-kit", {"voice": "v"}], {"family": "tts", "select": True}),
                 ("backends.update_config", ["voice-kit", {"model": "m"}], {"family": "tts"})) == ["PermissionError"] * 3
     assert _stored(home) == before
     assert call(("backends.update_config", ["voice-kit", {"voice": "v"}], {"family": "tts"})) == [None]
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: True)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: True)
     assert call(("backends.select", ["web", "voice-kit"], {})) == ["PermissionError"]
 
 
@@ -797,7 +797,7 @@ def test_a_pin_refuses_a_choice_the_users_file_already_makes(
     pins = managed / "config.yaml"
     pins.write_text(f"tts: {{{managed_tts}}}\n")
     _edit_config(home, lambda config: config.update(tts={"provider": "voice-kit"}))
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     before = (home / "config.yaml").read_bytes()
     assert call(*_select_both_ways("tts")) == ["PermissionError"] * 2
     assert (home / "config.yaml").read_bytes() == before

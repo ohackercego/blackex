@@ -13,15 +13,15 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse
 from starlette.datastructures import UploadFile
 
-from hermes_cli.web_routers.files import (
+from blackex_cli.web_routers.files import (
     _fs_regular_file, _io_errors, _refuse_live_database, _refuse_sensitive_write, stream_upload_to_path)
-from hermes_cli.web_server_files import _ensure_managed_root, _path_is_under
-from hermes_cli.web_server_profiles import _config_profile_scope
-from hermes_constants import get_hermes_home
+from blackex_cli.web_server_files import _ensure_managed_root, _path_is_under
+from blackex_cli.web_server_profiles import _config_profile_scope
+from blackex_constants import get_blackex_home
 
 
 def _workspace_path(segments: list[str]) -> tuple[Path, Path]:
-    root = _ensure_managed_root(get_hermes_home() / "workspace")
+    root = _ensure_managed_root(get_blackex_home() / "workspace")
     target = Path(os.path.realpath(root.joinpath(*segments)))
     if not _path_is_under(root, target):
         raise HTTPException(403, "Path outside the workspace")

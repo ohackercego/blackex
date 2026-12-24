@@ -13,19 +13,19 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import kanban_db as kb
-from hermes_cli import kanban_db_connect as kbc
-from hermes_cli import kanban_db_dispatch as kbd
-from hermes_cli import kanban_worker_client
-from hermes_cli.quiet_single_query import KANBAN_WORKER_EXIT_TRAILER
+from blackex_cli import kanban_db as kb
+from blackex_cli import kanban_db_connect as kbc
+from blackex_cli import kanban_db_dispatch as kbd
+from blackex_cli import kanban_worker_client
+from blackex_cli.quiet_single_query import KANBAN_WORKER_EXIT_TRAILER
 
 
 @pytest.fixture
 def board(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_KANBAN_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_KANBAN_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     kb.init_db()
     conn = kbc.connect()
@@ -36,11 +36,11 @@ def board(tmp_path, monkeypatch):
 
 
 def _set_worker_env(monkeypatch, db_path: Path, task, *, claim_lock: str | None = None, run_id: int | None = None):
-    monkeypatch.setenv("HERMES_KANBAN_BOARD", "default")
-    monkeypatch.setenv("HERMES_KANBAN_TASK", task.id)
-    monkeypatch.setenv("HERMES_KANBAN_RUN_ID", str(task.current_run_id if run_id is None else run_id))
-    monkeypatch.setenv("HERMES_KANBAN_CLAIM_LOCK", task.claim_lock if claim_lock is None else claim_lock)
-    monkeypatch.setenv("HERMES_KANBAN_DB", str(db_path))
+    monkeypatch.setenv("BLACKEX_KANBAN_BOARD", "default")
+    monkeypatch.setenv("BLACKEX_KANBAN_TASK", task.id)
+    monkeypatch.setenv("BLACKEX_KANBAN_RUN_ID", str(task.current_run_id if run_id is None else run_id))
+    monkeypatch.setenv("BLACKEX_KANBAN_CLAIM_LOCK", task.claim_lock if claim_lock is None else claim_lock)
+    monkeypatch.setenv("BLACKEX_KANBAN_DB", str(db_path))
 
 
 def test_worker_client_adopts_unrecorded_pid_before_owner_submit(board, monkeypatch, capsys):

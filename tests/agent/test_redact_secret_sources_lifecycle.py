@@ -20,8 +20,8 @@ from agent.redact import redact_sensitive_text, register_vault_redaction_value
 from agent.secret_sources import registry as reg_module
 from agent.secret_sources.base import FetchResult
 from agent.secret_sources.registry import AppliedVar, ApplyReport, SourceReport
-from hermes_cli import env_loader
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_cli import env_loader
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
 OPAQUE = "mxq7Tpl2vRw9Kd"
 PATH = "/srv/workspace/project"
@@ -38,11 +38,11 @@ def _clean(monkeypatch):
 
 @contextmanager
 def _profile(home):
-    token = set_hermes_home_override(str(home))
+    token = set_blackex_home_override(str(home))
     try:
         yield
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def _home(tmp_path, name, config="secrets:\n  cmd:\n    enabled: true\n"):
@@ -117,7 +117,7 @@ def test_failed_refresh_keeps_only_live_skipped_values_masked(tmp_path, monkeypa
 
 def test_overlapping_failed_refreshes_keep_a_skipped_value_masked(tmp_path, monkeypatch):
     home = _home(tmp_path, "a")
-    home_key = env_loader.hermes_home_key(home)
+    home_key = env_loader.blackex_home_key(home)
     monkeypatch.setenv("VENDOR_TOKEN", OPAQUE)
     failed = [SourceReport(name="cmd", label="cmd", result=FetchResult(error="unavailable"))]
     a_took_record, b_at_publish, a_done = threading.Event(), threading.Event(), threading.Event()
@@ -205,19 +205,19 @@ def test_removed_routed_source_releases_mask(tmp_path, monkeypatch, config):
 
 
 def test_startup_publish_leaves_the_redact_secrets_bridge_in_charge(tmp_path):
-    # load_hermes_dotenv publishes source values BEFORE hermes_cli/main.py bridges security.redact_secrets
-    # into HERMES_REDACT_SECRETS, and agent.redact snapshots that variable when it is first imported.
+    # load_blackex_dotenv publishes source values BEFORE blackex_cli/main.py bridges security.redact_secrets
+    # into BLACKEX_REDACT_SECRETS, and agent.redact snapshots that variable when it is first imported.
     key = "sk-proj-" + "abcdefghijklmnopqrstuvwx1234"
     script = "\n".join([
         "import os",
         "from agent.redact_secret_sources import publish_secret_source_values",
         f"publish_secret_source_values({str(tmp_path)!r}, {{'VENDOR_TOKEN': {OPAQUE!r}}})",
-        "os.environ['HERMES_REDACT_SECRETS'] = 'false'  # the bridge",
+        "os.environ['BLACKEX_REDACT_SECRETS'] = 'false'  # the bridge",
         "from agent.redact import redact_sensitive_text",
         f"print(redact_sensitive_text('bare {OPAQUE} key {key}'))",
     ])
-    env = {**os.environ, "HERMES_HOME": str(tmp_path), "PYTHONPATH": str(Path(__file__).resolve().parents[2])}
-    env.pop("HERMES_REDACT_SECRETS", None)
+    env = {**os.environ, "BLACKEX_HOME": str(tmp_path), "PYTHONPATH": str(Path(__file__).resolve().parents[2])}
+    env.pop("BLACKEX_REDACT_SECRETS", None)
     out = subprocess.run([sys.executable, "-c", script], cwd=tmp_path, env=env, capture_output=True, text=True,
                          check=True, timeout=60).stdout
     assert OPAQUE not in out  # the source value stays masked whatever the preference

@@ -77,7 +77,7 @@ class _FakeAgent:
 
 
 def _make_cli(env_overrides=None, config_overrides=None, **kwargs):
-    """Create a HermesCLI instance with minimal mocking."""
+    """Create a BlackexCLI instance with minimal mocking."""
     _clean_config = {
         "model": {
             "default": "anthropic/claude-opus-4.6",
@@ -90,7 +90,7 @@ def _make_cli(env_overrides=None, config_overrides=None, **kwargs):
     }
     if config_overrides:
         _clean_config.update(config_overrides)
-    clean_env = {"LLM_MODEL": "", "HERMES_MAX_ITERATIONS": ""}
+    clean_env = {"LLM_MODEL": "", "BLACKEX_MAX_ITERATIONS": ""}
     if env_overrides:
         clean_env.update(env_overrides)
     with patch.dict("os.environ", clean_env, clear=False):
@@ -99,7 +99,7 @@ def _make_cli(env_overrides=None, config_overrides=None, **kwargs):
         with patch.object(_cli_mod, "get_tool_definitions", return_value=[]), patch.dict(
             _cli_mod.__dict__, {"CLI_CONFIG": _clean_config}
         ):
-            return _cli_mod.HermesCLI(**kwargs)
+            return _cli_mod.BlackexCLI(**kwargs)
 
 
 @pytest.fixture
@@ -127,7 +127,7 @@ def _prepare_cli_with_active_session(owner):
 
     # Bypass the destructive-slash confirmation gate — these tests focus on
     # the new-session mechanics, not the confirm prompt itself (covered in
-    # tests/hermes_cli/test_destructive_slash_confirm.py).
+    # tests/blackex_cli/test_destructive_slash_confirm.py).
     cli._confirm_destructive_slash = lambda *_a, **_kw: "once"
     return cli
 
@@ -137,8 +137,8 @@ def _reset_session_id_context():
     from gateway.session_context import _UNSET, _VAR_MAP
 
     yield
-    os.environ.pop("HERMES_SESSION_ID", None)
-    _VAR_MAP["HERMES_SESSION_ID"].set(_UNSET)
+    os.environ.pop("BLACKEX_SESSION_ID", None)
+    _VAR_MAP["BLACKEX_SESSION_ID"].set(_UNSET)
 
 
 def test_new_command_creates_real_fresh_session_and_resets_agent_state(owner):

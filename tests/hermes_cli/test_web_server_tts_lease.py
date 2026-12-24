@@ -11,11 +11,11 @@ import pytest
 
 
 @pytest.fixture
-def isolated_profiles(tmp_path, monkeypatch, _isolate_hermes_home):
-    from hermes_constants import get_hermes_home
-    from hermes_cli import profiles
+def isolated_profiles(tmp_path, monkeypatch, _isolate_blackex_home):
+    from blackex_constants import get_blackex_home
+    from blackex_cli import profiles
 
-    default_home = get_hermes_home()
+    default_home = get_blackex_home()
     profiles_root = default_home / "profiles"
     worker_home = profiles_root / "worker_beta"
     for home in (default_home, worker_home):
@@ -23,7 +23,7 @@ def isolated_profiles(tmp_path, monkeypatch, _isolate_hermes_home):
         (home / "config.yaml").write_text("{}\n", encoding="utf-8")
     (worker_home / ".env").write_text("", encoding="utf-8")
 
-    monkeypatch.setattr(profiles, "_get_default_hermes_home", lambda: default_home)
+    monkeypatch.setattr(profiles, "_get_default_blackex_home", lambda: default_home)
     monkeypatch.setattr(profiles, "_get_profiles_root", lambda: profiles_root)
     return {"default": default_home, "worker_beta": worker_home}
 
@@ -35,7 +35,7 @@ def client(monkeypatch, isolated_profiles):
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
 
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
     c = TestClient(app)
     c.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -78,7 +78,7 @@ def test_active_acquires_and_warms(client, monkeypatch):
 
 
 def _write_tts_config(home, tts):
-    from hermes_cli.config import atomic_config_write
+    from blackex_cli.config import atomic_config_write
 
     atomic_config_write(home / "config.yaml", {"tts": tts})
 
@@ -182,7 +182,7 @@ def test_blank_lease_rejected(client):
 
 def test_acquire_resolves_provider_inside_target_profile(client, isolated_profiles, monkeypatch):
     """Warm-up must read the REQUESTING profile's tts config, like /api/audio/speak."""
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     from speech.synthesis import lifecycle as tts_tool_lifecycle
     from tools import tts_tool
 
@@ -192,9 +192,9 @@ def test_acquire_resolves_provider_inside_target_profile(client, isolated_profil
     seen = {}
 
     def _fake_warm(cfg=None, provider=None):
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
-        seen["home"] = str(get_hermes_home())
+        seen["home"] = str(get_blackex_home())
         seen["provider"] = tts_tool._get_provider(tts_tool._load_tts_config())
         return {"action": "noop", "warmed": False, "provider": seen["provider"]}
 

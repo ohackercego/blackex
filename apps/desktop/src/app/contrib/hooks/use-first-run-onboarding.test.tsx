@@ -17,12 +17,12 @@ import '@/store/windows'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DesktopConnectionKind, DesktopConnectionsRegistry, HermesConnection } from '@/global'
+import type { DesktopConnectionKind, DesktopConnectionsRegistry, BlackexConnection } from '@/global'
 import type { OnboardingRequest } from '@/store/onboarding-run'
 
 type HostWindow = Window & {
-  __HERMES_AUTH_REQUIRED__?: boolean
-  __HERMES_UI_SURFACE__?: string
+  __BLACKEX_AUTH_REQUIRED__?: boolean
+  __BLACKEX_UI_SURFACE__?: string
 }
 
 const { FakeGateway } = vi.hoisted(() => ({
@@ -49,7 +49,7 @@ interface RecordedCall {
   timeoutMs: number | undefined
 }
 
-function makeConnection(mode: 'local' | 'remote', connectionId?: string, profile = 'default'): HermesConnection {
+function makeConnection(mode: 'local' | 'remote', connectionId?: string, profile = 'default'): BlackexConnection {
   return {
     authMode: mode === 'local' ? 'native' : 'token',
     baseUrl: mode === 'local' ? 'http://127.0.0.1:8642' : 'https://remote.example',
@@ -65,19 +65,19 @@ function makeConnection(mode: 'local' | 'remote', connectionId?: string, profile
   }
 }
 
-vi.mock('@/hermes', async importOriginal => {
+vi.mock('@/blackex', async importOriginal => {
   const actual = await importOriginal<Record<string, unknown>>()
 
   return {
     ...actual,
-    HermesGateway: FakeGateway
+    BlackexGateway: FakeGateway
   }
 })
 
 const HMR_STATE_KEYS = [
-  Symbol.for('hermes.desktop.gatewayRegistryState'),
-  Symbol.for('hermes.desktop.primaryGatewayRoute'),
-  Symbol.for('hermes.desktop.gatewayActivationEpoch')
+  Symbol.for('blackex.desktop.gatewayRegistryState'),
+  Symbol.for('blackex.desktop.primaryGatewayRoute'),
+  Symbol.for('blackex.desktop.gatewayActivationEpoch')
 ]
 
 async function loadFresh() {
@@ -192,15 +192,15 @@ const openChat = vi.fn(async (): Promise<void> => undefined)
 
 function resetHostGlobals(): void {
   const win = window as HostWindow
-  delete win.__HERMES_AUTH_REQUIRED__
-  delete win.__HERMES_UI_SURFACE__
-  Reflect.deleteProperty(window, 'hermesDesktop')
-  globalThis.document.documentElement.removeAttribute('data-hermes-desktop-host')
+  delete win.__BLACKEX_AUTH_REQUIRED__
+  delete win.__BLACKEX_UI_SURFACE__
+  Reflect.deleteProperty(window, 'blackexDesktop')
+  globalThis.document.documentElement.removeAttribute('data-blackex-desktop-host')
   window.history.replaceState({}, '', '/')
 }
 
-function setDesktopBridge(bridge: Partial<Window['hermesDesktop']>): void {
-  Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: bridge })
+function setDesktopBridge(bridge: Partial<Window['blackexDesktop']>): void {
+  Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: bridge })
 }
 
 beforeEach(() => {
@@ -231,19 +231,19 @@ describe('useFirstRunOnboarding', () => {
     [
       'webapp surface',
       () => {
-        ;(window as HostWindow).__HERMES_UI_SURFACE__ = 'webapp'
+        ;(window as HostWindow).__BLACKEX_UI_SURFACE__ = 'webapp'
       }
     ],
     [
       'gated auth host',
       () => {
-        ;(window as HostWindow).__HERMES_AUTH_REQUIRED__ = true
+        ;(window as HostWindow).__BLACKEX_AUTH_REQUIRED__ = true
       }
     ],
     [
       'browser host marker',
       () => {
-        globalThis.document.documentElement.dataset.hermesDesktopHost = 'browser'
+        globalThis.document.documentElement.dataset.blackexDesktopHost = 'browser'
       }
     ]
   ])(
@@ -700,7 +700,7 @@ describe('useFirstRunOnboarding', () => {
   })
 
   it('also skips setup-guide onboarding.state on Webapp and remote gateways in redesign mode', async () => {
-    ;(window as HostWindow).__HERMES_UI_SURFACE__ = 'webapp'
+    ;(window as HostWindow).__BLACKEX_UI_SURFACE__ = 'webapp'
     const { gateway, hook, presence, session, shellVariant } = await loadFresh()
     shellVariant.$shellChoice.set(true)
     const backend = makeBackend({ eligible: false, run: false })

@@ -35,21 +35,21 @@ async def _mutate(fixture, operation, payload):
 @pytest_asyncio.fixture
 async def reset_history(tmp_path, monkeypatch):
     # A linked worktree's Git metadata can live under the operator's protected
-    # Hermes home. This fixture never runs an updater; keep its marker probe in
+    # Blackex home. This fixture never runs an updater; keep its marker probe in
     # tmp_path too, without bypassing the real-home I/O guard.
-    monkeypatch.setattr("hermes_cli._early_recovery.interrupted_pull_marker", lambda root: tmp_path / "update-pull")
+    monkeypatch.setattr("blackex_cli._early_recovery.interrupted_pull_marker", lambda root: tmp_path / "update-pull")
     from gateway import run
     from gateway.config import GatewayConfig
     from gateway.session import SessionStore
     from gateway.session_authority import initialize_session_authority
     from gateway.session_contract import SessionActor as Principal
     from gateway.session_local import create_local_session
-    from hermes_cli.web_routers.sessions import manage_router
+    from blackex_cli.web_routers.sessions import manage_router
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(run, "_load_gateway_config", lambda: {"platform_toolsets": {"cli": []}})
     store = SessionStore(home / "sessions", GatewayConfig())
     db = store.persistence
@@ -125,7 +125,7 @@ def test_bound_readers_and_cursor(reset_history, monkeypatch):
     assert single.json()["session_id"] == t.logical
 
     from gateway.session_local import create_local_session
-    from hermes_cli.web_routers import sessions
+    from blackex_cli.web_routers import sessions
     from persistence.authority.bindings import local_session_id
     from persistence.conversation.sessions import NewSession
     from tests.contracts.authority.test_bindings_contract import make_binding

@@ -27,13 +27,13 @@ def _cli():
 def _load_prefill_messages(file_path: str, base_dir: Path | None = None) -> list[dict[str, Any]]:
     """Load prefill messages (JSON array) from *file_path*; missing/empty -> [].
 
-    Relative paths resolve against *base_dir*, defaulting to the CLI's hermes home.
+    Relative paths resolve against *base_dir*, defaulting to the CLI's blackex home.
     """
     if not file_path:
         return []
     path = Path(file_path).expanduser()
     if not path.is_absolute():
-        path = (base_dir or _cli()._hermes_home) / path
+        path = (base_dir or _cli()._blackex_home) / path
     if not path.exists():
         logger.warning("Prefill messages file not found: %s", path)
         return []
@@ -54,7 +54,7 @@ def _resolve_prefill_messages_file(config: dict[str, Any]) -> str:
     from agent.session_client_env import session_env
     agent_cfg = config.get("agent", {})
     return (
-        session_env("HERMES_PREFILL_MESSAGES_FILE").strip()
+        session_env("BLACKEX_PREFILL_MESSAGES_FILE").strip()
         or str(config.get("prefill_messages_file", "") or "").strip()
         or (str(agent_cfg.get("prefill_messages_file", "") or "").strip() if isinstance(agent_cfg, dict) else "")
     )
@@ -62,7 +62,7 @@ def _resolve_prefill_messages_file(config: dict[str, Any]) -> str:
 
 def _parse_reasoning_config(effort) -> dict | None:
     """Parse a reasoning effort level (string or YAML bool; ``false``/``off`` = disabled)."""
-    from hermes_constants import parse_reasoning_effort
+    from blackex_constants import parse_reasoning_effort
     result = parse_reasoning_effort(effort)
     if effort and str(effort).strip() and result is None:
         logger.warning("Unknown reasoning_effort '%s', using default (medium)", effort)
@@ -118,7 +118,7 @@ _UNSET = object()
 def _mirror_config_to_env(config, user, file_has_terminal_config):
     """Project config values into the env vars the tool modules read. *config* is the merged view,
     *user* the user + managed layer (presence-sensitive reads)."""
-    from hermes_cli.terminal_env import (
+    from blackex_cli.terminal_env import (
         TERMINAL_CWD_PLACEHOLDERS,
         apply_legacy_sudo_password,
         apply_terminal_env,
@@ -149,8 +149,8 @@ def _mirror_config_to_env(config, user, file_has_terminal_config):
     terminal["env_type"] = terminal["backend"] = resolved_backend
 
     # Classic CLI local launch-dir rule: local backend runs in os.getcwd() (beating stale .env)
-    # unless THIS process imported gateway.run (whose _HERMES_GATEWAY marker is inherited by child
-    # shells, so `hermes chat` launched from a gateway terminal must still use its own cwd).
+    # unless THIS process imported gateway.run (whose _BLACKEX_GATEWAY marker is inherited by child
+    # shells, so `blackex chat` launched from a gateway terminal must still use its own cwd).
     if not _is_gateway:
         if resolved_backend == "local":
             terminal["cwd"] = os.environ["TERMINAL_CWD"] = os.getcwd()
@@ -172,19 +172,19 @@ def _mirror_config_to_env(config, user, file_has_terminal_config):
             if val and not (field == "provider" and val == "auto"):
                 os.environ[env_var] = val
 
-    from hermes_cli.config import cfg_get
+    from blackex_cli.config import cfg_get
     redact = cfg_get(user, "security", "redact_secrets")
     if redact is not None:
-        os.environ["HERMES_REDACT_SECRETS"] = str(redact).lower()
-    # Session-search index knob (hermes_state reads the env carrier).
+        os.environ["BLACKEX_REDACT_SECRETS"] = str(redact).lower()
+    # Session-search index knob (blackex_state reads the env carrier).
     slow_ms = cfg_get(user, "sessions", "search_slow_ms", default=_UNSET)
     if slow_ms is not _UNSET:
-        os.environ["HERMES_SEARCH_SLOW_MS"] = str(slow_ms)
+        os.environ["BLACKEX_SEARCH_SLOW_MS"] = str(slow_ms)
 
 
 def _apply_cli_defaults(config: dict[str, Any], user: dict[str, Any]) -> None:
-    """The model section as a mapping (HermesCLI reads ``model.default``), then :data:`_CLI_DEFAULTS`."""
-    from hermes_cli.config import cfg_get
+    """The model section as a mapping (BlackexCLI reads ``model.default``), then :data:`_CLI_DEFAULTS`."""
+    from blackex_cli.config import cfg_get
     model = config.get("model")
     model = {"default": model} if isinstance(model, str) else model if isinstance(model, dict) else {}
     config["model"] = {"default": "", "base_url": "", **model}
@@ -194,14 +194,14 @@ def _apply_cli_defaults(config: dict[str, Any], user: dict[str, Any]) -> None:
 
 
 def load_cli_config() -> dict[str, Any]:
-    """``load_config()`` (defaults, ~/.hermes/config.yaml, managed scope; ``--ignore-user-config``
+    """``load_config()`` (defaults, ~/.blackex/config.yaml, managed scope; ``--ignore-user-config``
     skips the file) with the CLI's own defaults, mirrored into env vars.
 
     For launch only: a local backend's ``TERMINAL_CWD`` becomes the launch directory again. Code that runs
-    during a chat reads ``hermes_cli.config.load_config()``, which has no side effects.
+    during a chat reads ``blackex_cli.config.load_config()``, which has no side effects.
     """
     from collections.abc import Mapping
-    from hermes_cli.config_store import ConfigLayer, ConfigStore
+    from blackex_cli.config_store import ConfigLayer, ConfigStore
 
     store = ConfigStore.active()
     config = store.read(ConfigLayer.MERGED)
@@ -221,9 +221,9 @@ def _init_logging_and_display_from_config() -> None:
         return _cli().CLI_CONFIG.get("display", {}).get(key, default)
 
     for step in (
-        lambda: _im("hermes_logging").setup_logging(mode="cli"),
-        lambda: _im("hermes_cli.config").print_config_warnings(),
-        lambda: _im("hermes_cli.skin_engine").init_skin_from_config(_cli().CLI_CONFIG),
+        lambda: _im("blackex_logging").setup_logging(mode="cli"),
+        lambda: _im("blackex_cli.config").print_config_warnings(),
+        lambda: _im("blackex_cli.skin_engine").init_skin_from_config(_cli().CLI_CONFIG),
         lambda: _im("agent.display").set_tool_preview_max_len(int(_display("tool_preview_length", 0) or 0)),
         lambda: _im("agent.display").set_friendly_tool_labels(bool(_display("friendly_tool_labels", True))),
     ):

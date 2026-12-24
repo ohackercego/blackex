@@ -1,5 +1,5 @@
 /**
- * profiles.create refuses the reserved names (hermes_cli.profiles._RESERVED_NAMES). New Bot has to
+ * profiles.create refuses the reserved names (blackex_cli.profiles._RESERVED_NAMES). New Bot has to
  * say so while the name is typed, and never send the create (or mint a Capabilities draft) for one:
  * the person used to learn it only from a toast after pressing Create.
  */
@@ -12,7 +12,7 @@ import { translateBots } from './i18n-test-helper'
 
 const mocks = await vi.hoisted(async () => (await import('./create-agent-test-utils')).createMocks())
 
-vi.mock('@hermes/plugin-sdk', async importOriginal =>
+vi.mock('@blackex/plugin-sdk', async importOriginal =>
   (await import('./create-agent-test-utils')).sdkMock(await importOriginal(), mocks, () => translateBots)
 )
 vi.mock('./canonical-chat', () => ({ createCanonicalChat: mocks.createCanonicalChat }))
@@ -22,7 +22,7 @@ vi.mock('./data', async importOriginal => ({ ...(await importOriginal<object>())
 const { createCalls, renderDialog } = createAgentHarness(mocks)
 
 describe('a reserved agent name', () => {
-  it.each(['Test', 'hermes', 'sudo'])('%s is flagged inline and never sent to profiles.create', async name => {
+  it.each(['Test', 'blackex', 'sudo'])('%s is flagged inline and never sent to profiles.create', async name => {
     await renderDialog(true)
     fireEvent.change(screen.getByPlaceholderText('inbox-triage'), { target: { value: name } })
 

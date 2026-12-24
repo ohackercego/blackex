@@ -209,7 +209,7 @@ def _check_elements(value: Any, *, images: int, videos: int, managed: bool) -> t
         if voice is not None:
             if managed:
                 return [], (f"{where}.voice_id is not available on the Nous managed route (a Kling voice belongs to the fal "
-                            "account that created it). Leave it out, or set FAL_KEY and select FAL in `hermes tools`.", "model_option_unsupported")
+                            "account that created it). Leave it out, or set FAL_KEY and select FAL in `blackex tools`.", "model_option_unsupported")
             if not isinstance(voice, str) or not voice.strip() or len(voice.strip()) > VOICE_ID_MAX:
                 return [], (f"{where}.voice_id must be a non-empty string of at most {VOICE_ID_MAX} characters.", "invalid_model_option")
         has_video = "video" in element
@@ -265,7 +265,7 @@ def plan(family_id: str, options: Optional[dict[str, Any]], *, prompt: str, imag
         missing = sorted(set(given) - takes)
         able = sorted(fid for fid in SUPPORT if set(missing) <= supported(fid))
         return None, (f"FAL family {family_id} does not take model_options {', '.join(missing)}. Families that do: "
-                      f"{', '.join(able) or 'none'} (set via `hermes tools` → Video Generation).", "model_option_unsupported")
+                      f"{', '.join(able) or 'none'} (set via `blackex tools` → Video Generation).", "model_option_unsupported")
     images, videos = list(refs.get("image") or []), list(refs.get("video") or [])
     if refs.get("audio"):
         return None, ("reference_audio_urls cannot be combined with Kling model_options.", "conflicting_inputs")

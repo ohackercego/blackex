@@ -2,7 +2,7 @@
 """Scan a PR's added lines for critical supply-chain indicators and unbounded PyPI deps.
 
 Run by two steps of ``.github/workflows/repo-guards.yml`` on pull requests, with the PR's base
-and head commits in ``_HERMES_PR_BASE_SHA`` and ``_HERMES_PR_HEAD_SHA`` (a stale event base is
+and head commits in ``_BLACKEX_PR_BASE_SHA`` and ``_BLACKEX_PR_HEAD_SHA`` (a stale event base is
 replaced by the checked-out merge's verified base parent; see ``pr_base``). Each subcommand appends ``found=true|false`` to
 ``$GITHUB_OUTPUT`` and, on a finding, writes the report that
 ``scripts/ci/review_status.py emit`` publishes:
@@ -90,7 +90,7 @@ def pr_base() -> str:
     second is the exact event head, the first is on ``origin/$BASE_REF`` and descends from the
     event base. Otherwise the event base is kept, whose diff only ever covers more, never less.
     """
-    event_base, head = os.environ["_HERMES_PR_BASE_SHA"], os.environ["_HERMES_PR_HEAD_SHA"]
+    event_base, head = os.environ["_BLACKEX_PR_BASE_SHA"], os.environ["_BLACKEX_PR_HEAD_SHA"]
     merge, base_ref = os.environ.get("GITHUB_SHA", ""), os.environ.get("BASE_REF", "")
     parents = (_git_out("rev-list", "--parents", "-n", "1", "HEAD") or "").split()
     trusted = (len(parents) == 3 and bool(merge) and parents[0] == merge and parents[2] == head
@@ -105,7 +105,7 @@ def pr_base() -> str:
 
 
 def _pr_range() -> str:
-    return f"{pr_base()}...{os.environ['_HERMES_PR_HEAD_SHA']}"
+    return f"{pr_base()}...{os.environ['_BLACKEX_PR_HEAD_SHA']}"
 
 
 def _git_diff(*args: str) -> str:

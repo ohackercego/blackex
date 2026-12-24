@@ -7,7 +7,7 @@ bedrock_converse transport) instead of resolving to an empty ``openai_chat``/``a
 routes Bedrock through the generic custom-endpoint ``/models`` probe.
 """
 
-from hermes_cli.providers import resolve_provider_full, resolve_user_provider
+from blackex_cli.providers import resolve_provider_full, resolve_user_provider
 
 
 def test_timeout_only_bedrock_entry_falls_through_to_the_builtin_overlay():

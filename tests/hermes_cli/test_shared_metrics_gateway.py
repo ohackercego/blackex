@@ -6,10 +6,10 @@ import textwrap
 
 import pytest
 
-from hermes_cli.observability import relay_shared_metrics as rsm
-from hermes_cli.observability import shared_metrics_catalog as catalog
-from hermes_cli.observability import shared_metrics_contract as contract
-from hermes_cli.observability import shared_metrics_gateway as smg
+from blackex_cli.observability import relay_shared_metrics as rsm
+from blackex_cli.observability import shared_metrics_catalog as catalog
+from blackex_cli.observability import shared_metrics_contract as contract
+from blackex_cli.observability import shared_metrics_gateway as smg
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def marks(monkeypatch):
 
 
 def _install_platform_plugin(home, monkeypatch, *, dir_name, platform, catalog_name=None):
-    """A user plugin under $HERMES_HOME/plugins registering ``platform``; ``catalog_name`` writes the
+    """A user plugin under $BLACKEX_HOME/plugins registering ``platform``; ``catalog_name`` writes the
     installer-owned record a plugin-catalog install leaves (a URL install writes none)."""
     from gateway.platform_registry import PlatformEntry, platform_registry
 
@@ -37,7 +37,7 @@ def _install_platform_plugin(home, monkeypatch, *, dir_name, platform, catalog_n
             return None
     """), encoding="utf-8")
     # Anything inside the tree is the repo's to write: it must never prove a catalog install.
-    (plugin_dir / ".hermes-catalog.json").write_text(json.dumps({"catalog_name": "sendblue"}), encoding="utf-8")
+    (plugin_dir / ".blackex-catalog.json").write_text(json.dumps({"catalog_name": "sendblue"}), encoding="utf-8")
     namespace = {}
     exec(compile((plugin_dir / "adapter.py").read_text(), str(plugin_dir / "adapter.py"), "exec"), namespace)
     if catalog_name:
@@ -53,8 +53,8 @@ def _install_platform_plugin(home, monkeypatch, *, dir_name, platform, catalog_n
 
 
 def test_platform_names_are_published_or_proven_by_the_installer_record(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    home = tmp_path / ".blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     cleanup = [
         _install_platform_plugin(home, monkeypatch, dir_name="vk", platform="vk", catalog_name="vk-platform"),
         # A URL install claiming a catalog name everywhere it can (tree sidecar, manifest name) stays anonymous.
@@ -84,9 +84,9 @@ def test_every_gateway_row_is_contract_valid_and_disabled_config_records_nothing
     smg.record_cron_missed({"deliver": "telegram:-100123"})
     rows = marks()
     assert rows == [
-        ("hermes.platform.health", {"error_class": "network", "event": "connect_failed", "platform": "telegram"}),
-        ("hermes.platform.health", {"error_class": "auth", "event": "disconnect", "platform": "telegram"}),
-        ("hermes.cron.run", {"delivery_kind": "platform", "duration_bucket": "lt_1s", "outcome": "missed"}),
+        ("blackex.platform.health", {"error_class": "network", "event": "connect_failed", "platform": "telegram"}),
+        ("blackex.platform.health", {"error_class": "auth", "event": "disconnect", "platform": "telegram"}),
+        ("blackex.cron.run", {"delivery_kind": "platform", "duration_bucket": "lt_1s", "outcome": "missed"}),
     ]
     assert all(contract.counter_dimensions_are_valid(name, dims) for name, dims in rows)
 
@@ -101,11 +101,11 @@ def test_every_gateway_adapter_platform_is_named_and_accepted_by_contract_and_sc
 
     from gateway.config import Platform
 
-    schema = json.loads((Path(contract.__file__).parent / "schemas/hermes.shared_metrics.v4.schema.json").read_text())
+    schema = json.loads((Path(contract.__file__).parent / "schemas/blackex.shared_metrics.v4.schema.json").read_text())
     rows = {
-        "platform_health_counter": ("hermes.platform.health", {"error_class": "network", "event": "disconnect"}),
-        "platform_delivery_counter": ("hermes.platform.delivery", {"failure_class": "none", "outcome": "sent"}),
-        "reply_latency_counter": ("hermes.gateway.reply_latency", {"first_response_bucket": "lt_2s"}),
+        "platform_health_counter": ("blackex.platform.health", {"error_class": "network", "event": "disconnect"}),
+        "platform_delivery_counter": ("blackex.platform.delivery", {"failure_class": "none", "outcome": "sent"}),
+        "reply_latency_counter": ("blackex.gateway.reply_latency", {"first_response_bucket": "lt_2s"}),
     }
     for member in Platform:  # relay and msgraph_webhook are gateway adapters with no setup-wizard entry
         name = contract.adapter_platform(member)
@@ -121,10 +121,10 @@ def test_every_gateway_adapter_platform_is_named_and_accepted_by_contract_and_sc
 def test_a_platform_that_left_core_is_named_by_its_catalog_entry(tmp_path, monkeypatch, platform):
     """A moved platform's catalog entry is published before core drops it: the migrated plugin is then named by
     that entry, and a row an older release saved naming the platform still packages unchanged."""
-    from hermes_cli.observability.shared_metrics import SharedMetricsStore
+    from blackex_cli.observability.shared_metrics import SharedMetricsStore
 
-    home = tmp_path / ".hermes"
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    home = tmp_path / ".blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     undo = _install_platform_plugin(home, monkeypatch, dir_name=platform, platform=platform, catalog_name=platform)
     monkeypatch.setattr(catalog, "catalog_platform_names", lambda: frozenset({platform}))
     catalog._catalog_platform_owner.cache_clear()
@@ -132,7 +132,7 @@ def test_a_platform_that_left_core_is_named_by_its_catalog_entry(tmp_path, monke
     try:
         assert contract.adapter_platform(platform) == platform
         packaged = SharedMetricsStore._package_metric({
-            "metric_name": "hermes.platform.health", "dimensions_json": json.dumps(saved), "value": 3,
+            "metric_name": "blackex.platform.health", "dimensions_json": json.dumps(saved), "value": 3,
             "packaged_value": 0})
         assert packaged["dimensions"] == saved and packaged["value"] == 3
     finally:

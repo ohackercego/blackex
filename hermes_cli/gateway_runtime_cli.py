@@ -20,12 +20,12 @@ def ensure_exit_code(result) -> int:
 def _verdict_payload(result) -> dict:
     payload = asdict(result)
     if result.endpoint:
-        from hermes_cli.gateway_runtime import endpoint_payload
+        from blackex_cli.gateway_runtime import endpoint_payload
         payload["endpoint"] = endpoint_payload(result.endpoint)
     # The code THIS client (and any gateway it starts) runs, resolved exactly like the owner's
     # ``endpoint.code_sha``: a client that sees them differ is attached to a gateway that
-    # outlived ``hermes update`` and must restart it rather than re-attach.
-    from hermes_cli.version_info import get_code_identity
+    # outlived ``blackex update`` and must restart it rather than re-attach.
+    from blackex_cli.version_info import get_code_identity
     payload["client_code_sha"] = get_code_identity().get("sha")
     return payload
 
@@ -36,13 +36,13 @@ def _emit(payload, code) -> None:
 
 
 def cmd_gateway_ensure(args) -> None:
-    from hermes_constants import get_hermes_home
-    from hermes_cli.gateway_runtime import ensure_gateway_runtime
+    from blackex_constants import get_blackex_home
+    from blackex_cli.gateway_runtime import ensure_gateway_runtime
 
     try:
         # Legacy imported utilities can print; protocol stdout belongs only to us.
         with redirect_stdout(sys.stderr):
-            result = ensure_gateway_runtime(get_hermes_home(), timeout=float(args.timeout),
+            result = ensure_gateway_runtime(get_blackex_home(), timeout=float(args.timeout),
                                             replace_existing=not getattr(args, "no_replace", False))
         payload, code = _verdict_payload(result), ensure_exit_code(result)
     except (ValueError, TypeError):
@@ -55,10 +55,10 @@ def cmd_gateway_attach(args) -> None:
     the dial ``protocols`` and one single-use ``ticket`` for this profile. A refusal adds the
     ``message`` Ink's bootstrap shows (``gateway <state>: <reason>`` lines) and exits like ensure.
     Every reply carries ``start_context.windows_service_session``."""
-    from hermes_constants import get_hermes_home
-    from hermes_cli.gateway_client import GATEWAY_WS_PROTOCOL, gateway_ws_target
-    from hermes_cli.gateway_runtime import GatewayDiscovery
-    from hermes_cli.gateway_runtime_attach import (SERVICE_SESSION_START_WARNING, GatewayAttach, TicketUnavailable,
+    from blackex_constants import get_blackex_home
+    from blackex_cli.gateway_client import GATEWAY_WS_PROTOCOL, gateway_ws_target
+    from blackex_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime_attach import (SERVICE_SESSION_START_WARNING, GatewayAttach, TicketUnavailable,
                                                    attach_gateway, failure_message, scrub_client_launch_env,
                                                    windows_service_session)
 
@@ -76,7 +76,7 @@ def cmd_gateway_attach(args) -> None:
     scrub_client_launch_env()
     with redirect_stdout(sys.stderr):
         try:
-            attached = attach_gateway(get_hermes_home(), start=args.start, recover=args.recover, timeout=timeout)
+            attached = attach_gateway(get_blackex_home(), start=args.start, recover=args.recover, timeout=timeout)
         except TicketUnavailable as exc:
             # Attachable at discovery, then no ticket (the owner went away or refused the grant).
             attached = GatewayAttach(GatewayDiscovery("inaccessible", reason_code="ticket_unavailable",
@@ -93,7 +93,7 @@ def cmd_gateway_attach(args) -> None:
 
 def cmd_gateway_service_status(args) -> None:
     """``gateway service-status --json``: one read-only JSON line; never starts or installs."""
-    from hermes_cli.gateway_setup_service import service_status
+    from blackex_cli.gateway_setup_service import service_status
 
     try:
         with redirect_stdout(sys.stderr):
@@ -107,7 +107,7 @@ def cmd_gateway_service_status(args) -> None:
 
 
 def answer_service_status_early(argv: list[str]) -> None:
-    """``hermes gateway service-status [--json]`` answers from ``hermes_cli.main`` right after profile
-    resolution, before startup logging and boot maintenance create anything under HERMES_HOME."""
+    """``blackex gateway service-status [--json]`` answers from ``blackex_cli.main`` right after profile
+    resolution, before startup logging and boot maintenance create anything under BLACKEX_HOME."""
     if argv[:2] == ["gateway", "service-status"] and set(argv[2:]) <= {"--json"}:
         cmd_gateway_service_status(None)

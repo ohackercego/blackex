@@ -1,6 +1,6 @@
-"""Who asked for an extension install: the closed ``origin`` on ``hermes.extension.install.count``.
+"""Who asked for an extension install: the closed ``origin`` on ``blackex.extension.install.count``.
 
-An install path is shared by deliberate and automatic callers (a user's ``hermes plugins install``,
+An install path is shared by deliberate and automatic callers (a user's ``blackex plugins install``,
 the default-plugins pass and the left-core migration all reach ``dashboard_install_plugin``), so the
 emitter cannot tell them apart. Each entry point names its origin around the call instead; the
 OUTERMOST name wins, because the outermost caller is the one who asked (an agent tool driving the
@@ -15,7 +15,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-_ORIGIN: ContextVar[str | None] = ContextVar("hermes_extension_install_origin", default=None)
+_ORIGIN: ContextVar[str | None] = ContextVar("blackex_extension_install_origin", default=None)
 
 
 @contextmanager

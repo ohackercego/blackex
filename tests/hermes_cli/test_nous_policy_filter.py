@@ -11,10 +11,10 @@ import json
 
 import pytest
 
-from hermes_cli import models_pricing
-import hermes_cli.nous_account as account_mod
-from hermes_cli.models_pricing import _NOUS_POLICY_APPEND_MAX, nous_policy_allowed_ids, restrict_to_nous_policy
-from hermes_cli.nous_account import nous_policy_present
+from blackex_cli import models_pricing
+import blackex_cli.nous_account as account_mod
+from blackex_cli.models_pricing import _NOUS_POLICY_APPEND_MAX, nous_policy_allowed_ids, restrict_to_nous_policy
+from blackex_cli.nous_account import nous_policy_present
 
 
 def _jwt(claims: dict) -> str:
@@ -110,7 +110,7 @@ class TestNousPolicyAllowedIds:
 
 class TestNousPolicyPresent:
     def _patch_token(self, monkeypatch, token):
-        import hermes_cli.auth as auth_mod
+        import blackex_cli.auth as auth_mod
 
         monkeypatch.setattr(
             auth_mod,
@@ -206,7 +206,7 @@ class TestPolicyRunsBeforeTierSplit:
     """
 
     def test_a_rescued_paid_model_stays_unavailable_for_a_free_tier_user(self):
-        from hermes_cli.models import partition_nous_models_by_tier
+        from blackex_cli.models import partition_nous_models_by_tier
 
         pricing = {
             "vendor/free": {"prompt": "0", "completion": "0"},

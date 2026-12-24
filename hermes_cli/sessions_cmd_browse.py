@@ -1,10 +1,10 @@
-"""Interactive picker for ``hermes sessions browse``: curses UI with live search filtering and ``d``
+"""Interactive picker for ``blackex sessions browse``: curses UI with live search filtering and ``d``
 delete-with-confirmation; numbered-list fallback when curses is unavailable (Windows, etc.)."""
 
 from typing import Optional
 
-from hermes_cli.curses_ui import read_key
-from hermes_cli.timefmt import relative_time as _relative_time
+from blackex_cli.curses_ui import read_key
+from blackex_cli.timefmt import relative_time as _relative_time
 from persistence.core.errors import SessionWriteGuarded
 
 
@@ -257,8 +257,8 @@ def _session_browse_picker(sessions: list, store=None) -> Optional[str]:
 
     def _delete_session(session_id: str) -> bool:
         try:
-            from hermes_cli.sessions_cmd import get_hermes_home
-            sessions_dir = get_hermes_home() / "sessions"
+            from blackex_cli.sessions_cmd import get_blackex_home
+            sessions_dir = get_blackex_home() / "sessions"
         except Exception:
             sessions_dir = None
         try:

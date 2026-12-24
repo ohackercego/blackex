@@ -1,4 +1,4 @@
-"""``hermes model`` → Local models runs the desktop's Local Models setup in the terminal."""
+"""``blackex model`` → Local models runs the desktop's Local Models setup in the terminal."""
 
 from __future__ import annotations
 
@@ -6,13 +6,13 @@ import pytest
 
 
 def _picker_keys(config: dict) -> list[str]:
-    from hermes_cli.main_provider_setup import _build_provider_picker_rows
+    from blackex_cli.main_provider_setup import _build_provider_picker_rows
 
     return [key for key, _, _ in _build_provider_picker_rows(config, "", {}, {})[0]]
 
 
 def test_local_models_row_follows_the_engine_pin_and_exclusions():
-    from hermes_cli.local_runtime import binaries
+    from blackex_cli.local_runtime import binaries
 
     assert ("llamacpp" in _picker_keys({})) == (binaries.unavailable_reason("cpu") is None)
     assert "llamacpp" not in _picker_keys({"model_catalog": {"excluded_providers": ["llama.cpp"]}})
@@ -25,13 +25,13 @@ def test_local_models_row_follows_the_engine_pin_and_exclusions():
 def test_local_model_recovery_installs_only_the_engine_for_the_downloaded_variant(
     monkeypatch, tmp_path, capsys, active, enabled, stopped,
 ):
-    from hermes_cli import main_provider_setup, setup
-    from hermes_cli.model_setup_flows_local import _model_flow_local
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli import main_provider_setup, setup
+    from blackex_cli.model_setup_flows_local import _model_flow_local
+    from blackex_cli.web_routers import local_models as lm
 
     home = tmp_path / "profiles" / "installer"
     home.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(lm.bootstrap, "_SUPERVISOR", None)
     lm._set_runtime_enabled(enabled)
     # A stop before this explicit request must not veto it, but another stop during it must.
@@ -77,11 +77,11 @@ def test_local_model_recovery_installs_only_the_engine_for_the_downloaded_varian
 
 @pytest.mark.parametrize("installed", [True, False])
 def test_managed_pick_refuses_before_install_or_activation(monkeypatch, capsys, installed):
-    from hermes_cli import main_provider_setup, setup
-    from hermes_cli.model_setup_flows_local import _model_flow_local
-    from hermes_cli.web_routers import local_models as lm
+    from blackex_cli import main_provider_setup, setup
+    from blackex_cli.model_setup_flows_local import _model_flow_local
+    from blackex_cli.web_routers import local_models as lm
 
-    monkeypatch.setenv("HERMES_MANAGED", "nixos")
+    monkeypatch.setenv("BLACKEX_MANAGED", "nixos")
     monkeypatch.setattr(lm, "local_models_hardware", dict)
     monkeypatch.setattr(lm, "local_models_status", lambda: {
         "runtime_installed": installed, "configured_tag": "b1", "tag": "b1", "runtime_backend": "cpu",
@@ -105,10 +105,10 @@ def test_managed_pick_refuses_before_install_or_activation(monkeypatch, capsys, 
 def test_picked_model_runs_the_quickstart_job_and_reports_how_it_ended(monkeypatch, capsys, outcome):
     """The CLI starts the same quickstart job the desktop's button does and reports that job's
     terminal state; only a finished job claims the default changed."""
-    import hermes_cli.main_provider_setup as provider_setup
-    from hermes_cli import setup
-    from hermes_cli.model_setup_flows_local import _model_flow_local
-    from hermes_cli.web_routers import local_models as lm
+    import blackex_cli.main_provider_setup as provider_setup
+    from blackex_cli import setup
+    from blackex_cli.model_setup_flows_local import _model_flow_local
+    from blackex_cli.web_routers import local_models as lm
 
     row = {"id": "tiny", "display_name": "Tiny", "fits": True, "needs_engine": False, "recommended": True,
            "downloaded": False, "size_label": "1.0 GB", "fit_summary": "runs fully on your GPU"}

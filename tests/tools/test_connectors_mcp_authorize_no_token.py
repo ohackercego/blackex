@@ -1,6 +1,6 @@
 """``manage_connections`` ``authorize`` saves ``auth: oauth`` only for an authorization that happened.
 
-Regression: a server added with ``hermes mcp add --auth header`` answers ``initialize`` on its
+Regression: a server added with ``blackex mcp add --auth header`` answers ``initialize`` on its
 static header. Authorizing it obtained no OAuth token, yet a tool discovery failure after that
 handshake was read as "authorized" and the entry was saved with ``auth: oauth``. Every later
 gateway start then parked the server: "non-interactive environment and no cached tokens found".
@@ -13,7 +13,7 @@ import json
 import subprocess
 import sys
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 from mcp.shared.auth import OAuthToken
@@ -84,7 +84,7 @@ def serve(tmp_path):
 def test_authorize_without_a_token_leaves_the_saved_entry_alone(
         tmp_path, monkeypatch, serve, auth, required, refusal):
     """The original auth mode survives discovery failures under default connect retries."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setenv("NO_PROXY", "*")
     entry = {"url": serve(required), **auth, "enabled": True}
     config = tmp_path / "config.yaml"
@@ -102,11 +102,11 @@ def test_authorize_without_a_token_leaves_the_saved_entry_alone(
 @pytest.mark.parametrize("token_lands", [False, True], ids=["no-token", "token"])
 def test_probe_failure_after_initialize_is_kept_only_with_a_token(tmp_path, monkeypatch, token_lands):
     """``initialize`` answered, then the probe raised: the attempt is saved only if a token landed."""
-    from hermes_cli import mcp_config
+    from blackex_cli import mcp_config
     from tools.connectors import mcp_oauth
-    from tools.mcp.auth import HermesTokenStorage
+    from tools.mcp.auth import BlackexTokenStorage
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     entry = {"url": "http://127.0.0.1:9/mcp", "enabled": True}
     config = tmp_path / "config.yaml"
     config.write_text(yaml.safe_dump({"mcp_servers": {"notes": entry}}), encoding="utf-8")
@@ -114,7 +114,7 @@ def test_probe_failure_after_initialize_is_kept_only_with_a_token(tmp_path, monk
     def probe(name, cfg, *, connect_timeout, details):
         details["initialized"] = True
         if token_lands:
-            asyncio.run(HermesTokenStorage(name).set_tokens(OAuthToken(access_token="t", token_type="Bearer")))
+            asyncio.run(BlackexTokenStorage(name).set_tokens(OAuthToken(access_token="t", token_type="Bearer")))
         raise RuntimeError("tools unavailable")
 
     monkeypatch.setattr(mcp_config, "_probe_single_server", probe)

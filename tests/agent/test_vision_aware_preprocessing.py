@@ -132,7 +132,7 @@ class TestModelSupportsVision:
         agent = _make_agent()
         agent.provider = "custom"
         agent.model = "my-llava"
-        with patch("hermes_cli.config.load_config", return_value={"model": {"supports_vision": True}}), \
+        with patch("blackex_cli.config.load_config", return_value={"model": {"supports_vision": True}}), \
              patch("agent.models_dev.get_model_capabilities", return_value=None):
             assert agent._model_supports_vision() is True
 
@@ -141,7 +141,7 @@ class TestModelSupportsVision:
         agent = _make_agent()
         agent.provider = ""
         agent.model = ""
-        with patch("hermes_cli.config.load_config", return_value={"model": {"supports_vision": True}}):
+        with patch("blackex_cli.config.load_config", return_value={"model": {"supports_vision": True}}):
             assert agent._model_supports_vision() is True
 
 
@@ -156,7 +156,7 @@ class TestModelSupportsVision:
             "model": {"provider": "my-vllm", "default": "my-llava"},
             "providers": {"my-vllm": {"models": {"my-llava": {"supports_vision": True}}}},
         }
-        with patch("hermes_cli.config.load_config", return_value=cfg), \
+        with patch("blackex_cli.config.load_config", return_value=cfg), \
              patch("agent.models_dev.get_model_capabilities", return_value=None):
             assert agent._model_supports_vision() is True
 
@@ -166,7 +166,7 @@ class TestModelSupportsVision:
         agent = _make_agent()
         agent.provider = "custom"
         agent.model = "image-fixture"
-        with patch("hermes_cli.config.load_config", return_value={"agent": {"image_input_mode": "native"}}), \
+        with patch("blackex_cli.config.load_config", return_value={"agent": {"image_input_mode": "native"}}), \
              patch("agent.models_dev.get_model_capabilities", return_value=None):
             assert agent._model_supports_vision() is False
 
@@ -179,7 +179,7 @@ class TestModelSupportsVision:
             "model": {"provider": "openrouter", "default": "something-else"},
             "providers": {"my-vllm": {"models": {"my-llava": {"supports_vision": True}}}},
         }
-        with patch("hermes_cli.config.load_config", return_value=cfg), \
+        with patch("blackex_cli.config.load_config", return_value=cfg), \
              patch("agent.models_dev.get_model_capabilities", return_value=None):
             assert agent._model_supports_vision() is True
 

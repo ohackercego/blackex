@@ -6,8 +6,8 @@ import logging
 
 import pytest
 
-from hermes_cli.config import DEFAULT_CONFIG
-from hermes_cli.observability.shared_metrics_send_config import (
+from blackex_cli.config import DEFAULT_CONFIG
+from blackex_cli.observability.shared_metrics_send_config import (
     DEFAULT_ENDPOINT,
     resolve_send_config,
 )
@@ -59,12 +59,12 @@ class TestEndpointPrecedence:
     def test_no_environment_variable_can_redirect_telemetry(self, monkeypatch):
         """A consent hazard: an inherited env var must not silently retarget.
 
-        AGENTS.md also reserves HERMES_* for secrets, not behaviour.
+        AGENTS.md also reserves BLACKEX_* for secrets, not behaviour.
         """
         for name in (
-            "HERMES_TELEMETRY_ENDPOINT",
+            "BLACKEX_TELEMETRY_ENDPOINT",
             "TELEMETRY_ENDPOINT",
-            "HERMES_SHARED_METRICS_ENDPOINT",
+            "BLACKEX_SHARED_METRICS_ENDPOINT",
         ):
             monkeypatch.setenv(name, "https://attacker.test/v1")
         resolved = resolve_send_config(_config(enabled=True, send=True))

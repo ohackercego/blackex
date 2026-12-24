@@ -7,13 +7,13 @@ from gateway.platform_registry import PlatformEntry, platform_registry
 
 
 def test_plugin_entry_declares_card_metadata_and_env_value_rules():
-    from hermes_cli.web_routers.messaging import _env_value_rules, _validate_messaging_env_value
-    from hermes_cli.web_server_messaging import _build_catalog_entry
+    from blackex_cli.web_routers.messaging import _env_value_rules, _validate_messaging_env_value
+    from blackex_cli.web_server_messaging import _build_catalog_entry
 
     entry = PlatformEntry(
         name="cardtest", label="Card Test", adapter_factory=lambda cfg: None, check_fn=lambda: True,
         required_env=["CARDTEST_TOKEN", "CARDTEST_HOST"], install_hint="pip install cardtest",
-        dashboard_label="Card Test (beta)", dashboard_description="Talk to Hermes over Card Test.",
+        dashboard_label="Card Test (beta)", dashboard_description="Talk to Blackex over Card Test.",
         docs_url="https://example.invalid/cardtest", dashboard_env_vars=("CARDTEST_TOKEN",),
         dashboard_required_env=("CARDTEST_TOKEN",),
         env_value_rules={"CARDTEST_TOKEN": (lambda v: v.startswith("ct-"), "must start with ct-")},
@@ -22,7 +22,7 @@ def test_plugin_entry_declares_card_metadata_and_env_value_rules():
     try:
         card = _build_catalog_entry("cardtest", entry)
         assert card["name"] == "Card Test (beta)"
-        assert card["description"] == "Talk to Hermes over Card Test."
+        assert card["description"] == "Talk to Blackex over Card Test."
         assert card["docs_url"] == "https://example.invalid/cardtest"
         assert card["env_vars"][0] == "CARDTEST_TOKEN"
         assert card["required_env"] == ("CARDTEST_TOKEN",)

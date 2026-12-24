@@ -9,7 +9,7 @@ both. Driven through ``run_migrations`` and the real session builder against a t
 import os
 from unittest.mock import patch
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 
@@ -31,7 +31,7 @@ def test_a_saved_default_follows_the_credential_and_a_pick_applies_everywhere(tm
         "_config_version": start,
         "voice": {"voice_chat_mode": "gpt-live", "gpt_live": {"auth": "auto", "model": saved, "voice": "cedar"}},
     }), encoding="utf-8")
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}, clear=False):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}, clear=False):
         run_migrations(start, {"env_added": [], "config_added": [], "warnings": []}, quiet=True)
         assert live.build_session_config(kind=live_auth.KIND_NOUS)["model"] == nous
         assert live.build_session_config(kind=live_auth.KIND_API_KEY)["model"] == key

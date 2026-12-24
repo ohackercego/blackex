@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_cli import dump, gateway, status
+from blackex_cli import dump, gateway, status
 
 
 @pytest.mark.parametrize(
@@ -50,7 +50,7 @@ def test_diagnostic_readers_label_observed_supervision(
         gateway, "named_profile_served_by_running_multiplexer", lambda: False
     )
     monkeypatch.setattr(
-        "hermes_cli.gateway_multiplex_served.multiplexer_served_secondaries", list
+        "blackex_cli.gateway_multiplex_served.multiplexer_served_secondaries", list
     )
 
     pid_text = ", pid 24680" if pids else ""

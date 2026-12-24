@@ -147,7 +147,7 @@ export interface ApprovalAccessTarget {
 
 export interface ApprovalNetworkTarget {
   host: string
-  /** A display name for the site, e.g. the Hermes tool that uses it. */
+  /** A display name for the site, e.g. the Blackex tool that uses it. */
   label?: string
 }
 
@@ -708,7 +708,7 @@ export async function answerApproval(
   }
 
   if (!gateway) {
-    throw new Error('Hermes gateway is not connected')
+    throw new Error('Blackex gateway is not connected')
   }
 
   const params = {

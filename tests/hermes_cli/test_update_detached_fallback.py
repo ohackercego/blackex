@@ -11,8 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import main as hermes_main
-from hermes_cli import (
+from blackex_cli import main as blackex_main
+from blackex_cli import (
     update_cmd,
     update_cmd_commit,
     update_downgrade_guard,
@@ -20,7 +20,7 @@ from hermes_cli import (
     update_state_compat as compat,
     venv_sync,
 )
-from hermes_cli._early_recovery import interrupted_pull_marker
+from blackex_cli._early_recovery import interrupted_pull_marker
 from persistence_assembly import open_persistence, profile_scope
 from session_rules.state_compat import FEATURE_MARKER_PREFIX, STATE_FEATURES
 
@@ -76,15 +76,15 @@ def _seed_store(home: Path, *, markers: tuple[str, ...] = ()) -> None:
 
 def _setup_fork_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     fake_home = tmp_path / "userhome"
-    hermes_home = tmp_path / "hermes-home"
+    blackex_home = tmp_path / "blackex-home"
     fake_home.mkdir()
-    hermes_home.mkdir()
+    blackex_home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: fake_home)
     monkeypatch.setenv("HOME", str(fake_home))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
-    monkeypatch.delenv("HERMES_ACTION_ID", raising=False)
-    _seed_store(hermes_home, markers=("viewer_close",))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
+    monkeypatch.delenv("BLACKEX_ACTION_ID", raising=False)
+    _seed_store(blackex_home, markers=("viewer_close",))
 
     origin_work = _init_repo(tmp_path / "origin-work")
     _write_compat_tree(origin_work, schema_version=34, features=STATE_FEATURES - {"viewer_close"})
@@ -123,7 +123,7 @@ def _setup_fork_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Simp
     _git(clone, "checkout", "-q", "--detach", v2)
     _git(clone, "branch", "-f", "main", v1)
 
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", clone)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", clone)
     monkeypatch.setattr(update_cmd_commit, "_owns_live_checkout", lambda _r: False)
     monkeypatch.setattr(update_cmd_commit, "_armed_snapshot", None)
     monkeypatch.setattr(update_cmd_commit, "_armed_bytes", {})
@@ -140,20 +140,20 @@ def _patch_cmd_update_harness(monkeypatch: pytest.MonkeyPatch, *, is_fork: bool 
     completed: list[dict] = []
     plans: list[object] = []
     monkeypatch.setattr(update_cmd, "_begin_update_receipt_and_plan", lambda _a: None)
-    monkeypatch.setattr(hermes_main, "_run_pre_update_backup", lambda _a: None)
+    monkeypatch.setattr(blackex_main, "_run_pre_update_backup", lambda _a: None)
     monkeypatch.setattr(update_cmd, "_record_pre_update_backup_outcome", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd, "_record_snapshot_stage", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd, "_pause_gateways_for_update", lambda _o: None)
-    monkeypatch.setattr(hermes_main, "_resume_windows_gateways_after_update", lambda _t: None)
+    monkeypatch.setattr(blackex_main, "_resume_windows_gateways_after_update", lambda _t: None)
     monkeypatch.setattr(update_cmd, "_resume_paused_gateways_at_exit", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd, "_prepare_git_command", lambda **_k: (False, ["git"], is_fork))
-    monkeypatch.setattr(hermes_main, "_resolve_update_branch", lambda _a: "main")
+    monkeypatch.setattr(blackex_main, "_resolve_update_branch", lambda _a: "main")
     monkeypatch.setattr(update_cmd._check, "select_apply_target", lambda *_a, **_k: ("origin/main", None, False, None))
     monkeypatch.setattr(update_cmd._check, "report_pack_tidy", lambda _r: None)
     monkeypatch.setattr(update_cmd._check, "clear_git_debris", lambda _r: None)
     monkeypatch.setattr(update_cmd._check, "fetch_release_tag", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd, "_heal_stale_shallow_checkout", lambda *_a, **_k: None)
-    monkeypatch.setattr(hermes_main, "_warn_orphaned_update_autostashes", lambda *_a, **_k: None)
+    monkeypatch.setattr(blackex_main, "_warn_orphaned_update_autostashes", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd_commit, "preflight_refusal", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd_commit, "target_syntax_error", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd_commit, "tree_syntax_error", lambda *_a, **_k: None)
@@ -425,7 +425,7 @@ def test_preserved_detached_head_refuses_incompatible_upstream_without_reset(tmp
     _git(env.clone, "stash", "push", "-m", "pre-update-detached")
     stash_ref = _git(env.clone, "rev-parse", "stash@{0}")
     real_git_run = update_cmd._git_run
-    real_sync = hermes_main._sync_with_upstream_if_needed
+    real_sync = blackex_main._sync_with_upstream_if_needed
 
     def _run_with_spy(*, edit_during_fetch: bool, stash: str | None, extra_patch=None):
         resumed.clear()
@@ -443,8 +443,8 @@ def test_preserved_detached_head_refuses_incompatible_upstream_without_reset(tmp
 
         with monkeypatch.context() as mp:
             mp.setattr(update_cmd, "_git_run", _spy_git)
-            mp.setattr(hermes_main, "_sync_with_upstream_if_needed", _sync_wrap)
-            mp.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *_a, **_k: stash)
+            mp.setattr(blackex_main, "_sync_with_upstream_if_needed", _sync_wrap)
+            mp.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *_a, **_k: stash)
             if extra_patch is not None:
                 extra_patch(mp)
             code, receipt, out = _run_update(capsys)

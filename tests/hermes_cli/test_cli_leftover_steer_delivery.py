@@ -3,7 +3,7 @@ literal text, on every classic-CLI path: the muted notification turn, the one-sh
 has no input loop to drain the next-turn queue), and the input loop itself, where a steer of
 ``/help``, ``!ls`` or ``1`` is the user's words, never a command, a shell escape or a /resume pick.
 
-These drive the real ``HermesCLI.chat`` / ``_tui_process_one_input`` / ``_run_single_query_mode``;
+These drive the real ``BlackexCLI.chat`` / ``_tui_process_one_input`` / ``_run_single_query_mode``;
 only the agent is scripted.
 """
 
@@ -15,13 +15,13 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import cli as cli_mod
-from tests.hermes_cli.test_cli_interrupt_ack_race import _StubAgent, _make_cli
+from tests.blackex_cli.test_cli_interrupt_ack_race import _StubAgent, _make_cli
 
 
 @pytest.fixture(autouse=True)
 def _plain_one_shot_env(monkeypatch):
-    monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
-    monkeypatch.delenv("HERMES_KANBAN_GOAL_MODE", raising=False)
+    monkeypatch.delenv("BLACKEX_KANBAN_TASK", raising=False)
+    monkeypatch.delenv("BLACKEX_KANBAN_GOAL_MODE", raising=False)
 
 
 class _ScriptedAgent(_StubAgent):
@@ -118,7 +118,7 @@ def test_a_leftover_steer_of_stop_is_text_not_the_voice_stop_command():
 
 
 def _run_one_shot(cli):
-    """The non-quiet one-shot run (``hermes chat -q ... --oneshot``) through ``_run_single_query_mode``."""
+    """The non-quiet one-shot run (``blackex chat -q ... --oneshot``) through ``_run_single_query_mode``."""
     p_creds, p_route, p_init = _turn_patches(cli)
     with p_creds, p_route, p_init, \
             patch.object(cli_mod, "_should_seed_interactive", return_value=False), \

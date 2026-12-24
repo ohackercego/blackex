@@ -9,7 +9,7 @@ maintainer: Polar Rank
 tier: community
 category: tools
 docs_url: https://github.com/PolarRank/agent/tree/master/plugins/polarrank
-requires_hermes: ">=0.21.6"
+requires_blackex: ">=0.21.6"
 readme: true
 platforms: []
 capabilities:

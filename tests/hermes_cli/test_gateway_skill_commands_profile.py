@@ -7,7 +7,7 @@ skills folder, not the folder the process started with.
 
 from __future__ import annotations
 
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
 
 def _profile_with_skill(home, skill_name):
@@ -19,16 +19,16 @@ def _profile_with_skill(home, skill_name):
 
 
 def test_each_served_profile_lists_its_own_skill_commands(tmp_path):
-    from hermes_cli.commands_platforms import discord_skill_commands_by_category
+    from blackex_cli.commands_platforms import discord_skill_commands_by_category
 
     homes = {name: _profile_with_skill(tmp_path / name, f"only-in-{name}") for name in ("alpha", "beta")}
     listed = {}
     for name, home in homes.items():
-        token = set_hermes_home_override(home)
+        token = set_blackex_home_override(home)
         try:
             _, uncategorized, _ = discord_skill_commands_by_category(reserved_names=set())
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
         listed[name] = {cmd_key for _, _, cmd_key in uncategorized}
 
     assert "/only-in-alpha" in listed["alpha"] and "/only-in-beta" not in listed["alpha"]

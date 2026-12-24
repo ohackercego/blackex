@@ -1,4 +1,4 @@
-"""``hermes plugins`` CLI subcommand — install, update, remove, and list plugins.
+"""``blackex plugins`` CLI subcommand — install, update, remove, and list plugins.
 
 Facade: shared primitives (errors, console/config helpers, manifest reading, discovery, enable/disable
 selection) and the dispatch table live here; each verb family lives in a ``plugins_cmd_<topic>.py``
@@ -18,43 +18,43 @@ from typing import TYPE_CHECKING, Any, NoReturn, Optional
 if TYPE_CHECKING:
     from rich.text import Text
 
-from hermes_constants import get_hermes_home, hermes_home_key, mkdir_under_hermes_home
+from blackex_constants import get_blackex_home, blackex_home_key, mkdir_under_blackex_home
 from plugins.context_engine import normalize_engine_name
-from hermes_cli.config import cfg_get
-from hermes_cli.plugin_capabilities import _child_dict
-from hermes_cli.plugins_manifest import package_manifest_version
+from blackex_cli.config import cfg_get
+from blackex_cli.plugin_capabilities import _child_dict
+from blackex_cli.plugins_manifest import package_manifest_version
 # Tests patch these two on the facade; the install/remove siblings read them through it.
-from hermes_cli.secret_prompt import masked_secret_prompt
+from blackex_cli.secret_prompt import masked_secret_prompt
 from utils import rmtree_readonly
 
 # Topical siblings. The facade re-exports what other modules, tests and the old updater import from
-# ``hermes_cli.plugins_cmd``; sibling bodies read those names back through the facade at call time.
-from hermes_cli.plugins_cmd_capabilities import (
+# ``blackex_cli.plugins_cmd``; sibling bodies read those names back through the facade at call time.
+from blackex_cli.plugins_cmd_capabilities import (
     _declared_capabilities_for_key, _declared_capabilities_from_manifest, _resolve_tool_override_grant,
     _run_capability_consent, cmd_capabilities,
 )
-from hermes_cli.plugins_cmd_git import (
+from blackex_cli.plugins_cmd_git import (
     _EXACT_COMMIT_RE, _canonical_source, _checkout_exact_revision, _clone_plugin_repo, _git_head_revision,
     _git_or_raise, _git_pull_plugin_dir, _git_resolve_commit, _normalize_exact_revision, _pin_annotation,
     _read_install_metadata, _run_plugin_git, _safe_git_error, _scrub_cloned_origin, _update_install_record,
     _write_install_metadata, pinned_revision,
 )
-from hermes_cli.plugins_cmd_install import (
+from blackex_cli.plugins_cmd_install import (
     _check_manifest_version, _consent_python_deps, _display_after_install, _install_plugin_core,
     _install_plugin_python_deps, _prompt_plugin_env_vars, _python_dependency_summary,
     _read_manifest_for_install, cmd_install, dashboard_install_plugin,
 )
-from hermes_cli.plugins_cmd_listing import (
+from blackex_cli.plugins_cmd_listing import (
     _filter_plugin_entries, _literal, cmd_list, cmd_show,
 )
-from hermes_cli.plugins_cmd_remove import (
+from blackex_cli.plugins_cmd_remove import (
     _marker_names, _remove_plugin_core, cmd_remove, dashboard_remove_user_plugin,
 )
-from hermes_cli.plugins_cmd_toggle import (
+from blackex_cli.plugins_cmd_toggle import (
     _discover_context_engines, _persist_plugin_selection, _provider_categories, _run_composite_fallback,
     cmd_toggle,
 )
-from hermes_cli.plugins_cmd_update import (
+from blackex_cli.plugins_cmd_update import (
     _clear_plugin_bytecode, cmd_adopt, cmd_check_updates, cmd_trust_update_url, cmd_update,
     dashboard_update_user_plugin,
 )
@@ -68,7 +68,7 @@ _CLONE_TIMEOUT_HINT = "On a slow connection, raise plugins.clone_timeout_seconds
 def _resolve_git_executable() -> Optional[str]:
     """The git plugin operations run: PM's pinned git, then PATH, then the usual install dirs
     (``PATH`` may be minimal)."""
-    from hermes_cli.boot_bootstrap import _git_binary
+    from blackex_cli.boot_bootstrap import _git_binary
 
     found = _git_binary()
     if found:
@@ -86,7 +86,7 @@ def _resolve_git_executable() -> Optional[str]:
         candidates = ["/usr/bin/git", "/usr/local/bin/git", "/bin/git"]
     # _git_binary refused macOS's uninstalled CLT stub (it opens Apple's install dialog when
     # launched); /usr/bin/git is that stub, so the fallback asks the same question.
-    from hermes_platform.resolver.git import is_usable_git_executable
+    from blackex_platform.resolver.git import is_usable_git_executable
 
     return next((c for c in candidates if c and os.path.isfile(c) and is_usable_git_executable(c)), None)
 
@@ -141,8 +141,8 @@ def _refuse_while_running_profiles(name: str, aliases: set, *, action: str) -> N
     A marker does not say which profile's copy of the plugin wrote it, so a remove, which deletes the
     copy, is refused for any profile's marker wherever it is asked.
     """
-    from hermes_cli.profiles_run_elsewhere import profiles_run_by_plugin
-    marked = profiles_run_by_plugin(aliases, get_hermes_home(), whole_root=action == "remove")
+    from blackex_cli.profiles_run_elsewhere import profiles_run_by_plugin
+    marked = profiles_run_by_plugin(aliases, get_blackex_home(), whole_root=action == "remove")
     if marked:
         which = f"profile{'s' if len(marked) > 1 else ''} {', '.join(map(repr, marked))}"
         raise PluginRunsProfile(f"Cannot {action} plugin '{name}' while it is running {which} elsewhere. "
@@ -186,7 +186,7 @@ def _ask_yes(prompt: str, reader=input) -> bool:
 def _config_value(*keys: str, default: Any) -> Any:
     """Read ``keys`` from config.yaml; *default* on a missing key or any load failure."""
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         return cfg_get(load_config(), *keys, default=default)
     except Exception:
         return default
@@ -218,8 +218,8 @@ def _config_str(*keys: str, default: str) -> str:
 
 def _write_config_value(section: str, key: str, value: Any) -> None:
     """Persist ``config[section][key] = value`` to config.yaml via key-level write."""
-    from hermes_cli.config import is_managed, managed_error
-    from hermes_cli.config_store import ConfigStore
+    from blackex_cli.config import is_managed, managed_error
+    from blackex_cli.config_store import ConfigStore
 
     if is_managed():
         managed_error("save configuration")
@@ -249,7 +249,7 @@ def _scan_plugin_tree(plugin_dir: Path, identifier: str, *, force: bool, scan_de
     """
     if not _scan_on_install_enabled():
         return None
-    from hermes_cli.plugins_install_scan import (
+    from blackex_cli.plugins_install_scan import (
         format_scan_report, reviewed_finding_lines, scan_plugin, should_allow_plugin_install)
     result = scan_plugin(plugin_dir, source=identifier, reviewed=reviewed)
     reviewed_note = "".join(f"\n  REVIEWED {line}" for line in reviewed_finding_lines(result))
@@ -313,7 +313,7 @@ def _scan_merged_tree(plugin_dir: Path, identifier: str, merged: Optional[list[s
 
 def _plugins_dir() -> Path:
     """Return the user plugins directory, creating it if needed."""
-    return mkdir_under_hermes_home(get_hermes_home() / "plugins")
+    return mkdir_under_blackex_home(get_blackex_home() / "plugins")
 
 
 def _sanitize_plugin_name(name: str, plugins_dir: Path, *, allow_subdir: bool = False) -> Path:
@@ -442,7 +442,7 @@ def _read_manifest(plugin_dir: Path) -> dict:
         if not _has_portable_manifest(plugin_dir):
             return {}
         try:
-            from hermes_cli.agent_plugins import read_agent_plugin_manifest
+            from blackex_cli.agent_plugins import read_agent_plugin_manifest
             return read_agent_plugin_manifest(plugin_dir)[0]
         except Exception as e:
             logger.warning("Failed to read plugin.json in %s: %s", plugin_dir, e)
@@ -494,7 +494,7 @@ def _copy_example_files(plugin_dir: Path, console) -> None:
 
 def _missing_env_specs(manifest: dict) -> list[dict]:
     """``requires_env`` entries (plain names or ``{name, description, url, secret}`` dicts,
-    normalised to dicts; nameless entries dropped) whose variable is unset in ``~/.hermes/.env``."""
+    normalised to dicts; nameless entries dropped) whose variable is unset in ``~/.blackex/.env``."""
     env_specs = [
         {"name": entry} if isinstance(entry, str) else entry
         for entry in manifest.get("requires_env") or []
@@ -502,7 +502,7 @@ def _missing_env_specs(manifest: dict) -> list[dict]:
     ]
     if not env_specs:
         return []
-    from hermes_cli.config import get_env_value
+    from blackex_cli.config import get_env_value
     return [s for s in env_specs if not get_env_value(s["name"])]
 
 
@@ -513,7 +513,7 @@ def _clone_failure_message(git_url: str, git_error: str) -> str:
     not parsed as markup."""
     from rich.markup import escape
     return (f"Could not download the plugin from {git_url}. Check the address (browse the catalog "
-            "with `hermes plugins search`), check your internet connection, or, if the repository "
+            "with `blackex plugins search`), check your internet connection, or, if the repository "
             "is private, sign in first with `gh auth login` (or set GITHUB_TOKEN in your .env).\n"
             f"Details: {escape(git_error.strip())}")
 
@@ -528,7 +528,7 @@ def _require_installed_plugin(name: str, plugins_dir: Path, console) -> Path:
         if link.parent == plugins_dir and (link.is_symlink() or is_junction(link)):
             from rich.markup import escape
             _fail(console, f"[red]Error:[/red] Plugin '{escape(name)}' is a link to {escape(os.path.realpath(link))}, outside the "
-                           "plugins directory, and Hermes does not change files there. Pull updates in that "
+                           "plugins directory, and Blackex does not change files there. Pull updates in that "
                            "checkout, or delete the link to remove the plugin.")
         _fail(console, f"[red]Error:[/red] {e}")
     if not target.exists():
@@ -542,7 +542,7 @@ def _unknown_plugin_message(name: str, *, downloaded_only: bool = False, entries
     """``No plugin named ...`` (or an ambiguity error naming every match) with the exact-name rule."""
     if entries is None:
         entries = _discover_all_plugins(for_maintenance=True) if downloaded_only else _discover_all_plugins()
-    from hermes_cli.left_core_migration import legacy_plugin_alias, moved_plugin_hint
+    from blackex_cli.left_core_migration import legacy_plugin_alias, moved_plugin_hint
     target = legacy_plugin_alias(name) or name
     ambiguous = [entry for entry in entries if target == entry[0]]
     if len(ambiguous) <= 1:
@@ -556,9 +556,9 @@ def _unknown_plugin_message(name: str, *, downloaded_only: bool = False, entries
     message = _literal(f"No plugin named '{name}'.", "red")
     if moved := moved_plugin_hint(name):
         return message.append(f" {moved}")
-    return message.append(" Run `hermes plugins list` to see the exact names "
+    return message.append(" Run `blackex plugins list` to see the exact names "
             f"(nested plugins use their full key, e.g. web/firecrawl).{scope} "
-            "To add one: `hermes plugins install <owner/repo>`.")
+            "To add one: `blackex plugins install <owner/repo>`.")
 
 
 # ``plugins.disabled`` is an explicit deny-list that wins over the ``plugins.enabled`` allow-list.
@@ -568,14 +568,14 @@ _get_enabled_set = functools.partial(_config_name_set, "plugins", "enabled")
 
 def _save_enabled_set(enabled: set) -> None:
     """Frozen old-updater import: never resurrect a raw plugin-selection write."""
-    from hermes_cli._old_updater import stop_historical_updater
+    from blackex_cli._old_updater import stop_historical_updater
 
-    stop_historical_updater("hermes_cli.plugins_cmd._save_enabled_set")
+    stop_historical_updater("blackex_cli.plugins_cmd._save_enabled_set")
 
 
 def _plugin_selection_version() -> str:
-    from hermes_cli.runtime_state import _digest
-    return _digest(get_hermes_home() / "config.yaml") or "missing"
+    from blackex_cli.runtime_state import _digest
+    return _digest(get_blackex_home() / "config.yaml") or "missing"
 
 
 def _admit_and_save_plugin_sets(
@@ -589,7 +589,7 @@ def _admit_and_save_plugin_sets(
     stay exactly in place. Raises :class:`AdmissionRefused` (UI callers
     catch and surface it — admission never auto-disables to fit); a resolver
     conflict raises its :class:`DependencyConflict` subclass naming *plugin*."""
-    from hermes_cli.plugins_admission import AdmissionRefused, DependencyConflict, admit_plugin_set_change
+    from blackex_cli.plugins_admission import AdmissionRefused, DependencyConflict, admit_plugin_set_change
 
     try:
         admit_plugin_set_change(
@@ -597,7 +597,7 @@ def _admit_and_save_plugin_sets(
             plugin=plugin, settled=settled,
         )
     except DependencyConflict as exc:
-        # `hermes pm install` cannot fix a conflict, so the retry hint below would mislead here.
+        # `blackex pm install` cannot fix a conflict, so the retry hint below would mislead here.
         if console is not None:
             console.print("[red]✗[/red]", _literal(exc))
             console.print("[dim]config.yaml and the active environment are unchanged.[/dim]")
@@ -607,8 +607,8 @@ def _admit_and_save_plugin_sets(
             from pm.nix_admission import nix_package
 
             console.print("[red]✗[/red]", _literal(f"{action} refused: {exc}"))
-            # A Nix refusal names its own remedy; `hermes pm install` cannot add to the package.
-            retry = "" if nix_package() is not None else " Run `hermes pm install` to resolve dependencies, then retry."
+            # A Nix refusal names its own remedy; `blackex pm install` cannot add to the package.
+            retry = "" if nix_package() is not None else " Run `blackex pm install` to resolve dependencies, then retry."
             console.print(f"[dim]config.yaml and the active environment are unchanged.{retry}[/dim]")
         raise
 
@@ -620,7 +620,7 @@ _BASIC_AUTH_PLUGIN_KEYS = frozenset({"basic", "dashboard_auth/basic"})
 def ensure_basic_auth_plugin_enabled_in_config(cfg: dict) -> bool:
     """Drop the bundled basic dashboard-auth plugin from ``plugins.disabled`` in *cfg*.
 
-    ``hermes setup`` / ``hermes plugins disable basic`` can park it there while
+    ``blackex setup`` / ``blackex plugins disable basic`` can park it there while
     ``dashboard.basic_auth`` is configured, and password auth then silently fails.
     Returns True when modified.
     """
@@ -646,7 +646,7 @@ def _plugin_aliases(key: str, entries: Optional[list] = None) -> set:
     The loader matches BOTH the canonical key (``web/firecrawl``) and the manifest name
     (``web-firecrawl``), so a stale entry under any form vetoes an enable ("explicit disable wins").
     Pass *entries* to reuse one :func:`_discover_all_plugins` scan across several keys."""
-    from hermes_cli.plugin_identity import plugin_identity
+    from blackex_cli.plugin_identity import plugin_identity
     names = {key.split("/")[-1], *plugin_identity(key)}
     names.update(e[0] for e in (_discover_all_plugins() if entries is None else entries) if e[5] == key)
     return names
@@ -682,7 +682,7 @@ def _disabled_by_update(key: str, aliases) -> bool:
     from pm.plugins_state import RECORD
     from pm.plugins_state import read_home_selection
 
-    record = ((read_home_selection(get_hermes_home()) or {}).get("plugins") or {}).get(RECORD)
+    record = ((read_home_selection(get_blackex_home()) or {}).get("plugins") or {}).get(RECORD)
     return isinstance(record, dict) and bool({key, *aliases} & set(record))
 
 
@@ -694,7 +694,7 @@ def _forget_plugin_config(aliases: set, mcp_servers: set[str] | tuple[str, ...] 
     (#54336); a dangling ``memory.provider`` would make the next agent init re-clone the plugin from
     the catalog, silently undoing the uninstall.
     Returns ``{"cleared_memory_provider": True}`` when the selection was reset."""
-    from hermes_cli.config import load_config, save_config
+    from blackex_cli.config import load_config, save_config
     config = load_config()
     changed = False
     result: dict[str, Any] = {}
@@ -725,7 +725,7 @@ def _forget_plugin_config(aliases: set, mcp_servers: set[str] | tuple[str, ...] 
     return result
 
 
-# One lock per Hermes home. The Desktop install card enables several plugins at once, each on its own
+# One lock per Blackex home. The Desktop install card enables several plugins at once, each on its own
 # thread; without it every thread read the same config version and all but the first commit were
 # refused as stale. The version check in PM stays: it still catches an edit from another process.
 _SELECTION_LOCKS: dict[str, threading.Lock] = {}
@@ -734,7 +734,7 @@ _SELECTION_LOCKS_GUARD = threading.Lock()
 
 def _selection_lock() -> threading.Lock:
     with _SELECTION_LOCKS_GUARD:
-        return _SELECTION_LOCKS.setdefault(hermes_home_key(), threading.Lock())
+        return _SELECTION_LOCKS.setdefault(blackex_home_key(), threading.Lock())
 
 
 _INSTALLER_PASS_WAIT = 120.0  # seconds a selection write waits for another process's default-plugins pass
@@ -742,7 +742,7 @@ _INSTALLER_PASS_WAIT = 120.0  # seconds a selection write waits for another proc
 
 def _set_plugin_enabled(name: str, *, enable: bool, aliases=(), console=None, unless_disabled: bool = False) -> bool:
     """Submit the command's delta with the version of the selection it read. Enabling a non-bundled plugin
-    on the kill list raises :class:`PluginOperationError`; the `hermes plugins` picker checks it itself.
+    on the kill list raises :class:`PluginOperationError`; the `blackex plugins` picker checks it itself.
     *unless_disabled* (an unattended install) writes nothing and returns False when ``plugins.disabled``
     names *name* in the selection this write is versioned against: a disable another writer lands after
     that read races the write, so the retry reads it. True once written.
@@ -750,7 +750,7 @@ def _set_plugin_enabled(name: str, *, enable: bool, aliases=(), console=None, un
     An unattended installer pass another process runs (the default-plugins child a fresh home starts) is
     waited out first, bounded: its enables would otherwise land between this read and the write. Another
     user command is never waited on, so the stale one of two concurrent commands is still refused."""
-    from hermes_cli.default_plugins import wait_out_other_pass
+    from blackex_cli.default_plugins import wait_out_other_pass
     from pm.plugins_state import read_home_selection
 
     if enable:
@@ -759,7 +759,7 @@ def _set_plugin_enabled(name: str, *, enable: bool, aliases=(), console=None, un
         "[dim]Waiting for the default plugin install to finish…[/dim]"))
     with _selection_lock():
         expected_config = _plugin_selection_version()
-        config = read_home_selection(get_hermes_home()) or {}
+        config = read_home_selection(get_blackex_home()) or {}
         plugins = config.get("plugins") or {}
         enabled = set(plugins.get("enabled") or ())
         disabled = set(plugins.get("disabled") or ())
@@ -779,7 +779,7 @@ def _refuse_recalled_entry(entry: Optional[tuple]) -> None:
     directory: re-resolving the bare leaf could read another plugin's install record (a nested
     ``obs/x`` beside a top-level ``x``)."""
     if entry is not None and entry[3] != "bundled":
-        from hermes_cli.plugins_cmd_catalog import refuse_if_installed_removed
+        from blackex_cli.plugins_cmd_catalog import refuse_if_installed_removed
         refuse_if_installed_removed(entry[0], entry[4])
 
 
@@ -799,11 +799,11 @@ def _resolve_plugin_key(name: str) -> Optional[str]:
 
 
 def _catalog_installed_dir(name: str) -> Optional[Path]:
-    """Install dir whose installer-owned record names catalog entry *name* (``hermes-memory-wiki`` is
+    """Install dir whose installer-owned record names catalog entry *name* (``blackex-memory-wiki`` is
     installed as ``plugins/memory-wiki``), else None (also when two dirs claim it). Read through
     :func:`catalog_install_record` (``.install-metadata.json``), never the tree, so a URL-installed
     repo cannot claim a catalog entry's name. A name the record already holds is read without migrating it."""
-    from hermes_cli.plugins_cmd_catalog import catalog_install_record, installed_catalog_name
+    from blackex_cli.plugins_cmd_catalog import catalog_install_record, installed_catalog_name
     try:
         keys = list(_read_install_metadata())
     except PluginOperationError:
@@ -836,7 +836,7 @@ def _find_plugin_entry(name: str, *, for_maintenance: bool = False, entries=None
     Never guesses between two candidates."""
     if entries is None:
         entries = _discover_all_plugins(for_maintenance=True) if for_maintenance else _discover_all_plugins()
-    from hermes_cli.left_core_migration import legacy_plugin_alias
+    from blackex_cli.left_core_migration import legacy_plugin_alias
     target = legacy_plugin_alias(name) or name  # ``observability/langfuse`` -> its catalog plugin
     name_matches = [entry for entry in entries if target == entry[0]]
     key_match = next((entry for entry in entries if target == entry[5]), None)
@@ -881,14 +881,14 @@ def cmd_enable(name: str, allow_tool_override: Optional[bool] = None) -> None:
     ``allow_tool_override`` grant changes only with an explicit True/False flag;
     None leaves it unchanged. Bundled plugins are trusted.
     """
-    from hermes_cli.relay_plugin_cutover import LEGACY_RELAY_PLUGIN_KEYS, RELAY_PLUGINS_CONFIG_ENV
+    from blackex_cli.relay_plugin_cutover import LEGACY_RELAY_PLUGIN_KEYS, RELAY_PLUGINS_CONFIG_ENV
     console = _console()
 
     def _refuse_legacy_relay(plugin: str) -> None:
         if plugin in LEGACY_RELAY_PLUGIN_KEYS:
             _fail(console, (
                 f"[red]Plugin '{plugin}' was removed.[/red] Relay lifecycle is owned "
-                "by Hermes core; configure a standard user or system Relay plugins.toml, or use "
+                "by Blackex core; configure a standard user or system Relay plugins.toml, or use "
                 f"{RELAY_PLUGINS_CONFIG_ENV} for an explicit user-file override."))
 
     _refuse_legacy_relay(name)
@@ -906,7 +906,7 @@ def cmd_enable(name: str, allow_tool_override: Optional[bool] = None) -> None:
 
     changed = _activate_key(key, enable=True, console=console)
     if changed:
-        from hermes_cli.plugins_activation import report_activation
+        from blackex_cli.plugins_activation import report_activation
         console.print("[green]✓[/green] Plugin", _literal(key, "bold"), "enabled.")
         report_activation(console, key)
     else:
@@ -945,7 +945,7 @@ def cmd_disable(name: str, *, force: bool = False) -> None:
     if not changed:
         console.print(_literal(f"Plugin '{key}' is already disabled.", "dim"))
         return
-    from hermes_cli.plugins_activation import gateway_reload_hint, reload_running_gateway
+    from blackex_cli.plugins_activation import gateway_reload_hint, reload_running_gateway
     console.print("[yellow]⊘[/yellow] Plugin", _literal(key, "bold"), "disabled.")
     console.print(_literal(gateway_reload_hint(reload_running_gateway(), key), "dim"))
 
@@ -957,7 +957,7 @@ def _read_manifest_info(d: Path, prefix: str):
         if not _has_portable_manifest(d):
             return None
         try:
-            from hermes_cli.agent_plugins import read_agent_plugin_manifest
+            from blackex_cli.agent_plugins import read_agent_plugin_manifest
             manifest = read_agent_plugin_manifest(d)[0]
             name = manifest["name"]
         except Exception:
@@ -980,7 +980,7 @@ def _manifest_parse_error(dir_path) -> str:
     """Why *dir_path*'s ``plugin.yaml`` does not parse to a mapping, else "". The loader skips such a
     plugin (``parse_manifest_file``), while :func:`_read_manifest_info` still lists it under its directory
     name, so the listing says why it does not load."""
-    from hermes_cli.plugins_manifest import parse_manifest_file
+    from blackex_cli.plugins_manifest import parse_manifest_file
     if dir_path is None:
         return ""
     plugin_dir = Path(dir_path)
@@ -1077,7 +1077,7 @@ def _scan_level(base: Path, source: str, skip_names: set, prefix: str, depth: in
 def _with_diagnostics(seen: dict, broken: dict, *, for_maintenance: bool) -> list:
     """Keep a broken nested row addressable by key without borrowing a working plugin's name."""
     if broken:
-        from hermes_cli.plugin_identity import plugin_identity
+        from blackex_cli.plugin_identity import plugin_identity
 
         aliases = {alias for name, *_, key in seen.values() for alias in plugin_identity(key, name)}
         # A leaf is a lookup shortcut, not an activation identity. It cannot claim a flat key.
@@ -1110,7 +1110,7 @@ def _discover_all_plugins(*, for_maintenance: bool = False) -> _PluginInventory:
     inventory = _PluginInventory()
     # memory/, context_engine/, computer_use/, model-providers/ and config_backends/ load through dedicated
     # paths, not the PluginManager opt-in surface, so listing them as toggleable plugins would mislead.
-    from hermes_cli.plugins import discover_entrypoint_manifests, get_bundled_plugins_dir
+    from blackex_cli.plugins import discover_entrypoint_manifests, get_bundled_plugins_dir
     for base, source, skip in (
         (get_bundled_plugins_dir(), "bundled", {"memory", "context_engine", "computer_use", "model-providers", "config_backends"}),
         (_plugins_dir(), "user", set()),
@@ -1135,7 +1135,7 @@ def _plugin_status(name: str, enabled: set, disabled: set, key: str = "", *, sou
     disable wins, then the allow-list, then the activations that need no list entry — bundled
     backends/platforms and model providers from any source (*source* + *dir_path*) and category-selected providers
     (*active*, see :func:`_category_active_names`)."""
-    from hermes_cli.plugin_identity import keyed_identity, plugin_listed
+    from blackex_cli.plugin_identity import keyed_identity, plugin_listed
     # The loader's rule (``gate_manifest``): a nested copy's name that is another plugin's exact key (*keys*,
     # every discovered key; a listing passes its own) is not its name.
     if keys is None:
@@ -1176,7 +1176,7 @@ def _get_plugin_toolset_key(name: str) -> Optional[str]:
         return next((e.toolset for t in tool_names if (e := registry.get_entry(t)) and e.toolset), None)
 
     def _from_loaded_plugin() -> Optional[str]:
-        from hermes_cli.plugins import discover_plugins, get_plugin_manager
+        from blackex_cli.plugins import discover_plugins, get_plugin_manager
         discover_plugins()  # idempotent — ensures plugins are loaded
         for _key, loaded in list(get_plugin_manager()._plugins.items()):
             if loaded.manifest.name == name or _key == name:
@@ -1184,7 +1184,7 @@ def _get_plugin_toolset_key(name: str) -> Optional[str]:
         return None
 
     def _from_manifest_on_disk() -> Optional[str]:
-        from hermes_cli.plugins import get_bundled_plugins_dir
+        from blackex_cli.plugins import get_bundled_plugins_dir
         return next((
             toolset for base in (get_bundled_plugins_dir(), _plugins_dir())
             if base.is_dir() and (base / name).is_dir()
@@ -1203,8 +1203,8 @@ def _get_plugin_toolset_key(name: str) -> Optional[str]:
 def _saved_list_toolset_key(name: str) -> Optional[str]:
     """The plugin's toolset key, or None without loading any plugin when no platform has a SAVED
     ``platform_toolsets`` list (the only lists :func:`_toggle_plugin_toolset` edits)."""
-    from hermes_cli.config import load_config
-    from hermes_cli.toolset_validation import parse_platform_toolsets_value
+    from blackex_cli.config import load_config
+    from blackex_cli.toolset_validation import parse_platform_toolsets_value
     saved = load_config().get("platform_toolsets")
     if not isinstance(saved, dict) or all(parse_platform_toolsets_value(v) is None for v in saved.values()):
         return None
@@ -1220,13 +1220,13 @@ def _toggle_plugin_toolset(name: str, *, enable: bool, toolset_key: Optional[str
     toolset_key = toolset_key or _saved_list_toolset_key(name)
     if not toolset_key:
         return
-    from hermes_cli.config import load_config, save_config
-    from hermes_cli.toolset_validation import parse_platform_toolsets_value
+    from blackex_cli.config import load_config, save_config
+    from blackex_cli.toolset_validation import parse_platform_toolsets_value
     config = load_config()
     platform_toolsets = _child_dict(config, "platform_toolsets")
     changed = False
     for platform, raw in list(platform_toolsets.items()):
-        # A list-literal string (older `hermes config set`) is the user's real selection; toggling
+        # A list-literal string (older `blackex config set`) is the user's real selection; toggling
         # it re-saves the entry as a proper list so the string never persists.
         ts_list = parse_platform_toolsets_value(raw)
         if ts_list is not None and enable != (toolset_key in ts_list):
@@ -1246,7 +1246,7 @@ def dashboard_set_agent_plugin_enabled(name: str, *, enabled: bool, force: bool 
     key = _resolve_plugin_key(name)
     if key is None:
         return {"ok": False, "error": f"Plugin '{name}' is not installed or bundled."}
-    from hermes_cli.plugins_admission import AdmissionRefused
+    from blackex_cli.plugins_admission import AdmissionRefused
 
     try:
         changed = _activate_key(key, enable=enabled, force=force)
@@ -1261,7 +1261,7 @@ def dashboard_set_agent_plugin_enabled(name: str, *, enabled: bool, force: bool 
     if changed and enabled:
         # Load it now, here and in the running gateway; ``activation`` tells the UI what is live vs
         # deferred, and ``restart_required`` only survives when no gateway answered (#87770).
-        from hermes_cli.plugins_activation import activate_plugin_now
+        from blackex_cli.plugins_activation import activate_plugin_now
         result = {"ok": True, "name": key, "unchanged": False, **activate_plugin_now(key)}
         # Only now is the plugin loaded here, so its toolset key resolves: a backend that scanned
         # while the plugin was off held a placeholder and the toolset was never re-added.
@@ -1273,7 +1273,7 @@ def dashboard_set_agent_plugin_enabled(name: str, *, enabled: bool, force: bool 
 
 
 def _user_installed_plugin_dir(name: str) -> Optional[Path]:
-    """Resolved path under ``~/.hermes/plugins/<name>`` if it exists, else the user install
+    """Resolved path under ``~/.blackex/plugins/<name>`` if it exists, else the user install
     :func:`_find_plugin_entry` resolves *name* to (its manifest or catalog name)."""
     try:
         target = _sanitize_plugin_name(name, _plugins_dir(), allow_subdir=True)
@@ -1291,7 +1291,7 @@ def _resolved_user_plugin_dir(name: str) -> Optional[Path]:
 
 def cmd_plugin_doctor(target: str = ".", *, ci: bool = False) -> None:
     """Validate one plugin through runtime discovery and registration."""
-    from hermes_cli.plugin_dev import doctor_plugin
+    from blackex_cli.plugin_dev import doctor_plugin
     report = doctor_plugin(target)
     _console().print(report.format_text(), markup=False)  # a requirement's ``[extra]`` is not a Rich tag
     if ci and not report.ok:
@@ -1304,29 +1304,29 @@ def _tri_state_flag(args, yes_attr: str, no_attr: str) -> Optional[bool]:
 
 
 def _catalog():
-    from hermes_cli import plugins_cmd_catalog
+    from blackex_cli import plugins_cmd_catalog
     return plugins_cmd_catalog
 
 
 def _settings_cli():
-    from hermes_cli.plugins_settings import cli
+    from blackex_cli.plugins_settings import cli
     return cli
 
 
 def _action_update(args):
     if args.name:
         if getattr(args, "yes", False):
-            _fail(_console(), "[red]Error:[/red] --yes only applies to `hermes plugins update` with no name.")
+            _fail(_console(), "[red]Error:[/red] --yes only applies to `blackex plugins update` with no name.")
         cmd_update(args.name, force=getattr(args, "force", False))
         return
     if getattr(args, "force", False):
-        _fail(_console(), "[red]Error:[/red] --force applies to one named plugin: `hermes plugins update <name> --force`.")
-    from hermes_cli.plugins_cmd_update_all import cmd_update_all
+        _fail(_console(), "[red]Error:[/red] --force applies to one named plugin: `blackex plugins update <name> --force`.")
+    from blackex_cli.plugins_cmd_update_all import cmd_update_all
     cmd_update_all(yes=getattr(args, "yes", False))
 
 
 def _action_auto_update(args):
-    from hermes_cli.plugins_auto_update import auto_update_state, set_auto_update
+    from blackex_cli.plugins_auto_update import auto_update_state, set_auto_update
     console = _console()
     state = getattr(args, "state", None)
     try:
@@ -1340,17 +1340,17 @@ def _action_auto_update(args):
 
 
 def _action_manifest(args):
-    from hermes_cli.plugin_sdk.manifest import manifest_command
+    from blackex_cli.plugin_sdk.manifest import manifest_command
     manifest_command(Path(args.path), check=args.check)
 
 
 def _action_pack(args):
-    from hermes_cli.plugin_packs import pack_command
+    from blackex_cli.plugin_packs import pack_command
     pack_command(args)
 
 
 def _action_idle_tasks(args):
-    from hermes_cli.plugins_idle_tasks import cmd_idle_tasks
+    from blackex_cli.plugins_idle_tasks import cmd_idle_tasks
     cmd_idle_tasks(args.name, pause=args.pause, resume=args.resume)
 
 
@@ -1399,7 +1399,7 @@ _PLUGIN_ACTIONS = {
 
 
 def plugins_command(args) -> None:
-    """Dispatch hermes plugins subcommands."""
+    """Dispatch blackex plugins subcommands."""
     action = getattr(args, "plugins_action", None)
     handler = _PLUGIN_ACTIONS.get(action)
     if handler is None:

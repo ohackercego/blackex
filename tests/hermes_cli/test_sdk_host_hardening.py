@@ -14,31 +14,31 @@ from typing import Any
 import httpx
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import providers
 from agent.runtime_scope import bind_state, scope_for_profile
 from agent.secret_scope import UnscopedSecretError
 from cron import jobs as cron_jobs
-from hermes_cli import middleware, plugin_host, plugin_host_child, plugin_oauth, plugins
-from hermes_cli import plugin_provider_requests as ppr
-from hermes_cli.plugin_host_wire import HostCallableReleased
-from hermes_cli.plugin_sdk import activation as sdk_activation
-from hermes_cli.plugin_sdk import delivery as sdk_delivery
-from hermes_cli.plugin_sdk import http as sdk_http
-from hermes_cli.plugin_sdk import model as sdk_model
-from hermes_cli.plugin_sdk import publish_profiles
-from hermes_cli.plugin_sdk import services as sdk_services
-from hermes_cli.plugins_context import _BLOCKED_SECRET_ENV_VARS, _PLUGIN_CATEGORY_ROOTS, PluginContext
-from hermes_cli.plugins_manifest import _portable_data_namespace
-from hermes_cli.plugins_state import PluginState
-from hermes_constants import get_hermes_home, reset_hermes_home_override, set_hermes_home_override
-from hermes_sdk import Plugin, ToolError
-from hermes_sdk.hooks import OutputHook, descriptor
-from hermes_sdk.providers import ProviderProfile
-from hermes_sdk.services import Choice, HttpError, OAuthError
+from blackex_cli import middleware, plugin_host, plugin_host_child, plugin_oauth, plugins
+from blackex_cli import plugin_provider_requests as ppr
+from blackex_cli.plugin_host_wire import HostCallableReleased
+from blackex_cli.plugin_sdk import activation as sdk_activation
+from blackex_cli.plugin_sdk import delivery as sdk_delivery
+from blackex_cli.plugin_sdk import http as sdk_http
+from blackex_cli.plugin_sdk import model as sdk_model
+from blackex_cli.plugin_sdk import publish_profiles
+from blackex_cli.plugin_sdk import services as sdk_services
+from blackex_cli.plugins_context import _BLOCKED_SECRET_ENV_VARS, _PLUGIN_CATEGORY_ROOTS, PluginContext
+from blackex_cli.plugins_manifest import _portable_data_namespace
+from blackex_cli.plugins_state import PluginState
+from blackex_constants import get_blackex_home, reset_blackex_home_override, set_blackex_home_override
+from blackex_sdk import Plugin, ToolError
+from blackex_sdk.hooks import OutputHook, descriptor
+from blackex_sdk.providers import ProviderProfile
+from blackex_sdk.services import Choice, HttpError, OAuthError
 from plugins.plugin_storage import plugin_data_dir
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.registry import registry
 from utils import url_safety
 
@@ -53,7 +53,7 @@ def _ctx(home: Path, *, name: str = "demo", key: str = "", requires_env: list[st
 
 
 def test_plugin_state_keeps_hashed_namespace_and_protects_native_and_dual_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
     # Native-only state.json (no prior hashed state file) must NEVER be overwritten.
     native_dir = plugin_data_dir("native-only")
@@ -115,11 +115,11 @@ def test_context_config_scoped_to_owner_home_and_resets_on_exception(tmp_path: P
     ctx = _ctx(owner, name="demo")
     services = sdk_services.bind_services(ctx)  # type: ignore[arg-type]
 
-    token = set_hermes_home_override(other)
+    token = set_blackex_home_override(other)
     try:
         assert services.settings.get("who") == "owner"
         services.settings.set("written", "yes")
-        assert get_hermes_home() == other
+        assert get_blackex_home() == other
 
         # A retained native PluginContext keeps get_config/set_config and state on the active override.
         assert ctx.get_config("who") == "other"
@@ -131,9 +131,9 @@ def test_context_config_scoped_to_owner_home_and_resets_on_exception(tmp_path: P
         monkeypatch.setattr(plugins, "load_config_readonly", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
         with pytest.raises(RuntimeError, match="boom"):
             services.settings.get("who")
-        assert get_hermes_home() == other
+        assert get_blackex_home() == other
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
     owner_cfg = yaml.safe_load((owner / "config.yaml").read_text(encoding="utf-8"))
     other_cfg = yaml.safe_load((other / "config.yaml").read_text(encoding="utf-8"))
@@ -144,7 +144,7 @@ def test_context_config_scoped_to_owner_home_and_resets_on_exception(tmp_path: P
 
 
 def test_idle_task_named_register_is_owned_by_sdk_plugin(tmp_path: Path) -> None:
-    from hermes_cli.plugin_sdk import legacy_entry, registration
+    from blackex_cli.plugin_sdk import legacy_entry, registration
 
     mod = ModuleType("demo_idle")
     plugin = Plugin()
@@ -163,7 +163,7 @@ def test_idle_task_named_register_is_owned_by_sdk_plugin(tmp_path: Path) -> None
 def test_get_config_excludes_category_roots_and_blocks_runtime_env_vars(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     cfg: dict[str, Any] = {"plugins": {"entries": {}, "regular": {"k": "legacy-ok"}}}
     for root in _PLUGIN_CATEGORY_ROOTS:
         cfg["plugins"][root] = {"k": "leaked"}
@@ -176,8 +176,8 @@ def test_get_config_excludes_category_roots_and_blocks_runtime_env_vars(tmp_path
         assert c.get_config("own") == f"ok-{root}"
     assert _ctx(home, name="regular").get_config("k") == "legacy-ok"
 
-    blocked = ["HERMES_HOME", "path", "Ld_Preload", "DYLD_INSERT_LIBRARIES", "SSL_CERT_FILE", "https_proxy", "PYTHONPATH",
-               "NODE_EXTRA_CA_CERTS", "node_tls_reject_unauthorized", "HERMES_ENABLE_PROJECT_PLUGINS"]
+    blocked = ["BLACKEX_HOME", "path", "Ld_Preload", "DYLD_INSERT_LIBRARIES", "SSL_CERT_FILE", "https_proxy", "PYTHONPATH",
+               "NODE_EXTRA_CA_CERTS", "node_tls_reject_unauthorized", "BLACKEX_ENABLE_PROJECT_PLUGINS"]
     sec_ctx = _ctx(home, name="sec", requires_env=blocked + ["SAFE_PLUGIN_TOKEN"])
     for name in blocked:
         with pytest.raises(ValueError, match="reserved"):
@@ -211,7 +211,7 @@ def test_get_config_allows_defaults_for_non_mapping_legacy_sections(
 
 
 def test_fake_secrets_set_blocks_reserved_env_vars_in_parity_with_host() -> None:
-    from hermes_sdk import testing as sdk_testing
+    from blackex_sdk import testing as sdk_testing
 
     assert sdk_testing._BLOCKED_SECRET_ENV_VARS == _BLOCKED_SECRET_ENV_VARS
     assert "_BLOCKED_SECRET_ENV_VARS" not in sdk_testing.__all__
@@ -274,7 +274,7 @@ def test_services_disposal_fence_covers_all_facades_and_state_adapter(tmp_path: 
     posted = session.post("hi")
 
     state_adapter = sdk_services._StateAdapter(ctx, act._check_active)
-    token = set_hermes_home_override(other)
+    token = set_blackex_home_override(other)
     try:
         assert svc.data_dir == owner / "plugin-data" / "fenced"
         assert Path(ctx.policy.data_dir()) == owner / "plugin-data" / "fenced"
@@ -287,7 +287,7 @@ def test_services_disposal_fence_covers_all_facades_and_state_adapter(tmp_path: 
         state_adapter.delete("k")
         assert state_adapter.get("k", "gone") == "gone"
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
     act.dispose()
 
@@ -366,9 +366,9 @@ def test_services_disposal_fence_covers_all_facades_and_state_adapter(tmp_path: 
 
 
 def test_bind_services_wires_state_when_services_dataclass_declares_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import hermes_sdk
+    import blackex_sdk
 
-    orig = hermes_sdk.Services
+    orig = blackex_sdk.Services
     if any(f.name == "state" for f in dataclasses.fields(orig)):
         ctx = _ctx(tmp_path, name="st")
         assert isinstance(sdk_services.bind_services(ctx).state, sdk_services._StateAdapter)  # type: ignore[attr-defined]
@@ -377,7 +377,7 @@ def test_bind_services_wires_state_when_services_dataclass_declares_it(tmp_path:
     fields_spec = [(f.name, object, dataclasses.field(default=None, kw_only=f.kw_only)) for f in dataclasses.fields(orig)]
     fields_spec.append(("state", object, dataclasses.field(default=None, kw_only=True)))
     ext = dataclasses.make_dataclass("ExtServices", fields_spec)
-    monkeypatch.setattr(hermes_sdk, "Services", ext)
+    monkeypatch.setattr(blackex_sdk, "Services", ext)
     ctx = _ctx(tmp_path, name="st")
     bound = sdk_services.bind_services(ctx)
     assert isinstance(bound.state, sdk_services._StateAdapter)
@@ -386,7 +386,7 @@ def test_bind_services_wires_state_when_services_dataclass_declares_it(tmp_path:
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_non_launch_profile_scoping_and_unload_disposal_both_modes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
     source = """
-from hermes_sdk import Plugin, ToolCall
+from blackex_sdk import Plugin, ToolCall
 plugin = Plugin()
 retained = {}
 
@@ -416,12 +416,12 @@ def scope_check(call: ToolCall, mode: str = "read"):
         assert not manager.failed_loads()
         entry = registry.get_entry("scope_check", scope=manager.scope_key)
         assert entry is not None
-        token = set_hermes_home_override(other)
+        token = set_blackex_home_override(other)
         try:
             res = json.loads(entry.handler({}))
             entry.handler({"mode": "write"})
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
         assert res == {
             "cfg": "owner-label",
             "data_dir": str(home / "plugin-data" / "scoper"),
@@ -509,7 +509,7 @@ def test_middleware_fail_closed_owned_by_and_safe_fingerprint(tmp_path: Path, mo
     assert "changed after authorization" in bad_prop["error"]
 
     # _invoke_wrapper converts HostCallableReleased to RuntimeError.
-    from hermes_sdk.middleware import ToolExecution
+    from blackex_sdk.middleware import ToolExecution
 
     ev = ToolExecution(tool_name="t", args={}, original_args={}, session_id="", task_id=None, tool_call_id=None, middleware_trace=())
     with pytest.raises(RuntimeError, match="Inactive or already used"):
@@ -603,7 +603,7 @@ def test_reasoning_view_and_apply_effort_n3_edges() -> None:
 
 
 def test_oauth_store_isolation_and_send_attempts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     entry = {
         "id": "demo", "authorize_url": "https://idp.example.com/a", "token_url": "https://idp.example.com/t",
         "scopes": ["read"], "client_id_env": "DEMO_CID", "hosts": ["api.example.com"], "store": "plugin",
@@ -636,14 +636,14 @@ def test_oauth_store_isolation_and_send_attempts(tmp_path: Path, monkeypatch: py
     demo_dir = tmp_path / "plugins" / "demo"
     demo_dir.mkdir(parents=True)
     (demo_dir / "plugin.yaml").write_text(yaml.safe_dump({"name": "demo", "version": "1.0", "optional_env": ["DEMO_CID"], "oauth": [{**entry, "store": "provider"}]}), encoding="utf-8")
-    monkeypatch.setattr("hermes_cli.plugins_cmd._find_plugin_entry", lambda name: (None, None, None, None, str(demo_dir)) if name == "demo" else None)
+    monkeypatch.setattr("blackex_cli.plugins_cmd._find_plugin_entry", lambda name: (None, None, None, None, str(demo_dir)) if name == "demo" else None)
     capsys.readouterr()
     assert plugin_oauth.handle_auth_action("logout", argparse.Namespace(), "demo:demo") is True
     out = capsys.readouterr().out
     assert "not written by this plugin" in out and "was removed" not in out
 
     # Post-removal logout removes owned provider grant without touching credential_pool.
-    monkeypatch.setattr("hermes_cli.plugins_cmd._find_plugin_entry", lambda _name: None)
+    monkeypatch.setattr("blackex_cli.plugins_cmd._find_plugin_entry", lambda _name: None)
     assert plugin_oauth.handle_auth_action("logout", argparse.Namespace(), "owned:owned") is True
     data = json.loads(auth_file.read_text(encoding="utf-8"))
     assert "owned" not in data["providers"]
@@ -685,7 +685,7 @@ def test_oauth_store_isolation_and_send_attempts(tmp_path: Path, monkeypatch: py
 
 
 def test_publish_profiles_n2_gates_factory_and_uses_sdk_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     pkg = tmp_path / "plugins" / "mp"
     pkg.mkdir(parents=True)
     (pkg / "plugin.yaml").write_text("name: mp\nkind: model-provider\nrequires_env: [MP_KEY]\n", encoding="utf-8")
@@ -724,8 +724,8 @@ def test_publish_profiles_n2_gates_factory_and_uses_sdk_data_dir(tmp_path: Path,
 def test_host_n2_n5_gap1_and_continuation_release(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     model_src = """
 from pathlib import Path
-from hermes_sdk import Plugin
-from hermes_sdk.providers import ProviderProfile
+from blackex_sdk import Plugin
+from blackex_sdk.providers import ProviderProfile
 
 plugin = Plugin()
 captured_in_factory = []
@@ -771,12 +771,12 @@ plugin.model_provider(build)
     host = plugin_host.PluginHost(host_mgr)
     seen_homes: list[Path] = []
     fake_ctx = SimpleNamespace(
-        probe=lambda: seen_homes.append(get_hermes_home()) or "ok",
-        state=SimpleNamespace(get=lambda _k: seen_homes.append(get_hermes_home()) or "ok"),
+        probe=lambda: seen_homes.append(get_blackex_home()) or "ok",
+        state=SimpleNamespace(get=lambda _k: seen_homes.append(get_blackex_home()) or "ok"),
     )
     host._contexts["p"] = fake_ctx
     host._loads["p"] = 1
-    token = set_hermes_home_override(other)
+    token = set_blackex_home_override(other)
     try:
         assert host._serve_ctx({"plugin": "p", "load": 1, "method": "probe"}) == "ok"
         read = {"plugin": "p", "facade": "state", "method": "get", "args": ["k"]}
@@ -784,9 +784,9 @@ plugin.model_provider(build)
         for stale in ({}, {"load": None}, {"load": 2}):
             with pytest.raises(HostCallableReleased):
                 host._serve_facade({**read, **stale})
-        assert get_hermes_home() == other
+        assert get_blackex_home() == other
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
     assert seen_homes == [home, home]
 
     # _host_callable_proxy re-raises HostCallableReleased for negative continuation refs, drops positive.
@@ -802,7 +802,7 @@ plugin.model_provider(build)
 
 
 def test_http_response_cap_and_malformed_oauth_and_immutable_owner_plugin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(url_safety, "is_safe_url", lambda _u: True)
     monkeypatch.setattr("tools.website_policy.check_website_access", lambda _u: None)
 
@@ -879,7 +879,7 @@ def test_state_service_e2e_both_modes(
     from tools.calls import handle_function_call
 
     source = """
-from hermes_sdk import Plugin, ToolCall
+from blackex_sdk import Plugin, ToolCall
 plugin = Plugin()
 
 @plugin.tool

@@ -6,17 +6,17 @@ import time
 
 import pytest
 
-from tests.hermes_cli.anon_portal import make_jwt
+from tests.blackex_cli.anon_portal import make_jwt
 
 
 @pytest.fixture
 def rate_guard_env(tmp_path, monkeypatch):
     """Isolate rate guard state to a temp directory."""
-    hermes_home = str(tmp_path / ".hermes")
-    os.makedirs(hermes_home, exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", hermes_home)
+    blackex_home = str(tmp_path / ".blackex")
+    os.makedirs(blackex_home, exist_ok=True)
+    monkeypatch.setenv("BLACKEX_HOME", blackex_home)
     # Clear any cached module-level imports
-    return hermes_home
+    return blackex_home
 
 
 class TestRecordNousRateLimit:
@@ -181,7 +181,7 @@ class TestAuxiliaryClientIntegration:
 class TestIsGenuineNousRateLimit:
     """Tell a real account-level 429 apart from an upstream-capacity 429.
 
-    Nous Portal multiplexes upstreams (DeepSeek, Kimi, MiMo, Hermes).
+    Nous Portal multiplexes upstreams (DeepSeek, Kimi, MiMo, Blackex).
     A 429 from an upstream out of capacity should NOT trip the
     cross-session breaker; a real user-quota 429 should.
     """
@@ -275,7 +275,7 @@ class TestWelcomeRouteCopy:
         return verdict, buffered, statuses
 
     def test_the_welcome_host_rate_limit_message_names_the_slash_command(self, monkeypatch):
-        from hermes_cli import anon_auth
+        from blackex_cli import anon_auth
 
         verdict, buffered, statuses = self._drive_guard(
             "https://welcome-api.nousresearch.com/v1", monkeypatch
@@ -286,13 +286,13 @@ class TestWelcomeRouteCopy:
         assert statuses == [f"⏳ {expected}"]
         assert expected in verdict.result["final_response"]
         # Both ways on are named; no refresh time is promised (the 600 s reset is not in it).
-        assert "/login" in expected and "hermes model" in expected
+        assert "/login" in expected and "blackex model" in expected
         assert "refresh" not in expected and "10 minutes" not in expected
         assert buffered == [f"⏳ {expected} Trying fallback..."]
         assert verdict.result["free_tier"] == {"kind": "rate_limited", "message": anon_auth.FREE_TIER_RATE_LIMIT_CARD}
 
     def test_a_spent_trial_keeps_saying_so_with_the_sign_in_card(self, monkeypatch):
-        from hermes_cli import anon_auth
+        from blackex_cli import anon_auth
 
         verdict, _, _ = self._drive_guard("https://welcome-api.nousresearch.com/v1", monkeypatch, trial_used=True)
         assert anon_auth.FREE_TRIAL_USED_COPY in verdict.result["final_response"]

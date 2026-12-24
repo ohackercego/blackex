@@ -25,14 +25,14 @@ test('the exe identity stamp is wired to afterExtract with ASAR integrity kept o
   assert.equal(builderConfig.disableAsarIntegrity, undefined)
 })
 
-test('stamps the stock electron.exe on win32 only, before it is renamed to Hermes.exe', async () => {
+test('stamps the stock electron.exe on win32 only, before it is renamed to Blackex.exe', async () => {
   stampExeIdentity.mockClear()
   const appOutDir = path.join('tmp', 'win-unpacked')
 
   await afterExtract({
     appOutDir,
     electronPlatformName: 'win32',
-    packager: { appInfo: { productFilename: 'Hermes' } }
+    packager: { appInfo: { productFilename: 'Blackex' } }
   })
   assert.deepEqual(stampExeIdentity.mock.calls, [[path.join(appOutDir, 'electron.exe'), desktopRoot]])
 
@@ -40,7 +40,7 @@ test('stamps the stock electron.exe on win32 only, before it is renamed to Herme
   await afterExtract({
     appOutDir: path.join('tmp', 'linux-unpacked'),
     electronPlatformName: 'linux',
-    packager: { appInfo: { productFilename: 'Hermes' } }
+    packager: { appInfo: { productFilename: 'Blackex' } }
   })
   assert.equal(stampExeIdentity.mock.calls.length, 0)
 })
@@ -52,11 +52,11 @@ test('only macOS Light carries both stock notices inside the app after builder r
   const context = { appOutDir, electronPlatformName: 'darwin', packager: { framework: { distMacOsAppName } } }
   try {
     fs.mkdirSync(resources, { recursive: true })
-    vi.stubEnv('HERMES_DESKTOP_VARIANT', 'bundled')
+    vi.stubEnv('BLACKEX_DESKTOP_VARIANT', 'bundled')
     await afterExtract(context)
     assert.deepEqual(fs.readdirSync(resources), [])
 
-    vi.stubEnv('HERMES_DESKTOP_VARIANT', 'light')
+    vi.stubEnv('BLACKEX_DESKTOP_VARIANT', 'light')
     await assert.rejects(afterExtract(context), /LICENSE/)
     const notices = ['LICENSE', 'LICENSES.chromium.html']
     for (const name of notices) fs.writeFileSync(path.join(appOutDir, name), `${name}\r\n`)
@@ -81,7 +81,7 @@ test('macOS Light finds the notices beside an already unpacked Electron', async 
     fs.mkdirSync(resources, { recursive: true })
     fs.mkdirSync(electronDist)
     for (const name of notices) fs.writeFileSync(path.join(electronDist, name), name)
-    vi.stubEnv('HERMES_DESKTOP_VARIANT', 'light')
+    vi.stubEnv('BLACKEX_DESKTOP_VARIANT', 'light')
     await afterExtract({
       appOutDir,
       electronPlatformName: 'darwin',

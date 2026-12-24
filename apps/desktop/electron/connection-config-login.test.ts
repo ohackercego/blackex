@@ -37,7 +37,7 @@ vi.mock('electron', () => ({
     getPath: () => home,
     getAppPath: () => home,
     getVersion: () => '1.0.0',
-    getName: () => 'Hermes',
+    getName: () => 'Blackex',
     on: vi.fn(),
     once: vi.fn(),
     setPath: vi.fn(),
@@ -74,9 +74,9 @@ vi.mock('electron', () => ({
 
 const remoteUrl = 'https://config.example'
 beforeAll(async () => {
-  vi.stubEnv('HERMES_HOME', home)
-  vi.stubEnv('HERMES_DESKTOP_USER_DATA_DIR', home)
-  vi.stubEnv('HERMES_DESKTOP_REMOTE_URL', '')
+  vi.stubEnv('BLACKEX_HOME', home)
+  vi.stubEnv('BLACKEX_DESKTOP_USER_DATA_DIR', home)
+  vi.stubEnv('BLACKEX_DESKTOP_REMOTE_URL', '')
   writeFileSync(
     join(home, 'connection.json'),
     JSON.stringify({ mode: 'remote', remote: { url: remoteUrl, authMode: 'oauth' } })
@@ -90,12 +90,12 @@ afterAll(() => {
 
 it.each(['save', 'apply'])('%s reports the same window login as Get after a shared replacement', async action => {
   const event = { sender: { send: vi.fn() } }
-  const get = () => handlers.get('hermes:connection-config:get')!(event)
+  const get = () => handlers.get('blackex:connection-config:get')!(event)
   load.mockReturnValue({ loginId: 'native:A' })
   expect((await get()).remoteOauthConnected).toBe(true)
   load.mockReturnValue({ loginId: 'native:B' })
   expect((await get()).remoteOauthConnected).toBe(false)
-  const saved = await handlers.get(`hermes:connection-config:${action}`)!(event, {
+  const saved = await handlers.get(`blackex:connection-config:${action}`)!(event, {
     mode: 'remote',
     remoteUrl,
     remoteAuthMode: 'oauth'
@@ -105,9 +105,9 @@ it.each(['save', 'apply'])('%s reports the same window login as Get after a shar
 
 it('offers retry when the cookie jar recovers after sign-out', async () => {
   const event = { sender: { send: vi.fn() } }
-  const get = () => handlers.get('hermes:connection-config:get')!(event)
-  const logout = () => handlers.get('hermes:connection-config:oauth-logout')!(event, remoteUrl)
-  const cookie = { name: 'hermes_session_at', value: 'fixture', domain: 'config.example', path: '/', secure: true }
+  const get = () => handlers.get('blackex:connection-config:get')!(event)
+  const logout = () => handlers.get('blackex:connection-config:oauth-logout')!(event, remoteUrl)
+  const cookie = { name: 'blackex_session_at', value: 'fixture', domain: 'config.example', path: '/', secure: true }
   ready = true
   load.mockReturnValue(null)
   jar.cookies.get.mockResolvedValue([cookie])

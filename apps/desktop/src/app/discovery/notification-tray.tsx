@@ -31,7 +31,7 @@ const CLOSE_TRAY_TIP = 'close-tray'
 
 /**
  * The rail's bell and its tray (Figma E6 18677:29931, as a popover): what the app has to tell you,
- * grouped under App updates and From Hermes, then the undismissed count and Mark all read. A dot on
+ * grouped under App updates and From Blackex, then the undismissed count and Mark all read. A dot on
  * the bell while something is unread. Opening the tray does not mark anything read: an entry is
  * read only when its action runs or Mark all read is pressed.
  */
@@ -147,9 +147,9 @@ export function NotificationBell() {
       ? reopenFirstTimeSplash
       : null
 
-  const groups = (['app-updates', 'from-hermes'] as const).flatMap(section => {
+  const groups = (['app-updates', 'from-blackex'] as const).flatMap(section => {
     const native = listed.filter(item => item.section === section)
-    const editorialCards = editorial.filter(notice => (notice.section ?? 'from-hermes') === section)
+    const editorialCards = editorial.filter(notice => (notice.section ?? 'from-blackex') === section)
 
     return native.length > 0 || editorialCards.length > 0 ? [{ editorial: editorialCards, native, section }] : []
   })
@@ -243,7 +243,7 @@ export function NotificationBell() {
                 groups.map(({ editorial: editorialCards, native, section }) => (
                   <section className="discovery-tray-section" data-section={section} key={section}>
                     <h3 className="discovery-tray-section-title">
-                      {section === 'app-updates' ? copy.tray.appUpdates : copy.tray.fromHermes}
+                      {section === 'app-updates' ? copy.tray.appUpdates : copy.tray.fromBlackex}
                     </h3>
                     <ul className="discovery-tray-items">
                       {native.map(({ Card, id }) => (

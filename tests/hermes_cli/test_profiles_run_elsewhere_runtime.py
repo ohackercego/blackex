@@ -9,7 +9,7 @@ run a profile a plugin runs elsewhere.
 - an agent built before the profile was marked (a cached gateway or dashboard session agent)
   runs later turns without being constructed again;
 - the dashboard's deferred agent build starts the profile's MCP discovery before it builds the
-  agent, and ``hermes gateway run`` starts plugin and hook discovery before the gateway refuses.
+  agent, and ``blackex gateway run`` starts plugin and hook discovery before the gateway refuses.
 """
 from __future__ import annotations
 
@@ -23,15 +23,15 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import profiles_run_elsewhere as pre
+from blackex_cli import profiles_run_elsewhere as pre
 
 PLUGIN = "sandbox-plugin"
 
 
 @pytest.fixture
 def root(tmp_path, monkeypatch):
-    """A Hermes root (the default profile) with the named profiles ``ops`` and ``dev``; none marked."""
-    home = tmp_path / ".hermes"
+    """A Blackex root (the default profile) with the named profiles ``ops`` and ``dev``; none marked."""
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text("{}\n", encoding="utf-8")
     for name in ("ops", "dev"):
@@ -39,7 +39,7 @@ def root(tmp_path, monkeypatch):
         profile.mkdir(parents=True)
         (profile / "config.yaml").write_text("{}\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return home
 
 
@@ -65,11 +65,11 @@ class _OneCycle(threading.Event):
 
 def _record_ticks(monkeypatch) -> list[Path]:
     """Homes whose store a tick was admitted for (the lock, the due scan and the jobs come after)."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     ticked: list[Path] = []
     monkeypatch.setattr("cron.scheduler_tick._tick_admitted",
-                        lambda *a, **k: ticked.append(Path(get_hermes_home())) or 0)
+                        lambda *a, **k: ticked.append(Path(get_blackex_home())) or 0)
     return ticked
 
 
@@ -89,7 +89,7 @@ def test_tick_leaves_a_marked_profile_store_alone(root, monkeypatch):
             assert tick(verbose=False) == 0
     assert ticked == [dev]
 
-    monkeypatch.setenv("HERMES_HOME", str(ops))  # a process whose own profile is the marked one
+    monkeypatch.setenv("BLACKEX_HOME", str(ops))  # a process whose own profile is the marked one
     assert tick(verbose=False) == 0
     assert ticked == [dev]
 
@@ -99,13 +99,13 @@ def test_tick_leaves_a_marked_profile_store_alone(root, monkeypatch):
 
 
 def test_gateway_ticker_does_not_tick_its_marked_launch_profile(root, monkeypatch):
-    """``hermes -p ops gateway run`` already running when ``ops`` is marked: the ticker adds its
+    """``blackex -p ops gateway run`` already running when ``ops`` is marked: the ticker adds its
     launch profile back to the served set and its gate only looks for another gateway process."""
     from cron.scheduler_provider import InProcessCronScheduler
     from gateway.run import _cron_profile_gate, _cron_tick_profile_homes
 
     ops = root / "profiles" / "ops"
-    monkeypatch.setenv("HERMES_HOME", str(ops))
+    monkeypatch.setenv("BLACKEX_HOME", str(ops))
     config = types.SimpleNamespace(_runtime_profile_homes=[])
     ticked = _record_ticks(monkeypatch)
 
@@ -130,7 +130,7 @@ def test_external_provider_fallback_ticker_does_not_tick_a_marked_profile(root, 
     from plugins.cron_providers.chronos import ChronosCronScheduler
 
     ops = root / "profiles" / "ops"
-    monkeypatch.setenv("HERMES_HOME", str(ops))
+    monkeypatch.setenv("BLACKEX_HOME", str(ops))
     ticked = _record_ticks(monkeypatch)
 
     def fall_back():
@@ -155,7 +155,7 @@ def test_an_inbound_fire_is_not_claimed_for_a_marked_profile(root, monkeypatch):
     """An external provider's fire webhook (and the misfire sweep) claims through ``claim_fire``."""
     from cron.scheduler_provider import InProcessCronScheduler
 
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "ops"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "ops"))
     pre.mark_profile_run_elsewhere("ops", PLUGIN, root=root)
     monkeypatch.setattr("cron.executions.create_execution",
                         lambda *a, **k: pytest.fail("a fire was recorded for a profile a plugin runs elsewhere"))
@@ -184,7 +184,7 @@ def _built_agent(monkeypatch):
 
 
 def test_a_built_agent_runs_no_turn_once_its_profile_is_marked(root, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "ops"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "ops"))
     agent = _built_agent(monkeypatch)
     with pytest.raises(_TurnAdmitted):
         agent.run_conversation("hi")
@@ -200,17 +200,17 @@ def test_a_built_agent_runs_no_turn_once_its_profile_is_marked(root, monkeypatch
 
 
 def test_a_multi_profile_host_refuses_only_the_marked_siblings_turns(root, monkeypatch):
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     agent = _built_agent(monkeypatch)
     pre.mark_profile_run_elsewhere("ops", PLUGIN, root=root)
     for name, expected in (("ops", pre.ProfileRunsElsewhere), ("dev", _TurnAdmitted)):
-        token = set_hermes_home_override(str(root / "profiles" / name))
+        token = set_blackex_home_override(str(root / "profiles" / name))
         try:
             with pytest.raises(expected):
                 agent.run_conversation("hi")
         finally:
-            reset_hermes_home_override(token)
+            reset_blackex_home_override(token)
     with pytest.raises(_TurnAdmitted):
         agent.run_conversation("hi")  # the default (launch) profile is not marked
 
@@ -246,7 +246,7 @@ def _deferred_build(monkeypatch, *, profile_home=None):
 
 
 def test_dashboard_build_refuses_a_marked_launch_profile_before_mcp_discovery(root, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "ops"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "ops"))
     pre.mark_profile_run_elsewhere("ops", PLUGIN, root=root)
     discovered, built, errors, session = _deferred_build(monkeypatch)
     assert discovered == [] and built == []
@@ -268,7 +268,7 @@ def test_dashboard_build_of_an_unmarked_profile_starts_discovery_and_builds(root
     assert discovered == [True] and len(built) == 1 and errors == []
 
 
-# ── hermes gateway run ─────────────────────────────────────────────────────────────────────────
+# ── blackex gateway run ─────────────────────────────────────────────────────────────────────────
 
 
 def _gateway_run_args():
@@ -278,12 +278,12 @@ def _gateway_run_args():
 
 def test_cli_gateway_run_exits_78_before_discovery_or_host_gateway_contact(root, monkeypatch, capsys, caplog):
     from gateway.restart import GATEWAY_FATAL_CONFIG_EXIT_CODE
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "ops"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "ops"))
     pre.mark_profile_run_elsewhere("ops", PLUGIN, root=root)
     monkeypatch.setattr(main_mod, "_guard_noninteractive_user_config", lambda _a: None)
-    monkeypatch.setitem(sys.modules, "hermes_cli.plugins", types.SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "blackex_cli.plugins", types.SimpleNamespace(
         start_background_plugin_discovery=lambda: pytest.fail("plugin discovery before the refusal")))
     monkeypatch.setattr("agent.shell_hooks.register_from_config",
                         lambda *a, **k: pytest.fail("shell hooks registered before the refusal"))
@@ -298,12 +298,12 @@ def test_cli_gateway_run_exits_78_before_discovery_or_host_gateway_contact(root,
 
 
 def test_cli_gateway_run_of_an_unmarked_profile_still_starts_discovery(root, monkeypatch):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
-    pre.mark_profile_run_elsewhere("ops", PLUGIN, root=root)  # HERMES_HOME is the default profile
+    pre.mark_profile_run_elsewhere("ops", PLUGIN, root=root)  # BLACKEX_HOME is the default profile
     started = []
     monkeypatch.setattr(main_mod, "_guard_noninteractive_user_config", lambda _a: None)
-    monkeypatch.setitem(sys.modules, "hermes_cli.plugins", types.SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "blackex_cli.plugins", types.SimpleNamespace(
         start_background_plugin_discovery=lambda: started.append("plugins")))
     monkeypatch.setattr("agent.shell_hooks.register_from_config", lambda *a, **k: started.append("hooks"))
     monkeypatch.setattr("agent.outbound_webhooks.register_from_config", lambda *a, **k: None)

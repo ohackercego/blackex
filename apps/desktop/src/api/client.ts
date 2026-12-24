@@ -14,10 +14,10 @@ import {
   type ServerRequest,
   type ServerRequestHandler,
   type UserDeviceDeclaration
-} from '@hermes/shared'
+} from '@blackex/shared'
 import { atom, map, type MapStore } from 'nanostores'
 
-import type { HermesApiRequest, HermesConnection } from '@/global'
+import type { BlackexApiRequest, BlackexConnection } from '@/global'
 import { desktopClientIdentity, desktopClientIdentitySync } from '@/lib/client-identity'
 import { errorKind, gatewayCloseLine } from '@/lib/identity-trace'
 import { isBrowserHostedDesktop } from '@/lib/platform'
@@ -49,7 +49,7 @@ import {
 // /api/profiles runs list_profiles(), which does a recursive skill-tree walk
 // per profile — so the 15s default (DEFAULT_FETCH_TIMEOUT_MS in hardening.ts)
 // times out a backend that is alive-but-busy, surfacing as a spurious
-// "Timed out connecting to Hermes backend" that hangs the UI (#48504).
+// "Timed out connecting to Blackex backend" that hangs the UI (#48504).
 //
 // Give the boot burst a generous per-call timeout instead of raising the
 // global default: interactive/runtime calls and the liveness poll (/api/status)
@@ -108,7 +108,7 @@ const ATTACH_REQUIRED = new Set([
 // (`session_key`) is the same CAS mutation on a sidebar row.
 const PARENT_ATTACH_REQUIRED = new Set(['session.branch_stored', 'session.branch_whole', 'session.workspace.move'])
 
-// Canonical-only keys. The legacy `hermes serve` contract refuses an unknown key as version skew
+// Canonical-only keys. The legacy `blackex serve` contract refuses an unknown key as version skew
 // (4000), so they are stripped on a non-canonical dial. `prompt.submit` keeps its `submission_id`
 // on purpose: the submit path retries identityless on that exact refusal and records the send as
 // legacy-attempted, which a silent strip here would hide. `attachments` is stripped on legacy
@@ -148,18 +148,18 @@ export type GatewaySessionWire = 'canonical' | 'legacy'
 export type GatewaySocketRole = 'primary' | 'secondary'
 
 /** The resolved connection a dial is for: where its backend runs. */
-export type GatewayDialTarget = Pick<HermesConnection, 'connectionId' | 'launcher' | 'mode' | 'profile' | 'sharedRemote'>
+export type GatewayDialTarget = Pick<BlackexConnection, 'connectionId' | 'launcher' | 'mode' | 'profile' | 'sharedRemote'>
 
-/** Only a remote connection (URL, SSH, Hermes Cloud) reaches another machine; a plugin-launched
+/** Only a remote connection (URL, SSH, Blackex Cloud) reaches another machine; a plugin-launched
  *  profile backend runs on this one. */
 export const reachesOtherMachine = (target: GatewayDialTarget) => target.mode === 'remote' && !target.launcher
 
 // Shared by the primary and pool. Keep ended generations fenced even after a fresh login.
 const endedLogins = new Set<string>()
-const remoteChats = new Set<HermesGateway>()
+const remoteChats = new Set<BlackexGateway>()
 let stopWatchingLogouts: (() => void) | undefined
 
-export class HermesGateway extends JsonRpcGatewayClient {
+export class BlackexGateway extends JsonRpcGatewayClient {
   private loginId = ''
 
   get signedOut(): boolean {
@@ -356,7 +356,7 @@ export class HermesGateway extends JsonRpcGatewayClient {
    *  A browser-hosted Desktop (Webapp) keeps no desktop.log. */
   protected override onClientClose(reason: string): void {
     // Logging never breaks a close: no renderer bridge (a non-window host) means no line.
-    const logLine = typeof window === 'undefined' ? undefined : window.hermesDesktop?.logLine
+    const logLine = typeof window === 'undefined' ? undefined : window.blackexDesktop?.logLine
 
     if (!logLine || isBrowserHostedDesktop()) {
       return
@@ -627,7 +627,7 @@ export class HermesGateway extends JsonRpcGatewayClient {
     const params = new URL(wsUrl).searchParams
     this.loginId = params.get('desktop_login') ?? ''
     if (this.loginId) {
-      stopWatchingLogouts ??= window.hermesDesktop?.onRemoteLogout?.(id => {
+      stopWatchingLogouts ??= window.blackexDesktop?.onRemoteLogout?.(id => {
         endedLogins.add(id)
         for (const chat of Array.from(remoteChats).filter(chat => chat.loginId === id)) {
           chat.close('remote sign-in ended')
@@ -667,7 +667,7 @@ export class HermesGateway extends JsonRpcGatewayClient {
 
       if (generation === this.connectionGeneration) {
         const detail = error instanceof Error ? `: ${errorKind(error)}` : ''
-        this.invalidate('Hermes gateway protocol negotiation failed', `protocol negotiation failed${detail}`)
+        this.invalidate('Blackex gateway protocol negotiation failed', `protocol negotiation failed${detail}`)
       }
 
       throw error
@@ -1147,7 +1147,7 @@ export class HermesGateway extends JsonRpcGatewayClient {
 
   private requireConnectionGeneration(generation: number): void {
     if (generation !== this.connectionGeneration) {
-      throw new GatewayTransportError('connection_changed', 'Hermes gateway connection changed; reopen the session')
+      throw new GatewayTransportError('connection_changed', 'Blackex gateway connection changed; reopen the session')
     }
   }
 
@@ -1293,8 +1293,8 @@ export class HermesGateway extends JsonRpcGatewayClient {
     super({
       ...options,
       replySurface: 'desktop',
-      closedErrorMessage: 'Hermes gateway connection closed',
-      connectErrorMessage: 'Could not connect to Hermes gateway',
+      closedErrorMessage: 'Blackex gateway connection closed',
+      connectErrorMessage: 'Could not connect to Blackex gateway',
       createRequestId: nextId => nextId,
       notConnectedErrorMessage: GATEWAY_NOT_CONNECTED_MESSAGE,
       // The channel already answered -32603; surface the crash in devtools like the dial-failure sink.
@@ -1313,7 +1313,7 @@ export class HermesGateway extends JsonRpcGatewayClient {
         console.error(`[gateway] error frame with no request id (code ${error.code ?? 'none'}): ${error.message}`),
       // The channel already answered -32601; note the missing registry in devtools.
       onUnhandledRequest: request =>
-        console.warn(`[gateway] Hermes Desktop has no server-request registry for ${request.method} (${request.id})`),
+        console.warn(`[gateway] Blackex Desktop has no server-request registry for ${request.method} (${request.id})`),
       requestTimeoutMs: DEFAULT_GATEWAY_REQUEST_TIMEOUT_MS,
       socketFactory: openGatewaySocket
     })
@@ -1402,7 +1402,7 @@ export function profileScoped(profile?: null | string): { priority?: 'foreground
  *  a Bot on another connection is (its connection, its profile) — never the
  *  active connection with the Bot's profile name. Missing halves fall back to
  *  the ambient scope; an explicit connection — `'local'` included — overrides
- *  the ambient tag `hermesApi` spreads underneath (as capabilityScoped does). */
+ *  the ambient tag `blackexApi` spreads underneath (as capabilityScoped does). */
 export interface OwnerScope {
   connectionId?: null | string
   profile?: null | string
@@ -1435,13 +1435,13 @@ export function resolveOwnerNow(owner?: OwnerScope): ResolvedOwner {
   }
 }
 
-/** `hermesApi` for a resolved owner: its tags are sent verbatim, with no
+/** `blackexApi` for a resolved owner: its tags are sent verbatim, with no
  *  ambient connection spread underneath. An untagged half stays untagged. A
  *  named profile is always explicit here, so it carries the foreground
  *  priority `profileScoped` gives explicit profiles (voice is user-driven). */
 const inFlightGetsByTransport = new WeakMap<object, Map<string, Promise<unknown>>>()
 
-/** Hermes Cloud machines whose socket is open now, as the gateway store reports them: one that is
+/** Blackex Cloud machines whose socket is open now, as the gateway store reports them: one that is
  *  answering is not woken by a request. */
 const answeringCloudMachines = new Set<string>()
 
@@ -1459,14 +1459,14 @@ export function setConnectionAnswering(connectionId: null | string, answering: b
 }
 
 /**
- * The one place a renderer REST call is decided to be the user's or automatic, for a Hermes Cloud
+ * The one place a renderer REST call is decided to be the user's or automatic, for a Blackex Cloud
  * machine (INTENT: user requests wake, background never does). It is the user's under the browser's
  * own user activation (a click or key press just now) or while that machine's socket is open (it
  * is answering, so nothing wakes); anything else — a hydrate after a gateway restart or reconnect,
  * a refresh, a poll — goes as background contact (`passive`), which the relay and Electron main
  * refuse for a machine that is not confirmed awake instead of waking it.
  */
-function backgroundUnlessUser(request: HermesApiRequest): HermesApiRequest {
+function backgroundUnlessUser(request: BlackexApiRequest): BlackexApiRequest {
   const connectionId = request.connectionId ?? ''
 
   if (
@@ -1481,9 +1481,9 @@ function backgroundUnlessUser(request: HermesApiRequest): HermesApiRequest {
   return { ...request, passive: true }
 }
 
-function callApiCoalesced<T>(request: HermesApiRequest, { fresh = false }: { fresh?: boolean } = {}): Promise<T> {
+function callApiCoalesced<T>(request: BlackexApiRequest, { fresh = false }: { fresh?: boolean } = {}): Promise<T> {
   const resolved = backgroundUnlessUser(request)
-  const transport = window.hermesDesktop.api
+  const transport = window.blackexDesktop.api
   const method = (resolved.method ?? 'GET').toUpperCase()
 
   // A transfer poll must not share an unpinned request for the same mutable connection ID.
@@ -1521,7 +1521,7 @@ function callApiCoalesced<T>(request: HermesApiRequest, { fresh = false }: { fre
   return pending
 }
 
-export function hermesApiAs<T>(owner: ResolvedOwner, request: HermesApiRequest): Promise<T> {
+export function blackexApiAs<T>(owner: ResolvedOwner, request: BlackexApiRequest): Promise<T> {
   return callApiCoalesced<T>({
     ...(owner.connectionId ? { connectionId: owner.connectionId } : {}),
     ...(owner.profile ? { priority: 'foreground' as const, profile: owner.profile } : {}),
@@ -1551,7 +1551,7 @@ export function setApiRequestConnection(connectionId: null | string): void {
 // Registry connection scope for a REST request. A registered remote gateway
 // owns its own state.db — cron jobs and their run sessions live THERE — so
 // requests for gateway-owned data must carry the connection id for the main
-// process to route them to that host (hermes:api's registry branch). Null
+// process to route them to that host (blackex:api's registry branch). Null
 // resolves to no tag, keeping single-source users byte-identical; explicit
 // 'local' must remain tagged when the legacy primary points elsewhere.
 export function connectionScoped(): { connectionId?: string } {
@@ -1564,7 +1564,7 @@ export function connectionScoped(): { connectionId?: string } {
 // store/session's setConnection (same no-store-import contract as profile scope)
 // so api/ helpers can name the backend an UNTAGGED request lands on without
 // importing the heavy session store — which would close a module cycle
-// through @/hermes.
+// through @/blackex.
 let _apiLocalMode = false
 
 /** Reactive twin of the local-mode flag, for caches keyed by the serving connection. */
@@ -1592,13 +1592,13 @@ export function ambientOwnerConnectionId(): string | undefined {
  *  pin — `'local'` included — so a pin always overrides the ambient tag spread
  *  underneath it. (It used to omit the key for 'local', which made the pin
  *  unable to beat the ambient tag; helpers then had to bypass this wrapper.) */
-export function hermesApi<T>(request: HermesApiRequest): Promise<T> {
+export function blackexApi<T>(request: BlackexApiRequest): Promise<T> {
   return callApiCoalesced<T>({ ...connectionScoped(), ...request })
 }
 
-/** `hermesApi` for a read that must reflect a mutation just made: never joins a GET already in
+/** `blackexApi` for a read that must reflect a mutation just made: never joins a GET already in
  *  flight (it may predate the write), while later identical GETs join this one. */
-export function hermesApiFresh<T>(request: HermesApiRequest): Promise<T> {
+export function blackexApiFresh<T>(request: BlackexApiRequest): Promise<T> {
   return callApiCoalesced<T>({ ...connectionScoped(), ...request }, { fresh: true })
 }
 
@@ -1624,7 +1624,7 @@ export function hermesApiFresh<T>(request: HermesApiRequest): Promise<T> {
 //     primary as global-remote, so the explicit pin is the ONLY way back to
 //     this machine (see apiRequestRegistryConnectionId in Electron main).
 //   `authHost` pins `local`/`default` to THIS machine's own default profile even under a remote
-//   override for `default`: the Nous auth host that mints Hermes Cloud passes, so the Cloud sign-in
+//   override for `default`: the Nous auth host that mints Blackex Cloud passes, so the Cloud sign-in
 //   lands on the same login the mint reads (Electron main's nousAuthHostRequest).
 export type ProfileScope =
   | undefined

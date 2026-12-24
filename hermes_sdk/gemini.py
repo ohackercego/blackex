@@ -1,6 +1,6 @@
-"""Gemini rules Hermes shares with a provider on the native Gemini API: model families, thinking, URLs, output budgets.
+"""Gemini rules Blackex shares with a provider on the native Gemini API: model families, thinking, URLs, output budgets.
 
-Every name loads from Hermes on first use, so importing this module is cheap.
+Every name loads from Blackex on first use, so importing this module is cheap.
 """
 
 import importlib

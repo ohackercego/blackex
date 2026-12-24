@@ -36,7 +36,7 @@ import {
   $mobileAppRoute,
   checkMobileAppPaidPlan,
   cloudMoveApplies,
-  HERMES_MOBILE_URL,
+  BLACKEX_MOBILE_URL,
   mobileAppPaidHere
 } from '@/store/mobile-app-notice'
 import { $newVersionReady } from '@/store/new-version'
@@ -70,7 +70,7 @@ export interface TrayCardProps {
   unseen: boolean
 }
 
-export type TraySection = 'app-updates' | 'from-hermes'
+export type TraySection = 'app-updates' | 'from-blackex'
 
 /** One entry of the notifications tray. Add an item by appending a definition to {@link TRAY_ITEMS};
  *  the tray, its bell and what counts as seen need no change. */
@@ -111,7 +111,7 @@ export interface TrayCardData {
   /** Optional scannable QR code attached to the card (reusable across native and editorial cards). */
   qr?: TrayCardQr
   cta?: { label: string; run: () => void; emphasis?: TrayCtaEmphasis; external?: boolean }
-  /** Optional second action beside the primary CTA (e.g. Hermes Cloud transfer on mobile promo). */
+  /** Optional second action beside the primary CTA (e.g. Blackex Cloud transfer on mobile promo). */
   secondaryCta?: { label: string; run: () => void; emphasis?: TrayCtaEmphasis; external?: boolean }
   /** An item with its own way out (it answers a question, say) overrides the tray's clear. */
   dismiss?: { label: string; run: () => void }
@@ -695,7 +695,7 @@ export function EditorialTrayCard({
   )
 }
 
-/** Hermes Mobile is out (store/mobile-app-notice.ts): news once for every install that reaches this
+/** Blackex Mobile is out (store/mobile-app-notice.ts): news once for every install that reaches this
  *  version, listed while a backend whose agents the phone could reach is connected. Its × clears it
  *  for good: the token never changes, and the tray keeps it while the item is away. */
 const $mobileAppItem = computed($gatewayState, (state): null | TrayItemState =>
@@ -703,7 +703,7 @@ const $mobileAppItem = computed($gatewayState, (state): null | TrayItemState =>
 )
 
 /** The mobile app's download page, and for a person on a paid Nous Portal plan a way to move their
- *  agents to Hermes Cloud, where they stay on for the app. The plan is read while the row shows,
+ *  agents to Blackex Cloud, where they stay on for the app. The plan is read while the row shows,
  *  again for each route or account the window moves to. The card brings news rather than demanding
  *  anything, so its action is the quiet one: the loud primary is for the update that needs doing. */
 function MobileAppCard({ close, unseen }: TrayCardProps) {
@@ -733,7 +733,7 @@ function MobileAppCard({ close, unseen }: TrayCardProps) {
           label: copy.action,
           run: () => {
             close()
-            openExternalLink(HERMES_MOBILE_URL)
+            openExternalLink(BLACKEX_MOBILE_URL)
           }
         },
         headline: copy.title,
@@ -760,12 +760,12 @@ function MobileAppCard({ close, unseen }: TrayCardProps) {
 
 /** The tray's items, in the order they list. */
 export const TRAY_ITEMS: readonly TrayItemDefinition[] = [
-  { Card: SignUpCard, $state: $signUpItem, id: 'sign-up', section: 'from-hermes' },
-  { Card: RoutineResultCard, $state: $routineResultItem, id: 'routine-result', section: 'from-hermes' },
+  { Card: SignUpCard, $state: $signUpItem, id: 'sign-up', section: 'from-blackex' },
+  { Card: RoutineResultCard, $state: $routineResultItem, id: 'routine-result', section: 'from-blackex' },
   { Card: AppUpdateCard, $state: $pendingUpdate, id: 'app-update', section: 'app-updates' },
   { Card: BackendUpdateWaitCard, $state: $backendUpdateWaitItem, id: 'backend-update-wait', section: 'app-updates' },
-  { Card: UsageStatsCard, $state: $usageStatsItem, id: 'usage-stats', section: 'from-hermes' },
-  { Card: FreePlanNoticeCard, $state: $freeTierNoticeItem, id: 'free-tier-notice', section: 'from-hermes' },
+  { Card: UsageStatsCard, $state: $usageStatsItem, id: 'usage-stats', section: 'from-blackex' },
+  { Card: FreePlanNoticeCard, $state: $freeTierNoticeItem, id: 'free-tier-notice', section: 'from-blackex' },
   {
     Card: NewVersionCard,
     $state: computed($newVersionReady, ready => (ready ? { news: 'ready' } : null)),
@@ -777,23 +777,23 @@ export const TRAY_ITEMS: readonly TrayItemDefinition[] = [
     Card: RenameSplashCard,
     $state: computed($renameSplashReopenable, reopenable => (reopenable ? { news: 'v1' } : null)),
     id: 'rename-splash',
-    section: 'from-hermes'
+    section: 'from-blackex'
   },
   // The same for the first-time splash, which says it can be found here too.
   {
     Card: FirstTimeSplashCard,
     $state: computed($firstTimeSplashReopenable, reopenable => (reopenable ? { news: 'v1' } : null)),
     id: 'first-time-splash',
-    section: 'from-hermes'
+    section: 'from-blackex'
   },
   // The check-in Dismiss put away, until it is answered.
   {
     Card: CheckInCard,
     $state: computed($checkInReopenable, reopenable => (reopenable ? { news: 'v1' } : null)),
     id: 'check-in',
-    section: 'from-hermes'
+    section: 'from-blackex'
   },
-  { Card: MobileAppCard, $state: $mobileAppItem, id: 'mobile-app', keepWhileAbsent: true, section: 'from-hermes' }
+  { Card: MobileAppCard, $state: $mobileAppItem, id: 'mobile-app', keepWhileAbsent: true, section: 'from-blackex' }
 ]
 
 export const notificationTray = createNotificationTray(TRAY_ITEMS)

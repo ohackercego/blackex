@@ -2,8 +2,8 @@
 
 Hand-edited or legacy config.yaml files hold scalars where a migration step expects a
 mapping. Each step must guard the shapes it indexes, and ``run_migrations`` must isolate
-a step that still raises so one bad value cannot wedge ``hermes config migrate`` /
-``hermes update`` and leave the config unversioned.
+a step that still raises so one bad value cannot wedge ``blackex config migrate`` /
+``blackex update`` and leave the config unversioned.
 """
 
 import logging
@@ -11,7 +11,7 @@ import os
 from unittest.mock import patch
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
 
 def _write_config(tmp_path, config):
@@ -52,7 +52,7 @@ def test_malformed_nested_value_is_migrated_not_crashed(tmp_path, current_ver, c
 
     _write_config(tmp_path, {"_config_version": current_ver, **config})
     results = {"env_added": [], "config_added": [], "warnings": []}
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}):
         run_migrations(current_ver, results, quiet=True)
 
     node = _read_config(tmp_path)
@@ -67,12 +67,12 @@ def test_failing_step_stops_the_ladder_and_is_retried(tmp_path, caplog):
     next pass retries it, and the steps after it wait. v21 raises on a nested list in
     ``plugins.disabled``; v53 (a one-time 3600 -> 90 rewrite) must not run past it, or the pass
     that retries v21 would run v53 again over a 3600 the user set back on purpose."""
-    from hermes_cli.config import DEFAULT_CONFIG, migrate_config
+    from blackex_cli.config import DEFAULT_CONFIG, migrate_config
 
     _write_config(tmp_path, {"_config_version": 16, "compression": {"summary_model": "m"},
                              "plugins": {"disabled": [["x"]]}, "agent": {"clarify_timeout": 3600}})
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}), \
-            caplog.at_level(logging.WARNING, logger="hermes_cli.config_migrations"):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}), \
+            caplog.at_level(logging.WARNING, logger="blackex_cli.config_migrations"):
         results = migrate_config(interactive=False, quiet=True)
 
     raw = _read_config(tmp_path)
@@ -87,7 +87,7 @@ def test_failing_step_stops_the_ladder_and_is_retried(tmp_path, caplog):
 
     raw["plugins"]["disabled"] = []
     _write_config(tmp_path, raw)
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}):
         results = migrate_config(interactive=False, quiet=True)
     raw = _read_config(tmp_path)
     assert "failed_step" not in results
@@ -98,15 +98,15 @@ def test_failing_step_stops_the_ladder_and_is_retried(tmp_path, caplog):
 def test_failing_step_on_an_unversioned_config_leaves_it_unversioned(tmp_path):
     """An unversioned file gets only the legacy-key steps. A stamp after a failed one would hand
     it the whole ladder, or (latest) hide the failed step forever: it stays unstamped."""
-    from hermes_cli import config_migrations
-    from hermes_cli.config import migrate_config
+    from blackex_cli import config_migrations
+    from blackex_cli.config import migrate_config
 
     def _boom(config, results, quiet):
         raise RuntimeError("boom")
 
     _write_config(tmp_path, {"model": {"default": "x/y"}})
     ladder = tuple((v, _boom if v == 14 else fn) for v, fn in config_migrations.MIGRATIONS)
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}), \
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}), \
             patch.object(config_migrations, "MIGRATIONS", ladder):
         results = migrate_config(interactive=False, quiet=True)
 
@@ -116,15 +116,15 @@ def test_failing_step_on_an_unversioned_config_leaves_it_unversioned(tmp_path):
 
 def test_successful_migration_warning_still_stamps_latest_version(tmp_path):
     """The real v38 Relay cleanup warns while succeeding; it must still stamp latest."""
-    from hermes_cli import config_migrations
-    from hermes_cli.config import migrate_config
+    from blackex_cli import config_migrations
+    from blackex_cli.config import migrate_config
 
     _write_config(tmp_path, {
         "_config_version": 37,
         "model": {"default": "x/y"},
         "plugins": {"enabled": ["observability/nemo_relay"]},
     })
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}):
         results = migrate_config(interactive=False, quiet=True)
 
     assert any("Removed legacy Relay plugin" in warning for warning in results["warnings"])
@@ -134,16 +134,16 @@ def test_successful_migration_warning_still_stamps_latest_version(tmp_path):
 
 
 def test_config_migrate_command_reports_a_stopped_pass(tmp_path, capsys):
-    """`hermes config migrate` must not say "Configuration updated!" for a pass that stopped,
+    """`blackex config migrate` must not say "Configuration updated!" for a pass that stopped,
     and exits 1 so scripts see it."""
     import pytest
-    from hermes_cli.config import _cmd_config_migrate
+    from blackex_cli.config import _cmd_config_migrate
 
     # A new default key is listed in config_added, as on a real upgrade; then v21 raises.
     _write_config(tmp_path, {"_config_version": 20, "plugins": {"disabled": [["x"]]}})
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}), \
-            patch("hermes_cli.config.get_missing_env_vars", return_value=[]), \
-            patch("hermes_cli.config.get_missing_config_fields",
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}), \
+            patch("blackex_cli.config.get_missing_env_vars", return_value=[]), \
+            patch("blackex_cli.config.get_missing_config_fields",
                   return_value=[{"key": "display.zz_new", "default": 1}]), \
             pytest.raises(SystemExit) as exited:
         _cmd_config_migrate(None)
@@ -156,9 +156,9 @@ def test_config_migrate_command_reports_a_stopped_pass(tmp_path, capsys):
 def test_console_config_migrate_error_says_why(tmp_path):
     """The web console drops a failing command's printed output, so the error itself carries the cause."""
     import pytest
-    from hermes_cli.console_engine import ConsoleCommandError, _config_migrate
+    from blackex_cli.console_engine import ConsoleCommandError, _config_migrate
 
     _write_config(tmp_path, {"_config_version": 20, "plugins": {"disabled": [["x"]]}})
-    with patch.dict(os.environ, {"HERMES_HOME": str(tmp_path)}), pytest.raises(ConsoleCommandError) as err:
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(tmp_path)}), pytest.raises(ConsoleCommandError) as err:
         _config_migrate(None, [])
     assert "v21 failed" in str(err.value) and "unhashable" in str(err.value)

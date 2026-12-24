@@ -23,14 +23,14 @@ def build_python(root: Path) -> list[str]:
 
 def check(root: Path) -> None:
     sys.path.insert(0, str(root))
-    sdk = import_module("hermes_sdk")
-    package = root / "hermes_sdk"
+    sdk = import_module("blackex_sdk")
+    package = root / "blackex_sdk"
     if not (package / "__init__.py").samefile(sdk.__file__):
         raise SystemExit(f"Imported {sdk.__file__} instead of {package}")
     if not (package / "py.typed").is_file():
         raise SystemExit(f"Missing {package / 'py.typed'}")
     sdk.Plugin()
-    bindings = root / "hermes_cli" / "plugin_sdk"
+    bindings = root / "blackex_cli" / "plugin_sdk"
     for name in (
         "activation",
         "adapters",
@@ -54,13 +54,13 @@ def check(root: Path) -> None:
         "surface",
         "tasks",
     ):
-        module = import_module(f"hermes_cli.plugin_sdk.{name}")
+        module = import_module(f"blackex_cli.plugin_sdk.{name}")
         if not module.__file__ or not (bindings / f"{name}.py").samefile(module.__file__):
             raise SystemExit(f"Expected {name} in {bindings}, imported {module.__file__}")
-    api = json.loads((root / "hermes_cli/data/plugin_api.json").read_bytes())
+    api = json.loads((root / "blackex_cli/data/plugin_api.json").read_bytes())
     for group in api["groups"]:
         for entry in group["entries"]:
-            if entry.startswith("hermes_sdk."):
+            if entry.startswith("blackex_sdk."):
                 module = import_module(entry.partition(":")[0])
                 if not module.__file__ or not Path(
                     module.__file__

@@ -1,4 +1,4 @@
-"""Timeouts a provider profile declares: below the user's own, above Hermes' defaults, inside the run budget."""
+"""Timeouts a provider profile declares: below the user's own, above Blackex' defaults, inside the run budget."""
 
 import time
 from types import SimpleNamespace
@@ -6,20 +6,20 @@ from types import SimpleNamespace
 import pytest
 
 import providers
-from hermes_cli.timeouts import get_provider_default_stale_timeout, get_provider_request_timeout, get_provider_stale_timeout
-from hermes_sdk.models import ApiEndpoint, ModelProvider
+from blackex_cli.timeouts import get_provider_default_stale_timeout, get_provider_request_timeout, get_provider_stale_timeout
+from blackex_sdk.models import ApiEndpoint, ModelProvider
 from providers.base import ProviderProfile
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
 
-_VARIABLES = ("HERMES_API_TIMEOUT", "HERMES_STREAM_READ_TIMEOUT", "HERMES_STREAM_STALE_TIMEOUT",
-              "HERMES_API_CALL_STALE_TIMEOUT", "HERMES_LOCAL_STREAM_STALE_TIMEOUT")
+_VARIABLES = ("BLACKEX_API_TIMEOUT", "BLACKEX_STREAM_READ_TIMEOUT", "BLACKEX_STREAM_STALE_TIMEOUT",
+              "BLACKEX_API_CALL_STALE_TIMEOUT", "BLACKEX_LOCAL_STREAM_STALE_TIMEOUT")
 _HOSTED, _LOCAL = "https://slow.invalid/v1", "http://127.0.0.1:9/v1"
 _REQUEST = {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
 
 
 @pytest.fixture
 def configure(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     for name in _VARIABLES:
         monkeypatch.delenv(name, raising=False)
     with isolated_provider_registry():
@@ -78,7 +78,7 @@ def test_the_users_variables_win(configure, monkeypatch) -> None:
     assert agent._resolved_api_call_timeout() == 61.0
     assert agent._compute_non_stream_stale_timeout(_REQUEST) == 64.0
     assert _stream_patience(agent) == 63.0
-    monkeypatch.delenv("HERMES_STREAM_STALE_TIMEOUT")
+    monkeypatch.delenv("BLACKEX_STREAM_STALE_TIMEOUT")
     assert _stream_patience(local) == 65.0
 
 
@@ -90,7 +90,7 @@ def test_the_users_local_ceiling_wins(configure) -> None:
 def test_the_administrators_local_ceiling_wins(configure, tmp_path, monkeypatch) -> None:
     managed = tmp_path / "managed"
     managed.mkdir()
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     (managed / "config.yaml").write_text("agent:\n  local_stream_stale_timeout: 600\n")
     for text in ("", "agent:\n  local_stream_stale_timeout: 700\n"):
         configure(text)
@@ -152,7 +152,7 @@ def test_the_users_own_request_timeout_ends_a_stream_as_set(configure) -> None:
 
 def test_the_stream_read_variable_leaves_other_requests_their_default(configure, monkeypatch) -> None:
     configure("")
-    monkeypatch.setenv("HERMES_STREAM_READ_TIMEOUT", "62")
+    monkeypatch.setenv("BLACKEX_STREAM_READ_TIMEOUT", "62")
     assert _socket_read(_HOSTED, 2000.0) == 62.0
     assert _agent()._resolved_api_call_timeout() == 2100.0
     assert get_provider_request_timeout("slowco", "m") == 2100.0
@@ -160,10 +160,10 @@ def test_the_stream_read_variable_leaves_other_requests_their_default(configure,
 
 def test_the_fallback_check_waits_the_default_despite_the_stream_read_variable(configure, monkeypatch) -> None:
     from agent import auxiliary_client
-    from hermes_cli import fallback_check
+    from blackex_cli import fallback_check
 
     configure("")
-    monkeypatch.setenv("HERMES_STREAM_READ_TIMEOUT", "62")
+    monkeypatch.setenv("BLACKEX_STREAM_READ_TIMEOUT", "62")
     client = SimpleNamespace(base_url=_HOSTED, api_key="sk-dummy")
     monkeypatch.setattr("agent.route_binding.resolve_route_entry_client",
                         lambda *_args, **_kwargs: SimpleNamespace(client=client, model="m"))
@@ -210,7 +210,7 @@ def test_a_native_stream_outlasts_a_short_profile_default(configure, monkeypatch
         name="slowco", base_url=_HOSTED, request_timeout_seconds=300, stale_timeout_seconds=2000))
     configure("")
     assert _native_reads(monkeypatch) == (2000.0, 300.0)
-    monkeypatch.setenv("HERMES_STREAM_READ_TIMEOUT", "62")  # the native client never reads it
+    monkeypatch.setenv("BLACKEX_STREAM_READ_TIMEOUT", "62")  # the native client never reads it
     assert _native_reads(monkeypatch) == (2000.0, 300.0)
     providers.register_provider(ProviderProfile(name="slowco", base_url=_HOSTED, request_timeout_seconds=300))
     assert _native_reads(monkeypatch, _LOCAL) == (1800.0, 300.0)  # a local server reads the prompt for minutes

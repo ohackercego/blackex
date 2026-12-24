@@ -5,9 +5,9 @@ import { createRef } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type * as Hermes from '@/hermes'
+import type * as Blackex from '@/blackex'
 import { $shellChoice } from '@/store/shell-variant'
-import type { ConfigFieldSchema, HermesConfigRecord } from '@/types/hermes'
+import type { ConfigFieldSchema, BlackexConfigRecord } from '@/types/blackex'
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn()
@@ -15,7 +15,7 @@ beforeAll(() => {
   Element.prototype.releasePointerCapture = vi.fn()
 })
 
-const configRecord: HermesConfigRecord = {
+const configRecord: BlackexConfigRecord = {
   agent: { reasoning_effort: 'medium' },
   delegation: { model: 'claude-haiku-4-5', provider: 'anthropic' },
   fallback_providers: [
@@ -34,8 +34,8 @@ const schemaFields: Record<string, ConfigFieldSchema> = {
   }
 }
 
-vi.mock('@/hermes', async importOriginal => ({
-  ...(await importOriginal<typeof Hermes>()),
+vi.mock('@/blackex', async importOriginal => ({
+  ...(await importOriginal<typeof Blackex>()),
   getAuxiliaryModels: vi.fn(async () => ({
     main: { model: 'google/gemini-4-neon', provider: 'nous' },
     tasks: [
@@ -52,10 +52,10 @@ vi.mock('@/hermes', async importOriginal => ({
       { authenticated: true, models: ['gpt-5.4'], name: 'OpenAI', slug: 'openai' }
     ]
   })),
-  getHermesConfigRecord: vi.fn(async () => structuredClone(configRecord)),
-  getHermesConfigSchema: vi.fn(async () => ({ fields: schemaFields })),
+  getBlackexConfigRecord: vi.fn(async () => structuredClone(configRecord)),
+  getBlackexConfigSchema: vi.fn(async () => ({ fields: schemaFields })),
   getMoaModels: vi.fn(async () => ({ active_preset: '', default_preset: 'default', presets: {} })),
-  saveHermesConfig: vi.fn(async () => ({ ok: true }))
+  saveBlackexConfig: vi.fn(async () => ({ ok: true }))
 }))
 
 vi.mock('../hooks/use-on-profile-switch', () => ({ useOnProfileSwitch: () => {} }))

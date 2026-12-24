@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from hermes_cli.left_core_migration.homes import _auth_store, _home_env
+from blackex_cli.left_core_migration.homes import _auth_store, _home_env
 
 logger = logging.getLogger(__name__)
 
@@ -21,9 +21,9 @@ def _route_slots(home: Path) -> list[dict]:
     and the user's own ``providers:`` / ``custom_providers:`` endpoints (``get_compatible_custom_providers``)."""
     from cron.scheduler_preflight import cron_default_provider
     from gateway import config_loader
-    from hermes_cli.config_providers import get_compatible_custom_providers
-    from hermes_cli.fallback_config import get_fallback_chain
-    from hermes_cli.moa_config import normalize_moa_config
+    from blackex_cli.config_providers import get_compatible_custom_providers
+    from blackex_cli.fallback_config import get_fallback_chain
+    from blackex_cli.moa_config import normalize_moa_config
     try:
         cfg = config_loader.read_yaml_layers(home)
     except Exception:  # malformed config.yaml: the agent reads nothing from it either
@@ -89,10 +89,10 @@ def _delegation_backend_routes(delegation: dict) -> list[dict]:
 
 def providers_selected(home: Path, names: tuple[str, ...], *, process_env: bool = False) -> set[str]:
     """The provider *names* (ids or aliases) *home* routes inference through (:func:`_provider_choices`),
-    or names in its ``HERMES_INFERENCE_PROVIDER`` (dotenv layers; the process env too for the launch home
+    or names in its ``BLACKEX_INFERENCE_PROVIDER`` (dotenv layers; the process env too for the launch home
     with *process_env*). A credential alone is not a choice: core never routed to a provider for a key, and
     a name that is the user's own custom endpoint (``custom_providers: [{name: github, ...}]``) is not one."""
-    chosen = _provider_choices(home) | {_home_env(home, "HERMES_INFERENCE_PROVIDER", process_env=process_env).lower()}
+    chosen = _provider_choices(home) | {_home_env(home, "BLACKEX_INFERENCE_PROVIDER", process_env=process_env).lower()}
     chosen &= {name.lower() for name in names}
     return {name for name in chosen if not _names_custom_endpoint(home, name)} if chosen else chosen
 
@@ -101,7 +101,7 @@ def _names_custom_endpoint(home: Path, name: str) -> bool:
     """*name* resolves to one of *home*'s own ``providers:`` / ``custom_providers:`` endpoints (the
     resolver's named-custom rung: ``named_custom_provider_config_path``), not to the provider it aliases."""
     from gateway import config_loader
-    from hermes_cli.runtime_provider_custom import named_custom_provider_config_path
+    from blackex_cli.runtime_provider_custom import named_custom_provider_config_path
     try:
         return named_custom_provider_config_path(name, config_loader.read_yaml_layers(home)) is not None
     except Exception:  # malformed config.yaml: the resolver finds no custom entry in it either
@@ -141,7 +141,7 @@ def _main_model_cfg(home: Path) -> dict:
 
 def _configured_main_route(home: Path, *, process_env: bool = False) -> bool:
     """True when *home* explicitly pins a non-auto main provider or a custom ``model.base_url``."""
-    env_provider = _home_env(home, "HERMES_INFERENCE_PROVIDER", process_env=process_env).strip().lower()
+    env_provider = _home_env(home, "BLACKEX_INFERENCE_PROVIDER", process_env=process_env).strip().lower()
     if env_provider and env_provider != "auto":
         return True
     model_cfg = _main_model_cfg(home)
@@ -153,7 +153,7 @@ def _configured_main_route(home: Path, *, process_env: bool = False) -> bool:
 
 def _openrouter_pool_configured(home: Path) -> bool:
     """True when ``auth.json`` has a usable OpenRouter credential-pool row (outranks env keys)."""
-    from hermes_cli.auth import has_usable_secret
+    from blackex_cli.auth import has_usable_secret
     pool = _auth_store(home).get("credential_pool")
     rows = pool.get("openrouter") if isinstance(pool, dict) else None
     if not isinstance(rows, list):
@@ -182,7 +182,7 @@ def google_in_use(home: Path, *, process_env: bool = False) -> bool:
         return True
     if _configured_main_route(home, process_env=process_env) or _openrouter_pool_configured(home):
         return False
-    from hermes_cli.auth import has_usable_secret
+    from blackex_cli.auth import has_usable_secret
     if any(has_usable_secret(_home_env(home, var, process_env=process_env)) for var in _GOOGLE_PREEMPTING_ENV_KEYS):
         return False
     return any(has_usable_secret(_home_env(home, var, process_env=process_env)) for var in ("GOOGLE_API_KEY", "GEMINI_API_KEY"))
@@ -191,8 +191,8 @@ def google_in_use(home: Path, *, process_env: bool = False) -> bool:
 def copilot_relogin_notice(home: Path, *, process_env: bool = False) -> str:
     """The Copilot API provider is in use in *home* with no token the plugin reads: no
     COPILOT_GITHUB_TOKEN / GH_TOKEN / GITHUB_TOKEN in its dotenv layers (process env too for the launch home
-    with *process_env*) and no Hermes login in its ``auth.json`` (a ``manual`` credential-pool row from
-    ``hermes auth add copilot``, or ``providers.copilot``). Core also took ``gh auth token`` and the
+    with *process_env*) and no Blackex login in its ``auth.json`` (a ``manual`` credential-pool row from
+    ``blackex auth add copilot``, or ``providers.copilot``). Core also took ``gh auth token`` and the
     GitHub/Copilot CLI's token files, which the plugin does not; read-only, never runs ``gh``."""
     if not providers_selected(home, _COPILOT_API, process_env=process_env):
         return ""
@@ -209,4 +209,4 @@ def copilot_relogin_notice(home: Path, *, process_env: bool = False) -> str:
     if isinstance(providers, dict) and isinstance(providers.get("copilot"), dict) and providers["copilot"]:
         return ""
     return ("This profile's Copilot login came from `gh auth token` or the GitHub/Copilot CLI, which the plugin "
-            "no longer reads: run `hermes auth add copilot` to sign in.")
+            "no longer reads: run `blackex auth add copilot` to sign in.")

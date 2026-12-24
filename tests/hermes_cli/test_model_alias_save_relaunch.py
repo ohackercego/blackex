@@ -26,18 +26,18 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 RELAUNCH = """
 import json
-from hermes_cli.env_loader import load_hermes_dotenv
-load_hermes_dotenv()
-from hermes_cli.runtime_provider import resolve_runtime_provider
+from blackex_cli.env_loader import load_blackex_dotenv
+load_blackex_dotenv()
+from blackex_cli.runtime_provider import resolve_runtime_provider
 rt = resolve_runtime_provider()
 print(json.dumps({"base_url": rt.get("base_url"), "api_key": rt.get("api_key")}, default=repr))  # key_cmd: a token source
 """
 
 
 def _write_profile(config_yaml: str) -> Path:
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
-    home = get_hermes_home()
+    home = get_blackex_home()
     home.mkdir(parents=True, exist_ok=True)
     (home / "config.yaml").write_text(config_yaml, encoding="utf-8")
     (home / ".env").write_text(f"THETA_API_KEY={ALIAS_SECRET}\nRIVAL_KEY={RIVAL_SECRET}\n", encoding="utf-8")
@@ -46,14 +46,14 @@ def _write_profile(config_yaml: str) -> Path:
 
 def _accept_every_model(monkeypatch):
     monkeypatch.setattr(
-        "hermes_cli.models_validate.validate_requested_model",
+        "blackex_cli.models_validate.validate_requested_model",
         lambda *a, **k: {"accepted": True, "persist": True, "recognized": True, "message": ""})
 
 
 def _relaunch(home: Path) -> tuple[str, str]:
     """``(base_url, api_key)`` a brand-new process resolves from *home*'s saved config."""
     env = {k: v for k, v in os.environ.items() if k not in {"THETA_API_KEY", "RIVAL_KEY"}}
-    env.update(HERMES_HOME=str(home), PYTHONPATH=os.pathsep.join(filter(None, [str(REPO_ROOT), env.get("PYTHONPATH")])))
+    env.update(BLACKEX_HOME=str(home), PYTHONPATH=os.pathsep.join(filter(None, [str(REPO_ROOT), env.get("PYTHONPATH")])))
     out = subprocess.run([sys.executable, "-c", RELAUNCH], cwd=REPO_ROOT, env=env, capture_output=True, text=True,
                          timeout=120, check=True)
     rt = json.loads(out.stdout.strip().splitlines()[-1])
@@ -62,11 +62,11 @@ def _relaunch(home: Path) -> tuple[str, str]:
 
 def _live_alias_pick(monkeypatch, explicit_provider: str = ""):
     """``/model theta [--provider X] --global`` in-process, as the CLI calls it."""
-    from hermes_cli.config import get_compatible_custom_providers, load_config
-    from hermes_cli.env_loader import load_hermes_dotenv
-    import hermes_cli.model_switch as ms
+    from blackex_cli.config import get_compatible_custom_providers, load_config
+    from blackex_cli.env_loader import load_blackex_dotenv
+    import blackex_cli.model_switch as ms
 
-    load_hermes_dotenv()
+    load_blackex_dotenv()
     _accept_every_model(monkeypatch)
     monkeypatch.setattr(ms, "DIRECT_ALIASES", {})
     cfg = load_config()
@@ -95,7 +95,7 @@ class TestDashboardSaveThenRelaunch:
 
         home = _write_profile(_same_endpoint_rival(entry_name))
         _live_alias_pick(monkeypatch, explicit_provider="custom")
-        from hermes_cli import web_server
+        from blackex_cli import web_server
 
         with TestClient(web_server.app, raise_server_exceptions=False) as client:
             client.headers["Authorization"] = f"Bearer {web_server._SESSION_TOKEN}"
@@ -111,7 +111,7 @@ class TestDashboardSaveThenRelaunch:
         assert _relaunch(home) == (ALIAS_HOST, ALIAS_SECRET)
 
     def test_a_same_endpoint_custom_block_does_not_overwrite_the_alias_pointer(self, monkeypatch):
-        from hermes_cli.config import read_user_config_raw
+        from blackex_cli.config import read_user_config_raw
 
         model = read_user_config_raw(self._save_alias_pick(monkeypatch, "custom") / "config.yaml")["model"]
         assert {k: model[k] for k in ("api_key", "key_env") if k in model} == {"key_env": "THETA_API_KEY"}
@@ -121,7 +121,7 @@ class TestGlobalPickThenRelaunch:
     @pytest.mark.parametrize("entry_url", [ALIAS_HOST, OTHER_HOST])
     @pytest.mark.parametrize("credential", ["key_env: THETA_API_KEY", "api_key: ${THETA_API_KEY}"])
     def test_alias_naming_a_configured_provider_keeps_its_own_key(self, monkeypatch, entry_url, credential):
-        import hermes_cli.model_switch as ms
+        import blackex_cli.model_switch as ms
 
         home = _write_profile(
             f"model:\n  default: other-1\n  provider: custom\n  base_url: {OTHER_HOST}\n"
@@ -135,8 +135,8 @@ class TestGlobalPickThenRelaunch:
 
     @pytest.mark.parametrize("credential", ["key_env: THETA_API_KEY", "api_key: ${THETA_API_KEY}"])
     def test_matching_named_route_stays_selected_beside_custom(self, monkeypatch, credential):
-        import hermes_cli.model_switch as ms
-        from hermes_cli.config import read_user_config_raw
+        import blackex_cli.model_switch as ms
+        from blackex_cli.config import read_user_config_raw
 
         monkeypatch.setenv("ENTRY_URL", ALIAS_HOST)
         home = _write_profile(
@@ -152,7 +152,7 @@ class TestGlobalPickThenRelaunch:
         assert not {"key_env", "api_key"}.intersection(saved)
 
     def test_named_entry_with_a_key_command_does_not_take_the_alias(self, monkeypatch, tmp_path):
-        import hermes_cli.model_switch as ms
+        import blackex_cli.model_switch as ms
 
         helper = tmp_path / "mint_key.py"
         helper.write_text(f"print({RIVAL_SECRET!r})\n", encoding="utf-8")
@@ -168,7 +168,7 @@ class TestGlobalPickThenRelaunch:
     @pytest.mark.parametrize("legacy", [False, True])
     @pytest.mark.parametrize("address, key_env", [("baseUrl", "THETA_API_KEY"), ("base_url", " THETA_API_KEY ")])
     def test_equivalent_named_entry_keeps_its_route_beside_custom(self, monkeypatch, legacy, address, key_env):
-        import hermes_cli.model_switch as ms
+        import blackex_cli.model_switch as ms
 
         entry = "custom_providers:\n  - name: acct-b" if legacy else "  acct-b:"
         home = _write_profile(
@@ -181,7 +181,7 @@ class TestGlobalPickThenRelaunch:
         assert _relaunch(home) == (ALIAS_HOST, ALIAS_SECRET)
 
     def test_legacy_entry_with_same_key_but_another_url_does_not_take_the_alias(self, monkeypatch):
-        import hermes_cli.model_switch as ms
+        import blackex_cli.model_switch as ms
 
         home = _write_profile(
             f"model:\n  default: other-1\n  provider: custom\n  base_url: {OTHER_HOST}\n"
@@ -192,7 +192,7 @@ class TestGlobalPickThenRelaunch:
         assert _relaunch(home) == (ALIAS_HOST, ALIAS_SECRET)
 
     def test_cli_alias_pick_beside_a_same_endpoint_entry(self, monkeypatch):
-        import hermes_cli.model_switch as ms
+        import blackex_cli.model_switch as ms
 
         home = _write_profile(_same_endpoint_rival("acct-b"))
         ms.persist_model_selection(_live_alias_pick(monkeypatch, explicit_provider="custom"))
@@ -201,7 +201,7 @@ class TestGlobalPickThenRelaunch:
     @pytest.mark.parametrize("label", ["ollama", "vllm"])
     @pytest.mark.parametrize("credential", ["key_env: THETA_API_KEY", "api_key: ${THETA_API_KEY}"])
     def test_local_label_alias_keeps_its_key_pointer(self, monkeypatch, label, credential):
-        import hermes_cli.model_switch as ms
+        import blackex_cli.model_switch as ms
 
         home = _write_profile(
             f"model:\n  default: other-1\n  provider: custom\n  base_url: {OTHER_HOST}\n"
@@ -213,7 +213,7 @@ class TestGlobalPickThenRelaunch:
 
     @pytest.mark.parametrize("section", ["model_aliases", "model.aliases"])
     def test_case_colliding_aliases_persist_the_one_the_session_used(self, monkeypatch, section):
-        import hermes_cli.model_switch as ms
+        import blackex_cli.model_switch as ms
 
         def entry(name: str, key_env: str) -> str:
             pad = "    " if section == "model.aliases" else "  "

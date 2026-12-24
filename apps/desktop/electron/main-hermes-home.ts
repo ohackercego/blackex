@@ -1,21 +1,21 @@
-// The Hermes home the desktop main process runs against, resolved once at boot.
+// The Blackex home the desktop main process runs against, resolved once at boot.
 // Resolving it here also registers it with the file-preview read guard, so the
 // home's (and every profile's) credential stores are refused before any IPC
 // read can be served.
 
-import { resolveDesktopHermesHome } from './data-paths'
+import { resolveDesktopBlackexHome } from './data-paths'
 import { directoryExists } from './fs-probes'
-import { setSensitiveHermesHome } from './hardening'
+import { setSensitiveBlackexHome } from './hardening'
 import { readWindowsUserEnvVar } from './windows-user-env'
 
-export function resolveMainHermesHome(home: string): string {
-  const hermesHome = resolveDesktopHermesHome({
+export function resolveMainBlackexHome(home: string): string {
+  const blackexHome = resolveDesktopBlackexHome({
     home,
     directoryExists,
-    readWindowsHome: (): string | null => readWindowsUserEnvVar('HERMES_HOME')
+    readWindowsHome: (): string | null => readWindowsUserEnvVar('BLACKEX_HOME')
   })
 
-  setSensitiveHermesHome(hermesHome)
+  setSensitiveBlackexHome(blackexHome)
 
-  return hermesHome
+  return blackexHome
 }

@@ -1,10 +1,10 @@
 """LIVE Windows: the bootstrap's relaunched interpreter must be able to start a detached gateway.
 
-hermes.exe runs the bootstrap interpreter in a KILL_ON_JOB_CLOSE | SILENT_BREAKAWAY_OK job. A plain
+blackex.exe runs the bootstrap interpreter in a KILL_ON_JOB_CLOSE | SILENT_BREAKAWAY_OK job. A plain
 ``subprocess.call`` child silently breaks away into the nearest enclosing job that forbids silent
 breakaway; if that job also forbids breakaway (the Multica daemon's, an agent host's), the relaunched
 process's CREATE_BREAKAWAY_FROM_JOB spawn fails with WinError 5 and the gateway start refuses with
-``windows_breakaway_unavailable``. Every Multica per-task home is relaunched, so the Hermes runtime
+``windows_breakaway_unavailable``. Every Multica per-task home is relaunched, so the Blackex runtime
 never started a gateway there.
 
 Topology (real job objects, real processes): enclosing job (KILL_ON_JOB_CLOSE only: no breakaway)
@@ -33,7 +33,7 @@ _PYTHON = getattr(sys, "_base_executable", None) or sys.executable
 
 _PROBE = (
     f"import subprocess, sys; sys.path.insert(0, {str(_REPO_ROOT)!r})\n"
-    "from hermes_cli._subprocess_compat import windows_detach_flags\n"
+    "from blackex_cli._subprocess_compat import windows_detach_flags\n"
     "try:\n"
     "    subprocess.Popen([sys.executable, '-c', 'pass'], creationflags=windows_detach_flags(),\n"
     "                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).wait(30)\n"
@@ -79,12 +79,12 @@ def _job(k, flags: int) -> int:
 
 
 def _exit_code_under_launcher_job(driver_source: str, cwd: Path = _REPO_ROOT) -> int:
-    """Run ``python -I -c driver_source`` under hermes.exe's job, inside a no-breakaway job; return its status."""
-    from hermes_cli.update_lock import resume_suspended_child
+    """Run ``python -I -c driver_source`` under blackex.exe's job, inside a no-breakaway job; return its status."""
+    from blackex_cli.update_lock import resume_suspended_child
 
     k = _kernel32()
     enclosing = _job(k, 0x2000)  # KILL_ON_JOB_CLOSE alone: forbids breakaway and silent breakaway
-    launcher = _job(k, 0x2000 | 0x1000)  # what hermes.exe gives the bootstrap interpreter
+    launcher = _job(k, 0x2000 | 0x1000)  # what blackex.exe gives the bootstrap interpreter
     try:
         driver = subprocess.Popen([_PYTHON, "-I", "-c", driver_source], cwd=str(cwd),
                                   creationflags=_CREATE_SUSPENDED)
@@ -115,7 +115,7 @@ def test_plain_relaunch_cannot_start_detached_gateway():
 
 
 def test_relaunch_keeps_launcher_job_so_detached_gateway_starts():
-    assert _bootstrap_exit_code("hermes_cli.update_lock.call_relaunched") == 0
+    assert _bootstrap_exit_code("blackex_cli.update_lock.call_relaunched") == 0
 
 
 def test_post_restore_relaunch_from_the_recovery_closure_keeps_the_launcher_job(tmp_path):
@@ -124,14 +124,14 @@ def test_post_restore_relaunch_from_the_recovery_closure_keeps_the_launcher_job(
     must keep the launcher job as the bootstrap relaunch does, from the closure's modules alone."""
     import shutil
 
-    from hermes_cli._early_recovery import RECOVERY_CLOSURE, RECOVERY_CLOSURE_INIT
+    from blackex_cli._early_recovery import RECOVERY_CLOSURE, RECOVERY_CLOSURE_INIT
 
     closure = tmp_path / "closure"
     for rel in RECOVERY_CLOSURE:
         (closure / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(_REPO_ROOT / rel, closure / rel)
     (closure / RECOVERY_CLOSURE_INIT).write_bytes(b"")
-    marker = "HERMES_TEST_RELAUNCHED_AFTER_RESTORE"  # the relaunched copy runs the probe instead
+    marker = "BLACKEX_TEST_RELAUNCHED_AFTER_RESTORE"  # the relaunched copy runs the probe instead
     driver = (
         "import os, sys\n"
         f"if os.environ.get({marker!r}):\n"
@@ -139,7 +139,7 @@ def test_post_restore_relaunch_from_the_recovery_closure_keeps_the_launcher_job(
         "    raise SystemExit(0)\n"
         f"os.environ[{marker!r}] = '1'\n"
         f"sys.path[:] = [{str(closure)!r}] + [p for p in sys.path if p]\n"
-        "from hermes_cli import _early_recovery\n"
+        "from blackex_cli import _early_recovery\n"
         f"assert _early_recovery.__file__.startswith({str(closure)!r}), _early_recovery.__file__\n"
         "_early_recovery.relaunch_after_restore()\n")
     assert _exit_code_under_launcher_job(driver, cwd=tmp_path) == 0

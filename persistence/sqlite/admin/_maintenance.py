@@ -38,8 +38,8 @@ from ..conversation._store.search import (
 from . import _reconcile
 from ._base import AdminFile
 
-# caplog tests pin the "hermes_state" logger name.
-logger = logging.getLogger("hermes_state")
+# caplog tests pin the "blackex_state" logger name.
+logger = logging.getLogger("blackex_state")
 
 # Set while a rebuild started by ``rebuild_fts_indexes`` has not finished, so the next start resumes it.
 FTS_SELF_REPAIR_KEY = "fts_self_repair"
@@ -179,7 +179,7 @@ class _FtsStorageOptimizer:
     One blocking rebuild held the write lock ~16 min on a 25 GB DB, so the backfill and teardown
     run in chunks: each its own bounded transaction (WAL growth stays small), resumable from its
     marker (claimed by CAS), and a progress tick. They run back to back with no pause while no other
-    process holds state.db: the foreground `hermes sessions optimize-storage` refuses to start under
+    process holds state.db: the foreground `blackex sessions optimize-storage` refuses to start under
     a holder (held_store_refusal), and a fixed 0.2 s pause after each few-ms chunk was >95% of the
     wall time. Chunk size (in ROWS, never an id span: a pruned store has id gaps) adapts toward
     TARGET seconds, since rows cost ~1000x more in trigram_data than in docsize. A side thread
@@ -709,7 +709,7 @@ class MaintenanceAdmin(AdminFile):
             with holder._lock:
                 holder._raise_if_db_replaced()
                 conn = holder._conn if holder._conn is not None else holder._reopen_after_close_locked(context="write")
-                # PASSIVE, not TRUNCATE: a manual `hermes sessions vacuum` runs in a transient CLI
+                # PASSIVE, not TRUNCATE: a manual `blackex sessions vacuum` runs in a transient CLI
                 # process; a TRUNCATE reset here would race a live gateway writer.
                 _try_checkpoint(holder, "PASSIVE", "WAL checkpoint (PASSIVE) before VACUUM failed: %s")
                 conn.execute("VACUUM")
@@ -778,7 +778,7 @@ class MaintenanceAdmin(AdminFile):
     def fts_rebuild_interrupted(self) -> bool:
         """Whether a rebuild started by :meth:`rebuild_fts_indexes` has not finished. One read on a plain read-only
         connection: no store handle opens, so nothing initialises or records an open error."""
-        from hermes_cli.sqlite_safe_read import connect_tracked
+        from blackex_cli.sqlite_safe_read import connect_tracked
 
         with translated(), contextlib.closing(connect_tracked(read_only_db_uri(self.db_path), uri=True, timeout=1.0,
                                                               tracking_path=self.db_path)) as conn:

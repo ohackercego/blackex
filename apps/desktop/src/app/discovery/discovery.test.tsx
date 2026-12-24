@@ -16,7 +16,7 @@ import { $trayCleared, $traySeen } from '@/store/notification-tray'
 import { $renameSplash } from '@/store/rename-splash'
 import { $sessions, $sessionsLoadError, $sessionsLoading } from '@/store/session'
 import { $shellChoice } from '@/store/shell-variant'
-import type { SessionInfo } from '@/types/hermes'
+import type { SessionInfo } from '@/types/blackex'
 
 import { ChatDiscovery } from './chat-discovery'
 import { discoveryCopy } from './discovery-copy'
@@ -230,7 +230,7 @@ describe('the notifications tray', () => {
 
     fireEvent.click(bell)
     const tray = screen.getByRole('dialog', { name: copy.tray.title })
-    expect(within(tray).getByRole('heading', { name: copy.tray.fromHermes })).toBeTruthy()
+    expect(within(tray).getByRole('heading', { name: copy.tray.fromBlackex })).toBeTruthy()
     const entry = within(tray).getByRole('article')
     expect(within(entry).getByText(copy.renameItem.title)).toBeTruthy()
     expect(entry.hasAttribute('data-unread')).toBe(true)
@@ -355,17 +355,17 @@ describe('the notifications tray', () => {
 
   it('renders CMS editorial cards with metadata and a safe external action', () => {
     const openExternal = vi.fn()
-    vi.stubGlobal('hermesDesktop', { openExternal })
+    vi.stubGlobal('blackexDesktop', { openExternal })
     setEditorialNotices([
       {
         category: 'article',
-        cta: { destination: 'https://hermesagent.com/blog/guide', external: true, label: 'Read the guide' },
+        cta: { destination: 'https://blackexagent.com/blog/guide', external: true, label: 'Read the guide' },
         headline: 'A field guide to agents',
         id: 'guide',
         publishedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-        sourceLabel: 'Hermes blog',
+        sourceLabel: 'Blackex blog',
         summary: 'How to put an agent to work.',
-        section: 'from-hermes'
+        section: 'from-blackex'
       },
       { category: 'mystery', headline: 'Something else', id: 'mystery' }
     ])
@@ -374,11 +374,11 @@ describe('the notifications tray', () => {
 
     const tray = screen.getByRole('dialog', { name: copy.tray.title })
     const guide = within(tray).getByText('A field guide to agents').closest('article')!
-    expect(within(guide).getByText('Hermes blog')).toBeTruthy()
+    expect(within(guide).getByText('Blackex blog')).toBeTruthy()
     expect(guide.querySelector('time')?.textContent).toBeTruthy()
 
     fireEvent.click(within(guide).getByRole('button', { name: /Read the guide/ }))
-    expect(openExternal).toHaveBeenCalledWith('https://hermesagent.com/blog/guide')
+    expect(openExternal).toHaveBeenCalledWith('https://blackexagent.com/blog/guide')
     // The action reads the card where it stands: no need to reopen to see it demoted.
     expect(guide.hasAttribute('data-unread')).toBe(false)
 
@@ -400,18 +400,18 @@ describe('the notifications tray', () => {
   it('files an editorial card under the section it was authored for', () => {
     setEditorialNotices([
       { category: 'update', headline: 'A new engine', id: 'engine', section: 'app-updates' },
-      { category: 'article', headline: 'A field guide', id: 'guide', section: 'from-hermes' }
+      { category: 'article', headline: 'A field guide', id: 'guide', section: 'from-blackex' }
     ])
     renderShell()
     fireEvent.click(screen.getByRole('button', { name: copy.tray.title }))
 
     const tray = screen.getByRole('dialog', { name: copy.tray.title })
     const updates = tray.querySelector<HTMLElement>('section[data-section="app-updates"]')!
-    const hermes = tray.querySelector<HTMLElement>('section[data-section="from-hermes"]')!
+    const blackex = tray.querySelector<HTMLElement>('section[data-section="from-blackex"]')!
     expect(within(updates).getByText('A new engine')).toBeTruthy()
     expect(within(updates).queryByText('A field guide')).toBeNull()
-    expect(within(hermes).getByText('A field guide')).toBeTruthy()
-    expect(within(hermes).queryByText('A new engine')).toBeNull()
+    expect(within(blackex).getByText('A field guide')).toBeTruthy()
+    expect(within(blackex).queryByText('A new engine')).toBeNull()
   })
 
   it('dismisses one card without reading its neighbour, and announces the new total', () => {

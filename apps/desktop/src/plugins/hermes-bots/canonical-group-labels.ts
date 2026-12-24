@@ -1,4 +1,4 @@
-import { useI18n } from '@hermes/plugin-sdk'
+import { useI18n } from '@blackex/plugin-sdk'
 
 import type { CanonicalGroupMessages } from './canonical-group-locales'
 import { useBots } from './i18n'

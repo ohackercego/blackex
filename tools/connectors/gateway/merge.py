@@ -29,7 +29,7 @@ __all__ = [
 
 # Why a call's result says nothing about the account it acts as: the execute guard refused its
 # transmission (REFUSED_SEND), or no gateway answer spoke for it (UNANSWERED_SEND: no attempt of its
-# request, a send or its preparation, was answered, or Hermes refused it on this computer before any
+# request, a send or its preparation, was answered, or Blackex refused it on this computer before any
 # was: :func:`~tools.connectors.gateway.errors.carries_gateway_answer`). Dispatch keeps the account
 # record either way; a literal-name retry tells them apart.
 REFUSED_SEND = "refused"
@@ -183,7 +183,7 @@ def settle(entry: dict[str, Any], trace: CallTrace) -> dict[str, Any]:
     whose *trace* says a transmission may have run the call (an earlier one, or the final one, whose
     answer did not say how it ended) renders as :func:`~tools.connectors.gateway.errors.uncertain_outcome`
     for this turn's connection surface, whatever its code: a gateway may spell any code,
-    ``OUTCOME_UNKNOWN`` included, so only the trace (provenance the wire cannot carry) decides. Hermes's own stopped-replay entries get a fresh trace,
+    ``OUTCOME_UNKNOWN`` included, so only the trace (provenance the wire cannot carry) decides. Blackex's own stopped-replay entries get a fresh trace,
     so their wording is kept. A success is authoritative and kept, as is the account the call
     reported; the trace's account axis goes to dispatch as :data:`ACCOUNT_UNREPORTED`."""
     error = entry.get("error")

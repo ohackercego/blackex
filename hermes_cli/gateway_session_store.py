@@ -1,4 +1,4 @@
-"""``HermesCLI._session_db`` backed by the shared gateway session (CALLMAP §3.5).
+"""``BlackexCLI._session_db`` backed by the shared gateway session (CALLMAP §3.5).
 
 Main's classic CLI holds a ``SessionDB`` writer. Rewired, the gateway is the single writer:
 
@@ -25,8 +25,8 @@ import threading
 import time
 import uuid
 
-from hermes_cli.gateway_client import GatewayClientError
-from hermes_cli.gateway_connection import RESUME_REFUSALS, GatewayConnection
+from blackex_cli.gateway_client import GatewayClientError
+from blackex_cli.gateway_connection import RESUME_REFUSALS, GatewayConnection
 
 logger = logging.getLogger(__name__)
 
@@ -127,9 +127,9 @@ class GatewaySessionStore:
 
     def _open_reader(self):
         if self._reader is None:
-            from hermes_constants import get_hermes_home
+            from blackex_constants import get_blackex_home
             from persistence_assembly import open_persistence_reader, profile_scope, store_location
-            home = get_hermes_home()
+            home = get_blackex_home()
             location = store_location(profile_scope(home=home))
             if location is not None and not location.exists():
                 return None
@@ -277,14 +277,14 @@ class GatewaySessionStore:
         sources = self._session_create_contract().get("sources") or ()
         if not sources or source in sources:
             return source
-        if get_session_env("HERMES_SESSION_SOURCE_EXPLICIT", "") == "1":
+        if get_session_env("BLACKEX_SESSION_SOURCE_EXPLICIT", "") == "1":
             raise GatewayClientError(f"Gateway does not support source {source!r}")
-        finite = get_session_env("HERMES_SINGLE_QUERY_SESSION", "") == "1"
+        finite = get_session_env("BLACKEX_SINGLE_QUERY_SESSION", "") == "1"
         return ONESHOT_SOURCE if finite and ONESHOT_SOURCE in sources else "cli"
 
     def client_env(self):
         """This shell's ``client_env`` when the gateway takes it."""
-        from hermes_cli.gateway_chat import client_env_policy
+        from blackex_cli.gateway_chat import client_env_policy
         return client_env_policy(list(self._session_create_contract().get("parameters") or []))
 
     def branch(self, session_id, title=None):
@@ -698,7 +698,7 @@ def session_label(session_id):
 def _creation_policy(launch):
     """The explicit launch flags as ``session.create`` policy (the thin client's own mapping);
     unset flags leave the gateway to resolve the profile default, as main's CLI did."""
-    from hermes_cli.gateway_chat import _requested_policy, env_launch_flags
+    from blackex_cli.gateway_chat import _requested_policy, env_launch_flags
     fields = {key: launch.get(key) for key in _LAUNCH_POLICY}
     if isinstance(fields.get("toolsets"), (list, tuple)):
         fields["toolsets"] = ",".join(str(item) for item in fields["toolsets"])
@@ -716,7 +716,7 @@ def _launch_cwd():
     ``-w`` tree (a vanished tree is then refused as on main, not swapped for the checkout); otherwise
     it is a path inside the sandbox, so the launch dir is sent and the backend keeps its own cwd
     (``terminal_uses_host_cwd``). A tree no longer selected (a later /resume moved away) never decides.
-    ``hermes -w`` records the tree in the imported ``cli`` module, ``python cli.py -w`` in ``__main__``."""
+    ``blackex -w`` records the tree in the imported ``cli`` module, ``python cli.py -w`` in ``__main__``."""
     terminal_cwd = os.getenv("TERMINAL_CWD")
     trees = (getattr(sys.modules.get(name), "_active_worktree", None) for name in ("cli", "__main__"))
     recorded = {os.path.realpath(tree["path"]) for tree in trees if tree and tree.get("path")}
@@ -743,7 +743,7 @@ _RESUME_CHECKED = _LAUNCH_POLICY
 def _check_resume_launch(launch, snapshot):
     """Explicit launch flags on ``--resume`` / ``-c`` against the session's frozen route, as the thin
     client checks them: the same flags again are fine, a different value is refused, never dropped."""
-    from hermes_cli.gateway_chat import check_resume_policy, resume_policy_error
+    from blackex_cli.gateway_chat import check_resume_policy, resume_policy_error
     fields = {key: launch.get(key) for key in _RESUME_CHECKED}
     if isinstance(fields.get("toolsets"), (list, tuple)):
         fields["toolsets"] = ",".join(str(item) for item in fields["toolsets"])
@@ -761,11 +761,11 @@ def move_cli_workspace(cli, wt_info):
     quit removes it when clean and a resume recreates it (N8). Then this process's cwd and TERMINAL_CWD
     follow, so a later /new creates its session from the tree; a chdir OSError leaves both where they
     were (the gateway session has moved by then)."""
-    from hermes_cli.gateway_automation import gateway_connection
+    from blackex_cli.gateway_automation import gateway_connection
     cwd = wt_info["path"]
     if gateway_connection(cli) is not None:
         cli._session_db._mutate(cli.session_id, "workspace", {"cwd": cwd})
-        from hermes_cli.tui_worktree_resume import record_tui_worktree
+        from blackex_cli.tui_worktree_resume import record_tui_worktree
         record_tui_worktree(wt_info)
     os.chdir(cwd)
     os.environ["TERMINAL_CWD"] = cwd
@@ -783,7 +783,7 @@ def create_titled_session(title):
     "could not be created" copy)."""
     params = _creation_policy({})
     params["cwd"] = _launch_cwd()
-    params["source"] = "cli"  # main's titled row is `cli` (hermes_cli.main._create_titled_session)
+    params["source"] = "cli"  # main's titled row is `cli` (blackex_cli.main._create_titled_session)
     params["row_cwd"] = ""
     try:
         store = session_store()

@@ -1,10 +1,10 @@
-"""Regression coverage for stale ``hermes serve`` generations after an abort.
+"""Regression coverage for stale ``blackex serve`` generations after an abort.
 
-Issue #92145: ``hermes update`` moves the checkout from generation N to N+1
+Issue #92145: ``blackex update`` moves the checkout from generation N to N+1
 while the updater still holds the pre-pull module graph.  When the in-process
 restart phase raises, a fresh process retries the *gateway* profiles — but
-``hermes serve`` is not a gateway profile.  It hosts ``tui_gateway.server``,
-systemd lists ``hermes-gateway.service`` before ``hermes-serve.service`` (so
+``blackex serve`` is not a gateway profile.  It hosts ``tui_gateway.server``,
+systemd lists ``blackex-gateway.service`` before ``blackex-serve.service`` (so
 the serve unit is the one an abort typically never reaches), and the final
 read-back (``collect_fleet_versions``) only inspects gateway state.  A serve
 process left on generation N is therefore invisible to every check, and the
@@ -27,9 +27,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import update_abort_recovery as abort_recovery
-from hermes_cli import update_cmd
-from hermes_cli import update_restart_recovery as recovery
+from blackex_cli import update_abort_recovery as abort_recovery
+from blackex_cli import update_cmd
+from blackex_cli import update_restart_recovery as recovery
 
 
 class _Completed:
@@ -60,7 +60,7 @@ def _serve_runtime(pid, *, create_time=None, kind="serve", profile="default"):
 
 
 def _identity_module():
-    return __import__("hermes_cli.process_identity", fromlist=["ledger_entries"])
+    return __import__("blackex_cli.process_identity", fromlist=["ledger_entries"])
 
 
 # ---------------------------------------------------------------------------
@@ -96,7 +96,7 @@ def test_desktop_owned_serve_survivor_does_not_hold_the_flag():
 
 def test_failed_serve_unit_blocks_completion():
     result = _gateway_only_success()
-    result["serve_units"] = {"verified": [], "failed": ["hermes-serve"]}
+    result["serve_units"] = {"verified": [], "failed": ["blackex-serve"]}
     assert (
         update_cmd._abort_recovery_is_complete(
             planned_gateway_profiles={"default"},
@@ -262,7 +262,7 @@ class _Systemctl:
             if "--user" not in argv:
                 return _Completed(0, stdout="")
             body = "\n".join(
-                f"{unit} loaded active running Hermes" for unit in self.listed
+                f"{unit} loaded active running Blackex" for unit in self.listed
             )
             return _Completed(0, stdout=body)
         if "is-active" in argv:
@@ -290,23 +290,23 @@ def linux_systemctl(monkeypatch):
 
 def test_serve_unit_verified_when_main_pid_changes(linux_systemctl):
     fake = _Systemctl(
-        listed=["hermes-serve.service"],
-        active={"hermes-serve.service": True},
-        main_pids={"hermes-serve.service": 4242},
+        listed=["blackex-serve.service"],
+        active={"blackex-serve.service": True},
+        main_pids={"blackex-serve.service": 4242},
     )
     out = recovery.restart_serve_units(run=fake, sleep=lambda _: None)
     # Identity stays scope-qualified: the same unit name can exist in the
     # system manager as a different process (#92145 review).
-    assert out == {"verified": ["user/hermes-serve"], "failed": []}
-    assert fake.restarted == ["hermes-serve.service"]
+    assert out == {"verified": ["user/blackex-serve"], "failed": []}
+    assert fake.restarted == ["blackex-serve.service"]
 
 
 def test_unchanged_main_pid_is_not_verified(linux_systemctl):
     """rc 0 with the same main process means the stale interpreter survived."""
     fake = _Systemctl(
-        listed=["hermes-serve.service"],
-        active={"hermes-serve.service": True},
-        main_pids={"hermes-serve.service": 4242},
+        listed=["blackex-serve.service"],
+        active={"blackex-serve.service": True},
+        main_pids={"blackex-serve.service": 4242},
     )
     original_call = fake.__call__
 
@@ -317,45 +317,45 @@ def test_unchanged_main_pid_is_not_verified(linux_systemctl):
         return original_call(argv, **kwargs)
 
     out = recovery.restart_serve_units(run=frozen, sleep=lambda _: None)
-    assert out == {"verified": [], "failed": ["user/hermes-serve"]}
+    assert out == {"verified": [], "failed": ["user/blackex-serve"]}
 
 
 def test_unit_that_does_not_come_back_active_is_failed(linux_systemctl):
     fake = _Systemctl(
-        listed=["hermes-serve.service"],
-        active={"hermes-serve.service": True},
-        main_pids={"hermes-serve.service": 4242},
+        listed=["blackex-serve.service"],
+        active={"blackex-serve.service": True},
+        main_pids={"blackex-serve.service": 4242},
     )
     original_call = fake.__call__
 
     def dies(argv, **kwargs):
         if "restart" in argv:
             fake.restarted.append(argv[-1])
-            fake.active["hermes-serve.service"] = False
+            fake.active["blackex-serve.service"] = False
             return _Completed(0)
         return original_call(argv, **kwargs)
 
     out = recovery.restart_serve_units(run=dies, sleep=lambda _: None)
-    assert out == {"verified": [], "failed": ["user/hermes-serve"]}
+    assert out == {"verified": [], "failed": ["user/blackex-serve"]}
 
 
 def test_nonzero_restart_is_failed_not_silently_skipped(linux_systemctl):
     """The unprivileged system-scope case must read as failure, not absence."""
     fake = _Systemctl(
-        listed=["hermes-serve.service"],
-        active={"hermes-serve.service": True},
-        main_pids={"hermes-serve.service": 4242},
+        listed=["blackex-serve.service"],
+        active={"blackex-serve.service": True},
+        main_pids={"blackex-serve.service": 4242},
         restart_rc=1,
     )
     out = recovery.restart_serve_units(run=fake, sleep=lambda _: None)
-    assert out == {"verified": [], "failed": ["user/hermes-serve"]}
+    assert out == {"verified": [], "failed": ["user/blackex-serve"]}
 
 
 def test_restart_timeout_is_failed(linux_systemctl):
     fake = _Systemctl(
-        listed=["hermes-serve.service"],
-        active={"hermes-serve.service": True},
-        main_pids={"hermes-serve.service": 4242},
+        listed=["blackex-serve.service"],
+        active={"blackex-serve.service": True},
+        main_pids={"blackex-serve.service": 4242},
     )
     original_call = fake.__call__
 
@@ -365,15 +365,15 @@ def test_restart_timeout_is_failed(linux_systemctl):
         return original_call(argv, **kwargs)
 
     out = recovery.restart_serve_units(run=timing_out, sleep=lambda _: None)
-    assert out == {"verified": [], "failed": ["user/hermes-serve"]}
+    assert out == {"verified": [], "failed": ["user/blackex-serve"]}
 
 
 def test_inactive_serve_unit_is_left_alone(linux_systemctl):
     """Nothing inactive can be serving a stale generation."""
     fake = _Systemctl(
-        listed=["hermes-serve.service"],
-        active={"hermes-serve.service": False},
-        main_pids={"hermes-serve.service": 0},
+        listed=["blackex-serve.service"],
+        active={"blackex-serve.service": False},
+        main_pids={"blackex-serve.service": 0},
     )
     out = recovery.restart_serve_units(run=fake, sleep=lambda _: None)
     assert out == {"verified": [], "failed": []}
@@ -382,37 +382,37 @@ def test_inactive_serve_unit_is_left_alone(linux_systemctl):
 
 def test_units_already_restarted_by_the_phase_are_skipped(linux_systemctl):
     fake = _Systemctl(
-        listed=["hermes-serve.service", "hermes-serve-work.service"],
-        active={"hermes-serve.service": True, "hermes-serve-work.service": True},
-        main_pids={"hermes-serve.service": 1, "hermes-serve-work.service": 2},
+        listed=["blackex-serve.service", "blackex-serve-work.service"],
+        active={"blackex-serve.service": True, "blackex-serve-work.service": True},
+        main_pids={"blackex-serve.service": 1, "blackex-serve-work.service": 2},
     )
     out = recovery.restart_serve_units(
-        skip_units=[{"scope": "user", "unit": "hermes-serve"}],
+        skip_units=[{"scope": "user", "unit": "blackex-serve"}],
         run=fake,
         sleep=lambda _: None,
     )
-    assert fake.restarted == ["hermes-serve-work.service"]
-    assert out == {"verified": ["user/hermes-serve-work"], "failed": []}
+    assert fake.restarted == ["blackex-serve-work.service"]
+    assert out == {"verified": ["user/blackex-serve-work"], "failed": []}
 
 
-def test_unrelated_hermes_server_service_is_never_touched(linux_systemctl):
-    """``hermes-serve*`` is a systemd glob, not a name gate (review on #83595)."""
+def test_unrelated_blackex_server_service_is_never_touched(linux_systemctl):
+    """``blackex-serve*`` is a systemd glob, not a name gate (review on #83595)."""
     fake = _Systemctl(
-        listed=["hermes-server.service", "hermes-serve.service"],
-        active={"hermes-server.service": True, "hermes-serve.service": True},
-        main_pids={"hermes-server.service": 7, "hermes-serve.service": 8},
+        listed=["blackex-server.service", "blackex-serve.service"],
+        active={"blackex-server.service": True, "blackex-serve.service": True},
+        main_pids={"blackex-server.service": 7, "blackex-serve.service": 8},
     )
     out = recovery.restart_serve_units(run=fake, sleep=lambda _: None)
-    assert fake.restarted == ["hermes-serve.service"]
-    assert out["verified"] == ["user/hermes-serve"]
+    assert fake.restarted == ["blackex-serve.service"]
+    assert out["verified"] == ["user/blackex-serve"]
 
 
 def test_gateway_units_are_not_restarted_by_the_serve_pass(linux_systemctl):
     """Gateway profiles have their own per-profile relaunch command."""
     fake = _Systemctl(
-        listed=["hermes-gateway.service"],
-        active={"hermes-gateway.service": True},
-        main_pids={"hermes-gateway.service": 5},
+        listed=["blackex-gateway.service"],
+        active={"blackex-gateway.service": True},
+        main_pids={"blackex-gateway.service": 5},
     )
     out = recovery.restart_serve_units(run=fake, sleep=lambda _: None)
     assert fake.restarted == []
@@ -423,14 +423,14 @@ def test_dashboard_unit_is_restarted_and_verified_by_the_serve_pass(linux_system
     """#125297: a systemd-supervised dashboard is the same stale-generation risk
     as a serve unit — the abort-recovery pass must enumerate and restart it too."""
     fake = _Systemctl(
-        listed=["hermes-serve.service", "hermes-dashboard-work.service"],
-        active={"hermes-serve.service": True, "hermes-dashboard-work.service": True},
-        main_pids={"hermes-serve.service": 7, "hermes-dashboard-work.service": 8},
+        listed=["blackex-serve.service", "blackex-dashboard-work.service"],
+        active={"blackex-serve.service": True, "blackex-dashboard-work.service": True},
+        main_pids={"blackex-serve.service": 7, "blackex-dashboard-work.service": 8},
     )
     out = recovery.restart_serve_units(run=fake, sleep=lambda _: None)
-    assert fake.restarted == ["hermes-serve.service", "hermes-dashboard-work.service"]
+    assert fake.restarted == ["blackex-serve.service", "blackex-dashboard-work.service"]
     assert out == {
-        "verified": ["user/hermes-dashboard-work", "user/hermes-serve"],
+        "verified": ["user/blackex-dashboard-work", "user/blackex-serve"],
         "failed": [],
     }
 
@@ -450,12 +450,12 @@ def test_no_systemctl_means_no_serve_pass(monkeypatch):
 def test_active_unit_with_no_readable_main_pid_is_failed(linux_systemctl):
     """No observable main process means no observable replacement."""
     fake = _Systemctl(
-        listed=["hermes-serve.service"],
-        active={"hermes-serve.service": True},
-        main_pids={"hermes-serve.service": 0},
+        listed=["blackex-serve.service"],
+        active={"blackex-serve.service": True},
+        main_pids={"blackex-serve.service": 0},
     )
     out = recovery.restart_serve_units(run=fake, sleep=lambda _: None)
-    assert out == {"verified": [], "failed": ["user/hermes-serve"]}
+    assert out == {"verified": [], "failed": ["user/blackex-serve"]}
     assert fake.restarted == []
 
 
@@ -469,7 +469,7 @@ def test_same_unit_name_in_both_scopes_is_proven_in_both(linux_systemctl):
         scope = "user" if "--user" in argv else "system"
         calls.append((scope, list(argv)))
         if "list-units" in argv:
-            return _Completed(0, stdout="hermes-serve.service loaded active running x")
+            return _Completed(0, stdout="blackex-serve.service loaded active running x")
         if "is-active" in argv:
             return _Completed(0, stdout="active")
         if "show" in argv:
@@ -488,8 +488,8 @@ def test_same_unit_name_in_both_scopes_is_proven_in_both(linux_systemctl):
     assert restarts == ["user", "system"]
     # One name, two processes, two independent outcomes.
     assert out == {
-        "verified": ["user/hermes-serve"],
-        "failed": ["system/hermes-serve"],
+        "verified": ["user/blackex-serve"],
+        "failed": ["system/blackex-serve"],
     }
 
 
@@ -497,9 +497,9 @@ def test_restart_is_invoked_without_an_interactive_auth_prompt(linux_systemctl):
     """A polkit prompt inside a captured subprocess hangs the whole update."""
     seen = []
     fake = _Systemctl(
-        listed=["hermes-serve.service"],
-        active={"hermes-serve.service": True},
-        main_pids={"hermes-serve.service": 4242},
+        listed=["blackex-serve.service"],
+        active={"blackex-serve.service": True},
+        main_pids={"blackex-serve.service": 4242},
     )
     original_call = fake.__call__
 
@@ -526,14 +526,14 @@ def test_skip_unit_names_are_filtered_to_the_serve_family():
                     "serve_units": {
                         "recover": True,
                         "skip": [
-                            "hermes-serve",
-                            "hermes-serve-work.service",
-                            {"scope": "system", "unit": "hermes-serve"},
-                            {"scope": "user", "unit": "hermes-serve-work.service"},
-                            "hermes-server",
+                            "blackex-serve",
+                            "blackex-serve-work.service",
+                            {"scope": "system", "unit": "blackex-serve"},
+                            {"scope": "user", "unit": "blackex-serve-work.service"},
+                            "blackex-server",
                             "../../etc/systemd/evil",
-                            "hermes-serve; rm -rf /",
-                            "hermes-gateway",
+                            "blackex-serve; rm -rf /",
+                            "blackex-gateway",
                         ],
                     },
                 }
@@ -543,10 +543,10 @@ def test_skip_unit_names_are_filtered_to_the_serve_family():
     assert recover_serve is True
     # Qualified entries keep their scope; the legacy bare shape stays bare.
     assert skip == [
-        "hermes-serve",
-        "hermes-serve-work",
-        "system/hermes-serve",
-        "user/hermes-serve-work",
+        "blackex-serve",
+        "blackex-serve-work",
+        "system/blackex-serve",
+        "user/blackex-serve-work",
     ]
 
 
@@ -596,7 +596,7 @@ def test_serve_only_fleet_still_spawns_the_recovery_child(monkeypatch):
                     "verified": [],
                     "relaunch_attempted": [],
                     "failed": [],
-                    "serve_units": {"verified": ["hermes-serve"], "failed": []},
+                    "serve_units": {"verified": ["blackex-serve"], "failed": []},
                 }
             ),
         )
@@ -610,7 +610,7 @@ def test_serve_only_fleet_still_spawns_the_recovery_child(monkeypatch):
     payload = json.loads(calls[0][1]["input"])
     assert payload["profiles"] == []
     assert payload["serve_units"]["recover"] is True
-    assert result["serve_units"] == {"verified": ["hermes-serve"], "failed": []}
+    assert result["serve_units"] == {"verified": ["blackex-serve"], "failed": []}
 
 
 def test_already_restarted_units_are_forwarded_as_skips(monkeypatch):
@@ -635,12 +635,12 @@ def test_already_restarted_units_are_forwarded_as_skips(monkeypatch):
     update_cmd._recover_gateway_restart_after_abort(
         _plan(_runtime("gateway", "default", "systemd", 111)),
         gateway_mode=False,
-        skip_units={"user/hermes-serve"},
+        skip_units={"user/blackex-serve"},
     )
-    # The scope travels with the unit: settling `user/hermes-serve` must not
+    # The scope travels with the unit: settling `user/blackex-serve` must not
     # suppress recovery of a stale system-scope unit of the same name.
     assert captured["payload"]["serve_units"]["skip"] == [
-        {"scope": "user", "unit": "hermes-serve"}
+        {"scope": "user", "unit": "blackex-serve"}
     ]
 
 
@@ -723,14 +723,14 @@ def test_spawn_failure_reports_empty_serve_coverage(monkeypatch):
 
 
 def test_serve_coverage_reaches_the_persisted_receipt(tmp_path, monkeypatch):
-    from hermes_cli import update_receipt
+    from blackex_cli import update_receipt
 
     monkeypatch.setattr(update_receipt, "_receipt_dir", lambda: tmp_path)
     update_receipt.begin_update_receipt()
     update_receipt.record_gateway_restart(
         restarted_services=[],
         incomplete=True,
-        phase_error="cannot import name 'line_input' from 'hermes_cli.cli_output'",
+        phase_error="cannot import name 'line_input' from 'blackex_cli.cli_output'",
         fresh_recovery={
             "requested": ["default"],
             "verified": ["default"],
@@ -738,8 +738,8 @@ def test_serve_coverage_reaches_the_persisted_receipt(tmp_path, monkeypatch):
             "failed": [],
             "skipped": [],
             "serve_units": {
-                "verified": ["user/hermes-serve"],
-                "failed": ["system/hermes-serve-work"],
+                "verified": ["user/blackex-serve"],
+                "failed": ["system/blackex-serve-work"],
             },
             "stale_runtimes": [
                 {
@@ -759,8 +759,8 @@ def test_serve_coverage_reaches_the_persisted_receipt(tmp_path, monkeypatch):
     # The receipt keeps the scope: an operator reading it must know WHICH
     # manager owns the unit that could not be proven (#96235 review).
     assert persisted["serve_units"] == {
-        "verified": ["user/hermes-serve"],
-        "failed": ["system/hermes-serve-work"],
+        "verified": ["user/blackex-serve"],
+        "failed": ["system/blackex-serve-work"],
     }
     assert persisted["stale_runtimes"] == [
         {
@@ -792,8 +792,8 @@ def _fake_systemctl_path(tmp_path):
 
     The child interpreter is outside the in-process live-system guard and resolves
     ``systemctl`` through ``shutil.which``; without this it restarted the developer's
-    real hermes-serve / hermes-dashboard units. The fake lists one active user-scope
-    ``hermes-serve.service`` whose ``MainPID`` changes once it is restarted.
+    real blackex-serve / blackex-dashboard units. The fake lists one active user-scope
+    ``blackex-serve.service`` whose ``MainPID`` changes once it is restarted.
     """
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -804,7 +804,7 @@ def _fake_systemctl_path(tmp_path):
         "#!/bin/sh\n"
         f"printf '%s\\n' \"$*\" >> '{log}'\n"
         'case " $* " in\n'
-        '  *" --user list-units hermes-serve* "*) echo "hermes-serve.service loaded active running Hermes" ;;\n'
+        '  *" --user list-units blackex-serve* "*) echo "blackex-serve.service loaded active running Blackex" ;;\n'
         '  *" is-active "*) echo active ;;\n'
         f"  *\" show \"*) if [ -e '{marker}' ]; then echo 200; else echo 100; fi ;;\n"
         f"  *\" restart \"*) : > '{marker}' ;;\n"
@@ -819,7 +819,7 @@ def test_recovery_module_reports_serve_units_in_a_real_process(tmp_path):
     """The protocol survives a genuine subprocess round-trip."""
     path, log = _fake_systemctl_path(tmp_path)
     result = subprocess.run(
-        [sys.executable, "-m", "hermes_cli.update_restart_recovery", "--stdin"],
+        [sys.executable, "-m", "blackex_cli.update_restart_recovery", "--stdin"],
         input=json.dumps(
             {"profiles": [], "serve_units": {"recover": True, "skip": []}}
         ),
@@ -831,16 +831,16 @@ def test_recovery_module_reports_serve_units_in_a_real_process(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
-    assert payload["serve_units"] == {"verified": ["user/hermes-serve"], "failed": []}
+    assert payload["serve_units"] == {"verified": ["user/blackex-serve"], "failed": []}
     restarts = [line for line in log.read_text().splitlines() if " restart " in f" {line} "]
-    assert restarts == ["--user --no-ask-password restart hermes-serve.service"]
+    assert restarts == ["--user --no-ask-password restart blackex-serve.service"]
 
 
 @pytest.mark.platforms("not linux")
 def test_recovery_module_reports_empty_serve_coverage_off_linux_in_a_real_process():
     """Off Linux there is no systemd serve pass, but the protocol still round-trips."""
     result = subprocess.run(
-        [sys.executable, "-m", "hermes_cli.update_restart_recovery", "--stdin"],
+        [sys.executable, "-m", "blackex_cli.update_restart_recovery", "--stdin"],
         input=json.dumps(
             {"profiles": [], "serve_units": {"recover": True, "skip": []}}
         ),
@@ -860,8 +860,8 @@ def test_recovery_module_reports_empty_serve_coverage_off_linux_in_a_real_proces
 
 
 def _stub_dashboard_helpers(monkeypatch, **helpers):
-    """Stub the ``hermes_cli.main_dashboard`` helpers the dashboard-cleanup path reads at call time."""
-    from hermes_cli import main_dashboard
+    """Stub the ``blackex_cli.main_dashboard`` helpers the dashboard-cleanup path reads at call time."""
+    from blackex_cli import main_dashboard
 
     for name, value in helpers.items():
         monkeypatch.setattr(main_dashboard, name, value)
@@ -869,16 +869,16 @@ def _stub_dashboard_helpers(monkeypatch, **helpers):
 
 def test_restarted_dashboard_unit_is_not_killed_by_the_continued_scan(monkeypatch):
     """Continuing the scan must not undo the restart it just performed."""
-    from hermes_cli import dashboard_procs
+    from blackex_cli import dashboard_procs
 
     killed: list[int] = []
     _stub_dashboard_helpers(
         monkeypatch,
-        _DASHBOARD_SYSTEMD_UNIT="hermes-dashboard.service",
+        _DASHBOARD_SYSTEMD_UNIT="blackex-dashboard.service",
         _restart_managed_dashboard_service=lambda reason, *a, **k: True,
         _find_stale_dashboard_pids=lambda **kwargs: [4242],
         _get_pid_cgroup_path=lambda pid: None,
-        _get_systemd_service_for_pid=lambda pid: "hermes-dashboard.service",
+        _get_systemd_service_for_pid=lambda pid: "blackex-dashboard.service",
         _dashboard_cmdline_for_pid=lambda pid: None,
     )
     monkeypatch.setattr(dashboard_procs, "_lock_owned_serve_pids", lambda: set())
@@ -896,17 +896,17 @@ def test_restarted_dashboard_unit_is_not_killed_by_the_continued_scan(monkeypatc
 @pytest.mark.platforms("posix")
 def test_serve_backend_survives_selection_when_the_dashboard_unit_restarts(monkeypatch):
     """A serve PID owned by a DIFFERENT unit is still selected for recovery."""
-    from hermes_cli import dashboard_procs
+    from blackex_cli import dashboard_procs
 
     signalled: list[int] = []
     restarted: list[str] = []
     _stub_dashboard_helpers(
         monkeypatch,
-        _DASHBOARD_SYSTEMD_UNIT="hermes-dashboard.service",
+        _DASHBOARD_SYSTEMD_UNIT="blackex-dashboard.service",
         _restart_managed_dashboard_service=lambda reason, *a, **k: True,
         _find_stale_dashboard_pids=lambda **kwargs: [7001],
-        _get_pid_cgroup_path=lambda pid: "/user.slice/hermes-serve.service",
-        _get_systemd_service_for_pid=lambda pid: "hermes-serve.service",
+        _get_pid_cgroup_path=lambda pid: "/user.slice/blackex-serve.service",
+        _get_systemd_service_for_pid=lambda pid: "blackex-serve.service",
         _dashboard_cmdline_for_pid=lambda pid: None,
         _try_restart_systemd_service=lambda svc, cg: restarted.append(svc) or True,
         _respawn_dashboard_processes=lambda cmds: [],
@@ -923,7 +923,7 @@ def test_serve_backend_survives_selection_when_the_dashboard_unit_restarts(monke
     result = dashboard_procs._kill_stale_dashboard_processes(restart_managed=True)
 
     assert signalled == [7001]
-    assert restarted == ["hermes-serve.service"]
+    assert restarted == ["blackex-serve.service"]
     assert result["killed"] == [7001]
 
 
@@ -933,7 +933,7 @@ def test_serve_backend_survives_selection_when_the_dashboard_unit_restarts(monke
 
 
 def _dual_scope_systemctl(*, user_pid=10, system_pid=20, settle=("user", "system")):
-    """Both managers own a ``hermes-serve.service``; each is its own process."""
+    """Both managers own a ``blackex-serve.service``; each is its own process."""
     state = {"user": user_pid, "system": system_pid}
     calls: list[tuple[str, list]] = []
 
@@ -941,7 +941,7 @@ def _dual_scope_systemctl(*, user_pid=10, system_pid=20, settle=("user", "system
         scope = "user" if "--user" in argv else "system"
         calls.append((scope, list(argv)))
         if "list-units" in argv:
-            return _Completed(0, stdout="hermes-serve.service loaded active running x")
+            return _Completed(0, stdout="blackex-serve.service loaded active running x")
         if "is-active" in argv:
             return _Completed(0, stdout="active")
         if "show" in argv:
@@ -960,20 +960,20 @@ def test_settled_user_scope_does_not_suppress_the_stale_system_scope(
 ):
     """The dual-scope skip collision (review on #96235).
 
-    ``user/hermes-serve`` was restarted before the phase aborted;
-    ``system/hermes-serve`` is a different process still on the pre-update
-    generation. A bare ``hermes-serve`` skip token suppressed BOTH, leaving
+    ``user/blackex-serve`` was restarted before the phase aborted;
+    ``system/blackex-serve`` is a different process still on the pre-update
+    generation. A bare ``blackex-serve`` skip token suppressed BOTH, leaving
     the stale one running with nothing reporting it.
     """
     run, calls = _dual_scope_systemctl()
     out = recovery.restart_serve_units(
-        skip_units=[{"scope": "user", "unit": "hermes-serve"}],
+        skip_units=[{"scope": "user", "unit": "blackex-serve"}],
         run=run,
         sleep=lambda _: None,
     )
     restarted_scopes = [scope for scope, argv in calls if "restart" in argv]
     assert restarted_scopes == ["system"]
-    assert out == {"verified": ["system/hermes-serve"], "failed": []}
+    assert out == {"verified": ["system/blackex-serve"], "failed": []}
 
 
 def test_settled_system_scope_does_not_suppress_the_stale_user_scope(
@@ -983,13 +983,13 @@ def test_settled_system_scope_does_not_suppress_the_stale_user_scope(
     either direction."""
     run, calls = _dual_scope_systemctl()
     out = recovery.restart_serve_units(
-        skip_units=["system/hermes-serve"],
+        skip_units=["system/blackex-serve"],
         run=run,
         sleep=lambda _: None,
     )
     restarted_scopes = [scope for scope, argv in calls if "restart" in argv]
     assert restarted_scopes == ["user"]
-    assert out == {"verified": ["user/hermes-serve"], "failed": []}
+    assert out == {"verified": ["user/blackex-serve"], "failed": []}
 
 
 def test_legacy_unqualified_skip_is_honoured_in_both_scopes(linux_systemctl):
@@ -1002,7 +1002,7 @@ def test_legacy_unqualified_skip_is_honoured_in_both_scopes(linux_systemctl):
     """
     run, calls = _dual_scope_systemctl()
     out = recovery.restart_serve_units(
-        skip_units=["hermes-serve"], run=run, sleep=lambda _: None
+        skip_units=["blackex-serve"], run=run, sleep=lambda _: None
     )
     assert [argv for scope, argv in calls if "restart" in argv] == []
     assert out == {"verified": [], "failed": []}
@@ -1010,8 +1010,8 @@ def test_legacy_unqualified_skip_is_honoured_in_both_scopes(linux_systemctl):
 
 def test_unscoped_bookkeeping_entries_are_forwarded_without_a_scope():
     """A name with no scope must not be given one it was never proven for."""
-    assert update_cmd._qualified_serve_skips({"hermes-serve"}) == [
-        {"unit": "hermes-serve"}
+    assert update_cmd._qualified_serve_skips({"blackex-serve"}) == [
+        {"unit": "blackex-serve"}
     ]
 
 

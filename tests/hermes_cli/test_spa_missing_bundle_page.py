@@ -10,28 +10,28 @@ BROWSER = {"accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;
 
 
 def _spa(monkeypatch, dist: Path, *, surface) -> TestClient:
-    from hermes_cli import web_server as server
-    from hermes_cli.web_server_dashboard import mount_spa
+    from blackex_cli import web_server as server
+    from blackex_cli.web_server_dashboard import mount_spa
 
     app = FastAPI()
     if surface is not None:
         app.state.ui_surface = surface
     app.state.web_dist = dist
     monkeypatch.setattr(server, "app", app)
-    monkeypatch.delenv("HERMES_SERVE_HEADLESS", raising=False)
+    monkeypatch.delenv("BLACKEX_SERVE_HEADLESS", raising=False)
     mount_spa(app)
     return TestClient(app)
 
 
 def _stale_bundle(dist: Path) -> Path:
-    from hermes_cli.webapp import STALE_MARKER
+    from blackex_cli.webapp import STALE_MARKER
 
     (dist / "index.html").write_text("<html><head></head><body>old build</body></html>")
     (dist / STALE_MARKER).write_text("")
     return dist
 
 
-@pytest.mark.parametrize(("surface", "command"), [("webapp", "hermes webapp"),
+@pytest.mark.parametrize(("surface", "command"), [("webapp", "blackex webapp"),
                                                   (None, "pnpm --dir web run build")],
                          ids=["webapp", "dashboard"])
 @pytest.mark.parametrize("path", ["/", "/sessions/abc"])
@@ -50,7 +50,7 @@ def test_a_browser_is_shown_a_page_for_a_bundle_update_could_not_rebuild(monkeyp
     assert response.status_code == 503
     assert response.headers["content-type"].startswith("text/html")
     assert "old build" not in response.text
-    assert "hermes webapp" in response.text
+    assert "blackex webapp" in response.text
     # The Webapp surface keeps its page policy on this page too.
     assert "default-src 'none'" in response.headers["content-security-policy"]
 
@@ -61,6 +61,6 @@ def test_an_api_client_still_reads_the_reason_as_json(monkeypatch, tmp_path):
     stale = _spa(monkeypatch, _stale_bundle(tmp_path), surface="webapp").get("/")
 
     assert missing.status_code == 404
-    assert missing.json() == {"error": "The Webapp is not built. Run: hermes webapp"}
+    assert missing.json() == {"error": "The Webapp is not built. Run: blackex webapp"}
     assert stale.status_code == 503
-    assert "hermes webapp" in stale.json()["error"]
+    assert "blackex webapp" in stale.json()["error"]

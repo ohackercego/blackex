@@ -7,9 +7,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from hermes_cli import auth, config, guest_handoff
-from hermes_constants import get_hermes_home
-from hermes_scope import LOCAL_TENANT, current_scope
+from blackex_cli import auth, config, guest_handoff
+from blackex_constants import get_blackex_home
+from blackex_scope import LOCAL_TENANT, current_scope
 from tui_gateway.launch_profile_policy import owner_secret_scope
 
 from .base import (
@@ -78,14 +78,14 @@ class LocalSecretStore(SecretStore):
         scope = current_scope()
         if scope is not None and scope.tenant != LOCAL_TENANT:
             raise SecretPinRefused("a local secret store serves only the local tenant")
-        agent = scope.agent if scope is not None else get_hermes_home()
+        agent = scope.agent if scope is not None else get_blackex_home()
         if _home_key(agent) != self._home_key:
             raise SecretPinRefused("the bound agent is not this secret store's profile")
         if not administering:
             return
         # Writers use the ambient home. A partial bind can change the agent
         # without changing that home, so checking the agent alone is not enough.
-        if _home_key(get_hermes_home()) != self._home_key:
+        if _home_key(get_blackex_home()) != self._home_key:
             raise SecretPinRefused("the bound home is not this secret store's profile")
         if scope is not None and not scope.can_administer:
             raise SecretAdminRefused("this scope may not administer this agent's credentials")
@@ -144,7 +144,7 @@ class LocalSecretStoreProvider(SecretStoreProvider):
 
     def open(self, home: Any = None) -> LocalSecretStore:
         # A bound home is literal. Expand ~ only at the explicit input boundary.
-        return LocalSecretStore(get_hermes_home() if home is None else Path(home).expanduser())
+        return LocalSecretStore(get_blackex_home() if home is None else Path(home).expanduser())
 
     def assert_isolating(self) -> None:
         """Every local operation checks the profile pin; there is no shared role."""

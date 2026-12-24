@@ -297,7 +297,7 @@ describe('ChatRuntimeBoundary session owner scope', () => {
 
     beforeEach(() => {
       api.mockClear()
-      vi.stubGlobal('hermesDesktop', { api, connections: { list: vi.fn() } })
+      vi.stubGlobal('blackexDesktop', { api, connections: { list: vi.fn() } })
       $primaryGatewayRoute.set({ connectionId: 'local', mode: 'local' })
       $sessions.set([])
     })

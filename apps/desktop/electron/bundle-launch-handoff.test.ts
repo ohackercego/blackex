@@ -27,7 +27,7 @@ import { bundledPayload } from './payload-backend'
 const tempDirs: string[] = []
 
 function makeTempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-handoff-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-handoff-'))
   tempDirs.push(dir)
 
   return dir
@@ -66,15 +66,15 @@ describe('shouldAttemptSecondaryBundleHandoff', () => {
       isPackaged: true,
       installStamp: makeStableStamp(),
       platform: 'darwin' as const,
-      execPath: '/Volumes/Hermes Agent/Hermes Agent.app/Contents/MacOS/Hermes Agent',
-      userDataDir: '/Users/u/Library/Application Support/Hermes Agent',
+      execPath: '/Volumes/Blackex Agent/Blackex Agent.app/Contents/MacOS/Blackex Agent',
+      userDataDir: '/Users/u/Library/Application Support/Blackex Agent',
       appVersion: '0.25.0',
       env: {},
-      argv: ['Hermes Agent'],
+      argv: ['Blackex Agent'],
       access: () => {
         throw Object.assign(new Error('read-only file system'), { code: 'EROFS' })
       },
-      exists: (target: string) => target === '/Applications/Hermes Agent.app'
+      exists: (target: string) => target === '/Applications/Blackex Agent.app'
     }
 
     // Newer DMG (0.25.0 > 0.24.0) -> handoff!
@@ -116,25 +116,25 @@ describe('shouldAttemptSecondaryBundleHandoff', () => {
       isPackaged: true,
       installStamp: makeStableStamp(),
       platform: 'linux' as const,
-      execPath: '/tmp/.mount_HermesNew/hermes-desktop',
-      userDataDir: '/home/u/.config/hermes-desktop',
+      execPath: '/tmp/.mount_BlackexNew/blackex-desktop',
+      userDataDir: '/home/u/.config/blackex-desktop',
       appVersion: '0.25.0',
-      env: { APPDIR: '/tmp/.mount_HermesNew', APPIMAGE: '/home/u/Downloads/Hermes-0.25.0.AppImage' },
-      argv: ['hermes-desktop'],
+      env: { APPDIR: '/tmp/.mount_BlackexNew', APPIMAGE: '/home/u/Downloads/Blackex-0.25.0.AppImage' },
+      argv: ['blackex-desktop'],
       readLockPid: () => 4242
     }
 
     expect(
       shouldAttemptSecondaryBundleHandoff({
         ...base,
-        readProcessAppImage: () => '/home/u/Apps/Hermes.AppImage'
+        readProcessAppImage: () => '/home/u/Apps/Blackex.AppImage'
       })
     ).toBe(true)
 
     expect(
       shouldAttemptSecondaryBundleHandoff({
         ...base,
-        readProcessAppImage: () => '/home/u/Downloads/Hermes-0.25.0.AppImage'
+        readProcessAppImage: () => '/home/u/Downloads/Blackex-0.25.0.AppImage'
       })
     ).toBe(false)
   })
@@ -146,14 +146,14 @@ describe('refreshLinuxBundledGatewayService', () => {
     const unitDir = path.join(homeDir, '.config', 'systemd', 'user')
     fs.mkdirSync(unitDir, { recursive: true })
 
-    const gatewayUnit = path.join(unitDir, 'hermes-gateway.service')
+    const gatewayUnit = path.join(unitDir, 'blackex-gateway.service')
     const otherUnit = path.join(unitDir, 'other-app.service')
-    const oldRoot = path.join(homeDir, '.local', 'share', 'hermes', 'bundles', '0.24.0-old', 'agent-payload')
-    const newRoot = path.join(homeDir, '.local', 'share', 'hermes', 'bundles', '0.25.0-new', 'agent-payload')
+    const oldRoot = path.join(homeDir, '.local', 'share', 'blackex', 'bundles', '0.24.0-old', 'agent-payload')
+    const newRoot = path.join(homeDir, '.local', 'share', 'blackex', 'bundles', '0.25.0-new', 'agent-payload')
 
     fs.writeFileSync(
       gatewayUnit,
-      `[Service]\nExecStart=${oldRoot}/bin/hermes gateway run\nEnvironment=HERMES_RUNTIME_DIR=${oldRoot}/tools\n`,
+      `[Service]\nExecStart=${oldRoot}/bin/blackex gateway run\nEnvironment=BLACKEX_RUNTIME_DIR=${oldRoot}/tools\n`,
       'utf8'
     )
     fs.writeFileSync(otherUnit, `[Service]\nExecStart=${oldRoot}/bin/something\n`, 'utf8')
@@ -168,10 +168,10 @@ describe('refreshLinuxBundledGatewayService', () => {
     })
 
     const updated = fs.readFileSync(gatewayUnit, 'utf8')
-    expect(updated).toContain(`ExecStart=${newRoot}/bin/hermes gateway run`)
-    expect(updated).toContain(`HERMES_RUNTIME_DIR=${newRoot}/tools`)
+    expect(updated).toContain(`ExecStart=${newRoot}/bin/blackex gateway run`)
+    expect(updated).toContain(`BLACKEX_RUNTIME_DIR=${newRoot}/tools`)
     expect(fs.readFileSync(otherUnit, 'utf8')).toContain(oldRoot)
-    expect(logs.some(line => line.includes('updated systemd unit hermes-gateway.service'))).toBe(true)
+    expect(logs.some(line => line.includes('updated systemd unit blackex-gateway.service'))).toBe(true)
   })
 
   it('never rewrites a Canary gateway unit when upgrading Stable', async () => {
@@ -179,12 +179,12 @@ describe('refreshLinuxBundledGatewayService', () => {
     const unitDir = path.join(homeDir, '.config', 'systemd', 'user')
     fs.mkdirSync(unitDir, { recursive: true })
 
-    const oldStable = path.join(homeDir, '.local', 'share', 'hermes', 'bundles', '0.24.0-stable', 'agent-payload')
-    const canaryRoot = path.join(homeDir, '.local', 'share', 'hermes', 'bundles', '0.25.0-canary', 'agent-payload')
-    const newStable = path.join(homeDir, '.local', 'share', 'hermes', 'bundles', '0.25.0-stable', 'agent-payload')
+    const oldStable = path.join(homeDir, '.local', 'share', 'blackex', 'bundles', '0.24.0-stable', 'agent-payload')
+    const canaryRoot = path.join(homeDir, '.local', 'share', 'blackex', 'bundles', '0.25.0-canary', 'agent-payload')
+    const newStable = path.join(homeDir, '.local', 'share', 'blackex', 'bundles', '0.25.0-stable', 'agent-payload')
 
-    const canaryUnit = path.join(unitDir, 'hermes-gateway-canary.service')
-    fs.writeFileSync(canaryUnit, `[Service]\nExecStart=${canaryRoot}/bin/hermes gateway run\n`, 'utf8')
+    const canaryUnit = path.join(unitDir, 'blackex-gateway-canary.service')
+    fs.writeFileSync(canaryUnit, `[Service]\nExecStart=${canaryRoot}/bin/blackex gateway run\n`, 'utf8')
 
     await refreshLinuxBundledGatewayService(newStable, {
       homeDir,
@@ -198,13 +198,13 @@ describe('refreshLinuxBundledGatewayService', () => {
   })
 
   it('rewrites systemd bundle payload paths containing spaces without truncating the path prefix', () => {
-    const oldRoot = '/mnt/User Data/hermes/bundles/0.24.0-old/agent-payload'
-    const newRoot = '/mnt/User Data/hermes/bundles/0.25.0-new/agent-payload'
+    const oldRoot = '/mnt/User Data/blackex/bundles/0.24.0-old/agent-payload'
+    const newRoot = '/mnt/User Data/blackex/bundles/0.25.0-new/agent-payload'
     const unit = [
       '[Service]',
-      `ExecStart="${oldRoot}/bin/hermes" gateway run`,
+      `ExecStart="${oldRoot}/bin/blackex" gateway run`,
       `WorkingDirectory=${oldRoot}`,
-      `Environment="HERMES_RUNTIME_DIR=${oldRoot}/tools"`,
+      `Environment="BLACKEX_RUNTIME_DIR=${oldRoot}/tools"`,
       'Environment=OTHER_VAR=keep-me'
     ].join('\n')
 
@@ -212,9 +212,9 @@ describe('refreshLinuxBundledGatewayService', () => {
     expect(rewritten).toBe(
       [
         '[Service]',
-        `ExecStart="${newRoot}/bin/hermes" gateway run`,
+        `ExecStart="${newRoot}/bin/blackex" gateway run`,
         `WorkingDirectory=${newRoot}`,
-        `Environment="HERMES_RUNTIME_DIR=${newRoot}/tools"`,
+        `Environment="BLACKEX_RUNTIME_DIR=${newRoot}/tools"`,
         'Environment=OTHER_VAR=keep-me'
       ].join('\n')
     )
@@ -226,45 +226,45 @@ describe('refreshLinuxBundledGatewayService', () => {
 describe('filterMacBundlePidsFromPsComm', () => {
   it('matches only processes executing inside the target .app bundle and ignores argv mentions', () => {
     const psOutput = [
-      '  101 /Applications/Hermes Agent.app/Contents/MacOS/Hermes Agent',
-      '  102 /Applications/Hermes Agent.app/Contents/Frameworks/Hermes Agent Helper.app/Contents/MacOS/Hermes Agent Helper',
+      '  101 /Applications/Blackex Agent.app/Contents/MacOS/Blackex Agent',
+      '  102 /Applications/Blackex Agent.app/Contents/Frameworks/Blackex Agent Helper.app/Contents/MacOS/Blackex Agent Helper',
       '  202 /usr/bin/vim',
       '  303 /bin/zsh',
-      '  404 /Applications/Hermes Agent.app/Contents/MacOS/Hermes Agent'
+      '  404 /Applications/Blackex Agent.app/Contents/MacOS/Blackex Agent'
     ].join('\n')
 
-    expect(filterMacBundlePidsFromPsComm(psOutput, '/Applications/Hermes Agent.app', 404)).toEqual([101, 102])
+    expect(filterMacBundlePidsFromPsComm(psOutput, '/Applications/Blackex Agent.app', 404)).toEqual([101, 102])
   })
 
   it('ignores detached runtimes executing from the bundle payload, such as the gateway Python', () => {
     const psOutput = [
-      '  101 /Applications/Hermes Agent.app/Contents/MacOS/Hermes Agent',
-      '  102 /Applications/Hermes Agent.app/Contents/Frameworks/Hermes Agent Helper (Renderer).app/Contents/MacOS/Hermes Agent Helper (Renderer)',
-      '  103 /Applications/Hermes Agent.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Helpers/chrome_crashpad_handler',
-      ' 1357 /Applications/Hermes Agent.app/Contents/Resources/agent-payload/tools/python-3.14.9+20261021-darwin-arm64/bin/python3',
-      ' 1358 /Applications/Hermes Agent.app/Contents/Resources/agent-payload/tools/uv-0.13.5-darwin-arm64/uv',
-      ' 7125 /Volumes/Hermes Agent Installer/Hermes Agent.app/Contents/MacOS/Hermes Agent',
-      ' 7200 /Applications/Hermes Agent.app.old/Contents/MacOS/Hermes Agent'
+      '  101 /Applications/Blackex Agent.app/Contents/MacOS/Blackex Agent',
+      '  102 /Applications/Blackex Agent.app/Contents/Frameworks/Blackex Agent Helper (Renderer).app/Contents/MacOS/Blackex Agent Helper (Renderer)',
+      '  103 /Applications/Blackex Agent.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Helpers/chrome_crashpad_handler',
+      ' 1357 /Applications/Blackex Agent.app/Contents/Resources/agent-payload/tools/python-3.14.9+20261021-darwin-arm64/bin/python3',
+      ' 1358 /Applications/Blackex Agent.app/Contents/Resources/agent-payload/tools/uv-0.13.5-darwin-arm64/uv',
+      ' 7125 /Volumes/Blackex Agent Installer/Blackex Agent.app/Contents/MacOS/Blackex Agent',
+      ' 7200 /Applications/Blackex Agent.app.old/Contents/MacOS/Blackex Agent'
     ].join('\n')
 
-    expect(filterMacBundlePidsFromPsComm(psOutput, '/Applications/Hermes Agent.app', 7125)).toEqual([101, 102, 103])
+    expect(filterMacBundlePidsFromPsComm(psOutput, '/Applications/Blackex Agent.app', 7125)).toEqual([101, 102, 103])
   })
 })
 
 describe('isDurablePayloadForPlan and buildBundleMigrationCliArgs', () => {
   it('rejects a FUSE-mount fallback path when an AppImage payload copy plan applies', () => {
     const plan = {
-      appimage: '/home/u/Apps/Hermes.AppImage',
-      source: '/tmp/.mount_Hermes/resources/agent-payload',
-      root: '/home/u/.local/share/hermes/bundles',
+      appimage: '/home/u/Apps/Blackex.AppImage',
+      source: '/tmp/.mount_Blackex/resources/agent-payload',
+      root: '/home/u/.local/share/blackex/bundles',
       key: '0.25.0-abc'
     }
 
-    expect(isDurablePayloadForPlan('/tmp/.mount_Hermes/resources/agent-payload', plan, 'linux')).toBe(false)
+    expect(isDurablePayloadForPlan('/tmp/.mount_Blackex/resources/agent-payload', plan, 'linux')).toBe(false)
     expect(
-      isDurablePayloadForPlan('/home/u/.local/share/hermes/bundles/0.25.0-abc/agent-payload', plan, 'linux')
+      isDurablePayloadForPlan('/home/u/.local/share/blackex/bundles/0.25.0-abc/agent-payload', plan, 'linux')
     ).toBe(true)
-    expect(isDurablePayloadForPlan('/Applications/Hermes.app/Contents/Resources/agent-payload', null, 'darwin')).toBe(
+    expect(isDurablePayloadForPlan('/Applications/Blackex.app/Contents/Resources/agent-payload', null, 'darwin')).toBe(
       true
     )
 
@@ -273,7 +273,7 @@ describe('isDurablePayloadForPlan and buildBundleMigrationCliArgs', () => {
     expect(isDurablePayloadForPlan('/tmp/appimage_extracted_abcdef/resources/agent-payload', null, 'linux', '/tmp')).toBe(
       false
     )
-    expect(isDurablePayloadForPlan('/opt/hermes/resources/agent-payload', null, 'linux', '/tmp')).toBe(true)
+    expect(isDurablePayloadForPlan('/opt/blackex/resources/agent-payload', null, 'linux', '/tmp')).toBe(true)
   })
 
   it('removeSupersededPayloadCopy removes only the superseded build and respects serviceUnitDirs', async () => {
@@ -288,12 +288,12 @@ describe('isDurablePayloadForPlan and buildBundleMigrationCliArgs', () => {
 
     const sysUnitDir = path.join(homeDir, 'system-units')
     fs.mkdirSync(sysUnitDir, { recursive: true })
-    const unitFile = path.join(sysUnitDir, 'hermes-gateway.service')
-    fs.writeFileSync(unitFile, `[Service]\nExecStart=${oldStableDir}/agent-payload/bin/hermes\n`, 'utf8')
+    const unitFile = path.join(sysUnitDir, 'blackex-gateway.service')
+    fs.writeFileSync(unitFile, `[Service]\nExecStart=${oldStableDir}/agent-payload/bin/blackex\n`, 'utf8')
 
     const plan = {
-      appimage: '/home/u/Apps/Hermes.AppImage',
-      source: '/tmp/.mount_Hermes/resources/agent-payload',
+      appimage: '/home/u/Apps/Blackex.AppImage',
+      source: '/tmp/.mount_Blackex/resources/agent-payload',
       root: bundlesRoot,
       key: '0.25.0-stable'
     }
@@ -334,7 +334,7 @@ describe('isDurablePayloadForPlan and buildBundleMigrationCliArgs', () => {
   it('inspects without passing migration flags', () => {
     expect(
       buildBundleMigrationCliArgs('inspect', {
-        runningAppPath: '/Apps/Hermes.AppImage',
+        runningAppPath: '/Apps/Blackex.AppImage',
         bundleVersion: '0.25.0',
         bundleCommit: 'deadbeef',
         bundleCommitDate: 1700000000
@@ -343,7 +343,7 @@ describe('isDurablePayloadForPlan and buildBundleMigrationCliArgs', () => {
       'inspect',
       '--json',
       '--running-app-path',
-      '/Apps/Hermes.AppImage',
+      '/Apps/Blackex.AppImage',
       '--bundle-version',
       '0.25.0',
       '--bundle-commit',
@@ -354,7 +354,7 @@ describe('isDurablePayloadForPlan and buildBundleMigrationCliArgs', () => {
   })
 
   it('keeps the source folder both on the first switch and after confirming a force-stop', () => {
-    const sourceRoot = '/home/u/.hermes/hermes-agent'
+    const sourceRoot = '/home/u/.blackex/blackex'
     const args = buildBundleMigrationCliArgs('migrate', { sourceRoot, forceStop: false })
     const keep = ['migrate', '--yes', '--json', '--source-root', sourceRoot, '--keep-checkout']
     expect(args).toEqual([...keep, '--require-compatible'])
@@ -368,8 +368,8 @@ describe('isDurablePayloadForPlan and buildBundleMigrationCliArgs', () => {
   it('builds a limited launcher repair invocation without a source root or force-stop', () => {
     expect(
       buildBundleMigrationCliArgs('migrate', {
-        sourceRoot: '/home/u/.hermes/hermes-agent',
-        runningAppPath: 'C:\\Program Files\\Hermes\\Hermes.exe',
+        sourceRoot: '/home/u/.blackex/blackex',
+        runningAppPath: 'C:\\Program Files\\Blackex\\Blackex.exe',
         forceStop: true,
         repairDanglingShims: true
       })
@@ -378,7 +378,7 @@ describe('isDurablePayloadForPlan and buildBundleMigrationCliArgs', () => {
       '--yes',
       '--json',
       '--running-app-path',
-      'C:\\Program Files\\Hermes\\Hermes.exe',
+      'C:\\Program Files\\Blackex\\Blackex.exe',
       '--keep-checkout',
       '--repair-dangling-shims'
     ])
@@ -387,17 +387,17 @@ describe('isDurablePayloadForPlan and buildBundleMigrationCliArgs', () => {
 })
 
 
-// Shape `hermes gateway install` writes on a Linux bundled payload: the private launcher it publishes
-// inside that payload's checkout (`<payload>/hermes-agent/.hermes/bin/hermes`), never shipped in an AppImage.
+// Shape `blackex gateway install` writes on a Linux bundled payload: the private launcher it publishes
+// inside that payload's checkout (`<payload>/blackex/.blackex/bin/blackex`), never shipped in an AppImage.
 function privateLauncherUnit(root: string, args = '"gateway" "run"'): string {
-  const exe = `${root}/hermes-agent/.hermes/bin/hermes`
+  const exe = `${root}/blackex/.blackex/bin/blackex`
 
   return [
     '[Service]',
     'Type=simple',
     `ExecStart="${exe}" ${args}`,
-    'WorkingDirectory=/home/u/.hermes',
-    'Environment="HERMES_HOME=/home/u/.hermes"',
+    'WorkingDirectory=/home/u/.blackex',
+    'Environment="BLACKEX_HOME=/home/u/.blackex"',
     'ExecReload=/bin/kill -USR1 $MAINPID',
     `ExecStop=-"${exe}" "--run-module" "gateway.systemd_stop_mark"`,
     `ExecStopPost=-"${exe}" "--run-module" "gateway.cgroup_cleanup"`,
@@ -407,7 +407,7 @@ function privateLauncherUnit(root: string, args = '"gateway" "run"'): string {
 }
 
 function shippedLauncher(root: string, { runModule = true }: { runModule?: boolean } = {}): string {
-  const launcher = path.join(root, 'bin', 'hermes')
+  const launcher = path.join(root, 'bin', 'blackex')
   fs.mkdirSync(path.dirname(launcher), { recursive: true })
   // Mirrors scripts/build/launchers.py posix_launcher's --run-module switch.
   const body = runModule
@@ -424,7 +424,7 @@ function stableStampAt(root: string): void {
 }
 
 describe('refreshLinuxBundledGatewayService private launcher (install-time generated)', () => {
-  function setup(bundlesBase = path.join('.local', 'share', 'hermes', 'bundles')) {
+  function setup(bundlesBase = path.join('.local', 'share', 'blackex', 'bundles')) {
     const homeDir = makeTempDir()
     const unitDir = path.join(homeDir, '.config', 'systemd', 'user')
     fs.mkdirSync(unitDir, { recursive: true })
@@ -434,13 +434,13 @@ describe('refreshLinuxBundledGatewayService private launcher (install-time gener
     stableStampAt(oldRoot)
     stableStampAt(newRoot)
     // The old payload still holds the private launcher its `gateway install` generated.
-    fs.mkdirSync(path.join(oldRoot, 'hermes-agent', '.hermes', 'bin'), { recursive: true })
-    fs.writeFileSync(path.join(oldRoot, 'hermes-agent', '.hermes', 'bin', 'hermes'), '#!/bin/sh\n', { mode: 0o755 })
+    fs.mkdirSync(path.join(oldRoot, 'blackex', '.blackex', 'bin'), { recursive: true })
+    fs.writeFileSync(path.join(oldRoot, 'blackex', '.blackex', 'bin', 'blackex'), '#!/bin/sh\n', { mode: 0o755 })
 
-    return { homeDir, unitDir, oldRoot, newRoot, unit: path.join(unitDir, 'hermes-gateway.service') }
+    return { homeDir, unitDir, oldRoot, newRoot, unit: path.join(unitDir, 'blackex-gateway.service') }
   }
 
-  it('points every Exec line at the shipped bin/hermes when the new payload has no private launcher', async () => {
+  it('points every Exec line at the shipped bin/blackex when the new payload has no private launcher', async () => {
     const { homeDir, oldRoot, newRoot, unit } = setup()
     shippedLauncher(newRoot)
     fs.writeFileSync(unit, privateLauncherUnit(oldRoot), 'utf8')
@@ -458,15 +458,15 @@ describe('refreshLinuxBundledGatewayService private launcher (install-time gener
 
     expect(ok).toBe(true)
     expect(reloads).toBe(1)
-    expect(fs.readFileSync(unit, 'utf8')).toBe(privateLauncherUnit(newRoot).replaceAll(`${newRoot}/hermes-agent/.hermes/bin/hermes`, `${newRoot}/bin/hermes`))
+    expect(fs.readFileSync(unit, 'utf8')).toBe(privateLauncherUnit(newRoot).replaceAll(`${newRoot}/blackex/.blackex/bin/blackex`, `${newRoot}/bin/blackex`))
   })
 
   it('keeps profile arguments and handles XDG_CONFIG_HOME and bundle paths with spaces', async () => {
-    const { homeDir, oldRoot, newRoot } = setup(path.join('My Data', 'hermes', 'bundles'))
+    const { homeDir, oldRoot, newRoot } = setup(path.join('My Data', 'blackex', 'bundles'))
     const xdg = path.join(homeDir, 'xdg config')
     const unitDir = path.join(xdg, 'systemd', 'user')
     fs.mkdirSync(unitDir, { recursive: true })
-    const unit = path.join(unitDir, 'hermes-gateway-work.service')
+    const unit = path.join(unitDir, 'blackex-gateway-work.service')
     shippedLauncher(newRoot)
     fs.writeFileSync(unit, privateLauncherUnit(oldRoot, '"--profile" "work" "gateway" "run"'), 'utf8')
 
@@ -480,18 +480,18 @@ describe('refreshLinuxBundledGatewayService private launcher (install-time gener
 
     const text = fs.readFileSync(unit, 'utf8')
     expect(ok).toBe(true)
-    expect(text).toContain(`ExecStart="${newRoot}/bin/hermes" "--profile" "work" "gateway" "run"`)
-    expect(text).toContain(`ExecStop=-"${newRoot}/bin/hermes" "--run-module" "gateway.systemd_stop_mark"`)
-    expect(text).toContain(`ExecStopPost=-"${newRoot}/bin/hermes" "--run-module" "gateway.cgroup_cleanup"`)
-    expect(text).not.toContain('.hermes/bin/hermes')
+    expect(text).toContain(`ExecStart="${newRoot}/bin/blackex" "--profile" "work" "gateway" "run"`)
+    expect(text).toContain(`ExecStop=-"${newRoot}/bin/blackex" "--run-module" "gateway.systemd_stop_mark"`)
+    expect(text).toContain(`ExecStopPost=-"${newRoot}/bin/blackex" "--run-module" "gateway.cgroup_cleanup"`)
+    expect(text).not.toContain('.blackex/bin/blackex')
     expect(text).not.toContain('1.0.2-')
   })
 
   it('keeps a private launcher the new payload really has', async () => {
     const { homeDir, oldRoot, newRoot, unit } = setup()
     shippedLauncher(newRoot)
-    fs.mkdirSync(path.join(newRoot, 'hermes-agent', '.hermes', 'bin'), { recursive: true })
-    fs.writeFileSync(path.join(newRoot, 'hermes-agent', '.hermes', 'bin', 'hermes'), '#!/bin/sh\n', { mode: 0o755 })
+    fs.mkdirSync(path.join(newRoot, 'blackex', '.blackex', 'bin'), { recursive: true })
+    fs.writeFileSync(path.join(newRoot, 'blackex', '.blackex', 'bin', 'blackex'), '#!/bin/sh\n', { mode: 0o755 })
     fs.writeFileSync(unit, privateLauncherUnit(oldRoot), 'utf8')
 
     const ok = await refreshLinuxBundledGatewayService(newRoot, {
@@ -506,7 +506,7 @@ describe('refreshLinuxBundledGatewayService private launcher (install-time gener
     expect(fs.readFileSync(unit, 'utf8')).toBe(privateLauncherUnit(newRoot))
   })
 
-  it('reports failure and leaves the working unit alone when the new payload ships no bin/hermes', async () => {
+  it('reports failure and leaves the working unit alone when the new payload ships no bin/blackex', async () => {
     const { homeDir, oldRoot, newRoot, unit } = setup()
     fs.writeFileSync(unit, privateLauncherUnit(oldRoot), 'utf8')
     let reloads = 0
@@ -527,9 +527,9 @@ describe('refreshLinuxBundledGatewayService private launcher (install-time gener
   })
 
   it('accepts the generated POSIX launcher with bare or quoted --run-module', async () => {
-    const generated = execFileSync(process.env.HERMES_TEST_PYTHON || 'python3', [
+    const generated = execFileSync(process.env.BLACKEX_TEST_PYTHON || 'python3', [
       '-B', '-c',
-      "from launchers import posix_launcher; print(posix_launcher('hermes', 'hermes_cli.main:main', python='python', repo='repo', site='site', target='linux'))"
+      "from launchers import posix_launcher; print(posix_launcher('blackex', 'blackex_cli.main:main', python='python', repo='repo', site='site', target='linux'))"
     ], { cwd: path.resolve(__dirname, '../../../scripts/build'), encoding: 'utf8' })
 
     for (const token of ['--run-module', '"--run-module"', "'--run-module'"]) {
@@ -571,13 +571,13 @@ describe('repairLinuxBundledGatewayService (already-broken upgraded install)', (
     const homeDir = makeTempDir()
     const unitDir = path.join(homeDir, '.config', 'systemd', 'user')
     fs.mkdirSync(unitDir, { recursive: true })
-    const newRoot = path.join(homeDir, '.local', 'share', 'hermes', 'bundles', '1.0.3-new', 'agent-payload')
-    const otherRoot = path.join(homeDir, '.local', 'share', 'hermes', 'bundles', '1.0.2-old', 'agent-payload')
+    const newRoot = path.join(homeDir, '.local', 'share', 'blackex', 'bundles', '1.0.3-new', 'agent-payload')
+    const otherRoot = path.join(homeDir, '.local', 'share', 'blackex', 'bundles', '1.0.2-old', 'agent-payload')
     stableStampAt(newRoot)
     stableStampAt(otherRoot)
     shippedLauncher(newRoot)
-    const unit = path.join(unitDir, 'hermes-gateway.service')
-    const unrelated = path.join(unitDir, 'hermes-gateway-other.service')
+    const unit = path.join(unitDir, 'blackex-gateway.service')
+    const unrelated = path.join(unitDir, 'blackex-gateway-other.service')
     fs.writeFileSync(unit, privateLauncherUnit(newRoot), 'utf8')
     fs.writeFileSync(unrelated, privateLauncherUnit(otherRoot), 'utf8')
     let reloads = 0
@@ -593,7 +593,7 @@ describe('repairLinuxBundledGatewayService (already-broken upgraded install)', (
 
     expect(ok).toBe(true)
     expect(reloads).toBe(1)
-    expect(fs.readFileSync(unit, 'utf8')).toBe(privateLauncherUnit(newRoot).replaceAll(`${newRoot}/hermes-agent/.hermes/bin/hermes`, `${newRoot}/bin/hermes`))
+    expect(fs.readFileSync(unit, 'utf8')).toBe(privateLauncherUnit(newRoot).replaceAll(`${newRoot}/blackex/.blackex/bin/blackex`, `${newRoot}/bin/blackex`))
     // Repair never moves another payload's unit (no broad path migration on a normal launch).
     expect(fs.readFileSync(unrelated, 'utf8')).toBe(privateLauncherUnit(otherRoot))
   })
@@ -602,11 +602,11 @@ describe('repairLinuxBundledGatewayService (already-broken upgraded install)', (
     const homeDir = makeTempDir()
     const unitDir = path.join(homeDir, '.config', 'systemd', 'user')
     fs.mkdirSync(unitDir, { recursive: true })
-    const root = path.join(homeDir, '.local', 'share', 'hermes', 'bundles', '1.0.3-new', 'agent-payload')
+    const root = path.join(homeDir, '.local', 'share', 'blackex', 'bundles', '1.0.3-new', 'agent-payload')
     stableStampAt(root)
     shippedLauncher(root)
-    const unit = path.join(unitDir, 'hermes-gateway.service')
-    const healthy = `[Service]\nExecStart="${root}/bin/hermes" "gateway" "run"\n`
+    const unit = path.join(unitDir, 'blackex-gateway.service')
+    const healthy = `[Service]\nExecStart="${root}/bin/blackex" "gateway" "run"\n`
     fs.writeFileSync(unit, healthy, 'utf8')
     let reloads = 0
 
@@ -630,17 +630,17 @@ describe('refreshLinuxBundledGatewayService failed daemon-reload stays retryable
     const homeDir = makeTempDir()
     const unitDir = path.join(homeDir, '.config', 'systemd', 'user')
     fs.mkdirSync(unitDir, { recursive: true })
-    const bundles = path.join(homeDir, '.local', 'share', 'hermes', 'bundles')
+    const bundles = path.join(homeDir, '.local', 'share', 'blackex', 'bundles')
     const oldRoot = path.join(bundles, '1.0.2-old', 'agent-payload')
     const newRoot = path.join(bundles, '1.0.3-new', 'agent-payload')
     stableStampAt(oldRoot)
     stableStampAt(newRoot)
     shippedLauncher(newRoot)
-    const units = ['hermes-gateway.service', 'hermes-gateway-work.service'].map(name => path.join(unitDir, name))
+    const units = ['blackex-gateway.service', 'blackex-gateway-work.service'].map(name => path.join(unitDir, name))
     const before = [privateLauncherUnit(oldRoot), privateLauncherUnit(oldRoot, '"--profile" "work" "gateway" "run"')]
     units.forEach((unit, i) => fs.writeFileSync(unit, before[i], 'utf8'))
     const fixed = (text: string) =>
-      text.replaceAll(oldRoot, newRoot).replaceAll(`${newRoot}/hermes-agent/.hermes/bin/hermes`, `${newRoot}/bin/hermes`)
+      text.replaceAll(oldRoot, newRoot).replaceAll(`${newRoot}/blackex/.blackex/bin/blackex`, `${newRoot}/bin/blackex`)
 
     return { homeDir, unitDir, oldRoot, newRoot, units, before, fixed }
   }
@@ -713,7 +713,7 @@ describe('refreshLinuxBundledGatewayService failed daemon-reload stays retryable
     expect(await run()).toBe(true)
     expect(reloads).toBe(1)
     expect(fs.readFileSync(units[0], 'utf8')).toBe(
-      broken.replaceAll(`${newRoot}/hermes-agent/.hermes/bin/hermes`, `${newRoot}/bin/hermes`)
+      broken.replaceAll(`${newRoot}/blackex/.blackex/bin/blackex`, `${newRoot}/bin/blackex`)
     )
   })
 
@@ -722,7 +722,7 @@ describe('refreshLinuxBundledGatewayService failed daemon-reload stays retryable
     async edit => {
       const { homeDir, oldRoot, newRoot, units, before, fixed } = setup()
       const userEdit = edit === 'replacement'
-        ? '[Service]\nExecStart=/usr/local/bin/hermes gateway run\n'
+        ? '[Service]\nExecStart=/usr/local/bin/blackex gateway run\n'
         : fixed(before[1]).replace('TimeoutStopSec=70\n', '')
 
       const ok = await refreshLinuxBundledGatewayService(newRoot, {
@@ -776,7 +776,7 @@ describe('refreshLinuxBundledGatewayService failed daemon-reload stays retryable
     expect(fs.readFileSync(units[0], 'utf8')).toBe(before[0])
     expect(fs.readFileSync(units[1], 'utf8')).toBe(fixed(before[1]))
     expect(observed).toEqual([fixed(before[1])])
-    expect(log).toHaveBeenCalledWith(expect.stringMatching(/could not restore systemd unit hermes-gateway-work.service: .*ENOSPC/))
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/could not restore systemd unit blackex-gateway-work.service: .*ENOSPC/))
     expect(fs.readdirSync(unitDir).sort()).toEqual(units.map(unit => path.basename(unit)).sort())
   })
 
@@ -815,11 +815,11 @@ describe('private launcher retarget touches only the executable field', () => {
     const homeDir = makeTempDir()
     const unitDir = path.join(homeDir, '.config', 'systemd', 'user')
     fs.mkdirSync(unitDir, { recursive: true })
-    const root = path.join(homeDir, 'My Data', 'hermes', 'bundles', '1.0.3-new', 'agent-payload')
+    const root = path.join(homeDir, 'My Data', 'blackex', 'bundles', '1.0.3-new', 'agent-payload')
     stableStampAt(root)
     shippedLauncher(root)
 
-    return { homeDir, unitDir, root, priv: `${root}/hermes-agent/.hermes/bin/hermes`, pub: `${root}/bin/hermes` }
+    return { homeDir, unitDir, root, priv: `${root}/blackex/.blackex/bin/blackex`, pub: `${root}/bin/blackex` }
   }
 
   async function repair(homeDir: string, root: string) {
@@ -838,10 +838,10 @@ describe('private launcher retarget touches only the executable field', () => {
 
   it('never rewrites the private path as an argument of another executable, and skips the reload', async () => {
     const { homeDir, unitDir, root, priv } = setup()
-    const unit = path.join(unitDir, 'hermes-gateway.service')
+    const unit = path.join(unitDir, 'blackex-gateway.service')
     const text = [
       '[Service]',
-      'ExecStart=/usr/local/bin/hermes gateway run',
+      'ExecStart=/usr/local/bin/blackex gateway run',
       `ExecStartPre=/usr/bin/test ! -e "${priv}"`,
       `ExecStartPost=-/usr/bin/echo ${priv} "${priv}"`,
       ''
@@ -854,7 +854,7 @@ describe('private launcher retarget touches only the executable field', () => {
 
   it('retargets only the executable and keeps the same private path repeated as an argument', async () => {
     const { homeDir, unitDir, root, priv, pub } = setup()
-    const unit = path.join(unitDir, 'hermes-gateway-work.service')
+    const unit = path.join(unitDir, 'blackex-gateway-work.service')
     const other = path.join(unitDir, 'unrelated.service')
     const otherText = `[Service]\nExecStart="${priv}" "gateway" "run"\n`
     fs.writeFileSync(other, otherText, 'utf8')
@@ -881,8 +881,8 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
       const root = makeTempDir()
       const binDir = path.join(root, 'bin')
       fs.mkdirSync(binDir, { recursive: true })
-      const oldCmd = path.join(root, 'store', '0.24.0-a', 'agent-payload', 'bin', 'hermes')
-      const newCmd = path.join(root, 'store', '0.25.0-b', 'agent-payload', 'bin', 'hermes')
+      const oldCmd = path.join(root, 'store', '0.24.0-a', 'agent-payload', 'bin', 'blackex')
+      const newCmd = path.join(root, 'store', '0.25.0-b', 'agent-payload', 'bin', 'blackex')
       fs.mkdirSync(path.dirname(oldCmd), { recursive: true })
       fs.mkdirSync(path.dirname(newCmd), { recursive: true })
       fs.writeFileSync(oldCmd, '#!/bin/sh\n', { mode: 0o755 })
@@ -892,12 +892,12 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
 
       const payload = {
         root: path.join(root, 'store', '0.25.0-b', 'agent-payload'),
-        commands: { hermes: newCmd },
+        commands: { blackex: newCmd },
         shim: newCmd,
         toolsDir: path.join(root, 'store', '0.25.0-b', 'agent-payload', 'tools')
       }
       const logs: string[] = []
-      const link = path.join(binDir, 'hermes')
+      const link = path.join(binDir, 'blackex')
       fs.symlinkSync(oldCmd, link)
 
       // Blocked switch keeps oldCmd symlink intact.
@@ -906,12 +906,12 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         stopClass: 'incompatible_saved_state' as const,
         status: 'incompatible_upgrade',
         reason: 'blocked',
-        explanation: { message: 'Hermes kept your install', detail: 'detail' },
+        explanation: { message: 'Blackex kept your install', detail: 'detail' },
         blockedProfiles: []
       }
       const blocked = await maybeProvisionBundledCliLinks(payload, false, line => logs.push(line), {
         binDir,
-        hermesHome: path.join(root, '.hermes'),
+        blackexHome: path.join(root, '.blackex'),
         checkStateCompat: async () => blockedCompat
       })
       expect(blocked).toMatchObject({ ok: false, stopClass: 'incompatible_saved_state' })
@@ -926,7 +926,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         const transientCheck = vi.fn(async () => blockedCompat)
         const transientRes = await maybeProvisionBundledCliLinks(payload, false, line => logs.push(line), {
           binDir,
-          hermesHome: path.join(root, '.hermes'),
+          blackexHome: path.join(root, '.blackex'),
           checkStateCompat: transientCheck
         })
         expect(readlinkSpy).toHaveBeenCalledTimes(1)
@@ -937,7 +937,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         readlinkSpy.mockRestore()
       }
 
-      // Missing hermesHome without custom checker fails closed.
+      // Missing blackexHome without custom checker fails closed.
       const unverified = await maybeProvisionBundledCliLinks(payload, false, line => logs.push(line), { binDir })
       expect(unverified).toMatchObject({ ok: false, stopClass: 'state_compat_unverified' })
       expect(fs.readlinkSync(link)).toBe(oldCmd)
@@ -945,7 +945,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
       // Compatible switch replaces the link.
       const allowed = await maybeProvisionBundledCliLinks(payload, false, line => logs.push(line), {
         binDir,
-        hermesHome: path.join(root, '.hermes'),
+        blackexHome: path.join(root, '.blackex'),
         checkStateCompat: async () => ({
           ok: true,
           status: 'compatible',
@@ -962,7 +962,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
       expect(
         await maybeProvisionBundledCliLinks(payload, false, line => logs.push(line), {
           binDir,
-          hermesHome: path.join(root, '.hermes'),
+          blackexHome: path.join(root, '.blackex'),
           checkStateCompat: spy
         })
       ).toBeNull()
@@ -978,16 +978,16 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
       const origEnv = {
         APPDIR: process.env.APPDIR,
         APPIMAGE: process.env.APPIMAGE,
-        HERMES_APPIMAGE_ROLLBACK_BACKUP: process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP,
+        BLACKEX_APPIMAGE_ROLLBACK_BACKUP: process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP,
         XDG_DATA_HOME: process.env.XDG_DATA_HOME,
         CI: process.env.CI,
         GITHUB_ACTIONS: process.env.GITHUB_ACTIONS,
-        HERMES_DESKTOP_SKIP_QUIT_CONFIRM: process.env.HERMES_DESKTOP_SKIP_QUIT_CONFIRM,
-        HERMES_DESKTOP_USER_DATA_DIR: process.env.HERMES_DESKTOP_USER_DATA_DIR
+        BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM: process.env.BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM,
+        BLACKEX_DESKTOP_USER_DATA_DIR: process.env.BLACKEX_DESKTOP_USER_DATA_DIR
       }
       const xdg = path.join(root, 'xdg')
       const storeRoot = payloadCopiesRoot({ ...process.env, XDG_DATA_HOME: xdg }, os.homedir())
-      const oldAppImage = path.join(root, 'Hermes-0.24.0.AppImage')
+      const oldAppImage = path.join(root, 'Blackex-0.24.0.AppImage')
       fs.writeFileSync(oldAppImage, 'old')
       fs.mkdirSync(path.join(storeRoot, '0.24.0-old', 'agent-payload'), { recursive: true })
       fs.writeFileSync(
@@ -1000,13 +1000,13 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         })
       )
       process.env.APPDIR = appDir
-      process.env.APPIMAGE = path.join(root, 'Hermes-0.25.0.AppImage')
+      process.env.APPIMAGE = path.join(root, 'Blackex-0.25.0.AppImage')
       process.env.XDG_DATA_HOME = xdg
-      delete process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP
+      delete process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP
       delete process.env.CI
       delete process.env.GITHUB_ACTIONS
-      delete process.env.HERMES_DESKTOP_SKIP_QUIT_CONFIRM
-      delete process.env.HERMES_DESKTOP_USER_DATA_DIR
+      delete process.env.BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM
+      delete process.env.BLACKEX_DESKTOP_USER_DATA_DIR
 
       try {
         const exit = vi.fn()
@@ -1020,7 +1020,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             exit
           } as never,
           dialog: { showMessageBox } as never,
-          appName: 'Hermes Agent',
+          appName: 'Blackex Agent',
           isPackaged: true,
           installStamp: {
             schemaVersion: 1,
@@ -1038,21 +1038,21 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             distance: 0,
             updateMechanism: 'electron-updater',
             runtime: {
-              repoDir: 'hermes-agent',
+              repoDir: 'blackex',
               toolsDir: 'tools',
               storePython: 'tools/python/bin/python3',
               sitePackages: 'venv/lib/python3/site-packages',
-              commands: { hermes: 'bin/hermes' }
+              commands: { blackex: 'bin/blackex' }
             }
           },
-          hermesHome: path.join(root, '.hermes'),
+          blackexHome: path.join(root, '.blackex'),
           resourcesPath: path.join(root, 'resources'),
           checkStateCompat: async () => ({
             ok: false,
             stopClass: 'incompatible_saved_state',
             status: 'incompatible_upgrade',
             reason: 'blocked',
-            explanation: { message: 'Hermes kept your install', detail: 'detail' },
+            explanation: { message: 'Blackex kept your install', detail: 'detail' },
             blockedProfiles: []
           }),
           log: () => undefined
@@ -1063,7 +1063,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         expect(exit).toHaveBeenCalledWith(0)
 
         // Rollback backup stays untouched when a launch guard blocks startup, and is cleared when startup proceeds.
-        const backupName = '.Hermes-0.24.0.AppImage.hermes-rollback-12345678-1234-1234-1234-123456789abc'
+        const backupName = '.Blackex-0.24.0.AppImage.blackex-rollback-12345678-1234-1234-1234-123456789abc'
         const backupPath = path.join(root, backupName)
         const markerPath = `${backupPath}.rollback-requested`
         const makePendingDialog = () => {
@@ -1083,7 +1083,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
           return { dialog: { showMessageBox: show } as never, shown, dismiss: () => dismiss() }
         }
         fs.writeFileSync(backupPath, 'backup')
-        process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP = backupName
+        process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP = backupName
         process.env.APPIMAGE = oldAppImage
 
         const primaryDlg = makePendingDialog()
@@ -1097,7 +1097,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             exit
           } as never,
           dialog: primaryDlg.dialog,
-          appName: 'Hermes Agent',
+          appName: 'Blackex Agent',
           isPackaged: true,
           installStamp: {
             schemaVersion: 1,
@@ -1115,14 +1115,14 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             distance: 0,
             updateMechanism: 'electron-updater'
           },
-          hermesHome: path.join(root, '.hermes'),
+          blackexHome: path.join(root, '.blackex'),
           resourcesPath: path.join(root, 'resources'),
           checkStateCompat: async () => ({
             ok: false,
             stopClass: 'incompatible_saved_state',
             status: 'incompatible_upgrade',
             reason: 'blocked',
-            explanation: { message: 'Hermes kept your install', detail: 'detail' },
+            explanation: { message: 'Blackex kept your install', detail: 'detail' },
             blockedProfiles: []
           }),
           log: () => undefined
@@ -1130,7 +1130,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         await primaryDlg.shown
         expect(fs.lstatSync(markerPath, { throwIfNoEntry: false })?.isFile()).toBe(true)
         expect(exit).toHaveBeenCalledTimes(exitBeforePrimary)
-        expect(process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP).toBe(backupName)
+        expect(process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP).toBe(backupName)
         primaryDlg.dismiss()
         const blockedRes = await blockedPromise
         expect(blockedRes.shouldStopStartup).toBe(true)
@@ -1139,7 +1139,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         fs.rmSync(markerPath, { force: true })
 
         // Empty rollback env var counts as unsupervised, creates no marker, and still exits 0.
-        process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP = ''
+        process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP = ''
         const emptyEnvRes = await runBundleLaunchGuards({
           app: {
             getPath: () => root,
@@ -1149,17 +1149,17 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             exit
           } as never,
           dialog: { showMessageBox } as never,
-          appName: 'Hermes Agent',
+          appName: 'Blackex Agent',
           isPackaged: true,
           installStamp: makeStableStamp(),
-          hermesHome: path.join(root, '.hermes'),
+          blackexHome: path.join(root, '.blackex'),
           resourcesPath: path.join(root, 'resources'),
           checkStateCompat: async () => ({
             ok: false,
             stopClass: 'incompatible_saved_state',
             status: 'incompatible_upgrade',
             reason: 'blocked',
-            explanation: { message: 'Hermes kept your install', detail: 'detail' },
+            explanation: { message: 'Blackex kept your install', detail: 'detail' },
             blockedProfiles: []
           }),
           log: () => undefined
@@ -1169,7 +1169,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         expect(fs.existsSync(markerPath)).toBe(false)
 
         // Non-state-compat refusal (downgrade-refused) creates no marker and stays exit 0 even when supervised.
-        process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP = backupName
+        process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP = backupName
         const downgradeRes = await runBundleLaunchGuards({
           app: {
             getPath: () => root,
@@ -1179,10 +1179,10 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             exit
           } as never,
           dialog: { showMessageBox } as never,
-          appName: 'Hermes Agent',
+          appName: 'Blackex Agent',
           isPackaged: true,
           installStamp: makeStableStamp({ tag: 'v0.23.0', baseVersion: '0.23.0', displayVersion: '0.23.0' }),
-          hermesHome: path.join(root, '.hermes'),
+          blackexHome: path.join(root, '.blackex'),
           resourcesPath: path.join(root, 'resources'),
           checkStateCompat: async () => ({
             ok: true,
@@ -1204,7 +1204,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
           stopClass: 'incompatible_saved_state' as const,
           status: 'incompatible_upgrade',
           reason: 'blocked',
-          explanation: { message: 'Hermes kept your install', detail: 'detail' },
+          explanation: { message: 'Blackex kept your install', detail: 'detail' },
           blockedProfiles: []
         }
         const secondaryDlg = makePendingDialog()
@@ -1218,10 +1218,10 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             exit
           } as never,
           dialog: secondaryDlg.dialog,
-          appName: 'Hermes Agent',
+          appName: 'Blackex Agent',
           isPackaged: true,
           installStamp: makeStableStamp(),
-          hermesHome: path.join(root, '.hermes'),
+          blackexHome: path.join(root, '.blackex'),
           resourcesPath: path.join(root, 'resources'),
           checkStateCompat: async () => blockedCompat,
           log: () => undefined
@@ -1234,7 +1234,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         expect(exit).toHaveBeenLastCalledWith(4)
         fs.rmSync(markerPath, { force: true })
 
-        delete process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP
+        delete process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP
         await runSecondaryBundleHandoff({
           app: {
             getPath: () => root,
@@ -1244,10 +1244,10 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             exit
           } as never,
           dialog: { showMessageBox } as never,
-          appName: 'Hermes Agent',
+          appName: 'Blackex Agent',
           isPackaged: true,
           installStamp: makeStableStamp(),
-          hermesHome: path.join(root, '.hermes'),
+          blackexHome: path.join(root, '.blackex'),
           resourcesPath: path.join(root, 'resources'),
           checkStateCompat: async () => blockedCompat,
           log: () => undefined
@@ -1255,7 +1255,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         expect(exit).toHaveBeenLastCalledWith(0)
         expect(fs.existsSync(markerPath)).toBe(false)
 
-        process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP = backupName
+        process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP = backupName
         fs.writeFileSync(markerPath, '')
         const exitCountBeforeOk = exit.mock.calls.length
         const okRes = await runBundleLaunchGuards({
@@ -1267,10 +1267,10 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             exit
           } as never,
           dialog: { showMessageBox } as never,
-          appName: 'Hermes Agent',
+          appName: 'Blackex Agent',
           isPackaged: false,
           installStamp: null,
-          hermesHome: path.join(root, '.hermes'),
+          blackexHome: path.join(root, '.blackex'),
           resourcesPath: path.join(root, 'resources'),
           log: () => undefined
         })
@@ -1278,7 +1278,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         expect(exit).toHaveBeenCalledTimes(exitCountBeforeOk)
         expect(fs.existsSync(backupPath)).toBe(false)
         expect(fs.existsSync(markerPath)).toBe(false)
-        expect(process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP).toBeUndefined()
+        expect(process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP).toBeUndefined()
       } finally {
         for (const [k, v] of Object.entries(origEnv)) {
           if (v === undefined) {
@@ -1296,7 +1296,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
     async () => {
       const root = makeTempDir()
       const userDataDir = path.join(root, 'user-data')
-      const hermesHome = path.join(root, '.hermes')
+      const blackexHome = path.join(root, '.blackex')
       const resourcesPath = path.join(root, 'resources')
       const payloadRoot = path.join(resourcesPath, 'agent-payload')
       const storePython = path.join(payloadRoot, 'tools', 'python', 'bin', 'python3')
@@ -1304,13 +1304,13 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
       fs.mkdirSync(path.dirname(storePython), { recursive: true })
       fs.mkdirSync(path.join(payloadRoot, 'bin'), { recursive: true })
       fs.mkdirSync(userDataDir, { recursive: true })
-      fs.mkdirSync(hermesHome, { recursive: true })
+      fs.mkdirSync(blackexHome, { recursive: true })
       fs.mkdirSync(emptyXdg, { recursive: true })
       const report = JSON.stringify({
         found: true,
         source_root: path.join(root, 'src'),
         detected_via: ['shim'],
-        hermes_home: hermesHome,
+        blackex_home: blackexHome,
         git: {
           is_git_repo: true,
           is_worktree: false,
@@ -1350,36 +1350,36 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
       fs.writeFileSync(reportFile, report, 'utf8')
       fs.writeFileSync(storePython, `#!/bin/sh\ncat "${reportFile}"\n`, { mode: 0o755 })
 
-      const backupName = '.Hermes.AppImage.hermes-rollback-12345678-1234-1234-1234-123456789abc'
+      const backupName = '.Blackex.AppImage.blackex-rollback-12345678-1234-1234-1234-123456789abc'
       const backupPath = path.join(root, backupName)
       fs.writeFileSync(backupPath, 'backup')
 
       const origEnv = {
         APPDIR: process.env.APPDIR,
         APPIMAGE: process.env.APPIMAGE,
-        HERMES_APPIMAGE_ROLLBACK_BACKUP: process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP,
+        BLACKEX_APPIMAGE_ROLLBACK_BACKUP: process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP,
         XDG_DATA_HOME: process.env.XDG_DATA_HOME,
         CI: process.env.CI,
         GITHUB_ACTIONS: process.env.GITHUB_ACTIONS,
-        HERMES_DESKTOP_SKIP_QUIT_CONFIRM: process.env.HERMES_DESKTOP_SKIP_QUIT_CONFIRM,
-        HERMES_DESKTOP_USER_DATA_DIR: process.env.HERMES_DESKTOP_USER_DATA_DIR
+        BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM: process.env.BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM,
+        BLACKEX_DESKTOP_USER_DATA_DIR: process.env.BLACKEX_DESKTOP_USER_DATA_DIR
       }
       const origPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!
       process.env.APPDIR = path.dirname(process.execPath)
-      process.env.APPIMAGE = path.join(root, 'Hermes.AppImage')
+      process.env.APPIMAGE = path.join(root, 'Blackex.AppImage')
       process.env.XDG_DATA_HOME = emptyXdg
       delete process.env.CI
       delete process.env.GITHUB_ACTIONS
-      delete process.env.HERMES_DESKTOP_SKIP_QUIT_CONFIRM
-      delete process.env.HERMES_DESKTOP_USER_DATA_DIR
+      delete process.env.BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM
+      delete process.env.BLACKEX_DESKTOP_USER_DATA_DIR
 
       const stamp = makeStableStamp({
         runtime: {
-          repoDir: 'hermes-agent',
+          repoDir: 'blackex',
           toolsDir: 'tools',
           storePython: 'tools/python/bin/python3',
           sitePackages: 'venv/lib/python3/site-packages',
-          commands: { hermes: 'bin/hermes' }
+          commands: { blackex: 'bin/blackex' }
         }
       })
       const exit = vi.fn()
@@ -1394,24 +1394,24 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             exit
           } as never,
           dialog: { showMessageBox } as never,
-          appName: 'Hermes Agent',
+          appName: 'Blackex Agent',
           isPackaged: true,
           installStamp: stamp,
-          hermesHome,
+          blackexHome,
           resourcesPath,
           checkStateCompat: async () => ({
             ok: false,
             stopClass: 'incompatible_saved_state',
             status: 'incompatible_upgrade',
             reason: 'blocked',
-            explanation: { message: 'Hermes kept your install', detail: 'detail' },
+            explanation: { message: 'Blackex kept your install', detail: 'detail' },
             blockedProfiles: []
           }),
           log: () => undefined
         })
 
       try {
-        process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP = backupName
+        process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP = backupName
         let dismissSource!: () => void
         let sourceShownResolve!: () => void
         const sourceShown = new Promise<void>(resolve => {
@@ -1430,7 +1430,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         await sourceShown
         expect(fs.lstatSync(markerPath, { throwIfNoEntry: false })?.isFile()).toBe(true)
         expect(exit).toHaveBeenCalledTimes(exitBeforeSource)
-        expect(process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP).toBe(backupName)
+        expect(process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP).toBe(backupName)
         dismissSource()
         const supervised = await supervisedPromise
         expect(supervised.sourceMigrationResult).toMatchObject({ action: 'exit', reason: 'state-compat-blocked' })
@@ -1438,12 +1438,12 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         expect(fs.existsSync(backupPath)).toBe(true)
         fs.rmSync(markerPath, { force: true })
 
-        delete process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP
+        delete process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP
         await run()
         expect(exit).toHaveBeenLastCalledWith(0)
         expect(fs.existsSync(markerPath)).toBe(false)
 
-        process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP = backupName
+        process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP = backupName
         Object.defineProperty(process, 'platform', { ...origPlatform, value: 'darwin' })
         const nonLinux = await run()
         expect(nonLinux.sourceMigrationResult).toMatchObject({ action: 'exit', reason: 'state-compat-blocked' })
@@ -1467,7 +1467,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
     async () => {
       const root = makeTempDir()
       const userDataDir = path.join(root, 'user-data')
-      const hermesHome = path.join(root, '.hermes')
+      const blackexHome = path.join(root, '.blackex')
       const resourcesPath = path.join(root, 'resources')
       const payloadRoot = path.join(resourcesPath, 'agent-payload')
       const storePython = path.join(payloadRoot, 'tools', 'python', 'bin', 'python3')
@@ -1475,13 +1475,13 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
       const emptyXdg = path.join(root, 'empty-xdg')
       fs.mkdirSync(path.dirname(storePython), { recursive: true })
       fs.mkdirSync(path.join(payloadRoot, 'bin'), { recursive: true })
-      fs.writeFileSync(path.join(payloadRoot, 'bin', 'hermes'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      fs.writeFileSync(path.join(payloadRoot, 'bin', 'blackex'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
       fs.mkdirSync(userDataDir, { recursive: true })
-      fs.mkdirSync(hermesHome, { recursive: true })
+      fs.mkdirSync(blackexHome, { recursive: true })
       fs.mkdirSync(emptyXdg, { recursive: true })
 
       const storeRoot = payloadCopiesRoot({ ...process.env, XDG_DATA_HOME: xdg }, os.homedir())
-      const oldAppImage = path.join(root, 'Hermes-0.24.0.AppImage')
+      const oldAppImage = path.join(root, 'Blackex-0.24.0.AppImage')
       fs.writeFileSync(oldAppImage, 'old')
       fs.mkdirSync(path.join(storeRoot, '0.24.0-old', 'agent-payload'), { recursive: true })
       fs.writeFileSync(
@@ -1489,7 +1489,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
         JSON.stringify({ key: '0.24.0-old', version: '0.24.0', appImagePath: oldAppImage, channel: 'stable' })
       )
 
-      const backupName = '.Hermes-0.24.0.AppImage.hermes-rollback-12345678-1234-1234-1234-123456789abc'
+      const backupName = '.Blackex-0.24.0.AppImage.blackex-rollback-12345678-1234-1234-1234-123456789abc'
       const backupPath = path.join(root, backupName)
       const markerPath = `${backupPath}.rollback-requested`
       fs.writeFileSync(backupPath, 'backup')
@@ -1497,29 +1497,29 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
       const origEnv = {
         APPDIR: process.env.APPDIR,
         APPIMAGE: process.env.APPIMAGE,
-        HERMES_APPIMAGE_ROLLBACK_BACKUP: process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP,
+        BLACKEX_APPIMAGE_ROLLBACK_BACKUP: process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP,
         XDG_DATA_HOME: process.env.XDG_DATA_HOME,
         CI: process.env.CI,
         GITHUB_ACTIONS: process.env.GITHUB_ACTIONS,
-        HERMES_DESKTOP_SKIP_QUIT_CONFIRM: process.env.HERMES_DESKTOP_SKIP_QUIT_CONFIRM,
-        HERMES_DESKTOP_USER_DATA_DIR: process.env.HERMES_DESKTOP_USER_DATA_DIR
+        BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM: process.env.BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM,
+        BLACKEX_DESKTOP_USER_DATA_DIR: process.env.BLACKEX_DESKTOP_USER_DATA_DIR
       }
       process.env.APPDIR = path.dirname(process.execPath)
       process.env.APPIMAGE = oldAppImage
-      process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP = backupName
+      process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP = backupName
       process.env.XDG_DATA_HOME = xdg
       delete process.env.CI
       delete process.env.GITHUB_ACTIONS
-      delete process.env.HERMES_DESKTOP_SKIP_QUIT_CONFIRM
-      delete process.env.HERMES_DESKTOP_USER_DATA_DIR
+      delete process.env.BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM
+      delete process.env.BLACKEX_DESKTOP_USER_DATA_DIR
 
       const stamp = makeStableStamp({
         runtime: {
-          repoDir: 'hermes-agent',
+          repoDir: 'blackex',
           toolsDir: 'tools',
           storePython: 'tools/python/bin/python3',
           sitePackages: 'venv/lib/python3/site-packages',
-          commands: { hermes: 'bin/hermes' }
+          commands: { blackex: 'bin/blackex' }
         }
       })
       const okCompat = async () => ({
@@ -1550,10 +1550,10 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             exit: secondaryExit
           } as never,
           dialog: upgradeDialog as never,
-          appName: 'Hermes Agent',
+          appName: 'Blackex Agent',
           isPackaged: true,
           installStamp: stamp,
-          hermesHome,
+          blackexHome,
           resourcesPath,
           checkStateCompat: okCompat,
           log: () => undefined
@@ -1589,7 +1589,7 @@ describe('bundle-launch-handoff D7b state-compat wiring', () => {
             found: true,
             source_root: path.join(root, 'src'),
             detected_via: ['shim'],
-            hermes_home: hermesHome,
+            blackex_home: blackexHome,
             git: {
               is_git_repo: true,
               is_worktree: false,
@@ -1672,10 +1672,10 @@ esac
               return { response: 0, checkboxChecked: false }
             })
           } as never,
-          appName: 'Hermes Agent',
+          appName: 'Blackex Agent',
           isPackaged: true,
           installStamp: stamp,
-          hermesHome,
+          blackexHome,
           resourcesPath,
           checkStateCompat: okCompat,
           log: () => undefined
@@ -1712,16 +1712,16 @@ esac
       const oldBin = path.join(store, '0.24.0-canary', 'agent-payload', 'bin')
       const newResources = path.join(store, '0.25.0-canary')
       const newBin = path.join(newResources, 'agent-payload', 'bin')
-      const appImage = path.join(root, 'Hermes-Canary.AppImage')
-      const backupName = '.Hermes-Canary.AppImage.hermes-rollback-12345678-1234-1234-1234-123456789abc'
+      const appImage = path.join(root, 'Blackex-Canary.AppImage')
+      const backupName = '.Blackex-Canary.AppImage.blackex-rollback-12345678-1234-1234-1234-123456789abc'
       const backupPath = path.join(root, backupName)
       const markerPath = `${backupPath}.rollback-requested`
       fs.mkdirSync(binDir, { recursive: true })
       fs.mkdirSync(oldBin, { recursive: true })
       fs.mkdirSync(newBin, { recursive: true })
-      fs.writeFileSync(path.join(oldBin, 'hermes'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
-      fs.writeFileSync(path.join(newBin, 'hermes'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
-      fs.symlinkSync(path.join(oldBin, 'hermes'), path.join(binDir, 'hermes'))
+      fs.writeFileSync(path.join(oldBin, 'blackex'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      fs.writeFileSync(path.join(newBin, 'blackex'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      fs.symlinkSync(path.join(oldBin, 'blackex'), path.join(binDir, 'blackex'))
       fs.writeFileSync(appImage, 'canary')
       fs.writeFileSync(backupPath, 'backup')
 
@@ -1730,11 +1730,11 @@ esac
         baseVersion: '0.25.0',
         displayVersion: '0.25.0-canary.20261221T000000Z',
         runtime: {
-          repoDir: 'hermes-agent',
+          repoDir: 'blackex',
           toolsDir: 'tools',
           storePython: 'tools/python/bin/python3',
           sitePackages: 'venv/lib/python3/site-packages',
-          commands: { hermes: 'bin/hermes' }
+          commands: { blackex: 'bin/blackex' }
         }
       })
 
@@ -1742,12 +1742,12 @@ esac
         HOME: process.env.HOME,
         APPDIR: process.env.APPDIR,
         APPIMAGE: process.env.APPIMAGE,
-        HERMES_APPIMAGE_ROLLBACK_BACKUP: process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP
+        BLACKEX_APPIMAGE_ROLLBACK_BACKUP: process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP
       }
       process.env.HOME = home
       process.env.APPDIR = path.dirname(process.execPath)
       process.env.APPIMAGE = appImage
-      process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP = backupName
+      process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP = backupName
 
       try {
         const exit = vi.fn()
@@ -1767,17 +1767,17 @@ esac
               return { response: 0, checkboxChecked: false }
             })
           } as never,
-          appName: 'Hermes Agent Canary',
+          appName: 'Blackex Agent Canary',
           isPackaged: true,
           installStamp: canaryStamp,
-          hermesHome: path.join(home, '.hermes'),
+          blackexHome: path.join(home, '.blackex'),
           resourcesPath: newResources,
           checkStateCompat: async () => ({
             ok: false,
             stopClass: 'incompatible_saved_state',
             status: 'incompatible_downgrade',
             reason: 'state blocked',
-            explanation: { message: 'Hermes kept your install', detail: 'detail' },
+            explanation: { message: 'Blackex kept your install', detail: 'detail' },
             blockedProfiles: []
           }),
           log: () => undefined
@@ -1787,8 +1787,8 @@ esac
         expect(markerDuringDialog).toBe(true)
         expect(exit).toHaveBeenLastCalledWith(4)
         expect(fs.existsSync(backupPath)).toBe(true)
-        expect(fs.readlinkSync(path.join(binDir, 'hermes'))).toBe(path.join(oldBin, 'hermes'))
-        expect(process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP).toBe(backupName)
+        expect(fs.readlinkSync(path.join(binDir, 'blackex'))).toBe(path.join(oldBin, 'blackex'))
+        expect(process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP).toBe(backupName)
 
         // Compatible Canary passes and cleans up the backup and marker.
         const exitCount = exit.mock.calls.length
@@ -1801,10 +1801,10 @@ esac
             exit
           } as never,
           dialog: { showMessageBox: vi.fn() } as never,
-          appName: 'Hermes Agent Canary',
+          appName: 'Blackex Agent Canary',
           isPackaged: true,
           installStamp: canaryStamp,
-          hermesHome: path.join(home, '.hermes'),
+          blackexHome: path.join(home, '.blackex'),
           resourcesPath: newResources,
           checkStateCompat: async () => ({
             ok: true,
@@ -1819,8 +1819,8 @@ esac
         expect(exit).toHaveBeenCalledTimes(exitCount)
         expect(fs.existsSync(backupPath)).toBe(false)
         expect(fs.existsSync(markerPath)).toBe(false)
-        expect(fs.readlinkSync(path.join(binDir, 'hermes'))).toBe(path.join(newBin, 'hermes'))
-        expect(process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP).toBeUndefined()
+        expect(fs.readlinkSync(path.join(binDir, 'blackex'))).toBe(path.join(newBin, 'blackex'))
+        expect(process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP).toBeUndefined()
       } finally {
         for (const [k, v] of Object.entries(origEnv)) {
           if (v === undefined) {
@@ -1840,14 +1840,14 @@ esac
       const home = path.join(root, 'home')
       const binDir = path.join(home, '.local', 'bin')
       const store = path.join(root, 'bundles')
-      const oldHermes = path.join(store, '0.24.0-canary', 'agent-payload', 'bin', 'hermes')
+      const oldBlackex = path.join(store, '0.24.0-canary', 'agent-payload', 'bin', 'blackex')
       const mountResources = path.join(root, 'mount', 'resources')
-      const mountHermes = path.join(mountResources, 'agent-payload', 'bin', 'hermes')
+      const mountBlackex = path.join(mountResources, 'agent-payload', 'bin', 'blackex')
       const mountCalled = path.join(root, 'mount-called')
       const durableResources = path.join(store, '0.25.0-canary')
-      const durableHermes = path.join(durableResources, 'agent-payload', 'bin', 'hermes')
-      const appImage = path.join(root, 'Hermes-Canary.AppImage')
-      const backupName = '.Hermes-Canary.AppImage.hermes-rollback-12345678-1234-1234-1234-123456789abd'
+      const durableBlackex = path.join(durableResources, 'agent-payload', 'bin', 'blackex')
+      const appImage = path.join(root, 'Blackex-Canary.AppImage')
+      const backupName = '.Blackex-Canary.AppImage.blackex-rollback-12345678-1234-1234-1234-123456789abd'
       const backupPath = path.join(root, backupName)
       const markerPath = `${backupPath}.rollback-requested`
       const okJson = JSON.stringify({
@@ -1856,16 +1856,16 @@ esac
         status: 'compatible',
         stop_class: null,
         target: { state: 'ok', version: '0.25.0', schema_version: 35, features: [], error: null },
-        profiles: [{ profile: 'default', home: path.join(home, '.hermes'), db_path: path.join(home, '.hermes', 'state.db'), status: 'compatible', compatible: true, blocking_features: [], reason: 'ok' }],
+        profiles: [{ profile: 'default', home: path.join(home, '.blackex'), db_path: path.join(home, '.blackex', 'state.db'), status: 'compatible', compatible: true, blocking_features: [], reason: 'ok' }],
         reason: 'ok'
       })
-      for (const dir of [binDir, path.dirname(oldHermes), path.dirname(mountHermes), path.dirname(durableHermes)]) {
+      for (const dir of [binDir, path.dirname(oldBlackex), path.dirname(mountBlackex), path.dirname(durableBlackex)]) {
         fs.mkdirSync(dir, { recursive: true })
       }
-      fs.writeFileSync(oldHermes, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
-      fs.writeFileSync(mountHermes, `#!/bin/sh\n: > "${mountCalled}"\nprintf '%s\\n' '${okJson}'\n`, { mode: 0o755 })
-      fs.writeFileSync(durableHermes, `#!/bin/sh\nprintf '%s\\n' '${okJson}'\n`, { mode: 0o644 })
-      fs.symlinkSync(oldHermes, path.join(binDir, 'hermes'))
+      fs.writeFileSync(oldBlackex, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      fs.writeFileSync(mountBlackex, `#!/bin/sh\n: > "${mountCalled}"\nprintf '%s\\n' '${okJson}'\n`, { mode: 0o755 })
+      fs.writeFileSync(durableBlackex, `#!/bin/sh\nprintf '%s\\n' '${okJson}'\n`, { mode: 0o644 })
+      fs.symlinkSync(oldBlackex, path.join(binDir, 'blackex'))
       fs.writeFileSync(appImage, 'canary')
       fs.writeFileSync(backupPath, 'backup')
 
@@ -1873,10 +1873,10 @@ esac
         tag: 'v0.25.0-canary.20261221T000000Z',
         baseVersion: '0.25.0',
         displayVersion: '0.25.0-canary.20261221T000000Z',
-        runtime: { repoDir: 'hermes-agent', toolsDir: 'tools', storePython: 'tools/python/bin/python3', sitePackages: 'venv/lib/python3/site-packages', commands: { hermes: 'bin/hermes' } }
+        runtime: { repoDir: 'blackex', toolsDir: 'tools', storePython: 'tools/python/bin/python3', sitePackages: 'venv/lib/python3/site-packages', commands: { blackex: 'bin/blackex' } }
       })
-      const origEnv = { HOME: process.env.HOME, APPDIR: process.env.APPDIR, APPIMAGE: process.env.APPIMAGE, HERMES_APPIMAGE_ROLLBACK_BACKUP: process.env.HERMES_APPIMAGE_ROLLBACK_BACKUP }
-      Object.assign(process.env, { HOME: home, APPDIR: path.dirname(process.execPath), APPIMAGE: appImage, HERMES_APPIMAGE_ROLLBACK_BACKUP: backupName })
+      const origEnv = { HOME: process.env.HOME, APPDIR: process.env.APPDIR, APPIMAGE: process.env.APPIMAGE, BLACKEX_APPIMAGE_ROLLBACK_BACKUP: process.env.BLACKEX_APPIMAGE_ROLLBACK_BACKUP }
+      Object.assign(process.env, { HOME: home, APPDIR: path.dirname(process.execPath), APPIMAGE: appImage, BLACKEX_APPIMAGE_ROLLBACK_BACKUP: backupName })
 
       try {
         const exit = vi.fn()
@@ -1890,10 +1890,10 @@ esac
               return { response: 0, checkboxChecked: false }
             })
           } as never,
-          appName: 'Hermes Agent Canary',
+          appName: 'Blackex Agent Canary',
           isPackaged: true,
           installStamp: canaryStamp,
-          hermesHome: path.join(home, '.hermes'),
+          blackexHome: path.join(home, '.blackex'),
           resourcesPath: mountResources,
           resolveRunnablePayload: async () => bundledPayload(durableResources, canaryStamp),
           log: () => undefined
@@ -1904,16 +1904,16 @@ esac
         expect(exit).toHaveBeenLastCalledWith(4)
         expect(fs.existsSync(mountCalled)).toBe(false)
         expect(fs.existsSync(backupPath)).toBe(true)
-        expect(fs.readlinkSync(path.join(binDir, 'hermes'))).toBe(oldHermes)
+        expect(fs.readlinkSync(path.join(binDir, 'blackex'))).toBe(oldBlackex)
 
-        fs.chmodSync(durableHermes, 0o755)
+        fs.chmodSync(durableBlackex, 0o755)
         const ok = await runBundleLaunchGuards(baseDeps)
         expect(ok.shouldStopStartup).toBe(false)
         expect(exit).toHaveBeenCalledTimes(1)
         expect(fs.existsSync(mountCalled)).toBe(false)
         expect(fs.existsSync(backupPath)).toBe(false)
         expect(fs.existsSync(markerPath)).toBe(false)
-        expect(fs.readlinkSync(path.join(binDir, 'hermes'))).toBe(durableHermes)
+        expect(fs.readlinkSync(path.join(binDir, 'blackex'))).toBe(durableBlackex)
       } finally {
         for (const [k, v] of Object.entries(origEnv)) {
           if (v === undefined) {

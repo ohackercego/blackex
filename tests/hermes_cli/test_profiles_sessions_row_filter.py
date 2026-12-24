@@ -3,8 +3,8 @@
 from starlette.testclient import TestClient
 
 
-def test_profiles_sessions_search_and_cleanup_filters_match_rows_and_page_totals(_isolate_hermes_home):
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+def test_profiles_sessions_search_and_cleanup_filters_match_rows_and_page_totals(_isolate_blackex_home):
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -44,10 +44,10 @@ def test_profiles_sessions_search_and_cleanup_filters_match_rows_and_page_totals
     assert (plain["total"], len(plain["sessions"]), "search" in plain) == (33, 25, False)
 
 
-def test_cleanup_read_drops_a_reset_chat_whose_earlier_segment_is_pinned_and_folds_turkish_i(_isolate_hermes_home):
+def test_cleanup_read_drops_a_reset_chat_whose_earlier_segment_is_pinned_and_folds_turkish_i(_isolate_blackex_home):
     """Deleting a reset chat's listed row removes its earlier segments too, so ``exclude_pinned`` drops a chat
     whose pinned segment is no longer the listed one; ``search`` folds case for every locale (dotted capital I)."""
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
     from persistence import SessionId
     from persistence.authority.bindings import local_session_id
     from persistence_assembly import open_persistence, profile_scope
@@ -81,11 +81,11 @@ def test_cleanup_read_drops_a_reset_chat_whose_earlier_segment_is_pinned_and_fol
     assert ids("offset=0&search=%C4%B0stanbul") == {"plain"}
 
 
-def test_cleanup_never_offers_or_deletes_a_chat_whose_delete_removes_a_pinned_record(_isolate_hermes_home):
+def test_cleanup_never_offers_or_deletes_a_chat_whose_delete_removes_a_pinned_record(_isolate_blackex_home):
     """The clean-up preview checks the delete's own target walk, not the listed lineage: a pinned delegate child
     and a pinned sibling continuation keep their chats out of it. Its delete (``keep_pinned``) refuses inside the
     delete transaction, so a pin set after the preview still wins; a plain delete is unchanged."""
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
     from persistence import SessionId
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_session

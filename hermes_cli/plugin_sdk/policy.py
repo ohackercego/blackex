@@ -13,11 +13,11 @@ from .backends import host_start_secrets, reserved_names
 if TYPE_CHECKING:
     from gateway.platform_adapter import PlatformSettings
     from gateway.platform_registry import PlatformEntry
-    from hermes_cli.plugins_context import PluginContext
-    from hermes_cli.plugins_manifest import PluginManifest
-    from hermes_sdk import NavigationDecision
-    from hermes_sdk.projection import Json
-    from hermes_sdk.services import HostSetting, SkillInfo
+    from blackex_cli.plugins_context import PluginContext
+    from blackex_cli.plugins_manifest import PluginManifest
+    from blackex_sdk import NavigationDecision
+    from blackex_sdk.projection import Json
+    from blackex_sdk.services import HostSetting, SkillInfo
     from .activation import Registrar
 
 _INVALID_URL = "Blocked: invalid URL"
@@ -57,16 +57,16 @@ def owner_profile_scope(home: Path) -> Iterator[None]:
     no turn, and a hosted plugin's own thread, whose context has only the secrets its host started with."""
     from agent.runtime_scope import bind_profile_scope
     from agent.secret_scope import current_secret_scope, current_secret_scope_home, is_multiplex_active
-    from hermes_cli.plugins_loader import _plugin_home_scope
-    from hermes_cli.profile_env import is_process_home
-    from hermes_constants import get_routing_process_hermes_home, hermes_home_key
+    from blackex_cli.plugins_loader import _plugin_home_scope
+    from blackex_cli.profile_env import is_process_home
+    from blackex_constants import get_routing_process_blackex_home, blackex_home_key
 
     secrets = current_secret_scope()
     if secrets is None:
         own = not is_multiplex_active() and is_process_home(home)
     else:  # a scope without a home is the process's own profile's
-        bound = current_secret_scope_home() or get_routing_process_hermes_home()
-        own = secrets is not host_start_secrets.get() and hermes_home_key(bound) == hermes_home_key(home)
+        bound = current_secret_scope_home() or get_routing_process_blackex_home()
+        own = secrets is not host_start_secrets.get() and blackex_home_key(bound) == blackex_home_key(home)
     if own:
         with _plugin_home_scope(home):
             yield
@@ -78,7 +78,7 @@ def owner_profile_scope(home: Path) -> Iterator[None]:
 
 def _named_platforms(manifest: "PluginManifest") -> set[str]:
     """The platforms a platform plugin's manifest names: `provides_platforms`, and the one the loader derives."""
-    from hermes_cli.plugins import PluginManager
+    from blackex_cli.plugins import PluginManager
     from pm.plugin_declarations import native_manifest_file, read_native_manifest
 
     if manifest.kind != "platform":
@@ -124,7 +124,7 @@ class HostPolicy:
         return self._ctx
 
     def _in_owner_home(self, fn: Callable[[], _Value]) -> _Value:
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         with _plugin_home_scope(self._home()):
             return fn()
@@ -134,12 +134,12 @@ class HostPolicy:
             return fn()
 
     def version(self) -> str:
-        from hermes_cli.version_info import get_version_info
+        from blackex_cli.version_info import get_version_info
 
         return get_version_info().base_version
 
     def is_managed(self, key: str) -> bool:
-        from hermes_cli.managed_scope import managed_config_keys
+        from blackex_cli.managed_scope import managed_config_keys
 
         if not all(key.split(".")):
             raise ValueError("Expected a dotted configuration key")
@@ -155,7 +155,7 @@ class HostPolicy:
         return self._in_owner_home(lambda: str(self._require_ctx().state.data_dir))
 
     def curated_memory(self, target: str) -> str:
-        from hermes_sdk.services import CuratedMemory
+        from blackex_sdk.services import CuratedMemory
         from tools.context import host_feature_enabled
         from tools.memory_tool import MemoryStore
 
@@ -167,20 +167,20 @@ class HostPolicy:
 
     def emit_event(self, event: str, payload: "Mapping[str, Json]") -> bool:
         """The plugin ID comes from the loaded context, never from the caller."""
-        from hermes_cli import plugin_events
+        from blackex_cli import plugin_events
 
         plugin_id = self._require_ctx().plugin_id
         self._in_owner_home(lambda: plugin_events.broadcast_plugin_event(plugin_id, event, dict(payload)))
         return True
 
     def profile_home(self) -> str:
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
-        return self._in_owner_home(lambda: str(get_hermes_home()))
+        return self._in_owner_home(lambda: str(get_blackex_home()))
 
     def media_dir(self, kind: str) -> str:
         from agent.provider_media import GENERATED_SUBDIR, cache_dir
-        from hermes_sdk.services import MediaKind
+        from blackex_sdk.services import MediaKind
 
         if kind not in get_args(MediaKind):
             raise ValueError(f"Unknown media kind: {kind}")
@@ -218,7 +218,7 @@ class HostPolicy:
 
     def redact_registered(self, text: str) -> str:
         from agent.redact import redact_registered_vault_values
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         with _plugin_home_scope(self._home()):
             return redact_registered_vault_values(text)
@@ -252,7 +252,7 @@ class HostPolicy:
         return self.redact_text(text or kind)
 
     def cache_path(self, path: str) -> str:
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
         from terminal_backends.credential_files import to_agent_visible_cache_path
 
         with _plugin_home_scope(self._home()):
@@ -263,14 +263,14 @@ class HostPolicy:
 
     def check_read(self, path: str | Path) -> str | None:
         from agent.file_safety import get_read_block_error
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         with _plugin_home_scope(self._home()):
             return get_read_block_error(str(path))
 
     def check_write(self, path: str | Path) -> str | None:
         from agent.file_safety import get_write_denied_error
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         with _plugin_home_scope(self._home()):
             return get_write_denied_error(str(path))
@@ -278,7 +278,7 @@ class HostPolicy:
     def protected_paths(self, home: str | None = None) -> list[str]:
         from agent.file_safety import (
             _credential_store_dirs, _guard_homes, build_write_denied_paths, build_write_denied_prefixes)
-        from hermes_cli.home_data_layout import HERMES_PROTECTED_SUBPATHS
+        from blackex_cli.home_data_layout import BLACKEX_PROTECTED_SUBPATHS
 
         def collect() -> list[str]:
             homes = _guard_homes() if home is None else {str(Path(home).expanduser())}
@@ -287,7 +287,7 @@ class HostPolicy:
                 for path in (*build_write_denied_paths(base), *build_write_denied_prefixes(base))
             }
             for store in _credential_store_dirs():
-                for sub in HERMES_PROTECTED_SUBPATHS:
+                for sub in BLACKEX_PROTECTED_SUBPATHS:
                     path = os.path.realpath(store.joinpath(*sub.split("/")))
                     entries.add(path if sub == "state.db" else path + os.sep)
             return sorted(entries)
@@ -314,7 +314,7 @@ class HostPolicy:
 
     def check_fetch(self, url: str) -> str | None:
         from agent.redact import contains_secret_prefix
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
         from tools.website_policy import check_website_access
         from utils.url_safety import is_safe_url, normalize_url_for_request
 
@@ -337,14 +337,14 @@ class HostPolicy:
 
     def host_setting(self, key: str) -> "HostSetting":
         """One `HOST_SETTINGS` value, or a setting named after this plugin, from this profile's config;
-        Hermes' default when unset. ``HERMES_LANGUAGE`` wins over ``display.language``, as in `agent.i18n`."""
+        Blackex' default when unset. ``BLACKEX_LANGUAGE`` wins over ``display.language``, as in `agent.i18n`."""
         from agent.secret_scope import get_secret
-        from hermes_cli.config_store import ConfigLayer, ConfigStore
+        from blackex_cli.config_store import ConfigLayer, ConfigStore
 
         config = ConfigStore.for_home(self._home()).read(ConfigLayer.MERGED, readonly=True)
         if key not in HOST_SETTINGS and not self._own_setting(key, config):
             raise ValueError(f"Plugins cannot read the host setting {key!r}, only: {', '.join(HOST_SETTINGS)}")
-        if key == "display.language" and (language := self._in_owner_profile(lambda: get_secret("HERMES_LANGUAGE"))):
+        if key == "display.language" and (language := self._in_owner_profile(lambda: get_secret("BLACKEX_LANGUAGE"))):
             return language
         value: object = config
         for part in key.split("."):
@@ -380,7 +380,7 @@ class HostPolicy:
 
     def _rivals(self, config: Mapping[str, object]) -> set[str]:
         """Ids of this profile's other plugins: installed ones in any state, and ones only `plugins` names."""
-        from hermes_cli.plugin_identity import keyed_identity, plugin_identity
+        from blackex_cli.plugin_identity import keyed_identity, plugin_identity
 
         ctx = self._require_ctx()
         installed = ctx._manager.installed_manifests()
@@ -429,7 +429,7 @@ class HostPolicy:
         """Whether this plugin's manifest names platform *name*, which neither core, a registration nor another
         installed plugin (in any state) claims."""
         from gateway.platform_registry import core_ships_platform, platform_registry
-        from hermes_cli.plugin_identity import plugin_identity
+        from blackex_cli.plugin_identity import plugin_identity
 
         ctx = self._require_ctx()
         if name not in _named_platforms(ctx.manifest) or (
@@ -455,7 +455,7 @@ class HostPolicy:
 
     def skills(self) -> list[dict[str, object]]:
         """Loadable skills in this profile's skill folders, each with whether the user enabled it."""
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
         from tools.skills_tool import _skill_catalog, find_all_skills
 
         with _plugin_home_scope(self._home()):
@@ -475,7 +475,7 @@ class HostPolicy:
 
     def check_navigation(self, url: str) -> "NavigationDecision":
         from agent.redact import contains_secret_prefix
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
         from tools.website_policy import check_website_access
         from utils.url_safety import is_always_blocked_url, normalize_url_for_request
 
@@ -535,7 +535,7 @@ class _Settings:
 
     def platform(self, name: str) -> "PlatformSettings":
         from gateway.platform_adapter import PlatformSettings
-        from hermes_cli.plugin_host_wire import restore
+        from blackex_cli.plugin_host_wire import restore
 
         self._check()
         return restore(self._ctx.policy.platform_settings(name), PlatformSettings)
@@ -595,7 +595,7 @@ class _Redaction:
         return self._ctx.policy.redact_registered(text)
 
     def redact_value(self, value: object) -> "Json":
-        from hermes_sdk.projection import thaw
+        from blackex_sdk.projection import thaw
 
         self._check()
         return self._ctx.policy.redact_value(thaw(value))
@@ -613,7 +613,7 @@ class _Events:
         self._check = check
 
     def emit(self, event: str, payload: Mapping[str, object] | None = None) -> bool:
-        from hermes_sdk.services import _json_object
+        from blackex_sdk.services import _json_object
 
         self._check()
         return self._ctx.policy.emit_event(event, _json_object(payload)) is True
@@ -672,7 +672,7 @@ class _HostSettings:
 
 
 def _skills(ctx: "Registrar") -> "tuple[SkillInfo, ...]":
-    from hermes_sdk.services import SkillInfo
+    from blackex_sdk.services import SkillInfo
 
     return tuple(
         _rebuilt(SkillInfo, {**row, "path": Path(str(row["path"]))}) for row in ctx.policy.skills()

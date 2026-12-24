@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.desktop_plugin_halves import PACKAGE_MARKER, reconcile_desktop_halves
+from blackex_cli.desktop_plugin_halves import PACKAGE_MARKER, reconcile_desktop_halves
 
 pytestmark = pytest.mark.platforms("posix")
 
 
 def _checkout(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     checkout = tmp_path / "src" / "radar"
     checkout.mkdir(parents=True)
     (checkout / "plugin.yaml").write_text("name: radar\n", encoding="utf-8")
@@ -67,7 +67,7 @@ def test_a_copy_that_kept_the_checkout_link_is_replaced_then_pruned_without_touc
 
 
 def test_a_plugin_the_user_linked_into_the_app_root_is_never_stamped(tmp_path):
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     own = tmp_path / "src" / "pkg"
     own.mkdir(parents=True)
     (own / "plugin.js").write_text("same", encoding="utf-8")
@@ -84,7 +84,7 @@ def test_a_plugin_the_user_linked_into_the_app_root_is_never_stamped(tmp_path):
 
 
 def test_a_linked_checkout_that_repoints_plugin_js_at_another_build_is_recopied(tmp_path):
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     checkout = tmp_path / "src" / "media"
     (checkout / "builds").mkdir(parents=True)
     (checkout / "desktop").mkdir()
@@ -108,7 +108,7 @@ def test_a_linked_checkout_that_repoints_plugin_js_at_another_build_is_recopied(
 
 def test_a_linked_checkout_with_a_relative_folder_link_is_not_recopied_when_nothing_changed(tmp_path):
     # The copy keeps ``alias -> assets`` verbatim, so the two links resolve to corresponding folders.
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     checkout = tmp_path / "src" / "media"
     (checkout / "desktop" / "assets").mkdir(parents=True)
     (checkout / "plugin.yaml").write_text("name: media\n", encoding="utf-8")
@@ -125,7 +125,7 @@ def test_a_linked_checkout_with_a_relative_folder_link_is_not_recopied_when_noth
 
 @pytest.mark.parametrize("link_text", ["missing.js", "lnk"], ids=["dangling", "looping"])
 def test_a_linked_checkout_whose_unresolvable_link_did_not_change_is_kept(tmp_path, link_text):
-    root = tmp_path / "hermes"
+    root = tmp_path / "blackex"
     checkout = tmp_path / "src" / "media"
     (checkout / "desktop").mkdir(parents=True)
     (checkout / "plugin.yaml").write_text("name: media\n", encoding="utf-8")

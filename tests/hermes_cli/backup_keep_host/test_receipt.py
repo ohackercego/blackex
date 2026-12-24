@@ -9,7 +9,7 @@ from .helpers import _import, _ordered_config_backup, _restart_probe, _run, _und
 @pytest.mark.parametrize("retry", [False, True])
 @pytest.mark.parametrize("failure", ["cleanup", "late"])
 def test_undo_preserves_receipt_after_late_config_failure(homes, monkeypatch, failure, retry):
-    from hermes_cli.backup_keep_host import policy
+    from blackex_cli.backup_keep_host import policy
 
     src, dst, tmp = homes
     profile = dst / "profiles/new"

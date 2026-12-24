@@ -7,7 +7,7 @@
  * connection → backend targetProfile "default") lost its name the moment the
  * hosted session activated, because the row that came back was keyed
  * (cloud-abc, default) — a different identity than the alias meta. It read as
- * the raw Cloud hostname, or as generic "Hermes" when Cloud was the only
+ * the raw Cloud hostname, or as generic "Blackex" when Cloud was the only
  * source.
  *
  * Drives the real `routing` + `labels` modules; only the SDK `host` is mocked.
@@ -49,7 +49,7 @@ const { hostMock } = vi.hoisted(() => ({
   }
 }))
 
-vi.mock('@hermes/plugin-sdk', () => ({ host: hostMock }))
+vi.mock('@blackex/plugin-sdk', () => ({ host: hostMock }))
 
 const MOXIE_ROUTE: ProfileRoute = {
   connectionId: 'cloud-abc',
@@ -99,7 +99,7 @@ describe('alias identity survives the hosted handoff (#89131)', () => {
     expect(displayName(hostedRow, botRosterMeta(hostedRow, metaV1))).toBe('Moxie ✨')
   })
 
-  it('renders the sole Cloud-only default as the alias, not "Hermes"', () => {
+  it('renders the sole Cloud-only default as the alias, not "Blackex"', () => {
     // Global route is Cloud: the active gateway IS the Cloud connection and
     // profiles.list returns one unannotated rich `default` row.
     hostMock.state.connectionId.get.mockReturnValue('cloud-abc')
@@ -122,8 +122,8 @@ describe('alias identity survives the hosted handoff (#89131)', () => {
 
     expect(aliasIdentityFor(otherDefault)).toBeNull()
     expect(displayName(otherDefault, null)).toBe('Personal')
-    // Local default while the ACTIVE gateway is local: untouched "Hermes".
-    expect(displayName({ name: 'default' }, null)).toBe('Hermes')
+    // Local default while the ACTIVE gateway is local: untouched "Blackex".
+    expect(displayName({ name: 'default' }, null)).toBe('Blackex')
   })
 
   it('fails closed when two aliases claim one backend row', () => {
@@ -133,8 +133,8 @@ describe('alias identity survives the hosted handoff (#89131)', () => {
     ])
 
     expect(aliasIdentityFor(hostedRow)).toBeNull()
-    // Ambiguous: drop the alias; the dotted hostname label falls back to Hermes.
-    expect(displayName(hostedRow, null)).toBe('Hermes')
+    // Ambiguous: drop the alias; the dotted hostname label falls back to Blackex.
+    expect(displayName(hostedRow, null)).toBe('Blackex')
   })
 
   it('never lets the alias row claim its own alias entry', () => {
@@ -161,7 +161,7 @@ describe('alias identity survives the hosted handoff (#89131)', () => {
     indexAliasRoutes([{ connectionId: 'local', mode: 'local', profile: 'rune', targetProfile: 'rune' }])
 
     expect(aliasIdentityFor(hostedRow)).toBeNull()
-    expect(displayName(hostedRow, null)).toBe('Hermes')
+    expect(displayName(hostedRow, null)).toBe('Blackex')
   })
 })
 

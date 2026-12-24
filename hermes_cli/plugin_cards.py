@@ -21,7 +21,7 @@ import time
 from collections.abc import Mapping
 from typing import Any, Optional
 
-logger = logging.getLogger("hermes_cli.plugins")
+logger = logging.getLogger("blackex_cli.plugins")
 
 CAPABILITY = "conversation.cards"
 _TIMEOUT_S = 30.0
@@ -76,7 +76,7 @@ async def apost(ctx: Any, card: Any, *, session_key=None, origin=None) -> dict[s
     key, where, refusal = _prepare(ctx, session_key, origin)
     if refusal is not None:
         return refusal
-    from hermes_cli.plugin_messages import _gateway_loop
+    from blackex_cli.plugin_messages import _gateway_loop
     runner, loop = _gateway_loop()
     if runner is None or loop is None:
         return _err("gateway_unavailable", "no live gateway is running in this process")
@@ -133,7 +133,7 @@ def post(ctx: Any, card: Any, *, session_key=None, origin=None) -> dict[str, Any
     key, where, refusal = _prepare(ctx, session_key, origin)
     if refusal is not None:
         return refusal
-    from hermes_cli.plugin_messages import _gateway_loop, _on_gateway_loop
+    from blackex_cli.plugin_messages import _gateway_loop, _on_gateway_loop
     runner, loop = _gateway_loop()
     if runner is None or loop is None:
         return _err("gateway_unavailable", "no live gateway is running in this process")

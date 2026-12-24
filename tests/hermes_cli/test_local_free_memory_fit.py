@@ -8,9 +8,9 @@ for one without: both price a larger logits buffer at the larger microbatch.
 
 from __future__ import annotations
 
-from hermes_cli.local_runtime.context_policy import (
+from blackex_cli.local_runtime.context_policy import (
     FLOOR, PREFILL_UBATCH, fit_to_free_memory, launch_args, plan_launch)
-from hermes_cli.local_runtime.estimator import (
+from blackex_cli.local_runtime.estimator import (
     HardwareBudget, LayerKind, ModelProfile, footprint_bytes)
 
 GIB = 1 << 30

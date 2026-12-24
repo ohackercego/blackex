@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
 
 def _invalidate_config_cache():
     try:
-        import hermes_cli.config as cfg_mod
+        import blackex_cli.config as cfg_mod
 
         if hasattr(cfg_mod, "_invalidate_load_config_cache"):
             cfg_mod._invalidate_load_config_cache()
@@ -16,7 +16,7 @@ def _invalidate_config_cache():
 
 
 def test_invalid_storage_retention_falls_back_to_bounded_ttl(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text(yaml.safe_dump({
         "video_gen": {
             "xai": {
@@ -32,7 +32,7 @@ def test_invalid_storage_retention_falls_back_to_bounded_ttl(tmp_path, monkeypat
 
     storage = build_xai_storage_options(
         "video_gen",
-        filename_prefix="hermes-xai-video",
+        filename_prefix="blackex-xai-video",
         extension="mp4",
     )
 

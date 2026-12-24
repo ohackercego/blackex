@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.resource_limits import glibc_malloc
-from tests.fixtures.child_env import hermes_child_env
+from blackex_cli.resource_limits import glibc_malloc
+from tests.fixtures.child_env import blackex_child_env
 
 _REPO = Path(__file__).resolve().parents[2]
 
@@ -53,26 +53,26 @@ _WORKERS = textwrap.dedent("""
         return xml.count("<heap nr=")
 """)
 
-# The real CLI entry point: importing hermes_cli.main runs its startup (profile, .env, config) for
+# The real CLI entry point: importing blackex_cli.main runs its startup (profile, .env, config) for
 # the given argv; only then do worker threads start.
 _ENTRY_CHILD = _WORKERS + textwrap.dedent("""
     import json, sys
-    sys.argv = ["hermes", *json.loads(sys.argv[1])]
-    import hermes_cli.main  # noqa: F401
+    sys.argv = ["blackex", *json.loads(sys.argv[1])]
+    import blackex_cli.main  # noqa: F401
     print(json.dumps({"heaps": arenas_under_load()}))
 """)
 
 _HELPER_CHILD = _WORKERS + textwrap.dedent("""
     import json, sys
-    from hermes_cli.resource_limits import apply_malloc_arena_max
+    from blackex_cli.resource_limits import apply_malloc_arena_max
     applied = apply_malloc_arena_max({"runtime": {"malloc_arena_max": int(sys.argv[1])}})
     print(json.dumps({"applied": applied, "heaps": arenas_under_load()}))
 """)
 
 
 def _run(code: str, arg: str, home: Path, **env_overrides: str) -> dict:
-    env = hermes_child_env(lambda k: k not in {"MALLOC_ARENA_MAX", "GLIBC_TUNABLES"} and not k.startswith("HERMES_"))
-    env.update(HOME=str(home), HERMES_HOME=str(home / ".hermes"), PYTHONPATH=str(_REPO), **env_overrides)
+    env = blackex_child_env(lambda k: k not in {"MALLOC_ARENA_MAX", "GLIBC_TUNABLES"} and not k.startswith("BLACKEX_"))
+    env.update(HOME=str(home), BLACKEX_HOME=str(home / ".blackex"), PYTHONPATH=str(_REPO), **env_overrides)
     out = subprocess.run([sys.executable, "-c", code, arg], check=False, env=env, cwd=str(home),
                          capture_output=True, text=True, encoding="utf-8", timeout=120,
                          stdin=subprocess.DEVNULL)
@@ -81,11 +81,11 @@ def _run(code: str, arg: str, home: Path, **env_overrides: str) -> dict:
 
 
 def _home(tmp_path: Path, config: str = "", dotenv: str = "") -> Path:
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
+    blackex_home = tmp_path / ".blackex"
+    blackex_home.mkdir()
     if config:
-        (hermes_home / "config.yaml").write_text(config, encoding="utf-8")
-    (hermes_home / ".env").write_text(dotenv, encoding="utf-8")
+        (blackex_home / "config.yaml").write_text(config, encoding="utf-8")
+    (blackex_home / ".env").write_text(dotenv, encoding="utf-8")
     return tmp_path
 
 

@@ -3,9 +3,9 @@
 from prompt_toolkit.completion import CompleteEvent
 from prompt_toolkit.document import Document
 
-from hermes_cli.commands import COMMAND_REGISTRY, COMMANDS_BY_CATEGORY, CommandDef, GATEWAY_KNOWN_COMMANDS, command_desktop_meta, gateway_help_lines, infer_argument_mode, resolve_command
-from hermes_cli.commands_completion import SlashCommandAutoSuggest, SlashCommandCompleter
-from hermes_cli.commands_platforms import (_CMD_NAME_LIMIT, _SLACK_RESERVED_COMMANDS, _SLACK_VIA_HERMES_ONLY, _clamp_command_names, _sanitize_telegram_name, discord_skill_commands_by_category, slack_app_manifest, slack_native_slashes, slack_subcommand_map, telegram_bot_commands, telegram_menu_commands)
+from blackex_cli.commands import COMMAND_REGISTRY, COMMANDS_BY_CATEGORY, CommandDef, GATEWAY_KNOWN_COMMANDS, command_desktop_meta, gateway_help_lines, infer_argument_mode, resolve_command
+from blackex_cli.commands_completion import SlashCommandAutoSuggest, SlashCommandCompleter
+from blackex_cli.commands_platforms import (_CMD_NAME_LIMIT, _SLACK_RESERVED_COMMANDS, _SLACK_VIA_BLACKEX_ONLY, _clamp_command_names, _sanitize_telegram_name, discord_skill_commands_by_category, slack_app_manifest, slack_native_slashes, slack_subcommand_map, telegram_bot_commands, telegram_menu_commands)
 
 
 def _completions(completer: SlashCommandCompleter, text: str):
@@ -26,9 +26,9 @@ class TestCommandRegistry:
     def test_gateway_only_exactly_when_the_cli_has_no_handler(self):
         """``gateway_only`` hides a command from CLI /help and completion, so it must mean the CLI
         cannot run it: /discard was flagged although the CLI has a working /discard <admission_id>."""
-        from cli import HermesCLI
+        from cli import BlackexCLI
         wrong = [cmd.name for cmd in COMMAND_REGISTRY
-                 if cmd.gateway_only != (HermesCLI._slash_handler(cmd.name) is None)]
+                 if cmd.gateway_only != (BlackexCLI._slash_handler(cmd.name) is None)]
         assert wrong == []
         assert "/discard" in COMMANDS_BY_CATEGORY["Session"]
 
@@ -128,9 +128,9 @@ class TestTelegramBotCommands:
         """Stubbed registry entry with em/en dashes comes back hyphenated."""
         fake = CommandDef(name="dashy", description="does a \u2014 b \u2013 c",
                           category="Session")
-        monkeypatch.setattr("hermes_cli.commands_platforms._gateway_available_commands",
+        monkeypatch.setattr("blackex_cli.commands_platforms._gateway_available_commands",
                             lambda: [fake])
-        monkeypatch.setattr("hermes_cli.commands_platforms._iter_plugin_command_entries",
+        monkeypatch.setattr("blackex_cli.commands_platforms._iter_plugin_command_entries",
                             lambda: iter([]))
         assert ("dashy", "does a - b - c") in telegram_bot_commands(
             include_plugins=False)
@@ -149,7 +149,7 @@ class TestTelegramBotCommands:
 
 class TestSkillBundleGatewayCatalogs:
     def test_telegram_menu_omits_bundle_shadowed_by_builtin_alias(self, monkeypatch):
-        monkeypatch.setattr("hermes_cli.commands_platforms._gateway_bundles", lambda: [
+        monkeypatch.setattr("blackex_cli.commands_platforms._gateway_bundles", lambda: [
             ("/reset", {"description": "My reset bundle"}), ("/snapshot", {"description": "Snapshot"}),
             ("/research", {"description": "Research"})])
         menu, _ = telegram_menu_commands(max_commands=1000)
@@ -163,15 +163,15 @@ class TestSkillBundleGatewayCatalogs:
             "name: Research\ndescription: Combined research skills\nskills: [one, two]\n",
             encoding="utf-8",
         )
-        monkeypatch.setenv("HERMES_BUNDLES_DIR", str(bundle_dir))
+        monkeypatch.setenv("BLACKEX_BUNDLES_DIR", str(bundle_dir))
         monkeypatch.setattr(
-            "hermes_cli.commands_platforms._gateway_available_commands", list
+            "blackex_cli.commands_platforms._gateway_available_commands", list
         )
         monkeypatch.setattr(
-            "hermes_cli.commands_platforms._iter_plugin_command_entries", lambda: iter([])
+            "blackex_cli.commands_platforms._iter_plugin_command_entries", lambda: iter([])
         )
         monkeypatch.setattr(
-            "hermes_cli.commands_platforms._iter_gateway_skills",
+            "blackex_cli.commands_platforms._iter_gateway_skills",
             lambda _platform: iter([
                 ("/research", {"description": "A plain skill"}, ()),
             ]),
@@ -235,17 +235,17 @@ class TestSlackNativeSlashes:
         slack_norm = {_norm(n) for n in slack_names}
         tg_norm = {_norm(n) for n in tg_names}
         reserved_norm = {_norm(n) for n in _SLACK_RESERVED_COMMANDS}
-        # Commands deliberately routed through /hermes <command> on Slack only
+        # Commands deliberately routed through /blackex <command> on Slack only
         # (Slack's 50-slash cap) are expected to be absent from native slashes.
-        via_hermes_norm = {_norm(n) for n in _SLACK_VIA_HERMES_ONLY}
-        missing = (tg_norm - slack_norm) - reserved_norm - via_hermes_norm
+        via_blackex_norm = {_norm(n) for n in _SLACK_VIA_BLACKEX_ONLY}
+        missing = (tg_norm - slack_norm) - reserved_norm - via_blackex_norm
         assert not missing, (
             f"commands on Telegram but missing from Slack native slashes: {sorted(missing)}"
         )
 
 
 class TestSlackAppManifest:
-    """Generated Slack app manifest (used by `hermes slack manifest`)."""
+    """Generated Slack app manifest (used by `blackex slack manifest`)."""
 
 
     def test_each_slash_has_required_fields(self):
@@ -274,7 +274,7 @@ class TestGatewayConfigGate:
         # Write a config with the gate off (default)
         config_file = tmp_path / "config.yaml"
         config_file.write_text("display:\n  tool_progress_command: false\n", encoding="utf-8")
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
         lines = gateway_help_lines()
         joined = "\n".join(lines)
@@ -284,7 +284,7 @@ class TestGatewayConfigGate:
     def test_config_gate_included_in_slack_when_on(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.yaml"
         config_file.write_text("display:\n  tool_progress_command: true\n", encoding="utf-8")
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
         mapping = slack_subcommand_map()
         assert "verbose" in mapping
@@ -379,7 +379,7 @@ class TestSubcommandCompletion:
             "tools.toolsets._get_platform_tools",
             lambda *_a, **_k: set(),
         )
-        monkeypatch.setattr("hermes_cli.config.load_config", dict)
+        monkeypatch.setattr("blackex_cli.config.load_config", dict)
         monkeypatch.setattr(
             "tools.toolsets._get_plugin_toolset_keys",
             lambda: set(),
@@ -540,7 +540,7 @@ class TestGatewaySkillCollector:
 
     def test_long_skill_name_clamped_but_cmd_key_retained(self, tmp_path):
         from unittest.mock import patch
-        from hermes_cli.commands_platforms import _collect_gateway_skill_entries
+        from blackex_cli.commands_platforms import _collect_gateway_skill_entries
 
         long_name = "this-is-a-very-long-skill-name-that-exceeds-limit"
         skills_dir = tmp_path / "skills"
@@ -568,7 +568,7 @@ class TestGatewaySkillCollector:
 
     def test_cap_trims_skills_only(self, tmp_path):
         from unittest.mock import patch
-        from hermes_cli.commands_platforms import _collect_gateway_skill_entries
+        from blackex_cli.commands_platforms import _collect_gateway_skill_entries
 
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
@@ -583,7 +583,7 @@ class TestGatewaySkillCollector:
         with (
             patch("agent.skill_commands.get_skill_commands", return_value=fake_cmds),
             patch("tools.skills_tool.SKILLS_DIR", skills_dir),
-            patch("hermes_cli.plugins.get_plugin_commands", return_value={"plug": {"description": "p"}}),
+            patch("blackex_cli.plugins.get_plugin_commands", return_value={"plug": {"description": "p"}}),
         ):
             entries, hidden = _collect_gateway_skill_entries(
                 platform="discord", max_slots=5, reserved_names=set(), desc_limit=100,
@@ -618,7 +618,7 @@ class TestTelegramMenuCommands:
         lookalike_dir = tmp_path / "my-skills-extra"
         lookalike_dir.mkdir()
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         (tmp_path / "config.yaml").write_text(
             f"skills:\n  external_dirs:\n    - {external_dir}\n"
         )
@@ -668,7 +668,7 @@ class TestTelegramMenuCommands:
         from unittest.mock import patch
         import re
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
         fake_skills_dir = str(tmp_path / "skills")
         fake_cmds = {
@@ -701,7 +701,7 @@ class TestTelegramMenuCommands:
         """Skills whose names sanitize to empty string are silently dropped."""
         from unittest.mock import patch
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
 
         fake_skills_dir = str(tmp_path / "skills")
         fake_cmds = {
@@ -737,7 +737,7 @@ class TestTelegramMenuCommands:
         """A prioritized dynamic skill must not be trimmed behind alphabetical peers."""
         from unittest.mock import patch
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         local_dir = tmp_path / "skills"
         local_dir.mkdir()
         fake_cmds = {
@@ -765,11 +765,11 @@ class TestTelegramMenuCommands:
         menu_cfg = {"max_commands": 2, "priority_mode": "prepend", "priority": ["gym"]}
 
         with (
-            patch("hermes_cli.commands_platforms.telegram_bot_commands", return_value=fake_core),
+            patch("blackex_cli.commands_platforms.telegram_bot_commands", return_value=fake_core),
             patch("agent.skill_commands.get_skill_commands", return_value=fake_cmds),
-            patch("hermes_cli.plugins.get_plugin_commands", return_value=fake_plugins),
+            patch("blackex_cli.plugins.get_plugin_commands", return_value=fake_plugins),
             patch("tools.skills_tool.SKILLS_DIR", local_dir),
-            patch("hermes_cli.commands_platforms._telegram_command_menu_config", return_value=menu_cfg),
+            patch("blackex_cli.commands_platforms._telegram_command_menu_config", return_value=menu_cfg),
         ):
             menu, hidden = telegram_menu_commands(max_commands=len(fake_core))
 
@@ -785,7 +785,7 @@ class TestTelegramMenuCommands:
         """Built-in defaults must not elevate a dynamic command across tiers."""
         from unittest.mock import patch
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         local_dir = tmp_path / "skills"
         local_dir.mkdir()
         fake_cmds = {
@@ -806,10 +806,10 @@ class TestTelegramMenuCommands:
         menu_cfg = {"max_commands": 2, "priority_mode": "prepend", "priority": []}
 
         with (
-            patch("hermes_cli.commands_platforms.telegram_bot_commands", return_value=fake_core),
+            patch("blackex_cli.commands_platforms.telegram_bot_commands", return_value=fake_core),
             patch("agent.skill_commands.get_skill_commands", return_value=fake_cmds),
             patch("tools.skills_tool.SKILLS_DIR", local_dir),
-            patch("hermes_cli.commands_platforms._telegram_command_menu_config", return_value=menu_cfg),
+            patch("blackex_cli.commands_platforms._telegram_command_menu_config", return_value=menu_cfg),
         ):
             menu, hidden = telegram_menu_commands(max_commands=2)
 
@@ -822,7 +822,7 @@ class TestTelegramMenuCommands:
         """Priority matches the original skill key after its menu name is clamped."""
         from unittest.mock import patch
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         local_dir = tmp_path / "skills"
         local_dir.mkdir()
         long_name = "x" * 40
@@ -842,10 +842,10 @@ class TestTelegramMenuCommands:
         }
 
         with (
-            patch("hermes_cli.commands_platforms.telegram_bot_commands", return_value=fake_core),
+            patch("blackex_cli.commands_platforms.telegram_bot_commands", return_value=fake_core),
             patch("agent.skill_commands.get_skill_commands", return_value=fake_cmds),
             patch("tools.skills_tool.SKILLS_DIR", local_dir),
-            patch("hermes_cli.commands_platforms._telegram_command_menu_config", return_value=menu_cfg),
+            patch("blackex_cli.commands_platforms._telegram_command_menu_config", return_value=menu_cfg),
         ):
             menu, hidden = telegram_menu_commands(max_commands=1)
 
@@ -858,7 +858,7 @@ class TestTelegramMenuCommands:
         """Plugin priority also matches the original name after clamping."""
         from unittest.mock import patch
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         local_dir = tmp_path / "skills"
         local_dir.mkdir()
         long_name = "p" * 40
@@ -870,10 +870,10 @@ class TestTelegramMenuCommands:
         }
 
         with (
-            patch("hermes_cli.plugins.get_plugin_commands", return_value=fake_plugins),
+            patch("blackex_cli.plugins.get_plugin_commands", return_value=fake_plugins),
             patch("agent.skill_commands.get_skill_commands", return_value={}),
             patch("tools.skills_tool.SKILLS_DIR", local_dir),
-            patch("hermes_cli.commands_platforms._telegram_command_menu_config", return_value=menu_cfg),
+            patch("blackex_cli.commands_platforms._telegram_command_menu_config", return_value=menu_cfg),
         ):
             menu, hidden = telegram_menu_commands(max_commands=1)
 
@@ -886,7 +886,7 @@ class TestTelegramMenuCommands:
         """Telegram omits plugins that cannot be invoked without a payload."""
         from unittest.mock import patch
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         local_dir = tmp_path / "skills"
         local_dir.mkdir()
         fake_plugins = {
@@ -895,7 +895,7 @@ class TestTelegramMenuCommands:
         }
 
         with (
-            patch("hermes_cli.plugins.get_plugin_commands", return_value=fake_plugins),
+            patch("blackex_cli.plugins.get_plugin_commands", return_value=fake_plugins),
             patch("agent.skill_commands.get_skill_commands", return_value={}),
             patch("tools.skills_tool.SKILLS_DIR", local_dir),
         ):
@@ -908,7 +908,7 @@ class TestTelegramMenuCommands:
     def test_scalar_configured_priority_is_accepted_as_one_command(self):
         """The config CLI's scalar value form must work for a single priority."""
         from unittest.mock import patch
-        from hermes_cli.commands_platforms import _telegram_command_menu_config
+        from blackex_cli.commands_platforms import _telegram_command_menu_config
 
         raw_config = {
             "platforms": {
@@ -920,7 +920,7 @@ class TestTelegramMenuCommands:
             }
         }
 
-        with patch("hermes_cli.config.read_raw_config", return_value=raw_config):
+        with patch("blackex_cli.config.read_raw_config", return_value=raw_config):
             menu_cfg = _telegram_command_menu_config()
 
         assert menu_cfg["priority"] == ["gym"]
@@ -967,7 +967,7 @@ class TestDiscordSkillCommandsByCategory:
                     "skill_md_path": f"{fake_skills_dir}/{cat}/{name}/SKILL.md",
                 }
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         with (
             patch("agent.skill_commands.get_skill_commands", return_value=fake_cmds),
             patch("tools.skills_tool.SKILLS_DIR", tmp_path / "skills"),
@@ -1024,7 +1024,7 @@ class TestDiscordSkillCommandsByCategory:
                 "skill_md_path": str(external_dir / "mlops" / "external-skill" / "SKILL.md"),
             },
         }
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         with (
             patch("agent.skill_commands.get_skill_commands", return_value=fake_cmds),
             patch("tools.skills_tool.SKILLS_DIR", local_skills_dir),
@@ -1060,8 +1060,8 @@ class TestPluginCommandEnumeration:
     """
 
     def _patch_plugin_commands(self, monkeypatch, commands):
-        """Monkeypatch hermes_cli.plugins.get_plugin_commands() to a fixed dict."""
-        from hermes_cli import plugins as _plugins_mod
+        """Monkeypatch blackex_cli.plugins.get_plugin_commands() to a fixed dict."""
+        from blackex_cli import plugins as _plugins_mod
 
         monkeypatch.setattr(
             _plugins_mod, "get_plugin_commands", lambda: dict(commands)
@@ -1085,7 +1085,7 @@ class TestPluginCommandEnumeration:
 
     def test_plugin_enumerator_handles_missing_plugin_manager(self, monkeypatch):
         """Enumerators must never raise when plugin discovery raises."""
-        from hermes_cli import plugins as _plugins_mod
+        from blackex_cli import plugins as _plugins_mod
 
         def _boom():
             raise RuntimeError("plugin system down")

@@ -1,7 +1,7 @@
-import { JsonRpcGatewayClient } from '@hermes/shared'
+import { JsonRpcGatewayClient } from '@blackex/shared'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { HermesGateway } from './client'
+import { BlackexGateway } from './client'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -28,7 +28,7 @@ async function answerBatchedCard(answer: Record<string, unknown>) {
 
     return { status: 'resolved' } as never
   })
-  const client = new HermesGateway()
+  const client = new BlackexGateway()
   const shown: { respond: (result: Record<string, unknown>) => boolean }[] = []
   client.onRequest(request => { shown.push(request as never) })
   await client.connect('ws://localhost/api/ws?native_dial=fixture&ticket=first')

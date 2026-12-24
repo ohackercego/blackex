@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cloudSignInIpcSentinel, GatewayReauthRequiredError, unwrapCloudSignInIpc } from '@hermes/shared'
+import { cloudSignInIpcSentinel, GatewayReauthRequiredError, unwrapCloudSignInIpc } from '@blackex/shared'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { en } from '@/i18n/en'

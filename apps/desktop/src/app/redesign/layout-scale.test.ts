@@ -11,17 +11,17 @@ let factor = 1
 let changed: () => void = () => undefined
 
 // The installer reads the host and the zoom bridge once, at install: both stand for this file.
-const bridge = window.hermesDesktop
+const bridge = window.blackexDesktop
 
-root.dataset.hermesDesktopHost = 'browser'
-window.hermesDesktop = {
+root.dataset.blackexDesktopHost = 'browser'
+window.blackexDesktop = {
   zoom: { factor: () => factor, onChanged: (listener: () => void) => void (changed = listener) }
 } as never
 installLayoutScale()
 
 afterAll(() => {
-  window.hermesDesktop = bridge
-  delete root.dataset.hermesDesktopHost
+  window.blackexDesktop = bridge
+  delete root.dataset.blackexDesktopHost
 })
 
 function setScale(next: number) {

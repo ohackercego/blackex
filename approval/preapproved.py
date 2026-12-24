@@ -1,7 +1,7 @@
 """Per-chat preapproved-only mode: run what is already authorized, refuse every other prompt at once.
 
 A chat opts in with ``/approvals preapproved``; the profile's ``approvals.mode`` is not written. While it is
-on, every point where Hermes would ask a person (the command, execute_code, write and plugin gates in
+on, every point where Blackex would ask a person (the command, execute_code, write and plugin gates in
 ``approval.gate``, MCP consent in ``approval.prompt``, MCP elicitation forms, MCP connection changes,
 protected-instruction writes) refuses instantly and records what it skipped. Authorizations given earlier
 (allowlist, session or always grants) still apply, and every stricter rule (hardline, deny rules, unattended

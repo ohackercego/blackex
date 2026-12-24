@@ -3,9 +3,9 @@ import { QueryClient } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HermesConnection } from '@/global'
-import type * as HermesApi from '@/hermes'
-import { getGlobalModelInfo } from '@/hermes'
+import type { BlackexConnection } from '@/global'
+import type * as BlackexApi from '@/blackex'
+import { getGlobalModelInfo } from '@/blackex'
 import type * as ProfileStore from '@/store/profile'
 import { $activeGatewayProfile } from '@/store/profile'
 import {
@@ -24,8 +24,8 @@ import { useModelControls } from '../session/hooks/use-model-controls'
 
 import { useGatewayScopeRefresh } from './wiring-effects'
 
-vi.mock('@/hermes', async importOriginal => {
-  const actual = await importOriginal<typeof HermesApi>()
+vi.mock('@/blackex', async importOriginal => {
+  const actual = await importOriginal<typeof BlackexApi>()
 
   return {
     ...actual,
@@ -56,7 +56,7 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     $activeSessionId.set(null)
     $activeGatewayProfile.set('default')
     // Reset composer selection scope back to bare legacy local scope ('').
-    setConnection({ baseUrl: 'http://127.0.0.1:9119', connectionId: 'local', isFullscreen: false, mode: 'local' } as HermesConnection)
+    setConnection({ baseUrl: 'http://127.0.0.1:9119', connectionId: 'local', isFullscreen: false, mode: 'local' } as BlackexConnection)
     setCurrentModel('')
     setCurrentProvider('')
     setCurrentModelSource('')
@@ -75,12 +75,12 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     vi.mocked(getGlobalModelInfo).mockResolvedValue({ model: 'openai/gpt-6.3-astra', provider: 'nous' })
 
     const queryClient = new QueryClient()
-    const refreshHermesConfig = vi.fn().mockResolvedValue(undefined)
+    const refreshBlackexConfig = vi.fn().mockResolvedValue(undefined)
 
     const { rerender } = renderHook(
       ({ connId, profile }: { connId: null | string; profile: string }) => {
         const { refreshCurrentModel } = useModelControls({ queryClient, requestGateway: vi.fn() })
-        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshHermesConfig)
+        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshBlackexConfig)
       },
       { initialProps: { connId: null as null | string, profile: 'default' } }
     )
@@ -111,12 +111,12 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     )
 
     const queryClient = new QueryClient()
-    const refreshHermesConfig = vi.fn().mockResolvedValue(undefined)
+    const refreshBlackexConfig = vi.fn().mockResolvedValue(undefined)
 
     const { rerender } = renderHook(
       ({ connId, profile }: { connId: null | string; profile: string }) => {
         const { refreshCurrentModel } = useModelControls({ queryClient, requestGateway: vi.fn() })
-        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshHermesConfig)
+        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshBlackexConfig)
       },
       { initialProps: { connId: 'local' as null | string, profile: 'default' } }
     )
@@ -153,12 +153,12 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     vi.mocked(getGlobalModelInfo).mockResolvedValue({ model: 'claude-sonnet-4-6', provider: 'anthropic' })
 
     const queryClient = new QueryClient()
-    const refreshHermesConfig = vi.fn().mockResolvedValue(undefined)
+    const refreshBlackexConfig = vi.fn().mockResolvedValue(undefined)
 
     const { rerender } = renderHook(
       ({ connId, profile }: { connId: null | string; profile: string }) => {
         const { refreshCurrentModel } = useModelControls({ queryClient, requestGateway: vi.fn() })
-        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshHermesConfig)
+        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshBlackexConfig)
       },
       { initialProps: { connId: 'local' as null | string, profile: 'default' } }
     )
@@ -183,12 +183,12 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     vi.mocked(getGlobalModelInfo).mockResolvedValue({ model: 'claude-sonnet-4-6', provider: 'anthropic' })
 
     const queryClient = new QueryClient()
-    const refreshHermesConfig = vi.fn().mockResolvedValue(undefined)
+    const refreshBlackexConfig = vi.fn().mockResolvedValue(undefined)
 
     const { rerender } = renderHook(
       ({ connId, profile }: { connId: null | string; profile: string }) => {
         const { refreshCurrentModel } = useModelControls({ queryClient, requestGateway: vi.fn() })
-        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshHermesConfig)
+        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshBlackexConfig)
       },
       { initialProps: { connId: null as null | string, profile: 'default' } }
     )
@@ -216,18 +216,18 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     setComposerSelectionOwner('remote-1', 'default')
 
     const queryClient = new QueryClient()
-    const refreshHermesConfig = vi.fn().mockResolvedValue(undefined)
+    const refreshBlackexConfig = vi.fn().mockResolvedValue(undefined)
 
     const { rerender } = renderHook(
       ({ connId, profile }: { connId: null | string; profile: string }) => {
         const { refreshCurrentModel } = useModelControls({ queryClient, requestGateway: vi.fn() })
-        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshHermesConfig)
+        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshBlackexConfig)
       },
       { initialProps: { connId: 'remote-1' as null | string, profile: 'default' } }
     )
 
     // Return to bare-scope local primary (e.g. Settings softSwitch).
-    setConnection({ baseUrl: 'http://127.0.0.1:9119', connectionId: 'local', isFullscreen: false, mode: 'local' } as HermesConnection)
+    setConnection({ baseUrl: 'http://127.0.0.1:9119', connectionId: 'local', isFullscreen: false, mode: 'local' } as BlackexConnection)
     await act(async () => {
       rerender({ connId: 'local', profile: 'default' })
       await Promise.resolve()
@@ -250,18 +250,18 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     setComposerSelectionOwner('local', 'default')
 
     const queryClient = new QueryClient()
-    const refreshHermesConfig = vi.fn().mockResolvedValue(undefined)
+    const refreshBlackexConfig = vi.fn().mockResolvedValue(undefined)
 
     const { rerender } = renderHook(
       ({ connId, profile }: { connId: null | string; profile: string }) => {
         const { refreshCurrentModel } = useModelControls({ queryClient, requestGateway: vi.fn() })
-        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshHermesConfig)
+        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshBlackexConfig)
       },
       { initialProps: { connId: 'local' as null | string, profile: 'default' } }
     )
 
     // Switching to named local profile 'work' via legacy profile door sets bare scope '' on same connection 'local'.
-    setConnection({ baseUrl: 'http://127.0.0.1:9119', connectionId: 'local', isFullscreen: false, mode: 'local' } as HermesConnection)
+    setConnection({ baseUrl: 'http://127.0.0.1:9119', connectionId: 'local', isFullscreen: false, mode: 'local' } as BlackexConnection)
     $activeGatewayProfile.set('work')
     await act(async () => {
       rerender({ connId: 'local', profile: 'work' })
@@ -286,12 +286,12 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     )
 
     const queryClient = new QueryClient()
-    const refreshHermesConfig = vi.fn().mockResolvedValue(undefined)
+    const refreshBlackexConfig = vi.fn().mockResolvedValue(undefined)
 
     const { rerender } = renderHook(
       ({ connId, profile }: { connId: null | string; profile: string }) => {
         const { refreshCurrentModel } = useModelControls({ queryClient, requestGateway: vi.fn() })
-        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshHermesConfig)
+        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshBlackexConfig)
       },
       { initialProps: { connId: 'local' as null | string, profile: 'default' } }
     )
@@ -305,7 +305,7 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     })
 
     // Return to bare-scope local/work via profile-only route: bare scope was owned by 'default', so 'work' must reseed.
-    setConnection({ baseUrl: 'http://127.0.0.1:9119', connectionId: 'local', isFullscreen: false, mode: 'local' } as HermesConnection)
+    setConnection({ baseUrl: 'http://127.0.0.1:9119', connectionId: 'local', isFullscreen: false, mode: 'local' } as BlackexConnection)
     $activeGatewayProfile.set('work')
     await act(async () => {
       rerender({ connId: 'local', profile: 'work' })
@@ -332,12 +332,12 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     )
 
     const queryClient = new QueryClient()
-    const refreshHermesConfig = vi.fn().mockResolvedValue(undefined)
+    const refreshBlackexConfig = vi.fn().mockResolvedValue(undefined)
 
     const { rerender } = renderHook(
       ({ connId, profile }: { connId: null | string; profile: string }) => {
         const { refreshCurrentModel } = useModelControls({ queryClient, requestGateway: vi.fn() })
-        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshHermesConfig)
+        useGatewayScopeRefresh(connId, profile, refreshCurrentModel, refreshBlackexConfig)
       },
       { initialProps: { connId: 'local' as null | string, profile: 'default' } }
     )
@@ -358,7 +358,7 @@ describe('useGatewayScopeRefresh model pick preservation', () => {
     })
 
     // Restore local bare scope manual pick and return to local/default (force=false, invalidateInFlight=true).
-    setConnection({ baseUrl: 'http://127.0.0.1:9119', connectionId: 'local', isFullscreen: false, mode: 'local' } as HermesConnection)
+    setConnection({ baseUrl: 'http://127.0.0.1:9119', connectionId: 'local', isFullscreen: false, mode: 'local' } as BlackexConnection)
     setCurrentModel('gpt-6.3-astra')
     setCurrentProvider('openai-codex')
     setCurrentModelSource('manual')

@@ -2,14 +2,14 @@
 import pytest
 from starlette.testclient import TestClient
 
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 
 
 @pytest.mark.parametrize('name', ['sample', 'plugin.notes'])
 def test_stock_hub_dotted_names_and_repositories(name, monkeypatch):
     from tools.skills_guard import scan_skill
-    from hermes_cli import web_server
-    from hermes_cli.web_routers import skills
+    from blackex_cli import web_server
+    from blackex_cli.web_routers import skills
     from tools.skills_hub import HubLockFile
     from tools.skills_hub_install import install_from_quarantine, quarantine_bundle
     from tools.skills_hub_models import SkillBundle
@@ -38,9 +38,9 @@ def test_stock_hub_dotted_names_and_repositories(name, monkeypatch):
 
 
 def test_provider_shaped_identifiers_never_use_stock_routes(monkeypatch):
-    from hermes_cli import web_server
-    from hermes_cli.web_routers import skills
-    from hermes_cli.skill_catalog.identity import source_id
+    from blackex_cli import web_server
+    from blackex_cli.web_routers import skills
+    from blackex_cli.skill_catalog.identity import source_id
 
     source = source_id('absent', 'team')
     calls = []
@@ -60,15 +60,15 @@ def test_provider_shaped_identifiers_never_use_stock_routes(monkeypatch):
 
 def test_null_disabled_list_keeps_consented_provider_on_hub_sources(monkeypatch):
     """``plugins.disabled: null`` means no deny-list, as in plugin discovery, not a 500."""
-    from hermes_cli import plugins, web_server
-    from hermes_cli.config import atomic_config_write, load_config_readonly
-    from hermes_cli.plugins import PluginManager
-    from hermes_cli.skill_catalog.identity import source_id
-    from hermes_cli.web_routers import skills
-    from tests.hermes_cli.test_skill_catalog_slim import make_plugin
+    from blackex_cli import plugins, web_server
+    from blackex_cli.config import atomic_config_write, load_config_readonly
+    from blackex_cli.plugins import PluginManager
+    from blackex_cli.skill_catalog.identity import source_id
+    from blackex_cli.web_routers import skills
+    from tests.blackex_cli.test_skill_catalog_slim import make_plugin
 
     monkeypatch.setattr(skills, '_hub_sources', lambda profile: [])
-    home = get_hermes_home()
+    home = get_blackex_home()
     make_plugin(home, isolation='in_process')
     config = load_config_readonly()
     config['plugins']['disabled'] = None

@@ -9,8 +9,8 @@ from .model_host import ModelSecrets, ProfileModelHost, model_manifest
 from .runtime import _declaration
 
 if TYPE_CHECKING:
-    from hermes_cli.plugins_manifest import PluginManifest
-    from hermes_sdk.providers import ProviderProfile
+    from blackex_cli.plugins_manifest import PluginManifest
+    from blackex_sdk.providers import ProviderProfile
     from .model_host import ModelHost
 
 
@@ -51,13 +51,13 @@ def publish_profiles(
 
     *host* answers the package's host facts; by default the profile scope of each calling thread does.
     *installed* is the package's installed directory when *module* was imported from a copy.
-    *manifest* is the one Hermes loaded the package with; by default it is read from disk.
+    *manifest* is the one Blackex loaded the package with; by default it is read from disk.
     """
     declaration = _declaration(module)
     if declaration is None:
         return
-    from hermes_sdk.models import ExternalProcess, ModelProvider
-    from hermes_sdk.providers import ProviderProfile
+    from blackex_sdk.models import ExternalProcess, ModelProvider
+    from blackex_sdk.providers import ProviderProfile
     from providers.model import bind_process_env
 
     if (
@@ -80,9 +80,9 @@ def publish_profiles(
                   for p in profiles)
     if declaration.model_factories or clients:
         from agent.secret_scope import get_secret
-        from hermes_cli.plugins_state import PluginState
-        from hermes_cli.version_info import get_version_info
-        from hermes_sdk import ModelServices
+        from blackex_cli.plugins_state import PluginState
+        from blackex_cli.version_info import get_version_info
+        from blackex_sdk import ModelServices
 
         if not isinstance(module, ModuleType) or not module.__file__:
             raise ValueError("Model providers require a package directory")

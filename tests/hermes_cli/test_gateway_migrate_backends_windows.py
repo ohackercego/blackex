@@ -1,5 +1,5 @@
-"""Windows facts for ``hermes gateway migrate --backends``: which Task Scheduler task or Startup-folder
-entry starts an old backend, the ``hermes.exe`` launcher collapsed into its backend child, and printed
+"""Windows facts for ``blackex gateway migrate --backends``: which Task Scheduler task or Startup-folder
+entry starts an old backend, the ``blackex.exe`` launcher collapsed into its backend child, and printed
 steps that run as typed in PowerShell and Command Prompt. Pure inputs only (a ``schtasks /Query /XML``
 dump, a process table, files in a temporary Startup folder); nothing here needs Windows."""
 
@@ -13,23 +13,23 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli import gateway_migrate_backends_windows as gw
-from hermes_cli import gateway_migrate_backends_plan as plan_mod
-from hermes_cli.gateway_migrate_backends import BackendItem
-from tests.hermes_cli.test_gateway_migrate_backends_apply import (
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli import gateway_migrate_backends_windows as gw
+from blackex_cli import gateway_migrate_backends_plan as plan_mod
+from blackex_cli.gateway_migrate_backends import BackendItem
+from tests.blackex_cli.test_gateway_migrate_backends_apply import (
     _PASSWORD, FakeHost, _args, _files, no_health_host, no_health_server,
 )
 
 
 @pytest.fixture(autouse=True)
 def _standard_root(monkeypatch):
-    """The homes here stand for the user's standard Hermes root, so steps say `hermes -p NAME`; the root
+    """The homes here stand for the user's standard Blackex root, so steps say `blackex -p NAME`; the root
     pin for any other root is tested in test_gateway_migrate_backends_root_pin.py."""
-    monkeypatch.setattr("hermes_cli.gateway_migrate_backends_plan._is_standard_root", lambda root: True)
+    monkeypatch.setattr("blackex_cli.gateway_migrate_backends_plan._is_standard_root", lambda root: True)
 
-_PY = r"C:\Users\u\AppData\Local\hermes\tools\python-3.14.9-win32-x64\python.exe"
-_EXE = r"C:\Users\u\AppData\Local\hermes\bin\hermes.exe"
+_PY = r"C:\Users\u\AppData\Local\blackex\tools\python-3.14.9-win32-x64\python.exe"
+_EXE = r"C:\Users\u\AppData\Local\blackex\bin\blackex.exe"
 _BACKEND = [_PY, "-I", _EXE, "dashboard", "--no-open", "--host", "0.0.0.0", "--port", "9119"]
 
 
@@ -48,11 +48,11 @@ def _dump(*tasks: str) -> str:
 
 
 def test_the_task_that_runs_the_backends_arguments_is_named_with_its_folder():
-    xml = _dump(_task(r"\Hermes_Gateway", "wscript.exe", r'"C:\x\gateway.vbs"'),
-                _task(r"\Hermes Dashboard", _EXE, "dashboard --no-open --host 0.0.0.0 --port 9119"),
+    xml = _dump(_task(r"\Blackex_Gateway", "wscript.exe", r'"C:\x\gateway.vbs"'),
+                _task(r"\Blackex Dashboard", _EXE, "dashboard --no-open --host 0.0.0.0 --port 9119"),
                 _task(r"\Me\Other", _EXE, "dashboard --port 9200"),
                 _task(r"\Microsoft\Windows\Defrag", "defrag.exe", "-c"))
-    assert gw.tasks_running(xml, _BACKEND) == [("Hermes Dashboard", True)]
+    assert gw.tasks_running(xml, _BACKEND) == [("Blackex Dashboard", True)]
     assert gw.tasks_running(xml, [_PY, "-I", _EXE, "dashboard", "--port", "9200"]) == [(r"Me\Other", True)]
 
 
@@ -68,7 +68,7 @@ def test_no_task_matches_a_wrapper_script_or_an_unreadable_dump():
     assert gw.tasks_running(xml, ["python.exe", "server.py"]) == []
 
 
-def test_the_hermes_exe_launcher_is_dropped_for_the_backend_child_it_runs():
+def test_the_blackex_exe_launcher_is_dropped_for_the_backend_child_it_runs():
     rows = [(10, f'"{_EXE}" dashboard --port 9119'), (11, " ".join(_BACKEND)), (30, f'"{_EXE}" serve')]
     parents = {10: 4, 11: 10, 30: 2}
     assert gw.drop_launchers(rows, ppid_of=parents.get) == [(11, " ".join(_BACKEND)), (30, f'"{_EXE}" serve')]
@@ -87,21 +87,21 @@ _ARGS = "dashboard --no-open --host 0.0.0.0 --port 9119"
 
 
 def test_startup_folder_entries_are_found_by_the_exact_command_they_start(tmp_path):
-    lnk = tmp_path / "Hermes dashboard.lnk"
+    lnk = tmp_path / "Blackex dashboard.lnk"
     lnk.write_bytes(_lnk(_EXE, _ARGS))
     (tmp_path / "other port.lnk").write_bytes(_lnk(_EXE, "dashboard --no-open --host 0.0.0.0 --port 9200"))
     (tmp_path / "fewer args.lnk").write_bytes(_lnk(_EXE, "dashboard"))
-    (tmp_path / "gateway.vbs").write_text('CreateObject("WScript.Shell").Run "hermes gateway run", 0')
-    (tmp_path / "notes.txt").write_text(f"hermes {_ARGS}")
+    (tmp_path / "gateway.vbs").write_text('CreateObject("WScript.Shell").Run "blackex gateway run", 0')
+    (tmp_path / "notes.txt").write_text(f"blackex {_ARGS}")
     assert gw.lnk_command(lnk.read_bytes()) == [_EXE, *_ARGS.split()]
     assert gw.startup_entries_running(_BACKEND, dirs=[tmp_path, tmp_path / "missing"]) == [lnk]
 
 
 def test_a_script_in_the_startup_folder_is_matched_by_its_whole_command(tmp_path, monkeypatch):
     import shutil
-    monkeypatch.setattr(shutil, "which", lambda name: _EXE if name == "hermes" else None)  # PATH: this install
+    monkeypatch.setattr(shutil, "which", lambda name: _EXE if name == "blackex" else None)  # PATH: this install
     vbs = tmp_path / "dash.vbs"
-    vbs.write_text(f'CreateObject("WScript.Shell").Run "hermes {_ARGS}", 0')
+    vbs.write_text(f'CreateObject("WScript.Shell").Run "blackex {_ARGS}", 0')
     (tmp_path / "dash9200.cmd").write_text(f'@"{_EXE}" dashboard --no-open --host 0.0.0.0 --port 9200\r\n')
     assert gw.startup_entries_running(_BACKEND, dirs=[tmp_path]) == [vbs]
 
@@ -121,7 +121,7 @@ def test_two_matching_startup_entries_name_none_and_the_steps_ask_the_operator(t
     assert not any(s.startswith("move ") for s in steps)
 
 
-_H = "hermes -p default"  # a bare `hermes` would follow a sticky `hermes profile use` choice
+_H = "blackex -p default"  # a bare `blackex` would follow a sticky `blackex profile use` choice
 _TAIL = [f"{_H} gateway status", f"# then by what it prints: 'Gateway is not running' (no service installed) -> "
          f"{_H} gateway install; 'No gateway process detected' -> {_H} gateway start; 'Gateway process running' or "
          f"'Running manually' -> {_H} gateway restart", "# the gateway takes a few seconds to serve the address: if the next line prints 'The gateway is "
@@ -129,12 +129,12 @@ _TAIL = [f"{_H} gateway status", f"# then by what it prints: 'Gateway is not run
 
 
 def test_windows_steps_name_the_profile_and_copy_an_accepted_public_url(tmp_path):
-    profile = tmp_path / "hermes" / "profiles" / "work"
+    profile = tmp_path / "blackex" / "profiles" / "work"
     steps = gw.manual_steps("127.0.0.1", 9120, _item(pid=42), home=str(profile),
                             public_url=("https://dash.example", None))
     assert not any("dash.example" in s for s in steps)
-    assert any("into webapp.public_url: open config.yaml with hermes -p work config edit" in s for s in steps)
-    assert all(s.startswith(("hermes -p work ", "taskkill", "#")) for s in steps)
+    assert any("into webapp.public_url: open config.yaml with blackex -p work config edit" in s for s in steps)
+    assert all(s.startswith(("blackex -p work ", "taskkill", "#")) for s in steps)
     refused = gw.manual_steps("127.0.0.1", 9120, _item(pid=42), public_url=(None, "The old backend's public URL"))
     assert any("not a URL the gateway accepts" in s for s in refused)
 
@@ -154,25 +154,25 @@ def _item(**kw):
 
 
 def test_steps_for_a_scheduled_task_end_and_disable_it_before_the_gateway_is_installed():
-    steps = gw.manual_steps("0.0.0.0", 9119, _item(supervisor="scheduled-task", unit="Hermes Dashboard", pid=11))
+    steps = gw.manual_steps("0.0.0.0", 9119, _item(supervisor="scheduled-task", unit="Blackex Dashboard", pid=11))
     assert steps == [f"{_H} webapp --build-only", f"{_H} config set webapp.enabled true",
                      f"{_H} config set webapp.host 0.0.0.0", f"{_H} config set webapp.port 9119",
-                     'schtasks /End /TN "Hermes Dashboard"', 'schtasks /Change /TN "Hermes Dashboard" /DISABLE',
+                     'schtasks /End /TN "Blackex Dashboard"', 'schtasks /Change /TN "Blackex Dashboard" /DISABLE',
                      *_TAIL]
 
 
 def test_steps_never_use_posix_only_syntax_and_name_env_keys_without_values(tmp_path):
-    entry = tmp_path / "Hermes dashboard.lnk"
+    entry = tmp_path / "Blackex dashboard.lnk"
     for item in (_item(supervisor="startup-folder", unit=entry.name, unit_path=str(entry), pid=42),
                  _item(supervisor="scheduled-task"), _item(pid=42), _item()):
-        steps = gw.manual_steps("127.0.0.1", 9120, item, env_keys=["HERMES_DASHBOARD_BASIC_AUTH_PASSWORD"],
+        steps = gw.manual_steps("127.0.0.1", 9120, item, env_keys=["BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD"],
                                 home=str(tmp_path))
         joined = "\n".join(steps)
         assert "&&" not in joined and "chmod" not in joined and "sudo" not in joined
-        assert steps[0].startswith("# these lines set HERMES_HOME")  # a home that is no profile: pinned per line
-        pinned = plan_mod.pin_hermes_home(str(tmp_path), "hermes", powershell=True)
+        assert steps[0].startswith("# these lines set BLACKEX_HOME")  # a home that is no profile: pinned per line
+        pinned = plan_mod.pin_blackex_home(str(tmp_path), "blackex", powershell=True)
         assert steps[-len(_TAIL):] == [s.replace(_H, pinned) for s in _TAIL]
-        assert f"HERMES_DASHBOARD_BASIC_AUTH_PASSWORD from the old backend's environment into {tmp_path / '.env'}" \
+        assert f"BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD from the old backend's environment into {tmp_path / '.env'}" \
             in joined
     steps = gw.manual_steps("127.0.0.1", 9120, _item(supervisor="startup-folder", unit_path=str(entry), pid=42))
     assert steps[4] == "taskkill /PID 42 /T /F"
@@ -184,9 +184,9 @@ def test_steps_never_use_posix_only_syntax_and_name_env_keys_without_values(tmp_
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    h = tmp_path / "hermes-home"
+    h = tmp_path / "blackex-home"
     h.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(h))
+    monkeypatch.setenv("BLACKEX_HOME", str(h))
     for name in ("VERIFY_SECONDS", "ROLLBACK_VERIFY_SECONDS", "RESTART_HANDOFF_SECONDS"):
         monkeypatch.setattr(engine, name, 0.0)
     (h / "config.yaml").write_text("model:\n  default: fake-model\n", encoding="utf-8")
@@ -211,11 +211,11 @@ class WindowsHost(FakeHost):
     def backends(self):
         if not self.old["active"]:
             return []  # the no-wmic scan lists running processes only
-        path = r"C:\Users\u\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\Hermes Dashboard.lnk"
-        unit = {"scheduled-task": "Hermes Dashboard", "startup-folder": "Hermes Dashboard.lnk"}.get(self.supervisor_name)
+        path = r"C:\Users\u\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\Blackex Dashboard.lnk"
+        unit = {"scheduled-task": "Blackex Dashboard", "startup-folder": "Blackex Dashboard.lnk"}.get(self.supervisor_name)
         return [BackendItem(supervisor=self.supervisor_name, running=True, pid=4242, argv=list(_BACKEND), unit=unit,
                             unit_path=path if self.supervisor_name == "startup-folder" else None,
-                            hermes_home=str(self.home), this_home=True)]
+                            blackex_home=str(self.home), this_home=True)]
 
     def same_process(self, pid, start_time):
         return pid == 4242 and self.old["active"]
@@ -248,7 +248,7 @@ class WindowsHost(FakeHost):
         return None  # no lingering on Windows: get_systemd_linger_status says "not supported"
 
     def gateway_state(self):
-        return {**super().gateway_state(), "kind": "windows", "unit": "Hermes_Gateway",
+        return {**super().gateway_state(), "kind": "windows", "unit": "Blackex_Gateway",
                 "task": self.gw.get("task", False), "launcher_files": []}
 
 
@@ -266,8 +266,8 @@ def test_a_task_this_user_cannot_change_exits_6_changes_nothing_and_prints_the_t
     out = capsys.readouterr().out
     lines = [line.strip() for line in out.splitlines()]
     steps = lines[lines.index("Steps, in this order (one command per line):") + 1:]
-    assert steps[4].startswith("# copy HERMES_DASHBOARD_BASIC_AUTH_PASSWORD, HERMES_DASHBOARD_BASIC_AUTH_SECRET")
-    assert steps[5:] == ['schtasks /End /TN "Hermes Dashboard"', 'schtasks /Change /TN "Hermes Dashboard" /DISABLE',
+    assert steps[4].startswith("# copy BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD, BLACKEX_DASHBOARD_BASIC_AUTH_SECRET")
+    assert steps[5:] == ['schtasks /End /TN "Blackex Dashboard"', 'schtasks /Change /TN "Blackex Dashboard" /DISABLE',
                          *_TAIL]
     assert _PASSWORD not in out and "chmod" not in out and "&&" not in out
 
@@ -285,7 +285,7 @@ def test_windows_steps_block_when_a_turn_is_running_unless_force_interrupt(home,
     assert engine.cmd_apply(host, _args(dry_run=True, force_interrupt=True)) == engine.EXIT_UNSUPPORTED
     out = capsys.readouterr().out
     assert "1 turn(s) are running on it now: stopping it interrupts them" in out
-    assert 'schtasks /End /TN "Hermes Dashboard"' in out
+    assert 'schtasks /End /TN "Blackex Dashboard"' in out
 
 
 def test_forced_windows_steps_with_unreadable_turns_carry_a_warning(home, capsys):
@@ -296,7 +296,7 @@ def test_forced_windows_steps_with_unreadable_turns_carry_a_warning(home, capsys
     out = capsys.readouterr().out
     assert "Its turn activity could not be read, so turns may be running on it now: stopping it interrupts them." \
         in out
-    assert 'schtasks /End /TN "Hermes Dashboard"' in out
+    assert 'schtasks /End /TN "Blackex Dashboard"' in out
 
 
 def test_an_already_blocked_windows_plan_reads_no_turns_and_adds_no_turn_blocker(home, capsys):
@@ -322,10 +322,10 @@ def test_forced_windows_steps_warn_when_a_turn_is_running_on_the_old_backend(hom
 
 
 def test_where_wmic_works_the_windows_report_reads_and_prints_what_main_does(monkeypatch):
-    from hermes_cli import gateway_migrate_backends as gmb
+    from blackex_cli import gateway_migrate_backends as gmb
     monkeypatch.setattr(gmb, "os_family", lambda: "win32")
     monkeypatch.setattr(gw, "wmic_missing", lambda: False)
-    monkeypatch.setattr("hermes_cli.dashboard_procs._iter_process_table",
+    monkeypatch.setattr("blackex_cli.dashboard_procs._iter_process_table",
                         lambda: [(10, f'"{_EXE}" dashboard --port 9119'), (11, " ".join(_BACKEND))])
     for name in ("process_rows", "drop_launchers", "argv_of", "supervisor"):
         monkeypatch.setattr(gw, name, lambda *a, _n=name, **k: pytest.fail(f"{_n} used where wmic works"))
@@ -333,12 +333,12 @@ def test_where_wmic_works_the_windows_report_reads_and_prints_what_main_does(mon
     rows = gmb._running_backends()
     item = gmb.BackendItem(supervisor="unknown", running=True, pid=11, argv=list(_BACKEND))
 
-    assert [pid for pid, _ in rows] == [10, 11]  # main lists the hermes.exe launcher too
+    assert [pid for pid, _ in rows] == [10, 11]  # main lists the blackex.exe launcher too
     assert gmb.format_report([item])[3] == f"    runs:    {shlex.join(_BACKEND)}"
 
 
 def test_wmic_missing_follows_the_path_through_the_shared_resolver(tmp_path, monkeypatch):
-    """The lookup goes through hermes_platform's resolver (no bare shutil.which): an empty PATH has no
+    """The lookup goes through blackex_platform's resolver (no bare shutil.which): an empty PATH has no
     wmic, a PATH holding one does."""
     tool = tmp_path / ("wmic.exe" if os.name == "nt" else "wmic")
     tool.write_text("@echo off\n" if os.name == "nt" else "#!/bin/sh\n", encoding="utf-8")
@@ -352,21 +352,21 @@ def test_wmic_missing_follows_the_path_through_the_shared_resolver(tmp_path, mon
 
 def test_a_task_of_another_install_with_the_same_arguments_is_not_named():
     """InstallB's task runs the same arguments, but stopping it leaves InstallA's backend starting at sign-in."""
-    other = r"C:\InstallB\hermes\bin\hermes.exe"
-    xml = _dump(_task(r"\Hermes Dashboard", other, "dashboard --no-open --host 0.0.0.0 --port 9119"))
+    other = r"C:\InstallB\blackex\bin\blackex.exe"
+    xml = _dump(_task(r"\Blackex Dashboard", other, "dashboard --no-open --host 0.0.0.0 --port 9119"))
     assert gw.tasks_running(xml, _BACKEND) == []
-    # A task that names a bare `hermes` cannot be tied to an install: it is not named either.
-    assert gw.tasks_running(_dump(_task(r"\Bare", "hermes", "dashboard --no-open --host 0.0.0.0 --port 9119")),
+    # A task that names a bare `blackex` cannot be tied to an install: it is not named either.
+    assert gw.tasks_running(_dump(_task(r"\Bare", "blackex", "dashboard --no-open --host 0.0.0.0 --port 9119")),
                             _BACKEND) == []
 
 
 def test_a_backend_found_without_wmic_gets_its_profile_home_from_its_exact_argv(tmp_path, monkeypatch):
     """The no-wmic scan reads exact args with psutil, but the shared home resolver re-read argv with the
-    dashboard reader, which has no Windows implementation: `hermes -p work serve` under a root-pinned
+    dashboard reader, which has no Windows implementation: `blackex -p work serve` under a root-pinned
     environment resolved to the root, not profiles/work."""
-    from hermes_cli import dashboard_procs, main_dashboard
-    from hermes_cli import gateway_migrate_backends as gmb
-    root = tmp_path / "hermes"
+    from blackex_cli import dashboard_procs, main_dashboard
+    from blackex_cli import gateway_migrate_backends as gmb
+    root = tmp_path / "blackex"
     (root / "profiles" / "work").mkdir(parents=True)
     exact = [_EXE, "-p", "work", "serve", "--port", "9119"]
     monkeypatch.setattr(gmb, "os_family", lambda: "win32")
@@ -378,23 +378,23 @@ def test_a_backend_found_without_wmic_gets_its_profile_home_from_its_exact_argv(
     monkeypatch.setattr(gmb, "_s6_slot", lambda pid: None)
     monkeypatch.setattr(gmb, "_container_cgroup", lambda pid: False)
     monkeypatch.setattr(gmb, "_in_container", lambda: False)
-    monkeypatch.setattr(dashboard_procs, "_pid_environ", lambda pid: {"HERMES_HOME": str(root)})
+    monkeypatch.setattr(dashboard_procs, "_pid_environ", lambda pid: {"BLACKEX_HOME": str(root)})
 
     item = gmb._classify_running(4242, " ".join(exact), launchd_jobs=None, plists={}, ssh_pids=set(),
                                  desktop_pids=set(), seen_units=set())
 
-    assert Path(item.hermes_home) == root / "profiles" / "work"
+    assert Path(item.blackex_home) == root / "profiles" / "work"
 
 
 def test_a_startup_shortcut_is_moved_out_of_the_startup_folder_with_its_undo():
     """A renamed `.lnk.disabled` left in Startup makes Windows ask which app opens it at every sign-in."""
     startup = r"C:\Users\u\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup"
-    entry, home = startup + r"\Hermes dashboard.lnk", r"C:\Users\u\.hermes"
-    item = _item(supervisor="startup-folder", unit="Hermes dashboard.lnk", unit_path=entry, pid=42)
+    entry, home = startup + r"\Blackex dashboard.lnk", r"C:\Users\u\.blackex"
+    item = _item(supervisor="startup-folder", unit="Blackex dashboard.lnk", unit_path=entry, pid=42)
 
     steps = gw.manual_steps("127.0.0.1", 9120, item, home=home)
 
-    backup = home + r"\backend_migration\Hermes dashboard.lnk"
+    backup = home + r"\backend_migration\Blackex dashboard.lnk"
     i = steps.index(f'move "{entry}" "{backup}"')
     assert steps[i - 2] == f'mkdir "{home}\\backend_migration"'
     assert steps[i + 1] == f'# to undo later: move "{backup}" "{entry}"'
@@ -413,7 +413,7 @@ def test_a_windows_backend_without_api_health_is_unknown_activity(home, capsys, 
     host = no_health_host(WindowsHost, home, no_health_backend)
     argv = [a if a != "9119" else str(no_health_backend.port) for a in _BACKEND]
     host.backends = lambda: [BackendItem(supervisor="scheduled-task", running=True, pid=4242, argv=argv,
-                                         unit="Hermes Dashboard", hermes_home=str(home), this_home=True)]
+                                         unit="Blackex Dashboard", blackex_home=str(home), this_home=True)]
 
     assert engine.cmd_apply(host, _args(dry_run=True, json=True)) == engine.EXIT_BLOCKED
     blocked = json.loads(capsys.readouterr().out)["plan"]
@@ -421,7 +421,7 @@ def test_a_windows_backend_without_api_health_is_unknown_activity(home, capsys, 
     assert blocked["running_turns"] is None and blocked["unsupported"][0]["steps"] == []
 
     assert engine.cmd_apply(host, _args(dry_run=True, force_interrupt=True)) == engine.EXIT_UNSUPPORTED
-    assert 'schtasks /End /TN "Hermes Dashboard"' in capsys.readouterr().out
+    assert 'schtasks /End /TN "Blackex Dashboard"' in capsys.readouterr().out
 
 
 def test_a_refused_old_public_url_withholds_the_windows_steps(home, capsys):
@@ -448,14 +448,14 @@ def test_the_windows_recipe_copies_only_what_the_env_file_lacks(home, capsys):
     """The old backend loads the home's .env over its launch environment: a password the .env sets is the
     one it uses, and the recipe must not tell the user to copy the launcher's older one over it."""
     with (home / ".env").open("a", encoding="utf-8") as f:
-        f.write("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=pw-current-in-env-file\n")
+        f.write("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=pw-current-in-env-file\n")
 
     code = engine.cmd_apply(WindowsHost(home), _args(dry_run=True))
 
     out = capsys.readouterr().out
     (copy,) = [line.strip() for line in out.splitlines() if line.strip().startswith("# copy")]
     assert code == engine.EXIT_UNSUPPORTED
-    assert copy.startswith("# copy HERMES_DASHBOARD_BASIC_AUTH_SECRET, HERMES_DASHBOARD_BASIC_AUTH_USERNAME from")
+    assert copy.startswith("# copy BLACKEX_DASHBOARD_BASIC_AUTH_SECRET, BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME from")
 
 
 @pytest.mark.parametrize("as_json", [False, True])
@@ -493,7 +493,7 @@ def test_who_may_change_a_task_is_read_from_its_security_descriptor(sddl, writab
 
 def _drive(**kw):
     item = BackendItem(supervisor=kw.pop("supervisor", "scheduled-task"), running=True, pid=4242,
-                       unit=kw.pop("unit", "Hermes Dashboard"), unit_path=kw.pop("unit_path", None))
+                       unit=kw.pop("unit", "Blackex Dashboard"), unit_path=kw.pop("unit_path", None))
     host = SimpleNamespace(windows_store_autostart=lambda: kw.get("store"),
                            windows_caller=lambda: kw.get("caller", {"elevated": False, "session": 1}),
                            windows_process=lambda pid: kw.get("backend", {"elevated": False, "session": 1}),
@@ -544,7 +544,7 @@ def test_a_task_the_user_registered_is_ended_disabled_and_the_gateway_started(ho
     assert code == engine.EXIT_OK, out
     assert host.calls[:2] == ["set_env", "set_config"]
     assert host.calls[2:] == ["install_gateway", "old_stop", "old_disable", "gateway_start"]
-    assert "its task Hermes Dashboard disabled" in out and "starts when you sign in to Windows" in out
+    assert "its task Blackex Dashboard disabled" in out and "starts when you sign in to Windows" in out
     assert json.loads((home / "backend_migration.json").read_text())["state"] == "done"
 
 
@@ -584,7 +584,7 @@ def test_an_elevated_run_keeps_the_printed_steps_and_changes_nothing(home, capsy
     code, out = _moved(host, home, capsys)
 
     assert code == engine.EXIT_UNSUPPORTED and host.calls == [] and _files(home) == before
-    assert "This command runs as administrator" in out and 'schtasks /End /TN "Hermes Dashboard"' in out
+    assert "This command runs as administrator" in out and 'schtasks /End /TN "Blackex Dashboard"' in out
 
 
 def test_detach_on_windows_starts_the_background_run_for_a_task_it_can_move(home, capsys):
@@ -598,7 +598,7 @@ def test_detach_on_windows_starts_the_background_run_for_a_task_it_can_move(home
 def test_a_startup_entry_is_moved_into_the_home_and_back(tmp_path):
     startup = tmp_path / "Startup"
     startup.mkdir()
-    entry = startup / "Hermes Dashboard.lnk"
+    entry = startup / "Blackex Dashboard.lnk"
     entry.write_bytes(_lnk(_EXE, _ARGS))
     host = SimpleNamespace(home=tmp_path / "home")
     rec = {"supervisor": "startup-folder", "unit_path": str(entry)}
@@ -614,7 +614,7 @@ def test_a_startup_entry_is_moved_into_the_home_and_back(tmp_path):
 
 
 def test_rollback_removes_only_the_gateway_login_item_files_the_move_wrote(tmp_path, monkeypatch):
-    paths = [tmp_path / "Hermes_Gateway.vbs", tmp_path / "Hermes_Gateway.cmd", tmp_path / "launcher.vbs"]
+    paths = [tmp_path / "Blackex_Gateway.vbs", tmp_path / "Blackex_Gateway.cmd", tmp_path / "launcher.vbs"]
     for p in paths:
         p.write_text("x")
     monkeypatch.setattr(gw, "_launcher_paths", lambda: paths)
@@ -625,9 +625,9 @@ def test_rollback_removes_only_the_gateway_login_item_files_the_move_wrote(tmp_p
 
 
 def test_the_gateway_is_started_without_touching_a_registered_gateway_task(monkeypatch):
-    """`hermes gateway start` re-registers a drifted task first; an old task an administrator made cannot be
+    """`blackex gateway start` re-registers a drifted task first; an old task an administrator made cannot be
     re-registered (or put back) by this user, so the move starts the process directly."""
-    from hermes_cli import gateway_windows as w
+    from blackex_cli import gateway_windows as w
     calls = []
     pids = []
     monkeypatch.setattr(w, "start", lambda: pytest.fail("gateway_windows.start re-registers the task"))
@@ -649,7 +649,7 @@ def test_the_gateway_is_started_without_touching_a_registered_gateway_task(monke
 
 
 def test_a_gateway_that_dies_right_after_its_start_fails_the_step(monkeypatch):
-    from hermes_cli import gateway_windows as w
+    from blackex_cli import gateway_windows as w
     monkeypatch.setattr(w, "_gateway_pids", list)
     monkeypatch.setattr(w, "_spawn_detached", lambda: 7)
     monkeypatch.setattr(w, "_wait_for_gateway_ready", lambda timeout_s=0: [])
@@ -684,10 +684,10 @@ class _Proc:
 
 
 def test_a_task_started_backend_is_traced_past_a_svchost_this_user_cannot_read(monkeypatch):
-    """psutil's parents() stopped at hermes.exe: the start time it read for the Task Scheduler's svchost
+    """psutil's parents() stopped at blackex.exe: the start time it read for the Task Scheduler's svchost
     (SYSTEM) was later than the task's own launcher."""
     import psutil
-    _Proc.table = {11: (10, "python.exe", "u", 500.0), 10: (2296, "hermes.exe", "u", 499.0),
+    _Proc.table = {11: (10, "python.exe", "u", 500.0), 10: (2296, "blackex.exe", "u", 499.0),
                    2296: (700, "svchost.exe", None, 900.0), 700: (4, "services.exe", None, 1.0)}
     monkeypatch.setattr(psutil, "Process", _Proc)
     assert [pid for pid, _name in gw._ancestors(11)] == [10, 2296, 700, 4]
@@ -714,14 +714,14 @@ def test_the_by_hand_rollback_steps_name_the_task_or_the_entry(tmp_path):
 
 # --------------------------------------------------------------------------- Microsoft Store (MSIX) installs
 
-_PKG = r"C:\Program Files\WindowsApps\NousResearchInc.HermesAgent_2026.7946.591.0_x64__abc123"
+_PKG = r"C:\Program Files\WindowsApps\NousResearchInc.BlackexAgent_2026.7946.591.0_x64__abc123"
 _PAYLOAD_PY = _PKG + r"\agent-payload\tools\python-3.14.9-win32-x64\python.exe"
-_ALIAS = r"C:\Users\u\AppData\Local\Microsoft\WindowsApps\hermes.exe"
+_ALIAS = r"C:\Users\u\AppData\Local\Microsoft\WindowsApps\blackex.exe"
 
 
 @pytest.mark.parametrize(("path", "inside"), [
     (_PAYLOAD_PY, True), (_PKG.lower() + r"\python.exe", True), (r"D:\WindowsApps\Pkg_1.0_x64__x\python.exe", True),
-    (_ALIAS, False), (r"C:\Users\u\AppData\Local\hermes\tools\python-3.14.9\python.exe", False),
+    (_ALIAS, False), (r"C:\Users\u\AppData\Local\blackex\tools\python-3.14.9\python.exe", False),
     (r"C:\Program Files\WindowsApps", False), (r"C:\Program Files\WindowsApps\python.exe", False), ("", False)])
 def test_a_package_folder_is_told_from_the_app_execution_alias_folder(path, inside):
     assert gw.in_package_folder(path) is inside
@@ -732,10 +732,10 @@ def store(monkeypatch, tmp_path):
     """A faked install root: ``pm.user_facing.applies`` says sealed Windows payload or not, and the launcher
     interpreter is the one the move would write (no launcher installed yet)."""
     import pm.user_facing
-    from hermes_cli import gateway_windows as w
+    from blackex_cli import gateway_windows as w
     state = {"sealed": True, "python": _PAYLOAD_PY}
     monkeypatch.setattr(pm.user_facing, "applies", lambda: state["sealed"])
-    monkeypatch.setattr(w, "get_task_name", lambda: "Hermes_Gateway")
+    monkeypatch.setattr(w, "get_task_name", lambda: "Blackex_Gateway")
     monkeypatch.setattr(w, "_launcher_settings", lambda home=None: (state["python"], str(tmp_path), str(tmp_path), ""))
     monkeypatch.setattr(w, "_resolve_detached_python", lambda p: (p, Path(p).parent, []))
     return state
@@ -752,11 +752,11 @@ def test_a_store_install_whose_launcher_runs_the_alias_moves(store, tmp_path):
 
 
 def test_an_installed_launcher_decides_over_the_one_the_move_would_write(store, tmp_path, monkeypatch):
-    from hermes_cli import gateway_runtime_service_identity as ident
+    from blackex_cli import gateway_runtime_service_identity as ident
     store["python"] = _ALIAS
     (tmp_path / "gateway-service").mkdir()
-    (tmp_path / "gateway-service" / "Hermes_Gateway.vbs").write_text("x")
-    monkeypatch.setattr(ident, "_vbs_identity", lambda text: (str(tmp_path), [_PAYLOAD_PY, "-m", "hermes_cli.main"]))
+    (tmp_path / "gateway-service" / "Blackex_Gateway.vbs").write_text("x")
+    monkeypatch.setattr(ident, "_vbs_identity", lambda text: (str(tmp_path), [_PAYLOAD_PY, "-m", "blackex_cli.main"]))
     assert "Microsoft Store" in gw.store_autostart_blocker(tmp_path)
 
 
@@ -780,7 +780,7 @@ def test_a_store_install_keeps_the_printed_steps_and_changes_nothing(home, capsy
     out = capsys.readouterr().out
 
     assert code == engine.EXIT_UNSUPPORTED and host.calls == [] and _files(home) == before
-    assert "Microsoft Store (MSIX) install" in out and 'schtasks /End /TN "Hermes Dashboard"' in out
+    assert "Microsoft Store (MSIX) install" in out and 'schtasks /End /TN "Blackex Dashboard"' in out
 
 
 # --------------------------------------------------------------------------- a backend this user cannot read
@@ -791,8 +791,8 @@ def test_a_listener_this_user_cannot_identify_is_a_blocker_not_nothing_to_do(hom
     host = WindowsHost(home)
     host.old["active"] = False  # the scan sees no backend
     host.hidden_blocker = gw.hidden_listener_blocker(
-        [{"pid": 8096, "exe": r"C:\Users\u\AppData\Local\hermes\tools\python\python.exe", "host": "127.0.0.1",
-          "port": 9230, "session": 0, "hermes": True}])
+        [{"pid": 8096, "exe": r"C:\Users\u\AppData\Local\blackex\tools\python\python.exe", "host": "127.0.0.1",
+          "port": 9230, "session": 0, "blackex": True}])
     before = _files(home)
 
     code = engine.cmd_apply(host, _args(dry_run=True))
@@ -808,11 +808,11 @@ class _Conn(SimpleNamespace):
 
 def test_hidden_listeners_lists_only_unreadable_processes_inside_the_install(monkeypatch):
     import psutil
-    root = r"C:\Users\u\AppData\Local\hermes"
+    root = r"C:\Users\u\AppData\Local\blackex"
     procs = {
         1: (psutil.AccessDenied(1), root + r"\tools\python\python.exe"),  # elevated backend
         2: (["python.exe", "-m", "x"], root + r"\tools\python\python.exe"),  # readable: the scan saw it
-        3: (psutil.AccessDenied(3), r"C:\Windows\System32\svchost.exe"),  # not Hermes
+        3: (psutil.AccessDenied(3), r"C:\Windows\System32\svchost.exe"),  # not Blackex
     }
 
     class P:
@@ -842,13 +842,13 @@ def test_hidden_listeners_lists_only_unreadable_processes_inside_the_install(mon
 
 
 @pytest.mark.parametrize(("tasks", "expected"), [
-    ([("Hermes Dashboard", True)], ("scheduled-task", "Hermes Dashboard", None)),
-    ([("Hermes Dashboard", False)], ("manual", None, None)),  # a disabled task does not start it again
+    ([("Blackex Dashboard", True)], ("scheduled-task", "Blackex Dashboard", None)),
+    ([("Blackex Dashboard", False)], ("manual", None, None)),  # a disabled task does not start it again
     ([("A", True), ("B", True)], ("scheduled-task", None, None)),  # which to disable: printed steps
     ([], ("manual", None, None)),
 ])
 def test_a_backend_relaunched_outside_its_task_still_names_the_task(monkeypatch, tasks, expected):
-    """``hermes update`` stops a task-started backend and relaunches it from its argv: Task Scheduler is no
+    """``blackex update`` stops a task-started backend and relaunches it from its argv: Task Scheduler is no
     longer its ancestor, but the task still starts it at the next sign-in, so the move must disable it."""
     monkeypatch.setattr(gw, "_schedule_service_pid", lambda: 700)
     monkeypatch.setattr(gw, "_ancestors", lambda pid: [(10, "python.exe")])
@@ -876,12 +876,12 @@ def test_two_enabled_tasks_that_start_the_backend_are_printed_steps(monkeypatch)
 
 
 @pytest.mark.parametrize("entry", [
-    ("other.cmd", r"C:\B\hermes.exe " + _ARGS),  # another installation's hermes.exe
-    ("home.cmd", f"set HERMES_HOME=C:\\other\r\n\"{_EXE}\" {_ARGS}"),  # this install, another home
-    ("bare.cmd", f"hermes {_ARGS}"),  # a bare name PATH does not resolve to this install
+    ("other.cmd", r"C:\B\blackex.exe " + _ARGS),  # another installation's blackex.exe
+    ("home.cmd", f"set BLACKEX_HOME=C:\\other\r\n\"{_EXE}\" {_ARGS}"),  # this install, another home
+    ("bare.cmd", f"blackex {_ARGS}"),  # a bare name PATH does not resolve to this install
 ])
 def test_a_startup_entry_this_installation_cannot_be_shown_to_own_is_printed_steps(tmp_path, monkeypatch, entry):
-    monkeypatch.setattr(gw, "_on_path", lambda name: r"C:\B\hermes.exe")
+    monkeypatch.setattr(gw, "_on_path", lambda name: r"C:\B\blackex.exe")
     (tmp_path / entry[0]).write_text(entry[1])
     monkeypatch.setattr(gw, "startup_dirs", lambda: [tmp_path])
     monkeypatch.setattr(gw, "_schedule_service_pid", lambda: None)
@@ -898,11 +898,11 @@ def test_a_backend_whose_session_and_elevation_are_both_unreadable_is_printed_st
 
 
 def test_a_disabled_gateway_task_is_not_autostart_and_blocks_the_plan(home, capsys, monkeypatch):
-    from hermes_cli import gateway_windows as w
+    from blackex_cli import gateway_windows as w
     import gateway.status
     monkeypatch.setattr(gateway.status, "live_gateway_pid_for_home", lambda home: None)
     monkeypatch.setattr(w, "is_task_registered", lambda: True)
-    monkeypatch.setattr(w, "get_task_name", lambda: "Hermes_Gateway")
+    monkeypatch.setattr(w, "get_task_name", lambda: "Blackex_Gateway")
     monkeypatch.setattr(gw, "task_state", lambda name: "disabled")
     monkeypatch.setattr(gw, "foreign_task", lambda home: None)
     monkeypatch.setattr(gw, "_launcher_paths", list)
@@ -911,12 +911,12 @@ def test_a_disabled_gateway_task_is_not_autostart_and_blocks_the_plan(home, caps
 
     host = WindowsHost(home)
     host.task_writable = True  # a task this user may move: the plan reaches the gateway checks
-    host.gw.update(installed=True, enabled=False, task=True, unit="Hermes_Gateway")
+    host.gw.update(installed=True, enabled=False, task=True, unit="Blackex_Gateway")
     before = _files(home)
     code = engine.cmd_apply(host, _args(dry_run=True))
     out = capsys.readouterr().out
     assert code != engine.EXIT_OK and _files(home) == before
-    assert "Hermes_Gateway is disabled" in out and "Enable the task" in out
+    assert "Blackex_Gateway is disabled" in out and "Enable the task" in out
 
 
 def test_only_this_installations_own_launcher_is_ended_with_the_backend(monkeypatch):
@@ -927,9 +927,9 @@ def test_only_this_installations_own_launcher_is_ended_with_the_backend(monkeypa
         return SimpleNamespace(pid=pid, name=lambda: name, cmdline=lambda: cmd, parent=lambda: parent,
                                children=lambda recursive: [], kill=lambda: killed.append(pid))
 
-    for launcher_exe, expected in ((r"C:\B\hermes.exe", [42]), (_EXE, [42, 40])):
+    for launcher_exe, expected in ((r"C:\B\blackex.exe", [42]), (_EXE, [42, 40])):
         killed.clear()
-        parent = proc(40, "hermes.exe", [launcher_exe, *_ARGS.split()])
+        parent = proc(40, "blackex.exe", [launcher_exe, *_ARGS.split()])
         child = proc(42, "python.exe", list(_BACKEND), parent)
         monkeypatch.setattr(gw, "_protected_pids", lambda: set())
         monkeypatch.setattr(psutil, "Process", lambda pid: child)
@@ -937,8 +937,8 @@ def test_only_this_installations_own_launcher_is_ended_with_the_backend(monkeypa
         assert killed == expected
 
 
-def test_a_listener_that_only_shares_the_python_is_not_called_hermes(monkeypatch):
+def test_a_listener_that_only_shares_the_python_is_not_called_blackex(monkeypatch):
     row = {"pid": 7, "exe": r"C:\Python314\python.exe", "host": "127.0.0.1", "port": 7777, "session": 0}
-    text = gw.hidden_listener_blocker([{**row, "hermes": False}])
+    text = gw.hidden_listener_blocker([{**row, "blackex": False}])
     assert text.startswith("An unidentified process") and "taskkill" not in text
-    assert gw.hidden_listener_blocker([{**row, "hermes": True}]).startswith("A Hermes process")
+    assert gw.hidden_listener_blocker([{**row, "blackex": True}]).startswith("A Blackex process")

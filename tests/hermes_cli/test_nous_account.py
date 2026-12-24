@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from hermes_cli.nous_account import (
+from blackex_cli.nous_account import (
     NousPaidServiceAccessInfo,
     NousPortalAccountInfo,
     format_nous_portal_entitlement_message,
@@ -31,7 +31,7 @@ def _state(token: str) -> dict[str, Any]:
     return {
         "access_token": token,
         "portal_base_url": "https://portal.example.test",
-        "client_id": "hermes-cli",
+        "client_id": "blackex-cli",
     }
 
 
@@ -137,9 +137,9 @@ def _reset_cache():
 )
 def test_fresh_account_payload_normalization(monkeypatch, payload, expected_paid):
     token = _jwt({"sub": "user_123", "org_id": "org_123", "exp": int(time.time()) + 900})
-    monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda provider: _state(token))
-    monkeypatch.setattr("hermes_cli.auth.resolve_nous_access_token", lambda: "fresh-token")
-    monkeypatch.setattr("hermes_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda provider: _state(token))
+    monkeypatch.setattr("blackex_cli.auth.resolve_nous_access_token", lambda: "fresh-token")
+    monkeypatch.setattr("blackex_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
 
     info = get_nous_portal_account_info(force_fresh=True)
 
@@ -155,7 +155,7 @@ def test_fresh_account_payload_normalization(monkeypatch, payload, expected_paid
 
 
 def test_no_oauth_token_reports_inference_key_present(monkeypatch):
-    monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda provider: {})
+    monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda provider: {})
 
     class _Entry:
         label = "manual-nous"
@@ -208,8 +208,8 @@ def test_pool_oauth_entry_force_fresh_uses_account_api(monkeypatch):
         subscription_credits=0,
         purchased_credits=3,
     )
-    monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda provider: {})
-    monkeypatch.setattr("hermes_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda provider: {})
+    monkeypatch.setattr("blackex_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
 
     class _Entry:
         label = "dashboard device_code"
@@ -267,9 +267,9 @@ def test_member_spend_cap_exceeded_message(monkeypatch):
         member_spend_cap_remaining_usd="0",
     )
     token = _jwt({"sub": "user_123", "org_id": "org_123", "exp": int(time.time()) + 900})
-    monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda provider: _state(token))
-    monkeypatch.setattr("hermes_cli.auth.resolve_nous_access_token", lambda: "fresh-token")
-    monkeypatch.setattr("hermes_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda provider: _state(token))
+    monkeypatch.setattr("blackex_cli.auth.resolve_nous_access_token", lambda: "fresh-token")
+    monkeypatch.setattr("blackex_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
 
     info = get_nous_portal_account_info(force_fresh=True)
 
@@ -302,9 +302,9 @@ def test_member_spend_cap_exceeded_without_amounts(monkeypatch):
         member_spend_cap_exceeded=True,
     )
     token = _jwt({"sub": "user_123", "org_id": "org_123", "exp": int(time.time()) + 900})
-    monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda provider: _state(token))
-    monkeypatch.setattr("hermes_cli.auth.resolve_nous_access_token", lambda: "fresh-token")
-    monkeypatch.setattr("hermes_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda provider: _state(token))
+    monkeypatch.setattr("blackex_cli.auth.resolve_nous_access_token", lambda: "fresh-token")
+    monkeypatch.setattr("blackex_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
 
     info = get_nous_portal_account_info(force_fresh=True)
     msg = format_nous_portal_entitlement_message(info, capability="Nous model access")
@@ -320,13 +320,13 @@ def test_member_spend_cap_exceeded_without_amounts(monkeypatch):
 
 def test_cached_snapshot_is_only_served_to_the_login_that_fetched_it(monkeypatch):
     """A profile/login switch must never read another account's cached snapshot, even ``any_age``."""
-    from hermes_cli.nous_account import cached_nous_portal_account_info
+    from blackex_cli.nous_account import cached_nous_portal_account_info
 
     payload = _account_payload(allowed=True, subscription=None, subscription_credits=0, purchased_credits=5)
     auth_state = {"state": _state("token-a")}
-    monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda provider: auth_state["state"])
-    monkeypatch.setattr("hermes_cli.auth.resolve_nous_access_token", lambda: auth_state["state"]["access_token"])
-    monkeypatch.setattr("hermes_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda provider: auth_state["state"])
+    monkeypatch.setattr("blackex_cli.auth.resolve_nous_access_token", lambda: auth_state["state"]["access_token"])
+    monkeypatch.setattr("blackex_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
 
     info = get_nous_portal_account_info(force_fresh=True)
     assert cached_nous_portal_account_info() is info
@@ -342,17 +342,17 @@ def test_cached_snapshot_is_only_served_to_the_login_that_fetched_it(monkeypatch
 
 def test_cached_snapshot_survives_a_token_refresh_but_not_an_account_or_org_switch(monkeypatch):
     """A refresh (new token, same user + org) between the fetch and a picker's read must not hide the
-    snapshot: ``hermes model`` refreshes runtime credentials right after its account fetch."""
-    from hermes_cli.nous_account import cached_nous_portal_account_info
+    snapshot: ``blackex model`` refreshes runtime credentials right after its account fetch."""
+    from blackex_cli.nous_account import cached_nous_portal_account_info
 
     def token(sub: str, org: str, n: int) -> str:
         return _jwt({"sub": sub, "org_id": org, "exp": int(time.time()) + 900, "jti": f"t{n}"})
 
     payload = _account_payload(allowed=True, subscription=None, subscription_credits=0, purchased_credits=5)
     auth_state = {"state": _state(token("user_a", "org_a", 1))}
-    monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda provider: auth_state["state"])
-    monkeypatch.setattr("hermes_cli.auth.resolve_nous_access_token", lambda: auth_state["state"]["access_token"])
-    monkeypatch.setattr("hermes_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
+    monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda provider: auth_state["state"])
+    monkeypatch.setattr("blackex_cli.auth.resolve_nous_access_token", lambda: auth_state["state"]["access_token"])
+    monkeypatch.setattr("blackex_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: payload)
 
     info = get_nous_portal_account_info(force_fresh=True)
 
@@ -379,17 +379,17 @@ def test_cached_snapshot_survives_a_token_refresh_but_not_an_account_or_org_swit
 def test_local_account_info_reads_the_stored_token_and_never_refreshes_or_fetches(monkeypatch, ttl, expected_paid):
     """Readiness reads (voice status) answer from the token's own claims while it is unexpired, and
     with nothing (None) once it has expired: never a refresh, never an account fetch."""
-    from hermes_cli.nous_account import local_nous_portal_account_info
+    from blackex_cli.nous_account import local_nous_portal_account_info
 
     reset_nous_portal_account_info_cache()
     token = _jwt({"sub": "user_123", "paid_access": True, "exp": int(time.time()) + ttl})
-    monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda provider: _state(token))
+    monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda provider: _state(token))
 
     def forbidden(*_a, **_kw):
         raise AssertionError("a local read must not refresh or fetch")
 
-    monkeypatch.setattr("hermes_cli.auth.resolve_nous_access_token", forbidden)
-    monkeypatch.setattr("hermes_cli.nous_account._fetch_nous_account_info", forbidden)
+    monkeypatch.setattr("blackex_cli.auth.resolve_nous_access_token", forbidden)
+    monkeypatch.setattr("blackex_cli.nous_account._fetch_nous_account_info", forbidden)
 
     info = local_nous_portal_account_info()
 
@@ -399,8 +399,8 @@ def test_local_account_info_reads_the_stored_token_and_never_refreshes_or_fetche
 def test_a_refreshed_paid_token_outranks_an_old_cached_denial(monkeypatch):
     """A top-up the refreshed token already carries must not stay hidden behind a stale snapshot
     that denied paid access: past the cache TTL the live token answers first."""
-    from hermes_cli import nous_account
-    from hermes_cli.nous_account import local_nous_portal_account_info
+    from blackex_cli import nous_account
+    from blackex_cli.nous_account import local_nous_portal_account_info
 
     def token(paid: bool, n: int) -> str:
         return _jwt({"sub": "user_a", "org_id": "org_a", "paid_access": paid,
@@ -408,9 +408,9 @@ def test_a_refreshed_paid_token_outranks_an_old_cached_denial(monkeypatch):
 
     denied = _account_payload(allowed=False, subscription=None, subscription_credits=0, purchased_credits=0)
     auth_state = {"state": _state(token(False, 1))}
-    monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda provider: auth_state["state"])
-    monkeypatch.setattr("hermes_cli.auth.resolve_nous_access_token", lambda: auth_state["state"]["access_token"])
-    monkeypatch.setattr("hermes_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: denied)
+    monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda provider: auth_state["state"])
+    monkeypatch.setattr("blackex_cli.auth.resolve_nous_access_token", lambda: auth_state["state"]["access_token"])
+    monkeypatch.setattr("blackex_cli.nous_account._fetch_nous_account_info", lambda *a, **kw: denied)
     reset_nous_portal_account_info_cache()
     assert get_nous_portal_account_info(force_fresh=True).paid_service_access is False
 

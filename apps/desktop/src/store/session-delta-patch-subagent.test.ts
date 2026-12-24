@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type * as HermesApi from '@/hermes'
-import type { SessionInfo } from '@/hermes'
+import type * as BlackexApi from '@/blackex'
+import type { SessionInfo } from '@/blackex'
 import { $projectTree } from '@/store/projects'
 import { $sessions, setCronSessions, setMessagingSessions, setSessions } from '@/store/session'
 import { $removedSessionIds } from '@/store/session-removal'
@@ -9,8 +9,8 @@ import { $archivedSessions } from '@/store/sidebar-archive'
 
 const getSessionMock = vi.fn<(...args: [string, object?]) => Promise<SessionInfo & { show_subagents?: boolean }>>()
 
-vi.mock('@/hermes', async importOriginal => {
-  const actual = await importOriginal<typeof HermesApi>()
+vi.mock('@/blackex', async importOriginal => {
+  const actual = await importOriginal<typeof BlackexApi>()
 
   return {
     ...actual,

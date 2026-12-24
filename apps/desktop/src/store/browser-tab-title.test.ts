@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { $workspaceOwnerLabels, setWorkspaceOwnerLabel } from '@/components/pane-shell/workspace-scope'
 import type { DesktopConnectionsRegistry } from '@/global'
 import { createClientSessionState } from '@/lib/chat-runtime'
-import type { SessionInfo } from '@/types/hermes'
+import type { SessionInfo } from '@/types/blackex'
 
 import { makeSessionInfo } from '../test/session-info'
 
@@ -21,7 +21,7 @@ const state = (storedId: string, over: { busy?: boolean; needsInput?: boolean } 
 })
 
 const tabTitle = (over: Partial<BrowserTabStatus> = {}) =>
-  browserTabTitle({ agent: 'Hermes', caption: 'Fix login', needsInput: false, unread: 0, working: false, ...over })
+  browserTabTitle({ agent: 'Blackex', caption: 'Fix login', needsInput: false, unread: 0, working: false, ...over })
 
 let uninstall = () => {}
 
@@ -39,8 +39,8 @@ function reset() {
   $sessionSeenCounts.set({})
   $unreadFinishedMarkers.set({})
   $unreadFinishedSessionIds.set([])
-  delete document.documentElement.dataset.hermesDesktopHost
-  document.title = 'Hermes'
+  delete document.documentElement.dataset.blackexDesktopHost
+  document.title = 'Blackex'
 }
 
 describe('browserTabTitle', () => {
@@ -75,7 +75,7 @@ describe('installBrowserTabTitle', () => {
   afterEach(reset)
 
   it('follows the focused session and background status in a browser host', () => {
-    document.documentElement.dataset.hermesDesktopHost = 'browser'
+    document.documentElement.dataset.blackexDesktopHost = 'browser'
     setSessions([row({ id: 's1', title: 'Fix login' }), row({ id: 's2', profile: 'writer', title: 'Draft essay' })])
     $selectedStoredSessionId.set('s1')
     uninstall = installBrowserTabTitle()
@@ -101,7 +101,7 @@ describe('installBrowserTabTitle', () => {
   })
 
   it('names the agent and its machine, in a chat with no title too', () => {
-    document.documentElement.dataset.hermesDesktopHost = 'browser'
+    document.documentElement.dataset.blackexDesktopHost = 'browser'
     $connectionsRegistry.set({
       connections: [{ id: 'local', kind: 'local', label: 'Family Planner' }],
       primary: 'local'
@@ -113,14 +113,14 @@ describe('installBrowserTabTitle', () => {
     $selectedStoredSessionId.set('s1')
     uninstall = installBrowserTabTitle()
 
-    expect(document.title).toBe('Fix login – Hermes (Family Planner)')
+    expect(document.title).toBe('Fix login – Blackex (Family Planner)')
 
     $selectedStoredSessionId.set('s2')
-    expect(document.title).toBe('Hermes (Family Planner)')
+    expect(document.title).toBe('Blackex (Family Planner)')
   })
 
   it("names a hidden Bot Chat's agent once, from its tab", () => {
-    document.documentElement.dataset.hermesDesktopHost = 'browser'
+    document.documentElement.dataset.blackexDesktopHost = 'browser'
     // Only Bot Mode knows this name: no profile or roster row carries it.
     setWorkspaceOwnerLabel('bot', 'Research Assistant')
     $sessionTiles.set([
@@ -139,7 +139,7 @@ describe('installBrowserTabTitle', () => {
   })
 
   it("names a main-pane Bot Chat's agent and connection from $botChatScopes when no tile exists", () => {
-    document.documentElement.dataset.hermesDesktopHost = 'browser'
+    document.documentElement.dataset.blackexDesktopHost = 'browser'
     $connectionsRegistry.set({
       connections: [{ id: 'mini', kind: 'ssh', label: 'Mac Mini' }],
       primary: 'local'
@@ -164,12 +164,12 @@ describe('installBrowserTabTitle', () => {
     })
   })
   it('never puts unsent or untitled text in the tab', () => {
-    document.documentElement.dataset.hermesDesktopHost = 'browser'
+    document.documentElement.dataset.blackexDesktopHost = 'browser'
     setSessions([row({ id: 's1', preview: 'my bank password is', title: null })])
     $selectedStoredSessionId.set('s1')
     uninstall = installBrowserTabTitle()
 
-    expect(document.title).toBe('Hermes')
+    expect(document.title).toBe('Blackex')
   })
 
   it('leaves the native window title alone', () => {
@@ -178,6 +178,6 @@ describe('installBrowserTabTitle', () => {
     uninstall = installBrowserTabTitle()
     publishSessionState('r1', state('s1', { busy: true }))
 
-    expect(document.title).toBe('Hermes')
+    expect(document.title).toBe('Blackex')
   })
 })

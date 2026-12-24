@@ -86,7 +86,7 @@ export function ShellSheetController() {
   // Any navigation is a pick (mounting with nothing open is a no-op).
   useEffect(() => closeOpenSheet(), [route])
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- this sheet's Esc marker and opener, not atom mirrors
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- this sheet's Esc marker and opener, not atom mirrors
   useEffect(() => {
     if (!sheet) {
       return
@@ -149,7 +149,7 @@ export function ShellSheetController() {
     }
   }, [sheet, shellSheet])
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- this sheet's Esc marker, not an atom mirror
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- this sheet's Esc marker, not an atom mirror
   useEffect(() => {
     if (!shellSheet) {
       return

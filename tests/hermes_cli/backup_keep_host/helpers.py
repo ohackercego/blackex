@@ -25,21 +25,21 @@ def _write(root: Path, rel: str, text: str) -> None:
     (root / rel).write_text(text)
 
 
-DST_CONFIG = ("# Provisioned by Hermes Cloud\nmodel:\n  provider: nous  # host routing\n  default: Hermes-4\n"
+DST_CONFIG = ("# Provisioned by Blackex Cloud\nmodel:\n  provider: nous  # host routing\n  default: Blackex-4\n"
               "nous:\n  guest: false\ncron:\n  preflight: true\ndashboard:\n  oauth:\n    client_id: agent:abc\n"
               "display:\n  skin: mono  # my pick\n")
 
 
 def _backup(monkeypatch, home: Path, out: Path) -> Path:
-    from hermes_cli.backup import run_backup
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    from blackex_cli.backup import run_backup
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     run_backup(Namespace(output=str(out)))
     return out
 
 
 def _run(monkeypatch, home: Path, archive: Path, **flags):
-    from hermes_cli.backup import run_import
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    from blackex_cli.backup import run_import
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     return run_import(Namespace(zipfile=str(archive), force=True, **flags))
 
 
@@ -52,7 +52,7 @@ def _undo_point(dst: Path) -> Path:
 
 
 def _yaml(path: Path) -> dict:
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
     return yaml.safe_load(path.read_text())
 
 
@@ -61,7 +61,7 @@ def _tree(root: Path) -> dict[str, str]:
     out = {}
     for path in sorted(root.rglob("*")):
         rel = path.relative_to(root)
-        # profiles/.deleted/ holds `hermes profile delete`'s tombstones (an undo removes a profile that way).
+        # profiles/.deleted/ holds `blackex profile delete`'s tombstones (an undo removes a profile that way).
         if (path.is_file() and rel.parts[0] not in {"backups", "logs"} and not path.name.endswith(".lock")
                 and rel.parts[:2] != ("profiles", ".deleted")):
             out[rel.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -87,14 +87,14 @@ def _fresh_telegram(home: Path, tmp: Path) -> tuple[bool, str]:
     # Startup can rewrite .env. Call only after checking the bytes left by the import.
     script = """
 import json
-from hermes_cli.env_loader import load_hermes_dotenv
-load_hermes_dotenv(load_external_secrets=False)
+from blackex_cli.env_loader import load_blackex_dotenv
+load_blackex_dotenv(load_external_secrets=False)
 from gateway.config import Platform, load_gateway_config
 bot = load_gateway_config().platforms.get(Platform.TELEGRAM)
 print(json.dumps([bot.enabled, bot.token or ""] if bot else [False, ""]))
 """
-    env = {**os.environ, "HOME": str(tmp), "HERMES_HOME": str(home)}
-    for key in ("BOT_ENABLED", "HERMES_BOT_ENABLED", "TELEGRAM_BOT_TOKEN", "BOT_TOKEN", "OTHER"):
+    env = {**os.environ, "HOME": str(tmp), "BLACKEX_HOME": str(home)}
+    for key in ("BOT_ENABLED", "BLACKEX_BOT_ENABLED", "TELEGRAM_BOT_TOKEN", "BOT_TOKEN", "OTHER"):
         env.pop(key, None)
     output = subprocess.check_output([sys.executable, "-B", "-c", script], env=env, encoding="utf-8")
     enabled, token = json.loads(output.splitlines()[-1])
@@ -102,7 +102,7 @@ print(json.dumps([bot.enabled, bot.token or ""] if bot else [False, ""]))
 
 
 def _interrupt_publication(monkeypatch, path, error=KeyboardInterrupt):
-    from hermes_cli.backup_keep_host.policy import KeepHostImport
+    from blackex_cli.backup_keep_host.policy import KeepHostImport
 
     publish = KeepHostImport.publish
 
@@ -116,8 +116,8 @@ def _interrupt_publication(monkeypatch, path, error=KeyboardInterrupt):
 
 def _restart_probe(m, profile, tmp):
     from gateway import control_socket
-    from hermes_cli import profiles_remove, service_manager
-    from hermes_cli.backup_keep_host import policy
+    from blackex_cli import profiles_remove, service_manager
+    from blackex_cli.backup_keep_host import policy
 
     states = []
 

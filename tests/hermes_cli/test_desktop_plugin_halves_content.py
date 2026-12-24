@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.desktop_plugin_halves import (
+from blackex_cli.desktop_plugin_halves import (
     PACKAGE_MARKER,
     materialize_desktop_half,
     mtime_ms,
@@ -42,7 +42,7 @@ def _retime(entry: Path, mtime_ns: int) -> None:
 
 @pytest.mark.parametrize("shift_ns", [0, -3_600_000_000_000], ids=["same-mtime", "older-mtime"])
 def test_changed_content_is_installed_whatever_the_clock_says(tmp_path, shift_ns):
-    root, app_root = tmp_path / "hermes", tmp_path / "hermes" / "desktop-plugins"
+    root, app_root = tmp_path / "blackex", tmp_path / "blackex" / "desktop-plugins"
     entry = _package(root / "plugins" / "media")
     assert reconcile_desktop_halves(root, app_root) == [str(app_root / "media")]
     pinned_ns = entry.stat().st_mtime_ns + shift_ns
@@ -55,7 +55,7 @@ def test_changed_content_is_installed_whatever_the_clock_says(tmp_path, shift_ns
 
 
 def test_unchanged_content_with_a_newer_mtime_is_not_recopied(tmp_path):
-    root, app_root = tmp_path / "hermes", tmp_path / "hermes" / "desktop-plugins"
+    root, app_root = tmp_path / "blackex", tmp_path / "blackex" / "desktop-plugins"
     entry = _package(root / "plugins" / "media")
     assert reconcile_desktop_halves(root, app_root) == [str(app_root / "media")]
     marker_before = (app_root / "media" / PACKAGE_MARKER).read_bytes()
@@ -69,7 +69,7 @@ def test_unchanged_content_with_a_newer_mtime_is_not_recopied(tmp_path):
 def test_a_legacy_marker_is_judged_by_content_not_by_its_timestamp(tmp_path):
     """A marker written before any content fix (package/source/mtime only) needs no migration:
     changed bytes pinned to the recorded mtime still re-copy."""
-    root, app_root = tmp_path / "hermes", tmp_path / "hermes" / "desktop-plugins"
+    root, app_root = tmp_path / "blackex", tmp_path / "blackex" / "desktop-plugins"
     entry = _package(root / "plugins" / "media")
     assert reconcile_desktop_halves(root, app_root) == [str(app_root / "media")]
     recorded_ns = entry.stat().st_mtime_ns
@@ -85,7 +85,7 @@ def test_a_legacy_marker_is_judged_by_content_not_by_its_timestamp(tmp_path):
 
 
 def test_a_missing_installed_entry_point_is_repaired(tmp_path):
-    root, app_root = tmp_path / "hermes", tmp_path / "hermes" / "desktop-plugins"
+    root, app_root = tmp_path / "blackex", tmp_path / "blackex" / "desktop-plugins"
     _package(root / "plugins" / "media")
     assert reconcile_desktop_halves(root, app_root) == [str(app_root / "media")]
     (app_root / "media" / "plugin.js").unlink()
@@ -95,7 +95,7 @@ def test_a_missing_installed_entry_point_is_repaired(tmp_path):
 
 
 def test_a_corrupt_marker_timestamp_is_repaired_without_a_recopy(tmp_path):
-    root, app_root = tmp_path / "hermes", tmp_path / "hermes" / "desktop-plugins"
+    root, app_root = tmp_path / "blackex", tmp_path / "blackex" / "desktop-plugins"
     _package(root / "plugins" / "media")
     assert reconcile_desktop_halves(root, app_root) == [str(app_root / "media")]
     marker_path = app_root / "media" / PACKAGE_MARKER
@@ -108,7 +108,7 @@ def test_a_corrupt_marker_timestamp_is_repaired_without_a_recopy(tmp_path):
 
 
 def test_a_fresh_install_stamps_the_marker_older_writers_read(tmp_path):
-    root, app_root = tmp_path / "hermes", tmp_path / "hermes" / "desktop-plugins"
+    root, app_root = tmp_path / "blackex", tmp_path / "blackex" / "desktop-plugins"
     _package(root / "plugins" / "media")
 
     assert reconcile_desktop_halves(root, app_root) == [str(app_root / "media")]
@@ -122,7 +122,7 @@ def test_a_fresh_install_stamps_the_marker_older_writers_read(tmp_path):
 def test_an_unwritable_marker_repair_leaves_current_content_alone(tmp_path):
     """The timestamp repair is best-effort: content already current stays current (no raise, no
     recopy) when the marker cannot be rewritten; the next pass retries the repair."""
-    root, app_root = tmp_path / "hermes", tmp_path / "hermes" / "desktop-plugins"
+    root, app_root = tmp_path / "blackex", tmp_path / "blackex" / "desktop-plugins"
     _package(root / "plugins" / "media")
     assert reconcile_desktop_halves(root, app_root) == [str(app_root / "media")]
     target = app_root / "media"
@@ -151,7 +151,7 @@ def _half_with_assets(folder: Path, version: str) -> Path:
 def test_an_update_that_changes_only_a_stylesheet_or_chunk_is_installed(tmp_path, version):
     """plugin.js keeps its bytes (a git pull leaves an unchanged file alone); the copy must still take the
     new chunk and stylesheet, and never name a version whose files it does not hold."""
-    root, app_root = tmp_path / "hermes", tmp_path / "hermes" / "desktop-plugins"
+    root, app_root = tmp_path / "blackex", tmp_path / "blackex" / "desktop-plugins"
     half = _half_with_assets(root / "plugins" / "media", "1.0.0")
     assert reconcile_desktop_halves(root, app_root) == [str(app_root / "media")]
 
@@ -168,7 +168,7 @@ def test_an_update_that_changes_only_a_stylesheet_or_chunk_is_installed(tmp_path
 
 def test_a_same_size_rewrite_in_the_same_tick_is_installed(tmp_path):
     """Equal size and an identical mtime: only the bytes tell, inside the window a timestamp cannot split."""
-    root, app_root = tmp_path / "hermes", tmp_path / "hermes" / "desktop-plugins"
+    root, app_root = tmp_path / "blackex", tmp_path / "blackex" / "desktop-plugins"
     entry = _package(root / "plugins" / "media")
     assert reconcile_desktop_halves(root, app_root) == [str(app_root / "media")]
     kept_ns = entry.stat().st_mtime_ns
@@ -184,7 +184,7 @@ def test_a_same_size_rewrite_in_the_same_tick_is_installed(tmp_path):
 def test_an_installed_half_whose_source_and_copy_hold_the_same_dangling_link_is_refused_every_pass(tmp_path):
     """An installed half is held to the plain-tree rule, so a link in it never makes the copy current: the
     refusal is reported on every pass and the old copy stays."""
-    root, app_root = tmp_path / "hermes", tmp_path / "hermes" / "desktop-plugins"
+    root, app_root = tmp_path / "blackex", tmp_path / "blackex" / "desktop-plugins"
     entry = _package(root / "plugins" / "media")
     assert reconcile_desktop_halves(root, app_root) == [str(app_root / "media")]
     (entry.parent / "lnk").symlink_to("missing.js")

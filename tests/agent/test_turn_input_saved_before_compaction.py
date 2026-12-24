@@ -86,7 +86,7 @@ def test_input_survives_a_process_killed_during_the_summary(chat):
 
 @pytest.mark.parametrize("content", ["LIVE ASK", [{"type": "text", "text": "LIVE ASK"}, IMAGE]], ids=["text", "image"])
 def test_completed_compaction_keeps_one_row_with_the_sent_context(chat, content):
-    with patch("hermes_cli.lifecycle.invoke_hook",
+    with patch("blackex_cli.lifecycle.invoke_hook",
                side_effect=lambda name, **_kw: [{"context": "PLUGIN"}] if name == "pre_llm_call" else []):
         result = chat.turn(content)
 
@@ -128,7 +128,7 @@ def test_vetoed_prompt_is_never_written_as_typed(chat):
         during_hook.append(_saved(chat, "LIVE ASK"))
         return [{"action": "block", "message": "no"}]
 
-    with patch("hermes_cli.lifecycle.invoke_hook", side_effect=veto):
+    with patch("blackex_cli.lifecycle.invoke_hook", side_effect=veto):
         chat.turn("LIVE ASK")
     assert during_hook == [[]] and _saved(chat, "LIVE ASK") == []
 
@@ -187,7 +187,7 @@ def test_failed_first_save_is_never_summarized_unsaved_nor_written_twice(chat, f
         return _reply("## Goal\nSteps.")
 
     with patch.object(messages, "append_batch", append), patch.object(messages, "read_transcript", read), \
-            patch("hermes_cli.lifecycle.invoke_hook",
+            patch("blackex_cli.lifecycle.invoke_hook",
                   side_effect=lambda name, **_kw: [{"context": "PLUGIN"}] if name == "pre_llm_call" else []):
         chat.turn("LIVE ASK", summary)
 
@@ -241,7 +241,7 @@ def test_delivery_mirrored_during_compaction_reaches_the_live_chat_unsent(chat, 
     from gateway.mirror import mirror_to_session
     from persistence_assembly import open_persistence, profile_scope
 
-    monkeypatch.setenv("HERMES_HOME", str(chat.path.parent))
+    monkeypatch.setenv("BLACKEX_HOME", str(chat.path.parent))
 
     agent, compress, summaries, sessions, mirrored = chat.agent, chat.agent._compress_context, [], [], []
 
@@ -290,7 +290,7 @@ def _mirror_around_the_save(chat, monkeypatch, before, after=()):
     of the first pass. Returns the uids written and the replacements for the hook and ``_compress_context``."""
     from gateway.mirror import mirror_to_session
 
-    monkeypatch.setenv("HERMES_HOME", str(chat.path.parent))
+    monkeypatch.setenv("BLACKEX_HOME", str(chat.path.parent))
     compress, uids = chat.agent._compress_context, []
 
     def mirror(roles):
@@ -336,7 +336,7 @@ def test_delivery_that_landed_before_the_early_save_stays_in_the_live_chat(chat,
     def tokens(*_a):
         return 1_000 if len(sessions) >= passes else 200_000 - 15_000 * len(sessions)
 
-    with patch("hermes_cli.lifecycle.invoke_hook", side_effect=hook), \
+    with patch("blackex_cli.lifecycle.invoke_hook", side_effect=hook), \
             patch.object(agent, "_compress_context", one_pass), \
             patch("agent.turn_context._preflight_request_tokens", tokens):
         result = chat.turn([{"type": "text", "text": "LIVE ASK"}, IMAGE], summary)
@@ -392,7 +392,7 @@ def test_rows_the_turn_did_read_are_not_kept_beside_the_unread_delivery(chat, mo
 
     loaded = len(transcript_rows(chat.db, "sid"))
     uids, hook, compress = _mirror_around_the_save(chat, monkeypatch, ["user"])
-    with patch("hermes_cli.lifecycle.invoke_hook", side_effect=hook), patch.object(chat.agent, "_compress_context", compress):
+    with patch("blackex_cli.lifecycle.invoke_hook", side_effect=hook), patch.object(chat.agent, "_compress_context", compress):
         _turn_with_history(chat, "LIVE ASK", lose_names)
     rows = transcript_rows(chat.db, chat.agent.session_id)
     assert [r["message_uid"] for r in rows if "BRIEF" in str(r["content"])] == uids
@@ -416,7 +416,7 @@ def test_a_turn_that_cannot_tell_unread_rows_apart_never_compacts_them(chat, mon
         triggers.append((kw["trigger"], out[0] is messages, chat.db.coordination.get_compression_lock_holder(session_id="sid")))
         return out
 
-    with patch("hermes_cli.lifecycle.invoke_hook", side_effect=hook), patch.object(agent, "_compress_context", one_pass), \
+    with patch("blackex_cli.lifecycle.invoke_hook", side_effect=hook), patch.object(agent, "_compress_context", one_pass), \
             patch("agent.turn_context._preflight_request_tokens", side_effect=[200_000] + [1_000] * 20):
         result = _turn_with_history(chat, "LIVE ASK", _stands_for_unnamed_rows, 200_000, refusal if too_long else None)
 
@@ -456,7 +456,7 @@ def test_history_without_row_names_compacts_as_before(chat):
 def test_turn_another_surface_finished_before_the_early_save_is_still_read(chat, monkeypatch):
     """Unlike a one-way delivery, an exchange belongs before the new input, so the rotation adopts it."""
     _uids, hook, compress = _mirror_around_the_save(chat, monkeypatch, ["user", "assistant"])
-    with patch("hermes_cli.lifecycle.invoke_hook", side_effect=hook), \
+    with patch("blackex_cli.lifecycle.invoke_hook", side_effect=hook), \
             patch.object(chat.agent, "_compress_context", compress):
         chat.turn("LIVE ASK")
     assert chat.agent.session_id != "sid"

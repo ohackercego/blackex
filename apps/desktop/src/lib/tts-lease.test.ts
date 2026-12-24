@@ -5,7 +5,7 @@ type Owner = { connectionId: null | string; profile: null | string }
 const setTtsLease = vi.fn(async (_lease: string, _active: boolean, _owner?: Owner) => ({ ok: true }))
 
 // An ambient (ownerless) lease call is recorded as [lease, active]; an owned one adds its agent's profile.
-vi.mock('@/hermes', () => ({
+vi.mock('@/blackex', () => ({
   setTtsLease: (lease: string, active: boolean, owner?: Owner) =>
     owner ? setTtsLease(lease, active, owner) : setTtsLease(lease, active)
 }))

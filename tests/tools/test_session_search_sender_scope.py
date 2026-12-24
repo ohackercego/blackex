@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from hermes_constants import get_hermes_home
+from blackex_constants import get_blackex_home
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_seed import seed_messages, seed_session
 from tools import session_search_tool
@@ -17,7 +17,7 @@ GROUP = {"chat_id": "-100777", "chat_type": "group"}
 @pytest.fixture(autouse=True)
 def _no_ambient_turn(monkeypatch):
     """No gateway turn bound unless a test binds one (a shell running inside a turn exports its vars)."""
-    for name in [n for n in os.environ if n.startswith("HERMES_SESSION_")]:
+    for name in [n for n in os.environ if n.startswith("BLACKEX_SESSION_")]:
         monkeypatch.delenv(name)
 
 
@@ -37,7 +37,7 @@ def db(tmp_path):
 
 
 def _set_config(text: str) -> None:
-    (get_hermes_home() / "config.yaml").write_text(text, encoding="utf-8")
+    (get_blackex_home() / "config.yaml").write_text(text, encoding="utf-8")
 
 
 def _found(raw: str) -> set[str]:
@@ -67,12 +67,12 @@ def test_operator_listed_sender_also_recalls_their_own_dms_only(db):
 
 
 SENDER = "group_sessions:\n  recall_scope: sender\n"
-LIVE_GROUP = {"HERMES_SESSION_PLATFORM": "telegram", "HERMES_SESSION_CHAT_ID": "-100777", "HERMES_SESSION_CHAT_TYPE": "group"}
+LIVE_GROUP = {"BLACKEX_SESSION_PLATFORM": "telegram", "BLACKEX_SESSION_CHAT_ID": "-100777", "BLACKEX_SESSION_CHAT_TYPE": "group"}
 
 
 def _bind_live_turn(monkeypatch, actor: str) -> None:
     """The gateway context of a turn in the shared group, asked by *actor* (``""``: several senders joined it)."""
-    for name, value in {**LIVE_GROUP, "HERMES_SESSION_ACTOR_ID": actor}.items():
+    for name, value in {**LIVE_GROUP, "BLACKEX_SESSION_ACTOR_ID": actor}.items():
         monkeypatch.setenv(name, value)
 
 

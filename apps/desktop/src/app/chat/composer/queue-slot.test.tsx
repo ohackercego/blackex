@@ -1,8 +1,8 @@
-import { JsonRpcGatewayError } from '@hermes/shared'
+import { JsonRpcGatewayError } from '@blackex/shared'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import type { HermesGateway } from '@/hermes'
+import type { BlackexGateway } from '@/blackex'
 import { I18nProvider } from '@/i18n/context'
 import { en } from '@/i18n/en'
 import { $queuedPromptsBySession, enqueueQueuedPrompt, getQueuedPrompts } from '@/store/composer-queue'
@@ -35,7 +35,7 @@ function makeInputs(
     busy: true,
     drainNextQueued: vi.fn(async () => undefined),
     exitQueuedEdit: vi.fn(),
-    gateway: { request } as unknown as HermesGateway,
+    gateway: { request } as unknown as BlackexGateway,
     queueEdit: null,
     queueParked: false,
     queuedPrompts: getQueuedPrompts('stored'),
@@ -161,7 +161,7 @@ it('guards held-only, empty, missing-key, reordered, unheld-lost, local, and loa
     { admission_id: 'head', status: 'unknown', user: 'running', detached_hold: EXPIRED_HOLD },
     { admission_id: 'sibling', status: 'unknown', user: 'also running', detached_hold: EXPIRED_HOLD }
   ])
-  heldOnly.rerender({ busy: false, drainNextQueued, gateway: { request } as unknown as HermesGateway, queueParked: true })
+  heldOnly.rerender({ busy: false, drainNextQueued, gateway: { request } as unknown as BlackexGateway, queueParked: true })
   expect(screen.getByRole('button', { name: en.composer.workerCheckAgain })).toBeTruthy()
   expect(screen.getByRole('button', { name: en.composer.queuedPaused(1) })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: en.composer.queueResume }))
@@ -173,7 +173,7 @@ it('guards held-only, empty, missing-key, reordered, unheld-lost, local, and loa
     { admission_id: 'head', status: 'unknown', user: 'running', detached_hold: EXPIRED_HOLD },
     { admission_id: 'lost', status: 'unknown', user: 'actually lost' }
   ])
-  heldOnly.rerender({ gateway: { request } as unknown as HermesGateway, queueParked: false })
+  heldOnly.rerender({ gateway: { request } as unknown as BlackexGateway, queueParked: false })
   expect(screen.getByRole('button', { name: en.composer.queuedPaused(1) })).toBeTruthy()
   expect(screen.getByText('actually lost')).toBeTruthy()
   expect(screen.queryByText('running')).toBeNull()

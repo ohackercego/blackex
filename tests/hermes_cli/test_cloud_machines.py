@@ -1,8 +1,8 @@
-"""Hermes Cloud machines: the gateway lists the machines of this install's own Nous login, auto-saves
+"""Blackex Cloud machines: the gateway lists the machines of this install's own Nous login, auto-saves
 them into the shared gateway-connections store, and mints machine passes for relayed Cloud rows.
 
 A real HTTP server stands in for Nous Portal; the routes, the install login, the connections store
-and the relay's target resolution are the production ones, against a temp ``HERMES_HOME``.
+and the relay's target resolution are the production ones, against a temp ``BLACKEX_HOME``.
 """
 
 import asyncio
@@ -16,7 +16,7 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from tests.hermes_cli.test_cloud_agents import _jwt
+from tests.blackex_cli.test_cloud_agents import _jwt
 
 INSTALL = _jwt({"sub": "user-1", "email": "me@example.test"})
 TEAM_A = {"id": "o1", "slug": "a", "name": "A"}
@@ -91,7 +91,7 @@ def portal():
 def install_auth(portal_url):
     expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
     return {"version": 1, "active_provider": "nous", "providers": {"nous": {
-        "portal_base_url": portal_url, "client_id": "hermes-cli", "token_type": "Bearer",
+        "portal_base_url": portal_url, "client_id": "blackex-cli", "token_type": "Bearer",
         "access_token": INSTALL, "refresh_token": "rt", "expires_at": expires, "obtained_at": expires,
         "agent_key": INSTALL, "agent_key_expires_at": expires}}}
 
@@ -101,18 +101,18 @@ def gateway(tmp_path, monkeypatch, portal):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from hermes_cli.cloud_agents import state
-    from hermes_cli.web_routers import cloud, gateway_connections
+    from blackex_cli.cloud_agents import state
+    from blackex_cli.web_routers import cloud, gateway_connections
 
     # Process-lifetime store of the gateway: each test is a fresh gateway.
     state.reset()
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    for name in ("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "HERMES_DASHBOARD_PUBLIC_URL", "HERMES_HOSTING"):
+    for name in ("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "BLACKEX_DASHBOARD_PUBLIC_URL", "BLACKEX_HOSTING"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_SHARED_AUTH_DIR", str(tmp_path / "shared"))
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", portal[1])
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_SHARED_AUTH_DIR", str(tmp_path / "shared"))
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", portal[1])
     (home / "auth.json").write_text(json.dumps(install_auth(portal[1])))
     app = FastAPI()
     app.include_router(cloud.router)
@@ -149,7 +149,7 @@ def test_snapshot_lists_the_install_accounts_machines(gateway, portal):
 
 
 def test_sync_adds_adopts_moves_reports_missing_and_ignores_a_failed_listing(gateway, portal):
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
     store.save_connection({"kind": "remote", "label": "Mine", "url": "https://two.example.test", "authMode": "oauth"})
@@ -179,7 +179,7 @@ def test_sync_adds_adopts_moves_reports_missing_and_ignores_a_failed_listing(gat
 
 
 def test_an_auto_row_goes_once_its_machine_leaves_the_listing(gateway, portal):
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
@@ -233,7 +233,7 @@ def test_replacement_at_departed_machine_url_is_saved_in_one_refresh(gateway, po
 
 @pytest.mark.parametrize("new_url", ["https://one.example.test", "https://two.example.test"])
 def test_a_same_name_replacement_never_answers_to_the_departed_rows_id(gateway, portal, new_url):
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("old", "https://one.example.test", name="box")]})
@@ -277,11 +277,11 @@ def test_reading_saved_connections_never_contacts_the_portal_when_signed_out(gat
 def test_this_machines_saved_connection_takes_its_cloud_machine_name(gateway, portal, monkeypatch):
     """The local row names the machine the Webapp runs on ("Spark"), follows a Cloud rename, and
     never overwrites a name the user chose; signing out restores the generic title."""
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
     store.store_path().unlink(missing_ok=True)
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
         _machine("m1", "https://one.example.test", name="Spark")]})
 
@@ -309,10 +309,10 @@ def test_this_machines_saved_connection_takes_its_cloud_machine_name(gateway, po
 
 
 def test_signing_out_restores_an_auto_applied_machine_name(gateway, portal, monkeypatch):
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
         _machine("m1", "https://one.example.test", name="Spark")]})
     _refresh(http)
@@ -325,10 +325,10 @@ def test_signing_out_restores_an_auto_applied_machine_name(gateway, portal, monk
 
 def test_reading_saved_connections_detaches_rows_and_restores_local_label_after_sign_out(gateway, portal, monkeypatch):
     """Signing out after an earlier sync and reading /api/gateway-connections detaches auto rows and resets local."""
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
         _machine("m1", "https://one.example.test", name="Spark"),
         _machine("m2", "https://two.example.test", name="Relay"),
@@ -350,7 +350,7 @@ def test_identical_repeat_listings_do_not_rewrite_registry(gateway, portal, monk
     import json
 
     (http, home), (server, _url) = gateway, portal
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
         _machine("m1", "https://one.example.test", name="Spark")]})
 
@@ -364,8 +364,8 @@ def test_identical_repeat_listings_do_not_rewrite_registry(gateway, portal, monk
 
 def test_detach_account_resets_local_label_atomically_on_local_row(gateway, portal):
     """Self-label provenance lives atomically on the local row and resets cleanly on detach."""
-    from hermes_cli import gateway_connections as store
-    from hermes_cli.cloud_agents import sync
+    from blackex_cli import gateway_connections as store
+    from blackex_cli.cloud_agents import sync
 
     (_http, _home), (_server, _url) = gateway, portal
     listing = sync.Listing("acct-1", "Team", (_machine("m1", "https://one.example.test", name="Spark"),))
@@ -384,11 +384,11 @@ def test_sign_out_during_inflight_relist_prevents_resurrection_via_list_if_stale
     """Signing out while a relist is in flight clears _install_logins so the late answer lands nothing."""
     import threading
 
-    from hermes_cli import gateway_connections as store
-    from hermes_cli.cloud_agents import machines, portal as cloud_portal, state
+    from blackex_cli import gateway_connections as store
+    from blackex_cli.cloud_agents import machines, portal as cloud_portal, state
 
     (http, home), (server, _url) = gateway, portal
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
         _machine("m1", "https://one.example.test", name="Spark"),
         _machine("m2", "https://two.example.test", name="Relay"),
@@ -424,7 +424,7 @@ def test_sign_out_during_inflight_relist_prevents_resurrection_via_list_if_stale
 def test_a_slow_login_refresh_never_holds_the_saved_connections_read(gateway, portal, monkeypatch):
     """GET /api/gateway-connections answers inside its first-read deadline while the install token
     is still being refreshed; the discovery then finishes in the background."""
-    from hermes_cli.cloud_agents import accounts, machines, state
+    from blackex_cli.cloud_agents import accounts, machines, state
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -457,8 +457,8 @@ def test_this_machine_is_flagged_self_never_saved_and_its_auto_row_removed(gatew
     _refresh(http)
     assert {r["cloudMachineId"] for r in _rows(home).values()} == {"m1", "m2"}
 
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
-    monkeypatch.setenv("HERMES_DASHBOARD_PUBLIC_URL", "https://two.example.test/")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:m1")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PUBLIC_URL", "https://two.example.test/")
     snap = _refresh(http).json()
     assert snap["self"] == {"machineId": "m1"}
     flags = {m["id"]: (m["self"], m["connectionId"]) for m in snap["accounts"][0]["machines"]}
@@ -467,8 +467,8 @@ def test_this_machine_is_flagged_self_never_saved_and_its_auto_row_removed(gatew
 
 
 def test_relay_dials_an_auto_cloud_row_with_a_pass_from_its_accounts_listing(gateway, portal):
-    from hermes_cli import gateway_connections as store
-    from hermes_cli import webapp_relay_target as relay
+    from blackex_cli import gateway_connections as store
+    from blackex_cli import webapp_relay_target as relay
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -505,7 +505,7 @@ def test_relay_dials_an_auto_cloud_row_with_a_pass_from_its_accounts_listing(gat
 
 
 def _install_login(home, token, **state):
-    """The profile's own Nous login becomes *token* (None = ``hermes auth logout nous``), with
+    """The profile's own Nous login becomes *token* (None = ``blackex auth logout nous``), with
     *state* (``scope=``...) written beside it as a sign-in or refresh writes it."""
     auth = json.loads((home / "auth.json").read_text())
     nous = auth["providers"].pop("nous", None) or auth.pop("_signed_out")
@@ -514,14 +514,14 @@ def _install_login(home, token, **state):
     else:
         auth["providers"]["nous"] = {**nous, "access_token": token, "agent_key": token, **state}
     (home / "auth.json").write_text(json.dumps(auth))
-    from hermes_cli import auth as hermes_auth
+    from blackex_cli import auth as blackex_auth
 
-    with hermes_auth._RESOLVE_TOKEN_CACHE_LOCK:
-        hermes_auth._RESOLVE_TOKEN_CACHE.clear()
+    with blackex_auth._RESOLVE_TOKEN_CACHE_LOCK:
+        blackex_auth._RESOLVE_TOKEN_CACHE.clear()
 
 
 def test_an_install_account_that_changes_or_signs_out_lets_go_of_its_rows_for_the_next_one(gateway, portal):
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
     store.save_connection({"kind": "remote", "label": "Hand", "url": "https://hand.example.test", "authMode": "oauth"})
@@ -546,7 +546,7 @@ def test_an_install_account_that_changes_or_signs_out_lets_go_of_its_rows_for_th
 
 
 def _expire_install_login(home):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     auth._RESOLVE_TOKEN_CACHE.clear()  # the 5 s same-process memo would answer without reading the store
     doc = json.loads((home / "auth.json").read_text())
@@ -559,8 +559,8 @@ def _refresh_scopes(server):
 
 
 def test_install_login_asks_for_the_cloud_scope_except_on_a_cloud_machine(gateway, portal, monkeypatch):
-    from hermes_cli.auth import resolve_nous_access_token
-    from hermes_cli.auth_nous import nous_install_scope
+    from blackex_cli.auth import resolve_nous_access_token
+    from blackex_cli.auth_nous import nous_install_scope
 
     (_http, home), (server, _url) = gateway, portal
     assert nous_install_scope() == "inference:invoke cloud_agents:manage"
@@ -572,7 +572,7 @@ def test_install_login_asks_for_the_cloud_scope_except_on_a_cloud_machine(gatewa
         assert json.loads((home / "auth.json").read_text())["providers"]["nous"]["scope"] == "inference:invoke"
     assert _refresh_scopes(server) == ["inference:invoke cloud_agents:manage"] * 2
 
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
     assert nous_install_scope() == "inference:invoke"
     _expire_install_login(home)
     assert resolve_nous_access_token() == INSTALL
@@ -580,11 +580,11 @@ def test_install_login_asks_for_the_cloud_scope_except_on_a_cloud_machine(gatewa
 
 
 def test_self_hosted_dashboard_login_and_refresh_request_cloud_scope(gateway, portal, monkeypatch):
-    from hermes_cli.auth import resolve_nous_access_token
-    from hermes_cli.auth_nous import nous_install_scope
+    from blackex_cli.auth import resolve_nous_access_token
+    from blackex_cli.auth_nous import nous_install_scope
 
     (_http, home), (server, _url) = gateway, portal
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:selfhost-1")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:selfhost-1")
     assert nous_install_scope() == "inference:invoke cloud_agents:manage"
     _expire_install_login(home)
     assert resolve_nous_access_token() == INSTALL
@@ -619,7 +619,7 @@ def test_an_install_login_without_the_cloud_scope_shows_scope_required_until_sig
     assert http.get("/api/cloud/machines").json()["accounts"][0]["errorCode"] == "cloud_scope_required"
     assert sum(s["path"].startswith("/api/agents") for s in server.seen) == lists  # no re-list loop
 
-    # Signing in to Nous again (`hermes auth login nous`) consents to the scope: the next listing clears it.
+    # Signing in to Nous again (`blackex auth login nous`) consents to the scope: the next listing clears it.
     fresh = _jwt({"sub": "user-1", "org_id": "o1", "email": "me@example.test", "v": 2})
     server.listings[fresh] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
     _install_login(home, fresh)
@@ -634,7 +634,7 @@ def test_a_login_the_portal_refuses_a_machine_pass_asks_to_sign_in_to_nous_again
     refusal named only in ``WWW-Authenticate``): the relay says sign in again, typed, and the
     Machines card asks for it, through a refresh (same grant, new token), until a new sign-in,
     whose pass then opens the machine."""
-    from hermes_cli import webapp_relay_target as relay
+    from blackex_cli import webapp_relay_target as relay
 
     (http, home), (server, _url) = gateway, portal
     _install_login(home, INSTALL, scope="inference:invoke", grant_obtained_at="2026-01-01T00:00:00+00:00")
@@ -680,7 +680,7 @@ def test_a_refused_machine_pass_is_not_re_asked_until_a_new_sign_in(gateway, por
     """Once the portal refuses a grant for missing Cloud scope, neither background polls, other
     machines on the same account, the token route, nor a same-grant token refresh hits
     ``/api/oauth/token`` again until a new consented sign-in replaces the grant."""
-    from hermes_cli import webapp_relay_target as relay
+    from blackex_cli import webapp_relay_target as relay
 
     (http, home), (server, _url) = gateway, portal
     _install_login(home, INSTALL, scope="inference:invoke", grant_obtained_at="2026-01-01T00:00:00+00:00")
@@ -740,9 +740,9 @@ def test_a_refused_machine_pass_is_not_re_asked_until_a_new_sign_in(gateway, por
 
 
 def test_the_relay_re_lists_an_old_listing_before_trusting_that_a_machine_is_awake(gateway, portal):
-    from hermes_cli import gateway_connections_reach as reach
-    from hermes_cli.cloud_agents import machines
-    from hermes_cli.cloud_agents.passes import PassRefused
+    from blackex_cli import gateway_connections_reach as reach
+    from blackex_cli.cloud_agents import machines
+    from blackex_cli.cloud_agents.passes import PassRefused
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -751,7 +751,7 @@ def test_the_relay_re_lists_an_old_listing_before_trusting_that_a_machine_is_awa
     # The machine fell asleep after a listing that is now older than the snapshot's own re-list age.
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
         _machine("m1", "https://one.example.test", isSleeping=True)]})
-    from hermes_cli.cloud_agents import state
+    from blackex_cli.cloud_agents import state
 
     entry = machines.listing("user-1:o1")
     state.store.set_listing("user-1:o1", dataclasses.replace(entry, listed_at=time.time() - machines.STALE_AFTER_S - 1))
@@ -760,8 +760,8 @@ def test_the_relay_re_lists_an_old_listing_before_trusting_that_a_machine_is_awa
 
 
 def test_machine_pass_refuses_a_row_whose_url_disagrees_with_the_listing(gateway, portal):
-    from hermes_cli.cloud_agents import passes
-    from hermes_cli.cloud_agents.passes import PassRefused
+    from blackex_cli.cloud_agents import passes
+    from blackex_cli.cloud_agents.passes import PassRefused
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -794,8 +794,8 @@ def test_a_client_cannot_stamp_or_strip_the_fields_only_the_machine_sync_writes(
 
 
 def test_an_install_listing_started_before_the_login_changed_saves_nothing(gateway, portal, monkeypatch):
-    from hermes_cli.cloud_agents import accounts, machines, portal as nous
-    from hermes_cli.cloud_agents.self_id import own_identity
+    from blackex_cli.cloud_agents import accounts, machines, portal as nous
+    from blackex_cli.cloud_agents.self_id import own_identity
 
     (http, home), (server, _url) = gateway, portal
     other = _jwt({"sub": "user-3", "email": "three@example.test"})
@@ -820,8 +820,8 @@ def test_an_install_listing_started_before_the_login_changed_saves_nothing(gatew
 
 
 def test_an_older_listing_that_finishes_last_changes_nothing(gateway, portal, monkeypatch):
-    from hermes_cli.cloud_agents import accounts, machines, portal as nous
-    from hermes_cli.cloud_agents.self_id import own_identity
+    from blackex_cli.cloud_agents import accounts, machines, portal as nous
+    from blackex_cli.cloud_agents.self_id import own_identity
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://old.example.test")]})
@@ -854,9 +854,9 @@ def test_an_older_listing_that_finishes_last_changes_nothing(gateway, portal, mo
 
 
 def test_a_gateway_known_only_by_its_webapp_url_never_saves_or_relays_to_itself(gateway, portal):
-    from hermes_cli import gateway_connections as store
-    from hermes_cli import gateway_connections_reach as reach
-    from hermes_cli.cloud_agents.passes import PassRefused
+    from blackex_cli import gateway_connections as store
+    from blackex_cli import gateway_connections_reach as reach
+    from blackex_cli.cloud_agents.passes import PassRefused
 
     (http, home), (server, _url) = gateway, portal
     (home / "config.yaml").write_text("webapp:\n  public_url: https://two.example.test/\n")
@@ -877,7 +877,7 @@ def test_a_gateway_known_only_by_its_webapp_url_never_saves_or_relays_to_itself(
 
 
 def test_moving_an_adopted_row_to_another_address_lets_go_of_the_machine(gateway, portal):
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
     store.save_connection({"kind": "remote", "label": "Mine", "url": "https://two.example.test", "authMode": "oauth"})
@@ -896,8 +896,8 @@ def test_moving_an_adopted_row_to_another_address_lets_go_of_the_machine(gateway
 def test_relay_dials_an_adopted_hand_saved_remote_row_with_the_machine_pass(gateway, portal):
     """The machine link, not ``kind``, makes a row a Cloud machine: a hand-saved ``remote`` row the
     sync adopted keeps its kind and label and is dialled with the install account's pass."""
-    from hermes_cli import gateway_connections as store
-    from hermes_cli import webapp_relay_target as relay
+    from blackex_cli import gateway_connections as store
+    from blackex_cli import webapp_relay_target as relay
 
     (http, home), (server, _url) = gateway, portal
     saved = store.save_connection({"kind": "remote", "label": "Mine", "url": "https://two.example.test",
@@ -914,9 +914,9 @@ def test_a_row_moved_while_its_machine_is_checked_never_sends_its_new_headers_to
         gateway, portal, monkeypatch):
     """The address and headers a Cloud row is dialled with come from one read: a row the user moves
     (new host, new private headers) during the listing wait is refused, not half-dialled."""
-    from hermes_cli import gateway_connections as store
-    from hermes_cli import gateway_connections_reach as reach
-    from hermes_cli.cloud_agents import passes
+    from blackex_cli import gateway_connections as store
+    from blackex_cli import gateway_connections_reach as reach
+    from blackex_cli.cloud_agents import passes
 
     (http, home), (server, _url) = gateway, portal
     saved = store.save_connection({"kind": "remote", "label": "Mine", "url": "https://two.example.test",
@@ -939,7 +939,7 @@ def test_a_row_moved_while_its_machine_is_checked_never_sends_its_new_headers_to
 
 def test_the_token_route_reuses_the_relays_cached_pass(gateway, portal):
     """Repeat ``POST /api/cloud/agents/{id}/token`` calls cost one portal exchange, shared with the relay."""
-    from hermes_cli import webapp_relay_target as relay
+    from blackex_cli import webapp_relay_target as relay
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -957,8 +957,8 @@ def test_the_token_route_reuses_the_relays_cached_pass(gateway, portal):
 def test_a_request_bound_to_a_named_profile_still_reads_the_default_profiles_nous_login(gateway, portal):
     """The Nous sign-in is global: a request naming (or bound to) another profile, whose own auth
     holds a different login, still lists and relays with the DEFAULT profile's login."""
-    from hermes_cli import webapp_relay_target as relay
-    from hermes_cli.web_server_profiles import _config_profile_scope
+    from blackex_cli import webapp_relay_target as relay
+    from blackex_cli.web_server_profiles import _config_profile_scope
 
     (http, home), (server, _url) = gateway, portal
     other = _jwt({"sub": "user-2", "email": "other@example.test"})
@@ -1003,7 +1003,7 @@ def test_concurrent_refreshes_of_one_account_share_one_portal_listing(gateway, p
 def test_a_refresh_arriving_while_the_relist_thread_starts_joins_it(gateway, portal, monkeypatch):
     """A second concurrent refresh for an account joins the in-flight portal listing instead of
     starting a second listing beside it."""
-    from hermes_cli.cloud_agents import portal as nous, state
+    from blackex_cli.cloud_agents import portal as nous, state
 
     (http, _home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -1077,9 +1077,9 @@ def test_an_adopted_token_row_wakes_for_the_user_and_is_never_polled_awake(gatew
     """The machine link decides, not the sign-in: a hand-saved token-auth row the sync adopted keeps
     its own session token; a user's request to its sleeping machine goes through (and wakes it),
     a background read is not sent."""
-    from hermes_cli import gateway_connections as store
-    from hermes_cli import gateway_connections_reach as reach
-    from hermes_cli.cloud_agents.passes import MachineAsleep
+    from blackex_cli import gateway_connections as store
+    from blackex_cli import gateway_connections_reach as reach
+    from blackex_cli.cloud_agents.passes import MachineAsleep
 
     (http, home), (server, _url) = gateway, portal
     saved = store.save_connection({"kind": "remote", "label": "Mine", "url": "https://two.example.test",
@@ -1098,8 +1098,8 @@ def test_an_adopted_token_row_wakes_for_the_user_and_is_never_polled_awake(gatew
 def test_a_completed_nous_sign_in_lists_the_machines_with_no_machines_page_open(gateway, portal):
     """Signing in to Nous on the gateway (Settings ▸ Providers, Desktop onboarding) lists on its own:
     the machines are saved without any ``/api/cloud/*`` read."""
-    from hermes_cli import web_server_oauth as oauth
-    from hermes_cli.anon_sign_in import Completed
+    from blackex_cli import web_server_oauth as oauth
+    from blackex_cli.anon_sign_in import Completed
 
     (_http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -1124,8 +1124,8 @@ def _boot_gateway_dashboard():
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from hermes_cli.cloud_agents import state
-    from hermes_cli.web_server_app import http_lifespan
+    from blackex_cli.cloud_agents import state
+    from blackex_cli.web_server_app import http_lifespan
 
     app = FastAPI(lifespan=http_lifespan)
     app.state.ui_surface = "gateway"
@@ -1153,9 +1153,9 @@ def test_a_gateway_boot_with_a_nous_login_lists_once_and_without_one_calls_no_po
 def test_restart_preserves_install_org_for_saved_rows_tokens_and_sleep_guard(gateway, portal):
     """After a gateway restart with an install JWT lacking an org claim, persisted rows and
     targeted token/refresh calls still recognize the install account without re-opening Settings."""
-    from hermes_cli import gateway_connections as store
-    from hermes_cli import gateway_connections_reach as reach
-    from hermes_cli.cloud_agents import accounts, machines, passes
+    from blackex_cli import gateway_connections as store
+    from blackex_cli import gateway_connections_reach as reach
+    from blackex_cli.cloud_agents import accounts, machines, passes
 
     (http, home), (server, _url) = gateway, portal
     adopted = store.save_connection({
@@ -1171,7 +1171,7 @@ def test_restart_preserves_install_org_for_saved_rows_tokens_and_sleep_guard(gat
     assert m1_row["cloudAccountId"] == "user-1:o1"
 
     # Simulate a fresh gateway process after restart; m2 is now asleep.
-    from hermes_cli.cloud_agents import state
+    from blackex_cli.cloud_agents import state
 
     state.reset()
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [
@@ -1197,8 +1197,8 @@ def test_restart_preserves_install_org_for_saved_rows_tokens_and_sleep_guard(gat
 def test_persist_nous_credentials_clears_resolve_token_cache_before_background_list(gateway, portal):
     """Completing a Nous re-sign-in clears the 5 s resolve_nous_access_token memo so the
     post-sign-in listing uses the fresh token rather than locking cloud_scope_required."""
-    from hermes_cli import auth, auth_nous
-    from hermes_cli.cloud_agents import machines, state
+    from blackex_cli import auth, auth_nous
+    from blackex_cli.cloud_agents import machines, state
 
     (_http, home), (server, portal_url) = gateway, portal
     fresh = _jwt({"sub": "user-1", "email": "me@example.test", "iat": 9999999999})
@@ -1221,15 +1221,15 @@ def test_persist_nous_credentials_clears_resolve_token_cache_before_background_l
 def test_a_background_read_is_refused_when_a_stale_listing_cannot_be_re_confirmed(gateway, portal):
     """A failed re-list of an old listing never lets a poll wake the machine; the user's own
     request still goes through on the last listing (it wakes the machine, as on main)."""
-    from hermes_cli import gateway_connections_reach as reach
-    from hermes_cli.cloud_agents import machines
-    from hermes_cli.cloud_agents.passes import MachineAsleep
+    from blackex_cli import gateway_connections_reach as reach
+    from blackex_cli.cloud_agents import machines
+    from blackex_cli.cloud_agents.passes import MachineAsleep
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
     _refresh(http)
     row = next(iter(_rows(home).values()))
-    from hermes_cli.cloud_agents import state
+    from blackex_cli.cloud_agents import state
 
     entry = machines.listing("user-1:o1")
     state.store.set_listing("user-1:o1", dataclasses.replace(entry, listed_at=time.time() - machines.STALE_AFTER_S - 1))
@@ -1264,8 +1264,8 @@ def test_a_cold_gateway_whose_listing_refuses_scope_raises_sign_in_required(gate
     """After a restart (empty listing cache), a portal sign-in refusal on ``/api/agents``
     still reaches the relay as ``SignInRequired`` (not generic ``Unreachable``), while background
     reads refuse as ``Asleep``."""
-    from hermes_cli import webapp_relay_target as relay
-    from hermes_cli.cloud_agents import state
+    from blackex_cli import webapp_relay_target as relay
+    from blackex_cli.cloud_agents import state
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -1286,10 +1286,10 @@ def test_a_background_read_never_reaches_a_cloud_row_whose_account_is_not_resolv
     """Boot before any listing names the row's team (no org claim and no recorded team, or a login
     for another team): its sleep state is unknown, so a background read is refused, not sent with
     the row's own sign-in; the user's request still goes through and wakes the machine."""
-    from hermes_cli import gateway_connections as store
-    from hermes_cli import gateway_connections_reach as reach
-    from hermes_cli.cloud_agents import accounts, machines, passes
-    from hermes_cli.cloud_agents.passes import MachineAsleep
+    from blackex_cli import gateway_connections as store
+    from blackex_cli import gateway_connections_reach as reach
+    from blackex_cli.cloud_agents import accounts, machines, passes
+    from blackex_cli.cloud_agents.passes import MachineAsleep
 
     (http, home), (server, _url) = gateway, portal
     saved = store.save_connection({"kind": "remote", "label": "Mine", "url": "https://two.example.test",
@@ -1300,7 +1300,7 @@ def test_a_background_read_never_reaches_a_cloud_row_whose_account_is_not_resolv
     assert _rows(home)[saved["id"]]["cloudAccountId"] == "user-1:o1"
 
     # A fresh gateway whose install login does not (yet) resolve to the row's account.
-    from hermes_cli.cloud_agents import state
+    from blackex_cli.cloud_agents import state
 
     state.reset()
     accounts.store_path().unlink()
@@ -1317,8 +1317,8 @@ def test_a_background_read_never_reaches_a_cloud_row_whose_account_is_not_resolv
 def test_a_machine_that_moves_onto_a_hand_saved_address_is_adopted_there(gateway, portal):
     """The machine's new address already has a hand-saved row: that row is adopted (its own fields
     kept) and dialled with the pass; the auto row at the old address goes, never dialled again."""
-    from hermes_cli import gateway_connections as store
-    from hermes_cli import gateway_connections_reach as reach
+    from blackex_cli import gateway_connections as store
+    from blackex_cli import gateway_connections_reach as reach
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -1342,7 +1342,7 @@ def test_a_machine_that_moves_onto_a_hand_saved_address_is_adopted_there(gateway
 def test_a_second_machine_taking_a_released_auto_rows_url_is_not_deleted(gateway, portal):
     """When m1 moves onto a hand-saved row (releasing its old auto row) and m2 takes m1's vacated
     URL in the same listing, m2 is saved instead of adopting and losing the released auto row."""
-    from hermes_cli import gateway_connections as store
+    from blackex_cli import gateway_connections as store
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -1362,9 +1362,9 @@ def test_a_second_machine_taking_a_released_auto_rows_url_is_not_deleted(gateway
 
 
 def test_a_cloud_machine_mints_each_pass_for_the_viewer_it_names_and_caches_it_for_that_viewer(gateway, portal):
-    """On a Hermes Cloud machine the pass is minted with the machine's own login, so each mint names
+    """On a Blackex Cloud machine the pass is minted with the machine's own login, so each mint names
     the viewer (RFC 8693 ``actor_token``) and a pass minted for one viewer is never handed to another."""
-    from hermes_cli import webapp_relay_target as relay
+    from blackex_cli import webapp_relay_target as relay
 
     (http, home), (server, _url) = gateway, portal
     server.listings[INSTALL] = (200, {"org": TEAM_A, "agents": [_machine("m1", "https://one.example.test")]})
@@ -1392,13 +1392,13 @@ def test_only_a_cloud_machine_names_the_viewer(monkeypatch):
     """Elsewhere the install's own login is the user's: no ``actor_token`` is sent."""
     from types import SimpleNamespace
 
-    from hermes_cli import hosting
-    from hermes_cli.cloud_agents.passes import actor_of
+    from blackex_cli import hosting
+    from blackex_cli.cloud_agents.passes import actor_of
 
     session = SimpleNamespace(access_token="viewer-token", provider="nous")
-    monkeypatch.setattr(hosting, "on_hermes_cloud_machine", lambda: False)
+    monkeypatch.setattr(hosting, "on_blackex_cloud_machine", lambda: False)
     assert actor_of(session) == ""
-    monkeypatch.setattr(hosting, "on_hermes_cloud_machine", lambda: True)
+    monkeypatch.setattr(hosting, "on_blackex_cloud_machine", lambda: True)
     assert actor_of(session) == "viewer-token"
     assert actor_of(None) == ""
     # Only a Portal sign-in: a deployment session token stays on the machine.
@@ -1406,9 +1406,9 @@ def test_only_a_cloud_machine_names_the_viewer(monkeypatch):
 
 
 def test_a_relay_socket_ticket_keeps_the_viewer_server_side():
-    from hermes_cli.dashboard_auth.ws_tickets import consume_ticket
-    from hermes_cli.web_routers.webapp import mint_socket_ticket
-    from hermes_cli.web_session_sockets import RELAY_SOCKET
+    from blackex_cli.dashboard_auth.ws_tickets import consume_ticket
+    from blackex_cli.web_routers.webapp import mint_socket_ticket
+    from blackex_cli.web_session_sockets import RELAY_SOCKET
 
     identity = {"user_id": "user-1", "provider": "nous"}
     ticket = mint_socket_ticket(identity, RELAY_SOCKET, sign_in="g1", portal_token="viewer-token")

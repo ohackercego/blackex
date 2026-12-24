@@ -12,16 +12,16 @@ from typing import Any, get_args
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 from agent.reasoning_effort import EFFORT_LADDER
 from agent.usage_pricing import CanonicalUsage, CostResult, estimate_usage_cost
-from hermes_cli import plugins
-from hermes_cli.plugin_host_profiles import native_result, wire_result
-from hermes_cli.plugin_sdk.facts import HostModels, event_cost, usage_cost
-from hermes_sdk.models import ReasoningEffort, UsageCost, provider_http_client
+from blackex_cli import plugins
+from blackex_cli.plugin_host_profiles import native_result, wire_result
+from blackex_cli.plugin_sdk.facts import HostModels, event_cost, usage_cost
+from blackex_sdk.models import ReasoningEffort, UsageCost, provider_http_client
 from providers.model import cost_result
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.calls import handle_function_call
 
 _KEY = "pricing-key-1111"
@@ -29,7 +29,7 @@ _USAGE = {"input_tokens": 1000, "output_tokens": 100}
 
 _PLUGIN = """
 import os
-from hermes_sdk import Plugin, ToolCall, hooks
+from blackex_sdk import Plugin, ToolCall, hooks
 
 plugin = Plugin()
 COSTS = []
@@ -64,7 +64,7 @@ def model_parity(ctx: ToolCall):
 
 _LOOKUP_PLUGIN = """
 import os
-from hermes_sdk import Plugin, ToolCall
+from blackex_sdk import Plugin, ToolCall
 
 plugin = Plugin()
 
@@ -123,9 +123,9 @@ def _configure(home: Path, **config: object) -> None:
 
 
 def _home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **config: object) -> Path:
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir(exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     _configure(home, **config)
     return home
 
@@ -164,8 +164,8 @@ def test_plugins_read_costs_ids_and_tiers_in_both_loaders(tmp_path, monkeypatch,
     assert "ultra" in result["efforts"] and "persistent" not in result["efforts"]
 
 
-_URL_VARIABLES = ("ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "HERMES_CODEX_BASE_URL", "XAI_BASE_URL",
-                  "HERMES_XAI_BASE_URL", "CUSTOM_BASE_URL", "OPENROUTER_BASE_URL", "AWS_REGION", "AWS_DEFAULT_REGION")
+_URL_VARIABLES = ("ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "BLACKEX_CODEX_BASE_URL", "XAI_BASE_URL",
+                  "BLACKEX_XAI_BASE_URL", "CUSTOM_BASE_URL", "OPENROUTER_BASE_URL", "AWS_REGION", "AWS_DEFAULT_REGION")
 _OPENAI, _PROXY = "https://api.openai.com/v1", "https://proxy.example/v1"
 
 
@@ -258,7 +258,7 @@ _ENDPOINTS = [
     (_main("openai-api", _PROXY), {"OPENAI_BASE_URL": "https://us.api.openai.com/v1"}, "openai-api", _GPT, "fast"),
     ({}, {"OPENAI_BASE_URL": _PROXY}, "openai-api", _GPT, None),
     ({}, {}, "openai-codex", _GPT, "fast"),
-    ({}, {"HERMES_CODEX_BASE_URL": _PROXY}, "chatgpt", _GPT, None),
+    ({}, {"BLACKEX_CODEX_BASE_URL": _PROXY}, "chatgpt", _GPT, None),
     (_main("openai-codex", _PROXY), {}, "openai-codex", _GPT, None),
     (_main("openai-codex", "https://openrouter.ai/api/v1"), {}, "openai-codex", _GPT, "fast"),
     ({}, {}, "xai", _GROK, "fast"),
@@ -282,8 +282,8 @@ def test_builtin_providers_offer_the_tiers_of_the_endpoint_in_use(lookup) -> Non
     case for case in _ENDPOINTS if case[2] not in ("openai-codex", "chatgpt", "openrouter") and case[:3] != ({}, {}, "custom")])
 def test_tiers_match_the_route_the_runtime_resolves(tmp_path, monkeypatch, config, env, provider, choice, expected) -> None:
     from agent.fast_mode import parse_service_tier
-    from hermes_cli.models import resolve_fast_mode_overrides
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.models import resolve_fast_mode_overrides
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     home = _home(tmp_path, monkeypatch, **config)
     for name in _URL_VARIABLES:
@@ -315,7 +315,7 @@ def test_a_served_profile_reads_its_own_endpoint_variables(tmp_path, monkeypatch
     served = tmp_path / "served"
     served.mkdir()
     models = HostModels(lambda: served)
-    monkeypatch.setenv("HERMES_CODEX_BASE_URL", _PROXY)
+    monkeypatch.setenv("BLACKEX_CODEX_BASE_URL", _PROXY)
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://proxy.example/anthropic")
     assert models.service_tier("openai-codex", *_GPT) == "fast"
     assert models.service_tier("anthropic", *_CLAUDE) == "fast"
@@ -333,7 +333,7 @@ def test_prices_behind_a_key_use_the_key_configured_for_that_endpoint(tmp_path, 
     payload = {"usage": _USAGE, "model": "m", "provider": provider, "base_url": keyed}
     assert event_cost(payload) == _PRICED
     # A completion names only its provider. Bare `custom` may have been served by any endpoint, so it has no price.
-    completed = HostModels(lambda: tmp_path / ".hermes").usage_cost(provider, "m", _USAGE)
+    completed = HostModels(lambda: tmp_path / ".blackex").usage_cost(provider, "m", _USAGE)
     assert completed == (_PRICED if provider == "keyed" else {"amount_usd": None, "status": "unknown", "label": "n/a"})
 
 
@@ -406,8 +406,8 @@ def test_provider_http_client_applies_the_endpoints_tls_settings(tmp_path, monke
 def test_model_and_gemini_helpers_load_on_first_use_only(tmp_path) -> None:
     script = """
 import importlib, sys
-import hermes_sdk.gemini as gemini, hermes_sdk.models as models, hermes_sdk.testing
-CORE = ("agent", "gateway", "hermes_cli", "providers", "tools", "persistence", "hermes_dir_acl", "httpx")
+import blackex_sdk.gemini as gemini, blackex_sdk.models as models, blackex_sdk.testing
+CORE = ("agent", "gateway", "blackex_cli", "providers", "tools", "persistence", "blackex_dir_acl", "httpx")
 eager = [name for name in sys.modules if name.split(".")[0] in CORE]
 assert not eager, eager
 for module, exports in ((gemini, gemini._EXPORTS), (models, models._exports())):
@@ -422,6 +422,6 @@ assert set(gemini.__all__) == set(gemini._EXPORTS)
 assert issubclass(models.OAuthLoginCancelled, models.AuthError)
 assert gemini.gemini_version("google/gemini-3.8-flash") == (3, 8)
 """
-    env = {**os.environ, "HERMES_HOME": str(tmp_path / "home")}
+    env = {**os.environ, "BLACKEX_HOME": str(tmp_path / "home")}
     proc = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stderr

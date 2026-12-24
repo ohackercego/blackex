@@ -19,7 +19,7 @@
  * composes no CLI handoff and delivers nothing itself.
  */
 
-import { queryClient } from '@hermes/plugin-sdk'
+import { queryClient } from '@blackex/plugin-sdk'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RosterRow } from './types'
@@ -88,7 +88,7 @@ const { hostMock, live } = vi.hoisted(() => {
   }
 })
 
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { atom } = await import('nanostores')
   const { QueryClient } = await import('@tanstack/react-query')
 
@@ -140,7 +140,7 @@ async function contributions({
   // null `profiles` leaves the cache COLD, as a launch that never mounted the
   // Bots pane does.
   if (profiles) {
-    queryClient.setQueryData(['hermes-bots', 'roster', cacheKeyConnection], { profiles })
+    queryClient.setQueryData(['blackex-bots', 'roster', cacheKeyConnection], { profiles })
   }
 
   const plugin = (await import('./plugin')).default
@@ -249,7 +249,7 @@ describe('@-mention completions', () => {
     expect(provide('').map(item => item.insert)).toContain('@vera')
   })
 
-  it('surfaces default as @hermes and prefix-filters on the handle', async () => {
+  it('surfaces default as @blackex and prefix-filters on the handle', async () => {
     const { provide } = await contributions({
       focused: 'researcher',
       profiles: [
@@ -259,7 +259,7 @@ describe('@-mention completions', () => {
       ]
     })
 
-    expect(provide('').map(item => item.insert)).toEqual(expect.arrayContaining(['@hermes', '@writer-homelab']))
+    expect(provide('').map(item => item.insert)).toEqual(expect.arrayContaining(['@blackex', '@writer-homelab']))
     expect(provide('wri').map(item => item.insert)).toEqual(['@writer-homelab'])
   })
 
@@ -301,7 +301,7 @@ describe('@-mention completions', () => {
 
   /** Local default plus two remote defaults, each titled on its own host
    *  (#103731). Order-flipped so a Map-last-wins slip in the resolver or the
-   *  picker would surface as a retargeted local @hermes. */
+   *  picker would surface as a retargeted local @blackex. */
   const REMOTE_DEFAULTS: Array<Record<string, unknown>> = [
     {
       connectionId: 'vps',
@@ -310,7 +310,7 @@ describe('@-mention completions', () => {
       name: 'default',
       remoteSource: true,
       sourceScoped: true,
-      ui_meta: { 'hermes-bots': { title: 'CoS Bot' } }
+      ui_meta: { 'blackex-bots': { title: 'CoS Bot' } }
     },
     {
       connectionId: 'wsl',
@@ -319,7 +319,7 @@ describe('@-mention completions', () => {
       name: 'default',
       remoteSource: true,
       sourceScoped: true,
-      ui_meta: { 'hermes-bots': { title: 'CoS Bot' } }
+      ui_meta: { 'blackex-bots': { title: 'CoS Bot' } }
     }
   ]
 
@@ -330,24 +330,24 @@ describe('@-mention completions', () => {
       profiles: [...REMOTE_DEFAULTS].reverse().concat([{ name: 'researcher' }, { name: 'default' }])
     }
   ])(
-    'lists titled remote defaults under their slug, qualified on collision, and keeps @hermes local ($label)',
+    'lists titled remote defaults under their slug, qualified on collision, and keeps @blackex local ($label)',
     async ({ profiles }) => {
       const { handler, provide } = await contributions({ focused: 'researcher', profiles })
       const inserts = provide('').map(item => item.insert)
 
       // Both remote defaults tag as "CoS Bot" — the bare slug names neither, so
-      // the picker pins each to its connection; the local default stays @hermes.
-      expect(inserts).toEqual(expect.arrayContaining(['@hermes', '@cos-bot@vps', '@cos-bot@wsl']))
+      // the picker pins each to its connection; the local default stays @blackex.
+      expect(inserts).toEqual(expect.arrayContaining(['@blackex', '@cos-bot@vps', '@cos-bot@wsl']))
       expect(inserts).not.toContain('@cos-bot')
-      expect(inserts.filter(insert => insert === '@hermes')).toHaveLength(1)
+      expect(inserts.filter(insert => insert === '@blackex')).toHaveLength(1)
 
       const qualified = await handler({ text: 'ask @cos-bot@wsl for the plan' })
       expect(qualified.text).toMatch(/message_agent target: "default@wsl"/)
       expect(qualified.text).not.toMatch(/default@vps/)
 
-      // A bare @hermes is this machine's default in either roster order.
-      const local = await handler({ text: '@hermes summarize' })
-      expect(local.text).toMatch(/@hermes = agent profile "default"/)
+      // A bare @blackex is this machine's default in either roster order.
+      const local = await handler({ text: '@blackex summarize' })
+      expect(local.text).toMatch(/@blackex = agent profile "default"/)
       expect(local.text).not.toMatch(/message_agent target: "default@/)
     }
   )
@@ -369,8 +369,8 @@ describe('@-mention completions', () => {
       focused: 'default',
       profiles: [
         { name: 'default' },
-        { name: 'john-2', ui_meta: { 'hermes-bots': { title: 'John ♥' } } },
-        { name: 'eva-2', ui_meta: { 'hermes-bots': { title: 'Eva 🌥' } } }
+        { name: 'john-2', ui_meta: { 'blackex-bots': { title: 'John ♥' } } },
+        { name: 'eva-2', ui_meta: { 'blackex-bots': { title: 'Eva 🌥' } } }
       ]
     })
 
@@ -414,7 +414,7 @@ describe('the mention middleware', () => {
     expect(result.text).toMatch(/@default-vera/)
     // No CLI handoff is composed and the renderer performs NO delivery — the
     // agent owns messaging via its message_agent tool.
-    expect(result.text).not.toMatch(/hermes -p '?default/)
+    expect(result.text).not.toMatch(/blackex -p '?default/)
     expect(hostMock.requestProfile).not.toHaveBeenCalled()
   })
 
@@ -433,7 +433,7 @@ describe('the mention middleware', () => {
   it('annotates the resolvable handle for a local row whose UI alias differs', async () => {
     // The reporter's shape (#97678 / Discord video): the LOCAL twin carries
     // the 'default-this-device' alias when the remote gateway is active.
-    // The local resolver only knows bare profile names / 'hermes'.
+    // The local resolver only knows bare profile names / 'blackex'.
     const { handler } = await contributions({
       focused: 'ops',
       profiles: [
@@ -445,7 +445,7 @@ describe('the mention middleware', () => {
     const result = await handler({ text: 'ping @default-this-device' })
 
     expect(result.text).toMatch(/@default-this-device = agent profile "default"/)
-    expect(result.text).toMatch(/message_agent target: "hermes"/)
+    expect(result.text).toMatch(/message_agent target: "blackex"/)
     expect(result.text).not.toMatch(/message_agent target: "default-this-device/)
   })
 
@@ -511,7 +511,7 @@ describe('the mention middleware', () => {
           connectionLabel: 'VPS',
           handle: 'default-vps',
           profile: 'default',
-          profileMetadata: { ui_meta: { 'hermes-bots': { title: 'CoS Bot' } } }
+          profileMetadata: { ui_meta: { 'blackex-bots': { title: 'CoS Bot' } } }
         }
       ],
       sources: [
@@ -530,8 +530,8 @@ describe('the mention middleware', () => {
   })
 })
 
-describe('the local default when a real hermes profile exists', () => {
-  const RAW = ['default', 'hermes', 'researcher'].map(name => ({
+describe('the local default when a real blackex profile exists', () => {
+  const RAW = ['default', 'blackex', 'researcher'].map(name => ({
     connectionId: 'local',
     connectionKind: 'local',
     connectionLabel: 'This device',
@@ -563,13 +563,13 @@ describe('the local default when a real hermes profile exists', () => {
     })
 
     const toDefault = (await handler({ text: 'please ask @default to review' })).text
-    const toHermes = (await handler({ text: 'please ask @hermes to review' })).text
+    const toBlackex = (await handler({ text: 'please ask @blackex to review' })).text
 
-    // message_agent maps 'hermes' to the real hermes profile, so the default must never be handed it.
+    // message_agent maps 'blackex' to the real blackex profile, so the default must never be handed it.
     expect(toDefault).toMatch(/@default = agent profile "default"/)
-    expect(toDefault).not.toMatch(/message_agent target: "hermes"/)
-    expect(toHermes).toMatch(/@hermes = agent profile "hermes"/)
-    expect(toHermes).not.toMatch(/agent profile "default"/)
+    expect(toDefault).not.toMatch(/message_agent target: "blackex"/)
+    expect(toBlackex).toMatch(/@blackex = agent profile "blackex"/)
+    expect(toBlackex).not.toMatch(/agent profile "default"/)
   })
 })
 

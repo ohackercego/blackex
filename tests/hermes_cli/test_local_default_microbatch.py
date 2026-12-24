@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from hermes_cli.local_runtime.context_policy import (
+from blackex_cli.local_runtime.context_policy import (
     DEFAULT_UBATCH, FLOOR, PREFILL_UBATCH, RUNTIME_OVERHEAD_BYTES, fit_to_free_memory,
     launch_args, plan_launch, ub_logits_bytes)
-from hermes_cli.local_runtime.estimator import (
+from blackex_cli.local_runtime.estimator import (
     HardwareBudget, LayerKind, ModelProfile, footprint_bytes)
 
 GIB = 1 << 30

@@ -1,4 +1,4 @@
-"""Hermes has one owner: a dashboard sign-in that can admit more than one account says so.
+"""Blackex has one owner: a dashboard sign-in that can admit more than one account says so.
 
 Every account a sign-in admits acts as the owner (same chats, memory, agent, terminal), so a
 provider that cannot promise a single account (self-hosted OIDC, whose IdP decides who gets in, or
@@ -18,9 +18,9 @@ import plugins.dashboard_auth.basic as basic_plugin
 import plugins.dashboard_auth.nous as nous_plugin
 import plugins.dashboard_auth.self_hosted as self_hosted_plugin
 import plugins.dashboard_auth.session_token as session_token_plugin
-from hermes_cli import web_server
-from hermes_cli.dashboard_auth import DashboardAuthProvider, clear_providers, register_provider
-from hermes_cli.dashboard_auth.single_owner import DOCS_URL
+from blackex_cli import web_server
+from blackex_cli.dashboard_auth import DashboardAuthProvider, clear_providers, register_provider
+from blackex_cli.dashboard_auth.single_owner import DOCS_URL
 
 
 class _ThirdPartyProvider(DashboardAuthProvider):
@@ -45,7 +45,7 @@ def _single_account_providers():
 
 
 def _self_hosted():
-    return self_hosted_plugin.SelfHostedOIDCProvider(issuer="https://idp.example", client_id="hermes")
+    return self_hosted_plugin.SelfHostedOIDCProvider(issuer="https://idp.example", client_id="blackex")
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def test_gated_serve_warns_once_when_sign_in_can_admit_several_accounts(provider
     warnings = _gate_warnings(caplog)
     assert len(warnings) == 1, warnings
     assert f"through {provider.name} can admit more than one account" in warnings[0]
-    assert "acts as you" in warnings[0] and "own Hermes profile or instance" in warnings[0]
+    assert "acts as you" in warnings[0] and "own Blackex profile or instance" in warnings[0]
 
 
 def test_single_account_sign_in_and_an_ungated_bind_stay_quiet(providers, caplog):
@@ -85,7 +85,7 @@ def test_webapp_status_names_the_multi_account_sign_in_behind_the_gate(providers
     from gateway.webapp_listener import register_control_verbs
 
     providers(*_single_account_providers(), _self_hosted())
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     state = SimpleNamespace(auth_required=True)
     runner = SimpleNamespace(
         session_control_server=GatewayControlServer(home),

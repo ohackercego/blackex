@@ -11,9 +11,9 @@ from concurrent.futures import Future
 import pytest
 
 from agent.secret_scope import reset_secret_scope, set_secret_scope
-from hermes_cli import linear_issue_preview as lp
-from hermes_cli import web_server
-from hermes_cli.web_routers import linear as linear_router
+from blackex_cli import linear_issue_preview as lp
+from blackex_cli import web_server
+from blackex_cli.web_routers import linear as linear_router
 
 pytest.importorskip("starlette.testclient")
 from starlette.testclient import TestClient
@@ -38,7 +38,7 @@ def _issue(**over):
         "updatedAt": "2026-12-05T08:00:44.000Z",
         "state": {"name": "In Progress", "type": "started", "color": "#f2c94c"},
         "assignee": {"name": "Ada Lovelace", "displayName": "ada"},
-        "team": {"key": "HADESK", "name": "Hermes Desktop"},
+        "team": {"key": "HADESK", "name": "Blackex Desktop"},
         "project": {"name": "Desktop polish"},
         "labels": {
             "nodes": [
@@ -168,7 +168,7 @@ def test_payload_shape_and_excerpt(monkeypatch):
         "priorityLabel": "High",
         "assignee": "Ada Lovelace",
         "teamKey": "HADESK",
-        "teamName": "Hermes Desktop",
+        "teamName": "Blackex Desktop",
         "projectName": "Desktop polish",
         "labels": [
             {"name": "Feature", "color": "#BB87FC"},
@@ -326,7 +326,7 @@ def test_connector_answers_with_a_direct_graphql_envelope(monkeypatch):
 def test_connector_answers_with_a_json_string_envelope(monkeypatch):
     body = json.dumps({"data": {"data": _data()}, "successful": True})
     _with_connector(monkeypatch, [{"data": body, "error": None}])
-    assert lp.get_issue_preview("nous", "HADESK-455")["teamName"] == "Hermes Desktop"
+    assert lp.get_issue_preview("nous", "HADESK-455")["teamName"] == "Blackex Desktop"
 
 
 def test_connector_execute_sends_the_planned_call(monkeypatch):

@@ -18,17 +18,17 @@ import pytest
 
 
 @pytest.fixture
-def client(monkeypatch, _isolate_hermes_home):
+def client(monkeypatch, _isolate_blackex_home):
     try:
         from starlette.testclient import TestClient
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
 
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
-    from hermes_constants import get_hermes_home
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+    from blackex_constants import get_blackex_home
 
     # The launch profile's own credential source: what a scoped read must return.
-    (get_hermes_home() / ".env").write_text("GITHUB_TOKEN=ghp_launch_token\n", encoding="utf-8")
+    (get_blackex_home() / ".env").write_text("GITHUB_TOKEN=ghp_launch_token\n", encoding="utf-8")
     return TestClient(app, raise_server_exceptions=False,
                       headers={_SESSION_HEADER_NAME: _SESSION_TOKEN})
 
@@ -47,7 +47,7 @@ def multiplexed():
 
 def _stub_action(monkeypatch, name: str, seen: dict, result: dict | None = None):
     """Stand in for the plugin action: read the credential like the git path does, note the thread."""
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
     from agent.secret_scope import get_secret
 
     def _stub(*_args, **_kwargs):

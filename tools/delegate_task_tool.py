@@ -75,7 +75,7 @@ _DESCRIPTION_HEAD = (
     "- Children know nothing of this conversation: pass everything needed via 'context', including any required "
     "output language, tone, or style (e.g. \"respond in Chinese\").\n"
     "- Trust a child's finished work: never redo or re-test it. Results list the checks it ran, recorded by "
-    "Hermes; run only what is missing, failed or stale. Exception: external side effects (uploads, remote "
+    "Blackex; run only what is missing, failed or stale. Exception: external side effects (uploads, remote "
     "writes, publishing) need a verifiable handle (URL, ID, absolute path) that you confirm before reporting "
     "success.\n"
     "- Children cannot close tracked work: a child asked to close it returns findings instead; "
@@ -123,7 +123,7 @@ DELEGATE_TASK_SCHEMA: dict[str, Any] = {
     "name": "delegate_task",
     # description is a placeholder: the real text, and tasks.maxItems, are built per get_definitions() call by
     # _build_dynamic_schema_overrides() so the model sees the user's actual max_concurrent_children / max_spawn_depth.
-    # Lazy (not at import) so cli.CLI_CONFIG isn't forced to load before the test conftest redirects HERMES_HOME.
+    # Lazy (not at import) so cli.CLI_CONFIG isn't forced to load before the test conftest redirects BLACKEX_HOME.
     "description": (
         "Spawn one or more subagents in isolated contexts. "
         "Description is rebuilt at every get_definitions() call to reflect the user's current delegation limits."

@@ -9,18 +9,18 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.plugin_catalog as pc
+import blackex_cli.plugin_catalog as pc
 import pm.plugins_state
-from hermes_cli import boot_bootstrap, default_plugins, post_update
+from blackex_cli import boot_bootstrap, default_plugins, post_update
 
 
 @pytest.fixture
 def install(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text("{}\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     tree = tmp_path / "payload"
     tree.mkdir()
     (tree / "install-stamp.json").write_text(
@@ -69,8 +69,8 @@ def test_a_failing_recheck_never_stops_a_start(install, monkeypatch):
 def test_cli_recheck_never_fetches_network_when_cache_missing_or_expired(install, tmp_path, monkeypatch):
     """When cache/plugin-catalog.json is missing or past TTL, step_install_default_plugins makes zero
     network requests and spawns the detached installer child immediately."""
-    home = tmp_path / ".hermes"
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    home = tmp_path / ".blackex"
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setattr(default_plugins, "_identity", lambda: "aaaa1111")
     monkeypatch.setattr(pm.plugins_state, "dependency_homes", lambda: [home])
     monkeypatch.setattr(pc, "fetch_live_catalog", lambda **_k: pytest.fail("CLI boot recheck must not touch network"))
@@ -103,12 +103,12 @@ def test_cli_recheck_never_fetches_network_when_cache_missing_or_expired(install
 
 
 def test_cli_recheck_skips_remote_config_backend_without_network_or_exit(install, tmp_path, monkeypatch):
-    """With HERMES_CONFIG_BACKEND=remote, step_install_default_plugins skips before fetch_policy
+    """With BLACKEX_CONFIG_BACKEND=remote, step_install_default_plugins skips before fetch_policy
     and _recheck_default_plugins neither touches the network nor exits on ConfigBackendUnavailable."""
-    from hermes_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli.config_backend import ConfigBackendUnavailable
 
-    home = tmp_path / ".hermes"
-    monkeypatch.setenv("HERMES_CONFIG_BACKEND", "remote")
+    home = tmp_path / ".blackex"
+    monkeypatch.setenv("BLACKEX_CONFIG_BACKEND", "remote")
     monkeypatch.setattr(pm.plugins_state, "dependency_homes", lambda: [home])
     monkeypatch.setattr(
         default_plugins,
@@ -131,7 +131,7 @@ def test_cli_recheck_skips_remote_config_backend_without_network_or_exit(install
 
 def test_recheck_catches_config_backend_unavailable_system_exit(install, monkeypatch):
     """ConfigBackendUnavailable inherits SystemExit; _recheck_default_plugins must never abort CLI startup."""
-    from hermes_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli.config_backend import ConfigBackendUnavailable
 
     calls = []
 
@@ -150,21 +150,21 @@ def test_recheck_catches_config_backend_unavailable_system_exit(install, monkeyp
 def test_settled_marker_fallback_spawns_for_unrecorded_home(install, tmp_path, monkeypatch):
     """When _fast_settled_hit returns False (e.g. a profile re-enabled lazy installs and never recorded
     the defaults), the settled-hash fallback must still check _pending_names and spawn_install()."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     profile_home = home / "profiles" / "work"
     profile_home.mkdir(parents=True)
     (profile_home / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
 
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
-    monkeypatch.delenv("HERMES_CONFIG_BACKEND", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_CONFIG_BACKEND", raising=False)
     monkeypatch.setattr(default_plugins, "_identity", lambda: "aaaa1111")
     monkeypatch.setattr(pm.plugins_state, "dependency_homes", lambda: [home, profile_home])
     monkeypatch.setattr(pc, "get_catalog_dir", lambda: tmp_path / "empty-in-tree")
     monkeypatch.setattr(pc, "_in_tree_catalog_time", None)
 
     entry = {
-        "name": "hermes-security",
-        "repo": "https://github.com/NousResearch/hermes-official-plugins",
+        "name": "blackex-security",
+        "repo": "https://github.com/NousResearch/blackex-official-plugins",
         "sha": "a" * 40,
         "description": "security plugin",
         "maintainer": "NousResearch",
@@ -179,14 +179,14 @@ def test_settled_marker_fallback_spawns_for_unrecorded_home(install, tmp_path, m
     )
 
     # Default home already recorded the plugin, but profile_home has neither installed nor recorded it.
-    (home / "config.yaml").write_text("_default_plugins_installed:\n  - hermes-security\n", encoding="utf-8")
+    (home / "config.yaml").write_text("_default_plugins_installed:\n  - blackex-security\n", encoding="utf-8")
     cached = default_plugins._cached_default_entries()
-    assert cached is not None and [e.name for e in cached] == ["hermes-security"]
+    assert cached is not None and [e.name for e in cached] == ["blackex-security"]
     default_plugins._write_settled(
         home / "cache" / "default-plugins.settled",
         "aaaa1111",
         default_plugins._defaults_hash(cached),
-        default_names=["hermes-security"],
+        default_names=["blackex-security"],
         live_cache_sig=default_plugins._live_cache_signature(),
     )
 
@@ -202,9 +202,9 @@ def test_settled_marker_fallback_spawns_for_unrecorded_home(install, tmp_path, m
 def test_settled_marker_fast_path_holds_for_every_profile_copy(install, tmp_path, monkeypatch):
     """Each profile has its own catalog copy: once settled, a start of ANY profile skips the parse, not
     only the profile whose copy the last installer pass stamped (#163457)."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     profile = home / "profiles" / "work"
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setattr(default_plugins, "_identity", lambda: "aaaa1111")
     monkeypatch.setattr(pm.plugins_state, "dependency_homes", lambda: [home, profile])
     monkeypatch.setattr(pc, "get_catalog_dir", lambda: tmp_path / "empty-in-tree")
@@ -219,11 +219,11 @@ def test_settled_marker_fast_path_holds_for_every_profile_copy(install, tmp_path
     default_plugins._write_settled(default_plugins._state(home, "settled"), "aaaa1111",
                                    default_plugins._defaults_hash([]), default_names=[],
                                    live_cache_sig=default_plugins._live_cache_signature())
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     assert default_plugins.step_install_default_plugins() == {"ok": True}  # parses once, records its copy
     monkeypatch.setattr(default_plugins, "_cached_default_entries", lambda *_a: pytest.fail("re-parsed"))
     assert default_plugins.step_install_default_plugins() == {"ok": True}
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     assert default_plugins.step_install_default_plugins() == {"ok": True}
 
     # Best-effort: real lock contention returns immediately (no 1s wait) and read-only cache never raises.

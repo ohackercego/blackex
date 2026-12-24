@@ -1,9 +1,9 @@
-name: hermes-status-rail
-repo: https://github.com/lee1985-cn/hermes-status-rail
+name: blackex-status-rail
+repo: https://github.com/lee1985-cn/blackex-status-rail
 sha: 201a77ae9014506bca30b3905d86faf0337f2d46
 title: Status Rail
 description: >-
-  A right-hand status rail for Hermes Desktop and the browser Webapp: an avatar
+  A right-hand status rail for Blackex Desktop and the browser Webapp: an avatar
   that follows the agent's live state (thinking / working / creating / milestone /
   done), avatar looks (several per-state video/poster sets the user manages from
   the rail), the current plan driven by the agent's own todo_list, the last few
@@ -19,7 +19,7 @@ description: >-
   are bucketed from that ledger's Chinese "blocked on" values (主人 / 我 / 上游 /
   自动 / 条件; section labels are localized in the UI). Disclosure — the plugin
   itself makes no network calls, has no telemetry, holds no credentials and
-  spawns no subprocess; it writes local diagnostic lines to the Hermes log (info
+  spawns no subprocess; it writes local diagnostic lines to the Blackex log (info
   level, deduped to one line per shape/session per 5 minutes, session ids
   truncated to 12 chars): `client diag` from POST /diag (plugin version,
   available host atoms, the six show switches, focused stored-id prefix) and
@@ -40,13 +40,13 @@ description: >-
 maintainer: lee1985-cn
 tier: community
 category: desktop
-requires_hermes: ">=0.23.0"
+requires_blackex: ">=0.23.0"
 version: "0.9.2"
-docs_url: https://github.com/lee1985-cn/hermes-status-rail#readme
-image: https://raw.githubusercontent.com/lee1985-cn/hermes-status-rail/201a77ae9014506bca30b3905d86faf0337f2d46/docs/banner.webp
+docs_url: https://github.com/lee1985-cn/blackex-status-rail#readme
+image: https://raw.githubusercontent.com/lee1985-cn/blackex-status-rail/201a77ae9014506bca30b3905d86faf0337f2d46/docs/banner.webp
 screenshots:
-  - https://raw.githubusercontent.com/lee1985-cn/hermes-status-rail/201a77ae9014506bca30b3905d86faf0337f2d46/docs/states.webp
-  - https://raw.githubusercontent.com/lee1985-cn/hermes-status-rail/201a77ae9014506bca30b3905d86faf0337f2d46/docs/screenshot.webp
+  - https://raw.githubusercontent.com/lee1985-cn/blackex-status-rail/201a77ae9014506bca30b3905d86faf0337f2d46/docs/states.webp
+  - https://raw.githubusercontent.com/lee1985-cn/blackex-status-rail/201a77ae9014506bca30b3905d86faf0337f2d46/docs/screenshot.webp
 readme: true
 platforms: []
 known_issues:

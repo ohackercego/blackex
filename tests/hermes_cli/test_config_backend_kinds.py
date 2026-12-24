@@ -1,4 +1,4 @@
-"""``HERMES_CONFIG_BACKEND=<kind>`` resolves to the package ``plugins/config_backends/<kind>/``
+"""``BLACKEX_CONFIG_BACKEND=<kind>`` resolves to the package ``plugins/config_backends/<kind>/``
 through one entry point (``get_backend()``), and everything core needs from a backend is a protocol
 method (teknium1 P2-1 on #122509). A backend core has never heard of is served end to end: the
 fake package below lives in a temp directory, and nothing in core is patched or edited."""
@@ -11,7 +11,7 @@ import textwrap
 import pytest
 
 import plugins.config_backends
-from hermes_cli import config_backend as cb
+from blackex_cli import config_backend as cb
 from tests.held_import import held_import
 
 FAKE = "fakekind_p21"
@@ -19,7 +19,7 @@ FAKE = "fakekind_p21"
 _FAKE_PACKAGE = '''
 import contextlib
 
-from hermes_cli.config_backend import FileBackend
+from blackex_cli.config_backend import FileBackend
 
 EVENTS = []
 
@@ -60,7 +60,7 @@ def fake_kind(tmp_path, monkeypatch):
     monkeypatch.setattr(plugins.config_backends, "__path__", [*plugins.config_backends.__path__, str(root)])
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.delenv(cb.BACKEND_ENV, raising=False)
     monkeypatch.delenv("FAKE_P21_PLANE", raising=False)
     monkeypatch.setattr(cb, "_BOOTSTRAPPED", False)
@@ -70,11 +70,11 @@ def fake_kind(tmp_path, monkeypatch):
 
 
 def test_unknown_kind_is_served_through_protocol_methods_only(fake_kind):
-    from hermes_cli.doctor_config import _check_config_backend
-    from hermes_cli.doctor_report import Finding
+    from blackex_cli.doctor_config import _check_config_backend
+    from blackex_cli.doctor_report import Finding
 
     home = fake_kind
-    (home / ".env").write_text(f"HERMES_CONFIG_BACKEND={FAKE}\nFAKE_P21_PLANE=https://plane.test\n", encoding="utf-8")
+    (home / ".env").write_text(f"BLACKEX_CONFIG_BACKEND={FAKE}\nFAKE_P21_PLANE=https://plane.test\n", encoding="utf-8")
     (home / "config.yaml").write_text("a: 1\n", encoding="utf-8")
 
     backend = cb.get_config_backend()
@@ -107,8 +107,8 @@ def test_kind_is_validated_before_any_import(kind, monkeypatch):
 def test_broken_backend_package_shows_its_own_import_error(fake_kind):
     pkg = plugins.config_backends.__path__[-1]
     with open(f"{pkg}/{FAKE}/__init__.py", "w", encoding="utf-8") as fh:
-        fh.write("import hermes_missing_dependency_p21\n")
-    with pytest.raises(ModuleNotFoundError, match="hermes_missing_dependency_p21"):
+        fh.write("import blackex_missing_dependency_p21\n")
+    with pytest.raises(ModuleNotFoundError, match="blackex_missing_dependency_p21"):
         cb._backend_for(FAKE)
 
 

@@ -1,11 +1,11 @@
-"""``hermes plugins config``: a plugin's manifest alone gives it a terminal settings editor.
+"""``blackex plugins config``: a plugin's manifest alone gives it a terminal settings editor.
 
-Drives the real discovery, config writer and ``.env`` credential route against a temp HERMES_HOME.
+Drives the real discovery, config writer and ``.env`` credential route against a temp BLACKEX_HOME.
 """
 
 import pytest
 
-from hermes_cli.plugins_settings import cli
+from blackex_cli.plugins_settings import cli
 
 MANIFEST = """\
 name: demo-plugin
@@ -22,10 +22,10 @@ config_schema:
 
 @pytest.fixture
 def plugin_home(tmp_path, monkeypatch):
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     (home / "plugins" / "demo-plugin").mkdir(parents=True)
     (home / "plugins" / "demo-plugin" / "plugin.yaml").write_text(MANIFEST, encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     for name in ("DEMO_SERVICE_URL", "DEMO_SERVICE_TOKEN", "DEMO_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     return home
@@ -43,7 +43,7 @@ def test_edits_land_where_the_plugin_reads_them_and_secrets_never_reach_config(p
     with pytest.raises(ValueError):
         cli.save_field("demo-plugin", plugin_dir, fields["mode"], "reckless")
 
-    from hermes_cli.config import load_config_readonly, load_env
+    from blackex_cli.config import load_config_readonly, load_env
     assert load_config_readonly()["plugins"]["entries"]["demo-plugin"]["settings"] == {"retries": 7}
     env = load_env()
     assert env["DEMO_API_KEY"] == "sk-demo-not-real" and env["DEMO_SERVICE_TOKEN"] == "tok-demo-not-real"
@@ -83,7 +83,7 @@ REQUIRED_KEY = MANIFEST.replace(
 def test_install_offer_defaults_to_no_unless_a_required_setting_is_empty(
         plugin_home, monkeypatch, capsys, key_value, answer, opens):
     from rich.console import Console
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
     plugin_dir = plugin_home / "plugins" / "demo-plugin"
     (plugin_dir / "plugin.yaml").write_text(REQUIRED_KEY, encoding="utf-8")
     if key_value is not None:
@@ -106,10 +106,10 @@ def test_install_offer_defaults_to_no_unless_a_required_setting_is_empty(
 @pytest.mark.parametrize("brief, noninteractive, tty", [(False, False, False), (True, False, True), (False, True, True)])
 def test_install_offer_never_reads_input_without_a_person(plugin_home, monkeypatch, capsys, brief, noninteractive, tty):
     from rich.console import Console
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
     if noninteractive:
-        monkeypatch.setenv("HERMES_NONINTERACTIVE", "1")
+        monkeypatch.setenv("BLACKEX_NONINTERACTIVE", "1")
     monkeypatch.setattr(plugins_cmd, "_is_tty", lambda: tty)
     monkeypatch.setattr("builtins.input", lambda *_: pytest.fail("a non-interactive install must not prompt"))
     cli.offer_settings_after_install(Console(), "demo-plugin", plugin_home / "plugins" / "demo-plugin", brief=brief)
-    assert "hermes plugins config demo-plugin" in capsys.readouterr().out
+    assert "blackex plugins config demo-plugin" in capsys.readouterr().out

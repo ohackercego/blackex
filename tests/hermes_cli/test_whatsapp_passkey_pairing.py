@@ -11,9 +11,9 @@ import pytest
 @pytest.mark.parametrize("returncode", [0, 1, None])
 def test_pairing_exit_controls_enablement_and_forwards_browser(tmp_path, monkeypatch, capsys, returncode):
     from gateway.platforms import whatsapp_common
-    from hermes_cli import config, main, main_platform_setup as setup
-    from hermes_cli.subcommands.whatsapp import build_whatsapp_parser
-    import hermes_constants
+    from blackex_cli import config, main, main_platform_setup as setup
+    from blackex_cli.subcommands.whatsapp import build_whatsapp_parser
+    import blackex_constants
 
     parser = argparse.ArgumentParser()
     build_whatsapp_parser(parser.add_subparsers(), cmd_whatsapp=setup.cmd_whatsapp)
@@ -24,15 +24,15 @@ def test_pairing_exit_controls_enablement_and_forwards_browser(tmp_path, monkeyp
     (bridge / "bridge.js").write_text("", encoding="utf-8")
     saved = {}
     monkeypatch.setattr(main, "_require_tty", lambda command: None)
-    monkeypatch.setattr(main, "get_hermes_home", lambda: tmp_path)
+    monkeypatch.setattr(main, "get_blackex_home", lambda: tmp_path)
     monkeypatch.setattr(setup, "_whatsapp_choose_mode", lambda *args: "bot")
     monkeypatch.setattr(setup, "_whatsapp_allowed_users", lambda *args: None)
     monkeypatch.setattr(setup, "_whatsapp_install_bridge", lambda path: True)
     monkeypatch.setattr(config, "get_env_value", lambda key: saved.get(key))
     monkeypatch.setattr(config, "save_env_value", lambda key, value: saved.update({key: value}))
     monkeypatch.setattr(whatsapp_common, "resolve_whatsapp_bridge_dir", lambda: bridge)
-    monkeypatch.setattr(hermes_constants, "find_node_executable", lambda name: "isolated-node")
-    monkeypatch.setattr(hermes_constants, "with_hermes_node_path", dict)
+    monkeypatch.setattr(blackex_constants, "find_node_executable", lambda name: "isolated-node")
+    monkeypatch.setattr(blackex_constants, "with_blackex_node_path", dict)
 
     def pair(command, **kwargs):
         assert command[-2:] == ["--passkey-browser", browser]

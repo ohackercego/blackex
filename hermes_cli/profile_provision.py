@@ -1,13 +1,13 @@
 """The one way to create a profile: ``provision_profile(ProfileCreateRequest) -> ProvisionResult``.
 
-``hermes_cli.profiles.create_profile`` does the core directory work; this module runs every step
+``blackex_cli.profiles.create_profile`` does the core directory work; this module runs every step
 after it in a fixed order. Post-create steps are best-effort: a failing step is listed in
 ``warnings`` (credential mirroring reports per item in ``mirrored``) and never undoes the create.
 
 Defaults are the Desktop bot page's "Share keys & accounts with the main profile" (ticked): the
 launch profile's provider/tool keys (bot tokens and allowlists stripped) and its model unless one is
 picked, so a profile made on any surface answers its first chat. Logins are shared by NOT copying
-``auth.json``: a profile without one reads the default root's (``hermes_cli.auth`` fallback). That only
+``auth.json``: a profile without one reads the default root's (``blackex_cli.auth`` fallback). That only
 shares the source's logins (a clone's, else the launch profile's) when the source reads the root's
 too (it is the root or has no ``auth.json``), so a named source's own ``auth.json`` is copied instead.
 Opt-outs: ``share_auth=False`` (auth copied once, single-use OAuth grants dropped) and
@@ -26,7 +26,7 @@ from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
 from typing import Any, Callable, Literal, Optional
-from hermes_cli.profile_env import load_env_file
+from blackex_cli.profile_env import load_env_file
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ _CREATE_LOCKS_GUARD = threading.Lock()
 
 
 def _create_lock(name: str) -> threading.Lock:
-    from hermes_cli.profiles import normalize_profile_name
+    from blackex_cli.profiles import normalize_profile_name
     try:
         key = normalize_profile_name(name)
     except ValueError:
@@ -72,7 +72,7 @@ class ProfileCreateRequest:
     model: str = ""                    # explicit model pin (with provider)
     provider: str = ""
     model_validate_in: Optional[Path] = None  # home whose catalog vouches for the pick (default: the profile)
-    mcp_servers: tuple = ()            # hermes_cli.web_models.MCPServerCreate entries
+    mcp_servers: tuple = ()            # blackex_cli.web_models.MCPServerCreate entries
     keep_skills: tuple[str, ...] = ()  # non-empty: disable every installed skill not listed
 
     @property
@@ -104,7 +104,7 @@ MirroredValue = bool | Literal["shared"]
 
 @dataclass(frozen=True)
 class ProfileCreateReceipt:
-    """What ``hermes profile create`` prints about a new profile, read on the machine (and in the
+    """What ``blackex profile create`` prints about a new profile, read on the machine (and in the
     profile scope) that made it: built after a local create, or sent by the gateway that made it
     (``profiles.create`` with ``report``). The contract uses this type itself; a stdlib dataclass, so a
     local create never loads pydantic. A client treats a receipt missing a field, or with a wrong type,
@@ -129,21 +129,21 @@ class ProfileCreateReceipt:
     @classmethod
     def of(cls, request: ProfileCreateRequest, result: ProvisionResult) -> ProfileCreateReceipt:
         """Every read is best-effort: the profile exists whatever a read says, so this never raises."""
-        from hermes_cli import profiles
-        from hermes_cli.gateway_multiplex_served import recorded_served_profiles
-        from hermes_constants import display_hermes_home
+        from blackex_cli import profiles
+        from blackex_cli.gateway_multiplex_served import recorded_served_profiles
+        from blackex_constants import display_blackex_home
         path = result.path
         launch = _try("launch label", profiles.get_active_profile_name, "default")
         source = request.clone_from or launch
         plugins, memory, left_behind, shared = [], None, [], []
         if not request.fresh:
             if not request.clone_all:
-                from hermes_cli.profile_memory_config import cloned_memory_provider
+                from blackex_cli.profile_memory_config import cloned_memory_provider
                 plugins = _try("cloned plugins", lambda: profiles.cloned_plugin_names(path), [])
                 memory = _try("cloned memory provider", lambda: cloned_memory_provider(path), None)
             source_dir = _try("source profile", lambda: profiles.get_profile_dir(source), None)
             if source_dir is not None and source_dir.is_dir():
-                from hermes_cli.profile_channels import channel_platforms_configured, shared_channel_credentials
+                from blackex_cli.profile_channels import channel_platforms_configured, shared_channel_credentials
                 if request.clone_channels:
                     shared = _try("shared channels", lambda: shared_channel_credentials(path, source_dir), [])
                 else:
@@ -154,7 +154,7 @@ class ProfileCreateReceipt:
         seeded = result.skills_seeded or {}
         copied = seeded.get("copied")
         return cls(
-            path=str(path), display_path=display_hermes_home(path), launch_label=launch, source_label=source,
+            path=str(path), display_path=display_blackex_home(path), launch_label=launch, source_label=source,
             skills_synced=len(copied) if isinstance(copied, list) else None,
             skills_opted_out=bool(seeded.get("skipped_opt_out")),
             alias_path=str(result.alias_path) if result.alias_path else None,
@@ -180,7 +180,7 @@ class ProfileCreateReceipt:
 
 
 #: What a create refuses with: a bad request, nothing made. Every surface maps these to its "refused"
-#: answer (``profiles.create`` 4062, ``hermes profile create``'s ``Error:``, ``POST /api/profiles`` 400);
+#: answer (``profiles.create`` 4062, ``blackex profile create``'s ``Error:``, ``POST /api/profiles`` 400);
 #: a subclass travels as the nearest of these (``refusal``), so a ``JSONDecodeError`` from a broken
 #: source config stays a refusal.
 CREATE_REFUSALS: tuple[type[Exception], ...] = (FileExistsError, FileNotFoundError, ValueError)
@@ -196,7 +196,7 @@ def refusal(exc: BaseException) -> tuple[str, dict]:
     parse error can quote a line of the source's config/.env); ``data`` names the nearest
     :data:`CREATE_REFUSALS` type (none: not a refusal) and repeats the text in the short parts
     ``gateway_client`` keeps in ``error.data`` (it drops longer strings whole)."""
-    from hermes_cli.gateway_client import ERROR_DATA_ITEMS, ERROR_DATA_TEXT
+    from blackex_cli.gateway_client import ERROR_DATA_ITEMS, ERROR_DATA_TEXT
     text = redact_create_text(exc)
     kind = next((k for k in CREATE_REFUSALS if isinstance(exc, k)), None)
     kept = ERROR_DATA_TEXT * ERROR_DATA_ITEMS
@@ -228,7 +228,7 @@ def provision_profile(request: ProfileCreateRequest) -> ProvisionResult:
     Raises what ``create_profile`` raises (``ValueError`` / ``FileExistsError`` /
     ``FileNotFoundError`` for a bad request); nothing after the core create raises.
     """
-    from hermes_cli import profiles
+    from blackex_cli import profiles
 
     with _create_lock(request.name):
         path = profiles.create_profile(
@@ -253,7 +253,7 @@ def provision_profile(request: ProfileCreateRequest) -> ProvisionResult:
             path, quiet=request.quiet, problems=problems))
         if request.quiet:  # nothing printed them: the caller (a gateway's client) shows them
             result.warnings.extend(line.strip().removeprefix("⚠ ") for line in problems if line.strip())
-        from hermes_cli import default_plugins
+        from blackex_cli import default_plugins
 
         def _ensure_profile_defaults() -> None:
             timeout = default_plugins.PROFILE_CREATE_ENSURE_TIMEOUT
@@ -278,8 +278,8 @@ def provision_profile(request: ProfileCreateRequest) -> ProvisionResult:
             None if request.fresh else profiles._resolve_clone_source(request.clone_from)))
         share_auth = request.share_auth or auth_home is None
         if auth_home is None:
-            from hermes_constants import get_default_hermes_root
-            auth_home = get_default_hermes_root()
+            from blackex_constants import get_default_blackex_root
+            auth_home = get_default_blackex_root()
         kept_root = step("launch credentials", lambda: mirror_launch_credentials(
             path, result.mirrored, share_auth=share_auth, clone_channels=request.clone_channels,
             auth_home=auth_home), default=())
@@ -292,7 +292,7 @@ def provision_profile(request: ProfileCreateRequest) -> ProvisionResult:
                 if names:
                     result.warnings.append(
                         f"subscription logins not carried over ({', '.join(names)}): the profile uses {uses}; "
-                        f"run `hermes -p {request.name} auth add <provider>` to sign it in separately")
+                        f"run `blackex -p {request.name} auth add <provider>` to sign it in separately")
     if request.model and request.provider:
         result.model_set = step("model", lambda: _pin_model(path, request, result), default=False)
     elif request.mirror_credentials:
@@ -312,8 +312,8 @@ def provision_profile(request: ProfileCreateRequest) -> ProvisionResult:
 
 def write_alias(name: str) -> tuple[Optional[Path], Optional[str]]:
     """``(wrapper path, collision)`` for the ``~/.local/bin/<name>`` wrapper: written on this machine,
-    with this process's PATH and ``hermes``. Exactly one is set unless the write itself failed."""
-    from hermes_cli.profiles import check_alias_collision, create_wrapper_script
+    with this process's PATH and ``blackex``. Exactly one is set unless the write itself failed."""
+    from blackex_cli.profiles import check_alias_collision, create_wrapper_script
     collision = check_alias_collision(name)
     if collision:
         return None, collision
@@ -321,7 +321,7 @@ def write_alias(name: str) -> tuple[Optional[Path], Optional[str]]:
 
 
 def _pin_model(path: Path, request: ProfileCreateRequest, result: ProvisionResult) -> bool:
-    from hermes_cli.model_assignment import ModelAssignmentRejected
+    from blackex_cli.model_assignment import ModelAssignmentRejected
     try:
         write_profile_model(path, request.provider, request.model, validate_in=request.model_validate_in)
     except ModelAssignmentRejected as exc:
@@ -332,9 +332,9 @@ def _pin_model(path: Path, request: ProfileCreateRequest, result: ProvisionResul
 
 def disable_unselected_skills(profile_dir: Path, keep: tuple[str, ...]) -> int:
     """Disable every installed skill in ``profile_dir`` not in ``keep``; returns how many were newly disabled."""
-    from hermes_cli.config import load_config
-    from hermes_cli.config_backend import CONFIG_MUTATION_LOCK
-    from hermes_cli.skills_config import get_disabled_skills, save_disabled_skills
+    from blackex_cli.config import load_config
+    from blackex_cli.config_backend import CONFIG_MUTATION_LOCK
+    from blackex_cli.skills_config import get_disabled_skills, save_disabled_skills
     from tui_gateway.launch_profile_policy import profile_config_scope
     keep_set = {s.strip() for s in keep if s and s.strip()}
     with profile_config_scope(profile_dir), CONFIG_MUTATION_LOCK:
@@ -360,18 +360,18 @@ def write_profile_model(profile_dir: Path, provider: str, model: str, validate_i
     and a just-created profile has no credentials yet. Both spans bind a secret scope: without one
     ``switch_model``'s key probe fails closed and reports the provider unconnected (#114676).
     ``base_url`` binds a bare ``custom``/``local`` pick; other providers ignore it. A rejected pick
-    raises :class:`hermes_cli.model_assignment.ModelAssignmentRejected`."""
-    from hermes_cli.config import load_config, save_config
-    from hermes_cli.config_backend import CONFIG_MUTATION_LOCK, refusing_locked_omissions
-    from hermes_cli.model_assignment import (
+    raises :class:`blackex_cli.model_assignment.ModelAssignmentRejected`."""
+    from blackex_cli.config import load_config, save_config
+    from blackex_cli.config_backend import CONFIG_MUTATION_LOCK, refusing_locked_omissions
+    from blackex_cli.model_assignment import (
         apply_main_model_assignment, normalize_main_model_assignment, validated_main_model_selection,
     )
     from agent.secret_scope import reset_multiplex_context, set_multiplex_context
-    from hermes_cli.env_loader import hydrate_profile_secret_sources
-    from hermes_constants import get_process_hermes_home
+    from blackex_cli.env_loader import hydrate_profile_secret_sources
+    from blackex_constants import get_process_blackex_home
     from tui_gateway.launch_profile_policy import profile_config_scope
     validate_home = validate_in or profile_dir
-    foreign = validate_home.resolve() != get_process_hermes_home().resolve()
+    foreign = validate_home.resolve() != get_process_blackex_home().resolve()
     if foreign:
         # The key probe may need the home's external secret sources (``op run`` / ``bws``).
         hydrate_profile_secret_sources(validate_home)
@@ -392,15 +392,15 @@ def write_profile_model(profile_dir: Path, provider: str, model: str, validate_i
 
 
 def write_profile_mcp_servers(profile_dir: Path, servers: list) -> int:
-    """Write ``hermes_cli.web_models.MCPServerCreate`` entries into ``profile_dir``'s config.yaml.
+    """Write ``blackex_cli.web_models.MCPServerCreate`` entries into ``profile_dir``'s config.yaml.
 
     Mirrors the per-server shape ``POST /api/mcp/servers`` builds, batched so the whole
     profile-create write is one config save. Returns the number of servers written.
     """
-    from hermes_cli.config import load_config, save_config
-    from hermes_cli.mcp_config import _save_bearer_auth_token
-    from hermes_cli.config_backend import CONFIG_MUTATION_LOCK
-    from hermes_cli.web_server_mcp import normalize_mcp_server_create
+    from blackex_cli.config import load_config, save_config
+    from blackex_cli.mcp_config import _save_bearer_auth_token
+    from blackex_cli.config_backend import CONFIG_MUTATION_LOCK
+    from blackex_cli.web_server_mcp import normalize_mcp_server_create
     from tui_gateway.launch_profile_policy import profile_config_scope
     written = 0
     with profile_config_scope(profile_dir), CONFIG_MUTATION_LOCK:
@@ -411,8 +411,8 @@ def write_profile_mcp_servers(profile_dir: Path, servers: list) -> int:
                 name, entry, bearer_token = normalize_mcp_server_create(server)
             except ValueError as exc:
                 display_name = (server.name or "").strip() or "<unnamed>"
-                # The dashboard's logger: hermes_logging routes it to gui.log / `hermes logs --component gui`.
-                logging.getLogger("hermes_cli.web_server").warning(
+                # The dashboard's logger: blackex_logging routes it to gui.log / `blackex logs --component gui`.
+                logging.getLogger("blackex_cli.web_server").warning(
                     "Profile-create: skipping MCP server '%s': %s", display_name, exc)
                 continue
             if bearer_token is not None:
@@ -453,8 +453,8 @@ def _env_over_stub(src: Path, dst: Path) -> bool:
 
 
 def _mirror_voice_sections(path: Path) -> bool:
-    from hermes_cli.config import read_user_config_raw, save_config
-    from hermes_cli.config_backend import CONFIG_MUTATION_LOCK
+    from blackex_cli.config import read_user_config_raw, save_config
+    from blackex_cli.config_backend import CONFIG_MUTATION_LOCK
     from tui_gateway.launch_profile_policy import profile_config_scope
     # RAW reads: the launch side keeps its ${VAR} refs (never its secrets), and load_config() on the
     # profile side would merge DEFAULT_CONFIG so every section would look present.
@@ -473,11 +473,11 @@ def _mirror_voice_sections(path: Path) -> bool:
 
 def inherit_launch_model(path: Path) -> bool:
     """Copy the launch model seed without revalidating it; keep an existing explicit pin."""
-    from hermes_cli.config import load_config_readonly, read_user_config_raw, save_config
-    from hermes_cli.config_backend import CONFIG_MUTATION_LOCK, refusing_locked_omissions
-    from hermes_cli.config_model_section import _normalize_root_model_keys
-    from hermes_cli.model_assignment import apply_inherited_model_assignment, normalize_main_model_assignment
-    from hermes_cli.profile_model_seed import merge_endpoint_seed, prepare_inherited_endpoint_seed
+    from blackex_cli.config import load_config_readonly, read_user_config_raw, save_config
+    from blackex_cli.config_backend import CONFIG_MUTATION_LOCK, refusing_locked_omissions
+    from blackex_cli.config_model_section import _normalize_root_model_keys
+    from blackex_cli.model_assignment import apply_inherited_model_assignment, normalize_main_model_assignment
+    from blackex_cli.profile_model_seed import merge_endpoint_seed, prepare_inherited_endpoint_seed
     from tui_gateway.launch_profile_policy import profile_config_scope
     with CONFIG_MUTATION_LOCK:
         with profile_config_scope(path):
@@ -510,17 +510,17 @@ def inherit_launch_model(path: Path) -> bool:
 
 def _is_root(home: Optional[Path]) -> bool:
     """Whether *home* (default: the launch profile) is the default root, the auth fallback's store."""
-    from hermes_cli.auth import _same_path
-    from hermes_constants import get_default_hermes_root, get_hermes_home
-    return _same_path(home or get_hermes_home(), get_default_hermes_root())
+    from blackex_cli.auth import _same_path
+    from blackex_constants import get_default_blackex_root, get_blackex_home
+    return _same_path(home or get_blackex_home(), get_default_blackex_root())
 
 
 def _logins_home(home: Optional[Path]) -> Path:
     """The home whose auth.json *home* (default: the launch profile) signs in with: its own, else the
     root's through the auth fallback, so ``--isolated-auth`` copies the logins the source actually uses."""
-    from hermes_constants import get_default_hermes_root, get_hermes_home
-    home = home or get_hermes_home()
-    return home if (home / "auth.json").exists() else get_default_hermes_root()
+    from blackex_constants import get_default_blackex_root, get_blackex_home
+    home = home or get_blackex_home()
+    return home if (home / "auth.json").exists() else get_default_blackex_root()
 
 
 def _pool_providers_with_rows(auth_path: Path, providers: tuple[str, ...]) -> tuple[str, ...]:
@@ -543,8 +543,8 @@ def mirror_launch_credentials(path: Path, mirrored: dict[str, Any], *, share_aut
     auth.json is copied instead, so its keys stay paired with its logins.
     Returns the providers whose single-use logins were left out of a copy (read from the root unless the
     copy kept a pool row for them)."""
-    from hermes_constants import get_hermes_home
-    launch_home = get_hermes_home()
+    from blackex_constants import get_blackex_home
+    launch_home = get_blackex_home()
     auth_home = auth_home or launch_home
     # Same test as the auth fallback that makes sharing work: share only when it reads the source's store.
     share_auth = share_auth and _is_root(auth_home)
@@ -553,7 +553,7 @@ def mirror_launch_credentials(path: Path, mirrored: dict[str, Any], *, share_aut
     if mirrored["env"] and not clone_channels:
         # Keep provider/tool keys; the launch bot's tokens would make the new bot collide with it.
         def _strip_channels():
-            from hermes_cli.profile_channels import strip_channel_env_file
+            from blackex_cli.profile_channels import strip_channel_env_file
             strip_channel_env_file(path / ".env")
         _try("channel strip", _strip_channels, None)
     if not share_auth:  # a copied auth.json forks token state: a refresh in either store strands the other
@@ -562,7 +562,7 @@ def mirror_launch_credentials(path: Path, mirrored: dict[str, Any], *, share_aut
         if mirrored["auth"]:
             # Single-use OAuth grants stay in the root store; the profile reads them via the pool fallback.
             def _strip_grants():
-                from hermes_cli.auth import strip_cloned_single_use_oauth_grants
+                from blackex_cli.auth import strip_cloned_single_use_oauth_grants
                 stripped = strip_cloned_single_use_oauth_grants(path, source_profile_dir=auth_home)
                 return tuple(sorted({*stripped["pool"], *stripped["providers"]}))
             kept_root = _try("OAuth grant strip", _strip_grants, ()) or ()

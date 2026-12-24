@@ -9,9 +9,9 @@ import subprocess
 
 import pytest
 
-from hermes_cli.bundle_migration import assess_downgrade_risk, inspect_git_state
-from hermes_cli.bundle_migration import git_safety
-from tests.hermes_cli.bundle_migration_test_support import _git
+from blackex_cli.bundle_migration import assess_downgrade_risk, inspect_git_state
+from blackex_cli.bundle_migration import git_safety
+from tests.blackex_cli.bundle_migration_test_support import _git
 
 _GIT = shutil.which("git")
 pytestmark = pytest.mark.skipif(_GIT is None, reason="needs git")
@@ -25,7 +25,7 @@ def _commit(repo: Path, message: str) -> str:
 
 
 def _partial_clone_with_remote_only_commit(tmp_path: Path) -> tuple[Path, Path, str]:
-    """``(hermes_home, clone, commit)``: a ``blob:none`` clone at ``v1.0.0`` and a commit only its remote has."""
+    """``(blackex_home, clone, commit)``: a ``blob:none`` clone at ``v1.0.0`` and a commit only its remote has."""
     remote = tmp_path / "remote.git"
     _git(tmp_path, "init", "--bare", "-b", "main", str(remote))
     _git(remote, "config", "uploadpack.allowFilter", "true")
@@ -33,15 +33,15 @@ def _partial_clone_with_remote_only_commit(tmp_path: Path) -> tuple[Path, Path, 
 
     seed = tmp_path / "seed"
     _git(tmp_path, "init", "-b", "main", str(seed))
-    (seed / "pyproject.toml").write_text('[project]\nname = "hermes-agent"\nversion = "0.0.0"\n', encoding="utf-8")
+    (seed / "pyproject.toml").write_text('[project]\nname = "blackex"\nversion = "0.0.0"\n', encoding="utf-8")
     _git(seed, "add", ".")
     _commit(seed, "release")
     _git(seed, "tag", "v1.0.0")
     _git(seed, "push", "-q", str(remote), "main", "v1.0.0")
 
-    hermes_home = tmp_path / "home"
-    hermes_home.mkdir()
-    clone = hermes_home / "hermes-agent"
+    blackex_home = tmp_path / "home"
+    blackex_home.mkdir()
+    clone = blackex_home / "blackex"
     _git(tmp_path, "clone", "-q", "--filter=blob:none", remote.as_uri(), str(clone))
     _git(clone, "checkout", "-q", "--detach", "v1.0.0")
     assert _git(clone, "config", "remote.origin.promisor") == "true"
@@ -51,7 +51,7 @@ def _partial_clone_with_remote_only_commit(tmp_path: Path) -> tuple[Path, Path, 
     remote_only = _commit(seed, "later")
     _git(seed, "push", "-q", str(remote), "main")
     assert not _has_object(clone, remote_only)
-    return hermes_home, clone, remote_only
+    return blackex_home, clone, remote_only
 
 
 def _has_object(repo: Path, oid: str) -> bool:
@@ -67,7 +67,7 @@ def _has_object(repo: Path, oid: str) -> bool:
 def test_inspection_of_partial_clone_never_fetches_bundle_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, guard: str
 ) -> None:
-    hermes_home, clone, remote_only = _partial_clone_with_remote_only_commit(tmp_path)
+    blackex_home, clone, remote_only = _partial_clone_with_remote_only_commit(tmp_path)
     if guard == "no_lazy_fetch_only":
         # Git 2.45+ (and security releases of some older lines) honour GIT_NO_LAZY_FETCH; others fetch here.
         probe_env = {k: v for k, v in os.environ.items() if k not in _GUARD_VARS}
@@ -88,13 +88,13 @@ def test_inspection_of_partial_clone_never_fetches_bundle_commit(
             git_safety, "_offline_git_env", lambda: {k: v for k, v in full_env().items() if k != dropped}
         )
 
-    state = inspect_git_state(clone, hermes_home=hermes_home, git_cmd=_GIT)
+    state = inspect_git_state(clone, blackex_home=blackex_home, git_cmd=_GIT)
     assert "git_inspection_failed" not in state.keep_reasons
     assert state.version == "1.0.0"
     assert state.commit_date is not None
     risk = assess_downgrade_risk(
         clone,
-        hermes_home,
+        blackex_home,
         source_git=state,
         bundle_version="1.0.3",
         bundle_commit=remote_only,
@@ -121,7 +121,7 @@ def test_inspection_of_partial_clone_never_fetches_bundle_commit(
 
 
 def test_offline_git_env_layers_guards_over_inherited_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HERMES_TEST_INHERITED", "kept")
+    monkeypatch.setenv("BLACKEX_TEST_INHERITED", "kept")
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "color.ui")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "never")
@@ -131,7 +131,7 @@ def test_offline_git_env_layers_guards_over_inherited_environment(monkeypatch: p
 
     env = git_safety._offline_git_env()
 
-    assert env["HERMES_TEST_INHERITED"] == "kept"
+    assert env["BLACKEX_TEST_INHERITED"] == "kept"
     for key in ("PATH", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"):
         assert env[key] == os.environ[key]
     assert env["GIT_NO_LAZY_FETCH"] == "1"

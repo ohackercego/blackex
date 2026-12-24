@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { $connection } from '@/store/session'
-import type { SessionInfo, SessionMessage } from '@/types/hermes'
+import type { SessionInfo, SessionMessage } from '@/types/blackex'
 
 import { artifactImageSrc, collectArtifactsForSession, loadArtifactsForSessions } from './artifact-utils'
 
@@ -215,7 +215,7 @@ describe('collectArtifactsForSession', () => {
     const payload = JSON.stringify({
       images: ['https://cdn.example.com/advertising/banner.gif'],
       page_url: 'https://example.com/article',
-      screenshot_path: '/tmp/hermes-browser/screenshot.png'
+      screenshot_path: '/tmp/blackex-browser/screenshot.png'
     })
 
     const artifacts = collectArtifactsForSession(makeSession({ id: 'browser-session' }), [
@@ -234,7 +234,7 @@ ${payload}
     expect(artifacts).toHaveLength(1)
     expect(artifacts[0]).toMatchObject({
       kind: 'image',
-      value: '/tmp/hermes-browser/screenshot.png'
+      value: '/tmp/blackex-browser/screenshot.png'
     })
   })
 
@@ -244,7 +244,7 @@ ${payload}
         content: {
           _multimodal: true,
           content: [{ image_url: { url: 'data:image/png;base64,AAAA' }, type: 'image_url' }],
-          meta: { screenshot_path: '/tmp/hermes-browser/native-screenshot.png' },
+          meta: { screenshot_path: '/tmp/blackex-browser/native-screenshot.png' },
           text_summary: 'Screenshot attached'
         },
         role: 'tool',
@@ -252,13 +252,13 @@ ${payload}
         tool_name: 'browser_vision'
       },
       {
-        content: 'Image attached. Screenshot path: /tmp/hermes browser/summary screenshot.png',
+        content: 'Image attached. Screenshot path: /tmp/blackex browser/summary screenshot.png',
         role: 'tool',
         timestamp: 1_781_774_002,
         tool_name: 'browser_vision'
       },
       {
-        content: 'Image attached. Screenshot path: C:\\Users\\Example User\\.hermes\\screenshot.png',
+        content: 'Image attached. Screenshot path: C:\\Users\\Example User\\.blackex\\screenshot.png',
         role: 'tool',
         timestamp: 1_781_774_003,
         tool_name: 'browser_vision'
@@ -266,9 +266,9 @@ ${payload}
     ])
 
     expect(artifacts.map(artifact => artifact.value)).toEqual([
-      '/tmp/hermes-browser/native-screenshot.png',
-      '/tmp/hermes browser/summary screenshot.png',
-      'C:\\Users\\Example User\\.hermes\\screenshot.png'
+      '/tmp/blackex-browser/native-screenshot.png',
+      '/tmp/blackex browser/summary screenshot.png',
+      'C:\\Users\\Example User\\.blackex\\screenshot.png'
     ])
   })
 
@@ -531,7 +531,7 @@ ${payload}
     'keeps local WSL thumbnails for %s',
     async path => {
       const readFileDataUrl = vi.fn(async () => 'data:image/png;base64,TE9DQUw=')
-      vi.stubGlobal('window', { hermesDesktop: { readFileDataUrl } })
+      vi.stubGlobal('window', { blackexDesktop: { readFileDataUrl } })
 
       await expect(artifactImageSrc(path)).resolves.toBe('data:image/png;base64,TE9DQUw=')
       expect(readFileDataUrl).toHaveBeenCalledWith(path, 'automatic')
@@ -540,7 +540,7 @@ ${payload}
 
   it('shows local Windows drive URL thumbnails', async () => {
     const readFileDataUrl = vi.fn().mockResolvedValue('data:image/png;base64,TE9DQUw=')
-    vi.stubGlobal('window', { hermesDesktop: { readFileDataUrl } })
+    vi.stubGlobal('window', { blackexDesktop: { readFileDataUrl } })
 
     await expect(artifactImageSrc('file://C:/work/chart.png')).resolves.toBe('data:image/png;base64,TE9DQUw=')
     expect(readFileDataUrl.mock.calls[0]?.[0]).toBe(String.raw`C:\work\chart.png`)
@@ -548,7 +548,7 @@ ${payload}
 
   it('does not load network share thumbnails when listing artifacts', async () => {
     const readFileDataUrl = vi.fn(async () => 'data:image/png;base64,TE9DQUw=')
-    vi.stubGlobal('window', { hermesDesktop: { readFileDataUrl } })
+    vi.stubGlobal('window', { blackexDesktop: { readFileDataUrl } })
 
     await expect(artifactImageSrc('file://nas/share/chart.png')).resolves.toBe('')
     expect(readFileDataUrl).not.toHaveBeenCalled()
@@ -556,12 +556,12 @@ ${payload}
 
   it('resolves local file image artifacts through the desktop fs bridge', async () => {
     const readFileDataUrl = vi.fn(async () => 'data:image/png;base64,TE9DQUw=')
-    vi.stubGlobal('window', { hermesDesktop: { readFileDataUrl } })
+    vi.stubGlobal('window', { blackexDesktop: { readFileDataUrl } })
 
     // Local desktop (connection mode != 'remote'): a local image_generate
     // output path must be read through the Electron bridge, not left as a
     // file:// URL the renderer cannot load (#83380).
-    const path = '/home/me/.hermes/cache/image_generate/out.png'
+    const path = '/home/me/.blackex/cache/image_generate/out.png'
 
     await expect(artifactImageSrc(path)).resolves.toBe('data:image/png;base64,TE9DQUw=')
     expect(readFileDataUrl).toHaveBeenCalledWith(path, 'automatic')
@@ -576,15 +576,15 @@ ${payload}
       throw new Error(`unexpected path ${path}`)
     })
 
-    vi.stubGlobal('window', { hermesDesktop: { api } })
+    vi.stubGlobal('window', { blackexDesktop: { api } })
     $connection.set({ baseUrl: 'https://gw', mode: 'remote', token: 'secret' } as never)
 
-    const path = '/Users/me/.hermes/skills/work-esab/references/images/manual-step03.jpeg'
+    const path = '/Users/me/.blackex/skills/work-esab/references/images/manual-step03.jpeg'
 
     await expect(artifactImageSrc(path)).resolves.toBe('data:image/jpeg;base64,cmVtb3Rl')
 
     expect(api).toHaveBeenCalledWith({
-      path: '/api/fs/read-data-url?path=%2FUsers%2Fme%2F.hermes%2Fskills%2Fwork-esab%2Freferences%2Fimages%2Fmanual-step03.jpeg'
+      path: '/api/fs/read-data-url?path=%2FUsers%2Fme%2F.blackex%2Fskills%2Fwork-esab%2Freferences%2Fimages%2Fmanual-step03.jpeg'
     })
   })
 

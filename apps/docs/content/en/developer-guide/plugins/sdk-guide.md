@@ -6,9 +6,9 @@ description: Build a tool and a reply hook, prepare plugin.yaml, and migrate a r
 
 # Write a Python plugin
 
-The Python SDK ships with Hermes Agent. Use the checkout or installation that will run your plugin. `hermes plugins manifest --help` tells you whether that version includes the author command. The [SDK reference](./sdk/index.md) describes the API in this version of Hermes Agent. The [Desktop SDK](../desktop-plugin-sdk.md) is a separate JavaScript API.
+The Python SDK ships with Blackex Agent. Use the checkout or installation that will run your plugin. `blackex plugins manifest --help` tells you whether that version includes the author command. The [SDK reference](./sdk/index.md) describes the API in this version of Blackex Agent. The [Desktop SDK](../desktop-plugin-sdk.md) is a separate JavaScript API.
 
-Use `hermes_sdk.API_VERSION` (`"0.1.0-beta"`) to check the Python plugin API. It is independent of the Hermes release and your plugin's version.
+Use `blackex_sdk.API_VERSION` (`"0.1.0-beta"`) to check the Python plugin API. It is independent of the Blackex release and your plugin's version.
 
 ## Put one tool in a package
 
@@ -23,7 +23,7 @@ description: Attach a short note to the next reply in this chat.
 Save this as `__init__.py` next to it:
 
 ```python
-from hermes_sdk import Plugin, ToolCall
+from blackex_sdk import Plugin, ToolCall
 
 plugin = Plugin()
 notes: dict[str, str] = {}
@@ -35,12 +35,12 @@ def attach_note(ctx: ToolCall, text: str) -> str:
     return "Note queued"
 ```
 
-The model supplies `text`. Hermes supplies `ctx` and rejects a model argument named `ctx`. A tool that needs no session or services can omit `ctx` entirely. Strings pass through unchanged. Return a JSON-compatible object for structured output.
+The model supplies `text`. Blackex supplies `ctx` and rejects a model argument named `ctx`. A tool that needs no session or services can omit `ctx` entirely. Strings pass through unchanged. Return a JSON-compatible object for structured output.
 
 Append this hook to the same file:
 
 ```python
-from hermes_sdk import HookContext, ModelOutput, model
+from blackex_sdk import HookContext, ModelOutput, model
 
 @plugin.on(model.output, hold_stream=True)
 def append_note(ctx: HookContext, event: ModelOutput) -> str | None:
@@ -56,7 +56,7 @@ If `attach_note` receives `draft` and the assistant replies `Ready`, the user se
 
 - If an SDK hook requests the hold, each transform sees the previous edit.
 - When only legacy hooks request it, every hook sees the original reply and the first nonempty rewrite wins.
-- Hermes withholds a held reply if an SDK transform declared with `hold_stream=True` fails, or if any other transform fails and no hook supplies a rewrite.
+- Blackex withholds a held reply if an SDK transform declared with `hold_stream=True` fails, or if any other transform fails and no hook supplies a rewrite.
 
 An output hook is not a delivery receipt. This example stores one note per session in memory and loses pending notes on reload.
 
@@ -65,16 +65,16 @@ An output hook is not a delivery receipt. This example stores one note per sessi
 Run these commands from the parent directory. Only run them on code you trust. The subprocess imports the package, including its top-level code, but does not call `@plugin.setup`. A temporary profile is not a security sandbox.
 
 ```bash
-hermes plugins manifest ./reply-note
-hermes plugins manifest ./reply-note --check
-hermes plugins validate ./reply-note --require-sdk
+blackex plugins manifest ./reply-note
+blackex plugins manifest ./reply-note --check
+blackex plugins validate ./reply-note --require-sdk
 ```
 
 The first command updates `provides_tools`, `provides_hooks` and `provides_middleware` from the exported `plugin`. This example publishes `attach_note` and `transform_llm_output`. Empty lists can be absent. Keep the package name, version, description, dependencies and environment declarations in YAML. Review the diff and commit the manifest with the Python changes. Neither `--check` nor validation repairs stale files.
 
-`--require-sdk` accepts Hermes imports only from `hermes_sdk` and its [public SDK modules](./sdk/index.md). Use relative imports for your own files. The rule covers helpers, type-only imports and fallback branches. The [legacy import list](./public-api.md) still applies to ordinary `register(ctx)` validation. A standalone `dashboard/plugin_api.py` runs separately. If the SDK package imports that entry point, it must follow the same SDK rule. Shared Python helpers always count.
+`--require-sdk` accepts Blackex imports only from `blackex_sdk` and its [public SDK modules](./sdk/index.md). Use relative imports for your own files. The rule covers helpers, type-only imports and fallback branches. The [legacy import list](./public-api.md) still applies to ordinary `register(ctx)` validation. A standalone `dashboard/plugin_api.py` runs separately. If the SDK package imports that entry point, it must follow the same SDK rule. Shared Python helpers always count.
 
-Install the directory using the [plugin installation guide](./index.md). Ask Hermes to call `attach_note` with `text` set to `draft`. Test with `plugins.isolation` set to `in_process` and `host` in separate disposable profiles. A passing validator does not prove your provider can connect or your hook can deliver a message.
+Install the directory using the [plugin installation guide](./index.md). Ask Blackex to call `attach_note` with `text` set to `draft`. Test with `plugins.isolation` set to `in_process` and `host` in separate disposable profiles. A passing validator does not prove your provider can connect or your hook can deliver a message.
 
 ## Add optional capabilities
 
@@ -82,9 +82,9 @@ Install the directory using the [plugin installation guide](./index.md). Ask Her
 - Return `ToolError("message", {"reason": "quota"})` for an expected failure. The model receives `{"error": "message", "reason": "quota"}`. Any other value except a string is sent as JSON.
 - For structured inputs, subclass `ToolParams` and use one instance as the tool's only model input.
   - Pydantic field aliases become public parameter names, and `ctx` is always reserved. Declare defaults on the fields; a plain `default` appears in the schema, while `default_factory` keeps it out.
-  - By default, Hermes rejects unknown keys, wrong primitive types and nonfinite numbers. If an existing tool ignored extra keys, `class Inputs(ToolParams, extra="ignore")` preserves that behavior.
+  - By default, Blackex rejects unknown keys, wrong primitive types and nonfinite numbers. If an existing tool ignored extra keys, `class Inputs(ToolParams, extra="ignore")` preserves that behavior.
   - Typed tool parameters reject `bytes`, `bytearray` and `memoryview` (including nested models, dataclasses, `TypedDict` and `TypeAliasType`); pass a base64-encoded `str` instead.
-  - Hermes refuses invalid arguments before the tool runs and returns `{"error": ..., "error_type": "invalid_arguments"}`, naming each field, its constraint, the received value and the field's `description`. A `field_validator` that raises `ValueError("...")` supplies its own message. An `int` input accepts a whole number written as `2.0` and passes `2`.
+  - Blackex refuses invalid arguments before the tool runs and returns `{"error": ..., "error_type": "invalid_arguments"}`, naming each field, its constraint, the received value and the field's `description`. A `field_validator` that raises `ValueError("...")` supplies its own message. An `int` input accepts a whole number written as `2.0` and passes `2`.
 - Keep an existing toolset name with `@plugin.tool(toolset="warehouse")` so saved selections still work. Without it, the toolset defaults to the plugin ID. `emoji` sets a display icon. `requires_env=("PACKING_ZONE",)` lists configuration names and does not grant access to secrets.
 - `plugin.include(group)` copies declarations in order. Import and include each group explicitly. Use ordinary Python objects, bound methods or closures to share dependencies. Only the root plugin can declare setup.
 - In `@plugin.setup`, call `ctx.on_cleanup(client.close)` immediately after acquiring a resource (or return a cleanup function).
@@ -97,10 +97,10 @@ Install the directory using the [plugin installation guide](./index.md). Ask Her
   - `plugin.skill("listen", "guide/SKILL.md")` publishes a package-relative file as `reply-note:listen`.
   - `@plugin.rpc("voice.name")` serves an RPC method as `plugin.reply-note.voice.name`.
 
-For model calls, Hermes repairs string-encoded integers and arrays when the schema
+For model calls, Blackex repairs string-encoded integers and arrays when the schema
 requires those types. Strict field validation still runs. An editor that returns no
 change leaves the normal tool refusal and status intact. An event must be finite JSON
-data with at most 64 levels of nesting and 1,000,000 values. If Hermes cannot build one,
+data with at most 64 levels of nesting and 1,000,000 values. If Blackex cannot build one,
 an argument editor, a decision hook or `middleware.tool_request` refuses the tool call,
 `tool.transform_result`, `terminal.transform_output` and `model.output` replace the tool
 result, command output or reply with a notice that names the plugin, `turn.before_start`
@@ -109,7 +109,7 @@ the same hook runs on withheld output; a separate downstream hook (such as
 `tool.transform_result` after `terminal.transform_output`) still runs on the notice. A
 reply held with `hold_stream=True` follows the hold rules above instead. Gateway and
 observing hooks are skipped with one warning. For synchronous hook dispatch that runs
-under a timeout, the same applies when Hermes cannot deliver the event in time, and
+under a timeout, the same applies when Blackex cannot deliver the event in time, and
 `plugins.hook_callback_timeout` counts from the moment the plugin has its event. A
 middleware replacement that is not valid event data also refuses the tool call or request.
 
@@ -144,9 +144,9 @@ For `services.state` and `services.settings`, pass `None` or another JSON value 
 `display.language` or `terminal.backend`. `services.secrets.set` accepts only required names
 and respects administrator pins. A plugin cannot use it to write another plugin's settings.
 
-Declare templates with `plugin.blueprint` and `BlueprintSlot` from `hermes_sdk.services`.
+Declare templates with `plugin.blueprint` and `BlueprintSlot` from `blackex_sdk.services`.
 Use `plugin.locale_dir` for translations inside the package. `@plugin.idle_task` runs when
-Hermes is idle. In setup, `ctx.spawn(coro)` ties background work to the activation. Hermes
+Blackex is idle. In setup, `ctx.spawn(coro)` ties background work to the activation. Blackex
 cancels pending work on unload. Put per-activation state in setup, not in module-level code.
 
 ## Choose the right point to change a call
@@ -159,19 +159,19 @@ cancels pending work on unload. Put per-activation state in setup, not in module
 | Decide whether to proceed | `@plugin.on(tool.before_call)` | `ToolBlock`, `RequestApproval` or `None` after edits and validation |
 | Wrap a checked tool | `@plugin.middleware(middleware.tool_execution)` | Forward once or return `middleware.Return`. A late argument change cannot reuse approval. |
 | Change model input | `@plugin.middleware(middleware.llm_request)` | `middleware.ReplaceRequest` with the complete visible fields |
-| Observe a model attempt | `@plugin.middleware(middleware.llm_execution)` | Return the exact `Forward` produced by `next_call()`. Live streams and clients stay in Hermes. |
+| Observe a model attempt | `@plugin.middleware(middleware.llm_execution)` | Return the exact `Forward` produced by `next_call()`. Live streams and clients stay in Blackex. |
 
-Import `middleware` and `tool` from `hermes_sdk`, and decision types from `hermes_sdk.hooks`. Request handlers receive `(ctx, event)`. Execution handlers also receive `next_call`, which expires when the handler returns. Returning `None` from a decision hook means no opinion. A block wins over a request for approval. Use `plugin.approval_transport` for a human-facing presenter. The presenter receives a redacted request and returns `request.respond(choice)`; Hermes checks the request ID, digest, deadline and permitted choices.
+Import `middleware` and `tool` from `blackex_sdk`, and decision types from `blackex_sdk.hooks`. Request handlers receive `(ctx, event)`. Execution handlers also receive `next_call`, which expires when the handler returns. Returning `None` from a decision hook means no opinion. A block wins over a request for approval. Use `plugin.approval_transport` for a human-facing presenter. The presenter receives a redacted request and returns `request.respond(choice)`; Blackex checks the request ID, digest, deadline and permitted choices.
 
 Middleware gets the current profile's `ctx.services`, just like a tool or hook.
 Event data uses detached dictionaries and lists. You can copy, edit or JSON-encode
-these values. Only a returned edit changes what Hermes sends downstream.
+these values. Only a returned edit changes what Blackex sends downstream.
 For a non-JSON tool result, `next_call()` returns a `Forward` with `lossy=True`
 and a bounded text preview in `value`. Return that same `Forward` to preserve the
 original result, or use `middleware.Return` to withhold it.
 
 In a model request, `logit_bias` token IDs are strings, and Bedrock Converse image bytes and
-redacted reasoning are base64 strings. Keep or replace them as base64. Hermes decodes them
+redacted reasoning are base64 strings. Keep or replace them as base64. Blackex decodes them
 before sending, and refuses the request if a replacement is not valid base64. Without a
 replacement, the original request is sent unchanged.
 
@@ -185,7 +185,7 @@ fields outside the editable view. A replacement alone cannot remove those fields
 
 On local routes a plugin may replace its own `X-<id>-Client`, `-Session`, `-Turn` and
 `-Request-ID` attribution through `ReplaceRequest` and `extra_headers`. Values must be
-`hermes` and the corresponding current IDs. A plugin named `example-metadata` may set
+`blackex` and the corresponding current IDs. A plugin named `example-metadata` may set
 `telemetry_namespace: example` in its manifest to keep its existing header names.
 Headers match without regard to case. Other plugins' existing headers stay intact.
 
@@ -195,7 +195,7 @@ is a routing hint, not permission to send private data or add headers.
 
 To adjust provider reasoning without replacing transport options, return
 `middleware.ReplaceRequest(event.request, reasoning=middleware.EffortEdit("high"))`.
-Hermes follows `event.effort_carrier`, or uses `reasoning_effort` if none exists.
+Blackex follows `event.effort_carrier`, or uses `reasoning_effort` if none exists.
 Use `carrier="output_config"` for adaptive reasoning, or `carrier="extra_body.reasoning"`
 with `enabled=True` to enable nested reasoning. `EffortEdit(None)` removes the effort
 key. The provider keeps unrelated fields. A model execution wrapper receives a
@@ -206,14 +206,14 @@ when available. Return the original `Forward` even when its view is unavailable.
 
 For diagnostics, `ctx.services.has_provider("transcription", "reader")` asks the host whether the active profile has a plugin registered in that slot. The query works in a hosted CLI too. It does not check credentials or contact the service.
 
-Import provider base classes from `hermes_sdk.providers`. Pass an instance to `plugin.provider(instance)` for speech synthesis, transcription, image or video generation, browser, terminal, web search, delegation, context engines and references. A model package declares `kind: model-provider` and publishes `ModelProvider` or `ProviderProfile` instances. Use `plugin.memory(factory)` to give each memory manager a fresh instance. Memory selection and shutdown belong to the memory manager. If a package also needs general plugin discovery, declare `kind: standalone` explicitly and enable that package.
+Import provider base classes from `blackex_sdk.providers`. Pass an instance to `plugin.provider(instance)` for speech synthesis, transcription, image or video generation, browser, terminal, web search, delegation, context engines and references. A model package declares `kind: model-provider` and publishes `ModelProvider` or `ProviderProfile` instances. Use `plugin.memory(factory)` to give each memory manager a fresh instance. Memory selection and shutdown belong to the memory manager. If a package also needs general plugin discovery, declare `kind: standalone` explicitly and enable that package.
 
 `plugin.platform(Platform(name="relay", label="Relay", available=available, create=create))` registers a gateway transport.
 The gateway calls `create(services)` for each adapter. Return a `PlatformAdapter` that
 sends `Outbound` messages and returns a `Receipt`. Its `connect` method receives
 `dispatch` and `report_failure`. Keep them for this connection only. Await
 `dispatch(Inbound(...))` for incoming messages and `report_failure(reason, retryable=True)`
-if the listener stops unexpectedly. Import the records from `hermes_sdk.platform`.
+if the listener stops unexpectedly. Import the records from `blackex_sdk.platform`.
 Set `cards=True` only if the transport renders `ApprovalCard` and `ClarifyCard` payloads.
 
 For Telegram, pair `button_data(prefix, value)` with `@plugin.button(prefix)`.
@@ -223,7 +223,7 @@ to store incoming files. Set `access_policy=True` for direct and group message p
 and `streaming_voice=True` only for a transport implementing `VoiceTransport`.
 
 For a provider that needs profile services, pass a factory to `plugin.provider`.
-Hermes calls it with `Services` at activation and when a dedicated loader requests a fresh
+Blackex calls it with `Services` at activation and when a dedicated loader requests a fresh
 provider. Read profile values in the provider method, not during validation. Select a declared `ComputerUseProvider`
 with `computer_use.backend`; drivers require `plugins.isolation: in_process`. Drivers can report their input destination with `input_target()`.
 
@@ -234,8 +234,8 @@ can read `services.login_dir` and `services.owner_setting(key)` without opening 
 
 For a model profile that stores a listing, use `plugin.model_provider(factory)`.
 The factory takes `ModelServices` and returns a `ModelProvider` or `ProviderProfile`.
-Use `services.version` for the release in `hermes-cli/<version>`. Import `ApiEndpoint`
-or `ExternalProcess` from `hermes_sdk.models`. A custom process client, including one
+Use `services.version` for the release in `blackex-cli/<version>`. Import `ApiEndpoint`
+or `ExternalProcess` from `blackex_sdk.models`. A custom process client, including one
 that manages pooled CLI logins, requires `plugins.isolation: in_process`. Read
 `services.data_dir` inside each provider call so a profile switch selects the
 right directory. Managed plugin state keeps its existing hashed `plugin-data/agent-plugin-<slug>-<hash>` directory (or `plugin-data/<data_namespace>` when a portable `agent-plugin-*` `data_namespace` is set), while SDK `services.data_dir` uses the dedicated `sdk_data_dir` (`plugin-data/<id>` for canonical native package IDs).
@@ -255,10 +255,10 @@ takes a synchronous receiver. Return `True` to request another chunk.
 `ctx.session.cron` identifies the current cron execution, or returns `None` outside one.
 A missing or non-mapping legacy `plugins.<id>` entry allows defaults.
 
-Use `hermes_sdk.context` for turn snapshots and compaction events, and
-`hermes_sdk.memory.MemoryStore` for the history bound to a session.
+Use `blackex_sdk.context` for turn snapshots and compaction events, and
+`blackex_sdk.memory.MemoryStore` for the history bound to a session.
 A terminal provider can return `HostSandbox.open(...)` from `create_environment`
-in either mode. Import it from `hermes_sdk.terminal`. A `ScriptBackend` owns live
+in either mode. Import it from `blackex_sdk.terminal`. A `ScriptBackend` owns live
 process handles and requires `in_process`.
 
 `BrowserPageBackend` requires `in_process` and a bundled, verified or official
@@ -270,18 +270,18 @@ plugin. Its `evaluate` method returns a `PageValue`.
 - **Environment files:** plugins can read their declared secrets and show where the user can configure them. They cannot write arbitrary `.env` entries through the SDK.
 - **Vault and routing:** Browser vault fills, raw provider authorization headers, credential stores and internal tier routing belong to the host. A browser provider does not grant access to vault operations. Use `services.oauth` for a declared OAuth client.
 
-Keep integrations that require these operations on their existing native contract. The SDK import check does not accept internal Hermes modules as substitutes.
+Keep integrations that require these operations on their existing native contract. The SDK import check does not accept internal Blackex modules as substitutes.
 
 ### Ship a model provider with another plugin
 
-List the direct child directory under `provides_model_providers: [route]` in the parent manifest. Give `route/plugin.yaml` its own `kind: model-provider` and declare the `ProviderProfile` in `route/__init__.py`. Hermes loads it in place. Disabling or removing the parent withdraws the profile from new lookups and removes its cached extraction. Do not copy the folder into another plugin directory. The companion's data directory, login folder and `plugins.entries.<id>.settings` belong to `<plugin folder>/route`, not to the `name` in `route/plugin.yaml`.
+List the direct child directory under `provides_model_providers: [route]` in the parent manifest. Give `route/plugin.yaml` its own `kind: model-provider` and declare the `ProviderProfile` in `route/__init__.py`. Blackex loads it in place. Disabling or removing the parent withdraws the profile from new lookups and removes its cached extraction. Do not copy the folder into another plugin directory. The companion's data directory, login folder and `plugins.entries.<id>.settings` belong to `<plugin folder>/route`, not to the `name` in `route/plugin.yaml`.
 
 ## Add a CLI subcommand
 
-A space in the command name starts a subcommand. `hermes notes watch --seconds 2` runs this handler. A group with no handler requires a subcommand. A group with its own handler can also declare options, which go before the subcommand.
+A space in the command name starts a subcommand. `blackex notes watch --seconds 2` runs this handler. A group with no handler requires a subcommand. A group with its own handler can also declare options, which go before the subcommand.
 
 ```python
-from hermes_sdk import CliArgument, CliContext, Plugin
+from blackex_sdk import CliArgument, CliContext, Plugin
 
 plugin = Plugin()
 
@@ -322,8 +322,8 @@ For a local browser, call `check_navigation(url)` before navigation. On refusal,
 Use `TestHost` and `FakeServices` to exercise tools, hooks and commands in memory without touching your home directory or the network (see the [testing reference](./sdk/testing.md)).
 
 ```python
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.testing import FakeServices, TestHost
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.testing import FakeServices, TestHost
 
 plugin = Plugin()
 
@@ -344,7 +344,7 @@ Move related callbacks together. A separate `register(ctx)` still takes preceden
 ```diff
 -def register(ctx):
 -    ctx.register_hook("transform_llm_output", add_suffix)
-+from hermes_sdk import Plugin, model
++from blackex_sdk import Plugin, model
 +plugin = Plugin()
 
 -def add_suffix(response_text, **kwargs):
@@ -356,4 +356,4 @@ Move related callbacks together. A separate `register(ctx)` still takes preceden
 
 With SDK subscribers, output edits feed the next transform (pass `hold_stream=True` to `@plugin.on(model.output, hold_stream=True)` when a `model.output` hook needs to rewrite the reply shown to the user). An all-native list keeps its existing reduction rules. Use `turn.end` for per-turn cleanup, including interrupted turns, and `session.close` to release a whole conversation. Test both orders when two plugins edit a reply, then check the next turn for repeated output.
 
-Keep your plugin ID and storage layout. Regenerate the manifest locally and compare real results before and after the change. New applicable Python [catalog submissions](./catalog-submission.md) that do not use the public SDK get a loud CI warning during a one-week grace period, until a Hermes release ships `hermes_sdk`; after that they must use it. Existing installations still load. No removal is scheduled. The [deprecation policy](./index.md#deprecation-policy) requires migration guidance and coverage through at least two subsequent minor releases. Allow at least one full calendar month after notice as well.
+Keep your plugin ID and storage layout. Regenerate the manifest locally and compare real results before and after the change. New applicable Python [catalog submissions](./catalog-submission.md) that do not use the public SDK get a loud CI warning during a one-week grace period, until a Blackex release ships `blackex_sdk`; after that they must use it. Existing installations still load. No removal is scheduled. The [deprecation policy](./index.md#deprecation-policy) requires migration guidance and coverage through at least two subsequent minor releases. Allow at least one full calendar month after notice as well.

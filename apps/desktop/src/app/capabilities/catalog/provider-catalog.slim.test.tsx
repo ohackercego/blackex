@@ -15,7 +15,7 @@ const profile = { connectionId: 'local', profile: 'alice' }
 afterEach(() => queryClient.clear())
 
 it('keeps parsed provider entries identical across remounts over the same cached pages', async () => {
-  window.hermesDesktop = { api: vi.fn().mockResolvedValue(search) } as unknown as typeof window.hermesDesktop
+  window.blackexDesktop = { api: vi.fn().mockResolvedValue(search) } as unknown as typeof window.blackexDesktop
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children)
   const mount = () => renderHook(() => useProviderCatalog(sources as never, profile, ''), { wrapper })
   const hook = mount()
@@ -25,5 +25,5 @@ it('keeps parsed provider entries identical across remounts over the same cached
   // A revisit reads the same cached pages. The installed feed memoizes on these entry objects
   // across mounts, so a fresh parse per visit would rebuild the whole merged catalog.
   expect(mount().result.current.entries).toBe(first)
-  expect(window.hermesDesktop.api).toHaveBeenCalledTimes(1)
+  expect(window.blackexDesktop.api).toHaveBeenCalledTimes(1)
 })

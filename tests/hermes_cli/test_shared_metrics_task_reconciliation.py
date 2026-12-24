@@ -9,16 +9,16 @@ import subprocess
 import sqlite3
 import sys
 
-from hermes_cli import lifecycle
-from hermes_cli.observability import relay_shared_metrics, shared_metrics_process
-from hermes_cli.observability.shared_metrics import tasks
-from hermes_cli.observability.shared_metrics import SharedMetricsStore
-from hermes_cli.observability.shared_metrics.tasks import ledger_dir, report_dead_task_ledgers
-from tests.hermes_cli.test_shared_metrics_task_lifecycle import _rows
+from blackex_cli import lifecycle
+from blackex_cli.observability import relay_shared_metrics, shared_metrics_process
+from blackex_cli.observability.shared_metrics import tasks
+from blackex_cli.observability.shared_metrics import SharedMetricsStore
+from blackex_cli.observability.shared_metrics.tasks import ledger_dir, report_dead_task_ledgers
+from tests.blackex_cli.test_shared_metrics_task_lifecycle import _rows
 
-pytest_plugins = ["tests.hermes_cli.test_shared_metrics_task_lifecycle"]
+pytest_plugins = ["tests.blackex_cli.test_shared_metrics_task_lifecycle"]
 
-_METRIC = "hermes.task_reconciliation.count"
+_METRIC = "blackex.task_reconciliation.count"
 
 
 def _dead_pid() -> int:
@@ -72,7 +72,7 @@ def test_collection_off_leaves_no_ledger_and_reports_nothing(real_relay, monkeyp
     (ledger_dir(real_relay) / f"{dead_pid}.json").write_text(json.dumps(
         {"pid": dead_pid, "start_time": None, "state": "running", "open": {"api|api": 1}}
     ))
-    monkeypatch.setattr("hermes_cli.config.read_raw_config_readonly", dict)
+    monkeypatch.setattr("blackex_cli.config.read_raw_config_readonly", dict)
     relay_shared_metrics.shutdown_runtimes()
     shared_metrics_process.purge_pending_receipts(real_relay)
     report_dead_task_ledgers(real_relay)
@@ -218,9 +218,9 @@ def test_each_profile_runtime_recovers_its_own_ledgers_once(real_relay, monkeypa
     original = tasks.report_dead_task_ledgers
 
     def spy(home):
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
 
-        scanned.append((str(home), str(get_hermes_home())))
+        scanned.append((str(home), str(get_blackex_home())))
         original(home)
 
     monkeypatch.setattr(tasks, "report_dead_task_ledgers", spy)
@@ -252,6 +252,6 @@ def test_delegate_of_a_gateway_parent_keeps_the_parent_platform_on_its_terminal_
     relay_shared_metrics.shutdown_runtimes()
     finished = sorted(
         (d["entrypoint"], d["execution_surface"], d.get("platform"), v)
-        for d, v in _rows(real_relay, "hermes.task_run.finished")
+        for d, v in _rows(real_relay, "blackex.task_run.finished")
     )
     assert finished == [("delegated", "gateway", "telegram", 1), ("gateway_message", "gateway", "telegram", 1)]

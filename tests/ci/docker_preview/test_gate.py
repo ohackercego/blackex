@@ -18,8 +18,8 @@ from tests.ci.docker_preview.fakes import read_outputs
 HEAD = "1a2b3c4" + "d" * 33
 EVENT = {
     "action": "created",
-    "repository": {"full_name": "NousResearch/hermes-agent"},
-    "issue": {"number": 1234, "pull_request": {"url": "https://api.github.com/repos/NousResearch/hermes-agent/pulls/1234"},
+    "repository": {"full_name": "NousResearch/blackex"},
+    "issue": {"number": 1234, "pull_request": {"url": "https://api.github.com/repos/NousResearch/blackex/pulls/1234"},
               "title": "TITLE-MUST-NOT-LEAK"},
     "comment": {"id": 987654321, "body": f"/preview {HEAD}", "user": {"login": "octocat", "id": 583231, "type": "User"}},
 }
@@ -28,7 +28,7 @@ EVENT = {
 def run(tmp_path, event=None, **env_overrides):
     path = tmp_path / "event.json"
     path.write_text(json.dumps(EVENT if event is None else event), encoding="utf-8")
-    env = {"GITHUB_EVENT_NAME": "issue_comment", "GITHUB_EVENT_PATH": str(path), "GITHUB_REPOSITORY": "NousResearch/hermes-agent",
+    env = {"GITHUB_EVENT_NAME": "issue_comment", "GITHUB_EVENT_PATH": str(path), "GITHUB_REPOSITORY": "NousResearch/blackex",
            "GITHUB_RUN_ATTEMPT": "1", "GITHUB_OUTPUT": str(tmp_path / "out")}
     env.update(env_overrides)
     code = gate.main(env)
@@ -79,7 +79,7 @@ UNBOUND = {
     "arabic-indic-digits": "/preview " + "\u0660" * 40,
     "fullwidth-digits": "/preview " + "\uff10" * 40,
     "sha256-prefix": f"/preview sha256:{HEAD}",
-    "url": f"/preview https://github.com/NousResearch/hermes-agent/commit/{HEAD}",
+    "url": f"/preview https://github.com/NousResearch/blackex/commit/{HEAD}",
 }
 
 
@@ -92,7 +92,7 @@ def test_a_command_in_any_other_form_binds_no_commit(tmp_path, case):
     assert code == 0
     assert outputs == {"pr": "1234", "comment-id": "987654321", "requester-login": "octocat", "requester-id": "583231",
                        "commit": ""}
-    assert gate.check(event_name="issue_comment", event=event, repository="NousResearch/hermes-agent",
+    assert gate.check(event_name="issue_comment", event=event, repository="NousResearch/blackex",
                       run_attempt="1").commit is None
 
 
@@ -115,7 +115,7 @@ def test_trailing_whitespace_after_the_sha_still_binds_its_commit(tmp_path, case
 
     assert code == 0
     assert outputs["commit"] == HEAD
-    assert gate.check(event_name="issue_comment", event=event, repository="NousResearch/hermes-agent",
+    assert gate.check(event_name="issue_comment", event=event, repository="NousResearch/blackex",
                       run_attempt="1").commit == HEAD
 
 
@@ -132,7 +132,7 @@ NOT_TRIMMED = {
 def test_other_trailing_characters_bind_no_commit(case):
     event = edit(("comment", "body"), NOT_TRIMMED[case])
 
-    assert gate.check(event_name="issue_comment", event=event, repository="NousResearch/hermes-agent",
+    assert gate.check(event_name="issue_comment", event=event, repository="NousResearch/blackex",
                       run_attempt="1").commit is None
 
 
@@ -149,8 +149,8 @@ REFUSALS = {
     "event-pull_request": (None, {"GITHUB_EVENT_NAME": "pull_request_review_comment"}),
     "action-edited": (edit(("action",), "edited"), {}),
     "action-deleted": (edit(("action",), "deleted"), {}),
-    "repository-payload": (edit(("repository", "full_name"), "someone/hermes-agent"), {}),
-    "repository-env": (None, {"GITHUB_REPOSITORY": "someone/hermes-agent"}),
+    "repository-payload": (edit(("repository", "full_name"), "someone/blackex"), {}),
+    "repository-env": (None, {"GITHUB_REPOSITORY": "someone/blackex"}),
     "repository-missing": (edit(("repository",), DELETE), {}),
     "issue-not-pr": (edit(("issue", "pull_request"), DELETE), {}),
     "issue-pr-null": (edit(("issue", "pull_request"), None), {}),
@@ -214,7 +214,7 @@ def test_a_rerun_names_the_way_forward(tmp_path, capsys):
 
 def test_an_unreadable_event_file_refuses(tmp_path):
     env = {"GITHUB_EVENT_NAME": "issue_comment", "GITHUB_EVENT_PATH": str(tmp_path / "missing.json"),
-           "GITHUB_REPOSITORY": "NousResearch/hermes-agent", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_OUTPUT": str(tmp_path / "out")}
+           "GITHUB_REPOSITORY": "NousResearch/blackex", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_OUTPUT": str(tmp_path / "out")}
 
     assert gate.main(env) == 1
 
@@ -226,7 +226,7 @@ def test_an_unreadable_event_file_refuses(tmp_path):
 def test_refusals_say_whether_it_was_a_request(case, kind):
     event, env = REFUSALS[case]
     values = {"event_name": env.get("GITHUB_EVENT_NAME", "issue_comment"), "event": EVENT if event is None else event,
-              "repository": "NousResearch/hermes-agent", "run_attempt": env.get("GITHUB_RUN_ATTEMPT", "1")}
+              "repository": "NousResearch/blackex", "run_attempt": env.get("GITHUB_RUN_ATTEMPT", "1")}
 
     with pytest.raises(gate.Refused) as refused:
         gate.check(**values)
@@ -237,7 +237,7 @@ def test_the_cli_runs_the_gate(tmp_path, monkeypatch):
     path = tmp_path / "event.json"
     path.write_text(json.dumps(EVENT), encoding="utf-8")
     for key, value in {"GITHUB_EVENT_NAME": "issue_comment", "GITHUB_EVENT_PATH": str(path),
-                       "GITHUB_REPOSITORY": "NousResearch/hermes-agent", "GITHUB_RUN_ATTEMPT": "1",
+                       "GITHUB_REPOSITORY": "NousResearch/blackex", "GITHUB_RUN_ATTEMPT": "1",
                        "GITHUB_OUTPUT": str(tmp_path / "out")}.items():
         monkeypatch.setenv(key, value)
 

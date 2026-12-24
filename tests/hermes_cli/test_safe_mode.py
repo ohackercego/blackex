@@ -1,4 +1,4 @@
-"""`hermes chat --safe-mode` is an owner-frozen policy executed out of process, not client env.
+"""`blackex chat --safe-mode` is an owner-frozen policy executed out of process, not client env.
 
 Contract recipe D-F: sentinels seeded in a disposable profile fire on an ordinary turn
 (positive control); the canonical safe launch through the real CLI gets a loopback reply from
@@ -23,7 +23,7 @@ import pytest
 
 from tests.gateway.fixtures.local_recovery_probe import daemon, rpc, websocket
 from tests.waiting import async_wait_until
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 
 
 class Model(BaseHTTPRequestHandler):
@@ -151,8 +151,8 @@ def test_canonical_safe_launch_is_frozen_policy_executed_in_isolated_worker(tmp_
         "    finally:\n"
         "        _busy.on = False\n"
         "sys.addaudithook(witness)\n", encoding='utf-8')
-    env = hermes_child_env(('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED'))
-    env.update(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home), TERM='xterm',
+    env = blackex_child_env(('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED'))
+    env.update(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home), TERM='xterm',
                PYTHONPATH=os.pathsep.join([str(site), str(root)]), OPENAI_API_KEY='loopback-only', OPENAI_BASE_URL=url)
 
     def query(sql, args=()):
@@ -186,7 +186,7 @@ def test_canonical_safe_launch_is_frozen_policy_executed_in_isolated_worker(tmp_
             return sid
 
     def safe_cli(request_tag, *flags):
-        code, output = _pty_cli([sys.executable, '-m', 'hermes_cli.main', 'chat', *flags, '--provider', 'custom',
+        code, output = _pty_cli([sys.executable, '-m', 'blackex_cli.main', 'chat', *flags, '--provider', 'custom',
                                  '--base-url', url, '--model', 'safe-fixture', '--api-key', 'fixture',
                                  '-Q', '-q', 'SAFE_PROBE_' + request_tag], cwd=work, env=env)
         assert code == 0, output
@@ -235,7 +235,7 @@ def test_canonical_safe_launch_is_frozen_policy_executed_in_isolated_worker(tmp_
             assert len(safe) == 1 and safe[0]['auth'] == 'Bearer fixture' and safe[0]['path'] == '/v1/chat/completions', \
                 [(r['path'], [str(m.get('content'))[:80] for m in r['body']['messages']]) for r in peer.requests]
             assert not any(s in system_text(safe[0]) for s in ('SOUL_SENTINEL', 'RULES_SENTINEL', 'SKILL_SENTINEL'))
-            assert 'HERMES_SAFE_MODE' not in Path(f'/proc/{owner.pid}/environ').read_bytes().decode('utf-8', 'replace')
+            assert 'BLACKEX_SAFE_MODE' not in Path(f'/proc/{owner.pid}/environ').read_bytes().decode('utf-8', 'replace')
 
             # Malformed profile YAML: bypass launch still works and neither repairs nor rewrites it.
             (home / 'config.yaml').write_text('model: [unterminated\n', encoding='utf-8')

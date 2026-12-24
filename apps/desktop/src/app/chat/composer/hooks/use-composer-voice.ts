@@ -85,7 +85,7 @@ interface UseComposerVoiceArgs {
   /** Interrupt the in-flight agent turn (Stop-button seam) — fired when the
    *  user speaks over the model while it is still generating. */
   onInterrupt?: () => Promise<void> | void
-  /** Redirect the running turn (`session.redirect`): a live voice's steer_hermes. */
+  /** Redirect the running turn (`session.redirect`): a live voice's steer_blackex. */
   onSteer?: ChatBarProps['onSteer']
   /** A note to the running turn with no user bubble (`session.steer`): chained Voice Chat's mid-task words. */
   onSteerHidden?: ChatBarProps['onSteerHidden']
@@ -195,7 +195,7 @@ export function useComposerVoice({
   const previousSessionIdRef = useRef(sessionId)
   const voiceStartRequest = useStore($voiceConversationStartRequest)
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- session-id adopt token, not an atom mirror
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- session-id adopt token, not an atom mirror
   useEffect(() => {
     adoptSpokenReplySession(previousSessionIdRef.current, sessionId)
     previousSessionIdRef.current = sessionId
@@ -285,7 +285,7 @@ export function useComposerVoice({
     turnStarts
   } = useLiveVoiceAdmissions(sessionId, requestGateway, voiceConversationActive)
 
-  /** A GPT-Live delegation → Hermes turn. The bubble and the persisted row are
+  /** A GPT-Live delegation → Blackex turn. The bubble and the persisted row are
    *  what the user said; the transcript window rides the model input only. */
   const submitLiveDelegation = async (text: string, voiceContext: string): Promise<LiveAdmission> => {
     triggerHaptic('submit')
@@ -300,7 +300,7 @@ export function useComposerVoice({
   /** Recent text turns of this chat, as the live voice model's startup history. */
   const seedLiveHistory = () => chatLiveHistory($messages.get())
 
-  /** The tool Hermes is running right now, for quiet progress in the voice. */
+  /** The tool Blackex is running right now, for quiet progress in the voice. */
   const activeTool = (): null | VoiceToolActivity => {
     const last = $messages.get().findLast(m => m.role === 'assistant' && !m.hidden)
     const running = last?.parts.findLast(part => part.type === 'tool-call' && part.result === undefined)
@@ -634,7 +634,7 @@ export function useComposerVoice({
     onInterrupt: onInterrupt && onCall(onInterrupt, undefined),
     onStartFailed: fallBackFromRefusedEngine,
     onStopWord: () => setVoiceConversationActive(false),
-    // A live voice's steer_hermes, marked spoken: its correction row continues the voice turn (and is
+    // A live voice's steer_blackex, marked spoken: its correction row continues the voice turn (and is
     // where the redirected answer starts: live-voice-corrections.ts).
     onSteer: onSteer
       ? onCall((text: string, steerMode: 'interrupt' | 'steer' = 'interrupt') => onSteer(text, steerMode, spokenAside('live')), false)
@@ -675,7 +675,7 @@ export function useComposerVoice({
     }
   }, [voiceConversationActive, voiceOwner])
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- ownership token used only by unmount cleanup
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- ownership token used only by unmount cleanup
   useEffect(() => {
     if (target !== 'main') {
       return

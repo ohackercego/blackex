@@ -8,23 +8,23 @@ import pytest
 from aiohttp import ClientSession, web
 from aiohttp.test_utils import TestClient, TestServer, unused_port
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import providers
 from gateway.config import PlatformConfig
 from gateway.platform_adapter import RouteRequest, RouteResponse
 from gateway.platforms.api_server import APIServerAdapter
 from gateway.platforms.plugin import ApiRoute, install_plugin_route_dispatcher
-from hermes_cli import plugins
+from blackex_cli import plugins
 from plugins.computer_use import load_computer_use_provider
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 _KEY = "k" * 40
 _AUTH = {"Authorization": f"Bearer {_KEY}"}
 
 _ROUTES = """
-from hermes_sdk import Plugin
-from hermes_sdk.platform import RouteResponse
+from blackex_sdk import Plugin
+from blackex_sdk.platform import RouteResponse
 
 plugin = Plugin()
 
@@ -40,7 +40,7 @@ def _source(path: str, reply: str) -> str:
 
 @pytest.mark.parametrize("isolation", ["in_process", "host"])
 def test_running_api_server_follows_plugin_installs_updates_and_removals(tmp_path, monkeypatch, isolation):
-    home = _home_with_plugins(tmp_path, monkeypatch, {"other": "from hermes_sdk import Plugin\nplugin = Plugin()\n"},
+    home = _home_with_plugins(tmp_path, monkeypatch, {"other": "from blackex_sdk import Plugin\nplugin = Plugin()\n"},
                               isolation=isolation)
     manager = plugins.get_plugin_manager()
     manager.discover_and_load(force=True)
@@ -302,8 +302,8 @@ def test_provider_packages_with_similar_names_all_stay_registered(tmp_path, monk
         (folder / "__init__.py").write_text(_PROVIDER.format(name=name), encoding="utf-8")
     (root / "kit" / "plugin.yaml").write_text(
         "name: kit\nversion: 1.0.0\nprovides_model_providers: [route]\n", encoding="utf-8")
-    (root / "kit" / "__init__.py").write_text("from hermes_sdk import Plugin\nplugin = Plugin()\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    (root / "kit" / "__init__.py").write_text("from blackex_sdk import Plugin\nplugin = Plugin()\n", encoding="utf-8")
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     config = tmp_path / "config.yaml"
     with isolated_provider_registry():
         config.write_text("plugins:\n  enabled: [kit]\n", encoding="utf-8")
@@ -315,8 +315,8 @@ def test_provider_packages_with_similar_names_all_stay_registered(tmp_path, monk
 
 _DRIVER = """
 import os
-from hermes_sdk import Plugin
-from hermes_sdk.providers import ComputerUseProvider
+from blackex_sdk import Plugin
+from blackex_sdk.providers import ComputerUseProvider
 
 class Driver(ComputerUseProvider):
     name = "desk"
@@ -340,8 +340,8 @@ def test_user_computer_use_driver_loads_in_process_only(tmp_path, monkeypatch, c
             assert driver is None and "plugins.isolation" in caplog.text
             assert plugins.get_plugin_manager()._running_plugin_host() is None
             assert not [name for name in sys.modules
-                        if name.startswith("_hermes_user_computer_use.") and name.endswith(".desk")]
+                        if name.startswith("_blackex_user_computer_use.") and name.endswith(".desk")]
         assert load_computer_use_provider("cua") is not None
     finally:
-        for name in [name for name in sys.modules if name.startswith("_hermes_user_computer_use.")]:
+        for name in [name for name in sys.modules if name.startswith("_blackex_user_computer_use.")]:
             del sys.modules[name]

@@ -13,7 +13,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { I18nProvider } from '@/i18n'
 import { en } from '@/i18n/en'
 import { clearProfileBackend, setProfileBackend } from '@/sdk/profile-backend'
@@ -167,13 +167,13 @@ async function typeAndEnter(editor: HTMLElement, text: string) {
 const placeholder = (editor: HTMLElement) => editor.getAttribute('data-placeholder')
 
 beforeEach(() => {
-  window.localStorage.removeItem('hermes.desktop.composerQueue.v1')
+  window.localStorage.removeItem('blackex.desktop.composerQueue.v1')
   resetFrozenQueuedTransportsForTests()
   setSessionsLoading(false)
   setGatewayState('open')
   // This computer's backend owns its chats' queues (the gateway FIFO): nothing may be put there
   // while the profile leaves that backend.
-  $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as HermesConnection)
+  $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as BlackexConnection)
 })
 
 afterEach(() => {
@@ -181,7 +181,7 @@ afterEach(() => {
   endReplyPause('stored-paused')
   resetBackendTransitionsForTests()
   $activeGatewayProfile.set('default')
-  delete (window as unknown as { hermesDesktop?: unknown }).hermesDesktop
+  delete (window as unknown as { blackexDesktop?: unknown }).blackexDesktop
   $queuedPromptsBySession.set({})
   resetFrozenQueuedTransportsForTests()
   mainComposerScope.clear()
@@ -563,7 +563,7 @@ describe('a message during the plugin switch, end to end', () => {
       ...overrides
     }
 
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = bridge
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = bridge
 
     return bridge
   }

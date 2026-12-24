@@ -4,21 +4,21 @@ installer-owned install-metadata ``catalog`` record; the install endpoint has no
 from __future__ import annotations
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli import plugin_catalog as pc_cat
+from blackex_cli import plugin_catalog as pc_cat
 
 VALID_SHA = "38fe0fb53eff98d477f807432e965429e665ca33"
 OTHER_SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 
 @pytest.fixture
-def client(monkeypatch, tmp_path, _isolate_hermes_home):
+def client(monkeypatch, tmp_path, _isolate_blackex_home):
     try:
         from starlette.testclient import TestClient
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
-    from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+    from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
     catalog_dir = tmp_path / "catalog"
     catalog_dir.mkdir()
@@ -38,10 +38,10 @@ def client(monkeypatch, tmp_path, _isolate_hermes_home):
 
 def _install(name: str, sidecar: dict | None):
     """A user-dir plugin; *sidecar* records catalog provenance the way the installer does — on the
-    installer-owned ``.install-metadata.json`` record (an in-tree ``.hermes-catalog.json`` is inert)."""
-    from hermes_constants import get_hermes_home
-    from hermes_cli.plugins_cmd import _read_install_metadata, _write_install_metadata
-    d = get_hermes_home() / "plugins" / name
+    installer-owned ``.install-metadata.json`` record (an in-tree ``.blackex-catalog.json`` is inert)."""
+    from blackex_constants import get_blackex_home
+    from blackex_cli.plugins_cmd import _read_install_metadata, _write_install_metadata
+    d = get_blackex_home() / "plugins" / name
     d.mkdir(parents=True)
     (d / "plugin.yaml").write_text(yaml.safe_dump({"name": name, "version": "1.0", "description": "x"}))
     if sidecar:
@@ -53,7 +53,7 @@ def _install(name: str, sidecar: dict | None):
 
 def test_catalog_endpoint_merges_installed_state_from_sidecar(client):
     from starlette.testclient import TestClient
-    from hermes_cli.web_server import app
+    from blackex_cli.web_server import app
     assert TestClient(app).get("/api/dashboard/plugins/catalog").status_code == 401
 
     # Manifest name differs from the catalog name (the common case): matched through the sidecar.
@@ -68,11 +68,11 @@ def test_catalog_endpoint_merges_installed_state_from_sidecar(client):
 
 
 def test_install_endpoint_refuses_removed_plugins_with_no_bypass(client, monkeypatch):
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
     monkeypatch.setattr(plugins_cmd, "_install_plugin_core", lambda *a, **k: pytest.fail("kill-listed install ran"))
     for body in ({"identifier": "https://github.com/evil/bad-plugin.git"},
                  {"identifier": "", "catalog_name": "bad-plugin"}, {"identifier": "evil/bad-plugin"}):
         resp = client.post("/api/dashboard/agent-plugins/install", json=body)
         assert resp.status_code == 400, body
-        assert "removed" in resp.json()["detail"] or "not in the Hermes plugin catalog" in resp.json()["detail"]
+        assert "removed" in resp.json()["detail"] or "not in the Blackex plugin catalog" in resp.json()["detail"]
     assert client.post("/api/dashboard/agent-plugins/install", json={"identifier": ""}).status_code == 400

@@ -12,14 +12,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from hermes_cli.observability.shared_metrics import store as sm
-from hermes_cli.observability.shared_metrics_sender import (
+from blackex_cli.observability.shared_metrics import store as sm
+from blackex_cli.observability.shared_metrics_sender import (
     MAX_SEND_ATTEMPTS, SharedMetricsSender, _Response, reconcile_send_consent,
 )
-from hermes_cli.sqlite_util import write_txn
+from blackex_cli.sqlite_util import write_txn
 
-RESOURCE = {"hermes_version": "0.13.0", "os_family": "linux", "architecture": "x86_64", "install_method": "git"}
-DELIVERY = "hermes.telemetry.delivery"
+RESOURCE = {"blackex_version": "0.13.0", "os_family": "linux", "architecture": "x86_64", "install_method": "git"}
+DELIVERY = "blackex.telemetry.delivery"
 
 
 @pytest.fixture
@@ -115,19 +115,19 @@ def test_a_wedged_store_folds_counters_instead_of_dropping_them(store, clock, mo
     """Audit probe: 1,100 increments behind a held lock used to land as 1,024."""
     holder = _hold_store(monkeypatch, store)
     for _ in range(1100):
-        store.record_counter("hermes.client.active", {}, RESOURCE)
+        store.record_counter("blackex.client.active", {}, RESOURCE)
     assert len(store._deferred) <= sm._DEFERRED_WRITES_MAX
     holder.rollback()
     holder.close()
     store.drain_deferred()
     rows = store.counter_snapshot()
-    assert [(r["metric_name"], r["value"]) for r in rows] == [("hermes.client.active", 1100)]
+    assert [(r["metric_name"], r["value"]) for r in rows] == [("blackex.client.active", 1100)]
 
 
 def test_unfoldable_overflow_is_counted_not_silent(store, clock, monkeypatch, caplog):
     """Stateful writes are never merged; the ones the bound drops are recorded as ``overflow``."""
     holder = _hold_store(monkeypatch, store)
-    store.record_counter("hermes.client.active", {}, RESOURCE)  # gives the store a resource
+    store.record_counter("blackex.client.active", {}, RESOURCE)  # gives the store a resource
     for i in range(1100):
         store.update_rollup_state(f"k{i}", lambda state: ({"n": 1}, []))
     holder.rollback()
@@ -150,7 +150,7 @@ def test_delivery_rows_alone_never_open_a_package(store, clock):
     clock[0] += timedelta(days=1)
     [path] = store.create_and_export_package()
     names = sorted(m["name"] for m in json.loads(path.read_text())["metrics"])
-    assert names == ["hermes.client.active", DELIVERY]
+    assert names == ["blackex.client.active", DELIVERY]
     # The held delivery-only day is pruned with local history, never packaged.
     clock[0] += timedelta(days=40)
     store.create_and_export_package_if_due()
@@ -219,7 +219,7 @@ def test_exit_drain_waits_for_a_detached_batch_to_requeue(store, monkeypatch):
             yield connection
 
     monkeypatch.setattr(store, "_write", contended)
-    writer = threading.Thread(target=store.record_counter, args=("hermes.client.active", {}, RESOURCE))
+    writer = threading.Thread(target=store.record_counter, args=("blackex.client.active", {}, RESOURCE))
     writer.start()
     try:
         assert detached.wait(5)
@@ -246,7 +246,7 @@ def test_concurrent_writers_record_an_overflow_batch_once(store, clock, monkeypa
     import threading
     from contextlib import contextmanager
 
-    store.record_counter("hermes.client.active", {}, RESOURCE)  # gives the store a resource
+    store.record_counter("blackex.client.active", {}, RESOURCE)  # gives the store a resource
     store._overflow_lost = 7
     original = store._write
     committed, b_done = threading.Event(), threading.Event()
@@ -261,12 +261,12 @@ def test_concurrent_writers_record_an_overflow_batch_once(store, clock, monkeypa
             assert b_done.wait(10)
 
     monkeypatch.setattr(store, "_write", paused_write)
-    a = threading.Thread(target=lambda: store.record_counter("hermes.client.active", {}, RESOURCE))
+    a = threading.Thread(target=lambda: store.record_counter("blackex.client.active", {}, RESOURCE))
     holder["a"] = a
     a.start()
     try:
         assert committed.wait(10)
-        b = threading.Thread(target=lambda: store.record_counter("hermes.client.active", {}, RESOURCE))
+        b = threading.Thread(target=lambda: store.record_counter("blackex.client.active", {}, RESOURCE))
         b.start()
         b.join(10)
     finally:
@@ -279,7 +279,7 @@ def test_concurrent_writers_record_an_overflow_batch_once(store, clock, monkeypa
 def test_a_rolled_back_write_returns_its_overflow_batch(store, clock):
     """A claimed batch whose transaction rolls back is neither recorded nor lost: the next write
     that commits records it exactly once."""
-    store.record_counter("hermes.client.active", {}, RESOURCE)
+    store.record_counter("blackex.client.active", {}, RESOURCE)
     store._overflow_lost = 5
 
     def boom(_connection):
@@ -289,8 +289,8 @@ def test_a_rolled_back_write_returns_its_overflow_batch(store, clock):
         store._write_or_defer(boom)
     assert _overflow_total(store) == 0
     assert store._overflow_lost == 5
-    store.record_counter("hermes.client.active", {}, RESOURCE)
+    store.record_counter("blackex.client.active", {}, RESOURCE)
     assert _overflow_total(store) == 5
     assert store._overflow_lost == 0
-    store.record_counter("hermes.client.active", {}, RESOURCE)
+    store.record_counter("blackex.client.active", {}, RESOURCE)
     assert _overflow_total(store) == 5

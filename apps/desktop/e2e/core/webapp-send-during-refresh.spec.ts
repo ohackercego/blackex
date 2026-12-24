@@ -20,8 +20,8 @@ const nonce = Math.random().toString(36).slice(2, 8).padEnd(4, 'q')
 const U = (n: number) => `U${n}-sendrefresh${nonce}`
 const A = (n: number) => `A${n}-sendrefresh${nonce}`
 
-function storedPrompts(hermesHome: string, marker: string): number {
-  const db = new DatabaseSync(path.join(hermesHome, 'state.db'), { readOnly: true })
+function storedPrompts(blackexHome: string, marker: string): number {
+  const db = new DatabaseSync(path.join(blackexHome, 'state.db'), { readOnly: true })
 
   try {
     const row = db
@@ -85,7 +85,7 @@ test('a prompt sent while the chat refreshes is drawn once while its turn runs',
 
       await send(page, `${U(2)} second`, 'Enter', ws)
       await expect(viewport).toContainText(A(2), { timeout: 60_000 })
-      await expect.poll(() => storedPrompts(sandbox.hermesHome, U(2)), { timeout: 30_000 }).toBe(1)
+      await expect.poll(() => storedPrompts(sandbox.blackexHome, U(2)), { timeout: 30_000 }).toBe(1)
       expect(await promptBubbles()).toBe(1)
 
       historyRead.open()

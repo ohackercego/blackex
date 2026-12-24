@@ -5,7 +5,7 @@ Environment:
 * ``NS_TOOL_COUNT``: extra synthetic tools ``tool_000`` .. ``tool_<N-1>`` besides ``echo`` (default 0).
 * ``NS_EXPECT_DIGEST``: when set, the server refuses to start unless ``sha256(NS_API_KEY)`` matches.
   A refused key is written to stderr verbatim, as careless real servers do, so the suite can prove
-  Hermes never hands that text to the model.
+  Blackex never hands that text to the model.
 * ``NS_WIRE_LOG``: optional JSONL file; each ``echo`` call appends ``{"tool", "text", "key_sha"}``.
 """
 

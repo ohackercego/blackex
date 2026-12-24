@@ -6,17 +6,17 @@ import runpy
 
 import pytest
 
-from hermes_cli import plugins
-from hermes_cli.plugins_state import PluginState
-from hermes_sdk import CliArgument, Plugin, ToolCall, tool
-from hermes_sdk.hooks import ModifyArgs
-from hermes_sdk.testing import FakeServices, FakeState, TestHost
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import plugins
+from blackex_cli.plugins_state import PluginState
+from blackex_sdk import CliArgument, Plugin, ToolCall, tool
+from blackex_sdk.hooks import ModifyArgs
+from blackex_sdk.testing import FakeServices, FakeState, TestHost
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.calls import handle_function_call
 
 
 _PROBE = """
-from hermes_sdk import Plugin, ToolCall
+from blackex_sdk import Plugin, ToolCall
 plugin = Plugin()
 
 @plugin.setup
@@ -57,7 +57,7 @@ def test_settings_match_both_hosts(tmp_path, monkeypatch, mode):
 
 
 def test_only_explicit_state_writes_persist(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     for store in (PluginState("probe"), FakeState()):
         value = {"ids": [1]}
         store.set("queue", value)

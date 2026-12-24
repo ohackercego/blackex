@@ -2,7 +2,7 @@
 exit reason as a code (#90700).
 
 One projection for the two readers that get no more than that: an unverified ``/api/status``
-caller (``hermes_cli.web_routers.status_public``) and the deployment a status report goes to
+caller (``blackex_cli.web_routers.status_public``) and the deployment a status report goes to
 (``gateway.status_report.payload``).
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ _PRIVATE_PLATFORM_ENTRY_KEYS = frozenset({"writer_pid", "writer_start_time"})
 
 def is_profile_platform_status_key(key: object) -> bool:
     """Accept only the runner's public ``<profile>:<platform>`` key grammar."""
-    from hermes_constants import PROFILE_ID_RE
+    from blackex_constants import PROFILE_ID_RE
 
     if not isinstance(key, str):
         return False
@@ -71,7 +71,7 @@ def merge_profile_gateway_platforms(
     map is skipped (already present); existing keys are never overwritten."""
     if active is None:
         try:
-            from hermes_cli.profiles import get_active_profile_name
+            from blackex_cli.profiles import get_active_profile_name
             active = get_active_profile_name()
         except (ImportError, OSError, RuntimeError, ValueError):
             active = "default"

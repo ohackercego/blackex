@@ -1,10 +1,10 @@
-"""OAuth clients a plugin declares in ``plugin.yaml``: Hermes signs in, stores and refreshes the grant.
+"""OAuth clients a plugin declares in ``plugin.yaml``: Blackex signs in, stores and refreshes the grant.
 
 A plugin that calls a third-party API with the user's own OAuth client (a Google Cloud client, for example)
-declares it under ``oauth:``. ``hermes auth add <plugin>:<id>`` runs the PKCE login of
-:mod:`hermes_cli.auth_oauth_pkce_plugin` in a terminal, the grant lives in the active profile's
-``auth.json`` (section ``plugin_oauth``) and Hermes refreshes it. The plugin calls
-``credentialed_provider_request(<id>, ...)``: Hermes attaches the bearer for the declared hosts only, so
+declares it under ``oauth:``. ``blackex auth add <plugin>:<id>`` runs the PKCE login of
+:mod:`blackex_cli.auth_oauth_pkce_plugin` in a terminal, the grant lives in the active profile's
+``auth.json`` (section ``plugin_oauth``) and Blackex refreshes it. The plugin calls
+``credentialed_provider_request(<id>, ...)``: Blackex attaches the bearer for the declared hosts only, so
 the plugin never holds a token (#139077; the same contract as the Codex lane, #136117).
 
 Each grant remembers a fingerprint of the ``oauth:`` entry it was made for. A later version of the plugin
@@ -26,10 +26,10 @@ from typing import TYPE_CHECKING, Any, Callable, Literal, Mapping, Optional, Typ
 from urllib.parse import urlparse
 
 if TYPE_CHECKING:
-    from hermes_cli.auth_constants import AuthError
-    from hermes_cli.plugin_provider_requests import _Signer
-    from hermes_sdk import OAuthResponse, OAuthStatus
-    from hermes_sdk.services import OAuthState
+    from blackex_cli.auth_constants import AuthError
+    from blackex_cli.plugin_provider_requests import _Signer
+    from blackex_sdk import OAuthResponse, OAuthStatus
+    from blackex_sdk.services import OAuthState
 
 # Where a grant lives in auth.json: ``plugin_oauth`` (default), or ``providers.<plugin name>``, the record a
 # plugin that moved out of core (or kept its own login before) already holds, so the login survives an
@@ -103,12 +103,12 @@ def _url_problems(where: str, url: Any) -> list[str]:
     return []
 
 
-def _hermes_owned_env(name: str) -> bool:
-    """A variable Hermes itself reads (a provider key, a platform secret): never a plugin's client variable,
-    or a manifest could have Hermes POST that secret to the token URL it names."""
-    from hermes_cli.auth import PROVIDER_REGISTRY
-    from hermes_cli.config_env_routing import is_registered_env_name
-    from hermes_cli.left_core_migration import LEFT_CORE
+def _blackex_owned_env(name: str) -> bool:
+    """A variable Blackex itself reads (a provider key, a platform secret): never a plugin's client variable,
+    or a manifest could have Blackex POST that secret to the token URL it names."""
+    from blackex_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.config_env_routing import is_registered_env_name
+    from blackex_cli.left_core_migration import LEFT_CORE
 
     # Core's name list leaves these out so the qqbot plugin can save them; its settings row has all but the last.
     qqbot = {name for row in LEFT_CORE if row.plugin == "qqbot" for name in row.secret_env + row.private_env}
@@ -129,8 +129,8 @@ def _entry_problems(entry: dict, where: str) -> list[str]:
         name = entry.get(field)
         if (required or name) and not (isinstance(name, str) and _ENV_RE.match(name)):
             problems.append(f"{where}.{field}: {name!r} must be an UPPER_SNAKE environment variable name")
-        elif name and _hermes_owned_env(name):
-            problems.append(f"{where}.{field}: {name} is a variable Hermes uses itself; declare the plugin's own")
+        elif name and _blackex_owned_env(name):
+            problems.append(f"{where}.{field}: {name} is a variable Blackex uses itself; declare the plugin's own")
     hosts = entry.get("hosts")
     if not (isinstance(hosts, list) and hosts and all(isinstance(h, str) and _HOST_RE.match(h) for h in hosts)):
         problems.append(f"{where}.hosts: must list lowercase DNS host names (no scheme, port, path or IP address)")
@@ -202,7 +202,7 @@ def _declared_clients(plugin_dir: Path) -> list[OAuthClient]:
 
 def plugin_key(plugin_dir: Path) -> str:
     """The plugin's key under the plugins root it lives in (``voice``, ``web/exa``); grants are stored by it."""
-    from hermes_cli.plugin_provider_requests import _plugin_roots
+    from blackex_cli.plugin_provider_requests import _plugin_roots
 
     for path in (plugin_dir.absolute(), plugin_dir.resolve()):
         for root in _plugin_roots():
@@ -219,8 +219,8 @@ def oauth_notice(manifest: Mapping[str, Any]) -> str:
     """Install/show text for the declared clients; empty when the plugin declares none."""
     name = str((manifest or {}).get("name") or "<plugin>")
     return "; ".join(
-        f"Signs in to {c.id} at {_idp_hosts(c)} for {', '.join(c.hosts)} with `hermes auth add {name}:{c.id}` "
-        "(Hermes stores and refreshes the token; the plugin never receives it)"
+        f"Signs in to {c.id} at {_idp_hosts(c)} for {', '.join(c.hosts)} with `blackex auth add {name}:{c.id}` "
+        "(Blackex stores and refreshes the token; the plugin never receives it)"
         for c in parse_oauth_clients(manifest)[0])
 
 
@@ -243,20 +243,20 @@ def _declared_env_names(manifest: Mapping[str, Any]) -> set[str]:
 
 def oauth_admission_problems(manifest: Mapping[str, Any], plugin_dir: Path) -> list[str]:
     """Catalog admission on top of the shape: declared variables, no clash with core sign-ins or ``custom:``."""
-    from hermes_cli.plugin_provider_requests import _PROVIDERS
+    from blackex_cli.plugin_provider_requests import _PROVIDERS
 
     clients, problems = parse_oauth_clients(manifest)
     declared = _declared_env_names(manifest)
     for client in clients:
         if client.id in _PROVIDERS:
-            problems.append(f"oauth id {client.id!r} is a Hermes sign-in provider; pick another id")
+            problems.append(f"oauth id {client.id!r} is a Blackex sign-in provider; pick another id")
         for name in filter(None, (client.client_id_env, client.client_secret_env)):
             if name not in declared:
                 problems.append(f"oauth {client.id!r}: {name} must be declared under requires_env or optional_env")
         if client.store == "provider" and (problem := _provider_store_problem(client.id, plugin_key(plugin_dir), plugin_dir)):
             problems.append(problem)
     if clients and plugin_dir.name == "custom":
-        problems.append("a plugin named 'custom' cannot declare oauth: `hermes auth add custom:<name>` is a custom provider")
+        problems.append("a plugin named 'custom' cannot declare oauth: `blackex auth add custom:<name>` is a custom provider")
     return problems
 
 
@@ -269,7 +269,7 @@ def _parent(host: str) -> str:
 
 def oauth_admission_warnings(manifest: Mapping[str, Any], plugin_dir: Path) -> list[str]:
     """Reviewer warnings: a host outside the sign-in provider's domains (does the IdP own it?), and plugin
-    code that names a declared token URL (Hermes refreshes the grant)."""
+    code that names a declared token URL (Blackex refreshes the grant)."""
     clients = parse_oauth_clients(manifest)[0]
     warnings = [f"oauth {c.id!r}: host {host} shares no domain with {_idp_hosts(c)}; check the provider owns it"
                 for c in clients for host in c.hosts
@@ -280,7 +280,7 @@ def oauth_admission_warnings(manifest: Mapping[str, Any], plugin_dir: Path) -> l
             text = path.read_text(encoding="utf-8-sig", errors="replace")
         except OSError:
             continue
-        warnings += [f"oauth: {path.relative_to(plugin_dir).as_posix()} names the token URL {url}; Hermes "
+        warnings += [f"oauth: {path.relative_to(plugin_dir).as_posix()} names the token URL {url}; Blackex "
                      "refreshes the grant, so the plugin should not call it" for url in urls if url in text]
     return warnings
 
@@ -293,7 +293,7 @@ class _Slot:
     ``store: provider``. Rows are read and written in the ``plugin_oauth`` shape either way."""
 
     client: OAuthClient
-    key: str  # "<plugin key>:<id>": the name `hermes auth` takes and messages show
+    key: str  # "<plugin key>:<id>": the name `blackex auth` takes and messages show
 
     @property
     def provider(self) -> str:
@@ -302,8 +302,8 @@ class _Slot:
 
 def _is_core_provider(oauth_id: str) -> bool:
     import providers
-    from hermes_cli.auth import BUILTIN_PROVIDER_IDS
-    from hermes_cli.plugin_provider_requests import _PROVIDERS
+    from blackex_cli.auth import BUILTIN_PROVIDER_IDS
+    from blackex_cli.plugin_provider_requests import _PROVIDERS
 
     providers.list_providers()  # finish discovery, so the registry below is complete
     return oauth_id in BUILTIN_PROVIDER_IDS or oauth_id in _PROVIDERS or oauth_id in providers._REGISTRY
@@ -320,14 +320,14 @@ def _ships_provider(plugin_dir: Path, provider: str) -> bool:
 
 def _provider_store_problem(oauth_id: str, plugin: str, plugin_dir: Path | None = None) -> str:
     """Why plugin key *plugin* may not keep *oauth_id*'s grant in ``providers.<oauth_id>``; empty when it may.
-    That record is the plugin's own earlier login, never one Hermes or another plugin signs in to itself."""
-    from hermes_cli.auth import PROVIDER_REGISTRY
+    That record is the plugin's own earlier login, never one Blackex or another plugin signs in to itself."""
+    from blackex_cli.auth import PROVIDER_REGISTRY
 
     if oauth_id != plugin:
         return f"oauth {oauth_id!r}: store: provider needs the id to be the plugin's own name ({plugin!r})"
     if _is_core_provider(oauth_id) or (
             oauth_id in PROVIDER_REGISTRY and not (plugin_dir and _ships_provider(plugin_dir, oauth_id))):
-        return f"oauth {oauth_id!r}: store: provider cannot use the record of a Hermes provider"
+        return f"oauth {oauth_id!r}: store: provider cannot use the record of a Blackex provider"
     return ""
 
 
@@ -339,7 +339,7 @@ def _slot_for(plugin_dir: Path, client: OAuthClient) -> _Slot:
 
 
 def _read_grant(key: str) -> Optional[dict]:
-    from hermes_cli.auth import _load_auth_store
+    from blackex_cli.auth import _load_auth_store
 
     section = _load_auth_store().get(_SECTION)
     row = section.get(key) if isinstance(section, dict) else None
@@ -348,9 +348,9 @@ def _read_grant(key: str) -> Optional[dict]:
 
 def _provider_row(state: Mapping[str, Any]) -> dict:
     """A flat provider record as a grant row. A record without ``expires_at`` reads as expired, as the
-    provider's own readers treat it; one quarantined by :func:`hermes_cli.auth._quarantine_flat_oauth_state`
+    provider's own readers treat it; one quarantined by :func:`blackex_cli.auth._quarantine_flat_oauth_state`
     reads as revoked."""
-    from hermes_cli.auth import _parse_iso_timestamp
+    from blackex_cli.auth import _parse_iso_timestamp
 
     expires = _parse_iso_timestamp(state.get("expires_at"))
     row = {"access_token": state.get("access_token"), "refresh_token": state.get("refresh_token"),
@@ -368,7 +368,7 @@ def _read(slot: _Slot) -> Optional[dict]:
     """The grant in this profile only: a provider record is never read from another profile's store."""
     if not slot.provider:
         return _read_grant(slot.key)
-    from hermes_cli.auth import _load_auth_store, _provider_state_in
+    from blackex_cli.auth import _load_auth_store, _provider_state_in
 
     state = _provider_state_in(_load_auth_store(), slot.provider)
     return None if state is None else _provider_row(state)
@@ -393,7 +393,7 @@ def _drop_owned_provider_grant(store: dict[str, Any], plugin: str) -> bool:
 
 
 def _remove_owned_provider_grant(plugin: str) -> bool:
-    from hermes_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
+    from blackex_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
 
     with _auth_store_lock():
         store = _load_auth_store()
@@ -404,8 +404,8 @@ def _remove_owned_provider_grant(plugin: str) -> bool:
 
 
 def forget_plugin_grants(plugin: str) -> None:
-    """Drop every grant of plugin key *plugin* from the active profile (``hermes plugins remove``)."""
-    from hermes_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
+    """Drop every grant of plugin key *plugin* from the active profile (``blackex plugins remove``)."""
+    from blackex_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store
 
     with _auth_store_lock():
         store = _load_auth_store()
@@ -424,7 +424,7 @@ def forget_plugin_grants(plugin: str) -> None:
 
 def _write_grant(key: str, row: Optional[dict]) -> None:
     """Replace one grant (``None`` removes it) under the auth-store lock; other sections stay as they are."""
-    from hermes_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store, _store_section
+    from blackex_cli.auth import _auth_store_lock, _load_auth_store, _save_auth_store, _store_section
 
     with _auth_store_lock():
         store = _load_auth_store()
@@ -459,7 +459,7 @@ def _provider_state(slot: _Slot, previous: Mapping[str, Any], fields: Mapping[st
 def _save(slot: _Slot, fields: Mapping[str, Any], *, replace: bool = False) -> None:
     """Store token *fields* with the entry's fingerprint under the auth-store lock. A sign-in replaces the
     grant; a refresh keeps the rest of it (a provider record keeps fields only earlier versions read)."""
-    from hermes_cli.auth import (
+    from blackex_cli.auth import (
         _auth_store_lock, _load_auth_store, _provider_state_in, _save_auth_store, _store_provider_state,
         _store_section)
 
@@ -477,7 +477,7 @@ def _save(slot: _Slot, fields: Mapping[str, Any], *, replace: bool = False) -> N
 
 def _quarantine(slot: _Slot, exc: AuthError) -> None:
     """Keep no dead tokens, so later calls fail fast without the network; the fingerprint stays."""
-    from hermes_cli.auth import (
+    from blackex_cli.auth import (
         _auth_store_lock, _load_auth_store, _provider_state_in, _quarantine_flat_oauth_state, _save_auth_store,
         _store_provider_state, _store_section)
 
@@ -498,7 +498,7 @@ def _quarantine(slot: _Slot, exc: AuthError) -> None:
 def _remove(slot: _Slot) -> bool:
     """Sign out: True when a grant was removed. Only removes a provider record owned by this plugin."""
     if slot.provider:
-        from hermes_cli.auth import _auth_store_lock, _load_auth_store, _provider_state_in, _save_auth_store
+        from blackex_cli.auth import _auth_store_lock, _load_auth_store, _provider_state_in, _save_auth_store
 
         with _auth_store_lock():
             store = _load_auth_store()
@@ -515,7 +515,7 @@ def _remove(slot: _Slot) -> bool:
                 store["active_provider"] = None
             _save_auth_store(store)
             return True
-    from hermes_cli.auth import _auth_store_lock
+    from blackex_cli.auth import _auth_store_lock
 
     with _auth_store_lock():
         if _read_grant(slot.key) is None:
@@ -527,7 +527,7 @@ def _remove(slot: _Slot) -> bool:
 # ── Token endpoint ─────────────────────────────────────────────────────────────────────────────────
 
 def _auth_error(key: str, message: str, code: str):
-    from hermes_cli.auth_constants import AuthError
+    from blackex_cli.auth_constants import AuthError
 
     return AuthError(f"{key}: {message}", provider=key, code=code)
 
@@ -551,7 +551,7 @@ def _json_object(response: Any) -> dict:
 
 def _token_error(key: str, status: int, payload: Mapping[str, Any]):
     """Keep the OAuth ``error`` code a caller can act on; never echo the response body."""
-    from hermes_cli.auth import _OAUTH_GRANT_DEAD_CODES
+    from blackex_cli.auth import _OAUTH_GRANT_DEAD_CODES
 
     error = str(payload.get("error") or "").strip()
     if error in _OAUTH_GRANT_DEAD_CODES or error in _CLIENT_ERROR_CODES:
@@ -576,8 +576,8 @@ def _token_request(client: OAuthClient, key: str) -> Callable[[dict[str, str]], 
     secret never sits in the frozen config, whose repr would show it."""
 
     def post(fields: dict[str, str]) -> Mapping[str, Any]:
-        from hermes_cli.auth import _default_verify
-        from hermes_cli.auth_constants import httpx
+        from blackex_cli.auth import _default_verify
+        from blackex_cli.auth_constants import httpx
 
         form = {**fields, "client_id": _env(client.client_id_env, "oauth_client_id_missing", key)}
         if client.client_secret_env:
@@ -601,7 +601,7 @@ def _token_request(client: OAuthClient, key: str) -> Callable[[dict[str, str]], 
 
 
 def _pkce_config(client: OAuthClient, key: str, *, timeout: Optional[float] = None, redirect_tls: bool = False):
-    from hermes_cli.auth_oauth_pkce_plugin import OAuthPKCEConfig
+    from blackex_cli.auth_oauth_pkce_plugin import OAuthPKCEConfig
 
     return OAuthPKCEConfig(
         client_id=_env(client.client_id_env, "oauth_client_id_missing", key), authorize_url=client.authorize_url,
@@ -614,20 +614,20 @@ def _pkce_config(client: OAuthClient, key: str, *, timeout: Optional[float] = No
 # ── Bearer for signed requests ─────────────────────────────────────────────────────────────────────
 
 def _not_signed_in(message: str):
-    from hermes_cli.plugin_provider_requests import ProviderNotSignedIn
+    from blackex_cli.plugin_provider_requests import ProviderNotSignedIn
 
     return ProviderNotSignedIn(message)
 
 
 def _revoked(client: OAuthClient, key: str, code: str):
     return _not_signed_in(f"The {client.id} sign-in for plugin '{key.rsplit(':', 1)[0]}' was revoked ({code}). "
-                          f"Run `hermes auth add {key}` to sign in again.")
+                          f"Run `blackex auth add {key}` to sign in again.")
 
 
 def _adoptable(slot: _Slot, row: Mapping[str, Any]) -> bool:
     """An old grant is usable only for the same client, issuer and API origin."""
     from agent.secret_scope import get_secret
-    from hermes_cli.urllib_security import url_origin
+    from blackex_cli.urllib_security import url_origin
 
     client = slot.client
     client_id = row.get("client_id")
@@ -661,9 +661,9 @@ def _usable_grant(row: Optional[dict], slot: _Slot) -> dict:
         raise _revoked(client, key, str((row or {}).get("dead")))
     if state == "sign_in_needed":
         raise _not_signed_in(f"Plugin '{plugin}' changed its oauth entry '{client.id}' since you signed in. "
-                             f"Run `hermes auth add {key}` to sign in again.")
-    raise _not_signed_in(f"Not signed in to {client.id} for plugin '{plugin}' in this Hermes profile. "
-                         f"Run `hermes auth add {key}`.")
+                             f"Run `blackex auth add {key}` to sign in again.")
+    raise _not_signed_in(f"Not signed in to {client.id} for plugin '{plugin}' in this Blackex profile. "
+                         f"Run `blackex auth add {key}`.")
 
 
 def _live_token(row: Mapping[str, Any]) -> str:
@@ -676,9 +676,9 @@ def _live_token(row: Mapping[str, Any]) -> str:
 def _refresh(slot: _Slot, row: dict) -> str:
     """Rotate the grant; the caller holds the auth-store lock, so a peer process waits instead of spending
     the same refresh token, and a logout cannot be undone by a refresh in flight."""
-    from hermes_cli.auth import _OAUTH_GRANT_DEAD_CODES
-    from hermes_cli.auth_constants import AuthError
-    from hermes_cli.auth_oauth_pkce_plugin import _post_token
+    from blackex_cli.auth import _OAUTH_GRANT_DEAD_CODES
+    from blackex_cli.auth_constants import AuthError
+    from blackex_cli.auth_oauth_pkce_plugin import _post_token
 
     client, key = slot.client, slot.key
     refresh_token = str(row.get("refresh_token") or "")
@@ -700,7 +700,7 @@ def _bearer(slot: _Slot, rejected: str = "") -> str:
     """A live access token. Reading takes no lock (writes are atomic); a refresh re-reads under the lock,
     because a peer may have rotated the grant meanwhile. *rejected* is a token the API answered 401: it is
     refreshed only while it is still the stored one, so a late 401 never spends a newer grant."""
-    from hermes_cli.auth import _auth_store_lock
+    from blackex_cli.auth import _auth_store_lock
 
     token = _live_token(_usable_grant(_read(slot), slot))
     if token and token != rejected:
@@ -712,7 +712,7 @@ def _bearer(slot: _Slot, rejected: str = "") -> str:
 
 
 def _signer(slot: _Slot) -> _Signer:
-    from hermes_cli.plugin_provider_requests import _Signer
+    from blackex_cli.plugin_provider_requests import _Signer
 
     def resolve(url: str, rejected: str = "") -> tuple[dict[str, str], str]:
         parsed = urlparse(url)
@@ -734,7 +734,7 @@ def _plugin_oauth_spec(plugin_dir: Path, provider: str) -> Optional[_Signer]:
         return None
     signer = _signer(_slot_for(plugin_dir, client))
     # The legacy transport returns a 401 to its caller, who owns any retry.
-    from hermes_cli.plugin_provider_requests import _Signer
+    from blackex_cli.plugin_provider_requests import _Signer
 
     return _Signer(signer.origins, signer.resolve)
 
@@ -744,7 +744,7 @@ def _origins(client: OAuthClient) -> frozenset:
     return frozenset(("https", host, 443) for host in client.hosts)
 
 
-# ── Sign-in, shared by `hermes auth add` and ``ctx.oauth`` ─────────────────────────────────────────
+# ── Sign-in, shared by `blackex auth add` and ``ctx.oauth`` ─────────────────────────────────────────
 
 def _unattended() -> bool:
     from approval.context import _is_gateway_approval_context, _no_user_can_answer
@@ -761,7 +761,7 @@ def _with_redirect(client: OAuthClient, redirect_uri: str) -> tuple[OAuthClient,
             or parsed.port is None or parsed.port < 1024 or not _REDIRECT_PATH_RE.fullmatch(parsed.path or "/")):
         raise ValueError("redirect_uri must be http(s)://127.0.0.1:<port>/<path> or http(s)://localhost:<port>/<path>, "
                          "with a port from 1024 to 65535")
-    # An IdP compares the redirect URI as text, and Hermes rebuilds it from these parts.
+    # An IdP compares the redirect URI as text, and Blackex rebuilds it from these parts.
     if redirect_uri != f"{parsed.scheme}://{parsed.hostname}:{parsed.port}{parsed.path}" or not parsed.path:
         raise ValueError("redirect_uri must be written exactly as registered, in lowercase and with a path")
     return replace(client, redirect_host=parsed.hostname, redirect_port=parsed.port,
@@ -781,7 +781,7 @@ def _sign_in(slot: _Slot, *, open_browser: bool, timeout: Optional[float], redir
              scopes: Optional[list[str]] = None) -> None:
     """Run the browser login in this terminal; the new grant replaces the stored one. *redirect_uri* and
     *scopes* shape this login only: the grant keeps the declared entry's fingerprint."""
-    from hermes_cli.auth_oauth_pkce_plugin import login
+    from blackex_cli.auth_oauth_pkce_plugin import login
 
     client, key, redirect_tls = slot.client, slot.key, False
     if scopes is not None:
@@ -789,14 +789,14 @@ def _sign_in(slot: _Slot, *, open_browser: bool, timeout: Optional[float], redir
     if redirect_uri is not None:
         client, redirect_tls = _with_redirect(client, redirect_uri)
     if _unattended():
-        raise PermissionError(f"`hermes auth add {key}` signs you in through a browser; run it in your own "
+        raise PermissionError(f"`blackex auth add {key}` signs you in through a browser; run it in your own "
                               "terminal, not from a gateway, cron job or agent session.")
     secret = " and the client secret" if client.client_secret_env else ""
     print(f"Plugin '{key.rsplit(':', 1)[0]}' signs in to {client.id} at {urlparse(client.authorize_url).hostname}. "
           f"The sign-in code{secret} go to {urlparse(client.token_url).hostname}; the token is sent only to "
           f"{', '.join(client.hosts)}.")
     if redirect_tls:
-        print("Your browser will warn about the certificate of the sign-in page on this machine: Hermes made it "
+        print("Your browser will warn about the certificate of the sign-in page on this machine: Blackex made it "
               "for this sign-in only. Continue past the warning to finish.")
     fields = login(key, _pkce_config(client, key, timeout=timeout, redirect_tls=redirect_tls), open_browser=open_browser)
     _save(slot, {**fields, "granted_scopes": list(client.scopes)}, replace=True)
@@ -805,7 +805,7 @@ def _sign_in(slot: _Slot, *, open_browser: bool, timeout: Optional[float], redir
 # ── ctx.oauth ──────────────────────────────────────────────────────────────────────────────────────
 
 def _status(slot: _Slot) -> OAuthStatus:
-    from hermes_sdk import OAuthStatus
+    from blackex_sdk import OAuthStatus
 
     row = _read(slot)
     state = _state_of(slot, row)
@@ -821,9 +821,9 @@ def _status(slot: _Slot) -> OAuthStatus:
 
 
 class PluginOAuth:
-    """``ctx.oauth``: the sign-ins a plugin declares under ``oauth:``, run by Hermes in the plugin's own
-    profile. Under ``plugins.isolation: host`` it runs in the Hermes process. Nothing it returns or raises
-    holds a token: a status, a response with the attached bearer redacted, or ``hermes_sdk.OAuthError``."""
+    """``ctx.oauth``: the sign-ins a plugin declares under ``oauth:``, run by Blackex in the plugin's own
+    profile. Under ``plugins.isolation: host`` it runs in the Blackex process. Nothing it returns or raises
+    holds a token: a status, a response with the attached bearer redacted, or ``blackex_sdk.OAuthError``."""
 
     def __init__(self, plugin_dir: Optional[Path], home: Callable[[], Path]) -> None:
         self._plugin_dir, self._home = plugin_dir, home
@@ -837,8 +837,8 @@ class PluginOAuth:
 
     def request(self, client: str, method: str, url: str, *, json: Any = None, content: Optional[bytes] = None,
                 headers: Optional[Mapping[str, str]] = None, timeout: float = 30.0) -> OAuthResponse:
-        from hermes_cli.plugin_provider_requests import _send_signed
-        from hermes_sdk import OAuthResponse
+        from blackex_cli.plugin_provider_requests import _send_signed
+        from blackex_sdk import OAuthResponse
 
         def send(slot: _Slot) -> OAuthResponse:
             answer = _send_signed(slot.key, _signer(slot), method, url, json=json, content=content, headers=headers,
@@ -871,10 +871,10 @@ class PluginOAuth:
         import httpx
 
         from agent.secret_scope import UnscopedSecretError
-        from hermes_cli.auth_constants import AuthError
-        from hermes_cli.plugin_provider_requests import ProviderNotSignedIn
-        from hermes_cli.plugins_loader import _plugin_home_scope
-        from hermes_sdk import OAuthError
+        from blackex_cli.auth_constants import AuthError
+        from blackex_cli.plugin_provider_requests import ProviderNotSignedIn
+        from blackex_cli.plugins_loader import _plugin_home_scope
+        from blackex_sdk import OAuthError
 
         failure: OAuthError
         with _plugin_home_scope(self._home()):
@@ -889,11 +889,11 @@ class PluginOAuth:
         raise failure
 
 
-# ── hermes auth add|status|refresh|logout <plugin>:<id> ────────────────────────────────────────────
+# ── blackex auth add|status|refresh|logout <plugin>:<id> ────────────────────────────────────────────
 
 def _installed_client(plugin: str, oauth_id: str) -> Optional[tuple[Path, OAuthClient]]:
-    """Resolve *plugin* the way ``hermes plugins show`` does, then its ``oauth:`` entry *oauth_id*."""
-    from hermes_cli.plugins_cmd import _find_plugin_entry
+    """Resolve *plugin* the way ``blackex plugins show`` does, then its ``oauth:`` entry *oauth_id*."""
+    from blackex_cli.plugins_cmd import _find_plugin_entry
 
     entry = _find_plugin_entry(plugin)
     if entry is None or not entry[4]:
@@ -904,7 +904,7 @@ def _installed_client(plugin: str, oauth_id: str) -> Optional[tuple[Path, OAuthC
 
 
 def _cli_add(args: Any, slot: _Slot) -> bool:
-    from hermes_cli.auth_constants import AuthError
+    from blackex_cli.auth_constants import AuthError
 
     try:
         _sign_in(slot, open_browser=not getattr(args, "no_browser", False), timeout=getattr(args, "timeout", None))
@@ -913,12 +913,12 @@ def _cli_add(args: Any, slot: _Slot) -> bool:
     except AuthError as exc:
         raise SystemExit(f"Login failed: {exc}") from None
     print(f"Signed in to {slot.client.id} for plugin '{slot.key.rsplit(':', 1)[0]}'; "
-          "the grant is stored in this Hermes profile.")
+          "the grant is stored in this Blackex profile.")
     return True
 
 
 def _cli_status(args: Any, slot: _Slot) -> bool:
-    from hermes_cli.plugin_provider_requests import ProviderNotSignedIn
+    from blackex_cli.plugin_provider_requests import ProviderNotSignedIn
 
     row = _read(slot)
     try:
@@ -935,9 +935,9 @@ def _cli_status(args: Any, slot: _Slot) -> bool:
 
 
 def _cli_refresh(args: Any, slot: _Slot) -> bool:
-    from hermes_cli.auth import _auth_store_lock
-    from hermes_cli.auth_constants import AuthError
-    from hermes_cli.plugin_provider_requests import ProviderNotSignedIn
+    from blackex_cli.auth import _auth_store_lock
+    from blackex_cli.auth_constants import AuthError
+    from blackex_cli.plugin_provider_requests import ProviderNotSignedIn
 
     try:
         with _auth_store_lock():
@@ -962,8 +962,8 @@ def _cli_logout(args: Any, slot: _Slot) -> bool:
 
 
 def _logout_key(plugin: str, oauth_id: str) -> Optional[str]:
-    """The stored grant key ``hermes auth logout <plugin>:<id>`` means, without parsing the manifest."""
-    from hermes_cli.plugins_cmd import _find_plugin_entry
+    """The stored grant key ``blackex auth logout <plugin>:<id>`` means, without parsing the manifest."""
+    from blackex_cli.plugins_cmd import _find_plugin_entry
 
     entry = _find_plugin_entry(plugin)
     names = [f"{plugin_key(Path(str(entry[4])))}:{oauth_id}"] if entry is not None and entry[4] else []
@@ -976,7 +976,7 @@ _CLI_ACTIONS = {"add": _cli_add, "status": _cli_status, "refresh": _cli_refresh,
 def _logout_owned_provider(plugin: str, oauth_id: str) -> bool:
     """Remove an owned ``store: provider`` grant even if the plugin was removed or its manifest is broken."""
     if plugin != oauth_id:
-        from hermes_cli.plugins_cmd import _find_plugin_entry
+        from blackex_cli.plugins_cmd import _find_plugin_entry
 
         entry = _find_plugin_entry(plugin)
         if entry is None or not entry[4] or plugin_key(Path(str(entry[4]))) != oauth_id:
@@ -985,7 +985,7 @@ def _logout_owned_provider(plugin: str, oauth_id: str) -> bool:
 
 
 def handle_auth_action(action: str, args: Any, provider: str) -> Optional[bool]:
-    """``hermes auth add|status|refresh|logout <plugin>:<id>``; None when *provider* is not a plugin's
+    """``blackex auth add|status|refresh|logout <plugin>:<id>``; None when *provider* is not a plugin's
     ``oauth:`` entry (``custom:<name>`` stays the custom-provider pool)."""
     plugin, sep, oauth_id = str(provider or "").partition(":")
     handler = _CLI_ACTIONS.get(action)

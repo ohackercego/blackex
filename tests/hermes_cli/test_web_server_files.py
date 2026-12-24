@@ -12,8 +12,8 @@ from types import ModuleType, SimpleNamespace
 import pytest
 from starlette.testclient import TestClient
 
-from hermes_cli import web_server, web_server_files
-import hermes_cli.web_routers.files as _rt_files
+from blackex_cli import web_server, web_server_files
+import blackex_cli.web_routers.files as _rt_files
 
 
 def _client_with_app_state():
@@ -48,7 +48,7 @@ def _close_client(client):
 @pytest.fixture
 def forced_files_client(monkeypatch, tmp_path):
     root = tmp_path / "data"
-    monkeypatch.setenv("HERMES_DASHBOARD_FILES_ROOT", str(root))
+    monkeypatch.setenv("BLACKEX_DASHBOARD_FILES_ROOT", str(root))
 
     client, prev_auth_required, prev_bound_host = _client_with_app_state()
     try:
@@ -62,8 +62,8 @@ def forced_files_client(monkeypatch, tmp_path):
 def local_files_client(monkeypatch, tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.delenv("HERMES_DASHBOARD_FILES_ROOT", raising=False)
-    monkeypatch.delenv("HERMES_HOME", raising=False)
+    monkeypatch.delenv("BLACKEX_DASHBOARD_FILES_ROOT", raising=False)
+    monkeypatch.delenv("BLACKEX_HOME", raising=False)
     monkeypatch.setenv("HOME", str(home))
 
     client, prev_auth_required, prev_bound_host = _client_with_app_state()
@@ -143,12 +143,12 @@ def test_upload_overwrite_keeps_the_file_group(forced_files_client):
 
 def test_write_text_does_not_reuse_a_precreated_staging_name(forced_files_client):
     """The staging file is created exclusively under an unpredictable name: a file another user
-    planted at the old ``.<name>.hermes-tmp-<pid>`` sibling is neither written through nor kept."""
+    planted at the old ``.<name>.blackex-tmp-<pid>`` sibling is neither written through nor kept."""
     import os
 
     client, root = forced_files_client
     target = _seed_file(client, root)
-    planted = target.with_name(f".{target.name}.hermes-tmp-{os.getpid()}")
+    planted = target.with_name(f".{target.name}.blackex-tmp-{os.getpid()}")
     planted.write_text("planted", encoding="utf-8")
 
     response = client.post("/api/fs/write-text", json={"path": str(target), "content": "new"})
@@ -246,8 +246,8 @@ def test_download_resolves_paths_in_the_originating_profile_session(
 
     client, home = local_files_client
     monkeypatch.setattr(Path, "home", lambda: home)
-    hermes_home = home / "isolated-hermes"
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    blackex_home = home / "isolated-blackex"
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     session_cwd = home / "project"
     session_cwd.mkdir()
     gateway_cwd = home / "gateway"
@@ -258,7 +258,7 @@ def test_download_resolves_paths_in_the_originating_profile_session(
     (gateway_cwd / artifact.name).write_bytes(b"wrong gateway artifact")
     for profile, sid, cwd in [("default", "origin-session", str(session_cwd)),
                               ("other", "other-session", str(gateway_cwd))]:
-        db_home = hermes_home if profile == "default" else hermes_home / "profiles" / profile
+        db_home = blackex_home if profile == "default" else blackex_home / "profiles" / profile
         db_home.mkdir(parents=True, exist_ok=True)
         (db_home / "config.yaml").write_text("{}", encoding="utf-8")
         with open_persistence(profile_scope(home=db_home)) as db:
@@ -326,7 +326,7 @@ def test_browser_file_urls_authenticate_only_with_route_and_path_bound_tickets(
 ):
     """A ticket admits exactly the URL it was minted for: reusable for media
     Range requests, a few retries of that same download, useless for any other file."""
-    from hermes_cli import web_server_file_tickets
+    from blackex_cli import web_server_file_tickets
 
     client, root = forced_files_client
     # The Webapp mints file tickets: the browser's file routes exist only there.
@@ -385,7 +385,7 @@ def test_stream_file_uri_uses_host_resolution_without_bypassing_policy(
     client, root = forced_files_client
     artifact = _seed_file(client, root, name="out/a b.mp4")
     if not locked:
-        monkeypatch.delenv("HERMES_DASHBOARD_FILES_ROOT")
+        monkeypatch.delenv("BLACKEX_DASHBOARD_FILES_ROOT")
 
     params = {"path": artifact.as_uri()}
     response = client.get("/api/files/stream", params=params, headers={"Range": "bytes=1-3"})
@@ -428,7 +428,7 @@ def test_stream_file_uri_uses_host_resolution_without_bypassing_policy(
 @pytest.mark.platforms("windows")
 @pytest.mark.parametrize("uri,expected", [
     ("file:///C:/Users/Alice/video%20clip.mp4", "C:/Users/Alice/video clip.mp4"),
-    ("file://127.0.0.1/hermes-media-test/video%20clip.mp4", "//127.0.0.1/hermes-media-test/video clip.mp4"),
+    ("file://127.0.0.1/blackex-media-test/video%20clip.mp4", "//127.0.0.1/blackex-media-test/video clip.mp4"),
 ])
 def test_stream_windows_file_uri_reaches_policy_with_absolute_host_path(
     local_files_client, monkeypatch, uri, expected,
@@ -514,7 +514,7 @@ _PNG = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"\0" * 16).decode()
 def test_a_locked_root_still_reads_back_the_images_the_browser_just_uploaded(
     forced_files_client, monkeypatch, tmp_path,
 ):
-    """With ``HERMES_DASHBOARD_FILES_ROOT`` naming a folder that does not hold the profile home, a
+    """With ``BLACKEX_DASHBOARD_FILES_ROOT`` naming a folder that does not hold the profile home, a
     pasted image (``<home>/cache/images``) and a picked file (``<home>/uploads/web-*``) still read
     back through ``/api/fs/read-data-url`` to be sent: they are files this server wrote for the
     browser, not part of the managed tree. Every other file in the profile home stays outside the
@@ -522,9 +522,9 @@ def test_a_locked_root_still_reads_back_the_images_the_browser_just_uploaded(
     client, _root = forced_files_client
     # A picked file arrives through the Webapp's upload route, which exists only on the Webapp.
     monkeypatch.setattr(web_server.app.state, "ui_surface", "webapp", raising=False)
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     (home / "uploads").mkdir()
     (home / "uploads" / "notes.txt").write_text("not a staged upload", encoding="utf-8")
     (home / "memories.md").write_text("profile file", encoding="utf-8")
@@ -854,7 +854,7 @@ def test_other_credential_store_basenames_blocked(forced_files_client):
     """Regression: the managed-files guard must cover the same credential
     basenames as gateway.platforms.base._ROOT_CREDENTIAL_FILES and
     agent.file_safety.get_read_block_error, not just .env — an operator can
-    point the managed root at HERMES_HOME itself (#57505), which contains
+    point the managed root at BLACKEX_HOME itself (#57505), which contains
     all of these live secret stores."""
     client, root = forced_files_client
     root.mkdir(parents=True, exist_ok=True)
@@ -944,11 +944,11 @@ def _names(client, folder):
 
 def test_the_migration_backups_and_record_are_refused_like_env(forced_files_client, monkeypatch):
     """A backend migration's backups (the copy of .env, a hand-started backend's environment and command line)
-    and its record, directly under a Hermes home or a profile home, are refused exactly as .env is: never
+    and its record, directly under a Blackex home or a profile home, are refused exactly as .env is: never
     listed, read, streamed, downloaded or written. Matched without regard to case."""
     client, root = forced_files_client
-    home = root / "hermes-home"
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    home = root / "blackex-home"
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     profile = home / "profiles" / "work"
     (home / ".env").parent.mkdir(parents=True)
     (home / ".env").write_text("OPENAI_API_KEY=fixture-only\n", encoding="utf-8")
@@ -962,7 +962,7 @@ def test_the_migration_backups_and_record_are_refused_like_env(forced_files_clie
         folder.mkdir(parents=True)
         (base / record_name).write_text('{"state": "done"}\n', encoding="utf-8")
         for name in _MIGRATION_BACKUPS:
-            (folder / name).write_text("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=fixture-only\n", encoding="utf-8")
+            (folder / name).write_text("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=fixture-only\n", encoding="utf-8")
 
         assert folder_name not in _names(client, base) and record_name not in _names(client, base), base
         assert _names(client, folder) == []
@@ -975,10 +975,10 @@ def test_the_migration_backups_and_record_are_refused_like_env(forced_files_clie
 
 
 def test_an_unrelated_projects_backend_migration_names_are_ordinary_files(forced_files_client, monkeypatch):
-    """Outside a Hermes home the two names are a project's own: listed, read, downloaded and written as any file
+    """Outside a Blackex home the two names are a project's own: listed, read, downloaded and written as any file
     (nothing changes for a user who never migrated)."""
     client, root = forced_files_client
-    monkeypatch.setenv("HERMES_HOME", str(root / "hermes-home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "blackex-home"))
     project = root / "work" / "some-project"
     (project / "backend_migration").mkdir(parents=True)
     readme = project / "backend_migration" / "README.md"
@@ -1159,7 +1159,7 @@ def _refused_writes(client, target):
 def test_managed_writes_refuse_sensitive_paths(forced_files_client):
     """#85387: upload, upload-stream, mkdir and delete refuse the same credential
     files the read side hides, so an operator who points the managed root at
-    HERMES_HOME cannot have .env / config.yaml overwritten or removed through it."""
+    BLACKEX_HOME cannot have .env / config.yaml overwritten or removed through it."""
     client, root = forced_files_client
     root.mkdir(parents=True, exist_ok=True)
     env_file = root / ".env"
@@ -1322,9 +1322,9 @@ def test_managed_writes_refuse_a_dangling_symlink_whose_target_is_outside_the_ro
 
 @contextlib.contextmanager
 def _without_files_router():
-    from hermes_cli import web_routers
+    from blackex_cli import web_routers
 
-    saved_mod = sys.modules.pop("hermes_cli.web_routers.files", None)
+    saved_mod = sys.modules.pop("blackex_cli.web_routers.files", None)
     had_attr = hasattr(web_routers, "files")
     saved_attr = getattr(web_routers, "files", None)
     if had_attr:
@@ -1333,9 +1333,9 @@ def _without_files_router():
         yield
     finally:
         if saved_mod is not None:
-            sys.modules["hermes_cli.web_routers.files"] = saved_mod
+            sys.modules["blackex_cli.web_routers.files"] = saved_mod
         else:
-            sys.modules.pop("hermes_cli.web_routers.files", None)
+            sys.modules.pop("blackex_cli.web_routers.files", None)
         if had_attr:
             web_routers.files = saved_attr
         elif hasattr(web_routers, "files"):
@@ -1346,7 +1346,7 @@ def test_files_router_loads_and_guards_migration_stores_against_n1_file_safety(t
     import agent
     import agent.file_safety as real_file_safety
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     (home / "backend_migration").mkdir(parents=True)
     backup = home / "backend_migration" / "config.yaml"
     backup.write_text("backup\n", encoding="utf-8")
@@ -1359,17 +1359,17 @@ def test_files_router_loads_and_guards_migration_stores_against_n1_file_safety(t
     readme.write_text("# docs\n", encoding="utf-8")
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     legacy_safety = ModuleType("agent.file_safety")
     for attr, val in vars(real_file_safety).items():
-        if attr != "hermes_credential_homes":
+        if attr != "blackex_credential_homes":
             setattr(legacy_safety, attr, val)
     monkeypatch.setitem(sys.modules, "agent.file_safety", legacy_safety)
     monkeypatch.setattr(agent, "file_safety", legacy_safety, raising=False)
 
     with _without_files_router():
-        files_mod = importlib.import_module("hermes_cli.web_routers.files")
+        files_mod = importlib.import_module("blackex_cli.web_routers.files")
         assert files_mod._is_local_sensitive_path(backup) is True
         assert files_mod._is_local_sensitive_path(record) is True
         assert files_mod._is_local_sensitive_path(readme) is False
@@ -1378,7 +1378,7 @@ def test_files_router_loads_and_guards_migration_stores_against_n1_file_safety(t
 def test_files_router_does_not_swallow_missing_file_safety_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "agent.file_safety", None)
     with _without_files_router(), pytest.raises(ModuleNotFoundError):
-        importlib.import_module("hermes_cli.web_routers.files")
+        importlib.import_module("blackex_cli.web_routers.files")
 
 
 @pytest.mark.parametrize(("size", "expected"), [((300, 200), (300, 200)), ((4000, 3000), (2048, 1536))])
@@ -1390,7 +1390,7 @@ def test_a_pasted_heic_photo_is_stored_as_png(size, expected):
 
     from PIL import Image
 
-    from hermes_cli.web_models import ChatImageUpload
+    from blackex_cli.web_models import ChatImageUpload
 
     pillow_heif.register_heif_opener()
     heic = BytesIO()
@@ -1411,7 +1411,7 @@ def test_a_heic_paste_over_the_pixel_cap_is_refused_before_decoding(monkeypatch)
     from fastapi import HTTPException
     from PIL import Image
 
-    from hermes_cli.web_models import ChatImageUpload
+    from blackex_cli.web_models import ChatImageUpload
 
     pillow_heif.register_heif_opener()
     heic = BytesIO()

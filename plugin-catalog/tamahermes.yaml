@@ -1,10 +1,10 @@
-name: tamahermes
-repo: https://github.com/ahrazzle/TamaHermes
-subdir: plugins/tamahermes
+name: tamablackex
+repo: https://github.com/ahrazzle/TamaBlackex
+subdir: plugins/tamablackex
 sha: d25f76fdf5d8032910ffbe1dca3ba00bf442061f
 description: >-
-  Grow a local TamaHermes pet from real Hermes agent activity. Disclosure — hooks write a pet
-  ledger and sprite atlas under $HERMES_HOME only; the optional python -m tamahermes CLI
+  Grow a local TamaBlackex pet from real Blackex agent activity. Disclosure — hooks write a pet
+  ledger and sprite atlas under $BLACKEX_HOME only; the optional python -m tamablackex CLI
   additionally reads/writes ~/.codex, ~/.petdex and ~/.evopet, runs an unauthenticated loopback
   preview server (127.0.0.1:8765) and on macOS compiles a Swift overlay and installs a
   RunAtLoad+KeepAlive LaunchAgent with no uninstall command. No network egress, no credential
@@ -12,8 +12,8 @@ description: >-
 maintainer: ahrazzle
 tier: community
 category: general
-requires_hermes: ">=0.21"
-docs_url: https://github.com/ahrazzle/TamaHermes
+requires_blackex: ">=0.21"
+docs_url: https://github.com/ahrazzle/TamaBlackex
 version: "1.2.3"
 readme: true
 platforms:

@@ -1,4 +1,4 @@
-"""Text Hermes puts into the conversation itself (hook context, webhook payloads, script output):
+"""Text Blackex puts into the conversation itself (hook context, webhook payloads, script output):
 whole up to the tool-result limit, beyond it a head/tail preview plus the file holding all of it.
 
 ``spill_injected`` is the entry point. ``spill_if_oversized`` is the same with an explicit config:
@@ -41,7 +41,7 @@ def get_spill_config(default_max_chars: int = DEFAULT_MAX_CHARS) -> dict[str, An
     ``max_chars``. Never raises."""
     section: dict[str, Any] = {}
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         cfg = load_config() or {}
         hooks = cfg.get("hooks") if isinstance(cfg, dict) else None
         if isinstance(hooks, dict) and isinstance(hooks.get("output_spill"), dict):

@@ -12,7 +12,7 @@ def _skill(root, folder, name, body):
 
 
 def test_warm_lookup_reparses_only_edited_skills(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text("skills:\n  auto_load: [wanted]\n", encoding="utf-8")
     _skill(tmp_path, "one", "wanted", "old body")
     _skill(tmp_path, "two", "other", "other body")

@@ -20,7 +20,7 @@ def _hits(text: str, suffix: str = ".py") -> list[int]:
 @pytest.mark.parametrize(
     "line",
     [
-        'STORAGE_DIR = "/tmp/hermes-results"',
+        'STORAGE_DIR = "/tmp/blackex-results"',
         'return "/tmp"',
         "LOG=/tmp/pinggy.log",
         'cwd="/tmp"',
@@ -36,7 +36,7 @@ def test_literal_tmp_paths_are_flagged(line):
 @pytest.mark.parametrize(
     "line",
     [
-        'SOCKET_DIR="${TMPDIR:-/tmp}/hermes"',  # shell fallback idiom
+        'SOCKET_DIR="${TMPDIR:-/tmp}/blackex"',  # shell fallback idiom
         'Path("/var/tmp")',
         'Path("/private/tmp")',
         "mounted as tmpfs",

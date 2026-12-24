@@ -1,4 +1,4 @@
-"""Tests for `hermes secrets bitwarden sync` honouring `override_existing`.
+"""Tests for `blackex secrets bitwarden sync` honouring `override_existing`.
 
 `--apply` must apply the configured policy, not force an override: a var the
 dry-run reported as "skip (already set)" must still be set-valued after
@@ -13,7 +13,7 @@ from unittest import mock
 
 import pytest
 
-from hermes_cli import secrets_cli as bw_cli
+from blackex_cli import secrets_cli as bw_cli
 
 
 def _cfg(override_existing=...):
@@ -88,11 +88,11 @@ def test_preserve_existing_wins_over_the_default_override_in_preview_and_apply(s
 @pytest.mark.parametrize("kept_by", ["preserve_existing", "override_existing"])
 @pytest.mark.parametrize("apply", [False, True])
 def test_onepassword_sync_honours_preserve_existing_in_preview_and_apply(monkeypatch, apply, kept_by):
-    """The same startup rule binds ``hermes secrets onepassword sync``: a kept name is neither
+    """The same startup rule binds ``blackex secrets onepassword sync``: a kept name is neither
     advertised as an override nor replaced, and neither the preview nor --apply resolves it,
     so a missing ``op`` fails neither."""
     from agent.secret_sources import onepassword as op_src
-    from hermes_cli import onepassword_secrets_cli as op_cli
+    from blackex_cli import onepassword_secrets_cli as op_cli
     op_cfg = {"enabled": True, "env": {"EXISTING_VAR": "op://V/I/F"}}
     cfg = {"secrets": {"onepassword": op_cfg}}
     if kept_by == "preserve_existing":

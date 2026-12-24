@@ -1,4 +1,4 @@
-import { LOCAL_CONNECTION_ID } from '@hermes/shared'
+import { LOCAL_CONNECTION_ID } from '@blackex/shared'
 
 import { closeMachineTerminals } from '@/app/right-sidebar/terminal/terminals'
 import type { DesktopConnectionsRegistry } from '@/global'
@@ -38,7 +38,7 @@ export async function disconnectSavedConnection(
   connectionId: string,
   options: DisconnectConnectionOptions
 ): Promise<DesktopConnectionsRegistry> {
-  const bridge = window.hermesDesktop?.connections
+  const bridge = window.blackexDesktop?.connections
 
   if (!bridge?.remove) {
     throw new Error('Connection removal is unavailable.')
@@ -53,7 +53,7 @@ export async function disconnectSavedConnection(
   options.onRegistry?.(result.registry)
 
   // Light has no agent of its own to come back to: followSavedGateways restarts its windows elsewhere.
-  if (wasActive && connectionId !== LOCAL_CONNECTION_ID && !window.hermesDesktop.remoteOnlyBackend) {
+  if (wasActive && connectionId !== LOCAL_CONNECTION_ID && !window.blackexDesktop.remoteOnlyBackend) {
     await selectConnection(LOCAL_CONNECTION_ID, { preserveRoute: true })
   }
 

@@ -14,9 +14,9 @@ import json
 import httpx
 import pytest
 
-from hermes_cli import auth_codex
-from hermes_cli.auth import AuthError
-from hermes_cli.web_routers import oauth as web_oauth
+from blackex_cli import auth_codex
+from blackex_cli.auth import AuthError
+from blackex_cli.web_routers import oauth as web_oauth
 
 
 class _LazyBody(httpx.SyncByteStream):

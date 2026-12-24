@@ -12,7 +12,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from hermes_cli.web_routers.sessions import manage_router
+from blackex_cli.web_routers.sessions import manage_router
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_read import session_row
 from tests.fixtures.storage_seed import seed_session
@@ -24,9 +24,9 @@ _OUT_OF_SYNC_RE = re.compile(r'out of sync \(different versions\)', re.IGNORECAS
 
 
 def _app(tmp_path, monkeypatch):
-    from hermes_cli import web_server
+    from blackex_cli import web_server
     monkeypatch.setattr(web_server, '_SESSION_TOKEN', 'legacy-token')
-    monkeypatch.setenv('HERMES_HOME', str(tmp_path))
+    monkeypatch.setenv('BLACKEX_HOME', str(tmp_path))
     app = FastAPI()
     app.include_router(manage_router)
     return app

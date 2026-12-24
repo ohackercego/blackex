@@ -1,5 +1,5 @@
 import type { SkillHubUpdatesResponse } from '@/api/skills'
-import type { OfficialSkillInfo, SkillInfo } from '@/types/hermes'
+import type { OfficialSkillInfo, SkillInfo } from '@/types/blackex'
 import type { CatalogManagedInstallation, CatalogSource } from '@/types/skill-catalog'
 import type { SkillHubSourcesResponse } from '@/types/skill-hub'
 

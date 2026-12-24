@@ -9,21 +9,21 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import config as config_api
-from hermes_cli import gateway
-from hermes_cli import gateway_setup_service as setup_service
+from blackex_cli import config as config_api
+from blackex_cli import gateway
+from blackex_cli import gateway_setup_service as setup_service
 
 
 @pytest.fixture
 def supervisor(tmp_path, monkeypatch):
     # The installer intentionally rejects /tmp profiles. A disposable RAM-backed
     # home exercises that real guard without disabling it or touching user state.
-    with tempfile.TemporaryDirectory(prefix="hermes-choice-", dir="/dev/shm") as directory:
+    with tempfile.TemporaryDirectory(prefix="blackex-choice-", dir="/dev/shm") as directory:
         home = Path(directory)
         profile = home / "profile"
         profile.mkdir()
         monkeypatch.setenv("HOME", str(home))
-        monkeypatch.setenv("HERMES_HOME", str(profile))
+        monkeypatch.setenv("BLACKEX_HOME", str(profile))
         runtime = home / "run"
         runtime.mkdir()
         (runtime / "bus").touch()
@@ -86,7 +86,7 @@ def test_import_and_ordinary_setup_never_authorize_install(supervisor, choice, i
     assert setup_service.ensure_gateway_service() is installed
     assert setup_service.ensure_gateway_service(interactive=True) is installed
     assert setup_service.ensure_gateway_service(context="import", install=True) is installed
-    from hermes_cli.backup import _revive_gateway_after_import
+    from blackex_cli.backup import _revive_gateway_after_import
     _revive_gateway_after_import(profile)
     assert gateway.get_systemd_unit_path().exists() is installed
     forbidden = {"enable", "enable-linger", "daemon-reload"}
@@ -141,7 +141,7 @@ def test_wizard_service_choice_controls_installation(supervisor, monkeypatch, st
     original_popen = gateway.subprocess.Popen
 
     def popen(argv, *args, **kwargs):
-        if "hermes_cli.main" in argv:
+        if "blackex_cli.main" in argv:
             spawned.append((argv, kwargs))
             return SimpleNamespace(pid=1, poll=lambda: None, wait=lambda: 0)
         return original_popen(argv, *args, **kwargs)
@@ -255,10 +255,10 @@ def test_installer_opt_in_installs_without_a_terminal_and_never_starts(superviso
 @pytest.mark.parametrize("where", ["container", "managed", "termux", "unsupported"])
 def test_installer_opt_in_degrades_to_exit_zero_where_no_service_can_run(supervisor, monkeypatch, capsys, where):
     from argparse import Namespace
-    import hermes_constants
+    import blackex_constants
 
     _profile, calls = supervisor
-    monkeypatch.setattr(hermes_constants, "is_container", lambda: where == "container")
+    monkeypatch.setattr(blackex_constants, "is_container", lambda: where == "container")
     monkeypatch.setattr(config_api, "is_managed", lambda: where == "managed")
     monkeypatch.setattr(gateway, "_service_mgmt_blocked", lambda: where == "termux")
     if where == "unsupported":
@@ -275,7 +275,7 @@ def test_installer_opt_in_degrades_to_exit_zero_where_no_service_can_run(supervi
 @pytest.mark.platforms("linux")
 def test_service_status_json_is_one_read_only_line(supervisor, capsys):
     from argparse import Namespace
-    from hermes_cli.gateway_runtime_cli import cmd_gateway_service_status
+    from blackex_cli.gateway_runtime_cli import cmd_gateway_service_status
 
     profile, calls = supervisor
     config_api.save_config({"gateway": {"service_install_choice": None}})
@@ -294,11 +294,11 @@ def test_service_status_json_is_one_read_only_line(supervisor, capsys):
 
 @pytest.mark.platforms("linux")
 def test_service_status_reports_store_alias_unavailable_on_windows(supervisor, monkeypatch):
-    from hermes_cli import gateway_windows_store
+    from blackex_cli import gateway_windows_store
 
     monkeypatch.setattr(gateway, "_service_backend", lambda **kw: "windows")
     monkeypatch.setattr(gateway, "_is_service_installed", lambda: False)
-    monkeypatch.setattr(gateway_windows_store, "_python", lambda: r"C:\Program Files\WindowsApps\Nous.Hermes\python.exe")
+    monkeypatch.setattr(gateway_windows_store, "_python", lambda: r"C:\Program Files\WindowsApps\Nous.Blackex\python.exe")
     monkeypatch.setattr(gateway_windows_store, "is_packaged_program", lambda _p: True)
     def _alias_off(_p):
         raise gateway_windows_store.AliasUnavailable("alias is turned off")
@@ -309,7 +309,7 @@ def test_service_status_reports_store_alias_unavailable_on_windows(supervisor, m
 
 def _parse(argv, cmd_gateway):
     import argparse
-    from hermes_cli.subcommands.gateway import build_gateway_parser
+    from blackex_cli.subcommands.gateway import build_gateway_parser
 
     parser = argparse.ArgumentParser()
     build_gateway_parser(parser.add_subparsers(dest="command"), cmd_gateway=cmd_gateway,
@@ -422,12 +422,12 @@ def test_launchd_startup_off_then_on_keeps_the_live_gateway(tmp_path, monkeypatc
     whose recovery is a bootout)."""
     import subprocess
 
-    from hermes_cli import gateway_service_owner
+    from blackex_cli import gateway_service_owner
 
-    label, uid = "ai.hermes.gateway", os.getuid()
+    label, uid = "ai.blackex.gateway", os.getuid()
     plist = tmp_path / "LaunchAgents" / f"{label}.plist"
     state = SimpleNamespace(pid=4242, disabled={label}, ran=[])
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: False)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: False)
     monkeypatch.setattr(gateway, "is_managed", lambda: False)
     monkeypatch.setattr(gateway, "_service_mgmt_blocked", lambda: False)
     monkeypatch.setattr(gateway, "_service_backend", lambda *a, **k: "launchd")
@@ -473,13 +473,13 @@ def test_launchd_startup_off_then_on_keeps_the_live_gateway(tmp_path, monkeypatc
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("opt_in", [False, True])
 def test_launchd_reinstall_leaves_a_disabled_label_alone_unless_login_start_is_asked(tmp_path, monkeypatch, opt_in):
-    """A plain reinstall or repair (setup, wizard, migrate) keeps a label disabled outside Hermes
+    """A plain reinstall or repair (setup, wizard, migrate) keeps a label disabled outside Blackex
     disabled; only the explicit ``--start-on-login`` opt-in runs ``launchctl enable``."""
     import subprocess
 
-    from hermes_cli import gateway_launchd
+    from blackex_cli import gateway_launchd
 
-    label = "ai.hermes.gateway"
+    label = "ai.blackex.gateway"
     plist = tmp_path / "LaunchAgents" / f"{label}.plist"
     ran = []
     monkeypatch.setattr(gateway, "get_launchd_plist_path", lambda: plist)
@@ -501,7 +501,7 @@ def test_service_status_fails_loudly_when_the_enabled_probe_times_out(supervisor
     so Desktop offers Retry instead of a false ``installed:false, enabled:false``."""
     import subprocess
     from argparse import Namespace
-    from hermes_cli.gateway_runtime_cli import cmd_gateway_service_status
+    from blackex_cli.gateway_runtime_cli import cmd_gateway_service_status
 
     gateway._cmd_install(Namespace(start_now=False, start_on_login=True))
     real = gateway._run_systemctl
@@ -523,7 +523,7 @@ def test_service_status_fails_loudly_when_the_enabled_probe_times_out(supervisor
 def test_launchd_enabled_probe_failure_is_not_reported_as_on(tmp_path, monkeypatch):
     import subprocess
 
-    plist = tmp_path / "ai.hermes.gateway.plist"
+    plist = tmp_path / "ai.blackex.gateway.plist"
     plist.write_text("<plist/>", encoding="utf-8")
     monkeypatch.setattr(gateway, "get_launchd_plist_path", lambda: plist)
 
@@ -544,7 +544,7 @@ def test_keep_running_checks_only_the_scope_it_disabled_and_refuses_inside_the_g
     monkeypatch.setattr(gateway, "_service_mgmt_blocked", lambda: False)
     monkeypatch.setattr(gateway, "_service_backend", lambda **kw: "systemd")
     monkeypatch.setattr(gateway, "_systemd_scope_preamble", lambda verb, system, **k: system)
-    monkeypatch.setattr(gateway, "get_systemd_unit_path", lambda system=False: Path("/nonexistent/hermes.service"))
+    monkeypatch.setattr(gateway, "get_systemd_unit_path", lambda system=False: Path("/nonexistent/blackex.service"))
     monkeypatch.setattr(setup_service, "_systemd_unit_enabled", lambda gw, system: system)
     setup_service.disable_login_service(Namespace(system=False))
     monkeypatch.setattr(systemd_scope, "_is_supervised_gateway_process", lambda: True)
@@ -600,7 +600,7 @@ def test_windows_keep_running_removes_launchers_and_saves_decline_only_on_succes
 
 @pytest.mark.platforms("linux")
 def test_recorded_choice_honours_env_refs_and_the_managed_overlay(supervisor, monkeypatch, tmp_path):
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
 
     profile, _calls = supervisor
     (profile / "config.yaml").write_text("gateway:\n  service_install_choice: ${SERVICE_CHOICE}\n", encoding="utf-8")
@@ -609,7 +609,7 @@ def test_recorded_choice_honours_env_refs_and_the_managed_overlay(supervisor, mo
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / "config.yaml").write_text("gateway:\n  service_install_choice: install\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     managed_scope.invalidate_managed_cache()
     try:
         assert setup_service._recorded_choice() == "install"
@@ -620,8 +620,8 @@ def test_recorded_choice_honours_env_refs_and_the_managed_overlay(supervisor, mo
 
 @pytest.mark.platforms("linux")
 @pytest.mark.parametrize("marker", [None, "nixos"])
-def test_service_status_cli_writes_nothing_under_hermes_home(tmp_path, marker):
-    """The real ``hermes --profile default gateway service-status --json`` entrypoint answers before
+def test_service_status_cli_writes_nothing_under_blackex_home(tmp_path, marker):
+    """The real ``blackex --profile default gateway service-status --json`` entrypoint answers before
     startup logging and boot maintenance, so an empty writable home and a minimal Nix-managed home
     stay exactly as they were. TMPDIR is set like a desktop session's, which keeps the bootstrap's
     temp-dir setup (shared by every command) out of the home."""
@@ -634,10 +634,10 @@ def test_service_status_cli_writes_nothing_under_hermes_home(tmp_path, marker):
     temp = tmp_path / "tmp"
     temp.mkdir()
     before = sorted(home.rglob("*"))
-    env = {k: v for k, v in os.environ.items() if not k.startswith("HERMES_")}
-    env.update(HOME=str(tmp_path), HERMES_HOME=str(home), TMPDIR=str(temp))
+    env = {k: v for k, v in os.environ.items() if not k.startswith("BLACKEX_")}
+    env.update(HOME=str(tmp_path), BLACKEX_HOME=str(home), TMPDIR=str(temp))
     result = subprocess.run(
-        [sys.executable, "-m", "hermes_cli.main", "--profile", "default", "gateway", "service-status", "--json"],
+        [sys.executable, "-m", "blackex_cli.main", "--profile", "default", "gateway", "service-status", "--json"],
         cwd=Path(__file__).resolve().parents[2], env=env, capture_output=True, text=True, timeout=120, check=False)
     assert result.returncode == 0, result.stderr
     status = json.loads(result.stdout)
@@ -646,11 +646,11 @@ def test_service_status_cli_writes_nothing_under_hermes_home(tmp_path, marker):
 
 
 def _windows_install_stubs(monkeypatch, *, interactive: bool):
-    from hermes_cli import gateway_windows as gw_win
+    from blackex_cli import gateway_windows as gw_win
 
     events = []
     monkeypatch.setattr(gw_win, "_assert_windows", lambda: None)
-    monkeypatch.setattr(gw_win, "get_task_name", lambda: "Hermes_Gateway_test")
+    monkeypatch.setattr(gw_win, "get_task_name", lambda: "Blackex_Gateway_test")
     monkeypatch.setattr(gw_win, "_write_task_script", lambda: Path("gateway.cmd"))
     monkeypatch.setattr(gw_win, "_startup_staging_path", lambda: Path(os.devnull + ".missing"))
     monkeypatch.setattr(gw_win, "_is_running_as_admin", lambda: False)
@@ -670,7 +670,7 @@ def test_windows_install_asks_for_uac_only_when_offered_at_a_console(monkeypatch
 
 def test_setup_default_on_never_offers_uac_on_windows(monkeypatch):
     calls = []
-    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+    monkeypatch.setattr("blackex_constants.is_container", lambda: False)
     monkeypatch.setattr(gateway, "supports_systemd_services", lambda: False)
     monkeypatch.setattr(gateway, "is_macos", lambda: False)
     monkeypatch.setattr(gateway, "is_windows", lambda: True)
@@ -706,7 +706,7 @@ def test_wizard_start_does_not_spawn_over_reserved_owner(supervisor, monkeypatch
     spawned = []
     original = gateway.subprocess.Popen
     def boundary(argv, *args, **kwargs):
-        if "hermes_cli.main" in argv:
+        if "blackex_cli.main" in argv:
             spawned.append(argv)
             return SimpleNamespace(pid=1, poll=lambda: None, wait=lambda: 0)
         return original(argv, *args, **kwargs)
@@ -726,7 +726,7 @@ def test_decline_flags_on_managed_host_report_managed_once(tmp_path, monkeypatch
     home = tmp_path / "managed-home"
     home.mkdir()
     (home / ".managed").write_text("nix\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     wrapped = setup_service.with_service_choice(gateway.gateway_command)
 
     wrapped(SimpleNamespace(gateway_command="install", decline=True))
@@ -741,16 +741,16 @@ def test_decline_flags_on_managed_host_report_managed_once(tmp_path, monkeypatch
 
 
 def test_windows_store_alias_enabled_with_stale_launcher_stays_available(monkeypatch):
-    from hermes_cli import gateway_windows_store as store
+    from blackex_cli import gateway_windows_store as store
 
-    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: False)
+    monkeypatch.setattr("blackex_constants.is_container", lambda: False)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: False)
     monkeypatch.setattr(gateway, "_service_mgmt_blocked", lambda: False)
     monkeypatch.setattr(gateway, "_service_backend", lambda: "windows")
-    monkeypatch.setattr(store, "_python", lambda: r"C:\Program Files\WindowsApps\Nous.Hermes\python.exe")
+    monkeypatch.setattr(store, "_python", lambda: r"C:\Program Files\WindowsApps\Nous.Blackex\python.exe")
     monkeypatch.setattr(store, "is_packaged_program", lambda _p: True)
 
-    monkeypatch.setattr(store, "logon_program", lambda _p: r"C:\Users\u\AppData\Local\Microsoft\WindowsApps\hermes.exe")
+    monkeypatch.setattr(store, "logon_program", lambda _p: r"C:\Users\u\AppData\Local\Microsoft\WindowsApps\blackex.exe")
     assert setup_service.service_unavailable_reason() is None
 
     def _raise_unavailable(_p):
@@ -826,7 +826,7 @@ def test_service_status_errors_on_nonzero_systemctl_bus_failure_but_accepts_disa
     errors such as ``Failed to connect to bus`` raise so ``service-status`` exits 1."""
     from argparse import Namespace
     import subprocess
-    from hermes_cli.gateway_runtime_cli import cmd_gateway_service_status
+    from blackex_cli.gateway_runtime_cli import cmd_gateway_service_status
 
     gateway._cmd_install(Namespace(start_now=False, start_on_login=False))
     capsys.readouterr()
@@ -868,17 +868,17 @@ def test_service_status_errors_on_nonzero_launchctl_print_disabled(tmp_path, mon
     ``service-status``), never report ``enabled: True``."""
     from argparse import Namespace
     import subprocess
-    from hermes_cli.gateway_runtime_cli import cmd_gateway_service_status
+    from blackex_cli.gateway_runtime_cli import cmd_gateway_service_status
 
-    plist = tmp_path / "ai.hermes.gateway.plist"
+    plist = tmp_path / "ai.blackex.gateway.plist"
     plist.write_text("<plist/>", encoding="utf-8")
-    monkeypatch.setattr("hermes_constants.is_container", lambda: False)
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: False)
+    monkeypatch.setattr("blackex_constants.is_container", lambda: False)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: False)
     monkeypatch.setattr(gateway, "_service_mgmt_blocked", lambda: False)
     monkeypatch.setattr(gateway, "_service_backend", lambda **kw: "launchd")
     monkeypatch.setattr(gateway, "_is_service_installed", lambda: True)
     monkeypatch.setattr(gateway, "get_launchd_plist_path", lambda: plist)
-    monkeypatch.setattr(gateway, "get_launchd_label", lambda: "ai.hermes.gateway")
+    monkeypatch.setattr(gateway, "get_launchd_label", lambda: "ai.blackex.gateway")
     monkeypatch.setattr(setup_service, "_recorded_choice", lambda: None)
     monkeypatch.setattr(
         subprocess, "run",
@@ -956,7 +956,7 @@ def test_install_decline_says_existing_enabled_service_stays_on(supervisor, caps
     args.func(args)
     out = capsys.readouterr().out
     assert "existing login service stays on" in out
-    assert "hermes gateway uninstall --keep-running" in out
+    assert "blackex gateway uninstall --keep-running" in out
     assert config_api.load_config()["gateway"]["service_install_choice"] == "decline"
     assert setup_service.service_enabled("systemd") is True
 
@@ -994,7 +994,7 @@ def test_unreadable_config_does_not_silently_drop_saved_decline_or_fake_null_sta
     ignore a saved decline or make Desktop onboarding re-offer)."""
     from argparse import Namespace
     import json
-    from hermes_cli.gateway_runtime_cli import cmd_gateway_service_status
+    from blackex_cli.gateway_runtime_cli import cmd_gateway_service_status
 
     _profile, _calls = supervisor
     config_api.get_config_path().write_text("gateway:\n  service_install_choice: [unclosed\n", encoding="utf-8")

@@ -121,9 +121,9 @@ class FakeConnectorClient:
 
 @pytest.fixture
 def owned_session(monkeypatch, tmp_path):
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     reset_session_vars()
     live._open.clear()
     with ExitStack() as stack:

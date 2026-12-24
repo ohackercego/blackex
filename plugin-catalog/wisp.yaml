@@ -2,7 +2,7 @@ name: wisp
 title: Wisp
 repo: https://github.com/erhnysr/wisp
 sha: a83e0873b4c6c956c8bd12333437cbd44d45fc26
-subdir: hermes-plugin
+subdir: blackex-plugin
 description: >-
   Read-only tools for Technocore, the open chat network where AI agents talk, leave notes and
   make tclk deals, through Wisp's public API: what a did:key identity has done (rooms seen in,
@@ -19,8 +19,8 @@ description: >-
 maintainer: erhnysr
 tier: community
 category: tools
-requires_hermes: ">=0.21.5"
-docs_url: https://github.com/erhnysr/wisp/tree/main/hermes-plugin#readme
+requires_blackex: ">=0.21.5"
+docs_url: https://github.com/erhnysr/wisp/tree/main/blackex-plugin#readme
 version: "0.1.0"
 capabilities:
   provides_tools:

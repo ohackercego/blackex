@@ -29,7 +29,7 @@ def manual_gateway_identity(home: Path) -> dict | None:
         if get_running_pid_identity_strict(home / "gateway.pid") is not None:
             raise RuntimeError(f"gateway has no usable control socket for {home}; stop it through its owner and retry")
         return None
-    if not identity.get("hermes_home") or Path(identity["hermes_home"]).resolve() != home:
+    if not identity.get("blackex_home") or Path(identity["blackex_home"]).resolve() != home:
         raise RuntimeError(f"gateway control identity does not match {home}")
     owner = launch_supervisor(identity)
     if owner != "manual":
@@ -70,10 +70,10 @@ def _drain_manual_gateway(home: Path) -> None:
 
 
 def _refuse_backend_writers(home: Path) -> None:
-    from hermes_constants import get_default_hermes_root
-    from hermes_cli.process_identity import LEDGER_FILENAME, _read_ledger, entry_still_running
+    from blackex_constants import get_default_blackex_root
+    from blackex_cli.process_identity import LEDGER_FILENAME, _read_ledger, entry_still_running
 
-    root = get_default_hermes_root(home=home).resolve()
+    root = get_default_blackex_root(home=home).resolve()
     rows = _read_ledger(root / LEDGER_FILENAME)
     if rows is None:
         raise RuntimeError(f"cannot read backend ownership: {root / LEDGER_FILENAME}")
@@ -121,11 +121,11 @@ def _refuse_cron_writers(home: Path) -> None:
 
 
 def _refuse_multiplexer(home: Path) -> None:
-    from hermes_constants import get_default_hermes_root
+    from blackex_constants import get_default_blackex_root
     from gateway.control_socket import identify_gateway
     from gateway.status import get_running_pid_identity_strict
 
-    root = get_default_hermes_root(home=home).resolve()
+    root = get_default_blackex_root(home=home).resolve()
     if home == root:
         return
     identity = identify_gateway(root)
@@ -140,8 +140,8 @@ def _refuse_multiplexer(home: Path) -> None:
 def quiescent_home(home: Path):
     """Hold existing writer locks through deletion; do not remove their inodes."""
     from gateway.status import _release_file_lock, _try_acquire_file_lock
-    from hermes_cli.active_sessions import _FileLock, _prune_dead, _read_entries
-    from hermes_cli.runtime_state import _lock
+    from blackex_cli.active_sessions import _FileLock, _prune_dead, _read_entries
+    from blackex_cli.runtime_state import _lock
     from agent.checkpoints.pruning import store_lock
 
     home = home.resolve()

@@ -1,4 +1,4 @@
-import { externalUrlTarget } from '@hermes/shared'
+import { externalUrlTarget } from '@blackex/shared'
 
 import { providerDisplayName } from './model-status-label'
 
@@ -207,7 +207,7 @@ const OAUTH_ONLY_PROVIDERS: ReadonlySet<string> = new Set([
 
 const OAUTH_AUTH_ERROR_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bnot logged into nous portal\b|\bno (?:access|refresh) token found for nous portal\b/i, 'nous'],
-  [/\bno codex credentials\b|\bhermes auth add openai-codex\b/i, 'openai-codex'],
+  [/\bno codex credentials\b|\bblackex auth add openai-codex\b/i, 'openai-codex'],
   [/\bno xai oauth credentials\b|\bnot logged into xai oauth\b/i, 'xai-oauth'],
   [/\bnot logged into minimax oauth\b|\bno minimax oauth credentials\b/i, 'minimax-oauth']
 ]
@@ -406,7 +406,7 @@ export interface SessionRoute {
 }
 
 // Bare `custom` is the transport class every named endpoint shares, not a route
-// (hermes_cli/runtime_provider_custom.py::is_routable_provider), so it names no
+// (blackex_cli/runtime_provider_custom.py::is_routable_provider), so it names no
 // provider to compare: the session reports the named endpoint instead.
 const comparableProvider = (provider: string | undefined): string => {
   const value = provider?.trim().toLowerCase() ?? ''
@@ -461,7 +461,7 @@ export function formatErrorDiagnostics(input: {
   const model = input.surface?.model || input.model
 
   const lines = [
-    '── Hermes error details ──',
+    '── Blackex error details ──',
     input.failedAt ? `time: ${new Date(input.failedAt * 1000).toISOString()}` : null,
     input.surface ? `layer: ${input.surface.layer}` : null,
     input.surface ? `code: ${input.surface.code}` : null,
@@ -495,7 +495,7 @@ export type ErrorActionId =
   | 'compress'
   | 'start_new_session'
   | 'edit_message'
-  | 'open_hermes_folder'
+  | 'open_blackex_folder'
   | 'continue'
   | 'open_provider_settings'
   | 'open_setup_guide_tls'
@@ -512,8 +512,8 @@ export interface ErrorCardActions {
 }
 
 export const ERROR_SETUP_GUIDE_URLS = {
-  tls: 'https://hermes-agent.nousresearch.com/docs/user-guide/security#tls-certificate-trust',
-  local: 'https://hermes-agent.nousresearch.com/docs/user-guide/local-models#using-your-own-llama-server'
+  tls: 'https://blackex.nousresearch.com/docs/user-guide/security#tls-certificate-trust',
+  local: 'https://blackex.nousresearch.com/docs/user-guide/local-models#using-your-own-llama-server'
 } as const
 
 /** Provider pages where the user fixes an account-level routing/privacy block. */
@@ -522,7 +522,7 @@ const PROVIDER_SETTINGS_URLS: Record<string, string> = {
   nous: 'https://portal.nousresearch.com'
 }
 
-/** The provider's own settings page (privacy/data policy), when Hermes knows one. */
+/** The provider's own settings page (privacy/data policy), when Blackex knows one. */
 export function providerSettingsUrl(surface?: ErrorSurface | null): string | undefined {
   return PROVIDER_SETTINGS_URLS[(surface?.provider || '').toLowerCase()]
 }
@@ -533,7 +533,7 @@ const CODE_ACTIONS: Partial<Record<ErrorCodeKey, ErrorCardActions>> = {
   content_policy_blocked: { primary: 'edit_message' },
   context_overflow: { primary: 'compress', secondary: 'start_new_session' },
   data_policy_denied: { primary: 'choose_model', secondary: 'start_new_session' },
-  disk_full: { primary: 'open_hermes_folder', secondary: 'retry' },
+  disk_full: { primary: 'open_blackex_folder', secondary: 'retry' },
   free_tier_at_capacity: { primary: 'sign_in_free_tier', secondary: 'retry' },
   // The allowance is several limits at once, so neither the card nor Retry promises a refresh.
   free_tier_rate_limited: { primary: 'sign_in_free_tier', secondary: 'connect_provider' },
@@ -620,7 +620,7 @@ function authCardActions(surface: ErrorSurface): ErrorCardActions {
     return { primary: 'update_api_key', secondary: 'retry' }
   }
 
-  // An external renewal needs a retry, not a new grant. Signing in to Hermes is optional.
+  // An external renewal needs a retry, not a new grant. Signing in to Blackex is optional.
   return surface.code === 'claude_code_refresh_blocked'
     ? { primary: 'retry', secondary: 'sign_in_again' }
     : { primary: 'sign_in_again', secondary: 'retry' }

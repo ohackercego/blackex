@@ -6,9 +6,9 @@ import sys
 import pytest
 
 import providers
-from hermes_cli import plugins
+from blackex_cli import plugins
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.test_sdk_lifecycle import _forget_mirror, _model_package
+from tests.blackex_cli.test_sdk_lifecycle import _forget_mirror, _model_package
 
 
 _SERVER = """
@@ -32,15 +32,15 @@ for line in sys.stdin:
 
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_acp_uses_declared_environment_model_and_deadline(tmp_path, monkeypatch, mode):
-    from hermes_sdk.models import AcpOptions
+    from blackex_sdk.models import AcpOptions
 
     with pytest.raises(ValueError):
         AcpOptions(timeout=-1)
     server = tmp_path / "acp.py"
     server.write_text(_SERVER)
     source = f"""
-from hermes_sdk import Plugin
-from hermes_sdk.models import AcpOptions, ExternalProcess, ModelProvider
+from blackex_sdk import Plugin
+from blackex_sdk.models import AcpOptions, ExternalProcess, ModelProvider
 plugin = Plugin()
 for name, choose in [('picker', True), ('pinned', False)]:
     options = AcpOptions(env={{'VERBOSITY': 'brief'}}, select_model=choose, timeout=2)

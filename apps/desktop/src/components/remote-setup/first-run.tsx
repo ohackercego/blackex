@@ -41,7 +41,7 @@ export function FirstRunRemoteSetup({ allowPortal, lightWelcome, onBack }: First
     setError(null)
 
     try {
-      await window.hermesDesktop.applyConnectionConfig(setup.payload)
+      await window.blackexDesktop.applyConnectionConfig(setup.payload)
       finish()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err || t.settings.gateway.applyFailed))
@@ -108,7 +108,7 @@ export function FirstRunRemoteSetup({ allowPortal, lightWelcome, onBack }: First
           </div>
         </div>
         <div className="mt-6">
-          {allowPortal && window.hermesDesktop?.remoteOnlyBackend ? (
+          {allowPortal && window.blackexDesktop?.remoteOnlyBackend ? (
             <DialogPortalContainerContext.Provider value={stage}>
               <LightPortalConnect disabled={applying || setup.testing || setup.signingIn} onApplied={finish}>
                 {fields}

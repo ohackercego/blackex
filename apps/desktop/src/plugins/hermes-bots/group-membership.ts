@@ -418,7 +418,7 @@ export function durableGroupChatMembers(bots: RosterRow[]): GroupMember[] {
     // connection switch the live roster row may be gone, and renamed-tag
     // mentions must still resolve against the persisted member.
     const title = String(
-      botRosterMeta(bot, $botMeta.get())?.title || bot.ui_meta?.['hermes-bots']?.title || bot.title || ''
+      botRosterMeta(bot, $botMeta.get())?.title || bot.ui_meta?.['blackex-bots']?.title || bot.title || ''
     ).trim()
 
     const rawTag = botMentionTag(bot)
@@ -427,13 +427,13 @@ export function durableGroupChatMembers(bots: RosterRow[]): GroupMember[] {
     return {
       name: bot.name,
       handle: boundedTag || botHandle(bot.name, bot) || bot.handle || bot.name,
-      // The stored handle alone cannot say why a default is not @hermes, and
-      // botHandle re-derives 'hermes' for it: keep the claim, or a room whose
-      // live row is gone tells two bots they are both @hermes. A live row
+      // The stored handle alone cannot say why a default is not @blackex, and
+      // botHandle re-derives 'blackex' for it: keep the claim, or a room whose
+      // live row is gone tells two bots they are both @blackex. A live row
       // (groupChatMemberBots prefers it) recomputes this from the roster.
-      ...(bot.hermesHandleTaken
+      ...(bot.blackexHandleTaken
         ? {
-            hermesHandleTaken: true
+            blackexHandleTaken: true
           }
         : {}),
       ...(title

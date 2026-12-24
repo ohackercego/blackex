@@ -13,29 +13,29 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException
 
-from hermes_cli.web_deps import late
-from hermes_cli.web_server_profiles import _plugin_terminal_backend_rows
+from blackex_cli.web_deps import late
+from blackex_cli.web_server_profiles import _plugin_terminal_backend_rows
 from tools.image_generation_catalog import picker_model_id
 from starlette.concurrency import run_in_threadpool
-from hermes_cli.web_models import (
+from blackex_cli.web_models import (
     TerminalBackendSelect, ToolsetEnvUpdate, ToolsetModelSelect, ToolsetPostSetup,
     ToolsetProviderSelect, ToolsetToggle)
-from hermes_cli.config_backend import CONFIG_MUTATION_LOCK
-from hermes_cli.web_routers._common import (
-    _profile_cli_args, _profile_scope, _spawn_hermes_action,
+from blackex_cli.config_backend import CONFIG_MUTATION_LOCK
+from blackex_cli.web_routers._common import (
+    _profile_cli_args, _profile_scope, _spawn_blackex_action,
     config_write_allowed_or_409, config_write_scope, env_write_allowed_or_409,
     log as _log, scoped_to_thread, spawn_profile_action)
 
 router = APIRouter()
 
-load_config = late("load_config", "hermes_cli.config")
-save_config = late("save_config", "hermes_cli.config")
+load_config = late("load_config", "blackex_cli.config")
+save_config = late("save_config", "blackex_cli.config")
 
 
 def _env_value(name: str) -> str:
     """``get_env_value`` that never raises (empty string on any failure)."""
     try:
-        from hermes_cli.config import get_env_value
+        from blackex_cli.config import get_env_value
 
         return get_env_value(name) or ""
     except Exception:
@@ -53,19 +53,19 @@ def _terminal_cfg_value(terminal_cfg: dict, key: str, env_var: str) -> str:
 def _terminal_backend_rows() -> list[dict[str, str]]:
     """Built-in picker rows plus plugin-registered backends, computed per request
     so a plugin installed after server start still shows up."""
-    from hermes_cli.web_server_profiles import _TERMINAL_BACKENDS
+    from blackex_cli.web_server_profiles import _TERMINAL_BACKENDS
     return [*_TERMINAL_BACKENDS, *_plugin_terminal_backend_rows()]
 
 
 def _probe_docker_backend(_cfg) -> tuple:
     """Health-check the docker terminal backend the same way the agent resolves it.
 
-    ``find_docker()`` honors ``HERMES_DOCKER_BINARY``, then ``docker`` / ``podman``
+    ``find_docker()`` honors ``BLACKEX_DOCKER_BINARY``, then ``docker`` / ``podman``
     on PATH. The probe uses ``version`` (not ``info --format {{.ServerVersion}}``)
     because Podman has no ServerVersion field and the agent already probes with
     ``version``.
     """
-    from hermes_constants import is_container
+    from blackex_constants import is_container
     from terminal_backends.docker import docker_runtime_name, docker_runtime_start_hint, find_docker
     from terminal_backends.remote_common import run_capture
 
@@ -90,7 +90,7 @@ def _probe_docker_backend(_cfg) -> tuple:
     # an engine only exists if the host's socket was mounted in when the container was created.
     return (
         "unavailable",
-        "Hermes runs inside a container with no Docker engine attached, so it cannot start Docker "
+        "Blackex runs inside a container with no Docker engine attached, so it cannot start Docker "
         "sandboxes. Run the container with the host's Docker socket mounted to use this backend.",
     )
 
@@ -179,7 +179,7 @@ def _resolve_toolset_model_plugin(ts_key: str, provider_row: dict) -> Optional[s
 def _toolset_model_catalog(ts_key: str, plugin_name: str, config: dict):
     """Return ``(catalog_dict, default_model)`` for a toolset's plugin backend or, for an image row's
     ``imagegen_backend`` (``fal``, the managed ``nous`` union), that backend's catalog."""
-    from hermes_cli.tools_config import IMAGEGEN_BACKENDS, _plugin_image_gen_catalog, _plugin_video_gen_catalog
+    from blackex_cli.tools_config import IMAGEGEN_BACKENDS, _plugin_image_gen_catalog, _plugin_video_gen_catalog
 
     if ts_key == "image_gen":
         backend = IMAGEGEN_BACKENDS.get(plugin_name)
@@ -191,7 +191,7 @@ def _toolset_model_catalog(ts_key: str, plugin_name: str, config: dict):
 
 def _category_providers(ts_key: str, config: dict) -> list:
     """Visible provider rows for a toolset's category (fresh entitlement read)."""
-    from hermes_cli.tools_config import TOOL_CATEGORIES, _visible_providers
+    from blackex_cli.tools_config import TOOL_CATEGORIES, _visible_providers
 
     cat = TOOL_CATEGORIES.get(ts_key)
     return _visible_providers(cat, config, force_fresh=True) if cat else []
@@ -200,7 +200,7 @@ def _category_providers(ts_key: str, config: dict) -> list:
 def _find_toolset_provider_row(
     ts_key: str, config: dict, provider: Optional[str]) -> Optional[dict]:
     """Resolve a provider picker row by name, or the active row when omitted."""
-    from hermes_cli.tools_config import _is_provider_active
+    from blackex_cli.tools_config import _is_provider_active
 
     rows = _category_providers(ts_key, config)
     if provider:
@@ -211,7 +211,7 @@ def _find_toolset_provider_row(
 def _require_known_toolset(name: str) -> None:
     """400 for toolset keys outside the effective configurable set. Call it inside the target
     profile's scope, like ``GET /api/tools/toolsets``: plugin toolsets are registered per profile."""
-    from hermes_cli.tools_config import _get_effective_configurable_toolsets
+    from blackex_cli.tools_config import _get_effective_configurable_toolsets
 
     if name not in {ts_key for ts_key, _, _ in _get_effective_configurable_toolsets()}:
         raise _bad_request(f"Unknown toolset: {name}")
@@ -236,11 +236,11 @@ def _no_models(name: str) -> dict:
 
 @router.get("/api/tools/toolsets")
 async def get_toolsets(profile: Optional[str] = None):
-    from hermes_cli.tools_config import (
+    from blackex_cli.tools_config import (
         _CONFIG_ONLY_TOOLSETS, _get_effective_configurable_toolsets, _toolset_configuration_platform,
         _toolset_has_keys, get_nous_subscription_features, gui_toolset_label)
     from tools.toolsets import _get_platform_tools
-    from hermes_cli.platforms import platform_label
+    from blackex_cli.platforms import platform_label
     from tools.toolsets import resolve_toolset
     from utils import is_truthy_value
 
@@ -289,7 +289,7 @@ async def toggle_toolset(name: str, body: ToolsetToggle, profile: Optional[str] 
     """Enable/disable a configurable toolset for its configuration platform
     (``platform_toolsets.cli`` for most; platform-restricted toolsets target
     their own platform) via the same ``_save_platform_tools`` the CLI uses."""
-    from hermes_cli.tools_config import _CONFIG_ONLY_TOOLSETS, _save_platform_tools, _toolset_configuration_platform
+    from blackex_cli.tools_config import _CONFIG_ONLY_TOOLSETS, _save_platform_tools, _toolset_configuration_platform
     from tools.toolsets import _get_platform_tools
 
     target_platform = _toolset_configuration_platform(name)
@@ -318,12 +318,12 @@ async def toggle_toolset(name: str, body: ToolsetToggle, profile: Optional[str] 
 
     # Install-on-enable: a provider whose post_setup install predicate is
     # UNSATISFIED (cua-driver binary missing, etc.) gets the same background
-    # install `hermes tools` runs — otherwise the toggle "saves" but the tool
+    # install `blackex tools` runs — otherwise the toggle "saves" but the tool
     # never appears.  Best-effort: a spawn failure never fails the toggle.
     post_setup_started: Optional[str] = None
     if body.enabled and name not in _CONFIG_ONLY_TOOLSETS:
         def _pending_install_key() -> Optional[str]:
-            from hermes_cli.tools_config import (
+            from blackex_cli.tools_config import (
                 TOOL_CATEGORIES, _post_setup_already_installed, _visible_providers)
 
             cat = TOOL_CATEGORIES.get(name)
@@ -337,7 +337,7 @@ async def toggle_toolset(name: str, body: ToolsetToggle, profile: Optional[str] 
         try:
             pending_key = await asyncio.to_thread(_pending_install_key)
             if pending_key:
-                _spawn_hermes_action(
+                _spawn_blackex_action(
                     _profile_cli_args(scope_profile) + ["tools", "post-setup", pending_key],
                     "tools-post-setup")
                 post_setup_started = pending_key
@@ -353,12 +353,12 @@ async def toggle_toolset(name: str, body: ToolsetToggle, profile: Optional[str] 
 async def get_toolset_config(name: str, profile: Optional[str] = None):
     """Provider matrix + key status for a toolset's config panel (the CLI picker
     rows, each env var annotated ``is_set``); no category -> ``has_category: false``."""
-    from hermes_cli.tools_config import (
+    from blackex_cli.tools_config import (
         TOOL_CATEGORIES, _is_provider_active, _visible_providers, provider_readiness_status,
         web_provider_capabilities)
-    from hermes_cli.config import get_env_value
-    from hermes_cli.nous_subscription import get_nous_subscription_features
-    from hermes_cli.tools_config_providers import provider_selection_keys
+    from blackex_cli.config import get_env_value
+    from blackex_cli.nous_subscription import get_nous_subscription_features
+    from blackex_cli.tools_config_providers import provider_selection_keys
 
     def _read():
         with _profile_scope(profile):
@@ -471,7 +471,7 @@ async def get_toolset_models(
         return _no_models(name)
 
     def _read():
-        from hermes_cli.tools_config import _is_provider_active
+        from blackex_cli.tools_config import _is_provider_active
 
         with _profile_scope(profile):
             config = load_config()
@@ -544,7 +544,7 @@ async def select_toolset_model(
 async def select_toolset_provider(
     name: str, body: ToolsetProviderSelect, profile: Optional[str] = None):
     """Persist a provider selection via ``apply_provider_selection`` (shared with
-    ``hermes tools``, so both write identical keys).
+    ``blackex tools``, so both write identical keys).
 
     ``web`` only: ``capability`` ('search' | 'extract') writes
     ``web.<capability>_backend`` (the override the dispatchers resolve first);
@@ -552,9 +552,9 @@ async def select_toolset_provider(
     entitlement (``needs_nous_auth`` + ``feature``): the GUI has no inline
     login, so an unentitled selection would write config and never activate.
     """
-    from hermes_cli.tools_config import apply_provider_selection, web_provider_capabilities, _write_web_tier
-    from hermes_cli.tools_config_providers import config_changes
-    from hermes_cli.nous_subscription import (
+    from blackex_cli.tools_config import apply_provider_selection, web_provider_capabilities, _write_web_tier
+    from blackex_cli.tools_config_providers import config_changes
+    from blackex_cli.nous_subscription import (
         MANAGED_FEATURE_COVERAGE_CATEGORY, get_nous_subscription_features)
 
     if body.capability is not None:
@@ -646,7 +646,7 @@ async def save_toolset_env(name: str, body: ToolsetEnvUpdate, profile: Optional[
     """Persist API keys to ``.env`` via ``save_env_value``.  Keys are validated
     against the union of the category's visible-provider ``env_vars`` so this
     can't write arbitrary env vars; a blank value means "leave unchanged"."""
-    from hermes_cli.config import get_env_value, save_env_value
+    from blackex_cli.config import get_env_value, save_env_value
 
     def _run():
         with _profile_scope(body.profile or profile):
@@ -690,10 +690,10 @@ async def save_toolset_env(name: str, body: ToolsetEnvUpdate, profile: Optional[
 @router.post("/api/tools/toolsets/{name}/post-setup")
 async def run_toolset_post_setup(
     name: str, body: ToolsetPostSetup, profile: Optional[str] = None):
-    """Spawn ``hermes tools post-setup <key>`` (long-running installs) as a
+    """Spawn ``blackex tools post-setup <key>`` (long-running installs) as a
     background action tailed via ``GET /api/actions/tools-post-setup/status``;
-    ``profile`` is threaded so hooks see the drawer's HERMES_HOME."""
-    from hermes_cli.tools_config import valid_post_setup_keys
+    ``profile`` is threaded so hooks see the drawer's BLACKEX_HOME."""
+    from blackex_cli.tools_config import valid_post_setup_keys
 
     scope_profile = body.profile or profile
 
@@ -769,12 +769,12 @@ async def get_browser_real_profile(profile: Optional[str] = None):
 
     Read-only discovery (see ``list_real_profile_candidates``): no credential is copied, no
     browser launched. Runs inside ``_profile_scope`` so the resolved browser/profile reflect
-    the scoped profile's own ``config.yaml`` — a Hermes profile driving Brave/Profile 2 and
+    the scoped profile's own ``config.yaml`` — a Blackex profile driving Brave/Profile 2 and
     another driving Chrome/Default report different answers from the same gateway. The
     picker WRITES through ``PUT /api/config`` like every other browser setting; this endpoint
     only tells it what exists and what a launch would resolve to right now.
     """
-    from hermes_cli.browser_connect import list_real_profile_candidates
+    from blackex_cli.browser_connect import list_real_profile_candidates
 
     return await scoped_to_thread(profile, list_real_profile_candidates)
 
@@ -790,7 +790,7 @@ async def get_computer_use_status(profile: Optional[str] = None):
 
 @router.post("/api/tools/computer-use/permissions/grant")
 async def grant_computer_use_permissions(profile: Optional[str] = None):
-    """Spawn ``hermes computer-use permissions grant`` (macOS-only: launches
+    """Spawn ``blackex computer-use permissions grant`` (macOS-only: launches
     CuaDriver via LaunchServices so the TCC dialog is attributed correctly).
     The frontend polls ``GET /api/actions/computer-use-grant/status``."""
     if sys.platform != "darwin":

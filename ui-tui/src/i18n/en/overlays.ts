@@ -14,8 +14,8 @@ export const overlaysEn = {
       session: 'Allow this session',
       always: 'Always allow',
       deny: 'Deny',
-      tell: 'No, and tell Hermes what to do instead',
-      tellHint: 'type what Hermes should do instead · Enter deny and send · Esc back',
+      tell: 'No, and tell Blackex what to do instead',
+      tellHint: 'type what Blackex should do instead · Enter deny and send · Esc back',
       // The card for a new scheduled job: its body is the job description, not a command.
       schedule: {
         title: '⏰ schedule this job?',

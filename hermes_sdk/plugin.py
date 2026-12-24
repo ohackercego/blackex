@@ -201,7 +201,7 @@ class Plugin:
         Use `model_provider` for a model package's narrower ModelServices and `memory` for
         session-owned memory. An instance that implements `__call__` remains an instance.
 
-        Hermes refuses some providers by install source or plugin isolation, which stops the whole
+        Blackex refuses some providers by install source or plugin isolation, which stops the whole
         plugin from loading. With `optional=True` it logs a warning, skips that provider and loads the
         rest. An error raised by the factory itself still stops the plugin.
         """
@@ -322,14 +322,14 @@ class Plugin:
         arguments: tuple[CliArgument, ...] = (),
         aliases: Sequence[str] = (),
     ) -> Callable[[CliHandler], CliHandler]:
-        """Declare a local CLI action. Hermes parses only the declared arguments before dispatch.
+        """Declare a local CLI action. Blackex parses only the declared arguments before dispatch.
 
         A name with spaces declares a subcommand: `"fish speak"` runs as
-        `hermes fish speak`. The handler receives the options declared on each
+        `blackex fish speak`. The handler receives the options declared on each
         parent command as well. A command with subcommands takes only options.
         Each of `aliases` is one word that also works in place of the last word of `name`:
-        `"fish list"` with `aliases=("ls",)` also runs as `hermes fish ls`.
-        Hermes skips an alias of a top-level command, with a warning, when Hermes or another
+        `"fish list"` with `aliases=("ls",)` also runs as `blackex fish ls`.
+        Blackex skips an alias of a top-level command, with a warning, when Blackex or another
         plugin already uses that name. Another plugin's command of that name replaces the alias.
         """
         if isinstance(aliases, str):
@@ -375,7 +375,7 @@ class Plugin:
         defaults: dict[str, object] | None = None,
         inherit_from: str | None = None,
     ) -> None:
-        """Declare a named auxiliary model task; Hermes owns routing and override policy."""
+        """Declare a named auxiliary model task; Blackex owns routing and override policy."""
         self._add(
             AuxiliaryTask(
                 name, display_name, description, dict(defaults or {}), inherit_from
@@ -406,7 +406,7 @@ class Plugin:
         """Offer an Automation Blueprint as `<plugin name>:<key>` in `/blueprint` and the automations gallery.
 
         The templates take `{slot}` placeholders; `{minute}` and `{hour}` come from a slot named `time`
-        and `{dow}` from one named `recurrence` or `day`. Hermes checks the templates when the plugin
+        and `{dow}` from one named `recurrence` or `day`. Blackex checks the templates when the plugin
         activates and refuses the activation for a blueprint it cannot fill.
         """
         from cron.blueprint_catalog import BlueprintSlot
@@ -432,7 +432,7 @@ class Plugin:
     def locale_dir(self, path: str | Path) -> None:
         """Publish language packs: the `<lang>[.tui|.desktop].yaml` files of a package-relative directory.
 
-        Hermes adds them while the plugin is enabled and skips a broken file with a warning.
+        Blackex adds them while the plugin is enabled and skips a broken file with a warning.
         """
         location = Path(path)
         if location.is_absolute() or ".." in location.parts:
@@ -450,11 +450,11 @@ class Plugin:
         min_idle_hours: float = 2.0,
         first_run: Literal["defer", "immediate"] = "defer",
     ) -> Callable[[_Idle], _Idle]:
-        """Run a handler on its own thread while Hermes is idle, at most once per `interval_hours`.
+        """Run a handler on its own thread while Blackex is idle, at most once per `interval_hours`.
 
         The handler receives `(services, run)` and may return a short summary. A run starts only after
         `min_idle_hours` without activity, and the first waits one interval unless `first_run` is
-        `"immediate"`. Intervals under one hour count as one. `hermes plugins idle-tasks` lists the
+        `"immediate"`. Intervals under one hour count as one. `blackex plugins idle-tasks` lists the
         runs and pauses or resumes the task.
         """
         if first_run not in ("defer", "immediate"):
@@ -469,7 +469,7 @@ class Plugin:
         return declare
 
     def platform(self, platform: Platform) -> None:
-        """Declare a gateway transport. Hermes builds one with `create` for each gateway adapter."""
+        """Declare a gateway transport. Blackex builds one with `create` for each gateway adapter."""
         if platform.name in self._platforms:
             raise ValueError(f"Duplicate platform: {platform.name}")
         self._platforms[platform.name] = platform
@@ -552,7 +552,7 @@ class Plugin:
     def session_env(
         self, names: str | list[str] | tuple[str, ...], resolver: surface.Resolver
     ) -> None:
-        """Resolve named variables for each child process. HERMES_* names remain host-owned."""
+        """Resolve named variables for each child process. BLACKEX_* names remain host-owned."""
         if not callable(resolver) or iscoroutinefunction(resolver):
             raise TypeError("Pass a synchronous session environment resolver")
         keys = (names,) if isinstance(names, str) else tuple(names)
@@ -626,10 +626,10 @@ class Plugin:
     ) -> Callable[..., object]:
         """Declare a tool. The toolset defaults to the plugin ID. Keep an existing toolset
         name to preserve user selections. The display icon and environment names describe
-        the tool; only `available` controls listing. Hermes supplies the first `ToolCall`.
+        the tool; only `available` controls listing. Blackex supplies the first `ToolCall`.
 
         `default_platforms` names the platforms where the tool starts enabled until the user saves
-        a choice in `hermes tools`. A toolset is limited this way only when each of its tools
+        a choice in `blackex tools`. A toolset is limited this way only when each of its tools
         names platforms; without it the tool starts enabled everywhere.
         """
         check = availability_check(available) if available is not None else None

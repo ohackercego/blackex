@@ -7,9 +7,9 @@ import os
 from unittest.mock import patch
 
 import pytest
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-import hermes_cli.commands_completion as commands_mod
+import blackex_cli.commands_completion as commands_mod
 
 
 @pytest.fixture(autouse=True)
@@ -33,8 +33,8 @@ class TestPersonalityCompletionsMemo:
         def names():
             return {c.text for c in commands_mod.SlashCommandCompleter._personality_completions("zz", "zz")}
 
-        with patch("hermes_cli.config.load_config", load_config_from_disk), \
-             patch("hermes_cli.config.get_config_path", lambda: cfg_path):
+        with patch("blackex_cli.config.load_config", load_config_from_disk), \
+             patch("blackex_cli.config.get_config_path", lambda: cfg_path):
             assert "zzfirst" in names()
 
             cfg_path.write_text("agent:\n  personalities:\n    zzsecond: v2\n", encoding="utf-8")

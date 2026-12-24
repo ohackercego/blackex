@@ -2,7 +2,7 @@
 
 A provider's ``create_environment`` returns ``sandbox.open(...)``. A ``HostSandbox`` (this host's files) and a
 ``ShellBackend`` (a sandbox reached through a local command) work in both plugin isolation modes: under
-``plugins.isolation: host`` Hermes runs the shell and calls the sandbox in the plugin host. A
+``plugins.isolation: host`` Blackex runs the shell and calls the sandbox in the plugin host. A
 ``ScriptBackend`` streams a live process handle, so it runs in-process only.
 """
 
@@ -29,10 +29,10 @@ if TYPE_CHECKING:
     """The image container backends use unless the user pins one."""
 
     SCRATCH_DIR_MARKER_ENV: str
-    """The variable naming the scratch directory Hermes gives commands."""
+    """The variable naming the scratch directory Blackex gives commands."""
 
     SCRATCH_TMP_ENV_VARS: tuple[str, ...]
-    """The temporary-directory variables Hermes points at that scratch directory."""
+    """The temporary-directory variables Blackex points at that scratch directory."""
 
     class EnvironmentConnectionError(RuntimeError):
         """The backend cannot be reached. Raised from ``create_environment``, the agent gets `reason` and
@@ -66,10 +66,10 @@ __all__ = [
 ]
 
 _HOMES = {
-    "DEFAULT_SANDBOX_IMAGE": "hermes_cli.config_defaults",
+    "DEFAULT_SANDBOX_IMAGE": "blackex_cli.config_defaults",
     "EnvironmentConnectionError": "terminal_backends.environment",
-    "SCRATCH_DIR_MARKER_ENV": "hermes_constants",
-    "SCRATCH_TMP_ENV_VARS": "hermes_constants",
+    "SCRATCH_DIR_MARKER_ENV": "blackex_constants",
+    "SCRATCH_TMP_ENV_VARS": "blackex_constants",
     "sanitize_task_id_for_path": "terminal_backends.path_utils",
 }
 

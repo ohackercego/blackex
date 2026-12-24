@@ -9,16 +9,16 @@ import pytest
 from agent import turn_finalizer
 from agent.turn_observer_lifecycle import mark_turn_started, observe_turn_completion
 from approval import gate, prompt
-from hermes_cli import lifecycle, plugins
+from blackex_cli import lifecycle, plugins
 from tools.calls import handle_function_call
 
 
 @pytest.fixture(params=["in_process", "host"])
 def install(request, tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
 
     def load(*packages):
         names = []
@@ -45,8 +45,8 @@ def install(request, tmp_path, monkeypatch):
 
 def test_optional_edit_preserves_normal_refusals_and_wire_repairs(install: Callable[..., plugins.PluginManager]) -> None:
     manager = install("""
-from hermes_sdk import Plugin, tool
-from hermes_sdk.hooks import ModifyArgs
+from blackex_sdk import Plugin, tool
+from blackex_sdk.hooks import ModifyArgs
 plugin = Plugin()
 
 @plugin.tool
@@ -79,11 +79,11 @@ def edit(ctx, event):
 @pytest.mark.parametrize(("count", "expected"), [(1, "cached:2"), ("7", "7")])
 def test_agent_wrappers_and_decisions_see_final_arguments(install, count, expected):
     from agent.tool_executor import _run_agent_tool_execution_middleware
-    from tests.hermes_cli.test_plugins_tool_start_and_attribution import _make_stub_agent
+    from tests.blackex_cli.test_plugins_tool_start_and_attribution import _make_stub_agent
 
     install("""
-from hermes_sdk import Plugin, middleware, tool
-from hermes_sdk.hooks import ModifyArgs
+from blackex_sdk import Plugin, middleware, tool
+from blackex_sdk.hooks import ModifyArgs
 plugin = Plugin()
 
 @plugin.tool
@@ -115,7 +115,7 @@ def cached(ctx, event, next_call):
 
 def test_nullable_repairs(install):
     install("""
-from hermes_sdk import Plugin
+from blackex_sdk import Plugin
 plugin = Plugin()
 @plugin.tool
 def select_ids(limit: int | None, ids: list[int] | None): return [limit, ids]
@@ -126,7 +126,7 @@ def select_ids(limit: int | None, ids: list[int] | None): return [limit, ids]
 
 def test_strict_tool_repairs_only_json_container_items(install):
     install("""
-from hermes_sdk import Plugin, ToolParams
+from blackex_sdk import Plugin, ToolParams
 plugin = Plugin()
 
 class Part(ToolParams):
@@ -151,7 +151,7 @@ def register(ctx):
     ctx.register_hook('pre_tool_call', lambda args: {'action': 'modify', 'args': {'x': args['x'] + LABEL}})
 """
     manager = install(native.replace('LABEL', "'a'"), native.replace('LABEL', "'b'"), """
-from hermes_sdk import Plugin, tool
+from blackex_sdk import Plugin, tool
 plugin = Plugin()
 @plugin.on(tool.transform_result)
 def idle(ctx, event): pass
@@ -175,7 +175,7 @@ def last_input(): return observed[-1]
 
 
 _VOICE = """
-from hermes_sdk import Plugin, ToolCall, model
+from blackex_sdk import Plugin, ToolCall, model
 plugin = Plugin()
 pending = {}
 
@@ -264,8 +264,8 @@ def register(ctx):
 
 _POLICY = """
 import copy, json
-from hermes_sdk import Plugin, tool
-from hermes_sdk.hooks import ModifyArgs, RequestApproval, ToolBlock
+from blackex_sdk import Plugin, tool
+from blackex_sdk.hooks import ModifyArgs, RequestApproval, ToolBlock
 plugin = Plugin()
 
 @plugin.tool
@@ -296,7 +296,7 @@ def veto(ctx, event):
         if event.args['count'] == 8: return ToolBlock('too many')
 """
 _WRAPPER = """
-from hermes_sdk import Plugin, middleware
+from blackex_sdk import Plugin, middleware
 plugin = Plugin()
 
 @plugin.middleware(middleware.tool_execution)
@@ -345,8 +345,8 @@ def test_decisions_see_validated_final_arguments_and_no_late_changes(
 @pytest.mark.parametrize("prefix_first", [True, False])
 def test_turn_completion_does_not_close_a_session(install, prefix_first):
     observer = """
-from hermes_sdk import Plugin, session, turn, tool
-from hermes_sdk.hooks import Notice, ReplaceResult
+from blackex_sdk import Plugin, session, turn, tool
+from blackex_sdk.hooks import Notice, ReplaceResult
 plugin = Plugin()
 log = []
 
@@ -367,8 +367,8 @@ def prefix(ctx, event):
     return ReplaceResult('seen:' + event.result)
 """
     suffix = """
-from hermes_sdk import Plugin, tool
-from hermes_sdk.hooks import ReplaceResult
+from blackex_sdk import Plugin, tool
+from blackex_sdk.hooks import ReplaceResult
 plugin = Plugin()
 
 @plugin.on(tool.transform_result)

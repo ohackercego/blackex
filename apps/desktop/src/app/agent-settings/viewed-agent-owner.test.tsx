@@ -12,7 +12,7 @@ import { $activeGatewayProfile, $profiles } from '@/store/profile'
 import { setGatewayState } from '@/store/session'
 import { $settingsScopeOverride } from '@/store/settings-scope'
 import { $shellChoice } from '@/store/shell-variant'
-import type { ProfileInfo } from '@/types/hermes'
+import type { ProfileInfo } from '@/types/blackex'
 
 import { $routineSheet, closeRoutineSheet } from '../routines/routines-store'
 
@@ -167,7 +167,7 @@ function answer({ path, method = 'GET' }: Request): unknown {
 
 const api = vi.fn(async (request: Request) => answer(request))
 
-const originalDesktop = window.hermesDesktop
+const originalDesktop = window.blackexDesktop
 
 beforeAll(async () => {
   await import('./index')
@@ -175,7 +175,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   queryClient.clear()
-  window.hermesDesktop = { api } as unknown as typeof window.hermesDesktop
+  window.blackexDesktop = { api } as unknown as typeof window.blackexDesktop
   $profiles.set(
     ['default', 'research'].map(name => ({ name, is_default: name === 'default', path: `/t/${name}` })) as ProfileInfo[]
   )
@@ -190,7 +190,7 @@ afterEach(() => {
   cleanup()
   queryClient.clear()
   vi.clearAllMocks()
-  window.hermesDesktop = originalDesktop
+  window.blackexDesktop = originalDesktop
   $apiRequestScope.set({ profile: null, connectionId: null })
   $activeGatewayProfile.set('default')
   $settingsScopeOverride.set(null)

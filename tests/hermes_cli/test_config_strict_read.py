@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.config_strict_read as strict_read_mod
-from hermes_cli.config import require_readable_config_before_write
-from hermes_cli.config_strict_read import _STRICT_READ_CACHE
+import blackex_cli.config_strict_read as strict_read_mod
+from blackex_cli.config import require_readable_config_before_write
+from blackex_cli.config_strict_read import _STRICT_READ_CACHE
 from utils import RACY_MTIME_WINDOW_NS
 
 _CONFIG = "model:\n  default: my-org/custom-model\n"
@@ -124,7 +124,7 @@ def test_a_lenient_read_of_a_non_mapping_root_does_not_open_the_write_guard(tmp_
     """The effective loader caches a non-mapping root as ``{}`` in the shared raw cache; the
     guard keeps its own cache, so a write after that read is still refused rather than
     replacing the file with the caller's partial mapping."""
-    from hermes_cli.config_effective import load_user_config_effective
+    from blackex_cli.config_effective import load_user_config_effective
 
     path = tmp_path / "config.yaml"
     _write_config(path, "- just\n- a list\n")
@@ -136,6 +136,6 @@ def test_a_lenient_read_of_a_non_mapping_root_does_not_open_the_write_guard(tmp_
 def test_default_path_resolves_the_profile_config(tmp_path, monkeypatch):
     """config_path=None reads the profile's own config.yaml (get_config_path), not a cached or
     foreign path."""
-    from hermes_constants import get_hermes_home
-    _write_config(get_hermes_home() / "config.yaml", _CONFIG)
+    from blackex_constants import get_blackex_home
+    _write_config(get_blackex_home() / "config.yaml", _CONFIG)
     assert require_readable_config_before_write() == {"model": {"default": "my-org/custom-model"}}

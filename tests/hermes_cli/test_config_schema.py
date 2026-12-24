@@ -4,10 +4,10 @@ from __future__ import annotations
 
 
 
-from hermes_cli import resource_limits, terminal_breadcrumbs
-from hermes_cli.config import validate_config_structure
-from hermes_cli.config_defaults import DEFAULT_CONFIG
-from hermes_cli.config_schema import (
+from blackex_cli import resource_limits, terminal_breadcrumbs
+from blackex_cli.config import validate_config_structure
+from blackex_cli.config_defaults import DEFAULT_CONFIG
+from blackex_cli.config_schema import (
     AttachmentsSection,
     DatabaseSection,
     FallbackSection,
@@ -95,7 +95,7 @@ def test_huge_int_string_and_huge_int_do_not_crash_sibling_fields(monkeypatch):
     assert db.problems[0].path == "database.wal_autocheckpoint"
 
     monkeypatch.setattr(
-        "hermes_cli.config.load_config_readonly",
+        "blackex_cli.config.load_config_readonly",
         lambda: {"database": {"journal_mode": "delete", "wal_autocheckpoint": giant}},
     )
     assert sqlite_support.resolve_journal_mode() == "delete"
@@ -115,7 +115,7 @@ def test_validate_config_structure_and_runtime_readers_share_one_parser(monkeypa
     assert validate_registered_sections(DEFAULT_CONFIG) == []
 
     # Quoted "false" disables terminal_breadcrumbs.is_enabled() AND passes validation cleanly.
-    monkeypatch.setattr("hermes_cli.config.load_config", lambda: {"session": {"terminal_continue": "false"}})
+    monkeypatch.setattr("blackex_cli.config.load_config", lambda: {"session": {"terminal_continue": "false"}})
     assert terminal_breadcrumbs.is_enabled() is False
     assert validate_registered_sections({"session": {"terminal_continue": "false"}}) == []
 

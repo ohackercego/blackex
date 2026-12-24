@@ -217,7 +217,7 @@ def open_browser(url: str) -> bool:
     """Open a web page in a local graphical browser; False for any other address or terminal."""
     import webbrowser
 
-    from hermes_cli.auth_device_flow import _can_open_graphical_browser, _is_remote_session
+    from blackex_cli.auth_device_flow import _can_open_graphical_browser, _is_remote_session
 
     if not _is_web_page(url) or _is_remote_session() or not _can_open_graphical_browser():
         return False

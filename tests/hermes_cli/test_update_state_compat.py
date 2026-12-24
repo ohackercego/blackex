@@ -15,8 +15,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import main as hermes_main
-from hermes_cli import (
+from blackex_cli import main as blackex_main
+from blackex_cli import (
     update_cmd,
     update_cmd_commit,
     update_cmd_zip,
@@ -37,7 +37,7 @@ from session_rules.state_compat import (
     CompatStatus,
     release_for,
 )
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _COMPAT_REL = Path("session_rules/state_compat.py")
@@ -121,14 +121,14 @@ def _file_fingerprint(path: Path) -> tuple[bytes, int]:
 @pytest.fixture
 def profile_env(tmp_path, monkeypatch):
     fake_home = tmp_path / "userhome"
-    hermes_home = tmp_path / "hermes-home"
+    blackex_home = tmp_path / "blackex-home"
     fake_home.mkdir()
-    hermes_home.mkdir()
+    blackex_home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: fake_home)
     monkeypatch.setenv("HOME", str(fake_home))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
-    return SimpleNamespace(user_home=fake_home, hermes_home=hermes_home)
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
+    return SimpleNamespace(user_home=fake_home, blackex_home=blackex_home)
 
 
 def test_parse_target_release_matches_live_tree_and_running_release():
@@ -228,7 +228,7 @@ def test_read_only_immutability_and_absent_non_creation(profile_env, tmp_path):
     assert report.status is CompatStatus.COMPATIBLE
     assert report.stop_class is None
     assert not missing_home.exists()
-    assert not (profile_env.hermes_home / "state.db").exists()
+    assert not (profile_env.blackex_home / "state.db").exists()
     assert report.profiles[0].source_version == "absent"
 
     db_delete = _seed_store(tmp_path / "delete-home", epochs=3, journal_mode="DELETE")
@@ -323,7 +323,7 @@ def test_store_admin_state_compat_facts_legacy_and_errors(tmp_path):
     ],
 )
 def test_unreadable_writer_key_is_always_unverified(profile_env, tmp_path, writer_raw, writer_sql):
-    _seed_store(profile_env.hermes_home, writer_raw=writer_raw, writer_sql=writer_sql, epochs=1)
+    _seed_store(profile_env.blackex_home, writer_raw=writer_raw, writer_sql=writer_sql, epochs=1)
     running = compat.check_state_compat_for_running_build()
     assert running.compatible is False
     assert running.status is CompatStatus.UNVERIFIED
@@ -349,7 +349,7 @@ def test_unknown_feature_marker_direction(profile_env, tmp_path, source_schema, 
     tree = tmp_path / "target"
     _write_compat_tree(tree, schema_version=target_schema, features=STATE_FEATURES)
     _seed_store(
-        profile_env.hermes_home,
+        profile_env.blackex_home,
         markers=("worker_receipt", "detached_worker_hold"),
         writer_raw=_stamp(source_schema, STATE_FEATURES | {"detached_worker_hold"}),
         epochs=1,
@@ -441,14 +441,14 @@ def test_git_target_reader_errors_partial_clone_and_pre_d7b(profile_env, tmp_pat
     assert partial.state == "error" and "missing blob" in (partial.error or "")
 
     monkeypatch.setattr(
-        "hermes_cli.update_custody.run_git",
+        "blackex_cli.update_custody.run_git",
         lambda *_a, **_k: (_ for _ in ()).throw(subprocess.TimeoutExpired(["git"], 60)),
     )
     assert compat.read_target_release_from_git(["git"], repo, d7b_ref).state == "error"
     monkeypatch.undo()
     monkeypatch.setattr(Path, "home", lambda: profile_env.user_home)
     monkeypatch.setenv("HOME", str(profile_env.user_home))
-    monkeypatch.setenv("HERMES_HOME", str(profile_env.hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile_env.blackex_home))
 
     # Git symlink entry for state_compat.py is rejected.
     sym_repo = _init_repo(tmp_path / "sym-repo")
@@ -509,9 +509,9 @@ def test_tree_target_reader_rejects_symlinks_and_missing_ddl(tmp_path):
 
 
 def test_unlistable_profiles_are_not_an_empty_inventory(profile_env, monkeypatch):
-    from hermes_cli import backup
+    from blackex_cli import backup
 
-    root = profile_env.hermes_home / "profiles"
+    root = profile_env.blackex_home / "profiles"
     assert compat.check_state_compat_for_running_build().compatible is True
 
     _seed_store(root / "work", markers=("future_feature",))
@@ -532,13 +532,13 @@ def test_unlistable_profiles_are_not_an_empty_inventory(profile_env, monkeypatch
     assert report.profiles == ()
     assert "cannot list profiles" in report.reason
     # Best-effort default remains non-raising for snapshot callers.
-    assert backup._sibling_profile_homes(profile_env.hermes_home) == []
+    assert backup._sibling_profile_homes(profile_env.blackex_home) == []
 
     def _boom(_h, *, strict):
         assert strict is True
         raise RuntimeError("symlink loop")
 
-    monkeypatch.setattr("hermes_cli.backup._sibling_profile_homes", _boom)
+    monkeypatch.setattr("blackex_cli.backup._sibling_profile_homes", _boom)
     rt_report = compat.check_state_compat_for_running_build()
     assert rt_report.compatible is False
     assert rt_report.stop_class == "state_compat_unverified"
@@ -546,31 +546,31 @@ def test_unlistable_profiles_are_not_an_empty_inventory(profile_env, monkeypatch
 
 
 def test_strict_profile_scan_skips_dangling_entries_and_rejects_unreadable_ones(profile_env, capsys, monkeypatch):
-    from hermes_cli import backup
+    from blackex_cli import backup
 
-    root = profile_env.hermes_home / "profiles"
+    root = profile_env.blackex_home / "profiles"
     root.write_text("not a directory\n", encoding="utf-8")
     file_report = compat.check_state_compat_for_running_build()
     assert file_report.compatible is False
     assert file_report.stop_class == "state_compat_unverified"
-    assert backup._sibling_profile_homes(profile_env.hermes_home) == []
+    assert backup._sibling_profile_homes(profile_env.blackex_home) == []
 
     root.unlink()
-    root.symlink_to(profile_env.hermes_home / "missing-profiles-target")
+    root.symlink_to(profile_env.blackex_home / "missing-profiles-target")
     broken_root = compat.check_state_compat_for_running_build()
     assert broken_root.compatible is False
     assert broken_root.stop_class == "state_compat_unverified"
-    assert backup._sibling_profile_homes(profile_env.hermes_home) == []
+    assert backup._sibling_profile_homes(profile_env.blackex_home) == []
 
     root.unlink()
     root.mkdir()
     (root / "notes").write_text("stray file\n", encoding="utf-8")
     assert compat.check_state_compat_for_running_build().compatible is True
 
-    (root / "work").symlink_to(profile_env.hermes_home / "missing-work-target")
+    (root / "work").symlink_to(profile_env.blackex_home / "missing-work-target")
     # A dead link holds no saved state: it is named, never a reason to refuse every update.
     assert compat.check_state_compat_for_running_build().compatible is True
-    (root / "default").symlink_to(profile_env.hermes_home / "missing-default-target")
+    (root / "default").symlink_to(profile_env.blackex_home / "missing-default-target")
     with monkeypatch.context() as gone:  # the link vanishes between the listing and the read
         gone.setattr(compat.os, "readlink", lambda path: (_ for _ in ()).throw(FileNotFoundError(path)))
         compat.warn_dangling_profiles()
@@ -583,7 +583,7 @@ def test_strict_profile_scan_skips_dangling_entries_and_rejects_unreadable_ones(
     compat.run_check_state_compat()
     checked = capsys.readouterr()
     assert json.loads(checked.out)["compatible"] is True and str(root / "work") in checked.err
-    assert backup._sibling_profile_homes(profile_env.hermes_home) == []
+    assert backup._sibling_profile_homes(profile_env.blackex_home) == []
 
     # An entry that cannot be resolved for any other reason still fails closed.
     (root / "work").unlink()
@@ -610,7 +610,7 @@ def test_multi_profile_aggregation_precedence_and_deduplication(profile_env, tmp
     target = tmp_path / "target"
     _write_compat_tree(target, schema_version=35, features=STATE_FEATURES)
 
-    default_home = profile_env.hermes_home
+    default_home = profile_env.blackex_home
     p_unverified = default_home / "profiles" / "alpha"
     p_upgrade = default_home / "profiles" / "beta"
     p_downgrade = default_home / "profiles" / "gamma"
@@ -623,7 +623,7 @@ def test_multi_profile_aggregation_precedence_and_deduplication(profile_env, tmp
     # Inject duplicate sibling path to prove resolved-path deduplication preserves order.
     strict_calls: list[bool] = []
     monkeypatch.setattr(
-        "hermes_cli.backup._sibling_profile_homes",
+        "blackex_cli.backup._sibling_profile_homes",
         lambda _h, *, strict: (
             strict_calls.append(strict),
             [
@@ -640,7 +640,7 @@ def test_multi_profile_aggregation_precedence_and_deduplication(profile_env, tmp
     assert up_report.stop_class == "incompatible_saved_state"
 
     monkeypatch.setattr(
-        "hermes_cli.backup._sibling_profile_homes",
+        "blackex_cli.backup._sibling_profile_homes",
         lambda _h, *, strict: (
             strict_calls.append(strict),
             [("alpha", p_unverified), ("beta", p_upgrade), ("gamma", p_downgrade)],
@@ -678,10 +678,10 @@ def test_refuse_before_commit_point_blocks_incompatible_git_target(profile_env, 
     _git(repo, "commit", "-m", "current release")
     head = _git(repo, "rev-parse", "HEAD")
 
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
     monkeypatch.setattr(update_cmd._commit, "preflight_refusal", lambda *a, **k: None)
-    monkeypatch.setattr("hermes_cli.update_downgrade_guard.downgrade_refusal", lambda *a, **k: None)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    monkeypatch.setattr("blackex_cli.update_downgrade_guard.downgrade_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
     resumed = []
     token = {"resume_needed": True}
     monkeypatch.setattr(update_cmd, "_resume_paused_gateways_at_exit", lambda tok, req: resumed.append((tok, req)))
@@ -711,7 +711,7 @@ def test_zip_stage_refuses_incompatible_tree_and_discards_staging(profile_env, t
     (live / "payload.txt").write_text("old\n", encoding="utf-8")
     (extracted / "payload.txt").write_text("new\n", encoding="utf-8")
     _write_compat_tree(extracted, schema_version=34, features=STATE_FEATURES - {"viewer_close"})
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
 
     armed = []
     monkeypatch.setattr(update_cmd_commit, "arm_commit_obligations", lambda *a, **k: armed.append(a))
@@ -728,7 +728,7 @@ def test_zip_stage_refuses_incompatible_tree_and_discards_staging(profile_env, t
     assert armed == []
     assert (live / "payload.txt").read_text(encoding="utf-8") == "old\n"
     assert not (live / update_cmd_zip.ZIP_SWAP_JOURNAL).exists()
-    leftovers = [p for p in live.glob("*.hermes-update-*") if p.name != ".hermes-update-zip-swap.lock"]
+    leftovers = [p for p in live.glob("*.blackex-update-*") if p.name != ".blackex-update-zip-swap.lock"]
     assert leftovers == []
 
 
@@ -736,35 +736,35 @@ def test_managed_install_still_runs_diagnostic_and_rejects_metadata_conflict(pro
     stops = []
     managed_msgs = []
     metadata_calls = []
-    monkeypatch.setattr("hermes_cli.update_channel.handle_metadata_args", lambda *a, **k: metadata_calls.append(a) or True)
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: True)
-    monkeypatch.setattr("hermes_cli.config.managed_error", lambda *a, **k: managed_msgs.append(a))
-    monkeypatch.setattr("hermes_cli.update_cmd_common._record_stop", lambda *a, **k: stops.append((a, k)))
+    monkeypatch.setattr("blackex_cli.update_channel.handle_metadata_args", lambda *a, **k: metadata_calls.append(a) or True)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: True)
+    monkeypatch.setattr("blackex_cli.config.managed_error", lambda *a, **k: managed_msgs.append(a))
+    monkeypatch.setattr("blackex_cli.update_cmd_common._record_stop", lambda *a, **k: stops.append((a, k)))
 
     for bad_args in (
         SimpleNamespace(check_state_compat=True, set_channel="stable", install_id=False),
         SimpleNamespace(check_state_compat=True, set_channel=None, install_id=True),
     ):
         with pytest.raises(SystemExit) as conflict:
-            hermes_main._update_preflight_handled(bad_args)
+            blackex_main._update_preflight_handled(bad_args)
         assert conflict.value.code == 2
         assert "cannot be combined" in capsys.readouterr().err
     assert metadata_calls == []
 
-    assert hermes_main._update_preflight_handled(SimpleNamespace(check_state_compat=True)) is True
+    assert blackex_main._update_preflight_handled(SimpleNamespace(check_state_compat=True)) is True
     ok_payload = json.loads(capsys.readouterr().out)
     assert ok_payload["compatible"] is True and ok_payload["status"] == "compatible"
 
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: False)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: False)
     _seed_store(
-        profile_env.hermes_home,
+        profile_env.blackex_home,
         markers=("future_only",),
         writer_raw=_stamp(running_release().schema_version + 1, STATE_FEATURES | {"future_only"}),
         epochs=1,
     )
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: True)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: True)
     with pytest.raises(SystemExit) as blocked:
-        hermes_main._update_preflight_handled(SimpleNamespace(check_state_compat=True))
+        blackex_main._update_preflight_handled(SimpleNamespace(check_state_compat=True))
     assert blocked.value.code == compat.STATE_COMPAT_BLOCKED_EXIT == 4
     blocked_payload = json.loads(capsys.readouterr().out)
     assert blocked_payload["compatible"] is False
@@ -784,8 +784,8 @@ def test_local_main_ahead_of_checked_origin_is_verified_before_switch(profile_en
     _write_compat_tree(repo, schema_version=34, features=STATE_FEATURES - {"viewer_close"})
     _git(repo, "commit", "-am", "local main drops viewer_close")
     _git(repo, "checkout", "--detach", origin)
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
     assert compat.check_state_compat_for_git_ref(["git"], repo, origin).compatible
     assert not compat.check_state_compat_for_git_ref(["git"], repo, "main").compatible
 
@@ -811,8 +811,8 @@ def test_local_main_ahead_of_checked_origin_is_verified_before_switch(profile_en
         raise SystemExit(1)
 
     with monkeypatch.context() as mp:
-        mp.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *a, **k: "stash@{0}")
-        mp.setattr(hermes_main, "_restore_stashed_changes", _reject_restore)
+        mp.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *a, **k: "stash@{0}")
+        mp.setattr(blackex_main, "_restore_stashed_changes", _reject_restore)
         with update_receipt.update_receipt_scope():
             update_receipt.begin_update_receipt()
             with pytest.raises(SystemExit) as stash_exit:
@@ -836,7 +836,7 @@ def test_local_main_ahead_of_checked_origin_is_verified_before_switch(profile_en
         return stash_ref
 
     with monkeypatch.context() as mp:
-        mp.setattr(hermes_main, "_stash_local_changes_if_needed", _stash_then_dirty)
+        mp.setattr(blackex_main, "_stash_local_changes_if_needed", _stash_then_dirty)
         with update_receipt.update_receipt_scope():
             update_receipt.begin_update_receipt()
             with pytest.raises(SystemExit) as dirty_exit:
@@ -858,7 +858,7 @@ def test_local_main_ahead_of_checked_origin_is_verified_before_switch(profile_en
     _git(repo, "commit", "-am", "restore viewer_close")
     good_local = _git(repo, "rev-parse", "HEAD")
     _git(repo, "checkout", "-q", "--detach", origin)
-    monkeypatch.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *a, **k: None)
+    monkeypatch.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *a, **k: None)
     update_cmd._prepare_checkout_for_update(
         ["git"], "main", "HEAD", is_fork=False, assume_yes=True, gateway_mode=False,
         gw_input_fn=None, switch_branch=False, expected_sha=origin, _windows_gateway_resume=None,
@@ -868,7 +868,7 @@ def test_local_main_ahead_of_checked_origin_is_verified_before_switch(profile_en
 
 
 def test_local_landing_refusal_fails_closed_on_ancestry_and_subprocess_errors(tmp_path, monkeypatch, capsys):
-    from hermes_cli import update_cmd_git
+    from blackex_cli import update_cmd_git
 
     local_sha, pinned_sha = "a" * 40, "b" * 40
     git_calls = []
@@ -925,11 +925,11 @@ def test_local_landing_refusal_fails_closed_on_ancestry_and_subprocess_errors(tm
         assert chosen == local_sha and res is not None and res.returncode == 1 and res.args == ["state_compat_unverified"]
 
     # Runtime exception from stash restore still records state_compat_unverified in finally.
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(update_cmd_git, "_git_stdout", lambda *a, **k: "")
     stops = []
     monkeypatch.setattr(update_cmd, "_record_stop", stops.append)
-    monkeypatch.setattr(hermes_main, "_restore_stashed_changes", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("restore boom")))
+    monkeypatch.setattr(blackex_main, "_restore_stashed_changes", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("restore boom")))
     with pytest.raises(RuntimeError, match="restore boom"):
         update_cmd._exit_after_failed_branch_switch(
             ["git"], "main", subprocess.CompletedProcess(["state_compat_unverified"], 1, "", "cannot verify"),
@@ -956,8 +956,8 @@ def test_in_place_merge_verifies_prospective_merge_tree_before_arming(profile_en
     _git(repo, "update-ref", "refs/remotes/origin/main", origin_sha)
     _git(repo, "checkout", "-q", "custom")
 
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
     assert compat.check_state_compat_for_git_ref(["git"], repo, origin_sha).compatible
 
     armed = []
@@ -996,7 +996,7 @@ def test_in_place_merge_verifies_prospective_merge_tree_before_arming(profile_en
     assert _git(repo, "rev-parse", "HEAD") == custom_sha
 
     # merge-tree error (e.g. rc=128 / unsupported git or corrupt object) also fails closed before arming.
-    from hermes_cli import update_cmd_git
+    from blackex_cli import update_cmd_git
     real_git_run = update_cmd_git._git_run
 
     def _fail_merge_tree(git_cmd, args, cwd=None, **kw):
@@ -1019,7 +1019,7 @@ def test_in_place_merge_verifies_prospective_merge_tree_before_arming(profile_en
 
 
 def test_in_place_merge_refuses_configured_merge_options_before_merge(profile_env, tmp_path, monkeypatch, capsys):
-    from hermes_cli import update_cmd_git
+    from blackex_cli import update_cmd_git
 
     repo = _init_repo(tmp_path / "repo")
     _write_compat_tree(repo, schema_version=34, features=STATE_FEATURES - {"viewer_close"})
@@ -1039,8 +1039,8 @@ def test_in_place_merge_refuses_configured_merge_options_before_merge(profile_en
     _git(repo, "update-ref", "refs/remotes/origin/main", origin_sha)
     _git(repo, "checkout", "-q", "custom")
 
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
     assert compat.check_state_compat_for_git_ref(["git"], repo, origin_sha).compatible
 
     armed, stops, merge_calls = [], [], []
@@ -1133,8 +1133,8 @@ def test_same_branch_merge_checks_strategy_before_arming(profile_env, tmp_path, 
     _git(repo, "update-ref", "refs/remotes/origin/main", target)
     _git(repo, "reset", "--hard", old)
     _git(repo, "config", key, value)
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
     assert compat.check_state_compat_for_git_ref(["git"], repo, target).compatible
     armed, stops = [], []
     monkeypatch.setattr(update_cmd._commit, "arm_commit_point", lambda *a, **k: armed.append(a) or None)
@@ -1167,7 +1167,7 @@ def test_same_branch_merge_checks_strategy_before_arming(profile_env, tmp_path, 
 
 
 def test_merge_config_checked_on_branch_switch_detached_and_fork_sync(profile_env, tmp_path, monkeypatch):
-    from hermes_cli.update_cmd_git import UpstreamTargetBroken, _sync_with_upstream_if_needed
+    from blackex_cli.update_cmd_git import UpstreamTargetBroken, _sync_with_upstream_if_needed
 
     origin = _init_repo(tmp_path / "origin")
     _write_compat_tree(origin)
@@ -1189,7 +1189,7 @@ def test_merge_config_checked_on_branch_switch_detached_and_fork_sync(profile_en
     _git(repo, "config", "commit.gpgsign", "false")
     _git(repo, "remote", "add", "upstream", str(upstream))
     base = _git(repo, "rev-parse", "HEAD")
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
     monkeypatch.setattr(update_cmd_commit, "target_syntax_error", lambda *a, **k: None)
 
     armed = []
@@ -1209,7 +1209,7 @@ def test_merge_config_checked_on_branch_switch_detached_and_fork_sync(profile_en
     assert missing.returncode != 0 and missing.args != ["state_compat_unverified"]
 
     # Detached HEAD branch merge checks pull.twohead (without querying branch..mergeOptions) and refuses before arming.
-    from hermes_cli import update_cmd_git
+    from blackex_cli import update_cmd_git
     _git(repo, "checkout", "-q", "--detach", base)
     stops, cfg_args = [], []
     real_git_run = update_cmd_git._git_run
@@ -1267,8 +1267,8 @@ def test_switch_skips_behind_incompatible_local_and_refuses_diverged_incompatibl
     _git(repo, "config", "commit.gpgsign", "false")
     _git(repo, "checkout", "-q", "--detach", v2)
     _git(repo, "branch", "-f", "main", v1)
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
 
     # 1) Behind, incompatible local main: CP0 must never arm or check out v1; it checks out v3
     #    detached and leaves refs/heads/main and its tracking config untouched.
@@ -1309,8 +1309,8 @@ def test_switch_skips_behind_incompatible_local_and_refuses_diverged_incompatibl
 
 
 def test_switch_behind_incompatible_branch_stays_detached_and_safe(profile_env, tmp_path, monkeypatch, capsys):
-    from hermes_cli import update_cmd_git
-    from hermes_cli._early_recovery import interrupted_pull_marker
+    from blackex_cli import update_cmd_git
+    from blackex_cli._early_recovery import interrupted_pull_marker
 
     origin = _init_repo(tmp_path / "origin")
     _write_compat_tree(origin, schema_version=34, features=STATE_FEATURES - {"viewer_close"})
@@ -1339,8 +1339,8 @@ def test_switch_behind_incompatible_branch_stays_detached_and_safe(profile_env, 
     _git(repo, "checkout", "-q", "--detach", v2)
     _git(repo, "branch", "-D", "tmp-concurrent")
 
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
     monkeypatch.setattr(update_cmd_commit, "_owns_live_checkout", lambda _r: False)
     monkeypatch.setattr(update_cmd_commit, "_armed_snapshot", None)
     monkeypatch.setattr(update_cmd_commit, "_armed_bytes", {})
@@ -1539,11 +1539,11 @@ def test_check_state_compat_skips_launch_completion_and_lazy_sync(tmp_path, monk
     (root / ".git").mkdir()
     (root / "pyproject.toml").write_text("[project]\nname='example'\n", encoding="utf-8")
     (root / "install-stamp.json").write_text(json.dumps({"updateMechanism": "self"}), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
-    monkeypatch.delenv("HERMES_SUPERVISED_CHILD", raising=False)
-    monkeypatch.delenv("HERMES_S6_SUPERVISED_CHILD", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_SUPERVISED_CHILD", raising=False)
+    monkeypatch.delenv("BLACKEX_S6_SUPERVISED_CHILD", raising=False)
     pending = venv_sync.arm_completion(root) if has_pending else venv_sync.completion_pending_path(root)
 
     monkeypatch.setattr(venv_sync, "_launch_venv_is_current", lambda _r: pytest.fail("probed venv currency"))
@@ -1556,15 +1556,15 @@ def test_check_state_compat_skips_launch_completion_and_lazy_sync(tmp_path, monk
 
 
 def test_check_state_compat_escape_is_narrow_and_skips_adoption(tmp_path, monkeypatch):
-    from hermes_cli import post_update
+    from blackex_cli import post_update
 
     root = tmp_path / "checkout"
     root.mkdir()
     (root / ".git").mkdir()
     (root / "pyproject.toml").write_text("[project]\nname='example'\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
 
     adopted, probed = [], []
     monkeypatch.setattr(post_update, "step_adopt_blessed_checkout", lambda r: adopted.append(r))
@@ -1577,7 +1577,7 @@ def test_check_state_compat_escape_is_narrow_and_skips_adoption(tmp_path, monkey
 
     # `--check`, ambiguous `--chec`, tokens after `--`, `=` forms, and other subcommands still enter prepare_launch.
     (root / "install-stamp.json").write_text(json.dumps({"updateMechanism": "self"}), encoding="utf-8")
-    monkeypatch.setattr("hermes_cli._launchers.resolve_store_python", lambda *_a, **_k: Path(sys.executable))
+    monkeypatch.setattr("blackex_cli._launchers.resolve_store_python", lambda *_a, **_k: Path(sys.executable))
     for non_probe in (
         ["update", "--check"],
         ["update", "--chec"],
@@ -1603,8 +1603,8 @@ def test_no_move_update_refuses_incompatible_local_head_before_completion(profil
     _git(repo, "commit", "-am", "local main drops viewer_close")
     local_bad = _git(repo, "rev-parse", "HEAD")
 
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
     assert compat.check_state_compat_for_git_ref(["git"], repo, origin_sha).compatible
     assert not compat.check_state_compat_for_git_ref(["git"], repo, local_bad).compatible
 
@@ -1616,25 +1616,25 @@ def test_no_move_update_refuses_incompatible_local_head_before_completion(profil
         lambda gc, r, ref, **k: (checked_refs.append(ref), real_refusal(gc, r, ref, **k))[1],
     )
     monkeypatch.setattr(update_cmd, "_begin_update_receipt_and_plan", lambda _a: None)
-    monkeypatch.setattr(hermes_main, "_run_pre_update_backup", lambda _a: None)
+    monkeypatch.setattr(blackex_main, "_run_pre_update_backup", lambda _a: None)
     monkeypatch.setattr(update_cmd, "_record_pre_update_backup_outcome", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd, "_record_snapshot_stage", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd, "_pause_gateways_for_update", lambda _o: token)
-    monkeypatch.setattr(hermes_main, "_resume_windows_gateways_after_update", lambda _t: None)
+    monkeypatch.setattr(blackex_main, "_resume_windows_gateways_after_update", lambda _t: None)
     monkeypatch.setattr(update_cmd, "_resume_paused_gateways_at_exit", lambda tok, req: resumed.append((tok, req)))
     monkeypatch.setattr(update_cmd, "_prepare_git_command", lambda **_k: (False, ["git"], False))
-    monkeypatch.setattr(hermes_main, "_resolve_update_branch", lambda _a: "main")
+    monkeypatch.setattr(blackex_main, "_resolve_update_branch", lambda _a: "main")
     monkeypatch.setattr(update_cmd._check, "select_apply_target", lambda *_a, **_k: ("origin/main", None, False, None))
     monkeypatch.setattr(update_cmd._check, "report_pack_tidy", lambda _r: None)
     monkeypatch.setattr(update_cmd._check, "clear_git_debris", lambda _r: None)
     monkeypatch.setattr(update_cmd._check, "fetch_release_tag", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd, "_heal_stale_shallow_checkout", lambda *_a, **_k: None)
-    monkeypatch.setattr(hermes_main, "_warn_orphaned_update_autostashes", lambda *_a, **_k: None)
+    monkeypatch.setattr(blackex_main, "_warn_orphaned_update_autostashes", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd._commit, "preflight_refusal", lambda *_a, **_k: None)
     monkeypatch.setattr(update_downgrade_guard, "downgrade_refusal", lambda *_a, **_k: None)
     monkeypatch.setattr(update_cmd._commit, "claim_no_move_commit_or_refuse", lambda: claimed.append(1) or None)
     monkeypatch.setattr(update_cmd, "_complete_source_update", completed.append)
-    monkeypatch.setattr("hermes_cli.gitlock.fetch_with_partial_clone_recovery", lambda *_a, **_k: subprocess.CompletedProcess([], 0))
+    monkeypatch.setattr("blackex_cli.gitlock.fetch_with_partial_clone_recovery", lambda *_a, **_k: subprocess.CompletedProcess([], 0))
 
     def _run_impl():
         claimed.clear()
@@ -1662,7 +1662,7 @@ def test_no_move_update_refuses_incompatible_local_head_before_completion(profil
         return stash_ref
 
     with monkeypatch.context() as mp:
-        mp.setattr(hermes_main, "_stash_local_changes_if_needed", _stash_then_dirty)
+        mp.setattr(blackex_main, "_stash_local_changes_if_needed", _stash_then_dirty)
         code, receipt, out = _run_impl()
     assert code == 1 and receipt.get("stop_class") == "incompatible_saved_state"
     assert not claimed and not completed and resumed == [(token, None)]
@@ -1677,8 +1677,8 @@ def test_no_move_update_refuses_incompatible_local_head_before_completion(profil
         raise SystemExit(1)
 
     with monkeypatch.context() as mp:
-        mp.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *_a, **_k: "stash@{0}")
-        mp.setattr(hermes_main, "_restore_stashed_changes", _reject_restore)
+        mp.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *_a, **_k: "stash@{0}")
+        mp.setattr(blackex_main, "_restore_stashed_changes", _reject_restore)
         code, receipt, _ = _run_impl()
     assert code == 1 and receipt.get("stop_class") == "incompatible_saved_state"
     assert not claimed and not completed and resumed == [(token, None)]
@@ -1686,7 +1686,7 @@ def test_no_move_update_refuses_incompatible_local_head_before_completion(profil
     # Custom branch updated in place and ahead of origin/main is also checked before no-move completion.
     _git(repo, "checkout", "-q", "-b", "custom", local_bad)
     with monkeypatch.context() as mp:
-        mp.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *_a, **_k: None)
+        mp.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *_a, **_k: None)
         mp.setattr(update_cmd, "_apply_parked_branch_guard", lambda *_a, **_k: (False, True, "unmerged:1"))
         code, receipt, _ = _run_impl()
     assert code == 1 and receipt.get("stop_class") == "incompatible_saved_state"
@@ -1698,7 +1698,7 @@ def test_no_move_update_refuses_incompatible_local_head_before_completion(profil
     _git(repo, "commit", "-am", "restore viewer_close")
     local_good = _git(repo, "rev-parse", "HEAD")
     with monkeypatch.context() as mp:
-        mp.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *_a, **_k: None)
+        mp.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *_a, **_k: None)
         code, _, _ = _run_impl()
     assert code == 0 and len(claimed) == 1 and len(completed) == 1
     assert completed[0]["expected_sha"] == local_good
@@ -1707,22 +1707,22 @@ def test_no_move_update_refuses_incompatible_local_head_before_completion(profil
     # When HEAD == checked_sha (origin/main), compatibility is not re-evaluated a second time.
     _git(repo, "reset", "--hard", origin_sha)
     with monkeypatch.context() as mp:
-        mp.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *_a, **_k: None)
+        mp.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *_a, **_k: None)
         code, _, _ = _run_impl()
     assert code == 0 and checked_refs == [origin_sha]
 
     # Unreadable HEAD or compat-check OSError/SubprocessError fails closed as state_compat_unverified.
-    from hermes_cli import update_cmd_git
+    from blackex_cli import update_cmd_git
     _git(repo, "reset", "--hard", local_good)
     real_stdout = update_cmd_git._git_stdout
     with monkeypatch.context() as mp:
-        mp.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *_a, **_k: None)
+        mp.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *_a, **_k: None)
         mp.setattr(update_cmd_git, "_git_stdout", lambda gc, args, cwd, **kw: None if args[:3] == ["rev-parse", "-q", "--verify"] and args[3:] == ["HEAD^{commit}"] else real_stdout(gc, args, cwd, **kw))
         code, receipt, _ = _run_impl()
     assert code == 1 and receipt.get("stop_class") == "state_compat_unverified" and not claimed and not completed
 
     with monkeypatch.context() as mp:
-        mp.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *_a, **_k: None)
+        mp.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *_a, **_k: None)
         mp.setattr(compat, "state_compat_refusal_for_git_ref", lambda gc, r, ref, **k: (_ for _ in ()).throw(OSError("boom")) if ref == local_good else real_refusal(gc, r, ref, **k))
         code, receipt, _ = _run_impl()
     assert code == 1 and receipt.get("stop_class") == "state_compat_unverified" and not claimed and not completed
@@ -1733,7 +1733,7 @@ def test_no_move_update_refuses_incompatible_local_head_before_completion(profil
     _git(repo, "stash", "push", "-m", "clean-no-move")
     clean_ref = _git(repo, "rev-parse", "stash@{0}")
     with monkeypatch.context() as mp:
-        mp.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *_a, **_k: clean_ref)
+        mp.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *_a, **_k: clean_ref)
         code, receipt, _ = _run_impl()
     assert code == 1 and receipt.get("stop_class") == "incompatible_saved_state"
     assert (repo / "tracked.txt").read_text(encoding="utf-8") == "clean-stash\n"
@@ -1760,10 +1760,10 @@ def test_branch_update_pins_checked_commit_against_concurrent_ref_move(profile_e
     _git(origin, "commit", "-m", "v3 incompatible")
     v3_sha = _git(origin, "rev-parse", "HEAD")
 
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", clone)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", clone)
     monkeypatch.setattr(update_cmd._commit, "preflight_refusal", lambda *a, **k: None)
-    monkeypatch.setattr("hermes_cli.update_downgrade_guard.downgrade_refusal", lambda *a, **k: None)
+    monkeypatch.setattr("blackex_cli.update_downgrade_guard.downgrade_refusal", lambda *a, **k: None)
 
     checked_sha = update_cmd._refuse_before_commit_point(["git"], "origin/main", None)
     assert checked_sha == v2_sha
@@ -1804,7 +1804,7 @@ def test_branch_update_pins_checked_commit_against_concurrent_ref_move(profile_e
 def test_fork_upstream_sync_blocks_incompatible_commit_and_propagates_stop_class(
     profile_env, tmp_path, monkeypatch, capsys
 ):
-    from hermes_cli.update_cmd_git import UpstreamTargetBroken, _sync_with_upstream_if_needed
+    from blackex_cli.update_cmd_git import UpstreamTargetBroken, _sync_with_upstream_if_needed
 
     origin = _init_repo(tmp_path / "origin")
     _write_compat_tree(origin, schema_version=35, features=STATE_FEATURES)
@@ -1829,7 +1829,7 @@ def test_fork_upstream_sync_blocks_incompatible_commit_and_propagates_stop_class
     _git(clone, "remote", "add", "upstream", str(upstream))
     head = _git(clone, "rev-parse", "HEAD")
 
-    _seed_store(profile_env.hermes_home, markers=("viewer_close",), epochs=1)
+    _seed_store(profile_env.blackex_home, markers=("viewer_close",), epochs=1)
     armed = []
     monkeypatch.setattr(update_cmd_commit, "target_syntax_error", lambda *a, **k: None)
     monkeypatch.setattr(update_cmd_commit, "arm_commit_point", lambda *a, **k: armed.append(a) or None)
@@ -1844,17 +1844,17 @@ def test_fork_upstream_sync_blocks_incompatible_commit_and_propagates_stop_class
 
     # Already-current fork (_prepare_checkout_for_update): real refusal path + real autostash
     # (no mock on _roll_back_broken_update or _restore_stashed_changes).
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", clone)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", clone)
     (clone / "tracked.txt").write_text("stashed-version\n", encoding="utf-8")
     _git(clone, "stash", "push", "-m", "pre-update-compat")
     stash_ref = _git(clone, "rev-parse", "stash@{0}")
-    monkeypatch.setattr(hermes_main, "_stash_local_changes_if_needed", lambda *a, **k: stash_ref)
+    monkeypatch.setattr(blackex_main, "_stash_local_changes_if_needed", lambda *a, **k: stash_ref)
     resumed = []
     token = {"resume_needed": True}
     monkeypatch.setattr(update_cmd, "_resume_paused_gateways_at_exit", lambda tok, req: resumed.append((tok, req)))
 
     def _run_early(sync_fn):
-        monkeypatch.setattr(hermes_main, "_sync_with_upstream_if_needed", sync_fn)
+        monkeypatch.setattr(blackex_main, "_sync_with_upstream_if_needed", sync_fn)
         capsys.readouterr()
         with update_receipt.update_receipt_scope():
             update_receipt.begin_update_receipt()
@@ -1899,7 +1899,7 @@ def test_fork_upstream_sync_blocks_incompatible_commit_and_propagates_stop_class
         update_receipt.record_stop_reason("stash_restore_rejected")
         raise SystemExit(1)
 
-    monkeypatch.setattr(hermes_main, "_restore_stashed_changes", _reject_restore)
+    monkeypatch.setattr(blackex_main, "_restore_stashed_changes", _reject_restore)
     reject_receipt, _ = _run_early(lambda *_a, **_k: (_ for _ in ()).throw(exc.value))
     assert reject_receipt["stop_class"] == "incompatible_saved_state"
     assert resumed == [(token, None)]
@@ -1911,7 +1911,7 @@ def test_fork_upstream_sync_blocks_incompatible_commit_and_propagates_stop_class
         "_roll_back_broken_update",
         lambda *a, **k: (rolled.append((a, k)), (_ for _ in ()).throw(SystemExit(1))),
     )
-    monkeypatch.setattr(hermes_main, "_sync_with_upstream_if_needed", lambda *a, **k: (_ for _ in ()).throw(exc.value))
+    monkeypatch.setattr(blackex_main, "_sync_with_upstream_if_needed", lambda *a, **k: (_ for _ in ()).throw(exc.value))
     monkeypatch.setattr(update_cmd._commit, "arm_commit_point", lambda *a, **k: None)
     monkeypatch.setattr(update_cmd, "_verify_head_after_pull", lambda *a, **k: None)
     with pytest.raises(SystemExit) as late_exit:
@@ -1926,35 +1926,35 @@ def test_fork_upstream_sync_blocks_incompatible_commit_and_propagates_stop_class
     assert "viewer_close" in rolled[0][1]["header"]
 
 
-@pytest.mark.live_system_guard_bypass  # read-only --check-state-compat against isolated temp HERMES_HOME
+@pytest.mark.live_system_guard_bypass  # read-only --check-state-compat against isolated temp BLACKEX_HOME
 def test_cli_check_state_compat_subprocess_exit_codes(tmp_path):
     fake_home = tmp_path / "userhome"
-    hermes_home = tmp_path / "hermes-home"
+    blackex_home = tmp_path / "blackex-home"
     fake_home.mkdir()
-    hermes_home.mkdir()
-    env = hermes_child_env(
+    blackex_home.mkdir()
+    env = blackex_child_env(
         ("PATH", "LANG", "LC_ALL", "TZ", "TMPDIR", "USER", "LOGNAME", "SYSTEMROOT", "COMSPEC"),
         HOME=str(fake_home),
-        HERMES_HOME=str(hermes_home),
+        BLACKEX_HOME=str(blackex_home),
         PYTHONPATH=str(REPO_ROOT),
     )
     ok = subprocess.run(
-        [sys.executable, "-m", "hermes_cli.main", "update", "--check-state-compat"],
+        [sys.executable, "-m", "blackex_cli.main", "update", "--check-state-compat"],
         cwd=REPO_ROOT, env=env, capture_output=True, text=True, timeout=120, check=False,
     )
     assert ok.returncode == 0, ok.stderr
     payload = json.loads(ok.stdout)
     assert payload["schema"] == 1 and payload["compatible"] is True and payload["status"] == "compatible"
-    assert not (hermes_home / "state.db").exists()
+    assert not (blackex_home / "state.db").exists()
 
     _seed_store(
-        hermes_home,
+        blackex_home,
         markers=("future_unknown_feature",),
         writer_raw=_stamp(running_release().schema_version + 1, STATE_FEATURES | {"future_unknown_feature"}),
         epochs=2,
     )
     blocked = subprocess.run(
-        [sys.executable, "-m", "hermes_cli.main", "update", "--check-state-compat"],
+        [sys.executable, "-m", "blackex_cli.main", "update", "--check-state-compat"],
         cwd=REPO_ROOT, env=env, capture_output=True, text=True, timeout=120, check=False,
     )
     assert blocked.returncode == compat.STATE_COMPAT_BLOCKED_EXIT == 4, blocked.stderr

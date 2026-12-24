@@ -23,10 +23,10 @@ def protected_home(tmp_path, monkeypatch):
     root.mkdir()
     (root / "file.txt").write_text("unchanged", encoding="utf-8")
     (root / "empty").mkdir()
-    monkeypatch.setattr(conftest, "_REAL_HERMES_ROOT_CANDIDATES", [root])
+    monkeypatch.setattr(conftest, "_REAL_BLACKEX_ROOT_CANDIDATES", [root])
     yield root
     # Restore access before tmp_path/pytest cleanup even when an assertion fails.
-    monkeypatch.setattr(conftest, "_REAL_HERMES_ROOT_CANDIDATES", [])
+    monkeypatch.setattr(conftest, "_REAL_BLACKEX_ROOT_CANDIDATES", [])
 
 
 def _open_close(path):
@@ -72,14 +72,14 @@ _OPERATIONS = {
 
 @pytest.mark.parametrize("operation", _OPERATIONS, ids=_OPERATIONS)
 def test_io_guard_denies_protected_roots_before_mutation(protected_home, operation):
-    with pytest.raises((AssertionError, pytest.fail.Exception), match="REAL hermes home"):
+    with pytest.raises((AssertionError, pytest.fail.Exception), match="REAL blackex home"):
         _OPERATIONS[operation](protected_home / "file.txt")
 
 
 def test_rename_cannot_overwrite_a_protected_destination(protected_home, tmp_path):
     source = tmp_path / "source.txt"
     source.write_text("external", encoding="utf-8")
-    with pytest.raises((AssertionError, pytest.fail.Exception), match="REAL hermes home"):
+    with pytest.raises((AssertionError, pytest.fail.Exception), match="REAL blackex home"):
         source.replace(protected_home / "file.txt")
     assert source.read_text(encoding="utf-8") == "external"
 
@@ -87,23 +87,23 @@ def test_rename_cannot_overwrite_a_protected_destination(protected_home, tmp_pat
 def test_installed_desktop_app_can_be_read_but_never_changed(tmp_path, monkeypatch):
     from tests import conftest
 
-    app = tmp_path / "Applications" / "Hermes.app"
+    app = tmp_path / "Applications" / "Blackex.app"
     (app / "Contents").mkdir(parents=True)
     plist = app / "Contents" / "Info.plist"
     plist.write_text("unchanged", encoding="utf-8")
-    replacement = tmp_path / "Hermes.app.new"
+    replacement = tmp_path / "Blackex.app.new"
     replacement.mkdir()
     changes = [lambda: shutil.rmtree(app), plist.unlink, lambda: replacement.replace(app),
                lambda: plist.write_text("clobbered", encoding="utf-8")]
     try:  # Windows without Developer Mode cannot create symlinks
         (tmp_path / "linked").symlink_to(app.parent, target_is_directory=True)
-        changes.append(lambda: shutil.rmtree(tmp_path / "linked" / "Hermes.app"))
+        changes.append(lambda: shutil.rmtree(tmp_path / "linked" / "Blackex.app"))
     except OSError:
         pass
     monkeypatch.setattr(conftest, "_REAL_INSTALLED_GUI_APPS", [os.path.normcase(os.path.realpath(app))])
     assert plist.read_text(encoding="utf-8") == "unchanged"
     for change in changes:
-        with pytest.raises(pytest.fail.Exception, match="REAL installed Hermes desktop app"):
+        with pytest.raises(pytest.fail.Exception, match="REAL installed Blackex desktop app"):
             change()
     assert plist.read_text(encoding="utf-8") == "unchanged"
 
@@ -166,7 +166,7 @@ def test_path_metadata_exemption_tracks_path_changes(protected_home, monkeypatch
     monkeypatch.setenv("PATH", str(protected_home))
     guard.check(target, metadata=True)  # executable lookup, not a state read
     monkeypatch.setenv("PATH", str(protected_home.parent))
-    with pytest.raises(AssertionError, match="REAL hermes home"):
+    with pytest.raises(AssertionError, match="REAL blackex home"):
         guard.check(target, metadata=True)
 
 
@@ -182,13 +182,13 @@ def test_relative_path_metadata_exemption_tracks_working_directory(protected_hom
     monkeypatch.chdir(other)
     guard.check(target, metadata=True)
     monkeypatch.chdir(other / "nested")
-    with pytest.raises(AssertionError, match="REAL hermes home"):
+    with pytest.raises(AssertionError, match="REAL blackex home"):
         guard.check(target, metadata=True)
 
 
 def test_resolving_a_path_entry_under_the_home_is_command_lookup(protected_home, monkeypatch):
-    """Command resolution realpath()s a PATH entry under the home (``~/.hermes/tools/<tool>``)
-    to tell Hermes-managed bin dirs apart; that lstats the entry and each of its ancestors."""
+    """Command resolution realpath()s a PATH entry under the home (``~/.blackex/tools/<tool>``)
+    to tell Blackex-managed bin dirs apart; that lstats the entry and each of its ancestors."""
     from tests.home_io_guard import HomeIOGuard
 
     entry = protected_home / "tools" / "npm" / "bin"
@@ -196,15 +196,15 @@ def test_resolving_a_path_entry_under_the_home_is_command_lookup(protected_home,
     monkeypatch.setenv("PATH", str(entry))
     guard.check(entry, metadata=True)
     guard.check(entry.parent, metadata=True)
-    with pytest.raises(AssertionError, match="REAL hermes home"):
+    with pytest.raises(AssertionError, match="REAL blackex home"):
         guard.check(protected_home / "tools" / "other", metadata=True)
-    with pytest.raises(AssertionError, match="REAL hermes home"):
+    with pytest.raises(AssertionError, match="REAL blackex home"):
         guard.check(entry.parent, metadata=False)
 
 
-def test_checkout_inside_a_guarded_root_is_not_hermes_state():
+def test_checkout_inside_a_guarded_root_is_not_blackex_state():
     """The default install checks the repo out INSIDE the home (install.sh:
-    INSTALL_DIR=$HERMES_HOME/hermes-agent): the checkout, its .venv and test
+    INSTALL_DIR=$BLACKEX_HOME/blackex): the checkout, its .venv and test
     data are exempt even when the guarded root contains them; siblings under
     that root are still refused."""
     from tests.home_io_guard import HomeIOGuard
@@ -212,18 +212,18 @@ def test_checkout_inside_a_guarded_root_is_not_hermes_state():
     guard = HomeIOGuard(lambda: [PROJECT_ROOT.parent])
     guard.check(PROJECT_ROOT / "tests" / "home_io_guard.py")
     guard.check(PROJECT_ROOT / ".venv" / "bin" / "python", metadata=True)
-    with pytest.raises(AssertionError, match="REAL hermes home"):
+    with pytest.raises(AssertionError, match="REAL blackex home"):
         guard.check(PROJECT_ROOT.parent / "config.yaml")
 
 
 @pytest.mark.parametrize("kind", ["environments", "test-environment"])
 def test_pm_generation_dir_around_the_running_venv_is_the_interpreter(tmp_path, kind):
     """scripts/run_tests.sh runs ``<home>/installs/<key>/<kind>/<gen>/venv`` with HOME pointed at the
-    run's fake home, so that venv sits under the guarded root. `hermes update` probes
-    ``<venv>/../hermes_cli/main.py`` (update_owning_install) and must not trip the guard."""
+    run's fake home, so that venv sits under the guarded root. `blackex update` probes
+    ``<venv>/../blackex_cli/main.py`` (update_owning_install) and must not trip the guard."""
     from tests.home_io_guard import _pm_generation_dirs
 
-    generation = tmp_path / ".hermes" / "installs" / "0123456789abcdef" / kind / "gen-1"
+    generation = tmp_path / ".blackex" / "installs" / "0123456789abcdef" / kind / "gen-1"
     venv = generation / "venv"
     venv.mkdir(parents=True)
     assert _pm_generation_dirs([venv]) == {generation.resolve()}
@@ -231,11 +231,11 @@ def test_pm_generation_dir_around_the_running_venv_is_the_interpreter(tmp_path, 
     assert _pm_generation_dirs([tmp_path / "checkout" / ".venv", tmp_path / "other" / "venv"]) == set()
 
 
-def test_hermes_exported_scratch_tmp_is_not_the_test_temp_root(tmp_path):
-    """A Hermes-launched shell hands pytest TMPDIR=<home>/cache/scratch (tagged by
-    HERMES_SCRATCH_DIR). With that home guarded, honoring it would put the session
+def test_blackex_exported_scratch_tmp_is_not_the_test_temp_root(tmp_path):
+    """A Blackex-launched shell hands pytest TMPDIR=<home>/cache/scratch (tagged by
+    BLACKEX_SCRATCH_DIR). With that home guarded, honoring it would put the session
     sandbox, basetemp and every tempfile default inside the guarded root; the
-    conftest must drop Hermes' own export before anything allocates temp space."""
+    conftest must drop Blackex' own export before anything allocates temp space."""
     home = tmp_path / "home"
     scratch = home / "cache" / "scratch"
     scratch.mkdir(parents=True)
@@ -251,8 +251,8 @@ def test_hermes_exported_scratch_tmp_is_not_the_test_temp_root(tmp_path):
                 assert not Path(made).resolve().is_relative_to(home)
         """), encoding="utf-8")
     env = {k: v for k, v in os.environ.items()
-           if k not in ("TMPDIR", "TMP", "TEMP", "HERMES_SCRATCH_DIR", "HERMES_TEST_SANDBOX_HOME")}
-    env.update(HERMES_HOME=str(home), TMPDIR=str(scratch), HERMES_SCRATCH_DIR=str(scratch))
+           if k not in ("TMPDIR", "TMP", "TEMP", "BLACKEX_SCRATCH_DIR", "BLACKEX_TEST_SANDBOX_HOME")}
+    env.update(BLACKEX_HOME=str(home), TMPDIR=str(scratch), BLACKEX_SCRATCH_DIR=str(scratch))
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "tests.conftest", "-p", "no:cacheprovider", "-q", str(probe)],
         cwd=PROJECT_ROOT, env=env, capture_output=True, text=True, timeout=120,
@@ -262,38 +262,38 @@ def test_hermes_exported_scratch_tmp_is_not_the_test_temp_root(tmp_path):
     assert "1 passed" in result.stdout
 
 
-def test_a_hermes_rooted_pythonpath_entry_is_hermes_owned(tmp_path):
-    """Ownership is by provenance: an entry under a guarded Hermes root is Hermes', one outside it is the
-    developer's, and this checkout is never Hermes' even when the default install put it under the home."""
-    from tests.conftest import PROJECT_ROOT, _hermes_exported_pythonpath
+def test_a_blackex_rooted_pythonpath_entry_is_blackex_owned(tmp_path):
+    """Ownership is by provenance: an entry under a guarded Blackex root is Blackex', one outside it is the
+    developer's, and this checkout is never Blackex' even when the default install put it under the home."""
+    from tests.conftest import PROJECT_ROOT, _blackex_exported_pythonpath
 
     home = tmp_path / "home"
-    install = home / "installs" / "0123456789abcdef" / "hermes-agent"
+    install = home / "installs" / "0123456789abcdef" / "blackex"
     install.mkdir(parents=True)
     developer = tmp_path / "developer" / "lib"
     developer.mkdir(parents=True)
     entries = [str(install), str(developer), str(PROJECT_ROOT)]
-    assert _hermes_exported_pythonpath(entries, [home]) == [str(install)]
-    assert _hermes_exported_pythonpath(entries, []) == []
+    assert _blackex_exported_pythonpath(entries, [home]) == [str(install)]
+    assert _blackex_exported_pythonpath(entries, []) == []
 
 
 def test_the_guarded_root_itself_stays_on_pythonpath(tmp_path):
-    """``scripts/run_tests.sh`` exports ``PYTHONPATH=~/.hermes`` with ``PYTEST_PLUGINS=pytest_live_guard``
+    """``scripts/run_tests.sh`` exports ``PYTHONPATH=~/.blackex`` with ``PYTEST_PLUGINS=pytest_live_guard``
     when the developer has that guard; a child pytest of any test inherits both and must still import it."""
-    from tests.conftest import _hermes_exported_pythonpath
+    from tests.conftest import _blackex_exported_pythonpath
 
     home = tmp_path / "home"
     home.mkdir()
-    assert _hermes_exported_pythonpath([str(home)], [home]) == []
+    assert _blackex_exported_pythonpath([str(home)], [home]) == []
 
 
-def test_hermes_exported_pythonpath_is_not_the_test_search_path(tmp_path):
-    """A Hermes-hosted shell exports its own install on PYTHONPATH so its interpreter can import the
+def test_blackex_exported_pythonpath_is_not_the_test_search_path(tmp_path):
+    """A Blackex-hosted shell exports its own install on PYTHONPATH so its interpreter can import the
     installed copy. Handed to pytest, those entries shadow the checkout for every child of a test and put
     reads of the guarded home on the import path, where the tripwire's ``TEST BUG: file I/O against the REAL
-    hermes home`` reads as a product bug. The conftest drops Hermes' entries and keeps the developer's."""
+    blackex home`` reads as a product bug. The conftest drops Blackex' entries and keeps the developer's."""
     home = tmp_path / "home"
-    install = home / "installs" / "0123456789abcdef" / "hermes-agent"
+    install = home / "installs" / "0123456789abcdef" / "blackex"
     install.mkdir(parents=True)
     developer = tmp_path / "developer" / "lib"
     developer.mkdir(parents=True)
@@ -308,9 +308,9 @@ def test_hermes_exported_pythonpath_is_not_the_test_search_path(tmp_path):
             assert {str(install)!r} not in sys.path
         """), encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    # Append, don't replace: the runner may export ``~/.hermes`` for the PYTEST_PLUGINS env keeps.
+    # Append, don't replace: the runner may export ``~/.blackex`` for the PYTEST_PLUGINS env keeps.
     inherited = [entry for entry in os.environ.get("PYTHONPATH", "").split(os.pathsep) if entry]
-    env.update(HERMES_HOME=str(home), PYTHONPATH=os.pathsep.join([str(install), str(developer), *inherited]))
+    env.update(BLACKEX_HOME=str(home), PYTHONPATH=os.pathsep.join([str(install), str(developer), *inherited]))
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "tests.conftest", "-p", "no:cacheprovider", "-q", str(probe)],
         cwd=PROJECT_ROOT, env=env, capture_output=True, text=True, timeout=120,
@@ -318,4 +318,4 @@ def test_hermes_exported_pythonpath_is_not_the_test_search_path(tmp_path):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "1 passed" in result.stdout
-    assert "dropped Hermes-owned PYTHONPATH entries" in result.stdout
+    assert "dropped Blackex-owned PYTHONPATH entries" in result.stdout

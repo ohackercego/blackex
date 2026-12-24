@@ -1,4 +1,4 @@
-"""Bring back a ``hermes --tui -w`` worktree a resume needs (N8).
+"""Bring back a ``blackex --tui -w`` worktree a resume needs (N8).
 
 Quitting a clean, idle ``--tui -w`` session removes its tree and branch, but the session's policy
 froze that cwd, and the owner refuses every turn in a missing directory (``workspace_unavailable``).
@@ -32,8 +32,8 @@ _rebuild_holder = threading.local()
 
 
 def _record_path() -> Path:
-    from hermes_constants import get_hermes_home
-    return get_hermes_home() / _RECORD_NAME
+    from blackex_constants import get_blackex_home
+    return get_blackex_home() / _RECORD_NAME
 
 
 def _key(path) -> str:
@@ -50,7 +50,7 @@ def record_tui_worktree(wt_info: dict) -> None:
     """Remember a tree the ``-w`` / ``--tui -w`` launcher created, or a classic ``/worktree new``
     moved its gateway session into. Never raises."""
     try:
-        from hermes_cli.auth import _file_lock
+        from blackex_cli.auth import _file_lock
         from utils import atomic_json_write
 
         path = _record_path()
@@ -65,8 +65,8 @@ def record_tui_worktree(wt_info: dict) -> None:
         logger.debug("TUI worktree record failed for %s", wt_info.get("path"), exc_info=True)
 
 
-def _hermes_tree(candidate: Path, tree, repo, branch) -> Optional[dict]:
-    """*tree* on *branch* when it is *candidate* and a direct child of *repo*'s Hermes worktree dir
+def _blackex_tree(candidate: Path, tree, repo, branch) -> Optional[dict]:
+    """*tree* on *branch* when it is *candidate* and a direct child of *repo*'s Blackex worktree dir
     (as ``_setup_worktree`` and the Desktop app make them) of a repo that still exists, else None."""
     repo, tree, branch = Path(str(repo or "")), Path(str(tree or "")), str(branch or "")
     if (branch and (repo / ".git").exists()
@@ -78,8 +78,8 @@ def _hermes_tree(candidate: Path, tree, repo, branch) -> Optional[dict]:
 def _registered_branch(repo: Path, tree: Path) -> str:
     """The branch git still registers *tree* on (a worktree whose folder was deleted stays listed
     until pruned), or "" when git does not list it."""
-    from hermes_cli._subprocess_compat import workspace_git
-    from hermes_cli.worktree_ops import _git
+    from blackex_cli._subprocess_compat import workspace_git
+    from blackex_cli.worktree_ops import _git
     git, env = workspace_git(str(repo)) or (None, None)
     if env is None:
         return ""
@@ -108,15 +108,15 @@ def recorded_tree_for(cwd: str) -> Optional[dict]:
     for candidate in (probe, *probe.parents):
         entry = trees.get(_key(candidate))
         if isinstance(entry, dict):
-            return _hermes_tree(candidate, entry.get("path"), entry.get("repo_root"), entry.get("branch"))
+            return _blackex_tree(candidate, entry.get("path"), entry.get("repo_root"), entry.get("branch"))
         repo = candidate.parent.parent
         if candidate.parent.name == ".worktrees" and (repo / ".git").exists():
-            return _hermes_tree(candidate, candidate, repo, _registered_branch(repo, candidate))
+            return _blackex_tree(candidate, candidate, repo, _registered_branch(repo, candidate))
     return None
 
 
 def _branch_exists(repo_root: str, branch: str) -> bool:
-    from hermes_cli.worktree_ops import _git
+    from blackex_cli.worktree_ops import _git
     result = _git(["rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], repo_root)
     return result.returncode == 0
 
@@ -126,7 +126,7 @@ def tree_rebuild_lock(tree):
     """Hold the host-wide rebuild lock of the tree at *tree* (an OS file lock beside it, freed when
     its holder dies): the gateway and a CLI resume never rebuild one tree at once, and only the
     holder clears a staging tree an interrupted rebuild left. Reentrant in one thread."""
-    from hermes_cli.auth import _file_lock
+    from blackex_cli.auth import _file_lock
     tree = Path(tree)
     with _file_lock(tree.with_name(f".{tree.name}.recreate.lock"), _rebuild_holder, 300.0,
                     f"Timed out waiting for another rebuild of {tree}"):
@@ -146,8 +146,8 @@ def recreate_tui_worktree(cwd: str, session_id: str) -> Optional[str]:
     entry = recorded_tree_for(cwd)
     if entry is None:
         return None
-    from hermes_cli._subprocess_compat import workspace_git
-    from hermes_cli.worktree_ops import _retain_worktree_for_session, _retention_store
+    from blackex_cli._subprocess_compat import workspace_git
+    from blackex_cli.worktree_ops import _retain_worktree_for_session, _retention_store
 
     repo_root, tree, branch = entry["repo_root"], Path(entry["path"]), entry["branch"]
     if tree.exists():  # a file, or a dir that appeared since: never overwrite it
@@ -174,8 +174,8 @@ def recreate_tui_worktree(cwd: str, session_id: str) -> Optional[str]:
 
 def _clear_old_tree(repo_root: str, tree: Path, git: str, env) -> None:
     """Under the rebuild lock, clear what an earlier tree left in git."""
-    from hermes_cli.worktree_ops import _git_quiet
-    # A deleted tree keeps its admin entry, locked when Hermes retained it for a session (an
+    from blackex_cli.worktree_ops import _git_quiet
+    # A deleted tree keeps its admin entry, locked when Blackex retained it for a session (an
     # earlier recovery did): unlock it so the prune drops it and the path can be added again.
     _git_quiet(["worktree", "unlock", str(tree)], repo_root, timeout=15, stdin=subprocess.DEVNULL, env=env, executable=git)
     # A staging tree an interrupted rebuild left behind still holds the branch: drop it (the
@@ -190,8 +190,8 @@ def _rebuild(repo_root: str, tree: Path, branch: str, git: str, env) -> Optional
     """Check *tree* out on *branch* (a fresh branch from HEAD when that one is checked out in
     another tree) -> the branch used, or None. The checkout is made beside *tree* and moved into
     place, so another chat in the same folder never sees a half-written one."""
-    from hermes_cli.worktree_ops import _copy_worktree_includes, _git, _git_quiet
-    from hermes_cli.worktree_space import resolve_shortfall
+    from blackex_cli.worktree_ops import _copy_worktree_includes, _git, _git_quiet
+    from blackex_cli.worktree_space import resolve_shortfall
     staging = tree.with_name(f".{tree.name}.recreate-{os.urandom(3).hex()}")
     attempts = [(branch, [branch])] if _branch_exists(repo_root, branch) else [(branch, ["-b", branch, "HEAD"])]
     fresh = f"{branch}-{os.urandom(3).hex()}"

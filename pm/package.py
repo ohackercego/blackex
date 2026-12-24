@@ -48,7 +48,7 @@ _NTSTATUS_CODE_INTEGRITY_BLOCKED = 0xC0E90002
 _NTSTATUS_CODE_INTEGRITY_BLOCKED_SIGNED = _NTSTATUS_CODE_INTEGRITY_BLOCKED - (1 << 32)
 _APP_CONTROL_REMEDY = (
     "Windows Smart App Control or an Application Control policy blocked this executable "
-    "or one of its DLLs; update to a Hermes release that ships a signed runtime instead "
+    "or one of its DLLs; update to a Blackex release that ships a signed runtime instead "
     "of retrying the same download (see https://aka.ms/smartappcontrol)"
 )
 
@@ -85,7 +85,7 @@ class InstallError(RuntimeError):
     def __init__(self, package: str, cause: str, remedy: str = ""):
         self.package = package
         self.cause = cause
-        self.remedy = remedy or "retry, or run `hermes pm doctor`"
+        self.remedy = remedy or "retry, or run `blackex pm doctor`"
         super().__init__(f"{package}: {cause} — {self.remedy}")
 
 
@@ -133,7 +133,7 @@ class Package:
     deps: packages installed before this one.
     optional: not part of the root closure; installed on demand.
     default: an optional package the default install also carries (installers,
-        bare `pm install`, `hermes update`) unless the user declined it
+        bare `pm install`, `blackex update`) unless the user declined it
         (pm/defaults.py). It stays optional: a failed download warns instead of
         failing the install, and its absence never blocks PATH activation.
     internal: tooling PM uses inside install/build steps — never on PATH
@@ -207,9 +207,9 @@ class Package:
 
     def latest_versions(self, target: str, locked: Optional[str] = None) -> list[str]:
         """Newest-first candidate versions for `target` — the "how do I find
-        latest" hook for `hermes pm update`. Empty list = this package has
+        latest" hook for `blackex pm update`. Empty list = this package has
         no auto-update source (chromium is bumped by hand with
-        `hermes pm lock --bump`; venv is a state).
+        `blackex pm lock --bump`; venv is a state).
 
         Subclasses resolve their upstream's real release index here; the
         update driver intersects across targets (per version_style) and
@@ -271,7 +271,7 @@ class Package:
         """Install-time remediation for a failed staged verification.
 
         verify() is also used by read-only inspection paths such as
-        hermes pm doctor and must stay side-effect free. The installer
+        blackex pm doctor and must stay side-effect free. The installer
         calls this hook only after a freshly staged entry fails verification.
         Return (remaining reason, remedy): an empty reason when remediation
         made the staged entry usable; an empty remedy keeps InstallError's.

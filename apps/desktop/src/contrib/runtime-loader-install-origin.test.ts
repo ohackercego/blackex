@@ -1,22 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HermesReadDirResult } from '@/global'
+import type { BlackexReadDirResult } from '@/global'
 
 import { $pluginRecords, enableCatalogDesktopPlugin, publishPlugin } from './plugins-store'
 import { discoverRuntimePlugins } from './runtime-loader'
 import { routeBlobImportsToDataUrls } from './runtime-loader.test-helpers'
 
-// A standalone desktop plugin installed from the catalog carries `.hermes-origin.json`
+// A standalone desktop plugin installed from the catalog carries `.blackex-origin.json`
 // (electron/desktop-plugins-root.ts INSTALL_ORIGIN). The loader puts that entry on the plugin's
 // record, which is what the catalog card matches; the folder stays standalone (no package).
-const root = '/local/.hermes/desktop-plugins'
-const readDir = vi.fn<(path: string) => Promise<HermesReadDirResult>>()
+const root = '/local/.blackex/desktop-plugins'
+const readDir = vi.fn<(path: string) => Promise<BlackexReadDirResult>>()
 const readFileText = vi.fn<(path: string) => Promise<{ text: string }>>()
 
 const ORIGIN = {
   catalogName: 'accent-picker',
-  repo: 'https://github.com/NousResearch/hermes-official-plugins',
+  repo: 'https://github.com/NousResearch/blackex-official-plugins',
   sha: 'a'.repeat(40)
 }
 
@@ -49,7 +49,7 @@ beforeEach(() => {
   $pluginRecords.set({})
   readDir.mockReset()
   readFileText.mockReset()
-  ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = {
+  ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = {
     desktopPluginsRoot: vi.fn(async () => root),
     onPreviewFileChanged: vi.fn(),
     readDir,
@@ -64,14 +64,14 @@ beforeEach(() => {
 
 afterEach(() => {
   restore()
-  delete (window as unknown as { hermesDesktop?: unknown }).hermesDesktop
+  delete (window as unknown as { blackexDesktop?: unknown }).blackexDesktop
 })
 
 const OFF_BY_DEFAULT = 'export default { id: "accent", defaultEnabled: false, register() {} }'
 
 describe('a standalone plugin installed from the catalog', () => {
   it('carries its catalog entry on its record and stays standalone', async () => {
-    stubDisk([folder('accent-picker', { 'plugin.js': OFF_BY_DEFAULT, '.hermes-origin.json': JSON.stringify(ORIGIN) })])
+    stubDisk([folder('accent-picker', { 'plugin.js': OFF_BY_DEFAULT, '.blackex-origin.json': JSON.stringify(ORIGIN) })])
 
     await discoverRuntimePlugins()
 
@@ -82,7 +82,7 @@ describe('a standalone plugin installed from the catalog', () => {
 
   it('ignores an origin file with no catalog entry, and a folder with none', async () => {
     stubDisk([
-      folder('a', { 'plugin.js': 'export default { id: "a", register() {} }', '.hermes-origin.json': '{"repo":"x"}' }),
+      folder('a', { 'plugin.js': 'export default { id: "a", register() {} }', '.blackex-origin.json': '{"repo":"x"}' }),
       folder('b', { 'plugin.js': 'export default { id: "b", register() {} }' })
     ])
 
@@ -98,19 +98,19 @@ describe('a standalone plugin installed from the catalog', () => {
     await discoverRuntimePlugins()
     expect($pluginRecords.get().accent.packageOrigin).toBeUndefined()
 
-    files['.hermes-origin.json'] = JSON.stringify(ORIGIN)
+    files['.blackex-origin.json'] = JSON.stringify(ORIGIN)
     await discoverRuntimePlugins()
 
     expect($pluginRecords.get().accent.packageOrigin).toEqual(ORIGIN)
   })
 
   it('a reload reads again what a folder is (a Force reinstall made it a package half)', async () => {
-    const files: Record<string, string> = { 'plugin.js': OFF_BY_DEFAULT, '.hermes-origin.json': JSON.stringify(ORIGIN) }
+    const files: Record<string, string> = { 'plugin.js': OFF_BY_DEFAULT, '.blackex-origin.json': JSON.stringify(ORIGIN) }
     stubDisk([folder('accent-picker', files)])
     await discoverRuntimePlugins()
     expect($pluginRecords.get().accent.packageName).toBeUndefined()
 
-    files['.hermes-package.json'] = JSON.stringify({ package: 'accent-pkg', repo: ORIGIN.repo })
+    files['.blackex-package.json'] = JSON.stringify({ package: 'accent-pkg', repo: ORIGIN.repo })
     await discoverRuntimePlugins()
 
     expect($pluginRecords.get().accent).toMatchObject({
@@ -124,10 +124,10 @@ describe('a standalone plugin installed from the catalog', () => {
     const files: Record<string, string> = { 'plugin.js': OFF_BY_DEFAULT }
     stubDisk([folder('accent-picker', files)])
     await discoverRuntimePlugins()
-    const watch = vi.mocked(window.hermesDesktop.watchPreviewFile)
+    const watch = vi.mocked(window.blackexDesktop.watchPreviewFile)
     expect(watch).not.toHaveBeenCalledWith('/dev/accent/desktop/plugin.js')
 
-    files['.hermes-package.json'] = JSON.stringify({
+    files['.blackex-package.json'] = JSON.stringify({
       linked: true,
       package: 'accent-pkg',
       source: '/dev/accent/desktop'
@@ -141,18 +141,18 @@ describe('a standalone plugin installed from the catalog', () => {
     const marker = (source: string) => JSON.stringify({ linked: true, package: 'pick-pkg', source })
     const files: Record<string, string> = {
       'plugin.js': OFF_BY_DEFAULT,
-      '.hermes-package.json': marker('/dev/a/desktop')
+      '.blackex-package.json': marker('/dev/a/desktop')
     }
     stubDisk([folder('linked-pick', files)])
     await discoverRuntimePlugins()
-    const watch = vi.mocked(window.hermesDesktop.watchPreviewFile)
-    const stop = vi.mocked(window.hermesDesktop.stopPreviewFileWatch)
+    const watch = vi.mocked(window.blackexDesktop.watchPreviewFile)
+    const stop = vi.mocked(window.blackexDesktop.stopPreviewFileWatch)
     expect(watch).toHaveBeenCalledWith('/dev/a/desktop/plugin.js')
     watch.mockClear()
     stop.mockClear()
 
     // "Use vX in the app" copied the half from another agent's linked checkout.
-    files['.hermes-package.json'] = marker('/dev/b/desktop')
+    files['.blackex-package.json'] = marker('/dev/b/desktop')
     await discoverRuntimePlugins()
 
     expect(watch).toHaveBeenCalledWith('/dev/b/desktop/plugin.js')
@@ -182,7 +182,7 @@ describe('a standalone plugin installed from the catalog', () => {
     const first = discoverRuntimePlugins()
     await reached
     // ... then the install records the origin and asks for its reload.
-    files['.hermes-origin.json'] = JSON.stringify(ORIGIN)
+    files['.blackex-origin.json'] = JSON.stringify(ORIGIN)
     readFileText.mockImplementation(read)
     const second = discoverRuntimePlugins()
     release()
@@ -192,7 +192,7 @@ describe('a standalone plugin installed from the catalog', () => {
   })
 
   it('enableCatalogDesktopPlugin turns on the plugin that entry installed, and only that one', async () => {
-    stubDisk([folder('accent-picker', { 'plugin.js': OFF_BY_DEFAULT, '.hermes-origin.json': JSON.stringify(ORIGIN) })])
+    stubDisk([folder('accent-picker', { 'plugin.js': OFF_BY_DEFAULT, '.blackex-origin.json': JSON.stringify(ORIGIN) })])
     await discoverRuntimePlugins()
     publishPlugin({ id: 'other', kind: 'disk', name: 'Other', status: 'disabled' })
     expect($pluginRecords.get().accent.status).toBe('disabled')

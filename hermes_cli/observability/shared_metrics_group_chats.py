@@ -1,6 +1,6 @@
-"""Group chat counts for the daily install snapshot (``hermes.install.snapshot``).
+"""Group chat counts for the daily install snapshot (``blackex.install.snapshot``).
 
-A gateway keeps the group chats it hosts in its profile's ``state.db``; a standalone ``hermes serve``
+A gateway keeps the group chats it hosts in its profile's ``state.db``; a standalone ``blackex serve``
 keeps its own in the root ``shared-state.db`` until the root profile's gateway takes them over. Each
 profile's snapshot counts its gateway's group chats and the root profile's also counts the standalone
 ones not yet handed over, so each group chat is counted once. The stores are only read: a missing one
@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 import time
 
-from hermes_cli.config_backend import ConfigBackendUnavailable
+from blackex_cli.config_backend import ConfigBackendUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -31,12 +31,12 @@ def group_chat_snapshot_fields() -> dict[str, str]:
     (the snapshot then keeps its pre-group-chat shape)."""
     try:
         from gateway.hosted_rooms import default_db_path
-        from hermes_constants import get_hermes_home
+        from blackex_constants import get_blackex_home
         from persistence_assembly import open_persistence_reader
 
         from .shared_metrics_contract import size_bucket
 
-        home = get_hermes_home()
+        home = get_blackex_home()
         since = time.time() - _WINDOW_SECONDS
         # The home, not its state.db path: a state.db symlinked elsewhere keeps shared-state.db beside the home.
         with open_persistence_reader(home, patience_s=1, record_init_error=False) as reader:

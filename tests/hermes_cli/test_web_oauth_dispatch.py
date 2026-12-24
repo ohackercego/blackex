@@ -1,4 +1,4 @@
-"""Regression tests for the OAuth dispatcher in hermes_cli.web_server.
+"""Regression tests for the OAuth dispatcher in blackex_cli.web_server.
 
 Bug history (2026-05-09): the `_OAUTH_PROVIDER_CATALOG` had two entries
 flagged ``flow: "pkce"`` — anthropic and minimax-oauth — and the
@@ -6,7 +6,7 @@ dispatcher ``start_oauth_login`` hardcoded ``_start_anthropic_pkce()``
 for any pkce-flagged provider. So clicking "Login" next to MiniMax in
 the dashboard's Keys tab silently launched the Anthropic/Claude OAuth
 flow. The Anthropic dashboard flow was later removed entirely because
-Hermes must not mint subscription OAuth tokens from an unattended HTTP
+Blackex must not mint subscription OAuth tokens from an unattended HTTP
 endpoint; only the approved external CLI path remains.
 
 The fix:
@@ -30,16 +30,16 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from hermes_cli.web_server import _SESSION_TOKEN, app
-import hermes_cli.web_routers.oauth as _rt_oauth
-import hermes_cli.web_server_oauth as _web_server_oauth
+from blackex_cli.web_server import _SESSION_TOKEN, app
+import blackex_cli.web_routers.oauth as _rt_oauth
+import blackex_cli.web_server_oauth as _web_server_oauth
 
 client = TestClient(app)
-HEADERS = {"X-Hermes-Session-Token": _SESSION_TOKEN}
+HEADERS = {"X-Blackex-Session-Token": _SESSION_TOKEN}
 
 
 def _make_profile_home(tmp_path, monkeypatch, profile="coder"):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     profile_home = tmp_path / "profiles" / profile
     profile_home.mkdir(parents=True)
     (profile_home / "config.yaml").write_text("{}\n")  # identity marker: a bare dir is not a profile
@@ -83,13 +83,13 @@ def test_minimax_login_does_not_launch_anthropic_flow():
         "state": "stub-state",
     }
     with patch(
-        "hermes_cli.auth._minimax_request_user_code",
+        "blackex_cli.auth._minimax_request_user_code",
         return_value=fake_user_code_resp,
     ), patch(
-        "hermes_cli.auth._minimax_pkce_pair",
+        "blackex_cli.auth._minimax_pkce_pair",
         return_value=("verifier-stub", "challenge-stub", "stub-state"),
     ), patch(
-        "hermes_cli.web_server_oauth._minimax_poller",
+        "blackex_cli.web_server_oauth._minimax_poller",
         return_value=None,
     ):
         resp = client.post(
@@ -126,7 +126,7 @@ def test_minimax_start_route_honors_poller_mock_on_owning_module(tmp_path, monke
     """
     import threading
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     fake_user_code_resp = {
         "user_code": "ABCD-1234",
         "verification_uri": "https://api.minimax.io/oauth/verify",
@@ -145,16 +145,16 @@ def test_minimax_start_route_honors_poller_mock_on_owning_module(tmp_path, monke
         raise AssertionError("real _minimax_poller body must not run under the mock")
 
     with patch(
-        "hermes_cli.auth._minimax_request_user_code",
+        "blackex_cli.auth._minimax_request_user_code",
         return_value=fake_user_code_resp,
     ), patch(
-        "hermes_cli.auth._minimax_pkce_pair",
+        "blackex_cli.auth._minimax_pkce_pair",
         return_value=("verifier-stub", "challenge-stub", "stub-state"),
     ), patch(
-        "hermes_cli.auth._minimax_poll_token",
+        "blackex_cli.auth._minimax_poll_token",
         fail_poll_token,
     ), patch(
-        "hermes_cli.web_server_oauth._minimax_poller",
+        "blackex_cli.web_server_oauth._minimax_poller",
         fake_poller,
     ):
         resp = client.post("/api/providers/oauth/minimax-oauth/start", headers=HEADERS)
@@ -175,10 +175,10 @@ def _anthropic_card():
 
 
 def test_anthropic_card_connected_by_pool_only_login(tmp_path, monkeypatch):
-    """`hermes auth add anthropic` writes only the pool: the card must read Connected (#130480),
+    """`blackex auth add anthropic` writes only the pool: the card must read Connected (#130480),
     even between refreshes when the stored access token has lapsed but a refresh token remains.
     A Claude Code adoption row ahead of it belongs to the claude-code card, not this one."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"):
         monkeypatch.delenv(var, raising=False)
     _write_anthropic_pool(tmp_path, [{
@@ -186,7 +186,7 @@ def test_anthropic_card_connected_by_pool_only_login(tmp_path, monkeypatch):
         "access_token": "sk-ant-oat01-cc", "refresh_token": "r", "expires_at_ms": int(time.time() * 1000) + 3_600_000,
     }, {
         "id": "f80eb6", "label": "anthropic-oauth-1", "auth_type": "oauth", "priority": 1,
-        "source": "manual:hermes_pkce", "access_token": "sk-ant-oat01-pool-token",
+        "source": "manual:blackex_pkce", "access_token": "sk-ant-oat01-pool-token",
         "refresh_token": "sk-ant-ort01-refresh", "expires_at_ms": int(time.time() * 1000) - 60_000,
     }])
 
@@ -201,12 +201,12 @@ def test_anthropic_card_connected_by_pool_only_login(tmp_path, monkeypatch):
 def test_anthropic_card_disconnect_removes_only_its_own_sign_in(tmp_path, monkeypatch):
     """The card names one pooled sign-in, so its delete must not take the rest of the Anthropic pool
     with it: a separately added API key and a Claude Code row survive the disconnect."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"):
         monkeypatch.delenv(var, raising=False)
     far = int(time.time() * 1000) + 3_600_000
     _write_anthropic_pool(tmp_path, [
-        {"id": "o1", "label": "anthropic-oauth-1", "auth_type": "oauth", "priority": 0, "source": "manual:hermes_pkce",
+        {"id": "o1", "label": "anthropic-oauth-1", "auth_type": "oauth", "priority": 0, "source": "manual:blackex_pkce",
          "access_token": "sk-ant-oat01-x", "refresh_token": "r", "expires_at_ms": far},
         {"id": "k1", "label": "work-api-key", "auth_type": "api_key", "priority": 1, "source": "manual",
          "access_token": "sk-ant-api03-work"},
@@ -235,7 +235,7 @@ def test_profile_disconnect_never_rewrites_the_default_profiles_login(tmp_path, 
     (tmp_path / "auth.json").write_text(json.dumps({"version": 1, "credential_pool": {
         "anthropic": [
             {"id": "o1", "label": "anthropic-oauth-1", "auth_type": "oauth", "priority": 0,
-             "source": "manual:hermes_pkce", "access_token": "sk-ant-oat01-root", "refresh_token": "r",
+             "source": "manual:blackex_pkce", "access_token": "sk-ant-oat01-root", "refresh_token": "r",
              "expires_at_ms": far},
             {"id": "k1", "label": "root-key", "auth_type": "api_key", "priority": 1, "source": "manual",
              "access_token": "sk-ant-api03-root"}],
@@ -272,20 +272,20 @@ def test_profile_disconnect_never_rewrites_the_default_profiles_login(tmp_path, 
 
 
 def test_oauth_provider_status_uses_profile_query(tmp_path, monkeypatch):
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
 
     profile_home = _make_profile_home(tmp_path, monkeypatch)
     observed_homes = []
 
     def fake_status():
-        observed_homes.append(get_hermes_home())
+        observed_homes.append(get_blackex_home())
         return {"logged_in": False, "source": None, "expired": True, "email": "test@gmail.com"}
 
     fake_catalog = ({
         "id": "fake-oauth",
         "name": "Fake OAuth",
         "flow": "pkce",
-        "cli_command": "hermes auth add fake-oauth",
+        "cli_command": "blackex auth add fake-oauth",
         "docs_url": "https://example.com",
         "status_fn": fake_status,
     },)
@@ -310,13 +310,13 @@ def test_oauth_start_stores_profile_for_background_completion(tmp_path, monkeypa
         "state": "stub-state",
     }
     with patch(
-        "hermes_cli.auth._minimax_request_user_code",
+        "blackex_cli.auth._minimax_request_user_code",
         return_value=fake_user_code_resp,
     ), patch(
-        "hermes_cli.auth._minimax_pkce_pair",
+        "blackex_cli.auth._minimax_pkce_pair",
         return_value=("verifier-stub", "challenge-stub", "stub-state"),
     ), patch(
-        "hermes_cli.web_server_oauth._minimax_poller",
+        "blackex_cli.web_server_oauth._minimax_poller",
         return_value=None,
     ):
         resp = client.post(
@@ -337,7 +337,7 @@ def test_oauth_session_cannot_be_polled_or_cancelled_from_another_profile(
 ):
     """A named-profile OAuth session must reject default-profile retargeting."""
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "profiles" / "worker").mkdir(parents=True)
     (tmp_path / "profiles" / "worker" / "config.yaml").write_text("{}\n")  # identity marker
     session_id, _session = _rt_oauth._new_oauth_session(
@@ -393,8 +393,8 @@ def test_codex_dashboard_worker_stops_polling_after_cancel(tmp_path, monkeypatch
     endpoint/worker race and the real removal from `_oauth_sessions` are
     both under test.
     """
-    from hermes_cli import auth as auth_mod
-    from hermes_cli import web_server as ws
+    from blackex_cli import auth as auth_mod
+    from blackex_cli import web_server as ws
 
     class _Resp:
         def __init__(self, status_code, payload):
@@ -466,8 +466,8 @@ def test_codex_worker_final_save_is_atomic_with_cancel_delete(tmp_path, monkeypa
     """
     import threading
 
-    from hermes_cli import auth as auth_mod
-    from hermes_cli import web_server as ws
+    from blackex_cli import auth as auth_mod
+    from blackex_cli import web_server as ws
 
     class _Resp:
         def __init__(self, status_code, payload):
@@ -600,11 +600,11 @@ def test_anthropic_dashboard_oauth_is_removed_and_external():
 
 def test_accounts_offers_every_oauth_provider_from_catalog():
     """PARITY CONTRACT: every accounts-tab provider in the unified catalog (the
-    `hermes model` universe) must be offered by /api/providers/oauth. This keeps
+    `blackex model` universe) must be offered by /api/providers/oauth. This keeps
     the desktop Accounts tab in lockstep with the CLI picker — no provider the
     CLI can sign into may be missing from the GUI.
     """
-    from hermes_cli.provider_catalog import provider_catalog
+    from blackex_cli.provider_catalog import provider_catalog
 
     resp = client.get("/api/providers/oauth", headers=HEADERS)
     assert resp.status_code == 200, resp.text
@@ -612,7 +612,7 @@ def test_accounts_offers_every_oauth_provider_from_catalog():
     for d in provider_catalog():
         if d.tab == "accounts":
             assert d.slug in offered, (
-                f"{d.slug} is an accounts-tab provider in `hermes model` but is "
+                f"{d.slug} is an accounts-tab provider in `blackex model` but is "
                 f"missing from the desktop Accounts tab (/api/providers/oauth)"
             )
 
@@ -623,7 +623,7 @@ def test_accounts_offers_every_oauth_provider_from_catalog():
 
 def test_external_oauth_disconnect_rejected_before_auth_mutation(monkeypatch):
     """DELETE must not pretend to remove credentials owned by another CLI."""
-    from hermes_cli import auth as auth_mod
+    from blackex_cli import auth as auth_mod
 
     def fail_clear_provider_auth(provider_id=None):
         raise AssertionError("external providers must not reach clear_provider_auth")
@@ -661,14 +661,14 @@ def test_xai_dashboard_poller_seeds_single_entry_and_clears_suppression(tmp_path
     singleton only; the seed is the single source of truth.
 
     Suppression: an interactive dashboard login must also clear any
-    ``device_code`` suppression left by a prior ``hermes auth remove
+    ``device_code`` suppression left by a prior ``blackex auth remove
     xai-oauth``.
     """
-    from hermes_cli import auth as auth_mod
+    from blackex_cli import auth as auth_mod
     from agent.credential_pool import load_pool
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.delenv("HERMES_XAI_BASE_URL", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.delenv("BLACKEX_XAI_BASE_URL", raising=False)
     monkeypatch.delenv("XAI_BASE_URL", raising=False)
 
     # Existing chat provider must not be overwritten by dashboard OAuth.
@@ -684,7 +684,7 @@ def test_xai_dashboard_poller_seeds_single_entry_and_clears_suppression(tmp_path
         encoding="utf-8",
     )
 
-    # Prior `hermes auth remove xai-oauth` left the source suppressed.
+    # Prior `blackex auth remove xai-oauth` left the source suppressed.
     auth_mod.suppress_credential_source("xai-oauth", "device_code")
     assert auth_mod.is_source_suppressed("xai-oauth", "device_code") is True
 
@@ -752,7 +752,7 @@ def test_status_falls_through_to_generic_dispatcher_for_catalog_only_provider():
     Providers appended to the Accounts tab from the unified provider_catalog()
     carry status_fn=None and may have no explicit branch in
     _resolve_provider_status. Before the fallthrough they rendered permanently
-    logged-out; now they dispatch to hermes_cli.auth.get_auth_status (the
+    logged-out; now they dispatch to blackex_cli.auth.get_auth_status (the
     canonical slug dispatcher) so membership AND status both auto-extend.
     """
 
@@ -764,7 +764,7 @@ def test_status_falls_through_to_generic_dispatcher_for_catalog_only_provider():
         "expires_at": "2026-12-01T00:00:00Z",
         "has_refresh_token": True,
     }
-    with patch("hermes_cli.auth.get_auth_status", return_value=fake_status):
+    with patch("blackex_cli.auth.get_auth_status", return_value=fake_status):
         out = _rt_oauth._resolve_provider_status("some-future-oauth", None)
 
     assert out["logged_in"] is True
@@ -785,7 +785,7 @@ def test_qwen_status_card_carries_the_getter_expiry_token_and_auth_file():
         "logged_in": True, "auth_file": "/home/u/.qwen/oauth_creds.json", "source": "qwen-cli",
         "api_key": "qwen-access-token-secret-xyz", "expires_at_ms": expires_at_ms,
     }
-    with patch("hermes_cli.auth.get_qwen_auth_status", return_value=qwen_status):
+    with patch("blackex_cli.auth.get_qwen_auth_status", return_value=qwen_status):
         out = _rt_oauth._resolve_provider_status("qwen-oauth", None)
 
     assert out["logged_in"] is True
@@ -809,8 +809,8 @@ def test_dashboard_poller_saves_only_into_the_profile_the_login_started_in(tmp_p
     profile up by session id AFTER the provider answered; a cancel (DELETE) or the 15-minute sweep
     had removed the registry entry by then, so the tokens landed in the dashboard's launch profile
     (the Codex path was fixed the same way as IA-01). A cancelled login saves nothing."""
-    from hermes_cli import auth as auth_mod
-    from hermes_constants import get_hermes_home
+    from blackex_cli import auth as auth_mod
+    from blackex_constants import get_blackex_home
 
     coder_home = _make_profile_home(tmp_path, monkeypatch, profile="coder")
     saved_into = []
@@ -825,7 +825,7 @@ def test_dashboard_poller_saves_only_into_the_profile_the_login_started_in(tmp_p
         return {"access_token": "at", "refresh_token": "rt", "id_token": "", "expires_in": 3600,
                 "expired_in": 3600, "token_type": "Bearer"}
 
-    record = lambda *_a, **_k: saved_into.append(str(get_hermes_home()))
+    record = lambda *_a, **_k: saved_into.append(str(get_blackex_home()))
     if provider == "xai-oauth":
         sess.update(device_code="dc", expires_at=time.time() + 600, interval=1)
         monkeypatch.setattr(auth_mod, "_xai_oauth_discovery", lambda *a, **k: {"token_endpoint": "https://x.test/t"})

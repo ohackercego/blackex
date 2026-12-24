@@ -23,12 +23,12 @@ const failures: Array<[string, string, string]> = [
   [
     'probe killed by the watchdog',
     'gateway-probe-indeterminate',
-    'Could not tell whether Hermes on this host can attach Desktop to its gateway (the probe was killed (exit 137)). Desktop did not start a private session instead. Check the SSH connection and retry.'
+    'Could not tell whether Blackex on this host can attach Desktop to its gateway (the probe was killed (exit 137)). Desktop did not start a private session instead. Check the SSH connection and retry.'
   ],
   [
     'probe timed out locally',
     'gateway-probe-indeterminate',
-    'Could not tell whether Hermes on this host can attach Desktop to its gateway (ssh timed out after 83000ms). Desktop did not start a private session instead. Check the SSH connection and retry.'
+    'Could not tell whether Blackex on this host can attach Desktop to its gateway (ssh timed out after 83000ms). Desktop did not start a private session instead. Check the SSH connection and retry.'
   ],
   ['gateway refused: authorization', 'gateway-attach-refused', 'gateway inaccessible: authorization'],
   ['gateway refused: runtime_protocol', 'gateway-attach-refused', 'gateway incompatible: runtime_protocol'],
@@ -48,7 +48,7 @@ describe('an SSH gateway attach failure', () => {
     expect(sshBootFailureHeadline(ssh, error.message, copy, error.kind)).toBe(error.message)
     expect(readableError(error, copy.sshErrUnknown).message).toBe(error.message)
     // main's boot/connect wrapper carries the kind as `sshError`, and IPC wraps the message.
-    const wrapped = Object.assign(new Error(`Error invoking remote method 'hermes:connection-config:apply': Error: ${error.message}`), { sshError: kind })
+    const wrapped = Object.assign(new Error(`Error invoking remote method 'blackex:connection-config:apply': Error: ${error.message}`), { sshError: kind })
 
     expect(readableError(wrapped, copy.sshErrUnknown).message).toBe(error.message)
   })
@@ -58,7 +58,7 @@ describe('an SSH gateway attach failure', () => {
     try {
       setRuntimeI18nLocale('fr')
       const error = attachFailure('gateway-attach-retry', 'Retry paused for 3 s.\nGateway ticket channel: no hello')
-      const received = throughInvoke('hermes:connection', sshGatewayAttachIpcError(error))
+      const received = throughInvoke('blackex:connection', sshGatewayAttachIpcError(error))
       const expected = `Nouvelle tentative suspendue pendant 3 s.\nGateway ticket channel: no hello\n${OPT_OUT_SENTENCE}`
 
       expect(readableError(received, copy.sshErrUnknown).message).toBe(expected)
@@ -77,7 +77,7 @@ describe('an SSH gateway attach failure', () => {
 
   it.each(failures)('%s: survives the invoke() rejection with its kind and its whole message', (_label, kind, reason) => {
     const error = attachFailure(kind, reason)
-    const received = throughInvoke('hermes:connection', sshGatewayAttachIpcError(error))
+    const received = throughInvoke('blackex:connection', sshGatewayAttachIpcError(error))
 
     expect(Object.keys(received)).toEqual([])
     expect(readableError(received, copy.sshErrUnknown)).toEqual({ message: error.message, category: 'other' })
@@ -106,7 +106,7 @@ describe('an SSH gateway attach failure', () => {
     failDesktopBoot(error.message)
     expect($desktopBoot.get().errorKind).toBe('gateway-probe-indeterminate')
 
-    failDesktopBoot('Timed out connecting to Hermes backend')
+    failDesktopBoot('Timed out connecting to Blackex backend')
     expect($desktopBoot.get().errorKind ?? null).toBeNull()
   })
 })
@@ -138,7 +138,7 @@ describe('a gateway socket failure on an SSH connection', () => {
     vi.useFakeTimers()
     const message = await readinessFailure(() => vi.advanceTimersByTime(15_000))
 
-    expect(message).toBe('Hermes gateway protocol readiness timed out')
+    expect(message).toBe('Blackex gateway protocol readiness timed out')
     expect(sshFailureMessage(ssh, message, copy)).toBe(message)
     expect(sshBootFailureHeadline(ssh, message, copy)).toBe(message)
   })
@@ -151,14 +151,14 @@ describe('a gateway socket failure on an SSH connection', () => {
   ])('a relay close before readiness (%s) keeps the gateway reason', async (_label, detail) => {
     const message = await readinessFailure(closedBeforeReady(detail))
 
-    expect(message).toBe(`Hermes gateway connection closed before protocol readiness (${detail})`)
+    expect(message).toBe(`Blackex gateway connection closed before protocol readiness (${detail})`)
     expect(sshFailureMessage(ssh, message, copy)).toBe(message)
     expect(sshBootFailureHeadline(ssh, message, copy)).toBe(message)
   })
 
   it.each([
-    'Hermes gateway is not connected',
-    'Could not connect to Hermes gateway (no WebSocket open within 15000 ms)',
+    'Blackex gateway is not connected',
+    'Could not connect to Blackex gateway (no WebSocket open within 15000 ms)',
     'Timed out minting the gateway WebSocket URL'
   ])('%s: keeps its own words', message => {
     expect(sshFailureMessage(ssh, message, copy)).toBe(message)
@@ -168,18 +168,18 @@ describe('a gateway socket failure on an SSH connection', () => {
   it('a dial that never opened fails as not connected, kept as is', async () => {
     const message = await readinessFailure(gate => gate.fail())
 
-    expect(sshBootFailureHeadline(ssh, message, copy)).toBe('Hermes gateway is not connected')
+    expect(sshBootFailureHeadline(ssh, message, copy)).toBe('Blackex gateway is not connected')
   })
 
   it.each([
     ['ssh timed out after 15000ms', copy.sshErrTimeout],
     ['Timed out waiting for the remote dashboard to announce its port', copy.sshErrTimeout],
-    ['Timed out connecting to Hermes backend', copy.sshErrTimeout],
+    ['Timed out connecting to Blackex backend', copy.sshErrTimeout],
     ['SSH authentication failed (publickey).', copy.sshErrAuth],
     ['Host key verification failed.', copy.sshErrHostKey],
-    ['bash: hermes: command not found', copy.sshErrNotInstalled],
+    ['bash: blackex: command not found', copy.sshErrNotInstalled],
     ['unsupported remote platform', copy.sshErrPlatform],
-    ['Hermes on the host needs an update', copy.sshErrUpdateRequired],
+    ['Blackex on the host needs an update', copy.sshErrUpdateRequired],
     ['ssh: connect to host box port 22: Network is unreachable', copy.sshErrUnreachable],
     ['unexpected failure', copy.sshErrUnknown]
   ])('a real SSH failure (%s) keeps its localized SSH sentence', (error, expected) => {

@@ -16,14 +16,14 @@ from agent.chat_completion_helpers import _StreamingCall
 from agent.turn_tool_validation import validate_tool_calls
 from tests.agent import test_empty_tool_name_loop_dampening as loop_harness
 
-# Real AIAgent against an in-process OpenAI-compatible endpoint, isolated HERMES_HOME.
+# Real AIAgent against an in-process OpenAI-compatible endpoint, isolated BLACKEX_HOME.
 agent_env = loop_harness.agent_env
 _batch_tc_resp, _text_resp = loop_harness._batch_tc_resp, loop_harness._text_resp
 
 
 @pytest.fixture(autouse=True)
 def _no_metrics(monkeypatch):
-    import hermes_cli.observability.shared_metrics_model as metrics
+    import blackex_cli.observability.shared_metrics_model as metrics
 
     monkeypatch.setattr(metrics, "record_tool_call_quality", lambda *a, **k: None)
 
@@ -118,6 +118,6 @@ def test_context_engine_owned_sibling_keeps_whole_answer_retry():
     agent = _agent()
     agent.valid_tool_names.add("web_search")
     agent._context_engine_tool_names = {"web_search"}
-    good = _call("call_ce", "web_search", '{"query": "hermes"}')
+    good = _call("call_ce", "web_search", '{"query": "blackex"}')
     bad = _call("call_bad", "read_file", '{"path": "b.txt",}')
     assert _validate(agent, [good, bad], []).action == "continue"

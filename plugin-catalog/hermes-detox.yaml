@@ -1,14 +1,14 @@
-name: hermes-detox
-repo: https://github.com/kellycryptos/hermes-detox
+name: blackex-detox
+repo: https://github.com/kellycryptos/blackex-detox
 sha: 3d29317aadf27e0eee6def4df1ac655549c04510
 version: "0.1.0"
-title: "Hermes Detox"
+title: "Blackex Detox"
 description: "Tool output firewall. Saves redacted tool output locally (unencrypted; redaction is pattern-based and can miss secrets; no network), gives the model a compact report, and retrieves exact lines on demand."
 maintainer: kellycryptos
 tier: community
 category: tools
-requires_hermes: ">=0.22.3"
-docs_url: https://github.com/kellycryptos/hermes-detox#readme
+requires_blackex: ">=0.22.3"
+docs_url: https://github.com/kellycryptos/blackex-detox#readme
 readme: true
 platforms:
   - macos

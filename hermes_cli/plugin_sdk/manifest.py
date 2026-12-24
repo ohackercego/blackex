@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from hermes_yaml import YAMLError, roundtrip_yaml, safe_load
+from blackex_yaml import YAMLError, roundtrip_yaml, safe_load
 from utils.files import atomic_write_bytes
 
 
@@ -15,7 +15,7 @@ def capability_lists(recorded: dict[str, Any]) -> dict[str, list[str]]:
     declared = recorded.get("sdk")
     if not isinstance(declared, dict):
         raise ValueError(
-            "Export a module-level hermes_sdk.Plugin as 'plugin' instead of register(ctx)"
+            "Export a module-level blackex_sdk.Plugin as 'plugin' instead of register(ctx)"
         )
     result = {}
     for kind in ("tools", "hooks", "middleware"):
@@ -75,7 +75,7 @@ def _render(original: bytes, expected: dict[str, list[str]]) -> bytes:
 
 def manifest_command(directory: Path, *, check: bool) -> None:
     """Inspect trusted author code once. Never change a manifest after a failed probe."""
-    from hermes_cli.plugin_validate import _run_capability_probe
+    from blackex_cli.plugin_validate import _run_capability_probe
 
     try:
         directory = directory.resolve(strict=True)
@@ -96,7 +96,7 @@ def manifest_command(directory: Path, *, check: bool) -> None:
             return
         if check:
             raise ValueError(
-                f"Stale {', '.join(changed)}. Run `hermes plugins manifest {directory}`."
+                f"Stale {', '.join(changed)}. Run `blackex plugins manifest {directory}`."
             )
         atomic_write_bytes(path, _render(original, expected), preserve_owner=True)
         print(f"Updated {path.name}: {', '.join(changed)}")

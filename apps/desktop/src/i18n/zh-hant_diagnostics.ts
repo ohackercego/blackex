@@ -12,12 +12,12 @@ export const zhHantDiagnostics = {
     copyDetail: '複製詳情',
     copyDetailFailed: '無法複製通知詳情',
     backendOutOfDateTitle: '後端版本過舊',
-    backendOutOfDateMessage: '您的 Hermes 後端早於目前的桌面版本，可能無法正常運作。請更新以保持一致。',
+    backendOutOfDateMessage: '您的 Blackex 後端早於目前的桌面版本，可能無法正常運作。請更新以保持一致。',
     desktopOutOfDateTitle: '應用程式版本過舊',
-    desktopOutOfDateMessage: '此 Hermes 應用程式早於所連接的後端，可能無法正常運作。請更新應用程式以保持一致。',
+    desktopOutOfDateMessage: '此 Blackex 應用程式早於所連接的後端，可能無法正常運作。請更新應用程式以保持一致。',
     updateDesktopApp: '更新應用程式',
     installMethodUnsupportedTitle: '不受支援的安裝方式',
-    updateHermes: '更新 Hermes',
+    updateBlackex: '更新 Blackex',
     updateReadyTitle: '有可用更新',
     updateReadyMessage: count => `有 ${count} 項新變更可用。`,
     updateReadyMessageUnknown: '有新更新可用。',
@@ -35,7 +35,7 @@ export const zhHantDiagnostics = {
     },
     configIssues: {
       title: 'config.yaml 有問題',
-      message: (count: number) => `Hermes 在 config.yaml 中發現 ${count} 個問題。修正前這些設定可能會被忽略。`
+      message: (count: number) => `Blackex 在 config.yaml 中發現 ${count} 個問題。修正前這些設定可能會被忽略。`
     },
     errors: {
       elevenLabsNeedsKey: 'ElevenLabs STT 需要 ELEVENLABS_API_KEY。',
@@ -43,7 +43,7 @@ export const zhHantDiagnostics = {
       elevenLabsRejectedKey: 'ElevenLabs 拒絕了該 API 金鑰 (401)。',
       diskFull: '磁碟已滿 — 請騰出一些空間後再試。',
       gatewayAuthFailed: '閘道認證失敗 — 請檢查你的 API_SERVER_KEY。',
-      methodNotAllowed: '桌面後端拒絕了該請求 (405 Method Not Allowed)。請嘗試重新啟動 Hermes Desktop。',
+      methodNotAllowed: '桌面後端拒絕了該請求 (405 Method Not Allowed)。請嘗試重新啟動 Blackex Desktop。',
       microphonePermission: '麥克風權限已被拒絕。',
       tooLarge: '錯誤訊息過大，無法顯示。',
       errorPage: (status: null | number) =>
@@ -51,12 +51,12 @@ export const zhHantDiagnostics = {
       openaiRejectedApiKey: 'OpenAI 拒絕了該 API 金鑰。',
       openaiTtsNeedsKey: 'OpenAI TTS 需要 VOICE_TOOLS_OPENAI_KEY 或 OPENAI_API_KEY。',
       codeSkewRestartRequired: '更新後此後端仍在執行舊程式碼。請重新啟動以載入新程式碼。',
-      gatewayNoReply: 'Hermes 回應時間過長，可能正忙。請稍後再試。',
-      gatewayDisconnected: '與 Hermes 的連線已中斷。它會自動重新連線；請稍後再試。',
-      gatewayConnectionChanged: '處理過程中 Hermes 重新連線了。請再試一次。',
-      gatewayNotConnected: 'Hermes 尚未連線。請稍後再試。',
-      gatewayUnreachable: '無法連線到 Hermes。請確認它正在執行，然後再試一次。',
-      gatewayRestarting: 'Hermes 正在重新啟動。請稍後再試。'
+      gatewayNoReply: 'Blackex 回應時間過長，可能正忙。請稍後再試。',
+      gatewayDisconnected: '與 Blackex 的連線已中斷。它會自動重新連線；請稍後再試。',
+      gatewayConnectionChanged: '處理過程中 Blackex 重新連線了。請再試一次。',
+      gatewayNotConnected: 'Blackex 尚未連線。請稍後再試。',
+      gatewayUnreachable: '無法連線到 Blackex。請確認它正在執行，然後再試一次。',
+      gatewayRestarting: 'Blackex 正在重新啟動。請稍後再試。'
     },
     voice: {
       configureSpeechToText: '設定語音轉文字後即可使用語音模式。',
@@ -82,7 +82,7 @@ export const zhHantDiagnostics = {
       ackDefault: '請稍等。',
       ackSteer: '好的，我加上。',
       ackWeb: '我這就查一下。',
-      promptApproval: what => `Hermes 想要${what}。要繼續嗎？請說是或否。`,
+      promptApproval: what => `Blackex 想要${what}。要繼續嗎？請說是或否。`,
       promptChoices: list => `選項：${list}。`,
       fullAnswerInChat: '完整回答在聊天裡。',
       progressCode: '還在處理，正在看細節。',
@@ -109,7 +109,7 @@ export const zhHantDiagnostics = {
       liveEndedSessionLimit: '即時語音通話已達到服務的 10 分鐘上限。',
       liveCallAgain: '重新通話',
       liveError: '即時語音',
-      liveDelegationFailed: '無法將請求交給 Hermes',
+      liveDelegationFailed: '無法將請求交給 Blackex',
       liveUnavailable: reason => `即時語音對話無法使用：${reason}。已改用語音轉文字。`
     },
     native: {
@@ -123,16 +123,16 @@ export const zhHantDiagnostics = {
       accessReadWriteBody: folder => `讀寫：${folder}`,
       networkTitle: '需要網站存取權',
       networkTitleNamed: session => `需要網站存取權 — ${session}`,
-      scheduleTitle: 'Hermes 想要排定一項工作',
-      scheduleTitleNamed: session => `Hermes 想要排定一項工作 — ${session}`,
-      scheduleEditTitle: 'Hermes 想要修改一項排程工作',
-      scheduleEditTitleNamed: session => `Hermes 想要修改一項排程工作 — ${session}`,
+      scheduleTitle: 'Blackex 想要排定一項工作',
+      scheduleTitleNamed: session => `Blackex 想要排定一項工作 — ${session}`,
+      scheduleEditTitle: 'Blackex 想要修改一項排程工作',
+      scheduleEditTitleNamed: session => `Blackex 想要修改一項排程工作 — ${session}`,
       allowAction: '允許',
       denyAction: '拒絕',
       inputTitle: '需要輸入',
       inputTitleNamed: session => `需要輸入 — ${session}`,
-      inputBody: 'Hermes 正在等待你的回應。',
-      turnDoneTitle: 'Hermes 已完成',
+      inputBody: 'Blackex 正在等待你的回應。',
+      turnDoneTitle: 'Blackex 已完成',
       turnDoneBody: '訊息已完成。',
       turnErrorTitle: '本輪失敗',
       backgroundDoneTitle: '背景工作已完成',
@@ -155,7 +155,7 @@ export const zhHantDiagnostics = {
     doneDescription: '偵錯套件已私密上傳。在您的支援討論串中分享以下連結，團隊即可檢視您的日誌。',
     failedTitle: '上傳失敗',
     failedHint:
-      '您也可以在終端機執行 `hermes debug share --nous`，或執行 `hermes debug share --local` 在不上傳的情況下檢視報告。',
+      '您也可以在終端機執行 `blackex debug share --nous`，或執行 `blackex debug share --local` 在不上傳的情況下檢視報告。',
     handoffLead: '在以下位置繼續討論:',
     links: {
       github: 'GitHub Issues',

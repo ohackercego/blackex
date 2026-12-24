@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Matched, opt-in comparison of local OpenAI-compatible inference servers.
 
-Compare two or more local backends (say, Hermes' managed llama-server and an
+Compare two or more local backends (say, Blackex' managed llama-server and an
 MLX server you started yourself) on the SAME machine, model, quantization,
 sampling settings and case set. For every request it records time to first
 token, total time, the server process's peak resident memory (when a PID is
@@ -12,7 +12,7 @@ tool call, text keyword). Every failure is kept in the results file.
 Nothing is sent unless you pass ``--run``: without it the spec is only
 validated and the plan printed. Endpoints must be loopback hosts, requests
 ignore proxies and refuse redirects, so the harness can never reach a paid or
-remote API. It never edits Hermes config;
+remote API. It never edits Blackex config;
 the report's verdict keeps existing defaults unless the evidence clears every
 bar, and even then it only says so.
 
@@ -47,7 +47,7 @@ from typing import Any
 
 import psutil
 
-from hermes_platform.host import facts as host_facts
+from blackex_platform.host import facts as host_facts
 
 SCHEMA_VERSION = 10
 CASE_KINDS = ("text", "vision", "tool")
@@ -705,7 +705,7 @@ def probe_context(backend: dict, timeout: float) -> int | None:
 
 
 def host_info() -> dict:
-    """Machine facts via hermes_platform, plus a stable id so results from two Macs never pool."""
+    """Machine facts via blackex_platform, plus a stable id so results from two Macs never pool."""
     system, arch = host_facts.os_family(), host_facts.native_arch()
     cpu, ram = host_facts.cpu_model(), host_facts.ram_total_bytes()
     return {"system": system, "arch": arch, "cpu": cpu, "ram_bytes": ram,

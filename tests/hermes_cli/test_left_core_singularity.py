@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.left_core_migration as lcm
-from hermes_cli.left_core_migration import migrate as lcm_migrate
+import blackex_cli.left_core_migration as lcm
+from blackex_cli.left_core_migration import migrate as lcm_migrate
 
 
 @pytest.fixture(autouse=True)
@@ -21,8 +21,8 @@ def _fresh(monkeypatch, tmp_path):
     monkeypatch.delenv("TERMINAL_ENV", raising=False)
     managed = tmp_path / "managed"
     managed.mkdir()
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
-    import hermes_cli.memory_provider_migration as mpm
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
+    import blackex_cli.memory_provider_migration as mpm
     monkeypatch.setattr(mpm, "catalog_source", lambda name: name)
 
 
@@ -53,8 +53,8 @@ def test_singularity_in_use_is_the_configured_backend(tmp_path, env, config, in_
     ("TERMINAL_ENV=singularity\n", "TERMINAL_ENV=local\n", False),
     ("", "TERMINAL_ENV=singularity\n", True),
 ])
-def test_the_managed_env_beats_the_homes_env_as_in_load_hermes_dotenv(tmp_path, home_env, managed_env, in_use):
-    # load_hermes_dotenv applies the administrator-managed .env last, with override.
+def test_the_managed_env_beats_the_homes_env_as_in_load_blackex_dotenv(tmp_path, home_env, managed_env, in_use):
+    # load_blackex_dotenv applies the administrator-managed .env last, with override.
     (tmp_path / "managed" / ".env").write_text(managed_env, encoding="utf-8")
     assert lcm.singularity_in_use(_home(tmp_path, env=home_env)) is in_use
 
@@ -64,11 +64,11 @@ def test_the_managed_env_beats_the_homes_env_as_in_load_hermes_dotenv(tmp_path, 
     "TERMINAL_ENV=${SITE_BACKEND}\n",                    # the process environment supplies the value
     "TERMINAL_ENV=${UNSET_BACKEND:-singularity}\n",
 ])
-def test_dotenv_references_resolve_as_in_load_hermes_dotenv(tmp_path, monkeypatch, env):
-    # load_hermes_dotenv expands ${VAR} / ${VAR:-default} against the file's earlier lines and, for the
+def test_dotenv_references_resolve_as_in_load_blackex_dotenv(tmp_path, monkeypatch, env):
+    # load_blackex_dotenv expands ${VAR} / ${VAR:-default} against the file's earlier lines and, for the
     # launch home, the process environment before TERMINAL_ENV picks the backend.
     home = _home(tmp_path, env=env)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("SITE_BACKEND", "singularity")
     monkeypatch.delenv("UNSET_BACKEND", raising=False)
     assert lcm.singularity_in_use(home) is True
@@ -81,7 +81,7 @@ def test_a_served_homes_reference_never_reads_the_launch_environment(tmp_path, m
     secondary = tmp_path / "profiles" / "work"
     secondary.mkdir(parents=True)
     (secondary / ".env").write_text("TERMINAL_ENV=${SITE_BACKEND:-local}\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(launch))
+    monkeypatch.setenv("BLACKEX_HOME", str(launch))
     monkeypatch.setenv("SITE_BACKEND", "singularity")
     assert lcm.singularity_in_use(secondary) is False
 
@@ -90,7 +90,7 @@ def test_process_env_backend_counts_only_for_the_launch_home(tmp_path, monkeypat
     launch = _home(tmp_path)
     secondary = tmp_path / "profiles" / "work"
     secondary.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(launch))
+    monkeypatch.setenv("BLACKEX_HOME", str(launch))
     monkeypatch.setenv("TERMINAL_ENV", "singularity")  # the launch process's backend (systemd unit, export)
     assert lcm.singularity_in_use(launch) is False
     assert lcm.singularity_in_use(launch, process_env=True) is True
@@ -140,36 +140,36 @@ def test_the_backend_name_is_free_for_the_plugin(monkeypatch):
 
 
 def test_without_the_plugin_the_backend_error_names_the_install_command(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(_home(tmp_path)))
+    monkeypatch.setenv("BLACKEX_HOME", str(_home(tmp_path)))
     from terminal_backends import backends
     assert backends._check_plugin_requirements({"env_type": "singularity"}) is False
     reason = backends.terminal_backend_unavailable_reason()
     assert "moved out of core into the 'singularity' plugin" in reason
-    assert "hermes plugins install singularity" in reason
-    with pytest.raises(ValueError, match="hermes plugins install singularity"):
+    assert "blackex plugins install singularity" in reason
+    with pytest.raises(ValueError, match="blackex plugins install singularity"):
         backends._create_environment("singularity", image="", cwd="/root", timeout=10)
     assert lcm.terminal_backend_install_hint("acmebox") == ""
 
 
 def test_config_unset_removes_the_env_copy_core_used_to_write(tmp_path, monkeypatch):
-    # While core shipped the backend, `hermes config set terminal.singularity_image` also wrote
+    # While core shipped the backend, `blackex config set terminal.singularity_image` also wrote
     # TERMINAL_SINGULARITY_IMAGE to .env, and the plugin still falls back to it: unset must remove both,
     # or the old image comes back instead of the default.
     home = _home(tmp_path, env="TERMINAL_SINGULARITY_IMAGE=docker://old:1\n",
                  config="terminal:\n  backend: singularity\n  singularity_image: docker://old:1\n")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli.config import unset_config_value
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli.config import unset_config_value
     unset_config_value("terminal.singularity_image")
     assert "singularity_image" not in (home / "config.yaml").read_text(encoding="utf-8")
     assert "TERMINAL_SINGULARITY_IMAGE" not in (home / ".env").read_text(encoding="utf-8")
 
 
 def test_config_set_and_get_still_recognize_the_image_key(tmp_path, monkeypatch, capsys):
-    # The plugin reads terminal.singularity_image and its setup text says `hermes config set
+    # The plugin reads terminal.singularity_image and its setup text says `blackex config set
     # terminal.singularity_image <image>`; leaving DEFAULT_CONFIG must not make it an unknown key.
     home = _home(tmp_path, config="terminal:\n  backend: singularity\n")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli.config import get_config_value, set_config_value
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli.config import get_config_value, set_config_value
     set_config_value("terminal.singularity_image", "docker://python:3.12")
     get_config_value("terminal.singularity_image")
     out = capsys.readouterr()

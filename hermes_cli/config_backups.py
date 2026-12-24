@@ -2,10 +2,10 @@
 
 Every writer that wants a "before" copy of the user's config (setup wizard, corrupt-file
 snapshot, model migrations) goes through :func:`backup_config`. Copies live in
-``<HERMES_HOME>/backups/config/`` — ``backups/`` is already excluded from full backups, so they
+``<BLACKEX_HOME>/backups/config/`` — ``backups/`` is already excluded from full backups, so they
 never nest — as ``config.yaml.<reason>.<YYYYMMDD-HHMMSS>``. A copy identical to the newest one
 for the same reason is skipped, and only the newest ``keep`` per reason survive, so repeated
-``hermes setup`` runs or a gateway restarting against broken YAML cannot litter the home dir.
+``blackex setup`` runs or a gateway restarting against broken YAML cannot litter the home dir.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ _LEGACY_SIBLING_GLOBS = ("config.yaml.bak.[0-9]*", "config.yaml.corrupt.*.bak", 
 
 
 def backups_dir(config_path: Path) -> Path:
-    from hermes_cli.home_layout import HomeLayout
+    from blackex_cli.home_layout import HomeLayout
 
     return HomeLayout.for_home(config_path.parent).config_backups_dir
 
@@ -51,7 +51,7 @@ def backup_config(config_path: Path, reason: str, *, keep: int = DEFAULT_KEEP) -
     identical bytes. Never raises: a failed backup must not block the write it precedes.
     Skipped entirely for a config backend without file tooling (no local copies, D2).
     """
-    from hermes_cli.config_backend import supports_file_tooling
+    from blackex_cli.config_backend import supports_file_tooling
     if not supports_file_tooling():
         return None
     try:
@@ -63,7 +63,7 @@ def backup_config(config_path: Path, reason: str, *, keep: int = DEFAULT_KEEP) -
         # Copies written before backups were secured kept their source's (often 0644) mode, and a
         # reason that never fires again never rotates them out. Drop only the world bits, as for
         # config.yaml writes: a shared-group home may keep its backups group-readable on purpose.
-        from hermes_cli.config_backend import drop_other_access
+        from blackex_cli.config_backend import drop_other_access
         for old in list_config_backups(config_path):
             if not old.is_symlink():
                 drop_other_access(old)
@@ -78,7 +78,7 @@ def backup_config(config_path: Path, reason: str, *, keep: int = DEFAULT_KEEP) -
         shutil.copy2(config_path, dest)  # config-reader: ok — file tooling, gated above
         # copy2 carries the source mode over, so a config.yaml left 0644 by an editor would yield a
         # world-readable copy of the user's credentials. Apply the same owner-only policy as config.yaml.
-        from hermes_cli.config import _secure_file
+        from blackex_cli.config import _secure_file
         _secure_file(dest)
         _prune_backups([dest, *existing], reason, keep)
         return dest
@@ -135,7 +135,7 @@ def load_newest_good_backup(config_path: Path) -> Optional[dict]:
     tried: a backup that fails to parse means the on-disk copy was damaged after the fact, and
     guessing further back would serve a config the user never saw as current.
     """
-    from hermes_cli.config_backend import supports_file_tooling
+    from blackex_cli.config_backend import supports_file_tooling
     if not supports_file_tooling():
         return None
     newest = list_config_backups(config_path, "good")[:1]
@@ -152,7 +152,7 @@ def load_newest_good_backup(config_path: Path) -> Optional[dict]:
 
 
 def _sweep_legacy_siblings(config_path: Path, root: Path) -> None:
-    from hermes_cli.config import _secure_file
+    from blackex_cli.config import _secure_file
     for pattern in _LEGACY_SIBLING_GLOBS:
         for old in config_path.parent.glob(pattern):
             if not old.is_file() or old.is_symlink():

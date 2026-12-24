@@ -1,7 +1,7 @@
 """Resource resolution: where a tool or application is, and what state it is in."""
 
-from hermes_platform.resolver.base import Effort, Inspection, Probe, Probeable, Resolver
-from hermes_platform.resolver.core import (
+from blackex_platform.resolver.base import Effort, Inspection, Probe, Probeable, Resolver
+from blackex_platform.resolver.core import (
     ABSENT,
     Candidate,
     CheckState,
@@ -10,7 +10,7 @@ from hermes_platform.resolver.core import (
     Resolution,
     locate_command,
 )
-from hermes_platform.resolver.git import (
+from blackex_platform.resolver.git import (
     GitResolution,
     clear_git_usability_cache,
     inspect_git,
@@ -19,7 +19,7 @@ from hermes_platform.resolver.git import (
     is_usable_git_executable,
     resolve_usable_git,
 )
-from hermes_platform.resolver.windows_system import system_tool
+from blackex_platform.resolver.windows_system import system_tool
 
 __all__ = [
     "ABSENT", "Candidate", "CheckState", "Effort", "GitResolution", "Inspection", "LookupContext",

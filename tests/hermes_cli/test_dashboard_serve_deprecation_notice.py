@@ -1,7 +1,7 @@
-"""``hermes dashboard`` / ``hermes serve`` say they are deprecated: one line on a terminal's stderr once the server is
+"""``blackex dashboard`` / ``blackex serve`` say they are deprecated: one line on a terminal's stderr once the server is
 ready, and an epilog in ``--help``. Print-only: the first line a program reads (the ready or port-in-use sentinel)
 stays first, piped or on one terminal with stderr; a refusal prints what it always did; a backend an app starts for
-itself (``--isolated``, ``HERMES_DESKTOP``) gets no line."""
+itself (``--isolated``, ``BLACKEX_DESKTOP``) gets no line."""
 import io
 import os
 import socket
@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.subcommands import dashboard as dashboard_cmd
-from hermes_cli.subcommands.dashboard import DASHBOARD_DEPRECATION, SERVE_DEPRECATION, build_serve_parser
+from blackex_cli.subcommands import dashboard as dashboard_cmd
+from blackex_cli.subcommands.dashboard import DASHBOARD_DEPRECATION, SERVE_DEPRECATION, build_serve_parser
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -25,7 +25,7 @@ class _Tty(io.StringIO):
 
 @pytest.mark.parametrize("headless, text", [(True, SERVE_DEPRECATION), (False, DASHBOARD_DEPRECATION)])
 def test_one_line_on_a_terminals_stderr(monkeypatch, capsys, headless, text):
-    monkeypatch.delenv("HERMES_DESKTOP", raising=False)
+    monkeypatch.delenv("BLACKEX_DESKTOP", raising=False)
     monkeypatch.setattr(sys, "stderr", _Tty())
     dashboard_cmd.print_deprecation_notice(headless=headless, isolated=False)
     assert capsys.readouterr().out == "" and sys.stderr.getvalue() == f"⚠ {text}\n"
@@ -35,9 +35,9 @@ def test_one_line_on_a_terminals_stderr(monkeypatch, capsys, headless, text):
                                                     (True, False, "0")])
 def test_piped_output_and_a_backend_an_app_starts_get_no_line(monkeypatch, capsys, tty, isolated, desktop):
     if desktop is None:
-        monkeypatch.delenv("HERMES_DESKTOP", raising=False)
+        monkeypatch.delenv("BLACKEX_DESKTOP", raising=False)
     else:
-        monkeypatch.setenv("HERMES_DESKTOP", desktop)
+        monkeypatch.setenv("BLACKEX_DESKTOP", desktop)
     if tty:
         monkeypatch.setattr(sys, "stderr", _Tty())
     dashboard_cmd.print_deprecation_notice(headless=True, isolated=isolated)
@@ -50,14 +50,14 @@ def test_a_failing_notice_never_raises(monkeypatch):
     class _Broken(_Tty):
         def write(self, s):
             raise OSError("closed")
-    monkeypatch.delenv("HERMES_DESKTOP", raising=False)
+    monkeypatch.delenv("BLACKEX_DESKTOP", raising=False)
     monkeypatch.setattr(sys, "stderr", _Broken())
     dashboard_cmd.print_deprecation_notice(headless=False, isolated=False)
 
 
 def _help(*args: str) -> subprocess.CompletedProcess:
     env = dict(os.environ, PYTHONPATH=str(REPO_ROOT))
-    return subprocess.run([sys.executable, "-m", "hermes_cli.main", *args, "--help"], cwd=str(REPO_ROOT), env=env,
+    return subprocess.run([sys.executable, "-m", "blackex_cli.main", *args, "--help"], cwd=str(REPO_ROOT), env=env,
                           capture_output=True, text=True, timeout=120, check=False)
 
 
@@ -77,8 +77,8 @@ def _env(tmp_path: Path, **extra) -> dict:
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     env = {k: v for k, v in os.environ.items()
-           if k not in ("HERMES_DESKTOP", "HERMES_DASHBOARD_SESSION_TOKEN", "HERMES_DESKTOP_READY_FILE")}
-    env.update(HERMES_HOME=str(home), HOME=str(tmp_path), PYTHONPATH=str(REPO_ROOT), PYTHONUNBUFFERED="1", **extra)
+           if k not in ("BLACKEX_DESKTOP", "BLACKEX_DASHBOARD_SESSION_TOKEN", "BLACKEX_DESKTOP_READY_FILE")}
+    env.update(BLACKEX_HOME=str(home), HOME=str(tmp_path), PYTHONPATH=str(REPO_ROOT), PYTHONUNBUFFERED="1", **extra)
     return env
 
 
@@ -101,11 +101,11 @@ def _pump(stream, sink, ready, mark):
 
 
 def _start(tmp_path: Path, argv: list[str], *, tty: bool, **extra):
-    """Start ``hermes ARGV``; stdout is a pipe, stderr a terminal when *tty*."""
+    """Start ``blackex ARGV``; stdout is a pipe, stderr a terminal when *tty*."""
     import pty  # POSIX only: imported here so the module still collects (and skips) elsewhere
 
     master, slave = pty.openpty() if tty else (None, None)
-    proc = subprocess.Popen([sys.executable, "-m", "hermes_cli.main", *argv], cwd=str(REPO_ROOT),
+    proc = subprocess.Popen([sys.executable, "-m", "blackex_cli.main", *argv], cwd=str(REPO_ROOT),
                             env=_env(tmp_path, **extra), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=slave if tty else subprocess.PIPE, text=True)
     if tty:
@@ -121,12 +121,12 @@ def _start(tmp_path: Path, argv: list[str], *, tty: bool, **extra):
 
 
 def _start_merged(tmp_path: Path, argv: list[str], **extra):
-    """Run ``hermes ARGV`` with stdout and stderr on one terminal until it exits, or until shortly after its ready
+    """Run ``blackex ARGV`` with stdout and stderr on one terminal until it exits, or until shortly after its ready
     line (then stop it); returns the exit code and the non-blank lines it printed."""
     import pty  # POSIX only
 
     master, slave = pty.openpty()
-    proc = subprocess.Popen([sys.executable, "-m", "hermes_cli.main", *argv], cwd=str(REPO_ROOT),
+    proc = subprocess.Popen([sys.executable, "-m", "blackex_cli.main", *argv], cwd=str(REPO_ROOT),
                             env=_env(tmp_path, **extra), stdin=subprocess.DEVNULL, stdout=slave, stderr=slave)
     os.close(slave)
     lines: list[str] = []
@@ -152,7 +152,7 @@ def _start_merged(tmp_path: Path, argv: list[str], **extra):
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("argv, tty, extra, says", [
     (["serve", "--port", "0"], True, {}, True),
-    (["serve", "--port", "0"], True, {"HERMES_DESKTOP": "1", "HERMES_DASHBOARD_SESSION_TOKEN": "t" * 32}, False),
+    (["serve", "--port", "0"], True, {"BLACKEX_DESKTOP": "1", "BLACKEX_DASHBOARD_SESSION_TOKEN": "t" * 32}, False),
     (["serve", "--isolated", "--port", "0"], True, {}, False),
     (["serve", "--port", "0"], False, {}, False),
 ])
@@ -165,7 +165,7 @@ def test_a_real_serve_keeps_stdout_and_says_it_once_on_a_terminal(tmp_path, argv
         proc.terminate()
         proc.wait(30)
     sentinels = [line for line in out if "_READY port=" in line]
-    assert [line.split()[0] for line in sentinels] == ["HERMES_BACKEND_READY", "HERMES_DASHBOARD_READY"]
+    assert [line.split()[0] for line in sentinels] == ["BLACKEX_BACKEND_READY", "BLACKEX_DASHBOARD_READY"]
     assert not any("deprecated" in line for line in out)
     notices = [line for line in err if "deprecated as a way to host chats" in line]
     assert len(notices) == (1 if says else 0)
@@ -174,7 +174,7 @@ def test_a_real_serve_keeps_stdout_and_says_it_once_on_a_terminal(tmp_path, argv
 @pytest.mark.platforms("posix")
 def test_on_one_terminal_the_ready_line_comes_first_and_the_notice_after_it(tmp_path):
     _, lines = _start_merged(tmp_path, ["serve", "--port", "0"])
-    assert lines and lines[0].startswith("HERMES_BACKEND_READY port="), lines[:5]
+    assert lines and lines[0].startswith("BLACKEX_BACKEND_READY port="), lines[:5]
     notices = [i for i, line in enumerate(lines) if "deprecated as a way to host chats" in line]
     assert len(notices) == 1 and notices[0] > 1, lines[:8]
 

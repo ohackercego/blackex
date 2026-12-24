@@ -17,8 +17,8 @@ import logging
 from typing import List, NamedTuple, Optional
 
 from agent.provider_registry import ProviderRegistry, exact_key
-from hermes_constants import hermes_home_key, normalize_scope
-from hermes_cli.dashboard_auth.base import DashboardAuthProvider, assert_protocol_compliance
+from blackex_constants import blackex_home_key, normalize_scope
+from blackex_cli.dashboard_auth.base import DashboardAuthProvider, assert_protocol_compliance
 
 _log = logging.getLogger(__name__)
 _registry: ProviderRegistry[DashboardAuthProvider] = ProviderRegistry(
@@ -37,7 +37,7 @@ restore_registration = _registry.restore_registration
 def _merged(scope: Optional[str] = None) -> dict[str, DashboardAuthProvider]:
     """Lock-free merge for callers already holding ``_lock``."""
     providers = dict(_providers)
-    providers.update(_scoped_providers.get(hermes_home_key(scope), {}))
+    providers.update(_scoped_providers.get(blackex_home_key(scope), {}))
     return providers
 
 
@@ -80,7 +80,7 @@ def get_provider(name: str, *, scope: Optional[str] = None) -> Optional[Dashboar
 
 
 class ProviderEntry(NamedTuple):
-    """A registered provider and its registry key: the one name Hermes advertises, dispatches on and
+    """A registered provider and its registry key: the one name Blackex advertises, dispatches on and
     records. ``provider.name`` is read once at admission; a later read may answer something else."""
     name: str
     provider: DashboardAuthProvider

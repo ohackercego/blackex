@@ -239,7 +239,7 @@ test('chat renderer navigation stays passive (no focus steal on SPA navigation)'
   const prefs = chatWindowWebPreferences('/tmp/preload.cjs')
 
   // In-page/SPA navigation can happen while a transcript keeps streaming. It
-  // must not use Electron's default navigation focus path to activate Hermes.
+  // must not use Electron's default navigation focus path to activate Blackex.
   assert.equal(prefs.focusOnNavigation, false)
 })
 
@@ -271,7 +271,7 @@ test('secondary URLs preserve exact local and remote routes in packaged and deve
           profile: 'research',
           watch: true,
           devServer,
-          rendererIndexPath: '/tmp/hermes/index.html'
+          rendererIndexPath: '/tmp/blackex/index.html'
         })
       )
 

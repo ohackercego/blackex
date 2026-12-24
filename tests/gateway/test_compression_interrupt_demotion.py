@@ -96,7 +96,7 @@ class TestBusyHandlerDemotesInterruptForCompression:
         runner.adapters[event.source.platform] = adapter
         runner.session_store.persistence.coordination.get_compression_lock_holder.return_value = "compressing"
 
-        monkeypatch.setenv("HERMES_GATEWAY_BUSY_ACK_ENABLED", "true")
+        monkeypatch.setenv("BLACKEX_GATEWAY_BUSY_ACK_ENABLED", "true")
         runner._compose_busy_ack_message = MagicMock(return_value="queued")
         if timed_out:
             monkeypatch.setattr("gateway.run_compression_hold._DECISION_TIMEOUT_SECONDS", 0)

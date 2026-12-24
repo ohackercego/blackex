@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import post_update
-from hermes_cli.post_update import (
+from blackex_cli import post_update
+from blackex_cli.post_update import (
     HOME_STEPS,
     MACHINE_STEPS,
     run_steps,
@@ -64,7 +64,7 @@ def test_run_steps_isolates_failures():
 
 
 def test_migrate_config_noop_when_current(monkeypatch):
-    import hermes_cli.config as cfg
+    import blackex_cli.config as cfg
 
     monkeypatch.setattr(cfg, "check_config_version", lambda: (34, 34))
     result = step_migrate_config()
@@ -73,10 +73,10 @@ def test_migrate_config_noop_when_current(monkeypatch):
 
 def test_migrate_config_retries_on_unreadable_config_without_restoring_backup(tmp_path, monkeypatch):
     """A transient FailedConfigRead leaves the file untouched and reports failed_step so boot retries."""
-    import hermes_cli.config as cfg
-    from hermes_cli.config_read_errors import FailedConfigRead
+    import blackex_cli.config as cfg
+    from blackex_cli.config_read_errors import FailedConfigRead
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     config_path = tmp_path / "config.yaml"
     original = "_config_version: 40\ncustom_setting: preserved\n"
     config_path.write_text(original, encoding="utf-8")
@@ -91,9 +91,9 @@ def test_migrate_config_retries_on_unreadable_config_without_restoring_backup(tm
 
 def test_migrate_config_restores_env_and_raises_when_commit_write_fails(tmp_path, monkeypatch):
     """If the single commit write raises (e.g. ENOSPC), boot restores .env (undoing v49) and re-raises."""
-    import hermes_cli.config as cfg
+    import blackex_cli.config as cfg
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text("_config_version: 30\n", encoding="utf-8")
     env_path = tmp_path / ".env"
     env_path.write_text("TERMINAL_VERCEL_RUNTIME=node24\n", encoding="utf-8")
@@ -110,8 +110,8 @@ def test_migrate_config_restores_env_and_raises_when_commit_write_fails(tmp_path
 def test_migrate_config_restores_backup_when_version_does_not_advance(
     tmp_path, monkeypatch
 ):
-    import hermes_cli.config as cfg
-    import hermes_cli.config_migrations as mig
+    import blackex_cli.config as cfg
+    import blackex_cli.config_migrations as mig
 
     config_path = tmp_path / "config.yaml"
     config_path.write_text("_config_version: 20\n", encoding="utf-8")
@@ -143,14 +143,14 @@ def test_boot_keeps_the_steps_before_a_failing_one_and_retries_it_each_start(
 ):
     """A step that raises is partial progress at boot, not a failure to undo: the steps before it
     stay (no backup restore), the stamp stops at the last good one, the failing step is retried on
-    every start of the same revision, and ``hermes doctor`` says why the version is behind."""
+    every start of the same revision, and ``blackex doctor`` says why the version is behind."""
     import json
 
-    import hermes_yaml as yaml
-    from hermes_cli import boot_bootstrap
-    from hermes_cli.config import DEFAULT_CONFIG
-    from hermes_cli.doctor_config import _drift_config_version
-    from hermes_cli.doctor_report import Finding
+    import blackex_yaml as yaml
+    from blackex_cli import boot_bootstrap
+    from blackex_cli.config import DEFAULT_CONFIG
+    from blackex_cli.doctor_config import _drift_config_version
+    from blackex_cli.doctor_report import Finding
 
     home = tmp_path / "home"
     home.mkdir()
@@ -158,8 +158,8 @@ def test_boot_keeps_the_steps_before_a_failing_one_and_retries_it_each_start(
     root.mkdir()
     (root / "install-stamp.json").write_text(json.dumps({"commit": "abcdef012345", "payload": "full"}))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_INSTALL_ROOT", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_INSTALL_ROOT", str(root))
     monkeypatch.setattr(post_update, "BOOT_HOME_STEPS", (("migrate_config", step_migrate_config),))
     config_path = home / "config.yaml"
     config_path.write_text(yaml.safe_dump({
@@ -193,9 +193,9 @@ def test_a_retry_that_raises_still_owes_the_step(tmp_path, monkeypatch):
     succeeded clears it."""
     import json
 
-    import hermes_yaml as yaml
-    from hermes_cli import boot_bootstrap
-    from hermes_cli.config import DEFAULT_CONFIG
+    import blackex_yaml as yaml
+    from blackex_cli import boot_bootstrap
+    from blackex_cli.config import DEFAULT_CONFIG
 
     home = tmp_path / "home"
     home.mkdir()
@@ -203,8 +203,8 @@ def test_a_retry_that_raises_still_owes_the_step(tmp_path, monkeypatch):
     root.mkdir()
     (root / "install-stamp.json").write_text(json.dumps({"commit": "abcdef012345", "payload": "full"}))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_INSTALL_ROOT", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_INSTALL_ROOT", str(root))
     monkeypatch.setattr(post_update, "BOOT_HOME_STEPS", (("migrate_config", step_migrate_config),))
     config_path = home / "config.yaml"
     config_path.write_text(yaml.safe_dump({"_config_version": 20, "plugins": {"disabled": [["x"]]}}),
@@ -237,12 +237,12 @@ def test_a_retry_that_raises_still_owes_the_step(tmp_path, monkeypatch):
 
 
 def test_state_db_guard_skips_missing_db(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     assert step_state_db_guard() == {"ok": True, "skipped": "no-state-db"}
 
 
 def test_state_db_guard_flags_corrupt_db(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "state.db").write_text("this is not sqlite", encoding="utf-8")
     result = step_state_db_guard()
     assert result["ok"] is False
@@ -252,7 +252,7 @@ def test_state_db_guard_flags_corrupt_db(tmp_path, monkeypatch):
 def test_state_db_guard_passes_valid_db(tmp_path, monkeypatch):
     import sqlite3
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     conn = sqlite3.connect(tmp_path / "state.db")
     conn.execute("CREATE TABLE t (x)")
     conn.commit()
@@ -264,8 +264,8 @@ def test_state_db_guard_passes_valid_db(tmp_path, monkeypatch):
 
 
 def test_boot_drops_the_live_plugin_catalog_cache(tmp_path, monkeypatch):
-    """Bundled-app updates skip `hermes update`'s tail; the boot step covers them (#119340)."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    """Bundled-app updates skip `blackex update`'s tail; the boot step covers them (#119340)."""
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     cache = tmp_path / "cache" / "plugin-catalog.json"
     cache.parent.mkdir()
     cache.write_text("{}", encoding="utf-8")
@@ -291,7 +291,7 @@ def test_provisioning_does_not_use_human_diagnostics(tmp_path, monkeypatch):
     (runtime / "facts.json").write_text(json.dumps({"schema": 1, "packages": {}}))
     lock = tmp_path / "lock.json"
     lock.write_text(json.dumps({"schema": 1, "packages": {"node": {"version": "test"}}}))
-    monkeypatch.setenv("HERMES_RUNTIME_DIR", str(runtime))
+    monkeypatch.setenv("BLACKEX_RUNTIME_DIR", str(runtime))
     monkeypatch.setattr(paths, "lockfile_path", lambda: lock)
     monkeypatch.setattr(engine, "sealed", lambda: False)
     monkeypatch.setattr(engine, "lazy_installs_allowed", lambda: True)
@@ -396,8 +396,8 @@ def test_scope_cli_rejects_unrelated_flags_without_running_steps(monkeypatch):
 @pytest.mark.platforms("posix")
 def test_migration_backups_are_owner_only_even_from_a_world_readable_source(tmp_path, monkeypatch):
     """copy2 keeps the source mode, and migration backups outlive a successful run (#148317)."""
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: False)
-    monkeypatch.setattr("hermes_cli.config._container_or_chmod_skipped", lambda: False)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: False)
+    monkeypatch.setattr("blackex_cli.config._container_or_chmod_skipped", lambda: False)
     sources = []
     for name in ("config.yaml", ".env"):
         path = tmp_path / name
@@ -419,8 +419,8 @@ def test_a_store_update_rebuilds_plugin_packages_once_per_install_and_stays_owed
     import pm
     import pm.install
     import pm.workspace
-    from hermes_cli import boot_bootstrap, default_plugins
-    from hermes_cli import profiles
+    from blackex_cli import boot_bootstrap, default_plugins
+    from blackex_cli import profiles
     from pm import paths
     from pm.environments import install_state_dir
     from pm.filesystem import lock_path
@@ -448,7 +448,7 @@ def test_a_store_update_rebuilds_plugin_packages_once_per_install_and_stays_owed
         spawned.append(argv)
 
     monkeypatch.setattr(default_plugins, "_popen_detached", launch)
-    monkeypatch.setattr("hermes_logging.setup_logging", lambda **kw: None)
+    monkeypatch.setattr("blackex_logging.setup_logging", lambda **kw: None)
     monkeypatch.setattr(boot_bootstrap, "current_install_identity", lambda root: "1234567abcdef")
     monkeypatch.setattr(boot_bootstrap, "_home_runs_elsewhere", lambda: False)
     monkeypatch.setattr(post_update, "BOOT_HOME_STEPS",
@@ -471,7 +471,7 @@ def test_a_store_update_rebuilds_plugin_packages_once_per_install_and_stays_owed
     assert boot("default").get("owed") and spawned == []
     backoff_passes()
     assert boot("default").get("owed") and len(spawned) == 1, spawned
-    assert "plugin-deps" in " ".join(spawned[0]) and "hermes_cli.post_update" in " ".join(spawned[0])
+    assert "plugin-deps" in " ".join(spawned[0]) and "blackex_cli.post_update" in " ".join(spawned[0])
     claim = lock_path(install_state_dir(paths.repo_root()) / "locks" / "plugin-deps-rebuild.lock", timeout=0,
                       create_dir=True)
     try:  # a rebuild in flight: the other profile starts none, and a second child does no work

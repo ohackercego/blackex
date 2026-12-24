@@ -2,14 +2,14 @@
 
 Windows spellings, handled with ``ntpath`` by the code under test, so the tests run on every host.
 """
-from hermes_cli import gateway_windows
+from blackex_cli import gateway_windows
 
-FULL_NAME = "NousResearchInc.HermesAgent_2026.7946.591.0_x64__sznbd6dv1j3v4"
+FULL_NAME = "NousResearchInc.BlackexAgent_2026.7946.591.0_x64__sznbd6dv1j3v4"
 PYTHON = rf"C:\Program Files\WindowsApps\{FULL_NAME}\app\resources\agent-payload\tools\python-3.14\python.exe"
 ALIASES = r"C:\Users\Sam\AppData\Local\Microsoft\WindowsApps"
-PER_PACKAGE = rf"{ALIASES}\NousResearchInc.HermesAgent_sznbd6dv1j3v4\hermes-canary.exe"
-# The shared path every package declaring ``hermes-canary`` competes for; a launcher never runs it.
-SHARED = rf"{ALIASES}\hermes-canary.exe"
+PER_PACKAGE = rf"{ALIASES}\NousResearchInc.BlackexAgent_sznbd6dv1j3v4\blackex-canary.exe"
+# The shared path every package declaring ``blackex-canary`` competes for; a launcher never runs it.
+SHARED = rf"{ALIASES}\blackex-canary.exe"
 
 
 def as_unpackaged(monkeypatch):
@@ -22,4 +22,4 @@ def settings(home, profile=""):
 
 
 def vbs_lines(home, profile=""):
-    return gateway_windows._render_launchers(settings(home, profile), home / "Hermes_Gateway.cmd")[1][1].splitlines()
+    return gateway_windows._render_launchers(settings(home, profile), home / "Blackex_Gateway.cmd")[1][1].splitlines()

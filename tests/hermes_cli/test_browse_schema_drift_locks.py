@@ -4,13 +4,13 @@ from __future__ import annotations
 import pytest
 from fastapi import HTTPException
 
-from hermes_cli.web_server_sessions import _open_session_db_at_path
+from blackex_cli.web_server_sessions import _open_session_db_at_path
 from persistence_assembly import open_store_admin
 from tests.fixtures.storage_holder import (
     browse_integrity_scan,
     forget_slow_scans,
 )
-from tests.hermes_cli.test_browse_schema_drift import (
+from tests.blackex_cli.test_browse_schema_drift import (
     _file_state,
     _hold,
     _lagging_store_with_history,
@@ -49,9 +49,9 @@ def test_integrity_scan_runs_before_the_lock_is_taken(tmp_path, monkeypatch):
 _SLOW_SCAN_BROWSE = r'''
 import sys, time
 from pathlib import Path
-import hermes_cli.sqlite_safe_read as ssr
+import blackex_cli.sqlite_safe_read as ssr
 from fastapi import HTTPException
-from hermes_cli.web_server_sessions import _open_session_db_at_path
+from blackex_cli.web_server_sessions import _open_session_db_at_path
 
 original = ssr.connect_tracked
 
@@ -143,7 +143,7 @@ class _SlowProgress:
 def test_slow_integrity_scan_is_bounded_and_not_repeated_on_every_poll(tmp_path, monkeypatch):
     """The pre-lock scan still has a deadline (retryable 503, nothing written), and a
     sidebar polling the same unchanged store does not rescan the whole file on every request."""
-    import hermes_cli.sqlite_safe_read as ssr
+    import blackex_cli.sqlite_safe_read as ssr
 
     path = _lagging_store_with_history(_profile_home(tmp_path), rows=400)
     before = _file_state(path)
@@ -221,9 +221,9 @@ def test_boot_refuses_at_once_when_another_home_has_a_real_owner(tmp_path):
 
 def test_budget_refusal_on_unowned_store_names_repair_not_a_gateway(tmp_path, monkeypatch):
     """When the browse budget runs out on a store no gateway owns, the 503 names
-    `hermes -p NAME sessions repair` (no time limit), says history is untouched, and never
+    `blackex -p NAME sessions repair` (no time limit), says history is untouched, and never
     tells a user with no gateway to restart one."""
-    import hermes_cli.sqlite_safe_read as ssr
+    import blackex_cli.sqlite_safe_read as ssr
 
     path = _lagging_store_with_history(_profile_home(tmp_path), rows=400)
     before = _file_state(path)
@@ -235,7 +235,7 @@ def test_budget_refusal_on_unowned_store_names_repair_not_a_gateway(tmp_path, mo
         _open_session_db_at_path(path, read_only=True)
     assert caught.value.status_code == 503
     detail = caught.value.detail
-    assert "Run `hermes -p scribe sessions repair` to bring it up to date (it has no time limit)" in detail
+    assert "Run `blackex -p scribe sessions repair` to bring it up to date (it has no time limit)" in detail
     assert "Your history is untouched" in detail
     assert "gateway" not in detail.lower()
     assert _file_state(path) == before
@@ -271,7 +271,7 @@ def test_legacy_gateway_holding_the_store_without_a_lock_is_not_written(tmp_path
     home = _profile_home(tmp_path)
     path = _lagging_store_with_history(home, rows=10)
     before = _file_state(path)
-    legacy = subprocess.Popen(["hermes", "-c", _LEGACY_GATEWAY, str(path), "gateway", "run"],
+    legacy = subprocess.Popen(["blackex", "-c", _LEGACY_GATEWAY, str(path), "gateway", "run"],
                               executable=sys.executable, env=os.environ, stdout=subprocess.PIPE, text=True)
     try:
         assert legacy.stdout.readline().strip() == "holding"
@@ -293,7 +293,7 @@ import fcntl, json, os, sys, time
 fh = open(sys.argv[1], "a+")
 fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
 fh.seek(0); fh.truncate()
-json.dump({"pid": os.getpid(), "kind": "hermes-gateway", "hermes_home": sys.argv[2]}, fh); fh.flush()
+json.dump({"pid": os.getpid(), "kind": "blackex-gateway", "blackex_home": sys.argv[2]}, fh); fh.flush()
 print("held", flush=True)
 time.sleep(60)
 '''
@@ -303,7 +303,7 @@ time.sleep(60)
 @pytest.mark.spawns_gateway_lookalike
 def test_owned_refusal_names_the_owning_multiplexers_restart(tmp_path):
     """When the default multiplexer owns a named profile's lock, name the owner's own restart
-    command from the lock record's hermes_home."""
+    command from the lock record's blackex_home."""
     import os
     import subprocess
     import sys
@@ -321,7 +321,7 @@ def test_owned_refusal_names_the_owning_multiplexers_restart(tmp_path):
         host.wait()
     detail = caught.value.detail
     assert caught.value.status_code == 503 and "running gateway owns it" in detail
-    assert "`hermes gateway restart`" in detail
+    assert "`blackex gateway restart`" in detail
     assert "-p scribe gateway restart" not in detail
 
 

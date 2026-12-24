@@ -1,6 +1,6 @@
-"""``hermes approvals suggest`` — mine approval history into allowlist proposals.
+"""``blackex approvals suggest`` — mine approval history into allowlist proposals.
 
-Hermes has no dedicated approval-decision ledger: ``always`` answers land in ``command_allowlist``
+Blackex has no dedicated approval-decision ledger: ``always`` answers land in ``command_allowlist``
 (config.yaml) via :func:`approval.gate.save_permanent_allowlist`, while ``once``/``session``
 approvals are in-memory only. So this module mines the approvals a person gave: a command that matches a
 dangerous-command class (the same :func:`approval.gate.detect_dangerous_command` classifier that
@@ -115,9 +115,9 @@ def _store_target(db_path: Optional[Path] = None) -> Optional[Path]:
     its store; None when that store does not exist."""
     if db_path:
         return Path(db_path) if Path(db_path).exists() else None
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from persistence_assembly import profile_scope, store_exists
-    scope = profile_scope(home=get_hermes_home())
+    scope = profile_scope(home=get_blackex_home())
     return scope.profile_dir if store_exists(scope) else None
 
 
@@ -125,9 +125,9 @@ def _shown_store(db_path: Optional[Path] = None) -> Path:
     """The store file the output names: the ``db_path`` given, else the file that holds the current profile's store."""
     if db_path:
         return Path(db_path)
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from persistence_assembly import profile_scope, store_location
-    scope = profile_scope(home=get_hermes_home())
+    scope = profile_scope(home=get_blackex_home())
     return store_location(scope) or scope.profile_dir
 
 
@@ -225,9 +225,9 @@ def scan_approval_history(db_path: Optional[Path] = None, days: int = 90) -> lis
 # ---------------------------------------------------------------------------
 
 def normalize_command(command: str) -> str:
-    """Fold user/hermes home prefixes and collapse whitespace."""
-    from approval.detection.patterns import _rewrite_resolved_hermes_home, _rewrite_resolved_user_home
-    return " ".join(_rewrite_resolved_user_home(_rewrite_resolved_hermes_home(command)).split())
+    """Fold user/blackex home prefixes and collapse whitespace."""
+    from approval.detection.patterns import _rewrite_resolved_blackex_home, _rewrite_resolved_user_home
+    return " ".join(_rewrite_resolved_user_home(_rewrite_resolved_blackex_home(command)).split())
 
 
 def is_unsafe_class(description: str) -> bool:
@@ -366,13 +366,13 @@ def _render_text(proposals: list[Proposal], days: int) -> None:
             print(f"       e.g. {ex}")
     print(
         "\nNothing has been changed. Apply selected entries with:\n"
-        "  hermes approvals suggest --apply 1,3\n"
-        "Entries are merged into command_allowlist in ~/.hermes/config.yaml."
+        "  blackex approvals suggest --apply 1,3\n"
+        "Entries are merged into command_allowlist in ~/.blackex/config.yaml."
     )
 
 
 def suggest_command(args) -> int:
-    """Entry point for ``hermes approvals suggest``."""
+    """Entry point for ``blackex approvals suggest``."""
     db_path = _store_target(getattr(args, "db", None))
     shown = _shown_store(getattr(args, "db", None))
     days = getattr(args, "days", 90)
@@ -403,7 +403,7 @@ def suggest_command(args) -> int:
             print("Added to command_allowlist:")
             for pattern in applied:
                 print(f"  + {pattern}")
-            print(f"\ncommand_allowlist now has {len(merged)} entries (~/.hermes/config.yaml).")
+            print(f"\ncommand_allowlist now has {len(merged)} entries (~/.blackex/config.yaml).")
         return 0
 
     if as_json:
@@ -426,15 +426,15 @@ def suggest_command(args) -> int:
 
 
 def approvals_command(args) -> int:
-    """Dispatch ``hermes approvals <subcommand>``."""
+    """Dispatch ``blackex approvals <subcommand>``."""
     sub = getattr(args, "approvals_command", None)
     if sub == "suggest":
         return suggest_command(args)
     if sub == "test":
-        from hermes_cli.approvals_test import approvals_test_command
+        from blackex_cli.approvals_test import approvals_test_command
         return approvals_test_command(args)
     print(
-        "usage: hermes approvals <subcommand>\n"
+        "usage: blackex approvals <subcommand>\n"
         "\n"
         "subcommands:\n"
         "  suggest    Mine past approval decisions into a proposed\n"
@@ -442,6 +442,6 @@ def approvals_command(args) -> int:
         "  test       Dry-run the approval verdict for a command without\n"
         "             executing it (exit 0 allow / 2 ask / 3 deny)\n"
         "\n"
-        "Run `hermes approvals <subcommand> -h` for details."
+        "Run `blackex approvals <subcommand> -h` for details."
     )
     return 1

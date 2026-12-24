@@ -8,7 +8,7 @@
 //
 // Model rows below are test FIXTURES returned by a mocked options request; no
 // real inference or llama.cpp server is involved.
-import type { ModelOptionsResult } from '@hermes/shared'
+import type { ModelOptionsResult } from '@blackex/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,16 +24,16 @@ import { $localModelsEnabled, localModelsSelectable } from '@/store/local-models
 import { localModelsKey, localModelsOwner } from '@/store/local-runtime-jobs'
 import { $shellChoice } from '@/store/shell-variant'
 import { stubMenuDomApis, stubResizeObserver } from '@/test/jsdom'
-import type { LocalRuntimeJob } from '@/types/hermes'
+import type { LocalRuntimeJob } from '@/types/blackex'
 
-const hermes = vi.hoisted(() => ({
+const blackex = vi.hoisted(() => ({
   getLocalCatalog: vi.fn(async () => ({ models: [] })),
   getLocalHardware: vi.fn(async () => ({})),
   getLocalModelsJobs: vi.fn(async () => ({ jobs: [] })),
   getLocalModelsStatus: vi.fn(async () => ({ loading: {} }))
 }))
 
-vi.mock('@/hermes', () => hermes)
+vi.mock('@/blackex', () => blackex)
 vi.mock('@/lib/model-options', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   requestModelOptions: vi.fn()
@@ -73,7 +73,7 @@ type Host = 'browser' | 'browser-bootstrap' | 'desktop-on' | 'desktop-off' | 'de
 
 const browserWindow = (): Window & BrowserHostGlobals => window as Window & BrowserHostGlobals
 
-// Reproduce each host's `window.hermesDesktop` shape:
+// Reproduce each host's `window.blackexDesktop` shape:
 //  - browser: the web bridge (no `localModelsEnabled` key) + its host marker; the atom
 //    is false because the Electron preload flag is absent.
 //  - browser-bootstrap: Webapp bootstrap global present before the bridge installs.
@@ -81,23 +81,23 @@ const browserWindow = (): Window & BrowserHostGlobals => window as Window & Brow
 function setHost(host: Host): void {
   const win = browserWindow()
 
-  delete win.__HERMES_UI_SURFACE__
-  delete win.__HERMES_AUTH_REQUIRED__
-  delete window.document.documentElement.dataset.hermesDesktopHost
-  Reflect.deleteProperty(window, 'hermesDesktop')
+  delete win.__BLACKEX_UI_SURFACE__
+  delete win.__BLACKEX_AUTH_REQUIRED__
+  delete window.document.documentElement.dataset.blackexDesktopHost
+  Reflect.deleteProperty(window, 'blackexDesktop')
 
   if (host === 'browser') {
-    Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: {} })
-    window.document.documentElement.dataset.hermesDesktopHost = 'browser'
+    Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: {} })
+    window.document.documentElement.dataset.blackexDesktopHost = 'browser'
   } else if (host === 'browser-bootstrap') {
-    win.__HERMES_UI_SURFACE__ = 'webapp'
+    win.__BLACKEX_UI_SURFACE__ = 'webapp'
   } else {
     const enabled = host === 'desktop-on'
 
-    Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: { localModelsEnabled: enabled } })
+    Object.defineProperty(window, 'blackexDesktop', { configurable: true, value: { localModelsEnabled: enabled } })
 
     if (host === 'desktop-off-stale-global') {
-      win.__HERMES_UI_SURFACE__ = 'webapp'
+      win.__BLACKEX_UI_SURFACE__ = 'webapp'
     }
   }
 
@@ -114,10 +114,10 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   client.clear()
-  delete browserWindow().__HERMES_UI_SURFACE__
-  delete browserWindow().__HERMES_AUTH_REQUIRED__
-  delete window.document.documentElement.dataset.hermesDesktopHost
-  Reflect.deleteProperty(window, 'hermesDesktop')
+  delete browserWindow().__BLACKEX_UI_SURFACE__
+  delete browserWindow().__BLACKEX_AUTH_REQUIRED__
+  delete window.document.documentElement.dataset.blackexDesktopHost
+  Reflect.deleteProperty(window, 'blackexDesktop')
   $localModelsEnabled.set(false)
   $shellChoice.set(null)
   vi.clearAllMocks()
@@ -221,10 +221,10 @@ describe('Webapp (no Electron preload flag): configured Local models are selecta
     expect(statusbar.current.hidden).toBe(true)
     expect(statusbar.current.toggleLabel).toBeUndefined()
 
-    expect(hermes.getLocalModelsStatus).not.toHaveBeenCalled()
-    expect(hermes.getLocalModelsJobs).not.toHaveBeenCalled()
-    expect(hermes.getLocalCatalog).not.toHaveBeenCalled()
-    expect(hermes.getLocalHardware).not.toHaveBeenCalled()
+    expect(blackex.getLocalModelsStatus).not.toHaveBeenCalled()
+    expect(blackex.getLocalModelsJobs).not.toHaveBeenCalled()
+    expect(blackex.getLocalCatalog).not.toHaveBeenCalled()
+    expect(blackex.getLocalHardware).not.toHaveBeenCalled()
   })
 
   it('recomputes visible Local rows when localModelsSelectable() flips across a re-render', async () => {

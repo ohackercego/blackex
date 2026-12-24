@@ -21,14 +21,14 @@ from typing import Optional
 # The pool scripts/worker_slots.py keeps for the whole machine, shared with vitest runs:
 # (pool dir, size) when this run takes a slot for every pytest process it starts, else None.
 # Each local run still starts at most its own share of workers (min(cpus, 8), or -j /
-# HERMES_TEST_WORKERS), and every one of them waits for a slot, so concurrent runs (every
+# BLACKEX_TEST_WORKERS), and every one of them waits for a slot, so concurrent runs (every
 # checkout, vitest included) together never run more test processes than the pool has slots.
 # No pool on CI (one run owns the runner), on Windows (no flock), or for a runner started
 # inside one of our pytest processes (WORKER_SLOT_ENV): that file already holds a slot, and
 # waiting for a second one could deadlock.
 POOL: Optional[tuple[Path, int]] = None
 # Set our children's env; run_tests.sh forwards it, so a nested runner sees it either way.
-WORKER_SLOT_ENV = "HERMES_TEST_WORKER_SLOT"
+WORKER_SLOT_ENV = "BLACKEX_TEST_WORKER_SLOT"
 # Set when the run is stopping (Ctrl-C, teardown): wakes every slot waiter, starts nothing new.
 STOP = threading.Event()
 _slot_wait_noted = threading.Event()

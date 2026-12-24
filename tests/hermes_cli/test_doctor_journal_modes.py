@@ -1,6 +1,6 @@
 """Tests for doctor's per-database journal-mode report.
 
-`hermes doctor` lists each Hermes-managed database with its journal mode and
+`blackex doctor` lists each Blackex-managed database with its journal mode and
 flags databases that are in WAL while the linked SQLite carries the WAL-reset
 bug (https://sqlite.org/wal.html#walresetbug). The probe reads the file header
 only — it never opens the database through the SQLite engine, because even a
@@ -16,11 +16,11 @@ import types
 
 import pytest
 
-from hermes_cli.sqlite_safe_read import (
+from blackex_cli.sqlite_safe_read import (
     connect_tracked,
     has_live_connection,
 )
-from hermes_cli import doctor_platform
+from blackex_cli import doctor_platform
 
 VULNERABLE = (3, 50, 4)
 FIXED_VERSIONS = [(3, 51, 3), (3, 52, 0), (3, 50, 7), (3, 44, 6)]
@@ -54,7 +54,7 @@ def clean_registry():
     fixture) would otherwise leave the registry dirty and make the *next*
     test's refusal assertion pass for the wrong reason.
     """
-    import hermes_cli.sqlite_safe_read as mod
+    import blackex_cli.sqlite_safe_read as mod
 
     def _clear():
         with mod._live_lock:
@@ -214,7 +214,7 @@ class TestReportDatabaseJournalModes:
 
         out = capsys.readouterr().out
         assert "state.db is in WAL mode on a cross-VM filesystem" in out
-        assert "hermes sessions set-journal-mode delete" in out
+        assert "blackex sessions set-journal-mode delete" in out
 
     def test_wal_db_on_network_fs_is_flagged_with_concurrent_writer_remedy(self, tmp_path, capsys, monkeypatch):
         # #110848 remainder: network filesystems never refuse WAL for fresh databases (single-writer NFS homes are
@@ -227,7 +227,7 @@ class TestReportDatabaseJournalModes:
 
         out = capsys.readouterr().out
         assert "state.db is in WAL mode on a network filesystem" in out
-        assert "hermes sessions set-journal-mode delete" in out
+        assert "blackex sessions set-journal-mode delete" in out
 
     def test_vulnerable_runtime_wal_db_is_exposed(self, tmp_path, capsys):
         _make_db(tmp_path / "state.db", journal_mode="WAL")
@@ -339,7 +339,7 @@ class TestConfiguredDeleteNeverApplied:
 
         out = capsys.readouterr().out
         assert "state.db is in WAL mode" in out and "despite database.journal_mode=delete" in out
-        assert "never live-downgraded" in out and "hermes sessions set-journal-mode delete" in out
+        assert "never live-downgraded" in out and "blackex sessions set-journal-mode delete" in out
         assert "state.db: WAL journal mode" not in out
         assert ("To clear the exposure:" in out) is exposed
 

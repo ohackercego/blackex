@@ -6,7 +6,7 @@ const host = vi.hoisted(() => ({
   state: { connectionId: { get: vi.fn() }, profile: { get: vi.fn() } }
 }))
 
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { captureGroupRequests } = await import('./canonical-group-contract-test-utils')
 
   const { pluginSdkMock } = await import('./group-test-utils')
@@ -205,5 +205,5 @@ it('disambiguates transitive 3-way local handle swaps and bounds 129-char handle
     { connectionId: 'local', handle: 'research', name: 'research' }
   ])
 
-  expect('roster' in bounded && bounded.roster.map(member => member.handle)).toEqual(['hermes', 'research'])
+  expect('roster' in bounded && bounded.roster.map(member => member.handle)).toEqual(['blackex', 'research'])
 })

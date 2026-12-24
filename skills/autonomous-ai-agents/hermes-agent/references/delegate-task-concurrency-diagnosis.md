@@ -2,12 +2,12 @@
 
 When a user reports `delegate_task` ran fewer subagents than they asked for
 (e.g. "I set max_concurrent_children: 15 but only 9 ran"), there are exactly
-**three** code paths in Hermes that cap a batch. If none of them fired, the
-cap came from the **model itself** — not from Hermes — and the user's
+**three** code paths in Blackex that cap a batch. If none of them fired, the
+cap came from the **model itself** — not from Blackex — and the user's
 narration of "the runtime caps at N" is the model rationalising its own
 choice.
 
-## The three real caps in Hermes
+## The three real caps in Blackex
 
 All resolved through `agent.subagents.spawn._get_max_concurrent_children()`,
 which reads `delegation.max_concurrent_children` from `config.yaml`
@@ -31,7 +31,7 @@ which reads `delegation.max_concurrent_children` from `config.yaml`
    resolved value is `> 10`, logs once at WARNING:
    `delegation.max_concurrent_children=N: each child consumes API tokens
    independently. High values multiply cost linearly.` This is **just a
-   log line** — it does not cap anything. Easy to mis-read as "Hermes is
+   log line** — it does not cap anything. Easy to mis-read as "Blackex is
    refusing my value."
 
 ## Diagnostic recipe
@@ -40,21 +40,21 @@ When a user says "delegate is capped at N":
 
 ```bash
 # 1. What does the loaded config actually say?
-hermes config get delegation.max_concurrent_children
+blackex config get delegation.max_concurrent_children
 
-# 2. Did Hermes' truncator or rejector actually fire?
-#    search_files(pattern="Truncated.*delegate_task|Too many tasks", path="~/.hermes/logs/agent.log")
+# 2. Did Blackex' truncator or rejector actually fire?
+#    search_files(pattern="Truncated.*delegate_task|Too many tasks", path="~/.blackex/logs/agent.log")
 #    Matches come back oldest first, 50 at a time: for the newest, repeat with offset=50, 100, ...
 #    until a call returns fewer than 50 (or read_file the log's last page).
 #    If neither line appears, neither cap path executed.
 
-# 3. Confirm the resolver returns what config says (in venv with hermes on path)
+# 3. Confirm the resolver returns what config says (in venv with blackex on path)
 python -c "from agent.subagents.spawn import _get_max_concurrent_children; \
            print(_get_max_concurrent_children())"
 ```
 
 If config and `_get_max_concurrent_children()` agree, and neither log line
-appears, **the cap is the model**, not Hermes.
+appears, **the cap is the model**, not Blackex.
 
 ## Why models self-limit batches
 

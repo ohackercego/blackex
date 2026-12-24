@@ -2,11 +2,11 @@
 name: computer-use
 description: "Drive desktop apps using screenshots and UI controls."
 version: 2.2.0
-author: Francesco Bonacci (f-trycua), Hermes Agent
+author: Francesco Bonacci (f-trycua), Blackex Agent
 license: MIT
 platforms: [macos, windows, linux]
 metadata:
-  hermes:
+  blackex:
     tags: [computer-use, desktop, automation, gui, cross-platform]
     category: desktop
     related_skills: []

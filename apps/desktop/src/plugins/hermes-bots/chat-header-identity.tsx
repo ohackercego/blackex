@@ -10,12 +10,12 @@
  * keeps core's header untouched.
  */
 
-import { $botChatScopes, host } from '@hermes/plugin-sdk'
+import { $botChatScopes, host } from '@blackex/plugin-sdk'
 import type {
   ChatHeaderIdentity,
   ChatHeaderIdentityContribution,
   ChatHeaderIdentityProps
-} from '@hermes/plugin-sdk'
+} from '@blackex/plugin-sdk'
 
 import { avatarColor, botAppearance, BotBadge } from './avatar'
 import { isBackfilledFacePng } from './avatar-image'

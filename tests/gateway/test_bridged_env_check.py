@@ -6,7 +6,7 @@ import pytest
 from gateway.bridged_env import check_bridged_env
 from gateway.platforms._shared import bridged_env_digest, bridged_env_marker, yaml_env_setter
 
-NAME = "HERMES_TEST_BRIDGED_CHECK"
+NAME = "BLACKEX_TEST_BRIDGED_CHECK"
 
 
 def _real_writes_raise(name, value) -> bool:
@@ -28,7 +28,7 @@ def _real_writes_raise(name, value) -> bool:
 @pytest.mark.parametrize(
     ("name", "value"),
     [(NAME, "true"), (NAME, ["a", "b"]), (NAME, "é"), (NAME, "a\0b"), (NAME, "\ud800"), (NAME, "\udcff"),
-     ("HERMES_TEST=KEY", "v"), ("HERMES_TEST\0KEY", "v"), ("", "v"), ("HERMES_TEST_\ud800", "v")],
+     ("BLACKEX_TEST=KEY", "v"), ("BLACKEX_TEST\0KEY", "v"), ("", "v"), ("BLACKEX_TEST_\ud800", "v")],
     ids=["plain", "list", "non-ascii", "nul-value", "lone-surrogate", "surrogateescape-byte",
          "equals-in-name", "nul-in-name", "empty-name", "lone-surrogate-in-name"],
 )

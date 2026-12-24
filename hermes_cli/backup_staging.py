@@ -18,11 +18,11 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import BinaryIO, Generator
 
-from hermes_cli.termination_guard import unwind_on_termination
+from blackex_cli.termination_guard import unwind_on_termination
 
 logger = logging.getLogger(__name__)
-_PREFIX = ".hermes-backup-stage-"
-_NAME = re.compile(r"\.hermes-backup-stage-[0-9a-f]{32}\Z")
+_PREFIX = ".blackex-backup-stage-"
+_NAME = re.compile(r"\.blackex-backup-stage-[0-9a-f]{32}\Z")
 _LEGACY_NAME = re.compile(r"(?:tmp.+\.db|\..+\.zip\.\d+-\d+\.partial)\Z")
 _LEASE = "owner.lock"
 _PAYLOADS = frozenset(
@@ -54,7 +54,7 @@ def _plain_path(path: Path, *, directory: bool = False) -> bool:
 
 
 def _marker(stage: Path) -> bytes:
-    return f"hermes-backup-stage-v1:{stage.name}\n".encode("ascii")
+    return f"blackex-backup-stage-v1:{stage.name}\n".encode("ascii")
 
 
 def _stage_marked(stage: Path) -> bool | None:
@@ -201,7 +201,7 @@ def _sweep_folder(directory: Path) -> None:
             continue
 
 
-def sweep_backup_folders(hermes_root: Path, output_dir: Path, backups_dir: str) -> None:
+def sweep_backup_folders(blackex_root: Path, output_dir: Path, backups_dir: str) -> None:
     """Start a backup: sweep the folders its walk never enters.
 
     The walk skips every ``backups`` folder, and the output folder may lie outside the
@@ -209,8 +209,8 @@ def sweep_backup_folders(hermes_root: Path, output_dir: Path, backups_dir: str) 
     beside the archive about to be written is otherwise never seen.
     """
     _NAMED.set([])
-    folders = [hermes_root / backups_dir, output_dir]
-    profiles = hermes_root / "profiles"
+    folders = [blackex_root / backups_dir, output_dir]
+    profiles = blackex_root / "profiles"
     if _plain_directory(profiles):
         try:
             folders += [p / backups_dir for p in sorted(profiles.iterdir()) if _plain_directory(p)]

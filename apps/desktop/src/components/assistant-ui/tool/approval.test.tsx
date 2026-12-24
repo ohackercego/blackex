@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished,
 
 import { canonicalPromptParams } from '@/api/canonical-protocol'
 import { RICH_INPUT_SLOT } from '@/app/chat/composer/rich-editor'
-import type { HermesGateway } from '@/hermes'
+import type { BlackexGateway } from '@/blackex'
 import { handleApprovalKey, releaseApprovalKey } from '@/lib/keybinds/approval-keys'
 import { $gateway } from '@/store/gateway'
 import { respondToApprovalAction } from '@/store/native-notifications'
@@ -59,7 +59,7 @@ function liveApproval(id = 'srq-approval') {
 
 function mockGateway() {
   const request = vi.fn().mockResolvedValue({ resolved: true })
-  $gateway.set({ request } as unknown as HermesGateway)
+  $gateway.set({ request } as unknown as BlackexGateway)
 
   return request
 }
@@ -882,7 +882,7 @@ describe('folder and site approval cards', () => {
     expect(respond).not.toHaveBeenCalled()
     const field = reasonField()
     expect(document.activeElement).toBe(field)
-    expect(field.placeholder).toBe('Tell Hermes why (optional)')
+    expect(field.placeholder).toBe('Tell Blackex why (optional)')
     expect(field.maxLength).toBe(500)
     // While the field is open the card offers Cancel and Deny only.
     expect(screen.getAllByRole('button').map(button => button.textContent?.replace('↵', '').trim())).toEqual([
@@ -1161,7 +1161,7 @@ describe('connector effect on a command card', () => {
     expect(effect.textContent).toContain('Sends to')
     expect(effect.textContent).toContain('ana@client.example, ben@client.example')
     expect(effect.textContent).toContain('work (sam@studio.example)')
-    expect(effect.textContent).toContain('Not read by Hermes')
+    expect(effect.textContent).toContain('Not read by Blackex')
     expect(effect.textContent).toContain('q3-report.pdf')
     expect(effect.textContent).toContain('Can’t be undone.')
   })

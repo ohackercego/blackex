@@ -1,6 +1,6 @@
 """Cross-process lock for ``provider_models_cache.json`` read-modify-write.
 
-Parallel prefetch workers, SWR refresh threads and other Hermes processes (dashboard, desktop,
+Parallel prefetch workers, SWR refresh threads and other Blackex processes (dashboard, desktop,
 CLI) all rewrite the one cache file; each write must re-read it under this lock or a slow writer
 puts back the snapshot it loaded before its fetch, dropping rows written meanwhile.
 """
@@ -19,7 +19,7 @@ _holder = threading.local()
 
 @contextmanager
 def provider_models_cache_lock(path: Path):
-    from hermes_cli.auth import _file_lock
+    from blackex_cli.auth import _file_lock
     with _thread_lock, _file_lock(path.with_name(path.name + ".lock"), _holder, 10.0,
                                   f"Timed out waiting for the provider models cache lock ({path})"):
         yield

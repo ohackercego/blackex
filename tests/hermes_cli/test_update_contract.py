@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli.image_provenance import read_image_provenance
-from hermes_cli.update_contract import (
+from blackex_cli.image_provenance import read_image_provenance
+from blackex_cli.update_contract import (
     UpdateRefusal,
     evaluate_update_admission,
     record_refusal_receipt,
@@ -28,7 +28,7 @@ def _valid_marker(tmp_path: Path) -> Path:
         "schema": 1,
         "deployment_kind": "image",
         "manager": "docker",
-        "image": "nousresearch/hermes-agent",
+        "image": "nousresearch/blackex",
         "version": "1.0.0",
         "revision": "a" * 40,
     }))
@@ -88,8 +88,8 @@ def test_reader_rejects_symlink_marker(tmp_path):
 
 
 def test_image_markers_are_not_read_on_windows():
-    """No Docker image runs on Windows, and ``/etc/hermes`` there is ``<drive>:\\etc\\hermes``."""
-    from hermes_cli.image_provenance import reads_image_markers
+    """No Docker image runs on Windows, and ``/etc/blackex`` there is ``<drive>:\\etc\\blackex``."""
+    from blackex_cli.image_provenance import reads_image_markers
 
     assert reads_image_markers("win32") is False
     assert reads_image_markers("linux") is True
@@ -98,10 +98,10 @@ def test_image_markers_are_not_read_on_windows():
 
 @pytest.mark.platforms("windows")
 def test_windows_admission_ignores_a_marker_file(tmp_path, monkeypatch):
-    import hermes_cli.image_provenance as ip
+    import blackex_cli.image_provenance as ip
 
     monkeypatch.setattr(ip, "IMAGE_PROVENANCE_PATH", _valid_marker(tmp_path))
-    monkeypatch.setattr("hermes_cli.config.detect_install_method", lambda *a, **k: "git")
+    monkeypatch.setattr("blackex_cli.config.detect_install_method", lambda *a, **k: "git")
     assert ip.read_image_provenance() is None
     assert evaluate_update_admission(tmp_path) is None
 
@@ -110,11 +110,11 @@ def test_windows_admission_ignores_a_marker_file(tmp_path, monkeypatch):
 def test_admission_marker_refuses_even_on_git_checkout(tmp_path, monkeypatch):
     """The bind-mounted-checkout case: heuristics say git, marker says image
     — the marker wins."""
-    import hermes_cli.image_provenance as ip
+    import blackex_cli.image_provenance as ip
 
     monkeypatch.setattr(ip, "IMAGE_PROVENANCE_PATH", _valid_marker(tmp_path))
     monkeypatch.setattr(
-        "hermes_cli.config.detect_install_method", lambda *a, **k: "git"
+        "blackex_cli.config.detect_install_method", lambda *a, **k: "git"
     )
     refusal = evaluate_update_admission(tmp_path)
     assert refusal is not None
@@ -124,7 +124,7 @@ def test_admission_marker_refuses_even_on_git_checkout(tmp_path, monkeypatch):
 
 @pytest.mark.platforms("posix")
 def test_admission_invalid_marker_fails_closed(tmp_path, monkeypatch):
-    import hermes_cli.image_provenance as ip
+    import blackex_cli.image_provenance as ip
 
     bad = tmp_path / "image-provenance.json"
     bad.write_text("corrupted {{{")
@@ -136,11 +136,11 @@ def test_admission_invalid_marker_fails_closed(tmp_path, monkeypatch):
 
 
 def test_admission_no_marker_falls_back_to_heuristics(tmp_path, monkeypatch):
-    import hermes_cli.image_provenance as ip
+    import blackex_cli.image_provenance as ip
 
     monkeypatch.setattr(ip, "IMAGE_PROVENANCE_PATH", tmp_path / "absent.json")
     monkeypatch.setattr(
-        "hermes_cli.config.detect_install_method", lambda *a, **k: "docker"
+        "blackex_cli.config.detect_install_method", lambda *a, **k: "docker"
     )
     refusal = evaluate_update_admission(tmp_path)
     assert refusal is not None and refusal.code == "docker"
@@ -149,27 +149,27 @@ def test_admission_no_marker_falls_back_to_heuristics(tmp_path, monkeypatch):
 def test_admission_refuses_a_process_whose_launcher_named_its_install_state(tmp_path, monkeypatch):
     """Its dependency sync is refused, and an update reaches that sync only after the pull: the checkout would
     move onto code its environment does not match. The CLI, the dashboard and --check share this gate."""
-    import hermes_cli.image_provenance as ip
+    import blackex_cli.image_provenance as ip
 
     monkeypatch.setattr(ip, "IMAGE_PROVENANCE_PATH", tmp_path / "absent.json")
-    monkeypatch.setattr("hermes_cli.config.detect_install_method", lambda *a, **k: "git")
+    monkeypatch.setattr("blackex_cli.config.detect_install_method", lambda *a, **k: "git")
     (tmp_path / ".git").mkdir()
-    monkeypatch.delenv("HERMES_INSTALL_STATE_DIR", raising=False)
+    monkeypatch.delenv("BLACKEX_INSTALL_STATE_DIR", raising=False)
     assert evaluate_update_admission(tmp_path) is None
-    monkeypatch.setenv("HERMES_INSTALL_STATE_DIR", str(tmp_path / "named"))
+    monkeypatch.setenv("BLACKEX_INSTALL_STATE_DIR", str(tmp_path / "named"))
     refusal = evaluate_update_admission(tmp_path)
     assert refusal is not None and refusal.code == "launcher-environment"
-    assert "HERMES_INSTALL_STATE_DIR" in refusal.message
+    assert "BLACKEX_INSTALL_STATE_DIR" in refusal.message
 
 
 def test_admission_keeps_a_sealed_installs_guidance_for_a_launcher_named_state(tmp_path, monkeypatch):
-    """A launcher-named state does not replace a sealed install's own remediation: running Hermes outside the
+    """A launcher-named state does not replace a sealed install's own remediation: running Blackex outside the
     launcher still could not update it in place."""
-    import hermes_cli.image_provenance as ip
+    import blackex_cli.image_provenance as ip
 
     monkeypatch.setattr(ip, "IMAGE_PROVENANCE_PATH", tmp_path / "absent.json")
-    monkeypatch.setattr("hermes_cli.config.detect_install_method", lambda *a, **k: "nix")
-    monkeypatch.setenv("HERMES_INSTALL_STATE_DIR", str(tmp_path / "named"))
+    monkeypatch.setattr("blackex_cli.config.detect_install_method", lambda *a, **k: "nix")
+    monkeypatch.setenv("BLACKEX_INSTALL_STATE_DIR", str(tmp_path / "named"))
     refusal = evaluate_update_admission(tmp_path)
     assert refusal is not None and refusal.code == "nix" and refusal.update_command
 
@@ -180,8 +180,8 @@ def test_admission_keeps_a_sealed_installs_guidance_for_a_launcher_named_state(t
 
 
 def test_refusal_receipt_written_as_refused(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    import hermes_cli.update_receipt as ur
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    import blackex_cli.update_receipt as ur
 
     monkeypatch.setattr(ur, "_receipt_dir", lambda: tmp_path / "receipts")
 
@@ -189,7 +189,7 @@ def test_refusal_receipt_written_as_refused(tmp_path, monkeypatch):
         UpdateRefusal(
             code="image-marker",
             message="msg",
-            update_command="docker pull nousresearch/hermes-agent:latest",
+            update_command="docker pull nousresearch/blackex:latest",
         )
     )
     receipts = list((tmp_path / "receipts").glob("*.json"))
@@ -221,8 +221,8 @@ def _sealed_tree(tmp_path: Path, distribution: str) -> Path:
 def test_admission_source_checkout_on_termux_host_refuses_with_apt_hint(tmp_path, monkeypatch):
     """A git checkout is normally admitted, but not on a Termux host: the
     lock has no Android wheels, so a source sync would build sdists on the
-    phone. The refusal must point at the APT package, never `hermes update`."""
-    import hermes_cli.image_provenance as ip
+    phone. The refusal must point at the APT package, never `blackex update`."""
+    import blackex_cli.image_provenance as ip
 
     monkeypatch.setattr(ip, "IMAGE_PROVENANCE_PATH", tmp_path / "absent.json")
     (tmp_path / ".git").mkdir()
@@ -230,9 +230,9 @@ def test_admission_source_checkout_on_termux_host_refuses_with_apt_hint(tmp_path
     monkeypatch.setenv("PREFIX", "/data/data/com.termux/files/usr")
     refusal = evaluate_update_admission(tmp_path)
     assert refusal is not None and refusal.code == "apt-termux"
-    assert "pkg install hermes-agent" in refusal.message
-    assert refusal.update_command == "pkg install hermes-agent"
-    assert "hermes update" not in refusal.update_command
+    assert "pkg install blackex" in refusal.message
+    assert refusal.update_command == "pkg install blackex"
+    assert "blackex update" not in refusal.update_command
     monkeypatch.setenv("PREFIX", "/usr")
     assert evaluate_update_admission(tmp_path) is None, "the same checkout off Termux stays updatable"
 
@@ -240,16 +240,16 @@ def test_admission_source_checkout_on_termux_host_refuses_with_apt_hint(tmp_path
 def test_admission_apt_termux_refuses_with_pkg_upgrade(tmp_path, monkeypatch):
     """A sealed apt-termux tree (no .git) is refused by the steward gate:
     the package manager owns the code tree, so remediation is pkg upgrade
-    — never `hermes update`."""
-    import hermes_cli.image_provenance as ip
+    — never `blackex update`."""
+    import blackex_cli.image_provenance as ip
 
     monkeypatch.setattr(ip, "IMAGE_PROVENANCE_PATH", tmp_path / "absent.json")
     monkeypatch.setattr(
-        "hermes_cli.config.detect_install_method", lambda *a, **k: "git"
+        "blackex_cli.config.detect_install_method", lambda *a, **k: "git"
     )
     root = _sealed_tree(tmp_path, "apt-termux")
     refusal = evaluate_update_admission(root)
     assert refusal is not None
     assert refusal.code == "apt-termux"
-    assert "pkg upgrade hermes-agent" in refusal.message
-    assert "pkg upgrade hermes-agent" in refusal.update_command
+    assert "pkg upgrade blackex" in refusal.message
+    assert "pkg upgrade blackex" in refusal.update_command

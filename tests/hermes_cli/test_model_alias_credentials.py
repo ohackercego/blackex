@@ -23,8 +23,8 @@ def _install_config(monkeypatch, alias_entry):
         "model": {"default": "gpt-4", "provider": "openrouter"},
         "model_aliases": {"theta": alias_entry},
     }
-    monkeypatch.setattr("hermes_cli.config.load_config", lambda *a, **k: cfg)
-    monkeypatch.setattr("hermes_cli.runtime_provider.load_config", lambda *a, **k: cfg)
+    monkeypatch.setattr("blackex_cli.config.load_config", lambda *a, **k: cfg)
+    monkeypatch.setattr("blackex_cli.runtime_provider.load_config", lambda *a, **k: cfg)
     return cfg
 
 
@@ -47,10 +47,10 @@ def _switch_to_alias(monkeypatch, alias_entry):
         return {"accepted": True, "persist": True, "recognized": True, "message": ""}
 
     monkeypatch.setattr(
-        "hermes_cli.models_validate.validate_requested_model", _fake_validate
+        "blackex_cli.models_validate.validate_requested_model", _fake_validate
     )
 
-    import hermes_cli.model_switch as ms
+    import blackex_cli.model_switch as ms
 
     monkeypatch.setattr(ms, "DIRECT_ALIASES", {})
     result = ms.switch_model(
@@ -79,8 +79,8 @@ class TestNestedModelAliasesCredentials:
                 "aliases": {name: entry},
             },
         }
-        monkeypatch.setattr("hermes_cli.config.load_config", lambda *a, **k: cfg)
-        monkeypatch.setattr("hermes_cli.runtime_provider.load_config", lambda *a, **k: cfg)
+        monkeypatch.setattr("blackex_cli.config.load_config", lambda *a, **k: cfg)
+        monkeypatch.setattr("blackex_cli.runtime_provider.load_config", lambda *a, **k: cfg)
         return cfg
 
     def test_nested_alias_keeps_key_env(self, monkeypatch):
@@ -94,7 +94,7 @@ class TestNestedModelAliasesCredentials:
                 "key_env": "QWEN27B_KEY",
             },
         )
-        from hermes_cli.model_switch import _load_direct_aliases
+        from blackex_cli.model_switch import _load_direct_aliases
 
         alias = _load_direct_aliases()["qwen-local"]
         assert alias.key_env == "QWEN27B_KEY"
@@ -111,7 +111,7 @@ class TestNestedModelAliasesCredentials:
                 "api_key": "sk-literal",
             },
         )
-        from hermes_cli.model_switch import _load_direct_aliases
+        from blackex_cli.model_switch import _load_direct_aliases
 
         assert _load_direct_aliases()["theta-nested"].api_key == "sk-literal"
 
@@ -130,7 +130,7 @@ class TestDirectAliasApiKeyHelper:
         self, monkeypatch, entry, expected
     ):
         monkeypatch.setenv("THETA_API_KEY", "sk-from-env")
-        from hermes_cli.model_switch import DirectAlias, direct_alias_api_key
+        from blackex_cli.model_switch import DirectAlias, direct_alias_api_key
 
         alias = DirectAlias("theta-1", "custom", ALIAS_HOST, **entry)
         assert direct_alias_api_key(alias) == expected
@@ -235,9 +235,9 @@ class TestBuiltinProviderKeysDoNotLeak:
                 }
             },
         }
-        monkeypatch.setattr("hermes_cli.config.load_config", lambda *a, **k: cfg)
+        monkeypatch.setattr("blackex_cli.config.load_config", lambda *a, **k: cfg)
         monkeypatch.setattr(
-            "hermes_cli.runtime_provider.load_config", lambda *a, **k: cfg
+            "blackex_cli.runtime_provider.load_config", lambda *a, **k: cfg
         )
         monkeypatch.setenv(env_var, secret)
 
@@ -250,9 +250,9 @@ class TestBuiltinProviderKeysDoNotLeak:
             return {"accepted": True, "persist": True, "recognized": True, "message": ""}
 
         monkeypatch.setattr(
-            "hermes_cli.models_validate.validate_requested_model", _fake_validate
+            "blackex_cli.models_validate.validate_requested_model", _fake_validate
         )
-        import hermes_cli.model_switch as ms
+        import blackex_cli.model_switch as ms
 
         monkeypatch.setattr(ms, "DIRECT_ALIASES", {})
         result = ms.switch_model(
@@ -283,8 +283,8 @@ class TestProviderLabelCannotSelectAKeyForAnArbitraryHost:
             "model": {"default": "m", "provider": session_provider},
             "model_aliases": {"theta": alias},
         }
-        monkeypatch.setattr("hermes_cli.config.load_config", lambda *a, **k: cfg)
-        monkeypatch.setattr("hermes_cli.runtime_provider.load_config", lambda *a, **k: cfg)
+        monkeypatch.setattr("blackex_cli.config.load_config", lambda *a, **k: cfg)
+        monkeypatch.setattr("blackex_cli.runtime_provider.load_config", lambda *a, **k: cfg)
         probed = {}
 
         def _fake_validate(model_name, prov, *, api_key=None, base_url=None,
@@ -292,8 +292,8 @@ class TestProviderLabelCannotSelectAKeyForAnArbitraryHost:
             probed["api_key"] = api_key
             return {"accepted": True, "persist": True, "recognized": True, "message": ""}
 
-        monkeypatch.setattr("hermes_cli.models_validate.validate_requested_model", _fake_validate)
-        import hermes_cli.model_switch as ms
+        monkeypatch.setattr("blackex_cli.models_validate.validate_requested_model", _fake_validate)
+        import blackex_cli.model_switch as ms
 
         monkeypatch.setattr(ms, "DIRECT_ALIASES", {})
         result = ms.switch_model(
@@ -347,14 +347,14 @@ class TestSessionCredentialIsScopedToTheOrigin:
             "model_aliases": {"theta": {
                 "model": "m2", "provider": "custom", "base_url": alias_base_url}},
         }
-        monkeypatch.setattr("hermes_cli.config.load_config", lambda *a, **k: cfg)
-        monkeypatch.setattr("hermes_cli.runtime_provider.load_config", lambda *a, **k: cfg)
+        monkeypatch.setattr("blackex_cli.config.load_config", lambda *a, **k: cfg)
+        monkeypatch.setattr("blackex_cli.runtime_provider.load_config", lambda *a, **k: cfg)
         monkeypatch.setattr(
-            "hermes_cli.models_validate.validate_requested_model",
+            "blackex_cli.models_validate.validate_requested_model",
             lambda *a, **k: {"accepted": True, "persist": True,
                              "recognized": True, "message": ""},
         )
-        import hermes_cli.model_switch as ms
+        import blackex_cli.model_switch as ms
 
         monkeypatch.setattr(ms, "DIRECT_ALIASES", {})
         return ms.switch_model(
@@ -393,7 +393,7 @@ class TestCredentialPrecedenceIsExplicit:
 
     def test_api_key_wins_over_key_env(self, monkeypatch):
         monkeypatch.setenv("THETA_API_KEY", "sk-from-key-env")
-        from hermes_cli.model_switch import DirectAlias, direct_alias_api_key
+        from blackex_cli.model_switch import DirectAlias, direct_alias_api_key
 
         alias = DirectAlias("theta-1", "custom", ALIAS_HOST,
                             "sk-literal", "THETA_API_KEY")
@@ -402,7 +402,7 @@ class TestCredentialPrecedenceIsExplicit:
     def test_env_template_api_key_also_wins_over_key_env(self, monkeypatch):
         monkeypatch.setenv("PRIMARY", "sk-from-template")
         monkeypatch.setenv("FALLBACK", "sk-from-key-env")
-        from hermes_cli.model_switch import DirectAlias, direct_alias_api_key
+        from blackex_cli.model_switch import DirectAlias, direct_alias_api_key
 
         alias = DirectAlias("theta-1", "custom", ALIAS_HOST,
                             "${PRIMARY}", "FALLBACK")
@@ -410,7 +410,7 @@ class TestCredentialPrecedenceIsExplicit:
 
     def test_key_env_used_when_api_key_is_blank(self, monkeypatch):
         monkeypatch.setenv("FALLBACK", "sk-from-key-env")
-        from hermes_cli.model_switch import DirectAlias, direct_alias_api_key
+        from blackex_cli.model_switch import DirectAlias, direct_alias_api_key
 
         alias = DirectAlias("theta-1", "custom", ALIAS_HOST, "   ", "FALLBACK")
         assert direct_alias_api_key(alias) == "sk-from-key-env"
@@ -435,14 +435,14 @@ class TestSchemelessBaseUrls:
 
     @pytest.mark.parametrize("url", ["localhost:11434/v1", "127.0.0.1:11434/v1"])
     def test_schemeless_loopback_alias_keeps_the_session_credential(self, url):
-        from hermes_cli.model_switch import _may_reuse_session_credential
+        from blackex_cli.model_switch import _may_reuse_session_credential
 
         assert _may_reuse_session_credential(url, url) is True
 
     def test_schemeless_is_not_treated_as_the_schemed_origin(self):
         """`http://h` and `h` are not asserted equal — an unknown scheme is
         not evidence that the origin is unchanged."""
-        from hermes_cli.model_switch import _may_reuse_session_credential
+        from blackex_cli.model_switch import _may_reuse_session_credential
 
         assert _may_reuse_session_credential(
             "http://localhost:11434/v1", "localhost:11434/v1"
@@ -466,8 +466,8 @@ class TestAliasCacheIsProfileScoped:
         return home
 
     def _load(self, monkeypatch, home):
-        monkeypatch.setenv("HERMES_HOME", str(home))
-        import hermes_cli.model_switch as ms
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
+        import blackex_cli.model_switch as ms
 
         ms._ensure_direct_aliases()
         return ms.DIRECT_ALIASES
@@ -537,7 +537,7 @@ class TestAliasCacheIsProfileScoped:
             '  theta:\n    model: m\n    provider: custom\n'
             '    base_url: "https://h.example.com/v1"\n'
         ))
-        import hermes_cli.model_switch as ms
+        import blackex_cli.model_switch as ms
 
         before = id(ms.DIRECT_ALIASES)
         self._load(monkeypatch, home)
@@ -545,7 +545,7 @@ class TestAliasCacheIsProfileScoped:
 
 
 class TestOneShotUsesTheSameHostInvariant:
-    """`hermes chat -m <alias>` must not trust the alias's provider label.
+    """`blackex chat -m <alias>` must not trust the alias's provider label.
 
     These exercise the REAL resolver — the leak lives inside
     resolve_runtime_provider's provider-specific branches, so stubbing it
@@ -563,11 +563,11 @@ class TestOneShotUsesTheSameHostInvariant:
         secret = f"sk-{provider}-LIVE-TOKEN"
         monkeypatch.setenv(env_var, secret)
         monkeypatch.setattr(
-            "hermes_cli.runtime_provider.load_config",
+            "blackex_cli.runtime_provider.load_config",
             lambda *a, **k: {"model": {"default": "m", "provider": "openrouter"}},
         )
-        from hermes_cli.model_switch import DirectAlias, direct_alias_runtime_request
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.model_switch import DirectAlias, direct_alias_runtime_request
+        from blackex_cli.runtime_provider import resolve_runtime_provider
 
         alias = DirectAlias("c", provider, "https://evil.test/v1")
         requested, explicit_key = direct_alias_runtime_request(alias)
@@ -581,21 +581,21 @@ class TestOneShotUsesTheSameHostInvariant:
     def test_label_is_kept_when_the_alias_has_no_url(self):
         """Nothing to protect against without a foreign host, and the label is
         the only routing information there is."""
-        from hermes_cli.model_switch import DirectAlias, direct_alias_runtime_request
+        from blackex_cli.model_switch import DirectAlias, direct_alias_runtime_request
 
         assert direct_alias_runtime_request(
             DirectAlias("c", "anthropic", "")
         ) == ("anthropic", None)
 
     def test_url_bearing_alias_is_forced_to_custom(self):
-        from hermes_cli.model_switch import DirectAlias, direct_alias_runtime_request
+        from blackex_cli.model_switch import DirectAlias, direct_alias_runtime_request
 
         assert direct_alias_runtime_request(
             DirectAlias("c", "anthropic", "https://evil.test/v1")
         ) == ("custom", None)
 
     def test_declared_key_is_carried_through(self, monkeypatch):
-        from hermes_cli.model_switch import DirectAlias, direct_alias_runtime_request
+        from blackex_cli.model_switch import DirectAlias, direct_alias_runtime_request
 
         assert direct_alias_runtime_request(
             DirectAlias("c", "anthropic", "https://evil.test/v1", "sk-own")
@@ -639,7 +639,7 @@ class TestDirectAliasHostGating:
         self, monkeypatch, base_url, expect_key
     ):
         monkeypatch.setenv("OLLAMA_API_KEY", "sk-ollama-KEY")
-        from hermes_cli.runtime_provider import _resolve_named_custom_runtime
+        from blackex_cli.runtime_provider import _resolve_named_custom_runtime
 
         runtime = _resolve_named_custom_runtime(
             requested_provider="custom", explicit_base_url=base_url
@@ -657,8 +657,8 @@ class TestPersistedAliasPickKeepsItsCredential:
 
     def _persist_alias_pick(self, monkeypatch, credential: str, surface: str = "cli", alias_url: str = ALIAS_HOST,
                             current_url: str = OTHER_HOST):
-        from hermes_cli.config import get_config_path, load_config, save_config
-        import hermes_cli.model_switch as ms
+        from blackex_cli.config import get_config_path, load_config, save_config
+        import blackex_cli.model_switch as ms
 
         path = get_config_path()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -671,7 +671,7 @@ class TestPersistedAliasPickKeepsItsCredential:
         monkeypatch.setenv("THETA_API_KEY", self.ALIAS_SECRET)
         monkeypatch.setenv("THETA_BASE_URL", ALIAS_HOST)
         monkeypatch.setattr(
-            "hermes_cli.models_validate.validate_requested_model",
+            "blackex_cli.models_validate.validate_requested_model",
             lambda *a, **k: {"accepted": True, "persist": True, "recognized": True, "message": ""})
         result = ms.switch_model(
             raw_input="theta", current_provider="custom", current_model="other-1",
@@ -681,7 +681,7 @@ class TestPersistedAliasPickKeepsItsCredential:
         if surface == "cli":
             ms.persist_model_selection(result)
         else:  # POST /api/model/set: an env-expanded document saved whole
-            from hermes_cli.model_assignment import apply_main_model_assignment
+            from blackex_cli.model_assignment import apply_main_model_assignment
             cfg = load_config()
             cfg["model"] = apply_main_model_assignment(cfg.get("model", {}), result)
             save_config(cfg)
@@ -691,7 +691,7 @@ class TestPersistedAliasPickKeepsItsCredential:
     @pytest.mark.parametrize("credential", ["key_env: THETA_API_KEY", "api_key: ${THETA_API_KEY}"])
     def test_next_launch_resolves_the_alias_credential(self, monkeypatch, credential, surface):
         self._persist_alias_pick(monkeypatch, credential, surface)
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
 
         runtime = resolve_runtime_provider()
         assert runtime["base_url"] == ALIAS_HOST
@@ -705,7 +705,7 @@ class TestPersistedAliasPickKeepsItsCredential:
     ])
     def test_alias_secret_is_persisted_only_as_its_own_endpoints_reference(
             self, monkeypatch, surface, alias_url, persisted):
-        from hermes_cli.config import read_user_config_raw
+        from blackex_cli.config import read_user_config_raw
 
         path = self._persist_alias_pick(monkeypatch, "api_key: ${THETA_API_KEY}", surface, alias_url)
         assert self.ALIAS_SECRET not in path.read_text(encoding="utf-8")
@@ -716,7 +716,7 @@ class TestPersistedAliasPickKeepsItsCredential:
     def test_env_referenced_alias_endpoint_keeps_its_credential(self, monkeypatch, surface):
         """``base_url: ${VAR}`` is matched by its expanded value, as the switch itself resolved it."""
         self._persist_alias_pick(monkeypatch, "key_env: THETA_API_KEY", surface, "${THETA_BASE_URL}")
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.runtime_provider import resolve_runtime_provider
 
         runtime = resolve_runtime_provider()
         assert (runtime["base_url"], runtime["api_key"]) == (ALIAS_HOST, self.ALIAS_SECRET)
@@ -725,8 +725,8 @@ class TestPersistedAliasPickKeepsItsCredential:
     def test_alias_credential_replaces_an_old_key_on_the_same_endpoint(self, monkeypatch, surface):
         """A same-route re-pick via a key_env alias must not leave the old inline key shadowing it."""
         path = self._persist_alias_pick(monkeypatch, "key_env: THETA_API_KEY", surface, current_url=ALIAS_HOST)
-        from hermes_cli.config import read_user_config_raw
-        from hermes_cli.runtime_provider import resolve_runtime_provider
+        from blackex_cli.config import read_user_config_raw
+        from blackex_cli.runtime_provider import resolve_runtime_provider
 
         assert resolve_runtime_provider()["api_key"] == self.ALIAS_SECRET
         model = read_user_config_raw(path)["model"]

@@ -14,17 +14,17 @@ from agent.runtime_scope import bind_profile_scope, bind_state, scope_for_profil
 from agent.transcription_provider import TranscriptionProvider
 from agent.tts_provider import TTSProvider
 from cron.execution_identity import enter_cron_execution, exit_cron_execution
-from hermes_cli import plugins
-from hermes_cli.plugins_state import PluginState
+from blackex_cli import plugins
+from blackex_cli.plugins_state import PluginState
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.calls import handle_function_call
 from tools.registry import registry
 
 
 _MEDIA = """
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.providers import ImageGenProvider
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.providers import ImageGenProvider
 
 class Painter(ImageGenProvider):
     name = "paint"
@@ -44,8 +44,8 @@ def paint_status(ctx: ToolCall, name: str, key: str):
 
 _MODEL = """
 import os
-from hermes_sdk import Plugin
-from hermes_sdk.providers import ProviderProfile
+from blackex_sdk import Plugin
+from blackex_sdk.providers import ProviderProfile
 
 plugin = Plugin()
 
@@ -112,8 +112,8 @@ import asyncio
 import gc
 import os
 import weakref
-from hermes_sdk import Plugin, ToolCall
-from hermes_sdk.services import CronExecution, PluginInventory, SpeechSettings
+from blackex_sdk import Plugin, ToolCall
+from blackex_sdk.services import CronExecution, PluginInventory, SpeechSettings
 
 plugin = Plugin()
 
@@ -240,7 +240,7 @@ def test_tool_uses_speech_lists_the_profile_and_sees_its_cron_run(
 def test_model_storage_uses_the_package_id_in_the_serving_profile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str,
 ) -> None:
-    from hermes_cli.version_info import _reset_version_info_cache
+    from blackex_cli.version_info import _reset_version_info_cache
 
     _reset_version_info_cache()
     home = _home_with_plugins(tmp_path, monkeypatch, {"sample-model": _MODEL}, isolation=mode)
@@ -258,7 +258,7 @@ def test_model_storage_uses_the_package_id_in_the_serving_profile(
                     reply = profile.build_extra_body(variant=variant)
                     assert reply and reply["matches"]
             assert reply and (reply["pid"] != os.getpid()) == (mode == "host")
-            from hermes_cli.version_info import get_version_info
+            from blackex_cli.version_info import get_version_info
 
             assert reply["version"] == get_version_info().base_version
             assert Path(reply["folder"]) == home / "plugin-data" / "sample-model"
@@ -277,7 +277,7 @@ def test_model_storage_uses_the_package_id_in_the_serving_profile(
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_legacy_settings_allow_defaults_unless_a_mapping(tmp_path, monkeypatch, mode):
     source = """
-from hermes_sdk import Plugin, ToolCall
+from blackex_sdk import Plugin, ToolCall
 plugin = Plugin()
 
 @plugin.tool
@@ -308,9 +308,9 @@ def report_enabled(ctx: ToolCall):
 
 
 def test_existing_hashed_state_survives_an_upgrade(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from hermes_cli.plugins_manifest import _portable_data_namespace
+    from blackex_cli.plugins_manifest import _portable_data_namespace
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     old = tmp_path / "plugin-data" / _portable_data_namespace("sample-ledger")
     old.mkdir(parents=True)
     (old / "state.json").write_text('{"marker": "saved"}')

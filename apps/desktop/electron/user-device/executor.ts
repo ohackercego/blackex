@@ -133,7 +133,7 @@ export function runDeviceExec(spec: DeviceExecSpec, host?: string): RunningDevic
   // A device session sources a PATH snapshot. Bind just rg for this invocation, never a directory of commands.
   const rg = deviceRipgrep?.()
   const prefix = rg
-    ? `_hermes_rg=${quote(shellPath(rg, process.platform))}\nrg() { [ -n "\${_hermes_rg-}" ] || return 127; "$_hermes_rg" "$@"; }\n`
+    ? `_blackex_rg=${quote(shellPath(rg, process.platform))}\nrg() { [ -n "\${_blackex_rg-}" ] || return 127; "$_blackex_rg" "$@"; }\n`
     : ''
   const args = [spec.login ? '-lc' : '-c', prefix + scriptFor(spec)]
 

@@ -6,27 +6,27 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_cli.dashboard_procs import _is_desktop_local_serve_cmdline
-from hermes_cli.update_cmd_windows import _hermes_holder_subcommand, _is_backend_argv
+from blackex_cli.dashboard_procs import _is_desktop_local_serve_cmdline
+from blackex_cli.update_cmd_windows import _blackex_holder_subcommand, _is_backend_argv
 
 LOOPBACK = "--host 127.0.0.1 --port 0"
 
 # (cmdline, holder subcommand, desktop-local reap?, Windows updater "Desktop backend"?). Substring
 # scanners get every "trap" row wrong: "serve" appears inside --preserve-cache / observer.py / a flag
-# value. The updater's kill set additionally requires the Desktop's `-m hermes_cli.main` spawn shape —
-# a user-launched `hermes serve` / `hermes dashboard` is refused on, never tree-killed.
+# value. The updater's kill set additionally requires the Desktop's `-m blackex_cli.main` spawn shape —
+# a user-launched `blackex serve` / `blackex dashboard` is refused on, never tree-killed.
 CMDLINES = [
-    ("python -m hermes_cli.main serve " + LOOPBACK, "serve", True, True),
-    ("python -m hermes_cli.main dashboard", "dashboard", False, True),
-    ("/venv/bin/hermes serve --isolated --host=127.0.0.1 --port=0 --ssh-owner-nonce abc", "serve", True, False),
-    (r"C:\hermes\.venv\Scripts\hermes.exe serve --host 100.106.105.2 --port 9119", "serve", False, False),
-    ("hermes.exe dashboard", "dashboard", False, False),
-    ("hermes --profile ops serve " + LOOPBACK, "serve", True, False),
-    ("hermes -m serve kanban --preserve-cache " + LOOPBACK, "kanban", False, False),
-    ("python -m hermes_cli.main kanban --preserve-cache " + LOOPBACK, "kanban", False, False),
-    ("hermes --reasoning high dashboard " + LOOPBACK, "dashboard", False, False),
-    ("hermes gateway run --replace", "gateway", False, False),
-    ("hermes chat --model serve", "chat", False, False),
+    ("python -m blackex_cli.main serve " + LOOPBACK, "serve", True, True),
+    ("python -m blackex_cli.main dashboard", "dashboard", False, True),
+    ("/venv/bin/blackex serve --isolated --host=127.0.0.1 --port=0 --ssh-owner-nonce abc", "serve", True, False),
+    (r"C:\blackex\.venv\Scripts\blackex.exe serve --host 100.106.105.2 --port 9119", "serve", False, False),
+    ("blackex.exe dashboard", "dashboard", False, False),
+    ("blackex --profile ops serve " + LOOPBACK, "serve", True, False),
+    ("blackex -m serve kanban --preserve-cache " + LOOPBACK, "kanban", False, False),
+    ("python -m blackex_cli.main kanban --preserve-cache " + LOOPBACK, "kanban", False, False),
+    ("blackex --reasoning high dashboard " + LOOPBACK, "dashboard", False, False),
+    ("blackex gateway run --replace", "gateway", False, False),
+    ("blackex chat --model serve", "chat", False, False),
     ("python observer.py serve " + LOOPBACK, None, False, False),
 ]
 
@@ -34,7 +34,7 @@ CMDLINES = [
 @pytest.mark.parametrize("cmdline,subcommand,reapable,desktop_backend", CMDLINES)
 def test_kill_and_relaunch_predicates_agree_with_the_canonical_holder_matcher(
         cmdline, subcommand, reapable, desktop_backend):
-    assert _hermes_holder_subcommand(cmdline) == subcommand
+    assert _blackex_holder_subcommand(cmdline) == subcommand
     # Desktop-local reap (a KILL path): serve + loopback + ephemeral port, decided by tokens.
     assert _is_desktop_local_serve_cmdline(cmdline) is reapable
     # Windows updater backend classifier (taskkill /T on orphans): canonical subcommand AND Desktop spawn shape.
@@ -42,16 +42,16 @@ def test_kill_and_relaunch_predicates_agree_with_the_canonical_holder_matcher(
 
 
 def test_desktop_local_serve_spares_fixed_port_and_remote_hosts():
-    assert not _is_desktop_local_serve_cmdline("hermes serve --host 100.106.105.2 --port 9119 --skip-build")
-    assert not _is_desktop_local_serve_cmdline("hermes serve --host 127.0.0.1 --port 9119")
-    assert _is_desktop_local_serve_cmdline("hermes serve --host localhost --port 0")
+    assert not _is_desktop_local_serve_cmdline("blackex serve --host 100.106.105.2 --port 9119 --skip-build")
+    assert not _is_desktop_local_serve_cmdline("blackex serve --host 127.0.0.1 --port 9119")
+    assert _is_desktop_local_serve_cmdline("blackex serve --host localhost --port 0")
 
 
 def test_profile_liveness_is_the_shared_ladder(tmp_path, monkeypatch):
     """``_check_gateway_running`` is ``resolve_gateway_liveness`` scoped to the profile dir, with the
     PID rung reading (never cleaning) THAT profile's ``gateway.pid``."""
     import gateway.status as gw_status
-    from hermes_cli.profiles import _check_gateway_running
+    from blackex_cli.profiles import _check_gateway_running
 
     seen: dict = {}
 
@@ -69,18 +69,18 @@ def test_profile_liveness_is_the_shared_ladder(tmp_path, monkeypatch):
     assert calls == [(tmp_path / "gateway.pid", False)]
 
 
-# ``hermes serve`` is a substring of ``hermes server``: a terminal multiplexer started as
-# ``herdr --session hermes server`` was SIGTERMed by ``hermes update`` and its unit restarted (#121156).
-DECOY = "tool --name hermes server 30"
+# ``blackex serve`` is a substring of ``blackex server``: a terminal multiplexer started as
+# ``herdr --session blackex server`` was SIGTERMed by ``blackex update`` and its unit restarted (#121156).
+DECOY = "tool --name blackex server 30"
 BACKENDS = [
-    "/opt/hermes/venv/bin/python -m hermes_cli.main serve --port 0",
-    "/usr/bin/python3 /opt/hermes/hermes_cli/main.py dashboard --no-open",
+    "/opt/blackex/venv/bin/python -m blackex_cli.main serve --port 0",
+    "/usr/bin/python3 /opt/blackex/blackex_cli/main.py dashboard --no-open",
 ]
 
 
 def test_dashboard_scan_selects_entrypoint_plus_subcommand_tokens_never_substrings(monkeypatch):
-    from hermes_cli import dashboard_procs
-    from hermes_cli import process_identity
+    from blackex_cli import dashboard_procs
+    from blackex_cli import process_identity
 
     monkeypatch.setattr(dashboard_procs, "_iter_process_table",
                         lambda: [(4242, DECOY), *((5000 + i, cmd) for i, cmd in enumerate(BACKENDS))])
@@ -89,16 +89,16 @@ def test_dashboard_scan_selects_entrypoint_plus_subcommand_tokens_never_substrin
 
 
 def test_dashboard_runtime_parse_refuses_the_decoy_and_reads_a_real_backend():
-    from hermes_cli.main_dashboard import _parse_dashboard_runtime
+    from blackex_cli.main_dashboard import _parse_dashboard_runtime
 
     assert _parse_dashboard_runtime(DECOY) is None
     assert _parse_dashboard_runtime(BACKENDS[0]) == ("serve", "127.0.0.1", 0)
     # launchd ProgramArguments arrive ``shlex.join``ed: a quoted path with spaces is still the entry.
-    assert _parse_dashboard_runtime("'/Users/a b/venv/bin/hermes' dashboard --port 9200") == ("dashboard", "127.0.0.1", 9200)
+    assert _parse_dashboard_runtime("'/Users/a b/venv/bin/blackex' dashboard --port 9200") == ("dashboard", "127.0.0.1", 9200)
     # Inline-bootstrap launcher (-c "sys.argv = [...]") correctly extracts host and port.
     inline = ("/usr/bin/python3 -I -c \"import sys, runpy; sys.path.insert(0, '/root'); "
               "sys.argv = ['main.py', 'serve', '--host', '0.0.0.0', '--port', '9119']; "
-              "sys._hermes_relaunched = True; runpy.run_module('hermes_cli.main', run_name='__main__', alter_sys=True)\"")
+              "sys._blackex_relaunched = True; runpy.run_module('blackex_cli.main', run_name='__main__', alter_sys=True)\"")
     assert _parse_dashboard_runtime(inline) == ("serve", "0.0.0.0", 9119)
 
 
@@ -108,23 +108,23 @@ def test_dashboard_runtime_parse_refuses_the_decoy_and_reads_a_real_backend():
         # macOS launchd relaunch (runpy.run_module): wildcard 0.0.0.0 must not narrow to 127.0.0.1.
         (
             "run_module",
-            ["/Users/alice/.hermes/hermes-agent/hermes_cli/main.py", "dashboard", "--host", "0.0.0.0", "--port", "9120", "--no-open"],
+            ["/Users/alice/.blackex/blackex/blackex_cli/main.py", "dashboard", "--host", "0.0.0.0", "--port", "9120", "--no-open"],
             ("0.0.0.0", 9120),
         ),
         (
             "run_module",
-            ["/Users/alice/.hermes/hermes-agent/hermes_cli/main.py", "serve", "--host=0.0.0.0", "--port=9121"],
+            ["/Users/alice/.blackex/blackex/blackex_cli/main.py", "serve", "--host=0.0.0.0", "--port=9121"],
             ("0.0.0.0", 9121),
         ),
         # Linux systemd relaunch (runpy.run_path): wildcard and IPv6.
         (
             "run_path",
-            ["/home/alice/.hermes/hermes-agent/venv/bin/hermes", "dashboard", "--host", "0.0.0.0", "--port", "9122", "--no-open"],
+            ["/home/alice/.blackex/blackex/venv/bin/blackex", "dashboard", "--host", "0.0.0.0", "--port", "9122", "--no-open"],
             ("0.0.0.0", 9122),
         ),
         (
             "run_path",
-            ["/home/alice/.local/bin/hermes", "dashboard", "--host", "::", "--port", "9119"],
+            ["/home/alice/.local/bin/blackex", "dashboard", "--host", "::", "--port", "9119"],
             ("::", 9119),
         ),
     ],
@@ -137,15 +137,15 @@ def test_dashboard_runtime_parse_refuses_the_decoy_and_reads_a_real_backend():
 )
 def test_backend_address_reads_relaunched_inline_bootstrap_bind(shape, inner_argv, expected):
     from pathlib import Path
-    from hermes_cli import venv_sync
-    from hermes_cli.gateway_migrate_backends_plan import backend_address
-    from hermes_cli.main_dashboard import _parse_dashboard_runtime
+    from blackex_cli import venv_sync
+    from blackex_cli.gateway_migrate_backends_plan import backend_address
+    from blackex_cli.main_dashboard import _parse_dashboard_runtime
 
-    py = Path("/opt/hermes/venv/bin/python")
-    root = Path("/opt/hermes/hermes-agent")
+    py = Path("/opt/blackex/venv/bin/python")
+    root = Path("/opt/blackex/blackex")
     if shape == "run_module":
         relaunched = venv_sync.relaunch_command(
-            py, root, inner_argv, ["/old/python", "-m", "hermes_cli.main", *inner_argv[1:]], "hermes_cli.main"
+            py, root, inner_argv, ["/old/python", "-m", "blackex_cli.main", *inner_argv[1:]], "blackex_cli.main"
         )
     else:
         relaunched = venv_sync.relaunch_command(py, root, inner_argv, ["/old/python", *inner_argv], None)
@@ -156,26 +156,26 @@ def test_backend_address_reads_relaunched_inline_bootstrap_bind(shape, inner_arg
 
 
 def test_backend_address_preserves_plain_non_relaunched_commands():
-    from hermes_cli.gateway_migrate_backends_plan import backend_address
+    from blackex_cli.gateway_migrate_backends_plan import backend_address
 
-    assert backend_address(["/home/alice/.local/bin/hermes", "dashboard", "--host", "0.0.0.0", "--port", "9130"]) == ("0.0.0.0", 9130)
-    assert backend_address(["/usr/bin/python3", "-m", "hermes_cli.main", "serve"]) == ("127.0.0.1", 9119)
-    assert backend_address(["/usr/bin/python3", "-m", "hermes_cli.main", "serve", "--host", "127.0.0.1", "--port", "0"]) is None
+    assert backend_address(["/home/alice/.local/bin/blackex", "dashboard", "--host", "0.0.0.0", "--port", "9130"]) == ("0.0.0.0", 9130)
+    assert backend_address(["/usr/bin/python3", "-m", "blackex_cli.main", "serve"]) == ("127.0.0.1", 9119)
+    assert backend_address(["/usr/bin/python3", "-m", "blackex_cli.main", "serve", "--host", "127.0.0.1", "--port", "0"]) is None
 
 
 def test_backend_address_ignores_path_decoys_and_invalid_ports():
     from pathlib import Path
-    from hermes_cli import venv_sync
-    from hermes_cli.gateway_migrate_backends_plan import backend_address
-    from hermes_cli.main_dashboard import _parse_dashboard_runtime
+    from blackex_cli import venv_sync
+    from blackex_cli.gateway_migrate_backends_plan import backend_address
+    from blackex_cli.main_dashboard import _parse_dashboard_runtime
 
     # A root path containing "--host ..." must not leak when the unwrapped command omits --host.
     decoy_root = Path("/tmp/dir --host 1.2.3.4")
     relaunched = venv_sync.relaunch_command(
         decoy_root / "venv/bin/python",
         decoy_root,
-        [str(decoy_root / "venv/bin/hermes"), "dashboard", "--port", "9142"],
-        ["/old/python", str(decoy_root / "venv/bin/hermes"), "dashboard", "--port", "9142"],
+        [str(decoy_root / "venv/bin/blackex"), "dashboard", "--port", "9142"],
+        ["/old/python", str(decoy_root / "venv/bin/blackex"), "dashboard", "--port", "9142"],
         None,
     )
     assert backend_address(relaunched) == ("127.0.0.1", 9142)
@@ -183,7 +183,7 @@ def test_backend_address_ignores_path_decoys_and_invalid_ports():
     # Exact argv lists keep path arguments containing quotes and flag fragments intact.
     assert backend_address(
         [
-            "/usr/bin/hermes",
+            "/usr/bin/blackex",
             "serve",
             "--ssh-session-token-file",
             "/home/o'brien/keys --host 10.0.0.9 --port 8111 notes/token",
@@ -195,24 +195,24 @@ def test_backend_address_ignores_path_decoys_and_invalid_ports():
     ) == ("0.0.0.0", 9120)
 
     # Non-numeric or negative ports are rejected rather than defaulting silently.
-    assert _parse_dashboard_runtime("/usr/bin/hermes dashboard --port notaport") is None
-    assert _parse_dashboard_runtime("/usr/bin/hermes dashboard --port=-1") is None
+    assert _parse_dashboard_runtime("/usr/bin/blackex dashboard --port notaport") is None
+    assert _parse_dashboard_runtime("/usr/bin/blackex dashboard --port=-1") is None
 
 
 @pytest.mark.parametrize(
     "cmd",
     [
         # Malformed --port fragment in flattened path text.
-        "hermes serve --host 0.0.0.0 --port 9120 --ssh-session-token-file /home/user/keys --port 8111/token",
+        "blackex serve --host 0.0.0.0 --port 9120 --ssh-session-token-file /home/user/keys --port 8111/token",
         # Numeric --port fragment in flattened path text must not overwrite the real port.
-        "hermes serve --host 0.0.0.0 --port 9120 --ssh-session-token-file /home/user/keys --port 8111 notes/token",
+        "blackex serve --host 0.0.0.0 --port 9120 --ssh-session-token-file /home/user/keys --port 8111 notes/token",
         # --host fragment in flattened path text must not overwrite the real host.
-        "hermes serve --host 0.0.0.0 --port 9120 --ssh-session-token-file /home/user/keys --host 10.0.0.9 notes/token",
+        "blackex serve --host 0.0.0.0 --port 9120 --ssh-session-token-file /home/user/keys --host 10.0.0.9 notes/token",
     ],
     ids=["malformed-port-fragment", "numeric-port-fragment", "host-fragment"],
 )
 def test_parse_dashboard_runtime_keeps_valid_port_before_flattened_path_fragment(cmd):
-    from hermes_cli.main_dashboard import _parse_dashboard_runtime
+    from blackex_cli.main_dashboard import _parse_dashboard_runtime
 
     # Flattened ps output strips quotes from paths containing flag fragments; keep the first
     # valid explicit --host/--port instead of dropping or overwriting the real bind.
@@ -223,18 +223,18 @@ def test_parse_dashboard_runtime_keeps_valid_port_before_flattened_path_fragment
     "cmd,expected",
     [
         (
-            "hermes serve --port 9120 --ssh-session-token-file /home/user/keys --port 8111 notes/token",
+            "blackex serve --port 9120 --ssh-session-token-file /home/user/keys --port 8111 notes/token",
             ("serve", "127.0.0.1", 9120),
         ),
         (
-            "hermes serve --host 0.0.0.0 --ssh-session-token-file /home/user/keys --host 10.0.0.9 notes/token",
+            "blackex serve --host 0.0.0.0 --ssh-session-token-file /home/user/keys --host 10.0.0.9 notes/token",
             ("serve", "0.0.0.0", 9119),
         ),
     ],
     ids=["port-only", "host-only"],
 )
 def test_parse_dashboard_runtime_keeps_first_flag_when_only_one_is_named(cmd, expected):
-    from hermes_cli.main_dashboard import _parse_dashboard_runtime
+    from blackex_cli.main_dashboard import _parse_dashboard_runtime
 
     # With only one bind flag named, each first-value guard independently keeps the real bind.
     assert _parse_dashboard_runtime(cmd) == expected
@@ -245,7 +245,7 @@ def test_parse_dashboard_runtime_keeps_first_flag_when_only_one_is_named(cmd, ex
     [
         (
             [
-                "/usr/bin/hermes",
+                "/usr/bin/blackex",
                 "serve",
                 "--ssh-session-token-file",
                 "/home/user/keys --host 10.0.0.9 --port 8111 notes/token",
@@ -254,7 +254,7 @@ def test_parse_dashboard_runtime_keeps_first_flag_when_only_one_is_named(cmd, ex
         ),
         (
             [
-                "/usr/bin/hermes",
+                "/usr/bin/blackex",
                 "serve",
                 "--ssh-session-token-file",
                 "/home/user/keys --host 10.0.0.9 --port 8111 notes/token",
@@ -270,7 +270,7 @@ def test_parse_dashboard_runtime_keeps_first_flag_when_only_one_is_named(cmd, ex
                 "/usr/bin/python3",
                 "-I",
                 "-c",
-                "import os, re, sys\nif sys.argv[1:2] == ['--run-module']:\n    sys.exit(0)\nfrom hermes_cli.main import main\nsys.exit(main())",
+                "import os, re, sys\nif sys.argv[1:2] == ['--run-module']:\n    sys.exit(0)\nfrom blackex_cli.main import main\nsys.exit(main())",
                 "serve",
                 "--host",
                 "0.0.0.0",
@@ -290,7 +290,7 @@ def test_parse_dashboard_runtime_keeps_first_flag_when_only_one_is_named(cmd, ex
 )
 def test_report_dashboard_status_preserves_argv_boundaries_from_psutil(monkeypatch, exact_argv, expected_bind):
     import psutil
-    from hermes_cli import dashboard_procs, main_dashboard
+    from blackex_cli import dashboard_procs, main_dashboard
 
     pid = 424242
     # ps prints argv joined by spaces, the published launcher's multi-line -c source included.
@@ -321,39 +321,39 @@ def test_report_dashboard_status_preserves_argv_boundaries_from_psutil(monkeypat
 
 def test_backend_address_and_runtime_use_last_bind_flag_for_exact_and_unwrapped_argv():
     from pathlib import Path
-    from hermes_cli import venv_sync
-    from hermes_cli.gateway_migrate_backends_plan import backend_address
-    from hermes_cli.main_dashboard import _parse_dashboard_runtime
+    from blackex_cli import venv_sync
+    from blackex_cli.gateway_migrate_backends_plan import backend_address
+    from blackex_cli.main_dashboard import _parse_dashboard_runtime
 
     # Exact argv sequences follow argparse/CLI last-value semantics for repeated flags.
     repeated = [
-        "hermes", "serve",
+        "blackex", "serve",
         "--host", "127.0.0.1", "--port", "9120",
         "--host", "0.0.0.0", "--port", "9121",
     ]
     assert backend_address(repeated) == ("0.0.0.0", 9121)
     assert _parse_dashboard_runtime(repeated) == ("serve", "0.0.0.0", 9121)
     assert backend_address(
-        ["hermes", "serve", "--host=127.0.0.1", "--port=9120", "--host=0.0.0.0", "--port=9121"]
+        ["blackex", "serve", "--host=127.0.0.1", "--port=9120", "--host=0.0.0.0", "--port=9121"]
     ) == ("0.0.0.0", 9121)
     # Invalid, negative, or missing trailing --port on exact argv is rejected even after a prior valid port.
-    assert _parse_dashboard_runtime(["hermes", "serve", "--port", "9120", "--port", "notaport"]) is None
-    assert _parse_dashboard_runtime(["hermes", "serve", "--port", "9120", "--port=-1"]) is None
-    assert _parse_dashboard_runtime(["hermes", "serve", "--port", "9120", "--port"]) is None
+    assert _parse_dashboard_runtime(["blackex", "serve", "--port", "9120", "--port", "notaport"]) is None
+    assert _parse_dashboard_runtime(["blackex", "serve", "--port", "9120", "--port=-1"]) is None
+    assert _parse_dashboard_runtime(["blackex", "serve", "--port", "9120", "--port"]) is None
 
     # Unwrapped relaunched inline-bootstrap commands also preserve last-value semantics
     # whether passed as exact argv or space-joined ps text.
-    py = Path("/opt/hermes/venv/bin/python")
-    root = Path("/opt/hermes/hermes-agent")
+    py = Path("/opt/blackex/venv/bin/python")
+    root = Path("/opt/blackex/blackex")
     inner_argv = [
-        "/home/alice/.local/bin/hermes", "serve",
+        "/home/alice/.local/bin/blackex", "serve",
         "--host", "127.0.0.1", "--port", "9120",
         "--host", "0.0.0.0", "--port", "9121",
     ]
     for shape in ("run_module", "run_path"):
         if shape == "run_module":
             relaunched = venv_sync.relaunch_command(
-                py, root, inner_argv, ["/old/python", "-m", "hermes_cli.main", *inner_argv[1:]], "hermes_cli.main"
+                py, root, inner_argv, ["/old/python", "-m", "blackex_cli.main", *inner_argv[1:]], "blackex_cli.main"
             )
         else:
             relaunched = venv_sync.relaunch_command(py, root, inner_argv, ["/old/python", *inner_argv], None)

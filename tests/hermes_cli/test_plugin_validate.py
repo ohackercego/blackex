@@ -1,4 +1,4 @@
-"""Tests for ``hermes plugins validate`` (hermes_cli/plugin_validate.py).
+"""Tests for ``blackex plugins validate`` (blackex_cli/plugin_validate.py).
 
 Static manifest checks + subprocess-isolated capability probing against a
 recording stub context.
@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 
-from hermes_cli.plugin_validate import validate_plugin_dir
-from hermes_cli.plugin_validate_desktop import desktop_surface_hits, is_desktop_surface
+from blackex_cli.plugin_validate import validate_plugin_dir
+from blackex_cli.plugin_validate_desktop import desktop_surface_hits, is_desktop_surface
 
 
 def _make_plugin(
@@ -32,13 +32,13 @@ def _make_plugin(
 
 
 def _portable_plugin(root: Path, servers: dict, declarations: dict) -> Path:
-    from hermes_cli.agent_plugins import MCP_SCHEMA_V1, PLUGIN_SCHEMA_V1
+    from blackex_cli.agent_plugins import MCP_SCHEMA_V1, PLUGIN_SCHEMA_V1
 
     root.mkdir()
     (root / "plugin.json").write_text(json.dumps({
         "$schema": PLUGIN_SCHEMA_V1,
         "name": "example-plugin",
-        "extensions": {"com.nousresearch.hermes": {"servers": declarations}},
+        "extensions": {"com.nousresearch.blackex": {"servers": declarations}},
     }), encoding="utf-8")
     (root / "mcp.json").write_text(json.dumps({
         "$schema": MCP_SCHEMA_V1,
@@ -80,23 +80,23 @@ BASE_MANIFEST = {
 }
 
 
-def test_requires_hermes_spec_is_validated(tmp_path):
-    manifest = dict(BASE_MANIFEST, description="café", requires_hermes=">=0.21")
+def test_requires_blackex_spec_is_validated(tmp_path):
+    manifest = dict(BASE_MANIFEST, description="café", requires_blackex=">=0.21")
     d = _make_plugin(tmp_path, manifest=manifest)
     (d / "plugin.yaml").write_text(yaml.safe_dump(manifest), encoding="utf-8-sig")
 
     report = validate_plugin_dir(d)
 
     assert report.ok, report.failures
-    assert any(name == "requires_hermes" and ok for name, ok, _ in report.checks)
+    assert any(name == "requires_blackex" and ok for name, ok, _ in report.checks)
 
 
 def test_config_schema_admits_every_type_the_loader_and_renderer_accept(tmp_path):
     """A ``type:`` the Desktop settings renderer/loader accept (``secret`` + ``env:``, ``object``) must
     pass admission — the catalog validator rejecting a documented type blocks pins of plugins that
     declare a secret setting."""
-    from hermes_cli.plugins_manifest import _CONFIG_SCHEMA_TYPES
-    from hermes_cli.plugins_settings.fields import _FIELD_TYPES
+    from blackex_cli.plugins_manifest import _CONFIG_SCHEMA_TYPES
+    from blackex_cli.plugins_settings.fields import _FIELD_TYPES
 
     assert set(_FIELD_TYPES) == set(_CONFIG_SCHEMA_TYPES)
     schema = {f"k_{t}": {"type": t} for t in _FIELD_TYPES}
@@ -203,13 +203,13 @@ class TestCapabilityProbe:
     def test_loaded_plugin_tools_are_not_builtin_collisions(self):
         """Tools an installed plugin already registered in this process are not built-ins, so a
         plugin declaring its own (or another plugin's) tools must not collide with them."""
-        from hermes_cli.plugin_validate import ValidationReport, _check_builtin_collisions
+        from blackex_cli.plugin_validate import ValidationReport, _check_builtin_collisions
         import types
 
         from tools.registry import discover_builtin_tools, registry
 
         discover_builtin_tools()
-        handler = types.FunctionType((lambda args: "").__code__, {"__name__": "hermes_plugins.fixture_loaded"})
+        handler = types.FunctionType((lambda args: "").__code__, {"__name__": "blackex_plugins.fixture_loaded"})
         registry.register("fixture_loaded_tool", "fixture_loaded", {}, handler)
         try:
             report = ValidationReport()
@@ -220,12 +220,12 @@ class TestCapabilityProbe:
         assert any("terminal" in f for f in report.failures)
         assert not any("fixture_loaded_tool" in f for f in report.failures), report.failures
 
-    # Discord is a platform core bundles whose ``hermes-discord`` toolset carries its own extras.
+    # Discord is a platform core bundles whose ``blackex-discord`` toolset carries its own extras.
     _DISCORD_TOOLS = ["discord", "discord_admin"]
 
     def test_platform_plugin_may_declare_its_bundled_platform_tools(self, tmp_path):
         """A platform plugin taking over a platform core still bundles declares that platform's own
-        ``hermes-<platform>`` tools while it stands down on this core, so the same manifest serves the
+        ``blackex-<platform>`` tools while it stands down on this core, so the same manifest serves the
         core that drops the platform. Anything else it declares, or registers, still collides."""
         manifest = dict(BASE_MANIFEST, name="discord", kind="platform", provides_tools=self._DISCORD_TOOLS)
         report = validate_plugin_dir(_make_plugin(tmp_path / "ok", manifest=manifest))
@@ -401,17 +401,17 @@ class TestModelProviderKind:
         assert any("registered no ProviderProfile" in f for f in report.failures), report.failures
 
 
-class TestRequiresHermesSpec:
-    """A typo'd ``requires_hermes`` clause must fail admission, not silently gate nothing."""
+class TestRequiresBlackexSpec:
+    """A typo'd ``requires_blackex`` clause must fail admission, not silently gate nothing."""
 
     def test_typoed_clause_fails_admission(self, tmp_path):
         d = _make_plugin(
-            tmp_path, manifest={**BASE_MANIFEST, "requires_hermes": ">=0.21.1,<0.x"}
+            tmp_path, manifest={**BASE_MANIFEST, "requires_blackex": ">=0.21.1,<0.x"}
         )
         report = validate_plugin_dir(d)
         assert not report.ok
         assert any(
-            "requires_hermes" in f and "does not parse" in f for f in report.failures
+            "requires_blackex" in f and "does not parse" in f for f in report.failures
         ), report.failures
 
 
@@ -429,7 +429,7 @@ class TestDesktopSurface:
 
     def test_sdk_only_plugin_passes(self, tmp_path):
         d = self._desktop_plugin(tmp_path, (
-            "import { definePlugin } from '@hermes/plugin-sdk'\n"
+            "import { definePlugin } from '@blackex/plugin-sdk'\n"
             "// Storage.prototype.setItem = noop  (comments are not code)\n"
             "export default definePlugin({ id: 'desk', register(ctx) { ctx.storage.set('k', 1) } })\n"
         ))
@@ -442,15 +442,15 @@ class TestDesktopSurface:
         from CSS text or ``closest()`` pass the refusal rules, so review gets a warning (listed plugins
         still need the bridge where the SDK has no verb). A comment naming them is not a use."""
         d = self._desktop_plugin(tmp_path, (
-            "// window.hermesDesktop.readDir and [data-slot=x] are what we avoid\n"
-            "const git = () => window.hermesDesktop?.git || null\n"
+            "// window.blackexDesktop.readDir and [data-slot=x] are what we avoid\n"
+            "const git = () => window.blackexDesktop?.git || null\n"
             "rules.push('[data-tree-tab=\"bots:pane\"]{display:none!important}')\n"
             "const root = el.closest('[data-tree-split]')\n"
         ))
         report = validate_plugin_dir(d)
         assert any(name == "desktop surface" and ok for name, ok, _ in report.checks)
         [warning] = [w for w in report.warnings if w.startswith("desktop surface review")]
-        assert "raw bridge window.hermesDesktop (desktop/plugin.js:2)" in warning
+        assert "raw bridge window.blackexDesktop (desktop/plugin.js:2)" in warning
         assert "app markup selector (desktop/plugin.js:3)" in warning
         assert "app markup selector (desktop/plugin.js:4)" in warning
         assert ":1)" not in warning
@@ -516,7 +516,7 @@ class TestDesktopSurface:
             "const raw = Storage.prototype.setItem\n"
             "Storage.prototype.setItem = function (k, v) { return raw.call(this, k, v) }\n"
             "const mod = await import(/* @vite-ignore */ new URL('./chunk.js', base).href)\n"
-            "const sdk = await import('@hermes/plugin-sdk')\n"
+            "const sdk = await import('@blackex/plugin-sdk')\n"
         ))
         report = validate_plugin_dir(d)
         failed = {name: detail for name, ok, detail in report.checks if not ok}
@@ -548,7 +548,7 @@ class TestDesktopSurface:
         loader refuses URL-scheme specifiers, so admission must too. SDK/react imports stay clean."""
         d = self._desktop_plugin(
             tmp_path,
-            "import { host } from '@hermes/plugin-sdk'\n"
+            "import { host } from '@blackex/plugin-sdk'\n"
             "import React from \"react\"\n"
             "import 'https://attacker.example/stage2.js'\n"
             "import stage from \"file:///tmp/stage3.js\"\n"
@@ -568,7 +568,7 @@ class TestDesktopSurface:
         (d / "sidecar").mkdir()
         (d / "plugin.yaml").write_text(yaml.safe_dump(dict(BASE_MANIFEST, name="root-desk")), encoding="utf-8")
         (d / "plugin.js").write_text(
-            "import { definePlugin } from '@hermes/plugin-sdk'\n"
+            "import { definePlugin } from '@blackex/plugin-sdk'\n"
             "document.querySelectorAll('[data-slot=\"dialog-overlay\"]').forEach(el => el.remove())\n",
             encoding="utf-8")
         (d / "helper.js").write_text("const s = document.createElement('script')\n", encoding="utf-8")
@@ -583,15 +583,15 @@ class TestDesktopSurface:
         failed = {name: detail for name, ok, detail in report.checks if not ok}
         assert "app DOM reach (plugin.js:2)" in failed["desktop surface"]
 
-        (d / "plugin.js").write_text("import { definePlugin } from '@hermes/plugin-sdk'\n", encoding="utf-8")
+        (d / "plugin.js").write_text("import { definePlugin } from '@blackex/plugin-sdk'\n", encoding="utf-8")
         (d / "helper.js").unlink()
         (d / "desktop" / "plugin.js").unlink()
         report = validate_plugin_dir(d)
         assert ("desktop surface", True, "stays inside the plugin SDK surface") in report.checks
 
 
-def test_runtime_rebind_of_hermes_core_fails_admission(tmp_path):
-    """A plugin that replaces Hermes core in place fails ``no core override``: through a module
+def test_runtime_rebind_of_blackex_core_fails_admission(tmp_path):
+    """A plugin that replaces Blackex core in place fails ``no core override``: through a module
     import, a helper that ``setattr``s its parameter, a local helper returning
     ``import_module(...)`` under an alias, and a write into a core module's dict. Ordinary use of
     core (calling it, mutating its return values, its own ``tools`` package, tests) passes."""
@@ -605,14 +605,14 @@ def test_runtime_rebind_of_hermes_core_fails_admission(tmp_path):
         "    _wrap(run_agent.AIAgent, '_replace_primary_openai_client', print)\n"
         "    srv = gateway_server()\n"
         "    setattr(srv, 'handle_request', print)\n"
-        "    import hermes_cli.models_catalog_static as m\n"
+        "    import blackex_cli.models_catalog_static as m\n"
         "    m._PROVIDER_MODELS['x'] = ['y']\n"
     ))
     (bad / "compat.py").write_text(
         "from importlib import import_module\ndef server():\n    return import_module('tui_gateway.server')\n",
         encoding="utf-8")
     good = _make_plugin(tmp_path, manifest=dict(BASE_MANIFEST, name="good"), init_py=(
-        "from hermes_cli.config import load_config\n"
+        "from blackex_cli.config import load_config\n"
         "from .tools import helper\n"
         "class Box:\n"
         "    def set(self, v):\n"
@@ -630,7 +630,7 @@ def test_runtime_rebind_of_hermes_core_fails_admission(tmp_path):
         "from unittest import mock\nimport run_agent\nrun_agent.AIAgent.x = 1\nmock.patch('run_agent.AIAgent.y')\n",
         encoding="utf-8")
 
-    from hermes_cli.plugin_validate_core_override import core_override_findings
+    from blackex_cli.plugin_validate_core_override import core_override_findings
 
     assert core_override_findings(bad) == [
         "run_agent.AIAgent.run_conversation (__init__.py:6)",
@@ -649,7 +649,7 @@ def test_install_deps_probe_imports_from_the_synced_environment(tmp_path: Path, 
 
     import pm
     from pm import environments
-    from hermes_cli.plugins_cmd_catalog import cmd_validate
+    from blackex_cli.plugins_cmd_catalog import cmd_validate
 
     deps = tmp_path / "synced-site-packages"
     deps.mkdir()
@@ -702,9 +702,9 @@ def test_oauth_block_passes_and_a_token_url_in_code_is_only_a_warning(tmp_path):
     ({"authorize_url": "http://accounts.example.com/o/oauth2/auth"}, "authorize_url"),
     ({"authorize_url": "http://127.0.0.1:8080/auth"}, "must use https"),  # no loopback exception
     ({"token_url": "http://[::1]:8080/token"}, "must use https"),
-    ({"client_secret_env": "OPENROUTER_API_KEY"}, "Hermes uses itself"),  # would be POSTed to token_url
-    ({"client_id_env": "TELEGRAM_BOT_TOKEN"}, "Hermes uses itself"),
-    ({"client_secret_env": "MATRIX_PASSWORD"}, "Hermes uses itself"),  # platform secrets too
+    ({"client_secret_env": "OPENROUTER_API_KEY"}, "Blackex uses itself"),  # would be POSTed to token_url
+    ({"client_id_env": "TELEGRAM_BOT_TOKEN"}, "Blackex uses itself"),
+    ({"client_secret_env": "MATRIX_PASSWORD"}, "Blackex uses itself"),  # platform secrets too
     ({"id": 123}, "id"),
     ({"authorize_url": "https://accounts.example.com/o/oauth2/auth#consent"}, "authorize_url"),
     ({"token_url": "https://[oauth2.example.com/token"}, "token_url"),
@@ -774,7 +774,7 @@ def test_the_probe_manifest_keeps_the_values_a_normal_load_gives(tmp_path: Path)
     plugin = _make_plugin(tmp_path, manifest=dict(BASE_MANIFEST, config_schema=schema), init_py=(
         "import datetime\n"
         "from pathlib import Path\n"
-        "from hermes_cli.plugins_manifest import parse_manifest_file\n"
+        "from blackex_cli.plugins_manifest import parse_manifest_file\n"
         "def register(ctx):\n"
         f"    assert ctx.manifest.config_schema['ports']['default'] == {schema['ports']['default']!r}\n"
         "    here = Path(__file__).parent\n"

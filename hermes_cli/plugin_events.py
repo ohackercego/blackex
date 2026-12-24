@@ -4,7 +4,7 @@ A plugin's backend runs inside the gateway process. To push an update to its
 OWN desktop half it emits on the app's global event stream — the same stream
 ``host.onEvent`` subscribes to in the renderer::
 
-    from hermes_cli.plugin_events import broadcast_plugin_event
+    from blackex_cli.plugin_events import broadcast_plugin_event
 
     broadcast_plugin_event("rss-reader", "feed.updated", {"count": 3})
     # event "plugin.rss-reader.feed.updated" reaches every connected desktop client
@@ -19,11 +19,11 @@ is core-internal. The ``plugin.`` prefix keeps plugin traffic out of core's own
 event names (``skin.changed``, ``session.reclaimed``, …).
 
 Delivery is per process: the frame goes to the clients of the gateway the
-caller runs in. Under ``hermes serve`` (the Desktop backend, where plugin
+caller runs in. Under ``blackex serve`` (the Desktop backend, where plugin
 routers, slash commands and the agent turn's tools/hooks run) that is every
 connected window; a call from the ``dashboard.turn_isolation`` compute-host
-child rides the host pipe to ``hermes serve`` and fans out there. A process
-with no Desktop client at all (``hermes gateway run``, ``hermes chat``, cron)
+child rides the host pipe to ``blackex serve`` and fans out there. A process
+with no Desktop client at all (``blackex gateway run``, ``blackex chat``, cron)
 has nobody to deliver to: the call is a logged no-op.
 """
 
@@ -39,9 +39,9 @@ from typing import TYPE_CHECKING, Any, Callable, Literal, Optional, Protocol
 
 if TYPE_CHECKING:
     from fastapi import APIRouter
-    from hermes_cli.plugin_sdk.dashboard import DashboardHost
-    from hermes_cli.plugins import PluginManager
-    from hermes_sdk import Services
+    from blackex_cli.plugin_sdk.dashboard import DashboardHost
+    from blackex_cli.plugins import PluginManager
+    from blackex_sdk import Services
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +56,7 @@ _PLUGIN_ID_RE = re.compile(r"^[a-z0-9_-]{1,64}$")
 # [A-Za-z0-9_-], so ``../x``, ``a..b``, a leading/trailing dot, slashes and whitespace are refused.
 _EVENT_RE = re.compile(r"^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$")
 
-# Set only inside a ``plugins.isolation: host`` process (``hermes_cli/plugin_host_child.py``): sessions
+# Set only inside a ``plugins.isolation: host`` process (``blackex_cli/plugin_host_child.py``): sessions
 # live in the gateway process, so a session event crosses the host channel to it.
 _session_event_forwarder: Optional[Callable[[str, str, str, dict], bool]] = None
 
@@ -172,7 +172,7 @@ class RegisteredPlugin:
 
 @dataclass(frozen=True, slots=True)
 class RegisteredPlatform:
-    """One gateway platform and the plugin that registered it, empty for Hermes' own."""
+    """One gateway platform and the plugin that registered it, empty for Blackex' own."""
 
     name: str
     plugin_name: str = ""
@@ -190,7 +190,7 @@ class PluginInventory:
 def _platforms(manager: PluginManager) -> tuple[RegisteredPlatform, ...]:
     """Loaded platforms and those a lookup would still load, without importing one."""
     from gateway.platform_registry import platform_registry
-    from hermes_cli.plugins_loader import _plugin_home_scope
+    from blackex_cli.plugins_loader import _plugin_home_scope
 
     with _plugin_home_scope(manager.owner_home):
         pending = set(platform_registry.pending_names())
@@ -277,7 +277,7 @@ def broadcast_plugin_event(plugin_id: str, event: str, payload: Optional[dict[st
     try:
         from tui_gateway.server import _broadcast_global_event
     except ImportError:
-        # A plugin-only process (``hermes plugins validate`` importing the backend, a trimmed
+        # A plugin-only process (``blackex plugins validate`` importing the backend, a trimmed
         # install) has no gateway at all: nobody to deliver to, and the handler must not die for it.
         logger.warning("plugin event %s dropped: no tui_gateway in this process", name, exc_info=True)
         return

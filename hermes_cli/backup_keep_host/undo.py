@@ -14,9 +14,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from hermes_cli.backup import _collect_external_entries, _write_full_zip_backup
-from hermes_cli.default_soul import DEFAULT_SOUL_MD
-from hermes_constants import PROFILE_ID_RE, _PROFILE_IDENTITY_MARKERS, named_profile_has_identity
+from blackex_cli.backup import _collect_external_entries, _write_full_zip_backup
+from blackex_cli.default_soul import DEFAULT_SOUL_MD
+from blackex_constants import PROFILE_ID_RE, _PROFILE_IDENTITY_MARKERS, named_profile_has_identity
 from utils import atomic_write_text, fsync_directory, mkstemp_beside
 
 logger = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ class KeepHostRefused(RuntimeError):
 
 def create_undo_point(root: Path, external_targets: Mapping[str, Path], before: set[str],
                       pending: dict[str, str]) -> Optional[Path]:
-    """A full backup of ``root`` as ``hermes backup`` collects it (the memory provider's files outside
+    """A full backup of ``root`` as ``blackex backup`` collects it (the memory provider's files outside
     the home included), plus the existing files at ``external_targets``, the paths the archive's
     ``_external/`` members are written to, each under the name it maps from (one that restores to it).
     None when it could not be written whole."""

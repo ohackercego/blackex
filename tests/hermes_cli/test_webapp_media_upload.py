@@ -11,16 +11,16 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from hermes_cli import web_server, web_upload_limit
-from hermes_cli.web_routers import files
+from blackex_cli import web_server, web_upload_limit
+from blackex_cli.web_routers import files
 
-_SESSION_HEADER = "X-Hermes-Session-Token"
+_SESSION_HEADER = "X-Blackex-Session-Token"
 
 
 def _client(tmp_path: Path, monkeypatch) -> TestClient:
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     home.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(web_server, "_SESSION_TOKEN", "webapp-test-token")
     monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
     monkeypatch.setattr(web_server.app.state, "bound_host", "127.0.0.1", raising=False)
@@ -40,7 +40,7 @@ def test_media_upload_stores_a_clip_the_gateway_can_read(tmp_path: Path, monkeyp
     assert response.status_code == 200, response.text
     stored = Path(response.json()["path"])
     assert stored.is_file() and stored.read_bytes() == b"RIFF....WAVEfmt "
-    assert stored.suffix == ".wav" and stored.is_relative_to(tmp_path / "hermes-home")
+    assert stored.suffix == ".wav" and stored.is_relative_to(tmp_path / "blackex-home")
 
 
 def test_media_upload_refuses_a_file_that_is_not_a_clip(tmp_path: Path, monkeypatch):

@@ -1,6 +1,6 @@
 """On the gateway's Webapp behind the sign-in gate, the deployment session token works on its own.
 
-``HERMES_DASHBOARD_SESSION_TOKEN`` (a literal or ``file:<path>``) registers the bundled session-token
+``BLACKEX_DASHBOARD_SESSION_TOKEN`` (a literal or ``file:<path>``) registers the bundled session-token
 provider, which vouches for that token as a bearer and as a socket's ``?token=``. The Webapp's
 listener takes it there too, while a wrong token, a browser login's tokens and the refresh route keep
 main's rules, and with the provider turned off (``dashboard.session_token_auth.enabled: false``) the
@@ -12,8 +12,8 @@ from types import SimpleNamespace
 import pytest
 
 import plugins.dashboard_auth.session_token as session_token_plugin
-from tests.hermes_cli import test_webapp_gated_sign_out as webapp_gate
-from tests.hermes_cli.test_webapp_gated_sign_out import (
+from tests.blackex_cli import test_webapp_gated_sign_out as webapp_gate
+from tests.blackex_cli.test_webapp_gated_sign_out import (
     _bearer, _gateway_socket_with, _native_app_sign_in, _renew, _refused)
 
 gated = webapp_gate.gated  # the Webapp behind the sign-in gate, password and OAuth providers registered
@@ -23,14 +23,14 @@ DEPLOYMENT_TOKEN = "deployment-session-token-" + "d" * 32
 
 def _provision(monkeypatch, tmp_path, *, form="literal", enabled=True):
     """Provision the deployment token and run the plugin's own registration, as plugin discovery does."""
-    from hermes_cli.dashboard_auth import register_provider
+    from blackex_cli.dashboard_auth import register_provider
 
     if form == "file":
         secret = tmp_path / "session-token"
         secret.write_text(DEPLOYMENT_TOKEN + "\n")
-        monkeypatch.setenv("HERMES_DASHBOARD_SESSION_TOKEN", f"file:{secret}")
+        monkeypatch.setenv("BLACKEX_DASHBOARD_SESSION_TOKEN", f"file:{secret}")
     else:
-        monkeypatch.setenv("HERMES_DASHBOARD_SESSION_TOKEN", DEPLOYMENT_TOKEN)
+        monkeypatch.setenv("BLACKEX_DASHBOARD_SESSION_TOKEN", DEPLOYMENT_TOKEN)
     monkeypatch.setattr(session_token_plugin, "_load_session_token_auth_section",
                         lambda: {} if enabled else {"enabled": False})
     session_token_plugin.register(SimpleNamespace(register_dashboard_auth_provider=register_provider))
@@ -68,9 +68,9 @@ def test_native_app_tokens_and_their_refresh_keep_mains_rules(gated, monkeypatch
 def test_the_refresh_route_refuses_the_deployment_token_before_asking_any_provider(gated, monkeypatch, tmp_path):
     """The deployment token has no refresh: the route answers main's 401 and audit reason without
     calling a provider, so an unreachable one cannot turn it into a 503."""
-    from hermes_cli.dashboard_auth import ProviderError, register_provider
-    from hermes_cli.dashboard_auth import routes
-    from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+    from blackex_cli.dashboard_auth import ProviderError, register_provider
+    from blackex_cli.dashboard_auth import routes
+    from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
     calls, audits = [], []
 

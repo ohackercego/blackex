@@ -17,8 +17,8 @@ from agent.browser_page_registry import backend_for_task
 from agent.credential_pool import logins
 from cron.execution_identity import CronExecution
 from gateway.platforms import plugin as gateway_plugin
-from hermes_cli import plugin_events, plugin_media, plugins
-from hermes_sdk import (
+from blackex_cli import plugin_events, plugin_media, plugins
+from blackex_sdk import (
     context,
     hooks,
     memory,
@@ -29,7 +29,7 @@ from hermes_sdk import (
     terminal,
 )
 from providers import model
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 
 def test_public_contracts_are_the_host_types() -> None:
@@ -46,7 +46,7 @@ def test_public_contracts_are_the_host_types() -> None:
     assert providers.save_url_video is video_gen_provider.save_url_video
     from tools.computer_use import backend
     from cron.blueprint_catalog import BlueprintSlot
-    from hermes_cli.plugins_idle_tasks import IdleTaskRun
+    from blackex_cli.plugins_idle_tasks import IdleTaskRun
 
     for name in ("ComputerUseBackend", "ComputerUseProvider", "ActionResult", "CaptureResult", "UIElement", "InputTarget"):
         assert name in providers.__all__ and getattr(providers, name, None) is getattr(backend, name)
@@ -65,8 +65,8 @@ def test_terminal_exports() -> None:
     ):
         assert getattr(terminal, name) is getattr(terminal_env_provider, name)
     for module, names in (
-        ("hermes_constants", ("SCRATCH_DIR_MARKER_ENV", "SCRATCH_TMP_ENV_VARS")),
-        ("hermes_cli.config_defaults", ("DEFAULT_SANDBOX_IMAGE",)),
+        ("blackex_constants", ("SCRATCH_DIR_MARKER_ENV", "SCRATCH_TMP_ENV_VARS")),
+        ("blackex_cli.config_defaults", ("DEFAULT_SANDBOX_IMAGE",)),
         ("terminal_backends.environment", ("EnvironmentConnectionError",)),
         ("terminal_backends.path_utils", ("sanitize_task_id_for_path",)),
     ):
@@ -93,8 +93,8 @@ def test_service_exports() -> None:
 
 
 _PAGES = """
-from hermes_sdk import Plugin
-from hermes_sdk.providers import BrowserPageBackend, PageValue, is_page_value
+from blackex_sdk import Plugin
+from blackex_sdk.providers import BrowserPageBackend, PageValue, is_page_value
 
 class Pages(BrowserPageBackend):
     name = "sdk-pages"

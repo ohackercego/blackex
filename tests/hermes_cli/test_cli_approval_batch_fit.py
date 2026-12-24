@@ -10,10 +10,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hermes_cli.cli_approval_kinds import BatchJob, batch_full_text, jobs_page
-from hermes_cli.cli_approval_panel import approval_panel_layout
-from hermes_cli.cli_render import _cells
-from hermes_cli.cli_tui_mixin import _approval_panel_rows
+from blackex_cli.cli_approval_kinds import BatchJob, batch_full_text, jobs_page
+from blackex_cli.cli_approval_panel import approval_panel_layout
+from blackex_cli.cli_render import _cells
+from blackex_cli.cli_tui_mixin import _approval_panel_rows
 
 CHOICES = ["once", "session", "always", "deny"]
 
@@ -79,10 +79,10 @@ def test_a_resize_keeps_the_first_job_shown_and_the_digits_on_screen():
 
 
 def test_the_digit_keys_toggle_exactly_the_rows_drawn():
-    from cli import HermesCLI
+    from cli import BlackexCLI
     state = _state([f"Job {i:02d} " + "x" * 53 for i in range(1, 13)])
     _lay(state, 100, 24)
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli._approval_state = state
     event = SimpleNamespace(app=SimpleNamespace(invalidate=MagicMock()))
     shown = jobs_page(state["jobs"], 0, state["page_size"])

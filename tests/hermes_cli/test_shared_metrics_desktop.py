@@ -1,4 +1,4 @@
-"""v5 desktop: hermes.desktop.{feature_use,friction,onboarding,dislike,mode_use,action_use}.
+"""v5 desktop: blackex.desktop.{feature_use,friction,onboarding,dislike,mode_use,action_use}.
 
 Every value the Desktop sends collapses onto a closed code-defined set, the backend latches again (durably,
 in the profile's store, for feature use and the daily report) so a replay, a second window or a backend
@@ -14,10 +14,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.observability import relay_shared_metrics
-from hermes_cli.observability import shared_metrics_contract as contract
-from hermes_cli.observability import shared_metrics_desktop as desktop
-from hermes_cli.observability.shared_metrics import SharedMetricsStore
+from blackex_cli.observability import relay_shared_metrics
+from blackex_cli.observability import shared_metrics_contract as contract
+from blackex_cli.observability import shared_metrics_desktop as desktop
+from blackex_cli.observability.shared_metrics import SharedMetricsStore
 from tui_gateway import server
 
 TODAY = "2026-09-27"
@@ -29,7 +29,7 @@ def marks(tmp_path, monkeypatch):
     policy = {"on": True}
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(relay_shared_metrics, "enabled", lambda: policy["on"])
     monkeypatch.setattr(relay_shared_metrics, "record_process_mark", lambda mark, data: captured.append((mark, data)))
     store = {"saves": True}
@@ -73,7 +73,7 @@ def test_feature_use_counts_each_area_once_per_day_and_collapses_unknown_areas(m
 def test_friction_detail_is_checked_against_its_own_kind_and_capped_per_day(marks):
     _rpc("shared_metrics.desktop_friction", kind="renderer_crash", detail="oom")
     _rpc("shared_metrics.desktop_friction", kind="renderer_crash", detail="network")  # a disconnect word
-    _rpc("shared_metrics.desktop_friction", kind="error_toast", detail="ENOSPC: /home/alice/.hermes is full")
+    _rpc("shared_metrics.desktop_friction", kind="error_toast", detail="ENOSPC: /home/alice/.blackex is full")
     _rpc("shared_metrics.desktop_friction", kind="made_up", detail="crash")
     for _ in range(desktop.FRICTION_DAILY_CAP + 5):
         _rpc("shared_metrics.desktop_friction", kind="slow_frame", detail="1s_to_5s")
@@ -234,9 +234,9 @@ def test_setting_change_sends_only_the_schema_key_and_the_backend_decides_the_di
 
 
 def test_v3_schema_accepts_exactly_the_desktop_contract_values():
-    from hermes_cli import observability
+    from blackex_cli import observability
 
-    schema = json.loads((Path(observability.__file__).parent / "schemas/hermes.shared_metrics.v4.schema.json").read_text())
+    schema = json.loads((Path(observability.__file__).parent / "schemas/blackex.shared_metrics.v4.schema.json").read_text())
     by_name = {d["properties"]["name"]["const"]: d for d in schema["$defs"].values() if "properties" in d}
     for metric in (contract.DESKTOP_FEATURE_USE_METRIC, contract.DESKTOP_FRICTION_METRIC,
                    contract.DESKTOP_ONBOARDING_METRIC, contract.DESKTOP_MODE_USE_METRIC,
@@ -316,7 +316,7 @@ def test_a_visible_day_without_long_frames_still_counts_toward_the_rate(marks):
 def test_long_frame_rows_name_the_windows_os_not_the_backends(marks, monkeypatch):
     """#165875: a Windows window driving a Linux backend reports its stutter as Windows. The resource keeps
     the backend's OS; a value outside the closed set is left off the row, never recorded as sent."""
-    from hermes_cli.observability import shared_metrics_install
+    from blackex_cli.observability import shared_metrics_install
 
     monkeypatch.setattr(shared_metrics_install, "client_os_name", lambda: "Linux")
     frames = [{"bucket": "100ms_to_250ms", "count": 4}]
@@ -331,7 +331,7 @@ def test_long_frame_rows_name_the_windows_os_not_the_backends(marks, monkeypatch
 
 
 def test_layout_is_a_separate_closed_snapshot_under_the_connections_day_latch(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     layout = {"sidebar_style": "slim", "portal_density": "compact",
               "session_list_density": "detailed", "shell": "redesign"}
     today = date.fromisoformat(desktop._utc_day())
@@ -347,7 +347,7 @@ def test_layout_is_a_separate_closed_snapshot_under_the_connections_day_latch(tm
     assert desktop.record_desktop_connections(
         day=days[3], inventory=dict(layout, sidebar_style="private.example"),
         used_kinds=[], used_count=0, switches=[])
-    assert _stored("hermes.desktop.layout") == [(days[0], layout, 1)]
+    assert _stored("blackex.desktop.layout") == [(days[0], layout, 1)]
     assert [(day, n) for day, _, n in _stored(desktop.DESKTOP_CONNECTIONS_METRIC)] == [
         (day, 1) for day in sorted(days)]
     assert "private.example" not in json.dumps(SharedMetricsStore().counter_snapshot())

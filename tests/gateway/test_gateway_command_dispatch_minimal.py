@@ -183,7 +183,7 @@ async def test_new_lobby_check_is_queued_off_loop_only_for_telegram(monkeypatch,
 async def test_message_lobby_check_is_queued_off_loop_only_for_telegram_dm(monkeypatch, platform, kind):
     """The non-command inbound lobby check (``_handle_message``) hops to a worker only for a Telegram DM;
     every other route skips both the hop and the topic-mode store read and falls through to the turn gates."""
-    import hermes_cli.observability.shared_metrics_events as metrics
+    import blackex_cli.observability.shared_metrics_events as metrics
 
     monkeypatch.setattr(metrics, "record_gateway_slash_command", lambda _event: None)
     queued = _counting_to_thread(monkeypatch)

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Hermes Cloud "dashboard is moving" modal: shown only when the backend names a web app,
+// The Blackex Cloud "dashboard is moving" modal: shown only when the backend names a web app,
 // dismissed only by its own actions, and "Later" lasts the browser session.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -57,7 +57,7 @@ describe("DashboardMovingModal", () => {
     expect(modal()).toBeNull();
   });
 
-  it("opens as a focused modal dialog on Hermes Cloud", async () => {
+  it("opens as a focused modal dialog on Blackex Cloud", async () => {
     await render(<DashboardMovingModal status={cloud} />);
     expect(modal()?.getAttribute("aria-modal")).toBe("true");
     expect(document.activeElement).toBe(button("Open in web app"));

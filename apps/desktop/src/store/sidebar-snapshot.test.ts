@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { onPersistenceEvent, readKey, writeKey } from '@/lib/storage'
 import { $sessions, $sessionsLoading, mergeSessionPage, setConnection, setSessions, setSessionsLoading } from '@/store/session'
-import type { SessionInfo } from '@/types/hermes'
+import type { SessionInfo } from '@/types/blackex'
 
 import {
   $sidebarSnapshotRefreshing,
@@ -37,7 +37,7 @@ const row = (id: string, extra: Partial<SessionInfo> = {}): SessionInfo =>
     ...extra
   }) as SessionInfo
 
-const remote = (connectionId: string, baseUrl = 'https://gw.example:8443', profile = 'default'): HermesConnection =>
+const remote = (connectionId: string, baseUrl = 'https://gw.example:8443', profile = 'default'): BlackexConnection =>
   ({
     baseUrl,
     connectionId,
@@ -45,7 +45,7 @@ const remote = (connectionId: string, baseUrl = 'https://gw.example:8443', profi
     profile,
     token: 't',
     wsUrl: 'ws://x'
-  }) as unknown as HermesConnection
+  }) as unknown as BlackexConnection
 
 const localScope = sidebarSnapshotScopeKey('local', 'default')
 const workScope = sidebarSnapshotScopeKey('local', 'work')
@@ -143,7 +143,7 @@ describe('sidebar snapshot reconciliation', () => {
       connectionId: 'local',
       isFullscreen: false,
       mode: 'local'
-    } as unknown as HermesConnection)
+    } as unknown as BlackexConnection)
     const scope = currentSidebarSnapshotScope()!
     markSidebarSnapshotLive(scope, [row('one'), row('two')])
     setSessions([row('one', { title: 'Renamed locally' })])
@@ -206,7 +206,7 @@ describe('sidebar snapshot scoping', () => {
       connectionId: 'local',
       isFullscreen: false,
       mode: 'local'
-    } as unknown as HermesConnection)
+    } as unknown as BlackexConnection)
 
     const scope = currentSidebarSnapshotScope()
 
@@ -399,7 +399,7 @@ describe('sidebar snapshot persistence guard', () => {
       connectionId: 'local',
       isFullscreen: false,
       mode: 'local'
-    } as unknown as HermesConnection)
+    } as unknown as BlackexConnection)
     const leftScope = currentSidebarSnapshotScope()!
     markSidebarSnapshotLive(leftScope, [row('kept')])
     setSessions([row('later')])

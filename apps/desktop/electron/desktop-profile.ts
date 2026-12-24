@@ -23,7 +23,7 @@ export interface MissingLocalProfileCheck {
   globalRemote: boolean
   /** The profile has its own remote, SSH or cloud route. */
   hasRemoteOverride: (profile: string) => boolean
-  /** The profile this launch named with --profile; like `hermes -p`, it still fails loudly. */
+  /** The profile this launch named with --profile; like `blackex -p`, it still fails loudly. */
   launchProfile: null | string
   log: (line: string) => void
   /** The profile is live on this machine (localProfileIsLive: the CLI's named_profile_is_live). */
@@ -120,12 +120,12 @@ export function registerDesktopProfilePreferenceIpc(
   preferences: ReturnType<typeof createDesktopProfilePreferences>,
   isKnownConnection: (connectionId: string) => boolean
 ) {
-  ipc.handle('hermes:profile:default:get', async () => preferences.getDefault())
-  ipc.handle('hermes:profile:default:set', async (_event, route) => preferences.setDefault(route))
-  ipc.handle('hermes:profile:connections:remember', async (_event, connectionId, profile) =>
+  ipc.handle('blackex:profile:default:get', async () => preferences.getDefault())
+  ipc.handle('blackex:profile:default:set', async (_event, route) => preferences.setDefault(route))
+  ipc.handle('blackex:profile:connections:remember', async (_event, connectionId, profile) =>
     preferences.rememberConnectionProfile(connectionId, profile, isKnownConnection)
   )
-  ipc.handle('hermes:profile:connections:import', async (_event, record) =>
+  ipc.handle('blackex:profile:connections:import', async (_event, record) =>
     preferences.importConnectionProfiles(record, isKnownConnection)
   )
 }
@@ -331,8 +331,8 @@ export function createDesktopProfilePreferences(
     }
   }
 
-  // userData outlives HERMES_HOME: a reinstall that wiped the Hermes home, or a
-  // `hermes profile delete` while the app was closed, never reaches
+  // userData outlives BLACKEX_HOME: a reinstall that wiped the Blackex home, or a
+  // `blackex profile delete` while the app was closed, never reaches
   // afterProfileRequest. A remembered local profile that is gone would launch
   // `--profile <gone>` on every boot, which the backend refuses, so apply the
   // in-app delete's outcome: last-used falls back to default and a matching

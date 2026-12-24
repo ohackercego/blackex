@@ -12,11 +12,11 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from hermes_cli import web_server
-from hermes_cli.dashboard_auth import clear_providers, register_provider
-from hermes_cli.dashboard_auth.peer_pass import peer_access_contract
+from blackex_cli import web_server
+from blackex_cli.dashboard_auth import clear_providers, register_provider
+from blackex_cli.dashboard_auth.peer_pass import peer_access_contract
 from plugins.dashboard_auth.nous import NousDashboardAuthProvider
-from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
 
 PUBLIC_HOST = "k7p2x9qm4t8d.proxy.example.com"
 CLIENT_ID = "agent:hs_9f2c41d7e0a84b13"
@@ -55,7 +55,7 @@ def _with_socket_peer(peer):
     uvicorn's trusted-proxy normalisation rewrites ``scope["client"]``."""
     async def app(scope, receive, send):
         if scope["type"] in {"http", "websocket"}:
-            scope["hermes.gateway_socket_peer"] = peer
+            scope["blackex.gateway_socket_peer"] = peer
         await web_server.app(scope, receive, send)
     return app
 
@@ -113,7 +113,7 @@ def test_signed_out_webapp_caller_on_loopback_keeps_the_snapshot(listener):
 
     assert body["bound_host"] == "127.0.0.1"
     assert body["auth_provider_issuers"]["nous"] == CLIENT_ID
-    assert "hermes_home" not in body
+    assert "blackex_home" not in body
 
 
 def test_signed_out_webapp_caller_learns_whether_peer_passes_are_taken(listener):
@@ -131,7 +131,7 @@ def test_signed_out_webapp_caller_learns_whether_peer_passes_are_taken(listener)
 _RELAY_HEADERS = [
     {"X-Forwarded-For": "203.0.113.8"}, {"X-Forwarded-Host": "public.example"},
     {"X-Forwarded-Proto": "https"}, {"X-Forwarded-Port": "443"}, {"X-Forwarded-Server": "edge-1"},
-    {"X-Forwarded-Prefix": "/hermes"},
+    {"X-Forwarded-Prefix": "/blackex"},
     {"Forwarded": "for=203.0.113.8;proto=https"}, {"X-Real-IP": "203.0.113.8"},
     {"CF-Connecting-IP": "203.0.113.8"}, {"CF-Ray": "8a1b2c3d4e5f-SYD"},
     {"True-Client-IP": "203.0.113.8"}, {"Via": "1.1 proxy.example"}]
@@ -139,7 +139,7 @@ _RELAY_HEADERS = [
 
 def test_every_relay_marker_the_check_knows_is_exercised_here():
     """A marker added to the check gets a case in ``_RELAY_HEADERS`` too."""
-    from hermes_cli.web_server_boundary import _RELAY_HEADERS as known
+    from blackex_cli.web_server_boundary import _RELAY_HEADERS as known
 
     assert known <= {next(iter(h)).lower() for h in _RELAY_HEADERS}
 
@@ -159,7 +159,7 @@ def test_signed_out_webapp_caller_through_a_proxy_with_one_relay_header_gets_no_
 
     assert body["auth_required"] is True
     assert not _SNAPSHOT_KEYS & body.keys()
-    assert "hermes_home" not in body
+    assert "blackex_home" not in body
 
 
 @pytest.mark.parametrize("relay", _RELAY_HEADERS, ids=lambda h: next(iter(h)))
@@ -167,7 +167,7 @@ def test_relay_header_names_are_matched_whatever_their_case(relay):
     """An ASGI server is meant to lowercase header names; the check does not rely on it."""
     from starlette.requests import Request
 
-    from hermes_cli.web_server_boundary import is_direct_loopback_request
+    from blackex_cli.web_server_boundary import is_direct_loopback_request
 
     (name, value), = relay.items()
     scope = {"type": "http", "client": ("127.0.0.1", 51000),
@@ -235,7 +235,7 @@ class _RenamingIssuerProvider(StubAuthProvider):
 
 
 def test_issuer_map_is_keyed_by_the_registry_key_not_a_reread_name(listener):
-    from hermes_cli.dashboard_auth import get_provider
+    from blackex_cli.dashboard_auth import get_provider
 
     renaming = _RenamingIssuerProvider()
     register_provider(renaming)
@@ -277,7 +277,7 @@ def test_profile_overlay_provider_is_reported_only_for_its_profile(listener, tmp
     register_provider(_ProfileIssuerProvider(), scope=str(profile_home))
 
     default_body = _status("http://127.0.0.1:9120")
-    monkeypatch.setenv("HERMES_HOME", str(profile_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile_home))
     profile_body = _status("http://127.0.0.1:9120")
 
     assert "profile-idp" not in default_body["auth_providers"]

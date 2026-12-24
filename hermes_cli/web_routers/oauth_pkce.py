@@ -31,14 +31,14 @@ from typing import Any, Callable, Optional
 
 from fastapi import HTTPException
 
-from hermes_cli.web_deps import late
-from hermes_cli.web_server_oauth import _new_oauth_session, _oauth_sessions_lock, _start_poller
+from blackex_cli.web_deps import late
+from blackex_cli.web_server_oauth import _new_oauth_session, _oauth_sessions_lock, _start_poller
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 
-_profile_scope = late("_profile_scope", "hermes_cli.web_server_profiles")
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
-_profile_pkce_poller = late("_profile_pkce_poller", "hermes_cli.web_server_oauth")
+_profile_scope = late("_profile_scope", "blackex_cli.web_server_profiles")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
+_profile_pkce_poller = late("_profile_pkce_poller", "blackex_cli.web_server_oauth")
 
 ALREADY_EXCHANGED = "oauth_already_exchanged"
 # Session keys (private: the poll route never reads them).
@@ -188,7 +188,7 @@ def finish(sess: dict[str, Any], tokens: dict[str, Any]) -> dict[str, Any]:
     try:
         with _profile_scope(sess.get("profile")):
             meta = dict(on_complete(tokens) or {}) if callable(on_complete) else {}
-            from hermes_cli.auth import mark_provider_active_if_unset
+            from blackex_cli.auth import mark_provider_active_if_unset
 
             mark_provider_active_if_unset(sess["provider"])
     except Exception as exc:  # health: allow BLE001 -- plugin save errors surface on the session
@@ -262,7 +262,7 @@ def wait_for_callback(session_id: str, sess: dict[str, Any]) -> bool:
 
     Always returns False: this body settles the session itself, so the poller wrapper must not.
     """
-    from hermes_cli.auth_oauth_pkce_plugin import OAuthLoginCancelled
+    from blackex_cli.auth_oauth_pkce_plugin import OAuthLoginCancelled
 
     pkce_session = sess.get("_pkce_session")
     if pkce_session is None:
@@ -281,7 +281,7 @@ def wait_for_callback(session_id: str, sess: dict[str, Any]) -> bool:
     except Exception as exc:  # health: allow BLE001 -- the poller thread has no caller; the UI reads status
         if _error_code(exc) == ALREADY_EXCHANGED:  # a manual submit won the exchange
             return False
-        from hermes_cli.observability.shared_metrics_setup import note_oauth_failure
+        from blackex_cli.observability.shared_metrics_setup import note_oauth_failure
         _log.warning("provider-pkce callback failed (session=%s): %s", session_id, exc)
         note_oauth_failure(sess, exc)
         _settle_failure(sess, "error", str(exc), owner="callback")
@@ -311,7 +311,7 @@ def disconnect_account(
     except (OSError, RuntimeError, ValueError):
         _log.exception("disconnect %s failed", provider_id)
         raise http_error(500, provider_name)
-    from hermes_cli.auth_plugin_providers import disconnect_refusal
+    from blackex_cli.auth_plugin_providers import disconnect_refusal
 
     if refused := disconnect_refusal(outcome, provider_name):
         kind, message = refused

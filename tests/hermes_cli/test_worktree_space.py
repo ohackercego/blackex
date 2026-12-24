@@ -4,8 +4,8 @@ import shutil
 import subprocess
 from collections import namedtuple
 
-from hermes_cli import worktree_space
-from hermes_constants import get_hermes_home
+from blackex_cli import worktree_space
+from blackex_constants import get_blackex_home
 
 _Usage = namedtuple("_Usage", "total used free")
 
@@ -24,7 +24,7 @@ def _repo(tmp_path):
 
 
 def _margin(gb):
-    (get_hermes_home() / "config.yaml").write_text(f"worktree_min_free_gb: {gb}\n", encoding="utf-8")
+    (get_blackex_home() / "config.yaml").write_text(f"worktree_min_free_gb: {gb}\n", encoding="utf-8")
 
 
 def test_shortfall_boundary_off_switch_and_fail_open(tmp_path, monkeypatch):
@@ -43,8 +43,8 @@ def test_shortfall_boundary_off_switch_and_fail_open(tmp_path, monkeypatch):
     short = worktree_space.worktree_space_shortfall(str(repo))
     assert (short.free_bytes, short.checkout_bytes, short.floor_bytes, short.need_bytes) == (need - 1, 1500, floor, need)
     assert short.path == str(repo)  # .worktrees does not exist yet: its nearest existing parent
-    assert "hermes worktree prune --emergency" in worktree_space.shortfall_message(short)
-    assert "hermes config set worktree_min_free_gb 0" in worktree_space.shortfall_message(short)
+    assert "blackex worktree prune --emergency" in worktree_space.shortfall_message(short)
+    assert "blackex config set worktree_min_free_gb 0" in worktree_space.shortfall_message(short)
 
     free["bytes"] = need
     assert worktree_space.worktree_space_shortfall(str(repo)) is None
@@ -87,7 +87,7 @@ def test_the_gate_sizes_the_branch_git_will_check_out_not_head(tmp_path, monkeyp
     """HEAD is 1.5 KB; the branch asked for carries 1 MB more. Sizing HEAD let it through."""
     import pytest
 
-    from hermes_cli import web_git
+    from blackex_cli import web_git
     repo = _repo(tmp_path)
     for args in (["switch", "-qc", "assets"], ["add", "big.bin"], ["commit", "-qm", "assets"], ["switch", "-q", "-"]):
         if args[0] == "add":

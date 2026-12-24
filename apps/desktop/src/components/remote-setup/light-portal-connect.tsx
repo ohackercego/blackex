@@ -16,7 +16,7 @@ import {
 import { Input } from '@/components/ui/input'
 import type { DesktopCloudAgent } from '@/global'
 import { useI18n } from '@/i18n'
-import { PORTAL_AGENTS_URL } from '@/lib/hermes-cloud-agents'
+import { PORTAL_AGENTS_URL } from '@/lib/blackex-cloud-agents'
 import { ChevronDown, Cloud, ExternalLink, Loader2, RefreshCw, Search } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 

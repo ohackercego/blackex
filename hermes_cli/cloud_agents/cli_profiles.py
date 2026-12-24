@@ -1,5 +1,5 @@
-"""``hermes cloud transfer`` without ``--replace``: copy this computer's agents into a cloud machine,
-beside the agents already there (:mod:`hermes_cli.cloud_agents.transfer_profiles`).
+"""``blackex cloud transfer`` without ``--replace``: copy this computer's agents into a cloud machine,
+beside the agents already there (:mod:`blackex_cli.cloud_agents.transfer_profiles`).
 
 ``--only NAME[=NEWNAME]`` (repeatable) picks which agents and what each is called there; without
 it every agent comes. A name the cloud machine already uses is asked for again in a terminal; with
@@ -11,14 +11,14 @@ from __future__ import annotations
 import sys
 from typing import Any, Callable, Optional
 
-from hermes_cli.cloud_agents import transfer, transfer_profiles
-from hermes_cli.cloud_agents.transfer_profiles import Choice, name_problem
-from hermes_cli.profile_transfer import LocalProfile, local_profiles, suggest_name
+from blackex_cli.cloud_agents import transfer, transfer_profiles
+from blackex_cli.cloud_agents.transfer_profiles import Choice, name_problem
+from blackex_cli.profile_transfer import LocalProfile, local_profiles, suggest_name
 
 
 def parse_specs(specs: Optional[list[str]]) -> dict[str, str]:
     """``{local name: new name or ""}`` from ``--only`` values, in order."""
-    from hermes_cli.profiles import normalize_profile_name
+    from blackex_cli.profiles import normalize_profile_name
     out: dict[str, str] = {}
     for spec in specs or []:
         local, _, new = spec.partition("=")
@@ -127,4 +127,4 @@ def report(agent: dict[str, Any], result: transfer_profiles.ProfilesResult, say:
     for name, providers in result.sign_ins.items():
         say(f"{name}: sign in again there to {', '.join(providers)} (sign-ins never leave this computer).")
     if result.created or result.error:
-        say(f"To undo: hermes cloud undo --agent {agent['id']} --transfer {result.action_id}")
+        say(f"To undo: blackex cloud undo --agent {agent['id']} --transfer {result.action_id}")

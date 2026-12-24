@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import type { GatewayServiceStatus, HermesConnection } from '@/global'
+import type { GatewayServiceStatus, BlackexConnection } from '@/global'
 import { I18nProvider } from '@/i18n'
 import { en } from '@/i18n/en'
 import { isLocalGatewayTarget, shouldOfferGatewayAutostart } from '@/lib/gateway-autostart'
@@ -14,7 +14,7 @@ import { GatewayAutostartCheckbox, GatewayAutostartInfo, useGatewayAutostartOffe
 const errors = vi.hoisted(() => vi.fn())
 vi.mock('@/store/notifications', () => ({ notifyError: errors }))
 
-const original = window.hermesDesktop
+const original = window.blackexDesktop
 const copy = en.gatewayAutostart
 
 const status = (overrides: Partial<GatewayServiceStatus> = {}): GatewayServiceStatus => ({
@@ -37,7 +37,7 @@ function bridge(initial: GatewayServiceStatus) {
     onChanged: vi.fn(() => () => undefined)
   }
 
-  window.hermesDesktop = { ...original, gatewayService: api }
+  window.blackexDesktop = { ...original, gatewayService: api }
 
   return api
 }
@@ -66,12 +66,12 @@ function Harness({ connectionId }: { connectionId?: string }) {
 
 beforeEach(() => {
   finished = vi.fn()
-  $connection.set({ mode: 'local', connectionId: 'local' } as HermesConnection)
+  $connection.set({ mode: 'local', connectionId: 'local' } as BlackexConnection)
 })
 
 afterEach(() => {
   cleanup()
-  window.hermesDesktop = original
+  window.blackexDesktop = original
   $connection.set(null)
   resetGatewayAutostartOffer()
   vi.clearAllMocks()
@@ -124,14 +124,14 @@ test.each([
 
 test('a remote or other-connection target never queries the local service', async () => {
   const api = bridge(status())
-  $connection.set({ mode: 'remote', connectionId: 'cloud' } as HermesConnection)
+  $connection.set({ mode: 'remote', connectionId: 'cloud' } as BlackexConnection)
   const view = render(<Harness />)
 
   await act(async () => undefined)
   expect(api.get).not.toHaveBeenCalled()
   view.unmount()
 
-  $connection.set({ mode: 'local', connectionId: 'local' } as HermesConnection)
+  $connection.set({ mode: 'local', connectionId: 'local' } as BlackexConnection)
   render(<Harness connectionId="ssh-box" />)
   await act(async () => undefined)
   expect(api.get).not.toHaveBeenCalled()
@@ -172,7 +172,7 @@ test('hides the offer immediately when onChanged reports a settled choice from a
       }
     })
   }
-  window.hermesDesktop = { ...original, gatewayService: api }
+  window.blackexDesktop = { ...original, gatewayService: api }
 
   render(<Harness />)
   expect(await screen.findByRole('switch', { name: copy.title })).toBeTruthy()
@@ -205,7 +205,7 @@ function controlledBridge() {
     })
   }
 
-  window.hermesDesktop = { ...original, gatewayService: api }
+  window.blackexDesktop = { ...original, gatewayService: api }
 
   return { api, emit: (next: GatewayServiceStatus) => listeners.forEach(listener => listener(next)), reads }
 }

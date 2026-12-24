@@ -10,23 +10,23 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
-from hermes_cli.left_core_migration.homes import _isolation_notice
-from hermes_cli.left_core_migration.platform_use import (
+from blackex_cli.left_core_migration.homes import _isolation_notice
+from blackex_cli.left_core_migration.platform_use import (
     FEISHU_PRIVATE_ENV, _core_platforms_except, _dingtalk_notice, _feishu_notice, _feishu_override_notice,
     _qqbot_notice, _wecom_notice, _weixin_notice, _yuanbao_notice, dingtalk_in_use, feishu_in_use,
     homeassistant_in_use, qqbot_in_use, wecom_callback_in_use, wecom_in_use, weixin_in_use, yuanbao_in_use,
 )
-from hermes_cli.left_core_migration.feature_use import (
+from blackex_cli.left_core_migration.feature_use import (
     agent_imports_in_use, camofox_in_use, google_meet_in_use, langfuse_in_use, singularity_in_use, spotify_in_use,
     teams_pipeline_in_use,
 )
-from hermes_cli.left_core_migration.provider_use import (
+from blackex_cli.left_core_migration.provider_use import (
     _COPILOT_ACP, _COPILOT_API, _GOOGLE_PROVIDERS, copilot_in_use, copilot_relogin_notice, google_in_use,
     routes_at_hosts,
 )
 
 
-# ``terminal.*`` keys a left-core plugin still reads -> the ``.env`` copy core's ``hermes config set`` also
+# ``terminal.*`` keys a left-core plugin still reads -> the ``.env`` copy core's ``blackex config set`` also
 # wrote. Not in DEFAULT_CONFIG (a seeded default would hide the plugin's env fallback), so ``config
 # set/get`` recognise them here, and ``config unset`` removes that copy too: the plugin falls back to it,
 # and the old value would return instead of the default.
@@ -54,9 +54,9 @@ class LeftCoreFeature:
     # platform whose known_plugin_toolsets does not name it, so :func:`_record_migration` records
     # them there wherever core had them off.
     toolsets: tuple[str, ...] = ()
-    # Platforms whose core default composite (``hermes-<platform>``) never carried those toolsets.
+    # Platforms whose core default composite (``blackex-<platform>``) never carried those toolsets.
     off_platforms: tuple[str, ...] = ()
-    # Core carried the toolsets in *platform*'s own ``hermes-<platform>`` bundle only (and ``hermes-gateway``):
+    # Core carried the toolsets in *platform*'s own ``blackex-<platform>`` bundle only (and ``blackex-gateway``):
     # *off_platforms* is derived, every other platform core knows plus every platform a LEFT_CORE row moved
     # out (:func:`_derive_off_platforms`), so the order two platform moves land in cannot leave one stale.
     own_platform_only: bool = False
@@ -66,8 +66,8 @@ class LeftCoreFeature:
     # them off in the home: a saved platform list naming one names the plugin's toolsets instead, and
     # ``agent.disabled_toolsets`` takes them for platforms on a default composite.
     replaces_toolsets: tuple[str, ...] = ()
-    # Core-era toolset names that resolved to the plugin's tools (core's ``hermes-yuanbao`` bundle: the
-    # core tools plus the yb_* tools; ``hermes-gateway``, which included it). ``agent.disabled_toolsets``
+    # Core-era toolset names that resolved to the plugin's tools (core's ``blackex-yuanbao`` bundle: the
+    # core tools plus the yb_* tools; ``blackex-gateway``, which included it). ``agent.disabled_toolsets``
     # naming one disabled those tools; neither name reaches them now, so the one-time scope conversion disables
     # the plugin's toolsets there too. Unlike *replaces_toolsets*, nothing else is turned off.
     legacy_toolsets: tuple[str, ...] = ()
@@ -78,24 +78,24 @@ class LeftCoreFeature:
     platform: str = ""
     # Channel ownership core declared for that platform, kept while the plugin is absent (migration
     # pending, declined, failed) so a channel-less profile clone still strips the source's identity
-    # (hermes_cli/profile_channels.py): the env whose presence enabled the adapter, and the env
+    # (blackex_cli/profile_channels.py): the env whose presence enabled the adapter, and the env
     # prefixes it shared with the feature's tools (stripped only when the source runs the adapter).
     enable_env: tuple[str, ...] = ()
     channel_env_prefixes: tuple[str, ...] = ()
-    # Top-level command the plugin registers in place of core's ``hermes auth <cli>`` login
-    # (``hermes <cli> login|status|logout``); :func:`moved_command_hint` points the old spelling at it.
+    # Top-level command the plugin registers in place of core's ``blackex auth <cli>`` login
+    # (``blackex <cli> login|status|logout``); :func:`moved_command_hint` points the old spelling at it.
     cli: str = ""
-    # Top-level command the plugin registers: core's own command kept under its name (``hermes
-    # import-agent``), or in place of core's nested ``old_command`` (``hermes mcp serve`` -> ``hermes
+    # Top-level command the plugin registers: core's own command kept under its name (``blackex
+    # import-agent``), or in place of core's nested ``old_command`` (``blackex mcp serve`` -> ``blackex
     # mcp-serve``); :func:`moved_command_hint` points the old spelling at it.
     command: str = ""
     old_command: str = ""
-    # Other top-level commands core shipped that the same plugin now registers (``hermes claw``, the
-    # OpenClaw migration's spelling before ``hermes import-agent openclaw``); hinted like *command*.
+    # Other top-level commands core shipped that the same plugin now registers (``blackex claw``, the
+    # OpenClaw migration's spelling before ``blackex import-agent openclaw``); hinted like *command*.
     old_cli: tuple[str, ...] = ()
     # Key of the bundled plugin core shipped (``observability/langfuse``). It stays an alias of the
     # catalog plugin in ``plugins.enabled`` / ``plugins.disabled`` (the loader's gate, an
-    # administrator's pinned list) and for every `hermes plugins <verb>` (:func:`legacy_plugin_alias`).
+    # administrator's pinned list) and for every `blackex plugins <verb>` (:func:`legacy_plugin_alias`).
     plugin_key: str = ""
     # Other names that bundled plugin was listed under (its manifest ``name:``, ``yuanbao-platform``): the
     # same alias as *plugin_key*, so core's old disable keeps holding for the catalog plugin.
@@ -107,7 +107,7 @@ class LeftCoreFeature:
     # only while the home's config is below it or when that version's config step found the feature in
     # use (:func:`record_core_use`). A newer home that sets the plugin up itself keeps core's toolsets.
     left_at: int = 0
-    # A Hermes Labs plugin (needs *left_at*): its code is downloaded automatically only for a home that proves
+    # A Blackex Labs plugin (needs *left_at*): its code is downloaded automatically only for a home that proves
     # it ran the core feature, a config.yaml stamped below *left_at* or whose step there found it in use. A
     # missing or unstamped config.yaml is no proof (a new home whose setup wrote only .env looks the same), so
     # that home, like every newer one, is told the install command.
@@ -118,7 +118,7 @@ class LeftCoreFeature:
     # never resolve through another rung (the models.dev catalog) while the plugin is not loaded.
     providers: tuple[str, ...] = ()
     # Env names the plugin's providers read that core kept profile-managed: scrubbed when inherited but
-    # absent from the profile's .env (env_loader._PROFILE_MANAGED_ENV_KEYS) and routed to .env by `hermes
+    # absent from the profile's .env (env_loader._PROFILE_MANAGED_ENV_KEYS) and routed to .env by `blackex
     # config set` (config._EXTRA_ENV_KEYS). Read statically: env_loader runs before provider discovery.
     profile_env: tuple[str, ...] = ()
     # The subset of those names that choose an executable or its argv: the generic env writers refuse them
@@ -150,41 +150,41 @@ LEFT_CORE: tuple[LeftCoreFeature, ...] = (
     LeftCoreFeature(
         plugin="spotify", label="Spotify", in_use=spotify_in_use,
         unchanged="your Spotify login, the spotify toolset and the spotify_* tools are unchanged; "
-                  "`hermes auth spotify` is now `hermes spotify login`",
+                  "`blackex auth spotify` is now `blackex spotify login`",
         cli="spotify",
     ),
     LeftCoreFeature(
         plugin="langfuse", label="Langfuse", in_use=langfuse_in_use,
-        unchanged="your Langfuse keys and HERMES_LANGFUSE_* settings are unchanged; the plugin is now "
+        unchanged="your Langfuse keys and BLACKEX_LANGFUSE_* settings are unchanged; the plugin is now "
                   "`langfuse` (was observability/langfuse)",
-        secret_env=("HERMES_LANGFUSE_SECRET_KEY",),
-        private_env=("HERMES_LANGFUSE_PUBLIC_KEY", "HERMES_LANGFUSE_BASE_URL"),
+        secret_env=("BLACKEX_LANGFUSE_SECRET_KEY",),
+        private_env=("BLACKEX_LANGFUSE_PUBLIC_KEY", "BLACKEX_LANGFUSE_BASE_URL"),
         plugin_key="observability/langfuse",
     ),
     LeftCoreFeature(
-        # HERMES_MEET_REALTIME_KEY stays on local_env_policy's static secret list, as core had it.
+        # BLACKEX_MEET_REALTIME_KEY stays on local_env_policy's static secret list, as core had it.
         plugin="google-meet", label="Google Meet", in_use=google_meet_in_use, plugin_key="google_meet",
-        unchanged="the meet_* tools, `hermes meet`, HERMES_MEET_* settings and your meeting files are unchanged; "
+        unchanged="the meet_* tools, `blackex meet`, BLACKEX_MEET_* settings and your meeting files are unchanged; "
                   "the plugin is now `google-meet` (was google_meet)",
-        command="meet", notice=_isolation_notice("the meet_* tools work but `hermes meet` is not available"),
+        command="meet", notice=_isolation_notice("the meet_* tools work but `blackex meet` is not available"),
     ),
     LeftCoreFeature(
         # MSGRAPH_CLIENT_SECRET / MSGRAPH_WEBHOOK_CLIENT_STATE stay on local_env_policy's static secret list.
         plugin="teams-pipeline", label="Teams meeting pipeline", in_use=teams_pipeline_in_use,
         plugin_key="teams_pipeline",
-        unchanged="`hermes teams-pipeline`, MSGRAPH_* settings, platforms.teams.extra.meeting_pipeline and "
+        unchanged="`blackex teams-pipeline`, MSGRAPH_* settings, platforms.teams.extra.meeting_pipeline and "
                   "teams_pipeline_store.json are unchanged; the plugin is now `teams-pipeline` (was teams_pipeline)",
         command="teams-pipeline",
         notice=_isolation_notice("the plugin cannot attach to the msgraph_webhook platform (platform handlers "
                                  "run only in-process), so Teams meeting notifications are not processed and "
-                                 "`hermes teams-pipeline` is not available"),
+                                 "`blackex teams-pipeline` is not available"),
     ),
     LeftCoreFeature(
-        # MCP clients that launch `hermes mcp serve` are configured outside Hermes, so no home shows the
+        # MCP clients that launch `blackex mcp serve` are configured outside Blackex, so no home shows the
         # feature in use: nothing installs automatically, and the old spelling prints where it went.
-        plugin="mcp-serve", label="Hermes as an MCP server", in_use=lambda home, **_: False,
+        plugin="mcp-serve", label="Blackex as an MCP server", in_use=lambda home, **_: False,
         unchanged="the conversation tools keep their names; MCP clients change their args to [\"mcp-serve\"]",
-        command="mcp-serve", old_command="hermes mcp serve",
+        command="mcp-serve", old_command="blackex mcp serve",
     ),
     LeftCoreFeature(
         # CAMOFOX_URL is an address, not a credential: core kept it out of children only through its
@@ -204,21 +204,21 @@ LEFT_CORE: tuple[LeftCoreFeature, ...] = (
         terminal_backend="singularity",
     ),
     LeftCoreFeature(
-        plugin="agent-importers", label="`hermes import-agent`", in_use=agent_imports_in_use,
-        unchanged="`hermes import-agent`, its flags and your import-sync.json sync sources are unchanged",
+        plugin="agent-importers", label="`blackex import-agent`", in_use=agent_imports_in_use,
+        unchanged="`blackex import-agent`, its flags and your import-sync.json sync sources are unchanged",
         command="import-agent", old_cli=("claw",),
     ),
     LeftCoreFeature(
         # Core kept COPILOT_GITHUB_TOKEN and the two base-URL overrides out of children as provider env
         # (Tier 2: credentialed CLIs still get them); GH_TOKEN/GITHUB_TOKEN stay on core's static lists.
         plugin="github-copilot", label="GitHub Copilot", in_use=copilot_in_use,
-        unchanged="your COPILOT_GITHUB_TOKEN / GH_TOKEN / GITHUB_TOKEN and `hermes auth add copilot` logins, model "
+        unchanged="your COPILOT_GITHUB_TOKEN / GH_TOKEN / GITHUB_TOKEN and `blackex auth add copilot` logins, model "
                   "names and copilot-acp settings are unchanged",
         private_env=("COPILOT_GITHUB_TOKEN", "COPILOT_API_BASE_URL", "COPILOT_ACP_BASE_URL"),
         providers=_COPILOT_API + _COPILOT_ACP, hosts=("githubcopilot.com", "models.github.ai"),
-        profile_env=("HERMES_COPILOT_ACP_COMMAND", "HERMES_COPILOT_ACP_ARGS", "COPILOT_CLI_PATH",
+        profile_env=("BLACKEX_COPILOT_ACP_COMMAND", "BLACKEX_COPILOT_ACP_ARGS", "COPILOT_CLI_PATH",
                      "COPILOT_ACP_BASE_URL"),
-        launch_env=("HERMES_COPILOT_ACP_COMMAND", "HERMES_COPILOT_ACP_ARGS", "COPILOT_CLI_PATH"),
+        launch_env=("BLACKEX_COPILOT_ACP_COMMAND", "BLACKEX_COPILOT_ACP_ARGS", "COPILOT_CLI_PATH"),
         notice=copilot_relogin_notice,
     ),
     LeftCoreFeature(
@@ -230,9 +230,9 @@ LEFT_CORE: tuple[LeftCoreFeature, ...] = (
         plugin_key="model-providers/google",
         unchanged="your GOOGLE_API_KEY / GEMINI_API_KEY, Google AI Ultra sign-in and Gemini model settings are unchanged",
         secret_env=(
-            "HERMES_GOOGLE_OAUTH_ACCESS_TOKEN",
-            "HERMES_GOOGLE_OAUTH_REFRESH_TOKEN",
-            "HERMES_GOOGLE_DPOP_PRIVATE_JWK",
+            "BLACKEX_GOOGLE_OAUTH_ACCESS_TOKEN",
+            "BLACKEX_GOOGLE_OAUTH_REFRESH_TOKEN",
+            "BLACKEX_GOOGLE_DPOP_PRIVATE_JWK",
         ),
         private_env=("GOOGLE_API_KEY", "GEMINI_API_KEY", "GEMINI_BASE_URL"),
         providers=_GOOGLE_PROVIDERS,
@@ -248,7 +248,7 @@ LEFT_CORE: tuple[LeftCoreFeature, ...] = (
                      "YUANBAO_ALLOWED_USERS", "YUANBAO_ALLOW_ALL_USERS", "YUANBAO_HOME_CHANNEL",
                      "YUANBAO_HOME_CHANNEL_NAME"),
         toolsets=("yuanbao",), own_platform_only=True,
-        legacy_toolsets=("hermes-yuanbao", "hermes-gateway"),
+        legacy_toolsets=("blackex-yuanbao", "blackex-gateway"),
         platform="yuanbao", enable_env=("YUANBAO_APP_ID", "YUANBAO_APP_SECRET"), notice=_yuanbao_notice,
     ),
     LeftCoreFeature(
@@ -263,7 +263,7 @@ LEFT_CORE: tuple[LeftCoreFeature, ...] = (
         left_at=55, labs=True,  # a home that cannot prove it ran core's DingTalk is told the install command
     ),
     # One plugin ships both WeCom platforms, so two rows share ``plugin``: whichever a home uses installs
-    # it once (the install and v55 use markers are per plugin). ``hermes-wecom`` / ``hermes-wecom-callback`` carried
+    # it once (the install and v55 use markers are per plugin). ``blackex-wecom`` / ``blackex-wecom-callback`` carried
     # only core tools, so there is no toolset scope to keep.
     LeftCoreFeature(
         plugin="wecom", label="WeCom", in_use=wecom_in_use, plugin_key="platforms/wecom",
@@ -287,7 +287,7 @@ LEFT_CORE: tuple[LeftCoreFeature, ...] = (
         plugin="weixin", label="Weixin", in_use=weixin_in_use, plugin_key="platforms/weixin",
         plugin_names=("weixin-platform",),
         unchanged="WEIXIN_* settings, platforms.weixin, WEIXIN_HOME_CHANNEL, the QR-login account files and "
-                  "`hermes gateway setup` are unchanged",
+                  "`blackex gateway setup` are unchanged",
         secret_env=("WEIXIN_TOKEN",),
         private_env=("WEIXIN_ACCOUNT_ID", "WEIXIN_ALLOWED_USERS", "WEIXIN_ALLOW_ALL_USERS", "WEIXIN_BASE_URL",
                      "WEIXIN_CDN_BASE_URL", "WEIXIN_DM_POLICY", "WEIXIN_GROUP_ALLOWED_USERS", "WEIXIN_GROUP_POLICY",
@@ -315,7 +315,7 @@ LEFT_CORE: tuple[LeftCoreFeature, ...] = (
         secret_env=("FEISHU_APP_SECRET", "FEISHU_ENCRYPT_KEY", "FEISHU_VERIFICATION_TOKEN"),
         private_env=FEISHU_PRIVATE_ENV,
         toolsets=("feishu_doc", "feishu_drive"), own_platform_only=True,
-        legacy_toolsets=("hermes-feishu", "hermes-gateway"), native_on_own_platform=True,
+        legacy_toolsets=("blackex-feishu", "blackex-gateway"), native_on_own_platform=True,
         platform="feishu", enable_env=("FEISHU_APP_ID", "FEISHU_APP_SECRET"), notice=_feishu_notice,
         converted_notice=_feishu_override_notice,
     ),
@@ -335,10 +335,10 @@ LEFT_CORE = _derive_off_platforms(LEFT_CORE)
 
 
 def legacy_bundle_toolsets(name: str) -> tuple[str, ...]:
-    """The plugin toolsets core's ``hermes-<platform>`` bundle *name* carried for a platform that left core
-    with tools (``hermes-feishu`` -> feishu_doc, feishu_drive); () for any other name."""
+    """The plugin toolsets core's ``blackex-<platform>`` bundle *name* carried for a platform that left core
+    with tools (``blackex-feishu`` -> feishu_doc, feishu_drive); () for any other name."""
     return next((f.toolsets for f in LEFT_CORE
-                 if f.platform and f.toolsets and f"hermes-{f.platform}" == name and name in f.legacy_toolsets), ())
+                 if f.platform and f.toolsets and f"blackex-{f.platform}" == name and name in f.legacy_toolsets), ())
 
 
 def feature_in_use(feature: LeftCoreFeature, home: Path, *, process_env: bool = False) -> bool:

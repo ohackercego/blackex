@@ -1,5 +1,5 @@
 import type { Unstable_TriggerItem } from '@assistant-ui/core'
-import type { ConnectionState } from '@hermes/shared'
+import type { ConnectionState } from '@blackex/shared'
 
 import type { SlashChipKind } from '@/components/assistant-ui/directive-text'
 import { desktopSlashCommandPicksArgument } from '@/lib/desktop-slash-commands'

@@ -11,25 +11,25 @@ import httpx
 import pytest
 from starlette.testclient import TestClient
 
-from hermes_cli import ssh_workspace_fs, web_server
-from hermes_cli.sqlite_safe_read import connect_tracked
-from hermes_cli.web_routers import files as file_routes
-from hermes_cli.web_routers import webapp_relay_proxy
-from tests.hermes_cli.test_webapp_socket_tickets import _SESSION, serve_webapp
+from blackex_cli import ssh_workspace_fs, web_server
+from blackex_cli.sqlite_safe_read import connect_tracked
+from blackex_cli.web_routers import files as file_routes
+from blackex_cli.web_routers import webapp_relay_proxy
+from tests.blackex_cli.test_webapp_socket_tickets import _SESSION, serve_webapp
 
 
 @pytest.fixture
 def fs_workspace(tmp_path, monkeypatch):
     user = tmp_path / "user"
-    home = user / ".hermes"
+    home = user / ".blackex"
     home.mkdir(parents=True)
     work = user / "workspace"
     work.mkdir()
     monkeypatch.setattr(Path, "home", lambda: user)
     monkeypatch.setenv("HOME", str(user))
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_DASHBOARD_FILES_ROOT", raising=False)
-    monkeypatch.delenv("HERMES_WRITE_SAFE_ROOT", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_DASHBOARD_FILES_ROOT", raising=False)
+    monkeypatch.delenv("BLACKEX_WRITE_SAFE_ROOT", raising=False)
     monkeypatch.setattr(file_routes, "_fs_backend", lambda profile=None: None)
     monkeypatch.setattr(file_routes, "load_config", lambda: {"terminal": {"backend": "local"}})
     previous_auth_required = getattr(web_server.app.state, "auth_required", None)
@@ -212,7 +212,7 @@ def test_rename_handles_final_symlink_entry_and_blocks_locked_root_escape(fs_wor
     assert (work / "dangling_renamed.txt").is_symlink()
 
     # Locked managed root: symlink escaping locked_root is refused, inside symlink still allowed.
-    monkeypatch.setenv("HERMES_DASHBOARD_FILES_ROOT", str(work))
+    monkeypatch.setenv("BLACKEX_DASHBOARD_FILES_ROOT", str(work))
     escape_link = work / "escape_link.txt"
     escape_link.symlink_to(outside_file)
 
@@ -242,7 +242,7 @@ def test_rename_refuses_protected_roots_and_sensitive_paths(fs_workspace, monkey
     # Protected roots and ancestors
     assert _rename(client, Path(work.anchor), "root2").status_code == 400
     assert _rename(client, user, "user2").status_code == 400
-    assert _rename(client, home, "hermes2").status_code == 400
+    assert _rename(client, home, "blackex2").status_code == 400
 
     # Sensitive source and destination basenames
     env_file = work / ".env"
@@ -277,10 +277,10 @@ def test_rename_refuses_protected_roots_and_sensitive_paths(fs_workspace, monkey
         assert _rename(client, link_to_env, "alias2.txt").status_code == 403
         assert os.path.lexists(link_to_env)
 
-    # HERMES_WRITE_SAFE_ROOT confinement
+    # BLACKEX_WRITE_SAFE_ROOT confinement
     safe_dir = work / "safe_only"
     safe_dir.mkdir()
-    monkeypatch.setenv("HERMES_WRITE_SAFE_ROOT", str(safe_dir))
+    monkeypatch.setenv("BLACKEX_WRITE_SAFE_ROOT", str(safe_dir))
     assert _rename(client, plain, "plain2.txt").status_code == 403
     safe_file = safe_dir / "ok.txt"
     safe_file.write_text("ok")
@@ -311,7 +311,7 @@ def test_rename_atomic_noreplace_race_and_exdev_handling(fs_workspace, monkeypat
     src.write_text("src")
     dst = work / "race_dst.txt"
 
-    from hermes_cli import web_fs_rename
+    from blackex_cli import web_fs_rename
 
     real_noreplace = web_fs_rename._rename_noreplace
 
@@ -394,7 +394,7 @@ def test_ssh_workspace_rename_guard_and_invalid_inputs():
 
 def test_status_advertises_fs_rename_capability_for_verified_callers(fs_workspace, monkeypatch):
     _user, _home, _work, client = fs_workspace
-    from hermes_cli.web_routers import status as status_routes
+    from blackex_cli.web_routers import status as status_routes
 
     monkeypatch.setattr(status_routes, "load_config", lambda: {"terminal": {"backend": "local"}})
     local_status = client.get("/api/status").json()
@@ -450,7 +450,7 @@ def test_status_advertises_fs_rename_capability_for_verified_callers(fs_workspac
             raise err
         cfg = ssh_workspace_fs._parse_ssh_fs_config(terminal)
         env = MagicMock()
-        env.execute.return_value = {"returncode": 0, "output": "__HERMES_PY3_OK__"}
+        env.execute.return_value = {"returncode": 0, "output": "__BLACKEX_PY3_OK__"}
         backend = ssh_workspace_fs.SshWorkspaceFs(env)
         with ssh_workspace_fs._CACHE_LOCK:
             ssh_workspace_fs._BACKENDS[profile_key] = (cfg, backend)
@@ -491,7 +491,7 @@ def test_status_advertises_fs_rename_capability_for_verified_callers(fs_workspac
     env_flaky = MagicMock()
     env_flaky.execute.side_effect = [
         {"returncode": 124, "output": "Command timed out"},
-        {"returncode": 0, "output": "__HERMES_PY3_OK__"},
+        {"returncode": 0, "output": "__BLACKEX_PY3_OK__"},
     ]
     ssh_flaky = ssh_workspace_fs.SshWorkspaceFs(env_flaky)
     assert ssh_flaky.supports_rename() is False
@@ -500,7 +500,7 @@ def test_status_advertises_fs_rename_capability_for_verified_callers(fs_workspac
     assert env_flaky.execute.call_count == 2
 
     env_no_py = MagicMock()
-    env_no_py.execute.return_value = {"returncode": 0, "output": "__HERMES_PY3_MISSING__"}
+    env_no_py.execute.return_value = {"returncode": 0, "output": "__BLACKEX_PY3_MISSING__"}
     ssh_no_py = ssh_workspace_fs.SshWorkspaceFs(env_no_py)
     assert ssh_no_py.supports_rename() is False
     assert ssh_no_py.supports_rename() is False
@@ -514,7 +514,7 @@ def test_status_advertises_fs_rename_capability_for_verified_callers(fs_workspac
 
 
 def test_webapp_relay_forwards_fs_rename_to_saved_gateway(tmp_path, monkeypatch):
-    from hermes_cli import gateway_connections
+    from blackex_cli import gateway_connections
 
     serving_dir = tmp_path / "serving"
     serving_dir.mkdir()
@@ -564,7 +564,7 @@ def test_webapp_relay_forwards_fs_rename_to_saved_gateway(tmp_path, monkeypatch)
 
 
 def test_rename_refuses_junction_parent_via_canonical_is_junction(fs_workspace, monkeypatch):
-    from hermes_cli import web_fs_rename
+    from blackex_cli import web_fs_rename
 
     _user, _home, work, client = fs_workspace
     junction_parent = work / "jdir"
@@ -607,7 +607,7 @@ def test_rename_refuses_windows_junction_parent_without_os_path_isjunction(fs_wo
 def test_rename_noreplace_uses_linux_raw_syscall_when_libc_wrapper_missing(tmp_path, monkeypatch):
     import ctypes
     import errno
-    from hermes_cli import web_fs_rename
+    from blackex_cli import web_fs_rename
 
     real_cdll = ctypes.CDLL(None, use_errno=True)
 
@@ -645,7 +645,7 @@ def test_rename_noreplace_uses_linux_raw_syscall_when_libc_wrapper_missing(tmp_p
 
 @pytest.mark.platforms("posix")
 def test_rename_noreplace_fails_closed_for_all_entry_types_without_atomic_primitive(fs_workspace, monkeypatch):
-    from hermes_cli import web_fs_rename
+    from blackex_cli import web_fs_rename
 
     _user, _home, work, client = fs_workspace
     src_file = work / "plain.txt"
@@ -681,7 +681,7 @@ def test_rename_noreplace_fails_closed_for_all_entry_types_without_atomic_primit
 
 def test_map_rename_oserror_maps_enotdir_and_eisdir_to_409():
     import errno
-    from hermes_cli import web_fs_rename
+    from blackex_cli import web_fs_rename
 
     assert web_fs_rename._map_rename_oserror(OSError(errno.ENOTDIR, "Not a directory")).status_code == 409
     assert web_fs_rename._map_rename_oserror(OSError(errno.EISDIR, "Is a directory")).status_code == 409
@@ -752,7 +752,7 @@ def test_rename_case_only_updates_on_disk_spelling(fs_workspace):
 
 @pytest.mark.platforms("linux")
 def test_rename_case_only_and_hardlink_conflict_distinction(fs_workspace, monkeypatch):
-    from hermes_cli import web_fs_rename
+    from blackex_cli import web_fs_rename
 
     _user, _home, work, client = fs_workspace
     # Hardlink with different case on a case-sensitive FS is a distinct entry -> 409.
@@ -846,16 +846,16 @@ def test_ssh_workspace_rename_executes_real_policy_and_atomic_script(tmp_path):
     assert innocent.exists()
     assert not (remote_home / ".zshrc").exists()
 
-    # 3. Protected Hermes state under ~/.hermes and ~/.hermes/profiles/<name> is refused.
-    hermes_db = remote_home / ".hermes" / "state.db"
-    hermes_db.parent.mkdir(parents=True)
-    hermes_db.write_text("sqlite")
+    # 3. Protected Blackex state under ~/.blackex and ~/.blackex/profiles/<name> is refused.
+    blackex_db = remote_home / ".blackex" / "state.db"
+    blackex_db.parent.mkdir(parents=True)
+    blackex_db.write_text("sqlite")
     with pytest.raises(ssh_workspace_fs.SshWorkspaceFsError) as db_err:
-        ssh_fs.rename(str(hermes_db), "state.db.bak")
+        ssh_fs.rename(str(blackex_db), "state.db.bak")
     assert db_err.value.code == "EACCES"
-    assert hermes_db.exists()
+    assert blackex_db.exists()
 
-    prof_db = remote_home / ".hermes" / "profiles" / "work" / "state.db"
+    prof_db = remote_home / ".blackex" / "profiles" / "work" / "state.db"
     prof_db.parent.mkdir(parents=True)
     prof_db.write_text("sqlite-work")
     with pytest.raises(ssh_workspace_fs.SshWorkspaceFsError) as prof_db_err:

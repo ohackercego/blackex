@@ -3,7 +3,7 @@
 Every read and write of a profile's user ``config.yaml`` goes through the backend returned by
 :func:`get_config_backend` (``scripts/check_config_yaml_readers.py`` and
 ``scripts/check_config_yaml_writers.py`` reject direct file access elsewhere). The key per call is
-the hermes home (profile): one multiplexed process serves N profiles, and every config cache
+the blackex home (profile): one multiplexed process serves N profiles, and every config cache
 already keys on the config path, so a backend keeps per-home state.
 
 :class:`FileBackend` (the default) is today's behaviour byte for byte:
@@ -11,10 +11,10 @@ the version is the ``file_signature`` stat tuple, reads are ``open`` + ``fast_sa
 exactly what those raise (``FileNotFoundError`` for an absent file, ``OSError``, YAML errors), and
 writes are the ruamel round-trip writers in ``utils``. Callers keep their own error handling, so a
 backend whose layer always exists simply never takes the "no file" branches. Every other kind
-(``HERMES_CONFIG_BACKEND=<kind>``, e.g. ``remote``) is the package ``plugins/config_backends/<kind>/``,
+(``BLACKEX_CONFIG_BACKEND=<kind>``, e.g. ``remote``) is the package ``plugins/config_backends/<kind>/``,
 whose ``get_backend()`` returns the instance; this module names no backend beyond that.
 
-The managed scope (``/etc/hermes``) is NOT a backend concern: it stays an overlay applied on top of
+The managed scope (``/etc/blackex``) is NOT a backend concern: it stays an overlay applied on top of
 whatever user layer the backend returns.
 """
 from __future__ import annotations
@@ -29,10 +29,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Optional, Protocol, Union, runtime_checkable
 
-from hermes_cli import config_backend_selection
+from blackex_cli import config_backend_selection
 
 CONFIG_FILENAME = "config.yaml"
-BACKEND_ENV = "HERMES_CONFIG_BACKEND"
+BACKEND_ENV = "BLACKEX_CONFIG_BACKEND"
 
 PathLike = Union[str, "os.PathLike[str]"]
 
@@ -99,11 +99,11 @@ class ConfigBackend(Protocol):
         ...
 
     def honors_managed_config(self) -> bool:
-        """Whether the managed ``/etc/hermes/config.yaml`` overlay applies (D18: not in remote mode)."""
+        """Whether the managed ``/etc/blackex/config.yaml`` overlay applies (D18: not in remote mode)."""
         ...
 
     def boot(self, home: Path) -> None:
-        """Called once per ``load_hermes_dotenv`` after the ``.env`` loads and before the first
+        """Called once per ``load_blackex_dotenv`` after the ``.env`` loads and before the first
         config read (design §4.4): a backend that fetches config does it here, failing closed."""
         ...
 
@@ -127,7 +127,7 @@ class ConfigBackend(Protocol):
         ...
 
     def doctor_warnings(self, home: Path) -> tuple:
-        """``(warning, hint, issue)`` triples ``hermes doctor`` reports after a successful read."""
+        """``(warning, hint, issue)`` triples ``blackex doctor`` reports after a successful read."""
         ...
 
     def apply_in_memory(self, home: Path, doc: dict) -> None:
@@ -183,8 +183,8 @@ class ConfigValueError(ConfigWriteError):
 
 
 def user_config_ignored() -> bool:
-    """``--ignore-user-config`` / ``HERMES_IGNORE_USER_CONFIG=1``."""
-    return os.environ.get("HERMES_IGNORE_USER_CONFIG") == "1"
+    """``--ignore-user-config`` / ``BLACKEX_IGNORE_USER_CONFIG=1``."""
+    return os.environ.get("BLACKEX_IGNORE_USER_CONFIG") == "1"
 
 
 class ConfigIgnoredError(ConfigWriteError):
@@ -192,7 +192,7 @@ class ConfigIgnoredError(ConfigWriteError):
 
     def __init__(self) -> None:
         super().__init__("config.yaml is ignored in this run (--ignore-user-config, --safe-mode): "
-                         "start Hermes without it to change settings", code="config_ignored")
+                         "start Blackex without it to change settings", code="config_ignored")
 
 
 def refuse_ignored_write() -> None:
@@ -202,10 +202,10 @@ def refuse_ignored_write() -> None:
 
 def file_mode_manager(path: Path) -> str | None:
     """Use the config destination, not the launcher, for cross-profile writes."""
-    from hermes_cli.profile_env import is_process_home
-    from hermes_constants import get_hermes_home, get_managed_system
+    from blackex_cli.profile_env import is_process_home
+    from blackex_constants import get_blackex_home, get_managed_system
     # A backup or staging directory is not itself a profile home.
-    home = path.parent if path.name == CONFIG_FILENAME else get_hermes_home()
+    home = path.parent if path.name == CONFIG_FILENAME else get_blackex_home()
     return get_managed_system(home, use_process_env=is_process_home(home))
 
 
@@ -233,7 +233,7 @@ def drop_other_access(path: Path) -> None:
     clones) call this after their own write. Only the "other" bits go: group bits and setgid stay for shared-group homes.
     Managed installs and containers keep their deliberate modes, as in ``config._secure_file``.
     """
-    from hermes_constants import _container_or_chmod_skipped
+    from blackex_constants import _container_or_chmod_skipped
     if file_mode_manager(path) is not None or _container_or_chmod_skipped():
         return
     try:
@@ -254,8 +254,8 @@ def path_write_lock(target_path: Path, label: str = "environment"):
 
     Each canonical lock file has its own reentrancy tracker: a nested save may target another profile.
     """
-    from hermes_cli.auth import _file_lock
-    from hermes_cli.auth_store_paths import _resolved_key, store_lock_path
+    from blackex_cli.auth import _file_lock
+    from blackex_cli.auth_store_paths import _resolved_key, store_lock_path
     from pm.filesystem import lock_matches_path
 
     for _ in range(3):
@@ -423,14 +423,14 @@ def _ensure_bootstrap_env() -> None:
     """Once per process, before the first selection: the deployment that selects, addresses and
     authenticates the backend comes from the process env, the launch home's ``.env`` and the
     managed ``.env`` (design §4.4 steps 1-2, D26/D32) — also when the first config read comes before
-    ``load_hermes_dotenv`` (``hermes_cli.config`` reads config at import time)."""
+    ``load_blackex_dotenv`` (``blackex_cli.config`` reads config at import time)."""
     if not _BOOTSTRAPPED:
         _bootstrap(None, None, once=True)
 
 
 def bootstrap_deployment(home: Optional[PathLike] = None, project_env: Optional[PathLike] = None, *,
                          home_elsewhere: Optional[bool] = None) -> None:
-    """Publish the deployment from an explicit dotenv load's layers (``load_hermes_dotenv``: its
+    """Publish the deployment from an explicit dotenv load's layers (``load_blackex_dotenv``: its
     home and project ``.env``) before that load's first config read. Runs even when the
     once-per-process bootstrap already ran: an earlier one did not know this load's project file.
     *home_elsewhere* is that load's answer to whether a plugin runs the home's profile elsewhere
@@ -447,7 +447,7 @@ def _bootstrap(home: Optional[Path], project_env: Optional[Path], *, once: bool,
             return  # done, or this thread's own bootstrap re-entering (import-time config read)
         _BOOTSTRAP_OWNER = threading.get_ident()
         try:
-            from hermes_cli.env_loader import apply_config_bootstrap_env
+            from blackex_cli.env_loader import apply_config_bootstrap_env
             # names resolved only for the kind the .env layers select
             apply_config_bootstrap_env(_bootstrap_names, home, project_env, home_elsewhere=home_elsewhere)
         except ImportError:  # no usable python-dotenv (a bare installer interpreter): no .env loads either
@@ -460,7 +460,7 @@ def _bootstrap(home: Optional[Path], project_env: Optional[Path], *, once: bool,
 
 
 def get_config_backend() -> ConfigBackend:
-    """The backend selected by ``HERMES_CONFIG_BACKEND`` (default ``file``).
+    """The backend selected by ``BLACKEX_CONFIG_BACKEND`` (default ``file``).
 
     Read from the environment on every call, before any config read, so no config value can
     select it (D11). Raises :class:`ConfigBackendUnavailable` for a backend this build lacks.
@@ -524,7 +524,7 @@ def local_file_layer(config_path: PathLike) -> tuple[ConfigBackend, Path]:
 
     Only for callers that must see the bytes on disk: PM's dependency runtime publishes plugin
     selections to the local file and compare-and-swaps those bytes, uninstall's ownership
-    check asks whether this directory holds a Hermes config, and a root service command reads
+    check asks whether this directory holds a Blackex config, and a root service command reads
     another account's home without that account's credentials. None of them carries the remote
     backend's client nor the plane credential. Everything else goes through :func:`_route`."""
     path = Path(config_path)
@@ -694,8 +694,8 @@ def write_config_keys(config_path: PathLike, updates: Mapping[str, Any]) -> None
 
 def _refuse_redacted_sets(config_path: PathLike, sets: Mapping[str, Any]) -> None:
     """A keyed write never stores a redacted display mask as a credential (#42727): the same
-    check the document writer (``hermes_cli.config._write_config_state``) runs."""
-    from hermes_cli.config_credential_values import refuse_redacted_config_sets
+    check the document writer (``blackex_cli.config._write_config_state``) runs."""
+    from blackex_cli.config_credential_values import refuse_redacted_config_sets
 
     def read_old() -> Any:  # a guard read: never the read base a Remote Config edit diffs against
         try:

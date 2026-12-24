@@ -15,9 +15,9 @@ from acp.schema import (
     SessionResumeCapabilities,
 )
 
-from hermes_cli.gateway_client import GatewayClientError, connect_gateway
-from hermes_constants import get_hermes_home
-# Loaded with the client, not at first use: an editor's process outlives ``hermes update``, and a later import
+from blackex_cli.gateway_client import GatewayClientError, connect_gateway
+from blackex_constants import get_blackex_home
+# Loaded with the client, not at first use: an editor's process outlives ``blackex update``, and a later import
 # would read the new release's module into the old one.
 import acp_adapter.auth
 import acp_adapter.content
@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 def _slash_command(text):
-    """Canonical Hermes command name ``text`` invokes, or None for ordinary text.
+    """Canonical Blackex command name ``text`` invokes, or None for ordinary text.
 
     Only a registered command (or alias) is a command: ``/etc/hosts is wrong`` or ``/tmp/x``
     (a path, the same rule ``MessageEvent.get_command`` applies) and unknown ``/words`` are
@@ -45,7 +45,7 @@ def _slash_command(text):
     name = stripped.split(None, 1)[0][1:]
     if not name or '/' in name:
         return None
-    from hermes_cli.commands import resolve_command
+    from blackex_cli.commands import resolve_command
     command = resolve_command(name)
     if command is not None:
         return command.name
@@ -55,16 +55,16 @@ def _slash_command(text):
 
 def _bypass_route():
     """--safe-mode / --ignore-user-config read no profile default route, so the session freezes the
-    launch's explicit one (``hermes -m <model> --provider <name> --safe-mode acp``). Both, refused at
+    launch's explicit one (``blackex -m <model> --provider <name> --safe-mode acp``). Both, refused at
     session/new: a model alone is accepted by the owner, then its first turn cannot build the agent."""
-    model = (os.environ.get("HERMES_MODEL") or os.environ.get("HERMES_INFERENCE_MODEL") or "").strip()
+    model = (os.environ.get("BLACKEX_MODEL") or os.environ.get("BLACKEX_INFERENCE_MODEL") or "").strip()
     if not model:
         raise GatewayClientError("--safe-mode / --ignore-user-config read no profile default model: launch "
-                                 "with one, e.g. hermes -m <model> --provider <provider> --safe-mode acp")
-    provider = os.environ.get("HERMES_INFERENCE_PROVIDER", "").strip()
+                                 "with one, e.g. blackex -m <model> --provider <provider> --safe-mode acp")
+    provider = os.environ.get("BLACKEX_INFERENCE_PROVIDER", "").strip()
     if not provider:
         raise GatewayClientError("--safe-mode / --ignore-user-config read no profile provider: launch with "
-                                 "--provider too, e.g. hermes -m <model> --provider <provider> --safe-mode acp")
+                                 "--provider too, e.g. blackex -m <model> --provider <provider> --safe-mode acp")
     return {"model": model, "provider": provider}
 
 
@@ -80,9 +80,9 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
         self._gateway = None
         self._connection = None
         self._connect_lock = asyncio.Lock()
-        # A per-task overlay HERMES_HOME attaches to the profile its symlinked lock names (#138949).
-        from hermes_cli.gateway_runtime import gateway_profile_home
-        self._home = gateway_profile_home(get_hermes_home())
+        # A per-task overlay BLACKEX_HOME attaches to the profile its symlinked lock names (#138949).
+        from blackex_cli.gateway_runtime import gateway_profile_home
+        self._home = gateway_profile_home(get_blackex_home())
         self._snapshots = {}
         self._event_task = None
         self._terminals = {}
@@ -142,7 +142,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
         # Editor-held compression-tip id -> logical session id (see ``_resume``).
         self._aliases = {}
         self._form_elicitation = False
-        from hermes_cli.gateway_mutations import PreparedMutations
+        from blackex_cli.gateway_mutations import PreparedMutations
         self._mutations = PreparedMutations()
         # Session -> title the editor was last shown (``session_info_update`` fires on a change).
         self._titles = {}
@@ -169,10 +169,10 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
             self._form_elicitation = client_supports_form_elicitation(message.get("params"))
 
     async def initialize(self, **kwargs):
-        from hermes_cli import __version__
+        from blackex_cli import __version__
         from acp_adapter.auth import build_auth_methods
         return InitializeResponse(protocol_version=acp.PROTOCOL_VERSION,
-            agent_info=Implementation(name="hermes-agent", version=__version__),
+            agent_info=Implementation(name="blackex", version=__version__),
             agent_capabilities=AgentCapabilities(load_session=True,
                 prompt_capabilities=PromptCapabilities(image=True),
                 session_capabilities=SessionCapabilities(close=SessionCloseCapabilities(), fork=SessionForkCapabilities(),
@@ -220,7 +220,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
         The fresh snapshot carries the new replay epoch/sequence and the authority's current
         pending rows (a turn lost in the restart is ``unknown`` there, never resubmitted); the
         editor's borrowed MCP servers are re-attached because a restarted owner has none."""
-        from hermes_cli.gateway_client import GatewayRPCError
+        from blackex_cli.gateway_client import GatewayRPCError
         for session_id in list(self._snapshots):
             params = {"editor": self._editor_mcp[session_id]} if session_id in self._editor_mcp else {}
             try:
@@ -245,7 +245,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
         rpc_client = client or self._gateway
         if not sub_id or rpc_client is None:
             return
-        from hermes_cli.gateway_client import GatewayRPCError
+        from blackex_cli.gateway_client import GatewayRPCError
         with suppress(GatewayRPCError, GatewayClientError):
             await rpc_client.rpc("session.detach", session_id=session_id, subscription_id=sub_id)
 
@@ -337,8 +337,8 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
         if ("acp" not in descriptor.get("session_create", {}).get("sources", [])
                 or "acp-editor-policy-v1" not in descriptor.get("capabilities", [])):
             raise GatewayClientError("acp_policy_unavailable")
-        from hermes_cli.gateway_chat import env_launch_flags
-        # `hermes acp --yolo` / `--safe-mode` / ... reach this process as their env equivalents; the
+        from blackex_cli.gateway_chat import env_launch_flags
+        # `blackex acp --yolo` / `--safe-mode` / ... reach this process as their env equivalents; the
         # owner does not inherit them, so they freeze into this session's policy or not at all.
         flags = env_launch_flags()
         if flags.get("safe_mode") or flags.get("ignore_user_config"):
@@ -398,7 +398,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
     async def _attach_info(self, client, session_id):
         """``session.info`` for a session to attach. A thread main's in-process server wrote has no
         gateway policy yet; ``session.resume`` is the verb that adopts it (``LEGACY_LOCAL_SOURCES``)."""
-        from hermes_cli.gateway_client import GatewayRPCError
+        from blackex_cli.gateway_client import GatewayRPCError
         try:
             return await client.rpc("session.info", session_id=session_id)
         except GatewayRPCError as exc:
@@ -411,7 +411,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
     async def _resume(self, cwd, held_id, mcp_servers):
         client = await self._client()
         from acp_adapter.catalog import logical_session_id
-        from hermes_cli.gateway_client import GatewayRPCError
+        from blackex_cli.gateway_client import GatewayRPCError
         session_id = await asyncio.to_thread(logical_session_id, self._home, held_id)
         # The latest load names the id this editor addresses the conversation by.
         self._aliases = {held: sid for held, sid in self._aliases.items() if sid != session_id}
@@ -587,7 +587,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
     async def _cancel_session_work(self, session_id, *, tolerate_not_found=False, extra_admission=None):
         """Cancel all ACP-owned work for *session_id* (unacked/in-flight input_ids + owned
         admissions) queued-first on the authority, falling back cleanly on older owners."""
-        from hermes_cli.gateway_client import GatewayRPCError
+        from blackex_cli.gateway_client import GatewayRPCError
         self._cancel_active_staging(session_id)
         owned = self._owned_admissions(session_id)
         if extra_admission is not None and extra_admission not in owned:
@@ -642,7 +642,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
         (as ``session/cancel``), then stop viewing it: the owner releases the editor's MCP servers and ends
         the row once its FIFO is idle. The transcript stays, and a later ``session/load`` attaches again."""
         from acp.schema import CloseSessionResponse
-        from hermes_cli.gateway_client import GatewayRPCError
+        from blackex_cli.gateway_client import GatewayRPCError
         session_id = self._held_session(session_id)
 
         def ours():
@@ -711,7 +711,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
         from acp.schema import SetSessionModelResponse
         session_id = self._aliases.get(session_id, session_id)
         client = await self._client()
-        from hermes_cli.models import parse_model_input
+        from blackex_cli.models import parse_model_input
         # Picker IDs include the provider, as on the in-process ACP switch path.
         provider, model = await asyncio.to_thread(parse_model_input, model_id, '')
         payload = {'model': model, **({'provider': provider} if provider else {})}
@@ -736,7 +736,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
         the same selection once with the owner's token (as Ink/Desktop); no, or no editor, keeps the
         committed model, and the editor is told which outcome it got, never left on the promise."""
         from acp_adapter.gateway_commands import _model_text, deferred_pick_text, refused_pick_text
-        from hermes_cli.gateway_mutations import model_refusal_text
+        from blackex_cli.gateway_mutations import model_refusal_text
 
         async def say(text):
             if self._conn:
@@ -778,7 +778,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
         async def confirm(refusal):
             from acp.schema import AllowedOutcome, PermissionOption
             from agent.i18n import t
-            from hermes_cli.gateway_mutations import confirmation_title
+            from blackex_cli.gateway_mutations import confirmation_title
             title = confirmation_title(refusal)
             tool_call = acp.update_tool_call(
                 f"model-confirm-{uuid.uuid4().hex[:12]}", title=f"{title}: {refusal.get('target_model', '')}",
@@ -917,7 +917,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
             link, resumes = self._link, self._resumes.get(session_id, 0)
             receipt = await client.rpc("prompt.submit", session_id=session_id, input_id=input_id, **submit)
         except BaseException as exc:
-            from hermes_cli.gateway_client import GatewayRPCError
+            from blackex_cli.gateway_client import GatewayRPCError
             if not isinstance(exc, GatewayRPCError) and input_id not in self._cancelled_inputs:
                 # Transport loss, timeout or cancel before the ack: the owner may hold this admission.
                 # Keep its identity for the editor's retry of the same prompt (latest 64 sessions)
@@ -1103,14 +1103,14 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
             raise self._lost.pop(admission_id, None) or GatewayClientError("session_closed")
         if self._adopted.get(session_id, 0) > resumes:
             # Held behind a full queue, never dropped: a full queue parks the reader, not the link.
-            from hermes_cli.gateway_client import put_behind
+            from blackex_cli.gateway_client import put_behind
             put_behind(self._gateway.events, (session_id, admission_id))
 
     async def _recover(self, session_id, admission_id):
         """Queued: it lost nothing. Running: cut until its live completion. Unknown: the waiter refuses it.
         Unlisted: it ended in the hole and its receipt settles it (unreadable: that prompt alone fails).
         Terminal evidence received, being delivered or already delivered always wins."""
-        from hermes_cli.gateway_replay_gap import pending_status, settled
+        from blackex_cli.gateway_replay_gap import pending_status, settled
         snapshot = self._snapshots.get(session_id)
         if snapshot is None or self._is_closed(session_id):
             return
@@ -1165,11 +1165,11 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
         The editor's own ``/discard <id>`` (``acp_adapter.gateway_commands._discard_unknown``, the
         same fenced ``prompt.resolve_unknown`` the classic chat uses) acknowledges the exact lost
         admission without replaying it, and the queue then continues."""
-        from hermes_constants import profile_name_for_home
+        from blackex_constants import profile_name_for_home
         lost = [row["admission_id"] for row in self._snapshots.get(session_id, {}).get("pending", [])
                 if row.get("status") == "unknown"] or [admission_id]
         profile = profile_name_for_home(self._home)
-        command = "hermes" + (f" -p {profile}" if profile not in (None, "default") else "")
+        command = "blackex" + (f" -p {profile}" if profile not in (None, "default") else "")
         state = ("your input is accepted and kept" if submitted else "nothing was submitted")
         return (f"unknown_execution: do not resend accepted input; a turn in this session was lost when the "
                 f"gateway restarted and its outcome is unknown ({state}). Send "
@@ -1497,12 +1497,12 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
     async def _answer_permission(self, session_id, prompt):
         from acp.schema import AllowedOutcome
         from acp_adapter.permissions import (
-            _build_permission_options, _build_permission_tool_call, _OPTION_ID_TO_HERMES,
+            _build_permission_options, _build_permission_tool_call, _OPTION_ID_TO_BLACKEX,
         )
         choices = prompt["choices"]
         options = [option for option in _build_permission_options(
             allow_permanent="always" in choices, allow_session="session" in choices)
-            if _OPTION_ID_TO_HERMES[option.option_id] in choices]
+            if _OPTION_ID_TO_BLACKEX[option.option_id] in choices]
         try:
             if 'edit' in prompt:
                 from acp_adapter.edit_approval import EditProposal, build_acp_edit_tool_call
@@ -1516,7 +1516,7 @@ class GatewayACPAgent(GatewayReplyMixin, acp.Agent):
                 return False
             if response.outcome.option_id not in {option.option_id for option in options}:
                 return False
-            choice = _OPTION_ID_TO_HERMES[response.outcome.option_id]
+            choice = _OPTION_ID_TO_BLACKEX[response.outcome.option_id]
             # A batched schedule card has no per-job ticks here: allowing it keeps every job it listed,
             # said explicitly (the gateway refuses an allow of a job list without ``include``).
             jobs = [job["index"] for job in prompt.get("jobs") or ()] if choice != "deny" else []

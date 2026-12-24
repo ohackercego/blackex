@@ -24,8 +24,8 @@ from dataclasses import dataclass
 from typing import Callable, Iterable, Optional
 from urllib.parse import urlsplit
 
-from hermes_cli import gateway_connections as store
-from hermes_cli.gateway_connections_normalize import (
+from blackex_cli import gateway_connections as store
+from blackex_cli.gateway_connections_normalize import (
     ConnectionStoreError,
     connection_id_for_label,
     label_key,

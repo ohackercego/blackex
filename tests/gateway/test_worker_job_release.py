@@ -83,7 +83,7 @@ def _webhook_sender(monkeypatch):
 
 
 def _plugin_event_worker():
-    from hermes_cli.plugins import PluginManager
+    from blackex_cli.plugins import PluginManager
 
     mgr = PluginManager()
     mgr._subscribe_event("probe", "probe_event", lambda **kw: None)
@@ -97,7 +97,7 @@ def _plugin_event_worker():
 
 def _session_prompt_hook_worker(monkeypatch):
     from gateway import session_prompt_hooks
-    from hermes_cli import lifecycle
+    from blackex_cli import lifecycle
 
     def run():
         done = threading.Event()

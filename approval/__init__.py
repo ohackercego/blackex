@@ -21,6 +21,6 @@
 - ``detection``: dangerous-command detection (see its docstring).
 - ``tool_policy``: the per-tool ``approvals.tools`` allow / ask / deny policy.
 """
-from hermes_agent.compat.loaded_modules import rebind_loaded_modules
+from blackex_agent.compat.loaded_modules import rebind_loaded_modules
 
 rebind_loaded_modules(__name__)

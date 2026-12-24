@@ -27,10 +27,10 @@ DEFAULT_WORKERS = 2
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli.web_routers import sessions
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli.web_routers import sessions
 
     with open_persistence(profile_scope(home=home)) as db:
         seed_session(db, "slow-sess", "desktop")

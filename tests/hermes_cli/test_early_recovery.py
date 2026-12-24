@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import _early_recovery as er
-from hermes_cli import _early_recovery_zip as erz
+from blackex_cli import _early_recovery as er
+from blackex_cli import _early_recovery_zip as erz
 from pm import recovery
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -23,14 +23,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.mark.parametrize("prefix", [[], ["-p", "default"], ["--profile=default"]])
 def test_bootstrap_and_pm_cli_work_without_site_packages(tmp_path, prefix):
-    env = {**os.environ, "HERMES_HOME": str(tmp_path / "home"), "PYTHONPATH": str(REPO_ROOT)}
+    env = {**os.environ, "BLACKEX_HOME": str(tmp_path / "home"), "PYTHONPATH": str(REPO_ROOT)}
     result = subprocess.run(
-        [sys.executable, "-S", "-m", "hermes_cli.main", *prefix, "pm", "repair", "--help"],
+        [sys.executable, "-S", "-m", "blackex_cli.main", *prefix, "pm", "repair", "--help"],
         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60,
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert "hermes pm repair" in result.stdout
+    assert "blackex pm repair" in result.stdout
 
 
 @pytest.mark.parametrize("marker_name", [".update-incomplete", ".lazy-refresh-incomplete"])
@@ -70,7 +70,7 @@ def test_failed_repair_keeps_marker_and_stops_at_retry_limit(tmp_path, monkeypat
     assert len(calls) == before
     output = capsys.readouterr()
     assert output.out == ""
-    assert "hermes pm repair" in output.err
+    assert "blackex pm repair" in output.err
 
 
 def test_recovery_obeys_live_owner_and_single_flight(tmp_path, monkeypatch):
@@ -126,7 +126,7 @@ def _bundle_without_committed_environment(tmp_path, monkeypatch, *, current: boo
     """A sealed desktop payload whose fresh install key has no facts.json (#168385)."""
     import pm.environments as env
     import pm.paths as pm_paths
-    import hermes_cli.steward as steward_mod
+    import blackex_cli.steward as steward_mod
     from pm import client
     from pm.lock import Facts
 
@@ -137,7 +137,7 @@ def _bundle_without_committed_environment(tmp_path, monkeypatch, *, current: boo
     monkeypatch.setattr(pm_paths, "facts_path", lambda: tmp_path / "baked-facts.json")
     Facts(tmp_path / "baked-facts.json").record_state("venv", "baked", [])
     import pm
-    from hermes_cli import venv_sync
+    from blackex_cli import venv_sync
 
     probes = []
     monkeypatch.setattr(client, "venv_is_current", lambda **kw: probes.append(kw) or current)
@@ -151,7 +151,7 @@ def _bundle_without_committed_environment(tmp_path, monkeypatch, *, current: boo
 ])
 def test_startup_retries_only_an_unadopted_stale_desktop_bundle(tmp_path, monkeypatch, case, owed):
     """Automatic, bounded, never explicit; judged on the bare store interpreter and only for this install."""
-    from hermes_cli import venv_sync
+    from blackex_cli import venv_sync
     from pm.environments import install_state_dir
 
     root, probes = _bundle_without_committed_environment(
@@ -191,12 +191,12 @@ def test_disabled_lazy_installs_yield_only_to_pm_repair(tmp_path, monkeypatch, e
     """Drive the real entry points into PM's policy gate with security.allow_lazy_installs off."""
     from pm import cli, client, install
     import pm.environments as env
-    from hermes_cli import venv_sync
+    from blackex_cli import venv_sync
 
     root, _ = _bundle_without_committed_environment(tmp_path, monkeypatch, current=current)
     monkeypatch.setattr(venv_sync, "collect_superseded_generations", lambda _root: None)
     monkeypatch.setattr("pm.nix_admission.nix_package", lambda: None)
-    monkeypatch.setenv("HERMES_DISABLE_LAZY_INSTALLS", "1")
+    monkeypatch.setenv("BLACKEX_DISABLE_LAZY_INSTALLS", "1")
     assert install.lazy_installs_allowed() is False
     if facts:
         env.runtime_facts_path(root).parent.mkdir(parents=True, exist_ok=True)
@@ -303,7 +303,7 @@ def test_zip_journal_writer_never_writes_through_a_preexisting_temp(tmp_path, li
 
 
 def test_zip_journal_publication_never_deletes_a_file_at_its_old_fixed_temp_name(tmp_path):
-    """The writer unlinked ``.hermes-update-zip-swap.tmp`` before its exclusive create: a user's file by
+    """The writer unlinked ``.blackex-update-zip-swap.tmp`` before its exclusive create: a user's file by
     that name was erased (review Z5). Its temp is now unpredictable: the file survives, byte for byte."""
     root = tmp_path / "install"
     root.mkdir()
@@ -331,7 +331,7 @@ def test_an_interrupted_swap_restores_its_backup_by_entry_not_by_target(tmp_path
     root = tmp_path / "install"
     root.mkdir()
     (root / "target.txt").write_text("T", encoding="utf-8")
-    old = root / "alpha.hermes-update-old"
+    old = root / "alpha.blackex-update-old"
     if kind == "regular":
         old.write_text("OLD", encoding="utf-8")
     else:
@@ -358,8 +358,8 @@ def test_an_unparsed_zip_journal_keeps_itself_and_every_backup(tmp_path, monkeyp
     be read or understood is never settled by guesswork: the journal and every sibling stay."""
     root = tmp_path / "install"
     root.mkdir()
-    for name, text in {"a.py": "NEW_A", "a.py.hermes-update-old": "OLD_A", "b.py": "OLD_B",
-                       "b.py.hermes-update-staging": "NEW_B"}.items():
+    for name, text in {"a.py": "NEW_A", "a.py.blackex-update-old": "OLD_A", "b.py": "OLD_B",
+                       "b.py.blackex-update-staging": "NEW_B"}.items():
         (root / name).write_text(text, encoding="utf-8")
     journal = root / er.ZIP_SWAP_JOURNAL
     journal.write_text('{"phase": "swapping", "gen": "0123456789ab", "entries": [["a.py", true, "", ""], '
@@ -376,7 +376,7 @@ def test_an_unparsed_zip_journal_keeps_itself_and_every_backup(tmp_path, monkeyp
     assert erz.restore_interrupted_zip_swap(root) is False
     assert journal.is_file()
     assert {p.name: p.read_text(encoding="utf-8-sig") for p in root.iterdir() if p != journal and p.suffix != ".lock"} == {
-        "a.py": "NEW_A", "a.py.hermes-update-old": "OLD_A", "b.py": "OLD_B", "b.py.hermes-update-staging": "NEW_B"}
+        "a.py": "NEW_A", "a.py.blackex-update-old": "OLD_A", "b.py": "OLD_B", "b.py.blackex-update-staging": "NEW_B"}
 
 
 @pytest.mark.skipif(sys.platform == "win32" or getattr(os, "geteuid", lambda: 0)() == 0,
@@ -384,15 +384,15 @@ def test_an_unparsed_zip_journal_keeps_itself_and_every_backup(tmp_path, monkeyp
 def test_dropping_a_staged_tree_never_changes_a_hardlinked_live_files_mode(tmp_path):
     live = tmp_path / "release"
     live.mkdir()
-    (live / "Hermes.exe").write_bytes(b"app")
-    staging = tmp_path / "apps.hermes-update-staging" / "release"
+    (live / "Blackex.exe").write_bytes(b"app")
+    staging = tmp_path / "apps.blackex-update-staging" / "release"
     staging.mkdir(parents=True)
-    os.link(live / "Hermes.exe", staging / "Hermes.exe")
-    (live / "Hermes.exe").chmod(0o555)
+    os.link(live / "Blackex.exe", staging / "Blackex.exe")
+    (live / "Blackex.exe").chmod(0o555)
     staging.chmod(0o555)  # a read-only dir refuses rmtree: the retry path runs
     erz._drop_path(staging.parent)
     assert not staging.parent.exists()
-    assert (live / "Hermes.exe").stat().st_mode & 0o777 == 0o555
+    assert (live / "Blackex.exe").stat().st_mode & 0o777 == 0o555
 
 
 @pytest.mark.parametrize("body", ['{"attempts": Infinity}', '{"attempts": -Infinity}', '{"attempts": NaN}',
@@ -418,7 +418,7 @@ def test_a_failed_repair_counts_its_attempt_even_on_an_undecodable_marker(tmp_pa
 def test_the_foreign_lock_record_is_fsynced_under_a_per_writer_temp(tmp_path, monkeypatch):
     """_remember_foreign_lock rewrote the restore's only record through a fixed-name ``.tmp`` with no
     fsync (review C12, invariant 5): a crash could leave an empty marker, and two writers shared one temp."""
-    marker, lock = tmp_path / "hermes-update-pull", tmp_path / "update.lock"
+    marker, lock = tmp_path / "blackex-update-pull", tmp_path / "update.lock"
     marker.write_text("pid=1\npre=abc\n", encoding="utf-8")
     lock.write_text("x", encoding="utf-8")
     synced, replaced = [], []

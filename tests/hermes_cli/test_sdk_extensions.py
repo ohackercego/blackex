@@ -22,11 +22,11 @@ from agent import (
     web_search_registry,
 )
 from agent.secret_sources.registry import get_source
-from hermes_cli import plugins
-from hermes_cli.main import _attach_plugin_cli_command
-from hermes_cli.plugin_command_dispatch import invoke_plugin_command
-from hermes_cli.plugin_rpc import plugin_rpc_handler
-from hermes_cli.plugin_validate import validate_plugin_dir
+from blackex_cli import plugins
+from blackex_cli.main import _attach_plugin_cli_command
+from blackex_cli.plugin_command_dispatch import invoke_plugin_command
+from blackex_cli.plugin_rpc import plugin_rpc_handler
+from blackex_cli.plugin_validate import validate_plugin_dir
 from plugins import context_engine, memory
 from tools.registry import registry
 
@@ -40,8 +40,8 @@ def package(tmp_path, monkeypatch, request):
     folder.mkdir(parents=True)
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     (tmp_path / "config.yaml").write_text(
         f"plugins:\n  enabled: [soundcheck]\n  isolation: {request.param}\nmemory:\n  provider: soundcheck\nweb:\n  search_backend: sdk-web\n"
     )
@@ -72,8 +72,8 @@ def package(tmp_path, monkeypatch, request):
 _SOUND = """
 import json, os
 from pathlib import Path
-from hermes_sdk import Plugin, CliArgument, CliResult, CommandContext
-from hermes_sdk.providers import TTSProvider, TranscriptionProvider, TranscriptionStreamSession
+from blackex_sdk import Plugin, CliArgument, CliResult, CommandContext
+from blackex_sdk.providers import TTSProvider, TranscriptionProvider, TranscriptionStreamSession
 
 plugin = Plugin()
 controls = Plugin()
@@ -212,7 +212,7 @@ def test_nested_cli_commands_parse_locally_and_exit_with_status(package, capsys)
     _, activate, expected_pid = package
     activate("""
 import json, os
-from hermes_sdk import Plugin, CliArgument, CliResult
+from blackex_sdk import Plugin, CliArgument, CliResult
 plugin = Plugin()
 
 @plugin.cli_command('yard quiet')
@@ -262,7 +262,7 @@ def test_cli_pickers_use_the_calling_terminal(package, monkeypatch, capsys):
     _, activate, _ = package
     activate("""
 import json
-from hermes_sdk import Choice, Plugin
+from blackex_sdk import Choice, Plugin
 plugin = Plugin()
 @plugin.cli_command('pick')
 def pick(ctx, args):
@@ -273,11 +273,11 @@ def pick(ctx, args):
                        ui.ask('Key', secret=True), ui.confirm('Save?', default=True),
                        ui.prompt_model(['fast', 'deep'], current='fast')])
 """)
-    monkeypatch.setattr('hermes_cli.curses_ui.curses_single_select', lambda title, rows, selected: selected)
-    monkeypatch.setattr('hermes_cli.curses_ui.curses_checklist', lambda title, rows, selected, **kw: {0, 1} - selected)
-    monkeypatch.setattr('hermes_cli.cli_output.masked_secret_prompt', lambda _: 'hidden')
-    monkeypatch.setattr('hermes_cli.cli_output.line_input', lambda _: '')
-    monkeypatch.setattr('hermes_cli.auth_model_picker.prompt_model_selection', lambda models, **kw: models[-1])
+    monkeypatch.setattr('blackex_cli.curses_ui.curses_single_select', lambda title, rows, selected: selected)
+    monkeypatch.setattr('blackex_cli.curses_ui.curses_checklist', lambda title, rows, selected, **kw: {0, 1} - selected)
+    monkeypatch.setattr('blackex_cli.cli_output.masked_secret_prompt', lambda _: 'hidden')
+    monkeypatch.setattr('blackex_cli.cli_output.line_input', lambda _: '')
+    monkeypatch.setattr('blackex_cli.auth_model_picker.prompt_model_selection', lambda models, **kw: models[-1])
     parsed = _cli('pick').parse_args(['pick'])
     capsys.readouterr()
     assert parsed.func(parsed) == 0
@@ -292,10 +292,10 @@ def test_nested_tool_inherits_the_callers_selection_and_stop_signal(package, mon
     sibling = folder.parent.parent / "profiles" / "bravo"
     sibling.mkdir(parents=True)
     (sibling / "config.yaml").write_text("{}")
-    monkeypatch.setenv("HERMES_KANBAN_TASK", "test-task")
+    monkeypatch.setenv("BLACKEX_KANBAN_TASK", "test-task")
     activate("""
-from hermes_sdk import Plugin, ToolCall, tool
-from hermes_sdk.hooks import ToolBlock
+from blackex_sdk import Plugin, ToolCall, tool
+from blackex_sdk.hooks import ToolBlock
 plugin = Plugin()
 @plugin.on(tool.before_call)
 def guard(ctx, event):
@@ -332,8 +332,8 @@ def test_factory_and_background_work_follow_activation(package):
     folder, activate, expected_pid = package
     activate("""
 import asyncio, os
-from hermes_sdk import Plugin
-from hermes_sdk.providers import DelegationProvider
+from blackex_sdk import Plugin
+from blackex_sdk.providers import DelegationProvider
 feature = Plugin()
 class Routes(DelegationProvider):
     name = 'service-route'
@@ -383,7 +383,7 @@ def test_cli_lines_show_before_return_and_ctrl_c_stops_the_action(package, monke
     activate("""
 import os, time
 from pathlib import Path
-from hermes_sdk import Plugin, CliResult
+from blackex_sdk import Plugin, CliResult
 plugin = Plugin()
 
 @plugin.cli_command('watch')
@@ -434,8 +434,8 @@ def test_memory_instances_belong_to_the_selecting_manager(package):
     activate(
         """
 import os
-from hermes_sdk import Plugin
-from hermes_sdk.providers import MemoryProvider
+from blackex_sdk import Plugin
+from blackex_sdk.providers import MemoryProvider
 
 class Notes(MemoryProvider):
     name = 'soundcheck'
@@ -471,15 +471,15 @@ plugin.memory(Notes)
 
 
 def test_registered_extensions_reach_their_native_readers(package, monkeypatch):
-    from hermes_sdk.context import ContextEngine
+    from blackex_sdk.context import ContextEngine
 
     folder, activate, expected_pid = package
     monkeypatch.setattr(context_references, "_context_reference_providers", {})
     monkeypatch.setattr(context_references, "_context_reference_owners", {})
     activate("""
 import os
-from hermes_sdk import Plugin
-from hermes_sdk.providers import (ContextCompletionItem, ContextEngine, ContextReferenceProvider,
+from blackex_sdk import Plugin
+from blackex_sdk.providers import (ContextCompletionItem, ContextEngine, ContextReferenceProvider,
     DelegationProvider, FetchResult, SecretSource, WebSearchProvider)
 
 class Route(DelegationProvider):

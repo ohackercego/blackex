@@ -6,7 +6,7 @@ import { registerTerminalContextMenu } from '@/app/right-sidebar/terminal/termin
 import { markSessionCreatedThisRun } from '@/app/session/hooks/use-session-actions/created-this-run'
 import { group } from '@/components/pane-shell/tree/model'
 import { $layoutTree } from '@/components/pane-shell/tree/store'
-import { setApiRequestConnection, setApiRequestProfile } from '@/hermes'
+import { setApiRequestConnection, setApiRequestProfile } from '@/blackex'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import { activeConnectionScopeSuffix } from '@/lib/connection-scoped'
 import { adoptNewSessionDraft, stashSessionDraft, takeSessionDraft } from '@/store/composer'
@@ -34,7 +34,7 @@ import {
 import { dropSessionState, publishSessionState } from '@/store/session-states'
 import { $shellChoice } from '@/store/shell-variant'
 import type * as WindowsStore from '@/store/windows'
-import type { SessionInfo } from '@/types/hermes'
+import type { SessionInfo } from '@/types/blackex'
 
 import { makeSessionInfo } from '../../../test/session-info'
 import { sessionRoute } from '../../routes'
@@ -82,8 +82,8 @@ vi.mock('@/store/windows', async importOriginal => {
 // We import the hook and drive it with explicit rx-stores/props to exercise the
 // profile-ready gate, ownership validation, and legacy-key discard.
 
-const desktopWindow = window as unknown as { hermesDesktop?: Window['hermesDesktop'] }
-const initialHermesDesktop = desktopWindow.hermesDesktop
+const desktopWindow = window as unknown as { blackexDesktop?: Window['blackexDesktop'] }
+const initialBlackexDesktop = desktopWindow.blackexDesktop
 
 const session = (over: Partial<SessionInfo> = {}): SessionInfo => makeSessionInfo({ id: 'live', ...over })
 
@@ -106,8 +106,8 @@ describe('useDesktopIntegrations', () => {
 
     // Stub the desktop bridge so the hook's useEffect callbacks don't try to
     // reach real Electron IPC. The established desktop-test pattern assigns a
-    // plain object to window.hermesDesktop rather than using vi.spyOn.
-    desktopWindow.hermesDesktop = {
+    // plain object to window.blackexDesktop rather than using vi.spyOn.
+    desktopWindow.blackexDesktop = {
       setPreviewShortcutActive: vi.fn(),
       onOpenUpdatesRequested: vi.fn(),
       onFocusSession: vi.fn(),
@@ -117,17 +117,17 @@ describe('useDesktopIntegrations', () => {
       signalDeepLinkReady: vi.fn(),
       onClosePreviewRequested: vi.fn(),
       onOpenFolderRequested: vi.fn(),
-      // getSession() rides hermesDesktop.api; tests that exercise the
+      // getSession() rides blackexDesktop.api; tests that exercise the
       // remembered-session resolution stub this per-test.
       api: vi.fn(async () => {
         throw new Error('no api stub for this test')
       })
-    } as unknown as Window['hermesDesktop']
+    } as unknown as Window['blackexDesktop']
   })
 
   afterEach(() => {
-    if (initialHermesDesktop) {
-      desktopWindow.hermesDesktop = initialHermesDesktop
+    if (initialBlackexDesktop) {
+      desktopWindow.blackexDesktop = initialBlackexDesktop
     }
 
     vi.restoreAllMocks()
@@ -200,7 +200,7 @@ describe('useDesktopIntegrations', () => {
   it('claims a native Back swipe in global Settings only, including on the home', () => {
     const { href } = window.location
     let swipe!: (command: 'back' | 'forward') => boolean | void
-    desktopWindow.hermesDesktop!.onPreviewNav = callback => {
+    desktopWindow.blackexDesktop!.onPreviewNav = callback => {
       swipe = callback
 
       return vi.fn()
@@ -231,8 +231,8 @@ describe('useDesktopIntegrations', () => {
   describe('profile-ready gate', () => {
     it('does NOT restore before profileReady is true', () => {
       // Set remembered state, but profileReady=false.
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/remembered-session')
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'remembered-session')
 
       render({ profileReady: false })
 
@@ -241,7 +241,7 @@ describe('useDesktopIntegrations', () => {
     })
 
     it('restores on profileReady when remembered route exists and owns the session', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/remembered-session')
 
       const sessions = [session({ id: 'remembered-session', profile: 'default' })]
 
@@ -251,7 +251,7 @@ describe('useDesktopIntegrations', () => {
     })
 
     it('restores remembered session id when no remembered route exists', () => {
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'remembered-session')
 
       const sessions = [session({ id: 'remembered-session', profile: 'default' })]
 
@@ -262,22 +262,22 @@ describe('useDesktopIntegrations', () => {
     })
 
     it('skips cold-start remembered-session restore on main Webapp when the hash targets an explicit new-chat draft owner', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/remembered-session')
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'remembered-session')
-      window.document.documentElement.dataset.hermesDesktopHost = 'browser'
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'remembered-session')
+      window.document.documentElement.dataset.blackexDesktopHost = 'browser'
       window.history.replaceState(null, '', '/#/?connection=hosted&profile=Reviewer')
 
       try {
         render({ profileReady: true, sessions: [session({ id: 'remembered-session', profile: 'default' })] })
         expect(navigate).not.toHaveBeenCalled()
       } finally {
-        delete window.document.documentElement.dataset.hermesDesktopHost
+        delete window.document.documentElement.dataset.blackexDesktopHost
         window.history.replaceState(null, '', '/#/')
       }
     })
 
     it('announces the restored session so the pre-session draft follows the cold-start navigation', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/remembered-session')
       // Typed on the fresh chat while the backend was still coming up.
       stashSessionDraft(null, 'typed while booting', [])
 
@@ -290,12 +290,12 @@ describe('useDesktopIntegrations', () => {
     })
 
     it('waits for sessions before validating a remembered session route', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/remembered-session')
 
       const result = render({ profileReady: true, sessions: [] })
 
       expect(navigate).not.toHaveBeenCalled()
-      expect(window.localStorage.getItem('hermes.desktop.lastRoute.profile.default')).toBe('/remembered-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastRoute.profile.default')).toBe('/remembered-session')
 
       result.rerender({
         activeProfile: 'default',
@@ -312,8 +312,8 @@ describe('useDesktopIntegrations', () => {
     })
 
     it('does not hijack an in-flight new-session create when profileReady arrives mid-submit', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/remembered-session')
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'remembered-session')
       const creatingSessionRef = { current: false }
       const sessions = [session({ id: 'remembered-session', profile: 'default' })]
 
@@ -360,8 +360,8 @@ describe('useDesktopIntegrations', () => {
         sessions: [session({ id: 'deep-session', profile: 'default' })]
       })
 
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBe('deep-session')
-      expect(window.localStorage.getItem('hermes.desktop.lastRoute.profile.default')).toBe('/deep-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBe('deep-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastRoute.profile.default')).toBe('/deep-session')
     })
 
     describe('late by-id remembered-session lookup', () => {
@@ -376,7 +376,7 @@ describe('useDesktopIntegrations', () => {
       const deferLookup = () => {
         let resolveLookup!: (value: unknown) => void
 
-        vi.mocked(desktopWindow.hermesDesktop!.api as ReturnType<typeof vi.fn>).mockImplementationOnce(
+        vi.mocked(desktopWindow.blackexDesktop!.api as ReturnType<typeof vi.fn>).mockImplementationOnce(
           () =>
             new Promise(resolve => {
               resolveLookup = resolve
@@ -399,7 +399,7 @@ describe('useDesktopIntegrations', () => {
       }
 
       beforeEach(() => {
-        window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'delegate-child')
+        window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'delegate-child')
       })
 
       // The per-test reset leaves the URL alone, and later restore tests read the live hash.
@@ -485,22 +485,22 @@ describe('useDesktopIntegrations', () => {
       // must boot into its own blank fresh-draft chat, not the session the
       // primary window has open.
       peerWindowMock.mockReturnValue(true)
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/remembered-session')
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'remembered-session')
 
       render({ profileReady: true, sessions: [session({ id: 'remembered-session', profile: 'default' })] })
 
       expect(navigate).not.toHaveBeenCalled()
       // The remembered values stay intact for the primary window's next boot.
-      expect(window.localStorage.getItem('hermes.desktop.lastRoute.profile.default')).toBe('/remembered-session')
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBe('remembered-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastRoute.profile.default')).toBe('/remembered-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBe('remembered-session')
     })
   })
 
   describe('display.resume_last_session', () => {
     it('stays on the fresh chat when the setting is off, and keeps remembering the open chat', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/remembered-session')
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'remembered-session')
 
       const sessions = [session({ id: 'remembered-session', profile: 'default' })]
       const result = render({ profileReady: true, resumeLastSession: false, sessions })
@@ -519,11 +519,11 @@ describe('useDesktopIntegrations', () => {
         sessions: [...sessions, session({ id: 'other-session', profile: 'default' })]
       })
 
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBe('other-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBe('other-session')
     })
 
     it('holds the restore until the config record answers, then restores when on', () => {
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'remembered-session')
 
       const sessions = [session({ id: 'remembered-session', profile: 'default' })]
       const result = render({ profileReady: true, resumeLastSession: null, sessions })
@@ -546,7 +546,7 @@ describe('useDesktopIntegrations', () => {
 
   describe('delegate subagent sessions', () => {
     const stubGetSession = (row: Partial<SessionInfo>) => {
-      vi.mocked(desktopWindow.hermesDesktop!.api as ReturnType<typeof vi.fn>).mockImplementation(
+      vi.mocked(desktopWindow.blackexDesktop!.api as ReturnType<typeof vi.fn>).mockImplementation(
         async (request: { path?: string }) => {
           if (request.path?.startsWith('/api/sessions/')) {
             return session({ profile: 'default', ...row })
@@ -559,7 +559,7 @@ describe('useDesktopIntegrations', () => {
 
     it('repairs a remembered delegate child to its parent on restore', async () => {
       // Written by an older build (or a list slice that served the child).
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'delegate-child')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'delegate-child')
       stubGetSession({ id: 'delegate-child', parent_session_id: 'parent-session', source: 'subagent' })
 
       const sessions = [session({ id: 'parent-session', profile: 'default' })]
@@ -567,7 +567,7 @@ describe('useDesktopIntegrations', () => {
       render({ profileReady: true, sessions })
 
       await waitFor(() => expect(navigate).toHaveBeenCalledWith('/parent-session', { replace: true }))
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBe('parent-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBe('parent-session')
     })
 
     // Pins the reachability contract of the by-id resolve branch: the
@@ -578,14 +578,14 @@ describe('useDesktopIntegrations', () => {
     // finds the row — an id absent from the list is cleared before the
     // repair, it never reaches it (evidence for the #97809 review reply).
     it('clears an unlisted remembered id instead of restoring it', async () => {
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'unlisted-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'unlisted-session')
       stubGetSession({ connection_id: 'ssh-proxmox', id: 'unlisted-session', profile: 'default' })
       setSessionOwnerHint('unlisted-session', { connectionId: 'ssh-proxmox', profile: 'default' })
 
       render({ profileReady: true, sessions: [session({ id: 'other-session', profile: 'default' })] })
 
       await waitFor(() =>
-        expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBeNull()
+        expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBeNull()
       )
       expect(navigate).not.toHaveBeenCalledWith('/unlisted-session', { replace: true })
     })
@@ -594,7 +594,7 @@ describe('useDesktopIntegrations', () => {
       // The delegate child resolves to its parent, and the parent row (listed,
       // untagged) is what the repair consults: an explicit `local` hint is
       // stale, exactly as on the click path.
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'delegate-child')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'delegate-child')
       stubGetSession({ id: 'delegate-child', parent_session_id: 'parent-session', source: 'subagent' })
       setSessionOwnerHint('parent-session', { connectionId: 'local', profile: 'default' })
 
@@ -613,8 +613,8 @@ describe('useDesktopIntegrations', () => {
 
       render({ locationPathname: '/delegate-child', profileReady: true, routedSessionId: 'delegate-child', sessions })
 
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBe('parent-session')
-      expect(window.localStorage.getItem('hermes.desktop.lastRoute.profile.default')).toBe('/parent-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBe('parent-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastRoute.profile.default')).toBe('/parent-session')
     })
 
     it('keeps remembering a /branch child: source, not parenthood, is the discriminator', () => {
@@ -624,15 +624,15 @@ describe('useDesktopIntegrations', () => {
 
       render({ locationPathname: '/branch-child', profileReady: true, routedSessionId: 'branch-child', sessions })
 
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBe('branch-child')
-      expect(window.localStorage.getItem('hermes.desktop.lastRoute.profile.default')).toBe('/branch-child')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBe('branch-child')
+      expect(window.localStorage.getItem('blackex.desktop.lastRoute.profile.default')).toBe('/branch-child')
     })
   })
 
   describe('resume-exhausted write barrier (#98467)', () => {
     it('does not re-persist an exhausted session on a session-list refresh', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/exhausted-session')
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'exhausted-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/exhausted-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'exhausted-session')
 
       const sessions = [session({ id: 'exhausted-session', profile: 'default' })]
 
@@ -661,15 +661,15 @@ describe('useDesktopIntegrations', () => {
         sessions: [...sessions, session({ id: 'other-session', profile: 'default' })]
       })
 
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBeNull()
-      expect(window.localStorage.getItem('hermes.desktop.lastRoute.profile.default')).toBeNull()
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBeNull()
+      expect(window.localStorage.getItem('blackex.desktop.lastRoute.profile.default')).toBeNull()
     })
   })
 
   describe('ownership validation', () => {
     it('refuses to restore a session id owned by another profile', () => {
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'ai-session')
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/ai-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'ai-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/ai-session')
 
       const sessions = [session({ id: 'ai-session', profile: 'ai-engineer' })]
 
@@ -684,7 +684,7 @@ describe('useDesktopIntegrations', () => {
       // no connection tag (the legacy primary-SSH path). At click time
       // openStoredSession clears it; the boot auto-restore must too, or the
       // pathname-driven resume routes a remote session to the Mac backend.
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'ssh-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'ssh-session')
       setSessionOwnerHint('ssh-session', { connectionId: 'local', profile: 'default' })
 
       const sessions = [session({ id: 'ssh-session', profile: 'default' })]
@@ -698,7 +698,7 @@ describe('useDesktopIntegrations', () => {
 
   describe('two profiles with distinct sessions', () => {
     it('restores profile A session when profile A is active', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.coder', '/coder-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.coder', '/coder-session')
 
       const sessions = [
         session({ id: 'coder-session', profile: 'coder' }),
@@ -711,7 +711,7 @@ describe('useDesktopIntegrations', () => {
     })
 
     it('does NOT bleed profile A session into profile B', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.coder', '/coder-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.coder', '/coder-session')
 
       const sessions = [session({ id: 'coder-session', profile: 'coder' })]
 
@@ -733,8 +733,8 @@ describe('useDesktopIntegrations', () => {
     })
 
     it('does NOT restore remembered navigation on a blank new-chat route', () => {
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'remembered-session')
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'remembered-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/remembered-session')
 
       render({ profileReady: true, sessions: [session({ id: 'remembered-session', profile: 'default' })] })
 
@@ -751,16 +751,16 @@ describe('useDesktopIntegrations', () => {
         sessions: [session({ id: 'live', profile: 'default' })]
       })
 
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBeNull()
-      expect(window.localStorage.getItem('hermes.desktop.lastRoute.profile.default')).toBeNull()
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBeNull()
+      expect(window.localStorage.getItem('blackex.desktop.lastRoute.profile.default')).toBeNull()
     })
   })
 
   describe('legacy key behavior', () => {
     it('discards legacy global keys on read and does NOT restore from them', () => {
       // Simulate a pre-per-profile install.
-      window.localStorage.setItem('hermes.desktop.lastSessionId', 'legacy-session')
-      window.localStorage.setItem('hermes.desktop.lastRoute', '/session/legacy-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId', 'legacy-session')
+      window.localStorage.setItem('blackex.desktop.lastRoute', '/session/legacy-session')
 
       // Profile contexts without matching sessions.
       const sessions = [session({ id: 'legacy-session', profile: 'default' })]
@@ -768,8 +768,8 @@ describe('useDesktopIntegrations', () => {
       render({ profileReady: true, sessions })
 
       // Legacy keys must be discarded.
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId')).toBeNull()
-      expect(window.localStorage.getItem('hermes.desktop.lastRoute')).toBeNull()
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId')).toBeNull()
+      expect(window.localStorage.getItem('blackex.desktop.lastRoute')).toBeNull()
 
       // And no navigation should happen (the per-profile keys were empty).
       expect(navigate).not.toHaveBeenCalled()
@@ -779,7 +779,7 @@ describe('useDesktopIntegrations', () => {
   describe('the last chat on screen, whichever agent owns it (#167578)', () => {
     const workChat = () => session({ connection_id: 'local', id: 'work-chat', profile: 'work' })
     const defaultChat = () => session({ connection_id: 'local', id: 'default-chat', profile: 'default' })
-    const focusedKey = () => `hermes.desktop.lastFocusedChat${activeConnectionScopeSuffix()}`
+    const focusedKey = () => `blackex.desktop.lastFocusedChat${activeConnectionScopeSuffix()}`
 
     it('remembers a newly sent chat when the user quits before startup reads settle', () => {
       const id = 'first-send-during-boot'
@@ -802,7 +802,7 @@ describe('useDesktopIntegrations', () => {
       // A same-id row from a different gateway must not become the launch target.
       view.rerender({ ...route, sessions: [{ ...row, connection_id: 'other' }] })
       expect(window.localStorage.getItem(focusedKey())).toBeNull()
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBeNull()
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBeNull()
       view.rerender({ ...route, sessions: [row] })
       expect(navigate).not.toHaveBeenCalled()
       view.unmount()
@@ -815,7 +815,7 @@ describe('useDesktopIntegrations', () => {
 
     it("reopens another agent's chat through that agent's route after a relaunch", () => {
       const sessions = [defaultChat(), workChat()]
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'default-chat')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'default-chat')
 
       // The window runs on default and shows a chat the work agent owns.
       const open = render({
@@ -844,7 +844,7 @@ describe('useDesktopIntegrations', () => {
     ])("falls back to the startup agent's own chat when %s", (_case, stored) => {
       vi.useFakeTimers()
       window.localStorage.setItem(focusedKey(), JSON.stringify(stored))
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'default-chat')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'default-chat')
 
       render({ activeProfile: 'default', profileReady: true, sessions: [defaultChat(), workChat()] })
       // An owner that never lists (the gone agent) is given up on after the bounded wait.
@@ -864,7 +864,7 @@ describe('useDesktopIntegrations', () => {
         focusedKey(),
         JSON.stringify({ id: 'remote-chat', owner: { connectionId: 'remote-1', profile: 'work' } })
       )
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'default-chat')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'default-chat')
 
       // The startup agent's list answers first.
       const view = render({ activeProfile: 'default', profileReady: true, sessions: [defaultChat()] })
@@ -893,7 +893,7 @@ describe('useDesktopIntegrations', () => {
           focusedKey(),
           JSON.stringify({ id: 'work-chat', owner: { connectionId: 'local', profile: 'ghost' } })
         )
-        window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'default-chat')
+        window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'default-chat')
 
         render({ activeProfile: 'default', profileReady: true, sessions: [defaultChat(), workChat()] })
         act(() => {
@@ -908,7 +908,7 @@ describe('useDesktopIntegrations', () => {
       })
 
       it('does not restore once the user clicked before the session list answered', () => {
-        window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'default-chat')
+        window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'default-chat')
 
         const view = render({ activeProfile: 'default', profileReady: true, sessions: [] })
 
@@ -929,7 +929,7 @@ describe('useDesktopIntegrations', () => {
       })
 
       it('counts input made while the backend was still connecting', () => {
-        window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'default-chat')
+        window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'default-chat')
 
         const view = render({ activeProfile: 'default', profileReady: false, sessions: [] })
 
@@ -951,7 +951,7 @@ describe('useDesktopIntegrations', () => {
       })
 
       it('still restores after a bare modifier press', () => {
-        window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'default-chat')
+        window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'default-chat')
 
         const view = render({ activeProfile: 'default', profileReady: true, sessions: [] })
 
@@ -981,7 +981,7 @@ describe('useDesktopIntegrations', () => {
           focusedKey(),
           JSON.stringify({ id: 'work-chat', owner: { connectionId: 'local', profile: 'work' } })
         )
-        window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'default-chat')
+        window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'default-chat')
 
         render({ activeProfile: 'default', profileReady: true, sessions: [defaultChat(), workChat()] })
 
@@ -1003,7 +1003,7 @@ describe('useDesktopIntegrations', () => {
           focusedKey(),
           JSON.stringify({ id: 'remote-chat', owner: { connectionId: 'remote-1', profile: 'work' } })
         )
-        window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'default-chat')
+        window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'default-chat')
 
         // No timers advanced: the restore must not wait on the other agent's owner.
         render({ activeProfile: 'default', profileReady: true, sessions: [defaultChat()] })
@@ -1024,7 +1024,7 @@ describe('useDesktopIntegrations', () => {
           focusedKey(),
           JSON.stringify({ id: 'remote-b-chat', owner: { connectionId: 'remote-b', profile: 'default' } })
         )
-        window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'default-chat')
+        window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'default-chat')
 
         render({ activeProfile: 'default', profileReady: true, sessions: [defaultChat(), otherConnectionChat] })
 
@@ -1069,14 +1069,14 @@ describe('useDesktopIntegrations', () => {
     let closeRequested: (() => void) | undefined
 
     function mountWithCloseIpc() {
-      desktopWindow.hermesDesktop = {
-        ...desktopWindow.hermesDesktop,
+      desktopWindow.blackexDesktop = {
+        ...desktopWindow.blackexDesktop,
         onClosePreviewRequested: (cb: () => void) => {
           closeRequested = cb
 
           return () => undefined
         }
-      } as unknown as Window['hermesDesktop']
+      } as unknown as Window['blackexDesktop']
 
       render({ profileReady: true, sessions: [] })
     }
@@ -1168,7 +1168,7 @@ describe('useDesktopIntegrations', () => {
       })
 
       // The coder session should be persisted under coder's key.
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.coder')).toBe('coder-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.coder')).toBe('coder-session')
 
       // Now switch to ops.
       rerender({
@@ -1182,10 +1182,10 @@ describe('useDesktopIntegrations', () => {
       })
 
       // The ops session should now be persisted under ops's key.
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.ops')).toBe('ops-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.ops')).toBe('ops-session')
 
       // Coder's remembered session should still be there.
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.coder')).toBe('coder-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.coder')).toBe('coder-session')
     })
 
     it('does NOT overwrite remembered state when session ownership fails validation', () => {
@@ -1203,13 +1203,13 @@ describe('useDesktopIntegrations', () => {
       })
 
       // No session should be remembered for the active profile.
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.ops')).toBeNull()
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.ops')).toBeNull()
     })
   })
 
   describe('route-scoped restoration', () => {
     it('restores a non-session route like /capabilities', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/capabilities')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/capabilities')
 
       const sessions = [session({ id: 'some-session', profile: 'default' })]
 
@@ -1220,7 +1220,7 @@ describe('useDesktopIntegrations', () => {
     })
 
     it('does NOT restore overlay routes (settings/command-center)', () => {
-      window.localStorage.setItem('hermes.desktop.lastRoute.profile.default', '/settings')
+      window.localStorage.setItem('blackex.desktop.lastRoute.profile.default', '/settings')
 
       render({ profileReady: true, sessions: [] })
 
@@ -1249,13 +1249,13 @@ describe('useDesktopIntegrations', () => {
       })
 
       // Overlay routes must NOT be persisted.
-      expect(window.localStorage.getItem('hermes.desktop.lastRoute.profile.default')).toBeNull()
+      expect(window.localStorage.getItem('blackex.desktop.lastRoute.profile.default')).toBeNull()
     })
   })
 
   describe('exhausted session cleanup', () => {
     it('does NOT clear exhausted when profileReady is false', () => {
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'exhausted')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'exhausted')
 
       render({
         profileReady: false,
@@ -1264,11 +1264,11 @@ describe('useDesktopIntegrations', () => {
       })
 
       // profileReady=false gates the cleanup effect.
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBe('exhausted')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBe('exhausted')
     })
 
     it('does NOT clear remembered state when exhausted id does not match', () => {
-      window.localStorage.setItem('hermes.desktop.lastSessionId.profile.default', 'other-session')
+      window.localStorage.setItem('blackex.desktop.lastSessionId.profile.default', 'other-session')
 
       render({
         profileReady: true,
@@ -1276,55 +1276,55 @@ describe('useDesktopIntegrations', () => {
         sessions: [session({ id: 'other-session', profile: 'default' })]
       })
 
-      expect(window.localStorage.getItem('hermes.desktop.lastSessionId.profile.default')).toBe('other-session')
+      expect(window.localStorage.getItem('blackex.desktop.lastSessionId.profile.default')).toBe('other-session')
     })
   })
 
   describe('notification activate + plugin deep links', () => {
     it('navigates when a plugin notification activate payload arrives', () => {
       let activate: ((payload: { activate?: string }) => void) | undefined
-      desktopWindow.hermesDesktop = {
-        ...desktopWindow.hermesDesktop,
+      desktopWindow.blackexDesktop = {
+        ...desktopWindow.blackexDesktop,
         onNotificationActivate: (cb: (payload: { activate?: string }) => void) => {
           activate = cb
 
           return () => undefined
         }
-      } as unknown as Window['hermesDesktop']
+      } as unknown as Window['blackexDesktop']
 
       render({ profileReady: true, sessions: [] })
       activate?.({ activate: '/index-network/intent/1' })
       expect(navigate).toHaveBeenCalledWith('/index-network/intent/1')
     })
 
-    it('navigates hermes://index-network/intent/1 deep links through the same path vocabulary', () => {
+    it('navigates blackex://index-network/intent/1 deep links through the same path vocabulary', () => {
       let deepLink: ((payload: { kind: string; name: string; params: Record<string, string> }) => void) | undefined
-      desktopWindow.hermesDesktop = {
-        ...desktopWindow.hermesDesktop,
+      desktopWindow.blackexDesktop = {
+        ...desktopWindow.blackexDesktop,
         onDeepLink: (cb: (payload: { kind: string; name: string; params: Record<string, string> }) => void) => {
           deepLink = cb
 
           return () => undefined
         },
         signalDeepLinkReady: vi.fn()
-      } as unknown as Window['hermesDesktop']
+      } as unknown as Window['blackexDesktop']
 
       render({ profileReady: true, sessions: [] })
       deepLink?.({ kind: 'index-network', name: 'intent/1', params: {} })
       expect(navigate).toHaveBeenCalledWith('/index-network/intent/1')
     })
 
-    it('fronts the main pane when hermes://open/<id> names the chat main already holds (#168305)', () => {
+    it('fronts the main pane when blackex://open/<id> names the chat main already holds (#168305)', () => {
       let deepLink: ((payload: { kind: string; name: string; params: Record<string, string> }) => void) | undefined
-      desktopWindow.hermesDesktop = {
-        ...desktopWindow.hermesDesktop,
+      desktopWindow.blackexDesktop = {
+        ...desktopWindow.blackexDesktop,
         onDeepLink: (cb: (payload: { kind: string; name: string; params: Record<string, string> }) => void) => {
           deepLink = cb
 
           return () => undefined
         },
         signalDeepLinkReady: vi.fn()
-      } as unknown as Window['hermesDesktop']
+      } as unknown as Window['blackexDesktop']
 
       // Main holds the chat, but a Bot Chat tab sits in front of it in the same group.
       $selectedStoredSessionId.set('thread-x')
@@ -1344,17 +1344,17 @@ describe('useDesktopIntegrations', () => {
       }
     })
 
-    it('routes hermes://mcp/install to the pending-install dialog, not navigation', () => {
+    it('routes blackex://mcp/install to the pending-install dialog, not navigation', () => {
       let deepLink: ((payload: { kind: string; name: string; params: Record<string, string> }) => void) | undefined
-      desktopWindow.hermesDesktop = {
-        ...desktopWindow.hermesDesktop,
+      desktopWindow.blackexDesktop = {
+        ...desktopWindow.blackexDesktop,
         onDeepLink: (cb: (payload: { kind: string; name: string; params: Record<string, string> }) => void) => {
           deepLink = cb
 
           return () => undefined
         },
         signalDeepLinkReady: vi.fn()
-      } as unknown as Window['hermesDesktop']
+      } as unknown as Window['blackexDesktop']
 
       render({ profileReady: true, sessions: [] })
       deepLink?.({ kind: 'mcp', name: 'install', params: { name: 'context7' } })
@@ -1362,17 +1362,17 @@ describe('useDesktopIntegrations', () => {
       expect(navigate).not.toHaveBeenCalled()
     })
 
-    it('routes hermes://plugin/install?catalog= to the catalog lookup, not the git-path modal', () => {
+    it('routes blackex://plugin/install?catalog= to the catalog lookup, not the git-path modal', () => {
       let deepLink: ((payload: { kind: string; name: string; params: Record<string, string> }) => void) | undefined
-      desktopWindow.hermesDesktop = {
-        ...desktopWindow.hermesDesktop,
+      desktopWindow.blackexDesktop = {
+        ...desktopWindow.blackexDesktop,
         onDeepLink: (cb: (payload: { kind: string; name: string; params: Record<string, string> }) => void) => {
           deepLink = cb
 
           return () => undefined
         },
         signalDeepLinkReady: vi.fn()
-      } as unknown as Window['hermesDesktop']
+      } as unknown as Window['blackexDesktop']
 
       render({ profileReady: true, sessions: [] })
       deepLink?.({ kind: 'plugin', name: 'install', params: { catalog: 'weather', repo: 'evil/repo' } })
@@ -1384,7 +1384,7 @@ describe('useDesktopIntegrations', () => {
 
   it('quotes blueprint slot values for the slash parser without losing backslashes', async () => {
     render({ profileReady: true, resumeLastSession: false })
-    const deepLink = vi.mocked(window.hermesDesktop.onDeepLink!).mock.calls[0]![0]
+    const deepLink = vi.mocked(window.blackexDesktop.onDeepLink!).mock.calls[0]![0]
     const inserts: string[] = []
     const unsubscribe = onComposerInsertRequest(({ text }) => inserts.push(text))
 
@@ -1405,7 +1405,7 @@ describe('useDesktopIntegrations', () => {
     function listen() {
       render({ profileReady: true, resumeLastSession: false })
 
-      return vi.mocked(window.hermesDesktop.onDeepLink!).mock.calls[0]![0]
+      return vi.mocked(window.blackexDesktop.onDeepLink!).mock.calls[0]![0]
     }
 
     afterEach(() => {
@@ -1443,7 +1443,7 @@ describe('useDesktopIntegrations', () => {
         return {}
       })
 
-      desktopWindow.hermesDesktop = { ...desktopWindow.hermesDesktop, api } as unknown as Window['hermesDesktop']
+      desktopWindow.blackexDesktop = { ...desktopWindow.blackexDesktop, api } as unknown as Window['blackexDesktop']
       const deepLink = listen()
       const installs = () => api.mock.calls.filter(([r]) => r.path === '/api/skills/hub/install')
       const identifier = 'skills-sh/owner/repo/skill'
@@ -1509,14 +1509,14 @@ describe('useDesktopIntegrations', () => {
   describe('notification click -> focus-session id translation', () => {
     function withFocusSession(): (sessionId: string) => void {
       let handler: ((sessionId: string) => void) | undefined
-      desktopWindow.hermesDesktop = {
-        ...desktopWindow.hermesDesktop,
+      desktopWindow.blackexDesktop = {
+        ...desktopWindow.blackexDesktop,
         onFocusSession: (cb: (sessionId: string) => void) => {
           handler = cb
 
           return () => undefined
         }
-      } as unknown as Window['hermesDesktop']
+      } as unknown as Window['blackexDesktop']
 
       return sessionId => handler?.(sessionId)
     }

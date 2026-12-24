@@ -1,4 +1,4 @@
-"""``hermes project`` CLI — manage first-class, multi-folder Projects."""
+"""``blackex project`` CLI — manage first-class, multi-folder Projects."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import argparse
 import functools
 import sys
 
-from hermes_cli import projects_db as pdb
+from blackex_cli import projects_db as pdb
 
 
 def build_parser(parent_subparsers: argparse._SubParsersAction) -> argparse.ArgumentParser:
@@ -23,7 +23,7 @@ def build_parser(parent_subparsers: argparse._SubParsersAction) -> argparse.Argu
     )
     sub = parser.add_subparsers(dest="project_action")
     p_create = sub.add_parser("create", help="Create a new project")
-    p_create.add_argument("name", help="Human name, e.g. 'Hermes Agent'")
+    p_create.add_argument("name", help="Human name, e.g. 'Blackex Agent'")
     p_create.add_argument("folders", nargs="*", help="Folder paths to include (first = primary)")
     p_create.add_argument("--slug", default=None, help="Explicit slug override")
     p_create.add_argument("--primary", default=None, metavar="PATH", help="Primary repo path")
@@ -59,14 +59,14 @@ def build_parser(parent_subparsers: argparse._SubParsersAction) -> argparse.Argu
 
 
 def projects_command(args: argparse.Namespace) -> int:
-    """Entry point from ``hermes project …`` argparse dispatch."""
+    """Entry point from ``blackex project …`` argparse dispatch."""
     action = getattr(args, "project_action", None)
     if not action:
         parser = getattr(args, "_project_parser", None)
         if parser is not None:
             parser.print_help()
         else:
-            print("usage: hermes project <action> [options]\nRun 'hermes project --help' for the full list.", file=sys.stderr)
+            print("usage: blackex project <action> [options]\nRun 'blackex project --help' for the full list.", file=sys.stderr)
         return 0
     handler = _HANDLERS.get(action)
     if handler is None:
@@ -152,7 +152,7 @@ def _cmd_list(args, conn):
     active = pdb.get_active_id(conn)
     projs = pdb.list_projects(conn, include_archived=getattr(args, "include_archived", False))
     if not projs:
-        return "No projects yet. Create one with `hermes project create <name>`."
+        return "No projects yet. Create one with `blackex project create <name>`."
     for p in projs:
         flags = " (archived)" if p.archived else ""
         print(f"{'*' if p.id == active else ' '} {p.slug:<24} {p.name}{flags}  [{len(p.folders)} folder(s)]")
@@ -187,7 +187,7 @@ def _cmd_rename(args, conn, proj) -> str:
 @_with_project
 def _cmd_set_primary(args, conn, proj):
     if not pdb.set_primary(conn, proj.id, args.path):
-        return _err(f"'{args.path}' is not a folder of {proj.slug}; add it first with `hermes project add-folder`.")
+        return _err(f"'{args.path}' is not a folder of {proj.slug}; add it first with `blackex project add-folder`.")
     return f"Set primary of {proj.slug} -> {args.path}"
 
 
@@ -215,7 +215,7 @@ def _cmd_bind_board(args, conn, proj) -> str:
         return f"Unbound board from {proj.slug}"
     if proj.primary_path:  # best-effort: point the bound board's default_workdir at the primary repo
         try:
-            from hermes_cli import kanban_db as kb
+            from blackex_cli import kanban_db as kb
 
             slug = kb._normalize_board_slug(args.board)
             if slug and (slug == kb.DEFAULT_BOARD or kb.board_exists(slug)):

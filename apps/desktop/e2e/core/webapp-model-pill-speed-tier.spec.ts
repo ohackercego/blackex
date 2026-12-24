@@ -32,9 +32,9 @@ test('Webapp model pill omits Ultrafast on an unsupported model with agent.servi
 
   const provider = await startScriptedProvider()
   const sandbox = createCoreSandbox('pill-tier')
-  writeProviderHome(sandbox.hermesHome, provider.url, 'agent:\n  service_tier: ultrafast\n')
+  writeProviderHome(sandbox.blackexHome, provider.url, 'agent:\n  service_tier: ultrafast\n')
   const port = await freePort()
-  fs.appendFileSync(path.join(sandbox.hermesHome, 'config.yaml'), `\nwebapp:\n  enabled: true\n  port: ${port}\n`)
+  fs.appendFileSync(path.join(sandbox.blackexHome, 'config.yaml'), `\nwebapp:\n  enabled: true\n  port: ${port}\n`)
   let browser: Browser | null = null
 
   try {

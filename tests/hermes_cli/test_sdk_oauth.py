@@ -1,7 +1,7 @@
-"""`services.oauth`: Hermes signs in, refreshes and signs out an SDK plugin's declared OAuth client.
+"""`services.oauth`: Blackex signs in, refreshes and signs out an SDK plugin's declared OAuth client.
 
 The identity provider and the API are answered at the httpx transport, so no socket opens; the browser
-consent is the one stand-in for a person. Every token operation runs in the Hermes process, so in the
+consent is the one stand-in for a person. Every token operation runs in the Blackex process, so in the
 plugin host the plugin's process never holds a token.
 """
 
@@ -15,13 +15,13 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 
-from hermes_cli import auth_oauth_pkce_plugin as pkce
-from hermes_cli import plugins
-from hermes_cli.auth import _is_expiring
-from hermes_cli.main import _attach_plugin_cli_command
-from hermes_cli.plugin_oauth import forget_plugin_grants, handle_auth_action, oauth_admission_problems
-from hermes_cli.plugin_validate import validate_plugin_dir
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_cli import auth_oauth_pkce_plugin as pkce
+from blackex_cli import plugins
+from blackex_cli.auth import _is_expiring
+from blackex_cli.main import _attach_plugin_cli_command
+from blackex_cli.plugin_oauth import forget_plugin_grants, handle_auth_action, oauth_admission_problems
+from blackex_cli.plugin_validate import validate_plugin_dir
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 from tests._fixtures.provider_registry_isolation import isolated_provider_registry
 from tools.calls import handle_function_call
 
@@ -73,8 +73,8 @@ def tunes(tmp_path, monkeypatch, request):
     folder.mkdir(parents=True)
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     monkeypatch.setenv("TUNES_CLIENT_ID", CLIENT_ID)
     (tmp_path / "config.yaml").write_text(f"plugins:\n  enabled: [tunes]\n  isolation: {request.param}\n")
     network = Network()
@@ -82,7 +82,7 @@ def tunes(tmp_path, monkeypatch, request):
 
     def consent(provider, cfg, *, open_browser=True, **_):
         network.logins.append(cfg)
-        print(f"Open this URL to authorize Hermes with {provider}: {cfg.authorize_url}")
+        print(f"Open this URL to authorize Blackex with {provider}: {cfg.authorize_url}")
         exchange = {"grant_type": "authorization_code", "code": "consented",
                     "redirect_uri": "http://127.0.0.1/callback", "code_verifier": "verifier"}
         return pkce._post_token(provider, cfg, exchange, code="oauth_token_exchange_failed")
@@ -121,7 +121,7 @@ def tunes(tmp_path, monkeypatch, request):
 
 _SOURCE = """
 import os
-from hermes_sdk import CliArgument, OAuthError, Plugin, ToolCall
+from blackex_sdk import CliArgument, OAuthError, Plugin, ToolCall
 
 plugin = Plugin()
 
@@ -159,7 +159,7 @@ def _play(song: str = "song") -> dict:
 
 
 def _home() -> Path:
-    return Path(os.environ["HERMES_HOME"])
+    return Path(os.environ["BLACKEX_HOME"])
 
 
 def _auth_json() -> dict:
@@ -178,11 +178,11 @@ def test_sdk_sign_in_renews_a_rejected_token_and_signs_out_in_the_owning_profile
 
     other = tmp_path / "profiles" / "other"
     other.mkdir(parents=True)
-    ambient = set_hermes_home_override(other)  # a caller in another profile still reaches the plugin's own
+    ambient = set_blackex_home_override(other)  # a caller in another profile still reaches the plugin's own
     try:
         cli("status")
     finally:
-        reset_hermes_home_override(ambient)
+        reset_blackex_home_override(ambient)
     assert capsys.readouterr().out == "signed_in\n" and not (other / "auth.json").exists()
 
     network.rejected.add("at-1")  # revoked before its expiry
@@ -253,7 +253,7 @@ def test_one_sign_in_can_use_the_users_redirect_and_fewer_scopes(tunes, capsys):
     assert (network.logins[-1].redirect_tls, network.logins[-1].redirect_port) == (False, 0)
     assert details() == "(('play', 'read'), True, None)"
     store = _auth_json()
-    del store["plugin_oauth"]["tunes:tunes"]["granted_scopes"]  # as an earlier Hermes saved it
+    del store["plugin_oauth"]["tunes:tunes"]["granted_scopes"]  # as an earlier Blackex saved it
     (_home() / "auth.json").write_text(json.dumps(store))
     assert details() == "(('play', 'read'), True, None)"
 
@@ -288,7 +288,7 @@ def _write_provider(folder: Path, name: str) -> None:
 
 def test_provider_store_is_open_to_the_plugins_own_model_provider_only(tunes):
     import providers
-    from hermes_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth import PROVIDER_REGISTRY
 
     with isolated_provider_registry():
         _, cli, _ = tunes("provider", "models")
@@ -299,7 +299,7 @@ def test_provider_store_is_open_to_the_plugins_own_model_provider_only(tunes):
         cli("logout")
         assert "tunes" not in _auth_json()["providers"]
         cli("login")
-        forget_plugin_grants("tunes")  # `hermes plugins remove`
+        forget_plugin_grants("tunes")  # `blackex plugins remove`
         assert "tunes" not in _auth_json()["providers"]
 
         _write_provider(_home() / "plugins" / "rival", "rival")
@@ -313,7 +313,7 @@ def test_provider_store_is_open_to_the_plugins_own_model_provider_only(tunes):
             entry = {"id": name, "authorize_url": "https://idp.example.com/a", "token_url": TOKEN_URL, "scopes": ["x"],
                      "client_id_env": "TUNES_CLIENT_ID", "hosts": ["api.example.com"], "store": "provider"}
             manifest = {"name": name, "optional_env": ["TUNES_CLIENT_ID"], "oauth": [entry]}
-            assert any("Hermes provider" in p for p in oauth_admission_problems(manifest, folder)), name
+            assert any("Blackex provider" in p for p in oauth_admission_problems(manifest, folder)), name
 
 
 def test_provider_store_keeps_the_legacy_login_for_upgrade_and_rollback(tunes):
@@ -349,4 +349,4 @@ def test_provider_store_keeps_the_legacy_login_for_upgrade_and_rollback(tunes):
     entry = {"id": "qwen-oauth", "authorize_url": "https://idp.example.com/a", "token_url": TOKEN_URL,
              "scopes": ["x"], "client_id_env": "TUNES_CLIENT_ID", "hosts": ["api.example.com"], "store": "provider"}
     manifest = {"name": "qwen-oauth", "optional_env": ["TUNES_CLIENT_ID"], "oauth": [entry]}
-    assert any("Hermes provider" in p for p in oauth_admission_problems(manifest, _home() / "plugins" / "qwen-oauth"))
+    assert any("Blackex provider" in p for p in oauth_admission_problems(manifest, _home() / "plugins" / "qwen-oauth"))

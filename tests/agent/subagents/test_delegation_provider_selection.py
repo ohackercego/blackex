@@ -4,8 +4,8 @@ import pytest
 
 import providers
 from agent.subagents.config import _resolve_delegation_credentials
-from hermes_cli.auth import PROVIDER_REGISTRY, AuthError
-from hermes_cli.runtime_provider import resolve_runtime_provider, resolve_runtime_with_fallback
+from blackex_cli.auth import PROVIDER_REGISTRY, AuthError
+from blackex_cli.runtime_provider import resolve_runtime_provider, resolve_runtime_with_fallback
 from providers.base import ProviderProfile
 
 

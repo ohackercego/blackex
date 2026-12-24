@@ -19,7 +19,7 @@ name: Desktop perf
 # baseline would carry.
 #
 # Runner: blacksmith-4vcpu-ubuntu-2404. The harness drives ONE Electron app
-# (browser, renderer and software-GL GPU processes) and one `hermes serve`
+# (browser, renderer and software-GL GPU processes) and one `blackex serve`
 # backend, scenarios one at a time; 4 vCPUs keep those from contending for a
 # core during a frame measurement, which 2 would not, while 8 (the 10-shard
 # Playwright lane's class) would sit idle. Base and head share the VM, so only
@@ -156,10 +156,10 @@ jobs:
           pnpm install --frozen-lockfile --prefer-offline
           node scripts/build/electron-runtime.mjs --source .
 
-      - name: Seed a minimal offline Hermes config (skips first-run onboarding)
+      - name: Seed a minimal offline Blackex config (skips first-run onboarding)
         run: |
-          mkdir -p "$HOME/.hermes"
-          cat > "$HOME/.hermes/config.yaml" <<'EOF'
+          mkdir -p "$HOME/.blackex"
+          cat > "$HOME/.blackex/config.yaml" <<'EOF'
           model:
             default: mock-model
             provider: mock
@@ -178,7 +178,7 @@ jobs:
           approvals:
             mode: "off"
           EOF
-          printf 'MOCK_API_KEY=perf-ci-mock-key\n' > "$HOME/.hermes/.env"
+          printf 'MOCK_API_KEY=perf-ci-mock-key\n' > "$HOME/.blackex/.env"
 
       # Interleaved, not all-base-then-all-head: run i is one fresh instance per side, in the
       # order B,H then H,B (ABBA), so drift over the job (thermal, page cache, a noisy neighbour)
@@ -187,7 +187,7 @@ jobs:
         env:
           CI: 'true'
           ELECTRON_DISABLE_SANDBOX: '1'
-          HERMES_DESKTOP_PYTHON: ${{ steps.pm.outputs.python-path }}
+          BLACKEX_DESKTOP_PYTHON: ${{ steps.pm.outputs.python-path }}
           PERF_SCENARIOS: ${{ steps.plan.outputs.scenarios }}
           PERF_RUNS: ${{ steps.plan.outputs.runs }}
         run: |

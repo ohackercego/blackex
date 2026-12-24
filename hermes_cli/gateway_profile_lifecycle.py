@@ -7,9 +7,9 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from hermes_constants import get_hermes_home, get_default_hermes_root
-from hermes_cli import gateway_service_owner, gateway_service_writes
-from hermes_cli.profiles import parked_marker_path, profile_is_parked, profile_is_standalone, profiles_to_serve
+from blackex_constants import get_blackex_home, get_default_blackex_root
+from blackex_cli import gateway_service_owner, gateway_service_writes
+from blackex_cli.profiles import parked_marker_path, profile_is_parked, profile_is_standalone, profiles_to_serve
 
 
 logger = logging.getLogger(__name__)
@@ -70,8 +70,8 @@ def _planned_stop_note() -> str:
     reinstall command keeps this unit's home selected after ``sudo`` (``repair_command``) and names the
     account the service runs as, so it does not fall back to ``SUDO_USER``; ``--run-as-user`` takes a
     name, so an account known only by uid (or not known) is left for the operator to supply."""
-    from hermes_cli import gateway as gw
-    from hermes_cli.gateway_systemd_unit_text import repair_command
+    from blackex_cli import gateway as gw
+    from blackex_cli.gateway_systemd_unit_text import repair_command
 
     account = gateway_service_writes.write_account_here()
     command = None if not account or account == gateway_service_writes.UNKNOWN_ACCOUNT or account.isdigit() else (
@@ -109,7 +109,7 @@ def host_needs_start(owner) -> bool:
     if _direct_spawn_host() or _host_service_installed(owner.home):
         return True
     print("ℹ The running host gateway serves dashboard sessions only, and no gateway service is installed "
-          "to replace it. Install one (hermes gateway install) or run the full gateway (hermes gateway run).")
+          "to replace it. Install one (blackex gateway install) or run the full gateway (blackex gateway run).")
     return False
 
 
@@ -119,11 +119,11 @@ def clear_host_for_all_start(owner) -> bool:
     running; False when it stays (live work, or it would not stop). With none, sweep stale gateways."""
     if owner is not None:
         from gateway.status import get_running_pid
-        from hermes_cli.gateway_runtime_replace import retire_sessions_only_owner
+        from blackex_cli.gateway_runtime_replace import retire_sessions_only_owner
         # An owner that idle-exited meanwhile is gone too: start the host gateway all the same.
         return retire_sessions_only_owner(owner.home, owner.pid) or get_running_pid(
             Path(owner.home) / "gateway.pid", cleanup_stale=False) != owner.pid
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     killed = gw.kill_gateway_processes(all_profiles=True)
     if killed:
         print(f"✓ Killed {killed} stale gateway process(es) across all profiles")
@@ -138,7 +138,7 @@ def _direct_spawn_host() -> bool:
 
 
 def _host_service_installed(home) -> bool:
-    from hermes_cli.gateway_runtime_service import RuntimeStartError, discover_existing_gateway_service
+    from blackex_cli.gateway_runtime_service import RuntimeStartError, discover_existing_gateway_service
     try:
         return discover_existing_gateway_service(Path(home), deadline=time.monotonic() + 10.0) is not None
     except (RuntimeStartError, TimeoutError, OSError):
@@ -153,8 +153,8 @@ def host_scope_for_all_verb(owner):
     with the host DOWN ``-p X gateway start|restart --all`` re-launched X's own gateway, which the
     named-profile guard then refused (exit 78): the host stayed down after a Desktop update.
     """
-    from hermes_cli.gateway_migrate import _home_env
-    return _home_env(owner.home if owner is not None else get_default_hermes_root())
+    from blackex_cli.gateway_migrate import _home_env
+    return _home_env(owner.home if owner is not None else get_default_blackex_root())
 
 
 @contextmanager
@@ -175,14 +175,14 @@ def restart_all_verb_scope(owner):
 
 
 def _replace_listener(args) -> None:
-    from hermes_cli.update_listener_switch import replace_isolated_listener
+    from blackex_cli.update_listener_switch import replace_isolated_listener
 
     if any(getattr(args, flag, False) for flag in ("system", "all", "force", "interrupt", "detach", "platform")):
         raise SystemExit("--listener-only cannot be combined with service restart options")
     expected_pid = owned_gateway_pid()
     if not expected_pid:
         raise SystemExit("No isolated listener owned by this profile. Check webapp.isolate_listener and gateway status.")
-    outcome = replace_isolated_listener(get_hermes_home(), expected_pid=expected_pid, require_ready=False, timeout=10.0)
+    outcome = replace_isolated_listener(get_blackex_home(), expected_pid=expected_pid, require_ready=False, timeout=10.0)
     if outcome.status == "unsupported":
         raise SystemExit("No isolated listener owned by this profile. Check webapp.isolate_listener and gateway status.")
     if outcome.status != "replaced":
@@ -194,7 +194,7 @@ def _replace_listener(args) -> None:
 
 def profile_lifecycle(command: str, args) -> bool:
     """True when a command was handled without a service-manager action."""
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
 
     if command == "restart" and getattr(args, "listener_only", False):
         _replace_listener(args)
@@ -202,7 +202,7 @@ def profile_lifecycle(command: str, args) -> bool:
     name = gw._current_profile_name()
     if not name or name == "default" or getattr(args, "all", False) or getattr(args, "force", False):
         return False
-    home = get_hermes_home()
+    home = get_blackex_home()
     if profile_is_standalone(home):
         # gateway.standalone wins: the host never serves (or parks) an opted-out profile, so its
         # verbs keep addressing its own gateway process even while a stale host record lists it.
@@ -219,10 +219,10 @@ def profile_lifecycle(command: str, args) -> bool:
         marker.unlink()
         owner = gw._host_multiplexer_for_all_verb()
         if owner is None:
-            from hermes_cli.gateway_multiplex_served import live_default_gateway_pid
+            from blackex_cli.gateway_multiplex_served import live_default_gateway_pid
             if live_default_gateway_pid() is None:
                 return False  # Unpark even when today's normal start path must start the host first.
-        host_home = owner.home if owner is not None else get_default_hermes_root()
+        host_home = owner.home if owner is not None else get_default_blackex_root()
         answer = serve_profile_hot(host_home, name)
         if ack_confirmed(answer, "served", name):
             print(f"Profile '{name}' served by the host gateway.")
@@ -237,9 +237,9 @@ def profile_lifecycle(command: str, args) -> bool:
     owner = gw._served_by_another_host_gateway()
     if owner is None and not gw.named_profile_served_by_running_multiplexer():
         return False
-    host_home = owner.home if owner is not None else get_default_hermes_root()
+    host_home = owner.home if owner is not None else get_default_blackex_root()
     # Unserving stops this profile's executing turns: the live-work policy applies before the teardown.
-    from hermes_cli.gateway_lifecycle_guards import refuse_while_sessions_live
+    from blackex_cli.gateway_lifecycle_guards import refuse_while_sessions_live
     refuse_while_sessions_live(command, args, host_home=host_home, profile=name)
     if command == "stop":
         # Persist intent BEFORE teardown: the periodic rescan must not re-add this profile.
@@ -247,7 +247,7 @@ def profile_lifecycle(command: str, args) -> bool:
         answer = unserve_profile(host_home, name)
         if ack_confirmed(answer, "unserved", name):
             print(f"Profile '{name}' parked; its bots and cron are stopped. "
-                  f"Start again with: hermes -p {name} gateway start")
+                  f"Start again with: blackex -p {name} gateway start")
         else:
             print(f"Profile '{name}' parked, but immediate stop was not confirmed: {ack_failure(answer)}.")
             print("The host drops it on its next rescan (within 30s).")
@@ -268,10 +268,10 @@ def profile_lifecycle(command: str, args) -> bool:
 
 def print_parked_status() -> bool:
     """A parked satellite is still installed, but is not a running gateway."""
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     name = gw._current_profile_name()
-    if name and name != "default" and profile_is_parked(get_hermes_home()):
-        print(f"Profile '{name}': parked (hermes -p {name} gateway start)")
+    if name and name != "default" and profile_is_parked(get_blackex_home()):
+        print(f"Profile '{name}': parked (blackex -p {name} gateway start)")
         return True
     if not name or name == "default":
         parked = [profile for profile, home in profiles_to_serve(True, include_parked=True)
@@ -281,7 +281,7 @@ def print_parked_status() -> bool:
             if owner is not None:
                 print(f"Served profiles: {', '.join(owner.profiles)}")
             for profile in parked:
-                print(f"Profile '{profile}': parked (hermes -p {profile} gateway start)")
+                print(f"Profile '{profile}': parked (blackex -p {profile} gateway start)")
     return False
 
 
@@ -292,11 +292,11 @@ def owned_gateway_pid() -> int | None:
     pid alone never authorizes a stop. Every ``find_gateway_pids()`` caller (stop, uninstall's kill,
     ``service_manager.is_running``, cron readiness, Windows start polls) reads it through here.
     """
-    from gateway.status import get_running_pid, _get_process_hermes_home
+    from gateway.status import get_running_pid, _get_process_blackex_home
 
     try:
         pid = get_running_pid()
-        if pid is None or not _pid_owned_by_home(pid, _get_process_hermes_home()):
+        if pid is None or not _pid_owned_by_home(pid, _get_process_blackex_home()):
             return None
         # The runtime may have switched owners while the OS/control probes ran.
         return pid if get_running_pid() == pid else None
@@ -313,8 +313,8 @@ def _pid_owned_by_home(pid: int, home) -> bool:
     host record (a file read plus an incarnation check) settles those without a dial.
     """
     from gateway import host_attach, host_rendezvous as hr
-    from gateway.status import _same_hermes_home
-    from hermes_cli.dashboard_procs import _hermes_home_for_pid
+    from gateway.status import _same_blackex_home
+    from blackex_cli.dashboard_procs import _blackex_home_for_pid
 
     # Launch-home gateway.pid pins this exact incarnation to *home* (a host never writes gateway.pid
     # into a served profile), so accept it even if host-gateway.json carries a stale home (#164491).
@@ -322,16 +322,16 @@ def _pid_owned_by_home(pid: int, home) -> bool:
         return True
     record = hr.read_record(hr.ROLE_GATEWAY)
     is_host = record is not None and record.pid == pid and hr.record_names_live_owner(record)
-    if is_host and not _same_hermes_home(host_attach.record_home(record), home):
+    if is_host and not _same_blackex_home(host_attach.record_home(record), home):
         return False  # the live host, launched from another home
     if is_host:
         host_attach.invalidate_host_gateway_cache()
         owner = host_attach.host_gateway()
         # A verified identity answer from the host's own home needs no argv profile (bare launch).
         if owner is not None and owner.pid == pid and owner.served_known:
-            return _same_hermes_home(owner.home, home)
-    process_home = _hermes_home_for_pid(pid, require_launch_identity=True)
-    return process_home is not None and _same_hermes_home(process_home, home)
+            return _same_blackex_home(owner.home, home)
+    process_home = _blackex_home_for_pid(pid, require_launch_identity=True)
+    return process_home is not None and _same_blackex_home(process_home, home)
 
 
 def _launch_record_owns(pid: int, home) -> bool:
@@ -343,19 +343,19 @@ def _launch_record_owns(pid: int, home) -> bool:
     environment alone cannot prove.
     """
     from gateway.status import (
-        _GATEWAY_KIND, _get_process_start_time, _pid_from_record, _read_pid_record, _same_hermes_home)
+        _GATEWAY_KIND, _get_process_start_time, _pid_from_record, _read_pid_record, _same_blackex_home)
 
     record = _read_pid_record() or {}
-    started, recorded_home = record.get("start_time"), record.get("hermes_home")
+    started, recorded_home = record.get("start_time"), record.get("blackex_home")
     return (record.get("kind") == _GATEWAY_KIND and _pid_from_record(record) == pid
             and started is not None and started == _get_process_start_time(pid)
-            and isinstance(recorded_home, str) and _same_hermes_home(recorded_home, home))
+            and isinstance(recorded_home, str) and _same_blackex_home(recorded_home, home))
 
 
 def report_profile_stop_failure() -> None:
     """Do not report absence when a live PID was refused or the probe failed."""
     from gateway.status import get_running_pid
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
 
     try:
         absent = get_running_pid() is None and not gw.find_gateway_pids()
@@ -383,4 +383,4 @@ def _print_host_hint() -> None:
         return
     if pid is not None and record is not None and record.pid == pid:
         print(f"  PID {pid} is the host gateway serving this profile; stopping it would take every "
-              f"served profile offline. Stop the host instead: hermes gateway stop --all")
+              f"served profile offline. Stop the host instead: blackex gateway stop --all")

@@ -45,10 +45,10 @@ def _append_messages(store, session_id: str, count: int, *, prefix: str = "msg",
 @pytest.fixture
 def cursor_client(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli.web_routers.sessions import manage_router
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli.web_routers.sessions import manage_router
 
     app = FastAPI()
     app.include_router(manage_router)
@@ -298,14 +298,14 @@ def test_cursor_paging_uses_indexed_seek_on_display_order(cursor_client, monkeyp
 def test_profile_scoped_cursor_reads_isolate_secondary_profile(tmp_path, monkeypatch):
     """Cursor paging routes ?profile= reads strictly to that profile's state.db without leaking the default profile."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    default_home = tmp_path / ".hermes"
+    default_home = tmp_path / ".blackex"
     work_home = default_home / "profiles" / "work"
     default_home.mkdir(parents=True)
     work_home.mkdir(parents=True)
     (work_home / "profile.yaml").write_text("name: work\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(default_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(default_home))
 
-    from hermes_cli.web_routers.sessions import manage_router
+    from blackex_cli.web_routers.sessions import manage_router
 
     app = FastAPI()
     app.include_router(manage_router)
@@ -338,9 +338,9 @@ def test_profile_scoped_cursor_reads_isolate_secondary_profile(tmp_path, monkeyp
 def test_api_server_messages_route_supports_before_cursor_and_emits_next_cursor(tmp_path, monkeypatch):
     """The gateway api_server /api/sessions/{id}/messages route (also used by peer relay) supports before_cursor."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     async def _run():
         with open_persistence(profile_scope(home=home)) as db:
@@ -382,10 +382,10 @@ def test_api_server_messages_route_supports_before_cursor_and_emits_next_cursor(
 def test_legacy_readonly_store_without_display_order_supports_before_cursor(tmp_path, monkeypatch):
     """A read-only store whose rows have NULL display_order/display_identity still pages accurately by cursor."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    from hermes_cli.web_routers.sessions import manage_router
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    from blackex_cli.web_routers.sessions import manage_router
 
     app = FastAPI()
     app.include_router(manage_router)
@@ -441,7 +441,7 @@ def _missing_slots(db, session_id: str) -> int:
 
 
 def _drain_display_index_heals() -> None:
-    from hermes_cli.web_routers import sessions
+    from blackex_cli.web_routers import sessions
     from tests.waiting import wait_until
     # nothing retained once the backfill ran
     wait_until(lambda: not sessions._DISPLAY_INDEX_HEALS, timeout=30, what="display index repairs finished")
@@ -450,7 +450,7 @@ def _drain_display_index_heals() -> None:
 def test_damaged_display_index_heals_after_first_read_then_pages_indexed(cursor_client, monkeypatch):
     """Rows an older build left without display slots are read as before once, and backfilled behind that
     read, so every later read pages the index instead of the whole-session legacy scan."""
-    from hermes_cli.web_routers import sessions
+    from blackex_cli.web_routers import sessions
     from persistence.sqlite.conversation._store import transcript_paging
 
     db, client, _ = cursor_client
@@ -475,7 +475,7 @@ def test_damaged_display_index_read_never_borrows_or_fails_on_its_backfill(curso
     reservation in this process is not its ownership. A backfill that cannot run (the home held, the
     lock file unreadable, no thread to run it on) leaves the read answering as before, never a failure."""
     from gateway.runtime_ownership import exclusive_maintenance
-    from hermes_cli.web_routers import sessions
+    from blackex_cli.web_routers import sessions
 
     db, client, home = cursor_client
     _append_messages(db, "cursor-sess", 30, prefix="row")
@@ -532,15 +532,15 @@ async def test_served_home_backfill_is_owner_work_that_retirement_waits_for(tmp_
     from gateway.run import GatewayRunner
     from gateway.run_runtime import initialize_gateway_runtime, unserve_profile_runtime
     from gateway.runtime_ownership import process_ownership
-    from hermes_cli.web_routers.sessions import manage_router
+    from blackex_cli.web_routers.sessions import manage_router
     from persistence_assembly import close_stores_under
 
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     alpha = root / "profiles" / "alpha"
     alpha.mkdir(parents=True)
     (alpha / "config.yaml").write_text("{}")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     homes = (("default", root), ("alpha", alpha))
     process_ownership.reserve([home for _, home in homes])
     config = GatewayConfig()

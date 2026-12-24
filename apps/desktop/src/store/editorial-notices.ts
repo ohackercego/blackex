@@ -1,5 +1,5 @@
 /**
- * CMS-ready editorial notices: the "From Hermes" cards the app shows beside its own notices.
+ * CMS-ready editorial notices: the "From Blackex" cards the app shows beside its own notices.
  *
  * A notice is plain data (no markup, no behaviour): the tray renders it with the same card as a
  * native item, so a CMS-authored post and an app update read alike. Links are the one executable
@@ -29,7 +29,7 @@ export type EditorialCategory =
   // CMS categories are open-ended: an unknown one still gets a neutral pixel badge.
   | (string & {})
 
-export type EditorialSection = 'app-updates' | 'from-hermes'
+export type EditorialSection = 'app-updates' | 'from-blackex'
 
 export type EditorialCtaEmphasis = 'primary' | 'secondary' | 'tertiary'
 
@@ -85,18 +85,18 @@ const EDITORIAL_HOSTS: ReadonlySet<string> = new Set([
   'discord.com',
   'discord.gg',
   'github.com',
-  'hermesagent.com',
+  'blackexagent.com',
   'nousresearch.com',
   'twitter.com',
   'x.com'
 ])
 
-const EDITORIAL_SUBDOMAINS: ReadonlySet<string> = new Set(['hermesagent.com', 'nousresearch.com'])
+const EDITORIAL_SUBDOMAINS: ReadonlySet<string> = new Set(['blackexagent.com', 'nousresearch.com'])
 
 /**
  * A safe destination for a CMS-authored card, or null to drop the link. Unlike
  * `sanitizePortalNoticeUrl` (which stays strictly `https://portal.nousresearch.com` for the
- * free-tier notices), editorial cards may point at Hermes' own properties and its communities.
+ * free-tier notices), editorial cards may point at Blackex' own properties and its communities.
  */
 export function sanitizeEditorialNoticeUrl(raw: string | null | undefined): string | null {
   if (!raw) {
@@ -202,7 +202,7 @@ export function sanitizeEditorialNotice(raw: unknown): EditorialNotice | null {
     headline,
     id,
     publishedAt: publishedAt(notice.publishedAt),
-    section: notice.section === 'app-updates' ? 'app-updates' : 'from-hermes',
+    section: notice.section === 'app-updates' ? 'app-updates' : 'from-blackex',
     ...(text(notice.sourceLabel) ? { sourceLabel: text(notice.sourceLabel) } : {}),
     ...(text(notice.summary) ? { summary: text(notice.summary) } : {})
   } as EditorialNotice

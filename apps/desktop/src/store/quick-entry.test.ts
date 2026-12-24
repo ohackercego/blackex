@@ -74,7 +74,7 @@ describe('quickComposerReducer', () => {
     const sending = run([connect, { type: 'window', window: capture }, { draft: 'total?', type: 'edit' }, { submitId: 1, type: 'submit' }])
 
     for (const result of [
-      { code: 'not-connected', message: 'Hermes is not connected.', ok: false },
+      { code: 'not-connected', message: 'Blackex is not connected.', ok: false },
       { code: 'timeout', message: 'Not confirmed yet.', ok: false }
     ]) {
       const failed = quickComposerReducer(sending.state, quickEntryResultEvent(result, 1)).state
@@ -466,7 +466,7 @@ describe('quickComposerReducer', () => {
     const timeoutEvent = quickEntryResultEvent(timeout, 7)
 
     expect(timeoutEvent).toEqual({
-      message: 'Hermes has not confirmed the prompt yet — it may still be delivered.',
+      message: 'Blackex has not confirmed the prompt yet — it may still be delivered.',
       submitId: 7,
       type: 'submit-unknown'
     })
@@ -503,17 +503,17 @@ describe('quickComposerReducer', () => {
 })
 
 describe('Quick Entry settings bridge', () => {
-  const desktopWindow = window as unknown as { hermesDesktop?: Window['hermesDesktop'] }
-  const initialHermesDesktop = desktopWindow.hermesDesktop
+  const desktopWindow = window as unknown as { blackexDesktop?: Window['blackexDesktop'] }
+  const initialBlackexDesktop = desktopWindow.blackexDesktop
   const initialState = $quickEntry.get()
 
   const status = (shortcut: string): QuickEntryStatus => ({ enabled: true, error: null, registered: true, shortcut })
 
   afterEach(() => {
-    if (initialHermesDesktop) {
-      desktopWindow.hermesDesktop = initialHermesDesktop
+    if (initialBlackexDesktop) {
+      desktopWindow.blackexDesktop = initialBlackexDesktop
     } else {
-      delete desktopWindow.hermesDesktop
+      delete desktopWindow.blackexDesktop
     }
 
     $quickEntry.set(initialState)
@@ -527,7 +527,7 @@ describe('Quick Entry settings bridge', () => {
       .mockResolvedValueOnce({ ...status('Alt+K'), error: 'taken', registered: false })
       .mockRejectedValueOnce(new Error('ipc closed'))
 
-    desktopWindow.hermesDesktop = { quickEntry: { getSettings, setSettings } } as unknown as Window['hermesDesktop']
+    desktopWindow.blackexDesktop = { quickEntry: { getSettings, setSettings } } as unknown as Window['blackexDesktop']
 
     expect(canUseQuickEntry()).toBe(true)
     await loadQuickEntrySettings()
@@ -541,7 +541,7 @@ describe('Quick Entry settings bridge', () => {
   })
 
   it('changes nothing where the shell has no Quick Entry bridge', async () => {
-    delete desktopWindow.hermesDesktop
+    delete desktopWindow.blackexDesktop
     const before = $quickEntry.get()
 
     expect(canUseQuickEntry()).toBe(false)

@@ -43,8 +43,8 @@ export interface AppImageClientDeps extends Omit<
   'updater' | 'appImage' | 'feedUrl' | 'canReplace'
 > {
   feedBaseUrl: string
-  /** Target `HERMES_HOME` checked before swapping the downloaded AppImage (fails closed if missing). */
-  hermesHome?: string
+  /** Target `BLACKEX_HOME` checked before swapping the downloaded AppImage (fails closed if missing). */
+  blackexHome?: string
   /** Override for `process.resourcesPath` when resolving the running payload (tests). */
   resourcesPath?: string
   /** Override for baked `INSTALL_STAMP` when resolving the running payload (tests). */
@@ -80,7 +80,7 @@ export function relaunchUpdatedAppImage(
   }
 
   if (!canRelaunch(target, 'not restarting', childEnv)) {
-    throw new Error(`Hermes was updated, but ${target} cannot be started. Start it yourself.`)
+    throw new Error(`Blackex was updated, but ${target} cannot be started. Start it yourself.`)
   }
 
   const args = collectRelaunchArgs(host.argv.slice(1))
@@ -108,7 +108,7 @@ function moveIntoPlace(download: string, destination: string, onCommitted?: () =
     }
   }
 
-  const staging: string = fs.mkdtempSync(path.join(path.dirname(destination), '.hermes-update-'))
+  const staging: string = fs.mkdtempSync(path.join(path.dirname(destination), '.blackex-update-'))
 
   try {
     const staged: string = path.join(staging, path.basename(destination))
@@ -282,7 +282,7 @@ export class RelaunchingAppImageUpdater extends electronUpdater.AppImageUpdater 
 
   /**
    * electron-updater's install, except that it unlinks the AppImage before moving the download in,
-   * so a failed move left no Hermes to start. Here the old file goes only once the new one is in place.
+   * so a failed move left no Blackex to start. Here the old file goes only once the new one is in place.
    */
   protected override doInstall(options: InstallOptions): boolean {
     const current: string | undefined = process.env.APPIMAGE
@@ -301,7 +301,7 @@ export class RelaunchingAppImageUpdater extends electronUpdater.AppImageUpdater 
       current,
       destination,
       download,
-      backup: path.join(path.dirname(current), `.${name}.hermes-rollback-${randomUUID()}`),
+      backup: path.join(path.dirname(current), `.${name}.blackex-rollback-${randomUUID()}`),
       movedIntoPlace: false,
       currentBackedUp: false
     }
@@ -480,8 +480,8 @@ export function createAppImageStrategy(
   const verifyStateCompat =
     deps.verifyStateCompat ??
     (async (files: readonly string[]) => {
-      if (!deps.hermesHome) {
-        return unverifiedStateCompat('HERMES_HOME is unavailable for AppImage saved-state compatibility check')
+      if (!deps.blackexHome) {
+        return unverifiedStateCompat('BLACKEX_HOME is unavailable for AppImage saved-state compatibility check')
       }
 
       if (files.length !== 1) {
@@ -496,7 +496,7 @@ export function createAppImageStrategy(
       return checkAppImageArchiveStateCompat({
         archivePath: files[0],
         payload,
-        hermesHome: deps.hermesHome
+        blackexHome: deps.blackexHome
       })
     })
 

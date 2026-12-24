@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 
 from gateway import control_socket, status as gateway_status
-from hermes_cli import (
+from blackex_cli import (
     gateway_profile_lifecycle,
     update_cmd,
     update_cmd_commit,
@@ -33,7 +33,7 @@ from hermes_cli import (
     update_pause_record as pause_record,
     update_state_compat as compat,
 )
-from hermes_cli._early_recovery_zip import ZIP_SWAP_JOURNAL, zip_swap_owner_lock
+from blackex_cli._early_recovery_zip import ZIP_SWAP_JOURNAL, zip_swap_owner_lock
 from persistence.sqlite.authority.state_compat import running_release
 from persistence_assembly import open_persistence, profile_scope
 from pm import environments as pm_env
@@ -43,7 +43,7 @@ from session_rules.state_compat import (
     WRITER_KEY,
     release_for,
 )
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 from tests.waiting import pid_gone, wait_until
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -73,7 +73,7 @@ from gateway.webapp_listener import clear_isolated_owner, mark_isolated_owner
 
 owner_mod.__file__ = str(Path(checkout_str) / "gateway" / "listener" / "owner.py")
 if mode == "skew":
-    import hermes_cli.main
+    import blackex_cli.main
     from gateway import code_skew
     code_skew._PROJECT_ROOT = Path(checkout_str)
     code_skew.record_boot_fingerprint()
@@ -124,7 +124,7 @@ async def _main():
             "protocol": CONTROL_PROTOCOL_VERSION,
             "pid": os.getpid(),
             "start_time": get_process_start_time(os.getpid()),
-            "hermes_home": str(home.resolve()),
+            "blackex_home": str(home.resolve()),
             "instance_id": runner.session_runtime_descriptor["instance_id"],
             "state": "draining" if runner._draining else runner.session_runtime_descriptor["state"],
         }
@@ -208,7 +208,7 @@ def _init_checkout(root: Path, *, schema_version: int | None = None, features: f
     if schema_version is None:
         schema_version = running_release().schema_version
     _write_compat_files(root, schema_version=schema_version, features=features)
-    (root / "pyproject.toml").write_text('[project]\nname = "hermes-agent"\nversion = "0.1.0"\n', encoding="utf-8")
+    (root / "pyproject.toml").write_text('[project]\nname = "blackex"\nversion = "0.1.0"\n', encoding="utf-8")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "initial")
     return root
@@ -274,8 +274,8 @@ def _make_fake_venv(gen_dir: Path, *, python_target: str | None = None, version:
     return venv
 
 
-def _write_pm_facts(hermes_home: Path, checkout: Path, venv: Path) -> Path:
-    state_dir = hermes_home / "installs" / pm_env.install_key(checkout)
+def _write_pm_facts(blackex_home: Path, checkout: Path, venv: Path) -> Path:
+    state_dir = blackex_home / "installs" / pm_env.install_key(checkout)
     state_dir.mkdir(parents=True, exist_ok=True)
     facts_path = state_dir / "facts.json"
     facts_path.write_text(
@@ -319,10 +319,10 @@ def _spawn_listener_peer(
     inst = instance_id or f"inst-{uuid.uuid4().hex[:8]}"
     user_home = tmp_path / f"u-{uuid.uuid4().hex[:6]}"
     user_home.mkdir(parents=True, exist_ok=True)
-    env = hermes_child_env(
+    env = blackex_child_env(
         ("PATH", "LANG", "LC_ALL", "TZ", "TMPDIR"),
         HOME=str(user_home),
-        HERMES_HOME=str(home),
+        BLACKEX_HOME=str(home),
         PYTHONUNBUFFERED="1",
         **(extra_env or {}),
     )
@@ -378,8 +378,8 @@ def _short_home(base: Path, name: str) -> Path:
 
 
 def _reset_pause_globals(monkeypatch: pytest.MonkeyPatch, home: Path, checkout: Path) -> None:
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_INSTALL_STATE_DIR", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_INSTALL_STATE_DIR", raising=False)
     monkeypatch.setattr(pause_record, "install_root", lambda: checkout)
     monkeypatch.setattr(pause_record, "tree_is_whole", lambda *a, **kw: (True, ""))
     monkeypatch.setattr(pause_record, "runs_on_previous_dependencies", lambda *a, **kw: False)
@@ -396,7 +396,7 @@ def _assert_no_stray_artifacts(directory: Path) -> None:
     stray = [
         p.name
         for p in directory.iterdir()
-        if p.name.endswith((".hermes-update-staging", ".hermes-update-old", ".tmp", ".claim"))
+        if p.name.endswith((".blackex-update-staging", ".blackex-update-old", ".tmp", ".claim"))
         or p.name in (ZIP_SWAP_JOURNAL, ".rollback-requested")
     ]
     assert stray == [], f"unexpected stray artifacts in {directory}: {stray}"
@@ -473,7 +473,7 @@ def test_listener_only_commit_point_and_fleet_restart_skip_live_isolated_owner(t
 
     _reset_pause_globals(monkeypatch, home, checkout)
     monkeypatch.setattr(update_cmd_commit, "_owns_live_checkout", lambda _r: True)
-    monkeypatch.setattr("hermes_cli.update_cancel_gate.claim_commit", lambda: True)
+    monkeypatch.setattr("blackex_cli.update_cancel_gate.claim_commit", lambda: True)
 
     with _spawn_listener_peer(tmp_path, home, checkout) as (proc, info):
         entry = {"pid": info["pid"], "home": str(home), "argv": [sys.executable, "-m", "gateway"]}
@@ -484,7 +484,7 @@ def test_listener_only_commit_point_and_fleet_restart_skip_live_isolated_owner(t
         token["target_root"] = str(checkout)
         monkeypatch.setattr(pause, "_RUN", token)
 
-        from hermes_cli.update_listener_switch import is_listener_only_commit_move
+        from blackex_cli.update_listener_switch import is_listener_only_commit_move
 
         assert is_listener_only_commit_move(["git"], checkout, pre_sha, target_sha) is True
         refused = update_cmd_commit.claim_commit_gate_or_refuse(listener_only=True)
@@ -504,7 +504,7 @@ def test_listener_only_commit_point_and_fleet_restart_skip_live_isolated_owner(t
         assert pause.is_isolated_kept_live(info["pid"]) is True
 
         killed: list[tuple[int, int]] = []
-        from hermes_cli import gateway as gw_mod
+        from blackex_cli import gateway as gw_mod
 
         monkeypatch.setattr(gw_mod, "_get_service_pids", lambda **_kw: set())
         monkeypatch.setattr(
@@ -537,7 +537,7 @@ def test_listener_only_commit_point_and_fleet_restart_skip_live_isolated_owner(t
 @pytest.mark.platforms("linux")
 @pytest.mark.parametrize("mutation", ["extra_file", "symlink", "syntax_error", "dirty_tree", "pyproject"])
 def test_listener_only_commit_move_rejects_non_listener_changes(tmp_path, mutation):
-    from hermes_cli.update_listener_switch import is_listener_only_commit_move
+    from blackex_cli.update_listener_switch import is_listener_only_commit_move
 
     checkout = _init_checkout(tmp_path / "repo")
     pre_sha = _git(checkout, "rev-parse", "HEAD")
@@ -554,7 +554,7 @@ def test_listener_only_commit_move_rejects_non_listener_changes(tmp_path, mutati
         "symlink": _symlink_accept,
         "syntax_error": lambda: accept_path.write_text("def broken(:\n", encoding="utf-8"),
         "pyproject": lambda: (checkout / "pyproject.toml").write_text(
-            '[project]\nname = "hermes-agent"\nversion = "0.2.0"\n', encoding="utf-8",
+            '[project]\nname = "blackex"\nversion = "0.2.0"\n', encoding="utf-8",
         ),
         "dirty_tree": _bump_accept,
     }
@@ -764,7 +764,7 @@ def test_post_swap_negative_guards_never_swap_or_signal(tmp_path, monkeypatch, c
 def test_cli_replace_listener_reuses_shared_helper_and_fails_closed(tmp_path, monkeypatch, capsys):
     home = _short_home(tmp_path, "h")
     checkout = _init_checkout(tmp_path / "repo")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     with pytest.raises(SystemExit, match="cannot be combined"):
         gateway_profile_lifecycle._replace_listener(SimpleNamespace(force=True))
@@ -777,7 +777,7 @@ def test_cli_replace_listener_reuses_shared_helper_and_fails_closed(tmp_path, mo
         assert f"gateway {info['pid']} kept running" in out
 
     drain_home = _short_home(tmp_path, "hd")
-    monkeypatch.setenv("HERMES_HOME", str(drain_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(drain_home))
     with _spawn_listener_peer(tmp_path, drain_home, checkout, mode="draining") as (_proc, info):
         monkeypatch.setattr(gateway_profile_lifecycle, "owned_gateway_pid", lambda: info["pid"])
         calls: list[str] = []
@@ -795,7 +795,7 @@ def test_cli_replace_listener_reuses_shared_helper_and_fails_closed(tmp_path, mo
 
 @pytest.mark.platforms("linux")
 def test_post_swap_unconfirmed_listener_pid_fails_closed(tmp_path, monkeypatch):
-    from hermes_cli.update_listener_switch import replace_isolated_listener
+    from blackex_cli.update_listener_switch import replace_isolated_listener
 
     home = _short_home(tmp_path, "h")
     identities = iter([
@@ -853,8 +853,8 @@ def test_real_state_db_upgrade_downgrade_unverified_and_cleanup(tmp_path, monkey
     user_home = _short_home(tmp_path, "u")
     monkeypatch.setattr(Path, "home", lambda: user_home)
     monkeypatch.setenv("HOME", str(user_home))
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
     monkeypatch.setattr(update_cmd_commit, "_owns_live_checkout", lambda _r: True)
     monkeypatch.setattr(update_cmd_commit, "tree_syntax_error", lambda *_a, **_kw: None)
     monkeypatch.setattr(update_cmd_commit, "claim_commit_gate_or_refuse", lambda **_kw: None)
@@ -929,8 +929,8 @@ def test_locked_swap_lock_and_exclusive_sqlite_lock_preserve_state_and_cleanup(t
     user_home = _short_home(tmp_path, "u")
     monkeypatch.setattr(Path, "home", lambda: user_home)
     monkeypatch.setenv("HOME", str(user_home))
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
     cur_schema = running_release().schema_version
     db = _seed_store(home, writer_raw=json.dumps(release_for(cur_schema, STATE_FEATURES).to_record()), journal_mode="DELETE")
     install_root = tmp_path / "install"
@@ -1008,7 +1008,7 @@ def test_systemd_unit_kept_live_and_adopt_rejects_recycled_pid(tmp_path, monkeyp
 
     pause.adopt_kept_live_isolated({
         "kept_live_isolated": {
-            "units": ["user/hermes-gateway.service"],
+            "units": ["user/blackex-gateway.service"],
             "labels": [],
             "pids": [[my_pid, my_ct], [my_pid + 100000, 12345]],
         },
@@ -1024,19 +1024,19 @@ def test_systemd_unit_kept_live_and_adopt_rejects_recycled_pid(tmp_path, monkeyp
     failed: list[str] = []
     scoped: set[str] = set()
     left_running: set[str] = set()
-    from hermes_cli import gateway as gw_mod
+    from blackex_cli import gateway as gw_mod
 
     monkeypatch.setattr(gw_mod, "supports_systemd_services", lambda: True)
     monkeypatch.setattr(gw_mod, "_ensure_user_systemd_env", lambda: None)
     monkeypatch.setattr(
         update_cmd_fleet,
         "_systemd_gateway_unit_listings",
-        lambda _on_to: [("user", ["systemctl", "--user"], SimpleNamespace(stdout="hermes-gateway.service\n"))],
+        lambda _on_to: [("user", ["systemctl", "--user"], SimpleNamespace(stdout="blackex-gateway.service\n"))],
     )
     monkeypatch.setattr(
         update_cmd_fleet,
         "_for_each_systemd_gateway_unit",
-        lambda _out, process_unit, **_kw: process_unit("hermes-gateway.service"),
+        lambda _out, process_unit, **_kw: process_unit("blackex-gateway.service"),
     )
     monkeypatch.setattr(
         update_cmd_fleet,
@@ -1045,8 +1045,8 @@ def test_systemd_unit_kept_live_and_adopt_rejects_recycled_pid(tmp_path, monkeyp
     )
     update_cmd_fleet._restart_systemd_gateway_units(restarted, failed, scoped, 1.0, left_running=left_running)
     assert restarted == []
-    assert failed == ["hermes-gateway.service"]
-    assert left_running == {"hermes-gateway.service"}
+    assert failed == ["blackex-gateway.service"]
+    assert left_running == {"blackex-gateway.service"}
 
 
 @pytest.mark.platforms("linux")
@@ -1062,19 +1062,19 @@ def test_systemd_unit_kept_live_matched_by_main_pid_and_abort_recovery_skips_it(
     restarted: list[str] = []
     failed: list[str] = []
     left_running: set[str] = set()
-    from hermes_cli import gateway as gw_mod
+    from blackex_cli import gateway as gw_mod
 
     monkeypatch.setattr(gw_mod, "supports_systemd_services", lambda: True)
     monkeypatch.setattr(gw_mod, "_ensure_user_systemd_env", lambda: None)
     monkeypatch.setattr(
         update_cmd_fleet,
         "_systemd_gateway_unit_listings",
-        lambda _on_to: [("user", ["systemctl", "--user"], SimpleNamespace(stdout="hermes-gateway-alias.service\n"))],
+        lambda _on_to: [("user", ["systemctl", "--user"], SimpleNamespace(stdout="blackex-gateway-alias.service\n"))],
     )
     monkeypatch.setattr(
         update_cmd_fleet,
         "_for_each_systemd_gateway_unit",
-        lambda _out, process_unit, **_kw: process_unit("hermes-gateway-alias.service"),
+        lambda _out, process_unit, **_kw: process_unit("blackex-gateway-alias.service"),
     )
     monkeypatch.setattr(update_cmd_fleet, "_unit_main_pid", lambda *_a: my_pid)
     monkeypatch.setattr(
@@ -1083,8 +1083,8 @@ def test_systemd_unit_kept_live_matched_by_main_pid_and_abort_recovery_skips_it(
         lambda *_a, **_kw: (_ for _ in ()).throw(AssertionError("unit sharing kept-live MainPID must not restart")),
     )
     update_cmd_fleet._restart_systemd_gateway_units(restarted, failed, set(), 1.0, left_running=left_running)
-    assert failed == ["hermes-gateway-alias.service"]
-    assert left_running == {"hermes-gateway-alias.service"}
+    assert failed == ["blackex-gateway-alias.service"]
+    assert left_running == {"blackex-gateway-alias.service"}
 
     seen_skip: dict[str, set[str]] = {}
     seen_covered: set[str] = set()
@@ -1161,7 +1161,7 @@ def test_multi_owner_listener_only_retains_each_owner_individually(tmp_path, mon
 
 @pytest.mark.platforms("linux")
 def test_missing_reply_rechecks_identity_and_marks_indeterminate_honestly(tmp_path, monkeypatch):
-    from hermes_cli.update_listener_switch import format_listener_switch_status, replace_isolated_listener
+    from blackex_cli.update_listener_switch import format_listener_switch_status, replace_isolated_listener
 
     home = _short_home(tmp_path, "h")
     monkeypatch.setattr(
@@ -1239,7 +1239,7 @@ def test_missing_reply_rechecks_identity_and_marks_indeterminate_honestly(tmp_pa
 @pytest.mark.platforms("linux")
 @pytest.mark.live_system_guard_bypass
 def test_a_listener_respawned_while_the_reply_was_lost_is_not_reported_as_switched(tmp_path, monkeypatch):
-    from hermes_cli.update_listener_switch import replace_isolated_listener
+    from blackex_cli.update_listener_switch import replace_isolated_listener
 
     home = _short_home(tmp_path, "h")
     with _spawn_listener_peer(tmp_path, home, _init_checkout(tmp_path / "repo")) as (_proc, info):
@@ -1318,13 +1318,13 @@ def test_real_pull_and_completion_pipeline_switches_accept_only_listener_without
     monkeypatch.setattr(update_cmd_commit, "arm_commit_obligations", lambda *_a, **_kw: None)
     monkeypatch.setattr(update_cmd_commit, "tree_syntax_error", lambda *_a, **_kw: None)
     monkeypatch.setattr(update_cmd, "_write_fleet_restart_pending_marker", lambda **_kw: None)
-    monkeypatch.setattr("hermes_cli.update_cancel_gate.claim_commit", lambda: True)
+    monkeypatch.setattr("blackex_cli.update_cancel_gate.claim_commit", lambda: True)
 
     switched: list[int] = []
 
     def _fake_run_completion(req: dict):
         wire = json.loads(json.dumps(req))
-        from hermes_cli import default_plugins, update_cmd_maint, update_completion
+        from blackex_cli import default_plugins, update_cmd_maint, update_completion
 
         monkeypatch.setattr(update_cmd_maint, "_invalidate_live_plugin_catalog_caches", lambda: None)
         monkeypatch.setattr(default_plugins, "install_and_record", lambda: None)
@@ -1415,7 +1415,7 @@ def test_resume_fenced_skips_exited_backoff_and_unsettled_isolated_entries(tmp_p
         "argv": [sys.executable], "_isolated_owner": True,
     }
     unsettled_unit = {
-        "kind": "systemd", "scope": "user", "unit": "hermes-gateway.service",
+        "kind": "systemd", "scope": "user", "unit": "blackex-gateway.service",
         "pid": dead_pid - 1, "ct": 2, "home": str(home), "profile": "dead-unit",
         "stop_unsettled": True, "_isolated_owner": True,
     }
@@ -1463,7 +1463,7 @@ for key in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV"):
 releases = []
 open_files = []
 if spec.get("lease_venvs"):
-    from hermes_cli.runtime_state import lease_generation
+    from blackex_cli.runtime_state import lease_generation
     for venv_str in spec["lease_venvs"]:
         releases.append(lease_generation(Path(venv_str)))
 
@@ -1507,7 +1507,7 @@ if spec.get("listener"):
                                  _draining=False, _restart_requested=False)
         def _identify():
             return {"protocol": CONTROL_PROTOCOL_VERSION, "pid": os.getpid(),
-                    "start_time": get_process_start_time(os.getpid()), "hermes_home": str(home.resolve()),
+                    "start_time": get_process_start_time(os.getpid()), "blackex_home": str(home.resolve()),
                     "instance_id": inst, "state": "ready", **listener_identity(runner)}
         ctrl = GatewayControlServer(home, verb_handlers={"identify": _identify})
         ctrl.private_handlers["replace-listener"] = replace_listener_verb(runner, loop)
@@ -1566,10 +1566,10 @@ def _spawn_pm_holder(
     ready_file = tmp_path / f"pm-holder-{uuid.uuid4().hex[:8]}.json"
     user_home = tmp_path / f"pm-u-{uuid.uuid4().hex[:6]}"
     user_home.mkdir(parents=True, exist_ok=True)
-    env = hermes_child_env(
+    env = blackex_child_env(
         ("PATH", "LANG", "LC_ALL", "TZ", "TMPDIR"),
         HOME=str(user_home),
-        HERMES_HOME=str(home),
+        BLACKEX_HOME=str(home),
         PYTHONUNBUFFERED="1",
         **(extra_env or {}),
     )
@@ -1625,7 +1625,7 @@ def _make_managed_pm_venv(envs: Path, name: str) -> Path:
 
 
 def _setup_pm_compat_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    from hermes_cli import update_listener_switch as uls
+    from blackex_cli import update_listener_switch as uls
 
     home = _short_home(tmp_path, "h")
     checkout = _init_checkout(tmp_path / "repo")
@@ -1862,7 +1862,7 @@ def test_pm_lease_fd_traversal_symlinks_and_readlink_errors(tmp_path, monkeypatc
 
 @pytest.mark.platforms("linux")
 def test_pm_lease_fd_symlinked_install_state_and_leases_ancestor(tmp_path, monkeypatch):
-    from hermes_cli import update_listener_switch as uls
+    from blackex_cli import update_listener_switch as uls
 
     base = tmp_path / "leases" / "environments" / "ws"
     home = _short_home(base, "h")
@@ -1904,8 +1904,8 @@ def test_kept_live_isolated_preserves_exclusion_on_unknown_birth_stamp(tmp_path,
 
     pause.adopt_kept_live_isolated({
         "kept_live_isolated": {
-            "units": ["user/hermes-gateway.service", "user/dead.service"],
-            "unit_pids": [["user/hermes-gateway.service", my_pid, my_ct], ["user/dead.service", dead_pid, 123]],
+            "units": ["user/blackex-gateway.service", "user/dead.service"],
+            "unit_pids": [["user/blackex-gateway.service", my_pid, my_ct], ["user/dead.service", dead_pid, 123]],
             "labels": [],
             "pids": [[my_pid, my_ct], [dead_pid, 123]],
             "profiles": [["work", my_pid, my_ct], ["gone", dead_pid, 123]],
@@ -1916,21 +1916,21 @@ def test_kept_live_isolated_preserves_exclusion_on_unknown_birth_stamp(tmp_path,
     })
     assert pause.is_isolated_kept_live(my_pid) is True
     assert pause.is_isolated_kept_live(dead_pid) is False
-    assert {"user/hermes-gateway.service", "user/owner.service"}.issubset(pause.kept_live_isolated_units())
+    assert {"user/blackex-gateway.service", "user/owner.service"}.issubset(pause.kept_live_isolated_units())
     assert "user/dead.service" not in pause.kept_live_isolated_units()
     assert pause.kept_live_isolated_profiles() == {"work"}
 
     monkeypatch.setattr(gateway_status, "get_process_start_time", lambda _pid: my_ct + 1)
     assert pause.is_isolated_kept_live(my_pid) is False
-    assert "user/hermes-gateway.service" not in pause.kept_live_isolated_units()
+    assert "user/blackex-gateway.service" not in pause.kept_live_isolated_units()
     assert "user/owner.service" not in pause.kept_live_isolated_units()
-    assert pause.unit_kept_live_isolated("user/hermes-gateway.service", lambda: my_pid) is False
+    assert pause.unit_kept_live_isolated("user/blackex-gateway.service", lambda: my_pid) is False
     assert pause.kept_live_isolated_profiles() == set()
 
 
 @pytest.mark.platforms("linux")
 def test_mixed_fleet_record_pause_failure_preserves_resume_needed(tmp_path, monkeypatch, capsys):
-    from hermes_cli import update_pause_record as pause_record
+    from blackex_cli import update_pause_record as pause_record
 
     home_iso = _short_home(tmp_path, "hi")
     home_bare = _short_home(tmp_path, "hb")
@@ -1960,19 +1960,19 @@ def test_mixed_fleet_record_pause_failure_preserves_resume_needed(tmp_path, monk
 
 
 def test_format_listener_switch_status_qualifies_default_profile():
-    from hermes_cli import update_listener_switch as uls
+    from blackex_cli import update_listener_switch as uls
 
     for prof in ("default", ""):
         indet = uls.format_listener_switch_status(
             uls.ListenerSwitchResult(profile=prof, gateway_pid=42, status="failed", reason="timed out", indeterminate=True)
         )
-        assert "`hermes -p default gateway status`" in indet
-        assert "`hermes -p default gateway restart --listener-only`" in indet
+        assert "`blackex -p default gateway status`" in indet
+        assert "`blackex -p default gateway restart --listener-only`" in indet
         full = uls.format_listener_switch_status(
             uls.ListenerSwitchResult(profile=prof, gateway_pid=42, status="deferred", reason="mismatch", needs_full_restart=True)
         )
-        assert "`hermes -p default gateway restart`" in full
+        assert "`blackex -p default gateway restart`" in full
     named = uls.format_listener_switch_status(
         uls.ListenerSwitchResult(profile="work", gateway_pid=42, status="deferred", reason="mismatch", needs_full_restart=True)
     )
-    assert "`hermes -p work gateway restart`" in named
+    assert "`blackex -p work gateway restart`" in named

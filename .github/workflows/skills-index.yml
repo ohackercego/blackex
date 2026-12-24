@@ -19,7 +19,7 @@ permissions:
 jobs:
   build-index:
     # Only run on the upstream repository, not on forks
-    if: github.repository == 'NousResearch/hermes-agent'
+    if: github.repository == 'NousResearch/blackex'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 120
     environment: trusted-automation

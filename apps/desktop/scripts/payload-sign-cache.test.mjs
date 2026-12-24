@@ -14,8 +14,8 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 // Resolve an already-prepared packaging manifest on bundle runners so signature-cache tests
 // reuse the R2-archived signtool instead of re-downloading windows-kits-bundle from GitHub.
 function resolvePreparedPackaging(env = process.env) {
-  if (env.HERMES_PREPARED_PACKAGING) {
-    return { prepared: env.HERMES_PREPARED_PACKAGING, target: env.HERMES_PREPARED_TARGET }
+  if (env.BLACKEX_PREPARED_PACKAGING) {
+    return { prepared: env.BLACKEX_PREPARED_PACKAGING, target: env.BLACKEX_PREPARED_TARGET }
   }
   if (!env.RUNNER_TEMP) return null
   const jobManifest = path.join(env.RUNNER_TEMP, 'desktop-job', 'prepared.json')
@@ -23,7 +23,7 @@ function resolvePreparedPackaging(env = process.env) {
   try {
     const parsed = JSON.parse(fs.readFileSync(jobManifest, 'utf8'))
     if (parsed?.schema === 1 && typeof parsed.packager === 'string' && fs.existsSync(parsed.packager)) {
-      return { prepared: parsed.packager, target: parsed.request?.target || env.HERMES_PREPARED_TARGET }
+      return { prepared: parsed.packager, target: parsed.request?.target || env.BLACKEX_PREPARED_TARGET }
     }
   } catch {
     return null

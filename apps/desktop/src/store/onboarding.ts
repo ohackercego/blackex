@@ -1,4 +1,4 @@
-import { LOCAL_CONNECTION_ID, type ModelOptionProvider } from '@hermes/shared'
+import { LOCAL_CONNECTION_ID, type ModelOptionProvider } from '@blackex/shared'
 import { atom } from 'nanostores'
 
 import { invalidateAllConnectors } from '@/app/capabilities/connectors/data/keys'
@@ -14,7 +14,7 @@ import {
   startOAuthLogin,
   submitOAuthCode,
   validateProviderCredential
-} from '@/hermes'
+} from '@/blackex'
 import { translateNow } from '@/i18n'
 import { writeClipboardText } from '@/lib/clipboard'
 import { isLoopbackPreviewUrl } from '@/lib/local-preview'
@@ -50,12 +50,12 @@ import { captureOnboardingScope, type OnboardingScope } from '@/store/onboarding
 import { requestRoute } from '@/store/recovery-requests'
 import { setModelPickerOpen } from '@/store/session'
 import { $setupGuideOnboarding } from '@/store/shell-policy'
-import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/types/hermes'
+import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/types/blackex'
 
 type PkceStart = Extract<OAuthStartResponse, { flow: 'pkce' }>
 type DeviceStart = Extract<OAuthStartResponse, { flow: 'device_code' }>
 
-/** Hermes runs the provider CLI's own sign-in: the page it opened, a code the user pastes back, and what the
+/** Blackex runs the provider CLI's own sign-in: the page it opened, a code the user pastes back, and what the
  *  CLI said to the last code. `opened` is the page the app opened (null until the CLI printed one). Which account
  *  and which backend session it is live only in `$cliSignInAttempt`. */
 export interface CliLoginFlow {
@@ -108,7 +108,7 @@ export type OnboardingFlow =
       keepExistingDefault?: boolean
       label: string
       providerSlug: string
-      // The pair came from the config a `saved_model` command (`hermes model`) just wrote: Begin
+      // The pair came from the config a `saved_model` command (`blackex model`) just wrote: Begin
       // must not write it back (#161244).
       savedModel?: boolean
       saving: boolean
@@ -148,7 +148,7 @@ export interface DesktopOnboardingState {
   localEndpoint: boolean
   /** True when the backend still owes this user the one-time free-tier
    *  introduction AND the free tier is what carries inference. It makes the
-   *  overlay show its "Hermes is ready" screen once even though the app is
+   *  overlay show its "Blackex is ready" screen once even though the app is
    *  configured. The backend's `notice_pending` flag is the only source of
    *  truth — there is no renderer latch — so an ack clears it everywhere. */
   freeTierReady: boolean
@@ -161,8 +161,8 @@ export interface OnboardingContext {
   requestGateway: <T = unknown>(method: string, params?: Record<string, unknown>) => Promise<T>
 }
 
-const CONFIGURED_CACHE_KEY = 'hermes-desktop-onboarded-v1'
-const SKIP_CACHE_KEY = 'hermes-onboarding-skipped-v1'
+const CONFIGURED_CACHE_KEY = 'blackex-desktop-onboarded-v1'
+const SKIP_CACHE_KEY = 'blackex-onboarding-skipped-v1'
 const COPY_FLASH_MS = 1500
 export const DEFAULT_ONBOARDING_REASON = 'No inference provider is configured.'
 export const DEFAULT_MANUAL_ONBOARDING_REASON = 'Add or switch inference provider.'
@@ -372,7 +372,7 @@ export function settleLocalRuntimeNotice(runtime: RuntimeReadinessResult) {
 // The Webapp has no Local models pane (the flag is Electron-only), so there the way forward it can
 // offer is another model, and the sentence must not send the user to a pane they cannot open.
 const WEBAPP_LOCAL_RUNTIME_DOWN =
-  "The local model server isn't running. Install or start the runtime in the Hermes desktop app or run `hermes model` in a terminal, or choose another model."
+  "The local model server isn't running. Install or start the runtime in the Blackex desktop app or run `blackex model` in a terminal, or choose another model."
 
 // Desktop has the pane, so its notice names it next to the button that opens it.
 const DESKTOP_LOCAL_RUNTIME_DOWN =
@@ -395,11 +395,11 @@ function keepConfiguredWithLocalRuntimeDown(reason: string) {
 }
 
 function notifyReady(provider: string) {
-  notify({ kind: 'success', title: 'Hermes is ready', message: `${provider} connected.` })
+  notify({ kind: 'success', title: 'Blackex is ready', message: `${provider} connected.` })
 }
 
 // Human-friendly labels for tools auto-routed through the Nous Tool Gateway,
-// mirroring hermes_cli/nous_subscription._GATEWAY_TOOL_LABELS so the GUI and
+// mirroring blackex_cli/nous_subscription._GATEWAY_TOOL_LABELS so the GUI and
 // CLI describe the same thing.
 const GATEWAY_TOOL_LABELS: Record<string, string> = {
   browser: 'browser automation',
@@ -442,7 +442,7 @@ interface ModelDefaults {
   providerSlug: string
 }
 
-/** The provider/model the config names now, verbatim (a `hermes model` run just saved it), plus the
+/** The provider/model the config names now, verbatim (a `blackex model` run just saved it), plus the
  *  saved provider's display name from its `is_current` catalog row, or null. */
 async function fetchSavedModel(profile?: ProfileScope): Promise<ModelDefaults | null> {
   try {
@@ -564,7 +564,7 @@ async function fetchProviderDefaultModel(
     return preserved
   }
   // Prefer the backend's recommended default — it mirrors the curation
-  // `hermes model` does (for Nous it honors the user's free/paid tier, so a
+  // `blackex model` does (for Nous it honors the user's free/paid tier, so a
   // free user gets a free model rather than a paid default like opus). Fall
   // back to the first curated model if the endpoint can't resolve one.
   let defaultModel = String(models[0])
@@ -664,7 +664,7 @@ async function completeWithModelConfirm(
         return
       }
 
-      onFail(error instanceof Error ? error.message : 'Hermes could not save the selected model.')
+      onFail(error instanceof Error ? error.message : 'Blackex could not save the selected model.')
 
       return
     }
@@ -735,8 +735,8 @@ function providerResolutionFailure(reason: null | string) {
   const detail = reason?.trim()
 
   return detail
-    ? `Connected, but Hermes still cannot resolve a usable provider. ${detail}`
-    : 'Connected, but Hermes still cannot resolve a usable provider.'
+    ? `Connected, but Blackex still cannot resolve a usable provider. ${detail}`
+    : 'Connected, but Blackex still cannot resolve a usable provider.'
 }
 
 /** Re-read the OAuth provider list into the onboarding cache. Exported so a
@@ -895,7 +895,7 @@ export function startManualProviderOAuth(providerId: string, profile?: ProfileSc
   }
 }
 
-/** Where a Hermes Cloud sign-in lands: the Nous login is the install's (one grant every profile
+/** Where a Blackex Cloud sign-in lands: the Nous login is the install's (one grant every profile
  *  shares), held by the gateway that owns Cloud machines -- this computer's on Desktop, the serving
  *  one in the Webapp -- under its default profile, whichever connection the window shows. `authHost`:
  *  that default is this machine's own even under a remote override for it, the one the pass mint reads. */
@@ -905,7 +905,7 @@ export const CLOUD_NOUS_SIGN_IN_SCOPE = {
   profile: 'default'
 } as const
 
-/** Sign in to Nous again for Hermes Cloud (a login the portal refuses machines to). Its success is
+/** Sign in to Nous again for Blackex Cloud (a login the portal refuses machines to). Its success is
  *  heard like every Nous sign-in's (lib/cloud-signin.ts). */
 export function startCloudNousSignIn() {
   startManualProviderOAuth('nous', CLOUD_NOUS_SIGN_IN_SCOPE)
@@ -1044,7 +1044,7 @@ export async function refreshOnboarding(ctx: OnboardingContext, stillWanted?: ()
         kind: 'info',
         title: 'Runtime not ready',
         message:
-          'Hermes Desktop could not verify the running backend on startup. Some features may be unavailable until the gateway is reachable.'
+          'Blackex Desktop could not verify the running backend on startup. Some features may be unavailable until the gateway is reachable.'
       })
     }
 
@@ -1124,9 +1124,9 @@ export function clearFreeTierIntro() {
 // the flow never silently stalls in a waiting state. Mirrors the pattern in
 // apps/desktop/src/app/artifacts/index.tsx.
 async function openSignInUrl(url: string) {
-  if (window.hermesDesktop?.openExternal) {
+  if (window.blackexDesktop?.openExternal) {
     try {
-      await window.hermesDesktop.openExternal(url)
+      await window.blackexDesktop.openExternal(url)
 
       return
     } catch {
@@ -1151,7 +1151,7 @@ export async function startProviderOAuth(provider: OAuthProvider, ctx: Onboardin
   endCliAttempt()
 
   if (provider.flow === 'external') {
-    // Its CLI is not installed where Hermes runs: stop at the pick with the install sentence, nothing saved.
+    // Its CLI is not installed where Blackex runs: stop at the pick with the install sentence, nothing saved.
     if (provider.cli_missing) {
       setFlow({ status: 'error', provider, message: provider.cli_missing })
 
@@ -1672,7 +1672,7 @@ export async function recheckExternalSignin(ctx: OnboardingContext) {
       provider,
       message:
         reason?.trim() ||
-        `Hermes still cannot reach ${provider.name}. Run \`${provider.cli_command}\` in a terminal first.`
+        `Blackex still cannot reach ${provider.name}. Run \`${provider.cli_command}\` in a terminal first.`
     })
   )
 }
@@ -1857,7 +1857,7 @@ export async function saveOnboardingLocalEndpoint(
     if (!runtime.ready) {
       const detail = (runtime.reason ?? '').trim()
 
-      return { ok: false, message: detail || `Saved, but Hermes still cannot reach ${resolvedUrl}.` }
+      return { ok: false, message: detail || `Saved, but Blackex still cannot reach ${resolvedUrl}.` }
     }
 
     notifyReady('Local / custom endpoint')

@@ -381,7 +381,7 @@ def _private_usage_runner(monkeypatch, tmp_path, chat_type, *, admin=True, snaps
     runner._profile_scope_for_source = lambda source: nullcontext()
     monkeypatch.setattr("agent.rate_limit_tracker.format_rate_limit_compact", lambda state: "RPM: 50/60")
     (tmp_path / "config.yaml").write_text(config_text, encoding="utf-8")
-    monkeypatch.setattr("gateway.run._hermes_home", tmp_path)
+    monkeypatch.setattr("gateway.run._blackex_home", tmp_path)
     if platform_extra is None:
         policy = SimpleNamespace(enabled=not admin, is_admin=lambda uid: admin)
         monkeypatch.setattr("gateway.slash_commands_status.policy_for_runner_source", lambda r, s: policy,
@@ -479,7 +479,7 @@ def test_private_account_usage_keeps_status_account_section_to_the_owner_chat(mo
     leaves it out without asking the provider, the owner's DM still gets it."""
     runner, event, _, _ = _private_usage_runner(monkeypatch, tmp_path, chat_type)
     asked = []
-    monkeypatch.setattr("hermes_cli.status_report.account_usage_status_lines",
+    monkeypatch.setattr("blackex_cli.status_report.account_usage_status_lines",
                         lambda provider: asked.append(provider) or ["", "acme pooled allowance"])
     lines = runner._status_account_usage_lines(event().source, "acme")
     assert ("acme pooled allowance" in lines) is shown and bool(asked) is shown
@@ -530,14 +530,14 @@ async def test_private_account_usage_withheld_with_no_agent_or_history_returns_t
 @pytest.mark.asyncio
 async def test_private_account_usage_fails_closed_when_the_config_backend_is_unavailable(monkeypatch, tmp_path):
     """``ConfigBackendUnavailable`` is a ``SystemExit``: it withholds instead of escaping the command."""
-    from hermes_cli.config_backend import ConfigBackendUnavailable
+    from blackex_cli.config_backend import ConfigBackendUnavailable
 
     runner, event, fetched, _ = _private_usage_runner(monkeypatch, tmp_path, "group", config_text="model: x\n")
 
     def unavailable(*_a, **_kw):
         raise ConfigBackendUnavailable("remote config backend unreachable")
 
-    monkeypatch.setattr("hermes_cli.config_effective.load_user_config_effective", unavailable)
+    monkeypatch.setattr("blackex_cli.config_effective.load_user_config_effective", unavailable)
     result = await runner._handle_usage_command(event())
     assert "direct message" in result and fetched == []
 
@@ -551,7 +551,7 @@ async def test_private_account_usage_fails_closed_on_a_malformed_managed_overlay
     managed = tmp_path / "managed"
     managed.mkdir()
     (managed / "config.yaml").write_text(managed_text, encoding="utf-8")
-    monkeypatch.setenv("HERMES_MANAGED_DIR", str(managed))
+    monkeypatch.setenv("BLACKEX_MANAGED_DIR", str(managed))
     runner, event, fetched, _ = _private_usage_runner(monkeypatch, tmp_path, "group", config_text="model: x\n")
     result = await runner._handle_usage_command(event())
     assert "direct message" in result and fetched == []

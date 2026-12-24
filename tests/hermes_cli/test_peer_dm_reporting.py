@@ -1,4 +1,4 @@
-"""What ``hermes peer dm`` tells the sender when the turn does not come back.
+"""What ``blackex peer dm`` tells the sender when the turn does not come back.
 
 A peer DM is one synchronous ``POST /api/sessions/{id}/chat`` with a 600 s client timeout, and the
 receiving gateway runs the turn to completion whatever the client does. So a timeout while awaiting
@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.subcommands import peer as peer_mod
+from blackex_cli.subcommands import peer as peer_mod
 
 SESSION = "20260916_bot_chat"
 

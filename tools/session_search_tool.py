@@ -23,17 +23,17 @@ from typing import Any, Dict, List, Optional, Union
 
 from agent.message_metadata import DATA_USE
 from agent.redact import redact_derived_text
-from hermes_time import safe_strftime
+from blackex_time import safe_strftime
 from persistence import MessageId, RowVisibility
 from persistence.conversation.messages import MessageRecord, MessageStorageState, TranscriptRead, TranscriptRow, TranscriptView
 from persistence.conversation.search import SearchHit, SearchSort, SenderScope
 from persistence.conversation.sessions import BOUNDARY_END_REASONS, PREVIEW_MAX_CHARS, RecentBrowseQuery, SessionRecord
 from tools.connectors.data_use import record_data_use
 from gateway.session_context import get_session_env
-from hermes_cli.config import cfg_get
-from hermes_cli.config_store import ConfigLayer, ConfigStore, OnReadError
+from blackex_cli.config import cfg_get
+from blackex_cli.config_store import ConfigLayer, ConfigStore, OnReadError
 
-# Hidden from browsing/searching — integrations (HERMES_SESSION_SOURCE=tool), delegate
+# Hidden from browsing/searching — integrations (BLACKEX_SESSION_SOURCE=tool), delegate
 # subagent runs, kanban workers are not the user's history.
 _HIDDEN_SESSION_SOURCES = ("kanban", "subagent", "tool")
 # Searchable but DEMOTED below interactive sessions: cron vocabulary dominates bare
@@ -61,7 +61,7 @@ _SCROLL_TOOL_ROW_MAX, _SCROLL_TEXT_MAX = 1500, 8000
 _TOOL_ARGS_PREVIEW, _ANCHOR_TOOL_ARGS_MAX = 200, 2000
 # Asked for "the resume command" in 7 of 81 recall requests; agents then queried state.db for the
 # compression children because nothing said a resume follows the lineage (resolve_resume_target).
-_RESUME_HINT = ("To resume one: `hermes --resume <session_id>`; it opens the latest continuation, "
+_RESUME_HINT = ("To resume one: `blackex --resume <session_id>`; it opens the latest continuation, "
                 "so any session_id from its lineage works.")
 # FTS rows scanned before dedup-by-lineage — well above the distinct sessions a query
 # returns, so interactive matches buried under cron hits survive the demotion pass.
@@ -405,7 +405,7 @@ def _session_link(session_id: str, profile: str | None = None) -> str:
     emits, so it renders as a titled link. The profile segment is omitted when it
     can't be named confidently (a bare id still resolves, just not across profiles)."""
     def _active():
-        from hermes_cli.profiles import get_active_profile_name
+        from blackex_cli.profiles import get_active_profile_name
         resolved = get_active_profile_name()
         return "" if resolved == "custom" else resolved
     name = (profile or "").strip() or _quiet(_active, "", "get_active_profile_name failed for session link")
@@ -460,13 +460,13 @@ def _caller_origin(meta: Optional[SessionRecord]) -> tuple[Optional[str], Option
     when no live chat is bound, and a row with no ``chat_type`` (a delegated subagent's, a legacy
     row) never hides a live chat: it has no origin of its own to judge.
     """
-    live_chat_type = get_session_env("HERMES_SESSION_CHAT_TYPE") or None
+    live_chat_type = get_session_env("BLACKEX_SESSION_CHAT_TYPE") or None
     if live_chat_type:
-        return (get_session_env("HERMES_SESSION_PLATFORM") or None, get_session_env("HERMES_SESSION_CHAT_ID") or None,
-                live_chat_type, get_session_env("HERMES_SESSION_ACTOR_ID"))
+        return (get_session_env("BLACKEX_SESSION_PLATFORM") or None, get_session_env("BLACKEX_SESSION_CHAT_ID") or None,
+                live_chat_type, get_session_env("BLACKEX_SESSION_ACTOR_ID"))
     if meta is None or not meta.chat_type:
         return None, None, None, ""
-    return meta.source, meta.chat_id, meta.chat_type, get_session_env("HERMES_SESSION_ACTOR_ID") or meta.user_id or ""
+    return meta.source, meta.chat_id, meta.chat_type, get_session_env("BLACKEX_SESSION_ACTOR_ID") or meta.user_id or ""
 
 
 def _sender_recall_scope(config: dict, persistence, current_session_id: str | None) -> Optional[SenderScope]:
@@ -842,30 +842,30 @@ def _cross_profile_reads_confined(*policy) -> bool:
     standalone process for one profile has no such boundary, and neither does the operator's own
     CLI/TUI/Desktop/ACP session (its frozen launch policy), whose All-profiles sidebar offers
     ``@session:`` chips from every profile; A2A peers, hosted rooms, cron and messaging stay confined.
-    The caller is the active scope (``get_hermes_home()``), never ``os.environ``, which holds the
+    The caller is the active scope (``get_blackex_home()``), never ``os.environ``, which holds the
     launch profile's home. *policy*: the session's frozen policy (``None``: none) when it is not
     bound yet; omitted, the bound one is judged.
     """
     from agent.secret_scope import serves_routed_profile
-    from hermes_cli.profiles import get_profile_dir
-    from hermes_constants import get_hermes_home, hermes_home_key
+    from blackex_cli.profiles import get_profile_dir
+    from blackex_constants import get_blackex_home, blackex_home_key
     from approval.context import is_local_interactive_session
     if not serves_routed_profile() or is_local_interactive_session(*policy):
         return False
-    return hermes_home_key(get_hermes_home()) != hermes_home_key(get_profile_dir("default"))
+    return blackex_home_key(get_blackex_home()) != blackex_home_key(get_profile_dir("default"))
 
 
 def _resolve_profile_db(profile: str, handles: ExitStack):
     """Another profile's store opened read-only (safe on a live DB) and closed with *handles*; None = current."""
     if profile is None or not str(profile).strip():
         return None
-    from hermes_cli import profiles as profiles_mod
-    from hermes_constants import get_hermes_home, hermes_home_key
+    from blackex_cli import profiles as profiles_mod
+    from blackex_constants import get_blackex_home, blackex_home_key
     from persistence_assembly import open_persistence_reader
     canon = profiles_mod.normalize_profile_name(profile)
     profiles_mod.validate_profile_name(canon)
     target = profiles_mod.get_profile_dir(canon)
-    if hermes_home_key(target) != hermes_home_key(get_hermes_home()) and _cross_profile_reads_confined():
+    if blackex_home_key(target) != blackex_home_key(get_blackex_home()) and _cross_profile_reads_confined():
         raise PermissionError("this profile may only search its own sessions; reading another "
                               "profile's sessions is limited to the default profile")
     if not profiles_mod.profile_exists(canon):
@@ -1089,7 +1089,7 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
                    persistence=None) -> str:
     """Run session search through the ``persistence`` handle, or a reader over ``db``'s file without one, closing
     stores opened here. Positional order is frozen for old callers; new parameters are appended after ``detail``."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from storage_user_copy import format_session_db_unavailable
     from persistence_assembly import open_persistence_reader
     # A raw `@session:<profile>/<id>` link as session_id: ids never contain "/", so
@@ -1108,7 +1108,7 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
     def _open_own():
         db_path = getattr(db, "db_path", None)
         reader = handles.enter_context(open_persistence_reader(
-            Path(db_path) if isinstance(db_path, (str, Path)) else get_hermes_home()))
+            Path(db_path) if isinstance(db_path, (str, Path)) else get_blackex_home()))
         reader.ready()
         return reader
     try:
@@ -1155,7 +1155,7 @@ def check_session_search_requirements() -> bool:
 SESSION_SEARCH_SCHEMA = {
     "name": "session_search",
     "description": (
-        "Search or read past Hermes conversations (FTS5), or scroll inside one. Five shapes, picked by args: `query` = discovery "
+        "Search or read past Blackex conversations (FTS5), or scroll inside one. Five shapes, picked by args: `query` = discovery "
         "(top-N matching sessions, top result fully hydrated); `session_id` + "
         "`around_message_id` = scroll (window of messages around an anchor); "
         "`query` + `session_id` = search inside that session's compression lineage (matching messages, "
@@ -1280,7 +1280,7 @@ SESSION_SEARCH_SCHEMA = {
             "profile": {
                 "type": "string",
                 "description": (
-                    "Optional. Read sessions from another Hermes profile's database "
+                    "Optional. Read sessions from another Blackex profile's database "
                     "(read-only). Use when resolving an `@session:<profile>/<id>` link: "
                     "pass the profile segment here with session_id as the id segment. "
                     "Omit to use the current profile."

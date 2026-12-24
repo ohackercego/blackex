@@ -2,7 +2,7 @@
 
 The desktop runs these as Electron-local git; over a remote gateway that's the wrong
 filesystem, so they are mirrored here with the same auth gate + path hardening as
-/api/fs. Logic lives in ``hermes_cli.web_git``; these are thin executor-offloaded
+/api/fs. Logic lives in ``blackex_cli.web_git``; these are thin executor-offloaded
 wrappers (git/gh can block).
 """
 
@@ -17,15 +17,15 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request
 
-from hermes_cli import github_pr_preview as _github_pr_preview
-from hermes_cli import web_git as _web_git
-from hermes_cli._subprocess_compat import bounded_probe_run
-from hermes_cli.config_backend import ConfigBackendUnavailable
-from hermes_cli.web_deps import late
-from hermes_cli.web_routers._common import config_scoped_to_thread
-from hermes_cli.web_routers.files import _is_local_sensitive_path
-from hermes_cli.web_server_files import _fs_path, _hosted_fs_path_allowed, _hosted_fs_read_guard
-from hermes_cli.web_models import (
+from blackex_cli import github_pr_preview as _github_pr_preview
+from blackex_cli import web_git as _web_git
+from blackex_cli._subprocess_compat import bounded_probe_run
+from blackex_cli.config_backend import ConfigBackendUnavailable
+from blackex_cli.web_deps import late
+from blackex_cli.web_routers._common import config_scoped_to_thread
+from blackex_cli.web_routers.files import _is_local_sensitive_path
+from blackex_cli.web_server_files import _fs_path, _hosted_fs_path_allowed, _hosted_fs_read_guard
+from blackex_cli.web_models import (
     GitBranchSwitchBody,
     GitCommitBody,
     GitFileBody,
@@ -47,7 +47,7 @@ async def _git_op(fn, *args):
         # The request's profile scope rides the hop: worktree_add reads that profile's config.
         return await asyncio.to_thread(fn, *args)
     except ConfigBackendUnavailable as exc:  # a SystemExit: no `except Exception` stops it
-        raise HTTPException(status_code=503, detail=f"Hermes could not read its settings: {exc}") from None
+        raise HTTPException(status_code=503, detail=f"Blackex could not read its settings: {exc}") from None
     except _web_git.WorktreeLowDisk as exc:
         raise HTTPException(status_code=507, detail={
             "code": "worktree_low_disk",
@@ -148,7 +148,7 @@ async def github_pr_preview_route(
 
     Public and private repositories (the requesting profile's ``GH_TOKEN``/``GITHUB_TOKEN`` or the
     ``gh`` login), resolved inside that profile's home + secret scope; cached and coalesced per
-    profile in ``hermes_cli.github_pr_preview``. 400 on a malformed reference, 404 when
+    profile in ``blackex_cli.github_pr_preview``. 400 on a malformed reference, 404 when
     the PR does not exist or the credentials cannot see it, 429 when GitHub rate-limits or the
     preview budget is spent (with no earlier preview to answer from), 502 when GitHub cannot answer.
     """

@@ -1,8 +1,8 @@
-"""Directory initialization and storage diagnostics for the active Hermes home."""
+"""Directory initialization and storage diagnostics for the active Blackex home."""
 
 import os
 from pathlib import Path
-from hermes_constants import mkdir_under_hermes_home
+from blackex_constants import mkdir_under_blackex_home
 
 
 class HomeInitializationError(RuntimeError):
@@ -26,7 +26,7 @@ def _operator_owned_links(links: list[Path], home: Path) -> list[Path]:
 
 
 def _ensure_directory(path: Path, *, create: bool, secure: bool, home: Path) -> None:
-    from hermes_cli.config import _secure_dir
+    from blackex_cli.config import _secure_dir
 
     detail = ""
     try:
@@ -39,7 +39,7 @@ def _ensure_directory(path: Path, *, create: bool, secure: bool, home: Path) -> 
         if create:
             # The canonical boundary: a named home that a delete or rename moved after the
             # caller's liveness check stays missing; default and custom homes are created as before.
-            mkdir_under_hermes_home(path)
+            mkdir_under_blackex_home(path)
         elif not path.is_dir():
             raise FileNotFoundError(f"Required directory does not exist: {path}")
         # The operator owns permissions beyond a link, including logs/curator.
@@ -47,11 +47,11 @@ def _ensure_directory(path: Path, *, create: bool, secure: bool, home: Path) -> 
             _secure_dir(path)
     except OSError as exc:
         raise HomeInitializationError(
-            f"Cannot initialize Hermes directory {path}: {exc}. "
+            f"Cannot initialize Blackex directory {path}: {exc}. "
             + (f"Directory links: {detail}. " if detail else "")
             + "Check the directory/link target, mount availability and access permissions; "
             "restore the mount or repair the link before retrying. "
-            "Hermes has not replaced the link or created its missing target."
+            "Blackex has not replaced the link or created its missing target."
         ) from exc
 
 
@@ -65,7 +65,7 @@ def initialize_home(
     *,
     managed_subdirs: tuple[str, ...] = MANAGED_REQUIRED_SUBDIRS,
 ) -> None:
-    from hermes_cli.config import _ensure_default_soul_md, is_managed
+    from blackex_cli.config import _ensure_default_soul_md, is_managed
 
     managed = is_managed()
     old_umask = os.umask(0o007) if managed else None
@@ -80,7 +80,7 @@ def initialize_home(
             _ensure_default_soul_md(home)
         except OSError as exc:
             raise HomeInitializationError(
-                f"Cannot initialize Hermes home {home}: {exc}. "
+                f"Cannot initialize Blackex home {home}: {exc}. "
                 "Check storage availability and access permissions."
             ) from exc
     finally:
@@ -92,11 +92,11 @@ def initialize_home(
 
 
 def config_load_issue(exc: Exception):
-    from hermes_cli.config_issues import ConfigIssue
+    from blackex_cli.config_issues import ConfigIssue
 
     if isinstance(exc, (HomeInitializationError, OSError)):
         return ConfigIssue(
-            "error", f"Hermes storage is unavailable: {exc}",
+            "error", f"Blackex storage is unavailable: {exc}",
             "Check the reported path, link target, mount and permissions; keep config.yaml unchanged.",
         )
-    return ConfigIssue("error", "Could not load config.yaml", "Run 'hermes setup' to create a valid config")
+    return ConfigIssue("error", "Could not load config.yaml", "Run 'blackex setup' to create a valid config")

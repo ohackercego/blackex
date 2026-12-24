@@ -10,7 +10,7 @@ from .projection import (
 )
 
 class FailoverReason(StrEnum):
-    """Why a model call failed. Hermes uses it to choose retry, compression, rotation or fallback."""
+    """Why a model call failed. Blackex uses it to choose retry, compression, rotation or fallback."""
 
     auth = "auth"
     auth_permanent = "auth_permanent"
@@ -106,7 +106,7 @@ class ContinueTurn:
 
 @dataclass(frozen=True, slots=True)
 class Classification:
-    """Claim a failed model call and override how Hermes recovers. `None` keeps the default for a field."""
+    """Claim a failed model call and override how Blackex recovers. `None` keeps the default for a field."""
 
     reason: FailoverReason
     retryable: bool | None = None

@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from contextlib import suppress
 
-from hermes_cli.bang_shell import is_bang_command
+from blackex_cli.bang_shell import is_bang_command
 
 # What the startup probes asked for: OSC 11 (background colour), DA1 and XTSMGRAPHICS.
 _PROBE_REPLY_RE = re.compile(rb"\x1b\]11;[^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[\?[0-9;]*[cS]")

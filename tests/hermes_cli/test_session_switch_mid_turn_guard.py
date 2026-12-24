@@ -14,8 +14,8 @@ process: the owner writes the rows the assertions read.
 
 import pytest
 
-from cli import HermesCLI
-from hermes_cli import cli_commands_mixin
+from cli import BlackexCLI
+from blackex_cli import cli_commands_mixin
 from tests.fixtures.gateway_owner import GatewayOwner
 from tests.fixtures.storage_seed import seed_messages, seed_session
 
@@ -34,9 +34,9 @@ class _Agent:
 
 @pytest.fixture
 def cli(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     owner = GatewayOwner(tmp_path, monkeypatch)
-    obj = object.__new__(HermesCLI)
+    obj = object.__new__(BlackexCLI)
     obj._session_db, obj.model, obj.max_turns = owner.client(), "m", 5
     obj.reasoning_config, obj._pending_title, obj._resumed, obj._pending_resume_sessions = {}, None, False, None
     obj.session_id = obj.parent_id = obj._session_db.open_session(obj)

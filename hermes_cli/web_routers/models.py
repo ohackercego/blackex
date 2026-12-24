@@ -1,6 +1,6 @@
 """Model assignment dashboard routes: model info/options/recommended default, auxiliary + MoA slots, /api/model/set.
 
-Extracted from ``hermes_cli.web_server``; helpers/state that tests monkeypatch on
+Extracted from ``blackex_cli.web_server``; helpers/state that tests monkeypatch on
 ``web_server`` stay there and are resolved late at call time (cycle-safe).
 """
 
@@ -12,27 +12,27 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 
-from hermes_cli.web_deps import LateState, late
-from hermes_cli.web_server_config import (
+from blackex_cli.web_deps import LateState, late
+from blackex_cli.web_server_config import (
     _AUX_TASK_SLOTS, _UNSET, _apply_model_assignment_sync, _dashboard_code_skew_guard,
     _plugin_aux_tasks, _prepare_main_assignment,
 )
 from agent.process_transport import is_local_server
 from starlette.concurrency import run_in_threadpool
-from hermes_cli.web_models import ModelAssignment, MoaConfigPayload, MoaModelSlot
-from hermes_cli.config_backend import CONFIG_MUTATION_LOCK
-from hermes_cli.config_worker_save import merge_partial_save
-from hermes_cli.web_routers._common import config_write_allowed_or_409, config_write_scope, http_failure
+from blackex_cli.web_models import ModelAssignment, MoaConfigPayload, MoaModelSlot
+from blackex_cli.config_backend import CONFIG_MUTATION_LOCK
+from blackex_cli.config_worker_save import merge_partial_save
+from blackex_cli.web_routers._common import config_write_allowed_or_409, config_write_scope, http_failure
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 router = APIRouter()
 
 # Late-bound so a test's monkeypatch on the owning module wins at call time.
-_config_profile_scope = late("_config_profile_scope", "hermes_cli.web_server_profiles")
-_profile_scope = late("_profile_scope", "hermes_cli.web_server_profiles")
-load_config = late("load_config", "hermes_cli.config")
-save_config = late("save_config", "hermes_cli.config")
-require_readable_config_before_write = late("require_readable_config_before_write", "hermes_cli.config")
+_config_profile_scope = late("_config_profile_scope", "blackex_cli.web_server_profiles")
+_profile_scope = late("_profile_scope", "blackex_cli.web_server_profiles")
+load_config = late("load_config", "blackex_cli.config")
+save_config = late("save_config", "blackex_cli.config")
+require_readable_config_before_write = late("require_readable_config_before_write", "blackex_cli.config")
 
 
 _EMPTY_MODEL_INFO: dict = {
@@ -59,7 +59,7 @@ def _free_tier_pins_main_model(profile: Optional[str]) -> bool:
     """On the free tier's route the agent build pins ``nous/welcome`` whatever ``model.default``
     says (``anon_auth.pin_model_for_route``). A fresh install keeps the example config's
     ``model.default``, so reporting that name painted a model no new session runs on."""
-    from hermes_cli.anon_auth import free_tier_route
+    from blackex_cli.anon_auth import free_tier_route
 
     with _config_profile_scope(profile):
         return free_tier_route()
@@ -81,7 +81,7 @@ def _context_length_with_endpoint_key(model: str, model_cfg, base_url: str, prov
     profile's secrets and the credential pools live in its ``auth.json``.
     """
     from agent.model_metadata import get_model_context_length
-    from hermes_cli.runtime_provider_custom import main_endpoint_key_for
+    from blackex_cli.runtime_provider_custom import main_endpoint_key_for
 
     with _config_profile_scope(profile):
         api_key = main_endpoint_key_for(model_cfg, base_url)
@@ -131,7 +131,7 @@ def get_model_info(profile: Optional[str] = None):
         model_name, provider = _main_model_fields(model_cfg)
         base_url = model_cfg.get("base_url", "") if isinstance(model_cfg, dict) else ""
         if _free_tier_pins_main_model(profile):
-            from hermes_cli.anon_auth import GUEST_MODEL
+            from blackex_cli.anon_auth import GUEST_MODEL
             model_name, provider, base_url = GUEST_MODEL, "nous", ""
         config_ctx = model_cfg.get("context_length") if isinstance(model_cfg, dict) else None
 
@@ -191,7 +191,7 @@ async def get_model_options(
             _log.warning("GET /api/model/options refused: %s", skew_msg)
             raise HTTPException(status_code=503, detail=f"Restart required: {skew_msg}")
 
-        from hermes_cli.inventory import build_model_options_payload, load_picker_context
+        from blackex_cli.inventory import build_model_options_payload, load_picker_context
 
         def _build_payload_scoped() -> dict:
             # Full sync picker build off the event loop under the requested profile.
@@ -207,14 +207,14 @@ async def get_model_options(
 
 
 def _nous_recommended_default() -> dict:
-    from hermes_cli.models import recommended_nous_default_model
+    from blackex_cli.models import recommended_nous_default_model
     return recommended_nous_default_model()
 
 
 @router.get("/api/model/recommended-default")
 def get_recommended_default_model(provider: str = "", profile: Optional[str] = None):
     """Recommended default model for a freshly-authenticated provider, mirroring
-    ``hermes model``'s curation so GUI onboarding lands on a sensible default.
+    ``blackex model``'s curation so GUI onboarding lands on a sensible default.
     Nous honors the user's free/paid tier. Any other provider gets the preferred
     silent default when its curated list carries it, else the first curated model —
     aggregator lists lead with the priciest Anthropic flagship, which must never be
@@ -235,8 +235,8 @@ def get_recommended_default_model(provider: str = "", profile: Optional[str] = N
             return {"provider": "nous", "model": "", "free_tier": None}
 
     try:
-        from hermes_cli.inventory import build_models_payload, load_picker_context
-        from hermes_cli.models import pick_silent_default_model
+        from blackex_cli.inventory import build_models_payload, load_picker_context
+        from blackex_cli.models import pick_silent_default_model
 
         # build_models_payload -> list_authenticated_providers -> _save_discovered_models_to_config:
         # this GET lazily PERSISTS discovered custom-provider models, so it needs the scope too.
@@ -312,7 +312,7 @@ def get_auxiliary_models(profile: Optional[str] = None):
 def get_moa_models(profile: Optional[str] = None):
     """Return the configured Mixture-of-Agents provider/model slots."""
     with http_failure("GET /api/model/moa failed", 500, detail="Failed to read MoA config"):
-        from hermes_cli.moa_config import normalize_moa_config
+        from blackex_cli.moa_config import normalize_moa_config
 
         with _profile_scope(profile):
             cfg = load_config()
@@ -343,8 +343,8 @@ def _preset_dict(preset) -> dict:
 def set_moa_models(body: MoaConfigPayload, profile: Optional[str] = None):
     """Persist the Mixture-of-Agents provider/model slots."""
     with http_failure("PUT /api/model/moa failed", 500, detail="Failed to save MoA config"):
-        from hermes_cli import config as config_mod
-        from hermes_cli.moa_config import normalize_moa_config, validate_moa_payload
+        from blackex_cli import config as config_mod
+        from blackex_cli.moa_config import normalize_moa_config, validate_moa_payload
 
         # Serialize the full RMW with dashboard autosaves and with non-HTTP
         # save_config callers, which only hold the config module's reentrant lock.
@@ -416,7 +416,7 @@ def set_moa_models(body: MoaConfigPayload, profile: Optional[str] = None):
 @router.post("/api/model/set")
 async def set_model_assignment(body: ModelAssignment, profile: Optional[str] = None):
     """Assign a model to the main slot or an auxiliary task slot. Writes
-    ``~/.hermes/config.yaml`` — applies to **new** sessions only; a running chat
+    ``~/.blackex/config.yaml`` — applies to **new** sessions only; a running chat
     PTY hot-swaps via the ``/model`` slash command instead."""
     scope, task = (body.scope or "").strip().lower(), (body.task or "").strip().lower()
     provider, model = (body.provider or "").strip(), (body.model or "").strip()
@@ -439,7 +439,7 @@ async def set_model_assignment(body: ModelAssignment, profile: Optional[str] = N
         # coroutine interleaving on the event-loop thread could cross-restore module globals).
         if model and not body.confirm_expensive_model:
             try:
-                from hermes_cli.model_selection_guards import combined_selection_warning
+                from blackex_cli.model_selection_guards import combined_selection_warning
 
                 # Pricing lookup can hit models.dev / a /models endpoint on a cache miss — off the loop.
                 warning = await asyncio.to_thread(combined_selection_warning, model, provider=provider, base_url=base_url)

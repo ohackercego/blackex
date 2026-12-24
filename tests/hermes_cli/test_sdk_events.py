@@ -8,15 +8,15 @@ from agent.agent_runtime_helpers import apply_pending_steer_to_tool_results
 from agent.interrupt_control import InterruptControlMixin
 from agent.turn_iteration_prep import _deliver_pending_steer_at_tool_tail
 from approval import gate
-from hermes_cli import lifecycle, plugins
+from blackex_cli import lifecycle, plugins
 from tools.calls import handle_function_call
 from tools.clarify_tool import clarify_tool
 from tui_gateway import server
 
 _OBSERVER = """
 import json
-from hermes_sdk import Plugin
-from hermes_sdk.hooks import RequestApproval, approval, input, session, tool, turn
+from blackex_sdk import Plugin
+from blackex_sdk.hooks import RequestApproval, approval, input, session, tool, turn
 plugin = Plugin()
 log = []
 
@@ -62,10 +62,10 @@ class _Agent(InterruptControlMixin):
 
 @pytest.mark.parametrize("mode", ["in_process", "host"])
 def test_native_moments_reach_typed_subscribers(tmp_path, monkeypatch, mode):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     empty = tmp_path / "empty"
     empty.mkdir()
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(empty))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(empty))
     folder = tmp_path / "plugins" / "observer"
     folder.mkdir(parents=True)
     (folder / "plugin.yaml").write_text("name: observer\nversion: 1.0.0\ndescription: Events\n")

@@ -76,7 +76,7 @@ describe('archive undo shortcut routing', () => {
   test('claims ⌘Z for a window only while the renderer opts in', () => {
     registerArchiveUndoShortcut()
 
-    const claim = electron.claimHandlers.get('hermes:archiveUndoShortcutActive')!
+    const claim = electron.claimHandlers.get('blackex:archiveUndoShortcutActive')!
     const created = electron.appListeners.get('web-contents-created')!
     const fake = contents(7)
 
@@ -99,11 +99,11 @@ describe('archive undo shortcut routing', () => {
       expect(event.preventDefault).toHaveBeenCalledTimes(1)
     })
 
-    expect(fake.send).toHaveBeenCalledWith('hermes:undo-shortcut')
+    expect(fake.send).toHaveBeenCalledWith('blackex:undo-shortcut')
 
     requestUndo()
     expect(fake.send).toHaveBeenCalledTimes(2)
-    expect(fake.send).toHaveBeenLastCalledWith('hermes:undo-shortcut', 'menu')
+    expect(fake.send).toHaveBeenLastCalledWith('blackex:undo-shortcut', 'menu')
     expect(fake.undo).not.toHaveBeenCalled()
 
     claim({ sender: { id: 7 } }, false)
@@ -133,7 +133,7 @@ describe('archive undo shortcut routing', () => {
   test('drops the claim with the window that owned it', () => {
     registerArchiveUndoShortcut()
 
-    const claim = electron.claimHandlers.get('hermes:archiveUndoShortcutActive')!
+    const claim = electron.claimHandlers.get('blackex:archiveUndoShortcutActive')!
     const created = electron.appListeners.get('web-contents-created')!
     const fake = contents(9)
 

@@ -11,7 +11,7 @@ from .invocation import CommandContext
 from .services import Choice, Services
 
 if TYPE_CHECKING:
-    from hermes_cli.plugins_idle_tasks import IdleTaskRun
+    from blackex_cli.plugins_idle_tasks import IdleTaskRun
 
 __all__ = [
     "CliArgument",
@@ -61,7 +61,7 @@ CliValue = CliScalar | tuple[CliScalar, ...] | None
 """A parsed CLI value: a scalar, a tuple for a repeated option, or `None` when omitted."""
 
 CliStyle = Literal["info", "success", "warning", "error", "header"]
-"""How `CliContext.echo` shows a line: Hermes' own indent or symbol, and its color where the terminal has one."""
+"""How `CliContext.echo` shows a line: Blackex' own indent or symbol, and its color where the terminal has one."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,7 +69,7 @@ class CliArgument:
     """One declared positional, long option or one-letter option.
 
     `--long-name` and `-y` are options; any other name is a positional. The handler reads the
-    value under the name without its dashes. Hermes reads `-h`, `-p`, `-c` and `-r` itself. A flag is `False` unless supplied. A `negatable` flag also accepts
+    value under the name without its dashes. Blackex reads `-h`, `-p`, `-c` and `-r` itself. A flag is `False` unless supplied. A `negatable` flag also accepts
     `--no-<name>` and is `None` unless supplied. `kind` converts each value.
     `choices` and `default` use converted values. `optional` applies only to a
     positional. `repeat` collects every option occurrence into a tuple.
@@ -101,7 +101,7 @@ class CliArgument:
         ):
             raise ValueError(f"Invalid CLI argument: {self.name}")
         if self.name in _HOST_SHORT_OPTIONS:
-            raise ValueError(f"Hermes reads {self.name} itself; choose another letter")
+            raise ValueError(f"Blackex reads {self.name} itself; choose another letter")
         if self.flag and not self.is_option:
             raise ValueError("Boolean flags must start with - or --")
         if self.negatable and not self.flag:
@@ -142,7 +142,7 @@ class CliArgument:
             if not long_name and not _SHORT_OPTION.fullmatch(alias):
                 raise ValueError(f"Invalid CLI alias: {alias}")
             if alias in _HOST_OPTIONS:
-                raise ValueError(f"Hermes reads {alias} itself; choose another alias")
+                raise ValueError(f"Blackex reads {alias} itself; choose another alias")
 
     @property
     def dest(self) -> str:
@@ -198,7 +198,7 @@ def _never_interrupted(seconds: float | None) -> bool:
 class CliUI:
     """The user's terminal while the command runs. A cancelled picker returns None.
 
-    `interactive` is `True` when a person can answer: Hermes' own standard input and output are both a
+    `interactive` is `True` when a person can answer: Blackex' own standard input and output are both a
     terminal. Read it instead of `sys.stdin.isatty()`, which is always `False` in the plugin host. The
     `setup` of a `Platform` does not get this fact yet and reads `False`.
     """
@@ -253,7 +253,7 @@ class CliUI:
     ) -> str | None:
         """Pick one model from the supplied identifiers.
 
-        With `provider`, the provider ID that serves them, the list shows Hermes' prices and an
+        With `provider`, the provider ID that serves them, the list shows Blackex' prices and an
         expensive choice asks for confirmation.
         """
         extras = (provider,) if provider else ()
@@ -309,7 +309,7 @@ class CliContext:
     def echo(self, text: str, *, style: CliStyle | None = None) -> None:
         """Show one line in the user's terminal now, before the handler returns.
 
-        `style` shows it as Hermes' own `info`, `success`, `warning`, `error` or `header` line.
+        `style` shows it as Blackex' own `info`, `success`, `warning`, `error` or `header` line.
         `TestHost` and a `Platform`'s `setup` show a styled line as plain text.
         """
         if not isinstance(text, str):

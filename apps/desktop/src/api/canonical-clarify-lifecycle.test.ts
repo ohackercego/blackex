@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { JsonRpcGatewayClient, type ServerRequest } from '@hermes/shared'
+import { JsonRpcGatewayClient, type ServerRequest } from '@blackex/shared'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { handleServerRequest } from '@/app/session/hooks/use-message-stream/gateway-event/server-requests'
@@ -8,10 +8,10 @@ import { $clarifyRequests } from '@/store/clarify'
 import { $gateway } from '@/store/gateway'
 import { answerParkedCard } from '@/store/parked-card-answers'
 import { resetServerRequestsForTests } from '@/store/server-requests'
-import type { SessionResumeResult } from '@/types/hermes'
+import type { SessionResumeResult } from '@/types/blackex'
 
 import { CanonicalDesktopProtocol } from './canonical-protocol'
-import { HermesGateway } from './client'
+import { BlackexGateway } from './client'
 
 beforeEach(() => {
   $clarifyRequests.set({})
@@ -37,7 +37,7 @@ test.each([
     return { status: 'resolved' } as never
   })
 
-  const client = new HermesGateway()
+  const client = new BlackexGateway()
   const previousGateway = $gateway.get()
   $gateway.set(client)
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import textwrap
 
 import pytest
-from hermes_cli import main_install_repair
+from blackex_cli import main_install_repair
 
 pytestmark = pytest.mark.platforms("windows")
 
@@ -21,13 +21,13 @@ def temp_pyproject(tmp_path, monkeypatch):
         version = "0.0.0"
 
         [project.scripts]
-        hermes = "hermes_cli.main:main"
-        hermes-agent = "run_agent:main"
-        hermes-acp = "acp_adapter.entry:main"
+        blackex = "blackex_cli.main:main"
+        blackex = "run_agent:main"
+        blackex-acp = "acp_adapter.entry:main"
     """
         )
     )
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
 
     monkeypatch.setattr(main_mod, "PROJECT_ROOT", tmp_path)
     return tmp_path
@@ -40,13 +40,13 @@ def fake_scripts_dir(tmp_path):
     return scripts
 
 
-class TestHermesExeShims:
+class TestBlackexExeShims:
     """The orphan sweep includes declared scripts and the legacy gateway shim."""
 
     def test_shims_include_declared_console_scripts(
         self, temp_pyproject, fake_scripts_dir
     ):
-        names = {path.name for path in main_install_repair._hermes_exe_shims(fake_scripts_dir)}
+        names = {path.name for path in main_install_repair._blackex_exe_shims(fake_scripts_dir)}
 
-        assert {"hermes.exe", "hermes-agent.exe", "hermes-acp.exe"} <= names
-        assert "hermes-gateway.exe" in names
+        assert {"blackex.exe", "blackex.exe", "blackex-acp.exe"} <= names
+        assert "blackex-gateway.exe" in names

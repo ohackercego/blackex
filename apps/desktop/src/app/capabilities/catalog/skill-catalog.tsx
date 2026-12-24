@@ -3,13 +3,13 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { capabilityScoped } from '@/api/client'
 import { Loader } from '@/components/ui/loader'
-import { getOfficialSkills, type ProfileScope, profileScopeKey } from '@/hermes'
+import { getOfficialSkills, type ProfileScope, profileScopeKey } from '@/blackex'
 import { useI18n } from '@/i18n'
 import { memoArgs } from '@/lib/memo-args'
 import { installHubSkill, notifyHubActionFailed } from '@/store/hub-actions'
 import { notify } from '@/store/notifications'
 import { usePortalShell } from '@/store/shell-variant'
-import type { SkillInfo } from '@/types/hermes'
+import type { SkillInfo } from '@/types/blackex'
 import type { CatalogSource } from '@/types/skill-catalog'
 import type { SkillHubSourcesResponse } from '@/types/skill-hub'
 
@@ -164,7 +164,7 @@ function ScopedSkillCatalog({
   const pending = useRef(new Set<string>())
   const [installing, setInstalling] = useState<ReadonlySet<string>>(new Set())
 
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- lifecycle guard drops stale async completions; it does not mirror an atom
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- lifecycle guard drops stale async completions; it does not mirror an atom
   useEffect(() => {
     mounted.current = true
 
@@ -206,7 +206,7 @@ function ScopedSkillCatalog({
     // The older getSkillHubSources helper cannot carry a connection pin.
     queryFn: () =>
       lifecycle.issue('hub', () =>
-        window.hermesDesktop.api<SkillHubSourcesResponse>({
+        window.blackexDesktop.api<SkillHubSourcesResponse>({
           ...capabilityScoped(profile),
           path: '/api/skills/hub/sources',
           timeoutMs: 45_000

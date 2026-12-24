@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.web_routers.cron as routes
-import hermes_cli.web_server_cron as web_cron
+import blackex_cli.web_routers.cron as routes
+import blackex_cli.web_server_cron as web_cron
 from cron.scheduler import CronSchedulerRegistrationError
 
 PLUGIN = '''
@@ -29,7 +29,7 @@ def register(ctx):
 @pytest.fixture
 def root():
     """The host's default home, configured to use a real user-installed external scheduler."""
-    home = Path(os.environ["HERMES_HOME"])
+    home = Path(os.environ["BLACKEX_HOME"])
     plugin = home / "plugins" / "remote"
     plugin.mkdir(parents=True)
     (home / "config.yaml").write_text("cron:\n  provider: remote\nplugins:\n  enabled: [remote]\n")
@@ -60,7 +60,7 @@ def _stamp(home, age_s):
 
 def test_listing_keeps_saved_jobs_when_the_config_backend_is_unavailable(root, monkeypatch):
     _create("default", "saved")
-    monkeypatch.setenv("HERMES_CONFIG_BACKEND", "unavailable-test-backend")
+    monkeypatch.setenv("BLACKEX_CONFIG_BACKEND", "unavailable-test-backend")
     assert _listed(monkeypatch) == {"saved": False}
 
 

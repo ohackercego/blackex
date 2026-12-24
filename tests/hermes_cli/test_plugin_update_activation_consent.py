@@ -1,6 +1,6 @@
 """An update that turns an installed-but-inactive plugin on asks first, even with no dependencies.
 
-A flat ``$HERMES_HOME/plugins/<name>/`` that declares ``kind: model-provider`` loads without a
+A flat ``$BLACKEX_HOME/plugins/<name>/`` that declares ``kind: model-provider`` loads without a
 ``plugins.enabled`` entry, so a new version adding that kind activates a plugin the user never
 enabled. Like the dependency question an update already asks for such a plugin, the activation is
 asked in a terminal and refused when nobody can answer (dashboard, Desktop, gateway auto-apply).
@@ -40,7 +40,7 @@ def world(monkeypatch, request):
     """``quiet`` v1 installed without enabling it, from a local Git origin. ``request.param`` is
     ``<layout>`` or ``<layout>:<v1 kind>``: a plain clone (``git pull`` update) or a ``#subdir``
     install (re-clone update)."""
-    from hermes_cli import plugin_catalog, plugins_cmd
+    from blackex_cli import plugin_catalog, plugins_cmd
 
     root, home = request.getfixturevalue(admission_env.__name__)
     origin = root / "plugin-origin"
@@ -84,7 +84,7 @@ def _terminal(monkeypatch, answer: str) -> list[str]:
 def test_unattended_update_that_turns_a_plugin_on_is_refused(world):
     """The dashboard/Desktop update has nobody to ask: the update is refused and the old,
     inactive version stays in place without its module ever running."""
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     _push_version(world, "2", "model-provider")
 
@@ -102,7 +102,7 @@ def test_unattended_update_that_turns_a_plugin_on_is_refused(world):
 def test_a_manifest_shipped_as_an_example_never_becomes_the_plugins_manifest(world, filename, via):
     """Install and update answer their questions from the manifest the repo ships, so an example copied
     into place afterwards must not become one; other examples are still copied."""
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     (world.tree / "plugin.yaml").unlink()
     (world.tree / f"{filename}.example").write_text("name: quiet\nkind: model-provider\n", encoding="utf-8")
@@ -126,7 +126,7 @@ def test_a_manifest_shipped_as_an_example_never_becomes_the_plugins_manifest(wor
 def test_an_example_manifest_does_not_turn_a_subdirectory_install_on(world):
     """A ``#subdir`` update asks about activation before examples are copied, so the copy must not turn
     the plugin on."""
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     tree = world.origin / "pkg"
     _write_version(tree, "1", None, world.marker, "pkg")
@@ -145,10 +145,10 @@ def test_an_example_manifest_does_not_turn_a_subdirectory_install_on(world):
 @pytest.mark.parametrize("world", ["clone", "subdir"], indirect=True)
 @pytest.mark.parametrize("answer, published", [("n", False), ("y", True)])
 def test_terminal_update_that_turns_a_plugin_on_asks(world, monkeypatch, answer, published):
-    """``hermes plugins update <name>`` asks before the new version turns the plugin on; no keeps
+    """``blackex plugins update <name>`` asks before the new version turns the plugin on; no keeps
     the installed version, yes publishes it."""
-    from hermes_cli import plugins_cmd
-    from hermes_cli.plugins_cmd_update import update_one
+    from blackex_cli import plugins_cmd
+    from blackex_cli.plugins_cmd_update import update_one
 
     _push_version(world, "2", "model-provider")
     written = _terminal(monkeypatch, answer)
@@ -168,7 +168,7 @@ def test_terminal_update_that_turns_a_plugin_on_asks(world, monkeypatch, answer,
 def test_unattended_update_never_asks_even_when_a_terminal_is_attached(world, monkeypatch):
     """The dashboard/Desktop update runs in a server that may have been started from a terminal: it
     must refuse, not wait on (or take an answer from) that terminal."""
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     _push_version(world, "2", "model-provider")
     written = _terminal(monkeypatch, "y")
@@ -182,7 +182,7 @@ def test_unattended_update_never_asks_even_when_a_terminal_is_attached(world, mo
 
 @pytest.mark.parametrize("world", ["subdir"], indirect=True)
 def test_unattended_activation_with_python_deps_never_reads_terminal(world, monkeypatch):
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     _write_version(world.tree, "2", "model-provider", world.marker)
     with (world.tree / "plugin.yaml").open("a", encoding="utf-8") as manifest:
@@ -199,7 +199,7 @@ def test_unattended_activation_with_python_deps_never_reads_terminal(world, monk
 
 @pytest.mark.parametrize("world", ["subdir"], indirect=True)
 def test_interactive_reclone_asks_only_for_dependency_preparation(world, monkeypatch):
-    from hermes_cli.plugins_cmd_update import cmd_update
+    from blackex_cli.plugins_cmd_update import cmd_update
 
     _write_version(world.tree, "2", "model-provider", world.marker)
     with (world.tree / "plugin.yaml").open("a", encoding="utf-8") as manifest:
@@ -218,8 +218,8 @@ def test_interactive_reclone_asks_only_for_dependency_preparation(world, monkeyp
 @pytest.mark.parametrize("world", ["subdir"], indirect=True)
 @pytest.mark.parametrize("surface", ["cli", "dashboard"])
 def test_reclone_reports_invalid_python_dependencies(world, surface, capsys):
-    from hermes_cli import plugins_cmd
-    from hermes_cli.plugins_cmd_update import cmd_update
+    from blackex_cli import plugins_cmd
+    from blackex_cli.plugins_cmd_update import cmd_update
 
     _write_version(world.tree, "2", "model-provider", world.marker)
     with (world.tree / "plugin.yaml").open("a", encoding="utf-8") as manifest:
@@ -242,10 +242,10 @@ def test_reclone_reports_invalid_python_dependencies(world, surface, capsys):
 
 @pytest.mark.parametrize("world", ["clone", "subdir"], indirect=True)
 def test_named_update_without_a_terminal_is_refused(world):
-    """``hermes plugins update <name>`` with no terminal (piped, cron) refuses rather than reading an
+    """``blackex plugins update <name>`` with no terminal (piped, cron) refuses rather than reading an
     answer from redirected input."""
-    from hermes_cli import plugins_cmd
-    from hermes_cli.plugins_cmd_update import update_one
+    from blackex_cli import plugins_cmd
+    from blackex_cli.plugins_cmd_update import update_one
 
     _push_version(world, "2", "model-provider")
 
@@ -265,8 +265,8 @@ def test_named_update_without_a_terminal_is_refused(world):
 def test_reclone_that_changes_the_installed_name_is_refused(world, new_name, kind, plugins):
     """A re-cloned version that would publish into another folder (manifest name changed or dropped)
     is refused like a git pull that renames: the user reinstalls it explicitly."""
-    import hermes_yaml as yaml
-    from hermes_cli import plugins_cmd
+    import blackex_yaml as yaml
+    from blackex_cli import plugins_cmd
 
     config = world.home / "config.yaml"
     settings = yaml.safe_load(config.read_text(encoding="utf-8")) if config.exists() else {}
@@ -287,7 +287,7 @@ def test_reclone_that_changes_the_installed_name_is_refused(world, new_name, kin
 @pytest.mark.parametrize("world", ["clone", "subdir"], indirect=True)
 def test_unattended_update_that_keeps_a_plugin_inactive_still_applies(world):
     """No activation change, no question: an inactive plugin's ordinary update publishes unattended."""
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     _push_version(world, "2", None)
 
@@ -301,7 +301,7 @@ def test_unattended_update_that_keeps_a_plugin_inactive_still_applies(world):
 @pytest.mark.parametrize("world", ["clone:model-provider", "subdir:model-provider"], indirect=True)
 def test_unattended_update_of_an_already_active_provider_still_applies(world):
     """A provider plugin that is already on stays on: its update asks nothing new and publishes unattended."""
-    from hermes_cli import plugins_cmd
+    from blackex_cli import plugins_cmd
 
     _push_version(world, "2", "model-provider")
 

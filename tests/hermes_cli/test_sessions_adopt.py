@@ -1,7 +1,7 @@
-"""`hermes sessions adopt` brings a profile's pre-gateway chats under its gateway, as the host.
+"""`blackex sessions adopt` brings a profile's pre-gateway chats under its gateway, as the host.
 
 The Webapp's browser reaches the gateway through its dashboard mount as the login it authenticated
-(on a loopback bind, the session-token owner). Hermes is single-user, so that login is the machine
+(on a loopback bind, the session-token owner). Blackex is single-user, so that login is the machine
 owner: like native Desktop it may claim an old chat by opening it, and `adopt` brings the rest under
 the gateway in one pass, after which the browser login continues each.
 """
@@ -17,10 +17,10 @@ from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_seed import seed_messages, seed_session
 from tests.gateway.fixtures.owner_process import running_owner
 
-#: The owner's dashboard session token (``HERMES_DASHBOARD_SESSION_TOKEN``): what a loopback browser
+#: The owner's dashboard session token (``BLACKEX_DASHBOARD_SESSION_TOKEN``): what a loopback browser
 #: login presents on the gateway's dashboard mount.
 _BROWSER_TOKEN = 'b' * 43
-_OWNER_ENV = {'HERMES_DASHBOARD_SESSION_TOKEN': _BROWSER_TOKEN}
+_OWNER_ENV = {'BLACKEX_DASHBOARD_SESSION_TOKEN': _BROWSER_TOKEN}
 
 _OLD_CHATS = (('old-desktop', 'desktop', None), ('old-desktop-nous', 'desktop', 'nous:account'),
               ('old-cli', 'cli', None), ('foreign-desktop', 'desktop', 'telegram:42'),
@@ -36,8 +36,8 @@ def _seed(home):
 
 
 def _run_adopt(capsys, *argv):
-    from hermes_cli import sessions_cmd
-    from hermes_cli.subcommands.sessions import build_sessions_parser
+    from blackex_cli import sessions_cmd
+    from blackex_cli.subcommands.sessions import build_sessions_parser
     parser = argparse.ArgumentParser()
     build_sessions_parser(parser.add_subparsers(dest='command'), cmd_sessions=sessions_cmd.cmd_sessions)
     args = parser.parse_args(['sessions', 'adopt', *argv])
@@ -63,7 +63,7 @@ async def _browser_resume(home, descriptor, sid):
     """What a browser opens on the gateway's own listener: ``/api/ws`` on its dashboard mount
     (``chat_ws.gateway_ws``), with an Origin, as the loopback session-token login; never a native grant."""
     from websockets.asyncio.client import connect
-    from hermes_cli.web_server_boundary import _DESKTOP_ATTACHMENT_WS_MAX_BYTES
+    from blackex_cli.web_server_boundary import _DESKTOP_ATTACHMENT_WS_MAX_BYTES
     origin = descriptor['api_origin']
     url = origin.replace('http:', 'ws:') + '/api/ws?token=' + _BROWSER_TOKEN
     async with connect(url, origin=origin, proxy=None, max_size=_DESKTOP_ATTACHMENT_WS_MAX_BYTES) as socket:
@@ -73,7 +73,7 @@ async def _browser_resume(home, descriptor, sid):
 @pytest.mark.platforms("linux")
 def test_adopting_old_chats_lets_the_browser_login_continue_them(tmp_path, model_peer, monkeypatch, capsys):
     with running_owner(tmp_path, model_peer, prepare=_seed, extra_env=_OWNER_ENV) as (home, descriptor, _env):
-        monkeypatch.setenv('HERMES_HOME', str(home))
+        monkeypatch.setenv('BLACKEX_HOME', str(home))
         # The browser login is the machine owner, exactly as native Desktop: it opens an old chat
         # itself, and that first claim is the owner's (the adopt pass no longer offers it).
         first = asyncio.run(_browser_resume(home, descriptor, 'old-desktop'))
@@ -112,7 +112,7 @@ def _seed_long_and_refused(home):
 @pytest.mark.platforms("linux")
 def test_adopt_survives_a_long_history_and_names_what_the_owner_refused(tmp_path, model_peer, monkeypatch, capsys):
     with running_owner(tmp_path, model_peer, prepare=_seed_long_and_refused, extra_env=_OWNER_ENV) as (home, descriptor, _env):
-        monkeypatch.setenv('HERMES_HOME', str(home))
+        monkeypatch.setenv('BLACKEX_HOME', str(home))
         status, out = _adopt(capsys)
         assert status == 0 and 'Adopted 1 chat(s).' in out, out
         assert 'Skipped 1: invalid_params (model: must be a non-empty string).' in out, out
@@ -135,19 +135,19 @@ def _store_files(home):
 
 def _refused_adopt(capsys, monkeypatch, home, *argv):
     """Runs adopt where no gateway is reachable: the store has to answer before any connection."""
-    from hermes_cli import gateway_client
+    from blackex_cli import gateway_client
 
     def no_gateway(**_kwargs):
         raise AssertionError('adopt connected to the gateway')
 
     monkeypatch.setattr(gateway_client, 'connect_gateway', no_gateway)
-    monkeypatch.setenv('HERMES_HOME', str(home))
+    monkeypatch.setenv('BLACKEX_HOME', str(home))
     status, captured = _run_adopt(capsys, *argv)
     return status, captured.out, captured.err
 
 
 @pytest.mark.parametrize('argv', [(), ('--dry-run',)])
-def test_adopt_names_the_upgrade_for_a_store_no_newer_hermes_has_opened(tmp_path, monkeypatch, capsys, argv):
+def test_adopt_names_the_upgrade_for_a_store_no_newer_blackex_has_opened(tmp_path, monkeypatch, capsys, argv):
     """Adopt reads the store without upgrading it, so a store from an older release that lacks this
     release's tables gets one line naming the command that upgrades it, and stays as it was."""
     home = tmp_path / 'home'
@@ -160,7 +160,7 @@ def test_adopt_names_the_upgrade_for_a_store_no_newer_hermes_has_opened(tmp_path
     status, out, err = _refused_adopt(capsys, monkeypatch, home, *argv)
 
     assert status == 1 and out == '', out
-    assert len(err.splitlines()) == 1 and 'older' in err and '`hermes sessions repair`' in err, err
+    assert len(err.splitlines()) == 1 and 'older' in err and '`blackex sessions repair`' in err, err
     assert _store_files(home) == before
 
 

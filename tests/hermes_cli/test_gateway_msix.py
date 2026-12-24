@@ -4,17 +4,17 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import gateway, gateway_windows, gateway_windows_store
-from hermes_cli.gateway_runtime_service_identity import _vbs_identity
+from blackex_cli import gateway, gateway_windows, gateway_windows_store
+from blackex_cli.gateway_runtime_service_identity import _vbs_identity
 
 pytestmark = pytest.mark.platforms("any")
 
 _PACKAGE_PYTHON = (
-    r"C:\Program Files\WindowsApps\NousResearchInc.HermesAgent_2026.7512.1650.0_x64__sznbd6dv1j3v4"
+    r"C:\Program Files\WindowsApps\NousResearchInc.BlackexAgent_2026.7512.1650.0_x64__sznbd6dv1j3v4"
     r"\app\resources\agent-payload\tools\python-3.14\python.exe"
 )
-_ALIAS = r"C:\Users\Sam\AppData\Local\Microsoft\WindowsApps\NousResearchInc.HermesAgent_sznbd6dv1j3v4\hermes.exe"
-_HOME = r"C:\Users\Sam\AppData\Local\hermes"
+_ALIAS = r"C:\Users\Sam\AppData\Local\Microsoft\WindowsApps\NousResearchInc.BlackexAgent_sznbd6dv1j3v4\blackex.exe"
+_HOME = r"C:\Users\Sam\AppData\Local\blackex"
 
 
 def _package_task(monkeypatch, alias_is_file):
@@ -25,7 +25,7 @@ def _package_task(monkeypatch, alias_is_file):
         lambda executable: (_PACKAGE_PYTHON, Path(r"C:\Program Files\WindowsApps\bundle"), []),
     )
     monkeypatch.setattr(gateway, "get_python_path", lambda: _PACKAGE_PYTHON)
-    monkeypatch.setattr(gateway_windows_store, "_alias_name", lambda: "hermes")
+    monkeypatch.setattr(gateway_windows_store, "_alias_name", lambda: "blackex")
     monkeypatch.setattr(gateway_windows_store, "alias_present", lambda path: alias_is_file and path == _ALIAS)
     return gateway_windows._build_gateway_vbs_script(
         _PACKAGE_PYTHON, _HOME, _HOME, "--profile work",

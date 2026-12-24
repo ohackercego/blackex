@@ -1,7 +1,7 @@
 import type {
   AnyGatewayEvent,
   SessionInfo
-} from '@hermes/shared/gateway-types'
+} from '@blackex/shared/gateway-types'
 
 import { approvalJobs } from '../lib/approvalJobs.js'
 

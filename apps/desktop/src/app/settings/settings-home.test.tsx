@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PluginSettingsEntry } from '@/contrib/settings-pages'
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { I18nProvider } from '@/i18n'
 import { en } from '@/i18n/en'
 import { DOCS_URL } from '@/lib/docs'
@@ -27,7 +27,7 @@ import { SettingsView } from './index'
 const pluginEntries = vi.hoisted(() => ({ current: [] as PluginSettingsEntry[] }))
 const servedByCloud = vi.hoisted(() => vi.fn(() => false))
 
-vi.mock('@/lib/hermes-cloud-host', () => ({ servedByHermesCloud: servedByCloud }))
+vi.mock('@/lib/blackex-cloud-host', () => ({ servedByBlackexCloud: servedByCloud }))
 
 vi.mock('./plugin-settings', async importOriginal => ({
   ...(await importOriginal<typeof PluginSettingsModule>()),
@@ -71,7 +71,7 @@ function home() {
   return screen.getByTestId('settings-home')
 }
 
-const originalDesktop = window.hermesDesktop
+const originalDesktop = window.blackexDesktop
 
 beforeEach(() => {
   $shellChoice.set(true)
@@ -86,15 +86,15 @@ beforeEach(() => {
   servedByCloud.mockClear()
   servedByCloud.mockReturnValue(false)
   vi.mocked(openExternalLink).mockClear()
-  window.hermesDesktop = {
+  window.blackexDesktop = {
     ...originalDesktop,
     api: vi.fn(async () => ({ ok: false, status: 503, error: 'offline' }))
-  } as typeof window.hermesDesktop
+  } as typeof window.blackexDesktop
 })
 
 afterEach(() => {
   cleanup()
-  window.hermesDesktop = originalDesktop
+  window.blackexDesktop = originalDesktop
   $shellChoice.set(null)
   previewInterfaceMode(null)
   $activeGatewayProfile.set('default')
@@ -143,7 +143,7 @@ describe('the full-page Settings home (HADESK-440)', () => {
 
   it('opens Providers & Keys on the active agent page, preserving the active agent and connection', () => {
     $activeGatewayProfile.set('research')
-    $connection.set({ connectionId: 'studio-mac' } as HermesConnection)
+    $connection.set({ connectionId: 'studio-mac' } as BlackexConnection)
     renderSettings('/settings')
     fireEvent.click(within(home()).getByRole('button', { name: /^Providers & Keys/ }))
 
@@ -155,7 +155,7 @@ describe('the full-page Settings home (HADESK-440)', () => {
     expect(params.get('panel')).toBe('settings')
   })
 
-  it('names Backup & Transfer as Backup on a Hermes Cloud-served Webapp, and opens its tab', () => {
+  it('names Backup & Transfer as Backup on a Blackex Cloud-served Webapp, and opens its tab', () => {
     servedByCloud.mockReturnValue(true)
     renderSettings('/settings')
 

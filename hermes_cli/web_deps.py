@@ -13,7 +13,7 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
-WEB_SERVER = "hermes_cli.web_server"
+WEB_SERVER = "blackex_cli.web_server"
 
 
 def _server(module: str = WEB_SERVER):

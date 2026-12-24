@@ -1,4 +1,4 @@
-"""The terminal runs the user's own tools first and Hermes's after them (pm.user_facing)."""
+"""The terminal runs the user's own tools first and Blackex's after them (pm.user_facing)."""
 from __future__ import annotations
 
 import os
@@ -10,7 +10,7 @@ import pm.user_facing
 from pm.user_facing import user_facing_path
 
 
-def test_user_tools_come_before_hermes_and_python_stops_at_the_store_stub(tmp_path, monkeypatch):
+def test_user_tools_come_before_blackex_and_python_stops_at_the_store_stub(tmp_path, monkeypatch):
     monkeypatch.setattr(pm.install.paths, "store_root", lambda: tmp_path / "store")
     npm, node, python, rg = (str(tmp_path / "store" / name) for name in ("npm", "node", "python", "rg"))
     stub = tmp_path / "AppData" / "Local" / "Microsoft" / "WindowsApps"
@@ -212,7 +212,7 @@ def test_msix_search_and_terminal_use_the_same_verified_ripgrep(tmp_path, monkey
     from tools.builtin.files.search import _bundled_rg
 
     programs = tmp_path / "Program Files"
-    shipped = programs / "WindowsApps/Hermes_1.0.0.0_x64__publisher/payload/tools"
+    shipped = programs / "WindowsApps/Blackex_1.0.0.0_x64__publisher/payload/tools"
     writable = tmp_path / "writable"
     package, target = Ripgrep(), current_target()
     package.verify = lambda entry, target: ""

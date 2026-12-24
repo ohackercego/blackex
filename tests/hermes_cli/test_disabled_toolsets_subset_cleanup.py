@@ -1,9 +1,9 @@
 """#134593: Blank Slate wrote the subset toolset `search` (only web_search) into agent.disabled_toolsets;
-enabling `web` via `hermes tools` left it there, silently stripping web_search."""
+enabling `web` via `blackex tools` left it there, silently stripping web_search."""
 from unittest.mock import patch
 
-from hermes_cli.setup_quick import _blank_slate_minimal_toolsets
-from hermes_cli.tools_config import _save_platform_tools, toolsets_partially_stripped
+from blackex_cli.setup_quick import _blank_slate_minimal_toolsets
+from blackex_cli.tools_config import _save_platform_tools, toolsets_partially_stripped
 from tools.toolsets import _get_platform_tools
 
 
@@ -25,11 +25,11 @@ def test_legacy_search_entry_is_reported_then_cleared_by_enabling_web():
               "agent": {"disabled_toolsets": ["search", "terminal_tools", "browser", "memory"]}}
     enabled = _get_platform_tools(config, "cli", include_default_mcp_servers=False)
     assert toolsets_partially_stripped(config, enabled) == {
-        "terminal": (["terminal"], ["terminal_tools"], "run `hermes tools enable terminal` to restore"),
-        "web": (["web_search"], ["search"], "run `hermes tools enable web` to restore"),
+        "terminal": (["terminal"], ["terminal_tools"], "run `blackex tools enable terminal` to restore"),
+        "web": (["web_search"], ["search"], "run `blackex tools enable web` to restore"),
     }
 
-    with patch("hermes_cli.tools_config.save_config"):
+    with patch("blackex_cli.tools_config.save_config"):
         _save_platform_tools(config, "cli", set(enabled))
     assert config["agent"]["disabled_toolsets"] == ["browser", "memory"]
     enabled = _get_platform_tools(config, "cli", include_default_mcp_servers=False)

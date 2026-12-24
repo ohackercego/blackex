@@ -58,7 +58,7 @@ def test_the_turn_runner_opens_only_an_owned_fresh_chat_and_onboarding_goes_firs
     schema = {**COMPUTER_USE_SCHEMA, **program_schema()}
     if "code" not in schema["parameters"]["properties"]:
         pytest.skip("requires quickjs-ng")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     db = open_persistence(profile_scope(home=tmp_path), eager=True)
     db.sessions.create(NewSession(session_id="onb", source="cli"))
     onboarding_record.start(db, "onb", Facts(os="linux"), persistence=db)

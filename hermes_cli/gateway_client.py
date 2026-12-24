@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 # The owner's protocol name; session_contract is dependency-free (no config/plugins load).
 from gateway.session_contract import CANONICAL_GATEWAY_PROTOCOL as GATEWAY_WS_PROTOCOL
 
-GATEWAY_WS_TICKET_PREFIX = "hermes-gateway-ticket."
+GATEWAY_WS_TICKET_PREFIX = "blackex-gateway-ticket."
 # Per-request answer budget. Owner verbs are admissions/reads that answer promptly; the one that
 # legitimately runs long passes its own budget (``rpc(..., _timeout=...)``).
 DEFAULT_RPC_TIMEOUT = 30
@@ -70,8 +70,8 @@ DISCONNECTED = ("Gateway disconnected; turn outcome is unknown. "
                 "Resume the printed session ID to check whether it completed or was interrupted; do not resend the work.")
 # A request refused before it reached any socket: nothing is in doubt, so never DISCONNECTED.
 NOT_SENT = "Gateway disconnected before the request was sent; nothing was sent."
-NO_ANSWER = ("Hermes is taking too long to answer; it may be busy, and it may still finish this. "
-            "Wait a moment before trying again; if it keeps happening, run `hermes gateway restart`.")
+NO_ANSWER = ("Blackex is taking too long to answer; it may be busy, and it may still finish this. "
+            "Wait a moment before trying again; if it keeps happening, run `blackex gateway restart`.")
 
 
 class GatewayRPCError(GatewayClientError):
@@ -291,7 +291,7 @@ def private_control_query(home: Path, request: bytes, timeout: float = 5) -> byt
     if os.name == "nt":
         from gateway.runtime_bootstrap_windows import query_runtime_control
         return query_runtime_control(home, request, timeout)
-    from hermes_cli.gateway_runtime_discovery import connect_private
+    from blackex_cli.gateway_runtime_discovery import connect_private
     deadline = time.monotonic() + timeout
     with connect_private(home, timeout) as peer:
         peer.sendall(request)
@@ -318,8 +318,8 @@ _BINDING_REJECTED = "PermissionError: bootstrap binding rejected"
 
 def _session_ticket(home: Path, endpoint, *, purpose="interactive", scope=None, subject=None,
                     refuse_restart_wait=False, via=None) -> str:
-    from hermes_cli.gateway_runtime import control_home_for
-    from hermes_cli.gateway_runtime_discovery import DiscoveryError, _identify_response
+    from blackex_cli.gateway_runtime import control_home_for
+    from blackex_cli.gateway_runtime_discovery import DiscoveryError, _identify_response
     # A served secondary's ticket is minted by the multiplexer's socket, bound to the secondary.
     home = control_home_for(home, endpoint)
     # ``subject`` names the principal a same-user caller acts for (the standalone dashboard's
@@ -354,7 +354,7 @@ def _session_ticket(home: Path, endpoint, *, purpose="interactive", scope=None, 
 
 # A restart's after-turn wait admits clients so a human can answer a parked prompt (#139041). A machine
 # poller held in it (a Kanban worker reading its card's receipt) keeps the turn the wait is waiting
-# on alive, so the restart, and ``hermes update`` behind it, is held until its cap.
+# on alive, so the restart, and ``blackex update`` behind it, is held until its cap.
 _REFUSE_RESTART_WAIT: contextvars.ContextVar[bool] = contextvars.ContextVar("refuse_restart_wait", default=False)
 
 
@@ -375,7 +375,7 @@ async def connect_gateway(endpoint=None, subject=None, *, max_size=DEFAULT_MAX_F
     ``sessions_only``: a gateway this call has to start serves sessions only (no messaging platform,
     no cron ticker, no platform plugin recovery: ``gateway.run_sessions_only``), for a one-shot run
     that answers one prompt and exits. A running gateway is attached to as it is. None: this process
-    is such a run (the ``-q`` path's ``HERMES_SINGLE_QUERY_SESSION`` marker).
+    is such a run (the ``-q`` path's ``BLACKEX_SINGLE_QUERY_SESSION`` marker).
     ``subject``: mint the ticket for this principal (the caller's authenticated dashboard user)
     rather than the socket identity; only a peer the owner already trusts may name one.
     ``max_size``: the largest frame accepted; a ``session.resume`` answer carries the whole history.
@@ -383,15 +383,15 @@ async def connect_gateway(endpoint=None, subject=None, *, max_size=DEFAULT_MAX_F
     ``draining`` (``restart_wait``) instead of attached, and the ticket carries that policy so the
     owner also refuses the socket when the wait opens between discovery and the dial."""
     from websockets.asyncio.client import connect
-    from hermes_constants import get_hermes_home
-    from hermes_cli.gateway_runtime import (attachable, ensure_gateway_runtime, gateway_profile_home,
+    from blackex_constants import get_blackex_home
+    from blackex_cli.gateway_runtime import (attachable, ensure_gateway_runtime, gateway_profile_home,
                                            run_elsewhere_verdict)
-    from hermes_cli.gateway_runtime_discovery import DiscoveryError
+    from blackex_cli.gateway_runtime_discovery import DiscoveryError
 
-    remote = "" if endpoint is not None else os.environ.get("HERMES_TUI_GATEWAY_URL", "").strip()
+    remote = "" if endpoint is not None else os.environ.get("BLACKEX_TUI_GATEWAY_URL", "").strip()
     protocols = None
     if endpoint is not None:
-        ticket = await asyncio.to_thread(_session_ticket, gateway_profile_home(get_hermes_home()), endpoint,
+        ticket = await asyncio.to_thread(_session_ticket, gateway_profile_home(get_blackex_home()), endpoint,
                                          subject=subject)
         url, protocols = gateway_ws_target(endpoint, ticket)
     elif remote:
@@ -401,12 +401,12 @@ async def connect_gateway(endpoint=None, subject=None, *, max_size=DEFAULT_MAX_F
         url = remote
     else:
         # A per-task overlay home is served by the profile its symlinked lock names (#138949).
-        refused = run_elsewhere_verdict(get_hermes_home())  # as given: resolving may lead out of the root
-        home = gateway_profile_home(get_hermes_home())
+        refused = run_elsewhere_verdict(get_blackex_home())  # as given: resolving may lead out of the root
+        home = gateway_profile_home(get_blackex_home())
         # A client's own start: the daemon it may launch ends itself once idle (no client, adapter,
         # cron/kanban work or admission), and the next client starts a fresh one.
         if sessions_only is None:
-            sessions_only = os.environ.get("HERMES_SINGLE_QUERY_SESSION") == "1"
+            sessions_only = os.environ.get("BLACKEX_SINGLE_QUERY_SESSION") == "1"
         result = refused or await asyncio.to_thread(ensure_gateway_runtime, home, idle_exit=True,
                                                     sessions_only=sessions_only)
         if not attachable(result) or (_REFUSE_RESTART_WAIT.get() and result.state != "ready"):

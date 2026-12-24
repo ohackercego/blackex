@@ -1,6 +1,6 @@
 """Tests for /init — generate or update AGENTS.md from a project scan.
 
-Covers the shared prompt builder (hermes_cli.init_command.build_init_prompt)
+Covers the shared prompt builder (blackex_cli.init_command.build_init_prompt)
 and the slash-command registry wiring. /init has no engine and no model tool:
 it builds a guidance-laden prompt that the live agent runs as a normal turn
 (the /learn pattern), so these are the load-bearing behavior contracts.
@@ -8,7 +8,7 @@ it builds a guidance-laden prompt that the live agent runs as a normal turn
 
 import pytest
 
-from hermes_cli.init_command import build_init_prompt_for_cwd
+from blackex_cli.init_command import build_init_prompt_for_cwd
 
 class TestBuildInitPromptForCwd:
 
@@ -97,7 +97,7 @@ class TestSessionActiveDirectory:
     def test_ambient_session_key_used_when_none(self, tmp_path, monkeypatch):
         # Dispatch surfaces that don't pass an explicit key (e.g. a CLI
         # inheriting a bound session env) resolve the key from
-        # HERMES_SESSION_KEY.
+        # BLACKEX_SESSION_KEY.
         from gateway.session_context import set_session_vars
         from tools.terminal_tool import clear_session_cwd, record_session_cwd
 

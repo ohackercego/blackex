@@ -1,6 +1,6 @@
 """chat() and its per-turn phases: image routing, staging, agent thread, interrupt monitor, rendering.
 
-Mixin bound onto ``HermesCLI`` via the MRO. cli.py-internal symbols are imported LAZILY
+Mixin bound onto ``BlackexCLI`` via the MRO. cli.py-internal symbols are imported LAZILY
 inside each method — importing ``cli`` at module load time would be a cycle.
 """
 
@@ -22,11 +22,11 @@ from typing import Optional
 
 from agent.i18n import t
 
-from hermes_cli.cli_abandoned_turn import (
+from blackex_cli.cli_abandoned_turn import (
     AbandonedTurn, adopt_turn_state, defer_message, deliver_leftover_steer, stamp_settled_session,
     wait_for_abandoned_turn,
 )
-from hermes_cli.cli_agent_setup_mixin import _retire_agent
+from blackex_cli.cli_agent_setup_mixin import _retire_agent
 
 
 def _program_outcome(result):
@@ -62,12 +62,12 @@ class CLIChatTurnMixin:
     # process exit code (see cli._run_single_query_mode) read this instead.
     _last_turn_result = None
     _unsaved_reply = None  # (session_id, storage cause) once a reply of that session was not saved
-    # Interrupted turn whose worker outlived the post-interrupt wait (hermes_cli/cli_abandoned_turn.py).
+    # Interrupted turn whose worker outlived the post-interrupt wait (blackex_cli/cli_abandoned_turn.py).
     _abandoned_turn = None
 
     def _report_program_status(self, state: str, *, kind: str = "", message: str = "") -> None:
         """OSC 7501 Program Status report (idle/working/blocked/done/error) on an interactive terminal only."""
-        from hermes_cli.terminal_notify import program_status_sequence
+        from blackex_cli.terminal_notify import program_status_sequence
         try:
             seq = program_status_sequence(state, kind=kind, message=message)
         except (TypeError, ValueError, UnicodeError):
@@ -78,12 +78,12 @@ class CLIChatTurnMixin:
         """Write an OSC escape sequence via the prompt_toolkit loop when running, else write_tty."""
         if getattr(self, "_terminal_io_broken", False) or not sys.stdout.isatty():
             return
-        from hermes_cli.terminal_notify import write_tty
+        from blackex_cli.terminal_notify import write_tty
         app = getattr(self, "_app", None)
         if app is None or not getattr(app, "_is_running", False):
             write_tty(seq)
             return
-        from hermes_cli.cli_terminal_mixin import _run_on_app_loop, _write_terminal_sequence
+        from blackex_cli.cli_terminal_mixin import _run_on_app_loop, _write_terminal_sequence
 
         def _emit() -> None:
             try:
@@ -102,7 +102,7 @@ class CLIChatTurnMixin:
 
     @cached_property
     def _program_resume(self):
-        from hermes_cli.program_resume import ProgramResumeReporter
+        from blackex_cli.program_resume import ProgramResumeReporter
 
         return ProgramResumeReporter(self._write_osc7577)
 
@@ -120,7 +120,7 @@ class CLIChatTurnMixin:
         sid = str(sid)
         if sid == getattr(self, "_program_resume_saved_sid", None):
             return sid
-        from hermes_cli.program_resume import session_saved
+        from blackex_cli.program_resume import session_saved
 
         if not session_saved(getattr(self, "_session_db", None), sid):
             return None
@@ -137,13 +137,13 @@ class CLIChatTurnMixin:
             or not self._program_resume.active
         ):
             return
-        from hermes_cli.program_resume import resume_argv
+        from blackex_cli.program_resume import resume_argv
 
         # Resolved under the reporter's lock: the SIGCONT thread must not report a session switched away from.
         self._program_resume.sync(lambda: resume_argv(self._resumable_session_id(), "cli"), force=force)
 
     def _clear_program_resume(self) -> None:
-        """The user ended Hermes: remove this pane's OSC 7577 record."""
+        """The user ended Blackex: remove this pane's OSC 7577 record."""
         self._program_resume.clear()
 
     # (state, msg) of the last finished turn; None = no outcome to show (fresh, early return, lost result).
@@ -154,14 +154,14 @@ class CLIChatTurnMixin:
 
     def _clear_program_status(self) -> None:
         """Quit: clear the record this CLI reported. idle/done/error outlive the process under the spec,
-        so without this a pane back at its shell keeps listing Hermes as an agent."""
+        so without this a pane back at its shell keeps listing Blackex as an agent."""
         if self._program_status_closed:
             return
         self._program_status_closed = True
         if self._program_status_last is None:
             return
         self._program_status_last = None
-        from hermes_cli.terminal_notify import program_status_clear_sequence
+        from blackex_cli.terminal_notify import program_status_clear_sequence
         self._write_program_status(program_status_clear_sequence())
 
     def _program_prompt_status(self):
@@ -207,8 +207,8 @@ class CLIChatTurnMixin:
         keeps the last known-good chain instead of reading as "chain removed"."""
         from cli import logger
         try:
-            from hermes_cli.config_effective import load_user_config_effective
-            from hermes_cli.fallback_config import apply_fallback_chain_to_agent, get_fallback_chain
+            from blackex_cli.config_effective import load_user_config_effective
+            from blackex_cli.fallback_config import apply_fallback_chain_to_agent, get_fallback_chain
             self._fallback_model = get_fallback_chain(load_user_config_effective(fail_closed=True))
         except Exception as e:
             logger.debug("fallback chain sync skipped (keeping current chain): %s", e)
@@ -361,7 +361,7 @@ class CLIChatTurnMixin:
         try:
             from agent.image_routing import decide_image_input_mode
             from agent.media_input import decide_media_input_mode
-            from hermes_cli.config import load_config
+            from blackex_cli.config import load_config
 
             _img_model = (_split_model_config_default(self.model)[0]
                           if isinstance(self.model, dict) else str(self.model or ""))
@@ -480,12 +480,12 @@ class CLIChatTurnMixin:
             # _stream_delta already renders the text and this would print it twice.
             def display_callback(sentence: str):
                 if not turn.box_opened and getattr(self, "_modern_layout", False):
-                    from hermes_cli.cli_modern_layout import answer_label
+                    from blackex_cli.cli_modern_layout import answer_label
                     turn.box_opened = True
                     _cprint(answer_label())
                 if not turn.box_opened:
                     turn.box_opened = True
-                    label = " ☤ Hermes "
+                    label = " ☤ Blackex "
                     if self.show_timestamps:
                         label = f"{label}{datetime.now().strftime(self.timestamp_format)} "
                     w = self._scrollback_box_width(getattr(self.console, "width", 80))
@@ -592,7 +592,7 @@ class CLIChatTurnMixin:
         except Exception as exc:
             logging.error("run_conversation raised: %s", exc, exc_info=True)
             _summary = getattr(self.agent, '_summarize_api_error', lambda e: str(e)[:300])(exc)
-            from hermes_cli.cli_chat_error_copy import chat_error_response
+            from blackex_cli.cli_chat_error_copy import chat_error_response
             turn.result = {
                 "final_response": chat_error_response(
                     exc, provider=str(getattr(self.agent, "provider", "") or self.provider or ""),
@@ -627,7 +627,7 @@ class CLIChatTurnMixin:
                             _refused_sid, notice=CONTENT_REFUSED_NOTICE,
                             boundary_row_id=(turn.result or {}).get("refused_turn_boundary_row_id"))
                     except Exception:
-                        logging.getLogger("hermes").warning(
+                        logging.getLogger("blackex").warning(
                             "content-policy refusal: could not retain the refused turn for %s", _refused_sid,
                             exc_info=True)
             # A reused thread must never hold stale references to a disposed CLI instance.
@@ -747,9 +747,9 @@ class CLIChatTurnMixin:
         """/discard <admission_id>: acknowledge a turn the gateway lost in a restart without replaying
         it (the owner's fenced ``prompt.resolve_unknown``), so prompts may run again."""
         from cli import _cprint
-        from hermes_cli.gateway_chat_view import lost_admission
-        from hermes_cli.gateway_client import GatewayClientError
-        from hermes_cli.gateway_side import connection_for
+        from blackex_cli.gateway_chat_view import lost_admission
+        from blackex_cli.gateway_client import GatewayClientError
+        from blackex_cli.gateway_side import connection_for
         admission_id = cmd_original.partition(" ")[2].strip()
         if not admission_id:
             _cprint("  Usage: /discard <admission_id>")
@@ -787,7 +787,7 @@ class CLIChatTurnMixin:
             return None
         # "failed"/"partial" with an empty final_response: no usable answer.
         if turn.result and (turn.result.get("failed") or turn.result.get("partial")) and not response:
-            from hermes_cli.cli_chat_error_copy import chat_error_response
+            from blackex_cli.cli_chat_error_copy import chat_error_response
             response = chat_error_response(
                 str(turn.result.get("error") or t("cli.chat.unknown_error")),
                 provider=str(getattr(self.agent, "provider", "") or self.provider or ""),
@@ -862,7 +862,7 @@ class CLIChatTurnMixin:
                     image_parts.extend(part_images or [])
                 else:
                     text_parts.append(part)
-            from hermes_cli.cli_loops_mixin import AutomaticPrompt
+            from blackex_cli.cli_loops_mixin import AutomaticPrompt
             combined = "\n".join(text_parts)
             if any(isinstance(part, AutomaticPrompt) for part in text_parts):
                 human = "\n".join(part for part in text_parts if not isinstance(part, AutomaticPrompt))
@@ -936,7 +936,7 @@ class CLIChatTurnMixin:
         if self.show_reasoning and turn.result and not self._reasoning_shown_this_turn:
             reasoning = turn.result.get("last_reasoning")
             if reasoning and getattr(self, "_modern_layout", False):
-                from hermes_cli.cli_modern_layout import thought_rows
+                from blackex_cli.cli_modern_layout import thought_rows
                 for line in thought_rows(None, reasoning, self.reasoning_full):
                     _cprint(line)
             elif reasoning:
@@ -970,14 +970,14 @@ class CLIChatTurnMixin:
                 or bool(turn.result and turn.result.get("shown_before_card"))  # its box printed above the job card
             ) and not is_error_response
             modern = getattr(self, "_modern_layout", False)
-            # A gateway refusal is Hermes's own copy (quoted user text, a /discard line to copy):
+            # A gateway refusal is Blackex's own copy (quoted user text, a /discard line to copy):
             # markdown stripping or rendering would rewrite the quote and merge the lines.
             mode = ("raw" if turn.result and turn.result.get("failure_reason") == "gateway_connection"
                     else self.final_response_markdown)
             if turn.use_streaming_tts and turn.box_opened and not is_error_response:
                 # Text already printed sentence-by-sentence; just close the box.
                 if modern:
-                    from hermes_cli.cli_modern_layout import closing_separator
+                    from blackex_cli.cli_modern_layout import closing_separator
                     _cprint(closing_separator(True))
                 else:
                     _cprint(f"\n{_ACCENT}╰{'─' * (self._scrollback_box_width() - 2)}╯{_RST}")
@@ -994,7 +994,7 @@ class CLIChatTurnMixin:
             # stays visible instead of scrolling away inside the response prose.
             _limit = (turn.result or {}).get("usage_limit") if turn.result else None
             if isinstance(_limit, dict):
-                # Usage-window plan: what to do next, in commands that always work here. Hermes never
+                # Usage-window plan: what to do next, in commands that always work here. Blackex never
                 # switches on its own; the user picks.
                 try:
                     from agent.plan_limits import limit_next_steps_from_payload
@@ -1029,23 +1029,23 @@ class CLIChatTurnMixin:
 
 
 def print_reply_box(cli, response, *, mode=None):
-    """The settled reply in the active layout's answer box (``☤ Hermes``): a reply this terminal did
+    """The settled reply in the active layout's answer box (``☤ Blackex``): a reply this terminal did
     not stream, its own or one another surface's turn produced (``gateway_tools_notify``)."""
     from cli import ChatConsole, _cprint, _maybe_remap_for_light_mode, _render_final_assistant_content
     mode = cli.final_response_markdown if mode is None else mode
     try:
-        from hermes_cli.skin_engine import get_active_skin
+        from blackex_cli.skin_engine import get_active_skin
         _skin = get_active_skin()
-        label = _skin.get_branding("response_label", "☤ Hermes")
+        label = _skin.get_branding("response_label", "☤ Blackex")
         _resp_color = _maybe_remap_for_light_mode(_skin.get_color("response_border", "#CD7F32"))
         _resp_text = _maybe_remap_for_light_mode(_skin.get_color("banner_text", "#FFF8DC"))
     except Exception:
         logging.getLogger(__name__).debug("reply box skin unreadable; default colours", exc_info=True)
-        label = "☤ Hermes"
+        label = "☤ Blackex"
         _resp_color = _maybe_remap_for_light_mode("#CD7F32")
         _resp_text = _maybe_remap_for_light_mode("#FFF8DC")
     if getattr(cli, "_modern_layout", False):
-        from hermes_cli.cli_modern_layout import answer_label, closing_separator
+        from blackex_cli.cli_modern_layout import answer_label, closing_separator
         _cprint(answer_label())
         # soft_wrap leaves the row to the terminal (clean copy, ragged edge). With
         # display.answer_wrap: word, prose is broken on word boundaries — raw/strip text
@@ -1054,7 +1054,7 @@ def print_reply_box(cli, response, *, mode=None):
         _word = getattr(cli, "_answer_wrap_word", False)
         if _word and mode in ("raw", "strip"):
             from cli import _terminal_width_for_streaming, realign_markdown_tables
-            from hermes_cli.cli_modern_layout import wrap_answer_rows
+            from blackex_cli.cli_modern_layout import wrap_answer_rows
             _strip = mode == "strip"
             _text = "\n".join(wrap_answer_rows(response, _terminal_width_for_streaming(), strip=_strip))
             if _strip:  # the strip path always re-padded tables; keep that

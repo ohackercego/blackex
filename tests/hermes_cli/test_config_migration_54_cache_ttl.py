@@ -1,6 +1,6 @@
 """Migration 53→54: prompt_caching.cache_ttl defaults to "auto".
 
-Contract: only a ``cache_ttl: "5m"`` Hermes provably wrote is dropped — the line the config
+Contract: only a ``cache_ttl: "5m"`` Blackex provably wrote is dropped — the line the config
 template seeded, its trailing comment intact. A bare ``"5m"`` may be the user's pin and survives,
 as do ``1h``, ``auto`` and an off value. Driven through ``run_migrations`` against a temp home.
 """
@@ -8,7 +8,7 @@ as do ``1h``, ``auto`` and an off value. Driven through ``run_migrations`` again
 import os
 from unittest.mock import patch
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 #: The block cli-config.yaml.example shipped before "auto" (9e6f34a76e24).
@@ -27,7 +27,7 @@ def _run(home, text):
 
     home.mkdir()
     (home / "config.yaml").write_text(text, encoding="utf-8")
-    with patch.dict(os.environ, {"HERMES_HOME": str(home)}, clear=False):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(home)}, clear=False):
         run_migrations(53, {"env_added": [], "config_added": [], "warnings": []}, quiet=True)
     return (home / "config.yaml").read_text(encoding="utf-8")
 
@@ -37,13 +37,13 @@ def _ttl_section(text):
 
 
 def test_template_seeded_5m_is_dropped_and_follows_auto(tmp_path):
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
 
     home = tmp_path / "seeded"
     text = _run(home, TEMPLATE_SEEDED)
-    assert "cache_ttl" not in _ttl_section(text), "the template's line is Hermes' copy, not a choice"
+    assert "cache_ttl" not in _ttl_section(text), "the template's line is Blackex' copy, not a choice"
     assert "# Hand comment the migration must keep" in text and "# pinned for evals" in text
-    with patch.dict(os.environ, {"HERMES_HOME": str(home)}):
+    with patch.dict(os.environ, {"BLACKEX_HOME": str(home)}):
         assert load_config()["prompt_caching"]["cache_ttl"] == "auto"
 
 

@@ -108,9 +108,9 @@ async def test_unknown_slash_command_returns_guidance(monkeypatch):
 @pytest.mark.asyncio
 async def test_status_slash_command_reports_proxy_status_when_egress_is_enabled(monkeypatch):
     runner = _make_runner()
-    monkeypatch.setattr("hermes_cli.proxy_cli.load_config", lambda: {"proxy": {"enabled": True}})
+    monkeypatch.setattr("blackex_cli.proxy_cli.load_config", lambda: {"proxy": {"enabled": True}})
     monkeypatch.setattr(
-        "hermes_cli.proxy_cli.format_status_text",
+        "blackex_cli.proxy_cli.format_status_text",
         lambda: "Egress proxy status\nEnabled: no",
     )
 
@@ -155,7 +155,7 @@ async def test_command_hook_rewrite_routes_to_plugin(monkeypatch):
     monkeypatch.setattr(
         gateway_run, "_resolve_runtime_agent_kwargs", lambda: {"api_key": "***"}
     )
-    from hermes_cli import plugins as _plugins_mod
+    from blackex_cli import plugins as _plugins_mod
 
     monkeypatch.setattr(
         _plugins_mod,
@@ -184,7 +184,7 @@ async def test_sync_plugin_command_runs_off_loop_thread(monkeypatch):
     import time
 
     import gateway.run as gateway_run
-    from hermes_cli import plugins as _plugins_mod
+    from blackex_cli import plugins as _plugins_mod
 
     runner = _make_runner()
     seen_threads = []

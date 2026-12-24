@@ -1,4 +1,4 @@
-"""``hermes gateway restart`` without an installed service unit must actually restart.
+"""``blackex gateway restart`` without an installed service unit must actually restart.
 
 Linger is a systemd-unit concern. With no unit installed the detached ``run_gateway`` IS the
 restart, yet the linger check ran unconditionally and bailed with exit 0 on any Linux login
@@ -12,7 +12,7 @@ import pytest
 
 @pytest.mark.platforms("linux")
 def test_restart_without_service_unit_runs_gateway_even_without_linger(monkeypatch):
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
 
     monkeypatch.setattr(gw, "_refuse_from_inside_gateway", lambda *a, **k: None)
     monkeypatch.setattr(gw, "_dispatch_via_service_manager_if_s6", lambda *a, **k: False)
@@ -33,8 +33,8 @@ def test_restart_without_service_unit_runs_gateway_even_without_linger(monkeypat
 def test_detached_restart_without_service_never_runs_the_gateway_in_the_caller(monkeypatch):
     """Desktop runs `gateway restart --detach` as a bounded, piped client. In the foreground the
     client became the gateway: a Desktop child its timeout killed, holding app quit open."""
-    from hermes_cli import gateway as gw
-    from hermes_cli import gateway_runtime_start as start
+    from blackex_cli import gateway as gw
+    from blackex_cli import gateway_runtime_start as start
 
     monkeypatch.setattr(gw, "_refuse_from_inside_gateway", lambda *a, **k: None)
     monkeypatch.setattr(gw, "_dispatch_via_service_manager_if_s6", lambda *a, **k: False)
@@ -51,12 +51,12 @@ def test_detached_restart_without_service_never_runs_the_gateway_in_the_caller(m
 
     assert exited.value.code == 0
     assert not foreground, "--detach must not turn the restarting client into the gateway"
-    assert detached == [gw.get_hermes_home()]
+    assert detached == [gw.get_blackex_home()]
 
 
 @pytest.mark.platforms("linux")
 def test_restart_with_systemd_unit_still_reports_missing_linger(monkeypatch):
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
 
     monkeypatch.setattr(gw, "_refuse_from_inside_gateway", lambda *a, **k: None)
     monkeypatch.setattr(gw, "_dispatch_via_service_manager_if_s6", lambda *a, **k: False)
@@ -81,8 +81,8 @@ def test_restart_with_systemd_unit_still_reports_missing_linger(monkeypatch):
 def test_detached_restart_keeps_force_for_the_replacement(monkeypatch):
     """`restart --force --detach`: the old owner needed `--force` (a named profile under a
     multiplexer); a replacement launched without it exits on the run-side guard."""
-    from hermes_cli import gateway as gw
-    from hermes_cli import gateway_runtime_start as start
+    from blackex_cli import gateway as gw
+    from blackex_cli import gateway_runtime_start as start
 
     monkeypatch.setattr(gw, "_refuse_from_inside_gateway", lambda *a, **k: None)
     monkeypatch.setattr(gw, "_dispatch_via_service_manager_if_s6", lambda *a, **k: False)
@@ -94,7 +94,7 @@ def test_detached_restart_keeps_force_for_the_replacement(monkeypatch):
     launched, real_popen = [], start.subprocess.Popen
 
     def _popen(cmd, **kwargs):  # only the gateway launch is faked; process scans stay real
-        if "hermes_cli.main" not in cmd:
+        if "blackex_cli.main" not in cmd:
             return real_popen(cmd, **kwargs)
         launched.append(cmd)
         return SimpleNamespace(pid=1, wait=lambda: 0)
@@ -114,13 +114,13 @@ def test_detached_restart_all_never_runs_the_host_gateway_in_the_caller(monkeypa
     The detached replacement is pinned to the root: a bare child follows the sticky active_profile."""
     import sys
 
-    import hermes_constants
-    from hermes_cli import gateway as gw
+    import blackex_constants
+    from blackex_cli import gateway as gw
 
     (tmp_path / "profiles" / "work").mkdir(parents=True)
     (tmp_path / "active_profile").write_text("work\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    hermes_constants._default_hermes_root_memo = None
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    blackex_constants._default_blackex_root_memo = None
     monkeypatch.setattr(gw, "_refuse_from_inside_gateway", lambda *a, **k: None)
     monkeypatch.setattr(gw, "_dispatch_all_via_service_manager_if_s6", lambda verb: False)
     monkeypatch.setattr(gw, "_host_multiplexer_for_all_verb", lambda: None)

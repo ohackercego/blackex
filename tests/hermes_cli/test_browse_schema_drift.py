@@ -15,7 +15,7 @@ from contextlib import closing
 import pytest
 from fastapi import HTTPException
 
-from hermes_cli.web_server_sessions import _open_session_db_at_path
+from blackex_cli.web_server_sessions import _open_session_db_at_path
 from persistence.conversation.sessions import SessionQuery, SessionWindow
 from persistence_assembly import open_persistence, open_store_admin, profile_scope
 from tests.fixtures.storage_holder import (
@@ -173,8 +173,8 @@ def test_messages_route_for_lagging_profile(monkeypatch, tmp_path):
         from starlette.testclient import TestClient
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
-    from hermes_cli import profiles as profiles_mod
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli import profiles as profiles_mod
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
     home = _profile_home(tmp_path)
     _pre_merge_store(home / "state.db")
@@ -192,18 +192,18 @@ def test_messages_route_for_lagging_profile(monkeypatch, tmp_path):
 
 
 @pytest.fixture
-def own_store_client(monkeypatch, _isolate_hermes_home):
+def own_store_client(monkeypatch, _isolate_blackex_home):
     try:
         from starlette.testclient import TestClient
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
-    from hermes_cli.web_routers import profiles as profiles_routes
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
-    from hermes_constants import get_hermes_home
+    from blackex_cli.web_routers import profiles as profiles_routes
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_constants import get_blackex_home
 
     monkeypatch.setattr(profiles_routes, "_SIDEBAR_CACHE_TTL_SECONDS", 0.0)
-    path = get_hermes_home() / "state.db"
-    (get_hermes_home() / "config.yaml").write_text("{}\n", encoding="utf-8")
+    path = get_blackex_home() / "state.db"
+    (get_blackex_home() / "config.yaml").write_text("{}\n", encoding="utf-8")
     with open_persistence(profile_scope(home=path.parent)) as store:
         seed_session(store, "stale-schema", "cli")
         seed_messages(store, "stale-schema", {"role": "user", "content": "hi"})
@@ -248,7 +248,7 @@ def test_session_list_reconciles_once_only_when_unowned(own_store_client, missin
     assert response.status_code == 503
     assert "gateway owns it" in response.json()["detail"]
     # A failed read is a retryable failed load naming the drift, never an empty list.
-    assert "behind this Hermes version" in sidebar["errors"][0]["error"]
+    assert "behind this Blackex version" in sidebar["errors"][0]["error"]
     assert "sessions" not in sidebar["recents"] and sidebar["recents"]["failed"] is True
     assert path.read_bytes() == before
     assert missing_column not in _session_columns(path)
@@ -260,9 +260,9 @@ def test_session_list_reconciles_once_only_when_unowned(own_store_client, missin
 
 
 def test_startup_eager_reconcile_heals_only_an_unowned_stale_store(own_store_client):
-    """After `hermes update` an old-schema store must not fail every poll (#79531/#80037); the
+    """After `blackex update` an old-schema store must not fail every poll (#79531/#80037); the
     dashboard is never a second writer while a gateway owns it (#107688)."""
-    from hermes_cli import web_server_lifecycle
+    from blackex_cli import web_server_lifecycle
 
     _client, path = own_store_client
     _drop_session_column(path, "last_read_at")
@@ -356,7 +356,7 @@ _PROC_BROWSE = r'''
 import sys, time
 from pathlib import Path
 from fastapi import HTTPException
-from hermes_cli.web_server_sessions import _open_session_db_at_path
+from blackex_cli.web_server_sessions import _open_session_db_at_path
 go = float(sys.argv[2])
 while time.time() < go:
     time.sleep(0.0005)
@@ -527,9 +527,9 @@ def test_gateway_boot_waits_while_the_holder_has_not_published_its_record(tmp_pa
 _SLOW_BROWSE = r'''
 import json, os, sqlite3, sys, time
 from pathlib import Path
-import hermes_cli.sqlite_safe_read as ssr
+import blackex_cli.sqlite_safe_read as ssr
 from fastapi import HTTPException
-from hermes_cli.web_server_sessions import _open_session_db_at_path
+from blackex_cli.web_server_sessions import _open_session_db_at_path
 
 phase = sys.argv[2]
 original = ssr.connect_tracked
@@ -617,7 +617,7 @@ def test_slow_browse_reconcile_gives_up_inside_its_budget_and_boot_waits_it_out(
     assert float(elapsed) < budget_s + 2, out
     detail = " ".join(detail)
     assert "nothing was changed" in detail
-    assert "`hermes -p scribe sessions repair`" in detail and "gateway" not in detail.lower()
+    assert "`blackex -p scribe sessions repair`" in detail and "gateway" not in detail.lower()
     assert _file_state(path) == before
     assert "last_read_at" not in _session_columns(path)
 

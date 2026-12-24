@@ -1,10 +1,10 @@
-"""The plugin host process: imports third-party plugins and serves their callbacks to Hermes.
+"""The plugin host process: imports third-party plugins and serves their callbacks to Blackex.
 
-Started by :class:`hermes_cli.plugin_host.PluginHost` as ``python -m hermes_cli.plugin_host_child``
+Started by :class:`blackex_cli.plugin_host.PluginHost` as ``python -m blackex_cli.plugin_host_child``
 (optionally under ``plugins.host.launcher``, e.g. a sandbox runner) with the profile's environment.
 Plugins get a :class:`RemotePluginContext` that looks like ``PluginContext``: registrations and
-queries are forwarded to Hermes, callables and provider objects stay here and are invoked by
-reference. Nothing in this module is imported by the Hermes process itself.
+queries are forwarded to Blackex, callables and provider objects stay here and are invoked by
+reference. Nothing in this module is imported by the Blackex process itself.
 
 stdin/stdout carry the protocol, so the real file descriptors are duplicated for the channel and
 fd 0/1 are pointed at /dev/null and stderr before any plugin code runs: a stray ``print()`` in a
@@ -33,26 +33,26 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 if TYPE_CHECKING:
     from cron.execution_identity import CronExecution
-    from hermes_cli.plugin_events import PluginInventory, SubagentEvent
-    from hermes_cli.plugin_sdk.services import ModelHost
-    from hermes_sdk import Services
+    from blackex_cli.plugin_events import PluginInventory, SubagentEvent
+    from blackex_cli.plugin_sdk.services import ModelHost
+    from blackex_sdk import Services
 
-from hermes_cli.middleware import SdkMiddleware
-from hermes_cli.plugin_sdk import (declared_computer_use, declared_engine, legacy_entry, memory_registration,
+from blackex_cli.middleware import SdkMiddleware
+from blackex_cli.plugin_sdk import (declared_computer_use, declared_engine, legacy_entry, memory_registration,
                                    publish_profiles, registration)
-from hermes_cli.plugin_host_wire import (
+from blackex_cli.plugin_host_wire import (
     Channel, HostCallableReleased, Opaque, PROTOCOL_VERSION, PluginHostUnsupported, bind_serving_request,
     declared_member, declared_return, decode, describe_signature, encode, is_async_callable, restore, restore_arguments,
     serving_request,
 )
-from hermes_cli.plugin_sdk.delivery import on_event_delivered
-from hermes_cli.plugins_manifest import PluginManifest
-from hermes_cli.skill_catalog.provider import SkillCatalogProvider
-from hermes_cli.skill_catalog.validation import CatalogError
+from blackex_cli.plugin_sdk.delivery import on_event_delivered
+from blackex_cli.plugins_manifest import PluginManifest
+from blackex_cli.skill_catalog.provider import SkillCatalogProvider
+from blackex_cli.skill_catalog.validation import CatalogError
 
-logger = logging.getLogger("hermes_cli.plugin_host_child")
+logger = logging.getLogger("blackex_cli.plugin_host_child")
 
-_ENTRY_POINTS_GROUP = "hermes_agent.plugins"
+_ENTRY_POINTS_GROUP = "blackex_agent.plugins"
 
 # A timed-out parent stops waiting, not the callback running in this process.
 _catalog_calls = threading.BoundedSemaphore(4)
@@ -64,7 +64,7 @@ _EXECUTING_PLUGIN: contextvars.ContextVar[tuple[str, Optional[int]]] = contextva
 
 
 class RemoteRegistration:
-    """Child-side twin of ``PluginRegistration``: ``dispose()`` releases the Hermes-side entry."""
+    """Child-side twin of ``PluginRegistration``: ``dispose()`` releases the Blackex-side entry."""
 
     def __init__(self, runtime: HostRuntime, handle_id: int, kind: str, key: str):
         self._runtime, self._id, self.kind, self.key = runtime, handle_id, kind, key
@@ -82,11 +82,11 @@ class RemoteRegistration:
 
 
 class RemoteFacade:
-    """``ctx.state`` / ``ctx.llm`` / ...: every method call runs on the Hermes-side facade."""
+    """``ctx.state`` / ``ctx.llm`` / ...: every method call runs on the Blackex-side facade."""
 
     def __init__(self, runtime: HostRuntime, plugin_key: str, load: Optional[int], name: str):
         self._runtime, self._plugin_key, self._load, self._name = runtime, plugin_key, load, name
-        self._methods: dict[str, bool] = {}  # method name -> is a coroutine function in Hermes
+        self._methods: dict[str, bool] = {}  # method name -> is a coroutine function in Blackex
 
     def __getattr__(self, attr: str) -> Any:
         if attr.startswith("_"):
@@ -109,7 +109,7 @@ class RemoteFacade:
 
 class RemotePluginContext:
     """What ``register(ctx)`` receives inside the host. Mirrors ``PluginContext``'s public surface as
-    announced by Hermes at load, so ``hasattr(ctx, "register_x")`` answers the same as in-process."""
+    announced by Blackex at load, so ``hasattr(ctx, "register_x")`` answers the same as in-process."""
 
     def __init__(self, runtime: HostRuntime, plugin_key: str, info: dict[str, Any]):
         self._runtime, self._plugin_key = runtime, plugin_key
@@ -123,7 +123,7 @@ class RemotePluginContext:
     def __getattr__(self, name: str) -> Any:
         if name.startswith("_"):
             raise AttributeError(name)
-        from hermes_cli.plugin_isolation import (
+        from blackex_cli.plugin_isolation import (
             HOST_REMOTE_FACADES, HOST_SKIPPED_CTX_METHODS, HOST_UNSUPPORTED_CTX_METHODS,
         )
         if name in HOST_UNSUPPORTED_CTX_METHODS:
@@ -162,14 +162,14 @@ class RemotePluginContext:
         return restore(self._runtime.ctx_call(self._plugin_key, self._load, "current_cron_execution"), CronExecution)
 
     def inventory(self) -> PluginInventory:
-        from hermes_cli.plugin_events import PluginInventory
+        from blackex_cli.plugin_events import PluginInventory
         value = self._runtime.ctx_call(self._plugin_key, self._load, "inventory")
         if value is None:
             raise RuntimeError("The plugin is no longer loaded")
         return restore(value, PluginInventory)
 
     def register_subagent_observer(self, callback: Callable[[SubagentEvent], None]) -> None:
-        from hermes_cli.plugin_events import SubagentEvent
+        from blackex_cli.plugin_events import SubagentEvent
 
         def receive(event: object) -> None:
             callback(restore(event, SubagentEvent))
@@ -186,7 +186,7 @@ class RemotePluginContext:
 
     def register_locale(self, lang: str, source: Any, **kwargs: Any) -> Any:
         # A path names a file of this host's. It is read here, under the host's launcher, and only
-        # the catalog crosses: Hermes opens no file a plugin points at.
+        # the catalog crosses: Blackex opens no file a plugin points at.
         from agent.i18n_layers import load_locale_source
         return self._runtime.ctx_call(self._plugin_key, self._load, "register_locale", lang,
                                       load_locale_source(source), **kwargs)
@@ -226,13 +226,13 @@ class _ApiCache:
 
 
 def _take_api_modules(params: dict) -> dict:
-    from hermes_cli.web_server_plugin_remount import api_module_names
+    from blackex_cli.web_server_plugin_remount import api_module_names
     names = api_module_names(str(params["plugin"]), params["dashboard_dir"])
     return {name: sys.modules.pop(name) for name in names if name in sys.modules}
 
 
 def _on_disk(params: dict, revision: str) -> bool:
-    from hermes_cli.plugins_revision import source_digest
+    from blackex_cli.plugins_revision import source_digest
     return source_digest(params["dashboard_dir"]) == revision
 
 
@@ -246,8 +246,8 @@ class HostRuntime:
         self._lock = threading.Lock()
         self.unload_callbacks: dict[str, list[Callable[[], Any]]] = {}
         self.modules: dict[str, str] = {}
-        self.loads: dict[str, Optional[int]] = {}  # plugin_key -> its current load, as Hermes numbered it
-        self.abandoned_loads: set[tuple[str, Optional[int]]] = set()  # loads Hermes stopped waiting for
+        self.loads: dict[str, Optional[int]] = {}  # plugin_key -> its current load, as Blackex numbered it
+        self.abandoned_loads: set[tuple[str, Optional[int]]] = set()  # loads Blackex stopped waiting for
         self.asgi_apps: dict[str, _ApiCache] = {}
         self.profiles: dict[tuple[str, str], dict[str, Any]] = {}
         self._profile_lock = threading.Lock()
@@ -299,7 +299,7 @@ class HostRuntime:
                 methods[name] = {"async": is_async_callable(value), "sig": describe_signature(value)}
             else:
                 # Class-level defaults too: an engine that sets ``context_length`` only later in
-                # ``update_model()`` must not read as the base-class default forever in Hermes.
+                # ``update_model()`` must not read as the base-class default forever in Blackex.
                 live.append(name)
         return {"__object__": self._remember(plugin_key, obj), "methods": methods, "live": live,
                 "type": type(obj).__name__}
@@ -319,9 +319,9 @@ class HostRuntime:
         return decode(self.channel.call(method, payload), self.resolve_from_parent)
 
     def ctx_call(self, plugin_key: str, load: Optional[int], method: str, /, *args: Any, **kwargs: Any) -> Any:
-        from hermes_cli.plugin_isolation import HOST_OBJECT_BASES
+        from blackex_cli.plugin_isolation import HOST_OBJECT_BASES
         if method == "register_skill_catalog":
-            from hermes_cli.skill_catalog.identity import describe
+            from blackex_cli.skill_catalog.identity import describe
             provider, = args
             args = ({"catalog_descriptor": describe(provider).to_wire(), "object_ref": provider},)
         return self._send_call("ctx", plugin_key, {"load": load, "method": method, "args": args, "kwargs": kwargs},
@@ -332,7 +332,7 @@ class HostRuntime:
         payload = {"load": load, "facade": facade, "method": method, "probe": _probe, "args": args, "kwargs": kwargs}
         if facade != "media" or _probe:
             return self._send_call("facade", plugin_key, payload, allow_objects=False)
-        from hermes_cli.plugin_media import PluginMedia
+        from blackex_cli.plugin_media import PluginMedia
 
         refs: list[int] = []
 
@@ -363,7 +363,7 @@ class HostRuntime:
                                                    "session_id": session_id, "event": event, "payload": payload})
 
     def interrupted(self) -> bool:
-        """``hermes_sdk.providers.interrupted``: the interrupt of the Hermes thread this request serves."""
+        """``blackex_sdk.providers.interrupted``: the interrupt of the Blackex thread this request serves."""
         return serving_request() is not None and self.channel.call("interrupted", {}) is True
 
     def spawn(self, coro: Any, *, name: Optional[str] = None) -> Any:
@@ -467,9 +467,9 @@ class HostRuntime:
     def op_load_instance(self, params: dict[str, Any]) -> Any:
         """Category plugins (memory provider, context engine, cron scheduler): import the directory,
         run ``register(ctx)`` capturing the one ``capture`` registration, else instantiate the first
-        subclass of ``base``. Other registrations reach Hermes only when it bound a ctx for them."""
+        subclass of ``base``. Other registrations reach Blackex only when it bound a ctx for them."""
         plugin_key = str(params["plugin_key"])
-        # Hermes asks for a fresh instance many times (agent cache, doctor, dashboard); like the
+        # Blackex asks for a fresh instance many times (agent cache, doctor, dashboard); like the
         # in-process loader, the module body runs once per version and only the instance is new.
         from providers.plugin_reload import tree_fingerprint
         path = str(params["path"])
@@ -522,7 +522,7 @@ class HostRuntime:
         with self._profile_lock:
             profiles = self.profiles.get(key)
             if profiles is None:
-                # Hermes' identity for the loaded package: the files may have changed since.
+                # Blackex' identity for the loaded package: the files may have changed since.
                 manifest = PluginManifest(**identity) if (identity := params.get("manifest")) else None
                 captured = capture_profiles(*key, read_secret=self._profile_secret,
                                             host=_RelayedModelHost(self._profile_fact), manifest=manifest)
@@ -532,7 +532,7 @@ class HostRuntime:
         self._profile_facts[request] = {str(name): self._host_callable_proxy({"__callable__": ref})
                                         for name, ref in params["model_host"].items()}
         try:
-            from hermes_cli.plugin_host_profiles import wire_result
+            from blackex_cli.plugin_host_profiles import wire_result
             attr = str(params["attr"])
             target = getattr(profiles[str(params["profile"])], attr)
             args, kwargs = self._decode_args(params)
@@ -602,14 +602,14 @@ class HostRuntime:
         """Import the API file afresh and wrap its router."""
         from fastapi import FastAPI
         api_path = Path(str(params["dashboard_dir"])) / str(params["api_file"])
-        module_name = f"hermes_dashboard_plugin_{params['plugin']}"
+        module_name = f"blackex_dashboard_plugin_{params['plugin']}"
         spec = importlib.util.spec_from_file_location(module_name, api_path)
         if spec is None or spec.loader is None:
             raise ImportError(f"cannot load dashboard api {api_path}")
         module = importlib.util.module_from_spec(spec)
         sys.modules[module_name] = module
         spec.loader.exec_module(module)
-        from hermes_cli.plugin_events import dashboard_router
+        from blackex_cli.plugin_events import dashboard_router
         dashboard = _RelayedDashboard(self, params)
         router = dashboard_router(module, str(params["plugin"]), dashboard)
         app = FastAPI()
@@ -630,7 +630,7 @@ class HostRuntime:
 
         async def request() -> dict[str, Any]:
             import httpx
-            from hermes_cli.plugin_host_http_auth import with_hosted_admission
+            from blackex_cli.plugin_host_http_auth import with_hosted_admission
             transport = httpx.ASGITransport(app=with_hosted_admission(app, params.get("authenticated")))
             async with httpx.AsyncClient(transport=transport, base_url="http://plugin-host") as client:
                 response = await client.request(
@@ -662,7 +662,7 @@ class HostRuntime:
             raise AttributeError(method)
         args, kwargs = self._decode_args(params)
         base = _provider_base(obj)
-        if base is not None:  # the ABC's annotations say what Hermes passed (``home_path: Path``)
+        if base is not None:  # the ABC's annotations say what Blackex passed (``home_path: Path``)
             args, kwargs = restore_arguments(declared_member(base, method), args, kwargs,
                                              declared_member(type(obj), method))
         catalog = issubclass(type(obj), SkillCatalogProvider)
@@ -690,7 +690,7 @@ class HostRuntime:
         return self._encode_result(self.owners.get(int(params["ref"]), ""), getattr(obj, name))
 
     def op_release(self, params: dict[str, Any]) -> None:
-        """Drop objects whose Hermes-side proxies were garbage-collected."""
+        """Drop objects whose Blackex-side proxies were garbage-collected."""
         with self._lock:
             for ref in params.get("refs") or ():
                 self.refs.pop(int(ref), None)
@@ -699,7 +699,7 @@ class HostRuntime:
     def op_config_schema(self, params: dict[str, Any]) -> Any:
         """A memory provider's ``config_schema.py`` ``CONFIG_SCHEMA`` (user code: it runs here)."""
         path = Path(str(params["path"]))
-        spec = importlib.util.spec_from_file_location(f"_hermes_memory_config_schema.{path.parent.name}", path)
+        spec = importlib.util.spec_from_file_location(f"_blackex_memory_config_schema.{path.parent.name}", path)
         if spec is None or spec.loader is None:
             raise ImportError(f"cannot load {path}")
         module = importlib.util.module_from_spec(spec)
@@ -730,7 +730,7 @@ class HostRuntime:
             self.abandoned_loads = {entry for entry in self.abandoned_loads if entry[0] != plugin_key}
         module_name = self.modules.pop(plugin_key, "")
         if module_name:
-            from hermes_cli.plugins_loader import release_package
+            from blackex_cli.plugins_loader import release_package
 
             release_package(module_name)
             for path, (_, module) in list(self.instance_modules.items()):
@@ -758,7 +758,7 @@ _HANDLERS: dict[str, Callable[[HostRuntime, dict[str, Any]], Any]] = {
 
 class _CapturingContext(RemotePluginContext):
     """``register(ctx)`` for a category plugin: the category's own registration is kept here; the rest
-    forward to Hermes when it bound a context (memory providers), else are no-ops."""
+    forward to Blackex when it bound a context (memory providers), else are no-ops."""
 
     def __init__(self, runtime: HostRuntime, plugin_key: str, info: dict[str, Any], capture: str,
                  base: type, captured: list[Any], *, forward: bool):
@@ -805,7 +805,7 @@ def _import_base(ref: str) -> type:
 def _provider_base(value: Any) -> Optional[type]:
     """The provider ABC (``HOST_OBJECT_BASES``) ``value`` implements. Only an already-imported base
     can match: a plugin object subclassing it imported it."""
-    from hermes_cli.plugin_isolation import loaded_host_bases
+    from blackex_cli.plugin_isolation import loaded_host_bases
     return next((base for base in loaded_host_bases() if isinstance(value, base)), None)
 
 
@@ -821,13 +821,13 @@ async def _on_behalf_of(awaitable: Any, origin: Optional[int]) -> Any:
 
 
 def _import_plugin(params: dict[str, Any]) -> Any:
-    """Import a directory plugin under the module name Hermes assigned, or resolve an entry point."""
+    """Import a directory plugin under the module name Blackex assigned, or resolve an entry point."""
     if params.get("entrypoint"):
         for ep in importlib.metadata.entry_points().select(group=_ENTRY_POINTS_GROUP):
             if ep.name == params.get("name"):
                 return ep.load()
         raise ImportError(f"Entry point '{params.get('name')}' not found in group '{_ENTRY_POINTS_GROUP}'")
-    from hermes_cli.plugins_loader import load_package
+    from blackex_cli.plugins_loader import load_package
 
     return load_package(Path(str(params["path"])), str(params["module_name"]))
 
@@ -863,7 +863,7 @@ def capture_profiles(path: str, module_name: str, *, read_secret: Callable[[str]
 
 
 class _RelayedDashboard:
-    """A dashboard router's own ``Services`` and platforms, resolved by Hermes for this host's profile. The
+    """A dashboard router's own ``Services`` and platforms, resolved by Blackex for this host's profile. The
     plugin need not be loaded here (``plugin_sdk.dashboard.HostedDashboards``). One per mounted revision of the
     API: work a replaced revision left running gets no services, not even ones it captured."""
 
@@ -874,13 +874,13 @@ class _RelayedDashboard:
         self.retired = False
 
     def _ask(self, op: str, **params: Any) -> Any:
-        from hermes_cli.plugin_sdk.adapters import DISPOSED_ERROR
+        from blackex_cli.plugin_sdk.adapters import DISPOSED_ERROR
         if self.retired:
             raise RuntimeError(DISPOSED_ERROR)
         return self._runtime.channel.call("dashboard", {**self._route, **params, "op": op})
 
     def services(self) -> Services:
-        from hermes_cli.plugin_sdk.services import bind_services
+        from blackex_cli.plugin_sdk.services import bind_services
         info = self._ask("services")
         bound = self._bound
         if bound is None or bound[0] != info["plugin_key"]:
@@ -894,7 +894,7 @@ class _RelayedDashboard:
 
 
 class _RelayedModelHost:
-    """A model package's host facts, answered by the Hermes process serving the current call."""
+    """A model package's host facts, answered by the Blackex process serving the current call."""
 
     def __init__(self, fact: Callable[[str], Callable[..., Any]]) -> None:
         self._fact = fact
@@ -913,7 +913,7 @@ class _RelayedModelHost:
 
 
 def _host_unsupported_reason(profile: Any) -> str | None:
-    """Why *profile* cannot run behind the plugin host (Hermes then refuses it), or None."""
+    """Why *profile* cannot run behind the plugin host (Blackex then refuses it), or None."""
     from providers.base import ProviderProfile
     if type(profile).create_client is not ProviderProfile.create_client:
         return "it overrides create_client(), which returns a live SDK client"
@@ -958,7 +958,7 @@ def extract_profiles_main(path: str, module_name: str) -> int:
     import json
     reader, writer = _take_protocol_streams()
     del reader
-    import hermes_bootstrap
+    import blackex_bootstrap
     try:
         payload = {"profiles": [_extraction_entry(p) for p in capture_profiles(path, module_name)]}
     except Exception as exc:
@@ -968,26 +968,26 @@ def extract_profiles_main(path: str, module_name: str) -> int:
     return 0
 
 
-def _leave_interrupt_to_hermes(_signum: int, _frame: Optional[types.FrameType]) -> None:
-    """A terminal's Ctrl-C reaches this process too. Hermes decides what stops (a CLI action's
+def _leave_interrupt_to_blackex(_signum: int, _frame: Optional[types.FrameType]) -> None:
+    """A terminal's Ctrl-C reaches this process too. Blackex decides what stops (a CLI action's
     ``CliContext.wait``); the host ends when its channel closes. A handler, unlike SIG_IGN, is not
     inherited by processes a plugin starts."""
 
 
 def main() -> int:
-    signal.signal(signal.SIGINT, _leave_interrupt_to_hermes)
+    signal.signal(signal.SIGINT, _leave_interrupt_to_blackex)
     reader, writer = _take_protocol_streams()
-    import hermes_bootstrap
+    import blackex_bootstrap
     from agent.ssl_verify import install_truststore
     install_truststore()
-    from hermes_logging import DisplayNameFormatter
+    from blackex_logging import DisplayNameFormatter
     stderr_handler = logging.StreamHandler(sys.stderr)
     stderr_handler.setFormatter(DisplayNameFormatter("%(levelname)s %(name)s: %(message)s"))
-    logging.basicConfig(handlers=[stderr_handler], level=os.environ.get("HERMES_PLUGIN_HOST_LOG_LEVEL", "WARNING"))
+    logging.basicConfig(handlers=[stderr_handler], level=os.environ.get("BLACKEX_PLUGIN_HOST_LOG_LEVEL", "WARNING"))
     runtime = HostRuntime(reader, writer)
-    from hermes_cli import plugin_events
+    from blackex_cli import plugin_events
     plugin_events._session_event_forwarder = runtime.session_event
-    from hermes_sdk import providers as sdk_providers
+    from blackex_sdk import providers as sdk_providers
     sdk_providers._remote_interrupt = runtime.interrupted
     runtime.channel.start()
     runtime.stopped.wait()
@@ -999,5 +999,5 @@ if __name__ == "__main__":
     code = (extract_profiles_main(sys.argv[2], sys.argv[3]) if sys.argv[1:2] == ["--extract-profiles"]
             else main())
     sys.stderr.flush()
-    # A plugin thread stuck in a handler must not keep the host alive once Hermes has gone.
+    # A plugin thread stuck in a handler must not keep the host alive once Blackex has gone.
     os._exit(code)

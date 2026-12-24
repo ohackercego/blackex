@@ -28,8 +28,8 @@ def chat(tmp_path, monkeypatch):
     from approval.context import reset_current_session_key, set_current_session_key
     yield_from = cron_store_env(tmp_path, monkeypatch)
     store = next(yield_from)
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "telegram")
     shown, hooks = [], []
 
     def notify(_data):
@@ -93,7 +93,7 @@ def test_a_card_shown_after_a_newer_message_quotes_the_one_that_led_to_it(chat, 
 
 
 def test_typing_past_the_cli_panel_tells_the_model_it_was_dismissed_not_declined(tmp_path, monkeypatch):
-    from hermes_cli.cli_approval_panel import approval_enter
+    from blackex_cli.cli_approval_panel import approval_enter
     from tests.tools.cronjob_approval_support import _asking
     gen = cron_store_env(tmp_path, monkeypatch)
     store = next(gen)
@@ -156,8 +156,8 @@ def test_where_the_card_cannot_outlive_the_turn_the_reply_comes_first_and_new_in
     from tools.registry import registry
     gen = cron_store_env(tmp_path, monkeypatch)
     store = next(gen)
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "telegram")
     order, cards = [], []
 
     def notify(data):  # no ``background_notify``: nothing outlives this turn
@@ -313,8 +313,8 @@ async def test_a_second_message_before_the_dismissed_cards_turn_returns_is_hande
 
     gen = cron_store_env(tmp_path / "cron", monkeypatch)
     store = next(gen)
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "desktop")
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "desktop")
     db, authority = _authority(tmp_path, monkeypatch)
     settling, let_return = threading.Event(), threading.Event()
     agent = _bare_agent()
@@ -366,7 +366,7 @@ async def test_a_second_message_before_the_dismissed_cards_turn_returns_is_hande
 async def test_a_follow_up_queued_before_the_card_opens_dismisses_the_suggestion(
         tmp_path, monkeypatch, queued_by, dismissed):
     """The message was committed while the reply was still being written, so its own dismissal found no card.
-    The card that opens after it must not hold it; a required card, and a queue holding only Hermes' own
+    The card that opens after it must not hold it; a required card, and a queue holding only Blackex' own
     notices, are left alone, and the queued row is untouched."""
     import asyncio
     from approval import gate
@@ -443,8 +443,8 @@ def test_a_steer_the_turn_never_read_runs_next_instead_of_waiting_behind_a_card(
     from tools.registry import registry
     gen = cron_store_env(tmp_path, monkeypatch)
     store = next(gen)
-    monkeypatch.setenv("HERMES_GATEWAY_SESSION", "1")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("BLACKEX_GATEWAY_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "telegram")
     cards = []
 
     def notify(data):

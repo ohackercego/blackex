@@ -1,4 +1,4 @@
-"""#143124 on real Windows ACLs: a budget that runs out leaves what Hermes needs to start usable.
+"""#143124 on real Windows ACLs: a budget that runs out leaves what Blackex needs to start usable.
 
 The elevated post-update repair stops at a time budget. The walk's order is the file system's, and on
 the reviewers' run it spent the budget in a cache before ``sessions`` and ``gateway-locks``; a
@@ -6,14 +6,14 @@ SetKernelObjectSecurity grant does not propagate, so their existing entries stay
 and the step still returned success. Here the production step runs from this elevated runner with the
 real pywin32 writer over a home carrying the reporters' Administrators-only DACL, the budget running
 out after as many grants as the essentials take (a stand-in clock: the grants and the ACLs are real).
-The same filtered-token child as ``test_hermes_dir_acl_windows.py`` then uses every essential.
+The same filtered-token child as ``test_blackex_dir_acl_windows.py`` then uses every essential.
 """
 import subprocess
 from types import SimpleNamespace
 
 import pytest
 
-from tests import test_hermes_dir_acl_windows as live
+from tests import test_blackex_dir_acl_windows as live
 
 pytestmark = pytest.mark.platforms("windows")
 
@@ -27,7 +27,7 @@ def stranded_home(tmp_path):
     """A home carrying the reporters' SYSTEM + Administrators-only DACL (live.reporters_parent)."""
     if not live._elevated():
         pytest.skip("needs an elevated token to stand in for the elevated update")
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
     subprocess.run(["icacls", str(home), *live._REPORTERS_DACL], check=True, capture_output=True)
     yield home
@@ -35,8 +35,8 @@ def stranded_home(tmp_path):
 
 
 def test_budget_runs_out_after_the_essentials_are_usable(stranded_home, monkeypatch, capsys):
-    import hermes_dir_acl
-    from hermes_cli import update_windows_acl
+    import blackex_dir_acl
+    from blackex_cli import update_windows_acl
 
     home = stranded_home
     for d in range(20):  # sorts last: the reviewers' walk took it first and the budget died there
@@ -57,12 +57,12 @@ def test_budget_runs_out_after_the_essentials_are_usable(stranded_home, monkeypa
     (home / "logs" / "gateway.log").write_text("")
     live._require_faithful_probe(home, home / "sessions" / "2026")
     writes = []
-    real_write = hermes_dir_acl._grant_with_pywin32
-    monkeypatch.setattr(hermes_dir_acl, "_grant_with_pywin32",
+    real_write = blackex_dir_acl._grant_with_pywin32
+    monkeypatch.setattr(blackex_dir_acl, "_grant_with_pywin32",
                         lambda *a, **k: writes.append(a[0]) or real_write(*a, **k))
-    monkeypatch.setattr(hermes_dir_acl, "time", SimpleNamespace(
+    monkeypatch.setattr(blackex_dir_acl, "time", SimpleNamespace(
         monotonic=lambda: 0.0 if len(writes) < _ESSENTIAL_GRANTS else float("inf")))
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     # A Full token: the UAC-elevated session the repair is kept for (a Default token skips it).
     update_windows_acl.repair_windows_home_acl(elevated=True, elevation_type=2)  # deferred, not failed

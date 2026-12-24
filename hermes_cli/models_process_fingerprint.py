@@ -1,4 +1,4 @@
-"""Catalog-cache identity of external-process and plugin providers (``hermes_cli.models._credential_fingerprint``)."""
+"""Catalog-cache identity of external-process and plugin providers (``blackex_cli.models._credential_fingerprint``)."""
 
 from __future__ import annotations
 
@@ -25,14 +25,14 @@ def process_catalog_identity(provider: str) -> tuple[Any | None, list[str]]:
         return None, []
     parts = [f"{ev}={os.environ.get(ev, '')}"
              for ev in (*profile.process_command_env_vars, profile.process_args_env_var) if ev]
-    from hermes_cli.auth_external_process import external_process_command_and_path
+    from blackex_cli.auth_external_process import external_process_command_and_path
     _, binary = external_process_command_and_path(profile)
     parts.append(f"binary={os.path.realpath(binary) if binary else ''}")
     return profile, parts
 
 
 def plugin_settings_identity(provider: str) -> list[str]:
-    """A digest of the saved settings of the ``$HERMES_HOME`` plugin serving *provider*, else ``[]``.
+    """A digest of the saved settings of the ``$BLACKEX_HOME`` plugin serving *provider*, else ``[]``.
 
     A provider plugin may build its model list from its settings. Setting values can be secrets, so only the
     digest is returned, and a failed read logs its type alone (a YAML error quotes the file).
@@ -71,9 +71,9 @@ def _settings_keys(provider: str) -> list[str]:
 
 def _saved_settings(key: str) -> dict[str, Any]:
     """Every config mapping ``PluginContext.get_config`` reads for plugin *key*, by where it was found."""
-    from hermes_cli.config import load_config_readonly
-    from hermes_cli.config_defaults import DEFAULT_CONFIG
-    from hermes_cli.plugins_state import _nested_plugin_value, _plugin_settings_entry
+    from blackex_cli.config import load_config_readonly
+    from blackex_cli.config_defaults import DEFAULT_CONFIG
+    from blackex_cli.plugins_state import _nested_plugin_value, _plugin_settings_entry
 
     config = load_config_readonly()
     entry = _plugin_settings_entry(config, key) or {}

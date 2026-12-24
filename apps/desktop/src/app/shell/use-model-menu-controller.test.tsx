@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 
 import { clearReconciledPickRoute, modelPickKey, noteReconciledPickRoute } from '@/app/session/hooks/model-pick-ledger'
-import type { HermesGateway } from '@/hermes'
+import type { BlackexGateway } from '@/blackex'
 import { $daybreakByProfile, daybreakKey } from '@/store/daybreak'
 import { $notifications } from '@/store/notifications'
 import { $activeSessionId, $currentModel, $currentProvider } from '@/store/session'
@@ -121,7 +121,7 @@ it('a queued Daybreak flip goes to the connection that was clicked, not the one 
   const { rerender, result } = renderHook(
     ({ gateway, connection }: { connection: string; gateway: typeof local }) =>
       useModelMenuController({
-        gateway: gateway as unknown as HermesGateway,
+        gateway: gateway as unknown as BlackexGateway,
         onSelectModel: vi.fn(),
         ownerConnectionId: connection,
         profile: 'default',

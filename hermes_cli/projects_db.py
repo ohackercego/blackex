@@ -17,19 +17,19 @@ from pathlib import Path
 from typing import Iterable, List, Optional
 
 from agent.session_worktrees import git_toplevel, main_checkout
-from hermes_cli import profiles
-from hermes_cli.sqlite_util import add_column_if_missing as _add_column_if_missing, open_db, write_txn
-from hermes_constants import get_hermes_home, profile_layout_name, profile_layout_root
+from blackex_cli import profiles
+from blackex_cli.sqlite_util import add_column_if_missing as _add_column_if_missing, open_db, write_txn
+from blackex_constants import get_blackex_home, profile_layout_name, profile_layout_root
 
 
 def shared_projects_root(home: Path | str | None = None) -> tuple[Path, str]:
-    """``(host_root, profile_name)`` for *home* (the current Hermes home by default).
+    """``(host_root, profile_name)`` for *home* (the current Blackex home by default).
 
     A profile home is ``<root>/profiles/<name>``; every profile on that host shares
     ``<root>/projects.db``. A plain home (the default profile, a standalone test home, or a
     custom deployment) is its own host root and therefore keeps its DB exactly where it was.
     """
-    base = Path(home) if home is not None else get_hermes_home()
+    base = Path(home) if home is not None else get_blackex_home()
     return profile_layout_root(base), profile_layout_name(base) or "default"
 
 
@@ -39,12 +39,12 @@ def projects_db_path(home: Path | str | None = None) -> Path:
 
 
 def current_profile() -> str:
-    """The profile (agent) this process's Hermes home is bound to."""
+    """The profile (agent) this process's Blackex home is bound to."""
     return shared_projects_root()[1]
 
 
 def _profile_name(profile: Optional[str] = None) -> str:
-    """Canonical profile id for *profile* (the current Hermes home when omitted)."""
+    """Canonical profile id for *profile* (the current Blackex home when omitted)."""
     return profiles.normalize_profile_name(profile) if profile else current_profile()
 
 
@@ -70,7 +70,7 @@ def _backfill_legacy_rows(conn: sqlite3.Connection) -> None:
     """Attach every pre-sharing project to ``default`` and seed its active pointer.
 
     Idempotent and additive: rows that already name an agent are never touched. Runs on every
-    open so a database written by an older Hermes (or a racing migrator) still converges.
+    open so a database written by an older Blackex (or a racing migrator) still converges.
     """
     unattached = conn.execute(
         "SELECT 1 FROM projects p WHERE NOT EXISTS "
@@ -330,7 +330,7 @@ def connect(
     attached to. An explicit *db_path* still opens that exact file untouched (tests, tools,
     read-only exports); *profile* only scopes which agent's rows that file is read as.
 
-    WAL with DELETE fallback for network filesystems (``hermes_state`` helper). Schema init is
+    WAL with DELETE fallback for network filesystems (``blackex_state`` helper). Schema init is
     idempotent (``CREATE TABLE IF NOT EXISTS`` + additive migrations) and cached per-path
     per-process; the additive legacy migration runs on every open (bounded by its stat marker).
     """
@@ -905,9 +905,9 @@ def _read_agent_projects(source: Path, keep_ids: bool):
             return list_projects(src, include_archived=True, profile=owner), get_active_id(src, profile=owner)
     import tempfile
 
-    from hermes_cli.backup import _snapshot_db
+    from blackex_cli.backup import _snapshot_db
 
-    def snapshot_of(db: Path, target: Path) -> None:  # ``hermes backup``'s deadline-bounded copy
+    def snapshot_of(db: Path, target: Path) -> None:  # ``blackex backup``'s deadline-bounded copy
         if not _snapshot_db(db, target):
             raise OSError(f"Could not take a consistent copy of {db}")
 

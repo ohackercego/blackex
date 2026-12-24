@@ -1,4 +1,4 @@
-"""A retired configured Codex model is named at startup and in `hermes doctor`, with how to switch."""
+"""A retired configured Codex model is named at startup and in `blackex doctor`, with how to switch."""
 from __future__ import annotations
 
 import pytest
@@ -11,11 +11,11 @@ import pytest
     ("openai-api", "gpt-5.5", False),  # API keys are not affected by the ChatGPT-sign-in retirement
 ])
 def test_retired_codex_primary_warns_at_startup_and_in_doctor(provider, model, retired, capsys):
-    import hermes_cli.main as cli_main
-    from hermes_constants import get_hermes_home
-    from hermes_cli.doctor_config import _check_retired_primary_model
+    import blackex_cli.main as cli_main
+    from blackex_constants import get_blackex_home
+    from blackex_cli.doctor_config import _check_retired_primary_model
 
-    config_path = get_hermes_home() / "config.yaml"
+    config_path = get_blackex_home() / "config.yaml"
     config_path.write_text(f"model:\n  provider: {provider}\n  default: {model}\n", encoding="utf-8")
     before = config_path.read_text(encoding="utf-8-sig")
 
@@ -23,19 +23,19 @@ def test_retired_codex_primary_warns_at_startup_and_in_doctor(provider, model, r
     startup = capsys.readouterr().err
     finding = _check_retired_primary_model(False)
 
-    assert ("hermes model" in startup) is retired
+    assert ("blackex model" in startup) is retired
     assert len(finding.manual_issues) == (1 if retired else 0)
     if retired:
         assert model in startup and "HTTP 400" in startup
-        assert "hermes model" in finding.manual_issues[0]
+        assert "blackex model" in finding.manual_issues[0]
     assert config_path.read_text(encoding="utf-8-sig") == before
 
 
 def test_no_shipped_moa_slot_names_a_retired_model():
-    """Every MoA slot Hermes ships (schema default and the normalizer's fallback) must answer."""
-    from hermes_cli.config import DEFAULT_CONFIG
-    from hermes_cli.model_retirement import model_retirement
-    from hermes_cli.moa_config import normalize_moa_config
+    """Every MoA slot Blackex ships (schema default and the normalizer's fallback) must answer."""
+    from blackex_cli.config import DEFAULT_CONFIG
+    from blackex_cli.model_retirement import model_retirement
+    from blackex_cli.moa_config import normalize_moa_config
 
     presets = [*DEFAULT_CONFIG["moa"]["presets"].values(), *normalize_moa_config({})["presets"].values()]
     slots = [slot for preset in presets for slot in (*preset["reference_models"], preset["aggregator"])]
@@ -46,15 +46,15 @@ def test_no_shipped_moa_slot_names_a_retired_model():
 def test_migration_moves_a_saved_retired_moa_codex_advisor_only():
     """A config.yaml that saved the old gpt-5.5 Codex advisor gets the replacement on migrate;
     the API-route gpt-5.5 and every other slot are left as the user wrote them."""
-    import hermes_yaml as yaml
-    from hermes_cli.config import migrate_config
-    from hermes_cli.model_retirement import model_retirement
-    from hermes_constants import get_hermes_home
+    import blackex_yaml as yaml
+    from blackex_cli.config import migrate_config
+    from blackex_cli.model_retirement import model_retirement
+    from blackex_constants import get_blackex_home
 
     old = [{"provider": "openai-codex", "model": "gpt-5.5", "enabled": False},
            {"provider": "openrouter", "model": "openai/gpt-5.5", "enabled": True}]
     aggregator = {"provider": "openrouter", "model": "anthropic/claude-opus-4.8"}
-    config_path = get_hermes_home() / "config.yaml"
+    config_path = get_blackex_home() / "config.yaml"
     config_path.write_text(yaml.safe_dump({"_config_version": 55, "moa": {"presets": {
         "default": {"reference_models": old, "aggregator": aggregator},
         "mine": {"reference_models": {"provider": "chatgpt", "model": "openai/gpt-5.5"}, "aggregator": aggregator},
@@ -75,12 +75,12 @@ def test_migration_moves_a_saved_retired_moa_codex_advisor_only():
 def test_migration_moves_the_flat_moa_advisor_the_runtime_resolves():
     """A flat v55 ``moa:`` block beside ``presets: {}`` is the preset the runtime runs: after
     migrate and a fresh load, the resolved advisor is the replacement, not retired gpt-5.5."""
-    import hermes_yaml as yaml
-    from hermes_cli.config import load_config, migrate_config
-    from hermes_cli.moa_config import resolve_moa_preset
-    from hermes_constants import get_hermes_home
+    import blackex_yaml as yaml
+    from blackex_cli.config import load_config, migrate_config
+    from blackex_cli.moa_config import resolve_moa_preset
+    from blackex_constants import get_blackex_home
 
-    config_path = get_hermes_home() / "config.yaml"
+    config_path = get_blackex_home() / "config.yaml"
     config_path.write_text(yaml.safe_dump({"_config_version": 55, "moa": {
         "presets": {},
         "reference_models": [{"provider": "openai-codex", "model": "gpt-5.5"},

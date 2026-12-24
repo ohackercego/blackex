@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The deprecation banner of `hermes dashboard`: shown on every page until dismissed for the session.
+// The deprecation banner of `blackex dashboard`: shown on every page until dismissed for the session.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act } from "react";
@@ -31,7 +31,7 @@ describe("DashboardDeprecatedBanner", () => {
   it("shows the preview command even without a translated banner", async () => {
     vi.stubGlobal("localStorage", { getItem: () => "de" });
     await render();
-    expect(banner()?.textContent).toContain("`hermes gateway migrate --backends`");
+    expect(banner()?.textContent).toContain("`blackex gateway migrate --backends`");
   });
 
   it("stays dismissed for the browser session", async () => {

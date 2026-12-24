@@ -10,13 +10,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from agent.memory_manager import MemoryManager
-from hermes_cli import plugins, web_server_dashboard
+from blackex_cli import plugins, web_server_dashboard
 from persistence.conversation.messages import NewMessage
 from persistence.core.identity import SessionId
 from persistence.conversation.sessions import NewSession
 from persistence_assembly import open_persistence, profile_scope
 from plugins.memory import load_memory_provider
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 
 
 _MEMORY = """
@@ -43,7 +43,7 @@ def register(ctx):
 _DASHBOARD = """
 import os
 from fastapi import APIRouter
-from hermes_cli.plugin_events import DashboardServices
+from blackex_cli.plugin_events import DashboardServices
 
 class Panel:
     def build_router(self, services: DashboardServices) -> APIRouter:
@@ -76,7 +76,7 @@ def test_memory_follows_the_bound_session_and_expires(tmp_path: Path, monkeypatc
     manager = MemoryManager()
     manager.add_provider(provider)
     try:
-        manager.initialize_all("first", hermes_home=str(home))
+        manager.initialize_all("first", blackex_home=str(home))
         pid, text = provider.prefetch("").split(":")
         assert (int(pid) != os.getpid()) == (mode == "host")
         assert text == "first"
@@ -84,7 +84,7 @@ def test_memory_follows_the_bound_session_and_expires(tmp_path: Path, monkeypatc
             sibling = tmp_path / "sibling"
             sibling.mkdir()
             _history(sibling, prefix="other-")
-            scoped.setenv("HERMES_HOME", str(sibling))
+            scoped.setenv("BLACKEX_HOME", str(sibling))
             assert provider.prefetch("") == f"{pid}:"
             if mode == "in_process":
                 from agent.secret_scope import reset_secret_scope, set_secret_scope
@@ -129,7 +129,7 @@ def test_dashboard_receives_bounded_session_summaries(tmp_path: Path, monkeypatc
                 assert response.status_code == 200
                 pid, plugin_id, items = response.json()
         finally:
-            sys.modules.pop(f"hermes_dashboard_plugin_{name}", None)
+            sys.modules.pop(f"blackex_dashboard_plugin_{name}", None)
     assert (int(pid) != os.getpid()) == (mode == "host")
     assert plugin_id == name and len(items) == 1
     assert items[0] == {"session_id": "second", "source": "cli", "title": None, "message_count": 3}

@@ -1,4 +1,4 @@
-"""What the rest of Hermes says about a feature that left core: install hints for a platform, provider,
+"""What the rest of Blackex says about a feature that left core: install hints for a platform, provider,
 terminal backend, host, moved command or plugin name, and the env names and legacy plugin keys the rows
 reserve.
 """
@@ -8,19 +8,19 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from hermes_cli.memory_provider_migration import _install_command
-from hermes_cli.left_core_migration import rows as table
-from hermes_cli.left_core_migration.homes import (
+from blackex_cli.memory_provider_migration import _install_command
+from blackex_cli.left_core_migration import rows as table
+from blackex_cli.left_core_migration.homes import (
     _host_isolated, _installed_for_good, _isolation_remedy, _plugin_lists, plugin_present,
 )
-from hermes_cli.left_core_migration.provider_use import _at_host
-from hermes_cli.left_core_migration.rows import LeftCoreFeature
+from blackex_cli.left_core_migration.provider_use import _at_host
+from blackex_cli.left_core_migration.rows import LeftCoreFeature
 
 
 def _install_sentence(feature: LeftCoreFeature, home: Optional[Path] = None) -> str:
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     return (f"{feature.label} moved out of core into the '{feature.plugin}' plugin: install it with "
-            f"`{_install_command(feature.plugin, Path(home or get_hermes_home()))}`")
+            f"`{_install_command(feature.plugin, Path(home or get_blackex_home()))}`")
 
 
 def _platform_feature(platform: str) -> Optional[LeftCoreFeature]:
@@ -29,7 +29,7 @@ def _platform_feature(platform: str) -> Optional[LeftCoreFeature]:
 
 def _install_in_flight() -> bool:
     """Another live process holds the installer lock now (the detached default-plugin child an upgrade starts)."""
-    from hermes_cli.default_plugins import _pass_in_flight
+    from blackex_cli.default_plugins import _pass_in_flight
     from pm.environments import dependency_home_root
     return _pass_in_flight(Path(dependency_home_root()))
 
@@ -41,14 +41,14 @@ def platform_install_hint(platform: str, home: Optional[Path] = None) -> str:
     Appended to "unknown platform" errors (``send_message``, cron delivery). Reads *home*'s files only, never
     its secrets, so a caller on the event loop passes the routed profile's home instead of entering its
     runtime scope."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     feature = _platform_feature(platform)
     if feature is None:
         return ""
-    home = Path(home or get_hermes_home())
+    home = Path(home or get_blackex_home())
     # Before the installed-but-off branch: a tree an install still running placed is not yet enabled.
     if _install_in_flight() and not _installed_for_good(home, feature.plugin):
-        return (f". {feature.label} moved out of core into the '{feature.plugin}' plugin; another Hermes "
+        return (f". {feature.label} moved out of core into the '{feature.plugin}' plugin; another Blackex "
                 "process is installing plugins right now: retry in a minute, once it finishes")
     if not plugin_present(feature.plugin, home):
         return f". {_install_sentence(feature, home)}"
@@ -65,9 +65,9 @@ def platform_install_hint(platform: str, home: Optional[Path] = None) -> str:
 def platform_install_command(platform: str) -> str:
     """For a platform that left core: its bare install command for the active home, else ``""``. For a
     length-bounded message (a refusal detail) that must lead with the command, never cut it."""
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     feature = next((f for f in table.LEFT_CORE if f.platform and f.platform == platform), None)
-    return _install_command(feature.plugin, Path(get_hermes_home())) if feature else ""
+    return _install_command(feature.plugin, Path(get_blackex_home())) if feature else ""
 
 
 def platform_home_env_var(platform: str) -> str:
@@ -95,13 +95,13 @@ def provider_install_hint(name: str) -> str:
     """For a provider name nothing resolves to that a left-core plugin supplies: the sentence naming its
     install command for the active home (its enable command when installed but disabled; its load error and
     update command when installed but it failed to load), else ``""``.
-    Appended to every "unknown provider" error (runtime resolution, ``/model``, ``hermes model``, ``hermes
+    Appended to every "unknown provider" error (runtime resolution, ``/model``, ``blackex model``, ``blackex
     auth add``)."""
     feature = _provider_feature(name)
     if feature is None:
         return ""
-    from hermes_constants import get_hermes_home
-    home = Path(get_hermes_home())
+    from blackex_constants import get_blackex_home
+    home = Path(get_blackex_home())
     if not plugin_present(feature.plugin, home):
         return f"{_install_sentence(feature)}."
     command = _install_command(feature.plugin, home)
@@ -112,7 +112,7 @@ def provider_install_hint(name: str) -> str:
     error = _load_error(feature)
     return (f"{feature.label} moved out of core into the '{feature.plugin}' plugin, which is installed but failed "
             f"to load{f' ({error})' if error else ''}: run `{command.replace(' install ', ' update ')}`, or "
-            f"see `hermes logs` for the cause.")
+            f"see `blackex logs` for the cause.")
 
 
 def _load_error(feature: LeftCoreFeature) -> str:
@@ -171,21 +171,21 @@ def legacy_plugin_keys(plugin: str) -> set[str]:
 
 
 def moved_command_hint(prog: str, value: str, action: str = "") -> str:
-    """For a command a left-core plugin took over: ``hermes auth [<action>] <cli>`` (core's old login
-    spelling), core's old nested spelling (``hermes mcp serve``), or the plugin's own ``hermes <cli>`` /
-    ``hermes <command>`` / ``hermes <old_cli>`` while the plugin is not loaded, the line saying where it
+    """For a command a left-core plugin took over: ``blackex auth [<action>] <cli>`` (core's old login
+    spelling), core's old nested spelling (``blackex mcp serve``), or the plugin's own ``blackex <cli>`` /
+    ``blackex <command>`` / ``blackex <old_cli>`` while the plugin is not loaded, the line saying where it
     went and how to get it for the active home, else ``""``."""
-    from hermes_constants import get_hermes_home
-    home = Path(get_hermes_home())
+    from blackex_constants import get_blackex_home
+    home = Path(get_blackex_home())
     moved = next((f for f in table.LEFT_CORE if f.old_command and f.old_command == f"{prog} {value}"), None)
     if moved is not None:
         present = plugin_present(moved.plugin, home)
         get = "" if present else f" Install it with: `{_install_command(moved.plugin, home)}`."
         return (f"{moved.label} moved out of core into the '{moved.plugin}' plugin: `{moved.old_command}` is now "
-                f"`hermes {moved.command}`.{get}")
-    if prog == "hermes auth":
+                f"`blackex {moved.command}`.{get}")
+    if prog == "blackex auth":
         feature = next((f for f in table.LEFT_CORE if f.cli and f.cli == value), None)
-    elif prog == "hermes":
+    elif prog == "blackex":
         feature = next((f for f in table.LEFT_CORE if value and value in (f.cli, f.command, *f.old_cli)), None)
     else:
         feature = None
@@ -195,12 +195,12 @@ def moved_command_hint(prog: str, value: str, action: str = "") -> str:
     if not plugin_present(feature.plugin, home):
         get = f" Install it with: `{install}`."
     else:
-        get = f" Enable it with: `{install.replace(' install ', ' enable ')}`." if prog == "hermes" else ""
-    if prog == "hermes auth":
-        old = " ".join(p for p in ("hermes auth", action, value) if p)
+        get = f" Enable it with: `{install.replace(' install ', ' enable ')}`." if prog == "blackex" else ""
+    if prog == "blackex auth":
+        old = " ".join(p for p in ("blackex auth", action, value) if p)
         return (f"{feature.label} moved out of core into the '{feature.plugin}' plugin: `{old}` is now "
-                f"`hermes {value} {action or 'login'}`.{get}")
-    label = f"`hermes {value}`" if value in feature.old_cli else feature.label
+                f"`blackex {value} {action or 'login'}`.{get}")
+    label = f"`blackex {value}`" if value in feature.old_cli else feature.label
     if plugin_present(feature.plugin, home) and _host_isolated(home):
         # The plugin loads in the plugin host, which registers no CLI commands: enabling changes nothing.
         return (f"{label} moved out of core into the '{feature.plugin}' plugin, whose commands are not available "

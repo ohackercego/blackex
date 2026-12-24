@@ -1,8 +1,8 @@
 """Home maintenance and a profile a plugin runs elsewhere.
 
 After an installed revision changes, the first start of each profile runs home maintenance once
-(``hermes_cli.boot_bootstrap``): it migrates ``config.yaml``, first copying ``config.yaml`` and
-``.env`` beside themselves, drops the home's plugin-catalog cache, and more. Every ``hermes``
+(``blackex_cli.boot_bootstrap``): it migrates ``config.yaml``, first copying ``config.yaml`` and
+``.env`` beside themselves, drops the home's plugin-catalog cache, and more. Every ``blackex``
 command and the gateway process make that call for their own profile, before any command can
 refuse. While a plugin runs the profile elsewhere, its home is written by the backend the plugin
 runs, so a host process does none of it: the maintenance stays owed, and the first start after the
@@ -21,8 +21,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import boot_bootstrap, post_update
-from hermes_cli import profiles_run_elsewhere as pre
+from blackex_cli import boot_bootstrap, post_update
+from blackex_cli import profiles_run_elsewhere as pre
 
 PLUGIN = "sandbox-plugin"
 KEYS = "MADE_UP_PROVIDER_KEY=sk-made-up-0123456789\n"
@@ -30,14 +30,14 @@ KEYS = "MADE_UP_PROVIDER_KEY=sk-made-up-0123456789\n"
 
 @pytest.fixture
 def root(tmp_path, monkeypatch):
-    """A Hermes root with the default profile and the named profiles ``ops`` and ``dev``; this
+    """A Blackex root with the default profile and the named profiles ``ops`` and ``dev``; this
     process's profile is ``ops`` (not marked yet)."""
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     for folder in (home, home / "profiles" / "ops", home / "profiles" / "dev"):
         folder.mkdir(parents=True)
         (folder / "config.yaml").write_text("{}\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home / "profiles" / "ops"))
+    monkeypatch.setenv("BLACKEX_HOME", str(home / "profiles" / "ops"))
     return home
 
 
@@ -61,7 +61,7 @@ def steps(monkeypatch):
     ran: list[str] = []
 
     def step():
-        ran.append(os.environ["HERMES_HOME"])
+        ran.append(os.environ["BLACKEX_HOME"])
         return {"ok": True}
 
     monkeypatch.setattr(post_update, "BOOT_HOME_STEPS", (("counted", step),))
@@ -94,7 +94,7 @@ def _link(link: Path, target: Path) -> None:
 
 def _outdated_home(home: Path) -> dict[str, bytes]:
     """Give *home* a config one schema version behind and a keys file; returns their bytes."""
-    from hermes_cli.config import DEFAULT_CONFIG
+    from blackex_cli.config import DEFAULT_CONFIG
 
     (home / "config.yaml").write_text(
         f"_config_version: {int(DEFAULT_CONFIG['_config_version']) - 1}\n", encoding="utf-8")
@@ -204,7 +204,7 @@ def test_an_unmarked_profile_is_maintained_as_before(root, install, steps):
 
 def test_the_default_profile_is_maintained_while_a_named_profile_is_marked(root, install, steps, monkeypatch):
     """The default profile's home holds ``profiles/ops``; the marker of ``ops`` is not its own."""
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
     _mark(root)
     assert boot_bootstrap.run_boot_bootstrap(install) == {"home": {"counted": {"ok": True}}}
     assert steps["ran"] == [str(root)]
@@ -246,7 +246,7 @@ def test_a_marked_home_reached_through_a_link_is_left_alone(root, install, steps
     """``profiles/alias`` is a link to the home of ``ops``: the same directory under a second name."""
     alias = root / "profiles" / "alias"
     _link(alias, root / "profiles" / "ops")
-    monkeypatch.setenv("HERMES_HOME", str(alias))
+    monkeypatch.setenv("BLACKEX_HOME", str(alias))
     _mark(root)
     assert boot_bootstrap.run_boot_bootstrap(install) == {"home": "runs-elsewhere"}
     assert steps["ran"] == []
@@ -263,7 +263,7 @@ def test_the_directory_behind_a_marked_link_is_left_alone(root, install, steps):
 def test_a_link_from_outside_the_root_is_left_alone(root, install, steps, tmp_path, monkeypatch):
     elsewhere = tmp_path / "shortcut"
     _link(elsewhere, root / "profiles" / "ops")
-    monkeypatch.setenv("HERMES_HOME", str(elsewhere))
+    monkeypatch.setenv("BLACKEX_HOME", str(elsewhere))
     _mark(root)
     assert boot_bootstrap.run_boot_bootstrap(install) == {"home": "runs-elsewhere"}
     assert steps["ran"] == []
@@ -305,9 +305,9 @@ def test_the_marker_is_asked_once_per_start_and_before_the_lock(root, install, s
 
 def test_one_plain_log_line_says_why(root, install, steps, caplog):
     _mark(root)
-    with caplog.at_level(logging.INFO, logger="hermes_cli.boot_bootstrap"):
+    with caplog.at_level(logging.INFO, logger="blackex_cli.boot_bootstrap"):
         boot_bootstrap.maybe_run_boot_bootstrap(install)
-    lines = [record.getMessage() for record in caplog.records if record.name == "hermes_cli.boot_bootstrap"]
+    lines = [record.getMessage() for record in caplog.records if record.name == "blackex_cli.boot_bootstrap"]
     assert lines == [
         "home maintenance: the 'sandbox-plugin' plugin runs profile 'ops' elsewhere, so this host leaves "
         "its home alone; it is owed until the profile runs here"

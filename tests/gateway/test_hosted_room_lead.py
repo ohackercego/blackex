@@ -297,11 +297,11 @@ def test_batch_bounded_member_turn_publishes_its_real_reply(routing: str):
 
 
 @pytest.mark.parametrize(("mention", "routing_ctx"), [
-    ("@hermes", {"routing": "lead", "lead_member_id": "m-research"}),
+    ("@blackex", {"routing": "lead", "lead_member_id": "m-research"}),
     ("@default", {"routing": "auto"}),
 ])
 def test_alias_mention_bypasses_lead_and_auto_routing(mention: str, routing_ctx: dict[str, str]):
-    """Core aliases (@hermes/@default) directly address a machine-named default without routing."""
+    """Core aliases (@blackex/@default) directly address a machine-named default without routing."""
     room = {
         "room_id": "room-alias",
         "name": "Ops",
@@ -329,7 +329,7 @@ def test_alias_mention_bypasses_lead_and_auto_routing(mention: str, routing_ctx:
 
 
 def test_lead_assignment_accepts_core_aliases_without_broadcasting():
-    """Lead routing answers naming @hermes or default assign the machine-named default member."""
+    """Lead routing answers naming @blackex or default assign the machine-named default member."""
     validated = discussion.validate_room(
         {
             "room_id": "room-alias",
@@ -343,7 +343,7 @@ def test_lead_assignment_accepts_core_aliases_without_broadcasting():
         },
         local_profiles=("default", "research"),
     )
-    assert lead_routing.parse_assignment('{"assign": ["@hermes"]}', validated) == ("m-default",)
+    assert lead_routing.parse_assignment('{"assign": ["@blackex"]}', validated) == ("m-default",)
     assert lead_routing.parse_assignment('{"assign": ["default"]}', validated) == ("m-default",)
     assert lead_routing.parse_assignment('{"assign": ["@all"]}', validated) == ()
-    assert lead_routing.parse_assignment('{"assign": ["hermes extra"]}', validated) == ()
+    assert lead_routing.parse_assignment('{"assign": ["blackex extra"]}', validated) == ()

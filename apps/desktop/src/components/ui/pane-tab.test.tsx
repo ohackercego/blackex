@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ContextMenu, ContextMenuTrigger, HERMES_CONTEXT_MENU_TRIGGER_ATTR } from './context-menu'
+import { ContextMenu, ContextMenuTrigger, BLACKEX_CONTEXT_MENU_TRIGGER_ATTR } from './context-menu'
 import { PaneTab, PaneTabLabel, PaneTabStrip } from './pane-tab'
 
 afterEach(cleanup)
@@ -143,7 +143,7 @@ describe('PaneTab under a context-menu trigger', () => {
     const tab = screen.getByText('tab').closest('[data-closeable]')
 
     expect(tab?.getAttribute('data-slot')).toBe('pane-tab')
-    expect(tab?.hasAttribute(HERMES_CONTEXT_MENU_TRIGGER_ATTR)).toBe(true)
+    expect(tab?.hasAttribute(BLACKEX_CONTEXT_MENU_TRIGGER_ATTR)).toBe(true)
   })
 })
 

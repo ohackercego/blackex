@@ -6,7 +6,7 @@ import hashlib
 import logging
 from typing import Any
 
-import hermes_time
+import blackex_time
 
 logger = logging.getLogger(__name__)
 
@@ -30,14 +30,14 @@ def _normalize_provider_id(value: str) -> str:
     and letting an alias slip past the same-backend skip (#85235).
     """
     try:
-        from hermes_cli.providers import normalize_provider
+        from blackex_cli.providers import normalize_provider
     except Exception:  # pragma: no cover - import resilience
         # Silent degradation: alias collapse is disabled and we fall back to a
         # bare lowercase. Log so a future import cycle/refactor can't regress
         # the dedup invisibly.
         logger.warning(
             "fallback provider alias collapse degraded to lowercase: "
-            "could not import hermes_cli.providers.normalize_provider",
+            "could not import blackex_cli.providers.normalize_provider",
             exc_info=True,
         )
         return value.lower()
@@ -66,7 +66,7 @@ def resolve_entry_api_key(entry: dict[str, Any] | None) -> str | None:
 def fallback_entry_runtime_kwargs(entry: dict[str, Any]) -> dict[str, Any]:
     """``resolve_runtime_provider`` kwargs for one fallback entry: its provider pin, model, ``base_url``
     and :func:`resolve_entry_api_key`. The one shape every resolution-time walker (CLI, gateway, TUI,
-    cron) and ``hermes fallback check`` resolve an entry with, so a readiness verdict is the switch's."""
+    cron) and ``blackex fallback check`` resolve an entry with, so a readiness verdict is the switch's."""
     kwargs: dict[str, Any] = {
         "requested": str(entry.get("provider") or "").strip(), "target_model": str(entry.get("model") or "").strip()}
     if entry.get("base_url"):
@@ -126,7 +126,7 @@ def _is_blank(entry: Any) -> bool:
 def _fallback_candidates(key: str, raw: Any) -> list[tuple[str, Any]]:
     """Declared entries before normalization, each with its config location (``key[i]``): a lone
     dict is one entry, a list is many, and any other scalar is one (unusable) declared entry.
-    ``None``, ``{}`` and a blank string declare nothing, matching how ``hermes config`` reads an
+    ``None``, ``{}`` and a blank string declare nothing, matching how ``blackex config`` reads an
     unconfigured fallback."""
     if not isinstance(raw, list):
         return [] if _is_blank(raw) else [(key, raw)]
@@ -165,9 +165,9 @@ def _warn_dropped_once(dropped: list[str]) -> None:
     """Warn about dropped entries once per profile home per distinct set of rejections (see
     ``_WARNED_DROPPED_FINGERPRINTS``): one process serving several profiles warns each of them.
     The descriptions carry no entry values, so neither the log nor the set holds a credential."""
-    from hermes_constants import hermes_home_key
+    from blackex_constants import blackex_home_key
 
-    fingerprint = hashlib.sha256("\n".join([hermes_home_key(), *dropped]).encode()).hexdigest()
+    fingerprint = hashlib.sha256("\n".join([blackex_home_key(), *dropped]).encode()).hexdigest()
     if fingerprint in _WARNED_DROPPED_FINGERPRINTS:
         return
     _WARNED_DROPPED_FINGERPRINTS.add(fingerprint)
@@ -244,7 +244,7 @@ def apply_fallback_chain_to_agent(agent: Any, chain: list | None) -> None:
         return
     new_chain = list(chain or [])
     rate_limited_until = getattr(agent, "_rate_limited_until", 0) or 0
-    if getattr(agent, "_fallback_activated", False) and rate_limited_until > hermes_time.deadline_clock():
+    if getattr(agent, "_fallback_activated", False) and rate_limited_until > blackex_time.deadline_clock():
         return
     old_chain = list(getattr(agent, "_fallback_chain", []) or [])
     agent._fallback_chain = new_chain

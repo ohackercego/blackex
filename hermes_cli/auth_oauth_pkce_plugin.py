@@ -7,7 +7,7 @@ factories into the ``ProviderProfile`` hooks::
     ProviderProfile(name="example", auth_type="oauth_external",
                     auth_handler=pkce_auth_handler(cfg), refresh_credential=pkce_refresh_credential(cfg))
 
-Hermes owns the security boundary: HTTPS-only endpoints (plain HTTP only for a loopback-literal host,
+Blackex owns the security boundary: HTTPS-only endpoints (plain HTTP only for a loopback-literal host,
 i.e. a local development IdP), token endpoint host checked against the same allowlist as the authorize
 URL BEFORE any request, S256 PKCE, CSRF ``state`` compared in constant time, an RFC 8252 loopback
 listener on the literal ``127.0.0.1`` (explicit port, ``0`` = OS-assigned), manual callback URL paste
@@ -15,9 +15,9 @@ fallback for remote/SSH hosts, clean ``error=access_denied`` cancellation withou
 accounts, a 10-minute default timeout, persistence as a ``PooledCredential`` and single-use refresh
 tokens re-read from the store under the auth lock. No token, ``state`` or verifier is ever logged.
 
-Lives in ``hermes_cli`` because everything it drives (loopback helpers, the auth store lock, the pool)
+Lives in ``blackex_cli`` because everything it drives (loopback helpers, the auth store lock, the pool)
 does; every core import is deferred into the callables so a plugin may import this module while
-provider discovery is still running inside ``hermes_cli.auth``'s own import.
+provider discovery is still running inside ``blackex_cli.auth``'s own import.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable, Mapping, Optional
 from urllib.parse import parse_qs, urlencode, urlparse, urlsplit
 
-from hermes_cli.auth_constants import AuthError
+from blackex_cli.auth_constants import AuthError
 
 logger = logging.getLogger(__name__)
 
@@ -127,8 +127,8 @@ def validate_config(provider: str, cfg: OAuthPKCEConfig) -> None:
 def _post_token(provider: str, cfg: OAuthPKCEConfig, data: dict[str, str], *, code: str) -> dict[str, Any]:
     """POST the token endpoint (or the plugin's custom transport) and return the rotated pool fields;
     the payload is never logged."""
-    from hermes_cli.auth import _default_verify
-    from hermes_cli.auth_constants import httpx
+    from blackex_cli.auth import _default_verify
+    from blackex_cli.auth_constants import httpx
 
     if cfg.token_request is not None:
         return _token_fields(provider, cfg.token_request(dict(data)), data, code)
@@ -148,7 +148,7 @@ def _post_token(provider: str, cfg: OAuthPKCEConfig, data: dict[str, str], *, co
 
 def _token_fields(provider: str, payload: Mapping[str, Any], data: dict[str, str], code: str) -> dict[str, Any]:
     """Pool fields from a token-endpoint payload; a response without ``refresh_token`` keeps the old one."""
-    from hermes_cli.auth import _coerce_ttl_seconds, _utc_now_z
+    from blackex_cli.auth import _coerce_ttl_seconds, _utc_now_z
 
     access_token = str(payload.get("access_token") or "").strip()
     if not access_token:
@@ -166,7 +166,7 @@ def _token_http_error(provider: str, response: Any, fallback_code: str) -> AuthE
     """Map a failed token HTTP response. A grant-dead JSON ``error`` value becomes the
     error's ``code`` — the pool's plugin recovery treats those codes as terminal. The
     response body is not logged."""
-    from hermes_cli.auth import _OAUTH_GRANT_DEAD_CODES
+    from blackex_cli.auth import _OAUTH_GRANT_DEAD_CODES
 
     error = ""
     try:
@@ -236,7 +236,7 @@ def _validate_callback_params(
         display = label or provider
         raise OAuthLoginCancelled(
             f"{display} sign-in was canceled. Existing accounts were kept unchanged. "
-            f"Run `hermes auth add {provider}` whenever you want to try again.",
+            f"Run `blackex auth add {provider}` whenever you want to try again.",
             provider=provider,
             code="oauth_access_denied",
             relogin_required=False,
@@ -274,7 +274,7 @@ def _make_pkce_callback_handler(
                 result.update({key: params.get(key, [None])[0] for key in result})
                 err_val = result["error"]
 
-            from hermes_cli.oauth_callback_page import render_provider_callback_page, send_callback_html
+            from blackex_cli.oauth_callback_page import render_provider_callback_page, send_callback_html
 
             send_callback_html(
                 self,
@@ -480,12 +480,12 @@ class PKCELoopbackSession:
     @classmethod
     def start(cls, provider: str, cfg: OAuthPKCEConfig, *, force_consent: bool = False) -> PKCELoopbackSession:
         """Validate *cfg*, bind the loopback listener and build the authorize URL."""
-        from hermes_cli.auth_device_flow import (
+        from blackex_cli.auth_device_flow import (
             _bind_loopback_callback_server,
             _pkce_code_challenge,
             _pkce_code_verifier,
         )
-        from hermes_cli.auth_loopback_tls import serve_loopback_tls
+        from blackex_cli.auth_loopback_tls import serve_loopback_tls
 
         validate_config(provider, cfg)
         path = cfg.redirect_path if cfg.redirect_path.startswith("/") else f"/{cfg.redirect_path}"
@@ -638,7 +638,7 @@ def login(
     CLI adapter over :class:`PKCELoopbackSession`: this function only prints, opens the browser and
     decides whether terminal paste is offered. ``force_consent`` adds ``prompt=consent``.
     """
-    from hermes_cli.auth_device_flow import _can_open_graphical_browser, _is_remote_session, _print_loopback_ssh_hint
+    from blackex_cli.auth_device_flow import _can_open_graphical_browser, _is_remote_session, _print_loopback_ssh_hint
 
     session = PKCELoopbackSession.start(provider, cfg, force_consent=force_consent)
     display_name = cfg.label or provider
@@ -647,7 +647,7 @@ def login(
     paste_readable = manual_callback_reader is not None or (remote_or_headless and _stdin_supports_poll())
     allow_paste = bool(cfg.allow_manual_callback_paste and paste_readable)
 
-    print(f"\nOpen this URL to authorize Hermes with {display_name}:\n  {session.auth_url}\n")
+    print(f"\nOpen this URL to authorize Blackex with {display_name}:\n  {session.auth_url}\n")
     print(f"Waiting for callback on {session.redirect_uri} (timeout {int(cfg.timeout_seconds)}s, Ctrl+C to cancel)...")
     _print_loopback_ssh_hint(session.redirect_uri)
     if allow_paste:
@@ -712,7 +712,7 @@ def pkce_auth_handler(cfg: OAuthPKCEConfig) -> Callable[[str, Any], bool]:
             elif any(_is_usable(e.access_token, e.expires_at_ms, now_ms) for e in entries):
                 print(f"{provider}: logged in\n  auth_type: oauth (pkce)\n  credentials: {len(entries)}")
             else:
-                print(f"{provider}: expired (needs refresh) — run `hermes auth refresh {provider}`")
+                print(f"{provider}: expired (needs refresh) — run `blackex auth refresh {provider}`")
             return True
         if action == "logout":
             target_sub = str(getattr(args, "sub", None) or "").strip()
@@ -757,7 +757,7 @@ def pkce_refresh_credential(cfg: OAuthPKCEConfig) -> Callable[[Any], Mapping[str
     """
 
     def refresh(entry: Any) -> Mapping[str, Any]:
-        from hermes_cli.auth import _auth_store_lock, read_credential_pool
+        from blackex_cli.auth import _auth_store_lock, read_credential_pool
 
         provider = str(entry.provider)
         validate_config(provider, cfg)

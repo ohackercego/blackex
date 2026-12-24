@@ -186,7 +186,7 @@ def _bearer_lost_after_first_execute(wire, *, raises=False):
 @pytest.mark.parametrize("lost", ["no-bearer", "provider-raises"])
 def test_a_sign_in_lost_before_the_retry_keeps_the_uncertainty_of_the_first_send(monkeypatch, first, legacy, lost):
     """The first execute may have run (its 200 body lost, a read timeout, an answered 503, a reset); the
-    bearer is then unavailable before the same-key retry, which never leaves Hermes. The request still
+    bearer is then unavailable before the same-key retry, which never leaves Blackex. The request still
     reports the outcome unknown, quoting the preparation failure's code, never asks for the call again,
     and drops the account record like every uncertain failure naming no account."""
     from tools.connectors.gateway import errors
@@ -236,10 +236,10 @@ _GATEWAY_UNKNOWN = {
 
 @pytest.mark.parametrize("form", list(_GATEWAY_UNKNOWN))
 @pytest.mark.parametrize("first", [None, *_UNCERTAIN_FIRSTS], ids=["first-answer", *_UNCERTAIN_FIRSTS])
-def test_a_gateway_outcome_unknown_is_rendered_by_hermes(monkeypatch, first, form):
+def test_a_gateway_outcome_unknown_is_rendered_by_blackex(monkeypatch, first, form):
     """The final answer is a gateway failure spelled OUTCOME_UNKNOWN carrying retry guidance, alone or
     after an uncertain send. The gateway says it does not know how the call ended, so the final
-    transmission is unresolved whatever came before; the model gets Hermes's own final-send rendering,
+    transmission is unresolved whatever came before; the model gets Blackex's own final-send rendering,
     never the gateway's message or hint."""
     from tools.connectors.gateway import errors
 

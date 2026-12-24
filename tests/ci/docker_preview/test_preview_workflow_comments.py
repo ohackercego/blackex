@@ -98,7 +98,7 @@ COMMAND_ENV = {
 TRUSTED_RUN = (
     'git init -q "$RUNNER_TEMP/trusted"\n'
     'git -C "$RUNNER_TEMP/trusted" -c core.hooksPath=/dev/null -c protocol.file.allow=never'
-    ' fetch -q --depth=1 --no-tags https://github.com/NousResearch/hermes-agent "$WORKFLOW_SHA"\n'
+    ' fetch -q --depth=1 --no-tags https://github.com/NousResearch/blackex "$WORKFLOW_SHA"\n'
     'git -C "$RUNNER_TEMP/trusted" -c core.hooksPath=/dev/null checkout -q --detach FETCH_HEAD\n'
     'test "$(git -C "$RUNNER_TEMP/trusted" rev-parse HEAD)" = "$WORKFLOW_SHA"\n'
 )

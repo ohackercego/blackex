@@ -93,7 +93,7 @@ function Harness() {
     handleServerRequest: () => false,
     onConnectionReady: () => undefined,
     onGatewayReady: () => undefined,
-    refreshHermesConfig: async () => undefined,
+    refreshBlackexConfig: async () => undefined,
     refreshSessions: async () => undefined
   })
 
@@ -141,7 +141,7 @@ afterEach(() => {
   $connection.set(null)
   vi.useRealTimers()
   ;(globalThis as { WebSocket: unknown }).WebSocket = originalWebSocket
-  delete (window as { hermesDesktop?: unknown }).hermesDesktop
+  delete (window as { blackexDesktop?: unknown }).blackexDesktop
 })
 
 async function flushAsync() {
@@ -153,7 +153,7 @@ async function flushAsync() {
 it('a Settings re-home publishes (box, default) as one pair while the new ticket is in flight', async () => {
   const desktop = fakeDesktop()
 
-  ;(window as { hermesDesktop?: unknown }).hermesDesktop = desktop
+  ;(window as { blackexDesktop?: unknown }).blackexDesktop = desktop
   render(<Harness />)
   await flushAsync()
   expect($apiRequestScope.get()).toEqual({ connectionId: 'local', profile: 'alpha' })
@@ -194,7 +194,7 @@ it('Light hands a failed boot to the applied connection without replaying the ol
   vi.mocked(notifyError).mockClear()
   const desktop = fakeDesktop()
   desktop.getConnection.mockResolvedValue(boxDefault).mockRejectedValueOnce(new Error('Remote access rejected'))
-  ;(window as { hermesDesktop?: unknown }).hermesDesktop = { ...desktop, remoteOnlyBackend: true }
+  ;(window as { blackexDesktop?: unknown }).blackexDesktop = { ...desktop, remoteOnlyBackend: true }
   render(<Harness />)
   await flushAsync()
   expect($desktopBoot.get().error).toContain('Remote access rejected')

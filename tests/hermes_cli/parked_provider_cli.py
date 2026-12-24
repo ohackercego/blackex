@@ -3,7 +3,7 @@
 import runpy
 from unittest.mock import patch
 
-from hermes_cli.runtime_state import finish_publication
+from blackex_cli.runtime_state import finish_publication
 from pm.paths import repo_root
 from pm.plugin_inputs import Selection
 from pm.publication import PluginSelection
@@ -21,4 +21,4 @@ def _publish_selection(*, explicit, plugins):
 
 if __name__ == "__main__":
     with patch("pm.client.sync_venv", _publish_selection):
-        runpy.run_module("hermes_cli.main", run_name="__main__", alter_sys=True)
+        runpy.run_module("blackex_cli.main", run_name="__main__", alter_sys=True)

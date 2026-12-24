@@ -1,4 +1,4 @@
-import { randomUuid } from '@hermes/shared'
+import { randomUuid } from '@blackex/shared'
 import { useStore } from '@nanostores/react'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
@@ -925,7 +925,7 @@ export function useComposerQueue({
   // is a switch too, and must not carry that chat's queue along (#139190).
   const runtimeKeyed = !queueSessionKey && activeQueueSessionKey === sessionId
   const prevRuntimeKeyedRef = useRef(runtimeKeyed)
-  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line blackex-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     const prev = prevQueueKeyRef.current
     const prevRuntimeKeyed = prevRuntimeKeyedRef.current

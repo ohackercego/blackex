@@ -5,16 +5,16 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from gateway.platform_adapter import AdapterFactory, PlatformSettings, PolicyEnv, Receipt, platform_settings
-from hermes_cli.plugin_host_wire import restore
-from hermes_cli.plugins_manifest import require_declared_env
-from hermes_sdk.platform import PlatformDashboard, PlatformTraits, SendPolicy
+from blackex_cli.plugin_host_wire import restore
+from blackex_cli.plugins_manifest import require_declared_env
+from blackex_sdk.platform import PlatformDashboard, PlatformTraits, SendPolicy
 
 if TYPE_CHECKING:
     from gateway.config import PlatformConfig
     from gateway.platform_adapter import Outbound, PlatformAdapter
-    from hermes_cli.plugins_manifest import PluginManifest
+    from blackex_cli.plugins_manifest import PluginManifest
 
-logger = logging.getLogger("hermes_cli.plugins")
+logger = logging.getLogger("blackex_cli.plugins")
 
 
 def required_env_names(manifest: "PluginManifest", declared: Sequence[str]) -> list[str]:
@@ -159,7 +159,7 @@ def platform_entry(
     if (connected := callbacks.get("config_connected")) is not None:
         fields["config_connected_fn"] = _config_connected(connected, name)
     if (setup := callbacks.get("setup")) is not None:
-        from hermes_cli.plugin_sdk.cli import run_setup
+        from blackex_cli.plugin_sdk.cli import run_setup
 
         fields["setup_fn"] = lambda: run_setup(setup)
     digest = None

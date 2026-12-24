@@ -15,17 +15,17 @@ from pathlib import Path
 import pytest
 
 from agent.file_safety import HOME_CREDENTIAL_DIRS
-from hermes_cli.home_data_layout import PROXY_TOKEN_FILE
-from hermes_cli.profiles import create_profile, export_profile
+from blackex_cli.home_data_layout import PROXY_TOKEN_FILE
+from blackex_cli.profiles import create_profile, export_profile
 
 # Long enough to match agent.redact prefix patterns (sk- + 10+ chars).
 _LEAKED_KEY = "sk-or-v1-reallyLongSecretKeyValue12345678"
 
 
 def _patch_named_profile(monkeypatch, profiles_root, profile_dir):
-    monkeypatch.setattr("hermes_cli.profiles._get_profiles_root", lambda: profiles_root)
-    monkeypatch.setattr("hermes_cli.profiles.get_profile_dir", lambda n: profile_dir)
-    monkeypatch.setattr("hermes_cli.profiles.validate_profile_name", lambda n: None)
+    monkeypatch.setattr("blackex_cli.profiles._get_profiles_root", lambda: profiles_root)
+    monkeypatch.setattr("blackex_cli.profiles.get_profile_dir", lambda n: profile_dir)
+    monkeypatch.setattr("blackex_cli.profiles.validate_profile_name", lambda n: None)
 
 
 # Stores named here as well as in PROFILE_CREDENTIAL_PATHS, so dropping one from the list fails a test:
@@ -44,7 +44,7 @@ _EXTRA_STORES = {
     # A backend migration's .env copy, the old launcher's raw argv/environment, and the record naming them
     "backend_migration/env.bak", "backend_migration/launcher-env.json", "backend_migration/launcher-argv.json",
     "backend_migration.json",
-    "proxy_token",  # hermes proxy start's caller token (hermes_cli.proxy.cli.PROXY_TOKEN_FILE)
+    "proxy_token",  # blackex proxy start's caller token (blackex_cli.proxy.cli.PROXY_TOKEN_FILE)
 }
 # Single-file stores whose name has no dot; every other dotless store is a token directory.
 _DOTLESS_FILES = {"npmrc", "webapp/session-token", "proxy_token"}
@@ -54,7 +54,7 @@ _DOT_DIRS = set(HOME_CREDENTIAL_DIRS)
 
 def _seed_stores(root):
     """Lay every credential store into a profile-shaped tree at *root*; returns their paths."""
-    from hermes_cli.profiles import PROFILE_CREDENTIAL_PATHS
+    from blackex_cli.profiles import PROFILE_CREDENTIAL_PATHS
 
     stores = _EXTRA_STORES | PROFILE_CREDENTIAL_PATHS
     (root / "platforms").mkdir(parents=True)
@@ -99,11 +99,11 @@ class TestCredentialExclusion:
         assert not any(".env" in n for n in names), ".env must NOT be in export"
 
     def test_named_export_skips_a_leftover_proxy_token_staging_file(self, tmp_path, monkeypatch):
-        """``hermes proxy start`` stages its token beside ``proxy_token`` before the rename; a
+        """``blackex proxy start`` stages its token beside ``proxy_token`` before the rename; a
         staging file left by a kill (or caught mid-publish) must not ship either."""
         import os
 
-        from hermes_cli.proxy import cli as proxy_cli
+        from blackex_cli.proxy import cli as proxy_cli
 
         profiles_root = tmp_path / "profiles"
         profile_dir = profiles_root / "testprofile"
@@ -122,16 +122,16 @@ class TestCredentialExclusion:
         assert f"testprofile/{staged[0]}" not in names, names
 
     def test_named_export_ships_no_credential_store_or_copy_of_one(self, tmp_path, monkeypatch):
-        """No credential store (any case spelling) and no copy Hermes' own writers leave of one
+        """No credential store (any case spelling) and no copy Blackex' own writers leave of one
         (pre-update zip, update snapshot, config backup, migration .bak, corrupt auth.json) reaches a
         named-profile export. .op.env, npmrc, home/ CLI stores and the .bak copies have no suffix the
         scrub edits, so exclusion is their only guard; a hand-named config copy is the user's and
         ships scrubbed."""
-        from hermes_cli.auth import _load_auth_store
-        from hermes_cli.backup import create_pre_update_backup, create_quick_snapshot
-        from hermes_cli.config_backups import backup_config
-        from hermes_cli.post_update import _backup_existing
-        from hermes_cli.profiles import PROFILE_CREDENTIAL_PATHS
+        from blackex_cli.auth import _load_auth_store
+        from blackex_cli.backup import create_pre_update_backup, create_quick_snapshot
+        from blackex_cli.config_backups import backup_config
+        from blackex_cli.post_update import _backup_existing
+        from blackex_cli.profiles import PROFILE_CREDENTIAL_PATHS
 
         profiles_root = tmp_path / "profiles"
         profile_dir = profiles_root / "testprofile"
@@ -146,10 +146,10 @@ class TestCredentialExclusion:
         for rel in [*nested, "skills/s/.config/other/settings.json"]:
             (profile_dir / rel).parent.mkdir(parents=True, exist_ok=True)
             (profile_dir / rel).write_text("fake-credential")
-        monkeypatch.setenv("HERMES_HOME", str(profile_dir))
+        monkeypatch.setenv("BLACKEX_HOME", str(profile_dir))
         copies = [
-            create_pre_update_backup(hermes_home=profile_dir),
-            profile_dir / "state-snapshots" / create_quick_snapshot(hermes_home=profile_dir),
+            create_pre_update_backup(blackex_home=profile_dir),
+            profile_dir / "state-snapshots" / create_quick_snapshot(blackex_home=profile_dir),
             backup_config(profile_dir / "config.yaml", "setup"),
             *_backup_existing((profile_dir / ".env", profile_dir / "config.yaml")).values(),
         ]
@@ -185,15 +185,15 @@ class TestCredentialExclusion:
         where the profile has a directory holding stores is refused before anything is written."""
         from pathlib import Path
 
-        from hermes_cli.profile_distribution import (
+        from blackex_cli.profile_distribution import (
             DistributionError, DistributionManifest, install_distribution, write_manifest,
         )
 
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
-        (tmp_path / ".hermes").mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+        (tmp_path / ".blackex").mkdir()
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
         copies = ("auth.json.corrupt", ".env.bak-20260928T084018Z", "config.yaml.bak-20260928T084018Z",
-                  ".proxy_token.k2v9x1aq.tmp")  # the last: `hermes proxy start`'s staging file
+                  ".proxy_token.k2v9x1aq.tmp")  # the last: `blackex proxy start`'s staging file
         stores = _seed_stores(tmp_path / "v1") | set(copies)
         for copy in copies:
             (tmp_path / "v1" / copy).write_text("fake-credential")
@@ -322,11 +322,11 @@ class TestExportSecretScrub:
 
 @pytest.fixture()
 def profile_env(tmp_path, monkeypatch):
-    """Point the home folder and HERMES_HOME into tmp_path, as test_profiles.py does."""
+    """Point the home folder and BLACKEX_HOME into tmp_path, as test_profiles.py does."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    default_home = tmp_path / ".hermes"
+    default_home = tmp_path / ".blackex"
     default_home.mkdir(exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(default_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(default_home))
     return tmp_path
 
 
@@ -334,9 +334,9 @@ def test_clone_all_does_not_share_the_source_webapp_browser_credential(profile_e
     """The Webapp's browser credential belongs to one gateway: a clone mints its own on first
     use, so signing one profile's browsers out never leaves them signed in to the other."""
     from gateway.webapp_listener import TOKEN_PATH, browser_session_token
-    from hermes_cli.profiles import create_profile
+    from blackex_cli.profiles import create_profile
 
-    default_home = profile_env / ".hermes"
+    default_home = profile_env / ".blackex"
     (default_home / "config.yaml").write_text("model: test", encoding="utf-8")
     source_token = browser_session_token(default_home)
 
@@ -353,10 +353,10 @@ def test_clone_all_leaves_the_source_gateways_webapp_sign_in_state_behind(profil
     own) and the Portal callback its Web Access registered for its own address. A ``--clone-all`` clone
     gets none of it, so the clone's gated Webapp honours no native sign-in made on the source, and the
     clone's Web Access registers its own callback."""
-    from hermes_cli.profiles import create_profile
-    from hermes_cli.webapp_sign_in import RECORD_PATH
+    from blackex_cli.profiles import create_profile
+    from blackex_cli.webapp_sign_in import RECORD_PATH
 
-    default_home = profile_env / ".hermes"
+    default_home = profile_env / ".blackex"
     (default_home / "config.yaml").write_text("model: test", encoding="utf-8")
     (default_home / RECORD_PATH).parent.mkdir(parents=True)
     (default_home / RECORD_PATH).write_text('{"' + "d" * 64 + '": 4102444800}\n', encoding="utf-8")
@@ -376,7 +376,7 @@ def test_clone_all_leaves_the_source_proxy_token_behind(profile_env, token_name)
     """``proxy_token`` belongs to the source profile's running proxy; a ``--clone-all`` clone
     must not inherit it, in any spelling a case-insensitive volume reads as the token, nor its
     staging file. Neighbours that only share the name still copy."""
-    default_home = profile_env / ".hermes"
+    default_home = profile_env / ".blackex"
     (default_home / "config.yaml").write_text("model: test", encoding="utf-8")
     (default_home / token_name).write_text("source-live-token\n", encoding="utf-8")
     (default_home / "proxy_token_notes.md").write_text("notes\n", encoding="utf-8")

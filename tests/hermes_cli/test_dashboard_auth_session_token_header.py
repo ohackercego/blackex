@@ -1,6 +1,6 @@
-"""The gated dashboard accepts the deployment session token in ``X-Hermes-Session-Token``.
+"""The gated dashboard accepts the deployment session token in ``X-Blackex-Session-Token``.
 
-Regression for #147387: Hermes Desktop's "Session token" connection sends its token in that
+Regression for #147387: Blackex Desktop's "Session token" connection sends its token in that
 header on REST, but the gate read only a bearer token from the Authorization header, so every
 REST call got 401 ``no_cookie`` even with the right token. Only the session-token provider may
 verify the header; anything else there leaves the request to the cookie path as before.
@@ -13,13 +13,13 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 
-from hermes_cli import web_server, webapp_sign_in
-from hermes_cli.dashboard_auth import ProviderError, clear_providers, register_provider
-from hermes_cli.dashboard_auth.ws_tickets import _reset_for_tests
+from blackex_cli import web_server, webapp_sign_in
+from blackex_cli.dashboard_auth import ProviderError, clear_providers, register_provider
+from blackex_cli.dashboard_auth.ws_tickets import _reset_for_tests
 import plugins.dashboard_auth.nous as nous_plugin
 import plugins.dashboard_auth.session_token as session_token_plugin
 
-_HEADER = "X-Hermes-Session-Token"
+_HEADER = "X-Blackex-Session-Token"
 
 
 class _OtherLoginProvider(session_token_plugin.SessionTokenProvider):
@@ -123,7 +123,7 @@ def test_session_header_follows_the_webapps_bearer_rule(gated, token, other_toke
 
 def test_wrong_session_header_leaves_a_cookie_session_working(gated, other_token):
     client = gated()
-    client.cookies.set("__Host-hermes_session_at", other_token)
+    client.cookies.set("__Host-blackex_session_at", other_token)
     r = client.get("/api/auth/me", headers={_HEADER: secrets.token_urlsafe(32)})
     assert r.status_code == 200, (r.status_code, r.text)
     assert r.json().get("provider") == "other-login"
@@ -133,7 +133,7 @@ def test_valid_session_header_leaves_a_cookie_session_to_its_provider(gated, tok
     """A cookie session is served by the cookie's provider, as on main, even when the
     deployment token is also in the header."""
     client = gated()
-    client.cookies.set("__Host-hermes_session_at", other_token)
+    client.cookies.set("__Host-blackex_session_at", other_token)
     r = client.get("/api/auth/me", headers={_HEADER: token})
     assert r.status_code == 200, (r.status_code, r.text)
     assert r.json().get("provider") == "other-login"
@@ -163,7 +163,7 @@ def test_session_header_reads_as_signed_in_on_the_webapps_status(gated, token, t
 
 
 def test_session_header_with_foreign_token_never_calls_unreachable_provider(gated, tmp_path, monkeypatch):
-    """``X-Hermes-Session-Token`` belongs only to the session-token provider: presenting another
+    """``X-Blackex-Session-Token`` belongs only to the session-token provider: presenting another
     provider's token shape during an IdP outage does not 500 gated routes or public ``/api/status``."""
 
     class _UnreachableNous(nous_plugin.NousDashboardAuthProvider):

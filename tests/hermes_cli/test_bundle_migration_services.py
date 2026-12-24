@@ -9,17 +9,17 @@ import sys
 
 import pytest
 
-from hermes_cli.bundle_migration import inspect_source_install, migrate_from_source
-import hermes_cli.bundle_migration.service_handoff as handoff_mod
-import hermes_cli.bundle_migration.services as services_mod
-from hermes_cli.bundle_migration.models import SourceServiceRef
-from hermes_cli.bundle_migration.pending_state import (
+from blackex_cli.bundle_migration import inspect_source_install, migrate_from_source
+import blackex_cli.bundle_migration.service_handoff as handoff_mod
+import blackex_cli.bundle_migration.services as services_mod
+from blackex_cli.bundle_migration.models import SourceServiceRef
+from blackex_cli.bundle_migration.pending_state import (
     load_pending_reregister_services,
     save_pending_reregister_services,
 )
-from hermes_cli.gateway_windows import _build_scheduled_task_xml, _build_startup_launcher
+from blackex_cli.gateway_windows import _build_scheduled_task_xml, _build_startup_launcher
 
-from tests.hermes_cli.bundle_migration_test_support import _fake_bundle_root, _init_source_repo, _seed_hermes_home
+from tests.blackex_cli.bundle_migration_test_support import _fake_bundle_root, _init_source_repo, _seed_blackex_home
 
 
 @pytest.mark.platforms("linux", "macos")
@@ -27,16 +27,16 @@ from tests.hermes_cli.bundle_migration_test_support import _fake_bundle_root, _i
 def test_desktop_switch_defers_before_stopping_dashboard_launchagent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, installed: bool,
 ) -> None:
-    fake_home, home = _seed_hermes_home(tmp_path, monkeypatch)
-    root = home / "hermes-agent"
+    fake_home, home = _seed_blackex_home(tmp_path, monkeypatch)
+    root = home / "blackex"
     if installed:
         _init_source_repo(root)
-    plist = fake_home / "Library" / "LaunchAgents" / "local.hermes.personal.plist"
+    plist = fake_home / "Library" / "LaunchAgents" / "local.blackex.personal.plist"
     plist.parent.mkdir(parents=True)
     original = plistlib.dumps({
         "Label": plist.stem,
-        "ProgramArguments": [str(root / "venv/bin/hermes"), "serve"],
-        "EnvironmentVariables": {"HERMES_HOME": str(home)},
+        "ProgramArguments": [str(root / "venv/bin/blackex"), "serve"],
+        "EnvironmentVariables": {"BLACKEX_HOME": str(home)},
     })
     plist.write_bytes(original)
     inspection = inspect_source_install(home, platform="darwin")
@@ -46,7 +46,7 @@ def test_desktop_switch_defers_before_stopping_dashboard_launchagent(
         pytest.fail(f"Unexpected service or PID handoff: {args}, {kwargs}")
 
     result = migrate_from_source(
-        hermes_home=home, source_root=root if installed else None, platform="darwin",
+        blackex_home=home, source_root=root if installed else None, platform="darwin",
         delete_checkout=False, require_compatible=True,
         force_stop=True, stop_pids_fn=unexpected, remove_service_fn=unexpected, reregister_service_fn=unexpected,
     )
@@ -57,14 +57,14 @@ def test_desktop_switch_defers_before_stopping_dashboard_launchagent(
 def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force_unit_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
-    other_home = tmp_path / "other-hermes-home"
+    other_home = tmp_path / "other-blackex-home"
     other_home.mkdir()
 
     # 1. _default_reregister_service must explicitly pass --profile default (even with sticky active_profile),
     #    use --force, and NEVER pass --force-unit-path.
-    (hermes_home / "active_profile").write_text("sticky-other\n", encoding="utf-8")
+    (blackex_home / "active_profile").write_text("sticky-other\n", encoding="utf-8")
     captured_cmds: list[list[str]] = []
 
     def _fake_subproc_run(cmd, **_kw):
@@ -73,7 +73,7 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
 
     orig_subproc_run = handoff_mod.subprocess.run
     monkeypatch.setattr(handoff_mod.subprocess, "run", _fake_subproc_run)
-    assert handoff_mod._default_reregister_service("default", system=False, hermes_home=hermes_home) is True
+    assert handoff_mod._default_reregister_service("default", system=False, blackex_home=blackex_home) is True
     monkeypatch.setattr(handoff_mod.subprocess, "run", orig_subproc_run)
     assert len(captured_cmds) == 1
     assert "--profile" in captured_cmds[0]
@@ -84,12 +84,12 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
     # 2. Linux systemd: foreign-owned unit at target path blocks pending replay & keeps pending entry.
     unit_dir = fake_home / ".config" / "systemd" / "user"
     unit_dir.mkdir(parents=True)
-    target_unit = unit_dir / "hermes-gateway.service"
+    target_unit = unit_dir / "blackex-gateway.service"
     original_unit_text = (
-        f"[Service]\nEnvironment=\"HERMES_HOME={other_home}\"\nExecStart=/opt/other/hermes gateway run\n"
+        f"[Service]\nEnvironment=\"BLACKEX_HOME={other_home}\"\nExecStart=/opt/other/blackex gateway run\n"
     )
     target_unit.write_text(original_unit_text, encoding="utf-8")
-    assert save_pending_reregister_services(hermes_home, [("default", False)]) is True
+    assert save_pending_reregister_services(blackex_home, [("default", False)]) is True
 
     rereg_called = False
 
@@ -99,7 +99,7 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
         return True
 
     res_linux = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         platform="linux",
         reregister_service_fn=_should_not_overwrite,
@@ -108,23 +108,23 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
     assert res_linux.status == "failed"
     assert rereg_called is False
     assert target_unit.read_text(encoding="utf-8") == original_unit_text
-    assert len(load_pending_reregister_services(hermes_home)) == 1
+    assert len(load_pending_reregister_services(blackex_home)) == 1
 
     # 3. macOS launchd: foreign-owned plist at target path also blocks pending replay & keeps pending entry.
     agents_dir = fake_home / "Library" / "LaunchAgents"
     agents_dir.mkdir(parents=True)
-    target_plist = agents_dir / "ai.hermes.gateway.plist"
+    target_plist = agents_dir / "ai.blackex.gateway.plist"
     target_plist.write_bytes(
         plistlib.dumps(
             {
-                "Label": "ai.hermes.gateway",
-                "ProgramArguments": ["/opt/other/hermes", "gateway", "run"],
-                "EnvironmentVariables": {"HERMES_HOME": str(other_home)},
+                "Label": "ai.blackex.gateway",
+                "ProgramArguments": ["/opt/other/blackex", "gateway", "run"],
+                "EnvironmentVariables": {"BLACKEX_HOME": str(other_home)},
             }
         )
     )
     res_mac = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         platform="darwin",
         reregister_service_fn=_should_not_overwrite,
@@ -132,13 +132,13 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
     assert res_mac.ok is False
     assert res_mac.status == "failed"
     assert rereg_called is False
-    assert len(load_pending_reregister_services(hermes_home)) == 1
+    assert len(load_pending_reregister_services(blackex_home)) == 1
 
-    # 3b. Windows native %LOCALAPPDATA%\hermes root + UTF-16 BOM rendered Startup VBS +
+    # 3b. Windows native %LOCALAPPDATA%\blackex root + UTF-16 BOM rendered Startup VBS +
     #     USERPROFILE fallback when APPDATA is unset.
     win_user = tmp_path / "win-user"
     win_local = win_user / "AppData" / "Local"
-    win_native_home = win_local / "hermes"
+    win_native_home = win_local / "blackex"
     win_native_home.mkdir(parents=True)
     win_startup_fallback = (
         win_user / "AppData" / "Roaming" / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
@@ -149,10 +149,10 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
     monkeypatch.setenv("USERPROFILE", str(win_user))
     assert save_pending_reregister_services(win_native_home, [("default", False)]) is True
 
-    foreign_chain = _build_startup_launcher(other_home / "gateway-service" / "Hermes_Gateway.cmd")
-    (win_startup_fallback / "Hermes_Gateway.vbs").write_bytes(foreign_chain.encode("utf-16"))
+    foreign_chain = _build_startup_launcher(other_home / "gateway-service" / "Blackex_Gateway.cmd")
+    (win_startup_fallback / "Blackex_Gateway.vbs").write_bytes(foreign_chain.encode("utf-16"))
     res_win = migrate_from_source(
-        hermes_home=win_native_home,
+        blackex_home=win_native_home,
         running_bundle_root=bundle_root,
         platform="win32",
         reregister_service_fn=_should_not_overwrite,
@@ -165,12 +165,12 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
     work_home = win_native_home / "profiles" / "work"
     work_home.mkdir(parents=True)
     (work_home / "profile.yaml").write_text("name: work\n", encoding="utf-8")
-    own_work_chain = _build_startup_launcher(work_home / "gateway-service" / "Hermes_Gateway_work.cmd")
-    (win_startup_fallback / "Hermes_Gateway_work.vbs").write_bytes(own_work_chain.encode("utf-16"))
+    own_work_chain = _build_startup_launcher(work_home / "gateway-service" / "Blackex_Gateway_work.cmd")
+    (win_startup_fallback / "Blackex_Gateway_work.vbs").write_bytes(own_work_chain.encode("utf-16"))
     assert save_pending_reregister_services(win_native_home, [("work", False)]) is True
     win_rereg_calls: list[tuple[str, bool]] = []
     res_win_own = migrate_from_source(
-        hermes_home=win_native_home,
+        blackex_home=win_native_home,
         running_bundle_root=bundle_root,
         platform="win32",
         reregister_service_fn=lambda prof, is_sys, _h: (win_rereg_calls.append((prof, is_sys)) or True),
@@ -180,10 +180,10 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
     assert load_pending_reregister_services(win_native_home) == []
 
     # 3c. Existing Windows Scheduled Task XML pointing into another home's gateway-service blocks replay.
-    (win_startup_fallback / "Hermes_Gateway.vbs").unlink()
+    (win_startup_fallback / "Blackex_Gateway.vbs").unlink()
     foreign_task_xml = _build_scheduled_task_xml(
-        "Hermes_Gateway",
-        other_home / "gateway-service" / "Hermes_Gateway.vbs",
+        "Blackex_Gateway",
+        other_home / "gateway-service" / "Blackex_Gateway.vbs",
         None,
     )
     monkeypatch.setattr(
@@ -195,7 +195,7 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
     )
     assert save_pending_reregister_services(win_native_home, [("default", False)]) is True
     res_task_foreign = migrate_from_source(
-        hermes_home=win_native_home,
+        blackex_home=win_native_home,
         running_bundle_root=bundle_root,
         platform="win32",
         reregister_service_fn=_should_not_overwrite,
@@ -209,18 +209,18 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
     isolated_home = tmp_path / "isolated-proc-home"
     iso_unit_dir = isolated_home / ".config" / "systemd" / "user"
     iso_unit_dir.mkdir(parents=True)
-    (iso_unit_dir / "hermes-gateway.service").write_text(
-        f"[Service]\nEnvironment=\"HERMES_HOME={other_home}\"\nExecStart=/opt/other/hermes gateway run\n",
+    (iso_unit_dir / "blackex-gateway.service").write_text(
+        f"[Service]\nEnvironment=\"BLACKEX_HOME={other_home}\"\nExecStart=/opt/other/blackex gateway run\n",
         encoding="utf-8",
     )
     target_unit.unlink()
     monkeypatch.setattr(Path, "home", lambda: isolated_home)
     monkeypatch.setenv("HOME", str(isolated_home))
-    monkeypatch.setenv("HERMES_REAL_HOME", str(fake_home))
-    assert save_pending_reregister_services(hermes_home, [("default", False)]) is True
+    monkeypatch.setenv("BLACKEX_REAL_HOME", str(fake_home))
+    assert save_pending_reregister_services(blackex_home, [("default", False)]) is True
     iso_calls: list[tuple[str, bool]] = []
     res_iso_ok = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         platform="linux",
         reregister_service_fn=lambda prof, is_sys, _h: (iso_calls.append((prof, is_sys)) or True),
@@ -230,15 +230,15 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
     monkeypatch.setattr(Path, "home", lambda: fake_home)
     monkeypatch.setenv("HOME", str(fake_home))
 
-    # 4. Once unit belongs to THIS hermes_home, pending replay proceeds and clears the pending entry.
-    assert save_pending_reregister_services(hermes_home, [("default", False)]) is True
+    # 4. Once unit belongs to THIS blackex_home, pending replay proceeds and clears the pending entry.
+    assert save_pending_reregister_services(blackex_home, [("default", False)]) is True
     target_unit.write_text(
-        f"[Service]\nEnvironment=\"HERMES_HOME={hermes_home}\"\nExecStart=/opt/own/hermes gateway run\n",
+        f"[Service]\nEnvironment=\"BLACKEX_HOME={blackex_home}\"\nExecStart=/opt/own/blackex gateway run\n",
         encoding="utf-8",
     )
     rereg_calls: list[tuple[str, bool]] = []
     res_own = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         platform="linux",
         reregister_service_fn=lambda prof, is_sys, _h: (rereg_calls.append((prof, is_sys)) or True),
@@ -246,7 +246,7 @@ def test_pending_reregister_refuses_foreign_owned_service_and_never_passes_force
     assert res_own.ok is True
     assert res_own.status == "cleaned_dangling_shims"
     assert rereg_calls == [("default", False)]
-    assert load_pending_reregister_services(hermes_home) == []
+    assert load_pending_reregister_services(blackex_home) == []
 
 
 def test_windows_task_removal_checks_live_owner_macos_pwd_order_non_english_absence_spaces_and_apostrophe(
@@ -254,15 +254,15 @@ def test_windows_task_removal_checks_live_owner_macos_pwd_order_non_english_abse
 ) -> None:
     from types import SimpleNamespace
 
-    _fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    _fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     other_home = tmp_path / "other-win-home"
     other_home.mkdir()
 
     # _remove_windows_service must not /End or /Delete a task whose live XML points to another home.
-    stale_vbs = hermes_home / "gateway-service" / "Hermes_Gateway.vbs"
+    stale_vbs = blackex_home / "gateway-service" / "Blackex_Gateway.vbs"
     stale_vbs.parent.mkdir(parents=True)
-    stale_vbs.write_bytes(f'env.Item("HERMES_HOME") = "{hermes_home}"\r\n'.encode("utf-16"))
-    foreign_xml = _build_scheduled_task_xml("Hermes_Gateway", other_home / "gateway-service" / "Hermes_Gateway.vbs", None)
+    stale_vbs.write_bytes(f'env.Item("BLACKEX_HOME") = "{blackex_home}"\r\n'.encode("utf-16"))
+    foreign_xml = _build_scheduled_task_xml("Blackex_Gateway", other_home / "gateway-service" / "Blackex_Gateway.vbs", None)
     schtasks_calls: list[list[str]] = []
 
     def _fake_schtasks_foreign(cmd, **_kw):
@@ -276,15 +276,15 @@ def test_windows_task_removal_checks_live_owner_macos_pwd_order_non_english_abse
     svc = SourceServiceRef(
         kind="windows_task",
         profile="default",
-        identifier="Hermes_Gateway",
+        identifier="Blackex_Gateway",
         path=str(stale_vbs),
-        hermes_home=str(hermes_home),
+        blackex_home=str(blackex_home),
     )
     assert handoff_mod._remove_windows_service(svc, []) is False
     assert not any("/End" in c or "/Delete" in c for c in schtasks_calls)
     assert stale_vbs.exists()
 
-    # On macOS, _service_account_home must prefer pwd.getpwuid over HERMES_REAL_HOME (matching get_launchd_plist_path).
+    # On macOS, _service_account_home must prefer pwd.getpwuid over BLACKEX_REAL_HOME (matching get_launchd_plist_path).
     if sys.platform != "win32":
         import pwd
 
@@ -292,22 +292,22 @@ def test_windows_task_removal_checks_live_owner_macos_pwd_order_non_english_abse
         real_env_home = tmp_path / "env-real-home"
         (pwd_home / "Library" / "LaunchAgents").mkdir(parents=True)
         (real_env_home / "Library" / "LaunchAgents").mkdir(parents=True)
-        (pwd_home / "Library" / "LaunchAgents" / "ai.hermes.gateway.plist").write_bytes(
+        (pwd_home / "Library" / "LaunchAgents" / "ai.blackex.gateway.plist").write_bytes(
             plistlib.dumps(
                 {
-                    "Label": "ai.hermes.gateway",
-                    "ProgramArguments": ["/opt/other/hermes", "gateway", "run"],
-                    "EnvironmentVariables": {"HERMES_HOME": str(other_home)},
+                    "Label": "ai.blackex.gateway",
+                    "ProgramArguments": ["/opt/other/blackex", "gateway", "run"],
+                    "EnvironmentVariables": {"BLACKEX_HOME": str(other_home)},
                 }
             )
         )
         monkeypatch.setattr(pwd, "getpwuid", lambda _uid: SimpleNamespace(pw_dir=str(pwd_home)))
-        monkeypatch.setenv("HERMES_REAL_HOME", str(real_env_home))
-        pwd_hermes = pwd_home / ".hermes"
-        pwd_hermes.mkdir()
-        conflict = services_mod.find_foreign_target_service("default", system=False, home=pwd_hermes, platform="darwin")
+        monkeypatch.setenv("BLACKEX_REAL_HOME", str(real_env_home))
+        pwd_blackex = pwd_home / ".blackex"
+        pwd_blackex.mkdir()
+        conflict = services_mod.find_foreign_target_service("default", system=False, home=pwd_blackex, platform="darwin")
         assert conflict is not None
-        assert conflict[0] == pwd_home / "Library" / "LaunchAgents" / "ai.hermes.gateway.plist"
+        assert conflict[0] == pwd_home / "Library" / "LaunchAgents" / "ai.blackex.gateway.plist"
 
     # Non-English Windows schtasks /Query error must still recognize an absent task via /Query /FO CSV /NH.
     def _fake_non_english_absent(cmd, **_kw):
@@ -320,7 +320,7 @@ def test_windows_task_removal_checks_live_owner_macos_pwd_order_non_english_abse
         return subprocess.CompletedProcess(cmd, 0, stdout=b"", stderr=b"")
 
     monkeypatch.setattr(services_mod.subprocess, "run", _fake_non_english_absent)
-    xml_out, unreadable = services_mod._query_windows_task_xml("Hermes_Gateway")
+    xml_out, unreadable = services_mod._query_windows_task_xml("Blackex_Gateway")
     assert xml_out is None
     assert unreadable is False
 
@@ -329,34 +329,34 @@ def test_windows_task_removal_checks_live_owner_macos_pwd_order_non_english_abse
         '<?xml version="1.0" encoding="UTF-16"?>'
         '<Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
         "<Actions><Exec>"
-        "<Command>C:\\Users\\Jane Doe\\AppData\\Local\\hermes\\gateway-service\\Hermes_Gateway.cmd</Command>"
+        "<Command>C:\\Users\\Jane Doe\\AppData\\Local\\blackex\\gateway-service\\Blackex_Gateway.cmd</Command>"
         "</Exec></Actions></Task>"
     )
     ref = services_mod._launcher_ref_from_task_xml(legacy_cmd_xml)
-    assert ref == "C:\\Users\\Jane Doe\\AppData\\Local\\hermes\\gateway-service\\Hermes_Gateway.cmd"
-    assert services_mod._home_from_gateway_service_path(ref) == Path("C:\\Users\\Jane Doe\\AppData\\Local\\hermes")
+    assert ref == "C:\\Users\\Jane Doe\\AppData\\Local\\blackex\\gateway-service\\Blackex_Gateway.cmd"
+    assert services_mod._home_from_gateway_service_path(ref) == Path("C:\\Users\\Jane Doe\\AppData\\Local\\blackex")
 
-    # Apostrophe inside double-quoted VBS HERMES_HOME (e.g. C:\Users\O'Brien) must not truncate.
-    vbs_obrien = 'env.Item("HERMES_HOME") = "C:\\Users\\O\'Brien\\AppData\\Local\\hermes"\r\n'
-    assert services_mod._parse_windows_script_hermes_home(vbs_obrien) == Path(
-        "C:\\Users\\O'Brien\\AppData\\Local\\hermes"
+    # Apostrophe inside double-quoted VBS BLACKEX_HOME (e.g. C:\Users\O'Brien) must not truncate.
+    vbs_obrien = 'env.Item("BLACKEX_HOME") = "C:\\Users\\O\'Brien\\AppData\\Local\\blackex"\r\n'
+    assert services_mod._parse_windows_script_blackex_home(vbs_obrien) == Path(
+        "C:\\Users\\O'Brien\\AppData\\Local\\blackex"
     )
 
 
 def test_windows_scheduled_task_xml_wscript_flags_accepts_own_home_and_rejects_foreign(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    own_home = tmp_path / "Users" / "Jane Doe" / "AppData" / "Local" / "hermes"
-    foreign_home = tmp_path / "Users" / "Jane Doe" / "AppData" / "Local" / "other-hermes"
-    own_vbs = own_home / "gateway-service" / "Hermes_Gateway.vbs"
-    foreign_vbs = foreign_home / "gateway-service" / "Hermes_Gateway.vbs"
+    own_home = tmp_path / "Users" / "Jane Doe" / "AppData" / "Local" / "blackex"
+    foreign_home = tmp_path / "Users" / "Jane Doe" / "AppData" / "Local" / "other-blackex"
+    own_vbs = own_home / "gateway-service" / "Blackex_Gateway.vbs"
+    foreign_vbs = foreign_home / "gateway-service" / "Blackex_Gateway.vbs"
     own_vbs.parent.mkdir(parents=True)
     foreign_vbs.parent.mkdir(parents=True)
-    own_vbs.write_bytes(f'env.Item("HERMES_HOME") = "{own_home}"\r\n'.encode("utf-16"))
-    foreign_vbs.write_bytes(f'env.Item("HERMES_HOME") = "{foreign_home}"\r\n'.encode("utf-16"))
+    own_vbs.write_bytes(f'env.Item("BLACKEX_HOME") = "{own_home}"\r\n'.encode("utf-16"))
+    foreign_vbs.write_bytes(f'env.Item("BLACKEX_HOME") = "{foreign_home}"\r\n'.encode("utf-16"))
 
-    own_xml = _build_scheduled_task_xml("Hermes_Gateway", own_vbs, None)
-    foreign_xml = _build_scheduled_task_xml("Hermes_Gateway", foreign_vbs, None)
+    own_xml = _build_scheduled_task_xml("Blackex_Gateway", own_vbs, None)
+    foreign_xml = _build_scheduled_task_xml("Blackex_Gateway", foreign_vbs, None)
 
     assert services_mod._launcher_ref_from_task_xml(own_xml) == str(own_vbs)
     assert services_mod._launcher_ref_from_task_xml(foreign_xml) == str(foreign_vbs)
@@ -366,14 +366,14 @@ def test_windows_scheduled_task_xml_wscript_flags_accepts_own_home_and_rejects_f
         "run",
         lambda cmd, **_kw: subprocess.CompletedProcess(cmd, 0, stdout=own_xml.encode("utf-16"), stderr=b""),
     )
-    assert services_mod.check_windows_task_ownership("Hermes_Gateway", own_home) is None
+    assert services_mod.check_windows_task_ownership("Blackex_Gateway", own_home) is None
 
     monkeypatch.setattr(
         services_mod.subprocess,
         "run",
         lambda cmd, **_kw: subprocess.CompletedProcess(cmd, 0, stdout=foreign_xml.encode("utf-16"), stderr=b""),
     )
-    conflict = services_mod.check_windows_task_ownership("Hermes_Gateway", own_home)
+    conflict = services_mod.check_windows_task_ownership("Blackex_Gateway", own_home)
     assert conflict is not None
     assert conflict[1] == foreign_home
 
@@ -382,12 +382,12 @@ def test_windows_scheduled_task_xml_wscript_flags_accepts_own_home_and_rejects_f
         '<?xml version="1.0" encoding="UTF-16"?>'
         '<Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
         "<Actions><Exec><Command>wscript.exe</Command>"
-        "<Arguments>//server/Team Share/Jane Doe/gateway-service/Hermes_Gateway.vbs</Arguments>"
+        "<Arguments>//server/Team Share/Jane Doe/gateway-service/Blackex_Gateway.vbs</Arguments>"
         "</Exec></Actions></Task>"
     )
     assert (
         services_mod._launcher_ref_from_task_xml(unc_xml)
-        == "//server/Team Share/Jane Doe/gateway-service/Hermes_Gateway.vbs"
+        == "//server/Team Share/Jane Doe/gateway-service/Blackex_Gateway.vbs"
     )
 
 
@@ -400,74 +400,74 @@ def test_windows_startup_discovery_follows_chained_target_for_foreign_and_own_ho
     monkeypatch.setenv("APPDATA", str(appdata))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
 
-    active_home = tmp_path / "active-hermes"
-    foreign_home = tmp_path / "foreign-hermes"
+    active_home = tmp_path / "active-blackex"
+    foreign_home = tmp_path / "foreign-blackex"
     (active_home / "gateway-service").mkdir(parents=True)
     (foreign_home / "gateway-service").mkdir(parents=True)
-    source_root = active_home / "hermes-agent"
+    source_root = active_home / "blackex"
     source_root.mkdir()
 
     # Foreign-home Startup wrapper generated by _build_startup_launcher chains to foreign_home/gateway-service.
-    foreign_cmd = foreign_home / "gateway-service" / "Hermes_Gateway_deadbeef.cmd"
+    foreign_cmd = foreign_home / "gateway-service" / "Blackex_Gateway_deadbeef.cmd"
     foreign_cmd.with_suffix(".vbs").write_text(
-        f'env("HERMES_HOME") = "{foreign_home}"\r\n'
-        f'sh.Run """{source_root}/.venv/Scripts/python.exe"" -m hermes_cli.main gateway run", 0, True\r\n',
+        f'env("BLACKEX_HOME") = "{foreign_home}"\r\n'
+        f'sh.Run """{source_root}/.venv/Scripts/python.exe"" -m blackex_cli.main gateway run", 0, True\r\n',
         encoding="utf-16",
     )
-    (startup_dir / "Hermes_Gateway_deadbeef.vbs").write_text(_build_startup_launcher(foreign_cmd), encoding="utf-16")
+    (startup_dir / "Blackex_Gateway_deadbeef.vbs").write_text(_build_startup_launcher(foreign_cmd), encoding="utf-16")
 
     # Active-home Startup wrapper chains to active_home/gateway-service.
-    own_cmd = active_home / "gateway-service" / "Hermes_Gateway.cmd"
+    own_cmd = active_home / "gateway-service" / "Blackex_Gateway.cmd"
     own_cmd.with_suffix(".vbs").write_text(
-        f'env("HERMES_HOME") = "{active_home}"\r\n'
-        f'sh.Run """{source_root}/.venv/Scripts/python.exe"" -m hermes_cli.main gateway run", 0, True\r\n',
+        f'env("BLACKEX_HOME") = "{active_home}"\r\n'
+        f'sh.Run """{source_root}/.venv/Scripts/python.exe"" -m blackex_cli.main gateway run", 0, True\r\n',
         encoding="utf-16",
     )
-    (startup_dir / "Hermes_Gateway.vbs").write_text(_build_startup_launcher(own_cmd), encoding="utf-16")
+    (startup_dir / "Blackex_Gateway.vbs").write_text(_build_startup_launcher(own_cmd), encoding="utf-16")
 
     owned, has_foreign = services_mod.discover_source_services_with_foreign(
         source_root, active_home, platform="win32"
     )
     assert has_foreign is True
-    assert any(svc.kind == "windows_startup" and svc.identifier == "Hermes_Gateway" for svc in owned)
+    assert any(svc.kind == "windows_startup" and svc.identifier == "Blackex_Gateway" for svc in owned)
 
 
 def test_dangling_source_service_blocks_on_live_work_until_force_stop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from hermes_cli.bundle_migration import inspect_source_install
+    from blackex_cli.bundle_migration import inspect_source_install
 
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
-    missing_checkout = hermes_home / "hermes-agent"  # Deleted on disk while gateway still runs.
+    missing_checkout = blackex_home / "blackex"  # Deleted on disk while gateway still runs.
 
     unit_dir = fake_home / ".config" / "systemd" / "user"
     unit_dir.mkdir(parents=True)
-    stale_unit = unit_dir / "hermes-gateway.service"
+    stale_unit = unit_dir / "blackex-gateway.service"
     stale_unit.write_text(
-        f"[Service]\nEnvironment=\"HERMES_HOME={hermes_home}\"\nExecStart={missing_checkout}/venv/bin/hermes gateway run\n",
+        f"[Service]\nEnvironment=\"BLACKEX_HOME={blackex_home}\"\nExecStart={missing_checkout}/venv/bin/blackex gateway run\n",
         encoding="utf-8",
     )
 
     monkeypatch.setattr(
-        "hermes_cli.gateway_runtime_discovery.query_identify",
+        "blackex_cli.gateway_runtime_discovery.query_identify",
         lambda _h, timeout=1.5: {"pid": 77123},
     )
     monkeypatch.setattr(
-        "hermes_cli.bundle_migration.launchers._process_argv",
-        lambda _pid, _plat: [str(missing_checkout / "venv" / "bin" / "python"), "-m", "hermes_cli.main", "gateway", "run"],
+        "blackex_cli.bundle_migration.launchers._process_argv",
+        lambda _pid, _plat: [str(missing_checkout / "venv" / "bin" / "python"), "-m", "blackex_cli.main", "gateway", "run"],
     )
     monkeypatch.setattr(
-        "hermes_cli.bundle_migration.inspect.collect_live_work_units",
+        "blackex_cli.bundle_migration.inspect.collect_live_work_units",
         lambda _h, profiles=None: ["telegram: active turn"] if (profiles is None or "default" in profiles) else [],
     )
-    monkeypatch.setattr("hermes_cli.gateway.find_gateway_pids", lambda all_profiles=True: [])
+    monkeypatch.setattr("blackex_cli.gateway.find_gateway_pids", lambda all_profiles=True: [])
     monkeypatch.setattr(
-        "hermes_cli.dashboard_procs._hermes_home_for_pid",
-        lambda _pid, require_launch_identity=False: str(hermes_home),
+        "blackex_cli.dashboard_procs._blackex_home_for_pid",
+        lambda _pid, require_launch_identity=False: str(blackex_home),
     )
 
-    insp = inspect_source_install(hermes_home, running_bundle_root=bundle_root, platform="linux")
+    insp = inspect_source_install(blackex_home, running_bundle_root=bundle_root, platform="linux")
     assert insp.found is False
     assert insp.running_gateway_pids == (77123,)
     assert insp.live_work_units == ("telegram: active turn",)
@@ -486,7 +486,7 @@ def test_dangling_source_service_blocks_on_live_work_until_force_stop(
 
     # Without force_stop, active live work MUST block before removing the leftover service.
     blocked = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         force_stop=False,
         platform="linux",
@@ -501,7 +501,7 @@ def test_dangling_source_service_blocks_on_live_work_until_force_stop(
 
     # A1: If stopping the surviving PID fails, cleanup MUST fail WITHOUT removing the unit or re-registering.
     stop_failed = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         force_stop=True,
         platform="linux",
@@ -517,7 +517,7 @@ def test_dangling_source_service_blocks_on_live_work_until_force_stop(
     # A1: With force_stop=True and successful stop, surviving gateway PID is stopped BEFORE unit removal.
     events.clear()
     forced = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         force_stop=True,
         platform="linux",
@@ -527,36 +527,36 @@ def test_dangling_source_service_blocks_on_live_work_until_force_stop(
     )
     assert forced.ok is True
     assert forced.status == "cleaned_dangling_shims"
-    assert events == ["stop:(77123,)", "remove:hermes-gateway", "reregister:default"]
+    assert events == ["stop:(77123,)", "remove:blackex-gateway", "reregister:default"]
     assert forced.stopped_pids == (77123,)
     assert not stale_unit.exists()
 
 
 # Simulates a Linux host end to end (systemd units, /proc fallback, POSIX-absolute PID homes), so
-# the host's tmp paths must be POSIX: on Windows `C:\...` is never a Linux-absolute HERMES_HOME.
+# the host's tmp paths must be POSIX: on Windows `C:\...` is never a Linux-absolute BLACKEX_HOME.
 @pytest.mark.platforms("linux", "macos")
 def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from hermes_cli.bundle_migration import inspect_source_install
-    from hermes_cli.bundle_migration.launchers import find_surviving_dangling_gateway_pids
-    from hermes_cli.gateway_runtime_discovery import DiscoveryError
-    from tests.hermes_cli.bundle_migration_test_support import _init_source_repo
+    from blackex_cli.bundle_migration import inspect_source_install
+    from blackex_cli.bundle_migration.launchers import find_surviving_dangling_gateway_pids
+    from blackex_cli.gateway_runtime_discovery import DiscoveryError
+    from tests.blackex_cli.bundle_migration_test_support import _init_source_repo
 
-    fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
-    missing_checkout = hermes_home / "hermes-agent"
+    missing_checkout = blackex_home / "blackex"
 
     # Seed a live named profile "work" with its OWN independent gateway (must NOT be touched by default's dangling unit).
-    work_home = hermes_home / "profiles" / "work"
+    work_home = blackex_home / "profiles" / "work"
     work_home.mkdir(parents=True)
     (work_home / "config.yaml").write_text("model: test\n", encoding="utf-8")
 
     unit_dir = fake_home / ".config" / "systemd" / "user"
     unit_dir.mkdir(parents=True)
-    stale_unit = unit_dir / "hermes-gateway.service"
+    stale_unit = unit_dir / "blackex-gateway.service"
     stale_unit.write_text(
-        f"[Service]\nEnvironment=\"HERMES_HOME={hermes_home}\"\nExecStart={missing_checkout}/venv/bin/hermes gateway run\n",
+        f"[Service]\nEnvironment=\"BLACKEX_HOME={blackex_home}\"\nExecStart={missing_checkout}/venv/bin/blackex gateway run\n",
         encoding="utf-8",
     )
 
@@ -572,27 +572,27 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
 
     def _argv(pid: int, _plat: str):
         if pid == 88002:
-            return [str(other_checkout / ".venv" / "bin" / "python"), "-m", "hermes_cli.main", "gateway", "run"]
+            return [str(other_checkout / ".venv" / "bin" / "python"), "-m", "blackex_cli.main", "gateway", "run"]
         if pid == 88001:
-            return [str(missing_checkout / "venv" / "bin" / "python"), "-m", "hermes_cli.main", "gateway", "run"]
+            return [str(missing_checkout / "venv" / "bin" / "python"), "-m", "blackex_cli.main", "gateway", "run"]
         if pid == 88099:
             return ["/usr/bin/sleep", "60"]
         return []
 
-    monkeypatch.setattr("hermes_cli.gateway_runtime_discovery.query_identify", _identify)
-    monkeypatch.setattr("hermes_cli.bundle_migration.launchers._process_argv", _argv)
-    monkeypatch.setattr("hermes_cli.bundle_migration.service_handoff._process_argv", _argv)
+    monkeypatch.setattr("blackex_cli.gateway_runtime_discovery.query_identify", _identify)
+    monkeypatch.setattr("blackex_cli.bundle_migration.launchers._process_argv", _argv)
+    monkeypatch.setattr("blackex_cli.bundle_migration.service_handoff._process_argv", _argv)
     monkeypatch.setattr(
-        "hermes_cli.gateway_lifecycle_guards.live_work",
+        "blackex_cli.gateway_lifecycle_guards.live_work",
         lambda h: {"active_agents": 1} if h.resolve() == work_home.resolve() else {},
     )
-    monkeypatch.setattr("hermes_cli.gateway.find_gateway_pids", lambda all_profiles=True: [88002])
+    monkeypatch.setattr("blackex_cli.gateway.find_gateway_pids", lambda all_profiles=True: [88002])
     monkeypatch.setattr(
-        "hermes_cli.dashboard_procs._hermes_home_for_pid",
-        lambda pid, require_launch_identity=False: str(work_home) if pid == 88002 else str(hermes_home),
+        "blackex_cli.dashboard_procs._blackex_home_for_pid",
+        lambda pid, require_launch_identity=False: str(work_home) if pid == 88002 else str(blackex_home),
     )
 
-    insp_scoped = inspect_source_install(hermes_home, running_bundle_root=bundle_root, platform="linux")
+    insp_scoped = inspect_source_install(blackex_home, running_bundle_root=bundle_root, platform="linux")
     assert insp_scoped.running_gateway_pids == ()
     assert insp_scoped.live_work_units == ()
     # A11: internal source_root must never leak into serialized SourceServiceRef JSON.
@@ -601,9 +601,9 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
     # A3: Never pool missing roots across homes — a gateway in default running from work's missing root
     #     must NOT match at discovery OR at stop time when argv was unreadable during discovery.
     work_missing = tmp_path / "work-missing-checkout"
-    work_unit = unit_dir / "hermes-gateway-work.service"
+    work_unit = unit_dir / "blackex-gateway-work.service"
     work_unit.write_text(
-        f"[Service]\nEnvironment=\"HERMES_HOME={work_home}\"\nExecStart={work_missing}/venv/bin/hermes gateway run\n",
+        f"[Service]\nEnvironment=\"BLACKEX_HOME={work_home}\"\nExecStart={work_missing}/venv/bin/blackex gateway run\n",
         encoding="utf-8",
     )
     cross_services = (
@@ -611,24 +611,24 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
         SourceServiceRef(
             kind="systemd_user",
             profile="work",
-            identifier="hermes-gateway-work",
+            identifier="blackex-gateway-work",
             path=str(work_unit),
-            hermes_home=str(work_home),
+            blackex_home=str(work_home),
             source_root=str(work_missing),
         ),
     )
     monkeypatch.setattr(
-        "hermes_cli.bundle_migration.launchers._process_argv",
+        "blackex_cli.bundle_migration.launchers._process_argv",
         lambda pid, plat: (
-            [str(work_missing / ".venv" / "bin" / "python"), "-m", "hermes_cli.main", "gateway", "run"]
+            [str(work_missing / ".venv" / "bin" / "python"), "-m", "blackex_cli.main", "gateway", "run"]
             if pid == 88003
             else _argv(pid, plat)
         ),
     )
-    monkeypatch.setattr("hermes_cli.gateway.find_gateway_pids", lambda all_profiles=True: [88003])
+    monkeypatch.setattr("blackex_cli.gateway.find_gateway_pids", lambda all_profiles=True: [88003])
     assert (
         find_surviving_dangling_gateway_pids(
-            hermes_home,
+            blackex_home,
             dangling_services=cross_services,
             running_bundle_root=bundle_root,
             platform="linux",
@@ -637,17 +637,17 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
     )
     # A3 stop-time proof: home A's PID has unreadable argv at discovery, then at stop time argv becomes
     # readable and matches ONLY home B's missing root -> must NOT be signaled!
-    from hermes_cli.bundle_migration.launchers import find_surviving_dangling_gateway_targets
+    from blackex_cli.bundle_migration.launchers import find_surviving_dangling_gateway_targets
 
     monkeypatch.setattr(
-        "hermes_cli.gateway_runtime_discovery.query_identify",
-        lambda h, timeout=1.5: {"pid": 88004} if h.resolve() == hermes_home.resolve() else (_ for _ in ()).throw(DiscoveryError("no")),
+        "blackex_cli.gateway_runtime_discovery.query_identify",
+        lambda h, timeout=1.5: {"pid": 88004} if h.resolve() == blackex_home.resolve() else (_ for _ in ()).throw(DiscoveryError("no")),
     )
-    monkeypatch.setattr("hermes_cli.bundle_migration.launchers._process_argv", lambda _pid, _plat: [])
-    monkeypatch.setattr("hermes_cli.bundle_migration.launchers._process_cmdline", lambda _pid, _plat: "")
-    monkeypatch.setattr("hermes_cli.gateway.find_gateway_pids", lambda all_profiles=True: [])
+    monkeypatch.setattr("blackex_cli.bundle_migration.launchers._process_argv", lambda _pid, _plat: [])
+    monkeypatch.setattr("blackex_cli.bundle_migration.launchers._process_cmdline", lambda _pid, _plat: "")
+    monkeypatch.setattr("blackex_cli.gateway.find_gateway_pids", lambda all_profiles=True: [])
     targets_unreadable = find_surviving_dangling_gateway_targets(
-        hermes_home,
+        blackex_home,
         dangling_services=cross_services,
         running_bundle_root=bundle_root,
         platform="linux",
@@ -658,16 +658,16 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
     monkeypatch.setattr("gateway.status.get_process_start_time", lambda _pid: 1000.0)
     monkeypatch.setattr("gateway.status.terminate_pid", lambda pid, expected_start_time=None: sig_cross.append(pid))
     monkeypatch.setattr(
-        "hermes_cli.bundle_migration.service_handoff._process_argv",
+        "blackex_cli.bundle_migration.service_handoff._process_argv",
         lambda pid, _plat: (
-            [str(work_missing / ".venv" / "bin" / "python"), "-m", "hermes_cli.main", "gateway", "run"]
+            [str(work_missing / ".venv" / "bin" / "python"), "-m", "blackex_cli.main", "gateway", "run"]
             if pid == 88004
             else []
         ),
     )
     stopped_cross = handoff_mod._stop_source_gateway_pids(
         (88004,),
-        hermes_home,
+        blackex_home,
         [],
         source_root=None,
         allowed_roots_by_pid=targets_unreadable,
@@ -677,15 +677,15 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
     assert stopped_cross == [88004]
     assert sig_cross == []
     work_unit.unlink(missing_ok=True)
-    monkeypatch.setattr("hermes_cli.gateway_runtime_discovery.query_identify", _identify)
-    monkeypatch.setattr("hermes_cli.bundle_migration.launchers._process_argv", _argv)
-    monkeypatch.setattr("hermes_cli.bundle_migration.service_handoff._process_argv", _argv)
+    monkeypatch.setattr("blackex_cli.gateway_runtime_discovery.query_identify", _identify)
+    monkeypatch.setattr("blackex_cli.bundle_migration.launchers._process_argv", _argv)
+    monkeypatch.setattr("blackex_cli.bundle_migration.service_handoff._process_argv", _argv)
 
     # A4: Even when identify socket fails, find_gateway_pids fallback finds the surviving source gateway
     #     attributed to the dangling unit's home & missing checkout.
-    monkeypatch.setattr("hermes_cli.gateway.find_gateway_pids", lambda all_profiles=True: [88001, 88002])
+    monkeypatch.setattr("blackex_cli.gateway.find_gateway_pids", lambda all_profiles=True: [88001, 88002])
     assert find_surviving_dangling_gateway_pids(
-        hermes_home,
+        blackex_home,
         dangling_services=insp_scoped.services,
         running_bundle_root=bundle_root,
         platform="linux",
@@ -699,9 +699,9 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
     import gateway.status as gw_status
 
     non_gw_checkout_argv = [str(missing_checkout / "venv" / "bin" / "python"), "-c", "import time; time.sleep(60)"]
-    monkeypatch.setattr("hermes_cli.gateway.find_gateway_pids", lambda all_profiles=True: [])
+    monkeypatch.setattr("blackex_cli.gateway.find_gateway_pids", lambda all_profiles=True: [])
     monkeypatch.setattr(
-        "hermes_cli.bundle_migration.launchers._process_argv",
+        "blackex_cli.bundle_migration.launchers._process_argv",
         lambda pid, plat: non_gw_checkout_argv if pid == 88099 else _argv(pid, plat),
     )
     monkeypatch.setattr(gw_status, "is_gateway_runtime_lock_active", lambda _p=None: True)
@@ -714,38 +714,38 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
         lambda pid: " ".join(non_gw_checkout_argv if pid == 88099 else _argv(pid, "linux")),
     )
     monkeypatch.setattr(gw_status, "_process_is_stopped", lambda _pid: False)
-    (hermes_home / "gateway.pid").write_text("88099\n", encoding="utf-8")
+    (blackex_home / "gateway.pid").write_text("88099\n", encoding="utf-8")
     gw_status._clear_running_pid_cache()
     assert (
         find_surviving_dangling_gateway_pids(
-            hermes_home,
+            blackex_home,
             dangling_services=insp_scoped.services,
             running_bundle_root=bundle_root,
             platform="linux",
         )
         == []
     )
-    monkeypatch.setattr("hermes_cli.bundle_migration.launchers._process_argv", _argv)
-    (hermes_home / "gateway.pid").write_text(
+    monkeypatch.setattr("blackex_cli.bundle_migration.launchers._process_argv", _argv)
+    (blackex_home / "gateway.pid").write_text(
         json.dumps(
             {
                 "pid": 88001,
                 "start_time": 1000.0,
                 "kind": gw_status._GATEWAY_KIND,
                 "argv": _argv(88001, "linux"),
-                "hermes_home": str(hermes_home.resolve()),
+                "blackex_home": str(blackex_home.resolve()),
             }
         ),
         encoding="utf-8",
     )
     gw_status._clear_running_pid_cache()
     assert find_surviving_dangling_gateway_pids(
-        hermes_home,
+        blackex_home,
         dangling_services=insp_scoped.services,
         running_bundle_root=bundle_root,
         platform="linux",
     ) == [88001]
-    (hermes_home / "gateway.pid").unlink(missing_ok=True)
+    (blackex_home / "gateway.pid").unlink(missing_ok=True)
     gw_status._clear_running_pid_cache()
 
     # A2: PID reuse safety when stopping dangling gateway (source_root=None):
@@ -761,7 +761,7 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
     warnings: list[str] = []
     stopped = handoff_mod._stop_source_gateway_pids(
         (88001,),
-        hermes_home,
+        blackex_home,
         warnings,
         source_root=None,
         allowed_source_roots=(missing_checkout,),
@@ -775,7 +775,7 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
     warnings2: list[str] = []
     stopped_unverified = handoff_mod._stop_source_gateway_pids(
         (88099,),
-        hermes_home,
+        blackex_home,
         warnings2,
         source_root=None,
         platform="linux",
@@ -783,19 +783,19 @@ def test_dangling_gateway_scoping_socket_fallback_pid_reuse_and_default_root(
     assert stopped_unverified == []
     assert terminated == []
 
-    # A5: When HERMES_PROFILE=work is active and hermes_home=None, migrate_from_source must resolve
-    #     the same default root (~/.hermes) as inspect_source_install(None), not ~/.hermes/profiles/work.
+    # A5: When BLACKEX_PROFILE=work is active and blackex_home=None, migrate_from_source must resolve
+    #     the same default root (~/.blackex) as inspect_source_install(None), not ~/.blackex/profiles/work.
     stale_unit.unlink(missing_ok=True)
     _init_source_repo(missing_checkout)
-    monkeypatch.setattr("hermes_cli.gateway.find_gateway_pids", lambda all_profiles=True: [])
-    monkeypatch.setattr("hermes_cli.gateway_lifecycle_guards.live_work", lambda _h: {})
-    monkeypatch.setenv("HERMES_PROFILE", "work")
-    monkeypatch.setenv("HERMES_HOME", str(work_home))
+    monkeypatch.setattr("blackex_cli.gateway.find_gateway_pids", lambda all_profiles=True: [])
+    monkeypatch.setattr("blackex_cli.gateway_lifecycle_guards.live_work", lambda _h: {})
+    monkeypatch.setenv("BLACKEX_PROFILE", "work")
+    monkeypatch.setenv("BLACKEX_HOME", str(work_home))
     insp_default = inspect_source_install(None, running_bundle_root=bundle_root, platform="linux")
     assert insp_default.found is True
-    assert Path(insp_default.hermes_home).resolve() == hermes_home.resolve()
+    assert Path(insp_default.blackex_home).resolve() == blackex_home.resolve()
     res_default = migrate_from_source(
-        hermes_home=None,
+        blackex_home=None,
         delete_checkout=True,
         running_bundle_root=bundle_root,
         platform="linux",
@@ -810,13 +810,13 @@ def test_bundle_migration_lock_serializes_concurrent_pending_writes_and_migratio
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import threading
-    from hermes_cli.bundle_migration.pending_state import (
+    from blackex_cli.bundle_migration.pending_state import (
         bundle_migration_lock,
         clear_pending_reregister_service,
         record_pending_reregister_service,
     )
 
-    _fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    _fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
 
     # 1. Concurrent record_pending_reregister_service calls from multiple threads must never drop entries.
@@ -827,7 +827,7 @@ def test_bundle_migration_lock_serializes_concurrent_pending_writes_and_migratio
     def _worker(prof: str) -> None:
         try:
             start_barrier.wait(timeout=5.0)
-            ok, _ = record_pending_reregister_service(hermes_home, (prof, False))
+            ok, _ = record_pending_reregister_service(blackex_home, (prof, False))
             assert ok is True
         except Exception as exc:
             errors.append(exc)
@@ -838,11 +838,11 @@ def test_bundle_migration_lock_serializes_concurrent_pending_writes_and_migratio
     for t in threads:
         t.join(timeout=10.0)
     assert errors == []
-    loaded = {ref.profile for ref in load_pending_reregister_services(hermes_home)}
+    loaded = {ref.profile for ref in load_pending_reregister_services(blackex_home)}
     assert loaded == set(profiles)
     for p in profiles:
-        assert clear_pending_reregister_service(hermes_home, (p, False)) is True
-    assert load_pending_reregister_services(hermes_home) == []
+        assert clear_pending_reregister_service(blackex_home, (p, False)) is True
+    assert load_pending_reregister_services(blackex_home) == []
 
     # 2. Holding bundle_migration_lock serializes a second thread's migrate_from_source until released,
     #    and same-thread nested acquisition is re-entrant.
@@ -852,9 +852,9 @@ def test_bundle_migration_lock_serializes_concurrent_pending_writes_and_migratio
     order: list[str] = []
 
     def _holder() -> None:
-        with bundle_migration_lock(hermes_home):
+        with bundle_migration_lock(blackex_home):
             # Re-entrant acquisition on same thread must not deadlock.
-            with bundle_migration_lock(hermes_home):
+            with bundle_migration_lock(blackex_home):
                 order.append("holder_acquired")
                 held.set()
                 assert release.wait(timeout=5.0)
@@ -863,7 +863,7 @@ def test_bundle_migration_lock_serializes_concurrent_pending_writes_and_migratio
     def _second_migration() -> None:
         assert held.wait(timeout=5.0)
         res = migrate_from_source(
-            hermes_home=hermes_home,
+            blackex_home=blackex_home,
             running_bundle_root=bundle_root,
             platform="linux",
         )
@@ -884,7 +884,7 @@ def test_bundle_migration_lock_serializes_concurrent_pending_writes_and_migratio
     assert order == ["holder_acquired", "holder_releasing", "second_finished"]
 
     # 3. Lock contention timeout surfaces cleanly as status="failed" rather than raising.
-    import hermes_cli.bundle_migration.cleanup as cleanup_mod
+    import blackex_cli.bundle_migration.cleanup as cleanup_mod
     from contextlib import contextmanager
 
     @contextmanager
@@ -894,7 +894,7 @@ def test_bundle_migration_lock_serializes_concurrent_pending_writes_and_migratio
 
     monkeypatch.setattr(cleanup_mod, "bundle_migration_lock", _busy_lock)
     res_busy = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         platform="linux",
     )
@@ -908,49 +908,49 @@ def test_unremovable_systemd_system_service_refuses_before_stopping_live_gateway
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import os
-    from tests.hermes_cli.bundle_migration_test_support import _init_source_repo
+    from tests.blackex_cli.bundle_migration_test_support import _init_source_repo
 
-    _fake_home, hermes_home = _seed_hermes_home(tmp_path, monkeypatch)
+    _fake_home, blackex_home = _seed_blackex_home(tmp_path, monkeypatch)
     bundle_root = _fake_bundle_root(tmp_path)
-    missing_checkout = hermes_home / "hermes-agent"
-    sys_unit_path = tmp_path / "etc-systemd-system" / "hermes-gateway.service"
+    missing_checkout = blackex_home / "blackex"
+    sys_unit_path = tmp_path / "etc-systemd-system" / "blackex-gateway.service"
     sys_unit_path.parent.mkdir(parents=True)
     sys_unit_path.write_text("[Service]\nExecStart=/tmp/missing\n", encoding="utf-8")
 
     sys_service = SourceServiceRef(
         kind="systemd_system",
         profile="default",
-        identifier="hermes-gateway",
+        identifier="blackex-gateway",
         path=str(sys_unit_path),
-        hermes_home=str(hermes_home),
+        blackex_home=str(blackex_home),
         source_root=str(missing_checkout),
     )
 
     monkeypatch.setattr(os, "geteuid", lambda: 1000)
     monkeypatch.setattr(
-        "hermes_cli.bundle_migration.inspect.discover_dangling_source_services",
+        "blackex_cli.bundle_migration.inspect.discover_dangling_source_services",
         lambda _h, platform=None: [sys_service],
     )
     monkeypatch.setattr(
-        "hermes_cli.gateway_runtime_discovery.query_identify",
+        "blackex_cli.gateway_runtime_discovery.query_identify",
         lambda _h, timeout=1.5: {"pid": 77555},
     )
     monkeypatch.setattr(
-        "hermes_cli.bundle_migration.launchers._process_argv",
-        lambda _pid, _plat: [str(missing_checkout / "venv" / "bin" / "python"), "-m", "hermes_cli.main", "gateway", "run"],
+        "blackex_cli.bundle_migration.launchers._process_argv",
+        lambda _pid, _plat: [str(missing_checkout / "venv" / "bin" / "python"), "-m", "blackex_cli.main", "gateway", "run"],
     )
     monkeypatch.setattr(
-        "hermes_cli.dashboard_procs._hermes_home_for_pid",
-        lambda _pid, require_launch_identity=False: str(hermes_home),
+        "blackex_cli.dashboard_procs._blackex_home_for_pid",
+        lambda _pid, require_launch_identity=False: str(blackex_home),
     )
-    monkeypatch.setattr("hermes_cli.gateway.find_gateway_pids", lambda all_profiles=True: [])
-    monkeypatch.setattr("hermes_cli.gateway_lifecycle_guards.live_work", lambda _h: {})
+    monkeypatch.setattr("blackex_cli.gateway.find_gateway_pids", lambda all_profiles=True: [])
+    monkeypatch.setattr("blackex_cli.gateway_lifecycle_guards.live_work", lambda _h: {})
 
     stop_called: list[tuple[int, ...]] = []
 
     # 1. Dangling systemd_system service + live user-owned gateway: MUST refuse BEFORE calling stop_pids_fn.
     res_dangling = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         force_stop=True,
         platform="linux",
@@ -965,11 +965,11 @@ def test_unremovable_systemd_system_service_refuses_before_stopping_live_gateway
     #    MUST refuse BEFORE stopping the gateway or deleting the checkout.
     _init_source_repo(missing_checkout)
     monkeypatch.setattr(
-        "hermes_cli.bundle_migration.inspect.discover_source_services_with_foreign",
+        "blackex_cli.bundle_migration.inspect.discover_source_services_with_foreign",
         lambda _sr, _hh, platform=None: ([sys_service], False),
     )
     res_full = migrate_from_source(
-        hermes_home=hermes_home,
+        blackex_home=blackex_home,
         running_bundle_root=bundle_root,
         delete_checkout=True,
         force_stop=True,
@@ -987,15 +987,15 @@ def test_unremovable_systemd_system_service_refuses_before_stopping_live_gateway
     #    git discovery stays intact and verify the refusal cites the exact unremovable service.
     real_access = os.access
     monkeypatch.setattr(os, "geteuid", lambda: 0)
-    user_unit_path = tmp_path / "ro-user-units" / "hermes-gateway.service"
+    user_unit_path = tmp_path / "ro-user-units" / "blackex-gateway.service"
     user_unit_path.parent.mkdir(parents=True)
     user_unit_path.write_text("[Service]\nExecStart=/tmp/missing\n", encoding="utf-8")
     user_service = SourceServiceRef(
         kind="systemd_user",
         profile="default",
-        identifier="hermes-gateway",
+        identifier="blackex-gateway",
         path=str(user_unit_path),
-        hermes_home=str(hermes_home),
+        blackex_home=str(blackex_home),
         source_root=str(missing_checkout),
     )
     for ro_svc, ro_parent in ((sys_service, sys_unit_path.parent), (user_service, user_unit_path.parent)):
@@ -1008,11 +1008,11 @@ def test_unremovable_systemd_system_service_refuses_before_stopping_live_gateway
 
         monkeypatch.setattr(os, "access", _scoped_access)
         monkeypatch.setattr(
-            "hermes_cli.bundle_migration.inspect.discover_source_services_with_foreign",
+            "blackex_cli.bundle_migration.inspect.discover_source_services_with_foreign",
             lambda _sr, _hh, platform=None, _s=ro_svc: ([_s], False),
         )
         res_ro = migrate_from_source(
-            hermes_home=hermes_home,
+            blackex_home=blackex_home,
             running_bundle_root=bundle_root,
             delete_checkout=True,
             force_stop=True,

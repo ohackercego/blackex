@@ -14,12 +14,12 @@ import type {
   MemoryProviderOAuthStatus,
   MemoryStatusResponse,
   UpdateActiveWorkResponse
-} from '@/types/hermes'
+} from '@/types/blackex'
 
 import {
   capabilityScoped,
-  hermesApi,
-  hermesApiAs,
+  blackexApi,
+  blackexApiAs,
   type OwnerScope,
   ownerScoped,
   type ProfileScope,
@@ -60,7 +60,7 @@ export function audioTranscribeRequestTimeoutMs(dataUrl: string): number {
 
 // surface=declared serves the curated desktop schema; the dashboard consumes the raw plugin schema.
 export function getMemoryProviderConfig(provider: string, profile?: ProfileScope): Promise<MemoryProviderConfig> {
-  return hermesApi<MemoryProviderConfig>({
+  return blackexApi<MemoryProviderConfig>({
     ...capabilityScoped(profile),
     path: `/api/memory/providers/${encodeURIComponent(provider)}/config?surface=declared`
   })
@@ -71,7 +71,7 @@ export function saveMemoryProviderConfig(
   values: Record<string, string>,
   profile?: ProfileScope
 ): Promise<{ ok: boolean }> {
-  return hermesApi<{ ok: boolean }>({
+  return blackexApi<{ ok: boolean }>({
     ...capabilityScoped(profile),
     path: `/api/memory/providers/${encodeURIComponent(provider)}/config?surface=declared`,
     method: 'PUT',
@@ -82,7 +82,7 @@ export function saveMemoryProviderConfig(
 // Memory-provider OAuth connect (provider-keyed; 404s for providers without an
 // OAuth flow). Profile-scoped: the grant lands in the active profile's config.
 export function startMemoryProviderOAuth(provider: string, profile?: ProfileScope): Promise<MemoryProviderOAuthStatus> {
-  return hermesApi<MemoryProviderOAuthStatus>({
+  return blackexApi<MemoryProviderOAuthStatus>({
     ...capabilityScoped(profile),
     path: `/api/memory/providers/${encodeURIComponent(provider)}/oauth/start`,
     method: 'POST'
@@ -93,25 +93,25 @@ export function getMemoryProviderOAuthStatus(
   provider: string,
   profile?: ProfileScope
 ): Promise<MemoryProviderOAuthStatus> {
-  return hermesApi<MemoryProviderOAuthStatus>({
+  return blackexApi<MemoryProviderOAuthStatus>({
     ...capabilityScoped(profile),
     path: `/api/memory/providers/${encodeURIComponent(provider)}/oauth/status`
   })
 }
 
 // ---------------------------------------------------------------------------
-// Memory data + curator (parity with `hermes memory` / `hermes curator`).
+// Memory data + curator (parity with `blackex memory` / `blackex curator`).
 // ---------------------------------------------------------------------------
 
 export function getMemoryStatus(profile?: ProfileScope): Promise<MemoryStatusResponse> {
-  return hermesApi<MemoryStatusResponse>({
+  return blackexApi<MemoryStatusResponse>({
     ...capabilityScoped(profile),
     path: '/api/memory'
   })
 }
 
 export function resetMemory(target: 'all' | 'memory' | 'user'): Promise<{ ok: boolean; deleted: string[] }> {
-  return hermesApi<{ ok: boolean; deleted: string[] }>({
+  return blackexApi<{ ok: boolean; deleted: string[] }>({
     ...profileScoped(),
     path: '/api/memory/reset',
     method: 'POST',
@@ -120,14 +120,14 @@ export function resetMemory(target: 'all' | 'memory' | 'user'): Promise<{ ok: bo
 }
 
 export function getCuratorStatus(): Promise<CuratorStatusResponse> {
-  return hermesApi<CuratorStatusResponse>({
+  return blackexApi<CuratorStatusResponse>({
     ...profileScoped(),
     path: '/api/curator'
   })
 }
 
 export function setCuratorPaused(paused: boolean): Promise<{ ok: boolean; paused: boolean }> {
-  return hermesApi<{ ok: boolean; paused: boolean }>({
+  return blackexApi<{ ok: boolean; paused: boolean }>({
     ...profileScoped(),
     path: '/api/curator/paused',
     method: 'PUT',
@@ -136,7 +136,7 @@ export function setCuratorPaused(paused: boolean): Promise<{ ok: boolean; paused
 }
 
 export function runCurator(): Promise<ActionResponse> {
-  return hermesApi<ActionResponse>({
+  return blackexApi<ActionResponse>({
     ...profileScoped(),
     path: '/api/curator/run',
     method: 'POST',
@@ -145,14 +145,14 @@ export function runCurator(): Promise<ActionResponse> {
 }
 
 export function restartGateway(profile?: ProfileScope): Promise<ActionResponse> {
-  return hermesApi<ActionResponse>({
+  return blackexApi<ActionResponse>({
     ...capabilityScoped(profile),
     path: '/api/gateway/restart',
     method: 'POST'
   })
 }
 
-export function updateHermes(options?: {
+export function updateBlackex(options?: {
   force?: boolean
   escalate?: boolean
   actionId?: string
@@ -173,38 +173,38 @@ export function updateHermes(options?: {
   }
 
   const request = {
-    path: '/api/hermes/update',
+    path: '/api/blackex/update',
     method: 'POST' as const,
     ...(Object.keys(body).length > 0 ? { body } : {})
   }
 
   return options?.owner
-    ? hermesApiAs<ActionResponse>(options.owner, request)
-    : hermesApi<ActionResponse>({ ...profileScoped(), ...request })
+    ? blackexApiAs<ActionResponse>(options.owner, request)
+    : blackexApi<ActionResponse>({ ...profileScoped(), ...request })
 }
 
 export function getUpdateActiveWork(owner?: ResolvedOwner): Promise<UpdateActiveWorkResponse> {
-  const request = { path: '/api/hermes/update/active-work' }
+  const request = { path: '/api/blackex/update/active-work' }
 
   return owner
-    ? hermesApiAs<UpdateActiveWorkResponse>(owner, request)
-    : hermesApi<UpdateActiveWorkResponse>({ ...profileScoped(), ...request })
+    ? blackexApiAs<UpdateActiveWorkResponse>(owner, request)
+    : blackexApi<UpdateActiveWorkResponse>({ ...profileScoped(), ...request })
 }
 
-export function cancelHermesUpdate(
+export function cancelBlackexUpdate(
   options?: { owner?: ResolvedOwner; actionId?: string }
 ): Promise<CancelUpdateResponse> {
   const owner = options?.owner
   const actionId = options?.actionId
   const request = {
-    path: '/api/hermes/update/cancel',
+    path: '/api/blackex/update/cancel',
     method: 'POST' as const,
     ...(actionId ? { body: { action_id: actionId } } : {})
   }
 
   return owner
-    ? hermesApiAs<CancelUpdateResponse>(owner, request)
-    : hermesApi<CancelUpdateResponse>({ ...profileScoped(), ...request })
+    ? blackexApiAs<CancelUpdateResponse>(owner, request)
+    : blackexApi<CancelUpdateResponse>({ ...profileScoped(), ...request })
 }
 
 /** Query the connected backend's own update state. In remote mode this is the
@@ -212,33 +212,33 @@ export function cancelHermesUpdate(
  *  distinct from the Electron client clone's git state. `passive` asks only an
  *  already-warm backend (main never dials, bootstraps or spawns for it);
  *  `timeoutMs` bounds the request for a caller the user is waiting on. */
-export function checkHermesUpdate(
+export function checkBlackexUpdate(
   force = false,
   owner?: ResolvedOwner,
   { passive, timeoutMs }: { passive?: boolean; timeoutMs?: number } = {}
 ): Promise<BackendUpdateCheckResponse> {
   const request = {
-    path: `/api/hermes/update/check${force ? '?force=true' : ''}`,
+    path: `/api/blackex/update/check${force ? '?force=true' : ''}`,
     ...(passive ? { passive: true } : {}),
     ...(timeoutMs ? { timeoutMs } : {})
   }
 
   return owner
-    ? hermesApiAs<BackendUpdateCheckResponse>(owner, request)
-    : hermesApi<BackendUpdateCheckResponse>({ ...profileScoped(), ...request })
+    ? blackexApiAs<BackendUpdateCheckResponse>(owner, request)
+    : blackexApi<BackendUpdateCheckResponse>({ ...profileScoped(), ...request })
 }
 
 /** Persist the connected source backend's update channel (`stable` | `canary` | `main`)
  *  in its root config.yaml and return a fresh forced update check against that channel. */
-export function setHermesUpdateChannel(
+export function setBlackexUpdateChannel(
   channel: 'stable' | 'canary' | 'main',
   owner?: ResolvedOwner
 ): Promise<BackendUpdateCheckResponse> {
-  const request = { path: '/api/hermes/update/channel', method: 'POST', body: { channel } }
+  const request = { path: '/api/blackex/update/channel', method: 'POST', body: { channel } }
 
   return owner
-    ? hermesApiAs<BackendUpdateCheckResponse>(owner, request)
-    : hermesApi<BackendUpdateCheckResponse>({ ...profileScoped(), ...request })
+    ? blackexApiAs<BackendUpdateCheckResponse>(owner, request)
+    : blackexApi<BackendUpdateCheckResponse>({ ...profileScoped(), ...request })
 }
 
 export function getActionStatus(
@@ -252,10 +252,10 @@ export function getActionStatus(
   const path = `/api/actions/${encodeURIComponent(name)}/status?lines=${Math.max(1, lines)}${actionQuery}`
 
   if (owner) {
-    return hermesApiAs<ActionStatusResponse>(owner, { path })
+    return blackexApiAs<ActionStatusResponse>(owner, { path })
   }
 
-  return window.hermesDesktop.api<ActionStatusResponse>({
+  return window.blackexDesktop.api<ActionStatusResponse>({
     ...capabilityScoped(profile),
     path
   })
@@ -282,14 +282,14 @@ export function transcribeAudio(
   }
 
   return owner
-    ? hermesApiAs<AudioTranscriptionResponse>(owner, request)
-    : hermesApi<AudioTranscriptionResponse>({ ...profileScoped(), ...request })
+    ? blackexApiAs<AudioTranscriptionResponse>(owner, request)
+    : blackexApi<AudioTranscriptionResponse>({ ...profileScoped(), ...request })
 }
 
 // `owner` = the speaking session's (connection, profile) — a Bot's own TTS
 // voice on its own gateway; omitted halves → the active scope.
 export function speakText(text: string, owner?: OwnerScope): Promise<AudioSpeakResponse> {
-  return hermesApi<AudioSpeakResponse>({
+  return blackexApi<AudioSpeakResponse>({
     ...ownerScoped(owner),
     path: '/api/audio/speak',
     method: 'POST',
@@ -321,8 +321,8 @@ export function setTtsLease(lease: string, active: boolean, owner?: ResolvedOwne
   }
 
   return owner
-    ? hermesApiAs<AudioTtsLeaseResponse>(owner, request)
-    : hermesApi<AudioTtsLeaseResponse>({ ...profileScoped(), ...request })
+    ? blackexApiAs<AudioTtsLeaseResponse>(owner, request)
+    : blackexApi<AudioTtsLeaseResponse>({ ...profileScoped(), ...request })
 }
 
 // Same cold-start class as TTS: acquiring a lease pre-loads the local STT
@@ -340,7 +340,7 @@ export const AUDIO_STT_LEASE_REQUEST_TIMEOUT_MS = 180_000
  * is never re-routed by a later gateway/profile switch.
  */
 export function setSttLease(lease: string, active: boolean, owner: ResolvedOwner): Promise<AudioSttLeaseResponse> {
-  return hermesApiAs<AudioSttLeaseResponse>(owner, {
+  return blackexApiAs<AudioSttLeaseResponse>(owner, {
     path: '/api/audio/stt-lease',
     method: 'POST',
     body: { active, lease },
@@ -349,15 +349,15 @@ export function setSttLease(lease: string, active: boolean, owner: ResolvedOwner
 }
 
 export function getElevenLabsVoices(profile?: ProfileScope): Promise<ElevenLabsVoicesResponse> {
-  return hermesApi<ElevenLabsVoicesResponse>({
+  return blackexApi<ElevenLabsVoicesResponse>({
     path: '/api/audio/elevenlabs/voices',
     ...capabilityScoped(profile)
   })
 }
 
 // ---------------------------------------------------------------------------
-// Maintenance operations (parity with `hermes doctor` / `hermes security
-// audit` / `hermes backup` / `hermes debug share` and the dashboard System
+// Maintenance operations (parity with `blackex doctor` / `blackex security
+// audit` / `blackex backup` / `blackex debug share` and the dashboard System
 // page). All except debug share are spawn-based background actions tailed via
 // getActionStatus().
 //
@@ -368,11 +368,11 @@ export function getElevenLabsVoices(profile?: ProfileScope): Promise<ElevenLabsV
 // ---------------------------------------------------------------------------
 
 export function runDoctor(): Promise<ActionResponse> {
-  return hermesApi<ActionResponse>({ ...profileScoped(), path: '/api/ops/doctor', method: 'POST', body: {} })
+  return blackexApi<ActionResponse>({ ...profileScoped(), path: '/api/ops/doctor', method: 'POST', body: {} })
 }
 
 export function runSecurityAudit(): Promise<ActionResponse> {
-  return hermesApi<ActionResponse>({
+  return blackexApi<ActionResponse>({
     ...profileScoped(),
     path: '/api/ops/security-audit',
     method: 'POST',
@@ -381,7 +381,7 @@ export function runSecurityAudit(): Promise<ActionResponse> {
 }
 
 export function runBackup(): Promise<ActionResponse & { archive?: string }> {
-  return hermesApi<ActionResponse & { archive?: string }>({
+  return blackexApi<ActionResponse & { archive?: string }>({
     ...profileScoped(),
     path: '/api/ops/backup',
     method: 'POST',
@@ -392,7 +392,7 @@ export function runBackup(): Promise<ActionResponse & { archive?: string }> {
 // `owner` is resolved before the consent dialog opens: profile shortcuts stay
 // live behind it, so the ambient scope at upload time may be another profile.
 export function runDebugShare(owner: ResolvedOwner): Promise<DebugShareResponse> {
-  return hermesApiAs<DebugShareResponse>(owner, {
+  return blackexApiAs<DebugShareResponse>(owner, {
     path: '/api/ops/debug-share',
     method: 'POST',
     // Only called after the user confirmed the Nous-private notice. `nous_consent`, not the old
@@ -404,7 +404,7 @@ export function runDebugShare(owner: ResolvedOwner): Promise<DebugShareResponse>
 }
 
 // A backend from before the private debug share knows only the public-paste `consent` field, so it
-// refuses `nous_consent` with this 400. Nothing was uploaded; the fix is updating Hermes on that
+// refuses `nous_consent` with this 400. Nothing was uploaded; the fix is updating Blackex on that
 // machine, not retrying. The current backend's own refusal names `nous_consent` and is not this.
 export function isPreNousDebugShareRefusal(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error ?? '')

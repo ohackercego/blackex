@@ -2,7 +2,7 @@
 ``custom``-keyed catalog paths (titling's fast model, the ``custom`` catalog, the picker's bare
 custom row) must probe it with the entry's own key, never the ambient ``OPENAI_API_KEY``.
 
-Real config.yaml under a temp ``HERMES_HOME``, real runtime resolution, a loopback ``/v1/models``
+Real config.yaml under a temp ``BLACKEX_HOME``, real runtime resolution, a loopback ``/v1/models``
 server recording ``Authorization``.
 """
 
@@ -13,11 +13,11 @@ import json
 import threading
 from unittest.mock import patch
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
-from hermes_cli import models as models_mod
-from hermes_cli import models_pricing
+from blackex_cli import models as models_mod
+from blackex_cli import models_pricing
 
 ROUTE_KEY = "route-key-secret"
 OPENAI_KEY = "sk-proj-ambient-openai"
@@ -52,16 +52,16 @@ def catalog_server():
 def issue_config(tmp_path, monkeypatch, catalog_server):
     """The issue's config: ``model.provider: litellm`` on the entry's own URL, key in ``key_env``."""
     url, seen = catalog_server
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text(yaml.safe_dump({
-        "model": {"default": "my-combo", "provider": "litellm", "base_url": url, "key_env": "HERMES_LITELLM_KEY"},
-        "providers": {"litellm": {"name": "my litellm", "base_url": url, "key_env": "HERMES_LITELLM_KEY",
+        "model": {"default": "my-combo", "provider": "litellm", "base_url": url, "key_env": "BLACKEX_LITELLM_KEY"},
+        "providers": {"litellm": {"name": "my litellm", "base_url": url, "key_env": "BLACKEX_LITELLM_KEY",
                                   "models": {"my-combo": {"context_length": 500000}}}},
         "auxiliary": {"title_generation": {"prefer_fast_model": True}},
     }), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_LITELLM_KEY", ROUTE_KEY)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_LITELLM_KEY", ROUTE_KEY)
     monkeypatch.setenv("OPENAI_API_KEY", OPENAI_KEY)
     for var in ("OPENAI_BASE_URL", "CUSTOM_API_KEY", "OPENROUTER_API_KEY"):
         monkeypatch.delenv(var, raising=False)
@@ -76,7 +76,7 @@ def test_titling_fast_model_reads_the_declared_entrys_catalog(issue_config):
     """The runtime is ``custom`` with ``requested_provider: litellm``; titling must read the
     owning entry's catalog with its key instead of a ``custom`` lookup that never probes."""
     from agent.auxiliary_client import _main_route_target
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     _url, seen = issue_config
     runtime = resolve_runtime_provider()
@@ -95,18 +95,18 @@ def test_titling_fast_model_reads_the_declared_entrys_catalog(issue_config):
 def test_titling_reads_the_owning_entry_by_its_own_name(
         tmp_path, monkeypatch, catalog_server, name, provider, expected, probes):
     from agent.auxiliary_client import _main_route_target
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     url, seen = catalog_server
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text(yaml.safe_dump({
         "model": {"default": "my-combo", "provider": provider, "base_url": url},
-        "providers": {name: {"name": f"my {name}", "base_url": url, "key_env": "HERMES_ROUTE_KEY"}},
+        "providers": {name: {"name": f"my {name}", "base_url": url, "key_env": "BLACKEX_ROUTE_KEY"}},
         "auxiliary": {"title_generation": {"prefer_fast_model": True}},
     }), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_ROUTE_KEY", ROUTE_KEY)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_ROUTE_KEY", ROUTE_KEY)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "deepseek-registry-key")
     runtime = resolve_runtime_provider()
     assert runtime["provider"] == "custom"
@@ -121,7 +121,7 @@ def test_titling_skips_the_named_entry_when_the_runtime_runs_on_another_url(issu
     """A ``--base-url`` override keeps ``requested_provider: litellm`` on a URL the entry does not
     own; the entry's fast model would be sent to that URL, so titling stays on the main model."""
     from agent.auxiliary_client import _main_route_target
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     _url, seen = issue_config
     runtime = resolve_runtime_provider(requested="litellm", explicit_base_url="http://127.0.0.1:9/v1")
@@ -145,7 +145,7 @@ def test_custom_catalog_probe_never_sends_the_ambient_openai_key(issue_config):
 def test_custom_catalog_probe_with_no_credential_is_keyless(issue_config, monkeypatch):
     """With no route credential at all the probe goes keyless, not with the OpenAI key."""
     _url, seen = issue_config
-    monkeypatch.delenv("HERMES_LITELLM_KEY")
+    monkeypatch.delenv("BLACKEX_LITELLM_KEY")
 
     models_mod.provider_model_ids("custom", force_refresh=True)
 
@@ -154,8 +154,8 @@ def test_custom_catalog_probe_with_no_credential_is_keyless(issue_config, monkey
 
 def test_picker_bare_custom_row_probes_with_the_entrys_key(issue_config):
     """The ``/model`` picker's bare custom row probes the current custom endpoint with the
-    owning entry's key, not keyless (the issue's ``hermes-cli`` no-auth fingerprint)."""
-    from hermes_cli.model_switch_providers import list_authenticated_providers
+    owning entry's key, not keyless (the issue's ``blackex-cli`` no-auth fingerprint)."""
+    from blackex_cli.model_switch_providers import list_authenticated_providers
 
     url, seen = issue_config
     with patch("agent.models_dev.fetch_models_dev", return_value={}):
@@ -174,13 +174,13 @@ def test_custom_probe_with_no_declared_entry_gates_the_openai_key_on_its_host(
         tmp_path, monkeypatch, base_url, expected):
     """A bare ``custom`` endpoint no ``providers:`` entry declares falls back to the host-gated env
     keys only, so the ambient OpenAI key reaches api.openai.com and nothing else."""
-    from hermes_cli.auth_declared_providers import custom_catalog_probe_api_key
+    from blackex_cli.auth_declared_providers import custom_catalog_probe_api_key
 
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text(yaml.safe_dump({
         "model": {"default": "m", "provider": "custom", "base_url": base_url}}), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setenv("OPENAI_API_KEY", OPENAI_KEY)
     for var in ("OPENAI_BASE_URL", "CUSTOM_API_KEY", "OPENROUTER_API_KEY"):
         monkeypatch.delenv(var, raising=False)
@@ -193,19 +193,19 @@ def test_picker_bare_row_runs_a_key_cmd_helper_only_when_it_probes(tmp_path, mon
     helper; a probing build mints it and sends the token."""
     import sys
 
-    from hermes_cli.model_switch_providers import list_authenticated_providers
+    from blackex_cli.model_switch_providers import list_authenticated_providers
 
     url, seen = catalog_server
     runs = tmp_path / "runs.txt"
     helper = tmp_path / "mint.py"
     helper.write_text(f"open({str(runs)!r}, 'a').write('x')\nprint('cmd-token')\n", encoding="utf-8")
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text(yaml.safe_dump({
         "model": {"default": "my-combo", "provider": "litellm", "base_url": url},
         "providers": {"litellm": {"name": "my litellm", "base_url": url, "key_cmd": f'"{sys.executable}" "{helper}"'}},
     }), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     def build(**kw):
         list_authenticated_providers(current_provider="custom", current_base_url=url, for_picker=True,
@@ -227,13 +227,13 @@ def test_custom_catalog_mints_a_key_cmd_entrys_token_before_probing(tmp_path, mo
     url, seen = catalog_server
     helper = tmp_path / "mint.py"
     helper.write_text("print('cmd-token')\n", encoding="utf-8")
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
     (home / "config.yaml").write_text(yaml.safe_dump({
         "model": {"default": "my-combo", "provider": "custom", "base_url": url},
         "providers": {"litellm": {"name": "my litellm", "base_url": url, "key_cmd": f'"{sys.executable}" "{helper}"'}},
     }), encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
 
     assert models_mod.provider_model_ids("custom", force_refresh=True) == ["proxy-small-mini"]
     assert seen == ["Bearer cmd-token"]

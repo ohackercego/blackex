@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type * as HermesSdk from '@hermes/plugin-sdk'
-import { host, queryClient } from '@hermes/plugin-sdk'
+import type * as BlackexSdk from '@blackex/plugin-sdk'
+import { host, queryClient } from '@blackex/plugin-sdk'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { $botMeta, $lastRoster } from './data'
@@ -8,8 +8,8 @@ import type * as ProfileOps from './profile-ops'
 import { startRosterPublisher } from './roster-publisher'
 import { $botSections, moveBotsToSection } from './user-sections'
 
-vi.mock('@hermes/plugin-sdk', async importOriginal => {
-  const sdk = await importOriginal<typeof HermesSdk>()
+vi.mock('@blackex/plugin-sdk', async importOriginal => {
+  const sdk = await importOriginal<typeof BlackexSdk>()
 
   return {
     ...sdk,
@@ -41,8 +41,8 @@ function sharedGateway() {
   let union: Meta | null = null
   const row = (meta: Meta) => ({
     name: 'ada',
-    ui_meta: { 'hermes-bots': structuredClone(meta) },
-    ui_meta_revisions: { 'hermes-bots': gateway.revision }
+    ui_meta: { 'blackex-bots': structuredClone(meta) },
+    ui_meta_revisions: { 'blackex-bots': gateway.revision }
   })
 
   vi.mocked(host.request).mockImplementation(async () => ({ profiles: [{ name: 'default' }] }) as never)
@@ -61,7 +61,7 @@ function sharedGateway() {
             connectionId: 'lab',
             connectionKind: 'remote',
             profile: 'stray',
-            profileMetadata: { ui_meta: { 'hermes-bots': { sectionId: 'missing' } } }
+            profileMetadata: { ui_meta: { 'blackex-bots': { sectionId: 'missing' } } }
           }
         ],
         sources: [{ connectionId: 'lab', reachable: true }]
@@ -73,7 +73,7 @@ function sharedGateway() {
     }
 
     if (method === 'profiles.configure') {
-      const next = (params as { ui_meta: Record<string, Meta> }).ui_meta['hermes-bots']!
+      const next = (params as { ui_meta: Record<string, Meta> }).ui_meta['blackex-bots']!
       gateway.writes.push(`${gateway.desktop} ${next.sectionId}/${next.sectionName}`)
       gateway.meta = structuredClone(next)
       gateway.revision++

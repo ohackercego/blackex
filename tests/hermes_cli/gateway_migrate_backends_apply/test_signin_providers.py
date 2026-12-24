@@ -10,9 +10,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli import webapp_access
-from tests.hermes_cli.test_gateway_migrate_backends_apply import (
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli import webapp_access
+from tests.blackex_cli.test_gateway_migrate_backends_apply import (
     FakeHost, _args, _config_files, _listener, _nothing_applied,
 )
 
@@ -50,7 +50,7 @@ def test_the_post_move_check_reads_an_unknown_provider_list_as_not_verified(home
 
 
 _CALLBACK = "https://dash.example:9119/proxy/auth/callback"
-_CLIENT = "HERMES_DASHBOARD_OAUTH_CLIENT_ID"
+_CLIENT = "BLACKEX_DASHBOARD_OAUTH_CLIENT_ID"
 
 
 class NousHost(FakeHost):
@@ -141,8 +141,8 @@ def test_without_dashboard_client_registers_only_after_verify_or_warns(home, reg
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
     spy.assert_called_once_with(_CALLBACK, target_home=home)
     assert host.calls.index("check_redirect") < host.calls.index("register")
-    assert ("hermes webapp register" in capsys.readouterr().out) is offline
-    assert ("hermes webapp register" in engine.status_payload(host)["message"]) is offline
+    assert ("blackex webapp register" in capsys.readouterr().out) is offline
+    assert ("blackex webapp register" in engine.status_payload(host)["message"]) is offline
     assert engine.restore(host, yes=True) == engine.EXIT_OK
     if offline:
         spy.assert_called_once()  # no callback change to undo
@@ -151,7 +151,7 @@ def test_without_dashboard_client_registers_only_after_verify_or_warns(home, reg
 
 @pytest.mark.parametrize("offline", [False, True], ids=["online", "offline"])
 def test_restore_resyncs_owned_portal_callback_or_leaves_it_retryable(home, registration, monkeypatch, capsys, offline):
-    from hermes_cli import auth, dashboard_register
+    from blackex_cli import auth, dashboard_register
 
     host = NousHost(home)
     original = registration.read_bytes()
@@ -167,18 +167,18 @@ def test_restore_resyncs_owned_portal_callback_or_leaves_it_retryable(home, regi
 
     monkeypatch.setattr(auth, "resolve_nous_access_token", lambda: "test")
     monkeypatch.setattr(dashboard_register, "_register_self_hosted_client", post)
-    monkeypatch.setenv("HERMES_DASHBOARD_PORTAL_URL", portal)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PORTAL_URL", portal)
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
     assert posts == [(host.client, portal, _CALLBACK)]
     capsys.readouterr()
-    monkeypatch.setenv("HERMES_DASHBOARD_PORTAL_URL", "https://other.example")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PORTAL_URL", "https://other.example")
     assert engine.restore(host, yes=True) == engine.EXIT_OK
     assert host.webapp_settings().port == 9120
     if offline:
         assert not webapp_access._registration(home).get("callback")
         assert webapp_access.sign_in_client(home) == (host.client, portal)
-        assert "hermes webapp register" in capsys.readouterr().out
-        assert "hermes webapp register" in engine.status_payload(host)["message"]
+        assert "blackex webapp register" in capsys.readouterr().out
+        assert "blackex webapp register" in engine.status_payload(host)["message"]
         retry = webapp_access._register_nous_sign_in(prior["callback"], target_home=home, portal_override=portal)
         assert not retry["unchanged"]
     else:

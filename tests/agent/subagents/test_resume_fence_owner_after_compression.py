@@ -24,7 +24,7 @@ class _Route:
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr("agent.subagents.spawn._build_children", lambda *a, **kw: ([], "stop after fence"))
     monkeypatch.setattr("agent.subagents.live_log.create_live_transcripts", lambda *a, **kw: (None, [], []))
     effect_fence._fences.clear()

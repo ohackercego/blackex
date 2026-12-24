@@ -12,7 +12,7 @@ A sideloaded model's companions come from, in order:
 
        {"<model_id>": {"mmproj": "<name or absolute path>", "mtp_head": "<name or absolute path>"}}
 
-   Relative names live in ``models/assets/``. Hermes writes an entry when it fetches or links a
+   Relative names live in ``models/assets/``. Blackex writes an entry when it fetches or links a
    companion for a model and never regenerates the file, so a hand edit survives restarts.
 2. A co-located file: beside the model's own file, beside the file a symlinked model points at,
    or in ``models/assets/``. A companion whose name names the model
@@ -97,7 +97,7 @@ def _rank(path: Path) -> tuple[int, str]:
 
 
 def _models_in(folder: Path) -> int:
-    from hermes_cli.local_runtime.bootstrap import staged_in
+    from blackex_cli.local_runtime.bootstrap import staged_in
 
     try:
         return len(staged_in(folder, require_complete=False))
@@ -112,7 +112,7 @@ _PROJECTION_KEYS = ("clip.vision.projection_dim", "clip.audio.projection_dim")
 
 @functools.lru_cache(maxsize=128)
 def _width_at(path: str, kind: str, mtime_ns: int, size: int) -> int | None:
-    from hermes_cli.local_runtime.gguf import read_gguf_header
+    from blackex_cli.local_runtime.gguf import read_gguf_header
 
     try:
         header = read_gguf_header(path)
@@ -156,7 +156,7 @@ def _candidates(folder: Path, kind: str) -> list[Path]:
 
 def find_colocated(gguf: Path, kind: str) -> Path | None:
     """A ``kind`` companion lying beside ``gguf`` (or the file it links to) or in assets/."""
-    from hermes_cli.local_runtime.bootstrap import assets_dir
+    from blackex_cli.local_runtime.bootstrap import assets_dir
 
     base = name_base(gguf.name)
     folders = [gguf.parent]
@@ -182,7 +182,7 @@ def find_colocated(gguf: Path, kind: str) -> Path | None:
 
 
 def sideload_assets_path() -> Path:
-    from hermes_cli.local_runtime.binaries import runtimes_root
+    from blackex_cli.local_runtime.binaries import runtimes_root
 
     return runtimes_root() / SIDELOAD_ASSETS_FILE
 
@@ -216,7 +216,7 @@ def load_declared() -> dict[str, dict[str, str]]:
 
 
 def _declared_path(value: str) -> Path | None:
-    from hermes_cli.local_runtime.bootstrap import assets_dir
+    from blackex_cli.local_runtime.bootstrap import assets_dir
 
     try:
         if "\0" in value:
@@ -243,7 +243,7 @@ def declared_companion(model_id: str, kind: str) -> Path | None:
 
 def companions_for(gguf: Path) -> dict[str, Path]:
     """Every companion of a sideloaded model that is on disk now: declared first, then co-located."""
-    from hermes_cli.local_runtime.gguf import model_id_from_stem
+    from blackex_cli.local_runtime.gguf import model_id_from_stem
 
     model_id = model_id_from_stem(gguf.stem)
     found: dict[str, Path] = {}
@@ -255,8 +255,8 @@ def companions_for(gguf: Path) -> dict[str, Path]:
 
 
 def companions_for_model_id(model_id: str) -> dict[str, Path]:
-    from hermes_cli.local_runtime.bootstrap import staged_models
-    from hermes_cli.local_runtime.gguf import model_id_from_stem
+    from blackex_cli.local_runtime.bootstrap import staged_models
+    from blackex_cli.local_runtime.gguf import model_id_from_stem
 
     for gguf in staged_models():
         if model_id_from_stem(gguf.stem) == model_id:

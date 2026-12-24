@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import main
+from blackex_cli import main
 from persistence_assembly import open_persistence, profile_scope, store_location
 from tests.fixtures.storage_holder import raw_holder
 from tests.fixtures.storage_seed import seed_messages, seed_session
@@ -14,9 +14,9 @@ from tests.fixtures.storage_seed import seed_messages, seed_session
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     with open_persistence(profile_scope()) as handle:
         for session_id in ("normal", "pinned", "archived"):
@@ -30,7 +30,7 @@ def store(tmp_path, monkeypatch):
 
 
 def _run(monkeypatch, *args):
-    monkeypatch.setattr(sys, "argv", ["hermes", "sessions", *args])
+    monkeypatch.setattr(sys, "argv", ["blackex", "sessions", *args])
     return main.main()
 
 

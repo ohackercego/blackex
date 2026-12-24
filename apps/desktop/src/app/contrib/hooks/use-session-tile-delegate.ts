@@ -8,7 +8,7 @@ import {
   getSession,
   type ProfileScope,
   PROMPT_SUBMIT_REQUEST_TIMEOUT_MS
-} from '@/hermes'
+} from '@/blackex'
 import { translateNow } from '@/i18n/runtime'
 import {
   type ChatMessage,
@@ -48,7 +48,7 @@ import {
 } from '@/store/session-states'
 import { showProvisionalTileMessages } from '@/store/tile-provisional-transcript'
 import { loadTranscriptTail, saveTranscriptTail } from '@/store/transcript-tail-cache'
-import type { SessionMessagesResponse, SessionResumeResult, SessionRuntimeInfo } from '@/types/hermes'
+import type { SessionMessagesResponse, SessionResumeResult, SessionRuntimeInfo } from '@/types/blackex'
 
 import { refreshCronRunWriteGate } from '../../cron/open-cron-run'
 import { modelPickKey } from '../../session/hooks/model-pick-ledger'

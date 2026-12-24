@@ -72,8 +72,8 @@ def _run_marked(agent, marker):
             patch.object(agent, "_persist_session") as persist,
             patch.object(agent, "_save_trajectory"),
             patch.object(agent, "_cleanup_task_resources"),
-            patch("hermes_cli.lifecycle.has_hook", return_value=True),
-            patch("hermes_cli.lifecycle.invoke_hook", side_effect=lambda name, **kw: hooks.append(name) or []),
+            patch("blackex_cli.lifecycle.has_hook", return_value=True),
+            patch("blackex_cli.lifecycle.invoke_hook", side_effect=lambda name, **kw: hooks.append(name) or []),
             patch("agent.prompt_cache_clock.record_attempt_sent") as recorded,
             patch("agent.turn_api_request.start_in_flight_prompt_cache_warming") as warming,
         ):

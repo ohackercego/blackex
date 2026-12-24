@@ -168,7 +168,7 @@ export class AppImageStrategy implements UpdaterStrategy {
     this.applying = true
 
     const progress = ({ percent }: { percent: number }): void => {
-      this.deps.emitProgress({ stage: 'fetch', message: 'Downloading the Hermes update.', percent })
+      this.deps.emitProgress({ stage: 'fetch', message: 'Downloading the Blackex update.', percent })
     }
 
     this.deps.updater.on('download-progress', progress)
@@ -235,7 +235,7 @@ export class AppImageStrategy implements UpdaterStrategy {
           await stop()
           this.deps.emitProgress({
             stage: 'restart',
-            message: 'Restarting Hermes to install the update.',
+            message: 'Restarting Blackex to install the update.',
             percent: 100
           })
           this.install()
@@ -284,7 +284,7 @@ export class AppImageStrategy implements UpdaterStrategy {
       mechanism: this.mechanism,
       error: 'appimage-not-writable',
       message:
-        `Hermes ${info.version} can't be installed here because ${folder} is not writable. ` +
+        `Blackex ${info.version} can't be installed here because ${folder} is not writable. ` +
         `${download} and replace ${this.deps.appImage} with it, or move the AppImage to a folder you own ` +
         'and update again.',
       downloadUrl

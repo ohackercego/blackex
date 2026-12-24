@@ -2,8 +2,8 @@
 
 import pytest
 
-from hermes_platform.resolver import windows_package
-from hermes_platform.resolver.windows_package import (
+from blackex_platform.resolver import windows_package
+from blackex_platform.resolver.windows_package import (
     APPEXECLINK_TAG,
     alias_present,
     alias_replaces_command,
@@ -14,7 +14,7 @@ from hermes_platform.resolver.windows_package import (
 
 pytestmark = pytest.mark.platforms("any")
 
-_FULL = "NousResearchInc.HermesAgent_2026.7946.591.0_x64__sznbd6dv1j3v4"
+_FULL = "NousResearchInc.BlackexAgent_2026.7946.591.0_x64__sznbd6dv1j3v4"
 _ENV = {"ProgramFiles": r"C:\Program Files", "LOCALAPPDATA": r"C:\Users\Sam\AppData\Local"}
 _PYTHON = r"\app\resources\agent-payload\tools\python-3.14\python.exe"
 
@@ -36,9 +36,9 @@ def test_a_path_inside_an_installed_package_names_it(path, env):
 
 
 @pytest.mark.parametrize("path", [
-    r"C:\Users\Sam\AppData\Local\hermes\hermes-agent\venv\Scripts\python.exe",
-    r"C:\Users\Sam\AppData\Local\Microsoft\WindowsApps\hermes.exe",  # the alias is not inside the package
-    rf"C:\Users\Sam\AppData\Local\Microsoft\WindowsApps\{_FULL}\hermes.exe",
+    r"C:\Users\Sam\AppData\Local\blackex\blackex\venv\Scripts\python.exe",
+    r"C:\Users\Sam\AppData\Local\Microsoft\WindowsApps\blackex.exe",  # the alias is not inside the package
+    rf"C:\Users\Sam\AppData\Local\Microsoft\WindowsApps\{_FULL}\blackex.exe",
     r"C:\Program Files\WindowsApps",
     rf"C:\Program Files\WindowsApps\{_FULL}",  # the folder itself holds nothing to run
     rf"C:\Program Files\WindowsApps\Deleted{_PYTHON}",  # not a package full name
@@ -52,7 +52,7 @@ def test_other_paths_are_not_inside_a_package(path):
 
 def test_every_spelling_of_one_file_is_the_same_package_member(monkeypatch):
     # A junction to the package folder (Windows only resolves it; the seam stands in for that).
-    junction = r"C:\Hermes"
+    junction = r"C:\Blackex"
     monkeypatch.setattr(windows_package, "_realpath", lambda path: path.replace(
         junction, rf"C:\Program Files\WindowsApps\{_FULL}") if path.startswith(junction) else path)
     spellings = [rf"C:\Program Files\WindowsApps\{_FULL}{_PYTHON}",
@@ -66,18 +66,18 @@ def test_every_spelling_of_one_file_is_the_same_package_member(monkeypatch):
 
 
 def test_the_family_name_is_the_first_and_last_field():
-    assert package_family_name(_FULL) == "NousResearchInc.HermesAgent_sznbd6dv1j3v4"
+    assert package_family_name(_FULL) == "NousResearchInc.BlackexAgent_sznbd6dv1j3v4"
 
 
 def test_the_alias_is_the_per_package_path_only():
     """The shared ``WindowsApps\\<name>.exe`` belongs to whichever package claimed the name last."""
-    assert app_execution_alias("hermes-canary", _FULL, _ENV) == (
-        r"C:\Users\Sam\AppData\Local\Microsoft\WindowsApps\NousResearchInc.HermesAgent_sznbd6dv1j3v4\hermes-canary.exe")
-    assert app_execution_alias("hermes", _FULL, {"LOCALAPPDATA": " "}) is None
+    assert app_execution_alias("blackex-canary", _FULL, _ENV) == (
+        r"C:\Users\Sam\AppData\Local\Microsoft\WindowsApps\NousResearchInc.BlackexAgent_sznbd6dv1j3v4\blackex-canary.exe")
+    assert app_execution_alias("blackex", _FULL, {"LOCALAPPDATA": " "}) is None
 
 
 def test_only_an_app_execution_link_is_an_alias(tmp_path, monkeypatch):
-    marker = tmp_path / "hermes.exe"
+    marker = tmp_path / "blackex.exe"
     marker.write_bytes(b"not a registered alias")
     (tmp_path / "folder.exe").mkdir()
     for path in (marker, tmp_path / "folder.exe", tmp_path / "missing.exe", "bad\0.exe"):
@@ -87,12 +87,12 @@ def test_only_an_app_execution_link_is_an_alias(tmp_path, monkeypatch):
 
 
 def test_only_the_removed_launcher_may_shadow_the_package(monkeypatch):
-    shim = r"C:\Source\bin\hermes.exe"
-    alias = app_execution_alias("hermes", _FULL, _ENV)
+    shim = r"C:\Source\bin\blackex.exe"
+    alias = app_execution_alias("blackex", _FULL, _ENV)
     assert alias is not None
     apps = _ENV["LOCALAPPDATA"] + r"\Microsoft\WindowsApps"
     env = {"PATH": rf'"C:\SOURCE\bin";{apps};C:\Other', "PATHEXT": ".COM;.EXE;.CMD"}
-    files = {r"c:\source\bin\hermes.exe", r"c:\other\hermes.cmd"}
+    files = {r"c:\source\bin\blackex.exe", r"c:\other\blackex.cmd"}
     monkeypatch.setattr(windows_package.ntpath, "lexists", lambda path: path.lower() in files)
     monkeypatch.setattr(windows_package, "alias_present", lambda path: True)
     monkeypatch.setattr(windows_package, "_alias_payload", lambda path: None)
@@ -101,5 +101,5 @@ def test_only_the_removed_launcher_may_shadow_the_package(monkeypatch):
     assert alias_replaces_command(shim, alias, env)
     assert not alias_replaces_command(shim, alias, dict(env, PATHEXT=".CMD"))
     assert not alias_replaces_command(shim, alias, dict(env, PATH=rf"C:\Other;{apps}"))
-    files.add(r"c:\source\bin\hermes.ps1")
+    files.add(r"c:\source\bin\blackex.ps1")
     assert not alias_replaces_command(shim, alias, env)

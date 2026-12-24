@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createHash } from 'node:crypto'
 
-import { userDeviceAgentKey } from '@hermes/shared'
+import { userDeviceAgentKey } from '@blackex/shared'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -50,7 +50,7 @@ describe('Remote execution for an SSH alias', () => {
     setMode.mockReset()
     $fleetRoster.set({ agents: [], sources: [] } as never)
     $userDevice.set({ agents: {}, defaultMode: 'unset', descriptor })
-    ;(window as unknown as { hermesDesktop: unknown }).hermesDesktop = {
+    ;(window as unknown as { blackexDesktop: unknown }).blackexDesktop = {
       userDevice: { onChanged: () => () => undefined, setMode, state: async () => $userDevice.get() }
     }
   })
@@ -61,7 +61,7 @@ describe('Remote execution for an SSH alias', () => {
     $connectionsRegistry.set(null)
     $fleetRoster.set(null)
     $userDevice.set(null)
-    delete (window as unknown as { hermesDesktop?: unknown }).hermesDesktop
+    delete (window as unknown as { blackexDesktop?: unknown }).blackexDesktop
   })
 
   it("reads Off until asked, and saves On under the profile the connection's route serves, not the Desktop name", async () => {
@@ -126,7 +126,7 @@ describe('Remote execution for an SSH alias', () => {
     const row = { ...target, tokenPreview: 'preview', tokenSet: true }
     const replacement = { ...row, url: 'https://new.test/gateway', cloudMachineId: 'second' }
     const list = vi.fn(async () => ({ ...registry, connections: [replacement] }))
-    Object.assign(window.hermesDesktop!, { connections: { list } })
+    Object.assign(window.blackexDesktop!, { connections: { list } })
     $connectionsRegistry.set({ ...registry, connections: [row] })
     $userDevice.set({ agents: {}, defaultMode: 'off', descriptor })
     setMode.mockRejectedValueOnce(new Error('The gateway connection changed. Refresh settings and try again.'))
@@ -156,7 +156,7 @@ describe('Remote execution for an SSH alias', () => {
     const ripgrep = vi.fn(async (action: string) => ({
       status: action === 'install' ? 'installed' : 'missing', version: '15.2.0'
     }))
-    Object.assign(window.hermesDesktop!.userDevice!, { ripgrep })
+    Object.assign(window.blackexDesktop!.userDevice!, { ripgrep })
 
     await act(async () => {
       render(<AgentUserDeviceSetting owner={owner} />)

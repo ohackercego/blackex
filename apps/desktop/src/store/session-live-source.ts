@@ -1,4 +1,4 @@
-import { backendScopePrefix, LOCAL_CONNECTION_ID, registryBackendScopeKey } from '@hermes/shared'
+import { backendScopePrefix, LOCAL_CONNECTION_ID, registryBackendScopeKey } from '@blackex/shared'
 
 import { $sessions, lineageAliases } from './session'
 import { isSessionOwnerRoute, type SessionOwnerRoute } from './session-request-router'

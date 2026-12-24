@@ -16,7 +16,7 @@ from gateway.run import GatewayRunner
 
 @pytest.fixture
 def catalog(tmp_path, monkeypatch):
-    from hermes_cli import model_catalog, models
+    from blackex_cli import model_catalog, models
 
     state = {"models": ["vendor/a"], "etag": '"v1"', "requests": [], "available": "ab"}
 
@@ -48,7 +48,7 @@ def catalog(tmp_path, monkeypatch):
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{httpd.server_port}"
     (tmp_path / "config.yaml").write_text(f"model_catalog:\n  url: {url}/model-catalog.json\n", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(models, "_OPENROUTER_CATALOG_URL", f"{url}/openrouter/models")
     model_catalog.reset_cache()
     yield state
@@ -60,7 +60,7 @@ def catalog(tmp_path, monkeypatch):
 @pytest.fixture
 def clock(monkeypatch):
     """Moves the catalog's wall clock forward; file mtimes stay on the real one."""
-    from hermes_cli import model_catalog
+    from blackex_cli import model_catalog
     offset = [0.0]
     monkeypatch.setattr(model_catalog, "time",
                         SimpleNamespace(time=lambda: time.time() + offset[0], monotonic=time.monotonic))
@@ -75,7 +75,7 @@ def _join_background_refreshes() -> None:
 
 def _open_picker() -> list[str]:
     """What a /model open reads: the catalog, served at once, with any background revalidation let finish."""
-    from hermes_cli import model_catalog
+    from blackex_cli import model_catalog
     ids = model_catalog.get_curated_nous_models() or []
     _join_background_refreshes()
     return ids
@@ -101,8 +101,8 @@ def test_stale_opens_keep_the_list_on_304_and_use_the_new_list_and_etag_after_20
 
 
 def test_an_open_picker_rereading_after_a_manifest_change_gets_the_new_openrouter_models(catalog, clock, monkeypatch):
-    from hermes_cli import model_catalog
-    from hermes_cli.inventory import build_model_options_payload, build_models_payload, load_picker_context
+    from blackex_cli import model_catalog
+    from blackex_cli.inventory import build_model_options_payload, build_models_payload, load_picker_context
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test")
     monkeypatch.setattr("agent.account_usage_cache.refresh_account_usage_async", lambda *a, **kw: None)
@@ -133,7 +133,7 @@ def test_an_open_picker_rereading_after_a_manifest_change_gets_the_new_openroute
     _open_picker()
     assert catalog["requests"][-1] == ('"redeployed"', 304)
 
-    monkeypatch.setattr("hermes_cli.models.time", model_catalog.time)
+    monkeypatch.setattr("blackex_cli.models.time", model_catalog.time)
     catalog["available"] = "b"
     rows = build_models_payload(ctx, for_picker=True)["providers"]
     shown = next(row["models"] for row in rows if row["slug"] == "openrouter")
@@ -144,7 +144,7 @@ def test_an_open_picker_rereading_after_a_manifest_change_gets_the_new_openroute
 def test_the_cli_preflight_shows_a_quick_answer_and_draws_within_its_wait_when_the_host_is_slow(catalog, clock):
     """The classic CLI picker cannot redraw, so a stale open waits for the conditional request, but
     only up to ``wait``: a slower answer lands for the next open."""
-    from hermes_cli import model_catalog
+    from blackex_cli import model_catalog
     _open_picker()
     catalog.update(models=["vendor/a", "vendor/b"], etag='"v2"')
     clock(PAST_TTL)

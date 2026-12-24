@@ -1,5 +1,5 @@
 """``/api/cloud/agents*``: the Webapp and Desktop's provider account list, connect to and start
-the signed-in account's Hermes Cloud machines through this install's own Nous sign-in.
+the signed-in account's Blackex Cloud machines through this install's own Nous sign-in.
 
 A real HTTP server stands in for Nous Portal; the routes, the token resolution and the HTTP client
 are the production ones.
@@ -87,19 +87,19 @@ def client(tmp_path, monkeypatch, portal):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from hermes_cli.cloud_agents import state
-    from hermes_cli.web_routers import cloud
+    from blackex_cli.cloud_agents import state
+    from blackex_cli.web_routers import cloud
 
     state.reset()  # the process-lifetime Cloud store: each test is a fresh gateway
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setenv("HERMES_SHARED_AUTH_DIR", str(tmp_path / "shared"))
-    monkeypatch.setenv("HERMES_PORTAL_BASE_URL", portal[2])
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_SHARED_AUTH_DIR", str(tmp_path / "shared"))
+    monkeypatch.setenv("BLACKEX_PORTAL_BASE_URL", portal[2])
     expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
     token = _jwt({"sub": "user-1", "email": "me@example.test"})
     (home / "auth.json").write_text(json.dumps({"version": 1, "active_provider": "nous", "providers": {"nous": {
-        "portal_base_url": portal[2], "client_id": "hermes-cli", "token_type": "Bearer",
+        "portal_base_url": portal[2], "client_id": "blackex-cli", "token_type": "Bearer",
         "access_token": token, "refresh_token": "rt", "expires_at": expires, "obtained_at": expires,
         "agent_key": token, "agent_key_expires_at": expires}}}))
     app = FastAPI()
@@ -136,7 +136,7 @@ def test_a_multi_team_account_gets_the_team_picker_then_the_chosen_teams_agents(
 
 def test_signed_out_install_is_told_to_sign_in_not_a_server_error(client, portal, tmp_path):
     http, _token = client
-    (tmp_path / "hermes" / "auth.json").unlink()
+    (tmp_path / "blackex" / "auth.json").unlink()
     for method, path in (("GET", "/api/cloud/agents"), ("POST", "/api/cloud/agents/ag1/token"),
                          ("POST", "/api/cloud/agents/ag1/start")):
         response = http.request(method, path)
@@ -161,13 +161,13 @@ def test_token_exchange_sends_the_rfc8693_form_and_is_never_http_cached_or_logge
     sent = portal[1][-1]
     assert sent["headers"]["Content-Type"] == "application/x-www-form-urlencoded"
     assert parse_qs(sent["body"]) == {
-        "grant_type": ["urn:ietf:params:oauth:grant-type:token-exchange"], "client_id": ["hermes-cli"],
+        "grant_type": ["urn:ietf:params:oauth:grant-type:token-exchange"], "client_id": ["blackex-cli"],
         "subject_token": [token], "subject_token_type": ["urn:ietf:params:oauth:token-type:access_token"],
         "audience": ["agent:ag1"]}
     assert token not in caplog.text and "minted-agent-token" not in caplog.text
 
 
-def test_a_portal_without_the_hermes_cli_exchange_answers_exchange_unsupported(client, portal):
+def test_a_portal_without_the_blackex_cli_exchange_answers_exchange_unsupported(client, portal):
     http, token = client
     portal[0].answers[("POST", "/api/oauth/token")] = (400, {"error": "unauthorized_client"}, None)
     response = http.post("/api/cloud/agents/ag1/token")

@@ -1,4 +1,4 @@
-"""Tests for ``hermes approvals test`` — dry-run approval verdict CLI.
+"""Tests for ``blackex approvals test`` — dry-run approval verdict CLI.
 
 The tester must compose the REAL runtime evaluators from ``approval.gate``
 (detect_hardline_command, _match_user_deny_rule, detect_dangerous_command,
@@ -18,7 +18,7 @@ import pytest
 import approval.gate as A
 from approval import prompt as approval_prompt
 from approval import context as approval_context
-from hermes_cli import approvals_test as at
+from blackex_cli import approvals_test as at
 
 
 def _args(command, env_type="local", as_json=False):
@@ -85,7 +85,7 @@ class TestVerdicts:
     def test_unreadable_deny_rules_name_the_cause_not_a_match(self, isolated_approvals, capsys, monkeypatch,
                                                               env_type):
         """#165098: rules that could not be read block every command; the verdict says why, not 'matches a rule'."""
-        from hermes_cli.config_read_errors import FailedConfigRead
+        from blackex_cli.config_read_errors import FailedConfigRead
         monkeypatch.setattr(approval_context, "_get_approval_config",
                             lambda: FailedConfigRead(error=RuntimeError("approvals.deny rules could not be read")))
         verdict = at.evaluate_command("ls -la", env_type=env_type)
@@ -201,7 +201,7 @@ class TestOutputAndWiring:
         assert "BLOCKED" in runtime["error"] and seen == []
 
     def test_dispatcher_routes_test_subcommand(self, isolated_approvals, capsys):
-        from hermes_cli.approvals_suggest import approvals_command
+        from blackex_cli.approvals_suggest import approvals_command
         args = _args(["ls"])
         args.approvals_command = "test"
         rc = approvals_command(args)
@@ -210,7 +210,7 @@ class TestOutputAndWiring:
         assert "allow" in out
 
     def test_parser_wires_test_subcommand(self, isolated_approvals, capsys):
-        from hermes_cli.subcommands.approvals import build_approvals_parser
+        from blackex_cli.subcommands.approvals import build_approvals_parser
         parser = argparse.ArgumentParser()
         sub = parser.add_subparsers()
         sentinel = []

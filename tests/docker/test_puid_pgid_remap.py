@@ -3,7 +3,7 @@
 Build the real image and verify the actual runtime behavior:
 
   1. NAS-style low UIDs (99:100) from PUID/PGID are accepted and remapped
-  2. A root-registered gateway slot runs as the HERMES_UID/HERMES_GID account
+  2. A root-registered gateway slot runs as the BLACKEX_UID/BLACKEX_GID account
 """
 from __future__ import annotations
 
@@ -18,20 +18,20 @@ def test_nas_low_uid_accepted(
     """NAS-style low UIDs (99:100, common on Unraid) must be accepted."""
     start_container(built_image, container_name, "PUID=99", "PGID=100")
 
-    r = docker_exec_sh(container_name, "id -u hermes", timeout=10)
+    r = docker_exec_sh(container_name, "id -u blackex", timeout=10)
     assert r.stdout.strip() == "99", (
-        f"expected hermes UID 99, got: {r.stdout.strip()}"
+        f"expected blackex UID 99, got: {r.stdout.strip()}"
     )
 
-    r = docker_exec_sh(container_name, "id -g hermes", timeout=10)
+    r = docker_exec_sh(container_name, "id -g blackex", timeout=10)
     assert r.stdout.strip() == "100", (
-        f"expected hermes GID 100, got: {r.stdout.strip()}"
+        f"expected blackex GID 100, got: {r.stdout.strip()}"
     )
 
 
 def test_root_registered_gateway_after_uid_remap(built_image: str, container_name: str) -> None:
     """A root-created slot must start its gateway and logger as the remapped account."""
-    start_container(built_image, container_name, "HERMES_UID=1000", "HERMES_GID=1000")
+    start_container(built_image, container_name, "BLACKEX_UID=1000", "BLACKEX_GID=1000")
     key = secrets.token_hex(32)
     setup = docker_exec(container_name, "python3", "-c", (
         "from pathlib import Path; "
@@ -42,12 +42,12 @@ def test_root_registered_gateway_after_uid_remap(built_image: str, container_nam
     ))
     assert setup.returncode == 0, setup.stderr
     registered = docker_exec(container_name, "python3", "-c", (
-        "import os; from hermes_cli.service_manager import S6ServiceManager; "
+        "import os; from blackex_cli.service_manager import S6ServiceManager; "
         "assert os.geteuid() == 0; os.umask(0o077); "
         "S6ServiceManager().register_profile_gateway('remapped')"
-    ), user="root", extra_docker_args=("-e", "HERMES_DOCKER_EXEC_AS_ROOT=1"))
+    ), user="root", extra_docker_args=("-e", "BLACKEX_DOCKER_EXEC_AS_ROOT=1"))
     assert registered.returncode == 0, registered.stderr
-    slot = "/run/hermes-service/gateway-remapped"
+    slot = "/run/blackex-service/gateway-remapped"
     ok, state = poll_container(container_name, (
         f"test \"$(/command/s6-svstat -o up {slot})\" = true && "
         f"test \"$(/command/s6-svstat -o up {slot}/log)\" = true && "

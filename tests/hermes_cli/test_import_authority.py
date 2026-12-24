@@ -1,7 +1,7 @@
 """The cloud agent's authority over its imports (``web_routers/import_ops.py``).
 
-The real import, restore and action-status routes; only the spawned ``hermes import`` is replaced,
-by a fake that keeps the same books as ``_spawn_hermes_action``. The Python transfer client runs
+The real import, restore and action-status routes; only the spawned ``blackex import`` is replaced,
+by a fake that keeps the same books as ``_spawn_blackex_action``. The Python transfer client runs
 against the same routes over HTTP.
 """
 
@@ -28,13 +28,13 @@ class _Import:
 def agent(tmp_path, monkeypatch):
     from fastapi import FastAPI
 
-    import hermes_cli.web_server_gateway as gw
-    from hermes_cli.web_routers import actions, ops, transfer
+    import blackex_cli.web_server_gateway as gw
+    from blackex_cli.web_routers import actions, ops, transfer
 
-    home = tmp_path / "hermes"
+    home = tmp_path / "blackex"
     (home / "logs").mkdir(parents=True)
     (home / "config.yaml").write_text("model: {}\n")
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     monkeypatch.setattr(gw, "_ACTION_LOG_DIR", home / "logs")
     for table in (gw._ACTION_PROCS, gw._ACTION_IDS, gw._ACTION_RESULTS, gw._ACTION_LOG_STARTS):
         monkeypatch.delitem(table, "import", raising=False)
@@ -42,11 +42,11 @@ def agent(tmp_path, monkeypatch):
 
     def spawn(subcommand, name, *, env_overrides=None, output=None):
         proc = _Import(4000 + len(spawned))
-        spawned.append((subcommand, env_overrides["HERMES_ACTION_ID"]))
-        gw._ACTION_PROCS[name], gw._ACTION_IDS[name] = proc, env_overrides["HERMES_ACTION_ID"]
+        spawned.append((subcommand, env_overrides["BLACKEX_ACTION_ID"]))
+        gw._ACTION_PROCS[name], gw._ACTION_IDS[name] = proc, env_overrides["BLACKEX_ACTION_ID"]
         return proc
 
-    monkeypatch.setattr(gw, "_spawn_hermes_action", spawn)
+    monkeypatch.setattr(gw, "_spawn_blackex_action", spawn)
     app = FastAPI()
     for router in (ops.router, transfer.router, actions.status_router):
         app.include_router(router)
@@ -123,25 +123,25 @@ def test_a_repeated_request_key_answers_with_the_import_it_started(agent, http):
 def test_replacement_dashboard_sees_the_child_before_it_enters_import(agent, http, monkeypatch):
     from argparse import Namespace
 
-    from hermes_cli import import_record
-    from hermes_cli.web_routers import import_ops
+    from blackex_cli import import_record
+    from blackex_cli.web_routers import import_ops
 
     _app, home, spawned, _gw = agent
     archive = _archive(home)
 
     def spawn(argv, name, *, env_overrides):
         spawned.append(argv)
-        monkeypatch.setenv("HERMES_ACTION_ID", env_overrides["HERMES_ACTION_ID"])
+        monkeypatch.setenv("BLACKEX_ACTION_ID", env_overrides["BLACKEX_ACTION_ID"])
         return _Import(os.getpid())  # no dashboard-local registry survives the restart
 
-    monkeypatch.setattr(import_ops, "_spawn_hermes_action", spawn)
+    monkeypatch.setattr(import_ops, "_spawn_blackex_action", spawn)
     first = _import(http, archive, request_key="same").json()
     retry = _import(http, archive, request_key="same").json()
     assert retry["replayed"] and retry["action_id"] == first["action_id"]
     assert _import(http, archive, request_key="different").status_code == 409
     assert len(spawned) == 1
     assert _status(http, first["action_id"]).json()["running"]
-    monkeypatch.setattr("hermes_cli.backup.run_import", lambda args: 0)
+    monkeypatch.setattr("blackex_cli.backup.run_import", lambda args: 0)
     assert import_record.run_recorded_import(Namespace()) == 0
     entry, = import_record.read_record(home)
     assert entry.action_id == first["action_id"] and entry.exit_code == 0
@@ -191,7 +191,7 @@ def _status(http, action_id):
 
 
 def test_status_answers_for_one_import_after_a_restart_and_says_when_it_knows_none(agent, http):
-    from hermes_cli.backup_keep_host import MESSAGING_OFF_LINE
+    from blackex_cli.backup_keep_host import MESSAGING_OFF_LINE
 
     _app, home, _spawned, gw = agent
     (home / "logs" / "action-import.log").write_text(
@@ -235,7 +235,7 @@ def served(agent, monkeypatch):
     from fastapi import Request
     from fastapi.responses import JSONResponse
 
-    from hermes_cli.cloud_agents import transfer
+    from blackex_cli.cloud_agents import transfer
 
     app, home, spawned, gw = agent
     lost = {"restore": 0}
@@ -268,7 +268,7 @@ def _upload(home):
 
 
 def test_the_client_retries_a_restore_whose_reply_was_lost_and_the_agent_restores_once(served):
-    from hermes_cli.cloud_agents import transfer
+    from blackex_cli.cloud_agents import transfer
 
     dashboard, home, spawned, gw = served
     size, upload_id = _upload(home)
@@ -284,7 +284,7 @@ def test_the_client_retries_a_restore_whose_reply_was_lost_and_the_agent_restore
 
 
 def test_the_client_never_retries_a_restore_on_an_agent_without_import_authority(served):
-    from hermes_cli.cloud_agents import transfer
+    from blackex_cli.cloud_agents import transfer
 
     dashboard, home, spawned, _gw = served
     size, upload_id = _upload(home)
@@ -296,7 +296,7 @@ def test_the_client_never_retries_a_restore_on_an_agent_without_import_authority
 
 
 def test_the_client_reports_an_interrupted_import_as_a_failure(served):
-    from hermes_cli.cloud_agents import transfer
+    from blackex_cli.cloud_agents import transfer
 
     dashboard, home, _spawned, _gw = served
     _record(home, {"action_id": "e" * 32, "start_time": -1})

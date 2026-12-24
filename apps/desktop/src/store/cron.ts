@@ -1,4 +1,4 @@
-import { isGatewayReauthRequired } from '@hermes/shared'
+import { isGatewayReauthRequired } from '@blackex/shared'
 import { atom } from 'nanostores'
 
 import type { CronJob } from '@/types/cron'

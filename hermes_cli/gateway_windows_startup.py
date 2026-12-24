@@ -5,14 +5,14 @@ That launcher waits for the gateway and quits with its exit code. A gateway asks
 by exiting 75 (``GATEWAY_SERVICE_RESTART_EXIT_CODE``: the loop-liveness watchdog, a lost host lock,
 a dependency or runtime change), and systemd, s6 and launchd all relaunch it. The Startup folder has
 no supervisor, so the entry is one (#156780). It only waits, sleeps and launches; every decision is
-Hermes's own, asked once per launch through ``<task>.decide.vbs`` (``hermes gateway
+Blackex's own, asked once per launch through ``<task>.decide.vbs`` (``blackex gateway
 relaunch-decision``, :func:`decide`), which is rendered and repaired with the gateway launchers:
 
 * **A stop wins.** The entry reads the stop generation once, at logon, and passes it in.
-  ``hermes gateway stop`` bumps it (:func:`cancel_pending_relaunches`) under the same lock the
+  ``blackex gateway stop`` bumps it (:func:`cancel_pending_relaunches`) under the same lock the
   decision holds, so a stop at any point after logon refuses every later launch. A stop only ever
   increments it, so at logon (the first question and every poll while an update holds the install)
-  Hermes stops only when two successful reads show it increased: the entry's copy, the value carried
+  Blackex stops only when two successful reads show it increased: the entry's copy, the value carried
   from earlier polls and this read, parsed with one rule (:func:`_parse_generation`). A read that is
   absent, unreadable or damaged is ignored; without two successful reads the logon launches. After a
   75 the comparison is strict. A stop replaces a damaged record.
@@ -60,13 +60,13 @@ _WINDOW = 3600.0
 
 
 def update_marker_for(target: str | Path) -> Path:
-    """The ``.hermes-update-in-progress`` marker an update of the home *target* belongs to writes:
+    """The ``.blackex-update-in-progress`` marker an update of the home *target* belongs to writes:
     ``update_lock.update_marker_path`` of that home, i.e. its profile-tree ROOT. *target* sits in
     ``<home>\\gateway-service``."""
-    from hermes_cli.update_lock import MARKER_NAME
-    from hermes_constants import get_default_hermes_root
+    from blackex_cli.update_lock import MARKER_NAME
+    from blackex_constants import get_default_blackex_root
 
-    return get_default_hermes_root(home=os.path.dirname(os.path.dirname(str(target)))) / MARKER_NAME
+    return get_default_blackex_root(home=os.path.dirname(os.path.dirname(str(target)))) / MARKER_NAME
 
 
 @contextlib.contextmanager
@@ -137,10 +137,10 @@ def cancel_pending_relaunches(script_path: Path) -> None:
 
 
 def cancel_login_item_relaunches() -> None:
-    """``hermes gateway stop``'s optional step: cancel the login item's pending relaunch. Nothing in
+    """``blackex gateway stop``'s optional step: cancel the login item's pending relaunch. Nothing in
     it (the entry lookup, the launcher path, the record) may keep the stop from draining PIDs."""
     try:
-        from hermes_cli import gateway_windows
+        from blackex_cli import gateway_windows
 
         if gateway_windows.is_startup_entry_installed():
             cancel_pending_relaunches(gateway_windows.get_task_script_path())
@@ -151,7 +151,7 @@ def cancel_login_item_relaunches() -> None:
 
 
 def _update_running(marker: Path) -> bool:
-    from hermes_cli import update_lock
+    from blackex_cli import update_lock
 
     try:
         raw = marker.read_bytes()
@@ -254,7 +254,7 @@ def decide(script_path: Path, generation: str, phase: str) -> int:
 
 
 def cmd_relaunch_decision(args) -> None:
-    """``hermes gateway relaunch-decision <launcher.vbs> g<generation> <phase>``: the login item's one
+    """``blackex gateway relaunch-decision <launcher.vbs> g<generation> <phase>``: the login item's one
     question about the launcher it chains (the ``g`` keeps an empty generation a real argument)."""
     raise SystemExit(decide(Path(args.script), args.generation.removeprefix("g"), args.phase))
 
@@ -268,17 +268,17 @@ def decision_launcher_path(script_path: Path) -> Path:
 def build_decision_launcher(settings: tuple[str, str, str, str], quote: Callable[[str], str]) -> str:
     """``wscript <task>.decide.vbs <launcher.vbs> <gen> <phase>`` quits with :func:`decide`'s answer,
     or 0 (no answer) when the Store alias is gone."""
-    from hermes_cli import gateway_windows as w
-    from hermes_cli.gateway_windows_store import logon_program
+    from blackex_cli import gateway_windows as w
+    from blackex_cli.gateway_windows_store import logon_program
 
-    python_path, working_dir, hermes_home, profile_arg = settings
+    python_path, working_dir, blackex_home, profile_arg = settings
     python_exe, venv_dir, extra = w._resolve_detached_python(python_path)
     program = logon_program(python_exe)
     argv = [*program.argv, *(profile_arg.split() if profile_arg else []), "gateway", "relaunch-decision"]
-    env = [("HERMES_HOME", hermes_home), *w._GATEWAY_ENV, ("VIRTUAL_ENV", w._preserve_hermes_home_path(venv_dir)),
+    env = [("BLACKEX_HOME", blackex_home), *w._GATEWAY_ENV, ("VIRTUAL_ENV", w._preserve_blackex_home_path(venv_dir)),
            ("PYTHONPATH", os.pathsep.join(w._launcher_pythonpath_entries(extra)))]
     lines = [
-        "' Hermes gateway login item: asks Hermes whether to launch the gateway",
+        "' Blackex gateway login item: asks Blackex whether to launch the gateway",
         "Option Explicit",
         "Dim sh, env",
         'Set sh = CreateObject("WScript.Shell")',
@@ -311,10 +311,10 @@ def build_startup_launcher(script_path: Path, description: str, quote: Callable[
         "If Not fso.FileExists(target) Then WScript.Quit 0",
         'Set sh = CreateObject("WScript.Shell")',
         # The stop generation as of this logon, passed raw ("=<first line>", "" when there is no
-        # record) for Hermes to parse with the same rule as the record (_entry_generation).
+        # record) for Blackex to parse with the same rule as the record (_entry_generation).
         'gen = ""',
         f'If fso.FolderExists({generation}) Then',
-        '  gen = "=?"',  # a record that is a directory: damaged, as Hermes reads it
+        '  gen = "=?"',  # a record that is a directory: damaged, as Blackex reads it
         f"ElseIf fso.FileExists({generation}) Then",
         "  On Error Resume Next",
         "  gen = Null",

@@ -5,7 +5,7 @@ Native Desktop reads that folder from its own disk (``desktopPluginsRoot`` in El
 browser bridge asks here instead, and the same runtime loader scans, loads and polls it.
 
 The routes answer only what the loader reads: the root, its plugin folders, and each folder's
-``plugin.js`` and ``.hermes-package.json``. Containment is checked on the path as written, then
+``plugin.js`` and ``.blackex-package.json``. Containment is checked on the path as written, then
 symlinks are followed as Electron's ``readDir`` does, so ``desktop-plugins/foo -> ~/src/foo`` loads
 here too. They never go through ``/api/fs``, which follows the profile's SSH workspace and truncates
 at the preview cap. Like Electron, resolving the root first copies agent+desktop packages' desktop
@@ -23,15 +23,15 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from hermes_cli.desktop_plugin_halves import (
+from blackex_cli.desktop_plugin_halves import (
     INSTALL_ORIGIN,
     PACKAGE_MARKER,
     adopt_desktop_half,
     reconcile_desktop_halves,
     reconcile_desktop_halves_report,
 )
-from hermes_cli.desktop_plugin_install import DESKTOP_PLUGINS_DIR, desktop_plugins_root
-from hermes_constants import get_default_hermes_root
+from blackex_cli.desktop_plugin_install import DESKTOP_PLUGINS_DIR, desktop_plugins_root
+from blackex_constants import get_default_blackex_root
 
 router = APIRouter()
 
@@ -71,7 +71,7 @@ def _list(raw: str) -> dict:
 
 
 def _read(raw: str) -> dict:
-    from hermes_cli.web_routers.files import _is_sensitive_path
+    from blackex_cli.web_routers.files import _is_sensitive_path
 
     target, parts = _inside_root(raw)
     not_found = HTTPException(status_code=404, detail="Not a desktop plugin file")
@@ -110,7 +110,7 @@ def _root_reconciled() -> str:
     ``desktopPluginsRoot`` does before every scan. On a host native Desktop only reaches over SSH,
     nothing else ever makes that copy."""
     root = desktop_plugins_root()
-    reconcile_desktop_halves(get_default_hermes_root(), root)
+    reconcile_desktop_halves(get_default_blackex_root(), root)
     return str(root)
 
 
@@ -124,7 +124,7 @@ async def reconcile_desktop_plugins() -> dict:
     """Electron's ``reconcileDesktopPluginsReport``: re-run the copy after an install, update or removal, and
     name each package whose desktop half it refused and no later profile published, so the install tab does not
     report it as installed."""
-    return await asyncio.to_thread(reconcile_desktop_halves_report, get_default_hermes_root(), desktop_plugins_root())
+    return await asyncio.to_thread(reconcile_desktop_halves_report, get_default_blackex_root(), desktop_plugins_root())
 
 
 class AdoptDesktopHalf(BaseModel):
@@ -138,7 +138,7 @@ async def adopt_desktop_plugin_half(body: AdoptDesktopHalf) -> dict:
     from that agent's installed package."""
     try:
         return await asyncio.to_thread(
-            adopt_desktop_half, get_default_hermes_root(), desktop_plugins_root(), body.profile, body.name
+            adopt_desktop_half, get_default_blackex_root(), desktop_plugins_root(), body.profile, body.name
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None

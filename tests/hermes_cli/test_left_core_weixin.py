@@ -13,12 +13,12 @@ from pathlib import Path
 
 import pytest
 
-import hermes_cli.left_core_migration as lcm
-from hermes_cli.left_core_migration import homes as lcm_homes
-from hermes_cli.left_core_migration import locks as lcm_locks
-from hermes_cli.left_core_migration import migrate as lcm_migrate
-import hermes_yaml as yaml
-from tests.hermes_cli.plugin_worker_support import (
+import blackex_cli.left_core_migration as lcm
+from blackex_cli.left_core_migration import homes as lcm_homes
+from blackex_cli.left_core_migration import locks as lcm_locks
+from blackex_cli.left_core_migration import migrate as lcm_migrate
+import blackex_yaml as yaml
+from tests.blackex_cli.plugin_worker_support import (
     isolated_python as isolated_python,  # noqa: PLC0414 -- the self-alias is load-bearing: it suppresses F811 for the pytest fixture parameter shadowing this import
     plugin_world as plugin_world,  # noqa: PLC0414 -- the self-alias is load-bearing: it suppresses F811 for the pytest fixture parameter shadowing this import
 )
@@ -31,7 +31,7 @@ def _fresh(monkeypatch):
     monkeypatch.setattr(lcm_migrate, "_attempted", set())
     for name in ("WEIXIN_ACCOUNT_ID", "WEIXIN_TOKEN"):
         monkeypatch.delenv(name, raising=False)
-    import hermes_cli.memory_provider_migration as mpm
+    import blackex_cli.memory_provider_migration as mpm
     monkeypatch.setattr(mpm, "catalog_source", lambda name: name)
 
 
@@ -61,7 +61,7 @@ def _install(home: Path):
 
 # The platform_toolsets block cli-config.yaml.example shipped while Weixin was in core.
 _SHIPPED_PLATFORM_TOOLSETS = (
-    "platform_toolsets:\n  cli: [hermes-cli]\n  telegram: [hermes-telegram]\n  weixin: [hermes-weixin]\n"
+    "platform_toolsets:\n  cli: [blackex-cli]\n  telegram: [blackex-telegram]\n  weixin: [blackex-weixin]\n"
 )
 
 
@@ -90,7 +90,7 @@ _SHIPPED_PLATFORM_TOOLSETS = (
     # A saved home channel names Platform("weixin"), which exists only once the plugin loads.
     (_CREDS, "platforms:\n  weixin:\n    enabled: true\n    home_channel: {platform: weixin, chat_id: x}\n", "", True),
     ("", _SHIPPED_PLATFORM_TOOLSETS, "", False),
-    ("", "platform_toolsets:\n  telegram: [hermes-weixin]\n", "", False),  # core tools only, never the adapter
+    ("", "platform_toolsets:\n  telegram: [blackex-weixin]\n", "", False),  # core tools only, never the adapter
     (_CREDS, "plugins:\n  disabled: [platforms/weixin]\n", "", False),
     (_CREDS, "plugins:\n  disabled: [weixin-platform]\n", "", False),
     (_CREDS, "plugins:\n  disabled: [weixin]\n", "", True),  # core's adapter had another name
@@ -115,7 +115,7 @@ def test_a_weixin_home_gets_the_plugin_once(tmp_path):
     assert calls == ["weixin"]
     assert "plugins.disabled" not in said[0]
     # No plugin toolset: nothing is recorded as off anywhere.
-    from hermes_cli.config import read_user_config_raw
+    from blackex_cli.config import read_user_config_raw
     assert "weixin" not in str(read_user_config_raw(home / "config.yaml").get("known_plugin_toolsets") or {})
 
 
@@ -149,9 +149,9 @@ def test_a_core_era_disable_keeps_weixin_off_through_both_installers(tmp_path, p
     beside it on every update, may place the plugin but its enable must not lift the disable core wrote
     (``platforms/weixin``, core's manifest name). Real catalog install: real clone of a local repo, real
     enable and config writes; only the https transport is redirected."""
-    from hermes_cli import default_plugins, plugins_cmd, plugins_cmd_catalog
-    from hermes_cli.plugin_catalog import PluginCatalogEntry
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    from blackex_cli import default_plugins, plugins_cmd, plugins_cmd_catalog
+    from blackex_cli.plugin_catalog import PluginCatalogEntry
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     home = plugin_world.home
     (home / ".env").write_text(_CREDS, encoding="utf-8")
     (home / "config.yaml").write_text(f"plugins:\n  enabled: []\n  disabled: ['{name}']\n", encoding="utf-8")
@@ -183,7 +183,7 @@ def test_a_core_era_disable_keeps_weixin_off_through_both_installers(tmp_path, p
     plugins = (yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8")) or {}).get("plugins") or {}
     assert plugins.get("disabled") == [name], f"the core-era disable was lifted: {plugins}"
     assert "weixin" not in (plugins.get("enabled") or []), plugins
-    # The loader's identity rule (hermes_cli.plugin_identity) reads the core-era key as the user's disable of
+    # The loader's identity rule (blackex_cli.plugin_identity) reads the core-era key as the user's disable of
     # weixin, so the default installer counts the plugin as settled and fetches nothing.
     assert not (home / "plugins" / "weixin").exists(), said
 
@@ -196,7 +196,7 @@ def test_a_core_era_disable_keeps_weixin_off_through_both_installers(tmp_path, p
 _INSTALLER_CHILD = """
 import sys
 from pathlib import Path
-from hermes_cli.default_plugins import installer_lock, installing_marker
+from blackex_cli.default_plugins import installer_lock, installing_marker
 from tests.waiting import wait_until
 home, signals, mode = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 with installer_lock(5):
@@ -221,26 +221,26 @@ with installer_lock(5):
 def _send_only_home_with_installer_in_flight(tmp_path, *, mode: str = "places"):
     import os
     import sys
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from tests.waiting import wait_until
-    home = Path(get_hermes_home())
+    home = Path(get_blackex_home())
     (home / ".env").write_text(_CREDS, encoding="utf-8")
     (home / "config.yaml").write_text("platforms:\n  weixin:\n    enabled: false\n", encoding="utf-8")
     signals = tmp_path / "signals"
     signals.mkdir()
     child = subprocess.Popen([sys.executable, "-c", _INSTALLER_CHILD, str(home), str(signals), mode],
-                             env={**os.environ, "HERMES_HOME": str(home)}, cwd=str(Path(lcm.__file__).parents[2]))
+                             env={**os.environ, "BLACKEX_HOME": str(home)}, cwd=str(Path(lcm.__file__).parents[2]))
     wait_until(lambda: (signals / "holding").exists(), timeout=60, what="installer child holding the lock")
     return home, signals, child
 
 
 def _run_send(monkeypatch, home, *, on_wait=None, install=None):
-    """``hermes send --to weixin:wxid_x hi`` through cmd_send; the delivery is a stand-in recording whether the
+    """``blackex send --to weixin:wxid_x hi`` through cmd_send; the delivery is a stand-in recording whether the
     plugin was enabled in the home when it ran. *on_wait* runs as the send starts waiting on the installer lock;
     *install* stands in for the catalog install (default: none may run)."""
     import argparse
     from gateway.outbound import send as send_mod
-    from hermes_cli import default_plugins, send_cmd
+    from blackex_cli import default_plugins, send_cmd
     seen: list[bool] = []
     real_lock = default_plugins.installer_lock
 
@@ -250,7 +250,7 @@ def _run_send(monkeypatch, home, *, on_wait=None, install=None):
         on_wait()
         return real_lock(wait)
     monkeypatch.setattr(default_plugins, "installer_lock", installer_lock)
-    monkeypatch.setattr(send_cmd, "_load_hermes_env", lambda: None)  # the predicate reads the home's .env itself
+    monkeypatch.setattr(send_cmd, "_load_blackex_env", lambda: None)  # the predicate reads the home's .env itself
     monkeypatch.setattr(send_mod, "send_message_tool",
                         lambda args: (seen.append(lcm_homes._plugins_listed(home, ("weixin",))[0]), '{"success": true}')[1])
     monkeypatch.setattr(lcm_migrate, "_install_into", lambda home, consent=None: install or pytest.fail("installed a second copy"))
@@ -261,7 +261,7 @@ def _run_send(monkeypatch, home, *, on_wait=None, install=None):
 
 
 def test_the_first_send_waits_for_the_install_already_in_flight(tmp_path, monkeypatch):
-    """An upgraded send-only home's first command is ``hermes send`` while the background default-plugin child
+    """An upgraded send-only home's first command is ``blackex send`` while the background default-plugin child
     is still installing weixin: the send waits for that install (the installer lock) and delivers through the
     plugin it placed, instead of failing on an unregistered platform. It never installs a second copy."""
     home, signals, child = _send_only_home_with_installer_in_flight(tmp_path)
@@ -295,12 +295,12 @@ def test_a_send_whose_in_flight_install_failed_installs_weixin_itself(tmp_path, 
         (signals / "release").touch()
         child.wait(timeout=60)
     assert installed == ["weixin"] and seen == [True]
-    from hermes_cli.default_plugins import left_unfinished
+    from blackex_cli.default_plugins import left_unfinished
     assert not left_unfinished(home, "weixin"), "the recovered install left the default installer's markers behind"
 
 
 def test_a_ready_weixin_never_waits_on_a_leftover_installing_marker(tmp_path, monkeypatch):
-    """An earlier ``hermes send`` recovered the install the default-plugin child was killed in, so weixin is enabled
+    """An earlier ``blackex send`` recovered the install the default-plugin child was killed in, so weixin is enabled
     while that child's ``installing`` marker is still on disk; another process now holds the installer lock for
     something else. The ready plugin outranks the leftover marker: the send goes straight to its target."""
     home, signals, child = _send_only_home_with_installer_in_flight(tmp_path)
@@ -332,12 +332,12 @@ def test_a_send_that_outwaits_its_budget_says_the_installer_is_busy(tmp_path, mo
 
 def test_a_json_send_whose_installer_lock_cannot_be_opened_still_prints_json(tmp_path, monkeypatch, capsys):
     """Greptile: the installer's lock file cannot be opened (``PermissionError`` from the shared cache) while
-    weixin's install looks in flight. ``hermes send --json`` still answers with one JSON object on stdout (the
+    weixin's install looks in flight. ``blackex send --json`` still answers with one JSON object on stdout (the
     send's own result) and says on stderr why it did not wait, instead of exiting on a traceback."""
     import json
-    from hermes_cli.default_plugins import installing_marker
-    from hermes_constants import get_hermes_home
-    home = Path(get_hermes_home())
+    from blackex_cli.default_plugins import installing_marker
+    from blackex_constants import get_blackex_home
+    home = Path(get_blackex_home())
     (home / ".env").write_text(_CREDS, encoding="utf-8")
     (home / "config.yaml").write_text("platforms:\n  weixin:\n    enabled: false\n", encoding="utf-8")
     installing_marker(home, "weixin").parent.mkdir(parents=True, exist_ok=True)
@@ -357,7 +357,7 @@ def test_a_send_whose_plugin_is_ready_or_disabled_never_waits_on_a_busy_installe
     installed, or that the user disabled, goes straight to its target."""
     home, signals, child = _send_only_home_with_installer_in_flight(tmp_path)
     try:
-        from hermes_cli.default_plugins import installing_marker
+        from blackex_cli.default_plugins import installing_marker
         installing_marker(home, "weixin").unlink()  # the child is busy with something else
         (home / "config.yaml").write_text(f"platforms:\n  weixin:\n    enabled: false\nplugins:\n  {plugins}\n"
                                           "_default_plugins_installed: [weixin]\n", encoding="utf-8")
@@ -373,9 +373,9 @@ def test_a_send_never_reinstalls_weixin_the_default_installer_placed_and_the_use
     and the user removed it again. Under the lock the send sees the default installer's record and installs nothing:
     a plugin the user removed after its one automatic install stays removed."""
     import pm.install
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     monkeypatch.setattr(pm.install, "lazy_installs_allowed", lambda: True)
-    home = Path(get_hermes_home())
+    home = Path(get_blackex_home())
     (home / ".env").write_text(_CREDS, encoding="utf-8")
     (home / "config.yaml").write_text("platforms:\n  weixin:\n    enabled: false\n", encoding="utf-8")
 
@@ -394,14 +394,14 @@ def test_a_send_never_reinstalls_weixin_the_default_installer_placed_and_the_use
 
 
 def test_update_skips_a_profile_whose_default_weixin_was_removed_and_still_migrates_the_next(tmp_path, monkeypatch):
-    """`hermes update` queued two Weixin profiles; before it got the installer lock the default installer placed weixin
+    """`blackex update` queued two Weixin profiles; before it got the installer lock the default installer placed weixin
     in the first and the user removed it. The first stays without weixin, and the update still installs it in the
     second instead of treating the skip as a failure for the whole group."""
     import pm.plugins_state as ps
-    from hermes_cli import default_plugins
+    from blackex_cli import default_plugins
     homes = []
     for name in ("first", "second"):
-        home = tmp_path / name / ".hermes"
+        home = tmp_path / name / ".blackex"
         home.mkdir(parents=True)
         (home / ".env").write_text(_CREDS, encoding="utf-8")
         (home / "config.yaml").write_text("platforms:\n  weixin:\n    enabled: false\n", encoding="utf-8")
@@ -434,38 +434,38 @@ def test_update_skips_a_profile_whose_default_weixin_was_removed_and_still_migra
     assert not any("was not installed" in message for message in said), said
 
 
-# A saved ``hermes-weixin`` pick (a platform_toolsets row, a cron job, a delegation parent) resolved to core tools
+# A saved ``blackex-weixin`` pick (a platform_toolsets row, a cron job, a delegation parent) resolved to core tools
 # on main, Weixin plugin or not: the bundle carried core tools only. It stays out of every listing.
-def test_a_mixed_list_naming_hermes_weixin_keeps_its_core_tools_and_an_unchecked_one_stays_off():
-    from hermes_cli import tools_config
+def test_a_mixed_list_naming_blackex_weixin_keeps_its_core_tools_and_an_unchecked_one_stays_off():
+    from blackex_cli import tools_config
     from tools import toolsets
-    config = {"platform_toolsets": {"telegram": ["hermes-weixin", "file"]}}
+    config = {"platform_toolsets": {"telegram": ["blackex-weixin", "file"]}}
     enabled = toolsets._get_platform_tools(config, "telegram")
     assert enabled >= {"file", "terminal", "web"}
     tools_config._save_platform_tools(config, "telegram", enabled - {"terminal"})
-    assert "hermes-weixin" not in config["platform_toolsets"]["telegram"]
+    assert "blackex-weixin" not in config["platform_toolsets"]["telegram"]
     assert "terminal" not in toolsets._get_platform_tools(config, "telegram")
 
 
-def test_a_bare_hermes_weixin_row_reads_as_its_core_tools_without_the_plugin():
-    from hermes_cli import tools_config
+def test_a_bare_blackex_weixin_row_reads_as_its_core_tools_without_the_plugin():
+    from blackex_cli import tools_config
     from tools import toolsets
     from tools.toolsets import TOOLSETS, get_toolset_names
-    config = {"platform_toolsets": {"telegram": ["hermes-weixin"]}}
+    config = {"platform_toolsets": {"telegram": ["blackex-weixin"]}}
     enabled = toolsets._get_platform_tools(config, "telegram")
     assert enabled >= {"file", "terminal", "web"}
     tools_config._save_platform_tools(config, "telegram", enabled)
     assert toolsets._get_platform_tools(config, "telegram") >= {"file", "terminal", "web"}
-    assert "hermes-weixin" not in get_toolset_names()
-    assert "hermes-weixin" not in TOOLSETS["hermes-gateway"]["includes"]
+    assert "blackex-weixin" not in get_toolset_names()
+    assert "blackex-weixin" not in TOOLSETS["blackex-gateway"]["includes"]
 
 
-def test_an_mcp_server_named_hermes_weixin_does_not_shadow_the_old_preset(monkeypatch):
+def test_an_mcp_server_named_blackex_weixin_does_not_shadow_the_old_preset(monkeypatch):
     from tools import toolsets
     real = toolsets.resolve_toolset
     monkeypatch.setattr(toolsets, "resolve_toolset",
-                        lambda name, *a, **k: ["mcp_tool"] if name == "hermes-weixin" else real(name, *a, **k))
-    config = {"platform_toolsets": {"telegram": ["hermes-weixin", "file"]}}
+                        lambda name, *a, **k: ["mcp_tool"] if name == "blackex-weixin" else real(name, *a, **k))
+    config = {"platform_toolsets": {"telegram": ["blackex-weixin", "file"]}}
     assert toolsets._get_platform_tools(config, "telegram") >= {"file", "terminal", "web"}
 
 
@@ -480,29 +480,29 @@ def test_saved_weixin_preset_still_selects_core_tools_at_runtime(monkeypatch, co
     monkeypatch.setattr("tools.registry.registry", registry)
     _resolve_toolset_memo.clear()
     if collision:
-        registry.register("mcp_fixture_echo", "mcp-hermes-weixin", {"name": "mcp_fixture_echo"}, lambda *_: "")
-        registry.register_toolset_alias("hermes-weixin", "mcp-hermes-weixin")
+        registry.register("mcp_fixture_echo", "mcp-blackex-weixin", {"name": "mcp_fixture_echo"}, lambda *_: "")
+        registry.register_toolset_alias("blackex-weixin", "mcp-blackex-weixin")
 
-    picks = _resolve_cron_enabled_toolsets({"enabled_toolsets": ["hermes-weixin", "file"]}, {})
+    picks = _resolve_cron_enabled_toolsets({"enabled_toolsets": ["blackex-weixin", "file"]}, {})
     tools = _select_tool_names(picks, None, quiet_mode=True)
     assert {"terminal", "web_search"} <= tools
     assert ("mcp_fixture_echo" in tools) is collision
 
 
-def test_a_hermes_cli_parent_still_passes_an_explicit_hermes_weixin_request_to_a_child():
-    """Greptile (outside diff): on main ``hermes-weixin`` was a built-in bundle of core tools, so a parent on
-    ``hermes-cli`` (the same core tools) could hand a child an explicit ``hermes-weixin`` request. The retired
+def test_a_blackex_cli_parent_still_passes_an_explicit_blackex_weixin_request_to_a_child():
+    """Greptile (outside diff): on main ``blackex-weixin`` was a built-in bundle of core tools, so a parent on
+    ``blackex-cli`` (the same core tools) could hand a child an explicit ``blackex-weixin`` request. The retired
     bundle still counts as one the parent holds."""
     from types import SimpleNamespace
     from agent.subagents.toolsets import _resolve_child_toolsets
-    parent = SimpleNamespace(enabled_toolsets=["hermes-cli"], disabled_toolsets=[])
-    child, _disabled = _resolve_child_toolsets(parent, ["hermes-weixin"], "leaf")
-    assert child == ["hermes-weixin"]
+    parent = SimpleNamespace(enabled_toolsets=["blackex-cli"], disabled_toolsets=[])
+    child, _disabled = _resolve_child_toolsets(parent, ["blackex-weixin"], "leaf")
+    assert child == ["blackex-weixin"]
 
 
-def test_a_retired_hermes_weixin_parent_still_grants_its_core_toolsets_to_a_child():
+def test_a_retired_blackex_weixin_parent_still_grants_its_core_toolsets_to_a_child():
     from types import SimpleNamespace
     from agent.subagents.toolsets import _resolve_child_toolsets
-    parent = SimpleNamespace(enabled_toolsets=["hermes-weixin"], disabled_toolsets=[])
+    parent = SimpleNamespace(enabled_toolsets=["blackex-weixin"], disabled_toolsets=[])
     child, _disabled = _resolve_child_toolsets(parent, ["terminal", "web"], "leaf")
     assert child == ["terminal", "web"]

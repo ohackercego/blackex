@@ -5,9 +5,9 @@ from unittest.mock import patch
 
 import pytest
 
-from hermes_cli.profile_identity import migrate_profile_identity
-from hermes_cli.profiles import create_profile, rename_profile
-from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+from blackex_cli.profile_identity import migrate_profile_identity
+from blackex_cli.profiles import create_profile, rename_profile
+from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 import agent.checkpoints.manager as cm
 from agent.checkpoints.manager import CheckpointManager
 from agent.checkpoints import maintenance
@@ -15,11 +15,11 @@ from agent.checkpoints import maintenance
 
 @pytest.fixture()
 def profile_env(tmp_path, monkeypatch):
-    """Isolate profile paths and the process-level Hermes root."""
+    """Isolate profile paths and the process-level Blackex root."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    default_home = tmp_path / ".hermes"
+    default_home = tmp_path / ".blackex"
     default_home.mkdir(exist_ok=True)
-    monkeypatch.setenv("HERMES_HOME", str(default_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(default_home))
     return default_home
 
 
@@ -40,7 +40,7 @@ def test_rename_preserves_profile_local_checkpoint_history(profile_env, tmp_path
     tracked = workdir / "note.txt"
     tracked.write_text("before\n", encoding="utf-8")
 
-    token = set_hermes_home_override(old_dir)
+    token = set_blackex_home_override(old_dir)
     try:
         manager = CheckpointManager(enabled=True, max_snapshots=5)
         assert manager.ensure_checkpoint(str(workdir), "before profile rename") is True
@@ -50,15 +50,15 @@ def test_rename_preserves_profile_local_checkpoint_history(profile_env, tmp_path
         tracked.write_text("after\n", encoding="utf-8")
         manager.record_agent_write(str(tracked))
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
-    with patch("hermes_cli.profiles.check_alias_collision", return_value="skip"), \
-         patch("hermes_cli.profiles._live_default_multiplexer", return_value=False):
+    with patch("blackex_cli.profiles.check_alias_collision", return_value="skip"), \
+         patch("blackex_cli.profiles._live_default_multiplexer", return_value=False):
         new_dir = rename_profile("oldname", "newname")
 
     new_workdir = new_dir / "project"
     new_tracked = new_workdir / "note.txt"
-    token = set_hermes_home_override(new_dir)
+    token = set_blackex_home_override(new_dir)
     try:
         manager = CheckpointManager(enabled=True, max_snapshots=5)
         checkpoints = manager.list_checkpoints(str(new_workdir))
@@ -78,7 +78,7 @@ def test_rename_preserves_profile_local_checkpoint_history(profile_env, tmp_path
         assert restored["success"] is True
         assert new_tracked.read_text(encoding="utf-8") == "before\n"
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 def test_retry_after_partial_rekey_keeps_checkpoints_taken_under_new_name(profile_env):
@@ -94,20 +94,20 @@ def test_retry_after_partial_rekey_keeps_checkpoints_taken_under_new_name(profil
     note = workdir / "note.txt"
     note.write_text("v1\n", encoding="utf-8")
 
-    token = set_hermes_home_override(old_dir)
+    token = set_blackex_home_override(old_dir)
     try:
         assert CheckpointManager(enabled=True, max_snapshots=5).ensure_checkpoint(str(workdir), "c1") is True
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
-    with patch("hermes_cli.profiles.check_alias_collision", return_value="skip"), \
-         patch("hermes_cli.profiles._live_default_multiplexer", return_value=False), \
+    with patch("blackex_cli.profiles.check_alias_collision", return_value="skip"), \
+         patch("blackex_cli.profiles._live_default_multiplexer", return_value=False), \
          patch.object(maintenance, "_delete_ref", return_value=False):  # old ref survives: partial rekey
         new_dir = rename_profile("oldname", "newname")
 
     new_workdir = new_dir / "project"
     new_note = new_workdir / "note.txt"
-    token = set_hermes_home_override(new_dir)
+    token = set_blackex_home_override(new_dir)
     try:
         new_note.write_text("v2\n", encoding="utf-8")
         manager = CheckpointManager(enabled=True, max_snapshots=5)
@@ -127,4 +127,4 @@ def test_retry_after_partial_rekey_keeps_checkpoints_taken_under_new_name(profil
         assert [entry["hash"] for entry in manager.list_checkpoints(str(new_workdir))] == before
         assert cm._load_ledger(store, cm._project_hash(str(new_workdir))) == ledger_before
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)

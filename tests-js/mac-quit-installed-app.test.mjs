@@ -11,7 +11,7 @@ const helperPath = path.resolve(
 )
 const { quitInstalledApp } = createRequire(import.meta.url)(helperPath)
 
-const INSTALLED_BIN = '/var/folders/e2e/home/.hermes/hermes-agent/apps/desktop/release/mac-arm64/Hermes.app/Contents/MacOS/Hermes'
+const INSTALLED_BIN = '/var/folders/e2e/home/.blackex/blackex/apps/desktop/release/mac-arm64/Blackex.app/Contents/MacOS/Blackex'
 const RESOLVED_BIN = `/private${INSTALLED_BIN}`
 
 function makeObjCNil() {
@@ -164,8 +164,8 @@ test('skips processes with ObjC nil, undefined, unresolvable, or throwing execut
   const throwingResolved = makeFakeApp({
     executableURL: makeNSURL('/usr/libexec/transient', new Error('ENOENT')),
   })
-  const unrelatedHermes = makeFakeApp({
-    executableURL: makeNSURL('/Applications/Hermes.app/Contents/MacOS/Hermes'),
+  const unrelatedBlackex = makeFakeApp({
+    executableURL: makeNSURL('/Applications/Blackex.app/Contents/MacOS/Blackex'),
   })
   const matchingSymlinked = makeFakeApp({
     executableURL: makeNSURL(RESOLVED_BIN, RESOLVED_BIN),
@@ -180,7 +180,7 @@ test('skips processes with ObjC nil, undefined, unresolvable, or throwing execut
       undefinedResolved,
       throwingExec,
       throwingResolved,
-      unrelatedHermes,
+      unrelatedBlackex,
       matchingSymlinked,
     ],
   })
@@ -197,7 +197,7 @@ test('skips processes with ObjC nil, undefined, unresolvable, or throwing execut
     undefinedResolved,
     throwingExec,
     throwingResolved,
-    unrelatedHermes,
+    unrelatedBlackex,
   ]) {
     expect(skipped.terminateCalls).toBe(0)
   }

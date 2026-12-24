@@ -1,8 +1,8 @@
 """The welcome trial: free inference on ``nous/welcome`` for a first install, once per OS user.
 
-Two surfaces may claim it: the backend the desktop spawned on this machine, and first-run ``hermes
+Two surfaces may claim it: the backend the desktop spawned on this machine, and first-run ``blackex
 setup`` when a person answers it in a real terminal (``_CLAIM_SURFACES``; never a container, CI, a
-piped or spawned run). Either way only when this OS user has never used Hermes here (``install_state``)
+piped or spawned run). Either way only when this OS user has never used Blackex here (``install_state``)
 and with no provider and no Nous identity yet. The claim
 mints a guest stamped with ``WELCOME_CLAIM_FLAG`` in the mint's own write and writes the OS user's
 marker, so the trial is never claimed twice for that user. Another OS account on the same computer is
@@ -21,13 +21,13 @@ from dataclasses import dataclass
 from collections.abc import Callable
 from typing import Any, Optional
 
-from hermes_cli import anon_auth
+from blackex_cli import anon_auth
 
-logger = logging.getLogger("hermes_cli.auth")
+logger = logging.getLogger("blackex_cli.auth")
 
 
 def _has_nous_identity() -> bool:
-    from hermes_cli.auth_nous import _read_shared_nous_state
+    from blackex_cli.auth_nous import _read_shared_nous_state
 
     return anon_auth.current_nous_state() is not None or _read_shared_nous_state() is not None
 
@@ -35,8 +35,8 @@ def _has_nous_identity() -> bool:
 def provider_configured() -> bool:
     """Something besides the welcome trial carries inference: a key, a config pin, a sign-in, a host
     credential. The resolver itself answers, with the free-tier rung hidden."""
-    from hermes_cli.auth import resolve_provider
-    from hermes_cli.auth_constants import AuthError
+    from blackex_cli.auth import resolve_provider
+    from blackex_cli.auth_constants import AuthError
 
     try:
         provider = resolve_provider("auto", skip_free_tier=True)
@@ -55,17 +55,17 @@ def inference_available(*, assume_fresh: bool = False) -> bool:
 
 
 def _machine_is_used(assume_fresh: bool) -> bool:
-    from hermes_cli.install_state import probe, trial_reserved
+    from blackex_cli.install_state import probe, trial_reserved
 
     return not assume_fresh and probe().existing and not trial_reserved()
 
 
 def _person_at_cli_setup() -> bool:
-    """A person is answering ``hermes setup`` on this machine: an interactive stdin, outside a
+    """A person is answering ``blackex setup`` on this machine: an interactive stdin, outside a
     container, not CI, and not a run the dashboard or Desktop spawned. stdout is not checked: a user
     who logs the installer through ``tee`` is still at the keyboard."""
-    from hermes_cli.setup import is_interactive_stdin, is_noninteractive
-    from hermes_constants import is_container
+    from blackex_cli.setup import is_interactive_stdin, is_noninteractive
+    from blackex_constants import is_container
 
     return (is_interactive_stdin() and not is_noninteractive()
             and not is_container() and not os.environ.get("CI"))
@@ -96,7 +96,7 @@ _CLAIM_BLOCKERS: tuple[tuple[str, Callable[[_Ask], bool]], ...] = (
     ("a Nous identity exists", lambda _ask: _has_nous_identity()),
     ("a provider is configured",
      lambda ask: provider_configured() if ask.configured is None else ask.configured),
-    ("Hermes was used on this machine", lambda ask: _machine_is_used(ask.assume_fresh)),
+    ("Blackex was used on this machine", lambda ask: _machine_is_used(ask.assume_fresh)),
 )
 
 
@@ -119,7 +119,7 @@ def claim_desktop_free_tier(*, assume_fresh: bool = False, force: bool = False,
     *force* is the user's own retry). Held under the OS user's claim lock from the checks to the
     marker write, so two installs starting together claim once. ``surface="cli_setup"`` is the
     first-run CLI setup's "Free, start now" choice."""
-    from hermes_cli import install_state
+    from blackex_cli import install_state
 
     with install_state.claim_lock():
         install_state.probe.cache_clear()  # another install may have claimed since this process looked
@@ -143,8 +143,8 @@ def settle_interrupted_claim() -> bool:
     """A claim cut off between its guest write and its marker write leaves the reservation behind.
     The stamped guest is the claim, so the reservation goes: kept, it would let a second trial through
     once that guest is reaped or deleted. Runs before every claim and at serve boot; True when it did."""
-    from hermes_cli.auth_nous import _read_shared_nous_state
-    from hermes_cli.install_state import mark_machine_used, trial_reserved
+    from blackex_cli.auth_nous import _read_shared_nous_state
+    from blackex_cli.install_state import mark_machine_used, trial_reserved
 
     if not trial_reserved():
         return False

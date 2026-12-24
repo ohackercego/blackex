@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DesktopConnectionsRegistry, HermesConnection } from '@/global'
-import type { HermesGateway } from '@/hermes'
+import type { DesktopConnectionsRegistry, BlackexConnection } from '@/global'
+import type { BlackexGateway } from '@/blackex'
 import { $connectionsRegistry, $pendingConnectionId } from '@/store/connections'
 import { $gateway, setPrimaryGatewayConnectionId } from '@/store/gateway'
 import { $connection } from '@/store/session'
@@ -33,7 +33,7 @@ const saved = (ids: string[], primary = ids[0] ?? 'local') =>
     version: 2
   }) as unknown as DesktopConnectionsRegistry
 
-const publish = (connectionId: null | string) => $connection.set({ connectionId } as unknown as HermesConnection)
+const publish = (connectionId: null | string) => $connection.set({ connectionId } as unknown as BlackexConnection)
 /** Connected: the live socket and what the window shows agree. */
 const show = (connectionId: null | string) => {
   setPrimaryGatewayConnectionId(connectionId)
@@ -51,7 +51,7 @@ const save = (next: DesktopConnectionsRegistry) => {
 }
 
 beforeEach(async () => {
-  vi.stubGlobal('hermesDesktop', { connections: { list }, remoteOnlyBackend: true })
+  vi.stubGlobal('blackexDesktop', { connections: { list }, remoteOnlyBackend: true })
   save(saved(['a', 'b', 'c']))
   stop = followSavedGateways()
   show('a')
@@ -60,7 +60,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   stop()
-  vi.stubGlobal('hermesDesktop', { remoteOnlyBackend: true })
+  vi.stubGlobal('blackexDesktop', { remoteOnlyBackend: true })
   noteOpening(null)
   popOut.is = false
   window.history.replaceState(null, '', '/')
@@ -150,7 +150,7 @@ it('leaves when the connection falls back to a removed gateway before the window
   expect(restartOnConnection).not.toHaveBeenCalled()
 
   setPrimaryGatewayConnectionId('a')
-  $gateway.set({} as HermesGateway)
+  $gateway.set({} as BlackexGateway)
   await settle()
   expect(restartOnConnection).toHaveBeenCalledExactlyOnceWith('c')
 })
@@ -163,7 +163,7 @@ describe('a window that is still opening its gateway', () => {
     setPrimaryGatewayConnectionId(null)
     $connection.set(null)
     save(registry)
-    vi.stubGlobal('hermesDesktop', { connections: { list }, getConnectionTarget: target, remoteOnlyBackend: true })
+    vi.stubGlobal('blackexDesktop', { connections: { list }, getConnectionTarget: target, remoteOnlyBackend: true })
     stop = followSavedGateways()
   }
 
@@ -211,7 +211,7 @@ describe('a window that is still opening its gateway', () => {
     setPrimaryGatewayConnectionId(null)
     $connection.set(null)
     save(saved(['c']))
-    vi.stubGlobal('hermesDesktop', { connections: { list }, getConnectionTarget: target, remoteOnlyBackend: true })
+    vi.stubGlobal('blackexDesktop', { connections: { list }, getConnectionTarget: target, remoteOnlyBackend: true })
     noteOpening({ connectionId: 'b' })
     stop = followSavedGateways()
     await settle()
@@ -298,7 +298,7 @@ it.each([
   stop()
   popOut.is = pop
   window.history.replaceState(null, '', address)
-  vi.stubGlobal('hermesDesktop', { connections: { list }, remoteOnlyBackend })
+  vi.stubGlobal('blackexDesktop', { connections: { list }, remoteOnlyBackend })
   stop = followSavedGateways()
   save(saved(['b']))
   await settle()

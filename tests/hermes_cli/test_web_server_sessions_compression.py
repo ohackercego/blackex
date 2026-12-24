@@ -13,16 +13,16 @@ from tests.gateway.fixtures.storage_handles import close_storage_handles, storag
 
 
 class _SessionsCompressionEndpoints:
-    """Shared harness: TestClient pair against the isolated HERMES_HOME store."""
+    """Shared harness: TestClient pair against the isolated BLACKEX_HOME store."""
 
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
         self.client = TestClient(app)
         self.auth_client = TestClient(app)
@@ -81,8 +81,8 @@ class TestDeleteSessionCompressionChain(_SessionsCompressionEndpoints):
         from types import SimpleNamespace
 
         from gateway.session_authority import LiveSession, SessionAuthority
-        from hermes_cli.web_server import app
-        from hermes_constants import get_hermes_home
+        from blackex_cli.web_server import app
+        from blackex_constants import get_blackex_home
         from persistence_assembly import open_persistence, profile_scope
 
         db = open_persistence(profile_scope())
@@ -94,9 +94,9 @@ class TestDeleteSessionCompressionChain(_SessionsCompressionEndpoints):
             )
             # The dashboard never opens a second writer: DELETE admits through the owner.
             authority = SessionAuthority(
-                SimpleNamespace(_draining=False), profile_id=str(get_hermes_home()),
+                SimpleNamespace(_draining=False), profile_id=str(get_blackex_home()),
                 instance_id="owner", epoch=db.runtime.begin_epoch(instance_id="owner"),
-                persistence=storage_handle(get_hermes_home()))
+                persistence=storage_handle(get_blackex_home()))
             authority.sessions["conv_tip"] = LiveSession(None, "route")
             monkeypatch.setattr(app.state, "session_authority", authority, raising=False)
 

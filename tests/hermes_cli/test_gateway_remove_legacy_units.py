@@ -8,21 +8,21 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import gateway as gw
-from hermes_cli import gateway_migrate_backends_host as host_mod
-from hermes_cli.gateway_command_errors import SystemctlUnavailableError
-from hermes_cli.gateway_migrate_backends_host import SystemHost
+from blackex_cli import gateway as gw
+from blackex_cli import gateway_migrate_backends_host as host_mod
+from blackex_cli.gateway_command_errors import SystemctlUnavailableError
+from blackex_cli.gateway_migrate_backends_host import SystemHost
 
 _LEGACY_UNIT = (
-    "[Unit]\nDescription=Hermes Gateway\n[Service]\n"
-    "ExecStart=/usr/bin/python -m hermes_cli.main gateway run --replace\n"
+    "[Unit]\nDescription=Blackex Gateway\n[Service]\n"
+    "ExecStart=/usr/bin/python -m blackex_cli.main gateway run --replace\n"
 )
 
 
 def _seed_legacy_unit(tmp_path, monkeypatch):
     user_dir = tmp_path / "user"
     user_dir.mkdir()
-    unit_path = user_dir / "hermes.service"
+    unit_path = user_dir / "blackex.service"
     unit_path.write_bytes(_LEGACY_UNIT.encode("utf-8"))
     monkeypatch.setattr(gw, "_legacy_unit_search_paths", lambda: [(False, user_dir)])
     return unit_path
@@ -39,17 +39,17 @@ def test_remove_legacy_units_retains_unit_on_nonzero_systemctl(tmp_path, monkeyp
 
     monkeypatch.setattr(gw, "_run_systemctl", fake_systemctl)
 
-    removed, remaining = gw.remove_legacy_hermes_units(interactive=False)
+    removed, remaining = gw.remove_legacy_blackex_units(interactive=False)
 
     assert (removed, remaining, unit_path.exists()) == (0, [unit_path], True)
     assert unit_path.read_bytes() == _LEGACY_UNIT.encode("utf-8")
-    assert [failed_action, "hermes.service"] in calls
+    assert [failed_action, "blackex.service"] in calls
     if failed_action == "stop":
-        assert ["disable", "hermes.service"] not in calls
+        assert ["disable", "blackex.service"] not in calls
     assert ["daemon-reload"] in calls
     out = capsys.readouterr().out
-    assert f"systemctl {failed_action} hermes.service exited with status 1" in out
-    assert ("start it again with: systemctl --user start hermes.service" in out) == (failed_action == "disable")
+    assert f"systemctl {failed_action} blackex.service exited with status 1" in out
+    assert ("start it again with: systemctl --user start blackex.service" in out) == (failed_action == "disable")
 
 
 @pytest.mark.platforms("linux")
@@ -57,21 +57,21 @@ def test_remove_legacy_units_retains_unit_on_nonzero_systemctl(tmp_path, monkeyp
 def test_remove_legacy_units_names_the_start_command_after_a_stop(tmp_path, monkeypatch, capsys, is_system):
     unit_dir = tmp_path / "units"
     unit_dir.mkdir()
-    (unit_dir / "hermes.service").write_bytes(_LEGACY_UNIT.encode("utf-8"))
+    (unit_dir / "blackex.service").write_bytes(_LEGACY_UNIT.encode("utf-8"))
     monkeypatch.setattr(gw, "_legacy_unit_search_paths", lambda: [(is_system, unit_dir)])
     monkeypatch.setattr(gw.os, "geteuid", lambda: 0)
     monkeypatch.setattr(gw, "_run_systemctl", lambda args, **kw: CompletedProcess(args, 1 if args[0] == "disable" else 0))
 
-    gw.remove_legacy_hermes_units(interactive=False)
+    gw.remove_legacy_blackex_units(interactive=False)
     scope = "" if is_system else "--user "
-    assert f"start it again with: systemctl {scope}start hermes.service" in capsys.readouterr().out
+    assert f"start it again with: systemctl {scope}start blackex.service" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
     "exc",
     [
         SystemctlUnavailableError(),
-        subprocess.TimeoutExpired(["systemctl", "--user", "stop", "hermes.service"], 90),
+        subprocess.TimeoutExpired(["systemctl", "--user", "stop", "blackex.service"], 90),
     ],
 )
 def test_remove_legacy_units_retains_unit_when_systemctl_raises(tmp_path, monkeypatch, capsys, exc):
@@ -84,7 +84,7 @@ def test_remove_legacy_units_retains_unit_when_systemctl_raises(tmp_path, monkey
 
     monkeypatch.setattr(gw, "_run_systemctl", fake_systemctl)
 
-    removed, remaining = gw.remove_legacy_hermes_units(interactive=False)
+    removed, remaining = gw.remove_legacy_blackex_units(interactive=False)
 
     assert (removed, remaining, unit_path.exists()) == (0, [unit_path], True)
     assert "Could not remove" in capsys.readouterr().out
@@ -112,7 +112,7 @@ def test_system_host_remove_legacy_units_succeeds_and_refuses_on_timeout(tmp_pat
         return CompletedProcess(args, 0)
 
     monkeypatch.setattr(gw, "_run_systemctl", failing_systemctl)
-    with pytest.raises(RuntimeError, match="could not remove hermes.service"):
+    with pytest.raises(RuntimeError, match="could not remove blackex.service"):
         host.remove_legacy_units()
     assert unit_path.exists()
     assert host_calls == []
@@ -122,7 +122,7 @@ def test_system_host_remove_legacy_units_succeeds_and_refuses_on_timeout(tmp_pat
     monkeypatch.setattr(gw, "_run_systemctl", lambda args, **kw: CompletedProcess(args, 0))
     host.remove_legacy_units()
     assert not unit_path.exists()
-    assert ["reset-failed", "hermes.service"] in host_calls
+    assert ["reset-failed", "blackex.service"] in host_calls
 
 
 def test_migrate_legacy_retains_unit_when_stop_fails(tmp_path, monkeypatch, capsys):
@@ -153,11 +153,11 @@ def test_migrate_legacy_retains_unit_when_stop_fails(tmp_path, monkeypatch, caps
 def test_systemd_install_and_setup_abort_when_legacy_removal_fails(
     tmp_path, monkeypatch, capsys, failed_action, failure
 ):
-    from hermes_cli import gateway_setup_service as setup
-    import hermes_constants
+    from blackex_cli import gateway_setup_service as setup
+    import blackex_constants
 
     unit_path = _seed_legacy_unit(tmp_path, monkeypatch)
-    new_unit = tmp_path / "hermes-gateway.service"
+    new_unit = tmp_path / "blackex-gateway.service"
     started: list[str] = []
 
     def fake_systemctl(args, **kw):
@@ -178,7 +178,7 @@ def test_systemd_install_and_setup_abort_when_legacy_removal_fails(
     monkeypatch.setattr(gw, "_served_profile_needs_no_service", lambda: False)
     monkeypatch.setattr(gw, "supports_systemd_services", lambda: True)
     monkeypatch.setattr(gw, "has_conflicting_systemd_units", lambda: False)
-    monkeypatch.setattr(hermes_constants, "is_container", lambda: False)
+    monkeypatch.setattr(blackex_constants, "is_container", lambda: False)
     monkeypatch.setattr(setup, "record_service_choice", lambda *a: None)
     monkeypatch.setattr(gw, "systemd_start", lambda **kw: started.append("start"))
 
@@ -202,8 +202,8 @@ def test_systemd_install_aborts_on_an_eligible_failure_beside_another_scope(tmp_
     dirs = {scope: tmp_path / scope for scope in ("user", "system")}
     for unit_dir in dirs.values():
         unit_dir.mkdir()
-        (unit_dir / "hermes.service").write_bytes(_LEGACY_UNIT.encode("utf-8"))
-    new_unit = tmp_path / "hermes-gateway.service"
+        (unit_dir / "blackex.service").write_bytes(_LEGACY_UNIT.encode("utf-8"))
+    new_unit = tmp_path / "blackex-gateway.service"
     failing_system = euid == 0  # root also removes system scope; fail the scope it is answerable for
 
     def fake_systemctl(args, system=False, **kw):
@@ -227,9 +227,9 @@ def test_systemd_install_aborts_on_an_eligible_failure_beside_another_scope(tmp_
 def test_systemd_install_continues_when_non_root_system_legacy_unit_is_skipped(tmp_path, monkeypatch):
     system_dir = tmp_path / "system"
     system_dir.mkdir()
-    sys_unit = system_dir / "hermes.service"
+    sys_unit = system_dir / "blackex.service"
     sys_unit.write_bytes(_LEGACY_UNIT.encode("utf-8"))
-    new_unit = tmp_path / "hermes-gateway.service"
+    new_unit = tmp_path / "blackex-gateway.service"
 
     monkeypatch.setattr(gw, "_legacy_unit_search_paths", lambda: [(True, system_dir)])
     monkeypatch.setattr(gw.os, "geteuid", lambda: 1000)

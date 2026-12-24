@@ -26,23 +26,23 @@ describe('ownAppImage', () => {
   // The runtime builds APPDIR from the raw $TMPDIR; process.execPath has its
   // symlinks resolved (TMPDIR=~/tmp on Fedora Atomic, /home -> /var/home).
   it.skipIf(process.platform === 'win32')('follows a symlinked TMPDIR to the mount it names', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-appdir-link-'))
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-appdir-link-'))
 
     try {
-      const mount = path.join(root, 'var-home', '.mount_HermesQ7x2Lp')
+      const mount = path.join(root, 'var-home', '.mount_BlackexQ7x2Lp')
       fs.mkdirSync(mount, { recursive: true })
-      fs.writeFileSync(path.join(mount, 'hermes'), '')
-      fs.mkdirSync(path.join(root, 'other', '.mount_HermesQ7x2Lp'), { recursive: true })
+      fs.writeFileSync(path.join(mount, 'blackex'), '')
+      fs.mkdirSync(path.join(root, 'other', '.mount_BlackexQ7x2Lp'), { recursive: true })
       fs.symlinkSync(path.join(root, 'var-home'), path.join(root, 'home'))
       fs.symlinkSync(path.join(root, 'other'), path.join(root, 'elsewhere'))
-      const exe = fs.realpathSync(path.join(mount, 'hermes'))
-      const appImage = '/home/u/Apps/Hermes.AppImage'
+      const exe = fs.realpathSync(path.join(mount, 'blackex'))
+      const appImage = '/home/u/Apps/Blackex.AppImage'
 
-      expect(ownAppImage(exe, { APPIMAGE: appImage, APPDIR: path.join(root, 'home', '.mount_HermesQ7x2Lp') })).toBe(
+      expect(ownAppImage(exe, { APPIMAGE: appImage, APPDIR: path.join(root, 'home', '.mount_BlackexQ7x2Lp') })).toBe(
         appImage
       )
       expect(
-        ownAppImage(exe, { APPIMAGE: appImage, APPDIR: path.join(root, 'elsewhere', '.mount_HermesQ7x2Lp') })
+        ownAppImage(exe, { APPIMAGE: appImage, APPDIR: path.join(root, 'elsewhere', '.mount_BlackexQ7x2Lp') })
       ).toBeUndefined()
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
@@ -65,8 +65,8 @@ describe('spawnRelaunch', () => {
     'starts the image free of this mount, and stays put when it cannot',
     async () => {
       const saved = { ...process.env }
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-relaunch-fds-'))
-      const image = path.join(dir, 'Hermes.AppImage')
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-relaunch-fds-'))
+      const image = path.join(dir, 'Blackex.AppImage')
       const report = path.join(dir, 'fds')
       const held = path.join(dir, 'held')
       const events: string[] = []
@@ -107,7 +107,7 @@ describe('spawnRelaunch', () => {
         )
         fs.writeFileSync(held, '')
         // This mount's AppRun prepended it to PATH; the mount is gone soon after the child starts.
-        const mount = path.join(dir, '.mount_HermesQ7x2Lp')
+        const mount = path.join(dir, '.mount_BlackexQ7x2Lp')
 
         const helper = spawnRelaunch(image, [], {
           ...process.env,
@@ -143,8 +143,8 @@ describe('spawnRelaunch', () => {
 
       return { on: () => undefined, unref: () => undefined } as unknown as ChildProcess
     }) as typeof spawn)
-    const mount = '/run/user/1000/.mount_HermesQ7x2Lp'
-    const image = '/home/u/Apps/Hermes.AppImage'
+    const mount = '/run/user/1000/.mount_BlackexQ7x2Lp'
+    const image = '/home/u/Apps/Blackex.AppImage'
 
     spawnRelaunch(
       image,
@@ -154,7 +154,7 @@ describe('spawnRelaunch', () => {
         LD_LIBRARY_PATH: `${mount}/usr/lib`,
         PATH: `${mount}:${mount}/usr/bin:/tmp/.mount_IdeAbC123/usr/bin:/usr/bin`
       },
-      `${mount}/hermes`
+      `${mount}/blackex`
     )
 
     expect(childEnv).toEqual({ APPIMAGE: image, PATH: '/tmp/.mount_IdeAbC123/usr/bin:/usr/bin' })
@@ -165,7 +165,7 @@ describe('spawnRelaunch', () => {
   // and uninstall unable to find the image file.
   it.skipIf(process.platform !== 'linux')('keeps APPDIR for an executable inside it', async () => {
     const appDir = path.join(os.tmpdir(), 'appimage_extracted_0123abcd')
-    const env: NodeJS.ProcessEnv = { APPDIR: appDir, APPIMAGE: '/apps/Hermes.AppImage', PATH: `${appDir}/usr/bin:/bin` }
+    const env: NodeJS.ProcessEnv = { APPDIR: appDir, APPIMAGE: '/apps/Blackex.AppImage', PATH: `${appDir}/usr/bin:/bin` }
     const realSpawn = (await vi.importActual<typeof childProcess>('node:child_process')).spawn
     let childEnv: NodeJS.ProcessEnv | undefined
     vi.mocked(spawn).mockImplementationOnce((_file, _args, options) => {
@@ -174,7 +174,7 @@ describe('spawnRelaunch', () => {
       return realSpawn('true', [], { stdio: 'pipe' })
     })
 
-    spawnRelaunch(path.join(appDir, 'hermes'), [], env).stdin!.end()
+    spawnRelaunch(path.join(appDir, 'blackex'), [], env).stdin!.end()
 
     expect(childEnv).toMatchObject(env)
   })
@@ -184,19 +184,19 @@ describe('spawnRelaunch', () => {
   it.skipIf(process.platform !== 'linux')(
     'keeps APPDIR when the extracted dir is reached through a symlink',
     async () => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-extracted-link-'))
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-extracted-link-'))
 
       try {
         const realDir = path.join(root, 'var-home', 'appimage_extracted_0123abcd')
         fs.mkdirSync(realDir, { recursive: true })
-        fs.writeFileSync(path.join(realDir, 'hermes'), '')
+        fs.writeFileSync(path.join(realDir, 'blackex'), '')
         fs.symlinkSync(path.join(root, 'var-home'), path.join(root, 'home'))
         const appDir = path.join(root, 'home', 'appimage_extracted_0123abcd')
-        const exe = fs.realpathSync(path.join(realDir, 'hermes'))
+        const exe = fs.realpathSync(path.join(realDir, 'blackex'))
 
         const env: NodeJS.ProcessEnv = {
           APPDIR: appDir,
-          APPIMAGE: '/apps/Hermes.AppImage',
+          APPIMAGE: '/apps/Blackex.AppImage',
           PATH: `${appDir}/usr/bin:/bin`
         }
 
@@ -208,18 +208,18 @@ describe('spawnRelaunch', () => {
           return realSpawn('true', [], { stdio: 'pipe' })
         })
 
-        expect(ownAppImage(exe, env)).toBe('/apps/Hermes.AppImage')
+        expect(ownAppImage(exe, env)).toBe('/apps/Blackex.AppImage')
         spawnRelaunch(exe, [], env).stdin!.end()
 
         expect(childEnv).toMatchObject(env)
-        expect(ownAppImage(exe, childEnv!)).toBe('/apps/Hermes.AppImage')
+        expect(ownAppImage(exe, childEnv!)).toBe('/apps/Blackex.AppImage')
       } finally {
         fs.rmSync(root, { recursive: true, force: true })
       }
     }
   )
 
-  // Started from another app's AppImage (an AppImage terminal), Hermes inherits
+  // Started from another app's AppImage (an AppImage terminal), Blackex inherits
   // that app's APPDIR/APPIMAGE and its mount on PATH and EDITOR; app.relaunch
   // kept them, so a restart must not strip half of that env.
   it.skipIf(process.platform !== 'linux')("keeps another app's AppImage env intact", async () => {
@@ -240,7 +240,7 @@ describe('spawnRelaunch', () => {
       return realSpawn('true', [], { stdio: 'pipe' })
     })
 
-    spawnRelaunch('/opt/Hermes/hermes', [], env).stdin!.end()
+    spawnRelaunch('/opt/Blackex/blackex', [], env).stdin!.end()
 
     expect(childEnv).toEqual(env)
   })
@@ -249,8 +249,8 @@ describe('spawnRelaunch', () => {
   // (crashpad client socket, DevTools listener, caches); dash, Debian's
   // /bin/sh, cannot close them, and each relaunch carried the last one's.
   it.skipIf(process.platform !== 'linux')('starts the target without an fd above 9 this process holds', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-relaunch-high-fd-'))
-    const exe = path.join(dir, 'hermes')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-relaunch-high-fd-'))
+    const exe = path.join(dir, 'blackex')
     const report = path.join(dir, 'fds')
     const held = path.join(dir, 'held')
     const fd = fs.openSync(held, 'w')
@@ -283,9 +283,9 @@ describe('spawnRelaunch', () => {
   it.skipIf(process.platform !== 'linux')(
     'leaves the pause marker alone when the image exits cleanly with its rollback still pending',
     async () => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-relaunch-marker-'))
-      const image = path.join(dir, 'Hermes.AppImage')
-      const backup = path.join(dir, '.Hermes.AppImage.hermes-rollback-12345678-1234-1234-1234-123456789abc')
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-relaunch-marker-'))
+      const image = path.join(dir, 'Blackex.AppImage')
+      const backup = path.join(dir, '.Blackex.AppImage.blackex-rollback-12345678-1234-1234-1234-123456789abc')
       const report = path.join(dir, 'supervisor')
 
       try {
@@ -300,7 +300,7 @@ describe('spawnRelaunch', () => {
           realSpawn('/bin/sh', ['-c', EXITING_PARENT, 'sh', file, ...args], options)
         )
 
-        spawnRelaunch(image, [], { PATH: process.env.PATH }, '/mount/hermes', {
+        spawnRelaunch(image, [], { PATH: process.env.PATH }, '/mount/blackex', {
           rollback: { backup, current: image }
         }).stdin!.end()
 
@@ -326,12 +326,12 @@ describe('spawnRelaunch', () => {
 
   it('rejects relative or NUL-containing rollback paths before spawning', () => {
     expect(() =>
-      spawnRelaunch('/apps/Hermes.AppImage', [], {}, '/mount/hermes', {
-        rollback: { backup: 'rel.bak', current: '/apps/Hermes.AppImage' }
+      spawnRelaunch('/apps/Blackex.AppImage', [], {}, '/mount/blackex', {
+        rollback: { backup: 'rel.bak', current: '/apps/Blackex.AppImage' }
       })
     ).toThrow('Invalid AppImage rollback path')
     expect(() =>
-      spawnRelaunch('/apps/Hermes.AppImage', [], {}, '/mount/hermes', {
+      spawnRelaunch('/apps/Blackex.AppImage', [], {}, '/mount/blackex', {
         rollback: { backup: '/apps/.a', current: '/apps/b\0c' }
       })
     ).toThrow('Invalid AppImage rollback path')
@@ -340,16 +340,16 @@ describe('spawnRelaunch', () => {
   it('rejects invalid rollback poll timing before spawning', () => {
     for (const maxPolls of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() =>
-        spawnRelaunch('/apps/Hermes.AppImage', [], {}, '/mount/hermes', {
-          rollback: { backup: '/apps/.a', current: '/apps/Hermes.AppImage', maxPolls }
+        spawnRelaunch('/apps/Blackex.AppImage', [], {}, '/mount/blackex', {
+          rollback: { backup: '/apps/.a', current: '/apps/Blackex.AppImage', maxPolls }
         })
       ).toThrow('Invalid AppImage rollback poll count')
     }
 
     for (const pollIntervalSeconds of [0, -0.1, 0.0001, 3601, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() =>
-        spawnRelaunch('/apps/Hermes.AppImage', [], {}, '/mount/hermes', {
-          rollback: { backup: '/apps/.a', current: '/apps/Hermes.AppImage', pollIntervalSeconds }
+        spawnRelaunch('/apps/Blackex.AppImage', [], {}, '/mount/blackex', {
+          rollback: { backup: '/apps/.a', current: '/apps/Blackex.AppImage', pollIntervalSeconds }
         })
       ).toThrow('Invalid AppImage rollback poll interval')
     }
@@ -362,9 +362,9 @@ describe('spawnRelaunch', () => {
 
       return { on: () => undefined, unref: () => undefined } as unknown as ChildProcess
     }) as typeof spawn)
-    const pending = '.Hermes.AppImage.hermes-rollback-11111111-1111-1111-1111-111111111111'
+    const pending = '.Blackex.AppImage.blackex-rollback-11111111-1111-1111-1111-111111111111'
 
-    spawnRelaunch('/apps/Hermes.AppImage', [], { [APPIMAGE_ROLLBACK_BACKUP_ENV]: pending }, '/apps/Hermes.AppImage')
+    spawnRelaunch('/apps/Blackex.AppImage', [], { [APPIMAGE_ROLLBACK_BACKUP_ENV]: pending }, '/apps/Blackex.AppImage')
     expect(childEnv?.[APPIMAGE_ROLLBACK_BACKUP_ENV]).toBe(pending)
   })
 })
@@ -373,15 +373,15 @@ describe('cleanupPendingAppImageRollback', () => {
   it.skipIf(process.platform === 'win32')(
     'unlinks only a sibling regular rollback file for ownAppImage and always clears the env var',
     () => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-rb-cleanup-'))
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-rb-cleanup-'))
       const apps = path.join(root, 'apps')
-      const mount = path.join(root, '.mount_HermesAb12')
-      const image = path.join(apps, 'Hermes.AppImage')
-      const exe = path.join(mount, 'hermes')
+      const mount = path.join(root, '.mount_BlackexAb12')
+      const image = path.join(apps, 'Blackex.AppImage')
+      const exe = path.join(mount, 'blackex')
       const uuid = '12345678-1234-1234-1234-123456789abc'
-      const validName = `.Hermes.AppImage.hermes-rollback-${uuid}`
-      const symlinkName = `.Link.AppImage.hermes-rollback-${uuid}`
-      const dirName = `.Dir.AppImage.hermes-rollback-${uuid}`
+      const validName = `.Blackex.AppImage.blackex-rollback-${uuid}`
+      const symlinkName = `.Link.AppImage.blackex-rollback-${uuid}`
+      const dirName = `.Dir.AppImage.blackex-rollback-${uuid}`
       const outside = path.join(root, validName)
       const victim = path.join(root, 'victim')
       const regular = path.join(apps, validName)
@@ -395,7 +395,7 @@ describe('cleanupPendingAppImageRollback', () => {
         fs.writeFileSync(regular, 'backup')
         fs.symlinkSync(victim, path.join(apps, symlinkName))
 
-        for (const bad of [`../${validName}`, 'Hermes.AppImage', symlinkName, dirName, `sub/${validName}`]) {
+        for (const bad of [`../${validName}`, 'Blackex.AppImage', symlinkName, dirName, `sub/${validName}`]) {
           const env: NodeJS.ProcessEnv = { APPDIR: mount, APPIMAGE: image, [APPIMAGE_ROLLBACK_BACKUP_ENV]: bad }
           expect(cleanupPendingAppImageRollback(exe, env)).toBe(false)
           expect(env).not.toHaveProperty(APPIMAGE_ROLLBACK_BACKUP_ENV)
@@ -466,16 +466,16 @@ describe('markPendingAppImageRollbackRequested', () => {
   it.skipIf(process.platform === 'win32')(
     'creates a 0600 regular sibling marker only for a validated Linux regular backup and never follows symlinks',
     () => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-rb-mark-'))
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-rb-mark-'))
       const apps = path.join(root, 'apps')
-      const mount = path.join(root, '.mount_HermesAb12')
-      const image = path.join(apps, 'Hermes.AppImage')
-      const exe = path.join(mount, 'hermes')
+      const mount = path.join(root, '.mount_BlackexAb12')
+      const image = path.join(apps, 'Blackex.AppImage')
+      const exe = path.join(mount, 'blackex')
       const uuid = '12345678-1234-1234-1234-123456789abc'
-      const validName = `.Hermes.AppImage.hermes-rollback-${uuid}`
-      const symlinkName = `.Link.AppImage.hermes-rollback-${uuid}`
-      const dirName = `.Dir.AppImage.hermes-rollback-${uuid}`
-      const missingName = `.Missing.AppImage.hermes-rollback-${uuid}`
+      const validName = `.Blackex.AppImage.blackex-rollback-${uuid}`
+      const symlinkName = `.Link.AppImage.blackex-rollback-${uuid}`
+      const dirName = `.Dir.AppImage.blackex-rollback-${uuid}`
+      const missingName = `.Missing.AppImage.blackex-rollback-${uuid}`
       const backup = path.join(apps, validName)
       const marker = `${backup}.rollback-requested`
       const victim = path.join(root, 'victim')
@@ -500,7 +500,7 @@ describe('markPendingAppImageRollbackRequested', () => {
           '',
           `../${validName}`,
           `sub/${validName}`,
-          'Hermes.AppImage',
+          'Blackex.AppImage',
           symlinkName,
           dirName,
           missingName
@@ -527,7 +527,7 @@ describe('markPendingAppImageRollbackRequested', () => {
         expect(
           markPendingAppImageRollbackRequested(
             exe,
-            { APPDIR: mount, APPIMAGE: 'Hermes.AppImage', [APPIMAGE_ROLLBACK_BACKUP_ENV]: validName },
+            { APPDIR: mount, APPIMAGE: 'Blackex.AppImage', [APPIMAGE_ROLLBACK_BACKUP_ENV]: validName },
             'linux'
           )
         ).toBe(false)
@@ -575,11 +575,11 @@ describe('markPendingAppImageRollbackRequested', () => {
   )
 
   it.skipIf(process.platform !== 'linux')('uses the default process.platform on Linux', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-rb-mark-linux-'))
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-rb-mark-linux-'))
     const apps = path.join(root, 'apps')
-    const mount = path.join(root, '.mount_HermesAb12')
-    const image = path.join(apps, 'Hermes.AppImage')
-    const validName = '.Hermes.AppImage.hermes-rollback-12345678-1234-1234-1234-123456789abc'
+    const mount = path.join(root, '.mount_BlackexAb12')
+    const image = path.join(apps, 'Blackex.AppImage')
+    const validName = '.Blackex.AppImage.blackex-rollback-12345678-1234-1234-1234-123456789abc'
     const backup = path.join(apps, validName)
 
     try {
@@ -587,7 +587,7 @@ describe('markPendingAppImageRollbackRequested', () => {
       fs.writeFileSync(image, 'app')
       fs.writeFileSync(backup, 'backup')
       const env: NodeJS.ProcessEnv = { APPDIR: mount, APPIMAGE: image, [APPIMAGE_ROLLBACK_BACKUP_ENV]: validName }
-      expect(markPendingAppImageRollbackRequested(path.join(mount, 'hermes'), env)).toBe(true)
+      expect(markPendingAppImageRollbackRequested(path.join(mount, 'blackex'), env)).toBe(true)
       expect(fs.lstatSync(`${backup}.rollback-requested`).isFile()).toBe(true)
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
@@ -597,12 +597,12 @@ describe('markPendingAppImageRollbackRequested', () => {
   it.skipIf(process.platform !== 'linux')(
     'pausePendingAppImageRollbackTimeout creates and removes only its own regular marker',
     () => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-rb-pause-'))
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-rb-pause-'))
       const apps = path.join(root, 'apps')
-      const mount = path.join(root, '.mount_HermesAb12')
-      const image = path.join(apps, 'Hermes.AppImage')
-      const exe = path.join(mount, 'hermes')
-      const validName = '.Hermes.AppImage.hermes-rollback-12345678-1234-1234-1234-123456789abc'
+      const mount = path.join(root, '.mount_BlackexAb12')
+      const image = path.join(apps, 'Blackex.AppImage')
+      const exe = path.join(mount, 'blackex')
+      const validName = '.Blackex.AppImage.blackex-rollback-12345678-1234-1234-1234-123456789abc'
       const backup = path.join(apps, validName)
       const marker = `${backup}.rollback-requested`
       const victim = path.join(root, 'victim')
@@ -666,15 +666,15 @@ describe('markPendingAppImageRollbackRequested', () => {
 
 describe('mountFreeEnv', () => {
   const env = {
-    APPIMAGE: '/home/x/Hermes.AppImage',
-    APPDIR: '/tmp/.mount_HermesAb12',
-    LD_LIBRARY_PATH: '/tmp/.mount_HermesAb12/usr/lib',
-    PATH: '/tmp/.mount_HermesAb12:/usr/bin'
+    APPIMAGE: '/home/x/Blackex.AppImage',
+    APPDIR: '/tmp/.mount_BlackexAb12',
+    LD_LIBRARY_PATH: '/tmp/.mount_BlackexAb12/usr/lib',
+    PATH: '/tmp/.mount_BlackexAb12:/usr/bin'
   }
 
   it('keeps the env whole for a command that still runs from the mount', () => {
     expect(
-      mountFreeEnv(env, '/tmp/.mount_HermesAb12/resources/agent-payload/bin/hermes', '/tmp/.mount_HermesAb12/hermes')
+      mountFreeEnv(env, '/tmp/.mount_BlackexAb12/resources/agent-payload/bin/blackex', '/tmp/.mount_BlackexAb12/blackex')
     ).toBe(env)
   })
 
@@ -682,17 +682,17 @@ describe('mountFreeEnv', () => {
     expect(
       mountFreeEnv(
         env,
-        '/home/x/.local/share/hermes/bundles/k/agent-payload/bin/hermes',
-        '/tmp/.mount_HermesAb12/hermes'
+        '/home/x/.local/share/blackex/bundles/k/agent-payload/bin/blackex',
+        '/tmp/.mount_BlackexAb12/blackex'
       )
     ).toEqual({
-      APPIMAGE: '/home/x/Hermes.AppImage',
+      APPIMAGE: '/home/x/Blackex.AppImage',
       PATH: '/usr/bin'
     })
   })
 
   it('leaves a mount inherited from another AppImage alone', () => {
-    // A .deb Hermes started from a terminal AppImage inherits the terminal's APPIMAGE and APPDIR.
+    // A .deb Blackex started from a terminal AppImage inherits the terminal's APPIMAGE and APPDIR.
     const terminal = {
       APPIMAGE: '/home/x/Term.AppImage',
       APPDIR: '/tmp/.mount_TermCd34',
@@ -700,7 +700,7 @@ describe('mountFreeEnv', () => {
       EDITOR: '/tmp/.mount_TermCd34/usr/bin/nvim'
     }
 
-    expect(mountFreeEnv(terminal, '/opt/Hermes/resources/agent-payload/bin/hermes', '/opt/Hermes/hermes')).toBe(
+    expect(mountFreeEnv(terminal, '/opt/Blackex/resources/agent-payload/bin/blackex', '/opt/Blackex/blackex')).toBe(
       terminal
     )
   })
@@ -708,6 +708,6 @@ describe('mountFreeEnv', () => {
   it('keeps the env whole outside an AppImage', () => {
     const plain = { PATH: '/tmp/.mount_x:/usr/bin', LD_LIBRARY_PATH: '/opt/lib' }
 
-    expect(mountFreeEnv(plain, '/home/x/.local/share/hermes/bundles/k/agent-payload/bin/hermes')).toBe(plain)
+    expect(mountFreeEnv(plain, '/home/x/.local/share/blackex/bundles/k/agent-payload/bin/blackex')).toBe(plain)
   })
 })

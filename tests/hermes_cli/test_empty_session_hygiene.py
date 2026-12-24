@@ -2,7 +2,7 @@
 
 Starting the CLI and immediately quitting (or rotating sessions with /new)
 used to leave empty untitled rows in the session DB that clutter /resume
-and `hermes sessions list`. ``sessions.delete_if_empty`` removes
+and `blackex sessions list`. ``sessions.delete_if_empty`` removes
 a just-ended session row only when it never gained resumable content:
 no messages, no title, and no child sessions; ``after_sessions_removed``
 then removes its transcript files.
@@ -94,12 +94,12 @@ class _PruningStore:
 
 
 class TestCLIDiscardSessionIfEmpty:
-    """Wiring tests for HermesCLI._discard_session_if_empty."""
+    """Wiring tests for BlackexCLI._discard_session_if_empty."""
 
     def _make_cli(self, db):
-        from cli import HermesCLI
+        from cli import BlackexCLI
 
-        cli = HermesCLI.__new__(HermesCLI)
+        cli = BlackexCLI.__new__(BlackexCLI)
         cli._session_db = db
         cli.conversation_history = []
         return cli

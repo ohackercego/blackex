@@ -274,9 +274,9 @@ _JOB_REVIEW_PROMPT = (
 
 # "The user asked" is checked in code, so the skip never rests on a model's reading alone (#158289 demo: an
 # implicit Lisbon/tax mention passed the review). A missing quote or one not in the message escalates.
-# A request to Hermes, not a mention, judged on the user's own clause, never on the review's quote: the
+# A request to Blackex, not a mention, judged on the user's own clause, never on the review's quote: the
 # quote only finds the clause. The clause must BE a request from its first word: an optional courtesy, time or
-# "can you", then a command to Hermes in one of the shapes below, with the time it should happen. Nothing is
+# "can you", then a command to Blackex in one of the shapes below, with the time it should happen. Nothing is
 # searched for mid-sentence, so "The watch arrives tomorrow", "You notify me every Monday already" and "Mom
 # will remind me tomorrow" fail for not having the shape, not because a word is on a list of exceptions.
 # To accept a new phrasing, add its shape. Missing one only costs a card, never a silent save.
@@ -297,10 +297,10 @@ _TIME = (rf"(?:{_CADENCE}|{_AT}|(?:(?:at|on|by|around|before|after|until|from|fo
          rf"|in\s+(?:\d{{1,4}}|an?|a\s+few|half\s+an)\s*{_UNIT}(?![\w'-])|in\s+the\s+{_PART}(?![\w'-])|at\s+night(?![\w'-])"
          r"|(?:morgen|demain|mañana|manana|завтра)(?!\w)"
          rf"|{_CJK_TIME})")
-# Before the command: courtesy, a time ("tomorrow at 9,"), and a question or wish put to Hermes itself. "You"
+# Before the command: courtesy, a time ("tomorrow at 9,"), and a question or wish put to Blackex itself. "You"
 # alone is no such frame: "you remind me every day" describes, "can you remind me" asks.
 _LEAD = re.compile(
-    rf"(?:(?:please|pls|plz|hey|hi|hello|hermes|ok|okay|so|and|also|then|oh|por\s+favor|bitte|s'il\s+te\s+pla[iî]t"
+    rf"(?:(?:please|pls|plz|hey|hi|hello|blackex|ok|okay|so|and|also|then|oh|por\s+favor|bitte|s'il\s+te\s+pla[iî]t"
     rf"|(?P<time>{_TIME})|today|(?P<frame>(?:can|could|will|would)\s+(?:you|u)"
     r"|(?:i\s+(?:want|need|would\s+like)|i'd\s+like)\s+you\s+to))(?!\w)[\s,:]*)*+", re.IGNORECASE)
 _EVENT = r"(?:before|after|once|until|whenever|as\s+soon\s+as)(?!\w)"
@@ -374,12 +374,12 @@ def _clauses_around(message: str, start: int, end: int) -> list[str]:
 
 def _own_words(message: str) -> str:
     """*message* with anything in quotation marks blanked, same length: a quoted sentence is someone's words
-    being shown to Hermes ("my boss wrote ..."), not the user asking."""
+    being shown to Blackex ("my boss wrote ..."), not the user asking."""
     return re.sub(r'"[^"]*(?:"|$)', lambda m: '"' * len(m.group()), message)
 
 
 def _clause_asks(clause: str) -> bool:
-    """*clause* is the user asking Hermes, unnegated, for something at a time."""
+    """*clause* is the user asking Blackex, unnegated, for something at a time."""
     lead = _LEAD.match(clause)
     if not clause or lead is None or _NEGATED.search(clause) or not _WHEN.search(clause):
         return False
@@ -390,7 +390,7 @@ def _clause_asks(clause: str) -> bool:
 
 def _quoted_request(answer: str, user_message: str) -> bool:
     """The review's APPROVE quote is the user's own text, and every clause of the user's message it comes
-    from asks Hermes, unnegated, for something at a time. The quote only locates the clause; the clause is
+    from asks Blackex, unnegated, for something at a time. The quote only locates the clause; the clause is
     judged whole, so a fragment cut out of a negated or descriptive sentence does not pass. Anything short
     of that is ambiguous and gets the card."""
     quote = re.search(r'"([^"]{3,})"', _normalized(answer))
@@ -410,7 +410,7 @@ def _quoted_request(answer: str, user_message: str) -> bool:
 
 def _could_approve(user_message: str) -> bool:
     """The code-side half of an APPROVE, checked before any model call: nothing in the turn negates,
-    takes back or hedges, and some clause of it asks Hermes for something at a time. ``_quoted_request``
+    takes back or hedges, and some clause of it asks Blackex for something at a time. ``_quoted_request``
     needs both, so a turn failing here (a trip mentioned, nobody asking) could never pass the review."""
     message = _normalized(user_message)
     if _NEGATED.search(message) or _SUPERSEDED.search(message):

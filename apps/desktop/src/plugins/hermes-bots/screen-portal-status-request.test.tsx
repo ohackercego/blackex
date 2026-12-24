@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RosterRow } from './types'
 
-vi.mock('@hermes/plugin-sdk', async () => {
+vi.mock('@blackex/plugin-sdk', async () => {
   const { useStore } = await import('@nanostores/react')
   const { onGatewayEvent } = await import('../../contrib/events')
 
@@ -38,7 +38,7 @@ vi.mock('./data', async () => {
 vi.mock('./i18n', () => ({ useBots: () => ({ screen: {} }) }))
 vi.mock('./screen-open', () => ({ openBotScreen: vi.fn() }))
 
-import { host } from '@hermes/plugin-sdk'
+import { host } from '@blackex/plugin-sdk'
 
 import { emitGatewayEvent } from '../../contrib/events'
 
@@ -52,7 +52,7 @@ const otherRemoteBot: RosterRow = { name: 'ops', sourceScoped: true, connectionI
 
 const running: DisplayStatus = {
   profile: 'ops',
-  profile_key: '/home/hermes/.hermes',
+  profile_key: '/home/blackex/.blackex',
   supported: true,
   installed: true,
   missing: [],
@@ -122,7 +122,7 @@ describe('status probe retries', () => {
   it('retries transient failures automatically with backoff and recovers when the backend answers', async () => {
     vi.useFakeTimers()
     vi.mocked(host.requestProfile)
-      .mockRejectedValueOnce(new Error('Hermes gateway unavailable'))
+      .mockRejectedValueOnce(new Error('Blackex gateway unavailable'))
       .mockRejectedValueOnce(new Error('timeout'))
       .mockResolvedValueOnce(running)
 
@@ -148,7 +148,7 @@ describe('status probe retries', () => {
   it('stops retrying immediately on permanent -32601 method-not-found (including after a transient failure)', async () => {
     vi.useFakeTimers()
     vi.mocked(host.requestProfile)
-      .mockRejectedValueOnce(new Error('Hermes gateway unavailable'))
+      .mockRejectedValueOnce(new Error('Blackex gateway unavailable'))
       .mockRejectedValueOnce(methodNotFound())
 
     const view = renderHook(() => useScreenPortalState(bot))

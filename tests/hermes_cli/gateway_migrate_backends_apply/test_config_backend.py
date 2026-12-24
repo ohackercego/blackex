@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
+from blackex_cli import gateway_migrate_backends_apply as engine
 from plugins.config_backends import remote as remote_pkg
 from plugins.config_backends.remote import backend as backend_mod
 from plugins.config_backends.remote import credentials as cred_mod
-from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost, _args, _config_files, _nothing_applied
+from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost, _args, _config_files, _nothing_applied
 from tests.plugins.config_backends.stub_plane import StubPlane, remote_env
 
 
@@ -31,9 +31,9 @@ def remote(home, monkeypatch):
 
 
 def _remote_webapp():
-    from hermes_cli.config_backend import get_config_backend
-    from hermes_cli.config import get_hermes_home
-    doc = get_config_backend().read_user_doc(get_hermes_home()) or {}
+    from blackex_cli.config_backend import get_config_backend
+    from blackex_cli.config import get_blackex_home
+    doc = get_config_backend().read_user_doc(get_blackex_home()) or {}
     return (doc.get("webapp") if isinstance(doc, dict) else None) or {}
 
 
@@ -47,13 +47,13 @@ def test_a_non_file_config_backend_is_refused_before_any_change(home, remote, ca
     assert code == engine.EXIT_BLOCKED, out
     _nothing_applied(host, home, before)
     assert host.old == {"enabled": True, "active": True}
-    assert "HERMES_CONFIG_BACKEND=remote" in out and "file config backend" in out, out
+    assert "BLACKEX_CONFIG_BACKEND=remote" in out and "file config backend" in out, out
     assert not _remote_webapp().get("enabled")  # Remote Config was not written either
 
 
 @pytest.mark.parametrize("as_json", [False, True])
 def test_detach_refuses_a_non_file_config_backend_before_spawning(home, remote, capsys, monkeypatch, as_json):
-    """The background run gets only HERMES_HOME and PATH, so it would not see HERMES_CONFIG_BACKEND and would
+    """The background run gets only BLACKEX_HOME and PATH, so it would not see BLACKEX_CONFIG_BACKEND and would
     migrate the local files: the command the user typed refuses (exit 3) and starts nothing."""
     host = FakeHost(home)
     before = _config_files(home)

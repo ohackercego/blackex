@@ -16,10 +16,10 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli.gateway_migrate_backends import BackendItem
-from hermes_cli.gateway_migrate_backends_host import SystemHost
-from tests.hermes_cli.test_gateway_migrate_backends_apply import FakeHost, _args
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli.gateway_migrate_backends import BackendItem
+from blackex_cli.gateway_migrate_backends_host import SystemHost
+from tests.blackex_cli.test_gateway_migrate_backends_apply import FakeHost, _args
 from tests.waiting import wait_until
 
 pytestmark = pytest.mark.platforms("linux", "macos")
@@ -36,7 +36,7 @@ _BACKEND = ("import sys, pathlib; from tests.waiting import wait_until; from tui
 @pytest.fixture
 def backend(home, tmp_path):
     proc = subprocess.Popen([sys.executable, "-c", _BACKEND, str(home), str(tmp_path / "go")], cwd=_REPO,
-                            env={**os.environ, "PYTHONPATH": str(_REPO), "HERMES_HOME": str(home)})
+                            env={**os.environ, "PYTHONPATH": str(_REPO), "BLACKEX_HOME": str(home)})
     yield proc, tmp_path
     (tmp_path / "stop").write_text("", encoding="utf-8")
     proc.wait(timeout=60)

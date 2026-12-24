@@ -5,9 +5,9 @@ from tests.fixtures.storage_seed import seed_messages, seed_session
 
 
 def test_sessions_export_md_writes_single_session(monkeypatch, tmp_path, capsys):
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     path = tmp_path / "state.db"
     sid = "20260706_123456_abcd1234"
     with open_persistence(profile_scope(home=tmp_path)) as db:
@@ -15,7 +15,7 @@ def test_sessions_export_md_writes_single_session(monkeypatch, tmp_path, capsys)
         seed_messages(db, sid, {"role": "user", "content": "hello"})
     before = path.read_bytes()
     monkeypatch.setattr(sys, "argv", [
-        "hermes", "sessions", "export", "--format", "md",
+        "blackex", "sessions", "export", "--format", "md",
         "--session-id", "20260706_123456", str(tmp_path / "exports"),
     ])
 
@@ -34,11 +34,11 @@ def test_sessions_export_md_writes_single_session(monkeypatch, tmp_path, capsys)
 
 
 def test_sessions_export_verified_delete_keeps_file(monkeypatch, tmp_path, capsys):
-    import hermes_cli.main as main_mod
-    from hermes_cli.session_export import to_legacy_export_dict
-    from hermes_cli.session_export_md import verify_export_file
+    import blackex_cli.main as main_mod
+    from blackex_cli.session_export import to_legacy_export_dict
+    from blackex_cli.session_export_md import verify_export_file
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     path = tmp_path / "state.db"
     with open_persistence(profile_scope(home=tmp_path)) as db:
         seed_session(db, "delete-me", "cli")
@@ -47,7 +47,7 @@ def test_sessions_export_verified_delete_keeps_file(monkeypatch, tmp_path, capsy
         assert export is not None
         original = to_legacy_export_dict(export)
     monkeypatch.setattr(sys, "argv", [
-        "hermes", "sessions", "export", "--format", "md",
+        "blackex", "sessions", "export", "--format", "md",
         "--session-id", "delete-me", "--delete-after-verified", "--yes",
         str(tmp_path / "exports"),
     ])
@@ -64,9 +64,9 @@ def test_sessions_export_verified_delete_keeps_file(monkeypatch, tmp_path, capsy
 
 def test_sessions_export_redact_scrubs_secrets(monkeypatch, tmp_path):
     """Redaction affects the exported file, never the stored transcript."""
-    import hermes_cli.main as main_mod
+    import blackex_cli.main as main_mod
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     secret = "sk-proj-Zz12345678901234567890123456789012345678"
     path = tmp_path / "state.db"
     with open_persistence(profile_scope(home=tmp_path)) as db:
@@ -74,7 +74,7 @@ def test_sessions_export_redact_scrubs_secrets(monkeypatch, tmp_path):
         seed_messages(db, "s1", {"role": "tool", "content": f"api key: {secret}", "tool_name": "terminal"})
     before = path.read_bytes()
     monkeypatch.setattr(sys, "argv", [
-        "hermes", "sessions", "export", "--format", "md",
+        "blackex", "sessions", "export", "--format", "md",
         "--session-id", "s1", "--redact", str(tmp_path / "exports"),
     ])
 

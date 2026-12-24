@@ -2,13 +2,13 @@
 
 import threading
 
-from hermes_constants import get_hermes_home, reset_hermes_home_override, set_hermes_home_override
+from blackex_constants import get_blackex_home, reset_blackex_home_override, set_blackex_home_override
 
 
 def test_push_to_talk_transcribes_in_the_profile_that_started_it(tmp_path, monkeypatch):
     """The recorder fires its silence callback on an audio thread with no contextvars: the turn
     (and its STT resolution) must still run in the scope ``start_continuous`` was called from."""
-    from hermes_cli import voice
+    from blackex_cli import voice
     worker = tmp_path / "profiles" / "b"
     worker.mkdir(parents=True)
     monkeypatch.setattr(voice, "_continuous_active", False)
@@ -31,13 +31,13 @@ def test_push_to_talk_transcribes_in_the_profile_that_started_it(tmp_path, monke
     rec = Recorder()
     monkeypatch.setattr(voice, "create_audio_recorder", lambda: rec)
     homes = []
-    monkeypatch.setattr(voice, "_turn_transcript", lambda *_a, **_k: (homes.append(get_hermes_home()), ("", False, ""))[1])
+    monkeypatch.setattr(voice, "_turn_transcript", lambda *_a, **_k: (homes.append(get_blackex_home()), ("", False, ""))[1])
 
-    token = set_hermes_home_override(str(worker))
+    token = set_blackex_home_override(str(worker))
     try:
         voice.start_continuous(on_transcript=lambda _t: None, auto_restart=False)
     finally:
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
     try:
         audio_thread = threading.Thread(target=rec.on_silence)
         audio_thread.start()

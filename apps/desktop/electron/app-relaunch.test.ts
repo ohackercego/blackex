@@ -65,8 +65,8 @@ else process.kill(process.pid, 'SIGKILL')
 test.skipIf(process.platform !== 'linux')(
   'a Linux relaunch comes back after an exit or a hard death, unlocked, in its own session, without no_new_privs',
   async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-relaunch-'))
-    const exe = path.join(dir, 'hermes')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-relaunch-'))
+    const exe = path.join(dir, 'blackex')
     const oldProcess = path.join(dir, 'old-process.cjs')
 
     fs.writeFileSync(
@@ -123,8 +123,8 @@ setTimeout(() => process.exit(0), 1000)
 `
 
 test.skipIf(process.platform !== 'linux')('a Linux relaunch starts only once the old process is dead', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-relaunch-linger-'))
-  const exe = path.join(dir, 'hermes')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-relaunch-linger-'))
+  const exe = path.join(dir, 'blackex')
   const oldProcess = path.join(dir, 'old-process.cjs')
   const report = path.join(dir, 'report')
 
@@ -173,7 +173,7 @@ const app = {
   releaseSingleInstanceLock: () => {},
   exit: code => process.exit(code)
 }
-const relauncher = createAppRelauncher(app, 'linux', process.env.APPDIR + '/hermes', process.env)
+const relauncher = createAppRelauncher(app, 'linux', process.env.APPDIR + '/blackex', process.env)
 relauncher.relaunch({ args: ['--no-sandbox'] })
 relauncher.exit(0)
 `
@@ -181,7 +181,7 @@ relauncher.exit(0)
 test.skipIf(process.platform !== 'linux')(
   'an updated AppImage that restarts itself before refusing to start still gives the old image back',
   async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-relaunch-rollback-'))
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-relaunch-rollback-'))
     const program = path.join(dir, 'updated-image.cjs')
 
     buildSync({
@@ -196,14 +196,14 @@ test.skipIf(process.platform !== 'linux')(
 
     try {
       for (const [updatedName, outcome, left] of [
-        ['Hermes.AppImage', 'refuses', { 'Hermes.AppImage': 'old' }],
-        ['Hermes-0.99.1.AppImage', 'refuses', { 'Hermes.AppImage': 'old' }],
-        ['Hermes-0.99.1.AppImage', 'starts', { 'Hermes-0.99.1.AppImage': 'new' }]
+        ['Blackex.AppImage', 'refuses', { 'Blackex.AppImage': 'old' }],
+        ['Blackex-0.99.1.AppImage', 'refuses', { 'Blackex.AppImage': 'old' }],
+        ['Blackex-0.99.1.AppImage', 'starts', { 'Blackex-0.99.1.AppImage': 'new' }]
       ] as const) {
         const apps = path.join(dir, `${updatedName}-${outcome}`)
         const report = path.join(dir, `${updatedName}-${outcome}.report`)
         const image = path.join(apps, updatedName)
-        const backup = path.join(apps, '.Hermes.AppImage.hermes-rollback-12345678-1234-1234-1234-123456789abc')
+        const backup = path.join(apps, '.Blackex.AppImage.blackex-rollback-12345678-1234-1234-1234-123456789abc')
 
         fs.mkdirSync(apps)
         fs.writeFileSync(backup, '#!/bin/sh\n# old\n', { mode: 0o755 })
@@ -212,17 +212,17 @@ test.skipIf(process.platform !== 'linux')(
           [
             '#!/bin/sh',
             '# new',
-            'export APPIMAGE="$0" APPDIR="${0%/*}/.mount_HermesQ7x2Lp"',
+            'export APPIMAGE="$0" APPDIR="${0%/*}/.mount_BlackexQ7x2Lp"',
             '[ "$1" = --no-sandbox ] || exec "$NODE" "$PROGRAM" restart',
             ': > "$REPORT"',
             '[ "$OUTCOME" = refuses ] && exit 4',
-            'rm "${0%/*}/$HERMES_APPIMAGE_ROLLBACK_BACKUP"',
+            'rm "${0%/*}/$BLACKEX_APPIMAGE_ROLLBACK_BACKUP"',
             ''
           ].join('\n'),
           { mode: 0o755 }
         )
 
-        spawnSync(process.execPath, [program, 'update', image, backup, path.join(apps, 'Hermes.AppImage')], {
+        spawnSync(process.execPath, [program, 'update', image, backup, path.join(apps, 'Blackex.AppImage')], {
           env: { PATH: process.env.PATH, NODE: process.execPath, PROGRAM: program, REPORT: report, OUTCOME: outcome }
         })
 
@@ -246,7 +246,7 @@ test.skipIf(process.platform !== 'linux')(
 test('macOS and Windows keep Electron app.relaunch', () => {
   for (const platform of ['darwin', 'win32']) {
     const events: string[] = []
-    const relauncher = createAppRelauncher(recordingApp(events), platform, '/nonexistent/hermes', {})
+    const relauncher = createAppRelauncher(recordingApp(events), platform, '/nonexistent/blackex', {})
 
     relaunchApp(relauncher, { args: ['--no-sandbox'] }, {})
     relauncher.exit(0)
@@ -259,8 +259,8 @@ test('macOS and Windows keep Electron app.relaunch', () => {
 // Electron's relauncher. JS keeps running briefly after app.exit(), and a relaunch requested
 // then (a second Restart) must not start another process.
 test.skipIf(process.platform !== 'linux')('a Linux relaunch whose target cannot start uses Electron, once', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-relaunch-noexec-'))
-  const exe = path.join(dir, 'hermes')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-relaunch-noexec-'))
+  const exe = path.join(dir, 'blackex')
   const events: string[] = []
   const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 

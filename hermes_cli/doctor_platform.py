@@ -1,5 +1,5 @@
-"""Host-platform checks for hermes doctor: interpreter, SQLite, certificates, macOS TCC, gateway supervision, command install.
-Split out of ``hermes_cli/doctor.py``, which re-exports every name so ``hermes_cli.doctor.<name>`` keeps resolving (and monkeypatching)."""
+"""Host-platform checks for blackex doctor: interpreter, SQLite, certificates, macOS TCC, gateway supervision, command install.
+Split out of ``blackex_cli/doctor.py``, which re-exports every name so ``blackex_cli.doctor.<name>`` keeps resolving (and monkeypatching)."""
 
 from __future__ import annotations
 
@@ -10,30 +10,30 @@ import ssl
 import subprocess
 import sys
 from pathlib import Path
-from hermes_cli.colors import Colors, color
-from hermes_cli.config import is_nix_install_method, recommended_update_command_for_method
-from hermes_cli.doctor_report import (
+from blackex_cli.colors import Colors, color
+from blackex_cli.config import is_nix_install_method, recommended_update_command_for_method
+from blackex_cli.doctor_report import (
     Finding, _fail_and_issue, _section, check_bool, check_fail, check_info, check_ok, check_warn, doctor_check,
     warn_on_error,
 )
-from hermes_constants import is_termux as _is_termux
-from hermes_cli._startup_fast import project_root_str
-from hermes_cli.steward import is_bundled_payload, read_install_stamp
-from hermes_platform.resolver import LookupContext, locate_command
+from blackex_constants import is_termux as _is_termux
+from blackex_cli._startup_fast import project_root_str
+from blackex_cli.steward import is_bundled_payload, read_install_stamp
+from blackex_platform.resolver import LookupContext, locate_command
 from pm.environments import cli_command_name, inherited_path, payload_command_dir
 
 
 def _python_repair_hint() -> str:
-    from hermes_cli.config import detect_install_method
-    from hermes_cli.doctor import PROJECT_ROOT
+    from blackex_cli.config import detect_install_method
+    from blackex_cli.doctor import PROJECT_ROOT
 
     method = detect_install_method(PROJECT_ROOT)
     if is_nix_install_method(method):
         return recommended_update_command_for_method(method)
     if method in ("docker", "apt"):
         command = recommended_update_command_for_method(method)
-        return f"Run `{command}`" + (", then recreate the Hermes container" if method == "docker" else "")
-    return "Run `hermes pm repair`, then restart Hermes"
+        return f"Run `{command}`" + (", then recreate the Blackex container" if method == "docker" else "")
+    return "Run `blackex pm repair`, then restart Blackex"
 
 
 def _system_package_install_cmd(pkg: str) -> str:
@@ -42,21 +42,21 @@ def _system_package_install_cmd(pkg: str) -> str:
 
 def _sqlite_upgrade_hint(install_method: str | None = None) -> str:
     """Return an actionable SQLite upgrade hint for this install layout."""
-    from hermes_cli.doctor import PROJECT_ROOT
-    from hermes_cli.config import detect_install_method
+    from blackex_cli.doctor import PROJECT_ROOT
+    from blackex_cli.config import detect_install_method
     method = install_method or detect_install_method(PROJECT_ROOT)
     cmd = recommended_update_command_for_method(method)
     action = cmd if is_nix_install_method(method) else {  # nix: prose guidance, not a shell command
-        "docker": f"run `{cmd}`, then recreate all Hermes containers", "apt": f"run `{cmd}`"}.get(method, "run `hermes update`")
+        "docker": f"run `{cmd}`, then recreate all Blackex containers", "apt": f"run `{cmd}`"}.get(method, "run `blackex update`")
     return f"({action}; fixed versions: 3.51.3+ / 3.50.7 / 3.44.6 — see https://sqlite.org/wal.html#walresetbug)"
 
 
-def _hermes_database_paths(hermes_home: Path) -> list[tuple[str, Path]]:
-    """(display name, path) pairs for Hermes-managed SQLite databases: backup.py's per-profile store list + per-board kanban.db."""
-    from hermes_cli.backup import _QUICK_STATE_FILES
-    entries = [(name, hermes_home / name) for name in _QUICK_STATE_FILES if name.endswith(".db")]
-    for board_db in sorted((hermes_home / "kanban" / "boards").glob("*/kanban.db")):
-        entries.append((str(board_db.relative_to(hermes_home)), board_db))
+def _blackex_database_paths(blackex_home: Path) -> list[tuple[str, Path]]:
+    """(display name, path) pairs for Blackex-managed SQLite databases: backup.py's per-profile store list + per-board kanban.db."""
+    from blackex_cli.backup import _QUICK_STATE_FILES
+    entries = [(name, blackex_home / name) for name in _QUICK_STATE_FILES if name.endswith(".db")]
+    for board_db in sorted((blackex_home / "kanban" / "boards").glob("*/kanban.db")):
+        entries.append((str(board_db.relative_to(blackex_home)), board_db))
     return entries
 
 
@@ -81,10 +81,10 @@ def _read_journal_mode(db_path: Path) -> tuple[str | None, str | None]:
 
     Opening through SQLite — even read-only — creates -wal/-shm sidecars, which a diagnostic must not do.
     ``read_header_bytes_preopen`` rather than a bare ``open()``: closing *any* descriptor cancels this
-    process's POSIX advisory locks (see ``hermes_cli.sqlite_safe_read``), and the dashboard console runs
+    process's POSIX advisory locks (see ``blackex_cli.sqlite_safe_read``), and the dashboard console runs
     ``run_doctor`` in-process with live ``SessionDB`` connections — the helper refuses then (unreadable).
     """
-    from hermes_cli.sqlite_safe_read import has_live_connection, read_header_bytes_preopen
+    from blackex_cli.sqlite_safe_read import has_live_connection, read_header_bytes_preopen
     header = read_header_bytes_preopen(db_path, length=20)
     if header is None:
         return None, "database is open in this process" if has_live_connection(db_path) else _unreadable_reason(db_path)
@@ -97,7 +97,7 @@ def _read_journal_mode(db_path: Path) -> tuple[str | None, str | None]:
 
 
 def _format_db_size(db_path: Path) -> str:
-    from hermes_cli.sizefmt import format_bytes as _format_size
+    from blackex_cli.sizefmt import format_bytes as _format_size
     try:
         return _format_size(db_path.stat().st_size)
     except OSError:
@@ -130,10 +130,10 @@ def _report_database_holders(name: str, db_path: Path) -> None:
         check_info(f"{name}: no other process holds it right now — the offline conversion can run")
 
 
-def _report_database_journal_modes(hermes_home: Path | None = None, version_info: tuple[int, ...] | None = None) -> None:
+def _report_database_journal_modes(blackex_home: Path | None = None, version_info: tuple[int, ...] | None = None) -> None:
     """List each database's journal mode; warn on WAL under a vulnerable SQLite, and on a configured
     ``database.journal_mode: delete`` that never took effect."""
-    from hermes_cli.doctor import HERMES_HOME
+    from blackex_cli.doctor import BLACKEX_HOME
     from sqlite_support import (
         _path_on_network_fs, is_sqlite_wal_reset_vulnerable, path_on_cross_vm_fs, resolve_journal_mode,
         wal_reset_repair_hint,
@@ -141,9 +141,9 @@ def _report_database_journal_modes(hermes_home: Path | None = None, version_info
     vulnerable = is_sqlite_wal_reset_vulnerable(version_info)
     configured = resolve_journal_mode()
     try:
-        databases = _hermes_database_paths(hermes_home if hermes_home is not None else HERMES_HOME)
+        databases = _blackex_database_paths(blackex_home if blackex_home is not None else BLACKEX_HOME)
     except Exception as exc:
-        check_warn(f"Could not list Hermes databases: {exc}")
+        check_warn(f"Could not list Blackex databases: {exc}")
         return
     exposed = []
     for name, path in databases:
@@ -162,8 +162,8 @@ def _report_database_journal_modes(hermes_home: Path | None = None, version_info
             check_warn(f"{name} is in WAL mode ({size}) despite database.journal_mode=delete",
                        "(the setting never applied: an existing WAL database is never live-downgraded"
                        + ("; also exposed to the WAL-reset bug" if vulnerable else "")
-                       + ". Stop every Hermes process for this profile, then run "
-                       f"`hermes sessions set-journal-mode delete{'' if name == 'state.db' else f' --db {path}'}`)")
+                       + ". Stop every Blackex process for this profile, then run "
+                       f"`blackex sessions set-journal-mode delete{'' if name == 'state.db' else f' --db {path}'}`)")
             _report_database_holders(name, path)
         elif error is not None:
             if vulnerable:
@@ -177,15 +177,15 @@ def _report_database_journal_modes(hermes_home: Path | None = None, version_info
             if vulnerable:
                 exposed.append(name)
             check_warn(f"{name} is in WAL mode on a cross-VM filesystem (virtiofs/9p, {size})",
-                       "(WAL can silently corrupt across the VM boundary; stop every Hermes process and run "
-                       f"`hermes sessions set-journal-mode delete{'' if name == 'state.db' else f' --db {path}'}`, then "
+                       "(WAL can silently corrupt across the VM boundary; stop every Blackex process and run "
+                       f"`blackex sessions set-journal-mode delete{'' if name == 'state.db' else f' --db {path}'}`, then "
                        "set `database.journal_mode: delete` — or move the database onto a native/named volume)")
         elif mode == "wal" and _path_on_network_fs(str(path)):
             # #110848 remainder: an existing WAL file on a network mount keeps WAL (never live-downgraded); its
             # -shm locks are network round trips, and concurrent writers are one step from silent corruption.
             check_warn(f"{name} is in WAL mode on a network filesystem (nfs/cifs/smb/sshfs, {size})",
-                       "(WAL shared-memory locking is slow and unsafe across network filesystems; stop every Hermes "
-                       f"process and run `hermes sessions set-journal-mode delete{'' if name == 'state.db' else f' --db {path}'}`, "
+                       "(WAL shared-memory locking is slow and unsafe across network filesystems; stop every Blackex "
+                       f"process and run `blackex sessions set-journal-mode delete{'' if name == 'state.db' else f' --db {path}'}`, "
                        "then set `database.journal_mode: delete` — or move the database onto local disk)")
         elif mode == "wal" and vulnerable:
             exposed.append(name)
@@ -202,7 +202,7 @@ def _check_s6_supervision(issues: list[str]) -> None:
     """Under our s6 /init, report static services and the ONE host gateway slot; no-op elsewhere.
     Counterpart to :func:`_check_gateway_service_linger` (systemd-on-host)."""
     try:
-        from hermes_cli.service_manager import (
+        from blackex_cli.service_manager import (
             S6_STATIC_SCANDIR, S6ServiceManager, detect_service_manager, s6_service_up)
     except Exception:
         return
@@ -210,7 +210,7 @@ def _check_s6_supervision(issues: list[str]) -> None:
         return
     _section("s6 Supervision")
     mgr = S6ServiceManager()
-    for static in ("main-hermes", "dashboard"):  # s6-rc symlinks in the root scandir, not the gateway one
+    for static in ("main-blackex", "dashboard"):  # s6-rc symlinks in the root scandir, not the gateway one
         up = s6_service_up(S6_STATIC_SCANDIR / static)
         (check_ok if up else check_info)(f"{static}: up" if up else f"{static}: down (expected if not enabled via env)")
     _report_host_gateway_slot(mgr, issues)
@@ -225,10 +225,10 @@ def _report_host_gateway_slot(mgr, issues: list[str]) -> None:
     topology = host_gateway_topology()
     if topology is None:
         if not slots:
-            return check_info("No gateway registered yet — run `hermes gateway install`")
+            return check_info("No gateway registered yet — run `blackex gateway install`")
         up = [p for p in slots if mgr.is_running(f"gateway-{p}")]
         issues.append("No host gateway owns the gateway role — start the ONE host multiplexer: "
-                      "hermes --profile default gateway start")
+                      "blackex --profile default gateway start")
         return check_warn(f"No host gateway owns the gateway role ({len(up)}/{len(slots)} supervision "
                           f"slots up: {', '.join(slots)})", "(nothing is serving these profiles)")
     check_ok(f"Host gateway: {topology.describe()}")
@@ -237,7 +237,7 @@ def _report_host_gateway_slot(mgr, issues: list[str]) -> None:
         check_warn(f"LEGACY per-profile gateway slots still supervised: {', '.join(legacy_up)}",
                    "(multiplex-only: the host gateway already serves every profile from one process)")
         issues.append("Fold the legacy per-profile gateways into the host gateway: "
-                      "hermes --profile default gateway migrate --multiplex")
+                      "blackex --profile default gateway migrate --multiplex")
 
 
 def check_certificates(should_fix: bool = False, issues: list | None = None) -> None:
@@ -278,10 +278,10 @@ def _check_gateway_service_linger(issues: list[str]) -> None:
     the check for every profile that does not own a service of its own.
     """
     try:
-        from hermes_cli.gateway import (
+        from blackex_cli.gateway import (
             _SERVICE_BASE, get_systemd_linger_status, get_systemd_unit_path, is_linux,
             user_systemd_unit_dir)
-        from hermes_cli.service_manager import detect_service_manager
+        from blackex_cli.service_manager import detect_service_manager
     except Exception as e:
         return check_warn("Gateway service linger", f"(could not import gateway helpers: {e})")
     if not is_linux() or detect_service_manager() == "s6":
@@ -301,11 +301,11 @@ def _check_gateway_service_linger(issues: list[str]) -> None:
 
 _TCC_CDHASH_DETAIL = (
     "the desktop bundle's designated requirement is cdhash-pinned (pre-#73681 build) — rebuilds invalidate "
-    "all permission grants. Run `hermes update` to get the stable identifier-pinned signing identity, "
+    "all permission grants. Run `blackex update` to get the stable identifier-pinned signing identity, "
     "then re-grant permissions once.")
 _TCC_STABLE_DETAIL = {
     True: "(certificate-anchored DR; grants survive rebuilds)",
-    False: "(identifier-pinned DR; grants survive rebuilds — for the strongest anchor, see `hermes desktop --setup-tcc-identity`)",
+    False: "(identifier-pinned DR; grants survive rebuilds — for the strongest anchor, see `blackex desktop --setup-tcc-identity`)",
 }
 
 
@@ -330,18 +330,18 @@ def check_macos_tcc_grants() -> None:
     # --setup-tcc-identity or notarized build (certificate-anchored) is the strongest anchor.
     check_ok("macOS TCC signing identity is stable", _TCC_STABLE_DETAIL["certificate" in dr.lower()])
     check_info("If macOS still re-prompts for permissions (toggle shows ON): the stored grant is stale — run "
-               "`tccutil reset ScreenCapture com.nousresearch.hermes` (repeat per affected service), toggle it ON in "
-               "System Settings, then fully quit & relaunch Hermes once.")
+               "`tccutil reset ScreenCapture com.nousresearch.blackex` (repeat per affected service), toggle it ON in "
+               "System Settings, then fully quit & relaunch Blackex once.")
 
 
 def _desktop_app_bundle() -> Path | None:
-    """Locate the locally-built desktop bundle (``apps/desktop/release/mac-<arch>/Hermes.app``), newest first.
+    """Locate the locally-built desktop bundle (``apps/desktop/release/mac-<arch>/Blackex.app``), newest first.
 
-    The only layout whose ad-hoc re-signed bundle can invalidate TCC grants. ``/Applications/Hermes.app`` is
-    deliberately not probed: it is the separately-signed, certificate-anchored Hermes-Setup launcher.
+    The only layout whose ad-hoc re-signed bundle can invalidate TCC grants. ``/Applications/Blackex.app`` is
+    deliberately not probed: it is the separately-signed, certificate-anchored Blackex-Setup launcher.
     """
     release_dir = Path(project_root_str()) / "apps" / "desktop" / "release"
-    candidates = [p for p in release_dir.glob("mac*/Hermes.app") if p.is_dir()]
+    candidates = [p for p in release_dir.glob("mac*/Blackex.app") if p.is_dir()]
     return max(candidates, key=lambda p: p.stat().st_mtime) if candidates else None
 
 
@@ -362,7 +362,7 @@ def check_macos_tcc_anchor(should_fix: bool = False) -> None:
     See #95596.
     """
     with warn_on_error("macOS TCC anchor check failed"):
-        from hermes_cli import macos_tcc_anchor as tcc
+        from blackex_cli import macos_tcc_anchor as tcc
         status, detail = tcc.tcc_anchor_state()
         if status == "skip":
             return
@@ -391,12 +391,12 @@ def check_macos_full_disk_access() -> None:
     try:
         os.listdir(Path.home() / "Library" / "Application Support" / "com.apple.TCC")
     except PermissionError:
-        check_info("One switch silences all macOS folder prompts: grant your terminal app Full Disk Access and Hermes "
+        check_info("One switch silences all macOS folder prompts: grant your terminal app Full Disk Access and Blackex "
                    "will never trip per-folder dialogs (Desktop/Downloads/Documents/...) again. Open: System Settings → "
                    "Privacy & Security → Full Disk Access — or run:\n"
                    "      open \"x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles\"\n"
-                   "    then enable your terminal (and Hermes.app if you use Desktop), and restart them once. "
-                   "With Hermes' stable signing identities the grant survives every update.")
+                   "    then enable your terminal (and Blackex.app if you use Desktop), and restart them once. "
+                   "With Blackex' stable signing identities the grant survives every update.")
     except OSError:
         pass  # missing dir / other error: indeterminate, stay silent
     else:
@@ -406,7 +406,7 @@ def check_macos_full_disk_access() -> None:
 @doctor_check("Security advisory check failed: {e}")
 def _check_security_advisories(should_fix: bool, f: Finding) -> None:
     """Compromised-package advisories, funnelled into manual issues; a bug here must never block the rest of doctor."""
-    from hermes_cli.security_advisories import detect_compromised, filter_unacked, full_remediation_text, get_acked_ids
+    from blackex_cli.security_advisories import detect_compromised, filter_unacked, full_remediation_text, get_acked_ids
     all_hits = detect_compromised()
     fresh_hits = filter_unacked(all_hits)
     if not fresh_hits:
@@ -415,7 +415,7 @@ def _check_security_advisories(should_fix: bool, f: Finding) -> None:
         # Fail row + remediation text indented under it as one section; also into the summary action list.
         _fail_and_issue(f"{hit.advisory.title}", f"({hit.package}=={hit.installed_version})",
                         f"Resolve security advisory {hit.advisory.id}: uninstall {hit.package}=={hit.installed_version} "
-                        f"and rotate credentials, then run `hermes doctor --ack {hit.advisory.id}`.", f.manual_issues)
+                        f"and rotate credentials, then run `blackex doctor --ack {hit.advisory.id}`.", f.manual_issues)
         for line in full_remediation_text(hit):
             print(f"    {color(line, Colors.YELLOW)}" if line else "")
     acked_ids = get_acked_ids()  # acked-but-still-installed stays visible
@@ -460,7 +460,7 @@ def _check_python_environment(should_fix: bool, f: Finding) -> None:
         import sqlite3
         from sqlite_support import is_sqlite_wal_reset_vulnerable, sqlite_source_id
         src = sqlite_source_id()
-        # Warn-only: Hermes already refuses WAL on fresh DBs and runtime repair is best-effort.
+        # Warn-only: Blackex already refuses WAL on fresh DBs and runtime repair is best-effort.
         check_bool(not is_sqlite_wal_reset_vulnerable(), f"SQLite {sqlite3.sqlite_version}",
                    (f"SQLite {sqlite3.sqlite_version} (WAL-reset bug)", _sqlite_upgrade_hint()))
         if src:
@@ -523,7 +523,7 @@ def _check_windows_gateway_autostart(should_fix: bool, f: Finding) -> None:
     Startup-folder entry side by side launch it twice (#80569)."""
     if sys.platform != "win32":
         return
-    from hermes_cli import gateway_windows
+    from blackex_cli import gateway_windows
     redundant = gateway_windows.redundant_autostart_entries()
     if not redundant:
         return
@@ -531,7 +531,7 @@ def _check_windows_gateway_autostart(should_fix: bool, f: Finding) -> None:
     if not should_fix:
         for path in redundant:
             check_warn("Redundant gateway login item", f"({path})")
-        f.issues.append("Remove duplicate Windows gateway autostart entries: hermes doctor --fix")
+        f.issues.append("Remove duplicate Windows gateway autostart entries: blackex doctor --fix")
         return
     done, warnings = gateway_windows.reconcile_autostart_launchers()
     for message in done:
@@ -549,18 +549,18 @@ def _check_web_dashboard_import(should_fix: bool, f: Finding) -> None:
     """Import the dashboard web surface in a subprocess so an import-time crash lands in the report.
 
     When starlette is updated past the fastapi pinned beside it (the CVE starlette pin ships in
-    several extras on its own), ``hermes dashboard`` dies constructing ``FastAPI(...)`` with a
+    several extras on its own), ``blackex dashboard`` dies constructing ``FastAPI(...)`` with a
     TypeError — not an ImportError — so the module's own lazy-install fallback never fires and the
     process exits before a single log line. Importing in a subprocess keeps a dead web surface
     from taking the doctor down with it; lazy installs stay off so the probe never mutates the
     environment it is diagnosing.
     """
-    from hermes_cli.doctor import PROJECT_ROOT
+    from blackex_cli.doctor import PROJECT_ROOT
 
-    env = dict(os.environ, HERMES_DISABLE_LAZY_INSTALLS="1")
+    env = dict(os.environ, BLACKEX_DISABLE_LAZY_INSTALLS="1")
     try:
         proc = subprocess.run(
-            [sys.executable, "-c", "import hermes_cli.web_server"],
+            [sys.executable, "-c", "import blackex_cli.web_server"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -574,7 +574,7 @@ def _check_web_dashboard_import(should_fix: bool, f: Finding) -> None:
         _fail_and_issue(
             "Dashboard web surface",
             "(import probe timed out)",
-            "Repair the dashboard dependencies: `hermes pm repair`, then restart Hermes",
+            "Repair the dashboard dependencies: `blackex pm repair`, then restart Blackex",
             f.issues,
         )
         return
@@ -591,7 +591,7 @@ def _check_web_dashboard_import(should_fix: bool, f: Finding) -> None:
     _fail_and_issue(
         "Dashboard web surface",
         detail,
-        "Repair the dashboard dependencies: `hermes pm repair`, then restart Hermes",
+        "Repair the dashboard dependencies: `blackex pm repair`, then restart Blackex",
         f.issues,
     )
 
@@ -844,7 +844,7 @@ def _check_link_dir_on_path(
     link_dir: Path, display: str, cmd_name: str, entry_point: Path, termux: bool, f: Finding
 ) -> None:
 
-    # Startup put Hermes's own command dirs first on this PATH; a new terminal won't have them.
+    # Startup put Blackex's own command dirs first on this PATH; a new terminal won't have them.
     terminal_path = inherited_path()
     if _dir_on_path(link_dir, terminal_path):
         return
@@ -880,13 +880,13 @@ def _bundled_launcher_target(project_root: Path) -> Path:
         return command_dir / cli_command_name(root)
     runtime = read_install_stamp(root).get("runtime")
     commands = runtime.get("commands") if isinstance(runtime, dict) else None
-    rel = commands.get("hermes") if isinstance(commands, dict) else None
+    rel = commands.get("blackex") if isinstance(commands, dict) else None
     if isinstance(rel, str) and rel:
         candidate = (payload_root / rel).resolve()
         if not candidate.is_relative_to(payload_root):
             raise RuntimeError("payload launcher escapes its root")
         return candidate
-    return payload_root / "bin" / "hermes"
+    return payload_root / "bin" / "blackex"
 
 
 def _is_owned_bundle_link(link: Path, expected: Path) -> bool:
@@ -933,10 +933,10 @@ def _resolve_command_entry_point(project_root: Path, f: Finding) -> tuple[Path, 
             entry = _bundled_launcher_target(project_root)
         except (OSError, ValueError, RuntimeError) as exc:
             check_fail("Cannot resolve bundled launcher", str(exc))
-            f.manual_issues.append("Reinstall the Hermes desktop app bundle")
+            f.manual_issues.append("Reinstall the Blackex desktop app bundle")
             return None
         return entry, entry.name, True, False
-    from hermes_cli._launchers import resolve_store_python
+    from blackex_cli._launchers import resolve_store_python
     from pm.environments import base_venv, selected_venv
 
     try:
@@ -946,8 +946,8 @@ def _resolve_command_entry_point(project_root: Path, f: Finding) -> tuple[Path, 
         f.manual_issues.append(_python_repair_hint())
         return None
     pm_launcher = selected != base_venv(project_root) or resolve_store_python(project_root) is not None
-    entry = project_root / "hermes" if pm_launcher else selected / "bin" / "hermes"
-    return entry, "hermes", False, pm_launcher
+    entry = project_root / "blackex" if pm_launcher else selected / "bin" / "blackex"
+    return entry, "blackex", False, pm_launcher
 
 
 def _repair_command_link(
@@ -955,12 +955,12 @@ def _repair_command_link(
     *, project_root: Path, pm_launcher: bool, verb: str, f: Finding,
 ) -> None:
     if pm_launcher:
-        from hermes_cli._launchers import stage_launcher
+        from blackex_cli._launchers import stage_launcher
 
         if stage_launcher(cmd_name, project_root, link_dir) is None:
-            check_fail("Could not publish Hermes launcher")
+            check_fail("Could not publish Blackex launcher")
             f.manual_issues.append(
-                "Repair the PM store interpreter through the installation owner, then rerun 'hermes doctor --fix'"
+                "Repair the PM store interpreter through the installation owner, then rerun 'blackex doctor --fix'"
             )
             return
         check_ok(f"{verb} PM launcher: {display}/{cmd_name}")
@@ -982,19 +982,19 @@ def _repair_command_link(
 @doctor_check()
 def _check_command_installation(should_fix: bool, f: Finding) -> None:
     """Check the install-owned launch contract without replacing custom commands."""
-    from hermes_cli.doctor import PROJECT_ROOT
+    from blackex_cli.doctor import PROJECT_ROOT
     if sys.platform == "win32":
         return
     _section("Command Installation")
-    from hermes_cli.config import detect_install_method
+    from blackex_cli.config import detect_install_method
 
     method = detect_install_method(PROJECT_ROOT)
     if is_nix_install_method(method) or method in ("docker", "apt"):
-        command = shutil.which("hermes")
+        command = shutil.which("blackex")
         if command:
-            check_ok(f"Hermes command managed by {method} ({command})")
+            check_ok(f"Blackex command managed by {method} ({command})")
         else:
-            check_warn(f"Hermes command not on PATH ({method}-managed)")
+            check_warn(f"Blackex command not on PATH ({method}-managed)")
             f.manual_issues.append(_python_repair_hint())
         return
     resolved = _resolve_command_entry_point(PROJECT_ROOT, f)
@@ -1002,9 +1002,9 @@ def _check_command_installation(should_fix: bool, f: Finding) -> None:
         return
     venv_bin, cmd_name, bundled, pm_launcher = resolved
     if not venv_bin.is_file():
-        check_warn("Hermes entry point not found", f"({venv_bin})")
-        return f.manual_issues.append("Repair or reinstall the Hermes launcher through the installation owner")
-    check_ok(f"Hermes entry point exists ({venv_bin})")
+        check_warn("Blackex entry point not found", f"({venv_bin})")
+        return f.manual_issues.append("Repair or reinstall the Blackex launcher through the installation owner")
+    check_ok(f"Blackex entry point exists ({venv_bin})")
     prefix = os.environ.get("PREFIX", "")
     termux = bool(prefix and (os.environ.get("TERMUX_VERSION") or "com.termux/files/usr" in prefix))
     link_dir, display = (Path(prefix) / "bin", "$PREFIX/bin") if termux else (Path.home() / ".local" / "bin", "~/.local/bin")
@@ -1019,7 +1019,7 @@ def _check_command_installation(should_fix: bool, f: Finding) -> None:
             owned = (
                 _is_owned_bundle_link(link, expected)
                 if bundled
-                else target in {(PROJECT_ROOT / name / "bin" / "hermes").resolve() for name in ("venv", ".venv")}
+                else target in {(PROJECT_ROOT / name / "bin" / "blackex").resolve() for name in ("venv", ".venv")}
             )
             if not owned:
                 f.manual_issues.append(f"Review {display}/{cmd_name} manually; its target is user-managed and was not changed")
@@ -1030,7 +1030,7 @@ def _check_command_installation(should_fix: bool, f: Finding) -> None:
     elif link.exists():
         check_ok(f"{display}/{cmd_name} exists (non-symlink)")
     else:
-        detail = f"({cmd_name} command may not work in a terminal)" if bundled else "(hermes command may not work outside the venv)"
+        detail = f"({cmd_name} command may not work in a terminal)" if bundled else "(blackex command may not work outside the venv)"
         check_fail(f"{display}/{cmd_name} not found", detail)
         if not should_fix:
             f.issues.append(f"Missing {display}/{cmd_name} symlink — run '{cmd_name} doctor --fix'")
@@ -1045,15 +1045,15 @@ def _check_command_installation(should_fix: bool, f: Finding) -> None:
     _check_link_dir_on_path(link_dir, display, cmd_name, venv_bin, termux, f)
 
 
-def _user_env_hermes_home() -> str | None:
-    """HERMES_HOME as the Windows user environment (HKCU\\Environment) sets it for every new process."""
+def _user_env_blackex_home() -> str | None:
+    """BLACKEX_HOME as the Windows user environment (HKCU\\Environment) sets it for every new process."""
     if sys.platform != "win32":
         return None
     try:
         import winreg  # type: ignore
 
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
-            value, _kind = winreg.QueryValueEx(key, "HERMES_HOME")
+            value, _kind = winreg.QueryValueEx(key, "BLACKEX_HOME")
     except (ImportError, OSError):
         return None
     return str(value).strip() or None
@@ -1068,34 +1068,34 @@ def _under(path: Path, folder: Path) -> bool:
 
 @doctor_check("")  # best-effort: an unreadable registry or PATH entry is no finding
 def _check_windows_profile_home_leftovers(should_fix: bool, f: Finding) -> None:
-    """Leftovers of a copied or migrated PC (#125437 M): a user-level HERMES_HOME pinned to one profile
-    folder makes every Hermes command (updates and repairs included) run as that profile, and a hermes.exe
+    """Leftovers of a copied or migrated PC (#125437 M): a user-level BLACKEX_HOME pinned to one profile
+    folder makes every Blackex command (updates and repairs included) run as that profile, and a blackex.exe
     inside a profile folder first on PATH runs an old copy instead of this install."""
     if sys.platform != "win32":
         return
-    from hermes_constants import get_default_hermes_root
+    from blackex_constants import get_default_blackex_root
 
-    profiles = Path(get_default_hermes_root()) / "profiles"
+    profiles = Path(get_default_blackex_root()) / "profiles"
     found = False
-    pinned = _user_env_hermes_home()  # kept as written (%USERPROFILE%\...) for display
-    from hermes_constants import _expand_hermes_home
+    pinned = _user_env_blackex_home()  # kept as written (%USERPROFILE%\...) for display
+    from blackex_constants import _expand_blackex_home
 
-    expanded = _expand_hermes_home(pinned) if pinned else None  # REG_EXPAND_SZ: expanded as Hermes does
+    expanded = _expand_blackex_home(pinned) if pinned else None  # REG_EXPAND_SZ: expanded as Blackex does
     if expanded is not None and expanded.parent.exists() and os.path.normcase(str(expanded.parent.resolve())) == \
             os.path.normcase(str(profiles.resolve())):
         found = True
         _section("Profile Leftovers")
-        check_warn(f"Your Windows user environment sets HERMES_HOME to the profile folder {pinned}")
+        check_warn(f"Your Windows user environment sets BLACKEX_HOME to the profile folder {pinned}")
         f.manual_issues.append(
-            f"Every Hermes command runs as profile '{expanded.name}', updates included, because the Windows "
-            f"user environment sets HERMES_HOME={pinned}. Remove it (Settings > System > About > Advanced system "
-            "settings > Environment Variables, or `reg delete HKCU\\Environment /v HERMES_HOME /f`), open a new "
-            f"terminal, and use `hermes -p {expanded.name}` for that profile.")
-    first = shutil.which("hermes")
+            f"Every Blackex command runs as profile '{expanded.name}', updates included, because the Windows "
+            f"user environment sets BLACKEX_HOME={pinned}. Remove it (Settings > System > About > Advanced system "
+            "settings > Environment Variables, or `reg delete HKCU\\Environment /v BLACKEX_HOME /f`), open a new "
+            f"terminal, and use `blackex -p {expanded.name}` for that profile.")
+    first = shutil.which("blackex")
     if first and _under(Path(first), profiles):
         if not found:
             _section("Profile Leftovers")
-        check_warn(f"The first `hermes` on PATH is inside a profile folder: {first}")
+        check_warn(f"The first `blackex` on PATH is inside a profile folder: {first}")
         f.manual_issues.append(
-            f"`hermes` runs {first}, a copy inside a profile folder, not this install. Remove "
+            f"`blackex` runs {first}, a copy inside a profile folder, not this install. Remove "
             f"{Path(first).parent} from PATH (Environment Variables > Path), then open a new terminal.")

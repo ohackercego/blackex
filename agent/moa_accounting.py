@@ -1,6 +1,6 @@
 """MoA advisor-spend primitives shared by the facade (``moa_loop``), the ledger (``turn_usage``) and route swaps.
 
-Separate from ``turn_usage`` and ``usage_pricing``: a v1.0.8 process that outlives ``hermes update`` keeps those two in
+Separate from ``turn_usage`` and ``usage_pricing``: a v1.0.8 process that outlives ``blackex update`` keeps those two in
 memory and loads ``route_binding`` and ``moa_loop`` from the new files on its first provider fallback, so names added
 there would fail the fallback.
 """

@@ -1,4 +1,4 @@
-"""Standalone ``hermes serve`` / ``hermes dashboard``: the Bot Desktop viewer socket piped to the gateway.
+"""Standalone ``blackex serve`` / ``blackex dashboard``: the Bot Desktop viewer socket piped to the gateway.
 
 With ``/api/ws`` relayed (``web_server_session_relay``), ``display.observe`` runs on the gateway, which
 mints the single-use display ticket in its own process. The viewer then opens ``/api/display/ws`` on
@@ -24,7 +24,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Any
 
-_log = logging.getLogger("hermes_cli.web_server")
+_log = logging.getLogger("blackex_cli.web_server")
 
 _DISPLAY_PATH = "/api/display/ws"
 _OBSERVE = "display.observe"
@@ -145,7 +145,7 @@ async def dial_display(api_origin: str, ticket: str):
     No credential of this process rides along: the gateway admits the viewer on its ticket."""
     from websockets.asyncio.client import connect
 
-    from hermes_cli.web_server_session_relay import GatewayUnavailable
+    from blackex_cli.web_server_session_relay import GatewayUnavailable
 
     try:
         # Xvnc's updates reach the gateway's bridge in 64 KiB reads; no frame limit beyond the gateway's own.
@@ -177,9 +177,9 @@ async def _settle(task: asyncio.Task) -> None:
 
 async def relay_display(relay: Any, ws: Any, ticket: str) -> None:
     """Pipe the accepted viewer socket ``ws`` to the gateway that minted ``ticket``."""
-    from hermes_cli.webapp_sign_in import is_current
-    from hermes_cli.web_server_session_relay import GatewayUnavailable, _reason_text
-    from hermes_cli.web_session_sockets import track
+    from blackex_cli.webapp_sign_in import is_current
+    from blackex_cli.web_server_session_relay import GatewayUnavailable, _reason_text
+    from blackex_cli.web_session_sockets import track
 
     admissions: DisplayAdmissions = relay.display_admissions
     if (admission := admissions.get(ticket)) is None:
@@ -250,7 +250,7 @@ async def _pipe(ws: Any, upstream: Any, early: list[dict] | None = None, reader:
     single reader of the viewer already took, and its pending read."""
     from websockets.exceptions import ConnectionClosed
 
-    from hermes_cli.web_server_session_relay import CLOSE_GATEWAY_LOST, _reason_text
+    from blackex_cli.web_server_session_relay import CLOSE_GATEWAY_LOST, _reason_text
 
     pending = reader
 

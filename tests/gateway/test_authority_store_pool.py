@@ -21,7 +21,7 @@ from gateway.session_authority import SessionAuthority
 from persistence.core.aio import AwaitableStore
 
 _STORE_POOL = "authority-store"
-_REAL_STORE_POOL = "hermes-sqlite-store"  # the SQLite store's own executor
+_REAL_STORE_POOL = "blackex-sqlite-store"  # the SQLite store's own executor
 
 
 def _store(**repositories):
@@ -37,13 +37,13 @@ def _on_store_pool(threads):
 
 @pytest.fixture
 def sqlite_store():
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from persistence import ProfileScope
     from persistence.sqlite import SQLiteBackend, _registry
-    home = get_hermes_home() / "profiles" / "pool"
+    home = get_blackex_home() / "profiles" / "pool"
     home.mkdir(parents=True, exist_ok=True)
     scope = ProfileScope(profile_dir=home, name="pool")
-    backend = SQLiteBackend({scope.hermes_home_key: home / "state.db"})
+    backend = SQLiteBackend({scope.blackex_home_key: home / "state.db"})
     try:
         yield backend.open(scope)
     finally:
@@ -111,7 +111,7 @@ def test_background_transcripts_do_not_consume_setup_capacity():
     runner.session_store = types.SimpleNamespace(load_transcript=threading.current_thread)
     try:
         worker = asyncio.run(runner.async_session_store.load_transcript())
-        assert not worker.name.startswith("hermes-gateway-setup")
+        assert not worker.name.startswith("blackex-gateway-setup")
         assert getattr(runner, "_turn_setup_executor", None) is None
     finally:
         runner._shutdown_executor(drain_timeout=5)
@@ -134,7 +134,7 @@ def test_session_setup_does_not_queue_behind_background_work():
             for call in (store.get_or_create_session, store.mark_turn_active, store.load_transcript):
                 key, worker = await asyncio.wait_for(run_store_setup(runner, call, key="session"), 5)
                 assert key == "session" and worker is not threading.current_thread()
-                assert worker.name.startswith("hermes-gateway-setup")
+                assert worker.name.startswith("blackex-gateway-setup")
 
     try:
         asyncio.run(scenario())

@@ -74,7 +74,7 @@ def test_a_finished_child_continues_in_its_own_worktree_with_its_work_unchanged(
 
     state, pwd, branch = seen[1].rsplit("\n", 2)
     assert (state, os.path.realpath(pwd), branch) == (
-        seen[0], _own_tree(repo, sid), f"hermes-subagent/subagent-{sid}"), seen
+        seen[0], _own_tree(repo, sid), f"blackex-subagent/subagent-{sid}"), seen
     assert os.path.realpath(seen[2].rsplit("\n", 1)[1]) == _own_tree(repo, sid)
     assert ("second" in seen[2]) == (_DIRTY in work), seen
     assert _out("rev-parse", "main", cwd=repo) == main and (repo / "a.txt").read_text(encoding="utf-8-sig") == "a"
@@ -88,15 +88,15 @@ def test_cleanup_keeps_a_continued_childs_commit_after_switching_away(repo, boun
     with patch("run_agent.AIAgent", side_effect=build):
         sid = _spawn(parent, "A")
         assert "error" not in _continue(parent, sid)
-    assert _out("rev-parse", f"refs/heads/hermes-subagent/subagent-{sid}", cwd=repo).strip() == seen[1].strip()
+    assert _out("rev-parse", f"refs/heads/blackex-subagent/subagent-{sid}", cwd=repo).strip() == seen[1].strip()
 
 
 def _drop_archive(repo, tree, branch):
-    _out("update-ref", "-d", f"refs/hermes/archive/{os.path.basename(tree)}", cwd=repo)
+    _out("update-ref", "-d", f"refs/blackex/archive/{os.path.basename(tree)}", cwd=repo)
 
 
 def _replace_archive(repo, tree, branch):
-    from hermes_cli.worktree_archive import snapshot_worktree
+    from blackex_cli.worktree_archive import snapshot_worktree
     _drop_archive(repo, tree, branch)
     _out("worktree", "add", "-q", tree, branch, cwd=repo)
     snapshot_worktree(str(repo), tree, reason="review", max_untracked_mb=1)
@@ -122,7 +122,7 @@ def test_a_worktree_that_cannot_be_given_back_refuses_the_continue_and_touches_n
     with patch("run_agent.AIAgent", side_effect=build):
         sid = _spawn(parent, "A")
         if spoil:
-            spoil(repo, _own_tree(repo, sid), f"hermes-subagent/subagent-{sid}")
+            spoil(repo, _own_tree(repo, sid), f"blackex-subagent/subagent-{sid}")
         before = _out("for-each-ref", cwd=repo), _out("worktree", "list", cwd=repo), _out("status", "-s", cwd=repo)
         for _ in range(2):  # refused, and still claimable: the reason stays the same
             assert reason in _continue(parent, sid).get("error", "")

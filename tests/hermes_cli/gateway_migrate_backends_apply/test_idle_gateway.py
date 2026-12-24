@@ -11,8 +11,8 @@ import os
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from tests.hermes_cli.test_gateway_migrate_backends_apply import (
+from blackex_cli import gateway_migrate_backends_apply as engine
+from tests.blackex_cli.test_gateway_migrate_backends_apply import (
     _BACKEND_PID,
     FakeHost,
     _args,
@@ -240,7 +240,7 @@ _IDLE = {"active_agents": 0, "active_work": []}
         "socket-without-the-verb", "no-socket-busy-record", "answer-from-another-pid", "no-answer-stale-record",
         "no-answer-no-record", "record-of-another-pid"])
 def test_the_host_reads_the_gateways_work_live_and_only_from_that_process(home, monkeypatch, socket, record, expected):
-    from hermes_cli.gateway_migrate_backends_host import SystemHost
+    from blackex_cli.gateway_migrate_backends_host import SystemHost
     _socket(monkeypatch, socket)
     if record is not None:
         _record(home, record.pop("pid", _ME), **record)
@@ -252,17 +252,17 @@ def test_the_host_reads_the_gateways_work_live_and_only_from_that_process(home, 
 
 @pytest.mark.parametrize("force", [False, True], ids=["plain", "force-interrupt"])
 def test_a_gateway_run_by_a_custom_system_unit_needs_manual_steps_never_force_interrupt(home, capsys, force):
-    """#160209: a custom system unit (``hermes@agent.service``) runs the gateway as its MainPID and the old
+    """#160209: a custom system unit (``blackex@agent.service``) runs the gateway as its MainPID and the old
     dashboard in its cgroup. The move must name the unit and refuse, even with --force-interrupt, never offer to
     stop the gateway and replace it with a user service."""
-    host = _host(home, idle_exit=False, system_unit="hermes@agent.service")
+    host = _host(home, idle_exit=False, system_unit="blackex@agent.service")
     before = _config_files(home)
 
     code, out = _plan(host, capsys, force_interrupt=force)
     (blocker,) = out["plan"]["blockers"]
     assert code == engine.EXIT_BLOCKED and out["plan"]["forceable_blockers"] == [] and out["plan"]["takes_over"] == []
-    assert "systemd system unit hermes@agent.service" in blocker and "--force-interrupt" not in blocker
-    assert "sudo systemctl restart hermes@agent.service" in blocker
+    assert "systemd system unit blackex@agent.service" in blocker and "--force-interrupt" not in blocker
+    assert "sudo systemctl restart blackex@agent.service" in blocker
 
     assert engine.cmd_apply(host, _args(force_interrupt=force)) == engine.EXIT_BLOCKED
     _nothing_applied(host, home, before)
@@ -272,7 +272,7 @@ def test_a_gateway_run_by_a_custom_system_unit_needs_manual_steps_never_force_in
 @pytest.mark.parametrize("when", ["before-old-stop", "after-old-stop"])
 def test_a_system_gateway_that_starts_after_the_check_is_never_stopped_even_with_force(home, when):
     """#160209 review: consent covers gateways this command may stop, never a system unit's own."""
-    host = _host(home, idle_exit=False, system_unit="hermes@agent.service")
+    host = _host(home, idle_exit=False, system_unit="blackex@agent.service")
     host.stray_pid = None
     hook = "install_gateway" if when == "before-old-stop" else "old_stop"
     real = getattr(host, hook)
@@ -286,12 +286,12 @@ def test_a_system_gateway_that_starts_after_the_check_is_never_stopped_even_with
 
     assert "stop_stray_gateway" not in host.calls and host.stray_pid == _GW
     assert ("old_stop" in host.calls) is (when == "after-old-stop")
-    assert "systemd system unit hermes@agent.service" in engine.status_payload(host)["message"]
+    assert "systemd system unit blackex@agent.service" in engine.status_payload(host)["message"]
 
 
 def test_a_gateway_that_starts_after_the_last_check_is_never_stopped_even_with_force(home, monkeypatch):
     """#160209 review: the final stop's check sees no gateway; one started right after it is left alone."""
-    host = _host(home, idle_exit=False, system_unit="hermes@agent.service")
+    host = _host(home, idle_exit=False, system_unit="blackex@agent.service")
     host.stray_pid = None
     real_stop = engine._stop_stray_gateway
 
@@ -311,12 +311,12 @@ def test_a_gateway_that_starts_after_the_last_check_is_never_stopped_even_with_f
     assert "stop_stray_gateway" not in host.calls and host.stray_pid == _GW
 
 
-@pytest.mark.parametrize(("now", "owner"), [(_ME + 1, None), (_ME, ("hermes@agent.service", "system"))],
+@pytest.mark.parametrize(("now", "owner"), [(_ME + 1, None), (_ME, ("blackex@agent.service", "system"))],
                          ids=["replaced", "system-unit"])
 def test_the_host_stops_only_the_gateway_it_checked(home, monkeypatch, now, owner):
-    from hermes_cli import gateway as gw
-    from hermes_cli import main_dashboard
-    from hermes_cli.gateway_migrate_backends_host import SystemHost
+    from blackex_cli import gateway as gw
+    from blackex_cli import main_dashboard
+    from blackex_cli.gateway_migrate_backends_host import SystemHost
     monkeypatch.setattr(SystemHost, "gateway_state", lambda self: {"running_pid": now, "active": False})
     monkeypatch.setattr(main_dashboard, "_systemd_owner_for_pid", lambda pid: owner)
     monkeypatch.setattr(gw, "stop_profile_gateway", lambda: pytest.fail("stopped a gateway that was not checked"))
@@ -327,9 +327,9 @@ def test_the_host_stops_only_the_gateway_it_checked(home, monkeypatch, now, owne
 
 def test_the_host_never_signals_a_gateway_that_replaced_the_checked_one(home, monkeypatch):
     """#160209 review: the checked pid passes the host's guard, then a replacement owns the PID file."""
-    from hermes_cli import gateway as gw
-    from hermes_cli import main_dashboard
-    from hermes_cli.gateway_migrate_backends_host import SystemHost
+    from blackex_cli import gateway as gw
+    from blackex_cli import main_dashboard
+    from blackex_cli.gateway_migrate_backends_host import SystemHost
     signalled, swept, now = [], [], iter([_ME + 1])
     monkeypatch.setattr(SystemHost, "gateway_state", lambda self: {"running_pid": _ME, "active": False})
     monkeypatch.setattr(SystemHost, "gateway_pid", lambda self: next(now, None))
@@ -355,8 +355,8 @@ def test_a_hybrid_cgroup_host_restarts_a_user_unit_through_its_own_manager(monke
     """#160209 review: ``0::/`` beside a v1 ``name=systemd`` user-unit path is not an unknown scope."""
     from types import SimpleNamespace
 
-    from hermes_cli import main_dashboard
-    unit = "hermes-dashboard.service"
+    from blackex_cli import main_dashboard
+    unit = "blackex-dashboard.service"
     path = f"/user.slice/user-1000.slice/user@1000.service/app.slice/{unit}"
     calls = []
     monkeypatch.setattr(main_dashboard, "_pid_cgroup_text", lambda pid: f"0::/\n1:name=systemd:{path}\n")
@@ -369,19 +369,19 @@ def test_a_hybrid_cgroup_host_restarts_a_user_unit_through_its_own_manager(monke
 
 
 @pytest.mark.parametrize(("cgroup", "manager"), [
-    ("1:name=systemd:/system.slice/hermes@agent.service\n", "system"),  # cgroup v1
-    ("0::/workload.slice/hermes@agent.service\n", "system"),  # v2, a custom Slice=
-    ("0::/workload.slice/hermes@agent.service\n", "user"),
+    ("1:name=systemd:/system.slice/blackex@agent.service\n", "system"),  # cgroup v1
+    ("0::/workload.slice/blackex@agent.service\n", "system"),  # v2, a custom Slice=
+    ("0::/workload.slice/blackex@agent.service\n", "user"),
 ], ids=["v1-name-systemd", "custom-slice-system", "custom-slice-user"])
 def test_the_ownership_probe_keeps_the_manager_whose_main_pid_matched(home, monkeypatch, cgroup, manager):
     from types import SimpleNamespace
 
-    from hermes_cli import main_dashboard
-    from hermes_cli.gateway_migrate_backends_host import SystemHost
+    from blackex_cli import main_dashboard
+    from blackex_cli.gateway_migrate_backends_host import SystemHost
     monkeypatch.setattr(main_dashboard, "_pid_cgroup_text", lambda pid: cgroup if pid == _ME else "")
     monkeypatch.setattr(main_dashboard, "_run_probe", lambda cmd, timeout: SimpleNamespace(
         returncode=0, stdout=str(_ME) if ("--user" in cmd) is (manager == "user") else "0"))
     monkeypatch.setattr(SystemHost, "_stray_work", lambda self, pid: (0, []))
 
-    assert main_dashboard._systemd_owner_for_pid(_ME) == ("hermes@agent.service", manager)
-    assert SystemHost(home).stray_gateway(_ME)["system_unit"] == ("hermes@agent.service" if manager == "system" else None)
+    assert main_dashboard._systemd_owner_for_pid(_ME) == ("blackex@agent.service", manager)
+    assert SystemHost(home).stray_gateway(_ME)["system_unit"] == ("blackex@agent.service" if manager == "system" else None)

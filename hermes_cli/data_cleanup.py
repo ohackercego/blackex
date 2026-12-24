@@ -16,35 +16,35 @@ class DataRemovalPlan:
     keep: tuple[Path, ...]
 
 
-# State Hermes writes on purpose. Launching any ``hermes`` command seeds SOUL.md and the
-# skeleton dirs into whatever HERMES_HOME names, and ``.env`` is common in project dirs,
-# so neither proves a directory is a Hermes home. The marker names are common too (a project
-# keeps its own ``config.yaml``), so a marker must also carry Hermes's content.
+# State Blackex writes on purpose. Launching any ``blackex`` command seeds SOUL.md and the
+# skeleton dirs into whatever BLACKEX_HOME names, and ``.env`` is common in project dirs,
+# so neither proves a directory is a Blackex home. The marker names are common too (a project
+# keeps its own ``config.yaml``), so a marker must also carry Blackex's content.
 # Left by ``remove_data`` in the (already vetted) home it emptied: the markers are gone then,
-# and the follow-up code uninstall must still recognise the directory Hermes itself cleaned.
-_DATA_REMOVED_RECORD = ".hermes-data-removed"
+# and the follow-up code uninstall must still recognise the directory Blackex itself cleaned.
+_DATA_REMOVED_RECORD = ".blackex-data-removed"
 _STATE_DB_TABLES = frozenset({"schema_version", "sessions", "messages"})
 
 
-def _is_hermes_config(path: Path) -> bool:
-    """A config.yaml Hermes wrote (it always stamps ``_config_version``) or one holding only
-    keys Hermes reads: a project's own config.yaml carries keys of its own. Read as the local
+def _is_blackex_config(path: Path) -> bool:
+    """A config.yaml Blackex wrote (it always stamps ``_config_version``) or one holding only
+    keys Blackex reads: a project's own config.yaml carries keys of its own. Read as the local
     file even under the remote config backend: ownership is about the directory on disk."""
-    import hermes_yaml as yaml
+    import blackex_yaml as yaml
 
-    from hermes_cli.config_backend import local_file_layer
-    from hermes_cli.config_defaults import DEFAULT_CONFIG
+    from blackex_cli.config_backend import local_file_layer
+    from blackex_cli.config_defaults import DEFAULT_CONFIG
 
     backend, home = local_file_layer(path)
     try:
         doc = backend.read_user_doc(home)
     except (OSError, ValueError, yaml.YAMLError):
         return False  # an unreadable file proves nothing
-    doc = {} if doc is None else doc  # an empty file is Hermes's first-run state
+    doc = {} if doc is None else doc  # an empty file is Blackex's first-run state
     return isinstance(doc, dict) and ("_config_version" in doc or set(doc) <= set(DEFAULT_CONFIG))
 
 
-def _is_hermes_auth_store(path: Path) -> bool:
+def _is_blackex_auth_store(path: Path) -> bool:
     import json
 
     try:
@@ -54,8 +54,8 @@ def _is_hermes_auth_store(path: Path) -> bool:
     return isinstance(doc, dict) and isinstance(doc.get("providers"), dict)
 
 
-def _is_hermes_state_db(path: Path) -> bool:
-    """A SQLite file holding the tables Hermes's session store has created since its first
+def _is_blackex_state_db(path: Path) -> bool:
+    """A SQLite file holding the tables Blackex's session store has created since its first
     version; any app may keep its own SQLite file under this name."""
     from persistence import PersistenceError
     from persistence.core.admin import AdminUnsupported
@@ -63,7 +63,7 @@ def _is_hermes_state_db(path: Path) -> bool:
 
     try:
         # Naming the provider keeps the door from loading the current home's configuration, which would seed
-        # Hermes's folders into a directory not yet proven to be a Hermes home.
+        # Blackex's folders into a directory not yet proven to be a Blackex home.
         admin = open_store_admin(path, provider="sqlite")
         if isinstance(admin, AdminUnsupported):
             return False
@@ -74,20 +74,20 @@ def _is_hermes_state_db(path: Path) -> bool:
 
 
 _MARKER_CHECKS = {
-    "config.yaml": _is_hermes_config,
-    "auth.json": _is_hermes_auth_store,
-    "state.db": _is_hermes_state_db,
+    "config.yaml": _is_blackex_config,
+    "auth.json": _is_blackex_auth_store,
+    "state.db": _is_blackex_state_db,
     # The installer's checkout lives in the home it created (``plan_data_removal`` keeps it).
-    "hermes-agent/hermes_cli/__init__.py": lambda path: True,
+    "blackex/blackex_cli/__init__.py": lambda path: True,
     _DATA_REMOVED_RECORD: lambda path: True,
 }
 
 
-def _hermes_marker(home: Path) -> str | None:
-    """The first marker file in ``home`` that carries Hermes's own content, else None."""
-    for name, carries_hermes_content in _MARKER_CHECKS.items():
+def _blackex_marker(home: Path) -> str | None:
+    """The first marker file in ``home`` that carries Blackex's own content, else None."""
+    for name, carries_blackex_content in _MARKER_CHECKS.items():
         path = home / name
-        if path.is_file() and carries_hermes_content(path):
+        if path.is_file() and carries_blackex_content(path):
             return name
     return None
 
@@ -105,21 +105,21 @@ def _refuse_foreign_location(home: Path, project: Path) -> Path:
 
 
 def guard_data_removal_home(home: Path, project: Path) -> Path:
-    """Return the canonical home, or refuse a home whose removal reaches data Hermes does not own.
+    """Return the canonical home, or refuse a home whose removal reaches data Blackex does not own.
 
     Every uninstall entry point runs this before its first step: on top of
     :func:`_refuse_foreign_location` it refuses a path that is not a directory, and a
-    directory holding no marker file with Hermes's own content. :func:`plan_data_removal`
+    directory holding no marker file with Blackex's own content. :func:`plan_data_removal`
     applies only the location rule, so a caller that already vetted the home can plan any
     directory under it.
     """
     resolved_home = _refuse_foreign_location(home, project)
     if resolved_home.exists() and not resolved_home.is_dir():
-        raise ValueError(f"refusing to remove {resolved_home}: it is a file, not a Hermes home directory")
-    if resolved_home.is_dir() and _hermes_marker(resolved_home) is None:
+        raise ValueError(f"refusing to remove {resolved_home}: it is a file, not a Blackex home directory")
+    if resolved_home.is_dir() and _blackex_marker(resolved_home) is None:
         raise ValueError(
-            f"refusing to remove {resolved_home}: it has no Hermes config.yaml, state.db or auth.json, "
-            "so it is not a Hermes home"
+            f"refusing to remove {resolved_home}: it has no Blackex config.yaml, state.db or auth.json, "
+            "so it is not a Blackex home"
         )
     return resolved_home
 
@@ -133,20 +133,20 @@ def guard_whole_home_removal(home: Path, project: Path) -> Path:
     if entry.is_symlink() or is_junction(entry):
         raise ValueError(
             f"refusing to remove {entry}: it is a link to {entry.resolve()}. "
-            "Set HERMES_HOME to the real directory to remove it."
+            "Set BLACKEX_HOME to the real directory to remove it."
         )
     return guard_data_removal_home(home, project)
 
 
 def plan_data_removal(home: Path, project: Path, userdata: Path | None = None) -> DataRemovalPlan:
-    from hermes_constants import get_default_hermes_root
-    from hermes_cli.home_data_layout import PROVIDER_PLUGIN_SNAPSHOT_PARTS
+    from blackex_constants import get_default_blackex_root
+    from blackex_cli.home_data_layout import PROVIDER_PLUGIN_SNAPSHOT_PARTS
     from pm.environments import base_venv, installs_root, store_root
-    from hermes_cli.steward import is_bundled_payload
+    from blackex_cli.steward import is_bundled_payload
     from agent.checkpoints.pruning import store_lock_path
 
     home = _refuse_foreign_location(home, project)
-    machine = get_default_hermes_root(home=home).resolve()
+    machine = get_default_blackex_root(home=home).resolve()
     protected = {
         project.resolve(), base_venv(project).resolve(), store_root(project).resolve(),
         installs_root().resolve(), machine / "tools", machine / "bin", machine / "cache",
@@ -158,15 +158,15 @@ def plan_data_removal(home: Path, project: Path, userdata: Path | None = None) -
     if home == machine:
         protected.add(machine / "profiles")
     if is_bundled_payload(project):
-        from hermes_cli.bundled_app import NotBundledApp, resolve_bundle_layout
+        from blackex_cli.bundled_app import NotBundledApp, resolve_bundle_layout
 
         try:
             protected.add(resolve_bundle_layout(project).app_root)
         except NotBundledApp as exc:
             raise ValueError(str(exc)) from exc
     # The canonical source installation may coexist with the invoking package.
-    canonical = home / "hermes-agent"
-    if (canonical / "hermes_cli" / "__init__.py").is_file():
+    canonical = home / "blackex"
+    if (canonical / "blackex_cli" / "__init__.py").is_file():
         protected.add(canonical)
     remove: list[Path] = []
     keep: set[Path] = set()
@@ -197,7 +197,7 @@ def plan_data_removal(home: Path, project: Path, userdata: Path | None = None) -
         userdata = None  # Desktop preferences belong to the app, not a named profile.
     if userdata is not None and not userdata.resolve().is_relative_to(home):
         if userdata.resolve() == Path.home().resolve() or home.is_relative_to(userdata.resolve()):
-            raise ValueError(f"desktop data directory must not contain the Hermes or user home: {userdata}")
+            raise ValueError(f"desktop data directory must not contain the Blackex or user home: {userdata}")
         visit(userdata.parent.resolve() / userdata.name)
     return DataRemovalPlan(home, tuple(remove), tuple(sorted(keep)))
 
@@ -227,7 +227,7 @@ def remove_data(plan: DataRemovalPlan) -> tuple[list[Path], list[tuple[Path, str
     try:
         if record.is_symlink():
             record.unlink()  # never write through a link into a file elsewhere
-        record.write_text("Hermes removed this home's user data; installed code may remain.\n", encoding="utf-8")
+        record.write_text("Blackex removed this home's user data; installed code may remain.\n", encoding="utf-8")
     except OSError as exc:
-        failed.append((record, f"could not record that this is a Hermes home: {exc}"))
+        failed.append((record, f"could not record that this is a Blackex home: {exc}"))
     return removed, failed

@@ -1,6 +1,6 @@
 """Managed scope — IT-pushed, user-immutable config & env layer.
 
-DISTINCT from ``hermes_cli.config.is_managed()`` / ``HERMES_MANAGED`` (a coarse package-manager
+DISTINCT from ``blackex_cli.config.is_managed()`` / ``BLACKEX_MANAGED`` (a coarse package-manager
 write-lock that blocks all mutation); this layer injects specific immutable values. The two are
 independent and may coexist. v1 enforcement is filesystem permissions only (see
 ``docs/design/managed-scope.md`` §7); ``get_managed_dir()`` is the single seam for adding
@@ -18,23 +18,23 @@ from typing import Dict, Optional
 
 # Stale-module bridge: this module binds ``utils`` names at import time, so a fresh
 # import in a post-pull updater process (pre-handoff purge keeps root modules cached) dies
-# unless the stale ``utils`` is dropped first. See hermes_cli.stale_modules.
-from hermes_cli.stale_modules import drop_stale_root_modules
+# unless the stale ``utils`` is dropped first. See blackex_cli.stale_modules.
+from blackex_cli.stale_modules import drop_stale_root_modules
 
 drop_stale_root_modules()
 
 from utils import fast_safe_load, file_cache_version, file_signature  # file_signature: bound for the bridge above
-from hermes_cli.profile_env import load_env_file
-from hermes_platform.host.facts import os_family
+from blackex_cli.profile_env import load_env_file
+from blackex_platform.host.facts import os_family
 
 logger = logging.getLogger(__name__)
 
 
 def default_managed_dir(platform: str) -> Optional[Path]:
-    """``/etc/hermes`` on POSIX. None on Windows (``platform`` is ``sys.platform``'s value): there
-    that path is ``<drive>:\\etc\\hermes``, a folder any local account may create, so it says nothing
-    about who wrote it; IT sets ``HERMES_MANAGED_DIR`` instead. Other-platform locations belong ONLY here."""
-    return None if platform == "win32" else Path("/etc/hermes")
+    """``/etc/blackex`` on POSIX. None on Windows (``platform`` is ``sys.platform``'s value): there
+    that path is ``<drive>:\\etc\\blackex``, a folder any local account may create, so it says nothing
+    about who wrote it; IT sets ``BLACKEX_MANAGED_DIR`` instead. Other-platform locations belong ONLY here."""
+    return None if platform == "win32" else Path("/etc/blackex")
 
 
 _DEFAULT_MANAGED_DIR = default_managed_dir(os_family())
@@ -46,20 +46,20 @@ _ENV_CACHE: dict[str, tuple] = {}
 
 
 def _under_pytest() -> bool:
-    """True inside the test suite: ignore the system ``/etc/hermes`` so a real managed scope on a
-    dev/CI box can't leak policy into the suite. An explicit ``HERMES_MANAGED_DIR`` still wins."""
+    """True inside the test suite: ignore the system ``/etc/blackex`` so a real managed scope on a
+    dev/CI box can't leak policy into the suite. An explicit ``BLACKEX_MANAGED_DIR`` still wins."""
     return "PYTEST_CURRENT_TEST" in os.environ
 
 
 def get_managed_dir() -> Optional[Path]:
     """Resolve the managed-scope directory, or None when no scope is present.
 
-    Priority: ``$HERMES_MANAGED_DIR`` (IT-only bootstrap override; never persisted to any .env;
-    honored only when non-empty AND the directory exists), then ``/etc/hermes`` when it exists
+    Priority: ``$BLACKEX_MANAGED_DIR`` (IT-only bootstrap override; never persisted to any .env;
+    honored only when non-empty AND the directory exists), then ``/etc/blackex`` when it exists
     (``default_managed_dir``: none on Windows). A missing directory resolves to None — the common
     case, so it must be cheap + side-effect-free.
     """
-    override = os.environ.get("HERMES_MANAGED_DIR", "").strip()
+    override = os.environ.get("BLACKEX_MANAGED_DIR", "").strip()
     if override:
         p = Path(override)
     elif _under_pytest() or _DEFAULT_MANAGED_DIR is None:
@@ -72,7 +72,7 @@ def get_managed_dir() -> Optional[Path]:
 def _raise_if_managed_dir_unreadable() -> None:
     """For strict loads that found no scope: ``Path.is_dir`` also says False when the stat fails,
     which must not read as "no managed scope"."""
-    override = os.environ.get("HERMES_MANAGED_DIR", "").strip()
+    override = os.environ.get("BLACKEX_MANAGED_DIR", "").strip()
     path = Path(override) if override else _DEFAULT_MANAGED_DIR
     if path is None or (not override and _under_pytest()):
         return
@@ -107,7 +107,7 @@ def _cached_read(path: Path, cache: dict[str, tuple], parse, *, strict: bool = F
         return None
     key = file_cache_version(path, st)
     path_key = str(path)
-    from hermes_cli.config_backend import versioned_cache_value
+    from blackex_cli.config_backend import versioned_cache_value
 
     with _CACHE_LOCK:
         cached = versioned_cache_value(cache, path_key, key)
@@ -146,7 +146,7 @@ def load_managed_config(*, strict: bool = False) -> dict:
     """Parsed managed config.yaml, or {} when absent/malformed (fail-open). Always {} under a config
     backend that takes config and locks from elsewhere (remote mode, D18; boot warns about the file).
     *strict* raises on an unreadable or malformed file instead of returning {}."""
-    from hermes_cli.config_backend import get_config_backend
+    from blackex_cli.config_backend import get_config_backend
 
     if not get_config_backend().honors_managed_config():
         return {}
@@ -196,7 +196,7 @@ def apply_managed_overlay(config: dict, *, strict: bool = False, expand: bool = 
         if not managed:
             return config
         # Imported lazily to avoid an import cycle (config imports managed_scope).
-        from hermes_cli.config import _deep_merge, _expand_env_vars, _normalize_root_model_keys
+        from blackex_cli.config import _deep_merge, _expand_env_vars, _normalize_root_model_keys
         normalized = _normalize_root_model_keys(_expand_env_vars(managed) if expand else managed)
         return _deep_merge(*promote_bare_models(config, normalized))
     except Exception:

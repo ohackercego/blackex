@@ -41,7 +41,7 @@ describe('disk plugin SDK imports', () => {
     const capture = vi.fn()
     vi.stubGlobal('captureLegacySdk', capture)
     const source = `
-      import sdk, { host, STATUSBAR_AREAS } from '@hermes/plugin-sdk'
+      import sdk, { host, STATUSBAR_AREAS } from '@blackex/plugin-sdk'
       import React from 'react'
       import { jsx } from 'react/jsx-runtime'
       import { jsxDEV } from 'react/jsx-dev-runtime'
@@ -62,11 +62,11 @@ describe('disk plugin SDK imports', () => {
 
   it('loads a status-only shim and retires its contribution on unload', async () => {
     const source = `
-      import { defineStatus } from '@hermes/plugin-sdk/status'
+      import { defineStatus } from '@blackex/plugin-sdk/status'
       export default defineStatus({ id: 'typed-status', label: 'Connected', side: 'right', order: 42 })
     `
     expect(await loadRuntimePlugin(source, 'typed-status')).toBe('typed-status')
-    const url = sdkImportMap()['@hermes/plugin-sdk/status']
+    const url = sdkImportMap()['@blackex/plugin-sdk/status']
     const status = await import(/* @vite-ignore */ url)
     expect(status.default).not.toHaveProperty('host')
     expect(status.defineStatus).toBe(defineStatus)
@@ -84,7 +84,7 @@ describe('disk plugin SDK imports', () => {
     const available = sdk.atom(false)
     const onClick = vi.fn(() => label.set('Synced'))
     const onDispose = vi.fn()
-    const plugin: sdk.HermesPlugin = defineStatus({
+    const plugin: sdk.BlackexPlugin = defineStatus({
       id: 'typed-status',
       side: 'left',
       label,
@@ -112,9 +112,9 @@ describe('disk plugin SDK imports', () => {
   })
 
   it.each([
-    '@hermes/plugin-sdk/internal',
-    '@hermes/plugin-sdk/private',
-    '@hermes/plugin-sdk/status/more',
+    '@blackex/plugin-sdk/internal',
+    '@blackex/plugin-sdk/private',
+    '@blackex/plugin-sdk/status/more',
     '@/app/chat',
     'another-package',
     'constructor'

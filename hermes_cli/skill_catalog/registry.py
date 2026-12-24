@@ -3,14 +3,14 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from hermes_constants import hermes_home_key
-from hermes_cli.config import load_config_readonly
-from hermes_cli.config_backend import ConfigBackendUnavailable
-from hermes_cli.plugin_capabilities import plugin_capability_granted
-from hermes_cli.plugins_loader import _plugin_home_scope
-from hermes_cli.plugins_discovery import gate_manifest
-from hermes_cli.plugins_manifest import PluginManifest, manifest_key
-from hermes_cli.skill_catalog.identity import Descriptor, describe, source_id
+from blackex_constants import blackex_home_key
+from blackex_cli.config import load_config_readonly
+from blackex_cli.config_backend import ConfigBackendUnavailable
+from blackex_cli.plugin_capabilities import plugin_capability_granted
+from blackex_cli.plugins_loader import _plugin_home_scope
+from blackex_cli.plugins_discovery import gate_manifest
+from blackex_cli.plugins_manifest import PluginManifest, manifest_key
+from blackex_cli.skill_catalog.identity import Descriptor, describe, source_id
 
 _lock = threading.RLock()
 _entries: dict[str, dict[str, "Entry"]] = {}
@@ -41,7 +41,7 @@ class Entry:
 
 
 def _descriptor(provider):
-    from hermes_cli.plugin_host import is_hosted_object
+    from blackex_cli.plugin_host import is_hosted_object
     if is_hosted_object(provider):
         value = object.__getattribute__(provider, '__dict__').get('_skill_catalog_descriptor')
         if type(value) is not Descriptor:
@@ -56,7 +56,7 @@ def registration_key(ctx, provider):
 
 def register_catalog(ctx, provider, *, scope=None):
     entry = Entry(registration_key(ctx, provider), manifest_key(ctx.manifest),
-                  _descriptor(provider), provider, hermes_home_key(scope), ctx.manifest)
+                  _descriptor(provider), provider, blackex_home_key(scope), ctx.manifest)
     if 'skills.catalog' not in ctx.manifest.capabilities or not entry.authorized():
         raise ValueError('Catalog capability must be declared and granted.')
     with _lock:
@@ -69,13 +69,13 @@ def register_catalog(ctx, provider, *, scope=None):
 
 def snapshot_registration(name, *, scope=None):
     with _lock:
-        entry = _entries.get(hermes_home_key(scope), {}).get(name)
+        entry = _entries.get(blackex_home_key(scope), {}).get(name)
         return entry.provider if entry else None
 
 
 def restore_registration(name, current, previous, *, scope=None):
     with _lock:
-        rows = _entries.get(hermes_home_key(scope), {})
+        rows = _entries.get(blackex_home_key(scope), {})
         entry = rows.get(name)
         if entry is None or entry.provider is not current:
             return False
@@ -85,12 +85,12 @@ def restore_registration(name, current, previous, *, scope=None):
 
 def snapshot(*, scope=None):
     with _lock:
-        return tuple(row for row in _entries.get(hermes_home_key(scope), {}).values() if row.ready)
+        return tuple(row for row in _entries.get(blackex_home_key(scope), {}).values() if row.ready)
 
 
 def publish(key, *, scope=None):
     with _lock:
-        _entries[hermes_home_key(scope)][key].ready = True
+        _entries[blackex_home_key(scope)][key].ready = True
 
 
 def admission_error(manifest):

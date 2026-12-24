@@ -13,12 +13,12 @@ import pytest
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    hermes_home = tmp_path / ".hermes"
-    hermes_home.mkdir()
+    blackex_home = tmp_path / ".blackex"
+    blackex_home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     monkeypatch.setenv("ALIAS_HOST_KEY", "sk-alias-env-secret")
-    (hermes_home / "config.yaml").write_text(
+    (blackex_home / "config.yaml").write_text(
         "model:\n  provider: custom\n  base_url: http://127.0.0.1:1/v1\n  default: model-main\n"
         "providers:\n  named-host:\n    base_url: http://127.0.0.1:2/v1\n    model: model-named\n"
         "model_aliases:\n"
@@ -26,12 +26,12 @@ def home(tmp_path, monkeypatch):
         "  alias-env: {model: model-alias-env, provider: custom, base_url: http://127.0.0.1:3/v1, key_env: ALIAS_HOST_KEY}\n",
         encoding="utf-8")
     from gateway import run as gateway_run
-    from hermes_cli import model_switch
+    from blackex_cli import model_switch
     # gateway.run freezes the launch home at first import: a file earlier in the same process
-    # imported it under that file's HERMES_HOME, so pin it to this test's home.
-    monkeypatch.setattr(gateway_run, "_hermes_home", hermes_home)
+    # imported it under that file's BLACKEX_HOME, so pin it to this test's home.
+    monkeypatch.setattr(gateway_run, "_blackex_home", blackex_home)
     model_switch.DIRECT_ALIASES.clear()
-    return hermes_home
+    return blackex_home
 
 
 def _config():
@@ -44,10 +44,10 @@ def test_trial_bare_pick_requires_one_exact_configured_provider(tmp_path, monkey
     from gateway.session_local import _lazy_model
     from gateway.session_local_route import trial_pick_provider
     from gateway.session_policy import build_policy
-    from hermes_cli import anon_auth, auth, model_switch, models
+    from blackex_cli import anon_auth, auth, model_switch, models
 
     monkeypatch.setattr(anon_auth, "free_tier_route", lambda: True)
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     # Real picker discovery: a cold second catalog must not make the first look unique.
     servers = {"a": {"base_url": "http://localhost:11434/v1", "models": ["shared"]},
                "b": {"base_url": "http://localhost:11435/v1", "models": ["other"]}}
@@ -108,11 +108,11 @@ def test_alias_key_is_a_launch_key_not_durable_policy(home):
 def test_trial_custom_pick_must_name_one_runtime_entry(tmp_path, monkeypatch):
     from gateway.session_local_route import trial_pick_provider
     from gateway.session_policy import build_policy
-    from hermes_cli import anon_auth
-    from hermes_cli.runtime_provider import frozen_runtime_config, resolve_runtime_provider
+    from blackex_cli import anon_auth
+    from blackex_cli.runtime_provider import frozen_runtime_config, resolve_runtime_provider
 
     monkeypatch.setattr(anon_auth, "free_tier_route", lambda: True)
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     entries = [
         {"name": name, "base_url": f"http://localhost:{11434 + i}/v1", "model": model,
          "models": [model], "discover_models": False}
@@ -136,9 +136,9 @@ def test_trial_custom_pick_must_name_one_runtime_entry(tmp_path, monkeypatch):
 def test_trial_pick_rejects_shadowed_vendor_and_paid_auto(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from gateway.session_local_route import trial_pick_provider
-    from hermes_cli import anon_auth, auth, model_switch, runtime_provider
+    from blackex_cli import anon_auth, auth, model_switch, runtime_provider
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setattr(anon_auth, "free_tier_route", lambda: True)
     monkeypatch.setattr(auth, "is_provider_explicitly_configured", lambda slug: True)
     cached = [{"slug": "deepseek", "models": ["vendor-only"], "is_user_defined": False}]

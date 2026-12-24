@@ -7,7 +7,7 @@ description: "Read-only Solana developer debugging tools for RPC health checks, 
 maintainer: adityajoshi18vk-art
 tier: community
 category: tools
-requires_hermes: ">=1.0.5"
+requires_blackex: ">=1.0.5"
 docs_url: https://github.com/adityajoshi18vk-art/solscope#readme
 readme: true
 platforms: []

@@ -9,7 +9,7 @@ import {
   windowControlsBottom,
   windowTopDragInset
 } from '@/app/shell/titlebar'
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { hostHas } from '@/lib/host-capabilities'
 import { $touchPointer, TOUCH_POINTER_QUERY } from '@/lib/touch-interaction'
@@ -68,13 +68,13 @@ export const $portalBandStart = computed([$connection, $widthClass, $portalShell
 )
 
 /** Whether this window draws its own caption cluster (Windows/Linux/WSLg, not fullscreen). */
-function drawsCustomWindowControls(connection: HermesConnection | null): boolean {
+function drawsCustomWindowControls(connection: BlackexConnection | null): boolean {
   const controlsEnd = connection?.nativeChrome?.end ?? connection?.nativeOverlayWidth ?? 0
 
   return (
     !connection?.isFullscreen &&
     controlsEnd > 0 &&
-    (connection?.customWindowControls ?? window.hermesDesktop?.windowControls?.custom ?? false)
+    (connection?.customWindowControls ?? window.blackexDesktop?.windowControls?.custom ?? false)
   )
 }
 

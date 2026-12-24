@@ -19,7 +19,7 @@ import {
 const tempDirs: string[] = []
 
 function makeTempUserData(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-mac-apps-guard-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blackex-mac-apps-guard-'))
 
   tempDirs.push(dir)
 
@@ -32,7 +32,7 @@ function makeDeps(overrides: Partial<MacApplicationsGuardDeps> = {}) {
 
   const getPath = vi.fn((name: string) => {
     if (name === 'exe') {
-      return '/Volumes/Hermes Agent/Hermes Agent.app/Contents/MacOS/Hermes Agent'
+      return '/Volumes/Blackex Agent/Blackex Agent.app/Contents/MacOS/Blackex Agent'
     }
 
     if (name === 'userData') {
@@ -60,12 +60,12 @@ function makeDeps(overrides: Partial<MacApplicationsGuardDeps> = {}) {
   const deps: MacApplicationsGuardDeps = {
     app,
     dialog,
-    appName: 'Hermes Agent',
+    appName: 'Blackex Agent',
     isPackaged: true,
     installStamp: { payload: 'bundled', updateMechanism: 'electron-updater' },
     platform: 'darwin',
     env: {},
-    argv: ['/Volumes/Hermes Agent/Hermes Agent.app/Contents/MacOS/Hermes Agent'],
+    argv: ['/Volumes/Blackex Agent/Blackex Agent.app/Contents/MacOS/Blackex Agent'],
     homeDir: '/Users/alice',
     access,
     exists: () => false,
@@ -123,7 +123,7 @@ describe('classifyMacBundleLocation', () => {
 
   it('detects App Translocation and read-only volumes while ignoring EACCES', () => {
     expect(
-      classifyMacBundleLocation('/private/var/folders/x/T/AppTranslocation/9A8B/d/Hermes Agent.app', {
+      classifyMacBundleLocation('/private/var/folders/x/T/AppTranslocation/9A8B/d/Blackex Agent.app', {
         homeDir: '/Users/alice',
         access: writable
       })
@@ -134,7 +134,7 @@ describe('classifyMacBundleLocation', () => {
     }
 
     expect(
-      classifyMacBundleLocation('/Volumes/Hermes Agent/Hermes Agent.app', {
+      classifyMacBundleLocation('/Volumes/Blackex Agent/Blackex Agent.app', {
         homeDir: '/Users/alice',
         access: erofs
       })
@@ -147,7 +147,7 @@ describe('classifyMacBundleLocation', () => {
     }
 
     expect(
-      classifyMacBundleLocation('/Volumes/Hermes Agent/Hermes Agent.app', {
+      classifyMacBundleLocation('/Volumes/Blackex Agent/Blackex Agent.app', {
         homeDir: '/Users/alice',
         access: erofsBundleOnly
       })
@@ -158,7 +158,7 @@ describe('classifyMacBundleLocation', () => {
     }
 
     expect(
-      classifyMacBundleLocation('/opt/hermes/Hermes Agent.app', {
+      classifyMacBundleLocation('/opt/blackex/Blackex Agent.app', {
         homeDir: '/Users/alice',
         access: eacces
       })
@@ -167,31 +167,31 @@ describe('classifyMacBundleLocation', () => {
 
   it('detects Downloads and Desktop folders without matching sibling prefixes or CI runner temp dirs', () => {
     expect(
-      classifyMacBundleLocation('/Users/alice/Downloads/Hermes Agent.app', {
+      classifyMacBundleLocation('/Users/alice/Downloads/Blackex Agent.app', {
         homeDir: '/Users/alice',
         access: writable
       })
     ).toBe('downloads-folder')
     expect(
-      classifyMacBundleLocation('/Users/alice/Downloads/unzipped/Hermes Agent.app', {
+      classifyMacBundleLocation('/Users/alice/Downloads/unzipped/Blackex Agent.app', {
         homeDir: '/Users/alice',
         access: writable
       })
     ).toBe('downloads-folder')
     expect(
-      classifyMacBundleLocation('/Users/alice/Desktop/Hermes Agent.app', {
+      classifyMacBundleLocation('/Users/alice/Desktop/Blackex Agent.app', {
         homeDir: '/Users/alice',
         access: writable
       })
     ).toBe('desktop-folder')
     expect(
-      classifyMacBundleLocation('/Users/alice/Downloads-keep/Hermes Agent.app', {
+      classifyMacBundleLocation('/Users/alice/Downloads-keep/Blackex Agent.app', {
         homeDir: '/Users/alice',
         access: writable
       })
     ).toBeNull()
     expect(
-      classifyMacBundleLocation('/Users/runner/work/_temp/hermes-bundled-e2e/apps/Hermes.app', {
+      classifyMacBundleLocation('/Users/runner/work/_temp/blackex-bundled-e2e/apps/Blackex.app', {
         homeDir: '/Users/runner',
         access: writable
       })
@@ -219,7 +219,7 @@ describe('guardMacApplicationsLaunch', () => {
 
     const inApps = makeDeps()
     inApps.app.getPath = vi.fn((name: string) =>
-      name === 'exe' ? '/Applications/Hermes Agent.app/Contents/MacOS/Hermes Agent' : inApps.userDataDir
+      name === 'exe' ? '/Applications/Blackex Agent.app/Contents/MacOS/Blackex Agent' : inApps.userDataDir
     ) as unknown as MacApplicationsGuardDeps['app']['getPath']
     inApps.app.isInApplicationsFolder.mockReturnValue(true)
 
@@ -233,11 +233,11 @@ describe('guardMacApplicationsLaunch', () => {
   it.each([
     ['CI=true', { env: { CI: 'true' } }],
     ['GITHUB_ACTIONS=true', { env: { GITHUB_ACTIONS: 'true' } }],
-    ['HERMES_DESKTOP_SKIP_QUIT_CONFIRM=1', { env: { HERMES_DESKTOP_SKIP_QUIT_CONFIRM: '1' } }],
-    ['HERMES_DESKTOP_USER_DATA_DIR', { env: { HERMES_DESKTOP_USER_DATA_DIR: '/tmp/smoke-ud' } }],
+    ['BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM=1', { env: { BLACKEX_DESKTOP_SKIP_QUIT_CONFIRM: '1' } }],
+    ['BLACKEX_DESKTOP_USER_DATA_DIR', { env: { BLACKEX_DESKTOP_USER_DATA_DIR: '/tmp/smoke-ud' } }],
     [
       'Playwright --remote-debugging-port',
-      { argv: ['/Volumes/Hermes/Hermes.app/Contents/MacOS/Hermes', '--remote-debugging-port=0'] }
+      { argv: ['/Volumes/Blackex/Blackex.app/Contents/MacOS/Blackex', '--remote-debugging-port=0'] }
     ]
   ])('never prompts in automated or smoke environments (%s)', async (_label, overrides) => {
     const { deps, dialog, app } = makeDeps(overrides)
@@ -251,14 +251,14 @@ describe('guardMacApplicationsLaunch', () => {
   it('never prompts when ShipIt relaunches the macOS E2E upgrade app in a writable temp dir with empty env', async () => {
     const { deps, app, dialog } = makeDeps({
       env: {},
-      argv: ['/Users/runner/work/_temp/hermes-bundled-e2e/apps/Hermes.app/Contents/MacOS/Hermes Agent'],
+      argv: ['/Users/runner/work/_temp/blackex-bundled-e2e/apps/Blackex.app/Contents/MacOS/Blackex Agent'],
       homeDir: '/Users/runner',
       access: () => undefined
     })
 
     app.getPath = vi.fn((name: string) =>
       name === 'exe'
-        ? '/Users/runner/work/_temp/hermes-bundled-e2e/apps/Hermes.app/Contents/MacOS/Hermes Agent'
+        ? '/Users/runner/work/_temp/blackex-bundled-e2e/apps/Blackex.app/Contents/MacOS/Blackex Agent'
         : makeTempUserData()
     ) as unknown as MacApplicationsGuardDeps['app']['getPath']
 
@@ -273,7 +273,7 @@ describe('guardMacApplicationsLaunch', () => {
   it.each([
     [
       'mounted DMG',
-      '/Volumes/Hermes Agent/Hermes Agent.app/Contents/MacOS/Hermes Agent',
+      '/Volumes/Blackex Agent/Blackex Agent.app/Contents/MacOS/Blackex Agent',
       () => {
         throw Object.assign(new Error('read-only file system'), { code: 'EROFS' })
       },
@@ -281,19 +281,19 @@ describe('guardMacApplicationsLaunch', () => {
     ],
     [
       'App Translocation',
-      '/private/var/folders/aa/bb/T/AppTranslocation/1111-2222/d/Hermes Agent.app/Contents/MacOS/Hermes Agent',
+      '/private/var/folders/aa/bb/T/AppTranslocation/1111-2222/d/Blackex Agent.app/Contents/MacOS/Blackex Agent',
       () => undefined,
       'app-translocation'
     ],
     [
       'Downloads folder',
-      '/Users/alice/Downloads/Hermes Agent.app/Contents/MacOS/Hermes Agent',
+      '/Users/alice/Downloads/Blackex Agent.app/Contents/MacOS/Blackex Agent',
       () => undefined,
       'downloads-folder'
     ],
     [
       'Desktop folder',
-      '/Users/alice/Desktop/Hermes Agent.app/Contents/MacOS/Hermes Agent',
+      '/Users/alice/Desktop/Blackex Agent.app/Contents/MacOS/Blackex Agent',
       () => undefined,
       'desktop-folder'
     ]
@@ -342,9 +342,9 @@ describe('guardMacApplicationsLaunch', () => {
     'promises automatic updates after the move only for a build with %s',
     async (_label, updateMechanism, promised) => {
       for (const exe of [
-        '/Volumes/Hermes Agent/Hermes Agent.app/Contents/MacOS/Hermes Agent',
-        '/private/var/folders/aa/bb/T/AppTranslocation/1111/d/Hermes Agent.app/Contents/MacOS/Hermes Agent',
-        '/Users/alice/Downloads/Hermes Agent.app/Contents/MacOS/Hermes Agent'
+        '/Volumes/Blackex Agent/Blackex Agent.app/Contents/MacOS/Blackex Agent',
+        '/private/var/folders/aa/bb/T/AppTranslocation/1111/d/Blackex Agent.app/Contents/MacOS/Blackex Agent',
+        '/Users/alice/Downloads/Blackex Agent.app/Contents/MacOS/Blackex Agent'
       ]) {
         const { deps, app, dialog, userDataDir } = makeDeps({
           installStamp: { payload: 'bundled', updateMechanism },
@@ -378,7 +378,7 @@ describe('guardMacApplicationsLaunch', () => {
     app.moveToApplicationsFolder.mockImplementation(() => app.isInApplicationsFolder())
     app.getPath = vi.fn((name: string) =>
       name === 'exe'
-        ? '/private/var/folders/aa/bb/T/AppTranslocation/DEAD-BEEF/d/Hermes Agent.app/Contents/MacOS/Hermes Agent'
+        ? '/private/var/folders/aa/bb/T/AppTranslocation/DEAD-BEEF/d/Blackex Agent.app/Contents/MacOS/Blackex Agent'
         : userDataDir
     ) as unknown as MacApplicationsGuardDeps['app']['getPath']
 
@@ -415,7 +415,7 @@ describe('guardMacApplicationsLaunch', () => {
   it('remembers dismissal across launches including fresh App Translocation UUIDs', async () => {
     const { deps, app, dialog, userDataDir } = makeDeps({ access: () => undefined })
 
-    let exe = '/private/var/folders/aa/bb/T/AppTranslocation/UUID-FIRST/d/Hermes Agent.app/Contents/MacOS/Hermes Agent'
+    let exe = '/private/var/folders/aa/bb/T/AppTranslocation/UUID-FIRST/d/Blackex Agent.app/Contents/MacOS/Blackex Agent'
 
     app.getPath = vi.fn((name: string) =>
       name === 'exe' ? exe : userDataDir
@@ -433,7 +433,7 @@ describe('guardMacApplicationsLaunch', () => {
       dismissed: true
     })
 
-    exe = '/private/var/folders/aa/bb/T/AppTranslocation/UUID-SECOND/d/Hermes Agent.app/Contents/MacOS/Hermes Agent'
+    exe = '/private/var/folders/aa/bb/T/AppTranslocation/UUID-SECOND/d/Blackex Agent.app/Contents/MacOS/Blackex Agent'
 
     await expect(guardMacApplicationsLaunch(deps)).resolves.toEqual({
       action: 'continue',
@@ -460,7 +460,7 @@ describe('guardMacApplicationsLaunch', () => {
     expect(conflictCase.dialog.showMessageBox).toHaveBeenCalledTimes(2)
     expect(conflictCase.dialog.showMessageBox).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        message: 'Another copy of Hermes Agent is already running in Applications',
+        message: 'Another copy of Blackex Agent is already running in Applications',
         buttons: ['Continue']
       })
     )
@@ -497,7 +497,7 @@ describe('guardMacApplicationsLaunch', () => {
     expect(errorCase.dialog.showMessageBox).toHaveBeenCalledTimes(2)
     expect(errorCase.dialog.showMessageBox).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        message: 'Hermes Agent could not move itself to Applications',
+        message: 'Blackex Agent could not move itself to Applications',
         detail: expect.stringContaining('ENOSPC: no space left on device')
       })
     )
@@ -507,8 +507,8 @@ describe('guardMacApplicationsLaunch', () => {
   it('refuses silent downgrade when /Applications holds a newer version, and allows equal or newer versions', async () => {
     const downgrade = makeDeps(
       installedCopies({
-        '/Volumes/Hermes Agent/Hermes Agent.app': '0.22.0',
-        '/Applications/Hermes Agent.app': '0.24.0'
+        '/Volumes/Blackex Agent/Blackex Agent.app': '0.22.0',
+        '/Applications/Blackex Agent.app': '0.24.0'
       })
     )
 
@@ -521,7 +521,7 @@ describe('guardMacApplicationsLaunch', () => {
     expect(downgrade.dialog.showMessageBox).toHaveBeenCalledTimes(2)
     expect(downgrade.dialog.showMessageBox).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        message: 'A newer version of Hermes Agent is already in Applications',
+        message: 'A newer version of Blackex Agent is already in Applications',
         detail: expect.stringContaining('0.22.0')
       })
     )
@@ -530,8 +530,8 @@ describe('guardMacApplicationsLaunch', () => {
 
     const canary = makeDeps(
       installedCopies({
-        '/Volumes/Hermes Agent/Hermes Agent.app': '0.24.0+canary.20261120T090000Z',
-        '/Applications/Hermes Agent.app': '0.24.0+canary.20261124T090000Z'
+        '/Volumes/Blackex Agent/Blackex Agent.app': '0.24.0+canary.20261120T090000Z',
+        '/Applications/Blackex Agent.app': '0.24.0+canary.20261124T090000Z'
       })
     )
 
@@ -545,15 +545,15 @@ describe('guardMacApplicationsLaunch', () => {
       ['0.24.0', '0.24.0'],
       ['0.25.0', '0.24.0']
     ] as const) {
-      const translocated = '/private/var/folders/aa/bb/T/AppTranslocation/DITTO-COPY/d/Hermes Agent.app'
+      const translocated = '/private/var/folders/aa/bb/T/AppTranslocation/DITTO-COPY/d/Blackex Agent.app'
 
       const allowed = makeDeps({
         access: () => undefined,
-        ...installedCopies({ [translocated]: runningVersion, '/Applications/Hermes Agent.app': existingVersion })
+        ...installedCopies({ [translocated]: runningVersion, '/Applications/Blackex Agent.app': existingVersion })
       })
 
       allowed.app.getPath = vi.fn((name: string) =>
-        name === 'exe' ? `${translocated}/Contents/MacOS/Hermes Agent` : allowed.userDataDir
+        name === 'exe' ? `${translocated}/Contents/MacOS/Blackex Agent` : allowed.userDataDir
       ) as unknown as MacApplicationsGuardDeps['app']['getPath']
 
       const decision = captureExistsDecision(allowed.app)
@@ -574,10 +574,10 @@ describe('guardMacApplicationsLaunch', () => {
     async (_label, installedVersion, reason) => {
       const { deps, app, dialog } = makeDeps({
         ...installedCopies({
-          '/Volumes/Hermes Agent/Hermes Agent.app': '0.24.0',
-          '/Applications/Hermes Agent.app': installedVersion
+          '/Volumes/Blackex Agent/Blackex Agent.app': '0.24.0',
+          '/Applications/Blackex Agent.app': installedVersion
         }),
-        writable: target => target !== '/Applications/Hermes Agent.app'
+        writable: target => target !== '/Applications/Blackex Agent.app'
       })
 
       await expect(guardMacApplicationsLaunch(deps)).resolves.toEqual({
@@ -594,12 +594,12 @@ describe('guardMacApplicationsLaunch', () => {
     ['/Applications is not writable (a standard account)', {}, (target: string) => target !== '/Applications'],
     [
       'the installed copy is not writable (another account owns it)',
-      { '/Applications/Hermes Agent.app': '0.20.0' },
-      (target: string) => target !== '/Applications/Hermes Agent.app'
+      { '/Applications/Blackex Agent.app': '0.20.0' },
+      (target: string) => target !== '/Applications/Blackex Agent.app'
     ]
   ] as const)('sends the move to Finder when %s', async (_label, installed, writable) => {
     const { deps, app, dialog, userDataDir } = makeDeps({
-      ...installedCopies({ '/Volumes/Hermes Agent/Hermes Agent.app': '0.24.0', ...installed }),
+      ...installedCopies({ '/Volumes/Blackex Agent/Blackex Agent.app': '0.24.0', ...installed }),
       writable
     })
 
@@ -616,7 +616,7 @@ describe('guardMacApplicationsLaunch', () => {
     expect(dialog.showMessageBox).toHaveBeenCalledTimes(2)
     expect(dialog.showMessageBox).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        message: 'Moving Hermes Agent to Applications needs an administrator password',
+        message: 'Moving Blackex Agent to Applications needs an administrator password',
         detail: expect.stringContaining('Finder')
       })
     )
@@ -624,7 +624,7 @@ describe('guardMacApplicationsLaunch', () => {
   })
 
   it('moves when only a copy that is not there reads as unwritable', async () => {
-    const { deps, app } = makeDeps({ writable: target => target !== '/Applications/Hermes Agent.app' })
+    const { deps, app } = makeDeps({ writable: target => target !== '/Applications/Blackex Agent.app' })
 
     app.moveToApplicationsFolder.mockReturnValue(true)
 
@@ -636,7 +636,7 @@ describe('guardMacApplicationsLaunch', () => {
 
   it.each([
     ['the Finder notice', { writable: (target: string) => target !== '/Applications' }, false],
-    ['the newer-copy notice', installedCopies({ '/Applications/Hermes Agent.app': '0.30.0' }), false],
+    ['the newer-copy notice', installedCopies({ '/Applications/Blackex Agent.app': '0.30.0' }), false],
     ['the running-copy notice', {}, true]
   ] as const)('does not report a move failure when %s fails to open', async (_label, overrides, running) => {
     const { deps, app, dialog, logs } = makeDeps(overrides)
@@ -662,18 +662,18 @@ describe('guardMacApplicationsLaunch', () => {
   })
 
   it.each([
-    ['a newer copy only in ~/Applications', { '/Users/alice/Applications/Hermes Agent.app': '0.30.0' }],
+    ['a newer copy only in ~/Applications', { '/Users/alice/Applications/Blackex Agent.app': '0.30.0' }],
     [
       'a newer ~/Applications copy beside an older /Applications one',
-      { '/Applications/Hermes Agent.app': '0.20.0', '/Users/alice/Applications/Hermes Agent.app': '0.30.0' }
+      { '/Applications/Blackex Agent.app': '0.20.0', '/Users/alice/Applications/Blackex Agent.app': '0.30.0' }
     ],
     [
       'an unreadable ~/Applications copy beside an older /Applications one',
-      { '/Applications/Hermes Agent.app': '0.20.0', '/Users/alice/Applications/Hermes Agent.app': null }
+      { '/Applications/Blackex Agent.app': '0.20.0', '/Users/alice/Applications/Blackex Agent.app': null }
     ]
   ] as const)('moves with %s, since Electron only ever replaces /Applications', async (_label, installed) => {
     const { deps, app } = makeDeps(
-      installedCopies({ '/Volumes/Hermes Agent/Hermes Agent.app': '0.24.0', ...installed })
+      installedCopies({ '/Volumes/Blackex Agent/Blackex Agent.app': '0.24.0', ...installed })
     )
 
     const decision = captureExistsDecision(app)
@@ -687,8 +687,8 @@ describe('guardMacApplicationsLaunch', () => {
 
   it('checks again from conflictHandler when a copy appears after the first check', async () => {
     const copies = installedCopies({
-      '/Volumes/Hermes Agent/Hermes Agent.app': '0.24.0',
-      '/Applications/Hermes Agent.app': '0.30.0'
+      '/Volumes/Blackex Agent/Blackex Agent.app': '0.24.0',
+      '/Applications/Blackex Agent.app': '0.30.0'
     })
 
     let checks = 0
@@ -700,12 +700,12 @@ describe('guardMacApplicationsLaunch', () => {
   })
 
   it.each([
-    ['an unreadable Info.plist', { '/Applications/Hermes Agent.app': null }],
-    ['a version it cannot compare', { '/Applications/Hermes Agent.app': 'banana' }],
-    ['a two-part version', { '/Applications/Hermes Agent.app': '0.23' }]
+    ['an unreadable Info.plist', { '/Applications/Blackex Agent.app': null }],
+    ['a version it cannot compare', { '/Applications/Blackex Agent.app': 'banana' }],
+    ['a two-part version', { '/Applications/Blackex Agent.app': '0.23' }]
   ] as const)('refuses to replace an installed copy with %s', async (_label, installed) => {
     const { deps, app, dialog, logs, userDataDir } = makeDeps(
-      installedCopies({ '/Volumes/Hermes Agent/Hermes Agent.app': '0.24.0', ...installed })
+      installedCopies({ '/Volumes/Blackex Agent/Blackex Agent.app': '0.24.0', ...installed })
     )
 
     await expect(guardMacApplicationsLaunch(deps)).resolves.toEqual({
@@ -716,7 +716,7 @@ describe('guardMacApplicationsLaunch', () => {
     expect(app.moveToApplicationsFolder).not.toHaveBeenCalled()
     expect(dialog.showMessageBox).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        message: 'Hermes Agent is already in Applications',
+        message: 'Blackex Agent is already in Applications',
         detail: expect.stringContaining('could not be confirmed')
       })
     )
@@ -731,7 +731,7 @@ describe('guardMacApplicationsLaunch', () => {
 
     fs.writeFileSync(blocked, '', 'utf8')
     app.getPath = vi.fn((name: string) =>
-      name === 'exe' ? '/Volumes/Hermes Agent/Hermes Agent.app/Contents/MacOS/Hermes Agent' : path.join(blocked, 'ud')
+      name === 'exe' ? '/Volumes/Blackex Agent/Blackex Agent.app/Contents/MacOS/Blackex Agent' : path.join(blocked, 'ud')
     ) as unknown as MacApplicationsGuardDeps['app']['getPath']
     dialog.showMessageBox.mockResolvedValueOnce({ response: 1, checkboxChecked: true })
 
@@ -799,7 +799,7 @@ describe('bundle version parsing and comparison', () => {
     expect(parseBundleShortVersionFromPlist('<plist><dict></dict></plist>')).toBeNull()
 
     const root = makeTempUserData()
-    const bundleDir = path.join(root, 'Hermes Agent.app')
+    const bundleDir = path.join(root, 'Blackex Agent.app')
 
     fs.mkdirSync(path.join(bundleDir, 'Contents'), { recursive: true })
     fs.writeFileSync(path.join(bundleDir, 'Contents', 'Info.plist'), xml, 'utf8')
@@ -862,8 +862,8 @@ describe('Stable bundled macOS upgrade-in-place and upfront downgrade refusal', 
     const { deps, app, dialog } = makeDeps({
       installStamp: STABLE_STAMP,
       ...installedCopies({
-        '/Volumes/Hermes Agent/Hermes Agent.app': '0.25.0',
-        '/Applications/Hermes Agent.app': '0.24.0'
+        '/Volumes/Blackex Agent/Blackex Agent.app': '0.25.0',
+        '/Applications/Blackex Agent.app': '0.24.0'
       }),
       stopInstalledApp: async dest => {
         order.push(`stop:${dest}`)
@@ -890,20 +890,20 @@ describe('Stable bundled macOS upgrade-in-place and upfront downgrade refusal', 
     expect(dialog.showMessageBox).toHaveBeenCalledTimes(1)
     expect(dialog.showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: 'Update Hermes Agent',
-        message: 'Update installed Hermes Agent from 0.24.0 to 0.25.0?',
+        title: 'Update Blackex Agent',
+        message: 'Update installed Blackex Agent from 0.24.0 to 0.25.0?',
         buttons: ['Update installed app', 'Keep running here']
       })
     )
-    expect(order).toEqual(['stop:/Applications/Hermes Agent.app', 'move', 'after:/Applications/Hermes Agent.app'])
+    expect(order).toEqual(['stop:/Applications/Blackex Agent.app', 'move', 'after:/Applications/Blackex Agent.app'])
   })
 
   it('pauses Stable upgrade cleanly if the running /Applications copy cannot stop', async () => {
     const { deps, app, dialog } = makeDeps({
       installStamp: STABLE_STAMP,
       ...installedCopies({
-        '/Volumes/Hermes Agent/Hermes Agent.app': '0.25.0',
-        '/Applications/Hermes Agent.app': '0.24.0'
+        '/Volumes/Blackex Agent/Blackex Agent.app': '0.25.0',
+        '/Applications/Blackex Agent.app': '0.24.0'
       }),
       stopInstalledApp: async () => ({ stopped: false, busy: true })
     })
@@ -921,8 +921,8 @@ describe('Stable bundled macOS upgrade-in-place and upfront downgrade refusal', 
     const { deps, app, dialog } = makeDeps({
       installStamp: { ...STABLE_STAMP, tag: 'v0.22.0' },
       ...installedCopies({
-        '/Volumes/Hermes Agent/Hermes Agent.app': '0.22.0',
-        '/Applications/Hermes Agent.app': '0.24.0'
+        '/Volumes/Blackex Agent/Blackex Agent.app': '0.22.0',
+        '/Applications/Blackex Agent.app': '0.24.0'
       })
     })
 
@@ -935,7 +935,7 @@ describe('Stable bundled macOS upgrade-in-place and upfront downgrade refusal', 
     expect(dialog.showMessageBox).toHaveBeenCalledTimes(1)
     expect(dialog.showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'A newer version of Hermes Agent is already in Applications'
+        message: 'A newer version of Blackex Agent is already in Applications'
       })
     )
   })
@@ -944,8 +944,8 @@ describe('Stable bundled macOS upgrade-in-place and upfront downgrade refusal', 
     const upgradeHarness = makeDeps({
       installStamp: STABLE_STAMP,
       ...installedCopies({
-        '/Volumes/Hermes Agent/Hermes Agent.app': '0.25.0',
-        '/Applications/Hermes Agent.app': '0.24.0'
+        '/Volumes/Blackex Agent/Blackex Agent.app': '0.25.0',
+        '/Applications/Blackex Agent.app': '0.24.0'
       }),
       stopInstalledApp: async () => ({ stopped: true })
     })
@@ -967,8 +967,8 @@ describe('Stable bundled macOS upgrade-in-place and upfront downgrade refusal', 
     const downgradeHarness = makeDeps({
       installStamp: { ...STABLE_STAMP, tag: 'v0.22.0' },
       ...installedCopies({
-        '/Volumes/Hermes Agent/Hermes Agent.app': '0.22.0',
-        '/Applications/Hermes Agent.app': '0.24.0'
+        '/Volumes/Blackex Agent/Blackex Agent.app': '0.22.0',
+        '/Applications/Blackex Agent.app': '0.24.0'
       })
     })
 
@@ -988,8 +988,8 @@ describe('Stable bundled macOS upgrade-in-place and upfront downgrade refusal', 
     const sameVersionHarness = makeDeps({
       installStamp: STABLE_STAMP,
       ...installedCopies({
-        '/Volumes/Hermes Agent/Hermes Agent.app': '0.24.0',
-        '/Applications/Hermes Agent.app': '0.24.0'
+        '/Volumes/Blackex Agent/Blackex Agent.app': '0.24.0',
+        '/Applications/Blackex Agent.app': '0.24.0'
       })
     })
 
@@ -1013,7 +1013,7 @@ describe('Stable bundled macOS upgrade-in-place and upfront downgrade refusal', 
       status: 'incompatible_downgrade',
       reason: 'default (incompatible_downgrade: future_mac)',
       explanation: {
-        message: 'Hermes kept your install: the target release cannot read saved state',
+        message: 'Blackex kept your install: the target release cannot read saved state',
         detail: 'Remedy.'
       },
       blockedProfiles: [
@@ -1024,8 +1024,8 @@ describe('Stable bundled macOS upgrade-in-place and upfront downgrade refusal', 
     const h = makeDeps({
       installStamp: STABLE_STAMP,
       ...installedCopies({
-        '/Volumes/Hermes Agent/Hermes Agent.app': '0.24.0',
-        '/Applications/Hermes Agent.app': '0.25.0'
+        '/Volumes/Blackex Agent/Blackex Agent.app': '0.24.0',
+        '/Applications/Blackex Agent.app': '0.25.0'
       }),
       stopInstalledApp,
       checkStateCompat: vi.fn(async () => blocked)
@@ -1049,8 +1049,8 @@ describe('Stable bundled macOS upgrade-in-place and upfront downgrade refusal', 
       installStamp: STABLE_STAMP,
       stopInstalledApp,
       ...installedCopies({
-        '/Volumes/Hermes Agent/Hermes Agent.app': '0.25.0',
-        '/Applications/Hermes Agent.app': '0.24.0'
+        '/Volumes/Blackex Agent/Blackex Agent.app': '0.25.0',
+        '/Applications/Blackex Agent.app': '0.24.0'
       }),
       checkStateCompat: vi.fn(async () => {
         calls += 1

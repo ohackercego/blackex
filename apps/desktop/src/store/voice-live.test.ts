@@ -173,7 +173,7 @@ describe('voice status per chat owner (#137801)', () => {
     const reads = (profile: string) =>
       sent.filter(request => request.profile === profile && request.path?.endsWith('/status'))
     const previousWindow = (globalThis as { window?: unknown }).window
-    ;(globalThis as { window?: unknown }).window = { hermesDesktop: { api } }
+    ;(globalThis as { window?: unknown }).window = { blackexDesktop: { api } }
     viaTransport.on = true
     const release = [retainVoiceLiveOwner(alpha), retainVoiceLiveOwner(bot)]
 

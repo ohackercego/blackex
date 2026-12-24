@@ -1,7 +1,7 @@
 """Real-installer D7a activation, downgrade refusal, dependency change, locking, and cleanup (HACORE-893).
 
 Runs inside the PM bwrap sandbox using HEAD's own ``scripts/install.sh``, a local bare origin, and
-real ``hermes update`` / ``hermes update --check-state-compat`` subprocesses. Covers:
+real ``blackex update`` / ``blackex update --check-state-compat`` subprocesses. Covers:
 
 * compatible upgrade activation with live ``state.db`` preservation and staging cleanup;
 * changed-dependency generation switching (distinct ``environments/<gen>``);
@@ -50,30 +50,30 @@ def _assert_clean_install(sb: I.Sandbox) -> None:
     checkout_stray = [
         p.name
         for p in sb.checkout.iterdir()
-        if p.name.endswith((".hermes-update-staging", ".hermes-update-old", ".tmp"))
+        if p.name.endswith((".blackex-update-staging", ".blackex-update-old", ".tmp"))
         or p.name == ".rollback-requested"
     ]
     assert checkout_stray == [], f"stray checkout artifacts: {checkout_stray}"
-    home_claims = list(sb.hermes_home.glob(".hermes-update-paused-gateways*.claim"))
+    home_claims = list(sb.blackex_home.glob(".blackex-update-paused-gateways*.claim"))
     assert home_claims == [], f"orphan pause claims: {home_claims}"
-    assert not (sb.checkout / ".git" / "hermes-update-pull").exists()
+    assert not (sb.checkout / ".git" / "blackex-update-pull").exists()
 
 
 def _stop_sandbox_gateway(sb: I.Sandbox, *, timeout: float = 30.0) -> None:
-    """Stop any client-auto-started gateway lingering under ``sb.hermes_home`` when bwrap is absent.
+    """Stop any client-auto-started gateway lingering under ``sb.blackex_home`` when bwrap is absent.
 
-    ``hermes -z`` auto-starts a detached gateway for ``gateway.unmanaged_idle_exit_seconds``; bwrap
+    ``blackex -z`` auto-starts a detached gateway for ``gateway.unmanaged_idle_exit_seconds``; bwrap
     reaps its PID namespace on exit, whereas bwrap-less runs leave that daemon holding ``state.db``
     open in WAL mode and blocking ``PRAGMA journal_mode=DELETE``.
     """
     if H.BWRAP_OK:
         return
-    pid = live_gateway_pid_for_home(sb.hermes_home)
+    pid = live_gateway_pid_for_home(sb.blackex_home)
     if pid is None:
         return
     try:
         proc = psutil.Process(pid)
-        if live_gateway_pid_for_home(sb.hermes_home) != pid:
+        if live_gateway_pid_for_home(sb.blackex_home) != pid:
             return
         proc.terminate()
         try:
@@ -123,7 +123,7 @@ def installed(tmp_path_factory, provider):
     try:
         P.configure(sb, provider.base_url)
         _turn_and_quiesce(sb, provider, "seed initial session state")
-        db = sb.hermes_home / "state.db"
+        db = sb.blackex_home / "state.db"
         assert db.is_file(), f"installer turn did not create state.db\n{P.diagnostics(sb)}"
         yield {"sb": sb, "origin": origin, "root": root, "provider": provider, "initial_sha": I.git("rev-parse", "HEAD", cwd=sb.checkout)}
     finally:
@@ -132,7 +132,7 @@ def installed(tmp_path_factory, provider):
 
 def test_compatible_upgrade_with_changed_dependencies_preserves_state_and_cleans_up(installed):
     sb, origin, root, provider = installed["sb"], installed["origin"], installed["root"], installed["provider"]
-    db = sb.hermes_home / "state.db"
+    db = sb.blackex_home / "state.db"
     before_gen = P.selected_generation(sb)
     probe_before = P.ok(sb.cli("update", "--check-state-compat"), "initial --check-state-compat failed")
     assert json.loads(probe_before.stdout)["compatible"] is True
@@ -161,7 +161,7 @@ def test_compatible_upgrade_with_changed_dependencies_preserves_state_and_cleans
 
 def test_incompatible_downgrade_refuses_before_swap_and_preserves_state_db(installed):
     sb, origin = installed["sb"], installed["origin"]
-    db = sb.hermes_home / "state.db"
+    db = sb.blackex_home / "state.db"
     if I.git("rev-parse", "HEAD", cwd=sb.checkout) == installed["initial_sha"]:
         target = P.publish_dependency_release(origin, installed["root"], 100)
         P.ok(P.update(sb, env=P.lazy_env(sb)), "setup upgrade before downgrade refusal failed")
@@ -196,7 +196,7 @@ def test_incompatible_downgrade_refuses_before_swap_and_preserves_state_db(insta
 
 def test_exclusive_state_db_lock_blocks_state_compat_probe_and_update_cleanly(installed):
     sb = installed["sb"]
-    db = sb.hermes_home / "state.db"
+    db = sb.blackex_home / "state.db"
     lock_ready = sb.root / "d7a-sqlite-locked"
     lock_ready.unlink(missing_ok=True)
     with closing(sqlite3.connect(db)) as conn:
@@ -211,7 +211,7 @@ def test_exclusive_state_db_lock_blocks_state_compat_probe_and_update_cleanly(in
             "signal.pause()\n",
             str(db), str(lock_ready),
         ],
-        env={**sb.env, "HERMES_STATE_DB_GUARD_BYPASS": "1"},
+        env={**sb.env, "BLACKEX_STATE_DB_GUARD_BYPASS": "1"},
         stdin=subprocess.DEVNULL,
     )
     current_sha = I.git("rev-parse", "HEAD", cwd=sb.checkout)
@@ -237,13 +237,13 @@ def test_exclusive_state_db_lock_blocks_state_compat_probe_and_update_cleanly(in
     lock_driver = sb.root / "d7a-checkout-lock-driver.py"
     lock_driver.write_text(
         "import pathlib, subprocess, sys\n"
-        "checkout, hermes = pathlib.Path(sys.argv[1]), sys.argv[2]\n"
+        "checkout, blackex = pathlib.Path(sys.argv[1]), sys.argv[2]\n"
         "sys.path.insert(0, str(checkout))\n"
-        "from hermes_cli.update_lock import UpdateLock\n"
+        "from blackex_cli.update_lock import UpdateLock\n"
         "lock = UpdateLock()\n"
         "assert lock.acquire_checkout(checkout), 'failed to acquire checkout lock'\n"
         "try:\n"
-        "    cp = subprocess.run([hermes, 'update', '--yes', '--branch', 'main'], capture_output=True, text=True)\n"
+        "    cp = subprocess.run([blackex, 'update', '--yes', '--branch', 'main'], capture_output=True, text=True)\n"
         "    sys.stdout.write(cp.stdout)\n"
         "    sys.stderr.write(cp.stderr)\n"
         "    sys.exit(0 if cp.returncode != 0 else 1)\n"
@@ -252,7 +252,7 @@ def test_exclusive_state_db_lock_blocks_state_compat_probe_and_update_cleanly(in
         encoding="utf-8",
     )
     current_sha = I.git("rev-parse", "HEAD", cwd=sb.checkout)
-    up = P.run_env(sb, [sb.python, str(lock_driver), str(sb.checkout), sb.hermes], P.lazy_env(sb), timeout=300)
+    up = P.run_env(sb, [sb.python, str(lock_driver), str(sb.checkout), sb.blackex], P.lazy_env(sb), timeout=300)
     assert up.returncode == 0, f"update succeeded under held checkout lock\n{P.diagnostics(sb, up)}"
     assert I.git("rev-parse", "HEAD", cwd=sb.checkout) == current_sha
     _assert_clean_install(sb)
@@ -260,7 +260,7 @@ def test_exclusive_state_db_lock_blocks_state_compat_probe_and_update_cleanly(in
 
 def test_corrupt_writer_stamp_refuses_before_swap_and_preserves_state_db(installed):
     sb, origin = installed["sb"], installed["origin"]
-    db = sb.hermes_home / "state.db"
+    db = sb.blackex_home / "state.db"
     current_sha = I.git("rev-parse", "HEAD", cwd=sb.checkout)
     current_gen = P.selected_generation(sb)
     with closing(sqlite3.connect(db)) as conn:
@@ -294,7 +294,7 @@ def test_live_isolated_listener_switches_on_accept_only_update_and_preserves_con
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    cfg_path = sb.hermes_home / "config.yaml"
+    cfg_path = sb.blackex_home / "config.yaml"
     original_cfg = cfg_path.read_text(encoding="utf-8")
     cfg_path.write_text(
         original_cfg.rstrip() + f"\nwebapp:\n  enabled: true\n  host: 127.0.0.1\n  port: {port}\n  isolate_listener: true\n",
@@ -305,16 +305,16 @@ def test_live_isolated_listener_switches_on_accept_only_update_and_preserves_con
     driver = sb.root / "d7a-live-listener-driver.py"
     driver.write_text(
         "import contextlib, http.client, json, pathlib, subprocess, sys, time, traceback\n"
-        "checkout, home, hermes, port = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3], int(sys.argv[4])\n"
+        "checkout, home, blackex, port = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3], int(sys.argv[4])\n"
         "sys.path.insert(0, str(checkout))\n"
         "from gateway.control_socket import identify_gateway\n"
         "from gateway.webapp_listener import browser_session_token\n"
-        "from hermes_cli import update_host_obligation, update_pause_record as pause_record\n"
+        "from blackex_cli import update_host_obligation, update_pause_record as pause_record\n"
         "log = (home / 'd7a-e2e-gw.log').open('w', encoding='utf-8')\n"
         "up_out = home / 'd7a-e2e-up.out'\n"
         "up_err = home / 'd7a-e2e-up.err'\n"
         "up_out.unlink(missing_ok=True); up_err.unlink(missing_ok=True)\n"
-        "gw = subprocess.Popen([hermes, 'gateway', 'run'], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)\n"
+        "gw = subprocess.Popen([blackex, 'gateway', 'run'], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)\n"
         "conn = up = before = after = rc = r_final = obligation = rec_str = gw_poll = error = None\n"
         "models_before = models_after = None\n"
         "pings = 0; rec_exists = False; claims = []\n"
@@ -327,7 +327,7 @@ def test_live_isolated_listener_switches_on_accept_only_update_and_preserves_con
         "    return resp.status\n"
         "def _model_options():\n"
         "    with contextlib.closing(http.client.HTTPConnection('127.0.0.1', port, timeout=60.0)) as c:\n"
-        "        c.request('GET', '/api/model/options', headers={'X-Hermes-Session-Token': browser_session_token(home)})\n"
+        "        c.request('GET', '/api/model/options', headers={'X-Blackex-Session-Token': browser_session_token(home)})\n"
         "        resp = c.getresponse()\n"
         "        return [resp.status, resp.read(300).decode('utf-8', 'replace')]\n"
         "def _read_opt(path):\n"
@@ -350,10 +350,10 @@ def test_live_isolated_listener_switches_on_accept_only_update_and_preserves_con
         "    _ping(conn, local_port, sock_fd); pings += 1\n"
         "    models_before = _model_options()\n"
         "    with up_out.open('w', encoding='utf-8') as fout, up_err.open('w', encoding='utf-8') as ferr:\n"
-        "        up = subprocess.Popen([hermes, 'update', '--yes', '--branch', 'main'], stdout=fout, stderr=ferr)\n"
+        "        up = subprocess.Popen([blackex, 'update', '--yes', '--branch', 'main'], stdout=fout, stderr=ferr)\n"
         "        up_deadline = time.monotonic() + 600.0\n"
         "        while up.poll() is None:\n"
-        "            assert time.monotonic() < up_deadline, 'hermes update timed out'\n"
+        "            assert time.monotonic() < up_deadline, 'blackex update timed out'\n"
         "            time.sleep(1.0)\n"
         "            _ping(conn, local_port, sock_fd); pings += 1\n"
         "        rc = up.wait(timeout=30)\n"
@@ -410,13 +410,13 @@ def test_live_isolated_listener_switches_on_accept_only_update_and_preserves_con
     )
     _stop_sandbox_gateway(sb)
     try:
-        cp = P.run_env(sb, [sb.python, str(driver), str(sb.checkout), str(sb.hermes_home), sb.hermes, str(port)],
+        cp = P.run_env(sb, [sb.python, str(driver), str(sb.checkout), str(sb.blackex_home), sb.blackex, str(port)],
                        P.lazy_env(sb), timeout=P.UPDATE_TIMEOUT)
         raw_out, raw_err = cp.stdout or "", cp.stderr or ""
         marker = "D7A_DRIVER_JSON:"
         payload_line = next((line[len(marker):] for line in reversed(raw_out.splitlines()) if line.startswith(marker)), None)
         if payload_line is None:
-            gw_log_path = sb.hermes_home / "d7a-e2e-gw.log"
+            gw_log_path = sb.blackex_home / "d7a-e2e-gw.log"
             gw_log = gw_log_path.read_text(encoding="utf-8", errors="replace") if gw_log_path.is_file() else ""
             raise AssertionError(
                 f"live isolated listener driver exited rc={cp.returncode} without JSON payload\n"

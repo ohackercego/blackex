@@ -3,7 +3,7 @@ import { promisesWork } from '@/lib/voice-live-promise'
 import { isVoiceRequestWords } from '@/lib/voice-stop-word'
 
 /**
- * What a live voice call does with the user's corrections to the task Hermes is on: which answer a
+ * What a live voice call does with the user's corrections to the task Blackex is on: which answer a
  * steer leaves to be voiced (so the abandoned answer is never read out), and whether words the
  * voice did not hand off concern the task. State, rules and timers only; the conversation hook
  * (use-voice-live-conversation.ts) wires them to React and the transport.
@@ -65,7 +65,7 @@ export interface AsideView {
   live: () => boolean
   quietFor: (now: number) => number
   speaking: () => boolean
-  /** Hermes is on the task, or its result has not been said yet. */
+  /** Blackex is on the task, or its result has not been said yet. */
   taskOpen: () => boolean
 }
 
@@ -73,7 +73,7 @@ export interface AsideView {
 export interface SpeakableTurn {
   /** The turn has stayed over long enough to count as finished. */
   settled: boolean
-  /** Hermes steps (tool results) the turn has taken; absent when unknown. */
+  /** Blackex steps (tool results) the turn has taken; absent when unknown. */
   steps?: number
 }
 
@@ -83,9 +83,9 @@ const overtakenTurn = (response: PendingVoiceResponse) => ({
 })
 
 export class LiveVoiceCorrections {
-  /** Hermes' result was handed to the voice and it has not finished saying it yet. */
+  /** Blackex' result was handed to the voice and it has not finished saying it yet. */
   private resultAiring = false
-  /** Hermes' step count when an aside joined the running turn, until the turn shows whether it
+  /** Blackex' step count when an aside joined the running turn, until the turn shows whether it
    *  read the aside (see `overtakenByAside`). */
   private asideAtStep: null | number = null
   /** The turn whose answer an aside or a newer request overtook: its bubbles, by message id, and
@@ -109,7 +109,7 @@ export class LiveVoiceCorrections {
     return current && turn ? this.overtakenByAside(current, turn) : current
   }
 
-  /** Words the voice kept to itself joined the running turn as a note, at Hermes' step `steps`. */
+  /** Words the voice kept to itself joined the running turn as a note, at Blackex' step `steps`. */
   asideJoined(steps: number | undefined): void {
     this.asideAtStep = steps ?? null
     this.overtaken = null
@@ -135,7 +135,7 @@ export class LiveVoiceCorrections {
     }
   }
 
-  /** Hermes reads a note at its next step. An answer it finished without taking one was written
+  /** Blackex reads a note at its next step. An answer it finished without taking one was written
    *  before it could read the aside, so the gateway runs the aside as a follow-up turn that answers
    *  again ("swap Paris for Rome" gets the Rome answer): the earlier answer is never voiced, and
    *  until that answer is complete nothing of it is. Only when the turn stays over with nothing
@@ -185,7 +185,7 @@ export class LiveVoiceCorrections {
       (continuing && this.overResult) || this.resultAiring || now - this.resultEndedAt < OVER_RESULT_GRACE_MS
   }
 
-  /** Hermes' result went to the voice to say. */
+  /** Blackex' result went to the voice to say. */
   resultHandedOff(): void {
     this.resultAiring = true
   }
@@ -197,7 +197,7 @@ export class LiveVoiceCorrections {
     }
   }
 
-  /** Words the voice did not hand off belong to the task while it is open (Hermes on it, or its
+  /** Words the voice did not hand off belong to the task while it is open (Blackex on it, or its
    *  result not said yet), when they broke into its result, or when the voice answered them with
    *  a promise of work; anything else the voice handled itself, a status question included. A
    *  judgement newer speech or a newer delegation overtook while it waited for the voice's reply is

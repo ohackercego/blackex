@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-from hermes_cli import plugins_loader
+from blackex_cli import plugins_loader
 
 
 @pytest.fixture
@@ -24,12 +24,12 @@ def isolated_modules(monkeypatch: pytest.MonkeyPatch) -> dict:
 
 
 def test_evict_modules_drops_module_and_submodules(isolated_modules: dict) -> None:
-    for name in ("hermes_plugins.aop", "hermes_plugins.aop.client", "hermes_plugins.aop_other"):
+    for name in ("blackex_plugins.aop", "blackex_plugins.aop.client", "blackex_plugins.aop_other"):
         isolated_modules[name] = types.ModuleType(name)
 
-    plugins_loader._evict_modules("hermes_plugins.aop")
+    plugins_loader._evict_modules("blackex_plugins.aop")
 
-    assert "hermes_plugins.aop" not in isolated_modules
-    assert "hermes_plugins.aop.client" not in isolated_modules
+    assert "blackex_plugins.aop" not in isolated_modules
+    assert "blackex_plugins.aop.client" not in isolated_modules
     # A sibling sharing the prefix without the dot boundary must survive.
-    assert "hermes_plugins.aop_other" in isolated_modules
+    assert "blackex_plugins.aop_other" in isolated_modules

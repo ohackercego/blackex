@@ -40,8 +40,8 @@ def test_interrupted_profile_transfer_undo(homes, monkeypatch, retry, stop):
 @pytest.mark.parametrize("error", [KeyboardInterrupt, OSError, None])
 def test_gateway_restart_never_sees_unprotected_transfer(homes, monkeypatch, error):
     from gateway import control_socket
-    from hermes_cli import profiles_remove, service_manager
-    from hermes_cli.backup_keep_host import policy
+    from blackex_cli import profiles_remove, service_manager
+    from blackex_cli.backup_keep_host import policy
 
     src, dst, tmp = homes
     archive = _ordered_config_backup(monkeypatch, src, tmp, ".env", b"TELEGRAM_BOT_TOKEN=dummy-token\n", "{}", False)
@@ -72,8 +72,8 @@ def test_gateway_restart_never_sees_unprotected_transfer(homes, monkeypatch, err
 @pytest.mark.parametrize("retry", [False, True])
 def test_failed_config_withholds_legacy_and_undo_removes_new_profile(homes, monkeypatch, retry):
     from gateway import control_socket
-    from hermes_cli import profiles_remove, service_manager
-    from hermes_cli.backup_keep_host import policy
+    from blackex_cli import profiles_remove, service_manager
+    from blackex_cli.backup_keep_host import policy
 
     src, dst, tmp = homes
     profile = dst / "profiles/new"

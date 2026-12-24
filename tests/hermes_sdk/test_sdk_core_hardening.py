@@ -20,11 +20,11 @@ from uuid import UUID
 import pytest
 from pydantic import BaseModel, Field
 
-import hermes_sdk
-from hermes_sdk import API_VERSION, CliArgument, Plugin, Services, StateService, ToolParams
-from hermes_sdk.projection import route_locality, thaw
-from hermes_sdk.testing import FakeServices, FakeState, TestHost
-from hermes_sdk.tools import ArgumentError, availability_check
+import blackex_sdk
+from blackex_sdk import API_VERSION, CliArgument, Plugin, Services, StateService, ToolParams
+from blackex_sdk.projection import route_locality, thaw
+from blackex_sdk.testing import FakeServices, FakeState, TestHost
+from blackex_sdk.tools import ArgumentError, availability_check
 
 
 class _DupStr(str):
@@ -72,7 +72,7 @@ def _make_loop_state(**overrides: object):
 def test_refused_api_attempt_withholds_only_first_request_and_refunds_budget(monkeypatch) -> None:
     from agent.iteration_budget import IterationBudget
     from agent.turn_api_request import handle_refused_api_attempt, refund_unsent_api_attempt
-    from hermes_cli.middleware import RequestBlocked
+    from blackex_cli.middleware import RequestBlocked
 
     withheld: list[tuple[dict, str]] = []
     finalized: list[str] = []
@@ -174,8 +174,8 @@ def test_run_phase_tracks_iteration_budget_charged_for_normal_and_grace_calls() 
 def test_api_version_and_state_service_export() -> None:
     assert isinstance(API_VERSION, str)
     assert re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?", API_VERSION)
-    assert "StateService" in hermes_sdk.__all__
-    assert StateService is hermes_sdk.services.StateService
+    assert "StateService" in blackex_sdk.__all__
+    assert StateService is blackex_sdk.services.StateService
 
 
 # --- Item 3: strict JSON-mode Tool validation ---
@@ -358,7 +358,7 @@ def test_tool_guards_non_mapping_keys_bytes_local_params_and_availability() -> N
         with pytest.raises(TypeError, match="bytes"):
             plugin.tool(fn)
 
-    from hermes_sdk.tools import _contains_bytes
+    from blackex_sdk.tools import _contains_bytes
 
     assert _contains_bytes(CycleClean) is False
 
@@ -449,7 +449,7 @@ def test_tool_guards_non_mapping_keys_bytes_local_params_and_availability() -> N
 
 
 def test_cli_argument_validation_and_tuple_defaults() -> None:
-    from hermes_cli.plugin_sdk.cli import add_actions, run_action
+    from blackex_cli.plugin_sdk.cli import add_actions, run_action
 
     with pytest.raises(ValueError, match="repeat=True"):
         CliArgument("--tag", default=("a",))
@@ -592,24 +592,24 @@ def test_projection_rejects_duplicate_coerced_keys_and_classifies_routes() -> No
         assert route_locality(url) == expected, url
 
 
-# --- Item 7: lazy hermes_sdk.platform import ---
+# --- Item 7: lazy blackex_sdk.platform import ---
 
 
-def test_hermes_sdk_import_loads_no_host_modules_and_platform_exports_lazily(tmp_path: Path) -> None:
-    env = {**os.environ, "HERMES_HOME": str(tmp_path / "home")}
+def test_blackex_sdk_import_loads_no_host_modules_and_platform_exports_lazily(tmp_path: Path) -> None:
+    env = {**os.environ, "BLACKEX_HOME": str(tmp_path / "home")}
     script = (
-        "import sys, hermes_sdk\n"
-        "bad = [m for m in sys.modules if m.startswith(('gateway', 'agent', 'hermes_cli', 'tools'))]\n"
+        "import sys, blackex_sdk\n"
+        "bad = [m for m in sys.modules if m.startswith(('gateway', 'agent', 'blackex_cli', 'tools'))]\n"
         "assert not bad, bad\n"
-        "from hermes_sdk.platform import Platform\n"
+        "from blackex_sdk.platform import Platform\n"
         "p = Platform(name='demo', label='Demo', available=lambda: True, create=lambda s: None)\n"
         "assert p.name == 'demo'\n"
         "assert not [m for m in sys.modules if m.startswith('gateway.')]\n"
-        "from hermes_sdk.platform import Inbound, PlatformAdapter\n"
+        "from blackex_sdk.platform import Inbound, PlatformAdapter\n"
         "from gateway import platform_adapter\n"
         "assert Inbound is platform_adapter.Inbound\n"
         "assert PlatformAdapter is platform_adapter.PlatformAdapter\n"
-        "assert not hasattr(hermes_sdk.platform, 'NotARealExport')\n"
+        "assert not hasattr(blackex_sdk.platform, 'NotARealExport')\n"
     )
     proc = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stderr
@@ -717,7 +717,7 @@ def test_services_state_kw_only_and_fake_services_disposal() -> None:
 
 def test_invalid_field_annotation_is_not_evaluated_twice(monkeypatch: pytest.MonkeyPatch) -> None:
     from types import ModuleType
-    from hermes_sdk.tools import _structured_field_annotations
+    from blackex_sdk.tools import _structured_field_annotations
 
     calls = 0
 
@@ -726,7 +726,7 @@ def test_invalid_field_annotation_is_not_evaluated_twice(monkeypatch: pytest.Mon
         calls += 1
         raise TypeError("bad annotation")
 
-    mod_name = "_test_hermes_sdk_bad_ann"
+    mod_name = "_test_blackex_sdk_bad_ann"
     mod = ModuleType(mod_name)
     mod.boom = boom  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, mod_name, mod)

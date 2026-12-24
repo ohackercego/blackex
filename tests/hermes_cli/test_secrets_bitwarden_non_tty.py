@@ -1,4 +1,4 @@
-"""Regression tests for hermes secrets bitwarden setup non-TTY guard.
+"""Regression tests for blackex secrets bitwarden setup non-TTY guard.
 
 Issue #40274: cmd_setup() crashes with EOFError when stdin is not a TTY
 because getpass.getpass() and console.input() require an interactive terminal.
@@ -28,13 +28,13 @@ class TestCmdSetupNonTtyGuard:
         """Non-TTY with server-url and project-id but no token → reports --access-token."""
         monkeypatch.setattr("sys.stdin.isatty", lambda: False)
         monkeypatch.setattr(
-            "hermes_cli.secrets_cli.bw.find_bws", lambda install_if_missing=False: "/usr/bin/bws"
+            "blackex_cli.secrets_cli.bw.find_bws", lambda install_if_missing=False: "/usr/bin/bws"
         )
         monkeypatch.setattr(
-            "hermes_cli.secrets_cli._bws_version", lambda _: "2.0.0"
+            "blackex_cli.secrets_cli._bws_version", lambda _: "2.0.0"
         )
 
-        from hermes_cli.secrets_cli import cmd_setup
+        from blackex_cli.secrets_cli import cmd_setup
 
         result = cmd_setup(self._make_args(
             server_url="https://vault.bitwarden.com",
@@ -60,25 +60,25 @@ class TestCmdSetupNonTtyGuard:
         monkeypatch.setenv("BWS_ACCESS_TOKEN", "0.previous")  # restored after the run
         calls = []
         monkeypatch.setattr(
-            "hermes_cli.secrets_cli.bw.find_bws", lambda install_if_missing=False: None
+            "blackex_cli.secrets_cli.bw.find_bws", lambda install_if_missing=False: None
         )
         monkeypatch.setattr(
-            "hermes_cli.secrets_cli.bw.install_bws",
+            "blackex_cli.secrets_cli.bw.install_bws",
             lambda *a, **kw: calls.append("install") or "/usr/bin/bws")
         monkeypatch.setattr(
-            "hermes_cli.secrets_cli._bws_version", lambda _: "2.0.0"
+            "blackex_cli.secrets_cli._bws_version", lambda _: "2.0.0"
         )
-        monkeypatch.setattr("hermes_cli.secrets_cli.load_config", dict)
-        monkeypatch.setattr("hermes_cli.secrets_cli.save_config", lambda cfg: None)
-        monkeypatch.setattr("hermes_cli.secrets_cli.save_env_value",
+        monkeypatch.setattr("blackex_cli.secrets_cli.load_config", dict)
+        monkeypatch.setattr("blackex_cli.secrets_cli.save_config", lambda cfg: None)
+        monkeypatch.setattr("blackex_cli.secrets_cli.save_env_value",
                             lambda name, value: calls.append((name, value)))
-        monkeypatch.setattr("hermes_cli.secrets_cli.get_env_path", lambda: "/tmp/.env")
+        monkeypatch.setattr("blackex_cli.secrets_cli.get_env_path", lambda: "/tmp/.env")
         monkeypatch.setattr(
-            "hermes_cli.secrets_cli.bw.fetch_bitwarden_secrets",
+            "blackex_cli.secrets_cli.bw.fetch_bitwarden_secrets",
             lambda **kw: ({"KEY": "val"}, []),
         )
 
-        from hermes_cli.secrets_cli import cmd_setup
+        from blackex_cli.secrets_cli import cmd_setup
 
         result = cmd_setup(self._make_args(
             access_token="0.valid-token",
@@ -89,19 +89,19 @@ class TestCmdSetupNonTtyGuard:
 
     def test_parser_dispatch_headless_missing_flags_never_installs(
             self, monkeypatch, capsys):
-        """e2e through the real parser: `hermes secrets bitwarden setup` with no
+        """e2e through the real parser: `blackex secrets bitwarden setup` with no
         flags on a non-TTY must reach the flag error without touching bws."""
         import argparse as _ap
         monkeypatch.setattr("sys.stdin.isatty", lambda: False)
         calls = []
         monkeypatch.setattr(
-            "hermes_cli.secrets_cli.bw.find_bws",
+            "blackex_cli.secrets_cli.bw.find_bws",
             lambda install_if_missing=False: calls.append("find") or None)
         monkeypatch.setattr(
-            "hermes_cli.secrets_cli.bw.install_bws",
+            "blackex_cli.secrets_cli.bw.install_bws",
             lambda *a, **kw: calls.append("install") or "/usr/bin/bws")
 
-        from hermes_cli.subcommands.secrets import build_secrets_parser
+        from blackex_cli.subcommands.secrets import build_secrets_parser
         parser = _ap.ArgumentParser()
         sub = parser.add_subparsers()
         build_secrets_parser(sub)

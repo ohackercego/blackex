@@ -1,4 +1,4 @@
-"""`hermes update` refuses a target that predates the gateway runtime once a state.db holds ledger rows.
+"""`blackex update` refuses a target that predates the gateway runtime once a state.db holds ledger rows.
 
 Downgrading is unsupported (#106742, jquesnelle item 6): the older release cannot delete or prune
 the sessions with runtime history, so the move is refused before the tree changes and the message
@@ -12,7 +12,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from hermes_cli import update_downgrade_guard as guard
+from blackex_cli import update_downgrade_guard as guard
 from persistence_assembly import open_persistence, profile_scope
 from tests.fixtures.storage_seed import seed_session
 
@@ -29,11 +29,11 @@ def repo(tmp_path):
     _git(root, "init", "-b", "main")
     _git(root, "config", "user.email", "t@example.invalid")
     _git(root, "config", "user.name", "T")
-    (root / "hermes_state_common.py").write_text("SCHEMA_SQL = 'CREATE TABLE IF NOT EXISTS sessions (id TEXT)'\n")
+    (root / "blackex_state_common.py").write_text("SCHEMA_SQL = 'CREATE TABLE IF NOT EXISTS sessions (id TEXT)'\n")
     _git(root, "add", ".")
     _git(root, "commit", "-m", "release before the cutover")
     _git(root, "tag", "old-release")
-    (root / "hermes_state_common.py").write_text(
+    (root / "blackex_state_common.py").write_text(
         "SCHEMA_SQL = '''CREATE TABLE IF NOT EXISTS session_admissions (seq INTEGER)'''\n")
     _git(root, "commit", "-am", "gateway runtime")
     return root
@@ -56,14 +56,14 @@ def _pre_cutover_snapshot(home, snap_id):
 
 def test_a_pre_runtime_target_is_refused_before_the_move_with_the_snapshot_that_predates_it(
         repo, tmp_path, monkeypatch, capsys):
-    from hermes_cli import main as hermes_main
-    from hermes_cli import update_cmd
+    from blackex_cli import main as blackex_main
+    from blackex_cli import update_cmd
 
     home = tmp_path / "home"
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setattr("hermes_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [])
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setattr("blackex_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [])
     monkeypatch.setattr(update_cmd._commit, "preflight_refusal", lambda *a, **k: None)
-    monkeypatch.setattr(hermes_main, "PROJECT_ROOT", repo)
+    monkeypatch.setattr(blackex_main, "PROJECT_ROOT", repo)
     _ledgered_store(home)
     _pre_cutover_snapshot(home, "20261001-000000-pre-update")
     # A newer snapshot already holding the runtime ledger is not a way back.
@@ -79,11 +79,11 @@ def test_a_pre_runtime_target_is_refused_before_the_move_with_the_snapshot_that_
     out = capsys.readouterr().out
     assert "Downgrading is unsupported" in out and str(home / "state.db") in out
     assert "/backup snapshot restore 20261001-000000-pre-update" in out and "20261008" not in out
-    assert "hermes gateway stop" in out and "No update was applied" in out
+    assert "blackex gateway stop" in out and "No update was applied" in out
 
 
 def test_forward_updates_and_stores_without_ledger_rows_are_never_refused(repo, tmp_path, monkeypatch):
-    monkeypatch.setattr("hermes_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [])
+    monkeypatch.setattr("blackex_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [])
     old = _git(repo, "rev-parse", "old-release")
     plain = tmp_path / "plain"
     plain.mkdir()
@@ -100,15 +100,15 @@ def test_forward_updates_and_stores_without_ledger_rows_are_never_refused(repo, 
 
 @pytest.mark.parametrize("divergent", [True, False], ids=["beside-history", "in-history"])
 def test_check_holds_a_release_that_update_would_refuse(repo, tmp_path, monkeypatch, capsys, divergent):
-    """`hermes update --check` must neither offer nor promise a move back to a release the update then
+    """`blackex update --check` must neither offer nor promise a move back to a release the update then
     refuses (#139099): one cut beside this checkout's history, or one it already contains."""
     from types import SimpleNamespace
 
-    from hermes_cli import source_releases, update_cmd_check
+    from blackex_cli import source_releases, update_cmd_check
 
     home = tmp_path / "home"
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    monkeypatch.setattr("hermes_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [])
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    monkeypatch.setattr("blackex_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [])
     release = _git(repo, "rev-parse", "old-release")
     if divergent:
         _git(repo, "checkout", "-q", "-b", "release-line", "old-release")
@@ -118,7 +118,7 @@ def test_check_holds_a_release_that_update_would_refuse(repo, tmp_path, monkeypa
         release = _git(repo, "rev-parse", "HEAD")
         _git(repo, "checkout", "-q", "main")
     target = SimpleNamespace(commit=release, retired=False, ahead=False, label="v1.2.3", branch=None,
-                             repository="NousResearch/hermes-agent")
+                             repository="NousResearch/blackex")
     monkeypatch.setattr(source_releases, "resolve_source_target", lambda *a, **k: target)
 
     update_cmd_check.channel_compare_branch("stable", ["git"], repo)
@@ -134,13 +134,13 @@ def test_check_holds_a_release_that_update_would_refuse(repo, tmp_path, monkeypa
 
 @pytest.mark.parametrize("blobless", [False, True], ids=["full-clone", "blobless-clone"])
 def test_a_runtime_target_whose_state_modules_moved_into_the_package_is_not_refused(repo, tmp_path, blobless):
-    """A target beside this checkout's history that keeps the state store under ``hermes_agent/``
+    """A target beside this checkout's history that keeps the state store under ``blackex_agent/``
     still defines the runtime ledger: the guard must find it there, and must not trust a no-match
     while those nested blobs are missing from a blobless clone."""
     _git(repo, "checkout", "-q", "-b", "moved", "HEAD~1")
-    package = repo / "hermes_agent" / "hermes_state"
+    package = repo / "blackex_agent" / "blackex_state"
     package.mkdir(parents=True)
-    _git(repo, "mv", "hermes_state_common.py", str(package / "common.py"))
+    _git(repo, "mv", "blackex_state_common.py", str(package / "common.py"))
     (package / "common.py").write_text(
         "SCHEMA_SQL = '''CREATE TABLE IF NOT EXISTS session_admissions (seq INTEGER)'''\n")
     _git(repo, "commit", "-qam", "state store inside the package")
@@ -161,12 +161,12 @@ def test_a_runtime_target_whose_state_modules_moved_into_the_package_is_not_refu
 
 
 def test_a_target_whose_ledger_is_only_in_the_backend_schema_is_not_refused(repo, tmp_path, monkeypatch):
-    """A checkout whose state-store modules no longer carry the ledger DDL (a stand-in ``hermes_state.py``
+    """A checkout whose state-store modules no longer carry the ledger DDL (a stand-in ``blackex_state.py``
     without it) defines the runtime in ``persistence/sqlite/_schema_ddl.py``; the update moves to it."""
-    monkeypatch.setattr("hermes_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [])
+    monkeypatch.setattr("blackex_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [])
     _git(repo, "checkout", "-q", "-b", "backend-schema")
-    _git(repo, "rm", "-q", "hermes_state_common.py")
-    (repo / "hermes_state.py").write_text("from persistence_assembly import open_persistence\n")
+    _git(repo, "rm", "-q", "blackex_state_common.py")
+    (repo / "blackex_state.py").write_text("from persistence_assembly import open_persistence\n")
     schema = repo / "persistence" / "sqlite" / "_schema_ddl.py"
     schema.parent.mkdir(parents=True)
     schema.write_text('SCHEMA_SQL = "CREATE TABLE IF NOT EXISTS session_admissions (seq INTEGER)"\n')
@@ -196,7 +196,7 @@ def test_the_runtime_schema_marker_is_still_in_this_trees_state_schema():
 @pytest.mark.parametrize("runtime", [False, True], ids=["pre-runtime", "runtime"])
 def test_present_commit_with_missing_schema_blobs_uses_remote_without_git_writes(
         repo, tmp_path, monkeypatch, remote_result, runtime):
-    from hermes_cli.source_check import source_git_env
+    from blackex_cli.source_check import source_git_env
 
     # Release commits change the version, not the schema: pathspec history simplification must
     # not skip their inherited schema objects (Git 2.53 does; newer Git can mask the regression).
@@ -206,7 +206,7 @@ def test_present_commit_with_missing_schema_blobs_uses_remote_without_git_writes
     _git(repo, "commit", "-qm", "release version bump")
     target = _git(repo, "rev-parse", "HEAD")
     _git(repo, "checkout", "-q", "main")
-    (repo / "hermes_state_common.py").write_text(
+    (repo / "blackex_state_common.py").write_text(
         "SCHEMA_SQL = '''CREATE TABLE IF NOT EXISTS session_admissions (seq INTEGER, extra TEXT)'''\n",
         encoding="utf-8")
     _git(repo, "commit", "-qam", "newer runtime schema")
@@ -226,7 +226,7 @@ def test_present_commit_with_missing_schema_blobs_uses_remote_without_git_writes
 
     before = {p.relative_to(clone): p.read_bytes() for p in (clone / ".git").rglob("*") if p.is_file()}
     assert git("cat-file", "-e", f"{target}^{{commit}}") == 0
-    assert git("cat-file", "-e", f"{target}:hermes_state_common.py") != 0
+    assert git("cat-file", "-e", f"{target}:blackex_state_common.py") != 0
     grep = probe("grep", "-q", "-F", guard._RUNTIME_SCHEMA_MARKER, target, "--", *guard.STATE_MODULES)
     assert grep.returncode != 0 and grep.stderr
     remote = None if remote_result == "no-reader" else Mock(return_value=remote_result)
@@ -259,7 +259,7 @@ def test_local_schema_decides_without_remote_unless_the_probe_fails(repo, grep_e
 def test_the_commit_presence_probe_reads_only_the_commit(repo, monkeypatch):
     """Ancestry probes first ask whether the target commit is local; that answer must not make git
     list the target's whole tree (28,713 lines for one present commit on a real checkout)."""
-    from hermes_cli import source_releases
+    from blackex_cli import source_releases
 
     for n in range(200):
         (repo / f"module_{n}.py").write_text(f"VALUE = {n}\n")

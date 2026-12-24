@@ -1,11 +1,11 @@
 """Grok Voice in the interactive CLI: ``/voice on`` with ``voice.voice_chat_mode: grok-live``.
 
-The xAI realtime voice holds the conversation and hands real work to Hermes through the shared
+The xAI realtime voice holds the conversation and hands real work to Blackex through the shared
 hand-off tools (``speech.voice.live_delegation``); the session is the Python client of the same
-Grok Voice engine the Desktop uses (``speech.voice.grok_live_client``). ``HermesCLI`` inherits
+Grok Voice engine the Desktop uses (``speech.voice.grok_live_client``). ``BlackexCLI`` inherits
 ``CLIVoiceRealtimeMixin``; methods resolve unchanged via the MRO.
 
-Import discipline mirrors ``hermes_cli.cli_billing_mixin``:
+Import discipline mirrors ``blackex_cli.cli_billing_mixin``:
   * this module never imports ``cli`` at load time
   * ``_cprint`` / theme constants are imported lazily inside methods
 """
@@ -20,7 +20,7 @@ from typing import Any, Callable, Optional
 
 from agent.i18n import t
 from agent.memory_provider import spawn_context_thread
-from hermes_cli.cli_voice_mixin import _config_section
+from blackex_cli.cli_voice_mixin import _config_section
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ class _CLIVoiceTurnRunner:
         # must be submitted literally as a plain turn (full toolset, no voice
         # prefix) — a bare str would go through `!` shell dispatch, slash
         # routing and file-drop detection in process_loop.
-        from hermes_cli.cli_loops_mixin import AutomaticPrompt
+        from blackex_cli.cli_loops_mixin import AutomaticPrompt
         self._cli._pending_input.put(_SeededQueryMessage(AutomaticPrompt(task)))
         app = getattr(self._cli, "_app", None)
         if app:
@@ -76,7 +76,7 @@ class _CLIVoiceTurnRunner:
 class CLIVoiceRealtimeMixin:
     """Mixin holding interactive-CLI Grok Voice session glue."""
 
-    # Provided by HermesCLI and its other mixins (CLIVoiceMixin, the modal and TUI state).
+    # Provided by BlackexCLI and its other mixins (CLIVoiceMixin, the modal and TUI state).
     _app: Any
     _voice_mode: bool
     _voice_continuous: bool
@@ -119,7 +119,7 @@ class CLIVoiceRealtimeMixin:
         return cli_grok_voice_selected(_config_section("voice"))
 
     # The predicates below are hooks on shared CLI paths (chat turn, stream, TUI keys); like the
-    # rest of cli_voice_mixin they tolerate a HermesCLI built without __init__.
+    # rest of cli_voice_mixin they tolerate a BlackexCLI built without __init__.
     def _voice_realtime_session_alive(self) -> bool:
         sess = getattr(self, "_voice_rt_session", None)
         return sess is not None and sess.alive
@@ -252,7 +252,7 @@ class CLIVoiceRealtimeMixin:
     def _voice_realtime_stop(self) -> None:
         """Tear down the realtime session (voice off / CLI exit)."""
         if getattr(self, "_voice_rt_lock", None) is None:
-            return  # a HermesCLI built without __init__ never started a session
+            return  # a BlackexCLI built without __init__ never started a session
         with self._voice_rt_lock:
             self._voice_rt_generation = getattr(self, "_voice_rt_generation", 0) + 1
             sess, self._voice_rt_session = self._voice_rt_session, None
@@ -280,7 +280,7 @@ class CLIVoiceRealtimeMixin:
 
         Half-duplex by default: the mic is muted while the voice speaks (plus a short tail) so open
         speakers cannot feed the voice its own words; ``voice.grok_live.full_duplex: true`` keeps it
-        hot (headphones). Hermes working in the background never mutes the mic. No capture during
+        hot (headphones). Blackex working in the background never mutes the mic. No capture during
         modal prompts.
         """
         if not (self._voice_mode and self._voice_continuous):
@@ -409,7 +409,7 @@ class CLIVoiceRealtimeMixin:
                 ).start()
 
     def _voice_realtime_handle_ctrl_c(self, app) -> bool:
-        """Ctrl+C during a live realtime voice chat ends the chat, not Hermes.
+        """Ctrl+C during a live realtime voice chat ends the chat, not Blackex.
 
         The classic recording branch can't catch this — realtime has no
         AudioRecorder, so ``_voice_recorder`` is None and the press would
@@ -494,7 +494,7 @@ class CLIVoiceRealtimeMixin:
                       else "cli.voice.realtime.state_idle")
         return t("cli.voice.realtime.status_line", state=state, brain=t("cli.voice.realtime.brain_supervisor"))
 
-    # -- hand-offs: the voice chats, Hermes works in the background --
+    # -- hand-offs: the voice chats, Blackex works in the background --
 
     def _voice_realtime_on_function_call(self, name: str, call_id: str, args_json: str) -> None:
         """A hand-off tool call → the delegation controller."""

@@ -18,7 +18,7 @@ import {
   Textarea,
   useI18n,
   useValue
-} from '@hermes/plugin-sdk'
+} from '@blackex/plugin-sdk'
 import { useState } from 'react'
 
 import { botAppearance } from './avatar'

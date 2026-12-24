@@ -1,4 +1,4 @@
-"""Single in-process state owner for Hermes Cloud accounts, listings, refusals and machine passes.
+"""Single in-process state owner for Blackex Cloud accounts, listings, refusals and machine passes.
 
 Every Cloud account's cached listing, listing sequence, portal access state, cached machine passes,
 and in-flight re-list future live inside one :class:`CloudAccountStore` behind one lock. Splitting
@@ -17,7 +17,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional
 
-from hermes_cli.cloud_agents.portal import CloudAgentsError, Session
+from blackex_cli.cloud_agents.portal import CloudAgentsError, Session
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +96,7 @@ class _AccountRecord:
 
 
 class CloudAccountStore:
-    """Thread-safe owner of per-account Hermes Cloud listings, access verdicts and machine passes."""
+    """Thread-safe owner of per-account Blackex Cloud listings, access verdicts and machine passes."""
 
     def __init__(self, *, max_relist_workers: int = 4) -> None:
         self._lock = threading.Lock()
@@ -324,7 +324,7 @@ store = CloudAccountStore()
 
 def reset() -> None:
     """Reset the process-wide Cloud account store and install-account caches."""
-    from hermes_cli.cloud_agents import accounts
+    from blackex_cli.cloud_agents import accounts
 
     store.reset()
     accounts.reset()

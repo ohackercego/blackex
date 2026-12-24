@@ -3,7 +3,7 @@
 Real path: a single-account provider with its credential in ``auth.json`` on disk, the picker's
 background refresh (``agent.account_usage_cache.refresh_account_usage_async`` →
 ``agent.account_usage.fetch_account_usage``) and the catalog row builder
-(``hermes_cli/inventory.py::_apply_usage``). Only the provider's usage fetcher is replaced: it
+(``blackex_cli/inventory.py::_apply_usage``). Only the provider's usage fetcher is replaced: it
 answers, then answers HTTP 429 with ``retry-after`` the way a throttled usage endpoint does.
 """
 
@@ -20,7 +20,7 @@ import pytest
 from agent import account_usage
 from agent import account_usage_cache as cache
 from agent.account_usage import AccountUsageSnapshot, AccountUsageWindow
-from hermes_cli.inventory import _apply_usage
+from blackex_cli.inventory import _apply_usage
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +37,7 @@ def _fresh_cache():
 
 def _join_workers() -> None:
     for worker in threading.enumerate():
-        if worker.name == "hermes-account-usage-refresh":
+        if worker.name == "blackex-account-usage-refresh":
             worker.join(10)
             assert not worker.is_alive()
 
@@ -86,7 +86,7 @@ def _row_usage():
 
 
 def test_throttled_refresh_shows_last_reading_with_its_age_and_retry_until_the_age_bound(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     _login(tmp_path / "home", "tok-a")
     _answers(monkeypatch, _good(20.0))
     _refresh()
@@ -117,7 +117,7 @@ def test_throttled_refresh_shows_last_reading_with_its_age_and_retry_until_the_a
 
 
 def test_switching_login_drops_the_prior_accounts_reading_at_once(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "home"))
     _login(tmp_path / "home", "tok-a")
     _answers(monkeypatch, _good(20.0))
     _refresh()
@@ -132,14 +132,14 @@ def test_switching_login_drops_the_prior_accounts_reading_at_once(monkeypatch, t
     assert _row_usage() is None
 
 def test_explicitly_unknown_login_never_adopts_new_account(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     _login(tmp_path, "new-account")
     cache.remember_account_usage("openrouter", _good(92), login_id=None)
     assert cache.cached_account_usage("openrouter") is None
 
 
 def test_offsetless_plugin_window_survives_throttle(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     _login(tmp_path, "tok-a")
     good = _good(23)
     assert good.windows[0].reset_at is not None
@@ -152,7 +152,7 @@ def test_offsetless_plugin_window_survives_throttle(monkeypatch, tmp_path):
     assert datetime.fromisoformat(reset).tzinfo is not None
 
 def test_direct_throttle_dates_the_gauge_and_survives_adding_a_sibling(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     _login(tmp_path, "tok-a")
     _answers(monkeypatch, _good(92))
     _refresh()
@@ -171,7 +171,7 @@ def test_direct_throttle_dates_the_gauge_and_survives_adding_a_sibling(monkeypat
     assert calls == ["tok-b"]
 
 def test_new_login_does_not_inherit_previous_accounts_throttle(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     _login(tmp_path, "tok-a")
     _answers(monkeypatch, _throttled())
     _refresh()
@@ -184,10 +184,10 @@ def test_new_login_does_not_inherit_previous_accounts_throttle(monkeypatch, tmp_
 
 def test_legacy_openrouter_key_follows_runtime_across_swaps_and_origin_changes(monkeypatch, tmp_path):
     from agent import credential_pool
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "profile"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "profile"))
     for name in ("OPENROUTER_API_KEY", "OPENROUTER_BASE_URL", "CUSTOM_BASE_URL", "OPENAI_BASE_URL"):
         monkeypatch.delenv(name, raising=False)
     keys = {letter: "sk-or-v1-synthetic-" + letter for letter in "ABC"}
@@ -224,10 +224,10 @@ def test_legacy_openrouter_key_follows_runtime_across_swaps_and_origin_changes(m
 
 
 def test_legacy_openrouter_catalog_shows_cached_gauge_only_for_the_bound_host(monkeypatch, tmp_path):
-    from hermes_cli.inventory import ConfigContext, build_model_options_payload
+    from blackex_cli.inventory import ConfigContext, build_model_options_payload
 
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "profile"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "profile"))
     for name in ("OPENROUTER_API_KEY", "OPENROUTER_BASE_URL", "CUSTOM_BASE_URL", "OPENAI_BASE_URL"):
         monkeypatch.delenv(name, raising=False)
     key = "sk-or-v1-synthetic-A"
@@ -248,9 +248,9 @@ def test_legacy_openrouter_catalog_shows_cached_gauge_only_for_the_bound_host(mo
 
 
 def test_env_only_anthropic_reload_cannot_reuse_the_previous_login(monkeypatch, tmp_path):
-    from hermes_cli.config import reload_env
+    from blackex_cli.config import reload_env
 
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.setenv("ANTHROPIC_TOKEN", "")  # restore the process's prior value after reload_env
     monkeypatch.setattr("agent.anthropic_credentials.read_claude_code_credentials", lambda: None)
     calls = []
@@ -274,7 +274,7 @@ def test_env_only_anthropic_reload_cannot_reuse_the_previous_login(monkeypatch, 
 
 
 def test_pool_expansion_and_contraction_share_the_latest_account_reading(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     _login(tmp_path, "tok-a")
     _answers(monkeypatch, _good(92))
     _refresh()
@@ -305,8 +305,8 @@ def test_pool_expansion_and_contraction_share_the_latest_account_reading(monkeyp
     assert not dated["windows"] and dated["last_known"]["reason"] == "failed"
     assert dated["last_known"]["windows"][0]["used_percent"] == 100
 
-def test_hermes_oauth_file_replacement_invalidates_usage_without_loading_a_pool(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+def test_blackex_oauth_file_replacement_invalidates_usage_without_loading_a_pool(monkeypatch, tmp_path):
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     for key in ("ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr("agent.anthropic_credentials.read_claude_code_credentials", lambda: None)
@@ -324,18 +324,18 @@ def test_hermes_oauth_file_replacement_invalidates_usage_without_loading_a_pool(
 def borrowed_login(monkeypatch, tmp_path):
     from agent.credential_pool_selection import borrowed_pool_root
 
-    root = tmp_path / "hermes-root"
+    root = tmp_path / "blackex-root"
     profile = root / "profiles" / "child"
     profile.mkdir(parents=True)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
-    monkeypatch.setenv("HERMES_HOME", str(profile))
-    monkeypatch.setattr("hermes_constants._default_hermes_root_memo", None)
-    monkeypatch.setattr("hermes_cli.auth._global_auth_store_cache", None)
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
+    monkeypatch.setattr("blackex_constants._default_blackex_root_memo", None)
+    monkeypatch.setattr("blackex_cli.auth._global_auth_store_cache", None)
     for key in ("ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     token = "sk-ant-oat01-test-root"
-    entry = {"id": "shared", "label": "shared", "priority": 0, "source": "hermes_pkce",
+    entry = {"id": "shared", "label": "shared", "priority": 0, "source": "blackex_pkce",
              "auth_type": "oauth", "access_token": token}
     store = json.dumps({"version": 1, "providers": {}, "credential_pool": {"anthropic": [entry]}})
     (root / "auth.json").write_text(store)
@@ -363,7 +363,7 @@ def test_owned_native_url_preempts_borrowed_login_without_cold_config_writes(bor
 
 
 @pytest.mark.parametrize("other_login", [False, True])
-def test_borrowed_hermes_login_uses_root_pool_identity_without_copying_grant(monkeypatch, borrowed_login, other_login):
+def test_borrowed_blackex_login_uses_root_pool_identity_without_copying_grant(monkeypatch, borrowed_login, other_login):
     root, profile, token, store = borrowed_login
     other = {"accessToken": "sk-ant-oat01-test-other", "expiresAt": 4102444800000} if other_login else None
     monkeypatch.setattr("agent.anthropic_credentials.read_claude_code_credentials", lambda: other)
@@ -432,17 +432,17 @@ def test_borrowed_cooldown_without_reset_uses_the_effective_pool_size(monkeypatc
 
 
 @pytest.mark.parametrize("borrowed", [True, False])
-@pytest.mark.parametrize("credential", ["api_key", "hermes_pkce"])
+@pytest.mark.parametrize("credential", ["api_key", "blackex_pkce"])
 @pytest.mark.parametrize("status", ["ok", "dead", "exhausted", "reopened"])
 def test_anthropic_catalog_only_polls_the_runtime_login(monkeypatch, tmp_path, borrowed, credential, status):
     from agent import anthropic_credentials, credential_pool
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     root = tmp_path / "fleet"
     profile = root / "profiles" / "child"
     profile.mkdir(parents=True)
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_HOME", str(profile))
+    monkeypatch.setenv("BLACKEX_HOME", str(profile))
     for key in ("ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     other = "sk-ant-oat01-test-C"
@@ -486,12 +486,12 @@ def test_anthropic_catalog_only_polls_the_runtime_login(monkeypatch, tmp_path, b
 @pytest.mark.parametrize("kind", ["setup", "api", "file", "random", "round_robin", "least_used", "model_cooldown"])
 def test_anthropic_mixed_sources_do_not_guess_a_rotating_or_model_specific_login(monkeypatch, tmp_path, kind):
     from agent import anthropic_credentials
-    from hermes_cli.runtime_provider import resolve_runtime_provider
+    from blackex_cli.runtime_provider import resolve_runtime_provider
 
     home = tmp_path / "profile"
     home.mkdir()
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     for key in ("ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     code = {"accessToken": "sk-ant-oat01-code", "refreshToken": "dummy"}
@@ -504,7 +504,7 @@ def test_anthropic_mixed_sources_do_not_guess_a_rotating_or_model_specific_login
     elif kind == "api":
         monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-api03-test")
     elif kind == "model_cooldown":
-        entry = {"source": "manual:hermes_pkce", "id": "manual", "priority": 0, "auth_type": "oauth",
+        entry = {"source": "manual:blackex_pkce", "id": "manual", "priority": 0, "auth_type": "oauth",
                  "access_token": "sk-ant-oat01-other", "model_cooldowns": {model: datetime.now(UTC).timestamp() + 600}}
         (home / "auth.json").write_text(json.dumps({"credential_pool": {"anthropic": [entry]}}))
     else:
@@ -530,14 +530,14 @@ def test_anthropic_mixed_sources_do_not_guess_a_rotating_or_model_specific_login
 
 
 def test_unreadable_auth_never_triggers_store_recovery_from_login_lookup(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     (tmp_path / "auth.json").write_text("{")
     assert cache._login_id("anthropic") == cache._AMBIGUOUS
     assert list(tmp_path.glob("auth.json*")) == [tmp_path / "auth.json"]
 
 
 def test_anthropic_live_endpoint_override_never_reads_native_usage(monkeypatch):
-    from hermes_cli.inventory import ConfigContext
+    from blackex_cli.inventory import ConfigContext
 
     monkeypatch.setenv("ANTHROPIC_TOKEN", "sk-ant-oat01-test-native")
     monkeypatch.setattr(account_usage, "_get_anthropic_usage_payload", lambda *_: pytest.fail("wrong host"))

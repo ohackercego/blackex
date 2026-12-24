@@ -14,8 +14,8 @@ from .adapters import _public_url, _rebuilt
 
 if TYPE_CHECKING:
     from agent.account_usage import AccountUsageSnapshot
-    from hermes_cli.providers import ProviderDef
-    from hermes_sdk.models import AccountUsage, CostBreakdown, ModelRoute, ProviderRow, UsageCost
+    from blackex_cli.providers import ProviderDef
+    from blackex_sdk.models import AccountUsage, CostBreakdown, ModelRoute, ProviderRow, UsageCost
     from .activation import Registrar
 
 
@@ -25,7 +25,7 @@ def _count(usage: Mapping[str, object], name: str) -> int:
 
 
 def usage_cost(model: str, usage: Mapping[str, object], provider: str, base_url: str | None) -> "UsageCost":
-    """Price *usage* (`CanonicalUsage` buckets) as Hermes prices its own calls.
+    """Price *usage* (`CanonicalUsage` buckets) as Blackex prices its own calls.
 
     No key is passed on: the price lookup itself uses the one configured for exactly *base_url*.
     """
@@ -69,7 +69,7 @@ def event_cost(payload: Mapping[str, object]) -> "UsageCost | None":
 
 
 def _account_usage(snapshot: "AccountUsageSnapshot") -> "AccountUsage":
-    from hermes_sdk.models import AccountUsage, UsageWindow
+    from blackex_sdk.models import AccountUsage, UsageWindow
 
     windows = tuple(
         UsageWindow(
@@ -93,7 +93,7 @@ def _serving_scope(home: Path) -> Iterator[None]:
     """The profile's home and, where another profile's environment could answer, its own variables too."""
     from agent.runtime_scope import bind_state, scope_for_profile
     from agent.secret_scope import serves_routed_profile
-    from hermes_cli.plugins_loader import _plugin_home_scope
+    from blackex_cli.plugins_loader import _plugin_home_scope
 
     with _plugin_home_scope(home):
         if not serves_routed_profile():
@@ -105,7 +105,7 @@ def _serving_scope(home: Path) -> Iterator[None]:
 
 def _main_model(config: Mapping[str, object]) -> dict[str, object]:
     """The `model` section as the runtime reads it, without asking a local server which model it has loaded."""
-    from hermes_cli.config import split_model_config_default
+    from blackex_cli.config import split_model_config_default
 
     section = config.get("model")
     if not isinstance(section, dict):
@@ -121,10 +121,10 @@ def _builtin_endpoint(provider: str, model: str, config: Mapping[str, object]) -
     A pool row seeded from the environment carries the provider's URL variable, so that value stands in for the row.
     """
     from agent.bedrock_adapter import bedrock_openai_base_url, bedrock_openai_uses_mantle, resolve_bedrock_runtime_region
-    from hermes_cli.auth import PROVIDER_REGISTRY
-    from hermes_cli.auth_declared_providers import provider_env_base_url
-    from hermes_cli.runtime_provider import _pool_entry_mode_and_url
-    from hermes_cli.runtime_provider_backends import _openrouter_endpoint
+    from blackex_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth_declared_providers import provider_env_base_url
+    from blackex_cli.runtime_provider import _pool_entry_mode_and_url
+    from blackex_cli.runtime_provider_backends import _openrouter_endpoint
 
     if provider == "bedrock":
         mantle = bedrock_openai_uses_mantle(model)
@@ -161,7 +161,7 @@ def _with_endpoint(rows: list[dict[str, object]], model: str, base_url: str) -> 
     A row answers to its configured URL and to the public form a plugin reads in `ProviderRow.base_url`. An exact
     match wins over one that differs by a trailing `/v1` only.
     """
-    from hermes_cli.route_identity import normalize_route_base_url
+    from blackex_cli.route_identity import normalize_route_base_url
 
     def key(url: object, suffix: str = "") -> str:
         path, mark, query = normalize_route_base_url(str(url or "").strip()).partition("?")
@@ -183,7 +183,7 @@ def _with_endpoint(rows: list[dict[str, object]], model: str, base_url: str) -> 
 def _configured_url(base_url: str, main: Mapping[str, object]) -> str:
     """*base_url*, or the value `model.base_url` has when the caller read it from config.yaml as an unexpanded
     `${VAR}`. Only that exact text is looked up: no variable the caller names is expanded."""
-    from hermes_cli.config import read_raw_config_readonly
+    from blackex_cli.config import read_raw_config_readonly
 
     section = read_raw_config_readonly().get("model") if "${" in base_url else None
     raw = section.get("base_url") if isinstance(section, dict) else None
@@ -192,8 +192,8 @@ def _configured_url(base_url: str, main: Mapping[str, object]) -> str:
 
 def _is_main_route(provider: str, main: Mapping[str, object]) -> bool:
     """Whether *provider* names the main route, so `model.base_url` is its endpoint too."""
-    from hermes_cli.models import normalize_provider
-    from hermes_cli.runtime_provider import uses_local_endpoint
+    from blackex_cli.models import normalize_provider
+    from blackex_cli.runtime_provider import uses_local_endpoint
 
     own = "custom" if uses_local_endpoint(dict(main)) else str(main.get("provider") or "").strip().lower()
     asked = provider.strip().lower()
@@ -202,7 +202,7 @@ def _is_main_route(provider: str, main: Mapping[str, object]) -> bool:
 
 
 class HostModels:
-    """`hermes_sdk.models.ModelFacts` for the profile at *home*, plus call pricing for the SDK adapter."""
+    """`blackex_sdk.models.ModelFacts` for the profile at *home*, plus call pricing for the SDK adapter."""
 
     def __init__(self, home: Callable[[], Path]) -> None:
         self._home = home
@@ -213,9 +213,9 @@ class HostModels:
         The picker calls the current URL for its catalog, with the current provider's key. So it only ever gets
         the main route's own provider and URL together; the caller's *base_url* is listed, never contacted.
         """
-        from hermes_cli.config import load_config_readonly
-        from hermes_cli.inventory import build_aux_picker_rows
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.config import load_config_readonly
+        from blackex_cli.inventory import build_aux_picker_rows
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         with _plugin_home_scope(self._home()):
             main = _main_model(load_config_readonly() or {})
@@ -233,9 +233,9 @@ class HostModels:
     def providers(
         self, *, current_provider: str = "", current_model: str = "", current_base_url: str = "",
     ) -> "tuple[ProviderRow, ...]":
-        from hermes_cli.auth_plugin_providers import registry_lookup
-        from hermes_cli.plugins_loader import _plugin_home_scope
-        from hermes_sdk.models import ProviderRow
+        from blackex_cli.auth_plugin_providers import registry_lookup
+        from blackex_cli.plugins_loader import _plugin_home_scope
+        from blackex_sdk.models import ProviderRow
 
         listed = self._rows(current_provider, current_model, current_base_url)
         rows = []
@@ -262,8 +262,8 @@ class HostModels:
         return ()
 
     def efforts(self, provider: str, model: str) -> tuple[str, ...]:
-        from hermes_cli.main_provider_setup import _main_model_reasoning_efforts
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.main_provider_setup import _main_model_reasoning_efforts
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         with _plugin_home_scope(self._home()):
             levels = _main_model_reasoning_efforts(model, provider) or ()
@@ -273,19 +273,19 @@ class HostModels:
         return self._definition(provider) is not None
 
     def _definition(self, provider: str) -> "ProviderDef | None":
-        from hermes_cli.config import get_compatible_custom_providers, load_config_readonly
-        from hermes_cli.plugins_loader import _plugin_home_scope
-        from hermes_cli.providers import resolve_provider_full
+        from blackex_cli.config import get_compatible_custom_providers, load_config_readonly
+        from blackex_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.providers import resolve_provider_full
 
         with _plugin_home_scope(self._home()):
             config = load_config_readonly() or {}
             return resolve_provider_full(provider, config.get("providers"), get_compatible_custom_providers(config))
 
     def normalize_provider(self, name: str) -> str:
-        from hermes_cli.config import load_config_readonly
-        from hermes_cli.models import normalize_provider
-        from hermes_cli.plugins_loader import _plugin_home_scope
-        from hermes_cli.runtime_provider_custom import _get_named_custom_provider
+        from blackex_cli.config import load_config_readonly
+        from blackex_cli.models import normalize_provider
+        from blackex_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.runtime_provider_custom import _get_named_custom_provider
 
         raw = name.strip().lower()
         with _plugin_home_scope(self._home()):
@@ -297,9 +297,9 @@ class HostModels:
 
     def service_tier(self, provider: str, model: str, tier: str, *, base_url: str | None = None) -> str | None:
         from agent.fast_mode import STATIC_TIERS, parse_exact_service_tier, service_tier_word
-        from hermes_cli.config import load_config_readonly
-        from hermes_cli.models import normalize_provider, resolve_fast_mode_overrides
-        from hermes_cli.runtime_provider_custom import _get_named_custom_provider, expand_direct_api_alias
+        from blackex_cli.config import load_config_readonly
+        from blackex_cli.models import normalize_provider, resolve_fast_mode_overrides
+        from blackex_cli.runtime_provider_custom import _get_named_custom_provider, expand_direct_api_alias
 
         wire = parse_exact_service_tier(tier)
         if wire and wire not in STATIC_TIERS:
@@ -324,9 +324,9 @@ class HostModels:
 
     def route(self) -> "ModelRoute":
         from agent.auxiliary_client import _read_main_model, _read_main_provider, _runtime_main_value
-        from hermes_cli.config import load_config_readonly
-        from hermes_cli.runtime_provider_backends import preview_base_url
-        from hermes_sdk.models import ModelRoute
+        from blackex_cli.config import load_config_readonly
+        from blackex_cli.runtime_provider_backends import preview_base_url
+        from blackex_sdk.models import ModelRoute
 
         with _serving_scope(self._home()):
             provider, model = _read_main_provider() or "", _read_main_model() or ""
@@ -341,7 +341,7 @@ class HostModels:
 
     def account_usage(self, provider: str) -> "AccountUsage | None":
         from agent.account_usage import fetch_account_usage
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         with _plugin_home_scope(self._home()):
             snapshot = fetch_account_usage(provider, read_only=True)
@@ -349,7 +349,7 @@ class HostModels:
 
     def usage_cost(self, provider: str, model: str, usage: Mapping[str, object]) -> "UsageCost":
         """Price a completion this plugin received from `ctx.llm`, at *provider*'s own endpoint."""
-        from hermes_cli.plugins_loader import _plugin_home_scope
+        from blackex_cli.plugins_loader import _plugin_home_scope
 
         definition = self._definition(provider)
         with _plugin_home_scope(self._home()):
@@ -364,7 +364,7 @@ class _Models:
     def providers(
         self, *, current_provider: str = "", current_model: str = "", current_base_url: str = "",
     ) -> "tuple[ProviderRow, ...]":
-        from hermes_sdk.models import ProviderRow
+        from blackex_sdk.models import ProviderRow
 
         self._check()
         rows = self._ctx.models.providers(
@@ -394,13 +394,13 @@ class _Models:
         return None if offered is None else str(offered)
 
     def route(self) -> "ModelRoute":
-        from hermes_sdk.models import ModelRoute
+        from blackex_sdk.models import ModelRoute
 
         self._check()
         return _rebuilt(ModelRoute, self._ctx.models.route())
 
     def account_usage(self, provider: str) -> "AccountUsage | None":
-        from hermes_sdk.models import AccountUsage, UsageWindow
+        from blackex_sdk.models import AccountUsage, UsageWindow
 
         self._check()
         value = self._ctx.models.account_usage(provider)

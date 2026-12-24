@@ -1,4 +1,4 @@
-"""`hermes gateway tickets`: HTTP and WebSocket tickets for a client that reaches the gateway over SSH.
+"""`blackex gateway tickets`: HTTP and WebSocket tickets for a client that reaches the gateway over SSH.
 
 The real CLI runs as a subprocess, as an SSH exec would run it: `--probe` against nothing, and
 `--serve` against a real control socket with a real ticket store, then against a real gateway
@@ -23,8 +23,8 @@ import pytest
 from gateway.runtime_bootstrap import TicketStore
 from tests.gateway.test_native_http_auth import daemon, headers
 from tests.gateway.test_normal_runtime_boot import control
-from tests.hermes_cli.test_gateway_attach import REPO, _serve
-from tests.fixtures.child_env import hermes_child_env
+from tests.blackex_cli.test_gateway_attach import REPO, _serve
+from tests.fixtures.child_env import blackex_child_env
 
 
 @pytest.fixture
@@ -38,8 +38,8 @@ def home(request):
 
 
 def _command(home, mode):
-    env = {**os.environ, "HERMES_HOME": str(home), "PYTHONPATH": str(REPO)}
-    return [sys.executable, "-m", "hermes_cli.main", "gateway", "tickets", mode, "--json"], env
+    env = {**os.environ, "BLACKEX_HOME": str(home), "PYTHONPATH": str(REPO)}
+    return [sys.executable, "-m", "blackex_cli.main", "gateway", "tickets", mode, "--json"], env
 
 
 def _run(home, mode, stdin=""):
@@ -427,8 +427,8 @@ def _multiplexing_daemon(tmp_path, names):
     for name in names:
         (home / "profiles" / name).mkdir(parents=True)
         (home / "profiles" / name / "config.yaml").write_text(json.dumps(model))
-    env = hermes_child_env(("PATH", "LANG", "TZ", "TIRITH_ENABLED"))
-    env.update(HOME=str(user), USERPROFILE=str(user), HERMES_HOME=str(home), PYTHONPATH=str(REPO),
+    env = blackex_child_env(("PATH", "LANG", "TZ", "TIRITH_ENABLED"))
+    env.update(HOME=str(user), USERPROFILE=str(user), BLACKEX_HOME=str(home), PYTHONPATH=str(REPO),
                PYTHONUNBUFFERED="1")
     with (tmp_path / "gateway.log").open("w+") as log:
         process = subprocess.Popen([sys.executable, "-m", "gateway.run"], cwd=REPO, env=env,

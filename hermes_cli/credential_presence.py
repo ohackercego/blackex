@@ -1,7 +1,7 @@
 """Pool-aware "is this credential set?" answers for the diagnostic surfaces.
 
-``hermes status`` and ``hermes debug`` decide a provider's key row from its env var. A key added
-with ``hermes auth add`` or an OAuth login lives in the auth.json credential pool instead, and
+``blackex status`` and ``blackex debug`` decide a provider's key row from its env var. A key added
+with ``blackex auth add`` or an OAuth login lives in the auth.json credential pool instead, and
 runtime resolution reads it from there, so an env-only check reports a working provider as
 "not set". These helpers map a row's env var to the pool that holds the same credential.
 """
@@ -22,7 +22,7 @@ def pool_provider_for_env(env_var: str) -> str:
     """Pool id that stores the credential ``env_var`` names, or ``""`` for a non-provider key."""
     if env_var in _POOL_FOR_UNDECLARED_ENV:
         return _POOL_FOR_UNDECLARED_ENV[env_var]
-    from hermes_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth import PROVIDER_REGISTRY
 
     # Registry order lists the canonical id before its aliases (gemini before google).
     return next((pid for pid, cfg in PROVIDER_REGISTRY.items() if env_var in cfg.api_key_env_vars), "")

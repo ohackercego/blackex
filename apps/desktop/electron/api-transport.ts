@@ -1,5 +1,5 @@
 /**
- * Shared HTTP transport policy for the Electron main process's Hermes REST
+ * Shared HTTP transport policy for the Electron main process's Blackex REST
  * helpers (fetchJson / fetchPublicJson / downloadViaTokenToFile).
  *
  * Two concerns live here so they can be unit-tested without Electron:
@@ -251,7 +251,7 @@ function withRequestDeadline<T>(
     // Worded "connecting" on purpose: isCloudColdStart reads this exact prefix
     // off the IPC-crossed message to park a sleeping Cloud machine instead of
     // reporting a failed dial (cloud-cold-start.ts).
-    const error = new Error(`Timed out connecting to Hermes backend after ${timeoutMs}ms`)
+    const error = new Error(`Timed out connecting to Blackex backend after ${timeoutMs}ms`)
 
     req.destroy(error)
     fail(error)
@@ -337,7 +337,7 @@ function htmlResponseError(url: string, statusCode: unknown, location?: unknown)
   }
 
   return new Error(
-    `Expected JSON from ${url} but got HTML (status ${statusCode}). The endpoint is likely missing on the Hermes backend.`
+    `Expected JSON from ${url} but got HTML (status ${statusCode}). The endpoint is likely missing on the Blackex backend.`
   )
 }
 
@@ -603,9 +603,9 @@ function prepareConditionalHeaders(
   const scope = conditionalCacheScope(
     ...scopeParts,
     headerValue(headers, 'authorization'),
-    headerValue(headers, 'x-hermes-session-token'),
+    headerValue(headers, 'x-blackex-session-token'),
     headerValue(headers, 'cookie'),
-    headerValue(headers, 'x-hermes-profile')
+    headerValue(headers, 'x-blackex-profile')
   )
 
   if (bypass) {

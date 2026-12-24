@@ -16,12 +16,12 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from hermes_cli import web_server
-from hermes_cli import gateway_migrate_backends_apply as engine
-from hermes_cli import gateway_migrate_backends_plan
-from hermes_cli.gateway_migrate_backends import BackendItem
-from hermes_cli.gateway_migrate_backends_host import SystemHost
-from hermes_cli.web_routers import backend_migration as routes
+from blackex_cli import web_server
+from blackex_cli import gateway_migrate_backends_apply as engine
+from blackex_cli import gateway_migrate_backends_plan
+from blackex_cli.gateway_migrate_backends import BackendItem
+from blackex_cli.gateway_migrate_backends_host import SystemHost
+from blackex_cli.web_routers import backend_migration as routes
 from tests.waiting import wait_until
 
 _PASSWORD = "pw-route-never-returned-5e2a"
@@ -39,11 +39,11 @@ class FakeHost(SystemHost):
 
     def backends(self):
         return [BackendItem(supervisor="systemd", running=True, pid=_PID,
-                            argv=["/usr/bin/env", f"HERMES_DASHBOARD_BASIC_AUTH_PASSWORD={_PASSWORD}",
-                                  "/venv/bin/hermes", "dashboard", "--no-open", "--host", "0.0.0.0", "--port", "9119"],
-                            unit="hermes-dashboard.service", scope="user",
-                            unit_path="/home/u/.config/systemd/user/hermes-dashboard.service", state="enabled",
-                            hermes_home=str(self.home), this_home=True)]
+                            argv=["/usr/bin/env", f"BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD={_PASSWORD}",
+                                  "/venv/bin/blackex", "dashboard", "--no-open", "--host", "0.0.0.0", "--port", "9119"],
+                            unit="blackex-dashboard.service", scope="user",
+                            unit_path="/home/u/.config/systemd/user/blackex-dashboard.service", state="enabled",
+                            blackex_home=str(self.home), this_home=True)]
 
     def is_root(self):
         return False
@@ -58,7 +58,7 @@ class FakeHost(SystemHost):
         return {}, None
 
     def process_env(self, pid):
-        return {"HERMES_DASHBOARD_BASIC_AUTH_USERNAME": "spike", "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD": _PASSWORD}
+        return {"BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME": "spike", "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD": _PASSWORD}
 
     def process_cwd(self, pid):
         return f"/home/u/{_PASSWORD}"
@@ -82,13 +82,13 @@ class FakeHost(SystemHost):
         return "systemd"
 
     def gateway_state(self):
-        return {"kind": "systemd", "unit": "hermes-gateway", "installed": False, "enabled": False, "active": False,
+        return {"kind": "systemd", "unit": "blackex-gateway", "installed": False, "enabled": False, "active": False,
                 "running_pid": None}
 
     def gateway_preflight(self):
         return None
 
-    def legacy_unit_records(self):  # no pre-rename hermes.service
+    def legacy_unit_records(self):  # no pre-rename blackex.service
         return []
 
     def linger(self):
@@ -112,16 +112,16 @@ _IS_STANDARD_ROOT = gateway_migrate_backends_plan._is_standard_root
 
 @pytest.fixture(autouse=True)
 def _standard_root(monkeypatch):
-    """The homes here stand for the user's standard Hermes root, so commands read ``hermes -p NAME`` (as in
+    """The homes here stand for the user's standard Blackex root, so commands read ``blackex -p NAME`` (as in
     the engine's tests); the root pin for a temp root is tested on its own below."""
     monkeypatch.setattr(gateway_migrate_backends_plan, "_is_standard_root", lambda root: True)
 
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    h = tmp_path / "hermes-home"
+    h = tmp_path / "blackex-home"
     (h / "logs").mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(h))
+    monkeypatch.setenv("BLACKEX_HOME", str(h))
     (h / "config.yaml").write_text("model:\n  default: fake-model\n", encoding="utf-8")
     (h / ".env").write_text("OPENAI_API_KEY=***\n", encoding="utf-8")
     os.chmod(h / ".env", 0o600)
@@ -133,14 +133,14 @@ def spawned(home, tmp_path, monkeypatch):
     """Records each launcher instead of starting it; the launcher answers as the real one does when its
     background run holds the lock: exit 0 and its ``--json`` line (``confirmed: true``) in its own output."""
     calls: list[dict] = []
-    monkeypatch.setattr("hermes_cli.web_server_gateway._ACTION_LOG_DIR", tmp_path / "action-logs")
+    monkeypatch.setattr("blackex_cli.web_server_gateway._ACTION_LOG_DIR", tmp_path / "action-logs")
 
     def record(subcommand, name, *, env_overrides=None, output=None):
         calls.append({"argv": list(subcommand), "name": name, "env": dict(env_overrides or {})})
-        launcher_says(Path((env_overrides or {})["HERMES_HOME"]), output, confirmed=True)
+        launcher_says(Path((env_overrides or {})["BLACKEX_HOME"]), output, confirmed=True)
         return SimpleNamespace(pid=777, poll=lambda: 0, wait=lambda timeout=None: 0)
 
-    monkeypatch.setattr("hermes_cli.web_server_gateway._spawn_hermes_action", record)
+    monkeypatch.setattr("blackex_cli.web_server_gateway._spawn_blackex_action", record)
     return calls
 
 
@@ -167,16 +167,16 @@ def test_routes_need_the_dashboard_session_and_restore_runs_detached_on_the_gate
 
     # A signed-in-only bind (the old dashboard on 0.0.0.0 with a password): the cookie gate, even with the
     # loopback session token, which that gate does not accept.
-    from hermes_cli.dashboard_auth import clear_providers, register_provider
-    from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
+    from blackex_cli.dashboard_auth import clear_providers, register_provider
+    from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
     state = web_server.app.state
     prev_gate = (getattr(state, "bound_host", None), getattr(state, "bound_port", None),
                  getattr(state, "auth_required", None))
     clear_providers()
     register_provider(StubAuthProvider())
-    state.bound_host, state.bound_port, state.auth_required = "hermes.example", 443, True
+    state.bound_host, state.bound_port, state.auth_required = "blackex.example", 443, True
     try:
-        gated = TestClient(web_server.app, base_url="https://hermes.example")
+        gated = TestClient(web_server.app, base_url="https://blackex.example")
         gated.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
         for method, path in _ROUTES:
             r = gated.request(method, path)
@@ -206,12 +206,12 @@ def test_apply_maps_the_contract_flags_and_refuses_unknown_or_blocked(home, spaw
                     json={"address": "0.0.0.0:9119", "force_interrupt": True, "keep_webapp_address": False})
     assert r.status_code == 200, r.text
     assert r.json()["ok"] is True and r.json()["old_address"] == "0.0.0.0:9119"
-    # ``-p``: a sticky ``hermes profile use`` choice must not re-home the run away from this home.
+    # ``-p``: a sticky ``blackex profile use`` choice must not re-home the run away from this home.
     assert spawned[-1]["argv"] == ["-p", "default", "gateway", "migrate", "--backends", "--apply", "--yes", "--detach",
                                    "--json", "--expect", client.get("/api/gateway/migrate/backends/plan").json()["plan"]["expect_token"],
                                    "--force-interrupt"]
     assert spawned[-1]["name"] == "gateway-migrate-backends"
-    assert spawned[-1]["env"] == {"HERMES_HOME": str(home)}
+    assert spawned[-1]["env"] == {"BLACKEX_HOME": str(home)}
 
     n = len(spawned)
     assert client.post("/api/gateway/migrate/backends/apply", json={"force": True}).status_code == 422
@@ -243,13 +243,13 @@ def test_no_secret_value_in_any_response(home, spawned, monkeypatch):
     # Before the move the password is only in the old unit's ExecStart, cwd and environment.
     bodies = [client.get("/api/gateway/migrate/backends/plan"), client.post("/api/gateway/migrate/backends/apply")]
     # After it the value lives in .env; a log line that ever echoed it must not reach the page.
-    (home / ".env").write_text(f"HERMES_DASHBOARD_BASIC_AUTH_PASSWORD={_PASSWORD}\n", encoding="utf-8")
+    (home / ".env").write_text(f"BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD={_PASSWORD}\n", encoding="utf-8")
     (home / "logs" / "backend-migration.log").write_text(f"oops {_PASSWORD}\n✓ Migrated\n", encoding="utf-8")
     bodies.append(client.get("/api/gateway/migrate/backends/status"))
 
     assert [b.status_code for b in bodies] == [200, 200, 200]
     plan = bodies[0].json()["plan"]
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in plan["copy_env_keys"]  # the name is shown...
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in plan["copy_env_keys"]  # the name is shown...
     for b in bodies:
         assert _PASSWORD not in b.text  # ...the value never is (not via argv, cwd, env or the log)
 
@@ -261,7 +261,7 @@ def test_status_passes_the_engine_status_through(home, spawned, monkeypatch):
     manifest = {"kind": "apply", "state": "rolled_back", "step": "verify", "message": "verify failed; rolled back",
                 "old_address": "0.0.0.0:9119", "new_address": "0.0.0.0:9119", "started_at": 10.0,
                 "finished_at": 20.0, "steps": [{"name": "verify", "state": "undone", "detail": "x"}],
-                "old_backend": {"supervisor": "systemd", "unit": "hermes-dashboard.service", "scope": "user"},
+                "old_backend": {"supervisor": "systemd", "unit": "blackex-dashboard.service", "scope": "user"},
                 "backups": {"config": str(home / "backend_migration" / "config.yaml.bak"), "env": None},
                 "gateway": {"installed": False, "active": False}, "dial": _manifest("done")["dial"]}
     engine.write_manifest(home, manifest)
@@ -280,12 +280,12 @@ def test_status_passes_the_engine_status_through(home, spawned, monkeypatch):
 @pytest.fixture
 def work(home, monkeypatch):
     """A second profile, ``work``, beside the process's own (default) home."""
-    from hermes_cli import profiles
+    from blackex_cli import profiles
     w = home / "profiles" / "work"
     (w / "logs").mkdir(parents=True)
     (w / "config.yaml").write_text("model:\n  default: fake-model\n", encoding="utf-8")
     (w / ".env").write_text("", encoding="utf-8")
-    monkeypatch.setattr(profiles, "_get_default_hermes_home", lambda: home)
+    monkeypatch.setattr(profiles, "_get_default_blackex_home", lambda: home)
     monkeypatch.setattr(profiles, "_get_profiles_root", lambda: home / "profiles")
     return w
 
@@ -294,7 +294,7 @@ def _manifest(state: str, **extra) -> dict:
     """A migration record with every field the engine needs to trust it (``unreadable_manifest``)."""
     return {"kind": "apply", "state": state, "step": "verify", "message": "", "old_address": "0.0.0.0:9119",
             "new_address": "0.0.0.0:9119", "started_at": 10.0, "finished_at": None, "steps": [],
-            "old_backend": {"supervisor": "systemd", "unit": "hermes-dashboard.service", "scope": "user"},
+            "old_backend": {"supervisor": "systemd", "unit": "blackex-dashboard.service", "scope": "user"},
             "gateway": {"installed": False, "active": False}, "backups": {"config": None, "env": None},
             "dial": {"host": "127.0.0.1", "old_host": "127.0.0.1", "verify_hosts": ["127.0.0.1"],
                      "old_port": 9119, "new_port": 9119}, **extra}
@@ -312,12 +312,12 @@ def test_a_named_profile_is_planned_moved_and_followed_in_its_own_home(home, wor
     plan = client.get("/api/gateway/migrate/backends/plan", params={"profile": "work"})
     assert plan.status_code == 200, plan.text
     assert plan.json()["profile"] == "work" and plan.json()["run"]["state"] == "none"
-    assert plan.json()["commands"]["webapp"] == "hermes -p work webapp"  # the standard root: no pin
+    assert plan.json()["commands"]["webapp"] == "blackex -p work webapp"  # the standard root: no pin
 
     started = client.post("/api/gateway/migrate/backends/apply", params={"profile": "work"}, json={})
     assert started.status_code == 200, started.text
     assert spawned[-1]["argv"][:2] == ["-p", "work"] and "--apply" in spawned[-1]["argv"]
-    assert spawned[-1]["env"] == {"HERMES_HOME": str(work)}
+    assert spawned[-1]["env"] == {"BLACKEX_HOME": str(work)}
 
     engine.write_manifest(work, _manifest("rolled_back", message="verify failed: no answer; rolled back, old "
                                                                  "backend verified on 0.0.0.0:9119"))
@@ -346,10 +346,10 @@ def test_a_profile_this_server_does_not_have_is_404_and_never_another_home(home,
 
 def test_a_profile_a_plugin_runs_elsewhere_is_not_moved_from_the_dashboard(home, work, spawned, monkeypatch):
     """The move would write the profile's ``.env`` and ``config.yaml`` and start a gateway for it on this
-    host, and a plugin runs that profile elsewhere (``hermes_cli.profiles_run_elsewhere``). The button's
+    host, and a plugin runs that profile elsewhere (``blackex_cli.profiles_run_elsewhere``). The button's
     request is answered with the refusal and starts no run; the plan it shows first carries the same
     refusal as a blocker."""
-    from hermes_cli import profiles_run_elsewhere as pre
+    from blackex_cli import profiles_run_elsewhere as pre
     pre.mark_profile_run_elsewhere("work", "sandbox-plugin", root=home)
     refusal = pre.run_elsewhere_refusal(work)
     assert refusal  # the fixture's profile is the marked one
@@ -371,7 +371,7 @@ def test_a_recorded_move_of_a_profile_a_plugin_runs_elsewhere_is_left_alone_from
     """The undo of a finished move stops the gateway, writes the profile's files back and starts the old
     backend; an unfinished one is answered with the command that rolls it back. For a profile a plugin runs
     elsewhere both buttons' requests are answered with the refusal, start no run and name no command."""
-    from hermes_cli import profiles_run_elsewhere as pre
+    from blackex_cli import profiles_run_elsewhere as pre
     engine.write_manifest(work, _manifest(state))
     pre.mark_profile_run_elsewhere("work", "sandbox-plugin", root=home)
     refusal = pre.run_elsewhere_refusal(work)
@@ -407,14 +407,14 @@ def test_refusals_name_the_profile_in_the_commands_they_offer(home, work, spawne
     engine.write_manifest(work, _manifest("failed", step="stop_old_backend"))
     r = client.post("/api/gateway/migrate/backends/apply", params={"profile": "work"}, json={})
     assert r.status_code == 409 and r.json()["error"] == "unfinished_run"
-    assert r.json()["command"] == "hermes -p work gateway migrate --backends --apply"
-    assert "hermes -p work gateway migrate --backends --apply" in r.json()["message"]
+    assert r.json()["command"] == "blackex -p work gateway migrate --backends --apply"
+    assert "blackex -p work gateway migrate --backends --apply" in r.json()["message"]
 
     monkeypatch.setattr(FakeHost, "same_process", lambda self, pid, start_time: True)
     engine.write_manifest(work, _manifest("running", pid=_PID, pid_start_time=1))
     r = client.post("/api/gateway/migrate/backends/restore", params={"profile": "work"})
     assert r.status_code == 409 and r.json()["error"] == "already_running"
-    assert r.json()["status_command"] == "hermes -p work gateway migrate --backends --status"
+    assert r.json()["status_command"] == "blackex -p work gateway migrate --backends --status"
     assert r.json()["status_command"] in r.json()["detail"]
     assert spawned == []
 
@@ -425,13 +425,13 @@ def test_refusals_name_the_profile_in_the_commands_they_offer(home, work, spawne
 @pytest.fixture
 def gated(monkeypatch):
     """The old dashboard on a public bind behind the sign-in gate (stub provider), signed in."""
-    from hermes_cli.dashboard_auth import clear_providers, register_provider
-    from tests.hermes_cli.conftest_dashboard_auth import StubAuthProvider
-    for key, value in (("bound_host", "hermes.example"), ("bound_port", 443), ("auth_required", True)):
+    from blackex_cli.dashboard_auth import clear_providers, register_provider
+    from tests.blackex_cli.conftest_dashboard_auth import StubAuthProvider
+    for key, value in (("bound_host", "blackex.example"), ("bound_port", 443), ("auth_required", True)):
         monkeypatch.setattr(web_server.app.state, key, value, raising=False)
     clear_providers()
     register_provider(StubAuthProvider())
-    client = TestClient(web_server.app, base_url="https://hermes.example")
+    client = TestClient(web_server.app, base_url="https://blackex.example")
     login = client.get("/auth/login?provider=stub", follow_redirects=False)
     state = login.headers["location"].split("state=")[1]
     assert client.get(f"/auth/callback?code=stub_code&state={state}", follow_redirects=False).status_code == 302
@@ -451,7 +451,7 @@ def test_a_signed_in_move_from_another_pages_origin_is_refused(home, spawned, mo
     assert spawned == []
 
     own = gated.post("/api/gateway/migrate/backends/restore",
-                     headers={"Origin": "https://hermes.example", "Sec-Fetch-Site": "same-origin"})
+                     headers={"Origin": "https://blackex.example", "Sec-Fetch-Site": "same-origin"})
     assert own.status_code == 200, own.text
     assert len(spawned) == 1
 
@@ -459,7 +459,7 @@ def test_a_signed_in_move_from_another_pages_origin_is_refused(home, spawned, mo
 def test_on_the_gateways_listener_desktop_moves_and_restores_the_profile_it_names(home, work, spawned, monkeypatch):
     """Native Desktop reaches the gateway's own listener with a per-request grant; a restore asked there (the
     gateway it stops answers it) starts the detached run for that profile."""
-    from tests.hermes_cli.native_gateway_client import native_desktop_client
+    from tests.blackex_cli.native_gateway_client import native_desktop_client
     monkeypatch.setattr(routes, "_host", lambda target_home: FakeHost(target_home))
     desktop = native_desktop_client(monkeypatch, profiles={"work": work})
 
@@ -471,7 +471,7 @@ def test_on_the_gateways_listener_desktop_moves_and_restores_the_profile_it_name
     restore = desktop.post("/api/gateway/migrate/backends/restore", params={"profile": "work"})
     assert restore.status_code == 200, restore.text
     assert spawned[-1]["argv"] == ["-p", "work", *routes.RESTORE_ARGV]
-    assert spawned[-1]["env"] == {"HERMES_HOME": str(work)}
+    assert spawned[-1]["env"] == {"BLACKEX_HOME": str(work)}
 
     # A grant is for one profile's home: a request naming another never reaches the routes (main's
     # native-grant rule; the gateway mints no grant at all for a profile it does not serve).
@@ -560,7 +560,7 @@ def test_legacy_fields_only_assert_the_single_destination(home, spawned, monkeyp
 def test_a_redacted_name_never_turns_a_confirmation_into_plan_changed(home, spawned, monkeypatch):
     """A sign-in username that also spells part of the unit name is redacted for display only; the
     token compares what would really move."""
-    (home / ".env").write_text("HERMES_DASHBOARD_BASIC_AUTH_USERNAME=hermes\n", encoding="utf-8")
+    (home / ".env").write_text("BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME=blackex\n", encoding="utf-8")
     client = _client(home, monkeypatch)
     shown = client.get("/api/gateway/migrate/backends/plan").json()["plan"]
     assert shown["old_backend"]["unit"] == "***-dashboard.service"  # display redaction
@@ -570,10 +570,10 @@ def test_a_redacted_name_never_turns_a_confirmation_into_plan_changed(home, spaw
 
 
 @pytest.mark.parametrize(("text", "shown"), [
-    ("https://admin:pw@hermes.example/x?y=1#z", "https://***@hermes.example/x?y=1#z"),
-    ("https://a:p'w@q@hermes.example/x", "https://***@hermes.example/x"),
-    ("see https://hermes.example/?a=b@c and more", "see https://hermes.example/?a=b@c and more"),
-    ("https://hermes.example/path@x#frag@y", "https://hermes.example/path@x#frag@y"),
+    ("https://admin:pw@blackex.example/x?y=1#z", "https://***@blackex.example/x?y=1#z"),
+    ("https://a:p'w@q@blackex.example/x", "https://***@blackex.example/x"),
+    ("see https://blackex.example/?a=b@c and more", "see https://blackex.example/?a=b@c and more"),
+    ("https://blackex.example/path@x#frag@y", "https://blackex.example/path@x#frag@y"),
 ])
 def test_only_a_urls_userinfo_is_stripped(text, shown):
     assert routes._scrub(text, []) == shown
@@ -599,14 +599,14 @@ def test_a_launch_for_one_profile_never_blocks_another_but_blocks_its_own(home, 
     held = HeldLauncher()
 
     def spawn(subcommand, name, *, env_overrides=None, output=None):
-        target_home = Path((env_overrides or {})["HERMES_HOME"])
+        target_home = Path((env_overrides or {})["BLACKEX_HOME"])
         spawned.append({"argv": list(subcommand), "env": dict(env_overrides or {})})
         launcher_says(target_home, output, confirmed=True)
         if target_home == work:
             return held
         return SimpleNamespace(pid=778, poll=lambda: 0, wait=lambda timeout=None: 0)
 
-    monkeypatch.setattr("hermes_cli.web_server_gateway._spawn_hermes_action", spawn)
+    monkeypatch.setattr("blackex_cli.web_server_gateway._spawn_blackex_action", spawn)
     client = _client(home, monkeypatch)
     answers: dict = {}
     first = threading.Thread(target=lambda: answers.setdefault(
@@ -616,7 +616,7 @@ def test_a_launch_for_one_profile_never_blocks_another_but_blocks_its_own(home, 
         wait_until(lambda: routes._launcher_busy(work), timeout=30, what="work's launcher")
         again = client.post("/api/gateway/migrate/backends/apply", params={"profile": "work"}, json={})
         assert (again.status_code, again.json()["error"]) == (409, "already_running")
-        assert "hermes -p work" in again.json()["status_command"]
+        assert "blackex -p work" in again.json()["status_command"]
         assert again.json()["status_command"] in again.json()["detail"]
         other = client.post("/api/gateway/migrate/backends/apply", params={"profile": "default"}, json={})
         assert other.status_code == 200, other.text  # another home: no false "already starting"
@@ -634,32 +634,32 @@ def test_a_launch_nobody_confirmed_is_reported_as_unconfirmed_never_as_started(h
     def spawn(subcommand, name, *, env_overrides=None, output=None):
         spawned.append(list(subcommand))
         if launcher == "unconfirmed":
-            launcher_says(Path((env_overrides or {})["HERMES_HOME"]), output, confirmed=False)
+            launcher_says(Path((env_overrides or {})["BLACKEX_HOME"]), output, confirmed=False)
 
         def wait(timeout=None):
             if launcher == "timeout":
-                raise subprocess.TimeoutExpired("hermes", timeout)
+                raise subprocess.TimeoutExpired("blackex", timeout)
             return 0
         return SimpleNamespace(pid=779, poll=lambda: None if launcher == "timeout" else 0, wait=wait)
 
-    monkeypatch.setattr("hermes_cli.web_server_gateway._spawn_hermes_action", spawn)
+    monkeypatch.setattr("blackex_cli.web_server_gateway._spawn_blackex_action", spawn)
     client = _client(home, monkeypatch)
     r = client.post("/api/gateway/migrate/backends/apply", json={})
     assert r.status_code == 202, r.text
     body = r.json()
     assert (body["ok"], body["confirmed"], body["outcome"]) == (True, False, "unconfirmed")
-    assert body["status_command"] == "hermes -p default gateway migrate --backends --status"
+    assert body["status_command"] == "blackex -p default gateway migrate --backends --status"
     assert isinstance(body["requested_at"], float)
 
 
 def test_no_url_credential_reaches_any_response(home, spawned, monkeypatch):
-    """A configured ``dashboard.public_url`` may carry a user:password; it is no HERMES_DASHBOARD_* value.
+    """A configured ``dashboard.public_url`` may carry a user:password; it is no BLACKEX_DASHBOARD_* value.
     The engine refuses such a URL (a blocker that never prints it), and no response carries it, the run
     log's tail included."""
     secret = "pw-in-url-9f3c"
     (home / "config.yaml").write_text("model:\n  default: fake-model\ndashboard:\n"
-                                      f"  public_url: https://admin:{secret}@hermes.example/\n", encoding="utf-8")
-    (home / "logs" / "backend-migration.log").write_text(f"public URL https://admin:{secret}@hermes.example/\n",
+                                      f"  public_url: https://admin:{secret}@blackex.example/\n", encoding="utf-8")
+    (home / "logs" / "backend-migration.log").write_text(f"public URL https://admin:{secret}@blackex.example/\n",
                                                           encoding="utf-8")
     client = _client(home, monkeypatch)
     plan = client.get("/api/gateway/migrate/backends/plan")
@@ -669,7 +669,7 @@ def test_no_url_credential_reaches_any_response(home, spawned, monkeypatch):
     engine.write_manifest(home, _manifest("done"))
     bodies.append(client.post("/api/gateway/migrate/backends/restore"))
     assert [b.status_code for b in bodies] == [200, 409, 200, 200]
-    assert "https://***@hermes.example/" in bodies[2].text  # the log line, its credential redacted
+    assert "https://***@blackex.example/" in bodies[2].text  # the log line, its credential redacted
     for b in bodies:
         assert secret not in b.text and "admin:" not in b.text, b.request.url
 
@@ -678,26 +678,26 @@ def test_manual_steps_name_the_profile(home, work, spawned, monkeypatch):
     client = _client(home, monkeypatch)
     engine.write_manifest(work, _manifest(
         "failed", home=str(work), message="verify failed; rollback incomplete: x",
-        old_backend={"supervisor": "systemd", "unit": "hermes-dashboard.service", "scope": "user"},
+        old_backend={"supervisor": "systemd", "unit": "blackex-dashboard.service", "scope": "user"},
         backups={"config": str(work / "backend_migration" / "config.yaml.bak"), "env": None},
         gateway={"installed": True, "active": True}))
     steps = client.get("/api/gateway/migrate/backends/status", params={"profile": "work"}).json()["manual_steps"]
-    commands = [s for s in steps if "hermes " in s]
-    assert commands and all("hermes -p work " in s for s in commands), steps
+    commands = [s for s in steps if "blackex " in s]
+    assert commands and all("blackex -p work " in s for s in commands), steps
     assert any(str(work / "config.yaml") in s for s in steps)  # paths are left alone
 
 
 def test_qualify_adds_the_profile_once_and_leaves_paths_and_units_alone():
     q = routes.qualify
     verb = "gateway " + "start"
-    assert q(f"hermes {verb}", "work") == f"hermes -p work {verb}"
-    assert q(f"hermes -p work {verb}", "work") == f"hermes -p work {verb}"
-    assert q(f"hermes gateway install && hermes {verb}", "w") == f"hermes -p w gateway install && hermes -p w {verb}"
-    assert q("cp /x/.hermes/config.yaml.bak /home/u/.hermes/config.yaml", "w") == \
-        "cp /x/.hermes/config.yaml.bak /home/u/.hermes/config.yaml"
-    assert q("systemctl --user enable --now hermes-dashboard.service", "w") == \
-        "systemctl --user enable --now hermes-dashboard.service"
-    assert q([f"hermes {verb}"], None) == [f"hermes {verb}"]
+    assert q(f"blackex {verb}", "work") == f"blackex -p work {verb}"
+    assert q(f"blackex -p work {verb}", "work") == f"blackex -p work {verb}"
+    assert q(f"blackex gateway install && blackex {verb}", "w") == f"blackex -p w gateway install && blackex -p w {verb}"
+    assert q("cp /x/.blackex/config.yaml.bak /home/u/.blackex/config.yaml", "w") == \
+        "cp /x/.blackex/config.yaml.bak /home/u/.blackex/config.yaml"
+    assert q("systemctl --user enable --now blackex-dashboard.service", "w") == \
+        "systemctl --user enable --now blackex-dashboard.service"
+    assert q([f"blackex {verb}"], None) == [f"blackex {verb}"]
 
 
 # --------------------------------------------------------------------------- final PR5/PR6 contract
@@ -705,11 +705,11 @@ def test_qualify_adds_the_profile_once_and_leaves_paths_and_units_alone():
 
 def test_commands_carry_the_engines_root_pin_for_a_profile_outside_the_standard_root(home, work, spawned,
                                                                                     monkeypatch):
-    """A home outside ``~/.hermes`` needs ``HERMES_HOME=ROOT hermes -p NAME``: the routes take the engine's
-    spelling (``hermes_command``) for every command they offer, and hand the card the ones it shows."""
+    """A home outside ``~/.blackex`` needs ``BLACKEX_HOME=ROOT blackex -p NAME``: the routes take the engine's
+    spelling (``blackex_command``) for every command they offer, and hand the card the ones it shows."""
     monkeypatch.setattr(gateway_migrate_backends_plan, "_is_standard_root", _IS_STANDARD_ROOT)  # a temp root
-    pinned = gateway_migrate_backends_plan.hermes_command(str(work))
-    assert pinned.startswith("HERMES_HOME=") and pinned.endswith(" hermes -p work"), pinned
+    pinned = gateway_migrate_backends_plan.blackex_command(str(work))
+    assert pinned.startswith("BLACKEX_HOME=") and pinned.endswith(" blackex -p work"), pinned
     client = _client(home, monkeypatch)
     plan = client.get("/api/gateway/migrate/backends/plan?profile=work").json()
     status = client.get("/api/gateway/migrate/backends/status?profile=work").json()
@@ -722,7 +722,7 @@ def test_commands_carry_the_engines_root_pin_for_a_profile_outside_the_standard_
 
 
 class HealthMissingHost(FakeHost):
-    def http_status(self, host, port):  # a Hermes before v2026.7.30: no GET /api/health
+    def http_status(self, host, port):  # a Blackex before v2026.7.30: no GET /api/health
         return {"health": "missing"}
 
 
@@ -748,12 +748,12 @@ def test_an_old_backend_without_health_is_found_and_blocked(home, spawned, monke
 def test_the_launchers_exit_codes_map_to_answers(home, spawned, monkeypatch, code, line, status, error):
     def spawn(subcommand, name, *, env_overrides=None, output=None):
         spawned.append(list(subcommand))
-        target_home = Path((env_overrides or {})["HERMES_HOME"])
+        target_home = Path((env_overrides or {})["BLACKEX_HOME"])
         output.write((json.dumps({**line, **({"log": str(target_home / "logs" / "backend-migration.log")}
                                              if line.get("detached") else {})}) + "\n").encode())
         return SimpleNamespace(pid=780, poll=lambda: code, wait=lambda timeout=None: code)
 
-    monkeypatch.setattr("hermes_cli.web_server_gateway._spawn_hermes_action", spawn)
+    monkeypatch.setattr("blackex_cli.web_server_gateway._spawn_blackex_action", spawn)
     r = _client(home, monkeypatch).post("/api/gateway/migrate/backends/apply", json={})
     assert r.status_code == status, r.text
     if error:
@@ -779,10 +779,10 @@ class InsideGatewayHost(FakeHost):
     """The answering process is the gateway itself (its Webapp's listener)."""
 
     def gateway_state(self):
-        return {**super().gateway_state(), "unit": "hermes-gateway", "installed": True}
+        return {**super().gateway_state(), "unit": "blackex-gateway", "installed": True}
 
     def own_unit(self):
-        return "hermes-gateway.service"
+        return "blackex-gateway.service"
 
 
 def test_the_gateway_answering_the_button_does_not_block_the_detached_run(home, spawned, monkeypatch):
@@ -812,11 +812,11 @@ def test_a_start_line_is_this_launchs_even_when_a_busy_launcher_wrote_after_it(h
 def test_the_status_log_tail_never_carries_a_url_password(home, spawned, monkeypatch, password):
     """URL userinfo may hold ', :, %40, " or ; : everything up to the last @ of the authority is redacted."""
     (home / "logs" / "backend-migration.log").write_text(
-        f"public URL https://admin:{password}@hermes.example/x?y=1 checked\n", encoding="utf-8")
+        f"public URL https://admin:{password}@blackex.example/x?y=1 checked\n", encoding="utf-8")
     body = _client(home, monkeypatch).get("/api/gateway/migrate/backends/status").json()
     tail = "\n".join(body["log_tail"])
     assert "ss-7c1e" not in tail and "admin" not in tail, tail
-    assert "https://***@hermes.example/x?y=1 checked" in tail
+    assert "https://***@blackex.example/x?y=1 checked" in tail
 
 
 class NothingHere(FakeHost):
@@ -856,7 +856,7 @@ class BecomesSystemUnitHost(FakeHost):
     def backends(self):
         [item] = super().backends()
         if BecomesSystemUnitHost.switched:
-            item.scope, item.unit_path = "system", "/etc/systemd/system/hermes-dashboard.service"
+            item.scope, item.unit_path = "system", "/etc/systemd/system/blackex-dashboard.service"
         return [item]
 
 
@@ -873,7 +873,7 @@ def test_a_launcher_exit_6_is_the_unsupported_refusal_with_the_steps(home, spawn
                                   "plan": {"unsupported": [{"unit": "x"}]}}) + "\n").encode())
         return SimpleNamespace(pid=781, poll=lambda: 6, wait=lambda timeout=None: 6)
 
-    monkeypatch.setattr("hermes_cli.web_server_gateway._spawn_hermes_action", spawn)
+    monkeypatch.setattr("blackex_cli.web_server_gateway._spawn_blackex_action", spawn)
     client = TestClient(web_server.app)
     client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
     r = client.post("/api/gateway/migrate/backends/apply?profile=default", json={})
@@ -881,8 +881,8 @@ def test_a_launcher_exit_6_is_the_unsupported_refusal_with_the_steps(home, spawn
     body = r.json()
     assert body["error"] == "unsupported" and body["launcher_exit_code"] == 6
     [u] = body["unsupported"]
-    assert u["unit"] == "hermes-dashboard.service" and u["steps"], u
-    assert all(s.startswith("hermes -p default ") for s in u["steps"] if s.startswith("hermes ")), u["steps"]
+    assert u["unit"] == "blackex-dashboard.service" and u["steps"], u
+    assert all(s.startswith("blackex -p default ") for s in u["steps"] if s.startswith("blackex ")), u["steps"]
     assert len(spawned) == 1
     # The same answer as the route's own pre-check once the plan is unsupported (nothing spawned then).
     again = client.post("/api/gateway/migrate/backends/apply?profile=default", json={})
@@ -900,7 +900,7 @@ class ManualUnitHost(FakeHost):
 
     def backends(self):
         [item] = super().backends()
-        item.scope, item.unit_path = "system", "/etc/systemd/system/hermes-dashboard.service"
+        item.scope, item.unit_path = "system", "/etc/systemd/system/blackex-dashboard.service"
         return [item]
 
     def foreign_gateway_home(self):
@@ -911,8 +911,8 @@ class ManualUnitHost(FakeHost):
 
 
 @pytest.mark.parametrize(("kw", "expected_reason"), [
-    ({"foreign_home": "/srv/other-hermes"}, "HERMES_HOME=/srv/other-hermes"),
-    ({"legacy": True}, "hermes.service"),
+    ({"foreign_home": "/srv/other-blackex"}, "BLACKEX_HOME=/srv/other-blackex"),
+    ({"legacy": True}, "blackex.service"),
 ])
 def test_manual_plan_runs_gateway_safety_refusals_and_withholds_steps(home, spawned, monkeypatch, kw, expected_reason):
     monkeypatch.setattr(routes, "_host", lambda target_home: ManualUnitHost(target_home, **kw))
@@ -958,7 +958,7 @@ def test_another_profiles_launcher_line_never_answers_this_launch(home, spawned,
     """A refusal another profile's launcher writes while this home's launcher runs (exit 3: another run holds
     this home's lock) is not this launch's answer: it stays "already running", never "not started" with the
     other profile's message. This launch's own output file is removed once read."""
-    import hermes_cli.web_server_gateway as gw
+    import blackex_cli.web_server_gateway as gw
 
     def spawn(subcommand, name, **kw):
         spawned.append(list(subcommand))
@@ -969,7 +969,7 @@ def test_another_profiles_launcher_line_never_answers_this_launch(home, spawned,
                                  "message": "work profile refusal"}) + "\n")
         return SimpleNamespace(pid=790, poll=lambda: 3, wait=lambda timeout=None: 3)
 
-    monkeypatch.setattr("hermes_cli.web_server_gateway._spawn_hermes_action", spawn)
+    monkeypatch.setattr("blackex_cli.web_server_gateway._spawn_blackex_action", spawn)
     r = _client(home, monkeypatch).post("/api/gateway/migrate/backends/apply", json={})
     assert (r.status_code, r.json()["error"]) == (409, "already_running"), r.text
     assert "work profile refusal" not in r.text
@@ -1000,11 +1000,11 @@ def test_a_launchs_output_never_has_a_file_in_the_home(home, spawned, monkeypatc
 
         def wait(timeout=None):
             if outcome == "timeout":
-                raise subprocess.TimeoutExpired("hermes", timeout)
+                raise subprocess.TimeoutExpired("blackex", timeout)
             return code
         return SimpleNamespace(pid=793, poll=lambda: None if outcome == "timeout" else code, wait=wait)
 
-    monkeypatch.setattr("hermes_cli.web_server_gateway._spawn_hermes_action", spawn)
+    monkeypatch.setattr("blackex_cli.web_server_gateway._spawn_blackex_action", spawn)
     r = _client(home, monkeypatch).post("/api/gateway/migrate/backends/apply", json={})
     assert during == [set()], during
     assert _home_files(home) - before == set()
@@ -1019,14 +1019,14 @@ def test_two_profiles_launching_at_once_each_read_only_their_own_answer(home, wo
     both = threading.Barrier(2, timeout=10)
 
     def spawn(subcommand, name, **kw):
-        who = "work" if Path(kw["env_overrides"]["HERMES_HOME"]) == work else "default"
+        who = "work" if Path(kw["env_overrides"]["BLACKEX_HOME"]) == work else "default"
         both.wait()
         kw["output"].write((json.dumps({"detached": False, "mode": "apply", "outcome": "refused",
                                         "message": f"{who} reason"}) + "\n").encode())
         both.wait()
         return SimpleNamespace(pid=794, poll=lambda: 3, wait=lambda timeout=None: 3)
 
-    monkeypatch.setattr("hermes_cli.web_server_gateway._spawn_hermes_action", spawn)
+    monkeypatch.setattr("blackex_cli.web_server_gateway._spawn_blackex_action", spawn)
     client = _client(home, monkeypatch)
     answers: dict = {}
     threads = [threading.Thread(target=lambda p=p: answers.__setitem__(p, client.post(
@@ -1044,7 +1044,7 @@ def test_a_restore_of_a_hand_started_backend_answers_with_the_engines_refusal(ho
     the route answers 409 ``not_started`` with the engine's own message (which names the terminal command)."""
     message = ("Nothing changed: the old backend was started by hand, and a background run is a transient systemd "
                "unit that stops what it starts when the run ends. Restore from a terminal, without --detach: "
-               "hermes -p default gateway migrate --backends --restore.")
+               "blackex -p default gateway migrate --backends --restore.")
 
     def spawn(subcommand, name, *, env_overrides=None, output=None):
         spawned.append(list(subcommand))
@@ -1052,7 +1052,7 @@ def test_a_restore_of_a_hand_started_backend_answers_with_the_engines_refusal(ho
                                   "message": message}) + "\n").encode())
         return SimpleNamespace(pid=795, poll=lambda: 3, wait=lambda timeout=None: 3)
 
-    monkeypatch.setattr("hermes_cli.web_server_gateway._spawn_hermes_action", spawn)
+    monkeypatch.setattr("blackex_cli.web_server_gateway._spawn_blackex_action", spawn)
     engine.write_manifest(home, _manifest("done", started_at=1.0))
     r = _client(home, monkeypatch).post("/api/gateway/migrate/backends/restore")
     assert (r.status_code, r.json()["error"], r.json()["message"]) == (409, "not_started", message), r.text
@@ -1079,14 +1079,14 @@ def test_a_by_hand_plan_held_by_chat_activity_lists_its_steps_when_forced(home, 
     assert spawned == []
 
 
-_CLOUD = "This agent is run by Hermes Cloud, whose Portal uses its dashboard, so it is not moved to the gateway here."
+_CLOUD = "This agent is run by Blackex Cloud, whose Portal uses its dashboard, so it is not moved to the gateway here."
 
 
 @pytest.mark.parametrize("stamp", ["nous_cloud", " NOUS_CLOUD "])
-def test_a_hermes_cloud_agent_is_not_moved_from_the_dashboard(home, spawned, monkeypatch, stamp):
+def test_a_blackex_cloud_agent_is_not_moved_from_the_dashboard(home, spawned, monkeypatch, stamp):
     """The card's plan lists the backend as one that is not moved here (one sentence, no step, so no Move
     action), and a request to move it anyway is answered with the same sentence and starts no run."""
-    monkeypatch.setenv("HERMES_HOSTING", stamp)
+    monkeypatch.setenv("BLACKEX_HOSTING", stamp)
     client = _client(home, monkeypatch)
 
     shown = client.get("/api/gateway/migrate/backends/plan")
@@ -1105,17 +1105,17 @@ def test_a_hermes_cloud_agent_is_not_moved_from_the_dashboard(home, spawned, mon
 
 @pytest.mark.parametrize("stamp", ["self_hosted", "", None])
 def test_any_other_installs_dashboard_plan_is_the_same_as_before(home, spawned, monkeypatch, stamp):
-    monkeypatch.delenv("HERMES_HOSTING", raising=False)
+    monkeypatch.delenv("BLACKEX_HOSTING", raising=False)
     reference = _client(home, monkeypatch).get("/api/gateway/migrate/backends/plan").json()["plan"]
     if stamp is not None:
-        monkeypatch.setenv("HERMES_HOSTING", stamp)
+        monkeypatch.setenv("BLACKEX_HOSTING", stamp)
     plan = _client(home, monkeypatch).get("/api/gateway/migrate/backends/plan").json()["plan"]
     assert plan == reference and plan["unsupported"] == [] and _CLOUD not in json.dumps(plan)
 
 
-def test_a_hermes_cloud_agents_undo_and_status_routes_are_untouched(home, spawned, monkeypatch):
+def test_a_blackex_cloud_agents_undo_and_status_routes_are_untouched(home, spawned, monkeypatch):
     engine.write_manifest(home, _manifest("done"))
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
     client = _client(home, monkeypatch)
     assert client.get("/api/gateway/migrate/backends/status").json()["state"] == "done"
     undo = client.post("/api/gateway/migrate/backends/restore")

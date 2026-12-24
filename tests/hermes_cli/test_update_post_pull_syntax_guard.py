@@ -1,22 +1,22 @@
-"""Tests for the post-pull syntax guard in ``hermes update``.
+"""Tests for the post-pull syntax guard in ``blackex update``.
 
 When a bad commit lands on ``main`` with a syntax error in a critical file
-(e.g. orphan merge-conflict markers in ``hermes_cli/config.py``), the CLI
-becomes unbootable — every ``hermes`` invocation imports those files at
+(e.g. orphan merge-conflict markers in ``blackex_cli/config.py``), the CLI
+becomes unbootable — every ``blackex`` invocation imports those files at
 startup. The guard validates them after ``git pull`` and rolls back to the
 pre-pull SHA on failure so the user's install stays runnable.
 
 Reference incident: PR #28452 (May 18, 2026) shipped unresolved conflict
-markers in ``hermes_cli/config.py``; users who ran ``hermes update`` in
-the 7-minute window before #28458 landed could not run any ``hermes``
+markers in ``blackex_cli/config.py``; users who ran ``blackex update`` in
+the 7-minute window before #28458 landed could not run any ``blackex``
 command afterward.
 """
 
 from __future__ import annotations
 
-from hermes_cli import update_cmd
-from hermes_cli import update_cmd_commit
-from hermes_cli import main
+from blackex_cli import update_cmd
+from blackex_cli import update_cmd_commit
+from blackex_cli import main
 import pytest
 import subprocess
 import sys
@@ -26,7 +26,7 @@ from pathlib import Path
 def _declared_tree(root, startup_files):
     listed = ", ".join(f'"{rel}"' for rel in startup_files)
     (root / "pyproject.toml").write_text(
-        f'[project]\nname = "x"\n\n[tool.hermes]\nupdate-startup-files = [{listed}]\n', encoding="utf-8")
+        f'[project]\nname = "x"\n\n[tool.blackex]\nupdate-startup-files = [{listed}]\n', encoding="utf-8")
     for rel in startup_files:
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text("ok = 1\n", encoding="utf-8")
@@ -43,35 +43,35 @@ def test_a_tree_without_a_declared_file_it_lists_is_refused_before_and_after_the
     git("init", "-b", "main")
     git("config", "user.email", "test@example.invalid")
     git("config", "user.name", "Test")
-    _declared_tree(tmp_path, ["hermes_constants.py", "src/hermes_agent/cli.py"])
+    _declared_tree(tmp_path, ["blackex_constants.py", "src/blackex_agent/cli.py"])
     git("add", ".")
     git("commit", "-m", "complete")
     pre = git("rev-parse", "HEAD")
-    git("rm", "-q", "src/hermes_agent/cli.py")
+    git("rm", "-q", "src/blackex_agent/cli.py")
     git("commit", "-m", "a declared startup file is gone")
     broken = git("rev-parse", "HEAD")
-    running_list = ["hermes_constants.py", "cli.py"]
+    running_list = ["blackex_constants.py", "cli.py"]
 
     assert commit.target_syntax_error(["git"], tmp_path, pre, running_list) is None
     assert commit.target_syntax_error(["git"], tmp_path, broken, running_list) == (
-        "src/hermes_agent/cli.py", commit.MISSING_STARTUP_FILE)
+        "src/blackex_agent/cli.py", commit.MISSING_STARTUP_FILE)
     monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
     with pytest.raises(SystemExit):
         update_cmd._rollback_if_pulled_syntax_error(["git"], pre)
     assert git("rev-parse", "HEAD") == pre
     # A declared list that is not a list of paths refuses too; it never falls back to the running list.
-    for pyproject in ('[project]\nname = "x"\n\n[tool.hermes]\nupdate-startup-files = ["hermes_constants.py", 42]\n',
+    for pyproject in ('[project]\nname = "x"\n\n[tool.blackex]\nupdate-startup-files = ["blackex_constants.py", 42]\n',
                       '[project\n'):
         (tmp_path / "pyproject.toml").write_text(pyproject, encoding="utf-8")
         assert commit.tree_syntax_error(tmp_path, running_list) == ("pyproject.toml", commit.INVALID_STARTUP_FILES)
     # A pyproject whose tables have other types is read as declaring nothing, never a crash past the rollback.
     (tmp_path / "pyproject.toml").write_text('project = 42\ntool = 42\n', encoding="utf-8")
     assert commit.startup_files((tmp_path / "pyproject.toml").read_bytes(), running_list) == (tuple(running_list), False)
-    (tmp_path / "hermes_constants.py").write_text("def broken(:\n", encoding="utf-8")
+    (tmp_path / "blackex_constants.py").write_text("def broken(:\n", encoding="utf-8")
     git("add", ".")
     git("commit", "-m", "broken source with non-table metadata")
     refused = commit.target_syntax_error(["git"], tmp_path, "HEAD", running_list)
-    assert refused is not None and refused[0] == "hermes_constants.py"
+    assert refused is not None and refused[0] == "blackex_constants.py"
     with pytest.raises(SystemExit):
         update_cmd._rollback_if_pulled_syntax_error(["git"], pre)
     assert git("rev-parse", "HEAD") == pre
@@ -91,7 +91,7 @@ def test_pull_rolls_back_broken_critical_file_and_accepts_corrected_retry(tmp_pa
     git("init", "-b", "main")
     git("config", "user.email", "test@example.invalid")
     git("config", "user.name", "Test")
-    source = tmp_path / "hermes_constants.py"
+    source = tmp_path / "blackex_constants.py"
     source.write_text("print('runnable')\n", encoding="utf-8")
     git("add", ".")
     git("commit", "-m", "working")
@@ -131,7 +131,7 @@ def test_pull_rolls_back_broken_critical_file_and_accepts_corrected_retry(tmp_pa
 
 
 def _python_bump_repo(tmp_path, broken_source: str):
-    """Commits: ``newer`` (requires-python >=3.99, ``hermes_constants.py`` = broken_source) and ``same``
+    """Commits: ``newer`` (requires-python >=3.99, ``blackex_constants.py`` = broken_source) and ``same``
     (the same file, a requires-python this interpreter satisfies)."""
     def git(*args):
         return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
@@ -139,7 +139,7 @@ def _python_bump_repo(tmp_path, broken_source: str):
     git("init", "-b", "main")
     git("config", "user.email", "test@example.invalid")
     git("config", "user.name", "Test")
-    (tmp_path / "hermes_constants.py").write_text(broken_source, encoding="utf-8")
+    (tmp_path / "blackex_constants.py").write_text(broken_source, encoding="utf-8")
     pyproject = tmp_path / "pyproject.toml"
     pyproject.write_text('[project]\nname = "x"\nrequires-python = ">=3.99"\n', encoding="utf-8")
     git("add", ".")
@@ -155,15 +155,15 @@ def test_a_python_bump_with_no_admitted_interpreter_is_still_syntax_checked(tmp_
     conflict-marker scan, so ``def broken(:`` (broken under every Python) passed preflight and the
     post-pull guard (review N15). With no installed interpreter the target admits, this one judges,
     and the refusal names the Python to install (real git object store, real worktree)."""
-    from hermes_cli import update_cmd_commit as commit
+    from blackex_cli import update_cmd_commit as commit
 
     monkeypatch.setattr(commit, "_admitted_python", lambda spec: None)
     git, newer, same = _python_bump_repo(tmp_path, "def broken(:\n")
-    critical = ["hermes_constants.py"]
+    critical = ["blackex_constants.py"]
     refused = commit.target_syntax_error(["git"], tmp_path, newer, critical)
-    assert refused is not None and refused[0] == "hermes_constants.py"
+    assert refused is not None and refused[0] == "blackex_constants.py"
     assert "uv python install '>=3.99'" in refused[1]
-    assert commit.target_syntax_error(["git"], tmp_path, same, critical)[0] == "hermes_constants.py"
+    assert commit.target_syntax_error(["git"], tmp_path, same, critical)[0] == "blackex_constants.py"
 
     # The post-pull backstop judges the worktree the same way: rolled back, exit 1.
     monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
@@ -174,11 +174,11 @@ def test_a_python_bump_with_no_admitted_interpreter_is_still_syntax_checked(tmp_
 
 
 @pytest.mark.platforms("posix")
-@pytest.mark.parametrize("verdict", ["null", '["hermes_constants.py", "SyntaxError: judged by the target"]'])
+@pytest.mark.parametrize("verdict", ["null", '["blackex_constants.py", "SyntaxError: judged by the target"]'])
 def test_a_python_bump_is_judged_by_an_interpreter_the_target_admits(tmp_path, monkeypatch, verdict):
     """Newer grammar this interpreter rejects is admitted when the target's own Python accepts it,
     and refused when that Python rejects it: its verdict, not this compile(), decides (N15)."""
-    from hermes_cli import update_cmd_commit as commit
+    from blackex_cli import update_cmd_commit as commit
 
     target_python = tmp_path / "python3.99"
     target_python.write_text(f"#!/bin/sh\ncat > /dev/null\necho '{verdict}'\n", encoding="utf-8")
@@ -187,21 +187,21 @@ def test_a_python_bump_is_judged_by_an_interpreter_the_target_admits(tmp_path, m
     repo = tmp_path / "repo"
     repo.mkdir()
     _git, newer, _same = _python_bump_repo(repo, "def newer_syntax(:\n")
-    judged = commit.target_syntax_error(["git"], repo, newer, ["hermes_constants.py"])
+    judged = commit.target_syntax_error(["git"], repo, newer, ["blackex_constants.py"])
     if verdict == "null":
         assert judged is None
     else:
-        assert judged == ("hermes_constants.py", f"SyntaxError: judged by the target (judged by {target_python})")
+        assert judged == ("blackex_constants.py", f"SyntaxError: judged by the target (judged by {target_python})")
 
 
 def test_the_critical_inventory_covers_every_module_the_entry_paths_import_first():
-    """``hermes_bootstrap.py`` was absent from the inventory, so a target that broke only the
+    """``blackex_bootstrap.py`` was absent from the inventory, so a target that broke only the
     bootstrap passed preflight and the post-pull guard and failed at the first import (review G3).
-    Derived from the real launcher text, ``hermes_bootstrap``'s imports and the recovery closure."""
+    Derived from the real launcher text, ``blackex_bootstrap``'s imports and the recovery closure."""
     import ast
 
-    from hermes_cli import _launchers
-    from hermes_cli._early_recovery import RECOVERY_CLOSURE
+    from blackex_cli import _launchers
+    from blackex_cli._early_recovery import RECOVERY_CLOSURE
 
     root = Path(update_cmd.__file__).resolve().parents[1]
 
@@ -220,17 +220,17 @@ def test_the_critical_inventory_covers_every_module_the_entry_paths_import_first
                 found |= {rel for rel in (f"{stem}.py", f"{stem}/__init__.py") if (root / rel).is_file()}
         return found
 
-    launcher = _launchers._launcher_script("hermes", root, None)
-    entry = files(launcher) | files((root / "hermes_bootstrap.py").read_text(encoding="utf-8"))
-    entry |= {"hermes_bootstrap.py", *RECOVERY_CLOSURE}
-    assert "hermes_bootstrap.py" in entry and "hermes_cli/main.py" in entry
+    launcher = _launchers._launcher_script("blackex", root, None)
+    entry = files(launcher) | files((root / "blackex_bootstrap.py").read_text(encoding="utf-8"))
+    entry |= {"blackex_bootstrap.py", *RECOVERY_CLOSURE}
+    assert "blackex_bootstrap.py" in entry and "blackex_cli/main.py" in entry
     declared, _ = update_cmd_commit.startup_files((root / "pyproject.toml").read_bytes(), ())
     assert entry <= set(declared), sorted(entry - set(declared))
 
 
 def test_a_malformed_bootstrap_is_refused_before_the_move(tmp_path):
     """The preflight reads the real inventory from the target commit: a broken bootstrap refuses."""
-    from hermes_cli import update_cmd_commit as commit
+    from blackex_cli import update_cmd_commit as commit
 
     def git(*args):
         return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
@@ -238,17 +238,17 @@ def test_a_malformed_bootstrap_is_refused_before_the_move(tmp_path):
     git("init", "-b", "main")
     git("config", "user.email", "test@example.invalid")
     git("config", "user.name", "Test")
-    (tmp_path / "hermes_bootstrap.py").write_text("def broken(:\n", encoding="utf-8")
-    (tmp_path / "hermes_constants.py").write_text("ok = 1\n", encoding="utf-8")
+    (tmp_path / "blackex_bootstrap.py").write_text("def broken(:\n", encoding="utf-8")
+    (tmp_path / "blackex_constants.py").write_text("ok = 1\n", encoding="utf-8")
     git("add", ".")
     git("commit", "-m", "broken bootstrap")
     refused = commit.target_syntax_error(["git"], tmp_path, "HEAD", update_cmd._UPDATE_CRITICAL_FILES)
-    assert refused is not None and refused[0] == "hermes_bootstrap.py"
+    assert refused is not None and refused[0] == "blackex_bootstrap.py"
 
 
 def test_the_preflight_reads_every_critical_file_in_one_git_spawn(tmp_path, monkeypatch):
     """One ``git cat-file --batch`` for pyproject + the whole inventory, not a ``git show`` each."""
-    from hermes_cli import update_cmd_commit as commit
+    from blackex_cli import update_cmd_commit as commit
 
     def git(*args):
         return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
@@ -256,25 +256,25 @@ def test_the_preflight_reads_every_critical_file_in_one_git_spawn(tmp_path, monk
     git("init", "-b", "main")
     git("config", "user.email", "test@example.invalid")
     git("config", "user.name", "Test")
-    for rel in ("hermes_constants.py", "cli.py"):
+    for rel in ("blackex_constants.py", "cli.py"):
         (tmp_path / rel).write_text("ok = 1\n", encoding="utf-8")
-    (tmp_path / "hermes_cli").mkdir()
-    (tmp_path / "hermes_cli" / "main.py").write_text("x = (\n", encoding="utf-8")
+    (tmp_path / "blackex_cli").mkdir()
+    (tmp_path / "blackex_cli" / "main.py").write_text("x = (\n", encoding="utf-8")
     git("add", ".")
     git("commit", "-m", "c")
     spawns = []
     real = commit.run_git
     monkeypatch.setattr(commit, "run_git", lambda git_cmd, args, **kw: spawns.append(args) or real(git_cmd, args, **kw))
     refused = commit.target_syntax_error(["git"], tmp_path, "HEAD", update_cmd._UPDATE_CRITICAL_FILES)
-    assert refused is not None and refused[0] == "hermes_cli/main.py"
+    assert refused is not None and refused[0] == "blackex_cli/main.py"
     assert spawns == [["cat-file", "--batch"]]
 
 
 def test_the_tree_move_marker_records_the_absolute_git_the_repair_reruns(tmp_path, monkeypatch):
     """The next launch's repair cannot ask ``pm`` for the store git when the move tore a module ``pm``
     imports, so the marker carries the absolute git this run resolved (PATH or ``expose_pm_git``)."""
-    from hermes_cli import _early_recovery
-    from hermes_cli import update_cmd_commit as commit
+    from blackex_cli import _early_recovery
+    from blackex_cli import update_cmd_commit as commit
 
     (tmp_path / ".git").mkdir()
     fake = tmp_path / "store" / "git" / "cmd" / ("git.exe" if sys.platform == "win32" else "git")
@@ -297,7 +297,7 @@ def test_a_marker_arm_that_times_out_still_rolls_the_broken_pull_back(tmp_path, 
     """arm_tree_move's ``symbolic-ref`` can raise subprocess.TimeoutExpired; the rollback caught only
     OSError, so a timeout aborted it before any reset and left the broken release checked out
     (review C10). It must roll back unmarked, as for an unwritable marker."""
-    from hermes_cli import update_cmd_commit
+    from blackex_cli import update_cmd_commit
 
     def git(*args):
         return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True,
@@ -306,7 +306,7 @@ def test_a_marker_arm_that_times_out_still_rolls_the_broken_pull_back(tmp_path, 
     git("init", "-b", "main")
     git("config", "user.email", "test@example.invalid")
     git("config", "user.name", "Test")
-    source = tmp_path / "hermes_constants.py"
+    source = tmp_path / "blackex_constants.py"
     source.write_text("print('runnable')\n", encoding="utf-8")
     git("add", ".")
     git("commit", "-m", "working")

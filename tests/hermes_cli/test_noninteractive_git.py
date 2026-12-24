@@ -7,7 +7,7 @@ prompt is an indefinite hang (or a dead wait until the timeout).
 
 Two layers of coverage:
 
-1. Unit contract on :func:`hermes_cli._subprocess_compat.noninteractive_git_env`.
+1. Unit contract on :func:`blackex_cli._subprocess_compat.noninteractive_git_env`.
 2. A real-git E2E proving the env actually disables the prompt: a local HTTP
    server answers 401 with a Basic challenge; ``git clone`` against it with
    the hardened env fails *fast* with "terminal prompts disabled" instead of
@@ -28,7 +28,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli._subprocess_compat import noninteractive_git_env
+from blackex_cli._subprocess_compat import noninteractive_git_env
 
 
 # ---------------------------------------------------------------------------
@@ -43,10 +43,10 @@ class TestNoninteractiveGitEnv:
         assert env["GCM_INTERACTIVE"] == "Never"
 
     def test_defaults_to_process_environ_copy(self, monkeypatch):
-        monkeypatch.setenv("HERMES_TEST_SENTINEL", "xyz")
+        monkeypatch.setenv("BLACKEX_TEST_SENTINEL", "xyz")
         monkeypatch.delenv("GCM_INTERACTIVE", raising=False)
         env = noninteractive_git_env()
-        assert env["HERMES_TEST_SENTINEL"] == "xyz"
+        assert env["BLACKEX_TEST_SENTINEL"] == "xyz"
         assert env["GIT_TERMINAL_PROMPT"] == "0"
         # Never mutates the live process environment.
         assert "GCM_INTERACTIVE" not in os.environ
@@ -229,7 +229,7 @@ class TestNoninteractiveGitEnv:
 class _BasicAuthChallenge(http.server.BaseHTTPRequestHandler):
     def _challenge(self):
         self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="hermes-test"')
+        self.send_header("WWW-Authenticate", 'Basic realm="blackex-test"')
         self.send_header("Content-Length", "0")
         self.end_headers()
 

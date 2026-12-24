@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { $apiRequestScope } from '@/api/client'
 
-import schema from '../../../../hermes_cli/observability/schemas/hermes.shared_metrics.v4.schema.json'
+import schema from '../../../../blackex_cli/observability/schemas/blackex.shared_metrics.v4.schema.json'
 
 import {
   bindDesktopMetrics,
@@ -177,7 +177,7 @@ it('keeps every frontend IA counter in the published backend allowlist', () => {
     properties?: { name?: { const: string }; dimensions?: { properties: { action: { enum: string[] } } } }
   }[]
 
-  const actions = definitions.find(definition => definition.properties?.name?.const === 'hermes.desktop.action_use')!
+  const actions = definitions.find(definition => definition.properties?.name?.const === 'blackex.desktop.action_use')!
     .properties!.dimensions!.properties.action.enum
 
   expect(IA_ACTION_IDS.every(action => actions.includes(action))).toBe(true)

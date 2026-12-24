@@ -398,7 +398,7 @@ class Tool:
         except (TypeError, ValueError) as exc:
             raise ArgumentError(self.name, (f"arguments: {exc}",)) from exc
         if isinstance(normalized, dict) and "ctx" in normalized:
-            raise ArgumentError(self.name, ("ctx: supplied by Hermes",))
+            raise ArgumentError(self.name, ("ctx: supplied by Blackex",))
         while True:
             try:
                 encoded = json.dumps(normalized, allow_nan=False)

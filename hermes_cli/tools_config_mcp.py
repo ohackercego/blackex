@@ -1,14 +1,14 @@
-"""MCP tool checklists and the non-interactive ``hermes tools enable|disable|list`` command."""
+"""MCP tool checklists and the non-interactive ``blackex tools enable|disable|list`` command."""
 
 from __future__ import annotations
 
 from typing import List, Set
 
-from hermes_cli.cli_output import (
+from blackex_cli.cli_output import (
     print_error as _print_error, print_info as _print_info, print_success as _print_success,
     print_warning as _print_warning)
-from hermes_cli.colors import Colors, color
-from hermes_cli.toolset_scope import (
+from blackex_cli.colors import Colors, color
+from blackex_cli.toolset_scope import (
     _TOOLSET_PLATFORM_RESTRICTIONS, toolset_allowed_for_platform as _toolset_allowed_for_platform)
 
 
@@ -70,9 +70,9 @@ def _apply_mcp_checklist(server_name: str, tools_cfg: dict, tool_names: list[str
 def _configure_mcp_tools_interactive(config: dict):
     """Probe each MCP server (config and plugin) for its tools, show a per-server curses checklist,
     and persist changes via ``save_mcp_server_tools_filter``."""
-    from hermes_cli.curses_ui import curses_checklist
-    from hermes_cli.mcp_config import save_mcp_server_tools_filter, server_configs_with_sources
-    from hermes_cli.tools_config import save_config
+    from blackex_cli.curses_ui import curses_checklist
+    from blackex_cli.mcp_config import save_mcp_server_tools_filter, server_configs_with_sources
+    from blackex_cli.tools_config import save_config
 
     native_servers = config.get("mcp_servers") if isinstance(config.get("mcp_servers"), dict) else {}
     mcp_servers, plugins = server_configs_with_sources(native_servers)
@@ -174,7 +174,7 @@ def _configure_mcp_tools_interactive(config: dict):
 
 def _apply_toolset_change(config: dict, platform: str, toolset_names: list[str], action: str):
     """Add or remove built-in toolsets for a platform."""
-    from hermes_cli.tools_config import _save_platform_tools
+    from blackex_cli.tools_config import _save_platform_tools
     from tools.toolsets import _get_platform_tools
 
     enabled = _get_platform_tools(config, platform, include_default_mcp_servers=False)
@@ -206,7 +206,7 @@ def _apply_mcp_change(config: dict, targets: list[str], action: str) -> set[str]
 def _print_tools_list(enabled_toolsets: set, mcp_servers: dict, platform: str = "cli", stripped: dict | None = None):
     """Print a summary of enabled/disabled toolsets and MCP tool filters. ``stripped`` is
     ``tools_config.toolsets_partially_stripped`` output: enabled rows that agent.disabled_toolsets cuts down."""
-    from hermes_cli.tools_config import _get_effective_configurable_toolsets
+    from blackex_cli.tools_config import _get_effective_configurable_toolsets
     from tools.toolsets import CONFIGURABLE_TOOLSETS
 
     effective_all = _get_effective_configurable_toolsets()
@@ -253,7 +253,7 @@ def _known_tool_platforms() -> set[str]:
 
     known = set(PLATFORMS)
     try:
-        from hermes_cli.plugins import discover_plugins
+        from blackex_cli.plugins import discover_plugins
         from gateway.platform_registry import platform_registry
         discover_plugins()
         known.update(platform_registry.registered_names())
@@ -264,7 +264,7 @@ def _known_tool_platforms() -> set[str]:
 
 def tools_disable_enable_command(args):
     """Enable, disable, or list tools for a platform."""
-    from hermes_cli.tools_config import load_config, save_config
+    from blackex_cli.tools_config import load_config, save_config
     from tools.toolsets import CONFIGURABLE_TOOLSETS, UNLISTED_TOOLSETS, _get_platform_tools, _get_plugin_toolset_keys
 
     action = args.tools_action
@@ -278,7 +278,7 @@ def tools_disable_enable_command(args):
         return
 
     if action == "list":
-        from hermes_cli.tools_config import toolsets_partially_stripped
+        from blackex_cli.tools_config import toolsets_partially_stripped
         enabled = _get_platform_tools(config, platform, include_default_mcp_servers=False)
         _print_tools_list(enabled, config.get("mcp_servers") or {}, platform, toolsets_partially_stripped(config, enabled))
         return

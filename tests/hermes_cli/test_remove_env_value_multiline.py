@@ -2,7 +2,7 @@
 the loader's parser, reads such a value whole, so the key's whole assignments, as it reads them, are removed,
 and every other byte stays (line endings and the file's mode included). A look-alike line inside another value
 is part of that value. A file the rewrite would re-encode (not UTF-8) is refused when it has an assignment to
-remove. Any other file takes the line-by-line path, unchanged. ``hermes dashboard password`` removes its
+remove. Any other file takes the line-by-line path, unchanged. ``blackex dashboard password`` removes its
 overrides through this one API. Follow-up to #157393.
 """
 import os
@@ -10,17 +10,17 @@ import stat
 
 import pytest
 
-from hermes_cli import config
+from blackex_cli import config
 
 _PEM = ('TLS_KEY="-----BEGIN SCRATCH PEM BLOCK-----\n'
-        'HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=look-alike-line-inside-the-pem\n'
+        'BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=look-alike-line-inside-the-pem\n'
         '-----END SCRATCH PEM BLOCK-----"\n')
-_KEY = "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD"
+_KEY = "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD"
 
 
 @pytest.fixture
 def dotenv(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     monkeypatch.delenv(_KEY, raising=False)
     return tmp_path / ".env"
 
@@ -81,7 +81,7 @@ def test_a_quoted_name_the_loader_reads_is_removed_whole(dotenv, data):
 
 
 def test_dashboard_password_removes_its_overrides_through_remove_env_value(dotenv, monkeypatch):
-    from hermes_cli import dashboard_password
+    from blackex_cli import dashboard_password
     _write(dotenv, ("A=1\n" + _PEM + f'{_KEY}="first\nsecond"\n').encode())
     seen = []
     real = config.remove_env_value

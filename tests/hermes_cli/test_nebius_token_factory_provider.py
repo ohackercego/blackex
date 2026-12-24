@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from hermes_cli.auth import (
+from blackex_cli.auth import (
     resolve_api_key_provider_credentials,
 )
-from hermes_cli.model_normalize import normalize_model_for_provider
-from hermes_cli.models import (
+from blackex_cli.model_normalize import normalize_model_for_provider
+from blackex_cli.models import (
     provider_model_ids,
 )
 
@@ -27,7 +27,7 @@ def test_nebius_model_catalog_prefers_live_profile_fetch(monkeypatch):
     profile = get_provider_profile("nebius-token-factory")
     assert profile is not None
     monkeypatch.setattr(
-        "hermes_cli.auth.resolve_api_key_provider_credentials",
+        "blackex_cli.auth.resolve_api_key_provider_credentials",
         lambda provider_id: {
             "provider": provider_id,
             "api_key": "nebius-live-key",
@@ -40,7 +40,7 @@ def test_nebius_model_catalog_prefers_live_profile_fetch(monkeypatch):
         "fetch_models",
         lambda *, api_key=None, base_url=None, timeout=8.0: [
             "deepseek-ai/DeepSeek-V4-Pro",
-            "NousResearch/Hermes-4-70B",
+            "NousResearch/Blackex-4-70B",
             "some-brand-new/Live-Only-Model",
         ],
     )
@@ -60,7 +60,7 @@ def test_nebius_model_catalog_falls_back_to_profile_models(monkeypatch):
     profile = get_provider_profile("nebius-token-factory")
     assert profile is not None
     monkeypatch.setattr(
-        "hermes_cli.auth.resolve_api_key_provider_credentials",
+        "blackex_cli.auth.resolve_api_key_provider_credentials",
         lambda provider_id: {
             "provider": provider_id,
             "api_key": "nebius-live-key",

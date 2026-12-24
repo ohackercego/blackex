@@ -12,7 +12,7 @@ import pytest
 
 import approval.context as approval_context
 from approval import gate as approval
-from hermes_cli.plugins import _PreToolCallDirective
+from blackex_cli.plugins import _PreToolCallDirective
 from tools.connectors import effects
 
 SESSION = "connector-effect-session"
@@ -35,8 +35,8 @@ def _gateway_session(monkeypatch):
     monkeypatch.setattr(approval_context, "_is_cron_approval_context", lambda: False)
     monkeypatch.setattr(approval, "_is_single_query_approval_context", lambda: False)
     monkeypatch.setattr(approval_context, "_get_approval_mode", lambda: "manual")
-    monkeypatch.setenv("HERMES_EXEC_ASK", "1")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "api_server")
+    monkeypatch.setenv("BLACKEX_EXEC_ASK", "1")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "api_server")
     monkeypatch.setattr(effects, "_records", {})
     monkeypatch.setattr(effects, "_cleared_at", 0)
     # An Always answer below must not outlive its test in this worker's in-memory allowlist.
@@ -75,7 +75,7 @@ def _through_the_call_path(monkeypatch, tool, args, mutate, *, approve=True, whi
     the arguments the connector ran with). ``real_dispatch`` keeps the real connector dispatch (the
     caller fakes the gateway below it) and returns no arguments."""
     from tools import connectors
-    from hermes_cli import plugins
+    from blackex_cli import plugins
     from tools import calls
 
     ran = []

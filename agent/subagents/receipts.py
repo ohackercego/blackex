@@ -48,7 +48,7 @@ _VERDICT = re.compile(r"\d+ (passed|failed|errors?|skipped|deselected)\b|^OK\b|^
 # Downgrade only: a verdict line that reports failures overrides a clean exit status, never the other way round.
 _BAD = re.compile(r"\b[1-9]\d* (failed|errors?|failing)\b|\bFAIL(ED)?\b|\b[Ee]rror\b|\bERROR\b|would be reformatted"
                   r"|Traceback \(most recent call last\)")
-NOTE = ("Recorded by Hermes from the subagent's own tool results (not from its summary). A check marked passed and "
+NOTE = ("Recorded by Blackex from the subagent's own tool results (not from its summary). A check marked passed and "
         "current already ran on the files as the subagent left them: rely on it instead of running it again. Run a "
         "check yourself only when it is missing, failed, unverified or stale, or after you or another subagent change files.")
 

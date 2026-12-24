@@ -127,9 +127,9 @@ async function withTwoChats(
   const provider = await startScriptedProvider()
   const archive = await startArchive()
   const sandbox = createCoreSandbox(label)
-  writeProviderHome(sandbox.hermesHome, provider.url)
+  writeProviderHome(sandbox.blackexHome, provider.url)
   // The scripted model calls the preview tools directly instead of searching for them first.
-  fs.appendFileSync(path.join(sandbox.hermesHome, 'config.yaml'), '\ntools:\n  tool_search:\n    defer: []\n')
+  fs.appendFileSync(path.join(sandbox.blackexHome, 'config.yaml'), '\ntools:\n  tool_search:\n    defer: []\n')
   const { app, page } = await launchCoreApp(coreAppEnv(sandbox))
   const ws = recordWebSockets(page)
 

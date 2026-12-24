@@ -2,7 +2,7 @@
 
 Invariant: an executor's output depends only on ``ctx.args`` / ``ctx.options`` — never on
 ``ctx.surface`` — so the core text is identical across surfaces for a fixed context (enforced by
-tests/hermes_cli/test_commands_execute.py).
+tests/blackex_cli/test_commands_execute.py).
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ class CommandReply:
 # Executors — pure formatters, no agent/session mutation.
 def _exec_version(ctx: CommandContext) -> CommandReply:
     """Core /version text — the banner version label."""
-    from hermes_cli.banner import format_banner_version_label
+    from blackex_cli.banner import format_banner_version_label
     return CommandReply(format_banner_version_label())
 
 
@@ -54,14 +54,14 @@ def _exec_profile(ctx: CommandContext) -> CommandReply:
     A multiplexed gateway may pre-resolve the per-source profile/home via ``options``
     (``profile_name`` / ``home_display``); otherwise process-level values are used.
     """
-    from hermes_cli.profiles import get_active_profile_name
-    from hermes_constants import display_hermes_home
+    from blackex_cli.profiles import get_active_profile_name
+    from blackex_constants import display_blackex_home
     profile_name = str(ctx.options.get("profile_name") or "").strip() or get_active_profile_name()
-    home_display = str(ctx.options.get("home_display") or "").strip() or display_hermes_home()
+    home_display = str(ctx.options.get("home_display") or "").strip() or display_blackex_home()
     # Presentation-only display name (profile.yaml); `data.profile` stays the canonical id.
     label = profile_name
     try:
-        from hermes_cli.profiles import format_profile_label, get_profile_dir, read_profile_meta
+        from blackex_cli.profiles import format_profile_label, get_profile_dir, read_profile_meta
         display = read_profile_meta(get_profile_dir(profile_name)).get("display_name", "")
         label = format_profile_label(profile_name, display)
     except Exception:
@@ -72,7 +72,7 @@ def _exec_profile(ctx: CommandContext) -> CommandReply:
 
 def _exec_autoprune(ctx: CommandContext) -> CommandReply:
     """Core /autoprune text — record the auto-prune decision or show its state."""
-    from hermes_cli.prune_advisor import run_command
+    from blackex_cli.prune_advisor import run_command
     return CommandReply(run_command(ctx.args))
 
 
@@ -108,7 +108,7 @@ def _skill_commands() -> dict:
 def _exec_help(ctx: CommandContext) -> CommandReply:
     """Core gateway /help body (pre platform mention decoration); ``/help <page>`` is one page of
     every command and skill, ``ctx.options["page_size"]`` long (a surface parameter)."""
-    from hermes_cli.commands import gateway_help_lines
+    from blackex_cli.commands import gateway_help_lines
     if (ctx.args or "").strip().isdigit():
         return _exec_commands(ctx)
     # ``allowed_commands`` (gateway, non-admin caller): only the commands the slash-access
@@ -131,7 +131,7 @@ def _exec_help(ctx: CommandContext) -> CommandReply:
 
 def _exec_commands(ctx: CommandContext) -> CommandReply:
     """``/help <page>``: the paginated command + skill listing (``ctx.options["page_size"]``, default 20)."""
-    from hermes_cli.commands import gateway_help_lines
+    from blackex_cli.commands import gateway_help_lines
     try:
         requested_page = int((ctx.args or "").strip() or 1)
     except ValueError:
@@ -196,7 +196,7 @@ def run_execute(cmd_def: Any, ctx: CommandContext) -> CommandReply | None:
 
 def execute_command(name: str, ctx: CommandContext) -> CommandReply:
     """Run the shared executor for ``name``; ``LookupError`` when unknown or not migrated."""
-    from hermes_cli.commands import resolve_command
+    from blackex_cli.commands import resolve_command
     cmd_def = resolve_command(name)
     reply = run_execute(cmd_def, ctx) if cmd_def is not None else None
     if reply is None:

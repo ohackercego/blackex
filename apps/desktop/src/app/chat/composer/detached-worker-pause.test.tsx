@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import * as sessions from '@/api/sessions'
-import type { HermesGateway } from '@/hermes'
+import type { BlackexGateway } from '@/blackex'
 
 import { DetachedWorkerPause } from './detached-worker-pause'
 
@@ -23,7 +23,7 @@ test('Inspect progress distinguishes stored failures from finished and unanswere
       content: JSON.stringify(result), timestamp: i + 3 }))
   ]
   vi.spyOn(sessions, 'getOlderSessionMessages').mockResolvedValue({ messages } as Awaited<ReturnType<typeof sessions.getOlderSessionMessages>>)
-  render(<DetachedWorkerPause admissionId="one" gateway={{} as HermesGateway}
+  render(<DetachedWorkerPause admissionId="one" gateway={{} as BlackexGateway}
     hold={{ firstDetectedAt: 1, duration: 30000, deadline: 31000 }} queueKey="s" sessionId="s" />)
   fireEvent.click(screen.getByRole('button', { name: 'Inspect progress' }))
   await screen.findByText('Prepare a report')

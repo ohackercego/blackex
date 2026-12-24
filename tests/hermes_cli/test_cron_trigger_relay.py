@@ -1,6 +1,6 @@
 """The dashboard's manual cron Run now / Stop while the session relay is on (``dashboard.sessions: gateway``).
 
-With the relay on, a standalone ``hermes serve`` / ``hermes dashboard`` hands its chats to the gateway, the
+With the relay on, a standalone ``blackex serve`` / ``blackex dashboard`` hands its chats to the gateway, the
 home's one session owner. Run now must then be executed by that gateway too (its ``cron-run-now``
 control-socket verb, beside the hosted ``cron-fire`` hand-off), never in the serve process; with no gateway
 answering, the route says so with the relay's own reason instead of running the job here. Where the relay
@@ -20,11 +20,11 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-import hermes_cli.web_routers.cron as _rt_cron
-import hermes_cli.web_server_cron as _web_server_cron
+import blackex_cli.web_routers.cron as _rt_cron
+import blackex_cli.web_server_cron as _web_server_cron
 from cron.scheduler_provider import CronScheduler
-from hermes_cli import web_server_session_relay as relay_mod
-from hermes_constants import get_hermes_home
+from blackex_cli import web_server_session_relay as relay_mod
+from blackex_constants import get_blackex_home
 
 pytestmark = pytest.mark.platforms("posix")  # Unix-socket transport; the named pipe rides the wine2e lane
 
@@ -34,19 +34,19 @@ RELAY_REASON = "gateway_inaccessible:runtime_start_failed"
 @pytest.fixture()
 def worker_home(tmp_path, monkeypatch):
     """An isolated default home with one named profile, ``worker_alpha``, whose jobs these tests run."""
-    from hermes_cli import profiles
+    from blackex_cli import profiles
 
-    default_home = tmp_path / ".hermes"
+    default_home = tmp_path / ".blackex"
     profiles_root = default_home / "profiles"
     worker = profiles_root / "worker_alpha"
     for home in (default_home, worker):
         (home / "cron").mkdir(parents=True, exist_ok=True)
         (home / "config.yaml").write_text("model: test-model\n", encoding="utf-8")
-    monkeypatch.setattr(profiles, "_get_default_hermes_home", lambda: default_home)
+    monkeypatch.setattr(profiles, "_get_default_blackex_home", lambda: default_home)
     monkeypatch.setattr(profiles, "_get_profiles_root", lambda: profiles_root)
     # The control socket binds under the (short) test home; the job's own home rides the params.
     monkeypatch.setattr(_web_server_cron, "_gateway_listener",
-                        lambda _p, _h: (False, "default", Path(get_hermes_home())))
+                        lambda _p, _h: (False, "default", Path(get_blackex_home())))
     return worker
 
 
@@ -106,15 +106,15 @@ def _request(monkeypatch, *, mode="gateway", attach_only=None, authority=None, d
     monkeypatch.setattr(relay_mod, "sessions_mode", lambda: mode)
     monkeypatch.setattr(relay_mod, "attach_only_reason", lambda home=None: attach_only)
     if desktop_pool:
-        monkeypatch.setenv("HERMES_DESKTOP", "1")
-        monkeypatch.setenv("HERMES_DASHBOARD_SESSION_TOKEN", "t")
+        monkeypatch.setenv("BLACKEX_DESKTOP", "1")
+        monkeypatch.setenv("BLACKEX_DASHBOARD_SESSION_TOKEN", "t")
     else:
-        for key in ("HERMES_DESKTOP", "HERMES_DASHBOARD_SESSION_TOKEN"):
+        for key in ("BLACKEX_DESKTOP", "BLACKEX_DASHBOARD_SESSION_TOKEN"):
             monkeypatch.delenv(key, raising=False)
     state = SimpleNamespace(session_authority=authority, gateway_runner=None, session_relay=relay)
     app = SimpleNamespace(state=state)
     if relay is None and relay_mod._relay_wanted(app):
-        state.session_relay = relay_mod.SessionRelay(Path(get_hermes_home()))  # built, keeper not started
+        state.session_relay = relay_mod.SessionRelay(Path(get_blackex_home()))  # built, keeper not started
     return SimpleNamespace(app=app)
 
 
@@ -146,7 +146,7 @@ def _trigger_through_gateway(monkeypatch, worker_home, job, scheduler, relay=Non
 
     async def scenario():
         server = GatewayControlServer(
-            Path(get_hermes_home()),
+            Path(get_blackex_home()),
             verb_handlers={RUN_NOW_VERB: cron_run_now_verb(runner, asyncio.get_running_loop())})
         assert await server.start()
         try:
@@ -190,7 +190,7 @@ def test_a_claim_the_gateway_loses_is_the_same_409(monkeypatch, worker_home, in_
 
 
 def _ready_endpoint(home: Path, *, control_home: Path | None = None):
-    from hermes_cli.gateway_runtime import GatewayEndpoint
+    from blackex_cli.gateway_runtime import GatewayEndpoint
 
     return GatewayEndpoint(
         profile_id=str(home),
@@ -205,7 +205,7 @@ def _ready_endpoint(home: Path, *, control_home: Path | None = None):
 
 
 def test_no_gateway_answers_503_with_the_relays_reason_and_runs_nothing(monkeypatch, worker_home, in_process):
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
     relay = relay_mod.SessionRelay(worker_home)
     relay._note(RELAY_REASON, "start it")
@@ -301,14 +301,14 @@ def test_run_now_ensures_profile_gateway_when_not_running_and_retries(monkeypatc
     and retries ``cron-run-now`` against the newly started gateway without executing locally."""
     from gateway.control_socket import GatewayControlServer
     from gateway.cron_fire import RUN_NOW_VERB, cron_run_now_verb
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
     job, scheduler = _job(), _GatewayScheduler()
     runner = _Runner()
     runner._cron_provider = scheduler
     runner.served = {str(worker_home): "worker_alpha"}
     request = _request(monkeypatch)
-    socket_home = Path(get_hermes_home())
+    socket_home = Path(get_blackex_home())
     resolve_calls: list[tuple[Path, bool]] = []
 
     async def scenario():
@@ -358,7 +358,7 @@ def test_run_now_resolve_gateway_failure_raises_503_with_discovery_reason(
 ):
     """A non-attachable verdict from ``_resolve_gateway`` surfaces its own discovery reason as 503
     (never stale relay state, and never falling back to in-process execution)."""
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
     relay = relay_mod.SessionRelay(worker_home)
     relay._note("gateway_starting:stale", "old reason")
@@ -379,7 +379,7 @@ def test_run_now_resolve_gateway_failure_raises_503_with_discovery_reason(
 def test_run_now_unanswered_after_ensure_falls_back_to_relay_reason(monkeypatch, worker_home, in_process):
     """If ``_resolve_gateway`` reports an attachable gateway but the retry still gets no answer,
     503 falls back to the relay's recorded reason without running locally."""
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
     relay = relay_mod.SessionRelay(worker_home)
     relay._note(RELAY_REASON, "start it")
@@ -387,7 +387,7 @@ def test_run_now_unanswered_after_ensure_falls_back_to_relay_reason(monkeypatch,
 
     def resolve_ready(home, settle_s=None, *, start=True):
         resolve_calls.append((home, start))
-        return GatewayDiscovery("ready", _ready_endpoint(home, control_home=Path(get_hermes_home())))
+        return GatewayDiscovery("ready", _ready_endpoint(home, control_home=Path(get_blackex_home())))
 
     monkeypatch.setattr(relay_mod, "_resolve_gateway", resolve_ready)
     job = _job()
@@ -407,7 +407,7 @@ def test_attach_only_target_profile_falls_back_locally_when_absent_without_start
 ):
     """Attach-only is checked on the target profile's owner home (not just the launch home):
     when absent, Run now never calls ``_resolve_gateway(..., start=True)`` and executes locally."""
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
     job = _job()
     request = _request(monkeypatch)
@@ -439,14 +439,14 @@ def test_attach_only_target_profile_relays_when_gateway_is_running(monkeypatch, 
     never runs locally)."""
     from gateway.control_socket import GatewayControlServer
     from gateway.cron_fire import RUN_NOW_VERB, cron_run_now_verb
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
     job, scheduler = _job(), _GatewayScheduler()
     runner = _Runner()
     runner._cron_provider = scheduler
     runner.served = {str(worker_home): "worker_alpha"}
     request = _request(monkeypatch, attach_only="managed_install")
-    socket_home = Path(get_hermes_home())
+    socket_home = Path(get_blackex_home())
     resolve_calls: list[tuple[Path, float | None, bool]] = []
 
     def discover_running(home, settle_s=None, *, start=True):
@@ -479,7 +479,7 @@ def test_attach_only_target_profile_refuses_unusable_gateway_without_local_fallb
 ):
     """On an attach-only target profile, a present-but-unusable gateway (not ``absent``) raises 503
     instead of falling back to local execution."""
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
     job = _job()
     request = _request(monkeypatch, attach_only="windows_service_session")
@@ -500,10 +500,10 @@ def test_attach_only_target_profile_refuses_unusable_gateway_without_local_fallb
 def test_gateway_listener_respects_standalone_named_profile_under_multiplex(tmp_path, monkeypatch):
     """Even when the default gateway multiplexes, a ``gateway.standalone: true`` named profile routes
     to its own home rather than the default root."""
-    import hermes_constants
-    from hermes_cli import gateway_multiplex_mode
+    import blackex_constants
+    from blackex_cli import gateway_multiplex_mode
 
-    default_home = tmp_path / ".hermes"
+    default_home = tmp_path / ".blackex"
     standalone_home = default_home / "profiles" / "solo"
     shared_home = default_home / "profiles" / "shared"
     for home in (default_home, standalone_home, shared_home):
@@ -512,7 +512,7 @@ def test_gateway_listener_respects_standalone_named_profile_under_multiplex(tmp_
     (shared_home / "config.yaml").write_text("model: test-model\n", encoding="utf-8")
 
     monkeypatch.setattr(gateway_multiplex_mode, "default_gateway_multiplexes", lambda: True)
-    monkeypatch.setattr(hermes_constants, "get_default_hermes_root", lambda: default_home)
+    monkeypatch.setattr(blackex_constants, "get_default_blackex_root", lambda: default_home)
 
     assert _web_server_cron._gateway_listener("solo", standalone_home) == (False, "solo", standalone_home)
     assert _web_server_cron._gateway_listener("shared", shared_home) == (True, "default", default_home)
@@ -523,7 +523,7 @@ def test_run_now_retry_targets_resolved_control_home(monkeypatch, worker_home, i
     """After ``_resolve_gateway`` ensures a gateway, the retry queries the resolved endpoint's
     control home (the profile's own home for standalone, or the multiplexer root for multiplexed)."""
     from gateway import control_socket
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
     job = _job()
     request = _request(monkeypatch)
@@ -553,8 +553,8 @@ def test_run_now_retry_targets_resolved_control_home(monkeypatch, worker_home, i
 def test_attach_only_checks_resolved_owner_home_via_gateway_profile_home(monkeypatch, worker_home, in_process):
     """Overlay profiles resolve their owner home through ``gateway_profile_home(home)`` before
     checking ``attach_only_reason`` (matching ``web_server_session_relay.py``)."""
-    from hermes_cli import gateway_runtime
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli import gateway_runtime
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
     owner_home = worker_home.parent / "real_owner"
     owner_home.mkdir(parents=True, exist_ok=True)
@@ -585,7 +585,7 @@ def test_attach_only_checks_resolved_owner_home_via_gateway_profile_home(monkeyp
 def test_named_profile_retry_miss_does_not_leak_launch_home_relay_reason(monkeypatch, worker_home, in_process):
     """When a standalone named profile's post-ensure retry gets no control-socket answer, the 503
     reports ``control_socket_no_answer`` rather than an unrelated failure recorded for ``relay.home``."""
-    from hermes_cli.gateway_runtime import GatewayDiscovery
+    from blackex_cli.gateway_runtime import GatewayDiscovery
 
     job = _job()
     default_home = worker_home.parent.parent
@@ -632,7 +632,7 @@ def test_run_now_timeout_after_connect_does_not_retry_or_start_gateway(monkeypat
 
     async def scenario():
         server = GatewayControlServer(
-            Path(get_hermes_home()),
+            Path(get_blackex_home()),
             verb_handlers={RUN_NOW_VERB: slow_run_now},
         )
         assert await server.start()

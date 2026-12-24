@@ -1,6 +1,6 @@
 """Behavior contracts for plugin-guard dangerous-install diagnostics."""
 
-from hermes_cli.plugins_install_scan import should_allow_plugin_install
+from blackex_cli.plugins_install_scan import should_allow_plugin_install
 from tools.skills_guard import Finding, ScanResult
 
 
@@ -12,7 +12,7 @@ def test_dangerous_reason_counts_and_names_blocking_findings():
         verdict="dangerous",
         findings=[
             Finding(
-                "hermes_config_mod_shell", "critical", "persistence",
+                "blackex_config_mod_shell", "critical", "persistence",
                 "runtime/setup.sh", 4, "echo x > config.yaml", "writes config",
             ),
             Finding(
@@ -29,5 +29,5 @@ def test_dangerous_reason_counts_and_names_blocking_findings():
     allowed, reason = should_allow_plugin_install(result)
 
     assert allowed is False
-    assert "hermes_config_mod_shell" in reason
+    assert "blackex_config_mod_shell" in reason
     assert "unpinned_pip_install" not in reason

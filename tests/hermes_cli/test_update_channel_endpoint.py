@@ -1,4 +1,4 @@
-"""Contract and integration tests for POST /api/hermes/update/channel and channel_selectable (HADESK-648)."""
+"""Contract and integration tests for POST /api/blackex/update/channel and channel_selectable (HADESK-648)."""
 
 from __future__ import annotations
 
@@ -14,23 +14,23 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 pytestmark = pytest.mark.real_release_channels
 
-_OFFICIAL_URL = "https://github.com/NousResearch/hermes-agent.git"
+_OFFICIAL_URL = "https://github.com/NousResearch/blackex.git"
 
 
 def _rest_client(repo: Path, root: Path, worker: Path, monkeypatch):
     from fastapi import FastAPI
     from starlette.testclient import TestClient
 
-    from hermes_cli import web_server_profiles
-    from hermes_cli.web_routers import actions
+    from blackex_cli import web_server_profiles
+    from blackex_cli.web_routers import actions
 
-    monkeypatch.setenv("HERMES_HOME", str(root))
-    monkeypatch.setattr("hermes_cli.config.get_project_root", lambda: repo)
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
+    monkeypatch.setattr("blackex_cli.config.get_project_root", lambda: repo)
     monkeypatch.setattr(actions, "_server_path", lambda _name: repo)
     monkeypatch.setattr(actions, "_dashboard_local_update_managed_externally", lambda: False)
     monkeypatch.setattr(actions, "detect_install_method", lambda _root: "git")
@@ -47,22 +47,22 @@ def _rest_client(repo: Path, root: Path, worker: Path, monkeypatch):
 
 @pytest.fixture
 def checkout_env(tmp_path, monkeypatch):
-    import hermes_constants
-    from hermes_cli import github_api, source_check, source_releases
+    import blackex_constants
+    from blackex_cli import github_api, source_check, source_releases
 
     fake_home = tmp_path / "userhome"
-    root = fake_home / ".hermes"
+    root = fake_home / ".blackex"
     worker = root / "profiles" / "worker"
     worker.mkdir(parents=True)
 
     monkeypatch.setattr(Path, "home", lambda: fake_home)
-    monkeypatch.setattr(hermes_constants, "_get_platform_default_hermes_home", lambda: root)
-    monkeypatch.setattr(hermes_constants, "_default_hermes_root_memo", None)
-    monkeypatch.setenv("HERMES_HOME", str(root))
-    monkeypatch.delenv("HERMES_REVISION", raising=False)
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
+    monkeypatch.setattr(blackex_constants, "_get_platform_default_blackex_home", lambda: root)
+    monkeypatch.setattr(blackex_constants, "_default_blackex_root_memo", None)
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
+    monkeypatch.delenv("BLACKEX_REVISION", raising=False)
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
 
-    repo = tmp_path / "hermes-agent"
+    repo = tmp_path / "blackex"
     repo.mkdir()
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
 
@@ -97,11 +97,11 @@ def checkout_env(tmp_path, monkeypatch):
     monkeypatch.setattr(source_check, "remote_git_run", local_remote_git_run)
 
     responses = {
-        "/repos/NousResearch/hermes-agent/releases/latest": (
+        "/repos/NousResearch/blackex/releases/latest": (
             200, {"tag_name": "v0.23.6", "draft": False, "prerelease": False},
         ),
-        "/repos/NousResearch/hermes-agent/commits/v0.23.6": (200, {"sha": release_sha}),
-        "/repos/NousResearch/hermes-agent/commits/main": (200, main_tip),
+        "/repos/NousResearch/blackex/commits/v0.23.6": (200, {"sha": release_sha}),
+        "/repos/NousResearch/blackex/commits/main": (200, main_tip),
     }
 
     class Handler(BaseHTTPRequestHandler):
@@ -122,7 +122,7 @@ def checkout_env(tmp_path, monkeypatch):
 
     def local_open(request, *args, **kwargs):
         url = urlsplit(request.full_url)
-        assert url.hostname in {"api.github.com", "hermes-assets.nousresearch.com", "raw.githubusercontent.com"}
+        assert url.hostname in {"api.github.com", "blackex-assets.nousresearch.com", "raw.githubusercontent.com"}
         rewritten = urllib.request.Request(
             f"http://127.0.0.1:{server.server_port}{url.path}" + (f"?{url.query}" if url.query else ""),
             headers=dict(request.header_items()),
@@ -135,7 +135,7 @@ def checkout_env(tmp_path, monkeypatch):
     monkeypatch.setattr(github_api, "_gh_cli_token", lambda: None)
 
     canary_record = {
-        "schema": 1, "name": "canary", "repository": "NousResearch/hermes-agent",
+        "schema": 1, "name": "canary", "repository": "NousResearch/blackex",
         "policy": "preview", "state": "active", "identity": {}, "nextSequence": 2,
         "head": {"buildId": "canary-build", "sequence": 1},
     }
@@ -148,13 +148,13 @@ def checkout_env(tmp_path, monkeypatch):
                 "buildId": "canary-build",
                 "channel": "canary",
                 "sequence": 1,
-                "repository": "NousResearch/hermes-agent",
+                "repository": "NousResearch/blackex",
                 "commit": canary_sha,
                 "sourceVersion": "0.24.0",
                 "version": "0.24.0+canary.20261210T022429Z",
                 "identity": {},
                 "bundleEnv": {},
-                "publicBase": "https://hermes-assets.nousresearch.com",
+                "publicBase": "https://blackex-assets.nousresearch.com",
             },
             "packages": [],
         },
@@ -178,19 +178,19 @@ def checkout_env(tmp_path, monkeypatch):
 
 
 def test_post_update_channel_persists_to_root_config_and_returns_forced_check(checkout_env, monkeypatch):
-    from hermes_cli.update_channel import install_id
+    from blackex_cli.update_channel import install_id
 
     env = checkout_env
     client = _rest_client(env.repo, env.root, env.worker, monkeypatch)
     iid = install_id(env.repo)
 
     # Initial check reports channel_selectable=True for an unsealed git checkout.
-    initial = client.get("/api/hermes/update/check?profile=worker&force=true")
+    initial = client.get("/api/blackex/update/check?profile=worker&force=true")
     assert initial.status_code == 200
     assert initial.json()["channel_selectable"] is True
 
     # Switch to canary via a named profile: must persist in ROOT config.yaml, never worker's.
-    r_canary = client.post("/api/hermes/update/channel?profile=worker", json={"channel": "canary"})
+    r_canary = client.post("/api/blackex/update/channel?profile=worker", json={"channel": "canary"})
     assert r_canary.status_code == 200
     body_canary = r_canary.json()
     assert body_canary["channel"] == "canary"
@@ -202,7 +202,7 @@ def test_post_update_channel_persists_to_root_config_and_returns_forced_check(ch
     assert not (env.worker / "config.yaml").exists()
 
     # Switch to main: clears pinned release channel and follows main branch.
-    r_main = client.post("/api/hermes/update/channel?profile=worker", json={"channel": "main"})
+    r_main = client.post("/api/blackex/update/channel?profile=worker", json={"channel": "main"})
     assert r_main.status_code == 200
     body_main = r_main.json()
     assert body_main["channel"] is None
@@ -214,7 +214,7 @@ def test_post_update_channel_persists_to_root_config_and_returns_forced_check(ch
     assert root_cfg["update"]["installs"][iid]["channel"] == "main"
 
     # Switch to stable: records explicit stable channel.
-    r_stable = client.post("/api/hermes/update/channel?profile=worker", json={"channel": "stable"})
+    r_stable = client.post("/api/blackex/update/channel?profile=worker", json={"channel": "stable"})
     assert r_stable.status_code == 200
     body_stable = r_stable.json()
     assert body_stable["channel"] == "stable"
@@ -226,72 +226,72 @@ def test_post_update_channel_persists_to_root_config_and_returns_forced_check(ch
 
 
 def test_update_channel_endpoint_validation_and_fail_closed_guards(checkout_env, monkeypatch):
-    from hermes_cli.web_routers import actions
+    from blackex_cli.web_routers import actions
 
     env = checkout_env
     client = _rest_client(env.repo, env.root, env.worker, monkeypatch)
 
     # Invalid channel names return 400.
     for bad in ({}, {"channel": ""}, {"channel": "beta"}, {"channel": "pm-preview"}, {"channel": 123}):
-        resp = client.post("/api/hermes/update/channel", json=bad)
+        resp = client.post("/api/blackex/update/channel", json=bad)
         assert resp.status_code == 400, f"expected 400 for {bad!r}, got {resp.status_code}"
 
-    # Running hermes-update process blocks channel switches with 409 without mutating config.
-    monkeypatch.setitem(actions._ACTION_PROCS, "hermes-update", SimpleNamespace(poll=lambda: None))
-    resp = client.post("/api/hermes/update/channel", json={"channel": "canary"})
+    # Running blackex-update process blocks channel switches with 409 without mutating config.
+    monkeypatch.setitem(actions._ACTION_PROCS, "blackex-update", SimpleNamespace(poll=lambda: None))
+    resp = client.post("/api/blackex/update/channel", json={"channel": "canary"})
     assert resp.status_code == 409
     assert not (env.root / "config.yaml").exists()
-    monkeypatch.delitem(actions._ACTION_PROCS, "hermes-update", raising=False)
+    monkeypatch.delitem(actions._ACTION_PROCS, "blackex-update", raising=False)
 
     # Non-git install methods report channel_selectable=False and refuse switches with 409.
     for method in ("docker", "apt", "nix"):
         monkeypatch.setattr(actions, "detect_install_method", lambda _root, m=method: m)
-        check_resp = client.get("/api/hermes/update/check?force=true")
+        check_resp = client.get("/api/blackex/update/check?force=true")
         assert check_resp.status_code == 200
         assert check_resp.json()["channel_selectable"] is False
-        post_resp = client.post("/api/hermes/update/channel", json={"channel": "canary"})
+        post_resp = client.post("/api/blackex/update/channel", json={"channel": "canary"})
         assert post_resp.status_code == 409
     monkeypatch.setattr(actions, "detect_install_method", lambda _root: "git")
 
     # Externally managed runtimes report channel_selectable=False and refuse with 409.
     monkeypatch.setattr(actions, "_dashboard_local_update_managed_externally", lambda: True)
-    assert client.get("/api/hermes/update/check?force=true").json()["channel_selectable"] is False
-    assert client.post("/api/hermes/update/channel", json={"channel": "canary"}).status_code == 409
+    assert client.get("/api/blackex/update/check?force=true").json()["channel_selectable"] is False
+    assert client.post("/api/blackex/update/channel", json={"channel": "canary"}).status_code == 409
     monkeypatch.setattr(actions, "_dashboard_local_update_managed_externally", lambda: False)
 
     # Commit builds report channel_selectable=False and refuse with 409.
     monkeypatch.setattr(actions, "is_commit_build", lambda _root: True)
-    assert client.get("/api/hermes/update/check?force=true").json()["channel_selectable"] is False
-    assert client.post("/api/hermes/update/channel", json={"channel": "canary"}).status_code == 409
+    assert client.get("/api/blackex/update/check?force=true").json()["channel_selectable"] is False
+    assert client.post("/api/blackex/update/channel", json={"channel": "canary"}).status_code == 409
     monkeypatch.setattr(actions, "is_commit_build", lambda _root: False)
 
-    # Managed runtime (HERMES_MANAGED=1) reports channel_selectable=False and refuses with 409.
-    monkeypatch.setenv("HERMES_MANAGED", "1")
-    assert client.get("/api/hermes/update/check?force=true").json()["channel_selectable"] is False
-    assert client.post("/api/hermes/update/channel", json={"channel": "canary"}).status_code == 409
-    monkeypatch.delenv("HERMES_MANAGED", raising=False)
+    # Managed runtime (BLACKEX_MANAGED=1) reports channel_selectable=False and refuses with 409.
+    monkeypatch.setenv("BLACKEX_MANAGED", "1")
+    assert client.get("/api/blackex/update/check?force=true").json()["channel_selectable"] is False
+    assert client.post("/api/blackex/update/channel", json={"channel": "canary"}).status_code == 409
+    monkeypatch.delenv("BLACKEX_MANAGED", raising=False)
 
     # Managed config pin on `update` locks channel selection (channel_selectable=False, POST -> 403).
-    monkeypatch.setattr("hermes_cli.managed_scope.managed_config_keys", lambda: frozenset({"update"}))
-    assert client.get("/api/hermes/update/check?force=true").json()["channel_selectable"] is False
-    assert client.post("/api/hermes/update/channel", json={"channel": "canary"}).status_code == 403
-    monkeypatch.setattr("hermes_cli.managed_scope.managed_config_keys", lambda: frozenset())
+    monkeypatch.setattr("blackex_cli.managed_scope.managed_config_keys", lambda: frozenset({"update"}))
+    assert client.get("/api/blackex/update/check?force=true").json()["channel_selectable"] is False
+    assert client.post("/api/blackex/update/channel", json={"channel": "canary"}).status_code == 403
+    monkeypatch.setattr("blackex_cli.managed_scope.managed_config_keys", lambda: frozenset())
 
     # Packaged desktop install stamp refuses channel mutation with 409 and reports not selectable.
     stamp = env.repo / "install-stamp.json"
     stamp.write_text(json.dumps({"channel": "canary", "updateMechanism": "electron-updater"}), encoding="utf-8")
-    assert client.get("/api/hermes/update/check?force=true").json()["channel_selectable"] is False
-    assert client.post("/api/hermes/update/channel", json={"channel": "stable"}).status_code == 409
+    assert client.get("/api/blackex/update/check?force=true").json()["channel_selectable"] is False
+    assert client.post("/api/blackex/update/channel", json={"channel": "stable"}).status_code == 409
     stamp.unlink()
 
 
 def test_external_update_lock_blocks_channel_switch_with_409(checkout_env, monkeypatch):
-    from hermes_cli import update_channel, update_lock
+    from blackex_cli import update_channel, update_lock
 
     env = checkout_env
     client = _rest_client(env.repo, env.root, env.worker, monkeypatch)
 
-    # A separate process (e.g. CLI `hermes update`) holds UpdateLock for this checkout.
+    # A separate process (e.g. CLI `blackex update`) holds UpdateLock for this checkout.
     # Run it in a real child process because UpdateLock is re-entrant within the same PID.
     holder = subprocess.Popen(
         [
@@ -299,7 +299,7 @@ def test_external_update_lock_blocks_channel_switch_with_409(checkout_env, monke
             "-c",
             (
                 "import sys; from pathlib import Path; "
-                "from hermes_cli.update_lock import UpdateLock; "
+                "from blackex_cli.update_lock import UpdateLock; "
                 "lock = UpdateLock(install_root=Path(sys.argv[1])); "
                 "assert lock.acquire(), f'failed to acquire: {lock.holder}'; "
                 "print('LOCKED', flush=True); "
@@ -312,12 +312,12 @@ def test_external_update_lock_blocks_channel_switch_with_409(checkout_env, monke
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
-        env={**os.environ, "HERMES_HOME": str(env.root)},
+        env={**os.environ, "BLACKEX_HOME": str(env.root)},
     )
     try:
         assert holder.stdout is not None and holder.stdin is not None
         assert holder.stdout.readline().strip() == "LOCKED", holder.stderr.read() if holder.stderr else ""
-        blocked = client.post("/api/hermes/update/channel?profile=worker", json={"channel": "canary"})
+        blocked = client.post("/api/blackex/update/channel?profile=worker", json={"channel": "canary"})
         assert blocked.status_code == 409
         assert not (env.root / "config.yaml").exists()
         holder.stdin.write("release\n")
@@ -328,7 +328,7 @@ def test_external_update_lock_blocks_channel_switch_with_409(checkout_env, monke
             holder.kill()
             holder.wait(timeout=5)
 
-    # While saving, POST /api/hermes/update/channel must HOLD UpdateLock across set_install_channel
+    # While saving, POST /api/blackex/update/channel must HOLD UpdateLock across set_install_channel
     # (preventing a concurrent CLI updater from starting mid-write) and release it before the check.
     real_set = update_channel.set_install_channel
     lock_held_during_write: list[bool] = []
@@ -340,7 +340,7 @@ def test_external_update_lock_blocks_channel_switch_with_409(checkout_env, monke
         )
         return real_set(channel, project_root)
 
-    from hermes_cli import source_check
+    from blackex_cli import source_check
 
     real_check = source_check.check_for_updates
 
@@ -351,7 +351,7 @@ def test_external_update_lock_blocks_channel_switch_with_409(checkout_env, monke
     monkeypatch.setattr(update_channel, "set_install_channel", spy_set)
     monkeypatch.setattr(source_check, "check_for_updates", spy_check)
 
-    ok = client.post("/api/hermes/update/channel?profile=worker", json={"channel": "canary"})
+    ok = client.post("/api/blackex/update/channel?profile=worker", json={"channel": "canary"})
     assert ok.status_code == 200
     assert ok.json()["channel"] == "canary"
     assert lock_held_during_write == [True]
@@ -362,14 +362,14 @@ def test_unreachable_check_preserves_channel_and_selectable_so_user_can_switch_a
     env = checkout_env
     client = _rest_client(env.repo, env.root, env.worker, monkeypatch)
 
-    monkeypatch.setattr("hermes_cli.source_check.check_for_updates", lambda **kw: {
+    monkeypatch.setattr("blackex_cli.source_check.check_for_updates", lambda **kw: {
         "behind": None,
         "channel": "canary",
         "branch": None,
         "error": "release-unavailable",
         "commits": [],
     })
-    resp = client.get("/api/hermes/update/check?force=true")
+    resp = client.get("/api/blackex/update/check?force=true")
     assert resp.status_code == 200
     body = resp.json()
     assert body["behind"] is None

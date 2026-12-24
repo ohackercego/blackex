@@ -23,7 +23,7 @@ def _make_adapter(tmp_path=None):
         token="syt_test_token",
         extra={
             "homeserver": "https://matrix.example.org",
-            "user_id": "@hermes:example.org",
+            "user_id": "@blackex:example.org",
         },
     )
     adapter = MatrixAdapter(config)
@@ -87,12 +87,12 @@ class TestIsBotMentioned:
         self.adapter = _make_adapter()
 
     def test_localpart_in_body(self):
-        assert self.adapter._is_bot_mentioned("hermes can you help?")
+        assert self.adapter._is_bot_mentioned("blackex can you help?")
 
 
     def test_matrix_pill_in_formatted_body(self):
-        html = '<a href="https://matrix.to/#/@hermes:example.org">Hermes</a> help'
-        assert self.adapter._is_bot_mentioned("Hermes help", html)
+        html = '<a href="https://matrix.to/#/@blackex:example.org">Blackex</a> help'
+        assert self.adapter._is_bot_mentioned("Blackex help", html)
 
 
     # m.mentions.user_ids — MSC3952 / Matrix v1.7 authoritative mentions
@@ -106,8 +106,8 @@ class TestStripMention:
 
     def test_localpart_preserved(self):
         """Bare localpart (no @) is preserved — avoids false positives in paths."""
-        result = self.adapter._strip_mention("hermes help me")
-        assert result == "hermes help me"
+        result = self.adapter._strip_mention("blackex help me")
+        assert result == "blackex help me"
 
 
 # ---------------------------------------------------------------------------
@@ -156,7 +156,7 @@ async def test_require_mention_default_processes_mentioned(monkeypatch):
     monkeypatch.setenv("MATRIX_AUTO_THREAD", "false")
 
     adapter = _make_adapter()
-    event = _make_event("@hermes:example.org help me")
+    event = _make_event("@blackex:example.org help me")
 
     await adapter._on_room_message(event)
     adapter.handle_message.assert_awaited_once()
@@ -178,7 +178,7 @@ async def test_require_mention_m_mentions_user_ids(monkeypatch):
     # Body has NO mention, but m.mentions.user_ids includes the bot.
     event = _make_event(
         "please reply",
-        mention_user_ids=["@hermes:example.org"],
+        mention_user_ids=["@blackex:example.org"],
     )
 
     await adapter._on_room_message(event)
@@ -211,7 +211,7 @@ async def test_dm_strips_full_mxid(monkeypatch):
 
     adapter = _make_adapter()
     _set_dm(adapter)
-    event = _make_event("@hermes:example.org help me")
+    event = _make_event("@blackex:example.org help me")
 
     await adapter._on_room_message(event)
     adapter.handle_message.assert_awaited_once()
@@ -227,7 +227,7 @@ async def test_bare_mention_passes_empty_string(monkeypatch):
     monkeypatch.setenv("MATRIX_AUTO_THREAD", "false")
 
     adapter = _make_adapter()
-    event = _make_event("@hermes:example.org")
+    event = _make_event("@blackex:example.org")
 
     await adapter._on_room_message(event)
     adapter.handle_message.assert_awaited_once()
@@ -237,11 +237,11 @@ async def test_bare_mention_passes_empty_string(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mention_room, mention_body, claims, same_sync_batch", [
-    ("!room1:example.org", "@hermes:example.org", True, False),
-    ("!room2:example.org", "@hermes:example.org", False, False),
-    ("!room1:example.org", "@hermes:example.org hi", False, False),
-    ("!room1:example.org", "@hermes:example.org", True, True),
-    ("!room1:example.org", "@hermes:example.org", True, "two_voices"),
+    ("!room1:example.org", "@blackex:example.org", True, False),
+    ("!room2:example.org", "@blackex:example.org", False, False),
+    ("!room1:example.org", "@blackex:example.org hi", False, False),
+    ("!room1:example.org", "@blackex:example.org", True, True),
+    ("!room1:example.org", "@blackex:example.org", True, "two_voices"),
 ])
 async def test_bare_mention_claims_parked_voice_only_in_same_room(
         monkeypatch, mention_room, mention_body, claims, same_sync_batch):
@@ -264,7 +264,7 @@ async def test_bare_mention_claims_parked_voice_only_in_same_room(
     voice.content.update({"msgtype": "m.audio", "url": "mxc://example.org/v", "info": {"mimetype": "audio/ogg"},
                           "org.matrix.msc3245.voice": {}, "m.mentions": {}})
     mention = _make_event(mention_body, event_id="$text", room_id=mention_room,
-                          mention_user_ids=["@hermes:example.org"])
+                          mention_user_ids=["@blackex:example.org"])
 
     if same_sync_batch:
         resolve_identity = adapter._resolve_room_identity
@@ -283,7 +283,7 @@ async def test_bare_mention_claims_parked_voice_only_in_same_room(
         await asyncio.gather(*(adapter._on_room_message(e) for e in batch))
         if same_sync_batch == "two_voices":
             await adapter._on_room_message(_make_event(
-                "@hermes:example.org", event_id="$text2", mention_user_ids=["@hermes:example.org"]))
+                "@blackex:example.org", event_id="$text2", mention_user_ids=["@blackex:example.org"]))
             dispatched = [m.args[0].message_id for m in adapter.handle_message.await_args_list]
             assert dispatched == ["$voice", "$voice2"]
             assert not adapter._parked_voices._parked and not adapter._parked_voices._inflight
@@ -357,7 +357,7 @@ async def test_dm_mention_thread_creates_thread(monkeypatch):
 
     adapter = _make_adapter()
     _set_dm(adapter)
-    event = _make_event("@hermes:example.org help me", event_id="$dm1")
+    event = _make_event("@blackex:example.org help me", event_id="$dm1")
 
     with patch.object(adapter._threads, "_save"):
         await adapter._on_room_message(event)
@@ -374,7 +374,7 @@ def test_yaml_bridge_respects_scope_and_existing_env(monkeypatch, existing, seco
     """A secondary profile's scope is never bridged; an operator's ``.env`` value wins (#109032)."""
     import os
     from agent.secret_scope import set_multiplex_active, set_secret_scope, reset_secret_scope
-    from hermes_cli import env_loader
+    from blackex_cli import env_loader
     from plugins.platforms.matrix.adapter import _apply_yaml_config
 
     expected = {"MATRIX_REQUIRE_MENTION": "false", "MATRIX_AUTO_THREAD": "false",

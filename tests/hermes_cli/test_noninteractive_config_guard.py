@@ -26,10 +26,10 @@ def _args(**overrides) -> Namespace:
 
 @pytest.fixture(autouse=True)
 def _isolated_config_env(monkeypatch, tmp_path):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.delenv("HERMES_IGNORE_USER_CONFIG", raising=False)
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.delenv("BLACKEX_IGNORE_USER_CONFIG", raising=False)
     yield
-    os.environ.pop("HERMES_IGNORE_USER_CONFIG", None)
+    os.environ.pop("BLACKEX_IGNORE_USER_CONFIG", None)
 
 
 @pytest.mark.parametrize(
@@ -42,13 +42,13 @@ def _isolated_config_env(monkeypatch, tmp_path):
     ids=["single-query", "oneshot", "quiet-query"],
 )
 def test_noninteractive_guard_rejects_malformed_yaml(args, tmp_path, caplog, capsys):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
     broken = "model: [unterminated\n"
     config_path = tmp_path / "config.yaml"
     config_path.write_text(broken, encoding="utf-8")
 
-    with caplog.at_level(logging.ERROR, logger="hermes_cli.config"):
+    with caplog.at_level(logging.ERROR, logger="blackex_cli.config"):
         with pytest.raises(SystemExit) as exc_info:
             main_mod._guard_noninteractive_user_config(args)
 
@@ -62,13 +62,13 @@ def test_noninteractive_guard_rejects_malformed_yaml(args, tmp_path, caplog, cap
 
 
 def test_prepare_rejects_bad_config_before_plugin_discovery(monkeypatch, tmp_path):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
     (tmp_path / "config.yaml").write_text("model: [unterminated\n")
     discovery_calls = []
     monkeypatch.setitem(
         sys.modules,
-        "hermes_cli.plugins",
+        "blackex_cli.plugins",
         types.SimpleNamespace(
             discover_plugins=lambda: discovery_calls.append("plugins")
         ),
@@ -87,7 +87,7 @@ def test_prepare_rejects_bad_config_before_plugin_discovery(monkeypatch, tmp_pat
 def test_noninteractive_guard_accepts_missing_empty_and_mapping_configs(
     content, tmp_path
 ):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
     if content is not None:
         (tmp_path / "config.yaml").write_text(content, encoding="utf-8")
@@ -99,7 +99,7 @@ def test_noninteractive_guard_accepts_missing_empty_and_mapping_configs(
 
 
 def test_noninteractive_guard_rejects_non_mapping_yaml(tmp_path, capsys):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
     (tmp_path / "config.yaml").write_text("- model\n- provider\n")
 
@@ -119,7 +119,7 @@ def test_noninteractive_guard_rejects_non_mapping_yaml(tmp_path, capsys):
     ids=["ignore-user-config", "safe-mode"],
 )
 def test_explicit_config_bypasses_allow_noninteractive_recovery(args, tmp_path):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
     (tmp_path / "config.yaml").write_text("model: [unterminated\n")
 
@@ -130,7 +130,7 @@ def test_explicit_config_bypasses_allow_noninteractive_recovery(args, tmp_path):
 
 
 def test_interactive_chat_keeps_existing_repair_behavior(tmp_path):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
     (tmp_path / "config.yaml").write_text("model: [unterminated\n")
     args = _args(query=None)
@@ -150,7 +150,7 @@ def test_interactive_chat_keeps_existing_repair_behavior(tmp_path):
     ids=["empty-query", "quiet"],
 )
 def test_queryless_chat_keeps_interactive_repair_behavior(args, tmp_path):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
     (tmp_path / "config.yaml").write_text("model: [unterminated\n")
 
@@ -161,10 +161,10 @@ def test_queryless_chat_keeps_interactive_repair_behavior(args, tmp_path):
 
 
 def test_env_only_config_bypass_allows_noninteractive_recovery(monkeypatch, tmp_path):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
     (tmp_path / "config.yaml").write_text("model: [unterminated\n")
-    monkeypatch.setenv("HERMES_IGNORE_USER_CONFIG", "1")
+    monkeypatch.setenv("BLACKEX_IGNORE_USER_CONFIG", "1")
     args = _args()
 
     main_mod._guard_noninteractive_user_config(args)
@@ -174,7 +174,7 @@ def test_env_only_config_bypass_allows_noninteractive_recovery(monkeypatch, tmp_
 
 
 def test_reused_args_can_retry_after_config_repair(tmp_path):
-    from hermes_cli import main as main_mod
+    from blackex_cli import main as main_mod
 
     config_path = tmp_path / "config.yaml"
     config_path.write_text("model: [unterminated\n")

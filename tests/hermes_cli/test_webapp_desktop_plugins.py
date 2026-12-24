@@ -12,8 +12,8 @@ import os
 import pytest
 from starlette.testclient import TestClient
 
-from hermes_cli import web_server
-from hermes_cli.web_routers import desktop_plugins
+from blackex_cli import web_server
+from blackex_cli.web_routers import desktop_plugins
 
 
 def _client(monkeypatch, surface):
@@ -25,16 +25,16 @@ def _client(monkeypatch, surface):
 
 
 @pytest.fixture
-def hermes_root(monkeypatch, tmp_path):
-    """A custom Hermes root, served through one of its named profiles."""
-    root = tmp_path / "hermes"
+def blackex_root(monkeypatch, tmp_path):
+    """A custom Blackex root, served through one of its named profiles."""
+    root = tmp_path / "blackex"
     (root / "profiles" / "work").mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(root / "profiles" / "work"))
+    monkeypatch.setenv("BLACKEX_HOME", str(root / "profiles" / "work"))
     return root
 
 
 @pytest.fixture
-def webapp(monkeypatch, hermes_root):
+def webapp(monkeypatch, blackex_root):
     client = _client(monkeypatch, "webapp")
     yield client
     client.close()
@@ -45,58 +45,58 @@ def _install(root, name, source, marker=None):
     folder.mkdir(parents=True)
     (folder / "plugin.js").write_text(source, encoding="utf-8")
     if marker is not None:
-        (folder / ".hermes-package.json").write_text(json.dumps(marker), encoding="utf-8")
+        (folder / ".blackex-package.json").write_text(json.dumps(marker), encoding="utf-8")
     return folder
 
 
-def test_webapp_loads_the_app_level_plugins_folder_whole(webapp, hermes_root):
+def test_webapp_loads_the_app_level_plugins_folder_whole(webapp, blackex_root):
     # Larger than the 512 KiB /api/fs preview cap, which would hand the loader half a module.
     source = "export default { id: 'big' }\n" + "// pad\n" * 120_000
-    folder = _install(hermes_root, "big", source, marker={"package": "big-pkg"})
+    folder = _install(blackex_root, "big", source, marker={"package": "big-pkg"})
 
     root = webapp.get("/api/desktop-plugins/root").json()["root"]
     # App-level like Electron's: the root's folder, not the served profile's.
-    assert root == str((hermes_root / "desktop-plugins").resolve())
+    assert root == str((blackex_root / "desktop-plugins").resolve())
 
     listed = webapp.get("/api/desktop-plugins/list", params={"path": root}).json()["entries"]
     assert listed == [{"name": "big", "path": str(folder.resolve()), "isDirectory": True}]
 
     names = {e["name"] for e in webapp.get("/api/desktop-plugins/list", params={"path": listed[0]["path"]}).json()["entries"]}
-    assert names == {"plugin.js", ".hermes-package.json"}
+    assert names == {"plugin.js", ".blackex-package.json"}
 
     read = webapp.get("/api/desktop-plugins/read", params={"path": str(folder.resolve() / "plugin.js")}).json()
     assert (read["text"], read["truncated"]) == (source, False)
-    marker = webapp.get("/api/desktop-plugins/read", params={"path": str(folder.resolve() / ".hermes-package.json")})
+    marker = webapp.get("/api/desktop-plugins/read", params={"path": str(folder.resolve() / ".blackex-package.json")})
     assert json.loads(marker.json()["text"]) == {"package": "big-pkg"}
 
 
-def test_webapp_serves_a_standalone_plugins_install_origin(webapp, hermes_root):
+def test_webapp_serves_a_standalone_plugins_install_origin(webapp, blackex_root):
     # The loader reads it to match the catalog card; without the route the Webapp's card keeps "Install".
-    folder = _install(hermes_root, "accent-picker", "export default { id: 'accent' }")
+    folder = _install(blackex_root, "accent-picker", "export default { id: 'accent' }")
     origin = {"catalogName": "accent-picker", "repo": "https://github.com/x/y", "sha": "a" * 40}
-    (folder / ".hermes-origin.json").write_text(json.dumps(origin), encoding="utf-8")
+    (folder / ".blackex-origin.json").write_text(json.dumps(origin), encoding="utf-8")
 
-    read = webapp.get("/api/desktop-plugins/read", params={"path": str(folder.resolve() / ".hermes-origin.json")})
+    read = webapp.get("/api/desktop-plugins/read", params={"path": str(folder.resolve() / ".blackex-origin.json")})
 
     assert read.status_code == 200
     assert json.loads(read.json()["text"]) == origin
 
 
-def test_webapp_reads_nothing_but_plugin_entries_and_markers(webapp, hermes_root):
-    folder = _install(hermes_root, "notes", "export default {}")
+def test_webapp_reads_nothing_but_plugin_entries_and_markers(webapp, blackex_root):
+    folder = _install(blackex_root, "notes", "export default {}")
     (folder / "secrets.txt").write_text("token", encoding="utf-8")
     (folder / "lib").mkdir()
     (folder / "lib" / "plugin.js").write_text("export default {}", encoding="utf-8")
-    (hermes_root / ".env").write_text("OPENAI_API_KEY=sk-test", encoding="utf-8")
-    (hermes_root / "desktop-plugins" / "plugin.js").write_text("loose", encoding="utf-8")
-    plugins = (hermes_root / "desktop-plugins").resolve()
+    (blackex_root / ".env").write_text("OPENAI_API_KEY=sk-test", encoding="utf-8")
+    (blackex_root / "desktop-plugins" / "plugin.js").write_text("loose", encoding="utf-8")
+    plugins = (blackex_root / "desktop-plugins").resolve()
 
     for path in (
         folder.resolve() / "secrets.txt",
         folder.resolve() / "lib" / "plugin.js",
         plugins / "plugin.js",
         plugins / ".." / ".env",
-        hermes_root.resolve() / ".env",
+        blackex_root.resolve() / ".env",
     ):
         assert webapp.get("/api/desktop-plugins/read", params={"path": str(path)}).status_code == 404, path
 
@@ -104,13 +104,13 @@ def test_webapp_reads_nothing_but_plugin_entries_and_markers(webapp, hermes_root
         assert webapp.get("/api/desktop-plugins/list", params={"path": str(path)}).status_code == 404, path
 
 
-def test_a_linked_plugin_folder_loads_like_native_desktop(webapp, hermes_root, tmp_path):
+def test_a_linked_plugin_folder_loads_like_native_desktop(webapp, blackex_root, tmp_path):
     # `desktop-plugins/foo -> ~/src/foo` is how plugins get developed; Electron follows the link.
     checkout = tmp_path / "src" / "foo"
     checkout.mkdir(parents=True)
     (checkout / "plugin.js").write_text("export default { id: 'foo' }", encoding="utf-8")
     (checkout / "notes.txt").write_text("private", encoding="utf-8")
-    plugins = hermes_root / "desktop-plugins"
+    plugins = blackex_root / "desktop-plugins"
     plugins.mkdir()
     try:
         (plugins / "foo").symlink_to(checkout, target_is_directory=True)
@@ -127,14 +127,14 @@ def test_a_linked_plugin_folder_loads_like_native_desktop(webapp, hermes_root, t
     assert webapp.get("/api/desktop-plugins/read", params={"path": str(link / "notes.txt")}).status_code == 404
 
 
-@pytest.mark.parametrize("entry", ["plugin.js", ".hermes-package.json", ".hermes-origin.json"])
-def test_a_linked_entry_file_is_never_followed(webapp, hermes_root, entry):
+@pytest.mark.parametrize("entry", ["plugin.js", ".blackex-package.json", ".blackex-origin.json"])
+def test_a_linked_entry_file_is_never_followed(webapp, blackex_root, entry):
     # Only folders are followed: a linked entry could name `.env`, which /api/fs refuses to read.
-    (hermes_root / ".env").write_text("OPENAI_API_KEY=sk-test", encoding="utf-8")
-    folder = hermes_root / "desktop-plugins" / "evil"
+    (blackex_root / ".env").write_text("OPENAI_API_KEY=sk-test", encoding="utf-8")
+    folder = blackex_root / "desktop-plugins" / "evil"
     folder.mkdir(parents=True)
     try:
-        (folder / entry).symlink_to(hermes_root / ".env")
+        (folder / entry).symlink_to(blackex_root / ".env")
     except OSError:
         pytest.skip("symlinks need privileges here")
 
@@ -143,20 +143,20 @@ def test_a_linked_entry_file_is_never_followed(webapp, hermes_root, entry):
     assert "sk-test" not in read.text
 
 
-def _swap_folder_for_link(folder, hermes_root):
-    secrets = hermes_root / "pairing"
+def _swap_folder_for_link(folder, blackex_root):
+    secrets = blackex_root / "pairing"
     secrets.mkdir()
     (secrets / "plugin.js").write_text("sk-test", encoding="utf-8")
     folder.rename(folder.with_name("evil.old"))
     folder.symlink_to(secrets, target_is_directory=True)
 
 
-def _swap_entry_for_link(folder, hermes_root):
+def _swap_entry_for_link(folder, blackex_root):
     (folder / "plugin.js").unlink()
-    (folder / "plugin.js").symlink_to(hermes_root / ".env")
+    (folder / "plugin.js").symlink_to(blackex_root / ".env")
 
 
-def _swap_entry_for_fifo(folder, hermes_root):
+def _swap_entry_for_fifo(folder, blackex_root):
     (folder / "plugin.js").unlink()
     os.mkfifo(folder / "plugin.js")
 
@@ -164,11 +164,11 @@ def _swap_entry_for_fifo(folder, hermes_root):
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="POSIX links and FIFOs")
 @pytest.mark.parametrize("swap", [_swap_folder_for_link, _swap_entry_for_link, _swap_entry_for_fifo])
 @pytest.mark.parametrize("nofollow", [True, False])
-def test_a_swap_between_the_checks_and_the_open_fails_closed(webapp, hermes_root, monkeypatch, swap, nofollow):
+def test_a_swap_between_the_checks_and_the_open_fails_closed(webapp, blackex_root, monkeypatch, swap, nofollow):
     # The checks pass on a real plugin; the swap lands at the open. Without O_NOFOLLOW (Windows)
     # the open follows a final link too, so only the identity check after it may stop the read.
-    (hermes_root / ".env").write_text("OPENAI_API_KEY=sk-test", encoding="utf-8")
-    folder = _install(hermes_root, "evil", "export default {}").resolve()
+    (blackex_root / ".env").write_text("OPENAI_API_KEY=sk-test", encoding="utf-8")
+    folder = _install(blackex_root, "evil", "export default {}").resolve()
     if not nofollow:
         monkeypatch.setattr(desktop_plugins, "_OPEN_FLAGS", desktop_plugins._OPEN_FLAGS & ~getattr(os, "O_NOFOLLOW", 0))
     real_open, pending = os.open, [True]
@@ -176,7 +176,7 @@ def test_a_swap_between_the_checks_and_the_open_fails_closed(webapp, hermes_root
     def open_after_swap(path, flags, *args, **kwargs):
         if pending and str(path) == str(folder / "plugin.js"):
             pending.clear()
-            swap(folder, hermes_root)
+            swap(folder, blackex_root)
         return real_open(path, flags, *args, **kwargs)
 
     monkeypatch.setattr(desktop_plugins.os, "open", open_after_swap)
@@ -193,8 +193,8 @@ def test_a_swap_between_the_checks_and_the_open_fails_closed(webapp, hermes_root
 
 
 @pytest.mark.parametrize("surface", ["gateway", "dashboard", "serve"])
-def test_only_the_webapp_serves_desktop_plugins(monkeypatch, hermes_root, surface):
-    _install(hermes_root, "notes", "export default {}")
+def test_only_the_webapp_serves_desktop_plugins(monkeypatch, blackex_root, surface):
+    _install(blackex_root, "notes", "export default {}")
     client = _client(monkeypatch, surface)
     try:
         assert client.get("/api/desktop-plugins/root").status_code == 404
@@ -217,14 +217,14 @@ def _git_plugin_repo(path, files):
     return path
 
 
-def test_a_plugin_installed_through_the_backend_is_served_to_the_browser(webapp, hermes_root, tmp_path,
+def test_a_plugin_installed_through_the_backend_is_served_to_the_browser(webapp, blackex_root, tmp_path,
                                                                         monkeypatch):
     # The whole trip the dialog makes: `plugins.manage install_desktop` clones onto this host, then the
     # browser's loader reads exactly what the Webapp serves.
     import subprocess
 
-    from hermes_cli import plugins_cmd
-    from hermes_cli.desktop_plugin_install import install_desktop_plugin
+    from blackex_cli import plugins_cmd
+    from blackex_cli.desktop_plugin_install import install_desktop_plugin
 
     repo = _git_plugin_repo(tmp_path / "gizmo", {"plugin.js": "export default { id: 'gizmo' }\n",
                                                  "panel.js": "export const x = 1\n"})
@@ -238,7 +238,7 @@ def test_a_plugin_installed_through_the_backend_is_served_to_the_browser(webapp,
 
     assert result["ok"] is True, result
     folders = webapp.get("/api/desktop-plugins/root").json()["root"]
-    assert folders == str((hermes_root / "desktop-plugins").resolve())
+    assert folders == str((blackex_root / "desktop-plugins").resolve())
     listing = webapp.get("/api/desktop-plugins/list", params={"path": result["path"]}).json()
     # `.git` comes along, as Electron's own clone leaves it: an install keeps its provenance so a later
     # update can pull. The routes still refuse to read anything but the entry and the package marker.

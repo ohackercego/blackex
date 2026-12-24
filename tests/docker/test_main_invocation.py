@@ -15,7 +15,7 @@ import subprocess
 def test_container_exit_code_matches_inner_exit(built_image: str) -> None:
     """The container exit code must match the inner process's exit code.
 
-    Critical for CI: ``docker run <image> hermes batch ...`` returns a
+    Critical for CI: ``docker run <image> blackex batch ...`` returns a
     non-zero status when batch fails. Phase 2 (s6) must preserve this.
     """
     r = subprocess.run(

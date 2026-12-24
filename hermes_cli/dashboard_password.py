@@ -1,16 +1,16 @@
-"""``hermes dashboard password``: set or change the dashboard's username and password.
+"""``blackex dashboard password``: set or change the dashboard's username and password.
 
 The bundled ``basic`` sign-in provider (``plugins/dashboard_auth/basic``) reads
 ``dashboard.basic_auth.{username,password_hash,secret}`` from ``config.yaml``, and every listener that
-mounts the dashboard app reads it there: ``hermes dashboard`` / ``hermes serve`` and the gateway's own
+mounts the dashboard app reads it there: ``blackex dashboard`` / ``blackex serve`` and the gateway's own
 listener that serves the Webapp (``gateway.run_api.GatewayDashboardMount``), each when it starts. Until
-now the only way to write it was the TTY prompt ``hermes dashboard`` offers when its sign-in gate finds no
+now the only way to write it was the TTY prompt ``blackex dashboard`` offers when its sign-in gate finds no
 provider. This command writes the same fields the same way (:func:`store_basic_auth`, shared with that
 prompt): an scrypt hash only, never the password; a signing secret when ``config.yaml`` has none, so
 sign-ins survive a restart. It reads the password from a TTY prompt, or with ``--password-stdin`` from
 standard input for scripts and UIs, never from argv, and never prints or logs it.
 
-``HERMES_DASHBOARD_BASIC_AUTH_{USERNAME,PASSWORD,PASSWORD_HASH}`` win over ``config.yaml`` when set, so
+``BLACKEX_DASHBOARD_BASIC_AUTH_{USERNAME,PASSWORD,PASSWORD_HASH}`` win over ``config.yaml`` when set, so
 the ones in this home's ``.env`` are removed (named, never shown) and ones set by the environment the
 command runs in are named as still overriding. On Windows, where environment names ignore case, a ``.env``
 line with one of those names in another case refuses the change until it is deleted or renamed.
@@ -26,8 +26,8 @@ from pathlib import Path
 from typing import Callable, NoReturn, Optional
 
 #: The environment names the provider prefers over ``dashboard.basic_auth`` (``basic._settings``).
-SHADOWING_ENV = ("HERMES_DASHBOARD_BASIC_AUTH_USERNAME", "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD",
-                 "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH")
+SHADOWING_ENV = ("BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME", "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD",
+                 "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD_HASH")
 
 #: Longest password ``--password-stdin`` accepts, in bytes of its UTF-8 encoding.
 MAX_PASSWORD_BYTES = 1024
@@ -54,8 +54,8 @@ def store_basic_auth(username: str, password: str, *, on_reenabled: Optional[Cal
     secret = secrets.token_urlsafe(32)
 
     try:
-        from hermes_cli.config import load_config, save_config
-        from hermes_cli.plugins_cmd import ensure_basic_auth_plugin_enabled_in_config
+        from blackex_cli.config import load_config, save_config
+        from blackex_cli.plugins_cmd import ensure_basic_auth_plugin_enabled_in_config
         cfg = load_config()
         basic = cfg.setdefault("dashboard", {}).setdefault("basic_auth", {})
         basic["username"] = username
@@ -116,10 +116,10 @@ def _read_password(args) -> str:
 
 
 def _current_username() -> str:
-    from hermes_cli.config import load_config_readonly
-    from hermes_cli.env_loader import resolve_home_dotenv
-    from hermes_constants import get_hermes_home
-    local_username = resolve_home_dotenv(get_hermes_home()).get("HERMES_DASHBOARD_BASIC_AUTH_USERNAME", "").strip()
+    from blackex_cli.config import load_config_readonly
+    from blackex_cli.env_loader import resolve_home_dotenv
+    from blackex_constants import get_blackex_home
+    local_username = resolve_home_dotenv(get_blackex_home()).get("BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME", "").strip()
     if local_username:
         return local_username
     section = ((load_config_readonly().get("dashboard") or {}).get("basic_auth") or {})
@@ -129,13 +129,13 @@ def _current_username() -> str:
 def _shadow_refusal() -> Optional[str]:
     """Why the overriding names cannot be cleared (an administrator-pinned one), or None. Asked before
     config.yaml is written: ``remove_env_value`` refuses by returning False."""
-    from hermes_cli.config import _ENV_REF_RE, _env_ref_var_name, read_raw_config, require_env_writable
+    from blackex_cli.config import _ENV_REF_RE, _env_ref_var_name, read_raw_config, require_env_writable
     for name in SHADOWING_ENV:
         try:
             require_env_writable(name, "remove")
         except ValueError as exc:
             return f"{exc} It overrides config.yaml"
-    from hermes_cli import managed_scope
+    from blackex_cli import managed_scope
     removing = set(_dotenv_shadows())
     for config in (read_raw_config(), managed_scope.load_managed_config()):
         raw = ((config.get("dashboard") or {}).get("basic_auth") or {})
@@ -151,10 +151,10 @@ def _checkout_refusal(project_env: Path, home: Optional[Path] = None) -> Optiona
     own on every start) would bring an override back, or None: evaluated like the loader does it
     (``${VAR}`` expansion, fill-gaps-only when the home has a ``.env``) against the environment as it
     is once this command removed the overrides from *home*'s ``.env``. Never edits that file: it is
-    shared by every Hermes home run from the checkout."""
-    from hermes_cli.env_loader import resolve_project_dotenv
-    from hermes_constants import get_hermes_home
-    supplied = resolve_project_dotenv(project_env, Path(home) if home is not None else get_hermes_home(),
+    shared by every Blackex home run from the checkout."""
+    from blackex_cli.env_loader import resolve_project_dotenv
+    from blackex_constants import get_blackex_home
+    supplied = resolve_project_dotenv(project_env, Path(home) if home is not None else get_blackex_home(),
                                       removed=frozenset(SHADOWING_ENV))
     found = [name for name in SHADOWING_ENV if supplied.get(name, "").strip()]
     if not found:
@@ -178,15 +178,15 @@ def _assigned_name(line: str) -> str:
 def _case_variant_refusal(env_files, *, is_windows: Optional[bool] = None) -> Optional[str]:
     """On Windows, why a line in one of *env_files* or in the administrator-managed ``.env`` (loaded last,
     with override) would still override the new sign-in, or None: its key is a :data:`SHADOWING_ENV` name in
-    another case (``hermes_dashboard_basic_auth_password``), which Windows reads as that name, and which the
+    another case (``blackex_dashboard_basic_auth_password``), which Windows reads as that name, and which the
     rest of this command (exact names) neither removes nor judges. Names the file, line and key as spelled,
     never the value. Each line is read on its own for the name it assigns, so a look-alike line inside a
     quoted multi-line value counts too, and so does the line that opens one (a whole-value tokenizer
     rejects that line alone): the refusal is safe. Off Windows (*is_windows* defaults to this host) such
     a key is another variable."""
-    from hermes_cli import managed_scope
-    from hermes_cli.config import _IS_WINDOWS
-    from hermes_cli.dotenv_parser import decode_dotenv_bytes
+    from blackex_cli import managed_scope
+    from blackex_cli.config import _IS_WINDOWS
+    from blackex_cli.dotenv_parser import decode_dotenv_bytes
     if not (_IS_WINDOWS if is_windows is None else is_windows):
         return None
 
@@ -228,8 +228,8 @@ def _managed_config_refusal(username: str) -> Optional[str]:
     """Why the administrator's managed config.yaml keeps the new sign-in from taking effect, or None:
     a pinned ``password_hash``, or a pinned ``username`` other than *username*. ``save_config`` drops
     pinned keys with only a note, so this is asked before anything is written."""
-    from hermes_cli import managed_scope
-    from hermes_cli.config import _expand_env_vars
+    from blackex_cli import managed_scope
+    from blackex_cli.config import _expand_env_vars
     pinned = managed_scope.managed_config_keys()
     managed_dir = managed_scope.get_managed_dir()
     if not pinned or managed_dir is None:
@@ -253,7 +253,7 @@ def _managed_config_refusal(username: str) -> Optional[str]:
 def _inherited_shadows() -> list[str]:
     """The names in :data:`SHADOWING_ENV` the environment this command was started in sets (not this
     home's ``.env``, which the CLI loads over it and this command clears). Read before that clearing."""
-    from hermes_cli.env_loader import environ_before_dotenv
+    from blackex_cli.env_loader import environ_before_dotenv
     return [name for name in SHADOWING_ENV if (environ_before_dotenv(name) or "").strip()]
 
 
@@ -261,8 +261,8 @@ def _multiline_refusal() -> Optional[str]:
     """Why the overrides cannot be removed from this home's ``.env`` without changing other bytes, or None:
     it needs whole-assignment removal, is not UTF-8 text (which the rewrite would re-encode) and has an
     override assignment to remove. With none to remove, the file is left alone, as on main."""
-    from hermes_cli.config import get_env_path
-    from hermes_cli.dotenv_parser import dotenv_assigned, dotenv_has_quoted_name, dotenv_multiline
+    from blackex_cli.config import get_env_path
+    from blackex_cli.dotenv_parser import dotenv_assigned, dotenv_has_quoted_name, dotenv_multiline
     try:
         raw = get_env_path().read_bytes()
         raw.decode("utf-8")
@@ -281,8 +281,8 @@ def _dotenv_shadows() -> list[str]:
     """The names in :data:`SHADOWING_ENV` this home's ``.env`` sets: the line reader's, plus the ones python-dotenv
     (the loader) assigns under a quoted name (``'KEY'=value``), which the line reader keeps quoted. The refusal
     before the write and the cleanup after it both use this list."""
-    from hermes_cli.config import get_env_path, load_env
-    from hermes_cli.dotenv_parser import dotenv_assigned
+    from blackex_cli.config import get_env_path, load_env
+    from blackex_cli.dotenv_parser import dotenv_assigned
     try:
         assigned = set(dotenv_assigned(get_env_path().read_bytes()))
     except OSError:
@@ -294,8 +294,8 @@ def _clear_dotenv_shadows() -> tuple[list[str], list[str]]:
     """Remove the names in :data:`SHADOWING_ENV` from this home's ``.env``; return (removed, still there).
     ``remove_env_value`` removes whole assignments from a ``.env`` with a quoted value over several lines, so a
     name the line reader saw only inside another value there is not one to remove."""
-    from hermes_cli.config import get_env_path, remove_env_value
-    from hermes_cli.dotenv_parser import dotenv_assigned, dotenv_multiline
+    from blackex_cli.config import get_env_path, remove_env_value
+    from blackex_cli.dotenv_parser import dotenv_assigned, dotenv_multiline
     in_dotenv = _dotenv_shadows()
     removed, left = [], []
     for name in in_dotenv:
@@ -314,30 +314,30 @@ def _clear_dotenv_shadows() -> tuple[list[str], list[str]]:
     return removed, left
 
 
-def _hermes_command(home) -> str:
-    """``hermes`` pinned to *home*, for a command this one prints: a bare ``hermes`` follows a sticky
-    ``hermes profile use``, so the default home is named ``-p default`` and a profile ``--profile NAME``;
-    a home that is neither gets ``HERMES_HOME=...``."""
+def _blackex_command(home) -> str:
+    """``blackex`` pinned to *home*, for a command this one prints: a bare ``blackex`` follows a sticky
+    ``blackex profile use``, so the default home is named ``-p default`` and a profile ``--profile NAME``;
+    a home that is neither gets ``BLACKEX_HOME=...``."""
     import shlex
 
-    from hermes_cli.gateway import _profile_arg
-    from hermes_constants import get_default_hermes_root
-    if Path(home).resolve() == get_default_hermes_root().resolve():
-        return "hermes -p default"
+    from blackex_cli.gateway import _profile_arg
+    from blackex_constants import get_default_blackex_root
+    if Path(home).resolve() == get_default_blackex_root().resolve():
+        return "blackex -p default"
     profile_arg = _profile_arg(str(home))
-    return f"hermes {profile_arg}" if profile_arg else f"HERMES_HOME={shlex.quote(str(home))} hermes"
+    return f"blackex {profile_arg}" if profile_arg else f"BLACKEX_HOME={shlex.quote(str(home))} blackex"
 
 
 def _profile_scope_lines(home, *, command_name: str = "dashboard") -> list[str]:
     """For a named profile: which listeners read its own sign-in. Dashboard sign-in belongs to a
-    listener's launch home, and ``hermes -p NAME dashboard`` / ``serve`` open the machine dashboard
+    listener's launch home, and ``blackex -p NAME dashboard`` / ``serve`` open the machine dashboard
     unless ``--isolated``, so a profile's credentials reach only the listeners it launches itself."""
-    from hermes_cli.gateway import _profile_arg
-    from hermes_constants import get_default_hermes_root
+    from blackex_cli.gateway import _profile_arg
+    from blackex_constants import get_default_blackex_root
     profile_arg = _profile_arg(str(home))
     if not profile_arg:
         return []
-    name, own, machine = profile_arg.split()[-1], _hermes_command(home), _hermes_command(get_default_hermes_root())
+    name, own, machine = profile_arg.split()[-1], _blackex_command(home), _blackex_command(get_default_blackex_root())
     if command_name == "webapp":
         return [f"  This is profile '{name}''s own sign-in: a standalone gateway this profile runs by itself uses it. "
                 "A gateway serving several profiles signs in with its own home's credentials: set those with "
@@ -350,21 +350,21 @@ def _profile_scope_lines(home, *, command_name: str = "dashboard") -> list[str]:
 
 def _restart_lines(*, command_name: str = "dashboard") -> list[str]:
     """Which running listeners must restart to use the new sign-in (they read it when they start)."""
-    from hermes_constants import get_hermes_home
-    from hermes_cli.web_server_port_holder import running_gateway
-    home = get_hermes_home()
+    from blackex_constants import get_blackex_home
+    from blackex_cli.web_server_port_holder import running_gateway
+    home = get_blackex_home()
     lines = _profile_scope_lines(home, command_name=command_name)
     restart = []
     gateway = running_gateway()
     if gateway is not None and Path(gateway.control_home).resolve() != Path(home).resolve():
         lines.append(f"  ⚠ The running gateway serves this profile from {gateway.control_home} and signs in with "
                      f"that home's credentials, not these: change them with "
-                     f"{_hermes_command(gateway.control_home)} {command_name} password.")
+                     f"{_blackex_command(gateway.control_home)} {command_name} password.")
     elif gateway is not None:
         restart.append("  The gateway is running: restart it to use the new sign-in "
-                       f"({_hermes_command(home)} gateway restart).")
+                       f"({_blackex_command(home)} gateway restart).")
     try:
-        from hermes_cli.main_dashboard import _find_stale_dashboard_pids
+        from blackex_cli.main_dashboard import _find_stale_dashboard_pids
         backends = _find_stale_dashboard_pids(scope_home=str(home))
     except (OSError, subprocess.SubprocessError):
         backends = []  # a failed scan only drops this hint
@@ -373,18 +373,18 @@ def _restart_lines(*, command_name: str = "dashboard") -> list[str]:
         if command_name == "webapp":
             restart.append(f"  A standalone web backend is running (PID {pids}): restart it to use the new sign-in.")
         else:
-            restart.append(f"  hermes dashboard / hermes serve is running (PID {pids}): restart it to use the new sign-in.")
+            restart.append(f"  blackex dashboard / blackex serve is running (PID {pids}): restart it to use the new sign-in.")
     if not restart:
         if command_name == "webapp":
-            restart.append("  The gateway uses it on its next start (run hermes webapp --host 0.0.0.0 to expose "
-                           "the Webapp on your network, or hermes gateway restart).")
+            restart.append("  The gateway uses it on its next start (run blackex webapp --host 0.0.0.0 to expose "
+                           "the Webapp on your network, or blackex gateway restart).")
         else:
-            restart.append("  A gateway or hermes dashboard / hermes serve started from now on uses it.")
+            restart.append("  A gateway or blackex dashboard / blackex serve started from now on uses it.")
     return lines + restart
 
 
 def cmd_dashboard_password(args, *, command_name: str = "dashboard") -> int:
-    from hermes_cli.config import is_managed, managed_error
+    from blackex_cli.config import is_managed, managed_error
     if is_managed():
         managed_error("set the Webapp password" if command_name == "webapp" else "set the dashboard password")
         return 1
@@ -396,8 +396,8 @@ def cmd_dashboard_password(args, *, command_name: str = "dashboard") -> int:
     if not password:
         print("✗ Empty password; nothing was changed.", file=sys.stderr)
         return EXIT_INVALID
-    from hermes_cli._startup_fast import project_root_str
-    from hermes_cli.config import get_env_path
+    from blackex_cli._startup_fast import project_root_str
+    from blackex_cli.config import get_env_path
     project_env = Path(project_root_str()) / ".env"
     refusal = (_case_variant_refusal([get_env_path(), project_env]) or _shadow_refusal() or _multiline_refusal()
                or _managed_config_refusal(username) or _checkout_refusal(project_env))
@@ -413,7 +413,7 @@ def cmd_dashboard_password(args, *, command_name: str = "dashboard") -> int:
         return 1
     removed, left = _clear_dotenv_shadows()
     if left:
-        from hermes_cli.config import get_env_path
+        from blackex_cli.config import get_env_path
         done = f" and {', '.join(removed)} removed from .env" if removed else ""
         print(f"✗ config.yaml was updated{done}, but {', '.join(left)} could not be removed from {get_env_path()} "
               "and still overrides it: remove it there by hand, then restart.", file=sys.stderr)
@@ -433,11 +433,11 @@ def cmd_dashboard_password(args, *, command_name: str = "dashboard") -> int:
               "Environment=) still signs in with that value, not the new one. Unset it there.")
     if command_name == "webapp":
         print("  Sign-ins made with the old password end once the gateway restarts with the new one. Sign-in is "
-              "asked for on a non-loopback address (e.g. hermes webapp --host 0.0.0.0) or webapp.public_url, "
+              "asked for on a non-loopback address (e.g. blackex webapp --host 0.0.0.0) or webapp.public_url, "
               "while a loopback-only Webapp opens without it.")
     else:
         print("  Sign-ins made with the old password end once a listener restarts with the new one. The same "
-              "sign-in works on hermes dashboard / hermes serve and on the gateway's Webapp; it is asked for on a "
+              "sign-in works on blackex dashboard / blackex serve and on the gateway's Webapp; it is asked for on a "
               "non-loopback address or a public URL, while a loopback-only listener opens without it.")
     for line in _restart_lines(command_name=command_name):
         print(line)
@@ -445,5 +445,5 @@ def cmd_dashboard_password(args, *, command_name: str = "dashboard") -> int:
 
 
 def cmd_webapp_password(args) -> int:
-    """``hermes webapp password``: set or change the Webapp username and password."""
+    """``blackex webapp password``: set or change the Webapp username and password."""
     return cmd_dashboard_password(args, command_name="webapp")

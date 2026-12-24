@@ -27,18 +27,18 @@ class _ProfilesEtagBase:
         return "" if self._route.endswith("/sidebar") else "?profile=all"
 
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        import hermes_state
-        from hermes_constants import get_hermes_home
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        import blackex_state
+        from blackex_constants import get_blackex_home
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
-        self.home = get_hermes_home()
-        monkeypatch.setattr(hermes_state, "DEFAULT_DB_PATH", self.home / "state.db")
+        self.home = get_blackex_home()
+        monkeypatch.setattr(blackex_state, "DEFAULT_DB_PATH", self.home / "state.db")
 
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -49,7 +49,7 @@ class _ProfilesEtagBase:
         return f"{base}{join}{extra}" if extra else base
 
     def _seed(self, *ids):
-        from hermes_state import SessionDB
+        from blackex_state import SessionDB
 
         db = SessionDB(db_path=self.home / "state.db")
         try:
@@ -173,7 +173,7 @@ class TestProfilesSessionsSidebarEtag(_ProfilesEtagBase):
     def _isolate_sidebar_caches(self, monkeypatch):
         # Pin the cache TTL and drop the per-profile scan cache so no earlier test (in this
         # file or a neighbor sharing the process) can decide what this test's scans see.
-        from hermes_cli.web_routers import profiles
+        from blackex_cli.web_routers import profiles
 
         monkeypatch.setattr(profiles, "_SIDEBAR_CACHE_TTL_SECONDS", 5.0)
         profiles._sidebar_profile_cache_clear()
@@ -183,7 +183,7 @@ class TestProfilesSessionsSidebarEtag(_ProfilesEtagBase):
     def _no_cache(self, monkeypatch):
         # The 5s singleflight TTL would serve the pre-change payload; zero it so
         # the payload-change contract is measured against fresh scans.
-        from hermes_cli.web_routers import profiles
+        from blackex_cli.web_routers import profiles
 
         monkeypatch.setattr(profiles, "_SIDEBAR_CACHE_TTL_SECONDS", 0)
 
@@ -232,7 +232,7 @@ class TestProfilesSessionsSidebarEtag(_ProfilesEtagBase):
         # conditional treatment. A 304 off the cached payload is the whole point
         # (no re-scan, zero bytes); a cache that ignores the validator serves a
         # full 200 body where the contract says 304.
-        from hermes_cli.web_routers import profiles
+        from blackex_cli.web_routers import profiles
 
         self._seed("p-cache-1")
         calls = []
@@ -269,7 +269,7 @@ class TestProfilesProjectsTreeEtag(_ProfilesEtagBase):
 
     @pytest.fixture(autouse=True)
     def _isolate_sidebar_caches(self, monkeypatch):
-        from hermes_cli.web_routers import profiles
+        from blackex_cli.web_routers import profiles
 
         monkeypatch.setattr(profiles, "_SIDEBAR_CACHE_TTL_SECONDS", 5.0)
         profiles._sidebar_profile_cache_clear()
@@ -277,7 +277,7 @@ class TestProfilesProjectsTreeEtag(_ProfilesEtagBase):
         profiles._sidebar_profile_cache_clear()
 
     def test_stale_etag_after_a_new_session_answers_200_with_the_new_body(self, monkeypatch):
-        from hermes_cli.web_routers import profiles
+        from blackex_cli.web_routers import profiles
 
         monkeypatch.setattr(profiles, "_SIDEBAR_CACHE_TTL_SECONDS", 0)
         self._seed("p-tree-1")
@@ -290,7 +290,7 @@ class TestProfilesProjectsTreeEtag(_ProfilesEtagBase):
         assert changed.headers["etag"] != old
 
     def test_in_process_call_still_returns_plain_dict(self):
-        from hermes_cli.web_routers.profiles import get_profiles_projects_tree
+        from blackex_cli.web_routers.profiles import get_profiles_projects_tree
 
         result = get_profiles_projects_tree()
         assert isinstance(result, dict)
@@ -299,23 +299,23 @@ class TestProfilesProjectsTreeEtag(_ProfilesEtagBase):
 
 class TestSessionDetailAndMessagesEtag:
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        import hermes_state
-        from hermes_constants import get_hermes_home
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        import blackex_state
+        from blackex_constants import get_blackex_home
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
-        self.home = get_hermes_home()
-        monkeypatch.setattr(hermes_state, "DEFAULT_DB_PATH", self.home / "state.db")
+        self.home = get_blackex_home()
+        monkeypatch.setattr(blackex_state, "DEFAULT_DB_PATH", self.home / "state.db")
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
     def _seed_session(self, sid: str, *contents: str):
-        from hermes_state import SessionDB
+        from blackex_state import SessionDB
 
         db = SessionDB(db_path=self.home / "state.db")
         try:
@@ -368,23 +368,23 @@ class TestSessionDetailAndMessagesEtag:
 
 class TestHttpGzipCompression:
     @pytest.fixture(autouse=True)
-    def _setup_test_client(self, monkeypatch, _isolate_hermes_home):
+    def _setup_test_client(self, monkeypatch, _isolate_blackex_home):
         try:
             from starlette.testclient import TestClient
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        import hermes_state
-        from hermes_constants import get_hermes_home
-        from hermes_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
+        import blackex_state
+        from blackex_constants import get_blackex_home
+        from blackex_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
-        self.home = get_hermes_home()
-        monkeypatch.setattr(hermes_state, "DEFAULT_DB_PATH", self.home / "state.db")
+        self.home = get_blackex_home()
+        monkeypatch.setattr(blackex_state, "DEFAULT_DB_PATH", self.home / "state.db")
         self.client = TestClient(app)
         self.client.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
 
     def test_compresses_large_json_responses_and_honors_304_with_gzip(self):
-        from hermes_state import SessionDB
+        from blackex_state import SessionDB
 
         db = SessionDB(db_path=self.home / "state.db")
         try:
@@ -457,7 +457,7 @@ class TestHttpGzipCompression:
         from fastapi import FastAPI, Response
         from fastapi.responses import StreamingResponse
         from starlette.testclient import TestClient
-        from hermes_cli.web_server import _NegotiatedGZipMiddleware
+        from blackex_cli.web_server import _NegotiatedGZipMiddleware
 
         tiny = self.client.get("/api/profiles/sessions?profile=all", headers={"Accept-Encoding": "gzip"})
         assert tiny.status_code == 200

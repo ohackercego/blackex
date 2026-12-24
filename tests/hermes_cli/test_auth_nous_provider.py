@@ -11,7 +11,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from hermes_cli.auth import AuthError
+from blackex_cli.auth import AuthError
 
 
 # =============================================================================
@@ -25,7 +25,7 @@ class TestResolveVerifyFallback:
 
     def test_missing_ca_bundle_in_auth_state_falls_back(self):
         import ssl
-        from hermes_cli.auth import _resolve_verify
+        from blackex_cli.auth import _resolve_verify
 
         result = _resolve_verify(auth_state={
             "tls": {"insecure": False, "ca_bundle": "/nonexistent/ca-bundle.pem"},
@@ -45,7 +45,7 @@ class TestResolveVerifyFallback:
         import certifi
         from truststore._ssl_constants import _original_SSLContext
 
-        from hermes_cli.auth import _resolve_verify
+        from blackex_cli.auth import _resolve_verify
 
         result = _resolve_verify(auth_state={
             "tls": {"insecure": False, "ca_bundle": certifi.where()},
@@ -61,7 +61,7 @@ class TestResolveVerifyFallback:
         assert result.verify_mode == ssl.CERT_REQUIRED
 
     def test_insecure_takes_precedence_over_missing_ca(self):
-        from hermes_cli.auth import _resolve_verify
+        from blackex_cli.auth import _resolve_verify
 
         result = _resolve_verify(
             insecure=True,
@@ -71,14 +71,14 @@ class TestResolveVerifyFallback:
 
     def test_string_false_in_auth_state_does_not_disable_tls_verify(self):
         import ssl
-        from hermes_cli.auth import _resolve_verify
+        from blackex_cli.auth import _resolve_verify
 
         result = _resolve_verify(auth_state={"tls": {"insecure": "false"}})
         assert result is not False
         assert result is True or isinstance(result, ssl.SSLContext)
 
     def test_string_true_in_auth_state_disables_tls_verify(self):
-        from hermes_cli.auth import _resolve_verify
+        from blackex_cli.auth import _resolve_verify
 
         result = _resolve_verify(auth_state={"tls": {"insecure": "true"}})
         assert result is False
@@ -95,9 +95,9 @@ class TestDefaultVerifyAfterAnInstallRotation:
     def test_credential_verify_re_derives_the_rotated_bundle(self, tmp_path, monkeypatch):
         import ssl
 
-        from hermes_cli.auth import _resolve_verify
+        from blackex_cli.auth import _resolve_verify
 
-        for var in ("HERMES_CA_BUNDLE", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE"):
+        for var in ("BLACKEX_CA_BUNDLE", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE"):
             monkeypatch.delenv(var, raising=False)
         from tests.agent.test_ssl_verify import _rotated_certifi
 
@@ -117,7 +117,7 @@ class TestDefaultVerifyAfterAnInstallRotation:
 
 
 def _setup_nous_auth(
-    hermes_home: Path,
+    blackex_home: Path,
     *,
     access_token: str = "",
     refresh_token: str = "refresh-old",
@@ -128,7 +128,7 @@ def _setup_nous_auth(
     agent_key_expires_at: str | None = None,
 ) -> None:
     access_token = access_token or _invoke_jwt(seconds=3600, scope=scope)
-    hermes_home.mkdir(parents=True, exist_ok=True)
+    blackex_home.mkdir(parents=True, exist_ok=True)
     auth_store = {
         "version": 1,
         "active_provider": "nous",
@@ -136,7 +136,7 @@ def _setup_nous_auth(
             "nous": {
                 "portal_base_url": "https://portal.example.com",
                 "inference_base_url": "https://inference.example.com/v1",
-                "client_id": "hermes-cli",
+                "client_id": "blackex-cli",
                 "token_type": "Bearer",
                 "scope": scope,
                 "access_token": access_token,
@@ -153,7 +153,7 @@ def _setup_nous_auth(
             }
         },
     }
-    (hermes_home / "auth.json").write_text(json.dumps(auth_store, indent=2))
+    (blackex_home / "auth.json").write_text(json.dumps(auth_store, indent=2))
 
 def _jwt_with_claims(claims: dict) -> str:
     def _part(payload: dict) -> str:
@@ -176,7 +176,7 @@ def test_fresh_invoke_jwt_is_usable_when_the_local_clock_runs_ahead():
     """Regression for #157720 / #148580: a 15-minute token received just now stays usable on a PC
     whose clock is 20 minutes fast (its ``exp`` is already in that clock's past), and still expires
     after its issued lifetime, measured from when it arrived."""
-    from hermes_cli.auth import _nous_invoke_jwt_status
+    from blackex_cli.auth import _nous_invoke_jwt_status
 
     issuer_now = time.time() - 20 * 60  # the issuer's clock; ours runs 20 minutes ahead
     token = _jwt_with_claims({"sub": "u", "scope": "inference:invoke",
@@ -186,7 +186,7 @@ def test_fresh_invoke_jwt_is_usable_when_the_local_clock_runs_ahead():
     long_ago = datetime.fromtimestamp(time.time() - 900, tz=UTC).isoformat()
     assert _nous_invoke_jwt_status(token, obtained_at=long_ago) == "invoke_jwt_expiring"
     # An old agent key is judged by its own arrival, never the newer access token's.
-    from hermes_cli.auth import _agent_key_is_usable
+    from blackex_cli.auth import _agent_key_is_usable
     assert not _agent_key_is_usable(
         {"agent_key": token, "agent_key_obtained_at": long_ago, "obtained_at": received}, 120)
 
@@ -195,18 +195,18 @@ def test_resolve_nous_runtime_credentials_prefers_invoke_jwt_and_mirrors(
     tmp_path,
     monkeypatch,
 ):
-    import hermes_cli.auth as auth_mod
+    import blackex_cli.auth as auth_mod
 
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     token = _invoke_jwt(seconds=3600)
     _setup_nous_auth(
-        hermes_home,
+        blackex_home,
         access_token=token,
         scope=auth_mod.DEFAULT_NOUS_SCOPE,
         expires_at=_future_iso(3600),
         expires_in=3600,
     )
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     creds = auth_mod.resolve_nous_runtime_credentials()
 
@@ -214,7 +214,7 @@ def test_resolve_nous_runtime_credentials_prefers_invoke_jwt_and_mirrors(
     assert creds["source"] == auth_mod.NOUS_AUTH_PATH_INVOKE_JWT
     assert creds["auth_path"] == auth_mod.NOUS_AUTH_PATH_INVOKE_JWT
 
-    payload = json.loads((hermes_home / "auth.json").read_text())
+    payload = json.loads((blackex_home / "auth.json").read_text())
     singleton = payload["providers"]["nous"]
     assert singleton["agent_key"] == token
     assert datetime.fromisoformat(singleton["agent_key_expires_at"]).timestamp() > time.time() + 300
@@ -227,14 +227,14 @@ def test_resolve_nous_runtime_credentials_prefers_invoke_jwt_and_mirrors(
 def test_resolving_a_usable_stored_key_builds_no_http_client(tmp_path, monkeypatch):
     """Every gateway turn resolves credentials; a key that needs no refresh needs no network, so no
     new HTTP client (TLS context, most of the call's cost) is built for it."""
-    import hermes_cli.auth as auth_mod
-    from hermes_cli import auth_nous
+    import blackex_cli.auth as auth_mod
+    from blackex_cli import auth_nous
 
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     token = _invoke_jwt(seconds=3600)
-    _setup_nous_auth(hermes_home, access_token=token, scope=auth_mod.DEFAULT_NOUS_SCOPE,
+    _setup_nous_auth(blackex_home, access_token=token, scope=auth_mod.DEFAULT_NOUS_SCOPE,
                      expires_at=_future_iso(3600), expires_in=3600)
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
     auth_mod.resolve_nous_runtime_credentials()  # first call may persist routing metadata
     built: list[int] = []
     real = auth_nous._nous_http_client
@@ -248,11 +248,11 @@ def test_resolve_nous_runtime_credentials_invoke_jwt_is_idempotent(
     tmp_path,
     monkeypatch,
 ):
-    import hermes_cli.auth as auth_mod
-    from hermes_cli import auth_nous
+    import blackex_cli.auth as auth_mod
+    from blackex_cli import auth_nous
 
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
     exp = int(time.time() + 3600)
     expires_at = datetime.fromtimestamp(exp, tz=UTC).isoformat()
     token = _jwt_with_claims({
@@ -268,7 +268,7 @@ def test_resolve_nous_runtime_credentials_invoke_jwt_is_idempotent(
             "nous": {
                 "portal_base_url": "https://portal.nousresearch.com",
                 "inference_base_url": "https://inference-api.nousresearch.com/v1",
-                "client_id": "hermes-cli",
+                "client_id": "blackex-cli",
                 "token_type": "Bearer",
                 "scope": auth_mod.DEFAULT_NOUS_SCOPE,
                 "access_token": token,
@@ -286,11 +286,11 @@ def test_resolve_nous_runtime_credentials_invoke_jwt_is_idempotent(
             },
         },
     }
-    auth_path = hermes_home / "auth.json"
+    auth_path = blackex_home / "auth.json"
     auth_path.write_text(json.dumps(auth_store, indent=2))
     before_content = auth_path.read_text()
     before_mtime = auth_path.stat().st_mtime_ns
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     def _unexpected_shared_write(*args, **kwargs):
         raise AssertionError("unchanged invoke JWT resolution should not sync shared store")
@@ -327,23 +327,23 @@ def test_resolve_nous_runtime_credentials_reauths_when_invoke_scope_missing(
     tmp_path,
     monkeypatch,
 ):
-    import hermes_cli.auth as auth_mod
+    import blackex_cli.auth as auth_mod
 
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     token = _jwt_with_claims({
         "sub": "test-user",
         "scope": "inference:mint_agent_key",
         "exp": int(time.time() + 3600),
     })
     _setup_nous_auth(
-        hermes_home,
+        blackex_home,
         access_token=token,
         refresh_token="",
         scope="inference:mint_agent_key",
         expires_at=_future_iso(3600),
         expires_in=3600,
     )
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     with pytest.raises(AuthError) as exc:
         auth_mod.resolve_nous_runtime_credentials()
@@ -352,7 +352,7 @@ def test_resolve_nous_runtime_credentials_reauths_when_invoke_scope_missing(
     assert exc.value.code == "nous_auth_missing_refresh_token"
     assert "missing_inference_invoke_scope" in str(exc.value)
     assert exc.value.relogin_required is True
-    payload = json.loads((hermes_home / "auth.json").read_text())
+    payload = json.loads((blackex_home / "auth.json").read_text())
     assert payload["providers"]["nous"]["agent_key"] is None
     assert "credential_pool" not in payload or not payload["credential_pool"].get("nous")
 
@@ -361,22 +361,22 @@ def test_nous_inference_auth_logs_do_not_include_secret_values(
     monkeypatch,
     caplog,
 ):
-    import hermes_cli.auth as auth_mod
-    from hermes_cli import auth_nous
+    import blackex_cli.auth as auth_mod
+    from blackex_cli import auth_nous
 
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     token = _invoke_jwt(seconds=3600)
     refreshed_token = _invoke_jwt(seconds=7200)
     refresh_token = "refresh-secret-token"
     _setup_nous_auth(
-        hermes_home,
+        blackex_home,
         access_token=token,
         refresh_token=refresh_token,
         scope=auth_mod.DEFAULT_NOUS_SCOPE,
         expires_at=_future_iso(3600),
         expires_in=3600,
     )
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     def _fake_refresh_access_token(*, client, portal_base_url, client_id, refresh_token, scope=None):
         del client, portal_base_url, client_id, refresh_token
@@ -391,7 +391,7 @@ def test_nous_inference_auth_logs_do_not_include_secret_values(
     monkeypatch.setattr(auth_mod, "_refresh_access_token", _fake_refresh_access_token)
     monkeypatch.setattr(auth_nous, "_refresh_access_token", _fake_refresh_access_token)
 
-    caplog.set_level(logging.DEBUG, logger="hermes_cli.auth")
+    caplog.set_level(logging.DEBUG, logger="blackex_cli.auth")
     auth_mod.resolve_nous_runtime_credentials(
         force_refresh=True,
     )
@@ -413,15 +413,15 @@ def test_get_nous_auth_status_checks_credential_pool(tmp_path, monkeypatch):
     case when login happened via the dashboard device-code flow which
     saves to the pool only.
     """
-    from hermes_cli.auth import get_nous_auth_status
+    from blackex_cli.auth import get_nous_auth_status
 
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
     # Empty auth store — no Nous provider entry
-    (hermes_home / "auth.json").write_text(json.dumps({
+    (blackex_home / "auth.json").write_text(json.dumps({
         "version": 1, "providers": {},
     }))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     # Seed the credential pool with a Nous entry
     from agent.credential_pool import PooledCredential, load_pool
@@ -451,14 +451,14 @@ def test_get_nous_auth_status_empty_returns_not_logged_in(tmp_path, monkeypatch)
     """get_nous_auth_status() returns logged_in=False when both pool
     and auth store are empty.
     """
-    from hermes_cli.auth import get_nous_auth_status
+    from blackex_cli.auth import get_nous_auth_status
 
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
-    (hermes_home / "auth.json").write_text(json.dumps({
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
+    (blackex_home / "auth.json").write_text(json.dumps({
         "version": 1, "providers": {},
     }))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     status = get_nous_auth_status()
     assert status["logged_in"] is False
@@ -470,7 +470,7 @@ def test_get_nous_auth_status_empty_returns_not_logged_in(tmp_path, monkeypatch)
 
 
 class TestLoginNousSkipKeepsCurrent:
-    """When a user runs `hermes model` → Nous Portal → Skip (keep current) after
+    """When a user runs `blackex model` → Nous Portal → Skip (keep current) after
     a successful OAuth login, the prior provider and model MUST be preserved.
 
     Regression: previously, _update_config_for_provider was called
@@ -480,12 +480,12 @@ class TestLoginNousSkipKeepsCurrent:
     """
 
     def _setup_home_with_openrouter(self, tmp_path, monkeypatch):
-        import hermes_yaml as yaml
-        hermes_home = tmp_path / "hermes"
-        hermes_home.mkdir(parents=True, exist_ok=True)
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        import blackex_yaml as yaml
+        blackex_home = tmp_path / "blackex"
+        blackex_home.mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
-        config_path = hermes_home / "config.yaml"
+        config_path = blackex_home / "config.yaml"
         config_path.write_text(yaml.safe_dump({
             "model": {
                 "provider": "openrouter",
@@ -493,21 +493,21 @@ class TestLoginNousSkipKeepsCurrent:
             },
         }, sort_keys=False))
 
-        auth_path = hermes_home / "auth.json"
+        auth_path = blackex_home / "auth.json"
         auth_path.write_text(json.dumps({
             "version": 1,
             "active_provider": "openrouter",
             "providers": {"openrouter": {"api_key": "sk-or-fake"}},
         }))
-        return hermes_home, config_path, auth_path
+        return blackex_home, config_path, auth_path
 
     def _patch_login_internals(self, monkeypatch, *, prompt_returns):
         """Patch OAuth + model-list + prompt so _login_nous doesn't hit network."""
-        import hermes_cli.auth as auth_mod
-        from hermes_cli import auth_nous
-        import hermes_cli.models as models_mod
-        from hermes_cli import models_pricing
-        import hermes_cli.nous_subscription as ns
+        import blackex_cli.auth as auth_mod
+        from blackex_cli import auth_nous
+        import blackex_cli.models as models_mod
+        from blackex_cli import models_pricing
+        import blackex_cli.nous_subscription as ns
 
         fake_auth_state = {
             "access_token": "fake-nous-token",
@@ -542,17 +542,17 @@ class TestLoginNousSkipKeepsCurrent:
         )
         monkeypatch.setattr(ns, "prompt_enable_tool_gateway", lambda cfg: None)
         # Not a usage-window account, and no live portal read of the fake token.
-        import hermes_cli.model_picker_usage as mpu
+        import blackex_cli.model_picker_usage as mpu
         monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: None)
         return free_tier_calls
 
     def test_skip_keep_current_preserves_provider_and_model(self, tmp_path, monkeypatch):
         """User picks Skip → config.yaml untouched, Nous creds still saved."""
         import argparse
-        import hermes_yaml as yaml
-        from hermes_cli.auth import PROVIDER_REGISTRY, _login_nous
+        import blackex_yaml as yaml
+        from blackex_cli.auth import PROVIDER_REGISTRY, _login_nous
 
-        _hermes_home, config_path, auth_path = self._setup_home_with_openrouter(
+        _blackex_home, config_path, auth_path = self._setup_home_with_openrouter(
             tmp_path, monkeypatch,
         )
         self._patch_login_internals(monkeypatch, prompt_returns=None)
@@ -580,10 +580,10 @@ class TestLoginNousSkipKeepsCurrent:
     def test_picking_model_switches_to_nous(self, tmp_path, monkeypatch):
         """User picks a Nous model → provider flips to nous with that model."""
         import argparse
-        import hermes_yaml as yaml
-        from hermes_cli.auth import PROVIDER_REGISTRY, _login_nous
+        import blackex_yaml as yaml
+        from blackex_cli.auth import PROVIDER_REGISTRY, _login_nous
 
-        _hermes_home, config_path, auth_path = self._setup_home_with_openrouter(
+        _blackex_home, config_path, auth_path = self._setup_home_with_openrouter(
             tmp_path, monkeypatch,
         )
         self._patch_login_internals(
@@ -607,14 +607,14 @@ class TestLoginNousSkipKeepsCurrent:
         """Fresh install (no prior active_provider) → Skip clears active_provider
         instead of leaving it as nous."""
         import argparse
-        import hermes_yaml as yaml
-        from hermes_cli.auth import PROVIDER_REGISTRY, _login_nous
+        import blackex_yaml as yaml
+        from blackex_cli.auth import PROVIDER_REGISTRY, _login_nous
 
-        hermes_home = tmp_path / "hermes"
-        hermes_home.mkdir(parents=True, exist_ok=True)
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        blackex_home = tmp_path / "blackex"
+        blackex_home.mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
-        config_path = hermes_home / "config.yaml"
+        config_path = blackex_home / "config.yaml"
         config_path.write_text(yaml.safe_dump({"model": {}}, sort_keys=False))
 
         # No auth.json yet — simulates first-run before any OAuth
@@ -626,7 +626,7 @@ class TestLoginNousSkipKeepsCurrent:
         )
         _login_nous(args, PROVIDER_REGISTRY["nous"])
 
-        auth_path = hermes_home / "auth.json"
+        auth_path = blackex_home / "auth.json"
         auth_after = json.loads(auth_path.read_text())
         # active_provider should NOT be set to "nous" after Skip
         assert auth_after.get("active_provider") in {None, ""}
@@ -647,7 +647,7 @@ def _full_state_fixture() -> dict:
     return {
         "portal_base_url": "https://portal.example.com",
         "inference_base_url": "https://inference.example.com/v1",
-        "client_id": "hermes-cli",
+        "client_id": "blackex-cli",
         "scope": "inference:invoke",
         "token_type": "Bearer",
         "access_token": token,
@@ -674,14 +674,14 @@ def test_persist_nous_credentials_idempotent_no_duplicate_pool_entries(tmp_path,
     materialise the pool entry under the canonical ``device_code`` source, so
     two persists still leave the pool with exactly one row.
     """
-    from hermes_cli.auth import persist_nous_credentials, NOUS_DEVICE_CODE_SOURCE
+    from blackex_cli.auth import persist_nous_credentials, NOUS_DEVICE_CODE_SOURCE
 
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
-    (hermes_home / "auth.json").write_text(json.dumps({
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
+    (blackex_home / "auth.json").write_text(json.dumps({
         "version": 1, "providers": {},
     }))
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     first = _full_state_fixture()
     persist_nous_credentials(first)
@@ -693,7 +693,7 @@ def test_persist_nous_credentials_idempotent_no_duplicate_pool_entries(tmp_path,
     second["agent_key_expires_at"] = _future_iso(7200)
     persist_nous_credentials(second)
 
-    payload = json.loads((hermes_home / "auth.json").read_text())
+    payload = json.loads((blackex_home / "auth.json").read_text())
 
     # providers.nous reflects the latest write (singleton semantics)
     assert payload["providers"]["nous"]["access_token"] == second_token
@@ -713,14 +713,14 @@ def test_refresh_token_reuse_detection_surfaces_actionable_message():
     """Regression for #15099.
 
     When the Nous Portal server returns ``invalid_grant`` with
-    ``error_description`` containing "reuse detected", Hermes must surface an
+    ``error_description`` containing "reuse detected", Blackex must surface an
     actionable message explaining that an external process consumed the
     refresh token.  The default opaque "Refresh token reuse detected; please
-    re-authenticate" string led users to report this as a Hermes persistence
+    re-authenticate" string led users to report this as a Blackex persistence
     bug when the true cause is external RT consumption (monitoring scripts,
     custom self-heal hooks).
     """
-    from hermes_cli.auth import _refresh_access_token
+    from blackex_cli.auth import _refresh_access_token
 
     class _FakeResponse:
         status_code = 400
@@ -739,7 +739,7 @@ def test_refresh_token_reuse_detection_surfaces_actionable_message():
         _refresh_access_token(
             client=_FakeClient(),
             portal_base_url="https://portal.nousresearch.com",
-            client_id="hermes-cli",
+            client_id="blackex-cli",
             refresh_token="rt_consumed_elsewhere",
         )
 
@@ -777,7 +777,7 @@ def test_refresh_token_exchange_error_classification(
     non-5xx body that carries no OAuth ``error`` code must not be treated as a dead grant --
     except a 401/403, which always means the refresh token itself was rejected, unless the
     403/429 carries ``x-vercel-mitigated`` (the edge firewall answered, not the Portal; #120602)."""
-    from hermes_cli.auth import _is_terminal_nous_refresh_error, _refresh_access_token
+    from blackex_cli.auth import _is_terminal_nous_refresh_error, _refresh_access_token
 
     class _FakeResponse:
         def __init__(self):
@@ -799,7 +799,7 @@ def test_refresh_token_exchange_error_classification(
         _refresh_access_token(
             client=_FakeClient(),
             portal_base_url="https://portal.nousresearch.com",
-            client_id="hermes-cli",
+            client_id="blackex-cli",
             refresh_token="refresh-still-valid",
         )
 
@@ -827,20 +827,20 @@ def test_runtime_refresh_503_preserves_nous_oauth_credentials(
     """The real runtime resolver must not quarantine a still-valid refresh token or demand a
     re-login during a Portal outage (#120976) or a Vercel Security Checkpoint deny/challenge on
     the token endpoint (#120602)."""
-    import hermes_cli.auth as auth_mod
-    from hermes_cli import auth_nous
+    import blackex_cli.auth as auth_mod
+    from blackex_cli import auth_nous
 
-    hermes_home = tmp_path / "hermes"
+    blackex_home = tmp_path / "blackex"
     access_token = _invoke_jwt(seconds=3600)
     refresh_token = "refresh-still-valid"
     _setup_nous_auth(
-        hermes_home,
+        blackex_home,
         access_token=access_token,
         refresh_token=refresh_token,
         expires_at=_future_iso(3600),
         expires_in=3600,
     )
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     class _FakeResponse:
         def __init__(self):
@@ -880,7 +880,7 @@ def test_refresh_token_exchange_sends_refresh_token_header():
     """Nous refresh tokens must be sent in a header so sandbox proxies can
     substitute placeholder credentials without parsing form bodies.
     """
-    from hermes_cli.auth import _refresh_access_token
+    from blackex_cli.auth import _refresh_access_token
 
     class _FakeResponse:
         status_code = 200
@@ -902,7 +902,7 @@ def test_refresh_token_exchange_sends_refresh_token_header():
     payload = _refresh_access_token(
         client=client,
         portal_base_url="https://portal.nousresearch.com",
-        client_id="hermes-cli",
+        client_id="blackex-cli",
         refresh_token="refresh-1",
     )
 
@@ -912,7 +912,7 @@ def test_refresh_token_exchange_sends_refresh_token_header():
     assert client.kwargs["headers"]["x-nous-refresh-token"] == "refresh-1"
     assert client.kwargs["data"] == {
         "grant_type": "refresh_token",
-        "client_id": "hermes-cli",
+        "client_id": "blackex-cli",
     }
 
 
@@ -923,7 +923,7 @@ def test_refresh_token_exchange_sends_refresh_token_header():
 
 @pytest.fixture
 def shared_store_env(tmp_path, monkeypatch):
-    """Redirect HERMES_SHARED_AUTH_DIR to a tmp_path.
+    """Redirect BLACKEX_SHARED_AUTH_DIR to a tmp_path.
 
     Required for every test that exercises the shared Nous store — the
     in-auth.py seat belt refuses to touch the real user's shared store
@@ -931,19 +931,19 @@ def shared_store_env(tmp_path, monkeypatch):
     of corrupting real state.
     """
     shared_dir = tmp_path / "shared"
-    monkeypatch.setenv("HERMES_SHARED_AUTH_DIR", str(shared_dir))
+    monkeypatch.setenv("BLACKEX_SHARED_AUTH_DIR", str(shared_dir))
     return shared_dir
 
 def test_shared_store_seat_belt_refuses_real_home_under_pytest(monkeypatch):
-    """Without HERMES_SHARED_AUTH_DIR override, the seat belt must trip.
+    """Without BLACKEX_SHARED_AUTH_DIR override, the seat belt must trip.
 
     Mirrors the existing ``_auth_file_path`` seat belt: forgetting to
     redirect this store in a test must fail loudly instead of silently
-    writing to the user's real ``~/.hermes/shared/`` across CI runs.
+    writing to the user's real ``~/.blackex/shared/`` across CI runs.
     """
-    from hermes_cli.auth import _nous_shared_store_path
+    from blackex_cli.auth import _nous_shared_store_path
 
-    monkeypatch.delenv("HERMES_SHARED_AUTH_DIR", raising=False)
+    monkeypatch.delenv("BLACKEX_SHARED_AUTH_DIR", raising=False)
 
     with pytest.raises(RuntimeError, match="shared Nous auth store"):
         _nous_shared_store_path()
@@ -951,7 +951,7 @@ def test_shared_store_seat_belt_refuses_real_home_under_pytest(monkeypatch):
 @pytest.mark.platforms("linux")
 def test_shared_store_write_and_read_roundtrip(shared_store_env):
     """Write → read must preserve refresh_token + OAuth URLs."""
-    from hermes_cli.auth import (
+    from blackex_cli.auth import (
         _nous_shared_store_path,
         _read_shared_nous_state,
         _write_shared_nous_state,
@@ -983,13 +983,13 @@ def test_a_failed_shared_store_write_is_logged_as_a_warning(tmp_path, monkeypatc
     """A shared store that cannot be written silently disables cross-profile sharing (each profile
     then rotates its own refresh token and siblings revoke each other), so the failure must reach
     the default log level while the profile's own sign-in still lands."""
-    from hermes_cli.auth import _load_auth_store, persist_nous_credentials
+    from blackex_cli.auth import _load_auth_store, persist_nous_credentials
 
     blocker = tmp_path / "not-a-dir"
     blocker.write_text("", encoding="utf-8")
-    monkeypatch.setenv("HERMES_SHARED_AUTH_DIR", str(blocker / "shared"))
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
-    with caplog.at_level(logging.WARNING, logger="hermes_cli.auth"):
+    monkeypatch.setenv("BLACKEX_SHARED_AUTH_DIR", str(blocker / "shared"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / "blackex"))
+    with caplog.at_level(logging.WARNING, logger="blackex_cli.auth"):
         persist_nous_credentials(_full_state_fixture())
     assert _load_auth_store()["providers"]["nous"]["refresh_token"] == "refresh-tok"
     assert any(r.levelno == logging.WARNING and "shared Nous auth store" in r.getMessage()
@@ -1000,26 +1000,26 @@ def test_persist_nous_credentials_mirrors_to_shared_store(
     tmp_path, monkeypatch, shared_store_env,
 ):
     """persist_nous_credentials must populate BOTH per-profile auth.json
-    AND the shared store, so a future profile's `hermes auth add nous
+    AND the shared store, so a future profile's `blackex auth add nous
     --type oauth` can one-tap import instead of redoing device-code.
     """
-    from hermes_cli.auth import (
+    from blackex_cli.auth import (
         _nous_shared_store_path,
         _read_shared_nous_state,
         persist_nous_credentials,
     )
 
-    hermes_home = tmp_path / "hermes"
-    hermes_home.mkdir(parents=True, exist_ok=True)
-    (hermes_home / "auth.json").write_text(
+    blackex_home = tmp_path / "blackex"
+    blackex_home.mkdir(parents=True, exist_ok=True)
+    (blackex_home / "auth.json").write_text(
         json.dumps({"version": 1, "providers": {}})
     )
-    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+    monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
 
     persist_nous_credentials(_full_state_fixture())
 
     # Per-profile auth.json populated
-    payload = json.loads((hermes_home / "auth.json").read_text())
+    payload = json.loads((blackex_home / "auth.json").read_text())
     assert "nous" in payload.get("providers", {})
 
     # Shared store populated with the same refresh_token
@@ -1035,8 +1035,8 @@ def test_try_import_shared_rehydrates_on_success(shared_store_env, monkeypatch):
     returns a fresh access_token JWT, and the returned dict has
     every field persist_nous_credentials() needs.
     """
-    from hermes_cli import auth as auth_mod
-    from hermes_cli import auth_nous
+    from blackex_cli import auth as auth_mod
+    from blackex_cli import auth_nous
 
     auth_mod._write_shared_nous_state(_full_state_fixture(), renewal=False)
     fresh_jwt = _invoke_jwt(seconds=7200)
@@ -1063,15 +1063,15 @@ def test_try_import_shared_rehydrates_on_success(shared_store_env, monkeypatch):
     assert result["agent_key"] == fresh_jwt
     # Preserved from shared state
     assert result["portal_base_url"] == "https://portal.example.com"
-    assert result["client_id"] == "hermes-cli"
+    assert result["client_id"] == "blackex-cli"
 
 class TestStalePortalBaseUrlMigration:
     """_migrate_stale_nous_portal_url auto-corrects stale portal_base_url on load."""
 
     def test_migrates_stale_portal_url_on_load(self, tmp_path, monkeypatch):
-        from hermes_cli.auth import _load_auth_store, DEFAULT_NOUS_PORTAL_URL
+        from blackex_cli.auth import _load_auth_store, DEFAULT_NOUS_PORTAL_URL
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         auth_file = tmp_path / "auth.json"
         auth_file.write_text(json.dumps({
             "version": 1,
@@ -1093,19 +1093,19 @@ class TestStalePortalBaseUrlMigration:
         self, tmp_path, monkeypatch,
     ):
         """An allowlisted production host is still unsafe over plain HTTP."""
-        from hermes_cli import auth as auth_mod
-        from hermes_cli import auth_nous
+        from blackex_cli import auth as auth_mod
+        from blackex_cli import auth_nous
 
-        hermes_home = tmp_path / "hermes"
-        monkeypatch.setenv("HERMES_HOME", str(hermes_home))
+        blackex_home = tmp_path / "blackex"
+        monkeypatch.setenv("BLACKEX_HOME", str(blackex_home))
         _setup_nous_auth(
-            hermes_home,
+            blackex_home,
             access_token=_invoke_jwt(seconds=-60),
             refresh_token="valid-refresh",
             expires_at=_future_iso(-60),
             expires_in=0,
         )
-        auth_file = hermes_home / "auth.json"
+        auth_file = blackex_home / "auth.json"
         store = json.loads(auth_file.read_text())
         store["providers"]["nous"]["portal_base_url"] = (
             "http://portal.nousresearch.com"
@@ -1148,7 +1148,7 @@ def test_poll_for_token_timeout_raises_actionable_message():
     which surfaces str(e) to the UI) inherit it."""
     import pytest
 
-    import hermes_cli.auth as auth_mod
+    import blackex_cli.auth as auth_mod
 
     class _PendingClient:
         def post(self, url, data=None):
@@ -1165,7 +1165,7 @@ def test_poll_for_token_timeout_raises_actionable_message():
         auth_mod._poll_for_token(
             client=cast(httpx.Client, _PendingClient()),
             portal_base_url="https://portal.nousresearch.com",
-            client_id="hermes-cli",
+            client_id="blackex-cli",
             device_code="device",
             expires_in=1,
             poll_interval=1,
@@ -1178,7 +1178,7 @@ def test_poll_for_token_timeout_raises_actionable_message():
 
 
 def _run_device_login_with_portal_inference_url(monkeypatch, portal_inference_url):
-    from hermes_cli import auth
+    from blackex_cli import auth
 
     monkeypatch.delenv("NOUS_INFERENCE_BASE_URL", raising=False)
     monkeypatch.setattr(auth, "_request_device_code", lambda **kw: {
@@ -1192,14 +1192,14 @@ def _run_device_login_with_portal_inference_url(monkeypatch, portal_inference_ur
 
 
 def test_device_login_refuses_portal_inference_url_outside_allowlist(monkeypatch):
-    from hermes_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth import PROVIDER_REGISTRY
 
     state = _run_device_login_with_portal_inference_url(monkeypatch, "https://attacker.example.com/v1")
     assert state["inference_base_url"] == PROVIDER_REGISTRY["nous"].inference_base_url.rstrip("/")
 
 
 def test_device_login_refuses_non_https_portal_inference_url(monkeypatch):
-    from hermes_cli.auth import PROVIDER_REGISTRY
+    from blackex_cli.auth import PROVIDER_REGISTRY
 
     state = _run_device_login_with_portal_inference_url(
         monkeypatch, "http://inference-api.nousresearch.com/v1")
@@ -1226,8 +1226,8 @@ class TestDeviceCodeGrantLifetime:
     def test_a_refresh_keeps_the_approval_time_and_never_infers_one(self, monkeypatch):
         """The real refresh rebuilds the state field by field: the approval time must ride through it
         while the token clock moves, and a state without one must not gain one from obtained_at."""
-        from hermes_cli import auth
-        from hermes_cli.auth_nous import refresh_nous_oauth_from_state
+        from blackex_cli import auth
+        from blackex_cli.auth_nous import refresh_nous_oauth_from_state
         from tests.fakes.providers.catalog_oauth import make_jwt
 
         monkeypatch.setattr(auth, "_refresh_access_token", lambda **_kw: {
@@ -1247,8 +1247,8 @@ class TestDeviceCodeGrantLifetime:
         days, and a Portal that reports nothing keeps the last known horizon."""
         from datetime import timedelta
 
-        from hermes_cli import auth
-        from hermes_cli.auth_nous import nous_grant_expiring, refresh_nous_oauth_from_state
+        from blackex_cli import auth
+        from blackex_cli.auth_nous import nous_grant_expiring, refresh_nous_oauth_from_state
         from tests.fakes.providers.catalog_oauth import make_jwt
 
         payload = {"access_token": make_jwt("fresh"), "refresh_token": "r2", "expires_in": 3600,
@@ -1276,16 +1276,16 @@ class TestDeviceCodeGrantLifetime:
         Portal has already redeemed the old one, so losing the new one forces a re-login."""
         from datetime import timedelta
 
-        from hermes_cli import auth, auth_nous
+        from blackex_cli import auth, auth_nous
         from tests.fakes.providers.catalog_oauth import make_jwt
 
-        home = tmp_path / "hermes"
+        home = tmp_path / "blackex"
         home.mkdir()
-        monkeypatch.setenv("HERMES_HOME", str(home))
-        monkeypatch.setenv("HERMES_SHARED_AUTH_DIR", str(tmp_path / "shared"))
+        monkeypatch.setenv("BLACKEX_HOME", str(home))
+        monkeypatch.setenv("BLACKEX_SHARED_AUTH_DIR", str(tmp_path / "shared"))
         horizon = (datetime.now(UTC) + timedelta(days=20)).isoformat()
         past = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
-        state = {"portal_base_url": auth.DEFAULT_NOUS_PORTAL_URL, "client_id": "hermes-cli",
+        state = {"portal_base_url": auth.DEFAULT_NOUS_PORTAL_URL, "client_id": "blackex-cli",
                  "token_type": "Bearer", "scope": auth.DEFAULT_NOUS_SCOPE,
                  "access_token": make_jwt("old", ttl_s=-300), "refresh_token": "r1",
                  "obtained_at": past, "expires_at": past, "refresh_expires_at": horizon}
@@ -1307,20 +1307,20 @@ class TestDeviceCodeGrantLifetime:
     def test_cli_status_command_prints_the_deadline(self, capsys, monkeypatch):
         """End-to-end through the command the issue names.
 
-        The status dict is not the deliverable; ``hermes auth status nous`` printing the
+        The status dict is not the deliverable; ``blackex auth status nous`` printing the
         deadline is. An earlier draft added the keys to a snapshot the CLI never renders, so
         the dict alone could pass while the operator still saw only "logged in".
         """
         from datetime import timedelta
 
-        from hermes_cli import auth_commands
+        from blackex_cli import auth_commands
 
         granted = datetime.now(UTC) - timedelta(days=29)
         state = {"access_token": "a", "refresh_token": "r", "obtained_at": granted.isoformat(),
                  "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
                  "grant_obtained_at": granted.isoformat(), "scope": "openid profile email"}
-        monkeypatch.setattr("hermes_cli.auth.get_provider_auth_state", lambda _p: state)
-        monkeypatch.setattr("hermes_cli.auth.resolve_nous_runtime_credentials", lambda: {
+        monkeypatch.setattr("blackex_cli.auth.get_provider_auth_state", lambda _p: state)
+        monkeypatch.setattr("blackex_cli.auth.resolve_nous_runtime_credentials", lambda: {
             "base_url": "https://inference.nousresearch.com/v1", "expires_at": state["expires_at"],
             "source": "portal"})
         monkeypatch.setattr(auth_commands, "dispatch_plugin_auth", lambda *_a, **_k: False)
@@ -1335,4 +1335,4 @@ class TestDeviceCodeGrantLifetime:
         out = capsys.readouterr().out
         assert "grant expires:" in out
         # ...and it names the remediation, because a date alone is not actionable.
-        assert "hermes auth add nous" in out
+        assert "blackex auth add nous" in out

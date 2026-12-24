@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, test } from 'vitest'
 
-import { type GatewayDialTarget, HermesGateway } from './client'
+import { type GatewayDialTarget, BlackexGateway } from './client'
 
 // R5: the primary socket serves every multiplexed profile and the authority selects one PER
 // REQUEST from `profile`. A sibling session's rebuilt requests (CAS mutations, prompt replies,
@@ -28,7 +28,7 @@ test('a sibling profile route survives canonical request translation', async () 
       socket.send(JSON.stringify({ jsonrpc: '2.0', id: frame.id, result }))
     })
   })
-  const client = new HermesGateway()
+  const client = new BlackexGateway()
   const delivered: any[] = []
   client.onRequest(request => { delivered.push(request) })
 
@@ -73,7 +73,7 @@ test('a shared remote socket names its dialed profile on unpinned session reques
     })
   })
   const target: GatewayDialTarget = { connectionId: 'c', mode: 'remote', profile: 'work', sharedRemote: true }
-  const client = new HermesGateway({ dialTarget: () => target })
+  const client = new BlackexGateway({ dialTarget: () => target })
   const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}/api/ws?native_dial=fixture&ticket=one-use`
 
   try {
@@ -98,7 +98,7 @@ test('a shared remote socket names its dialed profile on unpinned session reques
 
 async function withLocalChat(
   launch: string,
-  run: (client: HermesGateway, sent: unknown[], redial: () => Promise<void>) => Promise<void>
+  run: (client: BlackexGateway, sent: unknown[], redial: () => Promise<void>) => Promise<void>
 ) {
   const wsPackage = 'ws'
   const { WebSocketServer } = await import(wsPackage)
@@ -115,7 +115,7 @@ async function withLocalChat(
       socket.send(JSON.stringify({ jsonrpc: '2.0', id, result }))
     })
   })
-  const client = new HermesGateway({ dialTarget: () => ({ connectionId: 'local', mode: 'local', profile: launch }) })
+  const client = new BlackexGateway({ dialTarget: () => ({ connectionId: 'local', mode: 'local', profile: launch }) })
   const url = `ws://127.0.0.1:${server.address().port}/api/ws?native_dial=fixture&ticket=one-use`
   try {
     await client.connect(url)
@@ -179,7 +179,7 @@ test('a resolved segment keeps its confirmed owner across redial and a failed at
       socket.send(JSON.stringify({ jsonrpc: '2.0', id, result }))
     })
   })
-  const client = new HermesGateway({ dialTarget: () => ({ connectionId: 'local', mode: 'local', profile: 'default' }) })
+  const client = new BlackexGateway({ dialTarget: () => ({ connectionId: 'local', mode: 'local', profile: 'default' }) })
   const url = `ws://127.0.0.1:${server.address().port}/api/ws?native_dial=fixture&ticket=one-use`
   try {
     await client.connect(url)

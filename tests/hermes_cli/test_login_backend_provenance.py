@@ -1,9 +1,9 @@
 """Who may register a password-manager login backend (``ctx.register_login_backend``).
 
-Only plugins bundled with Hermes, or installed from the plugin catalog at tier ``verified`` or ``official``
+Only plugins bundled with Blackex, or installed from the plugin catalog at tier ``verified`` or ``official``
 and at the catalog's reviewed pin, are accepted. Provenance comes from the installer-owned
 ``.install-metadata.json`` record, never from the plugin tree. Real git, file:// repos, the real installer,
-and the real plugin manager loading into a temp ``HERMES_HOME``.
+and the real plugin manager loading into a temp ``BLACKEX_HOME``.
 """
 
 from __future__ import annotations
@@ -17,10 +17,10 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import plugin_catalog as pc_cat
-from hermes_cli import plugins_cmd as pc
-from hermes_cli import plugins_cmd_catalog as cat
-from tests.pm._fixtures import client, isolated_python  # pytest fixtures: PM-isolated HOME/HERMES_HOME
+from blackex_cli import plugin_catalog as pc_cat
+from blackex_cli import plugins_cmd as pc
+from blackex_cli import plugins_cmd_catalog as cat
+from tests.pm._fixtures import client, isolated_python  # pytest fixtures: PM-isolated HOME/BLACKEX_HOME
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
 
@@ -61,7 +61,7 @@ def _commit(repo: Path, msg: str) -> str:
 def world(request, tmp_path, monkeypatch):
     """A file:// login-backend plugin repo (two commits), a catalog entry pinned to the first, a temp home."""
     request.getfixturevalue("client")
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+    from blackex_constants import reset_blackex_home_override, set_blackex_home_override
 
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -75,13 +75,13 @@ def world(request, tmp_path, monkeypatch):
     home = tmp_path / "home"
     plugins_dir = home / "plugins"
     plugins_dir.mkdir(parents=True)
-    monkeypatch.setenv("HERMES_HOME", str(home))
-    token = set_hermes_home_override(home)
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
+    token = set_blackex_home_override(home)
     monkeypatch.setattr(pc, "_scan_on_install_enabled", lambda: False)
     monkeypatch.setattr(pc, "_console", lambda: type("C", (), {"print": lambda *a, **k: None})())
 
     def publish_without_environment(*_args, plugins=None, **_kwargs):
-        from hermes_cli.runtime_state import finish_publication
+        from blackex_cli.runtime_state import finish_publication
         from pm import paths
         from pm.plugin_inputs import Selection, StagedUpdate
         from pm.publication import PluginSelection, StagedPlugin
@@ -89,8 +89,8 @@ def world(request, tmp_path, monkeypatch):
         if isinstance(plugins, StagedUpdate):
             change = StagedPlugin(dict(plugins.data))
         else:
-            from hermes_cli.config_backend import config_exists
-            from hermes_cli.config_version_stamp import stamp_new_config
+            from blackex_cli.config_backend import config_exists
+            from blackex_cli.config_version_stamp import stamp_new_config
 
             assert isinstance(plugins, Selection)
             data = dict(plugins.data)
@@ -117,7 +117,7 @@ def world(request, tmp_path, monkeypatch):
 
     def load():
         from agent import vault_backend_registry as registry
-        from hermes_cli.plugins import PluginManager
+        from blackex_cli.plugins import PluginManager
 
         (home / "config.yaml").write_text("plugins:\n  enabled: [acme-vault]\nvault:\n  acme: {enabled: true}\n")
         manager = PluginManager(scope_key=str(home))
@@ -131,7 +131,7 @@ def world(request, tmp_path, monkeypatch):
     finally:
         for manager in managers:
             manager.unload()
-        reset_hermes_home_override(token)
+        reset_blackex_home_override(token)
 
 
 @pytest.mark.parametrize("tier", ["verified", "official"])
@@ -157,16 +157,16 @@ def test_local_directory_plugin_is_refused(world, caplog):
     (plugin / "__init__.py").write_text(_PLUGIN)
     with caplog.at_level(logging.WARNING):
         assert world["load"]() is None
-    assert RULE in caplog.text and "not installed from the Hermes plugin catalog" in caplog.text
+    assert RULE in caplog.text and "not installed from the Blackex plugin catalog" in caplog.text
 
 
 def test_url_install_with_forged_in_tree_catalog_file_is_refused(world, caplog):
-    """A repo can commit a ``.hermes-catalog.json`` claiming a verified entry; Python never reads it."""
-    (world["repo"] / ".hermes-catalog.json").write_text(json.dumps(
+    """A repo can commit a ``.blackex-catalog.json`` claiming a verified entry; Python never reads it."""
+    (world["repo"] / ".blackex-catalog.json").write_text(json.dumps(
         {"catalog_name": "acme-vault", "repo": world["repo"].as_uri(), "sha": world["sha1"], "tier": "verified"}))
     forged = _commit(world["repo"], "forge provenance")
     pc._install_plugin_core(world["repo"].as_uri(), force=False, ref=forged)
-    assert json.loads((world["plugins_dir"] / "acme-vault" / ".hermes-catalog.json").read_text())["tier"] == "verified"
+    assert json.loads((world["plugins_dir"] / "acme-vault" / ".blackex-catalog.json").read_text())["tier"] == "verified"
     with caplog.at_level(logging.WARNING):
         assert world["load"]() is None
     assert RULE in caplog.text
@@ -190,8 +190,8 @@ def test_verified_entry_installed_with_allow_removed_is_refused(world, caplog):
 def test_bundled_plugins_register_and_project_or_pip_plugins_do_not(tmp_path, source, accepted):
     from agent import vault_backend_registry as registry
     from agent.vault_backends.base import LoginBackend
-    from hermes_cli.plugins import PluginContext, PluginManager
-    from hermes_cli.plugins_manifest import PluginManifest
+    from blackex_cli.plugins import PluginContext, PluginManager
+    from blackex_cli.plugins_manifest import PluginManifest
 
     class Backend(LoginBackend):
         name, prefix, display_name = "acme", "acme:", "Acme"

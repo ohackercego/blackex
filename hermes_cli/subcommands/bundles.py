@@ -1,16 +1,16 @@
-"""``hermes bundles`` subcommand parser."""
+"""``blackex bundles`` subcommand parser."""
 
 from __future__ import annotations
 
 
 def _cmd_bundles(args) -> None:
-    from hermes_cli.bundles import bundles_command
+    from blackex_cli.bundles import bundles_command
 
     bundles_command(args)
 
 
 def attach_bundles_subcommands(subparser) -> None:
-    """Attach the ``hermes bundles`` subcommand tree without importing ``hermes_cli.bundles``."""
+    """Attach the ``blackex bundles`` subcommand tree without importing ``blackex_cli.bundles``."""
     subs = subparser.add_subparsers(dest="bundles_action")
 
     subs.add_parser("list", help="List installed skill bundles")
@@ -30,7 +30,7 @@ def attach_bundles_subcommands(subparser) -> None:
         help="Skill name to include (repeat for multiple)")
     p_create.add_argument(
         "--description", "-d", default="",
-        help="Human-readable description shown in /help and `hermes bundles list`")
+        help="Human-readable description shown in /help and `blackex bundles list`")
     p_create.add_argument(
         "--instruction", "-i", default="",
         help="Extra guidance prepended to the loaded skill content")

@@ -18,7 +18,7 @@ import { $shellChoice } from './shell-variant'
 // These contracts pin the classic shell's layout keys; the redesign keeps its own (`.portal`).
 $shellChoice.set(false)
 
-const STORAGE_KEY = 'hermes.desktop.paneStates.v1'
+const STORAGE_KEY = 'blackex.desktop.paneStates.v1'
 
 describe('panes store', () => {
   beforeEach(() => {

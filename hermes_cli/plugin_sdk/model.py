@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import get_args
 
-from hermes_sdk.middleware import Effort, EffortCarrier
+from blackex_sdk.middleware import Effort, EffortCarrier
 
 
 _FIELDS = MappingProxyType({

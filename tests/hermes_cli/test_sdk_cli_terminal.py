@@ -11,20 +11,20 @@ import webbrowser
 
 import pytest
 
-from hermes_cli import plugins
-from hermes_cli.main import _attach_plugin_cli_command
-from hermes_cli.plugin_sdk import cli
-from hermes_cli.plugin_sdk.cli_input import open_browser
-from hermes_sdk import CliArgument, CliUI, Plugin
-from hermes_sdk.testing import TestHost
+from blackex_cli import plugins
+from blackex_cli.main import _attach_plugin_cli_command
+from blackex_cli.plugin_sdk import cli
+from blackex_cli.plugin_sdk.cli_input import open_browser
+from blackex_sdk import CliArgument, CliUI, Plugin
+from blackex_sdk.testing import TestHost
 from tests.waiting import wait_until
 from tools.registry import registry
 
 _HEADER = """
 import json, os
 from pathlib import Path
-from hermes_sdk import CliArgument, Plugin
-from hermes_sdk.providers import BrowserPageBackend, DelegationProvider
+from blackex_sdk import CliArgument, Plugin
+from blackex_sdk.providers import BrowserPageBackend, DelegationProvider
 plugin = Plugin()
 def save(value): (Path(__file__).parent / 'result.json').write_text(json.dumps([os.getpid(), value]))
 """
@@ -35,8 +35,8 @@ def package(tmp_path, monkeypatch, request):
     folder = tmp_path / "plugins" / "desk"
     folder.mkdir(parents=True)
     (tmp_path / "empty").mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setenv("HERMES_BUNDLED_PLUGINS", str(tmp_path / "empty"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_BUNDLED_PLUGINS", str(tmp_path / "empty"))
     (tmp_path / "config.yaml").write_text(f"plugins:\n  enabled: [desk]\n  isolation: {request.param}\n")
 
     def activate(source: str):
@@ -55,7 +55,7 @@ def package(tmp_path, monkeypatch, request):
 
 
 def _parser(*names: str) -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="hermes")
+    parser = argparse.ArgumentParser(prog="blackex")
     commands = parser.add_subparsers()
     for name in names:
         _attach_plugin_cli_command(commands, plugins.get_plugin_manager()._cli_commands[name])
@@ -93,7 +93,7 @@ def _line_mode(fd: int) -> bool:
     return bool(termios.tcgetattr(fd)[3] & termios.ICANON)
 
 
-def test_styled_lines_use_hermes_own_printing(package, monkeypatch, capsys):
+def test_styled_lines_use_blackex_own_printing(package, monkeypatch, capsys):
     activate, _ = package
     assert not activate("""
 @plugin.cli_command('say')
@@ -106,7 +106,7 @@ def say(ctx, args):
     except ValueError as exc:
         ctx.echo(str(exc))
 """).failed_loads()
-    monkeypatch.setattr("hermes_cli.colors.should_use_color", lambda: True)
+    monkeypatch.setattr("blackex_cli.colors.should_use_color", lambda: True)
     capsys.readouterr()
     assert _run("say") == 0
     assert capsys.readouterr().out == (
@@ -224,7 +224,7 @@ def test_the_terminal_is_restored_when_the_command_ends_before_its_raw_read(monk
 
     outer, inner = terminal
     before = termios.tcgetattr(inner)
-    monkeypatch.setattr("hermes_cli.plugin_sdk.cli_input._POLL_SECS", 30)
+    monkeypatch.setattr("blackex_cli.plugin_sdk.cli_input._POLL_SECS", 30)
     readers: list[threading.Thread] = []
     # Line mode goes off before the reader's last look at the command's end: only a reader past that sleeps through it.
     asleep, wait_for_input = threading.Event(), select.select
@@ -259,8 +259,8 @@ def test_the_terminal_is_restored_when_the_command_ends_before_its_raw_read(monk
 @pytest.fixture
 def opened(monkeypatch):
     pages: list[str] = []
-    monkeypatch.setattr("hermes_cli.auth_device_flow._is_remote_session", lambda: False)
-    monkeypatch.setattr("hermes_cli.auth_device_flow._can_open_graphical_browser", lambda: True)
+    monkeypatch.setattr("blackex_cli.auth_device_flow._is_remote_session", lambda: False)
+    monkeypatch.setattr("blackex_cli.auth_device_flow._can_open_graphical_browser", lambda: True)
     monkeypatch.setattr(webbrowser, "open", lambda url: pages.append(url) or True)
     return pages
 
@@ -295,7 +295,7 @@ def test_a_remote_session_or_failing_browser_opens_nothing(opened, monkeypatch):
     assert open_browser("HTTP://example.com") is True
     monkeypatch.setattr(webbrowser, "open", fail)
     assert open_browser("http://example.com") is False
-    monkeypatch.setattr("hermes_cli.auth_device_flow._is_remote_session", lambda: True)
+    monkeypatch.setattr("blackex_cli.auth_device_flow._is_remote_session", lambda: True)
     monkeypatch.setattr(webbrowser, "open", opened.append)
     assert open_browser("http://example.com") is False and len(opened) == 1
 
@@ -414,9 +414,9 @@ def test_a_refused_optional_provider_leaves_the_tools(package, caplog, declared)
 
 
 def test_the_skipped_provider_is_named_in_a_warning(monkeypatch, tmp_path, caplog):
-    from hermes_cli.plugin_sdk.activation import Activation
-    from hermes_cli.plugins_manifest import PluginManifest
-    from hermes_sdk.providers import DelegationProvider
+    from blackex_cli.plugin_sdk.activation import Activation
+    from blackex_cli.plugins_manifest import PluginManifest
+    from blackex_sdk.providers import DelegationProvider
 
     class Route(DelegationProvider):
         name = "desk"

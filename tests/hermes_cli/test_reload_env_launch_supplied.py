@@ -1,14 +1,14 @@
 """``/reload`` (``reload_env``) and keys the process was launched with (#69738).
 
 A container supplies credentials as process environment (``docker run -e``, compose ``env_file``),
-never in ``~/.hermes/.env``. ``/reload`` drops a known key missing from ``.env`` only when ``.env`` or
+never in ``~/.blackex/.env``. ``/reload`` drops a known key missing from ``.env`` only when ``.env`` or
 the running process put it there, so the launch environment survives a reload.
 """
 
 import os
 
-from hermes_cli import env_loader
-from hermes_cli.config import get_env_path, reload_env, save_env_value
+from blackex_cli import env_loader
+from blackex_cli.config import get_env_path, reload_env, save_env_value
 
 
 def test_reload_keeps_launch_env_and_drops_what_the_process_set_later(monkeypatch):
@@ -20,7 +20,7 @@ def test_reload_keeps_launch_env_and_drops_what_the_process_set_later(monkeypatc
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     env_path = get_env_path()
     env_path.write_text("TELEGRAM_BOT_TOKEN=from-file\n", encoding="utf-8")
-    env_loader.load_hermes_dotenv(hermes_home=env_path.parent)  # process start
+    env_loader.load_blackex_dotenv(blackex_home=env_path.parent)  # process start
     assert os.environ["TELEGRAM_BOT_TOKEN"] == "from-file"
     assert os.environ["GITHUB_TOKEN"] == "ghp_launch"
 
@@ -47,7 +47,7 @@ def test_reload_keeps_launch_env_and_drops_what_the_process_set_later(monkeypatc
 
 
 def test_reload_drops_a_deleted_line_the_launch_env_inherited_from_a_parent_load(monkeypatch):
-    """The ``hermes --tui`` gateway child starts with every ``.env`` value already in its environment
+    """The ``blackex --tui`` gateway child starts with every ``.env`` value already in its environment
     (the parent loaded the file); a line the user deletes must still leave on ``/reload``."""
     monkeypatch.setattr(env_loader, "_LAUNCH_ENVIRON", None, raising=False)
     monkeypatch.setattr(env_loader, "_LOADED_DOTENV_KEYS", set())
@@ -55,7 +55,7 @@ def test_reload_drops_a_deleted_line_the_launch_env_inherited_from_a_parent_load
     monkeypatch.setenv("API_SERVER_KEY", "from-docker-run-e")  # never in .env
     env_path = get_env_path()
     env_path.write_text("OPENAI_API_KEY=sk-revoked-1234\n", encoding="utf-8")
-    env_loader.load_hermes_dotenv(hermes_home=env_path.parent)  # the child's own start
+    env_loader.load_blackex_dotenv(blackex_home=env_path.parent)  # the child's own start
 
     env_path.write_text("", encoding="utf-8")  # the user deletes the line
     reload_env()

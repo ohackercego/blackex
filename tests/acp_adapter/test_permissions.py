@@ -4,7 +4,7 @@ from acp_adapter.permissions import _build_permission_options, _build_permission
 
 
 def test_card_offers_every_scope_the_gate_honours():
-    """allow_session=False collapses the editor menu to once/deny: Hermes discards any broader scope for the
+    """allow_session=False collapses the editor menu to once/deny: Blackex discards any broader scope for the
     protected agent-instruction gate, so "Allow for session" would re-prompt on the next write (#81887)."""
     def ids(**kw):
         return [option.option_id for option in _build_permission_options(**kw)]

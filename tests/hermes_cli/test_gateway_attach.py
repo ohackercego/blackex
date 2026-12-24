@@ -1,4 +1,4 @@
-"""`hermes gateway attach`: the public attach for a third-party local client (#142159).
+"""`blackex gateway attach`: the public attach for a third-party local client (#142159).
 
 The real CLI runs against a real control socket with a real ticket store: it prints the owner's
 WebSocket URL and one single-use ticket bound to the caller's profile, or the bootstrap's verdict.
@@ -34,8 +34,8 @@ def home(request):
 
 
 def _attach(home, *flags):
-    env = {**os.environ, "HERMES_HOME": str(home), "PYTHONPATH": str(REPO)}
-    return subprocess.run([sys.executable, "-m", "hermes_cli.main", "gateway", "attach", "--json", *flags],
+    env = {**os.environ, "BLACKEX_HOME": str(home), "PYTHONPATH": str(REPO)}
+    return subprocess.run([sys.executable, "-m", "blackex_cli.main", "gateway", "attach", "--json", *flags],
                           cwd=REPO, env=env, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
                           check=False)
 
@@ -75,7 +75,7 @@ def _check_attached(run, home, tickets):
     assert result["state"] == "ready" and result["endpoint"]["profile_id"] == str(home)
     assert result["url"] == "ws://127.0.0.1:8765/api/ws"
     assert result["protocol"] == CANONICAL_GATEWAY_PROTOCOL
-    assert result["protocols"] == [CANONICAL_GATEWAY_PROTOCOL, f"hermes-gateway-ticket.{ticket}"]
+    assert result["protocols"] == [CANONICAL_GATEWAY_PROTOCOL, f"blackex-gateway-ticket.{ticket}"]
     # Only the calling process's stdout carries the credential.
     assert ticket not in run.stderr
     assert not [p for p in home.rglob("*") if p.is_file() and ticket in p.read_text(errors="ignore")]
@@ -117,8 +117,8 @@ def test_a_ticket_for_a_profile_the_owner_does_not_serve_is_refused_by_name(tmp_
     (``invalid_control_response``) its callers read as a restarting owner and re-ensure over."""
     from types import SimpleNamespace
 
-    from hermes_cli import gateway_client
-    from hermes_cli.gateway_runtime_discovery import DiscoveryError
+    from blackex_cli import gateway_client
+    from blackex_cli.gateway_runtime_discovery import DiscoveryError
 
     primary, parked = str(tmp_path / "primary"), str(tmp_path / "parked")
     control = GatewayControlServer(tmp_path)

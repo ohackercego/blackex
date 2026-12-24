@@ -1,4 +1,4 @@
-"""`hermes checkpoints clear` acts on the active profile's checkpoint folder.
+"""`blackex checkpoints clear` acts on the active profile's checkpoint folder.
 
 One process can serve several profiles. A checkpoint folder that belongs to the profile
 `agent.checkpoints.manager` was loaded under must not decide what `clear` does for a profile
@@ -17,12 +17,12 @@ def test_clear_reads_the_active_profile_not_the_one_the_module_loaded_under(tmp_
     kept.mkdir(parents=True)
     active.mkdir()
 
-    monkeypatch.setenv("HERMES_HOME", str(loaded_under))
+    monkeypatch.setenv("BLACKEX_HOME", str(loaded_under))
     from agent.checkpoints import manager as checkpoint_manager
     importlib.reload(checkpoint_manager)
-    monkeypatch.setenv("HERMES_HOME", str(active))
+    monkeypatch.setenv("BLACKEX_HOME", str(active))
 
-    from hermes_cli.checkpoints import cmd_clear
+    from blackex_cli.checkpoints import cmd_clear
 
     assert cmd_clear(argparse.Namespace(force=True)) == 0
     assert "Nothing to clear" in capsys.readouterr().out

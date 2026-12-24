@@ -13,18 +13,18 @@ import httpx
 import pytest
 from hypothesis import given, settings, strategies as st
 
-from hermes_cli import provider_auth_monitor as mon
-from hermes_cli.provider_auth_health import (
+from blackex_cli import provider_auth_monitor as mon
+from blackex_cli.provider_auth_health import (
     AuthHealthStatus,
     StaleReason,
     TransientAuthEvalError,
     _load_anthropic_owned_state,
-    _refresh_hermes_anthropic_pkce,
+    _refresh_blackex_anthropic_pkce,
     evaluate_provider_auth_health,
     make_health,
     verify_and_restore_provider_auth,
 )
-from hermes_cli.provider_auth_monitor import (
+from blackex_cli.provider_auth_monitor import (
     notify_auth_surface_failure,
     register_health_listener,
     report_provider_auth_failure,
@@ -32,7 +32,7 @@ from hermes_cli.provider_auth_monitor import (
     reset_monitor_state_for_tests,
     snapshot_provider_auth_health,
 )
-from hermes_cli.provider_auth_notice import (
+from blackex_cli.provider_auth_notice import (
     ProviderAuthNoticeTrack,
     apply_provider_auth_event,
     format_restored_cli_notice,
@@ -76,39 +76,39 @@ def test_property_monitor_state_machine_invariants(tmp_path_factory, ops):
     home = tmp_path_factory.mktemp("home")
     provider, expected_is_401 = "anthropic", False
 
-    with patch("hermes_cli.provider_auth_monitor._current_home_path", return_value=home):
+    with patch("blackex_cli.provider_auth_monitor._current_home_path", return_value=home):
         def _run_eval_401(p, **_kw):
             report_provider_auth_failure(p, "HTTP 401")
             return make_health(p, AuthHealthStatus.HEALTHY)
 
         def _timer(status: AuthHealthStatus):
-            with patch("hermes_cli.provider_auth_monitor.evaluate_provider_auth_health", return_value=make_health(provider, status)):
+            with patch("blackex_cli.provider_auth_monitor.evaluate_provider_auth_health", return_value=make_health(provider, status)):
                 mon._evaluate_home_once(home, attempt_refresh=True, changed_providers=None)
             return expected_is_401
 
         def _timer_transient():
-            with patch("hermes_cli.provider_auth_monitor.evaluate_provider_auth_health", side_effect=TransientAuthEvalError("offline")):
+            with patch("blackex_cli.provider_auth_monitor.evaluate_provider_auth_health", side_effect=TransientAuthEvalError("offline")):
                 mon._evaluate_home_once(home, attempt_refresh=True, changed_providers=None)
             return expected_is_401
 
         def _concurrent_eval():
-            with patch("hermes_cli.provider_auth_monitor.evaluate_provider_auth_health", side_effect=_run_eval_401):
+            with patch("blackex_cli.provider_auth_monitor.evaluate_provider_auth_health", side_effect=_run_eval_401):
                 mon._evaluate_home_once(home, attempt_refresh=False, changed_providers={provider})
             return True
 
         def _concurrent_refresh():
-            with patch("hermes_cli.provider_auth_monitor.verify_and_restore_provider_auth", side_effect=_run_eval_401):
+            with patch("blackex_cli.provider_auth_monitor.verify_and_restore_provider_auth", side_effect=_run_eval_401):
                 returned = report_provider_auth_restored(provider)
             assert returned.status is AuthHealthStatus.STALE and returned.reason is StaleReason.API_REJECTED_401
             return True
 
         def _manual_ok():
-            with patch("hermes_cli.provider_auth_monitor.verify_and_restore_provider_auth", return_value=make_health(provider, AuthHealthStatus.HEALTHY)):
+            with patch("blackex_cli.provider_auth_monitor.verify_and_restore_provider_auth", return_value=make_health(provider, AuthHealthStatus.HEALTHY)):
                 assert report_provider_auth_restored(provider).status is AuthHealthStatus.HEALTHY
             return False
 
         def _changed_ok():
-            with patch("hermes_cli.provider_auth_monitor.evaluate_provider_auth_health", return_value=make_health(provider, AuthHealthStatus.HEALTHY)):
+            with patch("blackex_cli.provider_auth_monitor.evaluate_provider_auth_health", return_value=make_health(provider, AuthHealthStatus.HEALTHY)):
                 mon._evaluate_home_once(home, attempt_refresh=False, changed_providers={provider})
             return False
 
@@ -158,7 +158,7 @@ def test_property_cli_notice_freshness_and_profile_isolation(events):
             "status": status,
             "reason": "api_rejected_401" if status == "stale" else None,
             "detail": "expired" if status == "stale" else "",
-            "cli_command": f"hermes auth add {provider}",
+            "cli_command": f"blackex auth add {provider}",
             "checked_at": float(ts),
         }
         changed, restored = apply_provider_auth_event(track, payload)
@@ -176,7 +176,7 @@ def test_property_cli_notice_freshness_and_profile_isolation(events):
                 if prev_status == "stale" and status == "healthy":
                     assert restored is not None and "reconnected" in format_restored_cli_notice(restored)
         if status == "stale":
-            assert provider in format_stale_cli_notice(payload) or "hermes auth add" in format_stale_cli_notice(payload)
+            assert provider in format_stale_cli_notice(payload) or "blackex auth add" in format_stale_cli_notice(payload)
 
 
 @pytest.mark.parametrize(
@@ -196,36 +196,36 @@ def test_codex_manual_refresh_uses_real_signature_and_classifies_outcomes(
             raise resolve_error
         return {"api_key": "tok-1", "base_url": "https://chatgpt.com/backend-api/codex"}
 
-    with patch("hermes_cli.auth.get_provider_auth_state", return_value={"tokens": {"access_token": "tok-1"}}), \
-         patch("hermes_cli.auth_codex.resolve_codex_runtime_credentials", autospec=True, side_effect=_fake_resolve) as resolve, \
-         patch("hermes_cli.provider_auth_health._probe_codex_active", return_value=probe_result or ("accepted", "")):
+    with patch("blackex_cli.auth.get_provider_auth_state", return_value={"tokens": {"access_token": "tok-1"}}), \
+         patch("blackex_cli.auth_codex.resolve_codex_runtime_credentials", autospec=True, side_effect=_fake_resolve) as resolve, \
+         patch("blackex_cli.provider_auth_health._probe_codex_active", return_value=probe_result or ("accepted", "")):
         health = verify_and_restore_provider_auth("openai-codex")
     assert health.status is expected_status and health.reason is expected_reason
     assert any(call.kwargs.get("refresh_if_expiring") is True for call in resolve.call_args_list)
-    with patch("hermes_cli.auth.get_provider_auth_state", return_value=None), \
-         patch("hermes_cli.auth.read_credential_pool", return_value=[]):
+    with patch("blackex_cli.auth.get_provider_auth_state", return_value=None), \
+         patch("blackex_cli.auth.read_credential_pool", return_value=[]):
         assert verify_and_restore_provider_auth("openai-codex").status is AuthHealthStatus.ABSENT
 
 
 def test_anthropic_spec_dead_row_transient_none_and_post_commit_rotation(tmp_path):
     future_ms = int((time.time() + 3600) * 1000)
-    dead = SimpleNamespace(id="r0", auth_type="oauth", source="manual:hermes_pkce", access_token="revoked", refresh_token="rt0", expires_at_ms=future_ms, last_status="dead")
-    live = SimpleNamespace(id="r1", auth_type="oauth", source="manual:hermes_pkce", access_token="good", refresh_token="rt1", expires_at_ms=future_ms, last_status="ok")
+    dead = SimpleNamespace(id="r0", auth_type="oauth", source="manual:blackex_pkce", access_token="revoked", refresh_token="rt0", expires_at_ms=future_ms, last_status="dead")
+    live = SimpleNamespace(id="r1", auth_type="oauth", source="manual:blackex_pkce", access_token="good", refresh_token="rt1", expires_at_ms=future_ms, last_status="ok")
     probed: list[str] = []
-    with patch("agent.anthropic_credentials.read_hermes_oauth_credentials", return_value=None), \
+    with patch("agent.anthropic_credentials.read_blackex_oauth_credentials", return_value=None), \
          patch("agent.credential_pool.load_pool", return_value=SimpleNamespace(entries=lambda: [dead, live])), \
-         patch("hermes_cli.provider_auth_health._probe_anthropic_active", side_effect=lambda t: (probed.append(t) or ("accepted", ""))):
+         patch("blackex_cli.provider_auth_health._probe_anthropic_active", side_effect=lambda t: (probed.append(t) or ("accepted", ""))):
         assert verify_and_restore_provider_auth("anthropic").status is AuthHealthStatus.HEALTHY
     assert probed == ["good"]
 
-    exp = SimpleNamespace(id="r2", auth_type="oauth", source="manual:hermes_pkce", access_token="exp", refresh_token="rt2", expires_at_ms=1, last_status="ok")
+    exp = SimpleNamespace(id="r2", auth_type="oauth", source="manual:blackex_pkce", access_token="exp", refresh_token="rt2", expires_at_ms=1, last_status="ok")
 
     class _TransientPool:
         entries = staticmethod(lambda: [exp])
         def _refresh_entry(self, entry, *, force=False):
             entry.last_status = "exhausted"
 
-    with patch("agent.anthropic_credentials.read_hermes_oauth_credentials", return_value=None), \
+    with patch("agent.anthropic_credentials.read_blackex_oauth_credentials", return_value=None), \
          patch("agent.credential_pool.load_pool", return_value=_TransientPool()):
         with pytest.raises(TransientAuthEvalError):
             evaluate_provider_auth_health("anthropic", attempt_refresh=True, raise_on_transient=True)
@@ -241,10 +241,10 @@ def test_anthropic_spec_dead_row_transient_none_and_post_commit_rotation(tmp_pat
             raise RuntimeError("post-commit error")
 
     with patch("agent.credential_pool.load_pool", return_value=_RotateFailPool()), \
-         patch("agent.anthropic_credentials._get_hermes_oauth_file", return_value=oauth_file):
-        assert _refresh_hermes_anthropic_pkce({"accessToken": "old", "refreshToken": "OLD_RT", "expiresAt": 1}) == "rotated"
+         patch("agent.anthropic_credentials._get_blackex_oauth_file", return_value=oauth_file):
+        assert _refresh_blackex_anthropic_pkce({"accessToken": "old", "refreshToken": "OLD_RT", "expiresAt": 1}) == "rotated"
 
-    with patch("agent.anthropic_credentials.read_hermes_oauth_credentials", return_value=None), \
+    with patch("agent.anthropic_credentials.read_blackex_oauth_credentials", return_value=None), \
          patch("agent.credential_pool.load_pool", side_effect=OSError("disk error")):
         with pytest.raises(TransientAuthEvalError):
             _load_anthropic_owned_state()
@@ -272,9 +272,9 @@ def test_late_rejection_and_inconclusive_retry_preserve_verified_and_401_state(t
 
         with (
             patch.object(mon, "_current_home_path", return_value=tmp_path),
-            patch("hermes_cli.auth.get_provider_auth_state", return_value={"tokens": {"access_token": "old"}}),
-            patch("hermes_cli.auth_codex.resolve_codex_runtime_credentials", side_effect=_fake_resolve),
-            patch("hermes_cli.provider_auth_health._probe_codex_active", side_effect=probe),
+            patch("blackex_cli.auth.get_provider_auth_state", return_value={"tokens": {"access_token": "old"}}),
+            patch("blackex_cli.auth_codex.resolve_codex_runtime_credentials", side_effect=_fake_resolve),
+            patch("blackex_cli.provider_auth_health._probe_codex_active", side_effect=probe),
         ):
             report_provider_auth_failure(provider)
             assert report_provider_auth_restored(provider).status is AuthHealthStatus.HEALTHY
@@ -286,8 +286,8 @@ def test_late_rejection_and_inconclusive_retry_preserve_verified_and_401_state(t
         # Bear transient recovery: live 401 -> manual 503 (PROBE_UNREACHABLE) -> timer tick stays STALE.
         with (
             patch.object(mon, "_current_home_path", return_value=tmp_path),
-            patch("hermes_cli.provider_auth_monitor.verify_and_restore_provider_auth", return_value=make_health(provider, AuthHealthStatus.STALE, reason=StaleReason.PROBE_UNREACHABLE)),
-            patch("hermes_cli.provider_auth_monitor.evaluate_provider_auth_health", side_effect=lambda p, **kw: make_health(p, AuthHealthStatus.HEALTHY)),
+            patch("blackex_cli.provider_auth_monitor.verify_and_restore_provider_auth", return_value=make_health(provider, AuthHealthStatus.STALE, reason=StaleReason.PROBE_UNREACHABLE)),
+            patch("blackex_cli.provider_auth_monitor.evaluate_provider_auth_health", side_effect=lambda p, **kw: make_health(p, AuthHealthStatus.HEALTHY)),
         ):
             assert report_provider_auth_restored(provider).reason is StaleReason.PROBE_UNREACHABLE
             mon._evaluate_home_once(tmp_path, attempt_refresh=True, changed_providers=None)
@@ -311,7 +311,7 @@ def test_late_rejection_and_inconclusive_retry_preserve_verified_and_401_state(t
 
         results: list[AuthHealthStatus | None] = [None, None]
         with patch.object(mon, "_current_home_path", return_value=tmp_path), \
-             patch("hermes_cli.provider_auth_monitor.verify_and_restore_provider_auth", side_effect=_serialized_verify):
+             patch("blackex_cli.provider_auth_monitor.verify_and_restore_provider_auth", side_effect=_serialized_verify):
             t1 = threading.Thread(target=lambda: results.__setitem__(0, report_provider_auth_restored(provider).status))
             t2 = threading.Thread(target=lambda: results.__setitem__(1, report_provider_auth_restored(provider).status))
             t1.start()
@@ -327,7 +327,7 @@ def test_late_rejection_and_inconclusive_retry_preserve_verified_and_401_state(t
 
 
 def test_surface_filter_file_watch_rotation_and_multiprofile_queue(tmp_path):
-    from hermes_constants import get_hermes_home
+    from blackex_constants import get_blackex_home
     from tests.waiting import wait_until
 
     seen = []
@@ -348,10 +348,10 @@ def test_surface_filter_file_watch_rotation_and_multiprofile_queue(tmp_path):
     auth_file = home / "auth.json"
     doc = {
         "providers": {"openai-codex": {"tokens": {"access_token": "tok-1", "refresh_token": "rt-1"}}},
-        "credential_pool": {"anthropic": [{"id": "a1", "auth_type": "oauth", "source": "manual:hermes_pkce", "access_token": "anth-1", "refresh_token": "art-1", "last_status": "ok"}]},
+        "credential_pool": {"anthropic": [{"id": "a1", "auth_type": "oauth", "source": "manual:blackex_pkce", "access_token": "anth-1", "refresh_token": "art-1", "last_status": "ok"}]},
     }
     auth_file.write_text(json.dumps(doc), encoding="utf-8")
-    with patch("hermes_cli.provider_auth_monitor._current_home_path", return_value=home):
+    with patch("blackex_cli.provider_auth_monitor._current_home_path", return_value=home):
         report_provider_auth_failure("openai-codex", "HTTP 401")
         report_provider_auth_failure("anthropic", "HTTP 401")
         stop_event, tick = threading.Event(), 0
@@ -377,7 +377,7 @@ def test_surface_filter_file_watch_rotation_and_multiprofile_queue(tmp_path):
             return True
 
         with patch.object(stop_event, "wait", side_effect=_fake_wait), \
-             patch("hermes_cli.provider_auth_monitor.evaluate_provider_auth_health", side_effect=lambda p, **kw: make_health(p, AuthHealthStatus.HEALTHY)):
+             patch("blackex_cli.provider_auth_monitor.evaluate_provider_auth_health", side_effect=lambda p, **kw: make_health(p, AuthHealthStatus.HEALTHY)):
             mon._monitor_loop(stop_event)
         snap = {h.provider: h for h in snapshot_provider_auth_health()}
         assert snap["openai-codex"].status is AuthHealthStatus.STALE
@@ -390,7 +390,7 @@ def test_surface_filter_file_watch_rotation_and_multiprofile_queue(tmp_path):
     observed, entered_a, release_a = [], threading.Event(), threading.Event()
 
     def _listener(health):
-        observed.append((health.detail, str(get_hermes_home().resolve())))
+        observed.append((health.detail, str(get_blackex_home().resolve())))
         if health.detail == "from-A":
             entered_a.set()
             release_a.wait(timeout=5.0)

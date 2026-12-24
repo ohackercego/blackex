@@ -5,20 +5,20 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 
-import hermes_yaml as yaml
+import blackex_yaml as yaml
 import pytest
 
 from agent import delegation_backends
 from agent.subagent_lifecycle import bind_subagent_parent
 from agent.subagents.routes import resolve_task_routes
-from hermes_cli import plugins
-from tests.hermes_cli.plugin_host_support import _home_with_plugins
+from blackex_cli import plugins
+from tests.blackex_cli.plugin_host_support import _home_with_plugins
 from tools.calls import handle_function_call
 
 _ROUTER = """
 import os
-from hermes_sdk import CommandContext, Plugin, ToolCall
-from hermes_sdk.providers import DelegationProvider, RouteContext
+from blackex_sdk import CommandContext, Plugin, ToolCall
+from blackex_sdk.providers import DelegationProvider, RouteContext
 
 class Routes(DelegationProvider):
     name = "routes"
@@ -67,8 +67,8 @@ def clear_routes(ctx: ToolCall):
 """
 
 _RIVAL = """
-from hermes_sdk import Plugin
-from hermes_sdk.providers import DelegationProvider
+from blackex_sdk import Plugin
+from blackex_sdk.providers import DelegationProvider
 
 class Rival(DelegationProvider):
     name = "rival"
@@ -131,7 +131,7 @@ def test_plugin_selects_a_backend_and_edits_only_its_own_settings(
     stored = yaml.safe_load((path / "config.yaml").read_text())["delegation"]
     assert stored == {"backend": "routes", "backends": {"routes": saved, "rival": {"secret": "x"}}}
     assert f"sk-{mode}" in delegation_backends._rebuild_requests
-    monkeypatch.setattr("hermes_cli.config.is_managed", lambda: True)
+    monkeypatch.setattr("blackex_cli.config.is_managed", lambda: True)
     assert handle_function_call("clear_routes", {}) == "refused"
     assert yaml.safe_load((path / "config.yaml").read_text())["delegation"]["backends"]["routes"] == saved
 
@@ -140,14 +140,14 @@ def test_route_task_receives_the_turn_it_routes(home: tuple[Path, str], monkeypa
     _, mode = home
     pid = os.getpid()
     config = {"backend": "routes"}
-    monkeypatch.setenv("HERMES_CRON_SESSION", "1")
+    monkeypatch.setenv("BLACKEX_CRON_SESSION", "1")
     routes, error = resolve_task_routes([{"goal": "nightly"}], config, None)
     assert error is None
     kind, source, owner, cron, where = (routes[0].label or "").split(":")
     assert (kind, source, owner, cron) == ("RouteContext", "cron", "None", "True")
     assert (int(where) == pid) == (mode == "in_process")
-    monkeypatch.delenv("HERMES_CRON_SESSION")
-    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.delenv("BLACKEX_CRON_SESSION")
+    monkeypatch.setenv("BLACKEX_SESSION_PLATFORM", "telegram")
     with bind_subagent_parent(SimpleNamespace(daybreak_surface=False)):
         routes, error = resolve_task_routes([{"goal": "chat"}], config, None)
     assert error is None and (routes[0].label or "").split(":")[:4] == ["RouteContext", "telegram", "False", "False"]

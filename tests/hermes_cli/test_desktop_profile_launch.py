@@ -1,7 +1,7 @@
-"""hermes desktop forwards an explicit profile into the packaged Electron launch.
+"""blackex desktop forwards an explicit profile into the packaged Electron launch.
 
-Electron boots from active-profile.json. ``hermes -p <name> desktop`` used to
-set only the CLI HERMES_HOME, so the packaged app still started the stored
+Electron boots from active-profile.json. ``blackex -p <name> desktop`` used to
+set only the CLI BLACKEX_HOME, so the packaged app still started the stored
 profile. A launch with no ``-p`` / ``--profile`` must not invent a flag.
 """
 
@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import main as cli_main
-from hermes_cli import main_desktop
+from blackex_cli import main as cli_main
+from blackex_cli import main_desktop
 
 
 def _ns(**kwargs):
@@ -27,7 +27,7 @@ def _ns(**kwargs):
         source=False,
         fake_boot=False,
         ignore_existing=False,
-        hermes_root=None,
+        blackex_root=None,
         cwd=None,
         setup_tcc_identity=False,
         identity=None,
@@ -51,11 +51,11 @@ def _named_profiles(argv: list[str]) -> set[str]:
 def _packaged_exe(root: Path) -> Path:
     desktop_dir = root / "apps" / "desktop"
     if sys.platform == "darwin":
-        exe = desktop_dir / "release" / "mac-arm64" / "Hermes.app" / "Contents" / "MacOS" / "Hermes"
+        exe = desktop_dir / "release" / "mac-arm64" / "Blackex.app" / "Contents" / "MacOS" / "Blackex"
     elif sys.platform == "win32":
-        exe = desktop_dir / "release" / "win-unpacked" / "Hermes.exe"
+        exe = desktop_dir / "release" / "win-unpacked" / "Blackex.exe"
     else:
-        exe = desktop_dir / "release" / "linux-unpacked" / "hermes"
+        exe = desktop_dir / "release" / "linux-unpacked" / "blackex"
         exe.parent.mkdir(parents=True, exist_ok=True)
         (exe.parent / "chrome-sandbox").write_text("", encoding="utf-8")
     exe.parent.mkdir(parents=True, exist_ok=True)
@@ -70,28 +70,28 @@ def _live_profile(root: Path, name: str) -> None:
 
 
 def _launch_command(tmp_path, monkeypatch, argv: list[str], *, active_profile: str | None = None) -> list[str]:
-    hermes_root = tmp_path / ".hermes"
-    hermes_root.mkdir()
+    blackex_root = tmp_path / ".blackex"
+    blackex_root.mkdir()
     if active_profile and active_profile != "default":
-        _live_profile(hermes_root, active_profile)
-        (hermes_root / "active_profile").write_text(active_profile + "\n", encoding="utf-8")
+        _live_profile(blackex_root, active_profile)
+        (blackex_root / "active_profile").write_text(active_profile + "\n", encoding="utf-8")
     for name in _named_profiles(argv):
-        _live_profile(hermes_root, name)
+        _live_profile(blackex_root, name)
 
-    project = tmp_path / "hermes-agent"
+    project = tmp_path / "blackex"
     (project / "apps" / "desktop").mkdir(parents=True)
     (project / "apps" / "desktop" / "package.json").write_text("{}", encoding="utf-8")
     exe = _packaged_exe(project)
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.delenv("HERMES_HOME", raising=False)
+    monkeypatch.delenv("BLACKEX_HOME", raising=False)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     monkeypatch.setenv("GNOME_KEYRING_CONTROL", "/run/user/1000/keyring")
     for var in (
-        "HERMES_SUPERVISED_CHILD",
-        "HERMES_S6_SUPERVISED_CHILD",
+        "BLACKEX_SUPERVISED_CHILD",
+        "BLACKEX_S6_SUPERVISED_CHILD",
         "INVOCATION_ID",
-        "HERMES_GATEWAY_EXTERNAL_SUPERVISOR",
+        "BLACKEX_GATEWAY_EXTERNAL_SUPERVISOR",
         "KDE_SESSION_VERSION",
         "KDE_FULL_SESSION",
     ):
@@ -120,21 +120,21 @@ def _launch_command(tmp_path, monkeypatch, argv: list[str], *, active_profile: s
 
 
 def test_dash_p_desktop_appends_profile_to_packaged_launch(tmp_path, monkeypatch):
-    launched = _launch_command(tmp_path, monkeypatch, ["hermes", "-p", "desktop", "desktop"])
+    launched = _launch_command(tmp_path, monkeypatch, ["blackex", "-p", "desktop", "desktop"])
 
     assert launched[-2:] == ["--profile", "desktop"]
 
 
 def test_profile_equals_spelling_is_forwarded(tmp_path, monkeypatch):
-    launched = _launch_command(tmp_path, monkeypatch, ["hermes", "desktop", "--profile=work"])
+    launched = _launch_command(tmp_path, monkeypatch, ["blackex", "desktop", "--profile=work"])
 
     assert launched[-2:] == ["--profile", "work"]
 
 
 def test_missing_flag_does_not_forward_sticky_profile(tmp_path, monkeypatch):
     launched = _launch_command(
-        tmp_path, monkeypatch, ["hermes", "desktop"], active_profile="coder"
+        tmp_path, monkeypatch, ["blackex", "desktop"], active_profile="coder"
     )
 
     assert "--profile" not in launched
-    assert os.environ.get("HERMES_HOME", "").endswith(f"{os.sep}profiles{os.sep}coder")
+    assert os.environ.get("BLACKEX_HOME", "").endswith(f"{os.sep}profiles{os.sep}coder")

@@ -15,8 +15,8 @@ def _wait(predicate, timeout=5.0):
 
 
 def test_dock_paints_processes_under_agents_and_retires_finished_rows(monkeypatch):
-    from hermes_cli import cli_process_dock
-    from hermes_cli.cli_subagent_monitor import SubagentMonitor
+    from blackex_cli import cli_process_dock
+    from blackex_cli.cli_subagent_monitor import SubagentMonitor
     from agent.subagents import registry
     from terminal_backends.process_registry import process_registry
 
@@ -59,7 +59,7 @@ def test_dock_paints_processes_under_agents_and_retires_finished_rows(monkeypatc
 
 
 def test_monitor_controls_stop_processes_and_never_steer_them():
-    from hermes_cli.cli_subagent_monitor import SubagentMonitor
+    from blackex_cli.cli_subagent_monitor import SubagentMonitor
     from terminal_backends.process_registry import process_registry
 
     slow = process_registry.spawn_local(command="sleep 30", cwd='.', task_id='t', owner_task_id='t', session_key='')
@@ -82,7 +82,7 @@ def test_monitor_controls_stop_processes_and_never_steer_them():
 def test_silent_long_running_process_reads_running_not_starting():
     """A daemon that sends all output to a file (``exec x11vnc ... >log 2>&1``) never prints;
     once past the startup grace it is running, as ``process_manage(action='list')`` says."""
-    from hermes_cli.cli_process_dock import process_activity
+    from blackex_cli.cli_process_dock import process_activity
 
     def row(elapsed):
         return {"status": "running", "elapsed": elapsed, "detail": ""}

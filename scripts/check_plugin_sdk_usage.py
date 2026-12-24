@@ -8,7 +8,7 @@ from pathlib import Path
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hermes_cli.plugin_sdk.admission import (
+from blackex_cli.plugin_sdk.admission import (
     declares_sdk,
     sdk_applicable,
     sdk_exports,
@@ -18,7 +18,7 @@ from scripts.ci.check_public_surface import public_methods
 from scripts.code_health import gitio
 
 ROOT = Path(__file__).resolve().parents[1]
-_PUBLIC = "hermes_cli/data/plugin_api.json"
+_PUBLIC = "blackex_cli/data/plugin_api.json"
 
 
 def _modules(tree: str | None) -> set[str]:
@@ -29,14 +29,14 @@ def _modules(tree: str | None) -> set[str]:
         name
         for group in json.loads(body)["groups"]
         for name in group["entries"]
-        if name == "hermes_sdk" or name.startswith("hermes_sdk.")
+        if name == "blackex_sdk" or name.startswith("blackex_sdk.")
     }
 
 
 def _published(module: str, tree: str | None) -> set[str]:
     path = (
-        "hermes_sdk/__init__.py"
-        if module == "hermes_sdk"
+        "blackex_sdk/__init__.py"
+        if module == "blackex_sdk"
         else module.replace(".", "/") + ".py"
     )
     source = gitio.read_file(ROOT, tree, path)
@@ -67,8 +67,8 @@ def check(base: str) -> list[str]:
                 f"Removed public SDK name: {module}.{name}"
                 for name in sorted(_published(module, base) - names)
             )
-    if "hermes_sdk" in prior:
-        path = "hermes_sdk/plugin.py"
+    if "blackex_sdk" in prior:
+        path = "blackex_sdk/plugin.py"
         old = public_methods(gitio.read_file(ROOT, base, path) or "")
         live = public_methods(gitio.read_file(ROOT, None, path) or "")
         errors.extend(

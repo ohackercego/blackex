@@ -2,12 +2,12 @@
 
 import pytest
 
-from hermes_cli import gateway_tools, runtime_provider
-from hermes_cli.auth import AuthError
-from hermes_cli.gateway_client import GatewayClientError
-from hermes_cli.model_switch import ModelSwitchResult
-from tests.hermes_cli.test_cli_gateway_model_route import RecordingConnection
-from tests.hermes_cli.test_cli_gateway_model_scope import _chat_cli, _submits
+from blackex_cli import gateway_tools, runtime_provider
+from blackex_cli.auth import AuthError
+from blackex_cli.gateway_client import GatewayClientError
+from blackex_cli.model_switch import ModelSwitchResult
+from tests.blackex_cli.test_cli_gateway_model_route import RecordingConnection
+from tests.blackex_cli.test_cli_gateway_model_scope import _chat_cli, _submits
 
 
 def _cold_cli(monkeypatch):
@@ -17,7 +17,7 @@ def _cold_cli(monkeypatch):
     cli._gateway_session_open = True
     cli.provider = cli.requested_provider = "openai-codex"
     for name in ("_ensure_runtime_credentials", "_resolve_fallback_runtime", "_normalize_model_for_provider"):
-        setattr(cli, name, getattr(cli_mod.HermesCLI, name).__get__(cli))
+        setattr(cli, name, getattr(cli_mod.BlackexCLI, name).__get__(cli))
     cli._credential_pool = object()
     cli._provider_source = "launch"
     cli._credentials_rate_limited = False
@@ -61,7 +61,7 @@ def test_cold_switch_leaves_an_exhausted_route_and_submits_the_selected_model(mo
         return resolve(**kwargs)
 
     monkeypatch.setattr(runtime_provider, "resolve_runtime_provider", old_route_exhausted)
-    assert cli_mod.HermesCLI._stage_and_swap_model(cli, _pick(), cli.model) is True
+    assert cli_mod.BlackexCLI._stage_and_swap_model(cli, _pick(), cli.model) is True
     assert seen == ["deepseek"]
     assert (cli.model, cli.provider) == (cli.agent.model, cli.agent.provider) == (
         "deepseek-flash", "deepseek")
@@ -75,7 +75,7 @@ def test_cold_switch_leaves_an_exhausted_route_and_submits_the_selected_model(mo
 def test_failed_cold_switch_restores_runtime_and_pending_reasoning(monkeypatch, failure):
     """A failed pick neither selects a fallback nor consumes a pending /reasoning choice."""
     cli_mod, cli, conn = _cold_cli(monkeypatch)
-    cli_mod.HermesCLI._handle_reasoning_command(cli, "/reasoning high")
+    cli_mod.BlackexCLI._handle_reasoning_command(cli, "/reasoning high")
     before = _runtime_snapshot(cli)
     cli._fallback_model = [{"provider": "openrouter", "model": "fallback-model",
                             "api_key": "fixture-fallback-key"}]
@@ -122,7 +122,7 @@ def test_failed_cold_switch_restores_runtime_and_pending_reasoning(monkeypatch, 
     if hook := hooks.get(failure):
         monkeypatch.setattr(*hook)
 
-    assert cli_mod.HermesCLI._stage_and_swap_model(cli, _pick(), cli.model) is False
+    assert cli_mod.BlackexCLI._stage_and_swap_model(cli, _pick(), cli.model) is False
     assert seen == ["deepseek"]
     assert _runtime_snapshot(cli) == before
     assert cli.agent is None
@@ -154,7 +154,7 @@ def test_ordinary_initialization_keeps_credential_fallback(monkeypatch):
 
 def test_cold_codex_pick_of_a_non_first_catalog_model_is_kept(monkeypatch):
     """A launch with no configured model must not normalize an explicit pick to the catalog head."""
-    from hermes_cli import codex_models
+    from blackex_cli import codex_models
     cli_mod, cli, conn = _cold_cli(monkeypatch)
     cli._model_is_default = True
     monkeypatch.setattr(codex_models, "get_codex_model_ids", lambda **_kw: ["gpt-5.4", "gpt-5.5"])
@@ -164,7 +164,7 @@ def test_cold_codex_pick_of_a_non_first_catalog_model_is_kept(monkeypatch):
     pick = ModelSwitchResult(success=True, new_model="gpt-5.5", target_provider="openai-codex",
                              api_key="fixture-codex-token", base_url="https://chatgpt.com/backend-api/codex",
                              api_mode="codex_responses")
-    assert cli_mod.HermesCLI._stage_and_swap_model(cli, pick, cli.model) is True
+    assert cli_mod.BlackexCLI._stage_and_swap_model(cli, pick, cli.model) is True
     assert (cli.model, cli.agent.model) == ("gpt-5.5", "gpt-5.5")
     assert conn.state("s").info["model"] == "gpt-5.5"
 
@@ -174,5 +174,5 @@ def test_failed_cold_switch_restores_the_untouched_default_flag(monkeypatch):
     cli._model_is_default = True
     monkeypatch.setattr(runtime_provider, "resolve_runtime_provider",
                         lambda **kw: (_ for _ in ()).throw(_quota(kw["requested"])))
-    assert cli_mod.HermesCLI._stage_and_swap_model(cli, _pick(), cli.model) is False
+    assert cli_mod.BlackexCLI._stage_and_swap_model(cli, _pick(), cli.model) is False
     assert cli._model_is_default is True

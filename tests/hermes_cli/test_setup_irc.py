@@ -1,7 +1,7 @@
-"""Tests for IRC gateway configuration via `hermes setup gateway` UI.
+"""Tests for IRC gateway configuration via `blackex setup gateway` UI.
 
 Covers the full plugin-platform discovery → status → configure flow so that
-a fresh Hermes install (no state, no env vars) can set up IRC through the
+a fresh Blackex install (no state, no env vars) can set up IRC through the
 interactive setup menus.
 """
 
@@ -63,7 +63,7 @@ class TestIRCInteractiveSetup:
 
     def test_configure_platform_dispatches_to_irc_setup_fn(self, monkeypatch, capsys):
         """_configure_platform() calls the IRC plugin's setup_fn when selected."""
-        import hermes_cli.gateway as gateway_mod
+        import blackex_cli.gateway as gateway_mod
 
         calls = []
 
@@ -84,7 +84,7 @@ class TestIRCInteractiveSetup:
 
     def test_configure_platform_fallback_when_no_setup_fn(self, monkeypatch, capsys):
         """A plugin with no setup_fn falls back to env-var instructions."""
-        import hermes_cli.gateway as gateway_mod
+        import blackex_cli.gateway as gateway_mod
 
         plat = _register_irc_platform(setup_fn=None)
         try:
@@ -101,14 +101,14 @@ class TestIRCInteractiveSetup:
 
 
 class TestIRCGatewaySetupFreshInstall:
-    """Simulate the full `hermes setup gateway` experience with IRC present."""
+    """Simulate the full `blackex setup gateway` experience with IRC present."""
 
     def test_setup_gateway_shows_irc_in_platform_menu(self, monkeypatch, capsys, tmp_path):
         """The gateway setup menu lists IRC among the available platforms."""
-        import hermes_cli.gateway as gateway_mod
-        from hermes_cli import setup as setup_mod
+        import blackex_cli.gateway as gateway_mod
+        from blackex_cli import setup as setup_mod
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         _register_irc_platform()
         try:
             for key in ("IRC_SERVER", "IRC_CHANNEL", "IRC_NICKNAME"):
@@ -150,15 +150,15 @@ class TestIRCGatewaySetupFreshInstall:
 
     def test_setup_gateway_irc_counts_as_messaging_platform(self, monkeypatch, capsys, tmp_path):
         """When IRC is configured, setup_gateway counts it as a messaging platform."""
-        import hermes_cli.gateway as gateway_mod
-        from hermes_cli import setup as setup_mod
+        import blackex_cli.gateway as gateway_mod
+        from blackex_cli import setup as setup_mod
 
-        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
         _register_irc_platform()
         try:
             monkeypatch.setenv("IRC_SERVER", "irc.libera.chat")
-            monkeypatch.setenv("IRC_CHANNEL", "#hermes")
-            monkeypatch.setenv("IRC_NICKNAME", "hermes-bot")
+            monkeypatch.setenv("IRC_CHANNEL", "#blackex")
+            monkeypatch.setenv("IRC_NICKNAME", "blackex-bot")
 
             monkeypatch.setattr(setup_mod, "prompt_yes_no", lambda *a, **kw: False)
             monkeypatch.setattr(setup_mod, "prompt_choice", lambda *a, **kw: 0)

@@ -1,4 +1,4 @@
-"""N8: quitting ``hermes --tui -w`` removes a clean worktree (and its branch), as ``main`` did
+"""N8: quitting ``blackex --tui -w`` removes a clean worktree (and its branch), as ``main`` did
 before #106742; a dirty one, or one the gateway still has queued/started work in, is kept."""
 import json
 import sqlite3
@@ -27,24 +27,24 @@ def _branches(repo):
 
 @pytest.mark.parametrize('case', ['clean', 'clean_with_history', 'dirty', 'pending_turn'])
 def test_tui_worktree_quit_removes_only_a_clean_idle_tree(tmp_path, monkeypatch, case):
-    from hermes_cli import main_tui_launch, session_worktree
-    from hermes_cli.worktree_ops import _setup_worktree
-    from hermes_constants import get_hermes_home
+    from blackex_cli import main_tui_launch, session_worktree
+    from blackex_cli.worktree_ops import _setup_worktree
+    from blackex_constants import get_blackex_home
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 
     repo = _repo(tmp_path)
     monkeypatch.chdir(repo)
-    monkeypatch.setenv('HERMES_PYTHON', sys.executable)
-    wt_info = _setup_worktree(str(repo), sync_base=False, retain_db=get_hermes_home() / 'state.db')
+    monkeypatch.setenv('BLACKEX_PYTHON', sys.executable)
+    wt_info = _setup_worktree(str(repo), sync_base=False, retain_db=get_blackex_home() / 'state.db')
     monkeypatch.setattr(session_worktree, 'create', lambda: wt_info)
     monkeypatch.setattr(main_tui_launch, '_make_tui_argv', lambda *_: (['node'], Path('.')))
     monkeypatch.setattr(main_tui_launch, '_print_tui_exit_summary', lambda *_: None)
 
     def ink(_argv, cwd=None, env=None):
-        db_path = get_hermes_home() / 'state.db'
+        db_path = get_blackex_home() / 'state.db'
         with open_persistence(profile_scope(home=db_path.parent)) as store:
-            seed_session(store, 'tui-wt', 'tui', cwd=env['HERMES_TUI_CWD'])
+            seed_session(store, 'tui-wt', 'tui', cwd=env['BLACKEX_TUI_CWD'])
             if case != 'clean':
                 seed_messages(store, 'tui-wt', {'role': 'user', 'content': 'hello'})
             if case != 'pending_turn':
@@ -60,8 +60,8 @@ def test_tui_worktree_quit_removes_only_a_clean_idle_tree(tmp_path, monkeypatch,
             conn.commit()
             conn.close()
         if case == 'dirty':
-            (Path(env['HERMES_TUI_CWD']) / 'work.txt').write_text('uncommitted')
-        Path(env['HERMES_TUI_ACTIVE_SESSION_FILE']).write_text(json.dumps({'session_id': 'tui-wt'}))
+            (Path(env['BLACKEX_TUI_CWD']) / 'work.txt').write_text('uncommitted')
+        Path(env['BLACKEX_TUI_ACTIVE_SESSION_FILE']).write_text(json.dumps({'session_id': 'tui-wt'}))
         return 0
 
     monkeypatch.setattr(main_tui_launch.subprocess, 'call', ink)
@@ -80,27 +80,27 @@ def test_tui_worktree_quit_removes_only_a_clean_idle_tree(tmp_path, monkeypatch,
 
 
 def _quit_with(tmp_path, monkeypatch, prepare):
-    """Run ``hermes --tui -w`` whose Ink session ``prepare(store, cwd)`` shapes, then quit; the tree."""
-    from hermes_cli import main_tui_launch, session_worktree
-    from hermes_cli.worktree_ops import _setup_worktree
-    from hermes_constants import get_hermes_home
+    """Run ``blackex --tui -w`` whose Ink session ``prepare(store, cwd)`` shapes, then quit; the tree."""
+    from blackex_cli import main_tui_launch, session_worktree
+    from blackex_cli.worktree_ops import _setup_worktree
+    from blackex_constants import get_blackex_home
     from persistence_assembly import open_persistence, profile_scope
     from tests.fixtures.storage_seed import seed_messages, seed_session
 
     repo = _repo(tmp_path)
     monkeypatch.chdir(repo)
-    monkeypatch.setenv('HERMES_PYTHON', sys.executable)
-    wt_info = _setup_worktree(str(repo), sync_base=False, retain_db=get_hermes_home() / 'state.db')
+    monkeypatch.setenv('BLACKEX_PYTHON', sys.executable)
+    wt_info = _setup_worktree(str(repo), sync_base=False, retain_db=get_blackex_home() / 'state.db')
     monkeypatch.setattr(session_worktree, 'create', lambda: wt_info)
     monkeypatch.setattr(main_tui_launch, '_make_tui_argv', lambda *_: (['node'], Path('.')))
     monkeypatch.setattr(main_tui_launch, '_print_tui_exit_summary', lambda *_: None)
 
     def ink(_argv, cwd=None, env=None):
-        with open_persistence(profile_scope(home=get_hermes_home())) as store:
-            seed_session(store, 'tui-wt', 'tui', cwd=env['HERMES_TUI_CWD'])
+        with open_persistence(profile_scope(home=get_blackex_home())) as store:
+            seed_session(store, 'tui-wt', 'tui', cwd=env['BLACKEX_TUI_CWD'])
             seed_messages(store, 'tui-wt', {'role': 'user', 'content': 'every 10m: run the tests'})
-            prepare(store, env['HERMES_TUI_CWD'])
-        Path(env['HERMES_TUI_ACTIVE_SESSION_FILE']).write_text(json.dumps({'session_id': 'tui-wt'}))
+            prepare(store, env['BLACKEX_TUI_CWD'])
+        Path(env['BLACKEX_TUI_ACTIVE_SESSION_FILE']).write_text(json.dumps({'session_id': 'tui-wt'}))
         return 0
 
     monkeypatch.setattr(main_tui_launch.subprocess, 'call', ink)
@@ -113,13 +113,13 @@ def _scheduled(kind, status='active'):
     """The gateway's own per-session automation row, as /loop, /heartbeat and /goal store it."""
     import time
     if kind == 'loop':
-        from hermes_cli.loops import LoopState
+        from blackex_cli.loops import LoopState
         return LoopState(prompt='run the tests', interval_seconds=600, next_due_at=time.time() + 600,
                          status=status, route={'platform': 'local', 'chat_id': 'tui-wt'}).to_json()
     if kind == 'heartbeat':
-        from hermes_cli.heartbeat import HeartbeatState
+        from blackex_cli.heartbeat import HeartbeatState
         return HeartbeatState(prompt='check in', interval_seconds=600, status=status).to_json()
-    from hermes_cli.goals import GoalState
+    from blackex_cli.goals import GoalState
     return GoalState(goal='ship it', status=status).to_json()
 
 

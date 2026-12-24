@@ -1,24 +1,24 @@
-"""#151375: before the commit point and the drain, a non-root ``hermes update`` leaves running its own
+"""#151375: before the commit point and the drain, a non-root ``blackex update`` leaves running its own
 system unit whose ``ExecStart`` differs from the generated one."""
 import getpass
 from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import gateway as gateway_mod
-from hermes_cli import update_cmd_fleet as fleet
-from hermes_cli.update_cmd_stale_survivors import signal_stale_fleet_survivors, stale_system_unit_home
+from blackex_cli import gateway as gateway_mod
+from blackex_cli import update_cmd_fleet as fleet
+from blackex_cli.update_cmd_stale_survivors import signal_stale_fleet_survivors, stale_system_unit_home
 
-LEGACY_EXEC = "ExecStart=/home/u/.hermes/hermes-agent/venv/bin/python -m hermes_cli.main gateway run --replace"
+LEGACY_EXEC = "ExecStart=/home/u/.blackex/blackex/venv/bin/python -m blackex_cli.main gateway run --replace"
 MAIN_PID = 4321
 
 
 def _restart_installed_unit(tmp_path, monkeypatch, edit):
     """Run the update's per-unit restart against an installed system unit (systemctl recorded)."""
     monkeypatch.setattr(gateway_mod, "_SYSTEM_UNIT_DIR", tmp_path)
-    home = str(tmp_path / "hermes-home")
-    monkeypatch.setattr(gateway_mod, "_hermes_home_for_target_user", lambda _home_dir: home)
-    monkeypatch.setattr(gateway_mod, "get_python_path", lambda: "/opt/hermes/env/bin/python")
+    home = str(tmp_path / "blackex-home")
+    monkeypatch.setattr(gateway_mod, "_blackex_home_for_target_user", lambda _home_dir: home)
+    monkeypatch.setattr(gateway_mod, "get_python_path", lambda: "/opt/blackex/env/bin/python")
     monkeypatch.setattr(gateway_mod, "PROJECT_ROOT", tmp_path / "checkout")
     generated = gateway_mod.generate_systemd_unit(system=True, run_as_user=getpass.getuser())
     svc = gateway_mod.get_service_name()
@@ -54,7 +54,7 @@ def test_stale_exec_start_is_left_running_and_reported(tmp_path, monkeypatch, ca
         tmp_path, monkeypatch, lambda line: LEGACY_EXEC if line.startswith("ExecStart=") else line)
 
     assert (out.restarted_services, out.failed_or_stale_units, mutating, drained) == ([], [svc], [], [])
-    assert f"sudo env HERMES_HOME={tmp_path / 'hermes-home'} hermes gateway restart --system" in capsys.readouterr().out
+    assert f"sudo env BLACKEX_HOME={tmp_path / 'blackex-home'} blackex gateway restart --system" in capsys.readouterr().out
     assert out.left_running_units == {svc}
 
 
@@ -64,7 +64,7 @@ def test_stale_survivor_escalation_skips_only_the_left_running_units_gateways(tm
     unit's cgroup (its MainPID, or one systemd respawned since) lets systemd respawn the stale
     ExecStart; a stale manual gateway is still drained, as before; an unreadable cgroup counts as
     the unit's."""
-    from hermes_cli import update_cmd_posix_pause as pause
+    from blackex_cli import update_cmd_posix_pause as pause
 
     svc, out, _mutating, drained = _restart_installed_unit(
         tmp_path, monkeypatch, lambda line: LEGACY_EXEC if line.startswith("ExecStart=") else line)
@@ -84,8 +84,8 @@ def test_comparison_failure_before_the_unit_read_restarts_as_before(monkeypatch,
 
     monkeypatch.setattr(gateway_mod, "get_service_name", unreadable_service_name)
 
-    assert stale_system_unit_home("hermes-gateway", "system") is None
-    assert "Could not compare hermes-gateway" in caplog.text
+    assert stale_system_unit_home("blackex-gateway", "system") is None
+    assert "Could not compare blackex-gateway" in caplog.text
 
 
 @pytest.mark.platforms("linux")
@@ -113,11 +113,11 @@ def test_unit_that_cannot_be_compared_restarts_as_before(tmp_path, monkeypatch, 
 def test_left_running_unit_gets_no_generic_systemctl_restart_advice(monkeypatch, capsys):
     """``sudo systemctl restart <unit>`` boots the stale ExecStart: the end-of-update warning must not
     advise it for the unit the restart phase left running (its own warning names the root repair)."""
-    from hermes_cli import gateway
+    from blackex_cli import gateway
 
     def restart_units(restarted, failed, _scoped, _budget, _pending, left_running):
-        failed.extend(["hermes-gateway", "hermes-gateway"])  # a failed user unit, then the system one
-        left_running.add("hermes-gateway")
+        failed.extend(["blackex-gateway", "blackex-gateway"])  # a failed user unit, then the system one
+        left_running.add("blackex-gateway")
 
     monkeypatch.setattr(gateway, "find_gateway_pids", lambda **kw: [MAIN_PID])
     monkeypatch.setattr(fleet, "_scoped_manual_gateway_pids", lambda pids, **kw: list(pids))
@@ -132,9 +132,9 @@ def test_left_running_unit_gets_no_generic_systemctl_restart_advice(monkeypatch,
     restart = fleet._restart_gateway_fleet_after_update(SimpleNamespace(runtimes=[]), gateway_mode=False)
 
     assert (restart.failed_or_stale_units, restart.unrestarted_units, restart.incomplete) == (
-        ["hermes-gateway", "hermes-gateway"], ["hermes-gateway"], True)
+        ["blackex-gateway", "blackex-gateway"], ["blackex-gateway"], True)
     capsys.readouterr()
     fleet._warn_incomplete_gateway_fleet_restart(restart.unrestarted_units, restart.left_running_units)
     advice = capsys.readouterr().out
     assert "systemctl --user restart <unit>" in advice  # the failed user twin keeps its advice
-    assert "# system-scope (not hermes-gateway: use the root command above)" in advice
+    assert "# system-scope (not blackex-gateway: use the root command above)" in advice

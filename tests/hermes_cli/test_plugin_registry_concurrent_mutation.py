@@ -3,7 +3,7 @@
 ``has_plugin`` is the reader a sibling plugin's worker thread reaches.
 
 ``register()`` bodies run on worker threads (``run_with_load_deadline`` in
-``hermes_cli/plugins_loader.py``) that insert into the manager's ``_plugins``
+``blackex_cli/plugins_loader.py``) that insert into the manager's ``_plugins``
 dict while sibling plugins — including advisory ``requires_plugins`` probes —
 may call ``ctx.has_plugin()`` from their own worker. A bare lazy ``.items()``
 iteration raises ``RuntimeError: dictionary changed size during iteration``
@@ -23,7 +23,7 @@ the copy and is harmless.
 
 from __future__ import annotations
 
-from hermes_cli.plugins import (
+from blackex_cli.plugins import (
     LoadedPlugin,
     PluginContext,
     PluginManager,

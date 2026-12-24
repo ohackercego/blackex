@@ -3,7 +3,7 @@ import { afterEach, expect, it } from 'vitest'
 
 import { I18nProvider } from '@/i18n'
 import { $shellChoice } from '@/store/shell-variant'
-import type { ConfigFieldSchema } from '@/types/hermes'
+import type { ConfigFieldSchema } from '@/types/blackex'
 
 import { AgentConfigFields } from './agent-config-fields'
 

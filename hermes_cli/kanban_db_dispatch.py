@@ -1,6 +1,6 @@
 """Dispatcher: crash/stale/orphan detection, failure accounting and the respawn circuit breaker, memory-aware concurrency caps, the one-shot ``dispatch_once`` pass, worker spawning (``_default_spawn``), worker-log rotation and the long-lived ``run_daemon`` loop.
 
-Split out of ``hermes_cli.kanban_db``; origin-resident helpers are reached
+Split out of ``blackex_cli.kanban_db``; origin-resident helpers are reached
 late-bound via ``_kb`` (import-cycle breaking) so monkeypatching
 ``kanban_db.<name>`` keeps working.
 """
@@ -25,15 +25,15 @@ from typing import Mapping
 from typing import Optional
 from typing import TYPE_CHECKING
 
-from hermes_cli.quiet_single_query import KANBAN_WORKER_EXIT_TRAILER
-from hermes_cli._startup_fast import project_root_str
-from hermes_cli.kanban_worker_log import open_task_worker_log as _open_worker_log
+from blackex_cli.quiet_single_query import KANBAN_WORKER_EXIT_TRAILER
+from blackex_cli._startup_fast import project_root_str
+from blackex_cli.kanban_worker_log import open_task_worker_log as _open_worker_log
 
 if TYPE_CHECKING:
-    from hermes_cli.kanban_db import Task
+    from blackex_cli.kanban_db import Task
 
 
-from hermes_cli.kanban_constants import DEFAULT_FAILURE_LIMIT
+from blackex_cli.kanban_constants import DEFAULT_FAILURE_LIMIT
 
 # Keep a little wall-clock budget for the worker to observe a terminal timeout
 # and make a terminal board call (kanban_block/kanban_complete/kanban_request_review)
@@ -49,7 +49,7 @@ TERMINAL_WORKER_REAP_GRACE_SECONDS = 120
 # Cooldown after a rate-limited (quota-wall) requeue before re-spawning. Without
 # it the task would re-spawn on the very next tick and bounce off the same quota
 # wall, burning a worker slot every tick for hours. Overridable via
-# ``HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS``.
+# ``BLACKEX_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS``.
 DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS = 300  # 5 minutes
 
 
@@ -87,7 +87,7 @@ class DispatchResult:
     acting on the fallback rule rather than explicit assignments."""
     skipped_nonspawnable: list[str] = field(default_factory=list)
     """Ready task ids whose assignee names a control-plane lane (e.g. a Claude
-    Code terminal like ``orion-cc``), not a Hermes profile. Expected steady-state
+    Code terminal like ``orion-cc``), not a Blackex profile. Expected steady-state
     on multi-lane setups, NOT operator-actionable; tracked apart so health
     telemetry can tell "stuck" from "correctly idle"."""
     skipped_per_profile_capped: list[tuple[str, str, int]] = field(default_factory=list)
@@ -126,7 +126,7 @@ def describe_suppression(results: Iterable[Optional[DispatchResult]]) -> str:
     memory_pressure=critical`` — the respawn-guard reasons counted per task
     plus the tick-level holds. Feeds the "dispatcher stuck" warnings of the
     CLI daemon and the embedded gateway dispatcher, which otherwise report a
-    bare zero-spawn count while ``hermes kanban tail`` is the only place the
+    bare zero-spawn count while ``blackex kanban tail`` is the only place the
     guard reason is written (#111910).
     """
     counts: dict[str, int] = {}
@@ -153,7 +153,7 @@ def describe_suppression(results: Iterable[Optional[DispatchResult]]) -> str:
 # task. Entry: ``pid -> (raw_wait_status, reaped_at_epoch)``; raw status kept so
 # both WIFEXITED/WEXITSTATUS and WIFSIGNALED can be consulted. Trimmed by age
 # plus a total size cap. Process-local by nature (``waitpid`` only reaps our own
-# children): a per-tick ``hermes kanban dispatch`` process finds it empty, so
+# children): a per-tick ``blackex kanban dispatch`` process finds it empty, so
 # ``_classify_dead_worker_exit`` falls back to the exit trailer the worker
 # leaves in its own log (``KANBAN_WORKER_EXIT_TRAILER``).
 _RECENT_WORKER_EXIT_TTL_SECONDS = 600
@@ -231,7 +231,7 @@ def _worker_log_exit_code(task_id: str, board: Optional[str] = None) -> Optional
     """Exit code from the trailer the worker CLI wrote to its own log; None when absent.
 
     The durable twin of ``_recent_worker_exits``: written by the worker itself
-    (``hermes_cli.quiet_single_query.exit_single_query``), so it is there whether
+    (``blackex_cli.quiet_single_query.exit_single_query``), so it is there whether
     or not the process running this sweep ever reaped the worker. Last trailer
     wins — the log is append-mode across re-runs.
     """
@@ -630,7 +630,7 @@ def enforce_max_runtime(conn: sqlite3.Connection, *, signal_fn=None) -> list[str
         "  AND COALESCE(r.started_at, t.started_at) IS NOT NULL "
         "  AND t.worker_pid IS NOT NULL"
     ).fetchall()
-    from hermes_cli.kanban_owner_recovery import owner_reclaim_blocked, owner_reclaim_blocked_after_kill
+    from blackex_cli.kanban_owner_recovery import owner_reclaim_blocked, owner_reclaim_blocked_after_kill
     for row in rows:
         if owner_reclaim_blocked(conn, row["id"]):
             continue
@@ -745,7 +745,7 @@ def detect_stale_running(
         "WHERE t.status = 'running'"
     ).fetchall()
 
-    from hermes_cli.kanban_owner_recovery import owner_reclaim_blocked, owner_reclaim_blocked_after_kill
+    from blackex_cli.kanban_owner_recovery import owner_reclaim_blocked, owner_reclaim_blocked_after_kill
     for row in rows:
         if owner_reclaim_blocked(conn, row["id"]):
             continue
@@ -835,7 +835,7 @@ def reconcile_orphaned_running(conn: sqlite3.Connection) -> list[str]:
         "WHERE status = 'running' "
         "  AND (claim_lock IS NULL OR claim_expires IS NULL)"
     ).fetchall()
-    from hermes_cli.kanban_owner_recovery import owner_reclaim_blocked
+    from blackex_cli.kanban_owner_recovery import owner_reclaim_blocked
     for row in rows:
         if owner_reclaim_blocked(conn, row["id"]):
             continue
@@ -956,7 +956,7 @@ _PROTOCOL_VIOLATION_ERROR = (
 
 
 # Rich panel/rule chrome around the rendered response, and the CLI's own preamble lines.
-_LOG_CHROME = re.compile(r"[─━═╭╮╰╯│┃┌┐└┘]+|☤\s*Hermes")
+_LOG_CHROME = re.compile(r"[─━═╭╮╰╯│┃┌┐└┘]+|☤\s*Blackex")
 
 
 def _exit_summary_marker() -> str:
@@ -1139,7 +1139,7 @@ def _reclaim_dead_workers(conn: sqlite3.Connection, board: Optional[str] = None)
             "WHERE status = 'running' AND worker_pid IS NOT NULL"
         ).fetchall()
         host_prefix = _kb._host_prefix()
-        from hermes_cli.kanban_owner_recovery import apply_attempt_note, managed_run_exit_code, owner_reclaim_blocked
+        from blackex_cli.kanban_owner_recovery import apply_attempt_note, managed_run_exit_code, owner_reclaim_blocked
         for row in rows:
             lock = row["claim_lock"] or ""
             if not lock.startswith(host_prefix):
@@ -1319,7 +1319,7 @@ def detect_crashed_workers(conn: sqlite3.Connection, board: Optional[str] = None
                 # task mutation. Cost rule: every call site short-circuits on has_hook(), so when nothing
                 # subscribes no payload is built and the hot paths (each dispatcher tick, each task write)
                 # pay one dict probe. WHICH PROCESS: worker spawn/exit/stale-claim and the dispatch tick
-                # fire in the DISPATCHER process (gateway-embedded dispatcher or ``hermes kanban
+                # fire in the DISPATCHER process (gateway-embedded dispatcher or ``blackex kanban
                 # dispatch``); on_kanban_task_updated fires in whichever process committed the mutation
                 # (CLI, worker, or the gateway-embedded dashboard API). Common kwargs (task-scoped hooks):
                 # task_id: str, profile_name: str, board: str | None, assignee: str | None, run_id: int |
@@ -1527,12 +1527,12 @@ def _profile_exists_fn() -> Optional[Callable[[str], bool]]:
     assignee to be listed, fail-closed: a ``default`` card is only claimable by homes that
     opted in, and a set allowlist whose gate cannot be built claims nothing (#147531)."""
     try:
-        from hermes_cli.profiles import normalize_profile_name
-        from hermes_cli.profiles_run_elsewhere import profile_exists_here as profile_exists
+        from blackex_cli.profiles import normalize_profile_name
+        from blackex_cli.profiles_run_elsewhere import profile_exists_here as profile_exists
     except Exception:
         if _dispatch_profile_allowlist(str) is None:
             return None
-        _kb._log.warning("kanban: hermes_cli.profiles unimportable — claiming no cards", exc_info=True)
+        _kb._log.warning("kanban: blackex_cli.profiles unimportable — claiming no cards", exc_info=True)
         return lambda _name: False
     allowlist = _dispatch_profile_allowlist(normalize_profile_name)
     if allowlist is None:
@@ -1551,7 +1551,7 @@ def _profile_exists_fn() -> Optional[Callable[[str], bool]]:
 def _dispatch_profile_allowlist(normalize_profile_name) -> Optional[frozenset]:
     """Per-home claim allowlist ``kanban.dispatch_profiles`` (#110995).
 
-    On a shared board (one ``kanban.db`` mounted across several Hermes homes),
+    On a shared board (one ``kanban.db`` mounted across several Blackex homes),
     every home's ``profile_exists`` returns True for ``default`` — the root
     profile every home has — so a card assigned to ``default`` is claimable by
     every home's dispatcher. A home opts out of foreign claims by declaring
@@ -1568,7 +1568,7 @@ def _dispatch_profile_allowlist(normalize_profile_name) -> Optional[frozenset]:
     ``DEFAULT_CONFIG`` merge, whose ``None`` placeholder fakes the key's presence.
     """
     try:
-        from hermes_cli.config_effective import load_user_config_effective
+        from blackex_cli.config_effective import load_user_config_effective
         kanban = (load_user_config_effective(fail_closed=True) or {}).get("kanban")
         if kanban is not None and not isinstance(kanban, Mapping):
             raise TypeError(f"the `kanban` section is {type(kanban).__name__}, not a mapping")
@@ -1598,11 +1598,11 @@ def _dispatch_profile_allowlist(normalize_profile_name) -> Optional[frozenset]:
 
 
 def dispatch_profile_allowlist_summary() -> str:
-    """What this home may claim, for ``hermes kanban diagnostics`` (#113620): ``any``
+    """What this home may claim, for ``blackex kanban diagnostics`` (#113620): ``any``
     (key absent; also when profiles cannot import, as the gate then stays open too),
     the sorted allowed names, or ``none (fail-closed: ...)``, as `_profile_exists_fn`."""
     try:
-        from hermes_cli.profiles import normalize_profile_name
+        from blackex_cli.profiles import normalize_profile_name
     except Exception as exc:
         if _dispatch_profile_allowlist(str) is None:
             return "any"
@@ -1632,7 +1632,7 @@ def _has_spawnable(conn: sqlite3.Connection, status: str) -> bool:
 
 
 def has_spawnable_ready(conn: sqlite3.Connection) -> bool:
-    """True iff a ready+assigned+unclaimed task maps to a real Hermes profile.
+    """True iff a ready+assigned+unclaimed task maps to a real Blackex profile.
 
     Lets health telemetry tell "stuck" (``0 spawned`` with spawnable work) from
     "correctly idle" (only control-plane lanes waiting on ``claim_task``). Falls
@@ -1647,11 +1647,11 @@ def has_spawnable_review(conn: sqlite3.Connection) -> bool:
 
 
 def review_dispatch_enabled() -> bool:
-    """Whether review tasks dispatch automatically. Default true (Hermes ships
+    """Whether review tasks dispatch automatically. Default true (Blackex ships
     ``sdlc-review``); operators disable it for human-only review boards.
     """
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         return bool((load_config() or {}).get("kanban", {}).get("review_dispatch", True))
     except Exception:
         return True
@@ -1714,7 +1714,7 @@ def resolve_max_in_progress(configured: Optional[int]) -> Optional[int]:
 
 def _kanban_config() -> dict:
     try:
-        from hermes_cli.config import load_config_readonly
+        from blackex_cli.config import load_config_readonly
         section = (load_config_readonly() or {}).get("kanban")
     except Exception:  # health: allow BLE001 -- an unreadable config must not stop a dispatch tick
         return {}
@@ -1754,7 +1754,7 @@ def count_running_tasks_other_boards(board: Optional[str] = None) -> int:
 
     Caps bound the HOST, but each board's tick only sees its own DB; without
     this a derived cap of N gets multiplied by the number of active boards.
-    Boards are matched by resolved DB path, so ``HERMES_KANBAN_DB`` (pins every
+    Boards are matched by resolved DB path, so ``BLACKEX_KANBAN_DB`` (pins every
     board to one file) yields 0. Fails open per board.
     """
     try:
@@ -1885,7 +1885,7 @@ def _dispatch_lane_task(
     """
     task_id = row["id"]
     # Non-profile assignees (control-plane lanes that pull via ``claim_task``)
-    # would fail ``hermes -p <assignee>`` at startup and loop ready→crash→ready
+    # would fail ``blackex -p <assignee>`` at startup and loop ready→crash→ready
     # forever. Bucketed apart from skipped_unassigned: the operator cannot fix
     # it by assigning a profile, and health telemetry suppresses "stuck" for it.
     profile_exists = _profile_exists_fn()
@@ -1915,7 +1915,7 @@ def _dispatch_lane_task(
     guard_reason = check_respawn_guard(conn, task_id, lane=lane)
     if guard_reason is not None:
         result.respawn_guarded.append((task_id, guard_reason))
-        # Event so ``hermes kanban tail`` shows why the task looks stuck.
+        # Event so ``blackex kanban tail`` shows why the task looks stuck.
         # Honour kanban.default_assignee: when the dispatcher hits an unassigned ready task and an
         # operator-configured fallback exists, persist the assignment and proceed. This removes the
         # dashboard footgun where a task created without an assignee parks in 'ready' forever even though
@@ -1975,7 +1975,7 @@ def _dispatch_lane_task(
         _count_spawn(claimed.assignee)
         return True
     except Exception as exc:
-        from hermes_cli.kanban_worker_preflight import ProfileConfigUnavailable
+        from blackex_cli.kanban_worker_preflight import ProfileConfigUnavailable
         from gateway.systemd_scope import RestartSafeScopeUnavailable
 
         # The host refused the spawn (no restart-safe scope) or the config backend could not serve
@@ -2243,14 +2243,14 @@ def _positive_int(value: Any, default: int, *, minimum: int = 1) -> int:
     return parsed if parsed >= minimum else default
 
 
-def _module_hermes_argv() -> list[str]:
-    """Interpreter-bound Hermes CLI invocation (``hermes_cli.main`` is the
-    console-script target — there is no top-level ``hermes`` package)."""
-    return [sys.executable, "-m", "hermes_cli.main"]
+def _module_blackex_argv() -> list[str]:
+    """Interpreter-bound Blackex CLI invocation (``blackex_cli.main`` is the
+    console-script target — there is no top-level ``blackex`` package)."""
+    return [sys.executable, "-m", "blackex_cli.main"]
 
 
-def _absolute_hermes_path(path: str) -> str:
-    """Return an absolute filesystem path for a resolved Hermes shim."""
+def _absolute_blackex_path(path: str) -> str:
+    """Return an absolute filesystem path for a resolved Blackex shim."""
     expanded = os.path.expanduser(path)
     return expanded if os.path.isabs(expanded) else os.path.abspath(expanded)
 
@@ -2298,49 +2298,49 @@ def _safe_which_no_cwd(command: str) -> Optional[str]:
     return None
 
 
-def _hermes_path_argv(path: str) -> list[str]:
-    """argv for a resolved Hermes executable path. Windows batch shims
+def _blackex_path_argv(path: str) -> list[str]:
+    """argv for a resolved Blackex executable path. Windows batch shims
     (``.cmd``/``.bat``) are unsafe as argv[0] because the argument vector
     includes task-derived values; prefer the module form."""
     if _kb._IS_WINDOWS and _is_windows_batch_shim(path):
-        return _module_hermes_argv()
-    return [_absolute_hermes_path(path)]
+        return _module_blackex_argv()
+    return [_absolute_blackex_path(path)]
 
 
-def _resolve_hermes_argv() -> list[str]:
-    """Resolve the ``hermes`` invocation as argv for ``Popen``: ``$HERMES_BIN``
+def _resolve_blackex_argv() -> list[str]:
+    """Resolve the ``blackex`` invocation as argv for ``Popen``: ``$BLACKEX_BIN``
     (path-like -> absolute; bare names keep PATH semantics, never a
     same-directory file), then the running interpreter's ``sys.executable -m
-    hermes_cli.main`` (exactly this install; also covers shim-less cron,
-    systemd ``User=``, launchd), then ``which("hermes")`` (Windows: safe PATH
-    search, batch shims fall back to the module form) only when ``hermes_cli``
+    blackex_cli.main`` (exactly this install; also covers shim-less cron,
+    systemd ``User=``, launchd), then ``which("blackex")`` (Windows: safe PATH
+    search, batch shims fall back to the module form) only when ``blackex_cli``
     is not importable. The module argv must win over PATH: a PATH-first lookup
-    lets an attacker-planted ``hermes`` shadow the running install (#111569).
-    Mirrors ``gateway.run._resolve_hermes_bin``; local because ``hermes_cli``
+    lets an attacker-planted ``blackex`` shadow the running install (#111569).
+    Mirrors ``gateway.run._resolve_blackex_bin``; local because ``blackex_cli``
     sits below ``gateway`` in the dependency order.
     """
     import importlib.util
     import shutil
 
-    env_bin = os.environ.get("HERMES_BIN", "").strip()
+    env_bin = os.environ.get("BLACKEX_BIN", "").strip()
     if env_bin:
         if _looks_like_path(env_bin):
-            return _hermes_path_argv(env_bin)
+            return _blackex_path_argv(env_bin)
         resolved_env_bin = _safe_which_no_cwd(env_bin)
         if resolved_env_bin:
-            return _hermes_path_argv(resolved_env_bin)
-        return _module_hermes_argv()
+            return _blackex_path_argv(resolved_env_bin)
+        return _module_blackex_argv()
 
     try:
-        if importlib.util.find_spec("hermes_cli") is not None:
-            return _module_hermes_argv()
+        if importlib.util.find_spec("blackex_cli") is not None:
+            return _module_blackex_argv()
     except Exception:
         pass
 
-    hermes_bin = _safe_which_no_cwd("hermes") if _kb._IS_WINDOWS else shutil.which("hermes")
-    if hermes_bin:
-        return _hermes_path_argv(hermes_bin)
-    return _module_hermes_argv()
+    blackex_bin = _safe_which_no_cwd("blackex") if _kb._IS_WINDOWS else shutil.which("blackex")
+    if blackex_bin:
+        return _blackex_path_argv(blackex_bin)
+    return _module_blackex_argv()
 
 
 def _worker_terminal_timeout_env(
@@ -2373,7 +2373,7 @@ def _worker_terminal_timeout_env(
 
 
 @contextlib.contextmanager
-def _worker_profile_scope(hermes_home: str):
+def _worker_profile_scope(blackex_home: str):
     """Bind an assigned profile's whole runtime scope (home, secrets, terminal policy) for one
     dispatch-side read or spawn-env build.
 
@@ -2393,33 +2393,33 @@ def _worker_profile_scope(hermes_home: str):
     resolves for a standalone dispatcher.
     """
     from agent.runtime_scope import bind_profile_scope
-    with bind_profile_scope(hermes_home, hydrate_secrets=False):
+    with bind_profile_scope(blackex_home, hydrate_secrets=False):
         yield
 
 
-def _resolve_worker_cli_toolsets(hermes_home: Optional[str]) -> Optional[list[str]]:
+def _resolve_worker_cli_toolsets(blackex_home: Optional[str]) -> Optional[list[str]]:
     """Return the assigned profile's effective CLI toolsets for a worker.
 
     Resolved at dispatch time and passed as an explicit ``--toolsets`` pin so
     worker startup cannot fall back to a stale root/active-profile config or a
     profile whose top-level ``toolsets`` is only the kanban orchestrator
     surface. ``model_tools`` still appends the task-scoped kanban lifecycle
-    tools when ``HERMES_KANBAN_TASK`` is set.
+    tools when ``BLACKEX_KANBAN_TASK`` is set.
     """
-    if not hermes_home:
+    if not blackex_home:
         return None
     try:
-        from hermes_cli.config import load_config
+        from blackex_cli.config import load_config
         from tools.toolsets import _get_platform_tools
 
-        with _worker_profile_scope(hermes_home):
+        with _worker_profile_scope(blackex_home):
             cfg = load_config()
             toolsets = sorted(_get_platform_tools(cfg, "cli"))
         return toolsets or None
     except Exception as exc:
         _kb._log.debug(
-            "kanban worker: could not resolve CLI toolsets for HERMES_HOME=%r (%s)",
-            hermes_home,
+            "kanban worker: could not resolve CLI toolsets for BLACKEX_HOME=%r (%s)",
+            blackex_home,
             exc,
         )
         return None
@@ -2452,10 +2452,10 @@ def _retag_legacy_worker_sessions(workspaces_root_path: str) -> None:
         _kb._log.debug("kanban worker: legacy session retag skipped (%s)", exc)
 
 
-def _worker_argv(task: Task, profile_arg: str, hermes_home: Optional[str]) -> list[str]:
+def _worker_argv(task: Task, profile_arg: str, blackex_home: Optional[str]) -> list[str]:
     """The profile owner executes; this subprocess only waits for its receipt. ``-P``: cwd is the
-    task workspace, and a Hermes worktree there must not shadow the tree pinned on PYTHONPATH."""
-    return [sys.executable, "-P", "-m", "hermes_cli.kanban_worker_client"]
+    task workspace, and a Blackex worktree there must not shadow the tree pinned on PYTHONPATH."""
+    return [sys.executable, "-P", "-m", "blackex_cli.kanban_worker_client"]
 
 
 def _restart_safe_worker_argv(task: Task, command: list[str]) -> list[str]:
@@ -2497,32 +2497,32 @@ def _restart_safe_worker_argv(task: Task, command: list[str]) -> list[str]:
 
 
 def _default_spawn(task: Task, workspace: str, *, board: Optional[str] = None) -> Optional[int]:
-    """Fire-and-forget worker client (``-m hermes_cli.kanban_worker_client``) for the claim.
+    """Fire-and-forget worker client (``-m blackex_cli.kanban_worker_client``) for the claim.
 
     Returns the child's PID so the dispatcher can detect crashes before the
     claim TTL expires; completion is still observed via the worker's own
     ``complete`` / ``block`` transitions. ``board`` pins the child's
-    ``HERMES_KANBAN_DB`` / ``HERMES_KANBAN_BOARD`` / workspaces_root to the
+    ``BLACKEX_KANBAN_DB`` / ``BLACKEX_KANBAN_BOARD`` / workspaces_root to the
     board the task was claimed from, so workers cannot see other boards.
     """
     if not task.assignee:
         raise ValueError(f"task {task.id} has no assignee")
-    from hermes_cli.kanban_worker_preflight import refuse_unresolved_model
+    from blackex_cli.kanban_worker_preflight import refuse_unresolved_model
     refuse_unresolved_model(task, workspace, board)  # raises before a worker exists when no model can
 
-    from hermes_cli.profiles import normalize_profile_name, resolve_profile_env
+    from blackex_cli.profiles import normalize_profile_name, resolve_profile_env
 
     profile_arg = normalize_profile_name(task.assignee)
 
     from agent.secret_scope import is_multiplex_active
-    from hermes_cli.kanban_worker_env import worker_client_env
+    from blackex_cli.kanban_worker_env import worker_client_env
     from terminal_backends.local import _is_routed_home, build_subprocess_env
 
     try:
         profile_home = resolve_profile_env(profile_arg)
     except FileNotFoundError:
         # No profile dir (isolated test fixtures) — the CLI resolves it from
-        # HERMES_PROFILE (set below) instead.
+        # BLACKEX_PROFILE (set below) instead.
         profile_home = None
 
     # Scrub for a ROUTED home, not only under multiplex: the authority test is "does this worker act
@@ -2549,19 +2549,19 @@ def _default_spawn(task: Task, workspace: str, *, board: Optional[str] = None) -
     for key in _VAR_MAP:
         env.pop(key, None)
 
-    # Inject HERMES_HOME so the worker reads the profile-scoped config.yaml:
-    # without it the child's get_hermes_home() falls back to the DEFAULT
-    # profile root because `hermes -p` applies its override before
-    # hermes_constants is imported.
+    # Inject BLACKEX_HOME so the worker reads the profile-scoped config.yaml:
+    # without it the child's get_blackex_home() falls back to the DEFAULT
+    # profile root because `blackex -p` applies its override before
+    # blackex_constants is imported.
     if profile_home:
-        env["HERMES_HOME"] = profile_home
+        env["BLACKEX_HOME"] = profile_home
     if task.tenant:
-        env["HERMES_TENANT"] = task.tenant
-    env["HERMES_KANBAN_TASK"] = task.id
-    env["HERMES_KANBAN_WORKSPACE"] = workspace
+        env["BLACKEX_TENANT"] = task.tenant
+    env["BLACKEX_KANBAN_TASK"] = task.id
+    env["BLACKEX_KANBAN_WORKSPACE"] = workspace
     # Tag the session `kanban` so session-browsing surfaces filter it out by
     # source instead of rendering one sidebar row per attempt.
-    env["HERMES_SESSION_SOURCE"] = "kanban"
+    env["BLACKEX_SESSION_SOURCE"] = "kanban"
     # TERMINAL_CWD takes precedence over process cwd in file_tools and
     # build_context_files_prompt; without it relative writes land in the gateway
     # user's home and workers load the gateway's AGENTS.md. file_tools rejects
@@ -2576,43 +2576,43 @@ def _default_spawn(task: Task, workspace: str, *, board: Optional[str] = None) -
     if workspace and os.path.isabs(workspace) and os.path.isdir(workspace):
         env["TERMINAL_CWD"] = workspace
     if task.branch_name:
-        env["HERMES_KANBAN_BRANCH"] = task.branch_name
+        env["BLACKEX_KANBAN_BRANCH"] = task.branch_name
     if task.current_run_id is not None:
-        env["HERMES_KANBAN_RUN_ID"] = str(task.current_run_id)
+        env["BLACKEX_KANBAN_RUN_ID"] = str(task.current_run_id)
     if task.claim_lock:
-        env["HERMES_KANBAN_CLAIM_LOCK"] = task.claim_lock
+        env["BLACKEX_KANBAN_CLAIM_LOCK"] = task.claim_lock
     # Goal-loop mode (Ralph-style /goal judge loop in cli.py quiet-mode path).
     # Only set when enabled so non-goal tasks keep a clean env.
     if task.goal_mode:
-        env["HERMES_KANBAN_GOAL_MODE"] = "1"
+        env["BLACKEX_KANBAN_GOAL_MODE"] = "1"
         if task.goal_max_turns is not None:
-            env["HERMES_KANBAN_GOAL_MAX_TURNS"] = str(int(task.goal_max_turns))
+            env["BLACKEX_KANBAN_GOAL_MAX_TURNS"] = str(int(task.goal_max_turns))
     for var in ("TERMINAL_TIMEOUT", "TERMINAL_MAX_FOREGROUND_TIMEOUT"):
         override = _worker_terminal_timeout_env(task.max_runtime_seconds, env.get(var))
         if override is not None:
             env[var] = override
     # Pin the board DB + workspaces root so the worker's kanban paths still
-    # match after `hermes -p` rewrites HERMES_HOME (symlink / Docker layouts).
-    env["HERMES_KANBAN_DB"] = str(_kb.kanban_db_path(board=board))
-    env["HERMES_KANBAN_WORKSPACES_ROOT"] = str(_kb.workspaces_root(board=board))
+    # match after `blackex -p` rewrites BLACKEX_HOME (symlink / Docker layouts).
+    env["BLACKEX_KANBAN_DB"] = str(_kb.kanban_db_path(board=board))
+    env["BLACKEX_KANBAN_WORKSPACES_ROOT"] = str(_kb.workspaces_root(board=board))
     # Board slug — defense-in-depth pin if a path is resolved without the
     # DB / workspaces env vars.
-    env["HERMES_KANBAN_BOARD"] = _kb._normalize_board_slug(board) or _kb.get_current_board()
-    # kanban_comment reads HERMES_PROFILE for its default author; `-p` alone
+    env["BLACKEX_KANBAN_BOARD"] = _kb._normalize_board_slug(board) or _kb.get_current_board()
+    # kanban_comment reads BLACKEX_PROFILE for its default author; `-p` alone
     # doesn't set the env var.
-    env["HERMES_PROFILE"] = profile_arg
-    # This is the grant boundary: the dispatcher assigned this new worker's task. HERMES_TUI: older
-    # hermes builds on PATH predate `--cli`'s precedence.
+    env["BLACKEX_PROFILE"] = profile_arg
+    # This is the grant boundary: the dispatcher assigned this new worker's task. BLACKEX_TUI: older
+    # blackex builds on PATH predate `--cli`'s precedence.
     from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER
     env.pop(DELEGATED_CHILD_ENV_MARKER, None)
-    env.pop("HERMES_TUI", None)
+    env.pop("BLACKEX_TUI", None)
 
-    cmd = _worker_argv(task, profile_arg, env.get("HERMES_HOME"))
-    # The worker is `-m hermes_cli.kanban_worker_client` with no console-script bootstrap, and the scrub
+    cmd = _worker_argv(task, profile_arg, env.get("BLACKEX_HOME"))
+    # The worker is `-m blackex_cli.kanban_worker_client` with no console-script bootstrap, and the scrub
     # above strips our PYTHONPATH entries, so a PYTHONPATH-launched dispatcher's child died on
-    # `No module named 'hermes_cli'` (#112729). Pinned last, after every other env decision.
-    from cron.scheduler_worker_env import anchor_pythonpath, pin_hermes_tree_on_pythonpath
-    env = anchor_pythonpath(pin_hermes_tree_on_pythonpath(env, Path(project_root_str())))
+    # `No module named 'blackex_cli'` (#112729). Pinned last, after every other env decision.
+    from cron.scheduler_worker_env import anchor_pythonpath, pin_blackex_tree_on_pythonpath
+    env = anchor_pythonpath(pin_blackex_tree_on_pythonpath(env, Path(project_root_str())))
     # A worker spawned by a managed systemd gateway must leave the gateway's cgroup before startup, or
     # restarting the service kills it mid-handoff. Assignee's scope: its .env may lower the memory limit.
     with (_worker_profile_scope(profile_home) if profile_home else contextlib.nullcontext()):
@@ -2634,8 +2634,8 @@ def _default_spawn(task: Task, workspace: str, *, board: Optional[str] = None) -
     except FileNotFoundError:
         log_f.close()
         raise RuntimeError(
-            "`hermes` executable not found on PATH. "
-            "Install Hermes Agent or activate its venv before running the kanban dispatcher."
+            "`blackex` executable not found on PATH. "
+            "Install Blackex Agent or activate its venv before running the kanban dispatcher."
         )
     # Intentionally NOT closing log_f: the child keeps writing after return;
     # the OS-level FD stays open in the child until it exits.
@@ -2661,7 +2661,7 @@ def run_daemon(
     Calls :func:`dispatch_once` every ``interval`` seconds; exits cleanly on
     SIGINT / SIGTERM so it is systemd-friendly. ``stop_event`` and ``on_tick``
     are test hooks. Each tick resolves every ``kanban.*`` cap exactly like
-    the gateway dispatcher and ``hermes kanban dispatch`` — the standalone
+    the gateway dispatcher and ``blackex kanban dispatch`` — the standalone
     daemon must not be the one uncapped entry point.
     """
     import threading
@@ -2700,11 +2700,11 @@ def run_daemon(
 
 # Late-bound origin namespace (see module docstring); imported LAST so this
 # module is fully populated before ``kanban_db`` imports from it.
-from hermes_cli import kanban_db as _kb
-from hermes_cli import kanban_db_connect as _kbc
-from hermes_cli import kanban_db_default_assignee as _kbda
-from hermes_cli import kanban_db_workspace as _kbw
+from blackex_cli import kanban_db as _kb
+from blackex_cli import kanban_db_connect as _kbc
+from blackex_cli import kanban_db_default_assignee as _kbda
+from blackex_cli import kanban_db_workspace as _kbw
 # Sibling import is last too: ``kanban_db_respawn_guard`` defers its own
 # ``_kb`` import, so this binds even while ``kanban_db`` is mid-import, and it
 # keeps ``kanban_db_dispatch.check_respawn_guard`` patchable for tests.
-from hermes_cli.kanban_db_respawn_guard import check_respawn_guard
+from blackex_cli.kanban_db_respawn_guard import check_respawn_guard

@@ -1,4 +1,4 @@
-import type { HermesConnection } from '@/global'
+import type { BlackexConnection } from '@/global'
 import { withTimeout } from '@/lib/with-timeout'
 
 function wsUrlOrigin(url: string): null | string {
@@ -10,10 +10,10 @@ function wsUrlOrigin(url: string): null | string {
 }
 
 export function fetchPrimaryRouteConnection(
-  desktop: NonNullable<Window['hermesDesktop']>,
-  primaryConnection: HermesConnection | null,
+  desktop: NonNullable<Window['blackexDesktop']>,
+  primaryConnection: BlackexConnection | null,
   wakeOpts?: { wake?: boolean }
-): Promise<HermesConnection> {
+): Promise<BlackexConnection> {
   if (primaryConnection?.registryScoped && primaryConnection.connectionId) {
     return (
       desktop.getConnectionFor?.({
@@ -34,12 +34,12 @@ export function fetchPrimaryRouteConnection(
  */
 export async function syncMovedPrimaryConnection(params: {
   budget: () => number
-  conn: HermesConnection
-  fetchPrimaryConnection: () => Promise<HermesConnection>
+  conn: BlackexConnection
+  fetchPrimaryConnection: () => Promise<BlackexConnection>
   isCurrent: () => boolean
-  onRefreshed: (conn: HermesConnection) => void
+  onRefreshed: (conn: BlackexConnection) => void
   wsUrl: string
-}): Promise<HermesConnection> {
+}): Promise<BlackexConnection> {
   const { budget, conn, fetchPrimaryConnection, isCurrent, onRefreshed, wsUrl } = params
   const mintedOrigin = wsUrlOrigin(wsUrl)
 

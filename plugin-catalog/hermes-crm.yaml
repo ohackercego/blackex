@@ -1,13 +1,13 @@
-name: hermes-crm
-title: HermesCRM
-repo: https://github.com/gptnius/hermes-crm
+name: blackex-crm
+title: BlackexCRM
+repo: https://github.com/gptnius/blackex-crm
 sha: da1d1412eaf10c3ea8ba0b4431cafdbc59c6bcae
-description: "HermesCRM is a working CRM for Hermes Desktop. Manage contacts, companies, deals, events and follow-ups in the same workspace your Hermes agent uses. Build reports and dashboards with drill-down charts, and tailor the CRM with custom fields and deal stages. Ask Hermes to schedule one-time task reminders, CRM analysis or public research you approve. Scheduled jobs run unattended and deliver results locally. They use CRM tools and, for public research, Hermes web and search tools. They can’t schedule additional jobs. If you choose PostgreSQL, CRM records are stored in the database you configure. Disclosure — on your request the agent creates one-shot Hermes cron jobs (task follow-ups, internal CRM analysis assignments, and scheduled research runs that use Hermes' web/search tools on a public question you approve); jobs run unattended with CRM-only plus those tools, deliver locally, and cannot schedule further jobs. Optional PostgreSQL storage sends CRM records to the database URL you configure."
+description: "BlackexCRM is a working CRM for Blackex Desktop. Manage contacts, companies, deals, events and follow-ups in the same workspace your Blackex agent uses. Build reports and dashboards with drill-down charts, and tailor the CRM with custom fields and deal stages. Ask Blackex to schedule one-time task reminders, CRM analysis or public research you approve. Scheduled jobs run unattended and deliver results locally. They use CRM tools and, for public research, Blackex web and search tools. They can’t schedule additional jobs. If you choose PostgreSQL, CRM records are stored in the database you configure. Disclosure — on your request the agent creates one-shot Blackex cron jobs (task follow-ups, internal CRM analysis assignments, and scheduled research runs that use Blackex' web/search tools on a public question you approve); jobs run unattended with CRM-only plus those tools, deliver locally, and cannot schedule further jobs. Optional PostgreSQL storage sends CRM records to the database URL you configure."
 maintainer: gptnius
 tier: community
 category: desktop
-requires_hermes: ">=0.23.0"
-docs_url: https://github.com/gptnius/hermes-crm/blob/da1d1412eaf10c3ea8ba0b4431cafdbc59c6bcae/docs/USER_GUIDE.md
+requires_blackex: ">=0.23.0"
+docs_url: https://github.com/gptnius/blackex-crm/blob/da1d1412eaf10c3ea8ba0b4431cafdbc59c6bcae/docs/USER_GUIDE.md
 version: "0.1.0"
 readme: true
 known_issues:

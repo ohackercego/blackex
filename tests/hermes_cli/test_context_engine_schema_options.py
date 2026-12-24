@@ -1,12 +1,12 @@
 """The ``context.engine`` select offers the engines this profile can actually load: the built-in compressor
 first, then every discovered engine plugin, never a hardcoded list of names no engine answers to."""
-from hermes_cli.config import save_config
-from hermes_cli.web_server_config import _schema_with_dynamic_provider_options
-from hermes_constants import get_hermes_home
+from blackex_cli.config import save_config
+from blackex_cli.web_server_config import _schema_with_dynamic_provider_options
+from blackex_constants import get_blackex_home
 
 
 def _install_user_engine(name: str) -> None:
-    engine_dir = get_hermes_home() / "plugins" / name
+    engine_dir = get_blackex_home() / "plugins" / name
     engine_dir.mkdir(parents=True)
     (engine_dir / "plugin.yaml").write_text(f"name: {name}\nversion: 0.1.0\ndescription: test engine\n")
     (engine_dir / "__init__.py").write_text("def register(ctx):\n    ctx.register_context_engine(None)\n")
@@ -35,7 +35,7 @@ def test_an_engine_whose_plugin_is_gone_still_shows_as_the_current_choice():
 
 def test_a_legacy_default_engine_reads_as_the_built_in_not_a_phantom_choice():
     # ``default`` was the placeholder older dashboard/Desktop pickers saved; it never named an engine.
-    from hermes_cli.plugins_cmd import _get_current_context_engine
+    from blackex_cli.plugins_cmd import _get_current_context_engine
 
     save_config({"context": {"engine": "default"}})
 

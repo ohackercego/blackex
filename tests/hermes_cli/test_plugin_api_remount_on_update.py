@@ -6,7 +6,7 @@ stayed in ``sys.modules``. After an update the routes kept answering from the ol
 
 Every update surface now remounts the plugin whose dashboard code changed, and only that one:
 the dashboard's update endpoint, the Desktop / TUI ``plugins.manage`` update, and the ``activate``
-endpoint ``hermes plugins update`` calls from another process.
+endpoint ``blackex plugins update`` calls from another process.
 """
 from __future__ import annotations
 
@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import plugins, plugins_activation, web_server, web_server_plugin_remount
-from hermes_cli.plugin_host import PluginHost
-from tests.hermes_cli import test_plugin_api_consent_gate as consent_gate
+from blackex_cli import plugins, plugins_activation, web_server, web_server_plugin_remount
+from blackex_cli.plugin_host import PluginHost
+from tests.blackex_cli import test_plugin_api_consent_gate as consent_gate
 
 daemon = consent_gate.daemon  # the multiplexed daemon stand-in fixture (its plugin host is a recorder)
 _REAL_ASGI_REQUEST = PluginHost.asgi_request
@@ -103,7 +103,7 @@ def _write_connector(home: Path, version: str, extra: str = "") -> Path:
 
 
 def _enable(*names: str, disabled: tuple = ()) -> None:
-    from hermes_cli.config import load_config, save_config
+    from blackex_cli.config import load_config, save_config
     cfg = load_config()
     cfg.setdefault("plugins", {}).update(enabled=list(names), disabled=list(disabled))
     save_config(cfg)
@@ -114,10 +114,10 @@ def backend(tmp_path, monkeypatch):
     """The real dashboard app on a disposable home with two enabled user plugins, both mounted."""
     from starlette.testclient import TestClient
 
-    home = tmp_path / "hermes-home"
+    home = tmp_path / "blackex-home"
     home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     plugins._reset_plugin_managers_for_tests()
     original_routes = list(web_server.app.router.routes)
     revisions = dict(web_server_plugin_remount._mounted_revisions)
@@ -137,15 +137,15 @@ def backend(tmp_path, monkeypatch):
         web_server._dashboard_plugins_cache = None
         web_server_plugin_remount._mounted_revisions.clear()
         web_server_plugin_remount._mounted_revisions.update(revisions)
-        for name in [n for n in sys.modules if n.startswith(("hermes_dashboard_plugin_connector",
-                                                             "hermes_dashboard_plugin_steady"))]:
+        for name in [n for n in sys.modules if n.startswith(("blackex_dashboard_plugin_connector",
+                                                             "blackex_dashboard_plugin_steady"))]:
             sys.modules.pop(name, None)
         plugins._reset_plugin_managers_for_tests()
 
 
 def _update_through_the_dashboard(client, home, monkeypatch) -> dict:
     """``POST /api/dashboard/agent-plugins/<name>/update``: the pull is played by a file rewrite."""
-    from hermes_cli import plugins_cmd_update
+    from blackex_cli import plugins_cmd_update
 
     def pull(target, *_args, **_kwargs):
         _write_connector(home, "v2", _NEW_ROUTE)
@@ -159,7 +159,7 @@ def _update_through_the_dashboard(client, home, monkeypatch) -> dict:
 
 def _update_through_plugins_manage(client, home, monkeypatch) -> dict:
     """The Desktop / TUI ``plugins.manage`` ``update`` action, in the process hosting the dashboard."""
-    from hermes_cli import plugins_cmd_update
+    from blackex_cli import plugins_cmd_update
     from tui_gateway import server
 
     def pull(target, *_args, **_kwargs):
@@ -174,7 +174,7 @@ def _update_through_plugins_manage(client, home, monkeypatch) -> dict:
 
 
 def _update_through_the_cli(client, home, monkeypatch) -> dict:
-    """``hermes plugins update`` in another process: it changed the files, then asks this backend to
+    """``blackex plugins update`` in another process: it changed the files, then asks this backend to
     go live (``notify_serve_backend`` posts to the activate endpoint)."""
     _write_connector(home, "v2", _NEW_ROUTE)
     response = client.post(ACTIVATE, json={"name": "connector", "home": str(home)})
@@ -189,9 +189,9 @@ def test_an_updated_plugin_serves_its_new_dashboard_api_without_a_restart(backen
     # A gateway that reloaded its plugins and rebuilt the plugin's platform adapter answers the nudge.
     monkeypatch.setattr(plugins_activation, "reload_running_gateway", lambda: {
         "reloaded": True, "activations": [], "platforms_restarted": ["push"]})
-    steady_module = sys.modules["hermes_dashboard_plugin_steady"]
+    steady_module = sys.modules["blackex_dashboard_plugin_steady"]
     steady_routes = [r for r in web_server.app.router.routes if getattr(r, "path", "").startswith("/api/plugins/steady")]
-    old_sibling = sys.modules["hermes_dashboard_plugin_connector_push"]
+    old_sibling = sys.modules["blackex_dashboard_plugin_connector_push"]
     assert client.get("/api/plugins/connector/push/devices").status_code == 404
 
     result = update(client, home, monkeypatch)
@@ -199,10 +199,10 @@ def test_an_updated_plugin_serves_its_new_dashboard_api_without_a_restart(backen
     # The sibling module's new code answers, and the route the update added exists.
     assert client.get("/api/plugins/connector/push/version").json() == {"version": "v2"}
     assert client.get("/api/plugins/connector/push/devices").json() == {"devices": []}
-    assert sys.modules["hermes_dashboard_plugin_connector_push"] is not old_sibling
+    assert sys.modules["blackex_dashboard_plugin_connector_push"] is not old_sibling
     assert result["activation"]["live_now"]["dashboard_apis"] == ["connector"], result
     # The plugin nobody updated keeps its routes, its module and that module's state.
-    assert sys.modules["hermes_dashboard_plugin_steady"] is steady_module
+    assert sys.modules["blackex_dashboard_plugin_steady"] is steady_module
     assert [r for r in web_server.app.router.routes
             if getattr(r, "path", "").startswith("/api/plugins/steady")] == steady_routes
     assert client.get("/api/plugins/steady/count").json() == {"calls": 2}
@@ -225,22 +225,22 @@ def test_no_gateway_answering_still_asks_for_a_restart(backend, monkeypatch):
 
 def test_an_activation_with_no_code_change_remounts_nothing(backend):
     client, home = backend
-    module = sys.modules["hermes_dashboard_plugin_connector"]
+    module = sys.modules["blackex_dashboard_plugin_connector"]
     routes = list(web_server.app.router.routes)
 
     response = client.post(ACTIVATE, json={"name": "steady", "home": str(home)})
 
     assert response.json()["ok"] is True
     assert "dashboard_apis" not in response.json()["activation"]["live_now"]
-    assert sys.modules["hermes_dashboard_plugin_connector"] is module
+    assert sys.modules["blackex_dashboard_plugin_connector"] is module
     assert web_server.app.router.routes == routes
 
 
 @pytest.mark.parametrize("error", ["RuntimeError", "SystemExit"])
 def test_an_update_that_does_not_import_keeps_the_previous_version_serving(backend, error):
     client, home = backend
-    modules = {name: sys.modules[name] for name in ("hermes_dashboard_plugin_connector",
-                                                    "hermes_dashboard_plugin_connector_push")}
+    modules = {name: sys.modules[name] for name in ("blackex_dashboard_plugin_connector",
+                                                    "blackex_dashboard_plugin_connector_push")}
     routes = list(web_server.app.router.routes)
     revision = web_server_plugin_remount.mounted_api_revision("connector")
     _write_connector(home, "v2", f"\nraise {error}('broken update')\n")
@@ -261,7 +261,7 @@ def test_an_update_that_does_not_import_keeps_the_previous_version_serving(backe
 
 def test_an_updated_plugin_that_is_now_disabled_is_not_imported_again(backend):
     client, home = backend
-    module = sys.modules["hermes_dashboard_plugin_connector"]
+    module = sys.modules["blackex_dashboard_plugin_connector"]
     _write_connector(home, "v2", "\nraise SystemExit('imported a disabled plugin')\n")
     _enable("steady", disabled=("connector",))
 
@@ -269,7 +269,7 @@ def test_an_updated_plugin_that_is_now_disabled_is_not_imported_again(backend):
 
     assert response.json()["ok"] is True
     assert "dashboard_api_failed" not in response.json()["activation"]
-    assert sys.modules["hermes_dashboard_plugin_connector"] is module
+    assert sys.modules["blackex_dashboard_plugin_connector"] is module
     assert client.get("/api/plugins/connector/push/version").status_code == 404  # the runtime gate
 
 
@@ -280,21 +280,21 @@ def test_a_plugin_named_like_another_ones_sibling_module_is_not_evicted(backend)
     _write_plugin(home, "connector_x", {"plugin_api.py": _STEADY_API})
     _enable("connector", "steady", "connector_x")
     assert client.get("/api/plugins/connector_x/count").json() == {"calls": 1}
-    other = sys.modules["hermes_dashboard_plugin_connector_x"]
+    other = sys.modules["blackex_dashboard_plugin_connector_x"]
 
     _write_connector(home, "v2")
     assert client.post(ACTIVATE, json={"name": "connector", "home": str(home)}).json()["ok"] is True
 
     assert client.get("/api/plugins/connector/push/version").json() == {"version": "v2"}
-    assert sys.modules["hermes_dashboard_plugin_connector_x"] is other
+    assert sys.modules["blackex_dashboard_plugin_connector_x"] is other
     assert client.get("/api/plugins/connector_x/count").json() == {"calls": 2}
 
 
 def test_the_plugin_host_reloads_a_hosted_api_when_its_revision_changes(tmp_path):
     """``plugins.isolation: host``: the dashboard sends the mounted revision with each request, and
     the host re-imports the API (siblings included) when it differs from the one it loaded."""
-    from hermes_cli.plugin_host_child import HostRuntime
-    from hermes_cli.plugins_revision import source_digest
+    from blackex_cli.plugin_host_child import HostRuntime
+    from blackex_cli.plugins_revision import source_digest
 
     dashboard = _write_connector(tmp_path, "v1") / "dashboard"
     runtime = HostRuntime.__new__(HostRuntime)
@@ -319,7 +319,7 @@ def test_the_plugin_host_reloads_a_hosted_api_when_its_revision_changes(tmp_path
         _write_connector(tmp_path, "v3", "\nraise RuntimeError('broken update')\n")
         assert runtime._asgi_app({**params, "revision": source_digest(dashboard)}) is second
     finally:
-        for name in [n for n in sys.modules if n.startswith("hermes_dashboard_plugin_hosted-connector")]:
+        for name in [n for n in sys.modules if n.startswith("blackex_dashboard_plugin_hosted-connector")]:
             sys.modules.pop(name, None)
 
 
@@ -357,7 +357,7 @@ def test_a_hosted_update_is_live_only_once_the_plugin_host_loaded_it(daemon, mon
         assert web_server_plugin_remount.remount_updated_plugin_apis() == {"remounted": ["connector"], "failed": []}
         assert web_server_plugin_remount.mounted_api_revision("connector") != mounted
         assert version() == {"version": "v3"}
-        assert "hermes_dashboard_plugin_connector" not in sys.modules  # never imported in this process
+        assert "blackex_dashboard_plugin_connector" not in sys.modules  # never imported in this process
     finally:
         _shutdown_hosts()
 
@@ -381,13 +381,13 @@ def test_a_secondary_profiles_updated_copy_is_served_by_its_next_request(daemon,
         # A broken update: the host keeps the version it loaded.
         _write_connector(daemon.beta, "v3", "\nraise RuntimeError('broken update')\n")
         assert version().json() == {"version": "v2"}
-        assert "hermes_dashboard_plugin_connector" not in sys.modules
+        assert "blackex_dashboard_plugin_connector" not in sys.modules
     finally:
         _shutdown_hosts()
 
 
 def _host_api(tmp_path, name):
-    from hermes_cli.plugin_host_child import HostRuntime
+    from blackex_cli.plugin_host_child import HostRuntime
 
     dashboard = _write_plugin(tmp_path, name, {"plugin_api.py": _STEADY_API}) / "dashboard"
     runtime = HostRuntime.__new__(HostRuntime)
@@ -442,7 +442,7 @@ def test_concurrent_loads_share_one_import_per_api_without_delaying_other_apis(t
         assert [TestClient(app).get("/count").json()["calls"] for app in apps] == [1, 2 if same_api else 1]
     finally:
         for name in ("counting", "independent"):
-            sys.modules.pop(f"hermes_dashboard_plugin_{name}", None)
+            sys.modules.pop(f"blackex_dashboard_plugin_{name}", None)
 
 
 def test_hosted_validation_preserves_active_and_candidate_state_across_delayed_requests(tmp_path):
@@ -450,7 +450,7 @@ def test_hosted_validation_preserves_active_and_candidate_state_across_delayed_r
 
     runtime, old = _host_api(tmp_path, "interleaved")
     new = {**old, "revision": "r2"}
-    name = "hermes_dashboard_plugin_interleaved"
+    name = "blackex_dashboard_plugin_interleaved"
 
     def count(params):
         return TestClient(runtime._asgi_app(params)).get("/count").json()["calls"]
@@ -477,7 +477,7 @@ def test_hosted_validation_preserves_active_and_candidate_state_across_delayed_r
 
 
 def test_a_validating_load_raises_and_leaves_the_loaded_app_published(tmp_path):
-    from hermes_cli.plugin_host_child import HostRuntime
+    from blackex_cli.plugin_host_child import HostRuntime
 
     dashboard = _write_connector(tmp_path, "v1") / "dashboard"
     runtime = HostRuntime.__new__(HostRuntime)
@@ -486,7 +486,7 @@ def test_a_validating_load_raises_and_leaves_the_loaded_app_published(tmp_path):
     try:
         runtime.op_asgi_load({**params, "revision": "r1"})
         loaded = runtime._asgi_app({**params, "revision": "r1"})
-        modules = {n: m for n, m in sys.modules.items() if n.startswith("hermes_dashboard_plugin_validated-connector")}
+        modules = {n: m for n, m in sys.modules.items() if n.startswith("blackex_dashboard_plugin_validated-connector")}
 
         _write_connector(tmp_path, "v2", "\nraise RuntimeError('broken update')\n")
         with pytest.raises(RuntimeError, match="broken update"):
@@ -494,14 +494,14 @@ def test_a_validating_load_raises_and_leaves_the_loaded_app_published(tmp_path):
         assert runtime._asgi_app({**params, "revision": "r1"}) is loaded
         assert {n: sys.modules.get(n) for n in modules} == modules
     finally:
-        for name in [n for n in sys.modules if n.startswith("hermes_dashboard_plugin_validated-connector")]:
+        for name in [n for n in sys.modules if n.startswith("blackex_dashboard_plugin_validated-connector")]:
             sys.modules.pop(name, None)
 
 
 def test_failed_request_does_not_poison_later_validation_and_promotion(tmp_path):
     """A transient import error on a request falls back to the previous app without caching it under
     the failed revision, so a later request or strict validating load still imports the new version."""
-    from hermes_cli.plugin_host_child import HostRuntime
+    from blackex_cli.plugin_host_child import HostRuntime
 
     dashboard = tmp_path / "dashboard"
     dashboard.mkdir()
@@ -525,15 +525,15 @@ def test_failed_request_does_not_poison_later_validation_and_promotion(tmp_path)
         flag.touch()
         assert runtime.op_asgi_load({**params, "revision": "r2"}) is True
         assert runtime._asgi_app({**params, "revision": "r2"}) is not old
-        assert sys.modules["hermes_dashboard_plugin_transient-connector"].version == 2
+        assert sys.modules["blackex_dashboard_plugin_transient-connector"].version == 2
     finally:
-        sys.modules.pop("hermes_dashboard_plugin_transient-connector", None)
+        sys.modules.pop("blackex_dashboard_plugin_transient-connector", None)
 
 
 def test_revision_tracks_file_and_directory_links_but_not_their_contents(tmp_path):
     """A link inside the plugin names a file outside it: that file is not read, so an edit to it is
     not this plugin's update; re-pointing the link is. The plugin directory itself may be a link."""
-    from hermes_cli.plugins_revision import source_digest
+    from blackex_cli.plugins_revision import source_digest
 
     plugin = tmp_path / "plugin"
     plugin.mkdir()

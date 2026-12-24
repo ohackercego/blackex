@@ -2,7 +2,7 @@
 
 The button card (``BasePlatformAdapter._format_exec_approval``) and the plain-text
 ``/approve`` fallback (``gateway.run._format_exec_approval_fallback``) must tell the user
-the same three things: what Hermes wants to run, why it was flagged, and that silence means
+the same three things: what Blackex wants to run, why it was flagged, and that silence means
 the command does NOT run once ``approvals.timeout`` elapses. Keeping the text here means one
 edit changes every platform; adapters only wrap these strings in their own markup.
 
@@ -31,7 +31,7 @@ from agent.i18n import t
 _T = TypeVar("_T")
 
 # The approval kind of the prompt being rendered; ``command`` (the default) keeps every string unchanged.
-_APPROVAL_KIND: ContextVar[str] = ContextVar("hermes_approval_kind", default="command")
+_APPROVAL_KIND: ContextVar[str] = ContextVar("blackex_approval_kind", default="command")
 
 _SCHEDULE_KEYS = (
         "gateway.exec_approval.header", "gateway.exec_approval.action_once",
@@ -156,7 +156,7 @@ def approval_expired_text(key: str, **kwargs: Any) -> str:
 
 
 # Bare strings; adapters add their own bold/HTML around them.
-EA_HEADER_TEXT = "Hermes wants to run a command that needs your OK"
+EA_HEADER_TEXT = "Blackex wants to run a command that needs your OK"
 EA_REASON_LABEL_TEXT = "Why it was flagged"
 
 # Timeout notice posted when nobody answered the prompt (``{window}`` = "5 minutes").

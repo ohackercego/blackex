@@ -13,7 +13,7 @@ describe('session list density preference', () => {
   })
 
   it('falls back to compact for an unknown stored value', async () => {
-    window.localStorage.setItem('hermes.desktop.sessionListDensity', 'tiny')
+    window.localStorage.setItem('blackex.desktop.sessionListDensity', 'tiny')
 
     expect((await loadStore()).$sessionListDensity.get()).toBe('compact')
   })

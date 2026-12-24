@@ -13,26 +13,26 @@ import subprocess
 import sys
 import tarfile
 from pathlib import Path
-from tests.fixtures.child_env import hermes_child_env
+from tests.fixtures.child_env import blackex_child_env
 
 SECRET = "SECRET-SESSION-TOKEN-123"
 REPO = Path(__file__).resolve().parents[2]
 
 
-def _hermes(home: Path, *args: str) -> subprocess.CompletedProcess:
-    env = hermes_child_env(lambda k: not k.startswith("HERMES_"))
+def _blackex(home: Path, *args: str) -> subprocess.CompletedProcess:
+    env = blackex_child_env(lambda k: not k.startswith("BLACKEX_"))
     env.update(HOME=str(home), PYTHONPATH=str(REPO))
-    return subprocess.run([sys.executable, "-m", "hermes_cli.main", *args], env=env, cwd=home,
+    return subprocess.run([sys.executable, "-m", "blackex_cli.main", *args], env=env, cwd=home,
                           capture_output=True, text=True, timeout=120, check=False)
 
 
 def _seed_root(home: Path) -> Path:
-    root = home / ".hermes"
+    root = home / ".blackex"
     root.mkdir(parents=True)
     (root / "config.yaml").write_text("model: test\n", encoding="utf-8")
-    env = hermes_child_env(lambda k: not k.startswith("HERMES_"))
-    env.update(HOME=str(home), HERMES_HOME=str(root), PYTHONPATH=str(REPO))
-    script = ("from hermes_cli import gateway_connections as g\n"
+    env = blackex_child_env(lambda k: not k.startswith("BLACKEX_"))
+    env.update(HOME=str(home), BLACKEX_HOME=str(root), PYTHONPATH=str(REPO))
+    script = ("from blackex_cli import gateway_connections as g\n"
               f"g.save_connection({{'kind': 'remote', 'label': 'Box', 'url': 'http://10.0.0.5:9119', 'token': '{SECRET}'}})\n"
               "c, _ = g.save_connection({'kind': 'remote', 'label': 'Gw', 'url': 'https://gw.example', 'authMode': 'oauth'})\n"
               "g.write_tokens(c['id'], {'accessToken': 'AT-123456789012345', 'refreshToken': 'RT-123456789012345'})\n")
@@ -48,7 +48,7 @@ def test_clone_all_and_export_leave_the_saved_gateways_store_and_its_secrets_beh
     root = _seed_root(home)
     assert SECRET in (root / "gateway-connections.json").read_text()
 
-    created = _hermes(home, "profile", "create", "cl", "--clone-all", "--no-alias")
+    created = _blackex(home, "profile", "create", "cl", "--clone-all", "--no-alias")
     assert created.returncode == 0, created.stderr + created.stdout
     clone = root / "profiles" / "cl"
     assert clone.is_dir()
@@ -60,7 +60,7 @@ def test_clone_all_and_export_leave_the_saved_gateways_store_and_its_secrets_beh
         (clone / name).write_bytes((root / name).read_bytes())
     (clone / "notes.json").write_text(json.dumps({"saved": {"encoding": "plain", "value": SECRET}}))
     out = tmp_path / "cl.tar.gz"
-    exported = _hermes(home, "profile", "export", "cl", "-o", str(out))
+    exported = _blackex(home, "profile", "export", "cl", "-o", str(out))
     assert exported.returncode == 0, exported.stderr + exported.stdout
     with tarfile.open(out) as archive:
         names = archive.getnames()

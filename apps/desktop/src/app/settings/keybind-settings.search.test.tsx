@@ -92,7 +92,7 @@ describe('Keyboard Shortcuts search and the folded gesture list', () => {
       onStatus: vi.fn(() => () => {})
     }
 
-    vi.stubGlobal('hermesDesktop', { hudModifier: hud, screenshot })
+    vi.stubGlobal('blackexDesktop', { hudModifier: hud, screenshot })
   }
 
   it('shows the screenshot control on the page and keeps it out of the folded gesture list', () => {

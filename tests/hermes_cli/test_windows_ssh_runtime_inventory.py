@@ -5,8 +5,8 @@ import os
 
 import pytest
 
-import hermes_constants
-from hermes_cli.windows_ssh_runtime import dispatch
+import blackex_constants
+from blackex_cli.windows_ssh_runtime import dispatch
 
 
 def _roster(root):
@@ -25,7 +25,7 @@ def _roster(root):
 def test_inventory_lists_live_profiles_without_minting_an_identity(monkeypatch, tmp_path, pinned):
     root = tmp_path / "state-root"
     profiles = _roster(root)
-    monkeypatch.setenv("HERMES_HOME", str(profiles / "bob" if pinned else root))
+    monkeypatch.setenv("BLACKEX_HOME", str(profiles / "bob" if pinned else root))
 
     result = dispatch(["inventory"])
 
@@ -38,7 +38,7 @@ def test_a_link_inside_a_profile_does_not_hide_the_roster(monkeypatch, tmp_path)
     root = tmp_path / "state-root"
     profiles = _roster(root)
     os.symlink(tmp_path, profiles / "bob" / "workspace")
-    monkeypatch.setenv("HERMES_HOME", str(root))
+    monkeypatch.setenv("BLACKEX_HOME", str(root))
 
     assert dispatch(["inventory"])["profiles"] == ["default", "bob", "win-research"]
 
@@ -47,7 +47,7 @@ def test_a_nested_home_reads_the_identity_of_its_install_root(monkeypatch, tmp_p
     native = tmp_path / "native"
     (native / "work").mkdir(parents=True)
     (native / "install_id").write_text("A" * 32 + "\n")
-    monkeypatch.setattr(hermes_constants, "_get_platform_default_hermes_home", lambda: native)
-    monkeypatch.setenv("HERMES_HOME", str(native / "work"))
+    monkeypatch.setattr(blackex_constants, "_get_platform_default_blackex_home", lambda: native)
+    monkeypatch.setenv("BLACKEX_HOME", str(native / "work"))
 
     assert dispatch(["inventory"])["installId"] == "a" * 32

@@ -23,7 +23,7 @@ from .projection import (
 
 @dataclass(frozen=True, slots=True)
 class ModelOutput:
-    """The assistant reply before Hermes stores it for the turn."""
+    """The assistant reply before Blackex stores it for the turn."""
 
     response_text: str
     session_id: str
@@ -238,7 +238,7 @@ class ApiReceived(Attempt):
     response_preview: Arguments | None = None
     usage: Arguments | None = None
     cost: UsageCost | None = None
-    """Hermes' price for this request's usage; None without usage."""
+    """Blackex' price for this request's usage; None without usage."""
     context_length: int | None = None
     assistant_message: Arguments
     assistant_content_chars: int
@@ -297,7 +297,7 @@ class AuxFinished(Aux):
     response_model: str | None = None
     usage: Arguments | None = None
     cost: UsageCost | None = None
-    """Hermes' price for this call's usage; None without usage."""
+    """Blackex' price for this call's usage; None without usage."""
     response_preview: Arguments | None = None
     assistant_content_chars: int
     assistant_tool_call_count: int

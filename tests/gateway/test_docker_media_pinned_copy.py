@@ -37,9 +37,9 @@ class _Adapter(BasePlatformAdapter):
 
 @pytest.fixture(params=["sandbox", "operator_volume"])
 def workspace(request, monkeypatch, tmp_path):
-    """A readable file in the container's /workspace (Hermes' own sandbox dir, or a host directory
+    """A readable file in the container's /workspace (Blackex' own sandbox dir, or a host directory
     the operator mounted there), plus a same-named file outside it."""
-    sandbox = tmp_path / ".hermes" / "sandboxes" / "docker" / "default"
+    sandbox = tmp_path / ".blackex" / "sandboxes" / "docker" / "default"
     (sandbox / "home").mkdir(parents=True)
     host = sandbox / "workspace" if request.param == "sandbox" else tmp_path / "project"
     (host / "out").mkdir(parents=True)
@@ -49,7 +49,7 @@ def workspace(request, monkeypatch, tmp_path):
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     (elsewhere / "report.txt").write_text("not-for-delivery")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     monkeypatch.setenv("TERMINAL_ENV", "docker")
 
     def no_docker(cmd, **_kw):  # a readable file never needs the Docker CLI
@@ -204,7 +204,7 @@ def test_send_message_uploads_the_approved_file(standalone_uploads):
 @pytest.mark.parametrize("media_only", [False, True])
 def test_send_reports_attachment_lost_after_validation(standalone_uploads, monkeypatch, media_only):
     import json
-    from hermes_cli.send_cmd import _emit_result
+    from blackex_cli.send_cmd import _emit_result
     validate = BasePlatformAdapter.filter_media_delivery_paths
 
     def remove_report(*args, **kwargs):

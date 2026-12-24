@@ -13,7 +13,7 @@ function fixture(overrides: Partial<AppImageStrategyDeps> = {}) {
 
   const info = {
     version: '0.99.1',
-    files: [{ url: 'Hermes-0.99.1-linux-arm64.AppImage', sha512: 'x' }],
+    files: [{ url: 'Blackex-0.99.1-linux-arm64.AppImage', sha512: 'x' }],
     releaseDate: '',
     path: '',
     sha512: ''
@@ -39,7 +39,7 @@ function fixture(overrides: Partial<AppImageStrategyDeps> = {}) {
     },
     channel: 'canary',
     appVersion: '0.99.0',
-    appImage: '/home/u/Applications/Hermes-0.99.0-linux-arm64.AppImage',
+    appImage: '/home/u/Applications/Blackex-0.99.0-linux-arm64.AppImage',
     feedUrl: 'https://updates.example/releases/linux/canary/',
     canReplace: () => true,
     beforeInstall: vi.fn(async () => {
@@ -87,7 +87,7 @@ describe('AppImage strategy', () => {
     expect(result).toMatchObject({
       ok: false,
       error: 'appimage-not-writable',
-      downloadUrl: 'https://updates.example/releases/linux/canary/Hermes-0.99.1-linux-arm64.AppImage'
+      downloadUrl: 'https://updates.example/releases/linux/canary/Blackex-0.99.1-linux-arm64.AppImage'
     })
     expect(result.message).toContain('/home/u/Applications is not writable')
     expect(result.message).toContain(String(result.downloadUrl))
@@ -155,14 +155,14 @@ describe('AppImage strategy', () => {
       stopClass: 'incompatible_saved_state' as const,
       status: 'incompatible_upgrade',
       reason: 'default (incompatible_upgrade: retired_feat)',
-      explanation: { message: 'Hermes kept your install', detail: 'detail' },
+      explanation: { message: 'Blackex kept your install', detail: 'detail' },
       blockedProfiles: []
     }
     const { strategy, events, deps } = fixture({ verifyStateCompat: vi.fn(async () => blocked) })
     vi.mocked(deps.updater.downloadUpdate).mockImplementationOnce(async () => {
       events.push('download')
 
-      return ['/cache/Hermes-0.99.1.AppImage']
+      return ['/cache/Blackex-0.99.1.AppImage']
     })
 
     const result = await strategy.apply()
@@ -173,7 +173,7 @@ describe('AppImage strategy', () => {
       stopClass: 'incompatible_saved_state'
     })
     expect(result.message).toContain('retired_feat')
-    expect(deps.verifyStateCompat).toHaveBeenCalledWith(['/cache/Hermes-0.99.1.AppImage'])
+    expect(deps.verifyStateCompat).toHaveBeenCalledWith(['/cache/Blackex-0.99.1.AppImage'])
     expect(events).toEqual(['check', 'download'])
 
     // Missing verifier fails closed without stopping the running backend.
@@ -195,7 +195,7 @@ describe('AppImage strategy', () => {
     vi.mocked(throwing.deps.updater.downloadUpdate).mockImplementationOnce(async () => {
       throwing.events.push('download')
 
-      return ['/nonexistent/Hermes-0.99.1.AppImage']
+      return ['/nonexistent/Blackex-0.99.1.AppImage']
     })
     await throwing.strategy.prepare()
     expect(throwing.strategy.preparedVersion()).toBe('0.99.1')
@@ -211,7 +211,7 @@ describe('appImageReplaceable', () => {
     const dir: string = fs.mkdtempSync(path.join(os.tmpdir(), 'appimage-dir-'))
 
     try {
-      const image: string = path.join(dir, 'Hermes.AppImage')
+      const image: string = path.join(dir, 'Blackex.AppImage')
       fs.writeFileSync(image, '')
       fs.chmodSync(image, 0o555)
       expect(appImageReplaceable(image)).toBe(true)

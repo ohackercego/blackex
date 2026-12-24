@@ -71,7 +71,7 @@ def test_abandoned_housekeeping_stays_off_the_turn_pool():
     try:
         asyncio.run(_abandon_housekeeping(runner, 3, runner._CLEANUP_TIMEOUT_S))
         assert ran_on, "no housekeeping item started"
-        assert all(name.startswith("hermes-gateway-hk") for name in ran_on), ran_on
+        assert all(name.startswith("blackex-gateway-hk") for name in ran_on), ran_on
         assert runner._executor is None, "housekeeping created or used the turn pool"
     finally:
         wedge.set()
@@ -94,7 +94,7 @@ def test_setup_io_preserves_context_and_kwargs_on_its_own_pool():
     try:
         a, b, cv, name = asyncio.run(main())
         assert (a, b, cv) == (1, 2, "session-1")
-        assert name.startswith("hermes-gateway-setup"), name
+        assert name.startswith("blackex-gateway-setup"), name
         assert runner._executor is None and runner._housekeeping_executor is None
     finally:
         runner._shutdown_executor()
@@ -112,7 +112,7 @@ def test_wedged_pool_does_not_block_other_work(attr):
         if attr != "_display_executor":
             runner._run_agent_display_settings = lambda source: threading.current_thread().name
             worker = await asyncio.wait_for(read_display_settings(runner, None), 5)
-            assert worker.startswith("hermes-gateway-display")
+            assert worker.startswith("blackex-gateway-display")
         assert await asyncio.wait_for(runner._run_in_executor_with_context(lambda: "turn"), 5) == "turn"
         assert await asyncio.wait_for(runner._run_housekeeping_in_executor(lambda: "hk"), 5) == "hk"
 
@@ -137,7 +137,7 @@ def test_compression_probe_io_preserves_context_on_its_own_pool():
     try:
         b, cv, name = asyncio.run(main())
         assert (b, cv) == (3, "session-2")
-        assert name.startswith("hermes-gateway-compress"), name
+        assert name.startswith("blackex-gateway-compress"), name
         assert runner._turn_setup_executor is None
     finally:
         runner._shutdown_executor()

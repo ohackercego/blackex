@@ -1,5 +1,5 @@
-import { ConfirmDialog, host } from '@hermes/plugin-sdk'
-import type { useI18n } from '@hermes/plugin-sdk'
+import { ConfirmDialog, host } from '@blackex/plugin-sdk'
+import type { useI18n } from '@blackex/plugin-sdk'
 
 import { CreateAgentDialog, CreateGroupChatDialog, GroupDialog } from './create-dialog'
 import type { useRoster } from './data'
@@ -110,7 +110,7 @@ export function renderRosterDialogs({
             <span>
               {'This will permanently delete the bot '}
               <span className="font-medium text-foreground">{deleting.name}</span>
-              {' and its associated Hermes profile at '}
+              {' and its associated Blackex profile at '}
               <span className="font-mono text-xs">{deleting.path}</span>. This cannot be undone.
             </span>
           ) : null

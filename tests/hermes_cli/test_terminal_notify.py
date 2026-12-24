@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from cli import HermesCLI
-from hermes_cli import terminal_notify
+from cli import BlackexCLI
+from blackex_cli import terminal_notify
 
 _WARP_OK = {
     "TERM_PROGRAM": "WarpTerminal",
@@ -21,7 +21,7 @@ def _ring(monkeypatch, *, flag_on, env, **kwargs):
         monkeypatch.setenv(key, value)
     written = []
     monkeypatch.setattr(terminal_notify, "write_tty", written.append)
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.bell_on_prompt = flag_on
     cli.session_id = "sess-1"
     cli._ring_bell(prompt=True, **kwargs)
@@ -30,14 +30,14 @@ def _ring(monkeypatch, *, flag_on, env, **kwargs):
 
 def test_osc9_body_emitted_and_sanitized_only_when_flag_on(monkeypatch):
     out = _ring(monkeypatch, flag_on=True, env={}, context="approval\x1b\x07\x00\x7f!")
-    assert out == "\a\x1b]9;Hermes: approval!\x07"
+    assert out == "\a\x1b]9;Blackex: approval!\x07"
     assert _ring(monkeypatch, flag_on=False, env={}, context="approval") == ""
 
 
 def test_program_status_uses_st_and_encodes_safe_message():
     # Controls (C0, DEL, C1) collapse to one space: the spec drops a whole report whose msg holds one.
     seq = terminal_notify.program_status_sequence("blocked", kind="permission", message="Allow\ncommand?\x85 x")
-    assert seq == "\x1b]7501;state=blocked:app=hermes:kind=permission:msg=QWxsb3cgY29tbWFuZD8geA==\x1b\\"
+    assert seq == "\x1b]7501;state=blocked:app=blackex:kind=permission:msg=QWxsb3cgY29tbWFuZD8geA==\x1b\\"
 
 
 def test_program_status_rejects_invalid_state_and_drops_a_stray_kind():
@@ -45,14 +45,14 @@ def test_program_status_rejects_invalid_state_and_drops_a_stray_kind():
         terminal_notify.program_status_sequence("clear")
     # Same as the TUI encoder: a kind outside `blocked`, or an unknown one, is left out.
     assert terminal_notify.program_status_sequence("working", kind="permission") == (
-        "\x1b]7501;state=working:app=hermes\x1b\\")
+        "\x1b]7501;state=working:app=blackex\x1b\\")
     assert terminal_notify.program_status_sequence("blocked", kind="bogus") == (
-        "\x1b]7501;state=blocked:app=hermes\x1b\\")
+        "\x1b]7501;state=blocked:app=blackex\x1b\\")
 
 
 def test_turn_outcome_matches_the_tui():
     """done never carries the reply; a failure that kept answer text is done, as in the TUI."""
-    from hermes_cli.cli_chat_turn_mixin import _program_outcome
+    from blackex_cli.cli_chat_turn_mixin import _program_outcome
 
     assert _program_outcome(None) is None
     assert _program_outcome({"final_response": "the whole answer"}) == ("done", "")
@@ -70,11 +70,11 @@ def test_program_status_follows_the_screen_through_one_owner(monkeypatch):
     written = []
     monkeypatch.setattr(terminal_notify, "write_tty", written.append)
     monkeypatch.setattr("sys.stdout.isatty", lambda: True)
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.program_status_enabled, cli._agent_running = True, True
 
     def states():
-        out = [s.split(";", 1)[1].removesuffix("\x1b\\").split(":msg=")[0].replace(":app=hermes", "") for s in written]
+        out = [s.split(";", 1)[1].removesuffix("\x1b\\").split(":msg=")[0].replace(":app=blackex", "") for s in written]
         written.clear()
         return out
 
@@ -102,17 +102,17 @@ def test_program_status_follows_the_screen_through_one_owner(monkeypatch):
 
 def test_quit_clears_the_reported_record_once_and_late_turn_ends_stay_silent(monkeypatch):
     """idle/done/error outlive the process under the spec, so quitting must clear the record or a pane
-    back at its shell keeps listing Hermes as an agent. A turn that settles after quit must not re-report."""
+    back at its shell keeps listing Blackex as an agent. A turn that settles after quit must not re-report."""
     written = []
     monkeypatch.setattr(terminal_notify, "write_tty", written.append)
     monkeypatch.setattr("sys.stdout.isatty", lambda: True)
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.program_status_enabled, cli._agent_running = True, False
 
     cli._clear_program_status()
     assert written == []  # never reported: nothing to clear
 
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.program_status_enabled, cli._agent_running = True, False
     cli._sync_program_status()
     written.clear()
@@ -135,7 +135,7 @@ def test_one_shot_exit_clears_the_reported_record(monkeypatch):
     for name in ("_flush_one_shot_session_store", "_notify_single_query_session_finalize",
                  "_shutdown_agent_memory_provider", "_wait_for_oneshot_background_completions", "_run_cleanup"):
         monkeypatch.setattr(cli_module, name, lambda *a, **k: None)
-    one_shot = HermesCLI.__new__(HermesCLI)
+    one_shot = BlackexCLI.__new__(BlackexCLI)
     one_shot.program_status_enabled, one_shot._agent_running = True, False
     one_shot._release_active_session = lambda: None
     one_shot._program_turn_outcome = ("done", "")
@@ -148,7 +148,7 @@ def test_quit_clear_respects_display_program_status_false(monkeypatch):
     written = []
     monkeypatch.setattr(terminal_notify, "write_tty", written.append)
     monkeypatch.setattr("sys.stdout.isatty", lambda: True)
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.program_status_enabled, cli._agent_running = False, False
     cli._sync_program_status()
     cli._clear_program_status()
@@ -156,7 +156,7 @@ def test_quit_clear_respects_display_program_status_false(monkeypatch):
 
 
 def test_display_program_status_false_from_config_writes_nothing(monkeypatch):
-    from tests.hermes_cli.test_cli_init import _make_cli
+    from tests.blackex_cli.test_cli_init import _make_cli
 
     cli = _make_cli(config_overrides={"display": {"compact": False, "program_status": False}})
     assert cli.program_status_enabled is False
@@ -173,7 +173,7 @@ def test_warp_osc777_only_under_supported_warp_build(monkeypatch):
     prefix = "\x1b]777;notify;warp://cli-agent;"
     assert out.count(prefix) == 1
     payload = json.loads(out.split(prefix, 1)[1].rstrip("\x07"))
-    assert payload["agent"] == "hermes"
+    assert payload["agent"] == "blackex"
     assert payload["event"] == "permission_request"
     assert payload["summary"] == "rm -rf build"
     assert payload["session_id"] == "sess-1"
@@ -213,7 +213,7 @@ def test_running_app_gets_bell_and_osc9_on_its_loop_never_a_second_tty_writer(mo
         loop = _Loop()
         output = _Output()
 
-    cli = HermesCLI.__new__(HermesCLI)
+    cli = BlackexCLI.__new__(BlackexCLI)
     cli.bell_on_complete = True
     cli.session_id = "sess-1"
     cli._app = _App()
@@ -222,7 +222,7 @@ def test_running_app_gets_bell_and_osc9_on_its_loop_never_a_second_tty_writer(mo
     assert _Output.raw == []
     assert len(_Loop.queued) == 1
     _Loop.queued[0]()
-    assert _Output.raw == ["\a\x1b]9;Hermes: turn complete\x07", "<flush>"]
+    assert _Output.raw == ["\a\x1b]9;Blackex: turn complete\x07", "<flush>"]
 
 
 _SPEC_TOKEN = "dummy-token-replace-me"
@@ -266,14 +266,14 @@ def test_program_resume_validation_rejects_malformed_inputs(monkeypatch):
     for bad_token in ("", "short", "a" * 65, f"{_SPEC_TOKEN}\n", f" {_SPEC_TOKEN}", "bad$token_123456789012"):
         assert terminal_notify.osc7577_token({"OSC7577_TOKEN": bad_token}) is None
         with pytest.raises(ValueError):
-            terminal_notify.program_resume_sequence(["hermes"], token=bad_token, pid=1, now=1)
+            terminal_notify.program_resume_sequence(["blackex"], token=bad_token, pid=1, now=1)
 
-    for bad_argv in ([], ["./hermes"], ["bin/hermes"], ["-hermes"], [""], ["hermes", "ok\n"], ["hermes", "x\x85"], ["a"] * 65):
+    for bad_argv in ([], ["./blackex"], ["bin/blackex"], ["-blackex"], [""], ["blackex", "ok\n"], ["blackex", "x\x85"], ["a"] * 65):
         with pytest.raises(ValueError):
             terminal_notify.program_resume_sequence(bad_argv, token=_SPEC_TOKEN, pid=1, now=1)
 
     with pytest.raises(ValueError):
-        terminal_notify.program_resume_sequence(["hermes"], cwd="relative/dir", token=_SPEC_TOKEN, pid=1, now=1)
+        terminal_notify.program_resume_sequence(["blackex"], cwd="relative/dir", token=_SPEC_TOKEN, pid=1, now=1)
 
     with pytest.raises(ValueError):
-        terminal_notify.program_resume_sequence(["hermes", "--resume", "s" * 2000], token=_SPEC_TOKEN, pid=1, now=1)
+        terminal_notify.program_resume_sequence(["blackex", "--resume", "s" * 2000], token=_SPEC_TOKEN, pid=1, now=1)

@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli.local_runtime import hardware
-from hermes_cli.local_runtime.estimator import HardwareBudget
+from blackex_cli.local_runtime import hardware
+from blackex_cli.local_runtime.estimator import HardwareBudget
 
 GIB = 1 << 30
 # The measured card: RTX 5090, 31.84 GiB total, capacity = total minus the 9% margin.
@@ -25,8 +25,8 @@ MODEL_ID = "Qwen3.8-27B-UD-Q4_K_M"
 
 
 @pytest.fixture
-def hermes_home(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+def blackex_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path / ".blackex"))
     return tmp_path
 
 
@@ -65,7 +65,7 @@ def test_launch_budget_subtracts_other_programs_plus_headroom(monkeypatch):
 def test_launch_budget_reads_free_memory_on_a_vulkan_card(monkeypatch, tmp_path):
     """Behind Vulkan/HIP (no nvidia-smi) the engine's own device probe reports free memory, and each
     launch asks again: the cached capacity probe predates programs that started since."""
-    from hermes_cli.local_runtime import devices
+    from blackex_cli.local_runtime import devices
 
     held_gib = [0.0]
     monkeypatch.setattr(hardware, "_nvidia_vram", lambda: None)
@@ -108,13 +108,13 @@ def test_launch_budget_skips_unified_memory_and_failed_probes(monkeypatch):
 # ── launch windows for the real catalog 27B ─────────────────
 
 
-def _stage_27b(hermes_home, monkeypatch):
+def _stage_27b(blackex_home, monkeypatch):
     """The real catalog entry (mmproj staged), priced from its catalog profile."""
-    from hermes_cli.local_runtime import bootstrap, catalog, presets
+    from blackex_cli.local_runtime import bootstrap, catalog, presets
 
     entry = catalog.catalog_by_id()["qwen3.8-27b"]
     variant = next(v for v in entry.variants if v.model_id == MODEL_ID)
-    mdir = hermes_home / "models"
+    mdir = blackex_home / "models"
     mdir.mkdir(parents=True, exist_ok=True)
     # First: assets_dir() resolves under models_dir(), so the projector lands in this test's tree.
     monkeypatch.setattr(bootstrap, "models_dir", lambda: mdir)
@@ -140,10 +140,10 @@ def _stage_27b(hermes_home, monkeypatch):
     (6.5, 96),    # measured smoke run held 6.3 GiB at peak
     (8.5, 64),
 ])
-def test_27b_window_follows_other_programs(hermes_home, monkeypatch, others_gib, window_k):
-    from hermes_cli.local_runtime import presets
+def test_27b_window_follows_other_programs(blackex_home, monkeypatch, others_gib, window_k):
+    from blackex_cli.local_runtime import presets
 
-    _mdir, gguf = _stage_27b(hermes_home, monkeypatch)
+    _mdir, gguf = _stage_27b(blackex_home, monkeypatch)
     _card(monkeypatch, others_gib)
     entry = presets.preset_for_model(gguf, CARD_CAPACITY, set(), requested_window=0,
                                      live=hardware.launch_budget(CARD_CAPACITY))
@@ -153,11 +153,11 @@ def test_27b_window_follows_other_programs(hermes_home, monkeypatch, others_gib,
     assert entry.keys["mmproj"].endswith("mmproj-Qwen3.8-27B-BF16.gguf")
 
 
-def test_busy_card_holds_the_floor_and_keeps_weights_on_the_gpu(hermes_home, monkeypatch):
+def test_busy_card_holds_the_floor_and_keeps_weights_on_the_gpu(blackex_home, monkeypatch):
     """A live reading may still include memory about to be freed; it never moves weights."""
-    from hermes_cli.local_runtime import presets
+    from blackex_cli.local_runtime import presets
 
-    _mdir, gguf = _stage_27b(hermes_home, monkeypatch)
+    _mdir, gguf = _stage_27b(blackex_home, monkeypatch)
     _card(monkeypatch, 14.0)
     entry = presets.preset_for_model(gguf, CARD_CAPACITY, set(), requested_window=0,
                                      live=hardware.launch_budget(CARD_CAPACITY))
@@ -165,11 +165,11 @@ def test_busy_card_holds_the_floor_and_keeps_weights_on_the_gpu(hermes_home, mon
     assert entry.spilled is False and "override-tensor" not in entry.keys
 
 
-def test_a_capacity_plan_that_spills_is_left_alone(hermes_home, monkeypatch):
+def test_a_capacity_plan_that_spills_is_left_alone(blackex_home, monkeypatch):
     """Small cards spill by design; a live reading must not rearrange that placement."""
-    from hermes_cli.local_runtime import presets
+    from blackex_cli.local_runtime import presets
 
-    _mdir, gguf = _stage_27b(hermes_home, monkeypatch)
+    _mdir, gguf = _stage_27b(blackex_home, monkeypatch)
     small = HardwareBudget(usable_vram_bytes=10 * GIB, total_device_bytes=12 * GIB,
                            ram_available_bytes=64 * GIB)
     _card(monkeypatch, 3.0, total=12 * GIB)
@@ -179,9 +179,9 @@ def test_a_capacity_plan_that_spills_is_left_alone(hermes_home, monkeypatch):
     assert capacity_only.spilled and with_live == capacity_only
 
 
-def test_recommendations_still_price_against_capacity(hermes_home, monkeypatch):
+def test_recommendations_still_price_against_capacity(blackex_home, monkeypatch):
     """The catalog and picker describe the card, not this minute's desktop."""
-    from hermes_cli.local_runtime import catalog
+    from blackex_cli.local_runtime import catalog
 
     _card(monkeypatch, 8.5)
     entry = catalog.catalog_by_id()["qwen3.8-27b"]
@@ -192,27 +192,27 @@ def test_recommendations_still_price_against_capacity(hermes_home, monkeypatch):
 # ── boot wiring ──────────────────────────────────────────────
 
 
-def test_boot_writes_the_launch_window(hermes_home, monkeypatch, capacity_probe):
-    from hermes_cli.local_runtime import bootstrap, presets
+def test_boot_writes_the_launch_window(blackex_home, monkeypatch, capacity_probe):
+    from blackex_cli.local_runtime import bootstrap, presets
 
-    mdir, _gguf = _stage_27b(hermes_home, monkeypatch)
+    mdir, _gguf = _stage_27b(blackex_home, monkeypatch)
     _card(monkeypatch, 5.4)
-    path = hermes_home / "presets.ini"
+    path = blackex_home / "presets.ini"
     assert bootstrap._generate_presets(mdir, path) == path
     assert presets.read_preset_decisions(path)[MODEL_ID].window == 144 * 1024
 
 
-def test_boot_keeps_capacity_when_the_probe_fails(hermes_home, monkeypatch, capacity_probe):
+def test_boot_keeps_capacity_when_the_probe_fails(blackex_home, monkeypatch, capacity_probe):
     """The probe is policy, not a prerequisite: a failure must never block a boot."""
-    from hermes_cli.local_runtime import bootstrap, presets
+    from blackex_cli.local_runtime import bootstrap, presets
 
-    mdir, _gguf = _stage_27b(hermes_home, monkeypatch)
+    mdir, _gguf = _stage_27b(blackex_home, monkeypatch)
 
     def boom():
         raise OSError("nvidia-smi vanished")
 
     monkeypatch.setattr(hardware, "_nvidia_vram", boom)
-    path = hermes_home / "presets.ini"
+    path = blackex_home / "presets.ini"
     assert bootstrap._generate_presets(mdir, path) == path
     assert presets.read_preset_decisions(path)[MODEL_ID].window == 216 * 1024
 
@@ -239,20 +239,20 @@ class _Router:
         self.reloads += 1
 
 
-def _booted(hermes_home, monkeypatch, others_gib):
-    from hermes_cli.local_runtime import bootstrap
+def _booted(blackex_home, monkeypatch, others_gib):
+    from blackex_cli.local_runtime import bootstrap
 
-    mdir, _gguf = _stage_27b(hermes_home, monkeypatch)
+    mdir, _gguf = _stage_27b(blackex_home, monkeypatch)
     _card(monkeypatch, others_gib)
-    path = hermes_home / "presets.ini"
+    path = blackex_home / "presets.ini"
     bootstrap._generate_presets(mdir, path)
     return path
 
 
-def test_idle_router_gets_windows_for_the_current_desktop(hermes_home, monkeypatch, capacity_probe):
-    from hermes_cli.local_runtime import bootstrap, presets
+def test_idle_router_gets_windows_for_the_current_desktop(blackex_home, monkeypatch, capacity_probe):
+    from blackex_cli.local_runtime import bootstrap, presets
 
-    path = _booted(hermes_home, monkeypatch, 6.5)
+    path = _booted(blackex_home, monkeypatch, 6.5)
     assert presets.read_preset_decisions(path)[MODEL_ID].window == 96 * 1024
     router = _Router(path, {MODEL_ID: "unloaded"})
     _card(monkeypatch, 2.0)  # the user closed the heavy apps
@@ -264,15 +264,15 @@ def test_idle_router_gets_windows_for_the_current_desktop(hermes_home, monkeypat
 
 
 @pytest.mark.parametrize("drop", [11 * GIB, 128 << 20])
-def test_idle_cache_tracks_commit_room_at_fixed_device_capacity(hermes_home, monkeypatch, drop):
-    from hermes_cli.local_runtime import bootstrap, presets
+def test_idle_cache_tracks_commit_room_at_fixed_device_capacity(blackex_home, monkeypatch, drop):
+    from blackex_cli.local_runtime import bootstrap, presets
 
     capacity = replace(CARD_CAPACITY, uma=True)
     monkeypatch.setattr(hardware, "probe_budget", lambda **kw: capacity)
     room = 37 * GIB + drop
     monkeypatch.setattr(hardware, "_windows_commit_room", lambda own_bytes: room)
-    mdir, _ = _stage_27b(hermes_home, monkeypatch)
-    path = hermes_home / "presets.ini"
+    mdir, _ = _stage_27b(blackex_home, monkeypatch)
+    path = blackex_home / "presets.ini"
     bootstrap._generate_presets(mdir, path)
     router = _Router(path, {MODEL_ID: "unloaded"})
     assert bootstrap.refit_idle_presets(router) is False
@@ -289,18 +289,18 @@ def test_idle_cache_tracks_commit_room_at_fixed_device_capacity(hermes_home, mon
     assert router.reloads == 1
 
 
-def test_a_replan_keeps_the_draft_the_serving_engine_loads(hermes_home, monkeypatch, capacity_probe):
+def test_a_replan_keeps_the_draft_the_serving_engine_loads(blackex_home, monkeypatch, capacity_probe):
     """The idle re-plan decides for the engine the server runs, as boot did: a staged DFlash draft
     stays in the preset, not the MTP fallback an unknown engine gets."""
-    from hermes_cli.local_runtime import bootstrap, catalog
+    from blackex_cli.local_runtime import bootstrap, catalog
 
-    mdir, _gguf = _stage_27b(hermes_home, monkeypatch)
+    mdir, _gguf = _stage_27b(blackex_home, monkeypatch)
     draft = catalog.catalog_by_id()["qwen3.8-27b"].draft
     (bootstrap.assets_dir() / draft.local_name).touch()
     engine = SimpleNamespace(tag="b11671")
     monkeypatch.setattr(bootstrap, "_SERVING_ENGINE", engine)
     _card(monkeypatch, 2.0)
-    path = hermes_home / "presets.ini"
+    path = blackex_home / "presets.ini"
     bootstrap._generate_presets(mdir, path, engine_tag=engine.tag)
     assert "spec-type = draft-dflash" in path.read_text(encoding="utf-8")
 
@@ -312,11 +312,11 @@ def test_a_replan_keeps_the_draft_the_serving_engine_loads(hermes_home, monkeypa
 
 
 @pytest.mark.parametrize("status", ["loaded", "loading", "sleeping"])
-def test_never_rewrites_while_a_model_holds_memory(hermes_home, monkeypatch, capacity_probe, status):
+def test_never_rewrites_while_a_model_holds_memory(blackex_home, monkeypatch, capacity_probe, status):
     """The router unloads a loaded model whose launch flags change on reload."""
-    from hermes_cli.local_runtime import bootstrap
+    from blackex_cli.local_runtime import bootstrap
 
-    path = _booted(hermes_home, monkeypatch, 6.5)
+    path = _booted(blackex_home, monkeypatch, 6.5)
     before = path.read_text(encoding="utf-8-sig")
     router = _Router(path, {MODEL_ID: status})
     _card(monkeypatch, 2.0)
@@ -324,10 +324,10 @@ def test_never_rewrites_while_a_model_holds_memory(hermes_home, monkeypatch, cap
     assert router.reloads == 0 and path.read_text(encoding="utf-8-sig") == before
 
 
-def test_small_changes_in_free_memory_do_not_replan(hermes_home, monkeypatch, capacity_probe):
-    from hermes_cli.local_runtime import bootstrap, presets
+def test_small_changes_in_free_memory_do_not_replan(blackex_home, monkeypatch, capacity_probe):
+    from blackex_cli.local_runtime import bootstrap, presets
 
-    path = _booted(hermes_home, monkeypatch, 5.4)
+    path = _booted(blackex_home, monkeypatch, 5.4)
     router = _Router(path, {MODEL_ID: "unloaded"})
     assert bootstrap.refit_idle_presets(router) is False  # same reading as boot: same file
     monkeypatch.setattr(presets, "plan_presets", lambda *a, **k: pytest.fail("re-planned"))
@@ -338,21 +338,21 @@ def test_small_changes_in_free_memory_do_not_replan(hermes_home, monkeypatch, ca
 # ── growth ───────────────────────────────────────────────────
 
 
-def test_growth_counts_the_growing_model_as_free(hermes_home, monkeypatch, capacity_probe):
+def test_growth_counts_the_growing_model_as_free(blackex_home, monkeypatch, capacity_probe):
     """The grown instance loads after the current one exits. Counting the model's own memory as
     held would veto every rung."""
-    from hermes_cli.local_runtime import bootstrap, growth, presets
+    from blackex_cli.local_runtime import bootstrap, growth, presets
 
-    mdir, gguf = _stage_27b(hermes_home, monkeypatch)
+    mdir, gguf = _stage_27b(blackex_home, monkeypatch)
     monkeypatch.setattr(bootstrap, "get_supervisor", lambda: SimpleNamespace(is_idle=lambda m: True))
     monkeypatch.setattr(growth, "is_managed_endpoint", lambda url: True)
-    from hermes_cli.local_runtime import estimator, gguf as gguf_mod
+    from blackex_cli.local_runtime import estimator, gguf as gguf_mod
 
     monkeypatch.setattr(gguf_mod, "read_gguf_header", presets.read_gguf_header)
     monkeypatch.setattr(estimator, "profile_from_gguf", presets.profile_from_gguf)
     own = presets.resident_footprint(gguf, CARD_CAPACITY, 144 * 1024)
     _card(monkeypatch, 2.0 + own / GIB)  # 2 GiB of other programs plus our loaded 144K model
-    path = hermes_home / "presets.ini"
+    path = blackex_home / "presets.ini"
 
     def refresh():
         presets.generate_presets(mdir, CARD_CAPACITY, path)
@@ -366,13 +366,13 @@ def test_growth_counts_the_growing_model_as_free(hermes_home, monkeypatch, capac
     assert grown == 216 * 1024
 
 
-def test_growth_refuses_a_rung_other_programs_leave_no_room_for(hermes_home, monkeypatch, capacity_probe):
-    from hermes_cli.local_runtime import bootstrap, growth, presets
+def test_growth_refuses_a_rung_other_programs_leave_no_room_for(blackex_home, monkeypatch, capacity_probe):
+    from blackex_cli.local_runtime import bootstrap, growth, presets
 
-    _mdir, gguf = _stage_27b(hermes_home, monkeypatch)
+    _mdir, gguf = _stage_27b(blackex_home, monkeypatch)
     monkeypatch.setattr(bootstrap, "get_supervisor", lambda: SimpleNamespace(is_idle=lambda m: True))
     monkeypatch.setattr(growth, "is_managed_endpoint", lambda url: True)
-    from hermes_cli.local_runtime import estimator, gguf as gguf_mod
+    from blackex_cli.local_runtime import estimator, gguf as gguf_mod
 
     monkeypatch.setattr(gguf_mod, "read_gguf_header", presets.read_gguf_header)
     monkeypatch.setattr(estimator, "profile_from_gguf", presets.profile_from_gguf)
@@ -387,11 +387,11 @@ def test_growth_refuses_a_rung_other_programs_leave_no_room_for(hermes_home, mon
 # ── budget source ────────────────────────────────────────────
 
 
-def test_residency_cap_prices_capacity(hermes_home, monkeypatch, capacity_probe):
+def test_residency_cap_prices_capacity(blackex_home, monkeypatch, capacity_probe):
     """The residency cap is also decided before a server bounce. It swallows probe errors to keep
     boots unblocked, so the recorded call is the proof it priced capacity."""
-    from hermes_cli.local_runtime import bootstrap
+    from blackex_cli.local_runtime import bootstrap
 
-    mdir, _gguf = _stage_27b(hermes_home, monkeypatch)
+    mdir, _gguf = _stage_27b(blackex_home, monkeypatch)
     bootstrap._admitted_models_max(mdir, 4)
     assert capacity_probe == [{"planning": True}]

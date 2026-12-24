@@ -1,4 +1,4 @@
-"""Real-profile local browsing: snapshot the user's default Chromium profile into a Hermes-owned copy and
+"""Real-profile local browsing: snapshot the user's default Chromium profile into a Blackex-owned copy and
 launch the user's REAL browser binary on it through the launcher.
 
 The real binary (not the packaged Chromium, and never ``--password-store=basic``/``--use-mock-keychain``)
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, Optional
 
 if TYPE_CHECKING:
-    from hermes_cli.browser_connect import RealProfileChoice
+    from blackex_cli.browser_connect import RealProfileChoice
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +86,7 @@ def real_profile_consented() -> bool:
     """``browser.use_real_profile``, for callers that act on "off": it is off only when the config says so, and
     ``RealProfileSettingsUnreadable`` when that can't be read (``use_real_profile`` reads as off then)."""
     from browser.session_cloud import use_real_profile
-    from hermes_cli.browser_connect import RealProfileSettingsUnreadable, real_profile_settings
+    from blackex_cli.browser_connect import RealProfileSettingsUnreadable, real_profile_settings
     if use_real_profile():
         return True
     if real_profile_settings().get("use_real_profile"):
@@ -97,7 +97,7 @@ def real_profile_consented() -> bool:
 def _unsupported_reason(browser) -> Optional[str]:
     """Why the default browser's profile can't be used, else None. A pre-release channel lives in a profile
     dir we don't resolve; normalizing it to the stable family would drive a DIFFERENT account."""
-    from hermes_cli.browser_connect import UNSUPPORTED_CHANNEL
+    from blackex_cli.browser_connect import UNSUPPORTED_CHANNEL
     if browser is None:
         return (_RP + "your default browser is not a supported Chromium browser (Chrome, Edge, Brave, "
                 "Brave Origin, Chromium). Pick an installed one with browser.real_profile_browser, set a "
@@ -112,25 +112,25 @@ def _unsupported_reason(browser) -> Optional[str]:
 
 def _snapshot_error(err: str) -> str:
     """A locked profile adds the approved-close command, which the agent must ASK the user about first."""
-    from hermes_cli.browser_connect import _PROFILE_LOCKED_PREFIX
+    from blackex_cli.browser_connect import _PROFILE_LOCKED_PREFIX
     if err and err.startswith(_PROFILE_LOCKED_PREFIX):
         return (err[len(_PROFILE_LOCKED_PREFIX):] + " To close it (only after the user approves — it "
-                "quits their browser and loses unsaved tabs), run: `hermes browser close-profile`; the next "
+                "quits their browser and loses unsaved tabs), run: `blackex browser close-profile`; the next "
                 "browser session then uses the profile.")
     return f"{_RP}{err}"
 
 
 def _home_lock() -> threading.Lock:
-    from hermes_constants import hermes_home_key
+    from blackex_constants import blackex_home_key
     with _locks_guard:
-        return _locks.setdefault(hermes_home_key(), threading.Lock())
+        return _locks.setdefault(blackex_home_key(), threading.Lock())
 
 
 def real_profile_key() -> str:
     """Launcher key of the CURRENT profile's real-profile browser. Per home: one process serves many profiles,
     so a consent-off profile must never stop another's browser, nor a consenting one reuse its cookie jar."""
-    from hermes_constants import hermes_home_key
-    return f"hermes-real-profile@{hermes_home_key()}"
+    from blackex_constants import blackex_home_key
+    return f"blackex-real-profile@{blackex_home_key()}"
 
 
 def terminate_real_profile_browser() -> None:
@@ -143,19 +143,19 @@ def _consent_revoked() -> tuple[None, Optional[str]]:
     """Consent off: stop the copy-browser and delete the snapshot store (copies of cookies/logins), so
     revoking consent actually removes the credential copies. A config that can't be read revokes nothing; it is
     reported only where copies show the feature was in use."""
-    from hermes_cli.browser_connect import confirmed_real_profile_settings
-    from hermes_constants import get_hermes_home
+    from blackex_cli.browser_connect import confirmed_real_profile_settings
+    from blackex_constants import get_blackex_home
     saved = confirmed_real_profile_settings()
     if saved is not None and saved.get("use_real_profile"):
         return None, _SETTINGS_CHANGED
     if saved is None:
-        if not (get_hermes_home() / "browser-profile").is_dir():
+        if not (get_blackex_home() / "browser-profile").is_dir():
             return None, None
         return None, ("The user's browser profile can't be used: config.yaml could not be read, so whether it is "
                       "turned on is unknown. The saved copies were kept. Fix the file and retry.")
     terminate_real_profile_browser()
     try:
-        from hermes_cli.browser_connect import cleanup_real_profile_snapshots
+        from blackex_cli.browser_connect import cleanup_real_profile_snapshots
         cleanup_real_profile_snapshots()
     except OSError as exc:
         logger.debug("real-profile cleanup-on-consent-off failed: %s", exc)
@@ -201,7 +201,7 @@ def _live_cookie_count(cdp_url: str) -> Optional[int]:
 def _purged_copy_error(browser_name: str, copy_dir: str, copied: int, live: int) -> str:
     """Drop the snapshot's done marker of a copy whose cookies Chromium deleted, so a later locked-profile
     launch can't reuse that signed-out copy as if it held the user's logins; the launcher stops the browser."""
-    from hermes_cli.browser_connect import _SNAPSHOT_DONE_MARKER
+    from blackex_cli.browser_connect import _SNAPSHOT_DONE_MARKER
     with contextlib.suppress(OSError):
         os.unlink(os.path.join(copy_dir, _SNAPSHOT_DONE_MARKER))
     return (f"{_RP}{browser_name} deleted the copied cookies when it started on the copy ({live} of {copied} "
@@ -213,11 +213,11 @@ def _purged_copy_error(browser_name: str, copy_dir: str, copied: int, live: int)
 
 def _drop_stale_snapshots(browser_name: str, source: str, choice: RealProfileChoice) -> None:
     """Delete the copied logins of browsers/profiles no longer chosen. Never under a live browser: another
-    Hermes process may still drive one, and its copy goes on a later launch instead. Never raises: the browser
+    Blackex process may still drive one, and its copy goes on a later launch instead. Never raises: the browser
     just launched is good, whatever is left behind. Nor when ``choice`` is no longer what config.yaml says: the
     copies left over may be the ones now chosen."""
     from browser.launcher import unused_profile
-    from hermes_cli.browser_connect import (
+    from blackex_cli.browser_connect import (
         confirmed_real_profile_settings, delete_real_profile_snapshot, real_profile_choice_in,
         stale_real_profile_snapshots)
     saved = confirmed_real_profile_settings()
@@ -255,10 +255,10 @@ def running_real_profile(choice: RealProfileChoice) -> Optional[tuple[str, str]]
 
 
 def superseded_copy_endpoints() -> set[str]:
-    """``host:port`` of browsers still running on copies of profiles this process does not use now (another Hermes
+    """``host:port`` of browsers still running on copies of profiles this process does not use now (another Blackex
     process keeps one alive): a harness daemon left on one refuses every call for the browser now chosen."""
     from browser.launcher import _read_devtools_file
-    from hermes_cli.browser_connect import (
+    from blackex_cli.browser_connect import (
         RealProfileSettingsUnreadable, real_profile_choice, stale_real_profile_snapshots)
     try:
         identity = running_real_profile(real_profile_choice()) or ("", "")
@@ -270,7 +270,7 @@ def superseded_copy_endpoints() -> set[str]:
 
 
 def _launch(browser_name: str, source: str) -> tuple[Optional[str], Optional[str]]:
-    from hermes_cli.browser_connect import (
+    from blackex_cli.browser_connect import (
         _snapshot_source, _unknown_copy_error, chromium_executable, real_profile_copy_dir, snapshot_real_profile)
     from browser.launcher import launch_chromium
     from browser.session import ensure_screen_for_headed_chromium
@@ -287,7 +287,7 @@ def _launch(browser_name: str, source: str) -> tuple[Optional[str], Optional[str
     def overlay() -> Optional[str]:
         # The snapshot overlay rewrites Cookies / Login Data, so it runs inside the launcher's cross-process
         # step on the copy dir: never beside another process's copy, never under a live copy-browser (maybe
-        # from an earlier Hermes process; the launcher ATTACHES to that one instead).
+        # from an earlier Blackex process; the launcher ATTACHES to that one instead).
         copied, err = snapshot_real_profile(browser_name, choice=(browser_name, source), dst=copy_dir)
         if err or not copied:
             snapshot_failure.append(_snapshot_error(err))
@@ -319,9 +319,9 @@ def _launch(browser_name: str, source: str) -> tuple[Optional[str], Optional[str
     except OSError as exc:
         terminate_real_profile_browser()
         return None, f"{_RP}{_unknown_copy_error(exc)}"
-    if holds != source:  # attached to the one dir an older Hermes keeps, now another profile's
+    if holds != source:  # attached to the one dir an older Blackex keeps, now another profile's
         terminate_real_profile_browser()
-        return None, f"{_RP}another Hermes process is using the copy in {copy_dir} for a different profile. Retry."
+        return None, f"{_RP}another Blackex process is using the copy in {copy_dir} for a different profile. Retry."
     logger.info("real-profile browser ready for %s at %s (%s)", browser_name, launched.http_url, launched.user_data_dir)
     return launched.cdp_url, None
 
@@ -332,7 +332,7 @@ def real_profile_cdp() -> tuple[Optional[str], Optional[str]]:
     Snapshot → launch the real binary on the copy (or attach to the one already running) → its CDP URL.
     ``(None, message)`` when it can't (callers fall back to a fresh browser and report the message);
     ``(None, None)`` when consent is off."""
-    from hermes_cli.browser_connect import (
+    from blackex_cli.browser_connect import (
         ENGINE_CONFLICT, RealProfileSettingsUnreadable, _resolve_source_profile, real_profile_choice_in,
         real_profile_data_dir, real_profile_settings, resolve_real_profile_browser)
     try:
@@ -348,7 +348,7 @@ def real_profile_cdp() -> tuple[Optional[str], Optional[str]]:
     lock = _home_lock()
     if not lock.acquire(timeout=_LOCK_TIMEOUT_S):
         return None, (_RP + "the real-profile browser is already being prepared by another call that has not "
-                      "finished. Retry after that call completes, or restart Hermes if it was abandoned.")
+                      "finished. Retry after that call completes, or restart Blackex if it was abandoned.")
     try:
         from browser.launcher import get_browser
         # Switch and choice from one read: a file emptied since the check above would name the default profile.

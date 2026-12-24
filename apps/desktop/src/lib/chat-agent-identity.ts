@@ -2,7 +2,7 @@ import type { DesktopAgentRoster, DesktopConnectionsRegistry } from '@/global'
 import { connectionMachineName, isMachineDisplayName } from '@/lib/machine-label'
 import { defaultAgentDisplayName, profileLabel } from '@/store/profile'
 import { sessionMatchesStoredId } from '@/store/session'
-import type { ProfileInfo, SessionInfo } from '@/types/hermes'
+import type { ProfileInfo, SessionInfo } from '@/types/blackex'
 
 /** The agent a chat belongs to, as a floating chip shows it. */
 export interface ChatAgentIdentity {
@@ -44,7 +44,7 @@ function profileTitle(
   activeConnectionId: null | string
 ) {
   // The machine a row lives on names its untitled default agent ("Spark"), when its roster
-  // source carries a real name; "This device" and raw addresses keep the generic "Hermes".
+  // source carries a real name; "This device" and raw addresses keep the generic "Blackex".
   const machineLabel = roster?.sources.find(
     source => source.connectionId === (connectionId ?? activeConnectionId)
   )?.label
@@ -77,7 +77,7 @@ function profileTitle(
 }
 
 /** An agent as "name (machine)", or its name alone on a machine with no real name. An untitled
- *  default agent keeps "Hermes" here, since the machine it would otherwise be named after follows.
+ *  default agent keeps "Blackex" here, since the machine it would otherwise be named after follows.
  *  *ownerLabel* is the name Bot Mode published, which a relayed roster row can lack. */
 export function agentNameWithMachine(input: {
   activeConnectionId: null | string

@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import hermes_cli.cli_voice_realtime_mixin as mixin
-from hermes_cli.cli_voice_realtime_mixin import CLIVoiceRealtimeMixin
+import blackex_cli.cli_voice_realtime_mixin as mixin
+from blackex_cli.cli_voice_realtime_mixin import CLIVoiceRealtimeMixin
 
 
 class _Session:

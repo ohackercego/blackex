@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-import hermes_yaml as yaml
-from tests.hermes_cli.plugin_worker_support import (
+import blackex_yaml as yaml
+from tests.blackex_cli.plugin_worker_support import (
     isolated_python as isolated_python,  # noqa: PLC0414 -- the self-alias is load-bearing: it suppresses F811 for the pytest fixture parameter shadowing this import
     plugin_world as plugin_world,  # noqa: PLC0414 -- the self-alias is load-bearing: it suppresses F811 for the pytest fixture parameter shadowing this import
 )
@@ -29,8 +29,8 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def _write_disabled(home: Path, names: list[str]) -> None:
-    """What ``hermes config set plugins.disabled`` leaves in config.yaml."""
-    from hermes_cli.config import atomic_config_write, read_user_config_raw
+    """What ``blackex config set plugins.disabled`` leaves in config.yaml."""
+    from blackex_cli.config import atomic_config_write, read_user_config_raw
     config = read_user_config_raw(home / "config.yaml")
     config.setdefault("plugins", {})["disabled"] = names
     atomic_config_write(home / "config.yaml", config)
@@ -44,9 +44,9 @@ def _plugins(home: Path) -> dict:
 def world(plugin_world, tmp_path, monkeypatch):
     """``(home, during_download)``: catalog entry ``demo`` served from a local repo; callables appended to
     *during_download* run while its clone is in flight."""
-    from hermes_cli import plugins_cmd, plugins_cmd_catalog
-    from hermes_cli.plugin_catalog import PluginCatalogEntry
-    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    from blackex_cli import plugins_cmd, plugins_cmd_catalog
+    from blackex_cli.plugin_catalog import PluginCatalogEntry
+    monkeypatch.delenv("BLACKEX_DISABLE_LAZY_INSTALLS", raising=False)
     repo = tmp_path / "demo"
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
@@ -69,7 +69,7 @@ def world(plugin_world, tmp_path, monkeypatch):
 
 
 def test_a_disable_written_during_an_automatic_install_keeps_the_plugin_off(world):
-    from hermes_cli import default_plugins
+    from blackex_cli import default_plugins
     home, entry, during_download = world
     during_download.append(lambda: _write_disabled(home, ["demo"]))
     said: list[str] = []
@@ -81,13 +81,13 @@ def test_a_disable_written_during_an_automatic_install_keeps_the_plugin_off(worl
     plugins = _plugins(home)
     assert plugins.get("disabled") == ["demo"], f"the operator's disable was lifted: {plugins}"
     assert "demo" not in (plugins.get("enabled") or []), plugins
-    assert any("is installed but off" in line and "`hermes plugins enable demo`" in line for line in said), said
+    assert any("is installed but off" in line and "`blackex plugins enable demo`" in line for line in said), said
     assert default_plugins.install_defaults(home, say=said.append, entries=[entry]) == {"installed": [], "owed": []}
 
 
 def test_a_users_own_install_with_enable_still_lifts_the_disable(world):
-    """``hermes plugins install --enable`` (and the dashboard's Install) is the user's explicit request."""
-    from hermes_cli.plugins_cmd_install import dashboard_install_plugin
+    """``blackex plugins install --enable`` (and the dashboard's Install) is the user's explicit request."""
+    from blackex_cli.plugins_cmd_install import dashboard_install_plugin
     home, _entry, during_download = world
     during_download.append(lambda: _write_disabled(home, ["demo"]))
 

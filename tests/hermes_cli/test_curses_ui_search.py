@@ -1,4 +1,4 @@
-from hermes_cli.curses_ui import (
+from blackex_cli.curses_ui import (
     _filter_indices,
     _move_filtered_cursor,
     _reconcile_cursor,

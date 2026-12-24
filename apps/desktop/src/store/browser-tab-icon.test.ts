@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import type { ProfileInfo } from '@/types/hermes'
+import type { ProfileInfo } from '@/types/blackex'
 
 import { makeSessionInfo } from '../test/session-info'
 
@@ -11,7 +11,7 @@ import { $profiles } from './profile'
 import { $selectedStoredSessionId, $sessions, setSessions } from './session'
 import { $shellChoice } from './shell-variant'
 
-const HERMES = 'http://localhost/hermes.png'
+const BLACKEX = 'http://localhost/blackex.png'
 const WRITER = 'data:image/png;base64,d3JpdGVy'
 const ANALYST = 'data:image/png;base64,YW5hbHlzdA=='
 
@@ -36,7 +36,7 @@ const profiles = (...names: string[]) => names.map(name => ({ name }) as Profile
 
 beforeEach(() => {
   images.length = 0
-  document.documentElement.dataset.hermesDesktopHost = 'browser'
+  document.documentElement.dataset.blackexDesktopHost = 'browser'
   vi.stubGlobal('Image', FakeImage)
   // The "drawing" is the artwork's own source, so the favicon says whose it is.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
@@ -51,7 +51,7 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(() => drawn)
   link = document.createElement('link')
   link.rel = 'icon'
-  link.href = HERMES
+  link.href = BLACKEX
   document.head.appendChild(link)
 
   $shellChoice.set(true)
@@ -75,7 +75,7 @@ afterEach(() => {
   $profiles.set([])
   $portalAgentPhotos.set({})
   $shellChoice.set(null)
-  delete document.documentElement.dataset.hermesDesktopHost
+  delete document.documentElement.dataset.blackexDesktopHost
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -96,28 +96,28 @@ it('follows the focused chat, whichever order the artwork loads in', () => {
   expect(link.href).toBe(WRITER)
 })
 
-it('returns to the Hermes icon with one agent, in classic, or when the artwork fails', () => {
+it('returns to the Blackex icon with one agent, in classic, or when the artwork fails', () => {
   uninstall = installBrowserTabIcon()
   images.at(-1)!.onload?.()
   expect(link.href).toBe(WRITER)
 
   $profiles.set(profiles('writer'))
-  expect(link.href).toBe(HERMES)
+  expect(link.href).toBe(BLACKEX)
 
   $profiles.set(profiles('default', 'writer'))
   images.at(-1)!.onload?.()
   expect(link.href).toBe(WRITER)
 
   $shellChoice.set(false)
-  expect(link.href).toBe(HERMES)
+  expect(link.href).toBe(BLACKEX)
 
   $shellChoice.set(true)
   images.at(-1)!.onerror?.()
-  expect(link.href).toBe(HERMES)
+  expect(link.href).toBe(BLACKEX)
 })
 
 it('leaves the native window alone', () => {
-  delete document.documentElement.dataset.hermesDesktopHost
+  delete document.documentElement.dataset.blackexDesktopHost
   uninstall = installBrowserTabIcon()
 
   expect(images).toHaveLength(0)

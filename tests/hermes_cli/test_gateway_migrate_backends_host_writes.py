@@ -20,8 +20,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_host as host_module
-from hermes_cli.gateway_migrate_backends_host import SystemHost
+from blackex_cli import gateway_migrate_backends_host as host_module
+from blackex_cli.gateway_migrate_backends_host import SystemHost
 from tests.waiting import wait_until
 
 
@@ -60,17 +60,17 @@ def test_a_launchd_job_is_disabled_and_set_aside_then_enabled_exactly_again(tmp_
         return subprocess.CompletedProcess(["launchctl", *args], 0, "", "")
 
     monkeypatch.setattr(host_module, "_launchctl", launchctl)
-    plist = tmp_path / "local.hermes-dashboard.plist"
+    plist = tmp_path / "local.blackex-dashboard.plist"
     plist.write_bytes(b"<plist/>")
-    rec = {"supervisor": "launchd", "scope": "gui/501", "unit": "local.hermes-dashboard", "unit_path": str(plist)}
+    rec = {"supervisor": "launchd", "scope": "gui/501", "unit": "local.blackex-dashboard", "unit_path": str(plist)}
     host = SystemHost(tmp_path)
 
     host.old_disable(rec)
-    assert calls == [["disable", "gui/501/local.hermes-dashboard"]]
+    assert calls == [["disable", "gui/501/local.blackex-dashboard"]]
     assert not plist.exists() and plist.with_name(plist.name + ".disabled").read_bytes() == b"<plist/>"
 
     host.old_enable(rec)
-    assert calls[-1] == ["enable", "gui/501/local.hermes-dashboard"]
+    assert calls[-1] == ["enable", "gui/501/local.blackex-dashboard"]
     assert plist.read_bytes() == b"<plist/>" and not plist.with_name(plist.name + ".disabled").exists()
 
 
@@ -89,7 +89,7 @@ class _LaunchdGatewayHost(SystemHost):
 
 
 def test_on_macos_the_gateway_agent_is_written_but_not_loaded_before_the_old_job_is_out(tmp_path, monkeypatch):
-    from hermes_cli import gateway as gw
+    from blackex_cli import gateway as gw
     installs: list[dict] = []
     monkeypatch.setattr(gw, "launchd_install", lambda **kw: installs.append(kw))
 
@@ -138,7 +138,7 @@ class _InsideUnitHost(SystemHost):
         return "systemd"
 
     def own_unit(self):
-        return "hermes-dashboard.service"
+        return "blackex-dashboard.service"
 
 
 def test_a_detached_run_is_never_started_inside_the_callers_unit(tmp_path, monkeypatch):
@@ -152,12 +152,12 @@ def test_a_detached_run_is_never_started_inside_the_callers_unit(tmp_path, monke
     monkeypatch.setattr(host_module.subprocess, "run", failing_systemd_run)
     monkeypatch.setattr(host_module.subprocess, "Popen", popen)
 
-    with pytest.raises(RuntimeError, match="outside hermes-dashboard.service"):
+    with pytest.raises(RuntimeError, match="outside blackex-dashboard.service"):
         _InsideUnitHost(tmp_path).spawn_detached(["gateway", "migrate", "--backends", "--apply"], tmp_path / "log")
 
 
 def _located_systemd_run(monkeypatch, path="/opt/managed/bin/systemd-run"):
-    from hermes_platform import resolver
+    from blackex_platform import resolver
     monkeypatch.setattr(resolver, "locate_command",
                         lambda name, *a, **kw: SimpleNamespace(command=(path,) if name == "systemd-run" else ()))
 
@@ -176,10 +176,10 @@ def test_a_detached_run_uses_the_managed_systemd_run_and_the_shared_child_env(tm
 
     out = _InsideUnitHost(tmp_path).spawn_detached(["gateway", "migrate", "--backends", "--apply"], tmp_path / "log")
 
-    assert out["unit"].startswith("hermes-backend-migration-")
+    assert out["unit"].startswith("blackex-backend-migration-")
     assert ran[0][0] == "/opt/managed/bin/systemd-run"
-    assert f"--setenv=HERMES_HOME={tmp_path}" in ran[0]
-    assert built == [{"scrub_secrets": False, "inherit_profile_home": False, "extra": {"HERMES_HOME": str(tmp_path)}}]
+    assert f"--setenv=BLACKEX_HOME={tmp_path}" in ran[0]
+    assert built == [{"scrub_secrets": False, "inherit_profile_home": False, "extra": {"BLACKEX_HOME": str(tmp_path)}}]
 
 
 @pytest.mark.platforms("posix")
@@ -196,20 +196,20 @@ def test_a_detached_run_starts_the_real_located_systemd_run_with_a_string_argv(t
     home = tmp_path / "home"
     home.mkdir()
 
-    out = _InsideUnitHost(home).spawn_detached(["/opt/h/hermes", "gateway", "migrate", "--backends", "--apply"],
+    out = _InsideUnitHost(home).spawn_detached(["/opt/h/blackex", "gateway", "migrate", "--backends", "--apply"],
                                                home / "logs" / "run.log")
 
     argv = record.read_text(encoding="utf-8").splitlines()
-    assert out["unit"].startswith("hermes-backend-migration-") and out["unit"].endswith(".service")
+    assert out["unit"].startswith("blackex-backend-migration-") and out["unit"].endswith(".service")
     assert argv[0] == str(fake)
     assert argv[1:3] == ["--user", "--collect"] and f"--unit={out['unit'].removesuffix('.service')}" in argv
-    assert f"--setenv=HERMES_HOME={home}" in argv
-    assert argv[-5:] == ["/opt/h/hermes", "gateway", "migrate", "--backends", "--apply"]
+    assert f"--setenv=BLACKEX_HOME={home}" in argv
+    assert argv[-5:] == ["/opt/h/blackex", "gateway", "migrate", "--backends", "--apply"]
 
 
 def test_existing_env_is_private_before_the_first_secret_is_written(tmp_path, monkeypatch):
-    from hermes_cli import config
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    from blackex_cli import config
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     env = tmp_path / ".env"
     env.write_text("OPENAI_API_KEY=x\n", encoding="utf-8")
     os.chmod(env, 0o644)
@@ -222,8 +222,8 @@ def test_existing_env_is_private_before_the_first_secret_is_written(tmp_path, mo
 
     monkeypatch.setattr(config, "save_env_value", spy)
 
-    SystemHost(tmp_path).set_env({"HERMES_DASHBOARD_BASIC_AUTH_USERNAME": "u",
-                                  "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD": "t2-throwaway-pw"})
+    SystemHost(tmp_path).set_env({"BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME": "u",
+                                  "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD": "t2-throwaway-pw"})
 
     assert modes == [0o600, 0o600] and stat.S_IMODE(env.stat().st_mode) == 0o600
 
@@ -233,8 +233,8 @@ def test_the_staged_env_copy_is_private_from_creation_to_rename_over_a_world_rea
     """The migration's checked write of a 0644 .env: the staged copy that receives the new passwords and
     signing key is never readable by group or others, from its first byte to its rename into place."""
     import hashlib
-    from hermes_cli import config
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    from blackex_cli import config
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     env = tmp_path / ".env"
     env.write_text("OPENAI_API_KEY=x\n", encoding="utf-8")
     os.chmod(env, 0o644)
@@ -252,26 +252,26 @@ def test_the_staged_env_copy_is_private_from_creation_to_rename_over_a_world_rea
 
     monkeypatch.setattr(config, "save_env_value", save)
     monkeypatch.setattr(host_module, "_publish", publish)
-    SystemHost(tmp_path).set_env({"HERMES_DASHBOARD_BASIC_AUTH_PASSWORD": "t2-throwaway-pw"},
+    SystemHost(tmp_path).set_env({"BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD": "t2-throwaway-pw"},
                                  expect=hashlib.sha256(env.read_bytes()).hexdigest())
 
-    assert [label for label, _ in seen] == ["before HERMES_DASHBOARD_BASIC_AUTH_PASSWORD",
-                                            "after HERMES_DASHBOARD_BASIC_AUTH_PASSWORD", "rename"]
+    assert [label for label, _ in seen] == ["before BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD",
+                                            "after BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD", "rename"]
     assert all(mode & 0o077 == 0 for _, mode in seen), seen
     assert stat.S_IMODE(env.stat().st_mode) == 0o600 and "t2-throwaway-pw" in env.read_text(encoding="utf-8")
 
 
 def test_a_live_hand_started_backend_is_found_only_by_a_backend_command_line_on_the_port(tmp_path, monkeypatch):
-    from hermes_cli.gateway_migrate_backends import BackendItem
+    from blackex_cli.gateway_migrate_backends import BackendItem
 
     def item(pid, argv):
         return BackendItem(supervisor="manual", running=True, pid=pid, argv=argv, this_home=True)
 
     host = SystemHost(tmp_path)
     monkeypatch.setattr(host, "backends", lambda: [
-        item(11, ["/venv/bin/hermes", "chat"]),  # not a backend: no address at all
-        item(12, ["/venv/bin/hermes", "dashboard", "--port", "9200"]),
-        item(13, ["/venv/bin/hermes", "dashboard", "--no-open", "--port", "9119"])])
+        item(11, ["/venv/bin/blackex", "chat"]),  # not a backend: no address at all
+        item(12, ["/venv/bin/blackex", "dashboard", "--port", "9200"]),
+        item(13, ["/venv/bin/blackex", "dashboard", "--no-open", "--port", "9119"])])
     monkeypatch.setattr(host, "pid_listens_on", lambda pid, port: True)
     monkeypatch.setattr(host, "start_time", lambda pid: 100 + pid)
 
@@ -289,7 +289,7 @@ def test_a_hand_started_backend_is_started_again_from_its_raw_command_line(tmp_p
 
     monkeypatch.setattr(host_module.subprocess, "Popen", Child)
     monkeypatch.setattr(host_module, "profile_args", lambda home: [])
-    raw = ["/venv/bin/hermes", "dashboard", "--no-open", "--port", "9119", "--auth-token", "tok-raw"]
+    raw = ["/venv/bin/blackex", "dashboard", "--no-open", "--port", "9119", "--auth-token", "tok-raw"]
     rec = {"supervisor": "manual", "argv": [*raw[:-1], "<redacted>"]}  # what the report and manifest show
 
     assert SystemHost(tmp_path).old_start(rec, {"PATH": "/usr/bin"}, raw) == 4321
@@ -300,10 +300,10 @@ def test_a_hand_started_backend_is_started_again_from_its_raw_command_line(tmp_p
 
 def test_a_hand_started_backend_is_never_started_with_the_callers_environment(tmp_path, monkeypatch):
     monkeypatch.setattr(host_module.subprocess, "Popen", lambda *a, **k: pytest.fail("started"))
-    rec = {"supervisor": "manual", "argv": ["/venv/bin/hermes", "dashboard"]}
+    rec = {"supervisor": "manual", "argv": ["/venv/bin/blackex", "dashboard"]}
 
     with pytest.raises(RuntimeError, match="environment was not recorded"):
-        SystemHost(tmp_path).old_start(rec, None, ["/venv/bin/hermes", "dashboard"])
+        SystemHost(tmp_path).old_start(rec, None, ["/venv/bin/blackex", "dashboard"])
 
 
 def test_no_gateway_identity_is_unknown_not_absent(tmp_path, monkeypatch):
@@ -355,9 +355,9 @@ def test_the_working_directory_is_read_without_proc(tmp_path, monkeypatch):
         raise FileNotFoundError(path)
 
     monkeypatch.setattr(host_module.os, "readlink", no_proc)
-    monkeypatch.setattr(psutil.Process, "cwd", lambda self: "/Users/u/.hermes/hermes-agent")
+    monkeypatch.setattr(psutil.Process, "cwd", lambda self: "/Users/u/.blackex/blackex")
 
-    assert SystemHost(tmp_path).process_cwd(os.getpid()) == "/Users/u/.hermes/hermes-agent"
+    assert SystemHost(tmp_path).process_cwd(os.getpid()) == "/Users/u/.blackex/blackex"
 
 
 
@@ -365,11 +365,11 @@ def test_the_backend_a_rollback_started_again_is_hand_started_for_this_home(tmp_
     """macOS: the respawned backend's parent is launchd (ppid 1), which the scan reports as "unknown"."""
     import json
 
-    from hermes_cli import gateway_migrate_backends as scan
-    from hermes_cli.gateway_migrate_backends import BackendItem
+    from blackex_cli import gateway_migrate_backends as scan
+    from blackex_cli.gateway_migrate_backends import BackendItem
 
-    items = [BackendItem(supervisor="unknown", running=True, pid=5001, argv=["hermes", "dashboard"]),
-             BackendItem(supervisor="unknown", running=True, pid=5002, argv=["hermes", "dashboard"])]
+    items = [BackendItem(supervisor="unknown", running=True, pid=5001, argv=["blackex", "dashboard"]),
+             BackendItem(supervisor="unknown", running=True, pid=5002, argv=["blackex", "dashboard"])]
     monkeypatch.setattr(scan, "collect_backends", lambda: items)
     (tmp_path / "backend_migration.json").write_text(json.dumps({
         "version": 1, "state": "rolled_back", "steps": [], "old_backend": {}, "gateway": {}, "backups": {},
@@ -385,18 +385,18 @@ def test_the_backend_a_rollback_started_again_is_hand_started_for_this_home(tmp_
 
 @pytest.mark.parametrize("case", ["cloned-manifest", "scan-says-another-home"])
 def test_a_respawned_backend_is_never_claimed_for_another_home(tmp_path, monkeypatch, case):
-    """`hermes profile create --clone-all` copies backend_migration.json: the clone must not claim (and so
+    """`blackex profile create --clone-all` copies backend_migration.json: the clone must not claim (and so
     later stop) the source profile's backend; and a backend the scan placed in another home stays there."""
     import json
 
-    from hermes_cli import gateway_migrate_backends as scan
-    from hermes_cli.gateway_migrate_backends import BackendItem
+    from blackex_cli import gateway_migrate_backends as scan
+    from blackex_cli.gateway_migrate_backends import BackendItem
 
     source, clone = tmp_path / "source", tmp_path / "profiles" / "clone"
     source.mkdir()
     clone.mkdir(parents=True)
     home = clone if case == "cloned-manifest" else source
-    item = BackendItem(supervisor="unknown", running=True, pid=5001, argv=["hermes", "dashboard"],
+    item = BackendItem(supervisor="unknown", running=True, pid=5001, argv=["blackex", "dashboard"],
                        this_home=None if case == "cloned-manifest" else False)
     monkeypatch.setattr(scan, "collect_backends", lambda: [item])
     (home / "backend_migration.json").write_text(json.dumps({
@@ -412,22 +412,22 @@ def test_a_respawned_backend_is_never_claimed_for_another_home(tmp_path, monkeyp
 
 
 def _foreign_same_named_unit(tmp_path, monkeypatch):
-    """A custom root's ``profiles/work`` beside a user unit ``hermes-gateway-work`` that pins the account's
-    own ``~/.hermes/profiles/work``: same unit name, another home."""
-    from hermes_cli import gateway as gw
+    """A custom root's ``profiles/work`` beside a user unit ``blackex-gateway-work`` that pins the account's
+    own ``~/.blackex/profiles/work``: same unit name, another home."""
+    from blackex_cli import gateway as gw
     account = tmp_path / "account"
     mine = tmp_path / "srv" / "team" / "profiles" / "work"
-    other = account / ".hermes" / "profiles" / "work"
+    other = account / ".blackex" / "profiles" / "work"
     for d in (mine, other):
         d.mkdir(parents=True)
-    unit = tmp_path / "units" / "hermes-gateway-work.service"
+    unit = tmp_path / "units" / "blackex-gateway-work.service"
     unit.parent.mkdir()
-    unit.write_text(f"[Service]\nEnvironment=HERMES_HOME={other}\nExecStart=/usr/bin/hermes gateway run\n",
+    unit.write_text(f"[Service]\nEnvironment=BLACKEX_HOME={other}\nExecStart=/usr/bin/blackex gateway run\n",
                     encoding="utf-8")
     monkeypatch.setenv("HOME", str(account))
-    monkeypatch.setenv("HERMES_HOME", str(mine))
+    monkeypatch.setenv("BLACKEX_HOME", str(mine))
     monkeypatch.setattr(gw, "get_systemd_unit_path", lambda system=False: unit)
-    monkeypatch.setattr(gw, "get_service_name", lambda: "hermes-gateway-work")
+    monkeypatch.setattr(gw, "get_service_name", lambda: "blackex-gateway-work")
     calls: list = []
     monkeypatch.setattr(host_module, "_systemctl", lambda *a, **kw: calls.append(a) or subprocess.CompletedProcess(a, 0, "", ""))
     monkeypatch.setattr(gw, "systemd_uninstall", lambda **kw: calls.append(("uninstall", kw)))
@@ -444,32 +444,32 @@ def test_a_same_named_unit_of_another_home_is_found_and_never_driven(tmp_path, m
 
     assert host.foreign_gateway_home() == other
     for verb in ("restart", "stop", "start"):
-        with pytest.raises(RuntimeError, match="belongs to another Hermes home"):
+        with pytest.raises(RuntimeError, match="belongs to another Blackex home"):
             host.gateway_verb(verb)
-    with pytest.raises(RuntimeError, match="belongs to another Hermes home"):
+    with pytest.raises(RuntimeError, match="belongs to another Blackex home"):
         host.uninstall_gateway()
     assert calls == []
 
 
 def test_the_unit_of_this_home_is_driven(tmp_path, monkeypatch):
     host, _other, calls = _foreign_same_named_unit(tmp_path, monkeypatch)
-    from hermes_cli import gateway as gw
-    gw.get_systemd_unit_path().write_text(f"[Service]\nEnvironment=HERMES_HOME={host.home}\n", encoding="utf-8")
+    from blackex_cli import gateway as gw
+    gw.get_systemd_unit_path().write_text(f"[Service]\nEnvironment=BLACKEX_HOME={host.home}\n", encoding="utf-8")
 
     assert host.foreign_gateway_home() is None
     host.gateway_verb("restart")
-    assert calls and calls[0][1] == ["restart", "hermes-gateway-work"]
+    assert calls and calls[0][1] == ["restart", "blackex-gateway-work"]
 
 
 def test_a_launchagent_of_another_home_is_found_and_never_driven(tmp_path, monkeypatch):
-    from hermes_cli import gateway as gw
-    mine, other = tmp_path / "srv" / "team" / "profiles" / "work", tmp_path / "account" / ".hermes" / "profiles" / "work"
+    from blackex_cli import gateway as gw
+    mine, other = tmp_path / "srv" / "team" / "profiles" / "work", tmp_path / "account" / ".blackex" / "profiles" / "work"
     for d in (mine, other):
         d.mkdir(parents=True)
-    plist = tmp_path / "ai.hermes.gateway-work.plist"
-    plist.write_text(f"<plist><dict><key>EnvironmentVariables</key><dict><key>HERMES_HOME</key>"
+    plist = tmp_path / "ai.blackex.gateway-work.plist"
+    plist.write_text(f"<plist><dict><key>EnvironmentVariables</key><dict><key>BLACKEX_HOME</key>"
                      f"<string>{other}</string></dict></dict></plist>", encoding="utf-8")
-    monkeypatch.setenv("HERMES_HOME", str(mine))
+    monkeypatch.setenv("BLACKEX_HOME", str(mine))
     monkeypatch.setattr(gw, "get_launchd_plist_path", lambda: plist)
     called: list = []
     monkeypatch.setattr(gw, "_service_call", lambda *a: called.append(a))
@@ -481,16 +481,16 @@ def test_a_launchagent_of_another_home_is_found_and_never_driven(tmp_path, monke
 
     host = _Host(mine)
     assert host.foreign_gateway_home() == str(other)
-    with pytest.raises(RuntimeError, match="belongs to another Hermes home"):
+    with pytest.raises(RuntimeError, match="belongs to another Blackex home"):
         host.gateway_verb("restart")
-    with pytest.raises(RuntimeError, match="belongs to another Hermes home"):
+    with pytest.raises(RuntimeError, match="belongs to another Blackex home"):
         host.uninstall_gateway()
     assert called == []
 
 
 def test_a_legacy_unit_is_reported_for_a_systemd_gateway_only(tmp_path, monkeypatch):
-    from hermes_cli import gateway as gw
-    monkeypatch.setattr(gw, "has_legacy_hermes_units", lambda: True)
+    from blackex_cli import gateway as gw
+    monkeypatch.setattr(gw, "has_legacy_blackex_units", lambda: True)
 
     class _Host(SystemHost):
         kind = "systemd"
@@ -511,7 +511,7 @@ def test_the_staged_copy_is_made_in_the_guarded_backup_folder_and_renamed_into_p
     it is missing), never beside the file in the home, and the same inode is then renamed over the file: the
     publish is one rename on one filesystem, not a copy."""
     import hashlib
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    monkeypatch.setenv("BLACKEX_HOME", str(tmp_path))
     target = tmp_path / name
     target.write_text("OPENAI_API_KEY=x\n" if name == ".env" else "model:\n  default: m\n", encoding="utf-8")
     seen: dict = {}
@@ -528,7 +528,7 @@ def test_the_staged_copy_is_made_in_the_guarded_backup_folder_and_renamed_into_p
     expect = hashlib.sha256(target.read_bytes()).hexdigest()
     host = SystemHost(tmp_path)
     if name == ".env":
-        host.set_env({"HERMES_DASHBOARD_BASIC_AUTH_PASSWORD": "t2-throwaway-pw"}, expect=expect)
+        host.set_env({"BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD": "t2-throwaway-pw"}, expect=expect)
     else:
         host.set_config({"webapp.enabled": True}, expect=expect)
 

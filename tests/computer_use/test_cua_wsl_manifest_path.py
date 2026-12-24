@@ -18,7 +18,7 @@ def test_resolve_mcp_invocation_normalizes_windows_manifest_command_in_wsl():
     proc = SimpleNamespace(returncode=0, stdout=json.dumps(manifest))
     with (
         patch.object(cua_backend.subprocess, "run", return_value=proc),
-        patch("hermes_constants.is_wsl", return_value=True),
+        patch("blackex_constants.is_wsl", return_value=True),
     ):
         command, args = cua_backend_driver._resolve_mcp_invocation("cua-driver")
 

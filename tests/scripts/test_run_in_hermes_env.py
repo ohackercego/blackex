@@ -1,9 +1,9 @@
-"""``scripts/run-in-hermes-env``: run a command in the Hermes environment, syncing only when needed.
+"""``scripts/run-in-blackex-env``: run a command in the Blackex environment, syncing only when needed.
 
 The runner is what repo scripts hand themselves to from their shebang and what
 ``scripts/run_tests.sh`` re-executes under. Its decision worth pinning is
 staleness: pm stamps each dependency input's mtime beside the installed-state
-file ``__HERMES_ACTIVATED`` names, and any input whose mtime differs from its
+file ``__BLACKEX_ACTIVATED`` names, and any input whose mtime differs from its
 stamp means the inherited environment may not match its inputs. Invert that
 either way and the cost is invisible — a re-sync on every run, or a stale
 environment that looks fine.
@@ -33,7 +33,7 @@ from pm.environments import ACTIVATION_INPUTS, activation_input_mtimes, record_a
 from tests.pm.activation_support import bash, posix
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RUNNER = REPO_ROOT / "scripts" / "run-in-hermes-env"
+RUNNER = REPO_ROOT / "scripts" / "run-in-blackex-env"
 
 EARLIER = "2018-01-01 00:00:00"
 LONG_AGO = "2019-01-01 00:00:00"
@@ -74,7 +74,7 @@ def checkout(tmp_path: Path) -> Path:
     _shim(root / "shim" / "python3")
     _shim(root / ".venv" / "bin" / "python")  # the bootstrap interpreter that reads the pm env
 
-    (root / "setup-hermes.sh").write_text(
+    (root / "setup-blackex.sh").write_text(
         "echo SYNCED >&2\n"
         f'test ! -e "{posix(root)}/fail"\n', encoding="utf-8",
     )
@@ -82,7 +82,7 @@ def checkout(tmp_path: Path) -> Path:
     (root / "pm" / "environments.py").write_text(
         "import sys\n"
         "assert sys.argv[1:] == ['--format', 'sh'], sys.argv\n"
-        f"print(\"export __HERMES_ACTIVATED='{posix(root)}/state/facts.json'\")\n"
+        f"print(\"export __BLACKEX_ACTIVATED='{posix(root)}/state/facts.json'\")\n"
         f"print('export PATH=\"{posix(root)}/shim:$PATH\"')\n",
         encoding="utf-8",
     )
@@ -98,12 +98,12 @@ def _record(root: Path, *, test_environment: bool = True) -> None:
 def _run_in(root: Path, *command: str, sentinel: str | None = "{root}/state/facts.json"):
     """Drive the runner as a caller would; the shim dir is on PATH like any tool dir."""
     env = {**os.environ, "PATH": f"{posix(root / 'shim')}{os.pathsep}{os.environ.get('PATH', '')}"}
-    env.pop("__HERMES_ACTIVATED", None)
-    env.pop("__HERMES_TEST_PYTHON", None)
+    env.pop("__BLACKEX_ACTIVATED", None)
+    env.pop("__BLACKEX_TEST_PYTHON", None)
     if sentinel is not None:
-        env["__HERMES_ACTIVATED"] = sentinel.replace("{root}", posix(root))
+        env["__BLACKEX_ACTIVATED"] = sentinel.replace("{root}", posix(root))
         # Activation exports both; the test interpreter it names must still exist.
-        env["__HERMES_TEST_PYTHON"] = posix(root / ".venv" / "bin" / "python")
+        env["__BLACKEX_TEST_PYTHON"] = posix(root / ".venv" / "bin" / "python")
     return subprocess.run(
         [bash(), posix(root / "scripts" / RUNNER.name), *command],
         capture_output=True, text=True, cwd=posix(root), env=env, timeout=60,
@@ -163,7 +163,7 @@ def test_unusable_sentinel_syncs(checkout: Path, sentinel: str | None):
 
 
 def test_command_runs_in_the_environment_with_its_arguments_and_exit_status(checkout: Path):
-    run = _run_in(checkout, "bash", "-c", 'echo "$__HERMES_ACTIVATED|$0|$1|$2"; exit 7', "zero", "b c", "d",
+    run = _run_in(checkout, "bash", "-c", 'echo "$__BLACKEX_ACTIVATED|$0|$1|$2"; exit 7', "zero", "b c", "d",
                   sentinel=None)
     assert run.returncode == 7, run.stderr
     assert run.stdout.strip() == f"{posix(checkout)}/state/facts.json|zero|b c|d"

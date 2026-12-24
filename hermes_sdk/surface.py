@@ -36,7 +36,7 @@ class ApprovalDecision:
 
 @dataclass(frozen=True, slots=True)
 class ApprovalRequest:
-    """Redacted display text and the scopes Hermes permits for this request."""
+    """Redacted display text and the scopes Blackex permits for this request."""
 
     schema_version: int
     request_id: str
@@ -50,7 +50,7 @@ class ApprovalRequest:
     allowed_choices: tuple[ApprovalChoice, ...]
 
     def respond(self, choice: ApprovalChoice) -> ApprovalDecision:
-        """Return the human's choice. Hermes checks scope, deadline and correlation."""
+        """Return the human's choice. Blackex checks scope, deadline and correlation."""
         return ApprovalDecision(self.request_id, self.digest, choice)
 
 

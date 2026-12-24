@@ -1,4 +1,4 @@
-"""Remote Webapp access (``hermes_cli.webapp_access``, ``/api/webapp-access/*``).
+"""Remote Webapp access (``blackex_cli.webapp_access``, ``/api/webapp-access/*``).
 
 Contracts: Web Access writes only the ``webapp:`` block (the own-URL mode's URL in
 ``webapp.public_url``), LAN access registers the LAN callback on a Nous Portal client of Web Access's
@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 def client(monkeypatch):
     """Native Desktop on this computer, calling the gateway's own listener as its Web Access pane
     does: one native grant per request."""
-    from tests.hermes_cli.native_gateway_client import native_desktop_client
+    from tests.blackex_cli.native_gateway_client import native_desktop_client
 
     return native_desktop_client(monkeypatch)
 
@@ -26,7 +26,7 @@ def client(monkeypatch):
 @pytest.fixture()
 def restarts(monkeypatch):
     """Capture the gateway restart that applies the config instead of spawning it."""
-    import hermes_cli.web_server_gateway as gw
+    import blackex_cli.web_server_gateway as gw
 
     calls: list[str] = []
 
@@ -41,7 +41,7 @@ def restarts(monkeypatch):
 @pytest.fixture()
 def nous(monkeypatch):
     """A signed-in Nous account; portal registration is captured (no network)."""
-    from hermes_cli import webapp_access
+    from blackex_cli import webapp_access
 
     callbacks: list[str] = []
     monkeypatch.setattr(webapp_access, "nous_signed_in", lambda: True)
@@ -52,9 +52,9 @@ def nous(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def builds(monkeypatch):
-    """Capture the Webapp bundle builds (``hermes_cli.webapp.prepare_webapp_renderer``) instead of
+    """Capture the Webapp bundle builds (``blackex_cli.webapp.prepare_webapp_renderer``) instead of
     compiling the renderer."""
-    from hermes_cli import webapp
+    from blackex_cli import webapp
 
     roots: list = []
 
@@ -67,16 +67,16 @@ def builds(monkeypatch):
 
 
 def _config() -> dict:
-    from hermes_cli.config import load_config
+    from blackex_cli.config import load_config
 
     return load_config()
 
 
 def _dashboard_setup() -> tuple[object, object]:
     """The standalone dashboard's own public URL, in config.yaml and in .env, as Web Access found it."""
-    from hermes_cli.config import load_env, read_raw_config
+    from blackex_cli.config import load_env, read_raw_config
 
-    return read_raw_config().get("dashboard", {}).get("public_url"), load_env().get("HERMES_DASHBOARD_PUBLIC_URL")
+    return read_raw_config().get("dashboard", {}).get("public_url"), load_env().get("BLACKEX_DASHBOARD_PUBLIC_URL")
 
 
 def test_web_access_keeps_its_url_in_the_webapp_block_and_leaves_the_dashboard_alone(client, restarts, nous):
@@ -84,18 +84,18 @@ def test_web_access_keeps_its_url_in_the_webapp_block_and_leaves_the_dashboard_a
     drops it (its callback follows each request), and the standalone dashboard's
     ``dashboard.public_url`` and ``.env`` pin, which a tunnelled dashboard needs after a restart,
     stay exactly as the user set them."""
-    from hermes_cli.config import save_config, save_env_value
+    from blackex_cli.config import save_config, save_env_value
 
     save_config({**_config(), "dashboard": {"public_url": "https://dashboard.example.test"}})
-    save_env_value("HERMES_DASHBOARD_PUBLIC_URL", "https://dashboard.example.test")
+    save_env_value("BLACKEX_DASHBOARD_PUBLIC_URL", "https://dashboard.example.test")
     dashboard = _dashboard_setup()
 
-    response = client.post("/api/webapp-access/start", json={"mode": "public", "public_url": "https://hermes.example.test"})
+    response = client.post("/api/webapp-access/start", json={"mode": "public", "public_url": "https://blackex.example.test"})
     assert response.status_code == 200, response.text
-    assert nous == ["https://hermes.example.test/auth/callback"]
+    assert nous == ["https://blackex.example.test/auth/callback"]
     assert {key: _config()["webapp"].get(key) for key in ("enabled", "host", "public_url")} == {
-        "enabled": True, "host": "127.0.0.1", "public_url": "https://hermes.example.test"}
-    assert response.json()["public_url"] == "https://hermes.example.test"
+        "enabled": True, "host": "127.0.0.1", "public_url": "https://blackex.example.test"}
+    assert response.json()["public_url"] == "https://blackex.example.test"
     assert _dashboard_setup() == dashboard
 
     assert client.post("/api/webapp-access/stop").status_code == 200
@@ -116,7 +116,7 @@ def test_lan_start_after_stop_keeps_a_specific_address_and_shows_it(client, rest
     """A Webapp bound to one address of this machine never widens to every interface through the
     pane: Stop then LAN Start keeps that host and registers its callback, and the pane shows that
     address, not the machine's primary LAN address (192.168.1.50 here)."""
-    from hermes_cli.config import save_config
+    from blackex_cli.config import save_config
 
     save_config({**_config(), "webapp": {"enabled": True, "host": host}})
     assert client.post("/api/webapp-access/stop").status_code == 200
@@ -130,7 +130,7 @@ def test_lan_start_after_stop_keeps_a_specific_address_and_shows_it(client, rest
 
 
 def test_start_without_a_nous_account_writes_and_restarts_nothing(client, restarts, nous, monkeypatch):
-    from hermes_cli import webapp_access
+    from blackex_cli import webapp_access
 
     monkeypatch.setattr(webapp_access, "nous_signed_in", lambda: False)
 
@@ -144,14 +144,14 @@ def test_start_without_a_nous_account_writes_and_restarts_nothing(client, restar
     ({"enabled": True}, "local"),
     ({"enabled": True, "host": "::1"}, "local"),
     ({"enabled": True, "host": "0.0.0.0"}, "lan"),
-    ({"enabled": True, "public_url": "https://hermes.example.test"}, "public"),
-    ({"enabled": False, "host": "0.0.0.0", "public_url": "https://hermes.example.test"}, None),
+    ({"enabled": True, "public_url": "https://blackex.example.test"}, "public"),
+    ({"enabled": False, "host": "0.0.0.0", "public_url": "https://blackex.example.test"}, None),
 ])
 def test_status_names_the_mode_the_config_serves(client, webapp, mode):
     """The pane's mode follows the config: the documented loopback setup (``webapp.enabled: true``)
     serves this computer only, a wildcard host serves the network, and ``webapp.public_url`` serves
     the user's own URL. A loopback Webapp is never shown as "My own URL" with no address."""
-    from hermes_cli.config import save_config
+    from blackex_cli.config import save_config
 
     save_config({**_config(), "webapp": webapp})
 
@@ -163,7 +163,7 @@ def test_status_names_the_mode_the_config_serves(client, webapp, mode):
 def test_start_keeps_a_custom_port_and_builds_the_addresses_on_it(client, restarts, nous):
     """A ``webapp.port`` the user chose (a second gateway on this machine needs its own) survives
     every start and stop, and the status and the LAN callback use it, even while Web Access is off."""
-    from hermes_cli.config import save_config
+    from blackex_cli.config import save_config
 
     save_config({**_config(), "webapp": {"enabled": False, "port": 9333}})
     assert client.get("/api/webapp-access/status").json()["port"] == 9333
@@ -173,7 +173,7 @@ def test_start_keeps_a_custom_port_and_builds_the_addresses_on_it(client, restar
     assert _config()["webapp"]["port"] == 9333
 
     assert client.post("/api/webapp-access/stop").status_code == 200
-    response = client.post("/api/webapp-access/start", json={"mode": "public", "public_url": "https://hermes.example.test"})
+    response = client.post("/api/webapp-access/start", json={"mode": "public", "public_url": "https://blackex.example.test"})
     assert response.status_code == 200, response.text
     assert _config()["webapp"]["port"] == 9333
     assert response.json()["port"] == 9333
@@ -181,16 +181,16 @@ def test_start_keeps_a_custom_port_and_builds_the_addresses_on_it(client, restar
 
 @pytest.mark.parametrize("enabled", [True, False])
 @pytest.mark.parametrize("public_url", [
-    "https://user:secret@hermes.example.test",
-    "https://hermes.example.test/?next=x",
-    "https://hermes.example.test:99999",
-    "hermes.example.test",
+    "https://user:secret@blackex.example.test",
+    "https://blackex.example.test/?next=x",
+    "https://blackex.example.test:99999",
+    "blackex.example.test",
 ])
 def test_status_never_shows_a_public_url_the_gateway_refuses(client, public_url, enabled):
     """The pane shows the ``webapp:`` block as the gateway reads it, with the gateway's own reader: a
     ``webapp.public_url`` the gateway refuses shows as none, whether the Webapp is on or off, and
     the port the user chose still shows."""
-    from hermes_cli.config import save_config
+    from blackex_cli.config import save_config
 
     save_config({**_config(), "webapp": {"enabled": enabled, "port": 9333, "public_url": public_url}})
 
@@ -199,10 +199,10 @@ def test_status_never_shows_a_public_url_the_gateway_refuses(client, public_url,
 
 
 @pytest.mark.parametrize("public_url", [
-    "https://hermes.example.test:99999",
-    "https://hermes.example.test:0",
-    "https://hermes.example.test/a@b",
-    "https://hermes.example.test/a b",
+    "https://blackex.example.test:99999",
+    "https://blackex.example.test:0",
+    "https://blackex.example.test/a@b",
+    "https://blackex.example.test/a b",
 ])
 def test_start_refuses_a_public_url_the_gateway_would_refuse(client, restarts, nous, public_url):
     """Start checks the URL with the gateway's own ``webapp.public_url`` reader (plus https on a host
@@ -217,10 +217,10 @@ def test_start_refuses_a_public_url_the_gateway_would_refuse(client, restarts, n
 
 def test_start_takes_the_public_url_as_typed(client, restarts, nous):
     """Spaces around the URL and a trailing slash are not part of the address."""
-    response = client.post("/api/webapp-access/start", json={"mode": "public", "public_url": "  https://hermes.example.test/ "})
+    response = client.post("/api/webapp-access/start", json={"mode": "public", "public_url": "  https://blackex.example.test/ "})
     assert response.status_code == 200, response.text
-    assert nous == ["https://hermes.example.test/auth/callback"]
-    assert _config()["webapp"]["public_url"] == "https://hermes.example.test"
+    assert nous == ["https://blackex.example.test/auth/callback"]
+    assert _config()["webapp"]["public_url"] == "https://blackex.example.test"
 
 
 @pytest.fixture()
@@ -228,11 +228,11 @@ def lan_browser(monkeypatch):
     """The gateway's Webapp on all interfaces behind password sign-in, and a browser on the LAN
     signed in with a cookie session."""
     import plugins.dashboard_auth.basic as basic_plugin
-    from hermes_cli import web_server
-    from hermes_cli.dashboard_auth import clear_providers, register_provider
-    from hermes_cli.dashboard_auth.routes import _reset_password_rate_limit
+    from blackex_cli import web_server
+    from blackex_cli.dashboard_auth import clear_providers, register_provider
+    from blackex_cli.dashboard_auth.routes import _reset_password_rate_limit
 
-    monkeypatch.delenv("HERMES_DASHBOARD_PUBLIC_URL", raising=False)
+    monkeypatch.delenv("BLACKEX_DASHBOARD_PUBLIC_URL", raising=False)
     for key, value in (("bound_host", "0.0.0.0"), ("bound_port", 9120), ("auth_required", True),
                        ("trusted_public_hosts", frozenset()), ("ui_surface", "webapp"),
                        ("listener_public_url", "")):
@@ -268,7 +268,7 @@ def webapp_tab(monkeypatch):
     """A tab of the default Webapp (loopback, no sign-in gate), which may be a browser on another
     machine through ``ssh -L 9120:127.0.0.1:9120``: it holds the browser credential, which on this
     listener is the loopback session token."""
-    from hermes_cli import web_server
+    from blackex_cli import web_server
 
     for key, value in (("ui_surface", "webapp"), ("auth_required", False), ("bound_host", "127.0.0.1"),
                        ("trusted_public_hosts", frozenset())):
@@ -298,7 +298,7 @@ def test_a_webapp_tab_cannot_use_web_access(webapp_tab, restarts, nous):
 def test_native_desktop_uses_web_access_on_the_webapps_own_listener(client, monkeypatch):
     """With the Webapp on, native Desktop dials the gateway's listener that serves it, and its Web
     Access pane keeps working there."""
-    from hermes_cli import web_server
+    from blackex_cli import web_server
 
     monkeypatch.setattr(web_server.app.state, "ui_surface", "webapp", raising=False)
 
@@ -307,9 +307,9 @@ def test_native_desktop_uses_web_access_on_the_webapps_own_listener(client, monk
 
 def test_start_builds_the_webapp_bundle_before_turning_it_on(client, restarts, nous, builds):
     """Start builds the bundle the gateway serves (``apps/desktop/dist-webapp``) with the function
-    ``hermes webapp`` uses, reusing it when current, so it never reports a Webapp with nothing to
+    ``blackex webapp`` uses, reusing it when current, so it never reports a Webapp with nothing to
     serve as running."""
-    from hermes_cli.config import get_project_root
+    from blackex_cli.config import get_project_root
 
     assert client.post("/api/webapp-access/start", json={"mode": "lan"}).status_code == 200
     assert builds == [get_project_root()]
@@ -319,7 +319,7 @@ def test_start_builds_the_webapp_bundle_before_turning_it_on(client, restarts, n
 def test_a_failed_build_turns_nothing_on_and_says_how_to_build(client, restarts, nous, monkeypatch):
     """When the bundle cannot be built, Start registers nothing with the Portal, writes nothing and
     restarts nothing, and its error names the command that builds the bundle."""
-    from hermes_cli import webapp
+    from blackex_cli import webapp
 
     def fail(_project_root, **_options):
         raise webapp.WebappBuildError("Browser-hosted Desktop build failed: npm exited 1")
@@ -329,7 +329,7 @@ def test_a_failed_build_turns_nothing_on_and_says_how_to_build(client, restarts,
     response = client.post("/api/webapp-access/start", json={"mode": "lan"})
     assert response.status_code == 400
     assert "npm exited 1" in response.json()["detail"]
-    assert "hermes webapp --build-only" in response.json()["detail"]
+    assert "blackex webapp --build-only" in response.json()["detail"]
     assert nous == []
     assert restarts == []
     assert not _config()["webapp"]["enabled"]
@@ -342,7 +342,7 @@ def test_other_requests_answer_while_start_builds_and_registers(client, restarts
     the callback (a network round trip), a config request answers at once."""
     import threading
 
-    from hermes_cli import webapp, webapp_access
+    from blackex_cli import webapp, webapp_access
 
     answered_during_step: list[list[int]] = []
 
@@ -372,7 +372,7 @@ def test_restart_applies_the_saved_config_and_does_nothing_else(client, restarts
     """The pane's "Restart gateway" (a saved change the gateway has not applied yet) restarts the
     gateway serving the profile and nothing else: no Portal registration, no build, no config
     write."""
-    from hermes_cli.config import read_raw_config, save_config
+    from blackex_cli.config import read_raw_config, save_config
 
     save_config({**_config(), "webapp": {"enabled": True, "host": "0.0.0.0"}})
     saved = read_raw_config()
@@ -390,7 +390,7 @@ def test_restart_applies_the_saved_config_and_does_nothing_else(client, restarts
 def test_a_restart_refused_by_a_running_chat_is_reported_as_busy(client, nous, monkeypatch):
     """When a running chat refuses the gateway restart, the change stays saved and the answer says
     so in a field the pane can word plainly (``restart_busy``), beside the CLI's own refusal text."""
-    import hermes_cli.web_server_gateway as gw
+    import blackex_cli.web_server_gateway as gw
 
     refusal = ("Refusing to restart the gateway: 1 live session(s) would be interrupted.\n"
                "    POST /api/gateway/restart?interrupt=true   # interrupts 1 live session(s)")
@@ -416,7 +416,7 @@ def portal(monkeypatch):
     standalone dashboard's client (``agent:dashboard``)."""
     from types import SimpleNamespace
 
-    from hermes_cli import auth, dashboard_register, webapp_access
+    from blackex_cli import auth, dashboard_register, webapp_access
 
     clients = {DASHBOARD_CLIENT: DASHBOARD_CALLBACK}
     requests: list[dict] = []
@@ -428,10 +428,10 @@ def portal(monkeypatch):
         clients[client_id] = custom_redirect_uri
         return {"client_id": client_id, "name": name or "kept"}
 
-    monkeypatch.delenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", raising=False)
+    monkeypatch.delenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", raising=False)
     # Registration saves the dashboard's public URL into the process env; undone at teardown.
-    monkeypatch.delenv("HERMES_DASHBOARD_PUBLIC_URL", raising=False)
-    monkeypatch.setenv("HERMES_DASHBOARD_PORTAL_URL", "https://portal.example.test")
+    monkeypatch.delenv("BLACKEX_DASHBOARD_PUBLIC_URL", raising=False)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PORTAL_URL", "https://portal.example.test")
     monkeypatch.setattr(dashboard_register, "_register_self_hosted_client", register)
     monkeypatch.setattr(auth, "resolve_nous_access_token", lambda: "throwaway-access-token")
     monkeypatch.setattr(webapp_access, "nous_signed_in", lambda: True)
@@ -440,7 +440,7 @@ def portal(monkeypatch):
 
 
 def _env_bytes() -> bytes:
-    from hermes_cli.config import get_env_path
+    from blackex_cli.config import get_env_path
 
     path = get_env_path()
     return path.read_bytes() if path.exists() else b""
@@ -449,14 +449,14 @@ def _env_bytes() -> bytes:
 def test_start_registers_a_portal_client_of_its_own_and_never_the_dashboards(client, restarts, portal, monkeypatch):
     """Web Access signs the Webapp in with a Portal client of its own, so turning it on can never
     change the redirect URI of the standalone dashboard's client, whatever the Portal does on an
-    update. The first Start registers a new client, never ``HERMES_DASHBOARD_OAUTH_CLIENT_ID``, and
+    update. The first Start registers a new client, never ``BLACKEX_DASHBOARD_OAUTH_CLIENT_ID``, and
     writes nothing to ``.env``; a second Start with the same callback asks the Portal nothing; a moved
     callback updates Web Access's own client. The dashboard's client keeps its redirect URI and
     ``.env`` stays exactly as it was."""
-    from hermes_cli import webapp_access
-    from hermes_cli.config import save_env_value
+    from blackex_cli import webapp_access
+    from blackex_cli.config import save_env_value
 
-    save_env_value("HERMES_DASHBOARD_OAUTH_CLIENT_ID", DASHBOARD_CLIENT)
+    save_env_value("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", DASHBOARD_CLIENT)
     env = _env_bytes()
 
     assert client.post("/api/webapp-access/start", json={"mode": "lan"}).status_code == 200
@@ -484,48 +484,48 @@ def test_a_home_registered_on_the_dashboards_client_gets_its_own_at_the_next_sta
     client of Web Access's own, so the Webapp keeps signing in with the configured one."""
     import json
 
-    from hermes_cli import webapp_access
-    from hermes_cli.config import save_env_value
-    from hermes_constants import get_hermes_home
+    from blackex_cli import webapp_access
+    from blackex_cli.config import save_env_value
+    from blackex_constants import get_blackex_home
 
-    save_env_value("HERMES_DASHBOARD_OAUTH_CLIENT_ID", DASHBOARD_CLIENT)
-    record = get_hermes_home() / "webapp" / "sign-in-registration.json"
+    save_env_value("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", DASHBOARD_CLIENT)
+    record = get_blackex_home() / "webapp" / "sign-in-registration.json"
     record.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     record.write_text(json.dumps({"portal": "https://portal.example.test", "client_id": DASHBOARD_CLIENT,
                                   "callback": LAN_CALLBACK}) + "\n", encoding="utf-8")
     env = _env_bytes()
-    assert webapp_access.sign_in_client(get_hermes_home()) is None
+    assert webapp_access.sign_in_client(get_blackex_home()) is None
 
     webapp_access.register(LAN_CALLBACK)
 
     assert [(r["callback"], r["client_id"]) for r in portal.requests] == [(LAN_CALLBACK, None)]
     assert portal.clients[DASHBOARD_CLIENT] == DASHBOARD_CALLBACK
-    assert webapp_access.sign_in_client(get_hermes_home()) == ("agent:client-1", "https://portal.example.test")
+    assert webapp_access.sign_in_client(get_blackex_home()) == ("agent:client-1", "https://portal.example.test")
     assert _env_bytes() == env
     webapp_access.register(LAN_CALLBACK)
     assert len(portal.requests) == 1
 
 
 def test_dashboard_register_leaves_web_access_and_its_client_alone(portal):
-    """``hermes dashboard register`` updates the dashboard's own client only: Web Access's client,
+    """``blackex dashboard register`` updates the dashboard's own client only: Web Access's client,
     its record and its next Start (which asks the Portal nothing for an unchanged callback) are
     untouched."""
     import argparse
 
-    from hermes_cli import dashboard_register, webapp_access
-    from hermes_cli.config import save_env_value
-    from hermes_constants import get_hermes_home
+    from blackex_cli import dashboard_register, webapp_access
+    from blackex_cli.config import save_env_value
+    from blackex_constants import get_blackex_home
 
-    save_env_value("HERMES_DASHBOARD_OAUTH_CLIENT_ID", DASHBOARD_CLIENT)
+    save_env_value("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", DASHBOARD_CLIENT)
     webapp_access.register(LAN_CALLBACK)
-    record = (get_hermes_home() / "webapp" / "sign-in-registration.json").read_bytes()
+    record = (get_blackex_home() / "webapp" / "sign-in-registration.json").read_bytes()
 
     dashboard_register.cmd_dashboard_register(argparse.Namespace(
         name=None, redirect_uri="https://dashboard2.example.test/auth/callback", portal_url=None))
 
     assert portal.requests[-1]["client_id"] == DASHBOARD_CLIENT
     assert portal.clients["agent:client-1"] == LAN_CALLBACK
-    assert (get_hermes_home() / "webapp" / "sign-in-registration.json").read_bytes() == record
+    assert (get_blackex_home() / "webapp" / "sign-in-registration.json").read_bytes() == record
     webapp_access.register(LAN_CALLBACK)
     assert len(portal.requests) == 2
 
@@ -546,7 +546,7 @@ async def _login_client_id(mount, origin: str) -> str:
 
 def _load_nous_plugin_as_discovery_does():
     """The bundled Nous sign-in plugin imported as plugin discovery imports it: from its folder under
-    a module name of the loader's own (``hermes_plugins.<key>``), not as ``plugins.dashboard_auth.nous``,
+    a module name of the loader's own (``blackex_plugins.<key>``), not as ``plugins.dashboard_auth.nous``,
     so its module-level state is not that of any other import of it."""
     import importlib.util
     from pathlib import Path
@@ -555,7 +555,7 @@ def _load_nous_plugin_as_discovery_does():
 
     folder = Path(source.__file__).parent
     spec = importlib.util.spec_from_file_location(
-        "hermes_plugins_test_f5.dashboard_auth__nous", folder / "__init__.py", submodule_search_locations=[str(folder)])
+        "blackex_plugins_test_f5.dashboard_auth__nous", folder / "__init__.py", submodule_search_locations=[str(folder)])
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -572,10 +572,10 @@ def gateway_listeners(tmp_path, monkeypatch):
 
     from gateway.run_api import GatewayDashboardMount
     from gateway.webapp_listener import WebappMount
-    from hermes_cli import web_server
-    from hermes_cli.dashboard_auth import clear_providers, listener_client
-    from hermes_cli.dashboard_auth.registry import register_global_provider
-    from hermes_constants import get_hermes_home
+    from blackex_cli import web_server
+    from blackex_cli.dashboard_auth import clear_providers, listener_client
+    from blackex_cli.dashboard_auth.registry import register_global_provider
+    from blackex_constants import get_blackex_home
 
     for key in ("bound_host", "bound_port", "auth_required", "trusted_public_hosts"):
         monkeypatch.setattr(web_server.app.state, key, getattr(web_server.app.state, key, None), raising=False)
@@ -589,7 +589,7 @@ def gateway_listeners(tmp_path, monkeypatch):
 
     def listener(*, webapp: bool):
         state = types.SimpleNamespace(bound_host="0.0.0.0", bound_port=9120,
-                                      **({"webapp": WebappMount(dist, get_hermes_home())} if webapp else {}))
+                                      **({"webapp": WebappMount(dist, get_blackex_home())} if webapp else {}))
         return GatewayDashboardMount(types.SimpleNamespace(session_authority=None), state)
 
     clear_providers()
@@ -602,16 +602,16 @@ def test_the_webapps_nous_sign_in_uses_its_own_client_and_the_dashboards_keeps_i
         portal, gateway_listeners, monkeypatch, dashboard_client):
     """The gateway's Webapp listener signs browsers in to Nous with the client Web Access registered
     for it, also on a home with no dashboard client at all. The gateway's private listener mounted
-    after it signs in with ``HERMES_DASHBOARD_OAUTH_CLIENT_ID`` as on main (the standalone dashboard
+    after it signs in with ``BLACKEX_DASHBOARD_OAUTH_CLIENT_ID`` as on main (the standalone dashboard
     reads the same setting), or offers no Nous sign-in when that is unset."""
     import asyncio
 
-    from hermes_cli import webapp_access
-    from hermes_cli.dashboard_auth import get_provider
+    from blackex_cli import webapp_access
+    from blackex_cli.dashboard_auth import get_provider
 
     webapp_access.register(LAN_CALLBACK)
     if dashboard_client:
-        monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", dashboard_client)
+        monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", dashboard_client)
     gateway_listeners.discover()
 
     async def scenario():
@@ -636,13 +636,13 @@ def test_the_webapps_nous_sign_in_uses_its_own_client_and_the_dashboards_keeps_i
 
 def test_a_plugin_reload_while_the_webapp_serves_keeps_its_own_client(portal, gateway_listeners, monkeypatch):
     """Reloading plugins re-registers the Nous provider; while the gateway serves the Webapp it
-    is rebuilt on Web Access's client, not on ``HERMES_DASHBOARD_OAUTH_CLIENT_ID``."""
+    is rebuilt on Web Access's client, not on ``BLACKEX_DASHBOARD_OAUTH_CLIENT_ID``."""
     import asyncio
 
-    from hermes_cli import webapp_access
+    from blackex_cli import webapp_access
 
     webapp_access.register(LAN_CALLBACK)
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", DASHBOARD_CLIENT)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", DASHBOARD_CLIENT)
     gateway_listeners.discover()
 
     async def scenario():
@@ -662,22 +662,22 @@ def test_a_disabled_nous_plugin_keeps_nous_sign_in_off_the_webapp(portal, gatewa
     ``plugins.disabled`` keeps that plugin from loading (discovery never registered it), the Webapp
     gets no Nous sign-in from Web Access either."""
     from gateway.webapp_listener import WebappMount, use_own_sign_in
-    from hermes_cli import webapp_access
-    from hermes_cli.dashboard_auth import get_provider
-    from hermes_constants import get_hermes_home
+    from blackex_cli import webapp_access
+    from blackex_cli.dashboard_auth import get_provider
+    from blackex_constants import get_blackex_home
 
     webapp_access.register(LAN_CALLBACK)
 
-    assert use_own_sign_in(WebappMount(tmp_path, get_hermes_home())) is None
+    assert use_own_sign_in(WebappMount(tmp_path, get_blackex_home())) is None
     assert get_provider("nous") is None
 
 
 def test_a_webapp_without_a_web_access_client_signs_in_with_the_configured_one(portal, gateway_listeners, monkeypatch):
-    """A Webapp whose Nous sign-in was set up by hand (``hermes dashboard register`` for its address,
-    no Web Access Start) keeps signing in with ``HERMES_DASHBOARD_OAUTH_CLIENT_ID``."""
+    """A Webapp whose Nous sign-in was set up by hand (``blackex dashboard register`` for its address,
+    no Web Access Start) keeps signing in with ``BLACKEX_DASHBOARD_OAUTH_CLIENT_ID``."""
     import asyncio
 
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", DASHBOARD_CLIENT)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", DASHBOARD_CLIENT)
     gateway_listeners.discover()
 
     async def scenario():
@@ -714,9 +714,9 @@ def test_the_gateway_restart_and_status_run_outside_the_config_lock(client, nous
     """Start and Stop write the config under the config lock every config, skills and tools request
     takes, then restart the gateway and read its status outside that lock: the restart spawn and the
     status query (a control-socket round trip of up to 5 seconds) hold no other request up."""
-    import hermes_cli.web_server_gateway as gw
-    from hermes_cli import webapp_access
-    from hermes_cli.config_backend import CONFIG_MUTATION_LOCK as lock
+    import blackex_cli.web_server_gateway as gw
+    from blackex_cli import webapp_access
+    from blackex_cli.config_backend import CONFIG_MUTATION_LOCK as lock
     free_during: dict[str, bool] = {}
 
     def restart(_profile, *, what, label):
@@ -747,8 +747,8 @@ def test_web_access_changes_run_one_at_a_time(client, restarts, nous, monkeypatc
     serve, nor the Webapp on the network after the user stopped it."""
     import threading
 
-    from hermes_cli import webapp, webapp_access
-    from hermes_cli.web_routers import webapp_access as routes
+    from blackex_cli import webapp, webapp_access
+    from blackex_cli.web_routers import webapp_access as routes
 
     class WatchedLock:
         """The routes' change lock, noting when a change found it held."""
@@ -779,7 +779,7 @@ def test_web_access_changes_run_one_at_a_time(client, restarts, nous, monkeypatc
     else:
         monkeypatch.setattr(webapp_access, "_register_nous_sign_in",
                             lambda callback: (hold(), nous.append(callback)))
-    public_url = "https://hermes.example.test"
+    public_url = "https://blackex.example.test"
     requests = {"lan": ("/api/webapp-access/start", {"mode": "lan"}),
                 "stop": ("/api/webapp-access/stop", None),
                 "public": ("/api/webapp-access/start", {"mode": "public", "public_url": public_url})}
@@ -817,7 +817,7 @@ def test_a_gateway_older_than_the_webapp_reads_as_serving_none_until_it_restarts
     Restart gateway), never ``unavailable``, which the pane's restart wait takes as the final answer."""
     from pathlib import Path
 
-    from hermes_cli import webapp_access, webapp_launcher
+    from blackex_cli import webapp_access, webapp_launcher
 
     answer = {"ok": False, "error": "unknown verb: 'webapp-status'", "protocol": 1,
               "supported_verbs": ["identify", "session-ticket", "status"]}
@@ -829,12 +829,12 @@ def test_a_gateway_older_than_the_webapp_reads_as_serving_none_until_it_restarts
 
 @pytest.mark.parametrize("stamp", ["nous_cloud", " Nous_Cloud "])
 def test_cloud_suppresses_stale_registration_and_warns_once(tmp_path, monkeypatch, caplog, stamp):
-    """On Hermes Cloud, a stale self-hosted ``sign-in-registration.json`` is ignored (never deleted
+    """On Blackex Cloud, a stale self-hosted ``sign-in-registration.json`` is ignored (never deleted
     or rewritten), and its warning is emitted once per resolved home without leaking secret fields."""
     import json
     import logging
 
-    from hermes_cli import webapp_access
+    from blackex_cli import webapp_access
 
     home = tmp_path / "cloud-home"
     reg = home / "webapp" / "sign-in-registration.json"
@@ -857,7 +857,7 @@ def test_cloud_suppresses_stale_registration_and_warns_once(tmp_path, monkeypatc
         "callback": "http://192.168.1.50:9120/auth/callback",
     }) + "\n", encoding="utf-8")
 
-    monkeypatch.setenv("HERMES_HOSTING", stamp)
+    monkeypatch.setenv("BLACKEX_HOSTING", stamp)
     monkeypatch.setattr(webapp_access, "_WARNED_CLOUD_REGISTRATIONS", set())
     monkeypatch.setattr(webapp_access, "lan_address", lambda: "192.168.1.50")
 
@@ -887,25 +887,25 @@ def test_cloud_suppresses_stale_registration_and_warns_once(tmp_path, monkeypatc
 
 
 def test_cloud_use_own_sign_in_keeps_platform_client_across_reload(portal, gateway_listeners, tmp_path, monkeypatch):
-    """Even when a stale ``own_client: true`` registration sits on disk, a Hermes Cloud gateway
-    listener never swaps ``NousDashboardAuthProvider`` off ``HERMES_DASHBOARD_OAUTH_CLIENT_ID``,
+    """Even when a stale ``own_client: true`` registration sits on disk, a Blackex Cloud gateway
+    listener never swaps ``NousDashboardAuthProvider`` off ``BLACKEX_DASHBOARD_OAUTH_CLIENT_ID``,
     including after a plugin reload."""
     import asyncio
 
     import plugins.dashboard_auth.nous as nous_plugin
     from gateway.webapp_listener import WebappMount, use_own_sign_in
-    from hermes_cli import webapp_access
-    from hermes_cli.dashboard_auth import get_provider, listener_client
-    from hermes_constants import get_hermes_home
+    from blackex_cli import webapp_access
+    from blackex_cli.dashboard_auth import get_provider, listener_client
+    from blackex_constants import get_blackex_home
 
-    monkeypatch.delenv("HERMES_HOSTING", raising=False)
+    monkeypatch.delenv("BLACKEX_HOSTING", raising=False)
     webapp_access.register(LAN_CALLBACK)
     monkeypatch.setattr(webapp_access, "_WARNED_CLOUD_REGISTRATIONS", set())
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:cloud-platform")
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:cloud-platform")
     gateway_listeners.discover()
 
-    assert use_own_sign_in(WebappMount(tmp_path, get_hermes_home())) is None
+    assert use_own_sign_in(WebappMount(tmp_path, get_blackex_home())) is None
     assert listener_client.current() is None
 
     async def scenario():
@@ -928,30 +928,30 @@ def test_cloud_use_own_sign_in_keeps_platform_client_across_reload(portal, gatew
 
 
 def test_cloud_refuses_webapp_access_mutations_without_side_effects(tmp_path, monkeypatch, portal):
-    """On Hermes Cloud, ``plan``, ``register``/``_register_nous_sign_in``, ``serve``, ``turn_off``
+    """On Blackex Cloud, ``plan``, ``register``/``_register_nous_sign_in``, ``serve``, ``turn_off``
     and ``_write_config`` refuse with ``WebappAccessError`` before checking sign-in, claiming a
     standalone port, contacting Portal or writing files, while ``access_status`` stays readable."""
-    from hermes_cli import webapp_access
-    from hermes_cli.webapp_access import WebappAccessError
+    from blackex_cli import webapp_access
+    from blackex_cli.webapp_access import WebappAccessError
 
-    root = tmp_path / ".hermes"
+    root = tmp_path / ".blackex"
     solo = root / "profiles" / "solo"
     solo.mkdir(parents=True)
     cfg = solo / "config.yaml"
     cfg.write_text("gateway:\n  standalone: true\n", encoding="utf-8")
     cfg_before = cfg.read_bytes()
 
-    monkeypatch.setenv("HERMES_HOME", str(solo))
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_HOME", str(solo))
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
 
     signed_in_calls: list[bool] = []
     monkeypatch.setattr(webapp_access, "nous_signed_in", lambda: (signed_in_calls.append(True), True)[1])
 
     for call in (
         lambda: webapp_access.plan("lan"),
-        lambda: webapp_access.plan("public", "https://hermes.example.test"),
+        lambda: webapp_access.plan("public", "https://blackex.example.test"),
     ):
-        with pytest.raises(WebappAccessError, match="Hermes Cloud"):
+        with pytest.raises(WebappAccessError, match="Blackex Cloud"):
             call()
     assert signed_in_calls == []
     assert not (root / "webapp" / "port-claim.lock").exists()
@@ -963,7 +963,7 @@ def test_cloud_refuses_webapp_access_mutations_without_side_effects(tmp_path, mo
         lambda: webapp_access.turn_off(),
         lambda: webapp_access._write_config(enabled=True, host="0.0.0.0"),
     ):
-        with pytest.raises(WebappAccessError, match="Hermes Cloud"):
+        with pytest.raises(WebappAccessError, match="Blackex Cloud"):
             call()
 
     assert portal.requests == []
@@ -975,21 +975,21 @@ def test_cloud_refuses_webapp_access_mutations_without_side_effects(tmp_path, mo
 
 
 def test_cloud_routes_refuse_start_and_stop_and_clear_starts(client, restarts, portal, builds, monkeypatch):
-    """Web Access start/stop routes return HTTP 400 on Hermes Cloud, make no mutations or restarts,
+    """Web Access start/stop routes return HTTP 400 on Blackex Cloud, make no mutations or restarts,
     and remove the transient entry from ``_STARTS``."""
-    from hermes_cli.config import get_config_path, save_config
-    from hermes_cli.web_routers import webapp_access as routes
-    from hermes_constants import get_hermes_home
+    from blackex_cli.config import get_config_path, save_config
+    from blackex_cli.web_routers import webapp_access as routes
+    from blackex_constants import get_blackex_home
 
     save_config({**_config(), "webapp": {"enabled": True, "host": "0.0.0.0"}})
     cfg_before = get_config_path().read_bytes()
-    monkeypatch.setenv("HERMES_HOSTING", "nous_cloud")
+    monkeypatch.setenv("BLACKEX_HOSTING", "nous_cloud")
     monkeypatch.setattr(routes, "_STARTS", {})
 
-    for payload in ({"mode": "lan"}, {"mode": "public", "public_url": "https://hermes.example.test"}):
+    for payload in ({"mode": "lan"}, {"mode": "public", "public_url": "https://blackex.example.test"}):
         resp = client.post("/api/webapp-access/start", json=payload)
         assert resp.status_code == 400, resp.text
-        assert "Hermes Cloud" in resp.json()["detail"]
+        assert "Blackex Cloud" in resp.json()["detail"]
         assert routes._STARTS == {}
 
     status = client.get("/api/webapp-access/status")
@@ -998,11 +998,11 @@ def test_cloud_routes_refuse_start_and_stop_and_clear_starts(client, restarts, p
 
     stop = client.post("/api/webapp-access/stop")
     assert stop.status_code == 400, stop.text
-    assert "Hermes Cloud" in stop.json()["detail"]
+    assert "Blackex Cloud" in stop.json()["detail"]
     assert builds == []
     assert portal.requests == []
     assert restarts == []
-    assert not (get_hermes_home() / "webapp" / "sign-in-registration.json").exists()
+    assert not (get_blackex_home() / "webapp" / "sign-in-registration.json").exists()
     assert get_config_path().read_bytes() == cfg_before
 
     restart = client.post("/api/webapp-access/restart")
@@ -1013,22 +1013,22 @@ def test_cloud_routes_refuse_start_and_stop_and_clear_starts(client, restarts, p
 
 @pytest.mark.parametrize("hosting_value", [None, "self_hosted"])
 def test_self_hosted_with_agent_client_id_keeps_mutations(client, restarts, portal, monkeypatch, hosting_value):
-    """A self-hosted install carrying ``HERMES_DASHBOARD_OAUTH_CLIENT_ID=agent:...`` (where
-    ``on_hermes_cloud_machine()`` is True) can still register, start, and stop Web Access."""
-    from hermes_cli import hosting, webapp_access
-    from hermes_constants import get_hermes_home
+    """A self-hosted install carrying ``BLACKEX_DASHBOARD_OAUTH_CLIENT_ID=agent:...`` (where
+    ``on_blackex_cloud_machine()`` is True) can still register, start, and stop Web Access."""
+    from blackex_cli import hosting, webapp_access
+    from blackex_constants import get_blackex_home
 
     if hosting_value is None:
-        monkeypatch.delenv("HERMES_HOSTING", raising=False)
+        monkeypatch.delenv("BLACKEX_HOSTING", raising=False)
     else:
-        monkeypatch.setenv("HERMES_HOSTING", hosting_value)
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:self-hosted-dash")
-    assert hosting.on_hermes_cloud_machine() is True
+        monkeypatch.setenv("BLACKEX_HOSTING", hosting_value)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:self-hosted-dash")
+    assert hosting.on_blackex_cloud_machine() is True
     assert hosting.hosted_by_nous_cloud() is False
 
     start = client.post("/api/webapp-access/start", json={"mode": "lan"})
     assert start.status_code == 200, start.text
-    assert webapp_access.sign_in_client(get_hermes_home()) == ("agent:client-1", "https://portal.example.test")
+    assert webapp_access.sign_in_client(get_blackex_home()) == ("agent:client-1", "https://portal.example.test")
 
     stop = client.post("/api/webapp-access/stop")
     assert stop.status_code == 200, stop.text
@@ -1037,19 +1037,19 @@ def test_self_hosted_with_agent_client_id_keeps_mutations(client, restarts, port
 
 @pytest.mark.parametrize("hosting_value", [None, "self_hosted"])
 def test_self_hosted_with_agent_client_id_uses_own_registration(portal, gateway_listeners, monkeypatch, hosting_value):
-    """A self-hosted install with ``HERMES_DASHBOARD_OAUTH_CLIENT_ID=agent:...`` (where
-    ``on_hermes_cloud_machine()`` is True) still swaps the Webapp listener to
+    """A self-hosted install with ``BLACKEX_DASHBOARD_OAUTH_CLIENT_ID=agent:...`` (where
+    ``on_blackex_cloud_machine()`` is True) still swaps the Webapp listener to
     ``webapp/sign-in-registration.json``."""
     import asyncio
 
-    from hermes_cli import hosting, webapp_access
+    from blackex_cli import hosting, webapp_access
 
     if hosting_value is None:
-        monkeypatch.delenv("HERMES_HOSTING", raising=False)
+        monkeypatch.delenv("BLACKEX_HOSTING", raising=False)
     else:
-        monkeypatch.setenv("HERMES_HOSTING", hosting_value)
-    monkeypatch.setenv("HERMES_DASHBOARD_OAUTH_CLIENT_ID", "agent:self-hosted-dash")
-    assert hosting.on_hermes_cloud_machine() is True
+        monkeypatch.setenv("BLACKEX_HOSTING", hosting_value)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", "agent:self-hosted-dash")
+    assert hosting.on_blackex_cloud_machine() is True
     assert hosting.hosted_by_nous_cloud() is False
 
     webapp_access.register(LAN_CALLBACK)

@@ -2,18 +2,18 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { $pluginRecords, type PluginStatus } from '@/contrib/plugins-store'
-import { $openBotChat, $pendingBotOpen } from '@/plugins/hermes-bots/bot-state'
-import { $lastRoster } from '@/plugins/hermes-bots/data'
-import { openRosterBot } from '@/plugins/hermes-bots/roster-actions'
-import { botWorkspaceOwnerKey } from '@/plugins/hermes-bots/routing'
-import type { RosterRow } from '@/plugins/hermes-bots/types'
+import { $openBotChat, $pendingBotOpen } from '@/plugins/blackex-bots/bot-state'
+import { $lastRoster } from '@/plugins/blackex-bots/data'
+import { openRosterBot } from '@/plugins/blackex-bots/roster-actions'
+import { botWorkspaceOwnerKey } from '@/plugins/blackex-bots/routing'
+import type { RosterRow } from '@/plugins/blackex-bots/types'
 import * as profile from '@/store/profile'
 import { $selectedStoredSessionId } from '@/store/session'
 import { $sessionTiles } from '@/store/session-states'
 
 import { SimplifiedBotChatRow } from './simplified-bot-chat-row'
 
-vi.mock('@/plugins/hermes-bots/roster-actions', () => ({ openRosterBot: vi.fn(async () => true) }))
+vi.mock('@/plugins/blackex-bots/roster-actions', () => ({ openRosterBot: vi.fn(async () => true) }))
 
 const agent = {
   id: 'remote-alpha',
@@ -26,7 +26,7 @@ const agent = {
 }
 
 const botMode = (status: PluginStatus) =>
-  $pluginRecords.set({ 'hermes-bots': { id: 'hermes-bots', kind: 'bundled', name: 'Bot Mode', status } })
+  $pluginRecords.set({ 'blackex-bots': { id: 'blackex-bots', kind: 'bundled', name: 'Bot Mode', status } })
 
 beforeEach(() => botMode('loaded'))
 

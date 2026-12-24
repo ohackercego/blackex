@@ -11,16 +11,16 @@ from pathlib import Path
 
 import pytest
 
-from hermes_cli import profiles
-from hermes_constants import named_profile_is_deleted
+from blackex_cli import profiles
+from blackex_constants import named_profile_is_deleted
 
 
 @pytest.fixture
 def mux(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    home = tmp_path / ".hermes"
+    home = tmp_path / ".blackex"
     home.mkdir()
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.setenv("BLACKEX_HOME", str(home))
     calls = []
     for name in ("_cleanup_gateway_service", "_maybe_unregister_gateway_service", "_stop_gateway_process",
                  "_stop_bot_desktop"):

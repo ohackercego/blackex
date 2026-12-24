@@ -1,4 +1,4 @@
-import { GatewayReauthRequiredError } from '@hermes/shared'
+import { GatewayReauthRequiredError } from '@blackex/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -100,7 +100,7 @@ describe('cron jobs first-load outcome', () => {
     const unauthorized = new Error('401: {"detail":"Unauthorized"}')
 
     expect(isCronAuthError(unauthorized)).toBe(true)
-    expect(isCronAuthError(new Error("Error invoking remote method 'hermes:api': Error: 401: {\"detail\":\"Unauthorized\"}"))).toBe(true)
+    expect(isCronAuthError(new Error("Error invoking remote method 'blackex:api': Error: 401: {\"detail\":\"Unauthorized\"}"))).toBe(true)
     expect(isCronAuthError(new Error('HTTP 401 {"reason":"no_cookie","login_url":"/login"}'))).toBe(true)
     expect(isCronAuthError(new GatewayReauthRequiredError('expired'))).toBe(true)
     expect(isCronAuthError({ statusCode: 403 })).toBe(true)

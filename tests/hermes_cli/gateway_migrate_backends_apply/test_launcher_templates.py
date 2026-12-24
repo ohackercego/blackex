@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from hermes_cli import gateway_migrate_backends_apply as engine
-from tests.hermes_cli.test_gateway_migrate_backends_apply import (
+from blackex_cli import gateway_migrate_backends_apply as engine
+from tests.blackex_cli.test_gateway_migrate_backends_apply import (
     _BACKEND_PID,
     FakeHost,
     _args,
@@ -35,20 +35,20 @@ class TemplateHost(FakeHost):
 
     def unit_environment(self, unit, scope):
         # gateway_environment() reads the gateway's unit through this; the old unit is its launcher.
-        if unit == "hermes-dashboard.service":
+        if unit == "blackex-dashboard.service":
             return self.process_env(_BACKEND_PID), None
         return dict(self.gateway_env), None
 
     def gateway_environment(self):
         # An installed gateway unit, whatever this machine has (test_gateway_service_environment: not yet installed).
-        return self.unit_environment("hermes-gateway.service", "user")
+        return self.unit_environment("blackex-gateway.service", "user")
 
 
 def _dotenv(home, text):
     (home / ".env").write_text(text, encoding="utf-8")
 
 
-_TEMPLATE = "HERMES_DASHBOARD_BASIC_AUTH_USERNAME=admin\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${SOMEVAR}\n"
+_TEMPLATE = "BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME=admin\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${SOMEVAR}\n"
 
 
 def _template_blockers(out):
@@ -63,7 +63,7 @@ def test_a_template_reading_the_launchers_environment_refuses_the_dry_run_and_th
     code, out = _plan(host, capsys)
     assert code == engine.EXIT_BLOCKED and not out["steps"]
     (blocker,) = _template_blockers(out)
-    assert "HERMES_DASHBOARD_BASIC_AUTH_PASSWORD" in blocker and "SOMEVAR" in blocker
+    assert "BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD" in blocker and "SOMEVAR" in blocker
     assert "literal value" in blocker and "where the gateway runs" in blocker and "Nothing changed." in blocker
     _nothing_changed(home, before)
 
@@ -85,9 +85,9 @@ def test_a_template_the_gateways_service_resolves_the_same_way_is_moved(home, ca
 
 @pytest.mark.parametrize("text", [
     # A template reading only an earlier literal line of the same file resolves alike everywhere.
-    "PW_BASE=from-the-file\nHERMES_DASHBOARD_BASIC_AUTH_USERNAME=admin\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${PW_BASE}\n",
+    "PW_BASE=from-the-file\nBLACKEX_DASHBOARD_BASIC_AUTH_USERNAME=admin\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${PW_BASE}\n",
     # Control: a plain .env with the literal value, the normal single-home setup.
-    "HERMES_DASHBOARD_BASIC_AUTH_USERNAME=admin\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=plain-pw\n",
+    "BLACKEX_DASHBOARD_BASIC_AUTH_USERNAME=admin\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=plain-pw\n",
     # A template in a key the move does not carry is not the plan's business.
     "OPENAI_API_KEY=${SOMEVAR}\n",
 ])
@@ -120,12 +120,12 @@ class UnknownGatewayEnvHost(TemplateHost):
 
 
 @pytest.mark.parametrize(("text", "refused"), [
-    ("INFILE=fixed\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${INFILE}\n", False),  # resolved from the .env itself
-    ("INFILE=fixed\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${INFILE:-default}\n", False),
-    ("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${INFILE:-default}\n", True),  # INFILE may come from outside
-    ("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${INFILE}\nINFILE=later\n", True),  # read before the .env sets it
-    ("INFILE=${SOMEVAR}\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${INFILE}\n", True),  # through another line
-    ("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=plain-pw\n", False),  # control: a literal
+    ("INFILE=fixed\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${INFILE}\n", False),  # resolved from the .env itself
+    ("INFILE=fixed\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${INFILE:-default}\n", False),
+    ("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${INFILE:-default}\n", True),  # INFILE may come from outside
+    ("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${INFILE}\nINFILE=later\n", True),  # read before the .env sets it
+    ("INFILE=${SOMEVAR}\nBLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=${INFILE}\n", True),  # through another line
+    ("BLACKEX_DASHBOARD_BASIC_AUTH_PASSWORD=plain-pw\n", False),  # control: a literal
 ])
 def test_an_unknown_environment_refuses_only_a_value_that_depends_on_one(home, capsys, text, refused):
     _dotenv(home, text)
@@ -137,10 +137,10 @@ def test_an_unknown_environment_refuses_only_a_value_that_depends_on_one(home, c
 
 
 @pytest.mark.parametrize(("key", "refused"), [
-    ("HERMES_DASHBOARD_FILES_ROOT", False),  # not read by any sign-in provider
-    ("HERMES_DASHBOARD_BASIC_AUTH_SECRET", True),  # basic: the session-signing key
-    ("HERMES_DASHBOARD_OIDC_CLIENT_SECRET", True),  # self-hosted OIDC
-    ("HERMES_DASHBOARD_OAUTH_CLIENT_ID", True),  # Nous Portal
+    ("BLACKEX_DASHBOARD_FILES_ROOT", False),  # not read by any sign-in provider
+    ("BLACKEX_DASHBOARD_BASIC_AUTH_SECRET", True),  # basic: the session-signing key
+    ("BLACKEX_DASHBOARD_OIDC_CLIENT_SECRET", True),  # self-hosted OIDC
+    ("BLACKEX_DASHBOARD_OAUTH_CLIENT_ID", True),  # Nous Portal
 ])
 def test_only_a_template_in_a_sign_in_setting_is_refused(home, capsys, key, refused):
     _dotenv(home, f"{key}=${{SOMEVAR}}\n")

@@ -3,9 +3,9 @@
 A user who reaches the gateway's Webapp through a reverse proxy or tunnel sets ``webapp.public_url``.
 On the Webapp listener it engages sign-in even on a loopback bind, it is the one public Host the
 listener accepts, and sign-in and MCP OAuth callbacks are built on it. ``dashboard.public_url``
-describes ``hermes dashboard``: the gateway's Webapp ignores it, and the standalone dashboard keeps
+describes ``blackex dashboard``: the gateway's Webapp ignores it, and the standalone dashboard keeps
 reading it as before. The live cases run a real gateway listener in a child process
-(``fixtures/webapp_fallback_peer.py``) with its own ``HERMES_HOME``.
+(``fixtures/webapp_fallback_peer.py``) with its own ``BLACKEX_HOME``.
 """
 from types import SimpleNamespace
 
@@ -28,8 +28,8 @@ def _home(tmp_path, config):
 @pytest.mark.parametrize(("value", "url"), [
     ("https://webapp.example.net", "https://webapp.example.net"),
     ("https://webapp.example.net/", "https://webapp.example.net"),
-    ("https://webapp.example.net:8443/hermes/", "https://webapp.example.net:8443/hermes"),
-    ("http://hermes.lan:9120", "http://hermes.lan:9120"),
+    ("https://webapp.example.net:8443/blackex/", "https://webapp.example.net:8443/blackex"),
+    ("http://blackex.lan:9120", "http://blackex.lan:9120"),
     ("''", ""),
 ])
 def test_the_webapp_reads_its_public_url(tmp_path, value, url):
@@ -53,9 +53,9 @@ def test_a_malformed_webapp_public_url_keeps_the_webapp_off(tmp_path, value):
 
 
 def test_a_listener_that_declares_its_public_url_never_reads_the_dashboards(monkeypatch):
-    from hermes_cli.dashboard_auth.prefix import resolve_public_url
+    from blackex_cli.dashboard_auth.prefix import resolve_public_url
 
-    monkeypatch.setenv("HERMES_DASHBOARD_PUBLIC_URL", DASHBOARD_URL)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PUBLIC_URL", DASHBOARD_URL)
     assert resolve_public_url(SimpleNamespace(listener_public_url=WEBAPP_URL)) == WEBAPP_URL
     assert resolve_public_url(SimpleNamespace(listener_public_url="")) == ""
     # The standalone dashboard declares nothing and reads dashboard.public_url as before.
@@ -73,9 +73,9 @@ def _request(state, headers):
 
 
 def test_the_webapps_mcp_oauth_callback_is_built_on_its_own_public_url(monkeypatch):
-    from hermes_cli.web_routers.mcp import _mcp_oauth_callback_url
+    from blackex_cli.web_routers.mcp import _mcp_oauth_callback_url
 
-    monkeypatch.setenv("HERMES_DASHBOARD_PUBLIC_URL", DASHBOARD_URL)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PUBLIC_URL", DASHBOARD_URL)
     state = SimpleNamespace(listener_public_url=WEBAPP_URL)
     request = _request(state, {"host": "webapp.example.net"})
     assert _mcp_oauth_callback_url(request, "srv") == f"{WEBAPP_URL}/api/mcp/oauth/callback/srv"
@@ -83,9 +83,9 @@ def test_the_webapps_mcp_oauth_callback_is_built_on_its_own_public_url(monkeypat
 
 def test_a_browser_without_fetch_metadata_writes_from_the_webapps_public_origin(monkeypatch):
     # Without Sec-Fetch-Site the Origin is compared with this listener's own public URL.
-    from hermes_cli.dashboard_auth.request_utils import cookie_origin_is_allowed
+    from blackex_cli.dashboard_auth.request_utils import cookie_origin_is_allowed
 
-    monkeypatch.setenv("HERMES_DASHBOARD_PUBLIC_URL", DASHBOARD_URL)
+    monkeypatch.setenv("BLACKEX_DASHBOARD_PUBLIC_URL", DASHBOARD_URL)
     state = SimpleNamespace(listener_public_url=WEBAPP_URL, bound_host="127.0.0.1",
                             trusted_public_hosts=frozenset({"webapp.example.net"}))
     own = _request(state, {"host": "webapp.example.net", "origin": WEBAPP_URL})
@@ -109,7 +109,7 @@ def test_the_webapps_public_url_engages_sign_in_on_a_loopback_bind(own_url):
     assert own_url["launch"]["sign_in"] is True
 
 
-def test_hermes_webapp_opens_the_webapps_public_url_to_sign_in(own_url):
+def test_blackex_webapp_opens_the_webapps_public_url_to_sign_in(own_url):
     # The sign-in callback is on the public URL, so the browser starts there too; native clients
     # keep the loopback address.
     assert own_url["launch"]["url"] == f"{WEBAPP_URL}/"
@@ -127,7 +127,7 @@ def test_sign_in_callbacks_are_built_on_the_webapps_public_url(own_url):
 
 @pytest.fixture(scope="module")
 def dashboard_url_only(tmp_path_factory):
-    # dashboard.public_url set for `hermes dashboard`, no sign-in provider, a loopback Webapp.
+    # dashboard.public_url set for `blackex dashboard`, no sign-in provider, a loopback Webapp.
     spec = {"webapp": {"enabled": True, "port": free_port()}, "dashboard_public_url": DASHBOARD_URL,
             "probe_host": "dash.example.net"}
     return run(tmp_path_factory.mktemp("dashboard-url"), spec)

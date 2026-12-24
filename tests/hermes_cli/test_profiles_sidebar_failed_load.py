@@ -14,7 +14,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _uncached_sidebar(monkeypatch):
-    from hermes_cli.web_routers import profiles as profiles_routes
+    from blackex_cli.web_routers import profiles as profiles_routes
 
     monkeypatch.setattr(profiles_routes, "_SIDEBAR_CACHE_TTL_SECONDS", 0.0)
     profiles_routes._sidebar_profile_cache_clear()
@@ -22,17 +22,17 @@ def _uncached_sidebar(monkeypatch):
 
 
 @pytest.fixture
-def profiles_on_disk(tmp_path, monkeypatch, _isolate_hermes_home):
-    from hermes_cli import profiles
-    from hermes_constants import get_hermes_home
+def profiles_on_disk(tmp_path, monkeypatch, _isolate_blackex_home):
+    from blackex_cli import profiles
+    from blackex_constants import get_blackex_home
 
-    default_home = get_hermes_home()
+    default_home = get_blackex_home()
     profiles_root = default_home / "profiles"
     worker_home = profiles_root / "worker"
     for home in (default_home, worker_home):
         home.mkdir(parents=True, exist_ok=True)
         (home / "config.yaml").write_text("{}\n", encoding="utf-8")
-    monkeypatch.setattr(profiles, "_get_default_hermes_home", lambda: default_home)
+    monkeypatch.setattr(profiles, "_get_default_blackex_home", lambda: default_home)
     monkeypatch.setattr(profiles, "_get_profiles_root", lambda: profiles_root)
     return {"default": default_home, "worker": worker_home}
 
@@ -44,7 +44,7 @@ def client(monkeypatch, profiles_on_disk):
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
 
-    from hermes_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
+    from blackex_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
 
     http = TestClient(app)
     http.headers[_SESSION_HEADER_NAME] = _SESSION_TOKEN
@@ -99,7 +99,7 @@ class TestSidebarFailedLoad:
     def test_sidebar_keeps_store_diagnostics_out_of_retry_errors(
         self, client, profiles_on_disk, monkeypatch
     ):
-        from hermes_cli.web_routers import profiles
+        from blackex_cli.web_routers import profiles
 
         _seed_session(profiles_on_disk["worker"], "worker-chat")
 
