@@ -613,7 +613,7 @@ build-backend = "setuptools.build_meta"
 
 [project.scripts]
 blackex = "blackex_cli.main:main"
-blackex = "agent.legacy_cli:main"
+blackex-agent = "agent.legacy_cli:main"
 blackex-acp = "acp_adapter.entry:main"
 
 [tool.blackex]
