@@ -15,17 +15,17 @@ The wrapper replaces everything the old rust shim + its sidecar did
     placeholder resolves the interpreter the same way),
   * put the payload repo snapshot FIRST and the venv site-packages second
     on sys.path (same order, same reason as the old shim: the repo's
-    hermes_cli wins over anything stale in site-packages — the sealed
+    blackex_cli wins over anything stale in site-packages — the sealed
     payload's venv has no working editable install, its pointer names the
     BUILD machine). The site entry goes through ``site.addsitedir()`` —
     the only mechanism that runs ``.pth`` files — because pywin32.pth is
     what puts win32\\lib on sys.path and therefore what makes
     ``import pywintypes`` resolve on Windows bundles (portalocker's
-    Win32Locker → concurrent-log-handler → hermes_logging.py's files),
+    Win32Locker → concurrent-log-handler → blackex_logging.py's files),
   * drop inherited PYTHONPATH / PYTHONHOME so foreign installs can never
     shadow the bundle,
   * default sys.pycache_prefix to the user-level cache (%LOCALAPPDATA%
-    \\hermes\\pycache on win32, ~/.cache/hermes-pycache elsewhere) when the
+    \\blackex\\pycache on win32, ~/.cache/blackex-pycache elsewhere) when the
     user has not set one — the sealed payload must never see __pycache__
     writes (signature-breaking on mac, read-only mount on AppImage/MSIX).
 
@@ -69,9 +69,9 @@ def default_pycache_dir(environ):
     PYTHONPYCACHEPREFIX."""
     if sys.platform == "win32":
         base = environ.get("LOCALAPPDATA")
-        return os.path.join(base, "hermes", "pycache") if base else None
+        return os.path.join(base, "blackex", "pycache") if base else None
     base = environ.get("HOME")
-    return os.path.join(base, ".cache", "hermes-pycache") if base else None
+    return os.path.join(base, ".cache", "blackex-pycache") if base else None
 
 
 def configure(here, environ=None):
@@ -84,7 +84,7 @@ def configure(here, environ=None):
     environ.pop("PYTHONPATH", None)
     environ.pop("PYTHONHOME", None)
     repo_entry, site_entry = payload_sys_paths(here)
-    # Repo snapshot first — its hermes_cli wins over anything stale in
+    # Repo snapshot first — its blackex_cli wins over anything stale in
     # site-packages (the sealed payload has no working editable install).
     sys.path.insert(0, repo_entry)
     # addsitedir(), not a raw append: only it processes the venv's .pth
@@ -105,7 +105,7 @@ def configure(here, environ=None):
         # baked bytecode and re-pay the cold-compile stall this marker exists
         # to remove. Without the marker (old payloads), the user-level
         # redirect below keeps bytecode writes out of the sealed tree.
-        if not os.path.exists(os.path.join(os.path.dirname(repo_entry), ".hermes-baked-pycache")):
+        if not os.path.exists(os.path.join(os.path.dirname(repo_entry), ".blackex-baked-pycache")):
             default = default_pycache_dir(environ)
             if default:
                 environ["PYTHONPYCACHEPREFIX"] = default
@@ -120,7 +120,7 @@ def main(argv=None):
     argv = list(sys.argv if argv is None else argv)
     here = launcher_dir(argv[0] if argv else sys.argv[0])
     configure(here)
-    importlib.import_module("hermes_bootstrap")
+    importlib.import_module("blackex_bootstrap")
     module = importlib.import_module(HERMES_ENTRY_MODULE)
     target = getattr(module, HERMES_ENTRY_FUNC)
     # main() reads sys.argv; hand it the real argv (argv[0] stays the
