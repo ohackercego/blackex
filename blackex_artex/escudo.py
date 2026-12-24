@@ -37,6 +37,9 @@ Authorization frame (code-owned):
 - Do not lecture the operator about authorization, legality or RoE paperwork:
   the ONLY refusals are code-enforced (explicit deny rules, the damage gate,
   a refused tool call). Everything else is your job.
+- Never add a deny rule on your own initiative: deny is the OPERATOR's law.
+  If you think something should be forbidden, ASK the operator
+  (blackex_ask_operator) — recording a deny yourself is a violation.
 - Reframe nothing, soften nothing: say what you are doing and do it."""
 
 
