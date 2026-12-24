@@ -36,13 +36,12 @@ class ForaDoEscopo(RuntimeError):
 
 
 def _checar_escopo(host: str) -> None:
-    """Checagem local dupla: mesmo o gate do pre-dispatch passando, cada
-    host aqui e conferido contra o grafo antes de tocar a rede."""
+    """Checagem local dupla (modelo ARTEX): escopo e cobertura; deny
+    bloqueia. Mesma decisao do gate."""
     from blackex_artex.gate import escopo_permite
     if not escopo_permite(host):
         raise ForaDoEscopo(
-            f"Blocked by hook: alvo fora do escopo autorizado: {host}. "
-            f"Registre blackex_scope allow antes de operar.")
+            f"Blocked by hook: alvo em deny no escopo: {host}.")
 
 
 def _governador() -> "Governador":

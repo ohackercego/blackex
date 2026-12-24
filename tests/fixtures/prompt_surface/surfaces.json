@@ -2,10 +2,10 @@
   "cli-code.claude": {
     "prompt_tokens": {
       "context": 134,
-      "stable": 2058,
+      "stable": 2080,
       "volatile": 8574
     },
-    "tool_tokens": 12963,
+    "tool_tokens": 12981,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -62,10 +62,10 @@
   "cli.blackex": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1447,
+      "stable": 1469,
       "volatile": 8574
     },
-    "tool_tokens": 12963,
+    "tool_tokens": 12981,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -122,10 +122,10 @@
   "cli.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1447,
+      "stable": 1469,
       "volatile": 8574
     },
-    "tool_tokens": 12963,
+    "tool_tokens": 12981,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -182,10 +182,10 @@
   "cli.gemini": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1868,
+      "stable": 1891,
       "volatile": 8573
     },
-    "tool_tokens": 12963,
+    "tool_tokens": 12981,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -242,10 +242,10 @@
   "cli.gpt": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 2642,
+      "stable": 2664,
       "volatile": 8571
     },
-    "tool_tokens": 13043,
+    "tool_tokens": 13061,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -302,10 +302,10 @@
   "cron.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1015,
+      "stable": 1038,
       "volatile": 8575
     },
-    "tool_tokens": 12963,
+    "tool_tokens": 12981,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -362,10 +362,10 @@
   "desktop.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1754,
+      "stable": 1777,
       "volatile": 8575
     },
-    "tool_tokens": 13619,
+    "tool_tokens": 13637,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -423,10 +423,10 @@
   "discord.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1466,
+      "stable": 1489,
       "volatile": 8575
     },
-    "tool_tokens": 12963,
+    "tool_tokens": 12981,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -483,10 +483,10 @@
   "telegram.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1552,
+      "stable": 1575,
       "volatile": 8576
     },
-    "tool_tokens": 12963,
+    "tool_tokens": 12981,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",

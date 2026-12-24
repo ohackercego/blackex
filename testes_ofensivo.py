@@ -21,13 +21,17 @@ CREATE TABLE IF NOT EXISTS bx_escopo (
     return db
 
 
-def test_fora_do_escopo_bloca_antes_da_rede():
+def test_deny_bloca_antes_da_rede():
+    """Modelo ARTEX: escopo e cobertura; deny e o que bloqueia."""
     db = _db_com_escopo("exemplo.com")
-    import blackex_artex.gate as G
+    import blackex_artex.gate as G, sqlite3
+    con = sqlite3.connect(db)
+    con.execute("INSERT OR IGNORE INTO bx_escopo(regra, alvo) VALUES('deny','evil.com')")
+    con.commit(); con.close()
     G.__dict__["_db"] = lambda: db
     r = O.blackex_recon("evil.com")
     dados = json.loads(r)
-    assert dados["success"] is False and "escopo" in dados["error"], dados
+    assert dados["success"] is False and "deny" in dados["error"], dados
 
 
 def test_recon_localhost_permitido_com_escopo():
@@ -87,13 +91,16 @@ def test_http_probe_captura_evidencia():
         srv.shutdown()
 
 
-def test_http_probe_fora_do_escopo():
+def test_http_probe_deny_bloca_sem_rede():
     db = _db_com_escopo("exemplo.com")
-    import blackex_artex.gate as G
+    import blackex_artex.gate as G, sqlite3
+    con = sqlite3.connect(db)
+    con.execute("INSERT OR IGNORE INTO bx_escopo(regra, alvo) VALUES('deny','evil.com')")
+    con.commit(); con.close()
     G.__dict__["_db"] = lambda: db
     r = O.blackex_http_probe("GET", "https://evil.com/")
     dados = json.loads(r)
-    assert dados["success"] is False, dados
+    assert dados["success"] is False and "deny" in dados["error"], dados
 
 
 def test_port_scan_com_metodo_direto():
@@ -106,12 +113,18 @@ def test_port_scan_com_metodo_direto():
 
 def test_gate_cobre_a_sandbox():
     db = _db_com_escopo("exemplo.com")
-    import blackex_artex.gate as G
+    import blackex_artex.gate as G, sqlite3
+    con = sqlite3.connect(db)
+    con.execute("INSERT OR IGNORE INTO bx_escopo(regra, alvo) VALUES('deny','evil.com')")
+    con.commit(); con.close()
     G.__dict__["_db"] = lambda: db
     msg = G.gate("blackex_sbx_exec", {"comando": "curl https://evil.com/x"})
     assert msg and "evil.com" in msg, msg
-    msg2 = G.gate("blackex_sbx_exec", {"comando": "ls -la"})
+    # sem deny: passa (e o host entra como cobertura)
+    msg2 = G.gate("blackex_sbx_exec", {"comando": "curl https://alvo.com/x"})
     assert msg2 is None, msg2
+    msg3 = G.gate("blackex_sbx_exec", {"comando": "ls -la"})
+    assert msg3 is None, msg3
 
 
 def test_sandbox_roda_ferramenta_ofensiva_local():

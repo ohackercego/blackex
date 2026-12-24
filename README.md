@@ -23,7 +23,7 @@ você ──► Blackex (conversa, como este chat)
               │                       skills ofensivas na alma
               │                       (web-recon, api-enumeration, exploit...)
               ▼                              ▼
-        gate RoE (fail-closed) ◄────── egresso mediado (token bucket + backoff)
+        gate (deny bloqueia) ◄────────── egresso mediado (token bucket + backoff)
               │
               ▼
         grafos (assets + exploração) ◄── evidência (request/response + hash SHA-256)
@@ -72,7 +72,7 @@ Comandos herdados do Hermes, todos como Blackex: `blackex setup`, `blackex model
 ## O ciclo ofensivo
 
 ```
-blackex_scope allow alvo.com          # autoriza o alvo (fail-closed sem isso)
+blackex_scope alvo.com               # cobre o escopo (host tocado entra sozinho)
 blackex_task recon alvo.com "mapear"  # despacha o especialista
 ```
 
@@ -85,7 +85,7 @@ Ferramentas ofensivas expostas ao modelo:
 
 | Ferramenta | O que faz |
 | --- | --- |
-| `blackex_scope` | registra allow/deny no escopo (sem allow, nada roda) |
+| `blackex_scope` | cobertura: o que você planeja testar (deny bloqueia) |
 | `blackex_recon` | DNS + port scan + fingerprint HTTP, com evidência |
 | `blackex_http_probe` | request HTTP bruta com captura de evidência |
 | `blackex_port_scan` | TCP connect scan |
@@ -93,7 +93,7 @@ Ferramentas ofensivas expostas ao modelo:
 | `blackex_record_exchange` / `blackex_attach_evidence` / `blackex_export_verification` | evidência atada a achado; pacote do verifier |
 | `blackex_add_intent` / `blackex_record_fact` / `blackex_report_finding` / `blackex_prove_goal` | write-back nos dois grafos |
 | `blackex_unlocked_chains` / `blackex_chain_done` | cadeias computadas do grafo |
-| `blackex_task` | despacha especialista (RoE fail-closed) |
+| `blackex_task` | despacha especialista (deny bloqueia) |
 | `blackex_opplan_add` / `blackex_opplan_list` | plano versionado |
 | `blackex_sbx_exec` | executa comando na sandbox (gate aplica ao comando) |
 | `blackex_roe_create` / `blackex_roe_read` | RoE materializada (`plan/roe.json`) |
@@ -113,9 +113,10 @@ cron) — em qualquer superfície onde o Blackex conversa, ele opera.
   como lembrança do modelo.
 - **Matriz de autorização**: especialista × ação (recon não tem `exploit`; reporter
   não tem nada ofensivo).
-- **Fail-closed em dois níveis**: o gate do pre-dispatch (toda ferramenta) e a
-  checagem local da camada ofensiva antes de cada host — inclusive o host dentro de
-  um comando da sandbox.
+- **Escopo é cobertura, não barreira** (o modelo real do ARTEX): a tarefa que você
+  deu é a autorização; cada host tocado entra no escopo automaticamente; só um
+  `deny` explícito bloqueia — em dois níveis (gate do pre-dispatch e checagem
+  local da camada ofensiva), inclusive o host dentro de um comando da sandbox.
 - **Descoberta passiva**: `blackex_ct_expand` consulta logs públicos de CT, filtra
   rigorosamente ao raiz autorizado e nunca toca o alvo.
 - **Pergunta ao operador**: o agente suspende um intent para perguntar

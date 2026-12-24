@@ -228,7 +228,7 @@ registry.register(
 registry.register(
     name="blackex_scope", toolset="blackex",
     schema={"name": "blackex_scope",
-            "description": "Registra regra de escopo allow/deny (fail-closed: sem allow, blackex_task bloqueia).",
+            "description": "Cobertura de escopo (modelo ARTEX): registra o que VOCE planeja testar; hosts tocados entram automaticamente. Uma regra deny bloqueia o host explicitamente.",
             "parameters": {"type": "object",
                            "properties": {"regra": {"type": "string", "enum": ["allow", "deny"]},
                                           "alvo": {"type": "string"}},

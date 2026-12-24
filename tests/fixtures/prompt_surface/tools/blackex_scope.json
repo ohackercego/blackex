@@ -1,5 +1,5 @@
 {
-  "description": "Registra regra de escopo allow/deny (fail-closed: sem allow, blackex_task bloqueia).",
+  "description": "Cobertura de escopo (modelo ARTEX): registra o que VOCE planeja testar; hosts tocados entram automaticamente. Uma regra deny bloqueia o host explicitamente.",
   "name": "blackex_scope",
   "parameters": {
     "properties": {

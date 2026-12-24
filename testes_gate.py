@@ -18,11 +18,19 @@ CREATE TABLE IF NOT EXISTS bx_escopo (
     return db
 
 
-def test_sem_escopo_bloca_ferramenta_externa(monkeypatch=None):
+def test_sem_escopo_nao_bloca_cobertura_automatica(monkeypatch=None):
+    """Modelo ARTEX: a autorizacao vem da tarefa do operador; sem escopo
+    registrado, o host tocado entra como cobertura e a chamada passa."""
     db = _db_tmp()
     G.__dict__["_db"] = lambda: db
     msg = G.gate("terminal", {"command": "curl https://exemplo.com"})
-    assert msg and msg.startswith(G.RECUSA), "fail-closed sem escopo"
+    assert msg is None, "coverage scope, not enforced"
+    # e o host entrou no escopo automaticamente
+    import sqlite3
+    con = sqlite3.connect(db)
+    rows = con.execute("SELECT regra, alvo, origem FROM bx_escopo").fetchall()
+    con.close()
+    assert any(r[1] == "exemplo.com" and r[2] == "auto" for r in rows), rows
 
 
 def test_ferramenta_local_nunca_bloca():
@@ -32,18 +40,18 @@ def test_ferramenta_local_nunca_bloca():
     assert G.gate("blackex_overview", {}) is None
 
 
-def test_host_fora_do_allow_bloca():
+def test_deny_bloca_e_cobertura_auto():
     db = _db_tmp()
     con = sqlite3.connect(db)
-    con.execute("INSERT INTO bx_escopo(regra, alvo) VALUES('allow','exemplo.com')")
+    con.execute("INSERT INTO bx_escopo(regra, alvo) VALUES('deny','bad.exemplo.com')")
     con.commit(); con.close()
     G.__dict__["_db"] = lambda: db
-    assert G.gate("web_extract", {"url": "https://evil.com/x"}) is not None
-    # subdominio do allow passa
+    # deny bloqueia
+    assert G.gate("web_extract", {"url": "https://bad.exemplo.com/x"}) is not None
+    # fora do deny: passa e entra como cobertura
     assert G.gate("web_extract", {"url": "https://api.exemplo.com/x"}) is None
-    # host embutido em comando tambem e visto
     msg = G.gate("terminal", {"command": "curl http://evil.com"})
-    assert msg is not None and "evil.com" in msg
+    assert msg is None
 
 
 def test_deny_vence_allow():
