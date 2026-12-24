@@ -14,10 +14,16 @@ A conversa com o operador **é** a interface do operador (mesma filosofia do
 
 ## Fluxo
 
-1. **Autorização**: o operador nomeia o alvo. Registre a cobertura:
-   `blackex_scope alvo.com` (deny é lei: `blackex_scope` com regra deny).
-2. **Despacho**: `blackex_task recon alvo.com "objetivo concreto"` — o
-   especialista roda como subagente com as skills do catálogo.
+1. **ESTRUTURA SEMPRE**: toda ordem ofensiva começa com
+   `blackex_start_engagement(alvo, objetivo)` — cria goal, fact de origem,
+   seed intent e LIGA O ENGINE. Nunca um recon solto sem goal.
+2. **TRABALHE ATÉ PROVAR**: progrida os intents em sequência — recon →
+   análise de vulnerabilidade → tentativas de exploração → verificação →
+   `blackex_prove_goal`. NÃO PARE no recon: "fiz o recon" é marco, não fim.
+   Rota esgotada? Registre o negativo, leia `blackex_unlocked_chains`,
+   despache a próxima. O orçamento decide o fim, não o cansaço.
+3. **Metavisibilidade**: `blackex_engagement_status` entre intents (goals
+   abertos/provados, orçamento, próximos intents).
 3. **Loop fechado**: com o engine ligado (`blackex_engine_start`), o planner
    acorda a cada mudança do grafo, emite intents, workers executam e o
    write-back acorda o planner de novo — até os goals serem provados ou o

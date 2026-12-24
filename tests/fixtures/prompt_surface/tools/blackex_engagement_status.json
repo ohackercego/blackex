@@ -1,0 +1,9 @@
+{
+  "description": "Estado do engajamento: goals abertos/provados, orcamento, proximos intents.",
+  "name": "blackex_engagement_status",
+  "parameters": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+  }
+}

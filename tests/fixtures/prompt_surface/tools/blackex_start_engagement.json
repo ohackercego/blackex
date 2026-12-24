@@ -1,0 +1,28 @@
+{
+  "description": "OBRIGATORIO em toda ordem ofensiva: cria a estrutura meta COMPLETA (cobertura + goal + fact de origem + seed intent) e LIGA O ENGINE — o loop fechado roda ATE o goal ser provado. Nao pare no recon: progrida recon -> analise -> exploracao -> prova.",
+  "name": "blackex_start_engagement",
+  "parameters": {
+    "properties": {
+      "alvo": {
+        "type": "string"
+      },
+      "objetivo": {
+        "type": "string"
+      },
+      "segundos_max": {
+        "type": "number"
+      },
+      "steps_max": {
+        "type": "integer"
+      },
+      "tokens_max": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "alvo",
+      "objetivo"
+    ],
+    "type": "object"
+  }
+}

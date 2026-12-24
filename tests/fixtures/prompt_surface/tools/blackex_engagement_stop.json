@@ -1,0 +1,9 @@
+{
+  "description": "Para o engine do engajamento atual.",
+  "name": "blackex_engagement_stop",
+  "parameters": {
+    "properties": {},
+    "required": [],
+    "type": "object"
+  }
+}
