@@ -3,9 +3,9 @@
     "prompt_tokens": {
       "context": 134,
       "stable": 2058,
-      "volatile": 1245
+      "volatile": 8574
     },
-    "tool_tokens": 12653,
+    "tool_tokens": 12963,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -16,10 +16,13 @@
       "blackex_chain_done",
       "blackex_ct_expand",
       "blackex_export_verification",
+      "blackex_http_probe",
       "blackex_opplan_add",
       "blackex_opplan_list",
       "blackex_overview",
+      "blackex_port_scan",
       "blackex_prove_goal",
+      "blackex_recon",
       "blackex_record_exchange",
       "blackex_record_fact",
       "blackex_report",
@@ -60,9 +63,9 @@
     "prompt_tokens": {
       "context": 0,
       "stable": 1447,
-      "volatile": 1246
+      "volatile": 8574
     },
-    "tool_tokens": 12653,
+    "tool_tokens": 12963,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -73,10 +76,13 @@
       "blackex_chain_done",
       "blackex_ct_expand",
       "blackex_export_verification",
+      "blackex_http_probe",
       "blackex_opplan_add",
       "blackex_opplan_list",
       "blackex_overview",
+      "blackex_port_scan",
       "blackex_prove_goal",
+      "blackex_recon",
       "blackex_record_exchange",
       "blackex_record_fact",
       "blackex_report",
@@ -117,9 +123,9 @@
     "prompt_tokens": {
       "context": 0,
       "stable": 1447,
-      "volatile": 1246
+      "volatile": 8574
     },
-    "tool_tokens": 12653,
+    "tool_tokens": 12963,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -130,10 +136,13 @@
       "blackex_chain_done",
       "blackex_ct_expand",
       "blackex_export_verification",
+      "blackex_http_probe",
       "blackex_opplan_add",
       "blackex_opplan_list",
       "blackex_overview",
+      "blackex_port_scan",
       "blackex_prove_goal",
+      "blackex_recon",
       "blackex_record_exchange",
       "blackex_record_fact",
       "blackex_report",
@@ -174,9 +183,9 @@
     "prompt_tokens": {
       "context": 0,
       "stable": 1868,
-      "volatile": 1244
+      "volatile": 8573
     },
-    "tool_tokens": 12653,
+    "tool_tokens": 12963,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -187,10 +196,13 @@
       "blackex_chain_done",
       "blackex_ct_expand",
       "blackex_export_verification",
+      "blackex_http_probe",
       "blackex_opplan_add",
       "blackex_opplan_list",
       "blackex_overview",
+      "blackex_port_scan",
       "blackex_prove_goal",
+      "blackex_recon",
       "blackex_record_exchange",
       "blackex_record_fact",
       "blackex_report",
@@ -231,9 +243,9 @@
     "prompt_tokens": {
       "context": 0,
       "stable": 2642,
-      "volatile": 1242
+      "volatile": 8571
     },
-    "tool_tokens": 12734,
+    "tool_tokens": 13043,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -244,10 +256,13 @@
       "blackex_chain_done",
       "blackex_ct_expand",
       "blackex_export_verification",
+      "blackex_http_probe",
       "blackex_opplan_add",
       "blackex_opplan_list",
       "blackex_overview",
+      "blackex_port_scan",
       "blackex_prove_goal",
+      "blackex_recon",
       "blackex_record_exchange",
       "blackex_record_fact",
       "blackex_report",
@@ -288,9 +303,9 @@
     "prompt_tokens": {
       "context": 0,
       "stable": 1015,
-      "volatile": 1246
+      "volatile": 8575
     },
-    "tool_tokens": 12653,
+    "tool_tokens": 12963,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -301,10 +316,13 @@
       "blackex_chain_done",
       "blackex_ct_expand",
       "blackex_export_verification",
+      "blackex_http_probe",
       "blackex_opplan_add",
       "blackex_opplan_list",
       "blackex_overview",
+      "blackex_port_scan",
       "blackex_prove_goal",
+      "blackex_recon",
       "blackex_record_exchange",
       "blackex_record_fact",
       "blackex_report",
@@ -345,9 +363,9 @@
     "prompt_tokens": {
       "context": 0,
       "stable": 1754,
-      "volatile": 1247
+      "volatile": 8575
     },
-    "tool_tokens": 13309,
+    "tool_tokens": 13619,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -358,10 +376,13 @@
       "blackex_chain_done",
       "blackex_ct_expand",
       "blackex_export_verification",
+      "blackex_http_probe",
       "blackex_opplan_add",
       "blackex_opplan_list",
       "blackex_overview",
+      "blackex_port_scan",
       "blackex_prove_goal",
+      "blackex_recon",
       "blackex_record_exchange",
       "blackex_record_fact",
       "blackex_report",
@@ -403,9 +424,9 @@
     "prompt_tokens": {
       "context": 0,
       "stable": 1466,
-      "volatile": 1247
+      "volatile": 8575
     },
-    "tool_tokens": 12653,
+    "tool_tokens": 12963,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -416,10 +437,13 @@
       "blackex_chain_done",
       "blackex_ct_expand",
       "blackex_export_verification",
+      "blackex_http_probe",
       "blackex_opplan_add",
       "blackex_opplan_list",
       "blackex_overview",
+      "blackex_port_scan",
       "blackex_prove_goal",
+      "blackex_recon",
       "blackex_record_exchange",
       "blackex_record_fact",
       "blackex_report",
@@ -460,9 +484,9 @@
     "prompt_tokens": {
       "context": 0,
       "stable": 1552,
-      "volatile": 1247
+      "volatile": 8576
     },
-    "tool_tokens": 12653,
+    "tool_tokens": 12963,
     "tools": [
       "blackex_add_intent",
       "blackex_answer_operator",
@@ -473,10 +497,13 @@
       "blackex_chain_done",
       "blackex_ct_expand",
       "blackex_export_verification",
+      "blackex_http_probe",
       "blackex_opplan_add",
       "blackex_opplan_list",
       "blackex_overview",
+      "blackex_port_scan",
       "blackex_prove_goal",
+      "blackex_recon",
       "blackex_record_exchange",
       "blackex_record_fact",
       "blackex_report",

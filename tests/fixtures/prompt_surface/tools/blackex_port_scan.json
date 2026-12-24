@@ -1,0 +1,18 @@
+{
+  "description": "TCP connect scan em portas escolhidas (com concorrencia limitada pelo egresso). Gate RoE antes.",
+  "name": "blackex_port_scan",
+  "parameters": {
+    "properties": {
+      "alvo": {
+        "type": "string"
+      },
+      "portas": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "alvo"
+    ],
+    "type": "object"
+  }
+}

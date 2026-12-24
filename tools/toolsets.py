@@ -43,6 +43,7 @@ _BLACKEX_CORE_TOOLS = [
     "blackex_report", "blackex_ask_operator", "blackex_answer_operator",
     "blackex_sbx_exec", "blackex_roe_create", "blackex_roe_read",
     "blackex_ct_expand", "blackex_authorized",
+    "blackex_recon", "blackex_http_probe", "blackex_port_scan",
     "web_search", "web_extract",
     "terminal", "process_manage",
     "read_file", "write_file", "patch", "search_files",

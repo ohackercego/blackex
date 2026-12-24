@@ -1,0 +1,34 @@
+{
+  "description": "Request HTTP bruta (GET/POST/PUT/DELETE/PATCH/HEAD/OPTIONS) com corpo e headers customizados, capturada como evidencia (hash + blobs). A primitiva de exploracao manual.",
+  "name": "blackex_http_probe",
+  "parameters": {
+    "properties": {
+      "body": {
+        "type": "string"
+      },
+      "headers": {
+        "description": "JSON de headers",
+        "type": "string"
+      },
+      "metodo": {
+        "enum": [
+          "GET",
+          "POST",
+          "PUT",
+          "DELETE",
+          "PATCH",
+          "HEAD",
+          "OPTIONS"
+        ],
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url"
+    ],
+    "type": "object"
+  }
+}

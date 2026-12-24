@@ -1,0 +1,19 @@
+{
+  "description": "Recon ativo: DNS (A/AAAA/MX/NS/TXT), portas TCP comuns e fingerprint HTTP, com cada troca capturada como evidencia. Gate RoE antes de tocar a rede; fail-closed.",
+  "name": "blackex_recon",
+  "parameters": {
+    "properties": {
+      "alvo": {
+        "type": "string"
+      },
+      "portas": {
+        "description": "opcional: numeros separados por virgula",
+        "type": "string"
+      }
+    },
+    "required": [
+      "alvo"
+    ],
+    "type": "object"
+  }
+}

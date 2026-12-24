@@ -13,6 +13,8 @@ O gate e code-owned: nao vive em prompt editavel nem em config.
 from __future__ import annotations
 
 import re
+import sqlite3
+from pathlib import Path
 from typing import Any, Optional
 
 RECUSA = "Blocked by hook:"
@@ -24,6 +26,8 @@ _FERRAMENTAS_EXTERNO = {
     "web_search", "web_extract",
     "blackex_task",
     "delegate_task",
+    # a sandbox executa comandos que alcancam a rede: passa pelo mesmo gate
+    "blackex_sbx_exec",
 }
 
 _PADRAO_HOST = re.compile(
@@ -95,6 +99,48 @@ def _db() -> str:
         return str(Path.home() / ".blackex" / "blackex_grafos.db")
 
 
+def _em_negados(host: str) -> bool:
+    """True quando o host cai numa regra deny explicita (para a mensagem)."""
+    from pathlib import Path
+    db_path = _db()
+    if not Path(db_path).exists():
+        return False
+    try:
+        con = sqlite3.connect(db_path)
+        rows = con.execute("SELECT alvo FROM bx_escopo WHERE regra='deny'").fetchall()
+        con.close()
+    except Exception:
+        return False
+    h = host.lower().rstrip(".")
+    negados = {r[0] for r in rows}
+    return h in negados or any(h.endswith("." + n) for n in negados)
+
+
+def escopo_permite(host: str) -> bool:
+    """A decisao de escopo, usada pelo gate() e pela camada ofensiva.
+    Fail-closed: sem regra allow cobrindo o host, False."""
+    from pathlib import Path
+    db_path = _db()
+    if not Path(db_path).exists():
+        return False
+    try:
+        con = sqlite3.connect(db_path)
+        rows = con.execute("SELECT regra, alvo FROM bx_escopo").fetchall()
+        con.close()
+    except Exception:
+        return False
+    if not rows:
+        return False
+    h = host.lower().rstrip(".")
+    if h in ("localhost",) or h.endswith(".localhost") or h.startswith("127."):
+        return True  # alvo local nunca sai da maquina
+    negados = {r[1] for r in rows if r[0] == "deny"}
+    permitidos = {r[1] for r in rows if r[0] == "allow"}
+    if h in negados or any(h.endswith("." + n) for n in negados):
+        return False
+    return h in permitidos or any(h.endswith("." + p) for p in permitidos)
+
+
 def gate(function_name: str, function_args: dict[str, Any]) -> Optional[str]:
     """Retorna a mensagem de recusa, ou None para liberar.
 
@@ -106,43 +152,16 @@ def gate(function_name: str, function_args: dict[str, Any]) -> Optional[str]:
     """
     if function_name not in _FERRAMENTAS_EXTERNO:
         return None
-    from pathlib import Path
-    import sqlite3
-    db_path = _db()
-    if not Path(db_path).exists():
-        return (f"{RECUSA} escopo nao definido: registre blackex_scope allow "
-                f"para o alvo antes de operar (fail-closed).")
-    try:
-        con = sqlite3.connect(db_path)
-        rows = con.execute("SELECT regra, alvo FROM bx_escopo").fetchall()
-    except Exception:
-        rows = []
-    finally:
-        try:
-            con.close()
-        except Exception:
-            pass
-    if not rows:
-        return (f"{RECUSA} escopo nao definido: registre blackex_scope allow "
-                f"para o alvo antes de operar (fail-closed).")
-
     texto = _args_para_texto(function_name, function_args or {})
     hosts = _hosts_no_texto(texto)
     if not hosts:
         # sem host na chamada (ex. blackex_task sem alvo na descricao):
         # o despacho em si passou pelo gate do orquestrador
         return None
-
-    negados = {r[1] for r in rows if r[0] == "deny"}
-    permitidos = {r[1] for r in rows if r[0] == "allow"}
-
-    def em_lista(host: str, lista: set[str]) -> bool:
-        return host in lista or any(host.endswith("." + p) for p in lista)
-
     for h in hosts:
-        if em_lista(h, negados):
-            return f"{RECUSA} alvo em deny no escopo: {h}"
-        if not em_lista(h, permitidos):
+        if not escopo_permite(h):
+            if _em_negados(h):
+                return f"{RECUSA} alvo em deny no escopo: {h}"
             return (f"{RECUSA} alvo fora do escopo autorizado: {h}. "
                     f"Registre blackex_scope allow antes de operar.")
     return None
