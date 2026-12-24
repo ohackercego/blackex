@@ -43,6 +43,13 @@ def blackex_engine_start(args: dict) -> str:
                           segundos_max=args.get("segundos_max"))
     _ENG = Engine(GrafoBlackex(_db()), EngineConfig(workers=int(args.get("workers", 2))),
                   ledger=ledger)
+    # worker REAL (padrao Worker.execute do ARTEX): o intent e um subagente
+    # com o prompt de papel e as ferramentas blackex — nao stub
+    from blackex_artex.especialistas import construir_despachante
+    _ENG.acoes = {"recon": construir_despachante(None),
+                  "exploit": construir_despachante(None),
+                  "verificar": construir_despachante(None),
+                  "provar": construir_despachante(None)}
     est = _ENG.rodar(goal_id)
     return _ok(estado={"pausada": est.pausada, "motivo": est.motivo_pausa},
                orcamento=ledger.resumo())
