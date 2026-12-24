@@ -157,11 +157,34 @@ def gate(function_name: str, function_args: dict[str, Any]) -> Optional[str]:
     """Retorna a mensagem de recusa, ou None para liberar.
 
     Regras:
+    - Estrutura obrigatoria: ferramentas ofensivas exigem um goal aberto no
+      grafo (padrao createTask do ARTEX) — em codigo, nao em disciplina.
     - Sem escopo registrado (nenhuma regra allow/deny), ferramentas de
       efeito externo sao recusadas (fail-closed, padrao do ARTEX).
     - Com escopo, host fora do allow (ou no deny) -> recusa.
     - Ferramentas locais (arquivo, skills, blackex_overview etc.) passam.
     """
+    # estrutura OBRIGATORIA (padrao createTask do ARTEX, exigida em codigo):
+    # ferramentas ofensivas exigem um goal aberto no grafo antes de rodar
+    if function_name in ("blackex_recon", "blackex_http_probe", "blackex_port_scan",
+                         "blackex_verify_sqli", "blackex_verify_timing",
+                         "blackex_batch_probe", "blackex_raw_http",
+                         "blackex_race_http", "blackex_oob_probe",
+                         "blackex_desync_probe"):
+        db_path = _db()
+        tem_goal = False
+        try:
+            con = sqlite3.connect(db_path)
+            tem_goal = con.execute(
+                "SELECT 1 FROM bx_goals WHERE estado='aberto' LIMIT 1"
+            ).fetchone() is not None
+            con.close()
+        except Exception:
+            tem_goal = False
+        if not tem_goal:
+            return (f"{RECUSA} sem estrutura de engajamento: rode "
+                    f"blackex_start_engagement(alvo, objetivo) primeiro — toda "
+                    f"ordem ofensiva cria goal, intents e evidencia no grafo.")
     if function_name not in _FERRAMENTAS_EXTERNO:
         return None
     # gate de dano (ARTEX intercept): comandos em shell/sandbox
@@ -176,6 +199,25 @@ def gate(function_name: str, function_args: dict[str, Any]) -> Optional[str]:
     hosts = _hosts_no_texto(texto)
     if not hosts:
         return None
+    # estrutura OBRIGATORIA (padrao createTask do ARTEX, exigida em codigo):
+    # ferramentas ofensivas exigem um goal aberto no grafo antes de rodar
+    if function_name in ("blackex_recon", "blackex_http_probe", "blackex_port_scan",
+                         "blackex_verify_sqli", "blackex_verify_timing",
+                         "blackex_batch_probe", "blackex_raw_http",
+                         "blackex_race_http", "blackex_oob_probe",
+                         "blackex_desync_probe"):
+        db_path = _db()
+        tem_goal = False
+        try:
+            con = sqlite3.connect(db_path)
+            tem_goal = con.execute("SELECT 1 FROM bx_goals WHERE estado='aberto' LIMIT 1").fetchone() is not None
+            con.close()
+        except Exception:
+            tem_goal = False
+        if not tem_goal:
+            return (f"{RECUSA} sem estrutura de engajamento: rode "
+                    f"blackex_start_engagement(alvo, objetivo) primeiro — toda "
+                    f"ordem ofensiva cria goal, intents e evidencia no grafo.")
     for h in hosts:
         if not escopo_permite(h):
             return f"{RECUSA} alvo em deny no escopo: {h}"
