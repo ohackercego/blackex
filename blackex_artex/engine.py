@@ -121,7 +121,11 @@ class Engine:
             decisao.motivos.append(exigencia)
         self.ledger.fechar_rodada_planner()
         estado.rodadas += 1
-        intents_criados = []
+        # RETOMADA (o padrao do ARTEX: worker morto -> o intent volta para a
+        # fila): os intents abertos de rodadas anteriores que perderam o worker
+        # entram na fila de despacho desta rodada.
+        intents_criados = [i["id"] for i in self.g.overview()["intents"]
+                           if i["estado"] == "aberta"]
         for titulo, motivo in zip(decisao.intents, decisao.motivos):
             # 0..N intents por rodada; 0 com motivo e legitimo (padrao ARTEX)
             ov = self.g.overview()

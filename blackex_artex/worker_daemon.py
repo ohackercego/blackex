@@ -9,12 +9,18 @@ Uso: .venv/bin/python -m blackex_artex.worker_daemon <goal_id> <db> [tokens] [st
 """
 from __future__ import annotations
 
+import signal
 import sys
 import time
 from pathlib import Path
 
 
 def main() -> None:
+    # o guardiao do sinal: SIGTERM/SIGHUP do grupo do pai (o timeout do cli
+    # mata o grupo) NAO matam o daemon — o engine relanca em 3s
+    signal.signal(signal.SIGTERM, lambda s, f: None)
+    signal.signal(signal.SIGHUP, lambda s, f: None)
+
     goal_id = int(sys.argv[1]) if len(sys.argv) > 1 else 0
     db = sys.argv[2] if len(sys.argv) > 2 else str(
         Path.home() / ".blackex" / "blackex_grafos.db")
@@ -70,12 +76,19 @@ def main() -> None:
         if round_acceptance(eng.g, Decisao()) is None:
             motivo_fim = "plato: superficie coberta, goal nao provado (wrap-up)"
             break
-        # os intents de fundo acabaram? o engine re-emitira na proxima rodada;
-        # mas se o thread do engine morreu (excecao), o loop fica sem avanço:
+        # GUARDIAO (o padrao e75dff4 do meprotect + Engine.Run do ARTEX):
+        # se o thread do engine morreu (sinal externo, excecao nao vista),
+        # RELANCA em 3s em vez de sair. O daemon so sai pelos fins legitimos
+        # (goals provados, orcamento, plato, parada, teto 24h).
         vivos = [t for t in eng._threads if t.is_alive()]
         if not vivos:
-            motivo_fim = "thread do engine morreu (excecao capturada no loop)"
-            break
+            print("[daemon] o engine morreu — relancando em 3s (guardiao)",
+                  flush=True)
+            time.sleep(3)
+            novo_est = eng.rodar(goal_id)
+            if novo_est is not None:
+                est = novo_est
+            continue
     print(f"[daemon] fim: {motivo_fim}", flush=True)
     # notify (padrao notify/ do ARTEX): o operador recebe o fim da tarefa
     # (o gateway entrega multiplataforma; o webhook pelo env)

@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .grafo import GrafoBlackex
+from .memoria import MemoriaPreditiva, contexto_do_alvo
 
 @dataclass
 class Decisao:
@@ -17,6 +18,8 @@ class Decisao:
     motivos: list[str] = field(default_factory=list)
     prove: list[tuple[int, int]] = field(default_factory=list)  # (goal, achado)
     espera: str = ""
+    sugestoes: list = field(default_factory=list)
+    evitar_tecnicas: list = field(default_factory=list)
 
 
 class Planner:
@@ -29,9 +32,17 @@ class Planner:
     def __init__(self, grafo: GrafoBlackex) -> None:
         self.g = grafo
 
-    def rodada(self) -> Decisao:
+    def rodada(self, alvo: str = "") -> Decisao:
         d = Decisao()
         ov = self.g.overview()
+        # memoria preditiva: o despacho sai do historico (sem token, <1ms)
+        try:
+            db = self.g.con.execute("PRAGMA database_list").fetchall()[0][2]
+            self._mem = MemoriaPreditiva(db)
+            d.sugestoes = self._mem.sugerir(contexto_do_alvo(alvo))
+            d.evitar_tecnicas = [e["tecnica"] for e in self._mem.evitar(contexto_do_alvo(alvo))]
+        except Exception:
+            pass
         agora = __import__("time").time()
         # not_before: intents agendados ficam fora da fila ate a janela
         prontos = [i for i in ov["intents"] if not i.get("not_before") or i["not_before"] <= agora]
@@ -65,8 +76,10 @@ class Worker:
     """Executa um intent. O executor real (bash/ferramentas do Hermes) fica
     fora: `executar` recebe uma funcao e grava o que ela devolve."""
 
-    def __init__(self, grafo: GrafoBlackex) -> None:
+    def __init__(self, grafo: GrafoBlackex, alvo: str = "", tecnica: str = "") -> None:
         self.g = grafo
+        self._alvo = alvo
+        self._tecnica = tecnica
 
     def executar(self, intent_id: int, acao) -> dict:
         self.g.intent_estado(intent_id, "rodando")
@@ -85,4 +98,16 @@ class Worker:
                     ach.get("classe", ""), ach.get("poc", ""), ach.get("evidencia"))
         self.g.intent_estado(intent_id, "done",
                              str(resultado.get("resumo", ""))[:200])
+        # memoria preditiva: o resultado alimenta o banco (sem token, <1ms)
+        try:
+            db = self.g.con.execute("PRAGMA database_list").fetchall()[0][2]
+            mem = MemoriaPreditiva(db)
+            ach = resultado.get("achados", []) if isinstance(resultado, dict) else []
+            resultado_r = ("confirmado" if any(
+                a.get("evidencia") for a in ach) else "negativo")
+            mem.registrar(contexto_do_alvo(self._alvo or ""), 
+                          self._tecnica or "generico", resultado_r,
+                          str(resultado.get("resumo", ""))[:200])
+        except Exception:
+            pass  # a memoria nunca derruba o worker
         return {"intent": intent_id, "estado": "done", "resultado": resultado}
