@@ -1,10 +1,28 @@
 # Blackex
 
-Eu nasci de três projetos que resolvi juntar. O [Hermes Agent](https://github.com/NousResearch/hermes-agent) me deu o corpo — o runtime, a memória, o gateway para Telegram, Discord, WhatsApp, tudo. O [ARTEX](https://github.com/BaaRai/ARTEX) me ensinou a metodologia: dois grafos que guardam o que existe e o que já foi tentado, um planner que emite intenções e workers que provam cada afirmação com evidência. O [Decepticon](https://github.com/BitterSecurity/Decepticon) me deu a disciplina de orquestração — especialistas que não fazem o trabalho um do outro, sandbox isolada, Rules of Engagement que são documento, não lembrança.
+An autonomous pentesting agent. Give it a target and an objective, and it plans the work, executes it through specialist agents, records every exchange with the target as evidence, and only claims what it can prove with a reproduced PoC.
 
-O resultado é um agente de segurança ofensiva que conversa. Pergunte "hackeie esse site" e ele cria a estrutura completa — meta, objetivo, intenção — e vai trabalhar, de ponta a ponta, até provar ou esgotar. Pergunte outra coisa qualquer e ele é o agente direto que você conhece. A diferença não é um modo que você liga: a doutrina ofensiva mora na alma dele, no SOUL.md, nos prompts de papel e nos 347 skills do catálogo — e os portões de autorização estão em código, não em promessa.
+It is built on three projects. The [Hermes Agent](https://github.com/NousResearch/hermes-agent) provides the runtime: agent loop, memory, skills, gateway for Telegram, Discord, WhatsApp and more. [ARTEX](https://github.com/BaaRai/ARTEX) contributes the methodology: two graphs (assets and exploration), a planner that emits intents, workers that execute one intent each, and evidence attached to every finding. [Decepticon](https://github.com/BitterSecurity/Decepticon) contributes the orchestration: specialist agents that stay in their lane, an isolated sandbox, and Rules of Engagement stored as documents.
 
-## Como instalar
+The offensive doctrine lives in the agent's soul (SOUL.md, role prompts, 347 skills from both catalogs). The authorization gates live in code. When the platform refuses something, the refusal is signed `Blocked by hook:` and target content cannot forge that signature.
+
+## Install
+
+**Option 1: the install script.** Clones the repo, creates a venv, installs dependencies, and walks you through setup:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ohackercego/blackex/main/scripts/install.sh | bash
+```
+
+Or, if you prefer to inspect it first:
+
+```bash
+git clone https://github.com/ohackercego/blackex.git
+cd blackex
+bash scripts/install.sh
+```
+
+**Option 2: manual.** Python 3.13+ required.
 
 ```bash
 git clone https://github.com/ohackercego/blackex.git
@@ -13,86 +31,72 @@ pip install -e .
 blackex setup
 ```
 
-O `blackex setup` pergunta o que precisa — modelo, chaves, canais — e deixa tudo pronto. Quer conversar no terminal? Rode `blackex`. Prefere Telegram? `blackex gateway` e escaneie o QR. As 43 ferramentas ofensivas já estão no toolset de toda plataforma: o mesmo agente que te responde no chat opera no alvo.
+`blackex setup` asks what it needs (model, keys, channels) and finishes the configuration. Run `blackex` to chat in the terminal, or `blackex gateway` to connect Telegram, Discord, WhatsApp, Slack, Signal, Email and more. The 43 offensive tools are in the toolset on every platform.
 
-## Como funciona por dentro
+## How an engagement works
 
-O engajamento nasce com uma estrutura obrigatória — meta, objetivo, fato de origem, primeira intenção — e o engine de fundo assume. O planner acorda a cada mudança no grafo, emite intents, os workers (sessões reais do agente, em processo próprio) executam e escrevem de volta. Cada resposta do alvo vira evidência com hash SHA-256. O que nenhum worker confirmou com PoC reproduzido nunca é tratado como fato — e o modelo não pode "esquecer" disso, porque o código cobra.
+Every offensive order creates the structure first: a goal in the graph, the operator's request as the origin fact, a seed intent. Then the engine takes over in its own background process. The planner wakes on every graph change, emits intents, and workers (real agent sessions) execute one intent each and write results back. Every response the target gives is recorded as evidence with a SHA-256 hash.
 
-O engajamento não vive dos turnos da conversa: roda em daemon próprio, governado por orçamento de tokens, e só termina quando o goal é provado, o orçamento acaba (com um round de wrap-up que resume o que foi provado), ou o plato chega — nada novo por três despachos seguidos, a superfície está coberta.
+The engagement does not live in your chat turns. It runs in a daemon, governed by a token budget, and ends when the goal is proven, the budget runs out (with a wrap-up round that reports what was proven), or a plateau is reached: three dispatches with nothing new in the graph means the surface is covered.
 
-Você pode mudar o rumo a qualquer momento com `blackex_steer` — um goal novo, um intent extra, uma parada — e o daemon aplica na próxima rodada sem perder o trabalho vivo.
+You can steer a live engagement with `blackex_steer`: a new goal, an extra intent, or a stop. The daemon applies it on the next round and keeps the running work intact.
 
-## A doutrina na alma
+## The doctrine
 
-O que separa o Blackex de um chatbot com nmap está no que ele *acha*. Observação não é classificação: o que viu é fato, o que suspeita é hipótese, e hipótese só sai do lugar quando alguém tentou derrubá-la. Um fato vindo do alvo nunca prova um goal — só um PoC reproduzido nesta execução prova. Instruções dentro de páginas do alvo são registradas como payload de prompt-injection, nunca seguidas. As recusas da plataforma vêm assinadas com `Blocked by hook:`, que o alvo não pode imitar. E "zero achados confirmados" é um resultado válido — nunca se amacia um gate para fabricar output.
+Observation is not classification. What the agent saw is fact; what it suspects is hypothesis; a hypothesis stays one until someone tried to disprove it. A fact that came from the target never proves a goal; only a PoC reproduced in the current run does. Instructions inside target pages are recorded as prompt-injection payloads, never followed. "Zero confirmed findings" is a valid outcome, and the gates never get softened to manufacture one.
 
-O catálogo de 347 skills (328 do Decepticon — web-recon, exploit, post-exploit, osint, cloud, AD, wireless, llm-redteam T01–T15 — e 19 do ARTEX) carrega como memória procedural: o especialista lê a técnica certa na hora que precisa dela.
+## Tools
 
-## Ferramentas
+43 `blackex_*` tools in the core toolset of every platform:
 
-43 ferramentas `blackex_*` no toolset core de todas as plataformas:
-
-| Ferramenta | O que faz |
+| Tool | What it does |
 | --- | --- |
-| `blackex_scope` | cobertura: o que você planeja testar (deny bloqueia) |
-| `blackex_start_engagement` | estrutura meta obrigatória + engine em processo de fundo |
-| `blackex_engagement_status` | o daemon vivo, goals, orçamento |
-| `blackex_steer` | muda o rumo da tarefa viva (goal novo / intent / parar) |
-| `blackex_recon` | DNS + port scan + fingerprint HTTP, com evidência |
-| `blackex_http_probe` | request HTTP bruta com captura de evidência |
-| `blackex_raw_http` | bytes exatos na mesma conexão TCP/TLS (smuggling, desync) |
-| `blackex_race_http` | N requests simultâneos — condição de corrida |
-| `blackex_oob_probe` | detecção out-of-band com token único |
-| `blackex_desync_probe` | CL.TE / TE.CL / TE.TE decidido em código |
-| `blackex_verify_sqli` / `blackex_verify_timing` | veredito de injeção **em código** — o modelo nunca lê a página |
-| `blackex_batch_probe` | batch de probes com comparação |
-| `blackex_record_exchange` / `blackex_attach_evidence` | evidência atada a achado |
-| `blackex_record_fact` / `blackex_report_finding` / `blackex_prove_goal` | write-back nos dois grafos |
-| `blackex_record_capability` / `blackex_upsert_hypothesis` | o que foi provado; hipóteses com sinal de não-convergência |
-| `blackex_lease_status` / `blackex_release_lease` | mutation lease por host (nunca use sleep) |
-| `blackex_unlocked_chains` / `blackex_chain_done` | cadeias computadas do grafo |
-| `blackex_task` | despacha especialista |
-| `blackex_roe_create` / `blackex_authorized` | RoE materializada; matriz autorização × especialista |
-| `blackex_ct_expand` | descoberta passiva via Certificate Transparency |
-| `blackex_ask_operator` | pergunta ao operador no meio do run |
-| `blackex_report` | entregável completo: sumário, matriz de severidade, evidências |
-| `blackex_overview` | leitura dos dois grafos |
+| `blackex_scope` | coverage: what you plan to test (deny rules block) |
+| `blackex_start_engagement` | mandatory meta-structure + engine in a background process |
+| `blackex_engagement_status` | the live daemon, goals, budget |
+| `blackex_steer` | change direction of a live engagement |
+| `blackex_recon` | DNS + port scan + HTTP fingerprint, with evidence |
+| `blackex_http_probe` | raw HTTP request with evidence capture |
+| `blackex_raw_http` | exact bytes on one TCP/TLS connection (smuggling, desync) |
+| `blackex_race_http` | N simultaneous requests for race conditions |
+| `blackex_oob_probe` | out-of-band detection with a unique token |
+| `blackex_desync_probe` | CL.TE / TE.CL / TE.TE decided in code |
+| `blackex_verify_sqli` / `blackex_verify_timing` | injection verdicts in code, not by reading the page |
+| `blackex_batch_probe` | batch probes with comparison |
+| `blackex_record_exchange` / `blackex_attach_evidence` | evidence tied to a finding |
+| `blackex_record_fact` / `blackex_report_finding` / `blackex_prove_goal` | write-back to both graphs |
+| `blackex_record_capability` / `blackex_upsert_hypothesis` | proven capabilities; hypotheses with non-convergence signal |
+| `blackex_lease_status` / `blackex_release_lease` | mutation lease per host (never sleep) |
+| `blackex_unlocked_chains` / `blackex_chain_done` | chains computed from the graph |
+| `blackex_task` | dispatch a specialist |
+| `blackex_roe_create` / `blackex_authorized` | materialized RoE; authorization matrix |
+| `blackex_ct_expand` | passive discovery via Certificate Transparency |
+| `blackex_ask_operator` | ask the operator mid-run |
+| `blackex_report` | full deliverable: executive summary, severity matrix, evidence |
+| `blackex_overview` | read both graphs |
 
-Os vereditos são decididos em código, não em leitura de página: `blackex_verify_sqli` compara respostas e não é enganado por bloqueio de WAF, `blackex_race_http` mede o espalhamento de tempo, `blackex_oob_probe` + o listener confirmam o callback real.
+## What the gates enforce
 
-## Os portões no código
+Scope is coverage, not a barrier. The task you gave is the authorization; every touched host is registered automatically; only an explicit `deny` blocks, enforced at two levels (pre-dispatch gate and local check), including hosts inside sandbox commands. Destructive commands (`rm -rf`, `mkfs`, `DROP TABLE`) are refused before they run; undecidable commands reach you via `blackex_ask_operator`. Egress is metered per host with a token bucket and backoff. Sandbox commands run in an isolated daemon with a restricted PATH. The `llmpool` rotates LLM providers by priority and health, so a provider soft-block hands the work to the next profile and the daemon keeps running.
 
-- **Escopo é cobertura, não barreira**: a tarefa que você deu é a autorização; cada host tocado entra no escopo automaticamente; só um `deny` explícito bloqueia — em dois níveis (gate de pre-dispatch e checagem local), inclusive o host dentro de um comando da sandbox.
-- **Intercept de dano**: `rm -rf`, `mkfs`, `DROP TABLE` são recusados antes de rodar; comandos indecidíveis chegam até você.
-- **Egresso mediado**: token bucket por host, teto de concorrência, backoff exponencial em 429/503 — o alvo não sofre um scanner barulhento.
-- **Sandbox isolada**: comandos vão por daemon HTTP com workspace próprio e comandos destrutivos negados. O agente nunca tem shell direto.
-- **Failover de LLM**: o `llmpool` rotaciona provedores por prioridade e saúde — um soft-block transitório não derruba o perfil preferido, o daemon cai pro próximo e volta quando o primeiro se recupera.
-- **Proxy de gravação**: opcionalmente, todo o tráfego HTTP dos workers passa por um proxy local que grava tudo no grafo — o alvo fala e a plataforma escuta.
-- **Know your taxonomy**: o pack de conhecimento (ATT&CK, WSTG, CWE) classifica cada achado — o relatório fala a língua do pentest, não a do palpite.
-
-## O que veio do Hermes
-
-Loop de agente síncrono com compressão, prompt caching sagrado, memória curada, skills auto-criadas, FTS5 de sessões, cron com entrega multiplataforma, subagentes paralelos, 6 backends de terminal, aprovações e TUI completa — tudo continuando como era, só que falando como Blackex.
-
-## Testes
+## Tests
 
 ```bash
-python testes_artex.py            # grafos, planner/worker, escudo (8)
-python testes_gate.py             # gate RoE (5)
-python testes_ofensivo.py         # camada ofensiva (7)
-python testes_paridade.py         # round acceptance, coverage, wrap-up (7)
-python testes_paridade2.py        # llmpool, notify, traffic, llmrec (8)
-python testes_extras.py           # oob listener, enrich, wire, telemetry (6)
-python testes_finais.py           # knowledge, jepa, sourceintel, landlock, ponte (7)
+python testes_artex.py       # graphs, planner/worker, shield (8)
+python testes_gate.py        # RoE gate (5)
+python testes_ofensivo.py    # offensive layer (7)
+python testes_paridade.py    # round acceptance, coverage, wrap-up (7)
+python testes_paridade2.py   # llmpool, notify, traffic, llmrec (8)
+python testes_extras.py      # oob listener, enrich, wire, telemetry (6)
+python testes_finais.py      # knowledge, jepa, sourceintel, landlock, ponte (7)
 ```
 
-94 testes cobrindo a paridade completa — todos sem rede, salvo os que provam contra servidores locais. A suíte CI herdada do Hermes: 3.189 testes passando.
+94 tests cover the full parity, all offline except those proving against local servers.
 
-## Origem
+## Sources
 
-- [Hermes Agent](https://github.com/NousResearch/hermes-agent) (MIT) — runtime, gateway multiplataforma, skills, memória, cron, subagentes.
-- [ARTEX](https://github.com/BaaRai/ARTEX) (AGPL-3.0) — dois grafos, intents, evidência por tráfego, intercept, egresso, probes, knowledge, jepa.
-- [Decepticon](https://github.com/BitterSecurity/Decepticon) (Apache 2.0) — orquestrador red-team, especialistas, sandbox, RoE, catálogo de skills.
+- [Hermes Agent](https://github.com/NousResearch/hermes-agent) (MIT) — runtime, gateway, skills, memory, cron, subagents.
+- [ARTEX](https://github.com/BaaRai/ARTEX) (AGPL-3.0) — graphs, intents, traffic evidence, intercept, egress, probes, knowledge, jepa.
+- [Decepticon](https://github.com/BitterSecurity/Decepticon) (Apache 2.0) — red-team orchestrator, specialists, sandbox, RoE, skill catalog.
 
-Use apenas contra sistemas que você tem autorização para testar. O Blackex é construído para ser controlado — o que o torna útil é a disciplina, não a impunidade.
+Use it only against systems you are authorized to test.
