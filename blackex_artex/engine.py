@@ -92,6 +92,21 @@ class Engine:
 
     def _rodada(self, estado: EstadoTarefa) -> None:
         """Uma rodada: planner emite, workers executam, budget governa."""
+        # steering (padrao steer_work do ARTEX): o operador muda o rumo da
+        # tarefa VIVA — goal novo, constraint nova ou parada — nada se perde
+        try:
+            for cmd in self.g.ler_steer_pendente():
+                if cmd["comando"] == "parar":
+                    estado.parada.set()
+                    return
+                if cmd["comando"] == "goal novo" and cmd["alvo"]:
+                    (gid,) = self.g.definir_goals([cmd["alvo"]])
+                if cmd["comando"] == "intente" and cmd["alvo"]:
+                    ov = self.g.overview()
+                    aberto = next((g for g in ov["goals"] if g["estado"] == "aberto"), None)
+                    self.g.add_intent(aberto["id"] if aberto else None, cmd["alvo"])
+        except Exception as e:
+            print(f"[engine] steer falhou: {type(e).__name__}: {e}", flush=True)
         if not self.ledger.permitido():
             return
         medidor = self.ledger.abrir_rodada_planner()

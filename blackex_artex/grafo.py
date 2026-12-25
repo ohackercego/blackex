@@ -61,6 +61,13 @@ CREATE TABLE IF NOT EXISTS bx_achados (
   evidencia_json TEXT NOT NULL DEFAULT '{}',
   criado_em REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS bx_steer (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  comando TEXT NOT NULL,
+  alvo TEXT NOT NULL DEFAULT '',
+  processado INTEGER NOT NULL DEFAULT 0,
+  criado_em REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS bx_goals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   texto TEXT NOT NULL,
@@ -143,6 +150,26 @@ class GrafoBlackex:
             "UPDATE bx_intents SET estado=?, resumo=? WHERE id=?",
             (estado, resumo, intent_id))
         self.con.commit()
+
+    # ---------------------------------------------------------------- steer
+    def pedir_steer(self, comando: str, alvo: str = "") -> int:
+        """O operador muda o rumo da tarefa VIVA (steer_work do ARTEX)."""
+        cur = self.con.execute(
+            "INSERT OR IGNORE INTO bx_steer(comando, alvo, criado_em) VALUES(?,?,?)",
+            (comando, alvo, _agora()))
+        self.con.commit()
+        return cur.lastrowid
+
+    def ler_steer_pendente(self) -> list[dict]:
+        rows = self.con.execute(
+            "SELECT id, comando, alvo FROM bx_steer WHERE processado=0").fetchall()
+        out = [dict(id=r[0], comando=r[1], alvo=r[2]) for r in rows]
+        if out:
+            self.con.executemany(
+                "UPDATE bx_steer SET processado=1 WHERE id=?",
+                [(o["id"],) for o in out])
+            self.con.commit()
+        return out
 
     # ----------------------------------------------------------------- fatos
     def record_fact(self, intent_id: int, texto: str, source: str = "worker") -> int:

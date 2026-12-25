@@ -32,7 +32,11 @@ class Planner:
     def rodada(self) -> Decisao:
         d = Decisao()
         ov = self.g.overview()
-        abertas = {i["titulo"] for i in ov["intents"]
+        agora = __import__("time").time()
+        # not_before: intents agendados ficam fora da fila ate a janela
+        prontos = [i for i in ov["intents"] if not i.get("not_before") or i["not_before"] <= agora]
+        agendados = [i for i in ov["intents"] if i.get("not_before") and i["not_before"] > agora]
+        abertas = {i["titulo"] for i in prontos
                    if i["estado"] in ("aberta", "rodando")}
         feitas = {i["titulo"] for i in ov["intents"] if i["estado"] == "done"}
         for goal in self.g.goals_abertos():

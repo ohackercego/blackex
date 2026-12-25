@@ -162,3 +162,30 @@ for _nome, _esq in SCHEMA.items():
         handler={"blackex_start_engagement": blackex_start_engagement,
                  "blackex_engagement_status": blackex_engagement_status,
                  "blackex_engagement_stop": blackex_engagement_stop}[_nome])
+
+
+def blackex_steer(args: dict) -> str:
+    """O operador muda o rumo do engajamento VIVO (o padrao steer_work do
+    ARTEX): goal novo, intent extra, ou parada — o daemon aplica na proxima
+    rodada e nada do trabalho vivo se perde."""
+    comando = (args.get("comando") or "").strip()
+    alvo = (args.get("alvo") or "").strip()
+    if comando not in ("goal novo", "intente", "parar"):
+        return _err("comando deve ser 'goal novo', 'intente' ou 'parar'")
+    if not alvo and comando != "parar":
+        return _err("alvo obrigatorio (o texto do goal/intent)")
+    from blackex_artex.grafo import GrafoBlackex
+    GrafoBlackex(_db()).pedir_steer(comando, alvo)
+    return _ok(steer={"comando": comando, "alvo": alvo},
+               nota="o daemon aplica na proxima rodada (tarefa viva intacta)")
+
+
+registry.register(
+    name="blackex_steer", toolset="blackex",
+    schema={"name": "blackex_steer",
+            "description": "Steering (padrao steer_work do ARTEX): muda o rumo do engajamento VIVO — 'goal novo' (texto), 'intente' (titulo de intent extra) ou 'parar'. O daemon aplica na proxima rodada; nada do trabalho vivo se perde.",
+            "parameters": {"type": "object", "properties": {
+                "comando": {"type": "string", "enum": ["goal novo", "intente", "parar"]},
+                "alvo": {"type": "string"}},
+                "required": ["comando"]}},
+    handler=blackex_steer)
