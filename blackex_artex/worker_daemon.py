@@ -36,14 +36,22 @@ def main() -> None:
                  ledger=ledger,
                  modo_worker="fundo",
                  despachante=construir_despachante(None))
-    est = eng.rodar(goal_id)
+    try:
+        est = eng.rodar(goal_id)
+    except Exception as e:
+        print(f"[daemon] erro no start: {type(e).__name__}: {e}", flush=True)
+        return
     # o daemon vive ate o loop terminar (goal provado/budget) ou 24h de teto
     teto = time.monotonic() + 24 * 3600
     motivo_fim = "teto de 24h"
     while est is not None and not est.parada.is_set() \
             and time.monotonic() < teto:
         time.sleep(5)
-        goals = eng.g.overview()["goals"]
+        try:
+            goals = eng.g.overview()["goals"]
+        except Exception as e:
+            print(f"[daemon] erro no loop: {type(e).__name__}: {e}", flush=True)
+            continue
         if goals and all(g["estado"] == "provado" for g in goals):
             motivo_fim = "todos os goals provados (fim natural)"
             break
@@ -62,6 +70,10 @@ def main() -> None:
             motivo_fim = "thread do engine morreu (excecao capturada no loop)"
             break
     print(f"[daemon] fim: {motivo_fim}", flush=True)
+    try:
+        eng.parar()
+    except Exception:
+        pass
     try:
         Path(db).with_name("engajamento.pid").unlink(missing_ok=True)
     except Exception:

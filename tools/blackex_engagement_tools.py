@@ -78,12 +78,14 @@ def blackex_start_engagement(args: dict) -> str:
            str(gid), _db(),
            str(ledger.tokens_max), str(ledger.steps_max),
            str(ledger.segundos_max or 0)]
-    _env = {**os.environ, "PYTHONPATH": os.getcwd()}
-    pid = _sp.Popen(cmd, cwd=os.getcwd(), env=_env,
+    # o PYTHONPATH tem de apontar para a RAIZ DO PROJETO (onde mora o
+    # blackex_artex), nao para o cwd do chat (que pode ser qualquer diretorio)
+    from blackex_artex import _raiz_projeto
+    _env = {**os.environ, "PYTHONPATH": _raiz_projeto()}
+    _log = str(Path(_db()).with_name("engajamento.log"))
+    pid = _sp.Popen(cmd, cwd=_raiz_projeto(), env=_env,
                     start_new_session=True,
-                    stdout=open(os.path.join(os.getcwd(),
-                                             "engajamento.log"), "ab"),
-                    stderr=_sp.STDOUT).pid
+                    stdout=open(_log, "ab"), stderr=_sp.STDOUT).pid
     Path(_db()).with_name("engajamento.pid").write_text(str(pid))
     return _ok(goal_id=gid, intent_id=iid, daemon_pid=pid,
                estado={"rodando_em_fundo": True},
