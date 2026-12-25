@@ -38,18 +38,32 @@ class EstadoTarefa:
 
 class Engine:
     """O loop fechado do ARTEX: planner acorda, emite intents, workers
-    executam, write-back acorda o planner de novo."""
+    executam, write-back acorda o planner de novo.
+
+    Modos de worker (padrao: fundo):
+    - 'fundo': cada intent despacha um SUBAGENTE real (padrao Worker.Execute
+      do ARTEX) e a rodada nao espera — o write-back chega quando o subagente
+      termina (o callback grava no grafo e acorda o planner). O chat/operador
+      acompanha por status/report; o engajamento vive fora dos turnos do chat.
+    - 'local': threads com as acoes registradas (testes e uso sem agente).
+    """
 
     def __init__(self, grafo: GrafoBlackex, cfg: EngineConfig | None = None,
                  ledger: BudgetLedger | None = None,
-                 acoes_worker: dict | None = None) -> None:
+                 acoes_worker: dict | None = None,
+                 modo_worker: str = "fundo",
+                 despachante=None) -> None:
         self.g = grafo
         self.cfg = cfg or EngineConfig()
         self.planner = Planner(grafo)
         self.worker = Worker(grafo)
         self.ledger = ledger or BudgetLedger()
-        # acoes por nome de intent (a funcao que executa o trabalho real)
+        # acoes por nome de intent (modo local)
         self.acoes = acoes_worker or {}
+        self.modo = modo_worker
+        # o despachante real de subagentes (especialistas.construir_despachante)
+        self.despachante = despachante
+        self._em_voo: dict[int, threading.Thread] = {}
         self._wake = threading.Event()
         self._threads: list[threading.Thread] = []
         self._estado: EstadoTarefa | None = None
@@ -83,6 +97,13 @@ class Engine:
         medidor = self.ledger.abrir_rodada_planner()
         decisao = self.planner.rodada()
         medidor.registrar(turnos=1)  # conta ANTES de fechar
+        # round acceptance (paridade ARTEX): goal aberto + frontier nao vazio
+        # e o planner parou = o planner DEVE despachar
+        from .paridade import round_acceptance, wrapup_mensagem
+        exigencia = round_acceptance(self.g, decisao)
+        if exigencia:
+            decisao.intents.append(f"cobrir: {exigencia}")
+            decisao.motivos.append(exigencia)
         self.ledger.fechar_rodada_planner()
         estado.rodadas += 1
         intents_criados = []
@@ -102,6 +123,16 @@ class Engine:
                            if i["id"] == iid), None)
             if intent is None:
                 continue
+            if self.modo == "fundo" and self.despachante is not None:
+                # MODO FUNDO (padrao Worker.Execute do ARTEX): o intent vai
+                # para um SUBAGENTE real em thread; a rodada NAO espera —
+                # o write-back acorda o planner quando o subagente terminar.
+                self._em_voo[iid] = threading.Thread(
+                    target=self._worker_em_fundo, args=(iid, intent),
+                    daemon=True)
+                self._em_voo[iid].start()
+                self.ledger.registrar_worker(steps=1)
+                continue
             fn = self._procura_acao(intent["titulo"])
             if fn is None:
                 # sem acao registrada: o intent fica aberta para o subagente
@@ -112,6 +143,24 @@ class Engine:
             except Exception as e:
                 self.worker.executar(iid, lambda: (_ for _ in ()).throw(e))
         self.acordar()  # write-back acorda o planner
+
+    def _worker_em_fundo(self, iid: int, intent: dict) -> None:
+        """Executa UM intent via subagente e escreve de volta no grafo."""
+        titulo = intent.get("titulo", "")
+        alvo = ""
+        objetivo = titulo
+        try:
+            resultado = self.despachante(alvo, objetivo)
+        except Exception as e:
+            resultado = {"estado": "BLOCKED",
+                         "motivo": f"{type(e).__name__}: {e}"}
+        try:
+            self.worker.executar(iid, lambda: resultado)
+        except Exception:
+            pass
+        finally:
+            self._em_voo.pop(iid, None)
+            self.acordar()  # write-back acorda o planner
 
     def rodar(self, goal_id: int, em_segundo_plano: bool = False) -> EstadoTarefa:
         """Inicia o loop para uma tarefa (goal). Threads daemon; parar()

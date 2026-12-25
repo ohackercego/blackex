@@ -58,12 +58,22 @@ def blackex_start_engagement(args: dict) -> str:
     from blackex_artex.engine import Engine, EngineConfig
     from blackex_artex.orcamento import BudgetLedger
     global _ENG
-    ledger = BudgetLedger(
-        tokens_max=int(args.get("tokens_max", 2_000_000)),
-        steps_max=int(args.get("steps_max", 800)),
-        segundos_max=args.get("segundos_max", 3600.0))
+    # budget pelo env (padrao ARTEX, UNLIMITED) quando o chamador nao impoe
+    if "tokens_max" not in args and "steps_max" not in args:
+        from blackex_artex.paridade import budgets_from_env
+        ledger = budgets_from_env()
+    else:
+        ledger = BudgetLedger(
+            tokens_max=int(args.get("tokens_max", 2_000_000)),
+            steps_max=int(args.get("steps_max", 800)),
+            segundos_max=args.get("segundos_max", 3600.0))
+    # MODO FUNDO (padrao ARTEX): os workers sao SUBAGENTES reais — o
+    # engajamento vive fora dos turnos do chat; o chat acompanha por
+    # blackex_engagement_status / blackex_report.
+    from blackex_artex.especialistas import construir_despachante
     _ENG = Engine(grafo, EngineConfig(intervalo_s=float(args.get("intervalo_s", 2.0))),
-                  ledger=ledger)
+                  ledger=ledger, modo_worker="fundo",
+                  despachante=construir_despachante(None))
     est = _ENG.rodar(gid)
     return _ok(goal_id=gid, intent_id=iid,
                estado={"pausada": est.pausada, "motivo": est.motivo_pausa},
