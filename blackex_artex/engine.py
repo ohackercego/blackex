@@ -22,6 +22,8 @@ from .orcamento import BudgetLedger
 class EngineConfig:
     workers: int = 2
     debounce_s: float = 5.0
+    max_workers_fundo: int = 4   # o TETO de subprocessos LLM simultaneos
+    max_workers_total: int = 500 # o teto acumulado
     intervalo_s: float = 2.0
     sandbox_required: bool = False
     sandbox_health: callable = None  # callable[()] -> bool
@@ -143,6 +145,10 @@ class Engine:
                            if i["id"] == iid), None)
             if intent is None:
                 continue
+            self._dispatched_total = getattr(self, "_dispatched_total", 0) + 1
+            if (len(self._em_voo) >= self.cfg.max_workers_fundo
+                    or self._dispatched_total > self.cfg.max_workers_total):
+                continue  # fica aberta para a proxima rodada (o teto protege o CPU)
             if self.modo == "fundo" and self.despachante is not None:
                 # MODO FUNDO (padrao Worker.Execute do ARTEX): o intent vai
                 # para um SUBAGENTE real em thread; a rodada NAO espera —
