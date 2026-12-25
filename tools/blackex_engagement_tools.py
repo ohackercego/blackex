@@ -87,6 +87,7 @@ def blackex_start_engagement(args: dict) -> str:
                     start_new_session=True,
                     stdout=open(_log, "ab"), stderr=_sp.STDOUT).pid
     Path(_db()).with_name("engajamento.pid").write_text(str(pid))
+    print("[TRACE start_engagement] modo processo de fundo, pid", pid, flush=True)
     return _ok(goal_id=gid, intent_id=iid, daemon_pid=pid,
                estado={"rodando_em_fundo": True},
                orcamento=ledger.resumo(),

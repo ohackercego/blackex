@@ -21,7 +21,7 @@ from .orcamento import BudgetLedger
 @dataclass
 class EngineConfig:
     workers: int = 2
-    debounce_s: float = 0.5
+    debounce_s: float = 5.0
     intervalo_s: float = 2.0
     sandbox_required: bool = False
     sandbox_health: callable = None  # callable[()] -> bool
@@ -181,6 +181,10 @@ class Engine:
         while not est.parada.is_set():
             self._wake.wait(timeout=self.cfg.intervalo_s)
             self._wake.clear()
+            # debounce (ARTEX engine.go: runRound coalesca a rajada de
+            # wake-ups): cada rodada consome o intervalo, senao o loop
+            # livre queima o orcamento de steps em rounds vazias
+            time.sleep(self.cfg.debounce_s)
             if est.parada.is_set():
                 break
             try:
