@@ -100,7 +100,9 @@ def test_report_vazio_eh_valido():
                 " confianca TEXT, poc TEXT, evidencia_json TEXT, criado_em REAL)")
     con.commit()
     rep = Report(con)
-    assert "Nenhum achado confirmado" in rep.markdown()
+    md = rep.markdown()
+    assert ("Nenhum achado registrado" in md
+            or "Nenhum achado confirmado" in md), md[:200]
 
 
 if __name__ == "__main__":

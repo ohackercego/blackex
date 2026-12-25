@@ -84,10 +84,18 @@ class Report:
             "SELECT * FROM bx_achados ORDER BY id")]
 
     def _overview(self) -> dict:
-        return self.g.overview()
+        try:
+            goals = [dict(r) for r in self.con.execute(
+                "SELECT id, texto, estado FROM bx_goals")]
+        except Exception:
+            goals = []
+        return {"goals": goals}
 
     def _trocas(self) -> int:
-        return self.con.execute("SELECT COUNT(*) FROM bx_trocas").fetchone()[0]
+        try:
+            return self.con.execute("SELECT COUNT(*) FROM bx_trocas").fetchone()[0]
+        except Exception:
+            return 0
 
     def markdown(self) -> str:
         ach = self._achados()

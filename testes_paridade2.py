@@ -98,10 +98,12 @@ CREATE TABLE IF NOT EXISTS bx_trocas (
     except Exception as e:
         pass
     con = sqlite3.connect(db)
+    import time as _t; _t.sleep(1)
     rows = con.execute("SELECT url, status FROM bx_trocas").fetchall()
     con.close()
     assert any(s == 200 for _, s in rows), rows
     assert any(s == 403 and "proibido" in u for u, s in rows), rows
+    import time as _t; _t.sleep(1)
     proxy.parar(); srv.shutdown()
 
 
