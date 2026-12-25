@@ -40,6 +40,7 @@ class BudgetLedger:
         self.steps_usados = 0
         self._lock = threading.Lock()
         self._medidor: Medidor | None = None
+        self._llm_usage: list[dict] = []
 
     def abrir_rodada_planner(self, wrapup: bool = False) -> Medidor:
         with self._lock:
@@ -81,6 +82,13 @@ class BudgetLedger:
         rest_t = 1.0 - (self.tokens_usados / max(1, self.tokens_max))
         rest_s = 1.0 - (self.steps_usados / max(1, self.steps_max))
         return min(rest_t, rest_s) >= fracao
+
+    def registrar_usage(self, perfil: str, tokens_entrada: int = 0,
+                        tokens_saida: int = 0, custo_micros: int = 0) -> None:
+        """llmrec (ARTEX llmrec/): o uso real por perfil, auditavel."""
+        self._llm_usage.append({"perfil": perfil, "in": tokens_entrada,
+                                "out": tokens_saida, "custo_micros": custo_micros,
+                                "t": time.time()})
 
     def resumo(self) -> dict:
         return {

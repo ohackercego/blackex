@@ -77,6 +77,17 @@ def main() -> None:
             motivo_fim = "thread do engine morreu (excecao capturada no loop)"
             break
     print(f"[daemon] fim: {motivo_fim}", flush=True)
+    # notify (padrao notify/ do ARTEX): o operador recebe o fim da tarefa
+    # (o gateway entrega multiplataforma; o webhook pelo env)
+    try:
+        from .notify import entregar
+        goals = eng.g.overview()["goals"]
+        resumo = "; ".join(f"{g['texto'][:60]}: {g['estado']}" for g in goals) or "sem goals"
+        r_n = entregar(f"[Blackex] Engajamento encerrado ({motivo_fim}) — {resumo}",
+                       webhook_url=os.getenv("BLACKEX_NOTIFY_WEBHOOK", ""))
+        print(f"[daemon] notify: {r_n}", flush=True)
+    except Exception as e:
+        print(f"[daemon] notify falhou: {e}", flush=True)
     try:
         eng.parar()
     except Exception:

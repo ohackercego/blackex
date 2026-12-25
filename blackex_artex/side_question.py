@@ -83,17 +83,39 @@ class Report:
         return [dict(r) for r in self.con.execute(
             "SELECT * FROM bx_achados ORDER BY id")]
 
+    def _overview(self) -> dict:
+        return self.g.overview()
+
+    def _trocas(self) -> int:
+        return self.con.execute("SELECT COUNT(*) FROM bx_trocas").fetchone()[0]
+
     def markdown(self) -> str:
         ach = self._achados()
+        ov = self._overview()
+        linhas = ["# Relatório Blackex", ""]
+        # sumario executivo (o padrao do report/ do ARTEX)
+        provados = [g for g in ov.get("goals", []) if g["estado"] == "provado"]
+        abertos = [g for g in ov.get("goals", []) if g["estado"] == "aberto"]
+        confirmados = [a for a in ach if a["confianca"] == "confirmado"]
+        hipoteses = [a for a in ach if a["confianca"] == "hipotese"]
+        linhas.append("## Sumário executivo")
+        linhas.append(f"- Goals provados: {len(provados)} | abertos: {len(abertos)}")
+        linhas.append(f"- Achados confirmados: {len(confirmados)} | hipóteses: {len(hipoteses)}")
+        linhas.append(f"- Trocas com evidência: {self._trocas()}")
+        linhas.append("")
         if not ach:
-            return "# Relatorio Blackex\n\nNenhum achado confirmado.\n"
-        linhas = ["# Relatorio Blackex", ""]
-        for a in ach:
-            linhas.append(f"## [{a['severidade'].upper()}] {a['titulo']}")
-            linhas.append(f"- classe: {a['classe'] or '-'}")
-            linhas.append(f"- confianca: {a['confianca']}")
+            linhas.append("Nenhum achado registrado — resultado negativo válido.")
+            return "\n".join(linhas)
+        # matriz por severidade
+        linhas.append("## Matriz de achados")
+        ordem = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+        for a in sorted(ach, key=lambda x: ordem.get(str(x["severidade"]).lower(), 5)):
+            linhas.append(f"### [{str(a['severidade']).upper()}] {a['titulo']}")
+            linhas.append(f"- classe: {a['classe'] or '-'} | confiança: {a['confianca']}")
             if a["poc"]:
-                linhas.append(f"- PoC: `{a['poc'][:400]}`")
+                linhas.append(f"- PoC: `{str(a['poc'])[:400]}`")
+            linhas.append(f"- Remediação: aplicar o fix correspondente à classe "
+                          f"({a['classe'] or 'especificar'}); revalidar após o patch")
             linhas.append("")
         return "\n".join(linhas)
 
