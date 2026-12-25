@@ -189,3 +189,37 @@ registry.register(
                 "alvo": {"type": "string"}},
                 "required": ["comando"]}},
     handler=blackex_steer)
+
+
+def blackex_provider_fallback(args: dict) -> str:
+    """O fallback de provedores do OPERADOR (o padrao llmpool do ARTEX):
+    cada operador configura os SEUS provedores no env BLACKEX_LLM_POOL
+    (formato: 'nome|modelo|prioridade;nome2|modelo2|prio2') e as CHAVES
+    no env de cada provider (BLACKEX_LLM_KEY_<NOME>). Nenhuma chave do
+    projeto — as chaves sao do operador, nunca do código."""
+    import os
+    bruto = os.getenv("BLACKEX_LLM_POOL", "")
+    if not bruto:
+        return json.dumps({
+            "success": True, "pool": [],
+            "nota": ("nenhum pool configurado — o fallback de provedores e "
+                     "opcional: o operador define os SEUS provedores no env "
+                     "BLACKEX_LLM_POOL ('nome|modelo|prioridade;...') e as "
+                     "chaves no BLACKEX_LLM_KEY_<NOME>"),
+        }, ensure_ascii=False)
+    perfis = []
+    for i, item in enumerate(x for x in bruto.split(";") if x.strip()):
+        partes = item.split("|")
+        perfis.append({"nome": partes[0].strip(),
+                       "modelo": partes[1].strip() if len(partes) > 1 else "",
+                       "prioridade": int(partes[2]) if len(partes) > 2 else (i + 1) * 10,
+                       "chave_env": f"BLACKEX_LLM_KEY_{partes[0].strip().upper()}"})
+    return json.dumps({"success": True, "pool": perfis}, ensure_ascii=False)
+
+
+registry.register(
+    name="blackex_provider_fallback", toolset="blackex",
+    schema={"name": "blackex_provider_fallback",
+            "description": "O fallback de provedores LLM do OPERADOR (o padrao llmpool do ARTEX): le os perfis que o operador configurou no env BLACKEX_LLM_POOL. As chaves sao do operador, nunca do código.",
+            "parameters": {"type": "object", "properties": {}, "required": []}},
+    handler=blackex_provider_fallback)

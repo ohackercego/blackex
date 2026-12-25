@@ -49,7 +49,7 @@ _BLACKEX_CORE_TOOLS = [
     "blackex_record_capability", "blackex_list_capabilities",
     "blackex_lease_status", "blackex_release_lease",
     "blackex_engine_start", "blackex_engine_status", "blackex_engine_stop",
-    "blackex_setup_welcome", "blackex_steer", "blackex_start_engagement", "blackex_engagement_status",
+    "blackex_provider_fallback", "blackex_setup_welcome", "blackex_steer", "blackex_start_engagement", "blackex_engagement_status",
     "blackex_engagement_stop",
     "web_search", "web_extract",
     "terminal", "process_manage",
