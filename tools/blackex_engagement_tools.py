@@ -120,10 +120,21 @@ def blackex_engagement_status(args: dict) -> str:
     goals = ov["goals"]
     abertos = [g for g in goals if g["estado"] == "aberto"]
     provados = [g for g in goals if g["estado"] == "provado"]
-    orcamento = {}
+    alvo = ""
+    try:
+        r = grafo.con.execute("SELECT valor FROM bx_assets ORDER BY id LIMIT 1").fetchone()
+        alvo = r[0] if r else ""
+    except Exception:
+        pass
+    trocas = fatos = 0
+    try:
+        trocas = grafo.con.execute("SELECT COUNT(*) FROM bx_trocas").fetchone()[0]
+        fatos = grafo.con.execute("SELECT COUNT(*) FROM bx_fatos").fetchone()[0]
+    except Exception:
+        pass
     return _ok(rodando=True, daemon_pid=pid, goals_total=len(goals),
-               abertos=len(abertos), provados=len(provados),
-               orcamento=orcamento,
+               abertos=len(abertos), provados=len(provados), alvo=alvo,
+               trocas=trocas, fatos=fatos,
                proximos_intents=[{"id": i["id"], "titulo": i["titulo"][:80],
                                   "estado": i["estado"]}
                                  for i in ov["intents"][:5]])

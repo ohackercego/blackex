@@ -53,6 +53,13 @@ def main() -> None:
     while est is not None and not est.parada.is_set() \
             and time.monotonic() < teto:
         time.sleep(5)
+        # o STEER do operador (o padrao steer_work do ARTEX): aplicado AQUI,
+        # no loop do daemon — goal novo/intente/parar chegam pelo grafo e o
+        # engine aplica na proxima rodada
+        try:
+            eng._rodada(est)
+        except Exception as e:
+            print(f"[daemon] rodada falhou: {type(e).__name__}: {e}", flush=True)
         try:
             goals = eng.g.overview()["goals"]
         except Exception as e:
