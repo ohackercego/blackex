@@ -90,6 +90,17 @@ def main() -> None:
                 est = novo_est
             continue
     print(f"[daemon] fim: {motivo_fim}", flush=True)
+    # HACKBOT (o auto-melhora do RedBot/ARTEX knowledge): o fim do
+    # engajamento escreve as licoes no pack — o que funcionou fica
+    # promovido, o que falhou 3x vai para o evitar. Sem token de LLM.
+    try:
+        from .hackbot import Hackbot
+        hb = Hackbot(db)
+        from blackex_artex.memoria import contexto_do_alvo
+        r_h = hb.auto_melhora("web:site")
+        print(f"[daemon] hackbot: {r_h['total']} licoes escritas", flush=True)
+    except Exception as e:
+        print(f"[daemon] hackbot falhou: {e}", flush=True)
     # notify (padrao notify/ do ARTEX): o operador recebe o fim da tarefa
     # (o gateway entrega multiplataforma; o webhook pelo env)
     try:
