@@ -9,6 +9,7 @@ LLM com failover por saude.
 """
 from __future__ import annotations
 
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -79,3 +80,75 @@ class Pool:
             membro.saude = "ok"
             membro.falhas_seguidas = 0
             membro.cooldown_ate = 0.0
+
+
+@dataclass
+class RateLimit:
+    """O teto de chamadas por provedor (o padrao do NIM gratuito: 20/s, 40/min).
+    Personalizavel por provedor (o env BLACKEX_RATELIMIT_<NOME>: 'rps/rpm')."""
+    por_segundo: int = 20
+    por_minuto: int = 40
+
+    def __init__(self, por_segundo: int = 20, por_minuto: int = 40) -> None:
+        self.por_segundo = por_segundo
+        self.por_minuto = por_minuto
+
+
+class RateLimiter:
+    """O controlador: registra as chamadas e bloqueia quando o teto estoura
+    (o janela de 1s e a de 60s)."""
+
+    def __init__(self) -> None:
+        self._chamadas_seg: list[float] = []
+        self._chamadas_min: list[float] = []
+        self._lock = threading.Lock()
+
+    def permitir(self, rl: RateLimit) -> tuple[bool, float]:
+        """(pode_chamar, segundos_de_espera) — a checagem das duas janelas."""
+        agora = time.time()
+        with self._lock:
+            self._chamadas_seg = [t for t in self._chamadas_seg if agora - t < 1.0]
+            self._chamadas_min = [t for t in self._chamadas_min if agora - t < 60.0]
+            if len(self._chamadas_seg) >= rl.por_segundo:
+                espera = 1.0 - (agora - self._chamadas_seg[0])
+                return False, max(0.05, espera)
+            if len(self._chamadas_min) >= rl.por_minuto:
+                espera = 60.0 - (agora - self._chamadas_min[0])
+                return False, max(0.05, espera)
+            self._chamadas_seg.append(agora)
+            self._chamadas_min.append(agora)
+            return True, 0.0
+
+
+def rate_limit_do_env(nome: str) -> RateLimit:
+    """O teto personalizado do operador (o env BLACKEX_RATELIMIT_<NOME>:
+    'rps/rpm', ex: '20/40'). Default: 20/s, 40/min (o padrao do NIM gratuito)."""
+    import os
+    padrao = os.getenv(f"BLACKEX_RATELIMIT_{nome.upper()}", "").strip()
+    if padrao and "/" in padrao:
+        try:
+            rps, rpm = padrao.split("/")
+            return RateLimit(int(rps), int(rpm))
+        except Exception:
+            pass
+    return RateLimit(20, 40)  # o padrao do NIM gratuito
+
+
+# o Pool ganha o rate limiter por membro
+_orig_pool_init = Pool.__init__
+def pool_init_com_rate(self, membros=None):
+    _orig_pool_init(self, membros)
+    self._limiters: dict[int, tuple[RateLimiter, RateLimit]] = {}
+Pool.__init__ = pool_init_com_rate
+
+def _limiter_do(self, membro: Member):
+    if membro.id not in self._limiters:
+        self._limiters[membro.id] = (
+            RateLimiter(), rate_limit_do_env(membro.nome))
+    return self._limiters[membro.id]
+
+def pode_chamar(self, membro: Member) -> tuple[bool, float]:
+    rl, rl_val = _limiter_do(self, membro)
+    return rl.permitir(rl_val)
+Pool._limiter_do = _limiter_do
+Pool.pode_chamar = pode_chamar

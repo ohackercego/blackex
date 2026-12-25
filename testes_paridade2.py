@@ -2,7 +2,7 @@
 import sys, os, tempfile, sqlite3, json, threading
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from blackex_artex.llmpool import Pool, Member
+from blackex_artex.llmpool import Pool, Member, RateLimiter, RateLimit
 from blackex_artex.notify import mascarar_pii, entregar
 from blackex_artex.orcamento import BudgetLedger
 
@@ -105,6 +105,33 @@ CREATE TABLE IF NOT EXISTS bx_trocas (
     assert any(s == 403 and "proibido" in u for u, s in rows), rows
     import time as _t; _t.sleep(1)
     proxy.parar(); srv.shutdown()
+
+
+def test_ratelimit_teto_e_personalizavel():
+    from blackex_artex.llmpool import RateLimiter, RateLimit, rate_limit_do_env
+    # o teto: 2/s no teste (o padrao: 20/s)
+    rl = RateLimiter()
+    val = RateLimit(por_segundo=2, por_minuto=10)
+    ok1, _ = rl.permitir(val)
+    ok2, _ = rl.permitir(val)
+    ok3, espera = rl.permitir(val)
+    assert ok1 and ok2 and not ok3 and espera > 0, (ok1, ok2, ok3)
+    # o personalizavel: o env por provedor
+    os.environ["BLACKEX_RATELIMIT_NVIDIA"] = "50/100"
+    v = rate_limit_do_env("nvidia")
+    assert v.por_segundo == 50 and v.por_minuto == 100, v
+    del os.environ["BLACKEX_RATELIMIT_NVIDIA"]
+    v2 = rate_limit_do_env("nvidia")
+    assert v2.por_segundo == 20 and v2.por_minuto == 40, v2  # o padrao do NIM
+
+
+def test_pool_respeita_o_ratelimit():
+    import time as _t
+    p = Pool([Member(1, "nvidia", "nemotron", 10)])
+    p._limiters[1] = (RateLimiter(), RateLimit(por_segundo=1, por_minuto=100))
+    ok1, _ = p.pode_chamar(p.membros[0])
+    ok2, espera = p.pode_chamar(p.membros[0])
+    assert ok1 and not ok2, (ok1, ok2)  # o teto de 1/s bloqueia a segunda
 
 
 if __name__ == "__main__":
