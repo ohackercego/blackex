@@ -105,7 +105,7 @@ class Worker:
             ach = resultado.get("achados", []) if isinstance(resultado, dict) else []
             resultado_r = ("confirmado" if any(
                 a.get("evidencia") for a in ach) else "negativo")
-            mem.registrar(contexto_do_alvo(self._alvo or ""), 
+            mem.registrar(contexto_do_alvo(self._alvo or ""),
                           self._tecnica or "generico", resultado_r,
                           str(resultado.get("resumo", ""))[:200])
         except Exception:

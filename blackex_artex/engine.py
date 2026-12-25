@@ -52,8 +52,9 @@ class Engine:
                  ledger: BudgetLedger | None = None,
                  acoes_worker: dict | None = None,
                  modo_worker: str = "fundo",
-                 despachante=None) -> None:
+                 despachante=None, alvo_engajamento: str = "") -> None:
         self.g = grafo
+        self._alvo_engajamento = alvo_engajamento
         self.cfg = cfg or EngineConfig()
         self.planner = Planner(grafo)
         self.worker = Worker(grafo)
@@ -164,10 +165,20 @@ class Engine:
         self.acordar()  # write-back acorda o planner
 
     def _worker_em_fundo(self, iid: int, intent: dict) -> None:
-        """Executa UM intent via subagente e escreve de volta no grafo."""
+        """Executa UM intent via subagente e escreve de volta no grafo.
+        O alvo e a tecnica REAIS alimentam a memoria preditiva (o contexto
+        certo: cms:wordpress, api:rest... nao 'generico')."""
         titulo = intent.get("titulo", "")
-        alvo = ""
+        alvo = self._alvo_engajamento
         objetivo = titulo
+        # a tecnica: o titulo do intent nomeia a classe (recon, verify, race...)
+        tecnica = "generico"
+        for chave in ("recon", "verify_sqli", "verify_timing", "race_http",
+                      "raw_http", "oob_probe", "desync_probe", "nuclei_scan",
+                      "http_probe", "batch_probe", "ct_expand"):
+            if chave in titulo.lower():
+                tecnica = chave
+                break
         try:
             resultado = self.despachante(alvo, objetivo)
         except Exception as e:

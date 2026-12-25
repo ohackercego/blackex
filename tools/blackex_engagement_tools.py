@@ -77,7 +77,7 @@ def blackex_start_engagement(args: dict) -> str:
     cmd = [bin_py, "-m", "blackex_artex.worker_daemon",
            str(gid), _db(),
            str(ledger.tokens_max), str(ledger.steps_max),
-           str(ledger.segundos_max or 0)]
+           str(ledger.segundos_max or 0), alvo]
     # o PYTHONPATH tem de apontar para a RAIZ DO PROJETO (onde mora o
     # blackex_artex), nao para o cwd do chat (que pode ser qualquer diretorio)
     from blackex_artex import _raiz_projeto
