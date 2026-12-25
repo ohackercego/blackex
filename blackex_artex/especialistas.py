@@ -94,3 +94,34 @@ def construir_despachante(parent_agent) -> Callable[[str, str], dict]:
                 "notas": "\n".join(str(r.get("summary", ""))[:800] for r in resultados)}
 
     return despachar
+
+def construir_despachante_daemon() -> Callable[[str, str], dict]:
+    """Despachante para o daemon de fundo: cada intent vira uma SESSAO
+    blackex real (subprocesso com as 43 ferramentas) — o equivalente do
+    Worker.Execute do ARTEX (agente LLM completo em worker). O subprocesso
+    herda o RoE/gate (mesmo grafo) e escreve no grafo compartilhado."""
+    import subprocess as _sp
+    from pathlib import Path as _Path
+    import os as _os
+
+    raiz = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    py = str(_Path(_os.sys.executable))
+
+    def despachar_daemon(alvo: str, objetivo: str) -> dict:
+        pedido = (f"Execute esta fase do engajamento como especialista: "
+                  f"{objetivo}. Alvo: {alvo or 'ver o grafo'}. Use as "
+                  f"ferramentas blackex (recon, probes, verify, unlocked_chains, "
+                  f"record_fact, report_finding). Registre TUDO no grafo com "
+                  f"evidencia. Sessao curta: trabalhe e encerre.")
+        try:
+            proc = _sp.run([py, str(_Path(raiz) / "cli.py"), "--query", pedido],
+                           capture_output=True, text=True, timeout=900,
+                           cwd=raiz, env={**_os.environ})
+        except _sp.TimeoutExpired:
+            return {"estado": "BLOCKED", "motivo": "worker excedeu 900s"}
+        except Exception as e:
+            return {"estado": "BLOCKED", "motivo": f"{type(e).__name__}: {e}"}
+        saida = (proc.stdout or "") + (proc.stderr or "")
+        return {"estado": "OBSERVATIONS", "notas": saida[-4000:]}
+
+    return despachar_daemon

@@ -86,11 +86,15 @@ def coverage_frontier(grafo: GrafoBlackex, db_trocas: str | None = None) -> Fron
 
 def round_acceptance(grafo: GrafoBlackex, d) -> str | None:
     """Round acceptance (planner ARTEX, item 1 do bloco): goal aberto +
-    nenhuma direcao nova + fronteira nao vazia = violacao da regra — o
-    planner DEVE despachar. Devolve a exigencia (motivo do despacho
-    forcado) ou None quando o 0-intent e legitimo."""
+    nenhuma direcao nova = violacao da regra — o planner DEVE despachar.
+    "0 intents e resultado normal, mas exige motivo legitimo" — e as
+    razoes legitimas sao: ja coberto (goal provado), dependente de trabalho
+    rodando, ou janela agendada. Um goal ABERTO e NAO PROVADO nunca e
+    "coberto": o motivo do planner e ilegitimo e o despacho e forcado.
+    Devolve a exigencia (motivo do despacho forcado) ou None."""
     ov = grafo.overview()
-    if not ov["goals"] or not any(g["estado"] == "aberto" for g in ov["goals"]):
+    abertos = [g for g in ov["goals"] if g["estado"] == "aberto"]
+    if not abertos:
         return None  # sem goals abertos: parada legitima
     f = coverage_frontier(grafo)
     faltantes = f.faltantes()
@@ -99,10 +103,46 @@ def round_acceptance(grafo: GrafoBlackex, d) -> str | None:
             return (f"round acceptance: goal aberto e coverage frontier tem "
                     f"{len(faltantes)} assets nao sondados ({faltantes[:3]}) — "
                     f"despachar intent, 0-intents nao e legitimo")
-        if not d.espera:
-            return ("round acceptance: goal aberto sem trabalho pronto e sem "
-                    "motivo legitimo registrado — despachar")
+        # o motivo do planner e ILEGITIMO quando o goal segue aberto e sem
+        # achado confirmado — MAS o ARTEX tambem reconhece o plato: se os
+        # ultimos N despachos forcados nao produziram NADA novo no grafo,
+        # a superficie esta coberta e a parada e legitima ("already
+        # covered", planner.go motivo 1).
+        if _plato(grafo):
+            return None  # plato: nada novo emerge, a cobertura esta feita
+        return ("round acceptance: goal aberto e NAO provado com trabalho "
+                "esgotado — 'metas cobertas' e motivo ilegitimo; despache a "
+                "proxima cadeia (leia unlocked_chains, probe novos vetores)")
     return None
+
+
+def _plato(grafo: GrafoBlackex, n: int = 3) -> bool:
+    """Plato: os ultimos n intents forcados ('cobrir:') nao trouxeram nada
+    novo (nenhum fato criado depois do primeiro deles)."""
+    try:
+        rows = grafo.con.execute(
+            "SELECT id, criado_em FROM bx_intents "
+            "WHERE titulo LIKE 'cobrir:%' AND estado='done' "
+            "ORDER BY id DESC LIMIT ?", (n,)).fetchall()
+        if len(rows) < n:
+            return False
+        primeiro = min(r[1] for r in rows)
+        novos = grafo.con.execute(
+            "SELECT COUNT(*) FROM bx_fatos WHERE criado_em > ?",
+            (primeiro,)).fetchone()[0]
+        if novos > 0:
+            return False
+        try:
+            trocas = grafo.con.execute(
+                "SELECT COUNT(*) FROM bx_trocas WHERE criado_em > ?",
+                (primeiro,)).fetchone()[0]
+            if trocas > 0:
+                return False
+        except Exception:
+            pass
+        return True
+    except Exception:
+        return False
 
 
 def wrapup_mensagem(ledger: BudgetLedger) -> str:

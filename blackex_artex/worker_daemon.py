@@ -25,7 +25,7 @@ def main() -> None:
     from .grafo import GrafoBlackex
     from .engine import Engine, EngineConfig
     from .orcamento import BudgetLedger
-    from .especialistas import construir_despachante
+    from .especialistas import construir_despachante_daemon
 
     ledger = BudgetLedger(
         tokens_max=tokens if tokens > 0 else 5_000_000,
@@ -35,7 +35,7 @@ def main() -> None:
                  EngineConfig(intervalo_s=2.0),
                  ledger=ledger,
                  modo_worker="fundo",
-                 despachante=construir_despachante(None))
+                 despachante=construir_despachante_daemon())
     try:
         est = eng.rodar(goal_id)
     except Exception as e:
@@ -63,6 +63,13 @@ def main() -> None:
             break
         if (ledger.tokens_usados or ledger.steps_usados) % 1 == 0 and False:
             print(f"[daemon] ledger {ledger.resumo()}", flush=True)
+        # plato: nada novo emerge — wrap-up e fim (o ARTEX encerra no
+        # "already covered"; nao idela queimando recursos)
+        from .paridade import round_acceptance
+        from blackex_artex.planner_worker import Decisao
+        if round_acceptance(eng.g, Decisao()) is None:
+            motivo_fim = "plato: superficie coberta, goal nao provado (wrap-up)"
+            break
         # os intents de fundo acabaram? o engine re-emitira na proxima rodada;
         # mas se o thread do engine morreu (excecao), o loop fica sem avanço:
         vivos = [t for t in eng._threads if t.is_alive()]

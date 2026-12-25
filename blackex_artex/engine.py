@@ -189,8 +189,11 @@ class Engine:
                 break
             try:
                 self._rodada(est)
-            except Exception:
-                pass  # o loop nunca morre por uma rodada ruim
+            except Exception as e:
+                # o loop nunca morre por uma rodada ruim — mas o erro fica
+                # no log do daemon (engajamento.log) para o operador ver
+                print(f"[engine] rodada falhou: {type(e).__name__}: {e}",
+                      flush=True)
             # fim natural: goals existem e todos provados (ou sem goals)
             goals = self.g.overview()["goals"]
             if goals and all(g["estado"] == "provado" for g in goals):
