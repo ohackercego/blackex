@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import os
+import sys
 
 from tools.registry import registry
 
@@ -67,33 +69,58 @@ def blackex_start_engagement(args: dict) -> str:
             tokens_max=int(args.get("tokens_max", 2_000_000)),
             steps_max=int(args.get("steps_max", 800)),
             segundos_max=args.get("segundos_max", 3600.0))
-    # MODO FUNDO (padrao ARTEX): os workers sao SUBAGENTES reais — o
-    # engajamento vive fora dos turnos do chat; o chat acompanha por
-    # blackex_engagement_status / blackex_report.
-    from blackex_artex.especialistas import construir_despachante
-    _ENG = Engine(grafo, EngineConfig(intervalo_s=float(args.get("intervalo_s", 2.0))),
-                  ledger=ledger, modo_worker="fundo",
-                  despachante=construir_despachante(None))
-    est = _ENG.rodar(gid)
-    return _ok(goal_id=gid, intent_id=iid,
-               estado={"pausada": est.pausada, "motivo": est.motivo_pausa},
+    # MODO FUNDO em PROCESSO PERSISTENTE (o 'server de fundo' do ARTEX):
+    # o loop fechado roda em um daemon desanexado — sobrevive ao fim do
+    # chat; o grafo compartilhado (SQLite) e o canal de acompanhamento.
+    import subprocess as _sp
+    bin_py = str(Path(sys.executable)) if "sys" in dir() else sys.executable
+    cmd = [bin_py, "-m", "blackex_artex.worker_daemon",
+           str(gid), _db(),
+           str(ledger.tokens_max), str(ledger.steps_max),
+           str(ledger.segundos_max or 0)]
+    _env = {**os.environ, "PYTHONPATH": os.getcwd()}
+    pid = _sp.Popen(cmd, cwd=os.getcwd(), env=_env,
+                    start_new_session=True,
+                    stdout=open(os.path.join(os.getcwd(),
+                                             "engajamento.log"), "ab"),
+                    stderr=_sp.STDOUT).pid
+    Path(_db()).with_name("engajamento.pid").write_text(str(pid))
+    return _ok(goal_id=gid, intent_id=iid, daemon_pid=pid,
+               estado={"rodando_em_fundo": True},
                orcamento=ledger.resumo(),
-               nota=("estrutura criada: goal -> intents -> workers -> evidencia. "
-                     "O engine roda ATE o goal ser provado; trabalhe os intents "
-                     "em sequencia (recon -> analise -> exploracao -> prova) e "
-                     "so pare quando provado ou o operador mandar."))
+               nota=("engajamento em PROCESSO DE FUNDO: sobrevive ao fim "
+                     "desta conversa; acompanhe com blackex_engagement_status "
+                     "e blackex_report."))
 
 
 def blackex_engagement_status(args: dict) -> str:
+    import subprocess as _sp
+    pid = 0
+    pfile = Path(_db()).with_name("engajamento.pid")
+    if pfile.exists():
+        try:
+            pid = int(pfile.read_text().strip())
+        except Exception:
+            pid = 0
+    vivo = False
+    if pid > 0:
+        try:
+            vivo = _sp.run(["kill", "-0", str(pid)], check=False).returncode == 0
+        except Exception:
+            vivo = False
+    if not vivo:
+        return _ok(rodando=False, daemon_pid=pid,
+                   nota="sem engajamento de fundo ativo")
     from blackex_artex.grafo import GrafoBlackex
     grafo = GrafoBlackex(_db())
     ov = grafo.overview()
     goals = ov["goals"]
     abertos = [g for g in goals if g["estado"] == "aberto"]
     provados = [g for g in goals if g["estado"] == "provado"]
-    orcamento = _ENG.ledger.resumo() if _ENG is not None else {}
-    return _ok(goals_total=len(goals), abertos=len(abertos),
-               provados=len(provados), orcamento=orcamento,
+    orcamento = {}
+    return _ok(rodando=True, daemon_pid=pid, goals_total=len(goals),
+               abertos=len(abertos), provados=len(provados),
+               orcamento=orcamento,
                proximos_intents=[{"id": i["id"], "titulo": i["titulo"][:80],
                                   "estado": i["estado"]}
                                  for i in ov["intents"][:5]])
