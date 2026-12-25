@@ -595,7 +595,40 @@ from blackex_cli.setup_quick import _run_portal_one_shot, _run_quick_setup
 
 # ── Main Wizard Orchestrator ──
 
+def setup_opsec(config: dict) -> None:
+    """A camada opsec: detecta o SO do operador e oferta o Proton VPN CLI
+    (a primeira etapa — o padrao da alma: primeira mensagem = detecta e
+    pergunta)."""
+    from blackex_cli.cli_output import print_error as _pe, print_info as _pi
+    import subprocess as _sp
+    from tools.blackex_setup_welcome import detectar_so, proton_instalado, instrucao_install
+    so = detectar_so()
+    _pi(f"Sistema detectado: {so['distro'] or so['so'].capitalize()} — {so['versao']}")
+    tem, bin_ = proton_instalado()
+    if tem:
+        _pi(f"Proton VPN CLI já instalado ({bin_}) — camada opsec ok.")
+        return
+    _pi("O Proton VPN CLI não está instalado (a camada opsec do pentest).")
+    resp = input("Instalar o Proton VPN CLI agora? [S/n] ").strip().lower()
+    if resp in ("", "s", "sim", "y", "yes"):
+        cmd = instrucao_install("linux", so["distro"])
+        _pi(f"Rodando: {cmd[:120]}...")
+        try:
+            r = _sp.run(cmd, shell=True, timeout=600)
+            ok, bin_ = proton_instalado()
+            if ok:
+                _pi(f"Proton VPN CLI instalado ({bin_}).")
+            else:
+                _pe(f"instalação não completou (exit {r.returncode}) — roda o "
+                    f"comando manualmente como sudo.")
+        except Exception as e:
+            _pe(f"install falhou: {type(e).__name__}: {e}")
+    else:
+        _pi("Ok — sem Proton VPN. A camada opsec fica para depois.")
+
+
 SETUP_SECTIONS = [
+    ("opsec", "OpSec (Proton VPN)", setup_opsec),
     ("model", "Model & Provider", setup_model_provider),
     ("tts", "Text-to-Speech", setup_tts),
     ("terminal", "Terminal Backend", setup_terminal_backend),
