@@ -39,15 +39,29 @@ def main() -> None:
     est = eng.rodar(goal_id)
     # o daemon vive ate o loop terminar (goal provado/budget) ou 24h de teto
     teto = time.monotonic() + 24 * 3600
+    motivo_fim = "teto de 24h"
     while est is not None and not est.parada.is_set() \
             and time.monotonic() < teto:
         time.sleep(5)
         goals = eng.g.overview()["goals"]
         if goals and all(g["estado"] == "provado" for g in goals):
+            motivo_fim = "todos os goals provados (fim natural)"
             break
         if not ledger.permitido():
+            motivo_fim = (f"orcamento esgotado "
+                          f"[tokens={ledger.tokens_usados}/{ledger.tokens_max} "
+                          f"steps={ledger.steps_usados}/{ledger.steps_max} "
+                          f"seg_max={ledger.segundos_max}]")
             break
-    # registra o fim no grafo (o estado fica pro status do chat)
+        if (ledger.tokens_usados or ledger.steps_usados) % 1 == 0 and False:
+            print(f"[daemon] ledger {ledger.resumo()}", flush=True)
+        # os intents de fundo acabaram? o engine re-emitira na proxima rodada;
+        # mas se o thread do engine morreu (excecao), o loop fica sem avanço:
+        vivos = [t for t in eng._threads if t.is_alive()]
+        if not vivos:
+            motivo_fim = "thread do engine morreu (excecao capturada no loop)"
+            break
+    print(f"[daemon] fim: {motivo_fim}", flush=True)
     try:
         Path(db).with_name("engajamento.pid").unlink(missing_ok=True)
     except Exception:
