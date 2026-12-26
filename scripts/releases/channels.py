@@ -98,7 +98,7 @@ def preview_identity(name: str, token: str) -> dict:
     return {"token": token, "displayName": f"Blackex {name}",
             "appId": f"ai.blackex.channel.h{token}", "appNamePascal": pascal,
             "artifactNamePascal": pascal, "cliName": f"blackex-{name}",
-            "windowsExecutableName": pascal, "msixAppIdWithOrg": f"NousResearch.{pascal}"}
+            "windowsExecutableName": pascal, "msixAppIdWithOrg": f"ohackercego.{pascal}"}
 
 
 class ChannelPublisher:
