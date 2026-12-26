@@ -52,6 +52,13 @@ def test_classe_desconhecida():
     assert r.get("erro") == "classe desconhecida"
 
 
+def test_200_mais_classes():
+    total = sum(len(v) for v in classes_disponiveis().values())
+    assert total >= 200, f"so {total} classes (o teto: 200)"
+    cats = classes_disponiveis()
+    assert len(cats) >= 19, f"so {len(cats)} categorias"
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     falhas = 0
@@ -64,3 +71,10 @@ if __name__ == "__main__":
             falhas += 1; print(f"ERROR {fn.__name__}: {type(e).__name__}: {e}")
     print(f"{len(fns)-falhas}/{len(fns)} pass")
     sys.exit(1 if falhas else 0)
+
+
+def test_200_mais_classes():
+    total = sum(len(v) for v in classes_disponiveis().values())
+    assert total >= 200, f"so {total} classes (o teto: 200)"
+    cats = classes_disponiveis()
+    assert len(cats) >= 19, f"so {len(cats)} categorias"
