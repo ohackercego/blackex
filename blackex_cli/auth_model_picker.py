@@ -326,7 +326,7 @@ def _prompt_model_selection(
         print(title)
         for i, c in enumerate(choices):
             marca = "→" if i == start else " "
-            texto = " ".join(x for x in (c if isinstance(c, list) else [str(c)]))[:100]
+            texto = " ".join(x for x in (c if isinstance(c, list) else [str(c)]))
             print(f"  {marca} {i + 1}) {texto}")
         bruto = input(f"  Escolha o numero (1-{len(choices)}), Enter = {start + 1}: ").strip()
         if not bruto:
