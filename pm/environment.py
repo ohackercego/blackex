@@ -654,6 +654,13 @@ class PythonEnvironment:
         use_bytecode = _should_compile_bytecode(current_target()) if compile_bytecode is None else compile_bytecode
         command = ["sync", "--locked" if locked else "--frozen", "--all-packages",
                    "--python", str(self.python)]
+        if locked:
+            # auto-curacao (o instalador fresh com o lock desatualizado):
+            # relocka antes do locked sync, silencioso
+            try:
+                self.lock(source, upgrade_packages=upgrade, timeout=timeout)
+            except Exception:
+                pass  # o lock antigo serve ou o sync falha visivel
         # auto-curacao (o bug do instalador fresh: o lock desatualizado no
         # clone deixa o --locked falhar) — se o locked falhar, relocka e tenta
         if locked:
