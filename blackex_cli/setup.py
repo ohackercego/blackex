@@ -322,6 +322,8 @@ def prompt_yes_no(question: str, default: bool = True, description: str | None =
     while True:
         try:
             value = input(color(f"{question} [{default_str}]: ", Colors.YELLOW)).strip().lower()
+            import re as _re
+            value = _re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", value).strip()  # os arrows do terminal vao para o input()
         except KeyboardInterrupt:
             print()
             sys.exit(1)
