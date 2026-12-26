@@ -655,12 +655,11 @@ class PythonEnvironment:
         command = ["sync", "--locked" if locked else "--frozen", "--all-packages",
                    "--python", str(self.python)]
         # auto-curacao (o bug do instalador fresh: o lock desatualizado no
-        # clone deixa o --locked falhar) — o locked falha => relocka e continua
+        # clone deixa o --locked falhar) — se o locked falhar, relocka e tenta
         if locked:
-            try:
+            r = self._run(command + ["--no-install"], check=False) if hasattr(self, "_run") else None
+            if r is not None and getattr(r, "returncode", 0) != 0:
                 self.lock(source, upgrade_packages=upgrade, timeout=timeout)
-                command = ["sync", "--locked", "--all-packages",
-                           "--python", str(self.python)]
         if use_bytecode:
             command.append("--compile-bytecode")
         if no_default_groups:
