@@ -661,12 +661,6 @@ class PythonEnvironment:
                 self.lock(source, upgrade_packages=upgrade, timeout=timeout)
             except Exception:
                 pass  # o lock antigo serve ou o sync falha visivel
-        # auto-curacao (o bug do instalador fresh: o lock desatualizado no
-        # clone deixa o --locked falhar) — se o locked falhar, relocka e tenta
-        if locked:
-            r = self._run(command + ["--no-install"], check=False) if hasattr(self, "_run") else None
-            if r is not None and getattr(r, "returncode", 0) != 0:
-                self.lock(source, upgrade_packages=upgrade, timeout=timeout)
         if use_bytecode:
             command.append("--compile-bytecode")
         if no_default_groups:
