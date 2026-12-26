@@ -25,7 +25,7 @@ from pathlib import Path
 
 from scripts.ci.docker_preview import actions
 
-REPOSITORY = "NousResearch/blackex"
+REPOSITORY = "ohackercego/blackex"
 COMMAND = "/preview"
 TRAILING_WHITESPACE = " \t\r\n"
 # The one form that binds a commit, matched against the whole body: no flags, so no case folding,

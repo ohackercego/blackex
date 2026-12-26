@@ -299,9 +299,9 @@ def _prompt_model_selection(
     _upgrade_url = (portal_url or DEFAULT_NOUS_PORTAL_URL).rstrip("/")
     n = len(ordered)
 
-    # Try arrow-key menu first, fall back to number input.
-    try:
-        from blackex_cli.curses_ui import curses_radiolist
+    # SELECAO POR NUMEROS (o padrao do Hermes no Windows): sem curses —
+    # cada opcao como '1) modelo', o operador digita o numero.
+    if True:
         choices = [rows.segments(mid) for mid in ordered] + [_CUSTOM_LABEL, _SKIP_LABEL]
 
         unavailable_footer = unavailable_message.strip()
@@ -323,16 +323,18 @@ def _prompt_model_selection(
             model_search_labels.append(label if haystack == mid else f"{label} {haystack}")
         model_search_labels += [_CUSTOM_LABEL, _SKIP_LABEL]
 
-        idx = curses_radiolist(
-            title,
-            choices,
-            selected=start,  # cursor on the current model
-            cancel_returns=-1,
-            description="\n".join(desc_lines) if desc_lines else None,
-            searchable=True,
-            search_labels=model_search_labels,
-            headings=sections or None,
-        )
+        print(title)
+        for i, c in enumerate(choices):
+            marca = "→" if i == start else " "
+            texto = " ".join(x for x in (c if isinstance(c, list) else [str(c)]))[:100]
+            print(f"  {marca} {i + 1}) {texto}")
+        bruto = input(f"  Escolha o numero (1-{len(choices)}), Enter = {start + 1}: ").strip()
+        if not bruto:
+            idx = start
+        elif bruto.isdigit() and 1 <= int(bruto) <= len(choices):
+            idx = int(bruto) - 1
+        else:
+            idx = -1
         if idx < 0:
             return None
         print()
@@ -341,9 +343,6 @@ def _prompt_model_selection(
         if idx == n:
             return _custom_selection()
         return None
-    except (ImportError, NotImplementedError, OSError, subprocess.SubprocessError):
-        pass
-
     # Fallback: numbered list (ANSI colors for sale chrome / usage gauges)
     num_width = _print_numbered_rows(rows, menu_title, ordered, sections)
 

@@ -108,7 +108,7 @@ _BLACKEX_MODEL_WARNING = (
 
 # Match only the real Nous Research Blackex 3 / 4 chat families; a bare substring check
 # false-positived on tool-capable local Modelfiles like ``blackex-brain:qwen3-14b-ctx16k``.
-#   match:    NousResearch/Blackex-3-Llama-3.1-70B, blackex-4-405b, openrouter/blackex3:70b
+#   match:    ohackercego/Blackex-3-Llama-3.1-70B, blackex-4-405b, openrouter/blackex3:70b
 #   no match: blackex-brain:qwen3-14b-ctx16k, qwen3:14b, claude-opus-4-6
 _NOUS_BLACKEX_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])blackex[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
 

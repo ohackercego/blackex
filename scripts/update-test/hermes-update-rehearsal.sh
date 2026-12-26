@@ -29,8 +29,8 @@
 
 set -euo pipefail
 
-OFFICIAL_HTTPS="https://github.com/NousResearch/blackex.git"
-OFFICIAL_SSH="git@github.com:NousResearch/blackex.git"
+OFFICIAL_HTTPS="https://github.com/ohackercego/blackex.git"
+OFFICIAL_SSH="git@github.com:ohackercego/blackex.git"
 DEFAULT_SOURCE="https://github.com/ethernet8023/blackex.git"
 
 SUBCMD=""
