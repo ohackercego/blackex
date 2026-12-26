@@ -654,6 +654,12 @@ class PythonEnvironment:
         use_bytecode = _should_compile_bytecode(current_target()) if compile_bytecode is None else compile_bytecode
         command = ["sync", "--locked" if locked else "--frozen", "--all-packages",
                    "--python", str(self.python)]
+        # auto-curacao (o bug do instalador fresh: o lock desatualizado no
+        # clone deixa o --locked falhar) — se o locked falhar, relocka e tenta
+        if locked:
+            r = self._run(command + ["--no-install"], check=False) if hasattr(self, "_run") else None
+            if r is not None and getattr(r, "returncode", 0) != 0:
+                self.lock(source, upgrade_packages=upgrade, timeout=timeout)
         if use_bytecode:
             command.append("--compile-bytecode")
         if no_default_groups:
