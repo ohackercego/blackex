@@ -260,9 +260,31 @@ def run_setup_action_with_navigation(
 
 
 def _curses_prompt_choice(question: str, choices: list, default: int = 0, description: str | None = None) -> int:
-    """Single-select menu using curses. Delegates to curses_radiolist."""
-    from blackex_cli.curses_ui import curses_radiolist
-    return curses_radiolist(question, choices, selected=default, cancel_returns=-1, description=description)
+    """Single-select menu com SELEÇÃO POR NÚMEROS (o padrão do Hermes no
+    Windows): cada opção mostrada como ``1) opção`` e o operador digita o
+    número. Enter escolhe a opção marcada; inválido re-pergunta."""
+    if description:
+        print(f"  {description}")
+    print(question)
+    for i, c in enumerate(choices):
+        marca = "→" if i == default else " "
+        texto = c if isinstance(c, str) else str(c)
+        print(f"  {marca} {i + 1}) {texto}")
+    while True:
+        try:
+            bruto = input(f"  Escolha o número (1-{len(choices)}), Enter = {default + 1}: ").strip()
+        except (KeyboardInterrupt, EOFError):
+            return -1
+        if not bruto:
+            return default
+        try:
+            idx = int(bruto) - 1
+        except ValueError:
+            print("  Número inválido — tenta de novo.")
+            continue
+        if 0 <= idx < len(choices):
+            return idx
+        print(f"  Fora da faixa (1-{len(choices)}) — tenta de novo.")
 
 
 def prompt_choice(question: str, choices: list, default: int = 0, description: str | None = None) -> int:
