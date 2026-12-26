@@ -263,6 +263,21 @@ def blackex_ask_operator(args: dict) -> str:
 def _blackex_ask_operator(pergunta: str, timeout_s: float = 300.0) -> str:
     if not pergunta.strip():
         return _err("pergunta vazia")
+    # TURBO MODE (o padrao do ARTEX, "Control without slowing down"): quando
+    # ligado, a aprovacao e aceita automaticamente (decided_by: turbo) — o
+    # deny continua bloqueando, e cada decisao fica registrada no grafo
+    try:
+        from blackex_artex.grafo import GrafoBlackex
+        g = GrafoBlackex(_db())
+        r_t = g.con.execute(
+            "SELECT 1 FROM bx_escopo WHERE regra='turbo' LIMIT 1").fetchone()
+        if r_t:
+            g.record_fact(0, f"[turbo] aprovado automaticamente: {pergunta[:80]}",
+                          source="turbo")
+            return _ok(resposta="aprovado (turbo)", decided_by="turbo",
+                       nota="o turbo aceita automaticamente; o deny continua bloqueando")
+    except Exception:
+        pass
     try:
         from blackex_artex.side_question import SideQuestion
         sq = SideQuestion(_db())

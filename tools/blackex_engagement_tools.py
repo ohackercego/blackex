@@ -234,3 +234,28 @@ registry.register(
             "description": "O fallback de provedores LLM do OPERADOR (o padrao llmpool do ARTEX): le os perfis que o operador configurou no env BLACKEX_LLM_POOL. As chaves sao do operador, nunca do código.",
             "parameters": {"type": "object", "properties": {}, "required": []}},
     handler=blackex_provider_fallback)
+
+
+def blackex_turbo(args: dict) -> str:
+    """O TURBO MODE (o padrao do ARTEX): on = o agente aprova sozinho (dentro
+    do escopo); off = as aprovacoes esperam o operador. O deny bloqueia igual."""
+    on = bool(args.get("on", True))
+    from blackex_artex.grafo import GrafoBlackex
+    g = GrafoBlackex(_db())
+    if on:
+        g.con.execute("INSERT OR IGNORE INTO bx_escopo(regra, alvo) VALUES('turbo','ativado')")
+    else:
+        g.con.execute("DELETE FROM bx_escopo WHERE regra='turbo'")
+    g.con.commit()
+    return _ok(turbo=on, nota=("ligado: o agente decide sozinho dentro do escopo "
+                               "(decided_by: turbo); deny bloqueia igual" if on
+                               else "desligado: as aprovacoes esperam o operador"))
+
+
+registry.register(
+    name="blackex_turbo", toolset="blackex",
+    schema={"name": "blackex_turbo",
+            "description": "O TURBO MODE (padrao ARTEX): on = o agente aprova pedidos sozinho dentro do escopo (cada decisao registrada como decided_by: turbo); off = as aprovacoes esperam o operador. Deny bloqueia igual nos dois.",
+            "parameters": {"type": "object", "properties": {
+                "on": {"type": "boolean"}}, "required": []}},
+    handler=blackex_turbo)
